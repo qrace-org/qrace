@@ -8,10 +8,6 @@
 # to be overridden by the corresponding keys in the job's 'params'
 # field.
 
-# All params are general form of Pulsed Resonator Spectroscopy,
-# Two-tone, Rabi and Ramsey
-# The important parameters for current job type are markd with # &
-
 control_output_enabled = 1  # & output On, exciting the qubit
 control_freq_range_type = "Start - Stop"  # & doing a freq sweep around the expected qubit frequency
 control_start_freq = 270e6  # &
