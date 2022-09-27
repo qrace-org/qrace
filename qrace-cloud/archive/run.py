@@ -20,8 +20,7 @@ config = configparser.ConfigParser()
 config.read(path.abspath(path.join("config.ini")))
 
 app = create_app()
-app.config['DB_URI'] = config['DATABASE']['DB_URI']
+app.config["DB_URI"] = config["DATABASE"]["DB_URI"]
 
 if __name__ == "__main__":
     app.run()
-
