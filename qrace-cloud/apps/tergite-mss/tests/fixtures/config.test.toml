@@ -14,6 +14,14 @@ url = "mongodb://localhost:27017"
 name = "loke"
 url = "http://localhost:8000"
 
+[[backends]]
+name = "loki"
+url = "http://localhost:8008"
+
+[[backends]]
+name = "pingu"
+url = "http://localhost:8009"
+
 [auth]
 jwt_secret = "e8141bffc71337276986a6f93e33df3d214632f71f700f35d38311ce99ce"
 cookie_domain = "testserver"
