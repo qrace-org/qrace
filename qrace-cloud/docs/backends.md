@@ -24,7 +24,7 @@ also called BCC), and how they talk to each other.
    ```toml
    [[backends]]
    # the backend's BCC_DEFAULT_PREFIX; the name users pick it by in the SDK and dashboard
-   name = "simulator"
+   name = "sim_2q"
    # where the backend is running
    url = "http://127.0.0.1:8000"
    # its public key; a relative path is in the folder MSS starts in
@@ -32,7 +32,7 @@ also called BCC), and how they talk to each other.
    # whether to check that its websocket comes from the host of `url`; default true
    is_strict_ip = false
    # optional: the URL clients upload jobs to, e.g. through a reverse proxy; default `url`
-   # public_url = "http://proxy.example.com/simulator"
+   # public_url = "http://proxy.example.com/sim_2q"
    ```
 
 4. Restart MSS. The backend shows as online once it connects its websocket.

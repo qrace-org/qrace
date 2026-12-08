@@ -132,11 +132,13 @@ means giving the other side its new public key.
 
 #### - How do I log in without having to run the dashboard?
 
-- **Make sure that your `mss-config.toml` file has all variables filled appropriately**.
-  The `mss-config.example.toml` is a good template to copy from, but it must all placeholder (`<some-stuff>`) must be replaced in the actual `mss-config.toml` file.
-- Run the application
+- **Make sure that your `mss-config.toml` file has all variables filled appropriately**,
+  with an `[[auth.clients]]` entry named `github`. `mss-config.example.toml` is a good
+  template to copy from, but every placeholder (`<some-stuff>`) in it must be replaced.
+- Run the application, from the repo's root folder
 
 ```shell
+source .venv/bin/activate
 ./start_mss.sh
 ```
 
