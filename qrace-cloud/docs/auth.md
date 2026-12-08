@@ -138,7 +138,8 @@ means giving the other side its new public key.
 - Run the application, from the repo's root folder
 
 ```shell
-uv run ./start_mss.sh
+source .venv/bin/activate
+./start_mss.sh
 ```
 
 - Visit the http://127.0.0.1:8002/auth/github/authorize endpoint in your browser.

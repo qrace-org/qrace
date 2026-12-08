@@ -187,7 +187,8 @@ The [Quick Start](./README.md#quick-start) is all the dashboard needs. For MSS:
 - Run MSS alone, without the test data and the dashboard's dev server:
 
 ```shell
-uv run ./start_mss.sh
+source .venv/bin/activate
+./start_mss.sh
 ```
 
 - To run jobs, run a [tergite-backend](https://github.com/tergite/tergite-backend) at the url of
