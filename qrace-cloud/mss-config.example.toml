@@ -29,8 +29,9 @@ url = "sqlite+aiosqlite:///db.sqlite3"
 
 # Add backends in the form: Note: [[...]] creates an array of tables
 [[backends]]
-# this name of the backend computer that will be accessible from tergite.qiskit and from webGUI
-name = "simulator"
+# the backend's BCC_DEFAULT_PREFIX, the name users pick it by in the SDK and the dashboard;
+# here the simulated device of tergite-backend's Quick Start
+name = "sim_2q"
 # the URL where this backend is running; here a tergite-backend on this machine, if any
 url = "http://127.0.0.1:8000"
 # request timeout in seconds beyond which a timeout error is raised; default = 10
@@ -38,7 +39,7 @@ timeout = 10
 # the backend's public key; a relative path is in the folder MSS starts in
 public_key_path = "public-backend-key.pem"
 # the public url for the backend; defaults to the 'url' if not set but can be set to say a reverse proxy
-# public_url = "http://proxy.example.com/simulator"
+# public_url = "http://proxy.example.com/sim_2q"
 # Whether we should always check source IP address of connections from this backend
 # default: true
 is_strict_ip = false

@@ -37,8 +37,24 @@ npm run dev
 Then open [http://127.0.0.1:5173/ui/](http://127.0.0.1:5173/ui/), click **Log in as a seeded
 user** and pick one: `jane.doe@example.com` is an admin, `john.doe@example.com` a plain user.
 **Run** is where circuits are written in OpenQASM 3 and run; open jane.doe's runs in project
-ATest 2 to see their counts. Running a new one needs a
-[tergite backend](https://github.com/tergite/tergite-backend) at the url of `[[backends]]`.
+ATest 2 to see their counts.
+
+To run new circuits, run a backend beside MSS:
+
+- Follow the [Quick Start of tergite-backend](https://github.com/tergite/tergite-backend#quick-start),
+  cloned beside this repo, which also gives the backend MSS's public key. It runs the
+  simulated device `sim_2q`, which `mss-config.toml` names in `[[backends]]`.
+- In another terminal, in this repo's root folder, copy the backend's public key to where
+  `[[backends]]` expects it
+
+```shell
+cp ../tergite-backend/public-bcc-key.pem public-backend-key.pem
+```
+
+- Stop `npm run dev` with Ctrl-C, and run it again from `ui/`, so that MSS reads the key. Once
+  `sim_2q` shows as online under **Devices**, pick a project in the top bar, generate an API
+  token beside it, and run a circuit on `sim_2q` at `http://127.0.0.1:8002` with the
+  [Tergite SDK's Quick Start](https://github.com/tergite/tergite#quick-start).
 
 ## Documentation
 
