@@ -13,7 +13,7 @@
 from typing import List, Optional
 
 import pytest
-from pytest_lazyfixture import lazy_fixture
+from pytest_lazy_fixtures import lf as lazy_fixture
 
 from services.jobs import Job
 from tests._utils.auth import TEST_SUPERUSER_ID, TEST_USER_ID

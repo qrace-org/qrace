@@ -16,7 +16,7 @@ from typing import List, Optional
 
 import httpx
 import pytest
-from pytest_lazyfixture import lazy_fixture
+from pytest_lazy_fixtures import lf as lazy_fixture
 
 import settings
 from libs.storage import Database, derive_id
