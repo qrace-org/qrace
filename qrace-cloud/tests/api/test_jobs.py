@@ -18,7 +18,7 @@ from typing import Dict, List, Optional
 
 import httpx
 import pytest
-from pytest_lazyfixture import lazy_fixture
+from pytest_lazy_fixtures import lf as lazy_fixture
 from pytest_mock import MockerFixture
 
 import settings

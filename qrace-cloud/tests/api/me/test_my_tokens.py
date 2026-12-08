@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from random import randint
 
 import pytest
-from pytest_lazyfixture import lazy_fixture
+from pytest_lazy_fixtures import lf as lazy_fixture
 
 from services.auth import AppToken, User
 from tests._utils.auth import (

@@ -26,7 +26,7 @@ Run MSS and the dashboard on your machine, with test data and no other services.
 ```shell
 git clone git@github.com:tergite/tergite-frontend.git
 cd tergite-frontend
-uv sync --extra dev
+uv sync --dev
 cp mss-config.example.toml mss-config.toml
 openssl genpkey -algorithm RSA -out private-mss-key.pem -pkeyopt rsa_keygen_bits:4096
 cd ui
