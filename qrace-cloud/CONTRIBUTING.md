@@ -84,38 +84,74 @@ All signed CLAs are emails to us at <contact.quantum@chalmersnextlabs.se>.
 
 ## How to Test
 
-- Make sure you have [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, and
-  [Node.js 26.12.1 or later](https://nodejs.org/) for the dashboard in `ui/`.
-- Make sure you have [PostgreSQL +18](https://www.postgresql.org/download/) installed and started.
+- Make sure you have [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/)
+  and [Node.js 26.12.1 or later](https://nodejs.org/), for the dashboard in `ui/`.
+- MSS's tests need [PostgreSQL 18 or later](https://www.postgresql.org/download/) and
+  [MongoDB 8](https://www.mongodb.com/docs/manual/installation/), running on this machine on
+  their default ports. Install and start them.
 
-For Mac:  
+On macOS, with [Homebrew](https://brew.sh/); `postgresql@19` is keg-only, so link it to put
+`psql` and `createdb` on your `PATH`:
 
 ```shell
 brew install postgresql@19
+brew link --force postgresql@19
 brew services start postgresql@19
+brew tap mongodb/brew
+brew install mongodb-community
+brew services start mongodb-community
 ```
 
-For Linux (Ubuntu, Debian):  
+On Ubuntu 24.04 or Debian 12:
 
 ```shell
-sudo apt install -y postgresql-common
-sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
-sudo apt install postgresql
+sudo apt install -y postgresql-common curl gnupg
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+sudo apt install -y postgresql
+curl -fsSL https://www.mongodb.org/static/pgp/server-8.0.asc | sudo gpg --dearmor -o /usr/share/keyrings/mongodb-server-8.0.gpg
 ```
 
-- Create the database `tergite_mss` (for dev), and `tergite_test` (for tests) if not already created.
+then, on Ubuntu 24.04, add MongoDB's repository
 
 ```shell
-createdb tergite_mss
-createdb tergite_test
+echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
 ```
 
-_Note: In production, be sure to create a user and password and other [PostgreSQL security best practices](https://www.enterprisedb.com/blog/how-to-secure-postgresql-security-hardening-best-practices-checklist-tips-encryption-authentication-vulnerabilities)._
+or, on Debian 12 (MongoDB builds it for amd64 only)
+
+```shell
+echo "deb [ signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] http://repo.mongodb.org/apt/debian bookworm/mongodb-org/8.0 main" | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
+```
+
+and install and start MongoDB
+
+```shell
+sudo apt update
+sudo apt install -y mongodb-org
+sudo systemctl enable --now mongod
+```
+
+- Create the PostgreSQL user `tergite`, password `tergite`, and its database `tergite_test`, which
+  the tests use unless `TEST_POSTGRES_URL` names another.
+
+On macOS:
+
+```shell
+psql -d postgres -c "CREATE ROLE tergite LOGIN PASSWORD 'tergite'"
+createdb --owner tergite tergite_test
+```
+
+On Ubuntu or Debian, as the `postgres` user the package created:
+
+```shell
+sudo -u postgres psql -c "CREATE ROLE tergite LOGIN PASSWORD 'tergite'"
+sudo -u postgres createdb --owner tergite tergite_test
+```
 
 - Clone the repo and enter its root folder
 
 ```shell
-git clone git@github.com:tergite/tergite-frontend.git
+git clone https://github.com/tergite/tergite-frontend.git
 cd tergite-frontend
 ```
 
@@ -125,11 +161,11 @@ cd tergite-frontend
 uv sync --dev
 ```
 
-- Run MSS's tests, which need the MongoDB that `tests/fixtures/config.test.toml` names,
-  and the PostgreSQL that `TEST_POSTGRES_URL` does
+- Run MSS's tests, against the MongoDB that `tests/fixtures/config.test.toml` names and the
+  PostgreSQL database above
 
 ```shell
-TEST_POSTGRES_URL=postgresql+asyncpg://localhost:5432/tergite_test uv run pytest
+uv run pytest
 ```
 
 - Install the dashboard's dependencies, and run its tests
@@ -137,7 +173,7 @@ TEST_POSTGRES_URL=postgresql+asyncpg://localhost:5432/tergite_test uv run pytest
 ```shell
 cd ui
 npm i
-npm run test
+npm run test -- --run
 ```
 
 ## How to Work on MSS
@@ -145,7 +181,9 @@ npm run test
 The [Quick Start](./README.md#quick-start) is all the dashboard needs. For MSS:
 
 - Its settings are in `mss-config.toml`, which [mss-config.example.toml](./mss-config.example.toml)
-  documents. Its `[database]` url may name a MongoDB or PostgreSQL (e.g. `postgresql+asyncpg://localhost:5432/tergite_mss`) instead of SQLite.
+  documents. Its `[database]` url may name a MongoDB or PostgreSQL instead of SQLite, e.g.
+  `postgresql+asyncpg://tergite:tergite@localhost:5432/tergite_mss` after
+  `createdb --owner tergite tergite_mss` (`sudo -u postgres createdb ...` on Linux).
 - Run MSS alone, without the test data and the dashboard's dev server:
 
 ```shell
@@ -158,27 +196,33 @@ uv run ./start_mss.sh
 
 ## How to Run End-to-end Tests
 
-- Ensure you have [nodejs](https://nodejs.org/en), [uv](https://docs.astral.sh/uv/), MongoDB's
-  `mongod` and `mongosh` and `sqlite3` installed
+- Ensure you have [Node.js](https://nodejs.org/en), [uv](https://docs.astral.sh/uv/), curl,
+  `sqlite3`, and MongoDB's `mongod` and `mongosh`, which the MongoDB install in
+  [How to Test](#how-to-test) brings; the script starts a MongoDB of its own on port 27018
 - Ensure nothing is running on ports 3001, 8002, 8101 and 27018
-- Clone the repo, and tergite-backend beside it unless `BACKEND_REPO` is given
+- Clone the repo, and tergite-backend beside it
 
 ```shell
-git clone git@github.com:tergite/tergite-frontend.git
+git clone https://github.com/tergite/tergite-frontend.git
+git clone https://github.com/tergite/tergite-backend.git
 cd tergite-frontend
 ```
 
-- Run the tests command
+- On Linux, install the libraries Playwright's Chromium needs, once
 
 ```shell
-BACKEND_PATH="../tergite-backend" \
-# BACKEND_REPO="https://github.com/tergite/tergite-backend.git" \ # cloned when BACKEND_PATH is not set
-# BACKEND_BRANCH="main" \ # the branch of BACKEND_REPO to clone; default is 'main'
-# DEBUG="True" \ # Set 'True' to keep the services running and temp-native/ after the tests, default: ''
-# VISUAL="True" \ # Set 'True' to run the e2e in Playwright's UI mode, default: ''
-./dev/e2e_native_test.sh
+(cd ui && npm i && sudo npx playwright install-deps chromium)
 ```
 
+- Run the tests
+
+```shell
+BACKEND_PATH="../tergite-backend" ./dev/e2e_native_test.sh
+```
+
+- Instead of `BACKEND_PATH`, `BACKEND_REPO="https://github.com/tergite/tergite-backend.git"` clones
+  the backend, at `BACKEND_BRANCH` (default: `main`). `DEBUG="True"` keeps the services running
+  and `temp-native/` after the tests; `VISUAL="True"` runs them in Playwright's UI mode.
 - It seeds MSS's database from [ui/fixtures/](./ui/fixtures), serves the dashboard's test build
   from MSS at `/ui`, and passes its arguments to `playwright test`, e.g. a spec to run alone:
 
@@ -188,7 +232,8 @@ BACKEND_PATH="../tergite-backend" ./dev/e2e_native_test.sh playwright/home.spec.
 
 ## How to Build
 
-- Follow the first three steps of [How to Test](#how-to-test)
+- Install uv and Node.js, clone the repo and install MSS's dependencies, as in
+  [How to Test](#how-to-test); the build needs neither PostgreSQL nor MongoDB
 - Build the dashboard in `ui/` into `ui/dist`, which the build includes for MSS to serve at `/ui`;
   `npm run dev` empties `ui/dist`, so build again after it
 
@@ -204,15 +249,19 @@ BACKEND_PATH="../tergite-backend" ./dev/e2e_native_test.sh playwright/home.spec.
 pkg/build.sh
 ```
 
-- After the build, the app is `build/mss/mss`, which runs the Python beside it. You can run it.
+- After the build, the app is `build/mss/mss`, which runs the Python beside it. To run it, copy
+  the development config, and create MSS's private key, unencrypted as that config expects
 
 ```shell
-# create the mss-config.toml, a development config
 cp mss-config.example.toml mss-config.toml
-# create the mss private key, unencrypted as the development config expects
 openssl genpkey -algorithm RSA -out private-mss-key.pem -pkeyopt rsa_keygen_bits:4096
-# migrate the database, MongoDB or SQL, and run the app, with any of `--port`, `--host`,
-# `--forwarded-allow-ips`, `--workers` and `--reload`; `build/mss/mss migrate` or `build/mss/mss serve` does one alone
+```
+
+- Then migrate the database and run the app; `build/mss/mss migrate` or `build/mss/mss serve`
+  does one alone, and `start` and `serve` take `--port`, `--host`, `--forwarded-allow-ips`,
+  `--workers` and `--reload`
+
+```shell
 MSS_CONFIG_FILE="$PWD/mss-config.toml" PRIVATE_KEY_FILE="$PWD/private-mss-key.pem" build/mss/mss start --port 8002
 ```
 
@@ -227,21 +276,24 @@ them with the e2e stack in Playwright's own linux image, which has the browsers:
 - Clone the repo, and tergite-backend beside it, and enter the repo's root folder
 
 ```shell
-git clone git@github.com:tergite/tergite-frontend.git
+git clone https://github.com/tergite/tergite-frontend.git
+git clone https://github.com/tergite/tergite-backend.git
 cd tergite-frontend
 ```
 
-- Generate the image `tergite-dashboard-playwright`, with the repo's root as the context
+- Generate the image `tergite-dashboard-playwright`, with the repo's root as the context. It is
+  amd64, as CI is and as the backend's dependencies need, so on an arm64 machine, such as a Mac
+  with Apple silicon, Docker emulates it, which is slower
 
 ```shell
-docker build -t tergite-dashboard-playwright:latest -f ui/Dockerfile.playwright .
+docker build --platform linux/amd64 -t tergite-dashboard-playwright:latest -f ui/Dockerfile.playwright .
 ```
 
 - Run the suite in it, with the backend and the specs' folder mounted, so that the new baselines
   land in it
 
 ```shell
-docker run --rm -v "$PWD/../tergite-backend:/backend" -e BACKEND_PATH=/backend \
+docker run --platform linux/amd64 --rm -v "$PWD/../tergite-backend:/backend" -e BACKEND_PATH=/backend \
   -v "$PWD/ui/playwright:/repo/ui/playwright" \
   tergite-dashboard-playwright:latest
 ```

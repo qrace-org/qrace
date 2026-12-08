@@ -12,32 +12,52 @@ MSS runs as a system service on port 8002, and serves the dashboard at `/ui`.
 
 2. Install it.
    - The deb asks where MSS's database is, or installs MongoDB or PostgreSQL beside it. It
-     writes a production `/etc/tergite-mss/mss-config.toml` and a private key.
-   - On macOS, copy the example config, and change the lines it marks `PRODUCTION`.
+     writes a production `/etc/tergite-mss/mss-config.toml` and a private key, and starts MSS.
 
    ```shell
-   # Debian or Ubuntu
    sudo apt install ./tergite-mss_<version>_amd64.deb
+   ```
 
-   # macOS
+   - On macOS, install the package, copy the example config, and change the lines it marks
+     `PRODUCTION`. MSS does not start until the config exists.
+
+   ```shell
    sudo installer -pkg tergite-mss-<version>-macos-arm64.pkg -target /
    sudo cp /usr/local/share/tergite-mss/mss-config.example.toml /usr/local/etc/tergite-mss/mss-config.toml
    ```
 
-3. Fill in the config:
+   - On macOS, also create MSS's private key, encrypted, where the service reads it, and set
+     `private_key_password` in `[general]` to the password you give it.
+
+   ```shell
+   sudo openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -aes-256-cbc -out /usr/local/etc/tergite-mss/private-mss-key.pem
+   sudo openssl rsa -pubout -in /usr/local/etc/tergite-mss/private-mss-key.pem -out /usr/local/etc/tergite-mss/public-mss-key.pem
+   sudo chgrp _tergite-mss /usr/local/etc/tergite-mss/*.pem
+   sudo chmod 0640 /usr/local/etc/tergite-mss/private-mss-key.pem
+   ```
+
+3. Fill in the config, `/etc/tergite-mss/mss-config.toml` on Debian and Ubuntu,
+   `/usr/local/etc/tergite-mss/mss-config.toml` on macOS:
    - `[[backends]]`, one per quantum backend; see [backends.md](backends.md);
    - `[auth]`'s login providers, with `cookie_domain` the host the dashboard is opened at;
      see [auth.md](auth.md);
    - `[email]`, the SMTP server.
 
-4. Restart MSS.
+4. Restart MSS on Debian or Ubuntu; its log is in the journal, `journalctl -u tergite-mss -f`.
 
    ```shell
-   # Debian or Ubuntu; its log is in the journal: journalctl -u tergite-mss -f
    sudo systemctl restart tergite-mss
+   ```
 
-   # macOS; its log is /usr/local/var/log/tergite-mss.log
+   On macOS, start it the first time with `bootstrap`, and restart it after a later change to
+   its config with `kickstart`; its log is `/usr/local/var/log/tergite-mss.log`.
+
+   ```shell
    sudo launchctl bootstrap system /Library/LaunchDaemons/se.chalmersnextlabs.tergite-mss.plist
+   ```
+
+   ```shell
+   sudo launchctl kickstart -k system/se.chalmersnextlabs.tergite-mss
    ```
 
 5. Open [http://127.0.0.1:8002/ui](http://127.0.0.1:8002/ui) for the dashboard, and
@@ -52,17 +72,29 @@ access log.
 [tool](https://docs.astral.sh/uv/guides/tools/). Either way it runs in the foreground, not as a
 service.
 
-```shell
-# once, without installing it
-uvx --from git+https://github.com/tergite/tergite-frontend@v<version> mss start
+- It reads `mss-config.toml` and `private-mss-key.pem` in the folder it starts in, or the
+  files `MSS_CONFIG_FILE` and `PRIVATE_KEY_FILE` name. Create them first, e.g. from the
+  release's example config, which runs MSS for development on an SQLite file in that folder:
 
-# installed; `uv tool uninstall tergite-mss` removes it
-uv tool install git+https://github.com/tergite/tergite-frontend@v<version>
-MSS_DASHBOARD_DIR=/srv/tergite-mss/dashboard mss start
+```shell
+curl -fsSLO https://raw.githubusercontent.com/tergite/tergite-frontend/v<version>/mss-config.example.toml
+cp mss-config.example.toml mss-config.toml
+openssl genpkey -algorithm RSA -out private-mss-key.pem -pkeyopt rsa_keygen_bits:4096
 ```
 
-- It reads `mss-config.toml` and `private-mss-key.pem` in the folder it starts in, or the
-  files `MSS_CONFIG_FILE` and `PRIVATE_KEY_FILE` name.
+- Run it once, without installing it
+
+```shell
+uvx --from git+https://github.com/tergite/tergite-frontend@v<version> mss start --port 8002
+```
+
+- Or install it; `uv tool uninstall tergite-mss` removes it
+
+```shell
+uv tool install git+https://github.com/tergite/tergite-frontend@v<version>
+MSS_DASHBOARD_DIR=/srv/tergite-mss/dashboard mss start --port 8002
+```
+
 - It serves the API alone, unless `MSS_DASHBOARD_DIR` names the dashboard's build of the same
   release.
 

@@ -21,10 +21,12 @@ A preview of the the dashboard
 ## Quick Start
 
 Run MSS and the dashboard on your machine, with test data and no other services. You need
-[uv](https://docs.astral.sh/uv/getting-started/installation/) and [Node.js 26.12.1 or later](https://nodejs.org/).
+[git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/),
+[Node.js 26.12.1 or later](https://nodejs.org/) and OpenSSL, which macOS and most Linux
+distributions come with.
 
 ```shell
-git clone git@github.com:tergite/tergite-frontend.git
+git clone https://github.com/tergite/tergite-frontend.git
 cd tergite-frontend
 uv sync --dev
 cp mss-config.example.toml mss-config.toml
