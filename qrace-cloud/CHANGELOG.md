@@ -10,6 +10,11 @@ their entries are merged here, the dashboard's marked `Dashboard:` and the repos
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `mss-config.example.toml`, whose empty `[export]` section stopped MSS at startup with
+  `export.directory Field required`, so the Quick Start and a config copied from the installed example failed
+
 ## [2026.12.0-rc.1] - 2026-12-04
 
 ### Added
