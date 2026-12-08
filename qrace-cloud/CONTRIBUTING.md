@@ -96,7 +96,7 @@ cd tergite-frontend
 - Install MSS's dependencies, which uv puts in `.venv` as `uv.lock` pins them
 
 ```shell
-uv sync --extra dev
+uv sync --dev
 ```
 
 - Run MSS's tests, which need the MongoDB that `tests/fixtures/config.test.toml` names,

@@ -55,10 +55,9 @@ dependencies = [
     "pyjwt[crypto]~=2.15.0",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    # formats, sorts the imports and finds what pyflakes did
-    "ruff==0.15.1",
+    "ruff>=0.15.1",
     # writes MSS's models of a backend's events from its spec, in dev/openapi
     "datamodel-code-generator>=0.34",
     "pytest>=9.0.3,<9.1.0",

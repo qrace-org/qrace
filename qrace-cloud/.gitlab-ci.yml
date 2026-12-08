@@ -48,7 +48,7 @@ variables:
   before_script:
     - curl -LsSf https://astral.sh/uv/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH"
-    - uv sync --frozen --extra dev
+    - uv sync --frozen --dev
     # This checks the ulimit of the job container
     - ulimit -n
     # Update test fixtures to point to the mongo service

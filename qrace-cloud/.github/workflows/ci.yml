@@ -55,7 +55,7 @@ jobs:
         env:
           UV_PYTHON: ${{ matrix.python-version }}
         run: |
-          uv sync --frozen --extra dev
+          uv sync --frozen --dev
           uv run ruff format --check
           uv run ruff check
       - name: Run tests
@@ -94,7 +94,7 @@ jobs:
           UV_PYTHON: "3.13"
           TEST_DATABASE_URL: ${{ matrix.database-url }}
         run: |
-          uv sync --frozen --extra dev
+          uv sync --frozen --dev
           uv run pytest tests/api
 
   dashboard:
