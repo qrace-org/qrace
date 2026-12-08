@@ -66,7 +66,7 @@ def main() -> None:
     elif args.command == "work":
         _work()
     if args.command in ("start", "serve"):
-        port = args.port or settings.CONFIG.general.mss_port
+        port = args.port or settings.CONFIG.mss_port
         _serve(args.host, port, args.forwarded_allow_ips, args.reload, args.workers)
 
 
