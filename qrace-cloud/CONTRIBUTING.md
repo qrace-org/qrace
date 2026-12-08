@@ -86,6 +86,32 @@ All signed CLAs are emails to us at <contact.quantum@chalmersnextlabs.se>.
 
 - Make sure you have [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, and
   [Node.js 26.12.1 or later](https://nodejs.org/) for the dashboard in `ui/`.
+- Make sure you have [PostgreSQL +18](https://www.postgresql.org/download/) installed and started.
+
+For Mac:  
+
+```shell
+brew install postgresql@19
+brew services start postgresql@19
+```
+
+For Linux (Ubuntu, Debian):  
+
+```shell
+sudo apt install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+sudo apt install postgresql
+```
+
+- Create the database `tergite_mss` (for dev), and `tergite_test` (for tests) if not already created.
+
+```shell
+createdb tergite_mss
+createdb tergite_test
+```
+
+_Note: In production, be sure to create a user and password and other [PostgreSQL security best practices](https://www.enterprisedb.com/blog/how-to-secure-postgresql-security-hardening-best-practices-checklist-tips-encryption-authentication-vulnerabilities)._
+
 - Clone the repo and enter its root folder
 
 ```shell
@@ -103,7 +129,7 @@ uv sync --dev
   and the PostgreSQL that `TEST_POSTGRES_URL` does
 
 ```shell
-uv run pytest
+TEST_POSTGRES_URL=postgresql+asyncpg://localhost:5432/tergite_test uv run pytest
 ```
 
 - Install the dashboard's dependencies, and run its tests
@@ -119,7 +145,7 @@ npm run test
 The [Quick Start](./README.md#quick-start) is all the dashboard needs. For MSS:
 
 - Its settings are in `mss-config.toml`, which [mss-config.example.toml](./mss-config.example.toml)
-  documents. Its `[database]` url may name a MongoDB or PostgreSQL instead of SQLite.
+  documents. Its `[database]` url may name a MongoDB or PostgreSQL (e.g. `postgresql+asyncpg://localhost:5432/tergite_mss`) instead of SQLite.
 - Run MSS alone, without the test data and the dashboard's dev server:
 
 ```shell
