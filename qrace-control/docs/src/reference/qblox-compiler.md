@@ -50,6 +50,9 @@ cargo run --example run_schedule -- 127.0.0.1:5025 \
 
 To run again, call `start` and `wait_done` again; `prepare` is needed once per set of instructions.
 
+On a cluster each repetition starts with 4 ns in which the clock phases are reset, so it lasts
+4 ns longer than the schedule.
+
 ## Hardware configuration
 
 The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, `from_yaml` or
