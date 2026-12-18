@@ -59,35 +59,6 @@ pub(crate) mod list {
     }
 }
 
-/// For lists of complex numbers that may be left out.
-pub(crate) mod optional_list {
-    use super::{Complex64, Deserialize, Deserializer, Number, Serialize, Serializer};
-    use super::{get_complex, get_number};
-
-    #[allow(clippy::ref_option)] // The signature serde's `with` calls.
-    pub(crate) fn serialize<S: Serializer>(
-        values: &Option<Vec<Complex64>>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        values
-            .as_ref()
-            .map(|values| {
-                values
-                    .iter()
-                    .map(|value| get_number(*value))
-                    .collect::<Vec<_>>()
-            })
-            .serialize(serializer)
-    }
-
-    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Option<Vec<Complex64>>, D::Error> {
-        let numbers = Option::<Vec<Number>>::deserialize(deserializer)?;
-        Ok(numbers.map(|numbers| numbers.into_iter().map(get_complex).collect()))
-    }
-}
-
 fn get_number(value: Complex64) -> Number {
     if value.im == 0.0 {
         Number::Real(value.re)

@@ -132,10 +132,12 @@ pub enum PulseOperation {
         #[serde(default)]
         duration: Option<f64>,
         acq_label: String,
-        #[serde(default, with = "complex::optional_list")]
-        weights_a: Option<Vec<Complex64>>,
-        #[serde(default, with = "complex::optional_list")]
-        weights_b: Option<Vec<Complex64>>,
+        /// Real weights for each path, between -1 and 1, spread evenly over the duration:
+        /// one per nanosecond if no duration is given.
+        #[serde(default)]
+        weights_a: Option<Vec<f64>>,
+        #[serde(default)]
+        weights_b: Option<Vec<f64>>,
         #[serde(default = "get_true")]
         average_segment_repetitions: bool,
     },
