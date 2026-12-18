@@ -117,6 +117,36 @@ func (c *QbloxCluster) GetAcquisitions(slot, sequencer uint32) (string, error) {
 	})
 }
 
+func QbloxCompile(scheduleJSON, hardwareConfig string) (string, error) {
+	cSchedule := C.CString(scheduleJSON)
+	defer C.free(unsafe.Pointer(cSchedule))
+	cConfig := C.CString(hardwareConfig)
+	defer C.free(unsafe.Pointer(cConfig))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_compile(cSchedule, cConfig, json)
+	})
+}
+
+func (c *QbloxCluster) Prepare(instructionsJSON string) error {
+	cInstructions := C.CString(instructionsJSON)
+	defer C.free(unsafe.Pointer(cInstructions))
+	return call(func() C.RfqStatus { return C.rfq_qblox_prepare(c.handle, cInstructions) })
+}
+
+func (c *QbloxCluster) Start(instructionsJSON string) error {
+	cInstructions := C.CString(instructionsJSON)
+	defer C.free(unsafe.Pointer(cInstructions))
+	return call(func() C.RfqStatus { return C.rfq_qblox_start(c.handle, cInstructions) })
+}
+
+func (c *QbloxCluster) WaitDone(instructionsJSON string, timeoutMs uint32) error {
+	cInstructions := C.CString(instructionsJSON)
+	defer C.free(unsafe.Pointer(cInstructions))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_wait_done(c.handle, cInstructions, C.uint32_t(timeoutMs))
+	})
+}
+
 // callForJSON runs a call that returns a string, and frees the library's copy of it.
 func callForJSON(action func(json **C.char) C.RfqStatus) (string, error) {
 	var json *C.char

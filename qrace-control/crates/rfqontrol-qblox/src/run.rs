@@ -38,72 +38,74 @@ const SCOPE_SEQUENCER: &str = "/sel_acq";
 /// The scope starts recording when the sequencer acquires, rather than on a level.
 const SCOPE_TRIGGER_BY_SEQUENCER: u32 = 0;
 
-/// Sets a cluster up to run compiled instructions: its reference, the settings of each
-/// module and sequencer, and each sequencer's program, waveforms, weights and acquisitions.
-///
-/// Fails with `InvalidInput` if the cluster does not have the modules compiled for.
-pub fn prepare(cluster: &mut Cluster, instructions: &ClusterInstructions) -> Result<()> {
-    for (slot, module) in &instructions.modules {
-        check_module(cluster, *slot, module)?;
-    }
-    let is_internal = instructions.settings.reference_source == ReferenceSource::Internal;
-    cluster.set_reference_source(is_internal)?;
-    for (slot, module) in &instructions.modules {
-        configure_module(cluster, *slot, module)?;
-    }
-    for (slot, module) in &instructions.modules {
-        for (index, sequencer) in &module.sequencers {
-            cluster.upload_sequence(*slot, *index, &sequencer.sequence)?;
+impl Cluster {
+    /// Sets the cluster up to run compiled instructions: its reference, the settings of each
+    /// module and sequencer, and each sequencer's program, waveforms, weights and acquisitions.
+    ///
+    /// Fails with `InvalidInput` if it does not have the modules compiled for.
+    pub fn prepare(&mut self, instructions: &ClusterInstructions) -> Result<()> {
+        for (slot, module) in &instructions.modules {
+            check_module(self, *slot, module)?;
         }
-    }
-    Ok(())
-}
-
-/// Starts the sequencers of prepared instructions together. Anything still running on the
-/// cluster is stopped first, and what the sequencers acquired before is cleared.
-pub fn start(cluster: &mut Cluster, instructions: &ClusterInstructions) -> Result<()> {
-    cluster.stop_all_sequencers()?;
-    for (slot, module) in &instructions.modules {
-        for (index, sequencer) in &module.sequencers {
-            if !sequencer.sequence.acquisitions.is_empty() {
-                cluster.delete_acquisition_data(*slot, *index)?;
-            }
-            cluster.arm_sequencer(*slot, *index)?;
+        let is_internal = instructions.settings.reference_source == ReferenceSource::Internal;
+        self.set_reference_source(is_internal)?;
+        for (slot, module) in &instructions.modules {
+            configure_module(self, *slot, module)?;
         }
-    }
-    cluster.start_all_sequencers()
-}
-
-/// Waits until every sequencer of the instructions has stopped, then moves a recorded trace
-/// to where [`Cluster::get_acquisitions`] finds it.
-///
-/// Fails with `Timeout` if one is still running after `timeout`, and with `Instrument` if one
-/// stopped on an error.
-pub fn wait_done(
-    cluster: &mut Cluster,
-    instructions: &ClusterInstructions,
-    timeout: Duration,
-) -> Result<()> {
-    let deadline = Instant::now() + timeout;
-    for (slot, module) in &instructions.modules {
-        for (index, sequencer) in &module.sequencers {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            let status = cluster.wait_for_sequencer(*slot, *index, remaining)?;
-            check_status(*slot, *index, &status)?;
-            let trace = sequencer
-                .acq_hardware_mapping
-                .iter()
-                .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
-            if let Some(trace) = trace {
-                cluster.store_scope_acquisition(
-                    *slot,
-                    *index,
-                    &trace.qblox_acq_index.to_string(),
-                )?;
+        for (slot, module) in &instructions.modules {
+            for (index, sequencer) in &module.sequencers {
+                self.upload_sequence(*slot, *index, &sequencer.sequence)?;
             }
         }
+        Ok(())
     }
-    Ok(())
+
+    /// Starts the sequencers of prepared instructions together. Anything still running on the
+    /// cluster is stopped first, and what the sequencers acquired before is cleared.
+    pub fn start(&mut self, instructions: &ClusterInstructions) -> Result<()> {
+        self.stop_all_sequencers()?;
+        for (slot, module) in &instructions.modules {
+            for (index, sequencer) in &module.sequencers {
+                if !sequencer.sequence.acquisitions.is_empty() {
+                    self.delete_acquisition_data(*slot, *index)?;
+                }
+                self.arm_sequencer(*slot, *index)?;
+            }
+        }
+        self.start_all_sequencers()
+    }
+
+    /// Waits until every sequencer of the instructions has stopped, then moves a recorded trace
+    /// to where [`Cluster::get_acquisitions`] finds it.
+    ///
+    /// Fails with `Timeout` if one is still running after `timeout`, and with `Instrument` if one
+    /// stopped on an error.
+    pub fn wait_done(
+        &mut self,
+        instructions: &ClusterInstructions,
+        timeout: Duration,
+    ) -> Result<()> {
+        let deadline = Instant::now() + timeout;
+        for (slot, module) in &instructions.modules {
+            for (index, sequencer) in &module.sequencers {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                let status = self.wait_for_sequencer(*slot, *index, remaining)?;
+                check_status(*slot, *index, &status)?;
+                let trace = sequencer
+                    .acq_hardware_mapping
+                    .iter()
+                    .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
+                if let Some(trace) = trace {
+                    self.store_scope_acquisition(
+                        *slot,
+                        *index,
+                        &trace.qblox_acq_index.to_string(),
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Checks that the cluster has, in a slot, the kind of module that was compiled for.

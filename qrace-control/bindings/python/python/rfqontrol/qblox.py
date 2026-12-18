@@ -10,8 +10,8 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Qblox clusters: upload sequences, run them, fetch what they acquired."""
+"""Qblox clusters: compile schedules, run them, fetch what they acquired."""
 
-from rfqontrol._native import Cluster
+from rfqontrol._native import Cluster, compile
 
-__all__ = ["Cluster"]
+__all__ = ["Cluster", "compile"]

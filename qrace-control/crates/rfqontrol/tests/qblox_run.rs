@@ -19,9 +19,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{
-    ClusterInstructions, HardwareConfig, SequencerStates, compile, prepare, start, wait_done,
-};
+use rfqontrol::qblox::{ClusterInstructions, HardwareConfig, SequencerStates, compile};
 use rfqontrol::schedule::TimedSchedule;
 use serde_json::{Value, json};
 use utils::{QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, connect, start_cluster};
@@ -67,9 +65,9 @@ fn a_compiled_schedule_is_prepared_started_and_acquired() {
     let mut cluster = connect(&test_cluster);
     let instructions = compile_for(READOUT, QCM_SLOT, "{}");
 
-    prepare(&mut cluster, &instructions).unwrap();
-    start(&mut cluster, &instructions).unwrap();
-    wait_done(&mut cluster, &instructions, TIMEOUT).unwrap();
+    cluster.prepare(&instructions).unwrap();
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
 
     for slot in [QCM_SLOT, QRM_SLOT] {
         let status = cluster.get_sequencer_status(slot, SEQUENCER).unwrap();
@@ -95,7 +93,7 @@ fn preparing_sets_what_was_compiled_on_the_modules_and_sequencers() {
     }"#;
     let instructions = compile_for(READOUT, QCM_SLOT, options);
 
-    prepare(&mut cluster, &instructions).unwrap();
+    cluster.prepare(&instructions).unwrap();
 
     let control = cluster.get_sequencer_config(QCM_SLOT, SEQUENCER).unwrap();
     assert_eq!(control["seq_proc"]["sync_en"], json!(true));
@@ -161,7 +159,9 @@ fn sequencers_that_were_not_compiled_for_do_not_start_with_the_others() {
         )
         .unwrap();
 
-    prepare(&mut cluster, &compile_for(READOUT, QCM_SLOT, "{}")).unwrap();
+    cluster
+        .prepare(&compile_for(READOUT, QCM_SLOT, "{}"))
+        .unwrap();
 
     let config = cluster
         .get_sequencer_config(QCM_SLOT, other_sequencer)
@@ -176,7 +176,9 @@ fn a_thresholded_acquisition_sets_the_threshold_and_rotation() {
     let operations = r#"{"time": 0, "name": "ThresholdedIQIntegration", "duration": 8e-7, "acq_label": "state",
         "acq_rotation": 90, "acq_threshold": 0.012, "port": "q0:res", "clock": "q0.ro"}"#;
 
-    prepare(&mut cluster, &compile_for(operations, QCM_SLOT, "{}")).unwrap();
+    cluster
+        .prepare(&compile_for(operations, QCM_SLOT, "{}"))
+        .unwrap();
 
     let threshold = &cluster.get_sequencer_config(QRM_SLOT, SEQUENCER).unwrap()["acq"][0]["th_acq"];
     assert!(
@@ -200,9 +202,9 @@ fn a_trace_is_recorded_by_the_sequencer_that_takes_it() {
     let operations = r#"{"time": 0, "name": "Trace", "duration": 1e-6, "acq_label": "raw", "port": "q0:res", "clock": "q0.ro"}"#;
     let instructions = compile_for(operations, QCM_SLOT, "{}");
 
-    prepare(&mut cluster, &instructions).unwrap();
-    start(&mut cluster, &instructions).unwrap();
-    wait_done(&mut cluster, &instructions, TIMEOUT).unwrap();
+    cluster.prepare(&instructions).unwrap();
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
 
     let scope = cluster.get_scope_config(QRM_SLOT).unwrap();
     assert_eq!(scope["sel_acq"].as_u64(), Some(u64::from(SEQUENCER)));
@@ -224,7 +226,7 @@ fn instructions_for_modules_the_cluster_does_not_have_are_invalid_input() {
     for_other_module.modules.insert(QRM_SLOT, control);
 
     for (slot, instructions) in [(empty_slot, for_empty_slot), (QRM_SLOT, for_other_module)] {
-        let error = prepare(&mut cluster, &instructions).unwrap_err();
+        let error = cluster.prepare(&instructions).unwrap_err();
 
         assert_eq!(error.kind, ErrorKind::InvalidInput, "slot {slot}: {error}");
         assert!(error.message.contains(&format!("slot {slot}")), "{error}");

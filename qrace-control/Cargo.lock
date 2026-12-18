@@ -400,6 +400,7 @@ dependencies = [
  "pyo3-build-config",
  "pythonize",
  "rfqontrol",
+ "serde_json",
 ]
 
 [[package]]

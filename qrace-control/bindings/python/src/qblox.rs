@@ -16,9 +16,14 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyString};
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
-use rfqontrol::qblox::{Cluster as RustCluster, Sequence};
+use rfqontrol::qblox::{
+    Cluster as RustCluster, ClusterInstructions, HardwareConfig, Sequence,
+    compile as compile_schedule,
+};
+use rfqontrol::schedule::TimedSchedule;
 
 use crate::error::{get_invalid_input_err, to_py_err};
 
@@ -161,6 +166,90 @@ impl Cluster {
         let acquisitions = self.run(py, |cluster| cluster.get_acquisitions(slot, sequencer))?;
         Ok(pythonize(py, &acquisitions)?)
     }
+
+    /// Sets the cluster up to run instructions: its settings, and each sequencer's program,
+    /// waveforms, weights and acquisitions. `instructions` is one cluster's entry of what
+    /// `compile` returned.
+    fn prepare(&self, py: Python<'_>, instructions: &Bound<'_, PyAny>) -> PyResult<()> {
+        let instructions = get_instructions(instructions)?;
+        self.run(py, |cluster| cluster.prepare(&instructions))
+    }
+
+    /// Starts the sequencers of prepared instructions together. Anything still running on the
+    /// cluster is stopped first, and what the sequencers acquired before is cleared.
+    fn start(&self, py: Python<'_>, instructions: &Bound<'_, PyAny>) -> PyResult<()> {
+        let instructions = get_instructions(instructions)?;
+        self.run(py, |cluster| cluster.start(&instructions))
+    }
+
+    /// Waits until every sequencer of the instructions has stopped. Raises if one is still
+    /// running after `timeout` seconds, or stopped on an error.
+    #[pyo3(signature = (instructions, timeout=DEFAULT_TIMEOUT))]
+    fn wait_done(
+        &self,
+        py: Python<'_>,
+        instructions: &Bound<'_, PyAny>,
+        timeout: f64,
+    ) -> PyResult<()> {
+        let instructions = get_instructions(instructions)?;
+        let timeout = get_duration(timeout)?;
+        self.run(py, |cluster| cluster.wait_done(&instructions, timeout))
+    }
+}
+
+/// Compiles a timed schedule for the Qblox clusters of a hardware configuration.
+///
+/// `schedule` is a dict, or JSON text, with `name`, `repetitions`, `clocks` and `operations`.
+/// `hardware_config` is a qblox-scheduler hardware configuration: a dict, or the text of a JSON
+/// or YAML file. Returns each cluster's instructions by cluster name, for `Cluster.prepare`.
+#[pyfunction]
+pub(crate) fn compile<'py>(
+    py: Python<'py>,
+    schedule: &Bound<'py, PyAny>,
+    hardware_config: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let schedule = get_json_text(schedule, "schedule")?;
+    let hardware_config = get_json_text(hardware_config, "hardware_config")?;
+    let compiled = py
+        .detach(|| {
+            let schedule = TimedSchedule::from_json(&schedule)?;
+            let hardware_config = HardwareConfig::from_json_or_yaml(&hardware_config)?;
+            compile_schedule(&schedule, &hardware_config)
+        })
+        .map_err(|error| to_py_err(&error))?;
+    Ok(pythonize(py, &compiled)?)
+}
+
+/// One cluster's instructions, from the dict `compile` returned or from its JSON text.
+fn get_instructions(instructions: &Bound<'_, PyAny>) -> PyResult<ClusterInstructions> {
+    let text = get_json_text(instructions, "instructions")?;
+    serde_json::from_str(&text).map_err(|error| {
+        get_invalid_input_err(&format!(
+            "'instructions' is not a cluster's instructions: {error}"
+        ))
+    })
+}
+
+/// The text itself, or a dict as the JSON text Python's `json` module writes for it.
+fn get_json_text(value: &Bound<'_, PyAny>, name: &str) -> PyResult<String> {
+    if let Ok(text) = value.cast::<PyString>() {
+        return Ok(text.to_str()?.to_owned());
+    }
+    if !value.is_instance_of::<PyDict>() {
+        return Err(get_invalid_input_err(&format!(
+            "'{name}' is a {}; it is a dict or text",
+            value.get_type().name()?
+        )));
+    }
+    let py = value.py();
+    let options = PyDict::new(py);
+    options.set_item("allow_nan", false)?;
+    py.import("json")?
+        .call_method("dumps", (value,), Some(&options))
+        .and_then(|text| text.extract())
+        .map_err(|error| {
+            get_invalid_input_err(&format!("'{name}' cannot be written as JSON: {error}"))
+        })
 }
 
 impl Cluster {

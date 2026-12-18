@@ -1,0 +1,239 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+package qblox_test
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+)
+
+const (
+	clusterName = "cluster0"
+	schedule    = `{
+        "name": "readout", "repetitions": 4, "clocks": {"q0.01": 5e7, "q0.ro": 3e7},
+        "operations": [
+            {"time": 0, "name": "DRAGPulse", "amplitude": 0.5, "beta": 1e-10, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+            {"time": 2e-8, "name": "SquarePulse", "amplitude": 0.25, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"},
+            {"time": 1.2e-7, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:res", "clock": "q0.ro"}
+        ]}`
+	hardwareConfig = `{
+        "hardware_description": {"cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {
+            "2": {"instrument_type": "QCM"}, "4": {"instrument_type": "QRM"}}}},
+        "hardware_options": {"mixer_corrections": {"q0:mw-q0.01": {"dc_offset_i": 0.01, "amp_ratio": 1.01}}},
+        "connectivity": {"graph": [
+            ["cluster0.module2.complex_output_0", "q0:mw"],
+            ["cluster0.module4.complex_output_0", "q0:res"],
+            ["cluster0.module4.complex_input_0", "q0:res"]]}}`
+	hardwareConfigYAML = `
+hardware_description:
+  cluster0:
+    instrument_type: Cluster
+    ref: internal
+    modules:
+      2: {instrument_type: QCM}
+      4: {instrument_type: QRM}
+hardware_options:
+  mixer_corrections:
+    q0:mw-q0.01: {dc_offset_i: 0.01, amp_ratio: 1.01}
+connectivity:
+  graph:
+    - [cluster0.module2.complex_output_0, 'q0:mw']
+    - [cluster0.module4.complex_output_0, 'q0:res']
+    - [cluster0.module4.complex_input_0, 'q0:res']
+`
+)
+
+func compile(t *testing.T) qblox.ClusterInstructions {
+	t.Helper()
+	compiled, err := qblox.Compile(schedule, hardwareConfig)
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	instructions, ok := compiled[clusterName]
+	if !ok || len(compiled) != 1 {
+		t.Fatalf("compiled for %d clusters, without %s or with others", len(compiled), clusterName)
+	}
+	return instructions
+}
+
+func TestAScheduleCompilesToInstructionsBySlotAndSequencer(t *testing.T) {
+	instructions := compile(t)
+
+	if instructions.Settings.ReferenceSource != "internal" {
+		t.Errorf("reference source %q", instructions.Settings.ReferenceSource)
+	}
+	control := instructions.Modules[qcmSlot]
+	if control.InstrumentType != "QCM" {
+		t.Errorf("instrument type %q", control.InstrumentType)
+	}
+	if offset := control.Settings.OffsetCh0PathI; offset == nil || *offset != 0.01 {
+		t.Errorf("offset %v", offset)
+	}
+	if control.Settings.OffsetCh1PathI != nil {
+		t.Errorf("an output that is not used has offset %v", *control.Settings.OffsetCh1PathI)
+	}
+	controlSequencer := control.Sequencers[sequencer]
+	if ratio := controlSequencer.Settings.MixerCorrGainRatio; ratio == nil || *ratio != 1.01 {
+		t.Errorf("gain ratio %v", ratio)
+	}
+	if !strings.Contains(controlSequencer.Sequence.Program, "play") {
+		t.Errorf("the control program plays nothing:\n%s", controlSequencer.Sequence.Program)
+	}
+	readout := instructions.Modules[qrmSlot].Sequencers[sequencer]
+	if length := readout.Settings.IntegrationLengthAcq; length == nil || *length != 300 {
+		t.Errorf("integration length %v", length)
+	}
+	want := []qblox.AcquisitionMapping{{
+		AcqLabel: "m0", Protocol: "SSBIntegrationComplex", BinMode: "average",
+	}}
+	if !reflect.DeepEqual(readout.AcqHardwareMapping, want) {
+		t.Errorf("mapping %+v", readout.AcqHardwareMapping)
+	}
+}
+
+func TestAYAMLConfigurationCompilesToWhatAJSONOneCompilesTo(t *testing.T) {
+	fromYAML, err := qblox.Compile(schedule, hardwareConfigYAML)
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+
+	if !reflect.DeepEqual(fromYAML[clusterName], compile(t)) {
+		t.Errorf("the instructions differ")
+	}
+}
+
+// What the library returned and what the Go types write back must be the same JSON, or
+// settings would be lost on the way to the cluster.
+func TestInstructionsKeepEveryFieldThroughTheGoTypes(t *testing.T) {
+	instructions := compile(t)
+	written, err := json.Marshal(instructions)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var reread qblox.ClusterInstructions
+	if err := json.Unmarshal(written, &reread); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(written, &fields); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+
+	rewritten, err := json.Marshal(reread)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if string(rewritten) != string(written) {
+		t.Errorf("the instructions changed on being written and read")
+	}
+	sequencerSettings := fields["modules"].(map[string]any)["4"].(map[string]any)["sequencers"].(map[string]any)["0"].(map[string]any)["settings"].(map[string]any)
+	if count := len(sequencerSettings); count != 20 {
+		t.Errorf("%d sequencer settings are written, not 20", count)
+	}
+	moduleSettings := fields["modules"].(map[string]any)["4"].(map[string]any)["settings"].(map[string]any)
+	if count := len(moduleSettings); count != 11 {
+		t.Errorf("%d module settings are written, not 11", count)
+	}
+}
+
+func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
+	cluster := connect(t)
+	instructions := compile(t)
+
+	if err := cluster.Prepare(instructions); err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	if err := cluster.Start(instructions); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := cluster.WaitDone(instructions, timeout); err != nil {
+		t.Fatalf("WaitDone: %v", err)
+	}
+
+	for _, slot := range []uint32{qcmSlot, qrmSlot} {
+		status, err := cluster.GetSequencerStatus(slot, sequencer)
+		if err != nil || status.State != "STOPPED" {
+			t.Errorf("slot %d: state %q, error %v", slot, status.State, err)
+		}
+	}
+	acquisitions, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	if err != nil {
+		t.Fatalf("GetAcquisitions: %v", err)
+	}
+	if acquisition, ok := acquisitions["0"]; !ok || len(acquisition.Acquisition.Bins.AvgCnt) != 1 {
+		t.Errorf("acquisitions %+v", acquisitions)
+	}
+}
+
+func TestAScheduleThatCannotBeCompiledFailsWithItsKind(t *testing.T) {
+	cases := []struct {
+		name     string
+		schedule string
+		kind     rfqontrol.ErrorKind
+		text     string
+	}{
+		{"not JSON", "not json", rfqontrol.InvalidInput, "timed schedule"},
+		{"no repetitions", strings.Replace(schedule, `"repetitions": 4`, `"repetitions": 0`, 1), rfqontrol.InvalidInput, "repetitions"},
+		{"unknown port", strings.Replace(schedule, `"port": "q0:mw"`, `"port": "q9:mw"`, 1), rfqontrol.InvalidInput, "q9:mw"},
+		{"overlapping pulses", strings.Replace(schedule, `"time": 2e-8, "name": "SquarePulse"`, `"time": 2e-8, "name": "SquarePulse", "amplitude": 0.1, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"}, {"time": 4e-8, "name": "SquarePulse"`, 1), rfqontrol.Unsupported, "q0:res"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			compiled, err := qblox.Compile(testCase.schedule, hardwareConfig)
+
+			rfqError := requireKind(t, err, testCase.kind)
+			if !strings.Contains(rfqError.Message, testCase.text) {
+				t.Errorf("the message does not name %q: %s", testCase.text, rfqError.Message)
+			}
+			if compiled != nil {
+				t.Errorf("instructions were returned with the error")
+			}
+		})
+	}
+}
+
+func TestInstructionsForASlotWithoutAModuleAreInvalidInput(t *testing.T) {
+	cluster := connect(t)
+	instructions := compile(t)
+	instructions.Modules[emptySlot] = instructions.Modules[qcmSlot]
+	delete(instructions.Modules, qcmSlot)
+
+	err := cluster.Prepare(instructions)
+
+	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
+	if !strings.Contains(rfqError.Message, "slot 7") {
+		t.Errorf("the message does not name the slot: %s", rfqError.Message)
+	}
+}
+
+func TestInstructionsAfterCloseAreInvalidInput(t *testing.T) {
+	cluster := connect(t)
+	instructions := compile(t)
+	cluster.Close()
+
+	for name, err := range map[string]error{
+		"Prepare":  cluster.Prepare(instructions),
+		"Start":    cluster.Start(instructions),
+		"WaitDone": cluster.WaitDone(instructions, timeout),
+	} {
+		rfqError := requireKind(t, err, rfqontrol.InvalidInput)
+		if !strings.Contains(rfqError.Message, "closed") {
+			t.Errorf("%s: %s", name, rfqError.Message)
+		}
+	}
+}

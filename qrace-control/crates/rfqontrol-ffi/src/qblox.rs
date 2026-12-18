@@ -17,7 +17,8 @@ use std::panic::AssertUnwindSafe;
 use std::ptr;
 use std::time::Duration;
 
-use rfqontrol::qblox::{Cluster, Sequence};
+use rfqontrol::qblox::{Cluster, ClusterInstructions, HardwareConfig, Sequence, compile};
+use rfqontrol::schedule::TimedSchedule;
 use rfqontrol::{Error, ErrorKind, Result};
 
 use crate::error::{RfqStatus, run};
@@ -273,6 +274,113 @@ pub unsafe extern "C" fn rfq_qblox_get_acquisitions(
         // SAFETY: the caller guarantees `json` can be written to.
         unsafe { set_json(json, "json", &acquisitions) }
     }))
+}
+
+/// Compiles a timed schedule for the Qblox clusters of a hardware configuration.
+///
+/// `schedule_json` is a timed schedule: `name`, `repetitions`, `clocks` and `operations`.
+/// `hardware_config` is the text of a qblox-scheduler hardware configuration file, JSON or YAML.
+/// `*json` becomes an object from cluster name to that cluster's instructions, each of which
+/// `rfq_qblox_prepare` takes. Free it with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `schedule_json` and `hardware_config` must be zero-terminated strings. `json` must point to
+/// memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_compile(
+    schedule_json: *const c_char,
+    hardware_config: *const c_char,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(|| {
+        // SAFETY: the caller guarantees both are zero-terminated strings.
+        let (schedule, config) = unsafe {
+            (
+                get_text(schedule_json, "schedule_json")?,
+                get_text(hardware_config, "hardware_config")?,
+            )
+        };
+        let schedule = TimedSchedule::from_json(schedule)?;
+        let config = HardwareConfig::from_json_or_yaml(config)?;
+        let compiled = compile(&schedule, &config)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &compiled) }
+    })
+}
+
+/// Sets the cluster up to run instructions: its settings, and each sequencer's program,
+/// waveforms, weights and acquisitions. `instructions_json` is one cluster's instructions from
+/// `rfq_qblox_compile`.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_prepare(
+    cluster: *mut RfqQbloxCluster,
+    instructions_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `instructions_json` is a zero-terminated string.
+        let instructions = unsafe { get_instructions(instructions_json) }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.prepare(&instructions)
+    }))
+}
+
+/// Starts the sequencers of prepared instructions together. Anything still running on the
+/// cluster is stopped first, and what the sequencers acquired before is cleared.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_start(
+    cluster: *mut RfqQbloxCluster,
+    instructions_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `instructions_json` is a zero-terminated string.
+        let instructions = unsafe { get_instructions(instructions_json) }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.start(&instructions)
+    }))
+}
+
+/// Waits until every sequencer of the instructions has stopped. Fails with `RFQ_TIMEOUT`
+/// if one is still running after `timeout_ms`, and with `RFQ_INSTRUMENT_ERROR` if one stopped
+/// on an error.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_wait_done(
+    cluster: *mut RfqQbloxCluster,
+    instructions_json: *const c_char,
+    timeout_ms: u32,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `instructions_json` is a zero-terminated string.
+        let instructions = unsafe { get_instructions(instructions_json) }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.wait_done(&instructions, get_duration(timeout_ms))
+    }))
+}
+
+/// # Safety
+///
+/// `instructions_json` must be null or a zero-terminated string.
+unsafe fn get_instructions(instructions_json: *const c_char) -> Result<ClusterInstructions> {
+    // SAFETY: the caller guarantees a pointer that is not null is a zero-terminated string.
+    let json = unsafe { get_text(instructions_json, "instructions_json") }?;
+    serde_json::from_str(json).map_err(|error| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("'instructions_json' is not a cluster's instructions: {error}"),
+        )
+    })
 }
 
 /// # Safety

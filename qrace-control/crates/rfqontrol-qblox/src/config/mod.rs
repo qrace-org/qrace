@@ -51,6 +51,15 @@ impl HardwareConfig {
         let config = yaml_serde::from_str(text).map_err(|error| get_parse_error(&error))?;
         check_config_type(config)
     }
+
+    /// Reads a configuration from the text of a JSON or a YAML file.
+    pub fn from_json_or_yaml(text: &str) -> Result<Self> {
+        if text.trim_start().starts_with('{') {
+            Self::from_json(text)
+        } else {
+            Self::from_yaml(text)
+        }
+    }
 }
 
 fn check_config_type(config: HardwareConfig) -> Result<HardwareConfig> {

@@ -1,0 +1,124 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+package qblox
+
+import "github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+
+// Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
+// returns each cluster's instructions by cluster name.
+//
+// scheduleJSON is a timed schedule: name, repetitions, clocks and operations. hardwareConfig is
+// the text of a qblox-scheduler hardware configuration file, JSON or YAML.
+//
+// It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, and
+// with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
+func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstructions, error) {
+	text, err := ffi.QbloxCompile(scheduleJSON, hardwareConfig)
+	if err != nil {
+		return nil, err
+	}
+	return readJSON[map[string]ClusterInstructions](text)
+}
+
+// ClusterInstructions is everything one cluster needs to run a schedule.
+type ClusterInstructions struct {
+	Settings ClusterSettings `json:"settings"`
+	// Modules is by slot.
+	Modules map[uint32]ModuleInstructions `json:"modules"`
+}
+
+type ClusterSettings struct {
+	// ReferenceSource is "internal" or "external".
+	ReferenceSource string `json:"reference_source"`
+}
+
+type ModuleInstructions struct {
+	// InstrumentType is "QCM", "QRM", "QCM_RF" or "QRM_RF".
+	InstrumentType string         `json:"instrument_type"`
+	Settings       ModuleSettings `json:"settings"`
+	// Sequencers is by sequencer index.
+	Sequencers map[uint32]SequencerInstructions `json:"sequencers"`
+}
+
+// ModuleSettings are named as in qblox-scheduler. A setting that is nil is left as it is on
+// the module.
+type ModuleSettings struct {
+	// Offsets are in volts on a baseband module and in millivolts on an RF module.
+	OffsetCh0PathI *float64 `json:"offset_ch0_path_I"`
+	OffsetCh0PathQ *float64 `json:"offset_ch0_path_Q"`
+	OffsetCh1PathI *float64 `json:"offset_ch1_path_I"`
+	OffsetCh1PathQ *float64 `json:"offset_ch1_path_Q"`
+	// Gains and attenuations are in decibels.
+	In0Gain *int64 `json:"in0_gain"`
+	In1Gain *int64 `json:"in1_gain"`
+	// Local oscillator frequencies are in hertz.
+	Lo0Freq *float64 `json:"lo0_freq"`
+	Lo1Freq *float64 `json:"lo1_freq"`
+	Out0Att *int64   `json:"out0_att"`
+	Out1Att *int64   `json:"out1_att"`
+	In0Att  *int64   `json:"in0_att"`
+}
+
+type SequencerInstructions struct {
+	Settings SequencerSettings `json:"settings"`
+	Sequence Sequence          `json:"sequence"`
+	// AcqHardwareMapping says where each acquisition of the schedule is on the sequencer.
+	AcqHardwareMapping []AcquisitionMapping `json:"acq_hardware_mapping"`
+}
+
+// SequencerSettings are named as in qblox-scheduler.
+type SequencerSettings struct {
+	Port   string `json:"port"`
+	Clock  string `json:"clock"`
+	SyncEn bool   `json:"sync_en"`
+	// ChannelName is the module channel the port is wired to, for example "complex_output_0".
+	ChannelName string `json:"channel_name"`
+	// ChannelNameMeasure is the input channel of a sequencer that acquires.
+	ChannelNameMeasure     *string  `json:"channel_name_measure"`
+	ConnectedOutputIndices []uint32 `json:"connected_output_indices"`
+	ConnectedInputIndices  []uint32 `json:"connected_input_indices"`
+	DefaultMarkers         uint32   `json:"default_markers"`
+	NcoEn                  bool     `json:"nco_en"`
+	// ModulationFreq is in hertz.
+	ModulationFreq             *float64 `json:"modulation_freq"`
+	InitOffsetAwgPathI         float64  `json:"init_offset_awg_path_I"`
+	InitOffsetAwgPathQ         float64  `json:"init_offset_awg_path_Q"`
+	InitGainAwgPathI           float64  `json:"init_gain_awg_path_I"`
+	InitGainAwgPathQ           float64  `json:"init_gain_awg_path_Q"`
+	MixerCorrPhaseOffsetDegree *float64 `json:"mixer_corr_phase_offset_degree"`
+	MixerCorrGainRatio         *float64 `json:"mixer_corr_gain_ratio"`
+	// IntegrationLengthAcq is in nanoseconds.
+	IntegrationLengthAcq    *uint32  `json:"integration_length_acq"`
+	ThresholdedAcqThreshold *float64 `json:"thresholded_acq_threshold"`
+	// ThresholdedAcqRotation is in degrees.
+	ThresholdedAcqRotation *float64 `json:"thresholded_acq_rotation"`
+	// NcoPropDelayComp is in nanoseconds.
+	NcoPropDelayComp *int64 `json:"nco_prop_delay_comp"`
+}
+
+// AcquisitionMapping says where an acquisition of the schedule is on its sequencer.
+type AcquisitionMapping struct {
+	AcqLabel string `json:"acq_label"`
+	// Protocol is "SSBIntegrationComplex", "NumericalSeparatedWeightedIntegration",
+	// "ThresholdedIQIntegration" or "Trace".
+	Protocol string `json:"protocol"`
+	// QbloxAcqIndex is the acquisition's index on the sequencer, and its name there as text.
+	QbloxAcqIndex uint32 `json:"qblox_acq_index"`
+	// BinMode is "average" or "append".
+	BinMode string `json:"bin_mode"`
+	// QbloxAcqBin is the bin of the first repetition; a trace has no bins.
+	QbloxAcqBin uint32 `json:"qblox_acq_bin"`
+	// BinsPerRepetition is, in "append" mode, how far apart the bins of successive
+	// repetitions are. It is 0 otherwise.
+	BinsPerRepetition uint32 `json:"bins_per_repetition"`
+}

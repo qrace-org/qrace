@@ -24,5 +24,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.py().get_type::<error::RfqontrolError>(),
     )?;
     module.add_class::<qblox::Cluster>()?;
+    module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     Ok(())
 }

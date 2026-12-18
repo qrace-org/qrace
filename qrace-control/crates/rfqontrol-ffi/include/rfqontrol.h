@@ -183,6 +183,47 @@ RfqStatus rfq_qblox_get_acquisitions(struct RfqQbloxCluster *cluster,
                                      uint32_t sequencer,
                                      char **json);
 
+// Compiles a timed schedule for the Qblox clusters of a hardware configuration.
+//
+// `schedule_json` is a timed schedule: `name`, `repetitions`, `clocks` and `operations`.
+// `hardware_config` is the text of a qblox-scheduler hardware configuration file, JSON or YAML.
+// `*json` becomes an object from cluster name to that cluster's instructions, each of which
+// `rfq_qblox_prepare` takes. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `schedule_json` and `hardware_config` must be zero-terminated strings. `json` must point to
+// memory a pointer can be written to.
+RfqStatus rfq_qblox_compile(const char *schedule_json, const char *hardware_config, char **json);
+
+// Sets the cluster up to run instructions: its settings, and each sequencer's program,
+// waveforms, weights and acquisitions. `instructions_json` is one cluster's instructions from
+// `rfq_qblox_compile`.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_prepare(struct RfqQbloxCluster *cluster, const char *instructions_json);
+
+// Starts the sequencers of prepared instructions together. Anything still running on the
+// cluster is stopped first, and what the sequencers acquired before is cleared.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_start(struct RfqQbloxCluster *cluster, const char *instructions_json);
+
+// Waits until every sequencer of the instructions has stopped. Fails with `RFQ_TIMEOUT`
+// if one is still running after `timeout_ms`, and with `RFQ_INSTRUMENT_ERROR` if one stopped
+// on an error.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_wait_done(struct RfqQbloxCluster *cluster,
+                              const char *instructions_json,
+                              uint32_t timeout_ms);
+
 // Frees a string this library returned. Passing null does nothing.
 //
 // # Safety

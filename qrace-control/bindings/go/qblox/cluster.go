@@ -124,6 +124,45 @@ func (c *Cluster) GetAcquisitions(slot, sequencer uint32) (map[string]Acquisitio
 	})
 }
 
+// Prepare sets the cluster up to run instructions: its settings, and each sequencer's program,
+// waveforms, weights and acquisitions. It fails with rfqontrol.InvalidInput if the cluster does
+// not have the modules the instructions were compiled for.
+func (c *Cluster) Prepare(instructions ClusterInstructions) error {
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, text string) error {
+		return handle.Prepare(text)
+	})
+}
+
+// Start starts the sequencers of prepared instructions together. Anything still running on the
+// cluster is stopped first, and what the sequencers acquired before is cleared.
+func (c *Cluster) Start(instructions ClusterInstructions) error {
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, text string) error {
+		return handle.Start(text)
+	})
+}
+
+// WaitDone waits until every sequencer of the instructions has stopped. It fails with
+// rfqontrol.Timeout if one is still running after timeout, and with rfqontrol.Instrument if one
+// stopped on an error.
+func (c *Cluster) WaitDone(instructions ClusterInstructions, timeout time.Duration) error {
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, text string) error {
+		return handle.WaitDone(text, toMilliseconds(timeout))
+	})
+}
+
+func (c *Cluster) runInstructions(
+	instructions ClusterInstructions, action func(handle *ffi.QbloxCluster, text string) error,
+) error {
+	instructionsJSON, err := json.Marshal(instructions)
+	if err != nil {
+		return &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the instructions cannot be written as JSON: " + err.Error(),
+		}
+	}
+	return c.run(func(handle *ffi.QbloxCluster) error { return action(handle, string(instructionsJSON)) })
+}
+
 func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
@@ -145,6 +184,12 @@ func query[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (string, err
 	if err != nil {
 		return result, err
 	}
+	return readJSON[T](text)
+}
+
+// readJSON reads JSON the library returned into a T.
+func readJSON[T any](text string) (T, error) {
+	var result T
 	if err := json.Unmarshal([]byte(text), &result); err != nil {
 		return result, &rfqontrol.Error{
 			Kind:    rfqontrol.Internal,

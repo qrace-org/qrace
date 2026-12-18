@@ -25,6 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   scope configuration.
 - `rfqontrol::qblox::compile`: compile a timed schedule into Q1ASM programs, waveforms, weights and
   settings that match `qblox-scheduler`'s.
-- `rfqontrol::qblox::prepare`, `start` and `wait_done`: run compiled instructions on a cluster.
+- `Cluster::prepare`, `start` and `wait_done`: run compiled instructions on a cluster.
 - `Cluster` calls that start and stop all sequencers, clear acquired data and store a recorded trace.
 - `rfqontrol::schedule`: the timed schedule, re-exported.
+- `rfq_qblox_compile`, `rfq_qblox_prepare`, `rfq_qblox_start` and `rfq_qblox_wait_done` in the C ABI.
+- `rfqontrol.qblox.compile` and `Cluster.prepare`, `start` and `wait_done` in the Python wrapper.
+- `qblox.Compile` and `Cluster.Prepare`, `Start` and `WaitDone` in the Go wrapper.

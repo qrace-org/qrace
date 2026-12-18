@@ -19,9 +19,10 @@ use std::ptr;
 use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 use rfqontrol_ffi::{
     RfqQbloxCluster, RfqStatus, rfq_free_string, rfq_last_error_message, rfq_qblox_arm_sequencer,
-    rfq_qblox_check_error_queue, rfq_qblox_close, rfq_qblox_connect, rfq_qblox_get_acquisitions,
-    rfq_qblox_get_identity, rfq_qblox_get_modules, rfq_qblox_get_sequencer_status,
-    rfq_qblox_start_sequencer, rfq_qblox_stop_sequencer, rfq_qblox_upload_sequence,
+    rfq_qblox_check_error_queue, rfq_qblox_close, rfq_qblox_compile, rfq_qblox_connect,
+    rfq_qblox_get_acquisitions, rfq_qblox_get_identity, rfq_qblox_get_modules,
+    rfq_qblox_get_sequencer_status, rfq_qblox_prepare, rfq_qblox_start, rfq_qblox_start_sequencer,
+    rfq_qblox_stop_sequencer, rfq_qblox_upload_sequence, rfq_qblox_wait_done,
     rfq_qblox_wait_for_sequencer,
 };
 use serde_json::Value;
@@ -36,6 +37,30 @@ const SEQUENCE: &str = r#"{
     "weights": {},
     "acquisitions": {"averaged": {"num_bins": 3, "index": 0}}
 }"#;
+
+const SCHEDULE: &str = r#"{
+    "name": "readout", "repetitions": 4, "clocks": {"q0.01": 5e7, "q0.ro": 3e7},
+    "operations": [
+        {"time": 0, "name": "DRAGPulse", "amplitude": 0.5, "beta": 1e-10, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+        {"time": 2e-8, "name": "SquarePulse", "amplitude": 0.25, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"},
+        {"time": 1.2e-7, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:res", "clock": "q0.ro"}
+    ]
+}"#;
+const HARDWARE_CONFIG_YAML: &str = "
+hardware_description:
+  cluster0:
+    instrument_type: Cluster
+    ref: internal
+    modules:
+      2: {instrument_type: QCM}
+      4: {instrument_type: QRM}
+hardware_options: {}
+connectivity:
+  graph:
+    - [cluster0.module2.complex_output_0, 'q0:mw']
+    - [cluster0.module4.complex_output_0, 'q0:res']
+    - [cluster0.module4.complex_input_0, 'q0:res']
+";
 
 fn start_emulator() -> ClusterEmulator {
     ClusterEmulator::start(&ClusterConfig {
@@ -133,6 +158,98 @@ fn a_sequence_runs_through_the_c_abi() {
             RfqStatus::RFQ_OK
         );
         assert_eq!(rfq_qblox_check_error_queue(cluster), RfqStatus::RFQ_OK);
+        rfq_qblox_close(cluster);
+    }
+}
+
+#[test]
+fn a_schedule_is_compiled_and_run_through_the_c_abi() {
+    let emulator = start_emulator();
+    let cluster = connect(&emulator);
+    let schedule = CString::new(SCHEDULE).unwrap();
+    let config = CString::new(HARDWARE_CONFIG_YAML).unwrap();
+    let mut json = ptr::null_mut();
+
+    // SAFETY: `cluster` is open until closed below; every pointer passed is valid for its call.
+    unsafe {
+        let status = rfq_qblox_compile(schedule.as_ptr(), config.as_ptr(), &mut json);
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let compiled = take_json(json);
+        let program =
+            &compiled["cluster0"]["modules"]["4"]["sequencers"]["0"]["sequence"]["program"];
+        assert!(program.as_str().unwrap().contains("acquire"), "{program}");
+        let instructions = CString::new(compiled["cluster0"].to_string()).unwrap();
+
+        let status = rfq_qblox_prepare(cluster, instructions.as_ptr());
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let status = rfq_qblox_start(cluster, instructions.as_ptr());
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let status = rfq_qblox_wait_done(cluster, instructions.as_ptr(), TIMEOUT_MS);
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+
+        assert_eq!(
+            rfq_qblox_get_acquisitions(cluster, QRM_SLOT, SEQUENCER, &mut json),
+            RfqStatus::RFQ_OK
+        );
+        let acquisitions = take_json(json);
+        assert_eq!(
+            acquisitions["0"]["acquisition"]["bins"]["avg_cnt"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        rfq_qblox_close(cluster);
+    }
+}
+
+#[test]
+fn a_schedule_that_cannot_be_compiled_gives_a_status_and_a_message() {
+    let config = CString::new(HARDWARE_CONFIG_YAML).unwrap();
+    let cases = [
+        ("not json", RfqStatus::RFQ_INVALID_INPUT, "timed schedule"),
+        // The port is not in the hardware configuration.
+        (
+            r#"{"name": "s", "repetitions": 1, "clocks": {"q1.01": 5e7}, "operations": [
+                {"time": 0, "name": "SquarePulse", "amplitude": 0.5, "duration": 2e-8, "port": "q1:mw", "clock": "q1.01"}]}"#,
+            RfqStatus::RFQ_INVALID_INPUT,
+            "q1:mw",
+        ),
+    ];
+    for (schedule, expected_status, expected_text) in cases {
+        let schedule = CString::new(schedule).unwrap();
+        let mut json = ptr::null_mut();
+
+        // SAFETY: every pointer passed is valid for the call.
+        let status = unsafe { rfq_qblox_compile(schedule.as_ptr(), config.as_ptr(), &mut json) };
+
+        assert_eq!(status, expected_status, "{}", get_last_error());
+        assert!(
+            get_last_error().contains(expected_text),
+            "{}",
+            get_last_error()
+        );
+        assert!(json.is_null());
+    }
+}
+
+#[test]
+fn instructions_that_are_not_instructions_are_invalid_input() {
+    let emulator = start_emulator();
+    let cluster = connect(&emulator);
+    let instructions = CString::new(r#"{"modules": 3}"#).unwrap();
+
+    // SAFETY: `cluster` is open until closed below; every pointer passed is valid for its call.
+    unsafe {
+        for status in [
+            rfq_qblox_prepare(cluster, instructions.as_ptr()),
+            rfq_qblox_start(cluster, instructions.as_ptr()),
+            rfq_qblox_wait_done(cluster, instructions.as_ptr(), TIMEOUT_MS),
+            rfq_qblox_prepare(cluster, ptr::null()),
+            rfq_qblox_prepare(ptr::null_mut(), instructions.as_ptr()),
+        ] {
+            assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{}", get_last_error());
+        }
         rfq_qblox_close(cluster);
     }
 }
