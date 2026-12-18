@@ -365,6 +365,7 @@ dependencies = [
  "rfqontrol-emulator",
  "rfqontrol-error",
  "rfqontrol-qblox",
+ "rfqontrol-schedule",
  "serde_json",
 ]
 

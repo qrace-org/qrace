@@ -202,6 +202,17 @@ impl Module {
         self.sequencers[index].handle(header, command, arguments, acquires, errors)
     }
 
+    /// Arms, starts or stops every sequencer. Only armed sequencers start.
+    pub(crate) fn handle_for_all_sequencers(&mut self, command: &str) {
+        let acquires = is_acquiring(self.module_type);
+        for sequencer in &mut self.sequencers {
+            if command == "START" && sequencer.status != ARMED_STATUS {
+                continue;
+            }
+            sequencer.handle(command, command, &[], acquires, &mut Vec::new());
+        }
+    }
+
     pub(crate) fn set_next_bins(&mut self, sequencer: usize, name: &str, bins: Vec<RawBin>) {
         if let Some(sequencer) = self.sequencers.get_mut(sequencer) {
             sequencer.next_bins.insert(name.to_owned(), bins);
@@ -295,7 +306,14 @@ impl Sequencer {
                     .insert(name, StoredAcquisition { index, bins });
             }
             "DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => self.acquisitions.clear(),
-            "DELete" | "INDex" if !self.acquisitions.contains_key(&name) => {
+            "DATA:DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => {
+                for stored in self.acquisitions.values_mut() {
+                    stored.bins.fill(RawBin::default());
+                }
+            }
+            "DELete" | "INDex" | "DATA" | "DATA:DELete"
+                if !self.acquisitions.contains_key(&name) =>
+            {
                 errors.push(format!(
                     "Acquisition {name} does not exist in acquisition list."
                 ));
@@ -303,6 +321,13 @@ impl Sequencer {
             "DELete" => {
                 self.acquisitions.remove(&name);
             }
+            "DATA:DELete" => {
+                if let Some(stored) = self.acquisitions.get_mut(&name) {
+                    stored.bins.fill(RawBin::default());
+                }
+            }
+            // No scope trace is recorded, so there is none to move into the acquisition.
+            "DATA" => {}
             "INDex" => {
                 let index = get_number(arguments, 1);
                 let user = self

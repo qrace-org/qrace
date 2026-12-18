@@ -12,11 +12,21 @@
 
 //! Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them.
 //!
-//! So far it runs hand-written sequences on a Qblox cluster: see [`qblox::Cluster`].
+//! So far it compiles a [`schedule::TimedSchedule`] of pulses for a Qblox cluster with
+//! [`qblox::compile`], and runs the result with [`qblox::prepare`], [`qblox::start`] and
+//! [`qblox::wait_done`] on a [`qblox::Cluster`].
 
 pub use rfqontrol_error::{Error, ErrorKind, Result};
 
-/// Qblox clusters.
+/// Schedules: what is played and acquired, on which port and clock, and when.
+pub mod schedule {
+    pub use rfqontrol_schedule::*;
+}
+
+/// Qblox clusters: the hardware configuration, the compiler and the instrument itself.
 pub mod qblox {
+    pub use rfqontrol_qblox::compile::*;
+    pub use rfqontrol_qblox::config::*;
+    pub use rfqontrol_qblox::run::*;
     pub use rfqontrol_qblox::transport::*;
 }

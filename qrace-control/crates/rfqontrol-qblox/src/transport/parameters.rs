@@ -189,7 +189,7 @@ impl Cluster {
         self.write_json(&format!("SLOT{slot}:ACQ:SCOpe:CONFiguration"), &config)
     }
 
-    fn check_acquires(&self, slot: u32) -> Result<()> {
+    pub(super) fn check_acquires(&self, slot: u32) -> Result<()> {
         let module = self.get_module(slot)?;
         if has_acquisitions(module) {
             Ok(())

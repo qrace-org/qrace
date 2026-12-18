@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 rfqontrol-error.workspace = true
 rfqontrol-qblox.workspace = true
+rfqontrol-schedule.workspace = true
 
 [dev-dependencies]
 rfqontrol-emulator.workspace = true

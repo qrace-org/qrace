@@ -150,6 +150,14 @@ impl State {
             REFERENCE_SOURCE_QUERY => {
                 Reply::Line(u8::from(self.has_internal_reference).to_string())
             }
+            // Without a slot or a sequencer, a command is for every sequencer of every module.
+            "SLOT:SEQuencer:ARM" | "SLOT:SEQuencer:START" | "SLOT:SEQuencer:STOP" => {
+                let command = message.header.rsplit(':').next().unwrap_or_default();
+                for module in self.modules.values_mut() {
+                    module.handle_for_all_sequencers(command);
+                }
+                Reply::None
+            }
             "*CLS" | "*RST" => {
                 self.errors.clear();
                 Reply::None

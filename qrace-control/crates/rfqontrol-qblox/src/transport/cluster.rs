@@ -119,6 +119,34 @@ impl Cluster {
         self.run_sequencer_command(slot, sequencer, "STOP")
     }
 
+    /// Starts every armed sequencer of every module together.
+    pub fn start_all_sequencers(&mut self) -> Result<()> {
+        self.run("SLOT:SEQuencer:START")
+    }
+
+    /// Stops every sequencer of every module, armed ones included.
+    pub fn stop_all_sequencers(&mut self) -> Result<()> {
+        self.run("SLOT:SEQuencer:STOP")
+    }
+
+    /// Clears what a sequencer acquired, keeping its acquisitions.
+    pub fn delete_acquisition_data(&mut self, slot: u32, sequencer: u32) -> Result<()> {
+        self.check_acquires(slot)?;
+        let prefix = get_sequencer_prefix(slot, sequencer);
+        self.run(&format!(
+            "{prefix}:ACQ:ALISt:ACQuisition:DATA:DELete \"all\""
+        ))
+    }
+
+    /// Moves the trace the module's scope recorded into an acquisition of a sequencer, where
+    /// [`Cluster::get_acquisitions`] finds it.
+    pub fn store_scope_acquisition(&mut self, slot: u32, sequencer: u32, name: &str) -> Result<()> {
+        self.check_acquires(slot)?;
+        check_name(name)?;
+        let prefix = get_sequencer_prefix(slot, sequencer);
+        self.run(&format!("{prefix}:ACQ:ALISt:ACQuisition:DATA \"{name}\""))
+    }
+
     pub fn get_sequencer_status(&mut self, slot: u32, sequencer: u32) -> Result<SequencerStatus> {
         self.get_module(slot)?;
         let prefix = get_sequencer_prefix(slot, sequencer);

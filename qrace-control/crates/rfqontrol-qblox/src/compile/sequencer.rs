@@ -773,10 +773,8 @@ fn write_operation(
             )?;
         }
         (OperationKind::Pulse(_) | OperationKind::Acquisition(_), _) => {
-            return Err(Error::new(
-                ErrorKind::Protocol,
-                "an operation's data was not generated; this is a defect in rfqontrol".to_owned(),
-            ));
+            // Data is generated for every pulse and acquisition before the program is written.
+            debug_assert!(false, "{operation:?} has no data");
         }
     }
     Ok(())

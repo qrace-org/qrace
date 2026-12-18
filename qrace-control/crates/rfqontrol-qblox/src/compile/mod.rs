@@ -449,7 +449,12 @@ mod tests {
         let sequencer = &cluster.modules[&2].sequencers[&0];
         assert_eq!(sequencer.settings.port, "q0:mw");
         assert_eq!(sequencer.settings.modulation_freq, Some(5e7));
-        assert!(sequencer.sequence.program.contains(" play 0,0,20 # play GaussPulse (20 ns)\n"));
+        assert!(
+            sequencer
+                .sequence
+                .program
+                .contains(" play 0,0,20 # play GaussPulse (20 ns)\n")
+        );
         assert!(sequencer.acq_hardware_mapping.is_empty());
     }
 

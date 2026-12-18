@@ -1,0 +1,480 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Running compiled instructions on a cluster: its settings, its sequences, and the start.
+//!
+//! The settings are written in the order qblox-scheduler's instrument coordinator writes them.
+
+use std::time::{Duration, Instant};
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use serde_json::{Value, json};
+
+use crate::compile::{
+    AcquisitionProtocol, ClusterInstructions, ModuleInstructions, ModuleSettings,
+    SequencerInstructions, SequencerSettings,
+};
+use crate::config::{ModuleType, ReferenceSource};
+use crate::transport::{
+    ChannelMap, Cluster, ModuleParameter, SequencerStatus, SequencerStatuses, has_acquisitions,
+};
+
+/// A module has this many sequencers.
+const SEQUENCER_COUNT: u32 = 6;
+const SYNC_ENABLED: &str = "/seq_proc/sync_en";
+/// What a module's scope records and when, for traces.
+const SCOPE_TRIGGER_MODES: &str = "/trig/mode_path";
+const SCOPE_AVERAGING: &str = "/avg_en_path";
+const SCOPE_SEQUENCER: &str = "/sel_acq";
+/// The scope starts recording when the sequencer acquires, rather than on a level.
+const SCOPE_TRIGGER_BY_SEQUENCER: u32 = 0;
+
+/// Sets a cluster up to run compiled instructions: its reference, the settings of each
+/// module and sequencer, and each sequencer's program, waveforms, weights and acquisitions.
+///
+/// Fails with `InvalidInput` if the cluster does not have the modules compiled for.
+pub fn prepare(cluster: &mut Cluster, instructions: &ClusterInstructions) -> Result<()> {
+    for (slot, module) in &instructions.modules {
+        check_module(cluster, *slot, module)?;
+    }
+    let is_internal = instructions.settings.reference_source == ReferenceSource::Internal;
+    cluster.set_reference_source(is_internal)?;
+    for (slot, module) in &instructions.modules {
+        configure_module(cluster, *slot, module)?;
+    }
+    for (slot, module) in &instructions.modules {
+        for (index, sequencer) in &module.sequencers {
+            cluster.upload_sequence(*slot, *index, &sequencer.sequence)?;
+        }
+    }
+    Ok(())
+}
+
+/// Starts the sequencers of prepared instructions together. Anything still running on the
+/// cluster is stopped first, and what the sequencers acquired before is cleared.
+pub fn start(cluster: &mut Cluster, instructions: &ClusterInstructions) -> Result<()> {
+    cluster.stop_all_sequencers()?;
+    for (slot, module) in &instructions.modules {
+        for (index, sequencer) in &module.sequencers {
+            if !sequencer.sequence.acquisitions.is_empty() {
+                cluster.delete_acquisition_data(*slot, *index)?;
+            }
+            cluster.arm_sequencer(*slot, *index)?;
+        }
+    }
+    cluster.start_all_sequencers()
+}
+
+/// Waits until every sequencer of the instructions has stopped, then moves a recorded trace
+/// to where [`Cluster::get_acquisitions`] finds it.
+///
+/// Fails with `Timeout` if one is still running after `timeout`, and with `Instrument` if one
+/// stopped on an error.
+pub fn wait_done(
+    cluster: &mut Cluster,
+    instructions: &ClusterInstructions,
+    timeout: Duration,
+) -> Result<()> {
+    let deadline = Instant::now() + timeout;
+    for (slot, module) in &instructions.modules {
+        for (index, sequencer) in &module.sequencers {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            let status = cluster.wait_for_sequencer(*slot, *index, remaining)?;
+            check_status(*slot, *index, &status)?;
+            let trace = sequencer
+                .acq_hardware_mapping
+                .iter()
+                .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
+            if let Some(trace) = trace {
+                cluster.store_scope_acquisition(
+                    *slot,
+                    *index,
+                    &trace.qblox_acq_index.to_string(),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that the cluster has, in a slot, the kind of module that was compiled for.
+fn check_module(cluster: &Cluster, slot: u32, instructions: &ModuleInstructions) -> Result<()> {
+    let compiled_for = instructions.instrument_type;
+    let Some(module) = cluster.get_modules().get(&slot) else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the instructions are for a {compiled_for:?} in slot {slot}, and the cluster has no module there"
+            ),
+        ));
+    };
+    let is_same =
+        has_acquisitions(module) == acquires(compiled_for) && module.is_rf == is_rf(compiled_for);
+    if !is_same {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the instructions are for a {compiled_for:?} in slot {slot}, and the cluster has a '{}'{} there",
+                module.model,
+                if module.is_rf { " (RF)" } else { "" }
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn configure_module(cluster: &mut Cluster, slot: u32, module: &ModuleInstructions) -> Result<()> {
+    let module_type = module.instrument_type;
+    // Sequencers that are not used must not hold back the ones that start together.
+    for sequencer in 0..SEQUENCER_COUNT {
+        cluster.update_sequencer_config(slot, sequencer, &[(SYNC_ENABLED, json!(false))])?;
+    }
+    for (parameter, value) in get_module_parameters(module_type, &module.settings) {
+        cluster.set_module_parameter(slot, parameter, value)?;
+    }
+    for (index, sequencer) in &module.sequencers {
+        configure_sequencer(cluster, slot, *index, module_type, sequencer)?;
+    }
+    if acquires(module_type) {
+        let mut scope_changes = vec![
+            (
+                format!("{SCOPE_TRIGGER_MODES}/0"),
+                json!(SCOPE_TRIGGER_BY_SEQUENCER),
+            ),
+            (
+                format!("{SCOPE_TRIGGER_MODES}/1"),
+                json!(SCOPE_TRIGGER_BY_SEQUENCER),
+            ),
+            (format!("{SCOPE_AVERAGING}/0"), json!(true)),
+            (format!("{SCOPE_AVERAGING}/1"), json!(true)),
+        ];
+        let trace_sequencer = module.sequencers.iter().find(|(_, sequencer)| {
+            sequencer
+                .acq_hardware_mapping
+                .iter()
+                .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace)
+        });
+        if let Some((index, _)) = trace_sequencer {
+            scope_changes.push((SCOPE_SEQUENCER.to_owned(), json!(index)));
+        }
+        let scope_changes: Vec<(&str, Value)> = scope_changes
+            .iter()
+            .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+            .collect();
+        cluster.update_scope_config(slot, &scope_changes)?;
+    }
+    Ok(())
+}
+
+/// The module's settings that were compiled, as the parameters that set them.
+fn get_module_parameters(
+    module_type: ModuleType,
+    settings: &ModuleSettings,
+) -> Vec<(ModuleParameter, f64)> {
+    let offsets = [
+        settings.offset_ch0_path_i,
+        settings.offset_ch0_path_q,
+        settings.offset_ch1_path_i,
+        settings.offset_ch1_path_q,
+    ];
+    let mut parameters: Vec<(ModuleParameter, Option<f64>)> = (0..)
+        .zip(offsets)
+        .map(|(index, offset)| {
+            let parameter = if is_rf(module_type) {
+                ModuleParameter::OutputAmplifierOffset(index)
+            } else {
+                ModuleParameter::DacOffset(index)
+            };
+            (parameter, offset)
+        })
+        .collect();
+    #[allow(clippy::cast_precision_loss)] // Decibels: small whole numbers.
+    let get_decibels = |value: Option<i64>| value.map(|value| value as f64);
+    parameters.extend([
+        (
+            ModuleParameter::InputGain(0),
+            get_decibels(settings.in0_gain),
+        ),
+        (
+            ModuleParameter::InputGain(1),
+            get_decibels(settings.in1_gain),
+        ),
+        (
+            ModuleParameter::OutputAttenuation(0),
+            get_decibels(settings.out0_att),
+        ),
+        (
+            ModuleParameter::OutputAttenuation(1),
+            get_decibels(settings.out1_att),
+        ),
+        (
+            ModuleParameter::InputAttenuation(0),
+            get_decibels(settings.in0_att),
+        ),
+    ]);
+    if module_type == ModuleType::QrmRf {
+        // An RF readout module's one output and input share its second oscillator.
+        parameters.push((ModuleParameter::LoFrequency(1), settings.lo0_freq));
+    } else {
+        parameters.push((ModuleParameter::LoFrequency(0), settings.lo0_freq));
+        parameters.push((ModuleParameter::LoFrequency(1), settings.lo1_freq));
+    }
+    parameters
+        .into_iter()
+        .filter_map(|(parameter, value)| Some((parameter, value?)))
+        .collect()
+}
+
+fn configure_sequencer(
+    cluster: &mut Cluster,
+    slot: u32,
+    index: u32,
+    module_type: ModuleType,
+    sequencer: &SequencerInstructions,
+) -> Result<()> {
+    let settings = &sequencer.settings;
+    let changes = get_sequencer_config_changes(module_type, settings);
+    cluster.update_sequencer_config(slot, index, &changes)?;
+    cluster.set_channel_map(
+        slot,
+        index,
+        &get_channel_map(&settings.connected_output_indices),
+    )?;
+    if acquires(module_type) {
+        cluster.set_acquisition_channel_map(
+            slot,
+            index,
+            &get_channel_map(&settings.connected_input_indices),
+        )?;
+    }
+    Ok(())
+}
+
+/// The sequencer's settings as changes to its configuration, by JSON pointer.
+fn get_sequencer_config_changes(
+    module_type: ModuleType,
+    settings: &SequencerSettings,
+) -> Vec<(&'static str, Value)> {
+    let mut changes = vec![("/awg/0/mixer/en", json!(settings.nco_en))];
+    if acquires(module_type) {
+        changes.push(("/acq/0/demod/en", json!(settings.nco_en)));
+    }
+    if let Some(frequency) = settings.modulation_freq {
+        changes.push(("/awg/0/nco/freq_hz", json!(frequency)));
+    }
+    changes.push((
+        "/awg/0/nco/delay_comp_en",
+        json!(settings.nco_prop_delay_comp.is_some()),
+    ));
+    if let Some(delay) = settings.nco_prop_delay_comp {
+        changes.push(("/awg/0/nco/delay_comp", json!(delay)));
+    }
+    changes.extend([
+        ("/awg/0/offs_path/0", json!(settings.init_offset_awg_path_i)),
+        ("/awg/0/offs_path/1", json!(settings.init_offset_awg_path_q)),
+        ("/awg/0/gain_path/0", json!(settings.init_gain_awg_path_i)),
+        ("/awg/0/gain_path/1", json!(settings.init_gain_awg_path_q)),
+    ]);
+    if !is_rf(module_type) {
+        changes.push(("/awg/0/real_mode_en", json!(false)));
+    }
+    changes.push((SYNC_ENABLED, json!(settings.sync_en)));
+    if let Some(length) = settings.integration_length_acq {
+        changes.push(("/acq/0/th_acq/non_weighed_integration_len", json!(length)));
+    }
+    if let Some(rotation) = settings.thresholded_acq_rotation {
+        // The sequencer turns the other way.
+        let angle = (360.0 - rotation).to_radians();
+        changes.push(("/acq/0/th_acq/rotation_matrix_a11", json!(angle.cos())));
+        changes.push(("/acq/0/th_acq/rotation_matrix_a12", json!(angle.sin())));
+    }
+    if let Some(threshold) = settings.thresholded_acq_threshold {
+        changes.push(("/acq/0/th_acq/discr_threshold", json!(threshold)));
+    }
+    if is_rf(module_type) {
+        // The markers that switch the output on are the program's, not an override.
+        changes.push(("/awg/0/marker_ovr/en", json!(false)));
+    }
+    if let Some(phase_offset) = settings.mixer_corr_phase_offset_degree {
+        changes.push(("/awg/0/mixer/corr_phase_offset_degree", json!(phase_offset)));
+    }
+    if let Some(gain_ratio) = settings.mixer_corr_gain_ratio {
+        changes.push(("/awg/0/mixer/corr_gain_ratio", json!(gain_ratio)));
+    }
+    changes
+}
+
+/// Which outputs, or inputs, each path of a sequencer is connected to: the first of a
+/// pair to path 0, the second to path 1.
+fn get_channel_map(connected_indices: &[u32]) -> ChannelMap {
+    match connected_indices {
+        [first, second] => [vec![*first], vec![*second]],
+        _ => [Vec::new(), Vec::new()],
+    }
+}
+
+fn check_status(slot: u32, sequencer: u32, status: &SequencerStatus) -> Result<()> {
+    if status.status == SequencerStatuses::Error {
+        return Err(Error::new(
+            ErrorKind::Instrument,
+            format!(
+                "sequencer {sequencer} of the module in slot {slot} stopped on an error: {}",
+                serde_json::to_string(status).unwrap_or_default()
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn is_rf(module_type: ModuleType) -> bool {
+    matches!(module_type, ModuleType::QcmRf | ModuleType::QrmRf)
+}
+
+fn acquires(module_type: ModuleType) -> bool {
+    matches!(module_type, ModuleType::Qrm | ModuleType::QrmRf)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn get_settings() -> SequencerSettings {
+        SequencerSettings {
+            port: "q0:res".to_owned(),
+            clock: "q0.ro".to_owned(),
+            sync_en: true,
+            channel_name: "complex_output_0".to_owned(),
+            channel_name_measure: Some("complex_input_0".to_owned()),
+            connected_output_indices: vec![0, 1],
+            connected_input_indices: vec![0, 1],
+            default_markers: 0,
+            nco_en: true,
+            modulation_freq: Some(3e7),
+            init_offset_awg_path_i: 0.0,
+            init_offset_awg_path_q: 0.0,
+            init_gain_awg_path_i: 1.0,
+            init_gain_awg_path_q: 0.5,
+            mixer_corr_phase_offset_degree: None,
+            mixer_corr_gain_ratio: Some(1.01),
+            integration_length_acq: Some(300),
+            thresholded_acq_threshold: Some(9.6),
+            thresholded_acq_rotation: Some(90.0),
+            nco_prop_delay_comp: None,
+        }
+    }
+
+    fn get_change(changes: &[(&str, Value)], pointer: &str) -> Option<Value> {
+        changes
+            .iter()
+            .find(|(changed, _)| *changed == pointer)
+            .map(|(_, value)| value.clone())
+    }
+
+    #[test]
+    fn a_readout_sequencers_settings_become_configuration_changes() {
+        let changes = get_sequencer_config_changes(ModuleType::Qrm, &get_settings());
+
+        assert_eq!(get_change(&changes, "/awg/0/mixer/en"), Some(json!(true)));
+        assert_eq!(get_change(&changes, "/acq/0/demod/en"), Some(json!(true)));
+        assert_eq!(get_change(&changes, "/awg/0/nco/freq_hz"), Some(json!(3e7)));
+        assert_eq!(
+            get_change(&changes, "/awg/0/nco/delay_comp_en"),
+            Some(json!(false))
+        );
+        assert_eq!(get_change(&changes, "/awg/0/gain_path/1"), Some(json!(0.5)));
+        assert_eq!(get_change(&changes, SYNC_ENABLED), Some(json!(true)));
+        assert_eq!(
+            get_change(&changes, "/acq/0/th_acq/non_weighed_integration_len"),
+            Some(json!(300))
+        );
+        assert_eq!(
+            get_change(&changes, "/acq/0/th_acq/discr_threshold"),
+            Some(json!(9.6))
+        );
+        assert_eq!(
+            get_change(&changes, "/awg/0/mixer/corr_gain_ratio"),
+            Some(json!(1.01))
+        );
+        assert_eq!(
+            get_change(&changes, "/awg/0/mixer/corr_phase_offset_degree"),
+            None
+        );
+        assert_eq!(get_change(&changes, "/awg/0/marker_ovr/en"), None);
+        let sine = get_change(&changes, "/acq/0/th_acq/rotation_matrix_a12")
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        assert!((sine + 1.0).abs() < 1e-12, "{sine}");
+    }
+
+    #[test]
+    fn a_control_sequencer_on_an_rf_module_has_no_acquisition_settings() {
+        let mut settings = get_settings();
+        settings.integration_length_acq = None;
+        settings.thresholded_acq_rotation = None;
+        settings.thresholded_acq_threshold = None;
+
+        let changes = get_sequencer_config_changes(ModuleType::QcmRf, &settings);
+
+        assert_eq!(get_change(&changes, "/acq/0/demod/en"), None);
+        assert_eq!(get_change(&changes, "/awg/0/real_mode_en"), None);
+        assert_eq!(
+            get_change(&changes, "/awg/0/marker_ovr/en"),
+            Some(json!(false))
+        );
+        assert!(
+            changes
+                .iter()
+                .all(|(pointer, _)| !pointer.starts_with("/acq"))
+        );
+    }
+
+    #[test]
+    fn paths_are_connected_to_the_pair_of_a_complex_channel() {
+        assert_eq!(get_channel_map(&[2, 3]), [vec![2], vec![3]]);
+        assert_eq!(get_channel_map(&[]), [Vec::<u32>::new(), Vec::new()]);
+    }
+
+    #[test]
+    fn module_settings_become_the_parameters_of_the_module_type() {
+        let settings = ModuleSettings {
+            offset_ch0_path_i: Some(-5.4),
+            offset_ch1_path_q: Some(1.0),
+            lo0_freq: Some(7.1e9),
+            out0_att: Some(12),
+            in0_att: Some(10),
+            ..ModuleSettings::default()
+        };
+
+        let readout = get_module_parameters(ModuleType::QrmRf, &settings);
+        let control = get_module_parameters(ModuleType::Qcm, &settings);
+
+        assert_eq!(
+            readout,
+            [
+                (ModuleParameter::OutputAmplifierOffset(0), -5.4),
+                (ModuleParameter::OutputAmplifierOffset(3), 1.0),
+                (ModuleParameter::OutputAttenuation(0), 12.0),
+                (ModuleParameter::InputAttenuation(0), 10.0),
+                (ModuleParameter::LoFrequency(1), 7.1e9),
+            ]
+        );
+        assert_eq!(
+            control[..2],
+            [
+                (ModuleParameter::DacOffset(0), -5.4),
+                (ModuleParameter::DacOffset(3), 1.0)
+            ]
+        );
+        assert_eq!(control[4], (ModuleParameter::LoFrequency(0), 7.1e9));
+    }
+}
