@@ -172,8 +172,11 @@ connectivity:
             options.mixer_corrections["q0:mw-q0.01"].dc_offset_i,
             Some(-0.05)
         );
-        assert_eq!(options.mixer_corrections["q0:mw-q0.01"].amp_ratio, 0.99);
-        assert_eq!(options.mixer_corrections["q0:mw-q0.01"].phase_error, 0.0);
+        assert_eq!(
+            options.mixer_corrections["q0:mw-q0.01"].amp_ratio,
+            Some(0.99)
+        );
+        assert_eq!(options.mixer_corrections["q0:mw-q0.01"].phase_error, None);
         assert_eq!(
             options.input_gain["q0:res-q0.ro"],
             InputGain::Complex {

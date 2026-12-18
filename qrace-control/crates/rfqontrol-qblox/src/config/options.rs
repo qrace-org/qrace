@@ -5,9 +5,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_MIXER_AMP_RATIO: f64 = 1.0;
-const DEFAULT_MIXER_PHASE_ERROR: f64 = 0.0;
-
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HardwareOptions {
@@ -74,11 +71,12 @@ pub struct MixerCorrections {
     /// Volts.
     #[serde(default)]
     pub dc_offset_q: Option<f64>,
-    #[serde(default = "get_default_amp_ratio")]
-    pub amp_ratio: f64,
+    /// Left out, the sequencer's own is kept.
+    #[serde(default)]
+    pub amp_ratio: Option<f64>,
     /// Degrees.
-    #[serde(default = "get_default_phase_error")]
-    pub phase_error: f64,
+    #[serde(default)]
+    pub phase_error: Option<f64>,
     #[serde(default)]
     pub auto_lo_cal: LoCalibration,
     #[serde(default)]
@@ -126,6 +124,31 @@ pub struct SequencerOptions {
     pub qasm_hook_func: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub qasm_isa_version: Option<(u32, u32)>,
+    /// What the sequencer's offsets and gains start at, as fractions of full scale.
+    #[serde(
+        default,
+        rename = "init_offset_awg_path_I",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub init_offset_awg_path_i: Option<f64>,
+    #[serde(
+        default,
+        rename = "init_offset_awg_path_Q",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub init_offset_awg_path_q: Option<f64>,
+    #[serde(
+        default,
+        rename = "init_gain_awg_path_I",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub init_gain_awg_path_i: Option<f64>,
+    #[serde(
+        default,
+        rename = "init_gain_awg_path_Q",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub init_gain_awg_path_q: Option<f64>,
 }
 
 /// qblox-scheduler writes an option nobody set as `null`, which reads as an empty map.
@@ -135,12 +158,4 @@ where
     V: Deserialize<'de>,
 {
     Ok(Option::<BTreeMap<String, V>>::deserialize(deserializer)?.unwrap_or_default())
-}
-
-fn get_default_amp_ratio() -> f64 {
-    DEFAULT_MIXER_AMP_RATIO
-}
-
-fn get_default_phase_error() -> f64 {
-    DEFAULT_MIXER_PHASE_ERROR
 }
