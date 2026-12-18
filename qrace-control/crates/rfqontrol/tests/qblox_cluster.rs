@@ -15,11 +15,11 @@
 
 mod utils;
 
-use rfqontrol::qblox::{has_acquisitions, SequencerStates, SequencerStatuses};
 use rfqontrol::ErrorKind;
+use rfqontrol::qblox::{SequencerStates, SequencerStatuses, has_acquisitions};
 use utils::{
-    connect, get_acquiring_sequence, get_playing_sequence, get_waveform, start_cluster, BIN_COUNT,
-    EMPTY_SLOT, QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT,
+    BIN_COUNT, EMPTY_SLOT, QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, connect, get_acquiring_sequence,
+    get_playing_sequence, get_waveform, start_cluster,
 };
 
 #[test]

@@ -21,7 +21,7 @@ use std::fs;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use rfqontrol::qblox::{has_acquisitions, Cluster, Sequence};
+use rfqontrol::qblox::{Cluster, Sequence, has_acquisitions};
 use rfqontrol::{Error, ErrorKind, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(10);

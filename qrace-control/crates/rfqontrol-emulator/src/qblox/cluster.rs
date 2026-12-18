@@ -19,9 +19,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::message::{get_block, read_message, Message, Reply};
+use super::message::{Message, Reply, get_block, read_message};
 use super::module::{Module, ModuleType, RawBin};
 
 /// What a cluster on firmware 1.0.0 answers to `*IDN?`.

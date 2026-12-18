@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use super::message::{get_block, Reply};
+use super::message::{Reply, get_block};
 
 const SEQUENCER_COUNT: usize = 6;
 const IDLE_STATUS: &str = "OKAY;IDLE;;;;";
@@ -161,10 +161,10 @@ impl Module {
     ) -> Reply {
         match header {
             "STATus:ASSEMbler:SUCCess?" => {
-                return Reply::Line(u8::from(self.has_assembled).to_string())
+                return Reply::Line(u8::from(self.has_assembled).to_string());
             }
             "STATus:ASSEMbler:LOG?" => {
-                return Reply::Blocks(get_block(self.assembler_log.as_bytes()))
+                return Reply::Blocks(get_block(self.assembler_log.as_bytes()));
             }
             _ => {}
         }

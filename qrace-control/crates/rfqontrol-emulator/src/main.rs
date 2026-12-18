@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use std::thread;
 
 use clap::{Parser, Subcommand};
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType, DEFAULT_IDN};
+use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
 
 const DEFAULT_QBLOX_PORT: u16 = 5025;
 const DEFAULT_MODULES: [&str; 2] = ["2=qcm", "4=qrm"];

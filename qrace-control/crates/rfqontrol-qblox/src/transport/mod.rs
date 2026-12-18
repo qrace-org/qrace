@@ -21,6 +21,6 @@ mod status;
 
 pub use acquisition::{Acquisition, AcquisitionData, Bins, Integration, Scope, ScopePath};
 pub use cluster::Cluster;
-pub use identity::{has_acquisitions, has_waveforms, Identity, Module, ScpiVersion};
+pub use identity::{Identity, Module, ScpiVersion, has_acquisitions, has_waveforms};
 pub use sequence::{AcquisitionSpec, Sequence, Waveform};
-pub use status::{is_running, SequencerStates, SequencerStatus, SequencerStatuses};
+pub use status::{SequencerStates, SequencerStatus, SequencerStatuses, is_running};

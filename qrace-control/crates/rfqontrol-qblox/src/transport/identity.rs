@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
+use serde::Serialize;
 use serde_json::Value;
 
 const SUPPORTED_MANUFACTURER: &str = "qblox";
@@ -29,7 +30,7 @@ const ACQUIRING_MODEL: &str = "cluster_qrm";
 const PLAYING_MODELS: [&str; 2] = ["cluster_qcm", "cluster_qrm"];
 
 /// A cluster's answer to `*IDN?`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Identity {
     pub manufacturer: String,
     pub model: String,
@@ -39,14 +40,14 @@ pub struct Identity {
 }
 
 /// The version of the SCPI command set a cluster's firmware speaks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ScpiVersion {
     pub major: u32,
     pub minor: u32,
 }
 
 /// A module in one of a cluster's slots.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Module {
     pub slot: u32,
     /// As the cluster names it, e.g. `cluster_qcm`.
@@ -191,8 +192,7 @@ fn parse_module(slot: &str, module: &Value) -> Result<Module> {
 mod tests {
     use super::*;
 
-    const IDN: &str =
-        "Qblox,Cluster MM,00015_2320_004,fwVersion=0.9.0 fwBuild=28/02/2023-14:01:28 \
+    const IDN: &str = "Qblox,Cluster MM,00015_2320_004,fwVersion=0.9.0 fwBuild=28/02/2023-14:01:28 \
         fwHash=0xC2F3DE44 fwDirty=0 swVersion=1.2.0 swVersionFull=1.2.0-rc1 swSCPIVersion=1.2";
     const LEGACY_IDN: &str = "Qblox,Cluster MM,00015_2320_004,fwVersion=0.4.0 swVersion=0.4.0";
 

@@ -19,11 +19,11 @@ use std::net::TcpListener;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rfqontrol::qblox::Cluster;
 use rfqontrol::ErrorKind;
-use rfqontrol_emulator::qblox::{ClusterConfig, RawBin, DEFAULT_IDN};
+use rfqontrol::qblox::Cluster;
+use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, RawBin};
 use utils::{
-    get_acquiring_sequence, get_cluster_config, start_emulator, QRM_SLOT, SEQUENCER, TIMEOUT,
+    QRM_SLOT, SEQUENCER, TIMEOUT, get_acquiring_sequence, get_cluster_config, start_emulator,
 };
 
 const LEGACY_IDN: &str = "Qblox,Cluster MM,00000_000_000,fwVersion=0.4.0 swVersion=0.4.0";

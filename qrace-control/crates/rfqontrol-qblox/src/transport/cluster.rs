@@ -19,17 +19,17 @@ use std::time::{Duration, Instant};
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use super::acquisition::{
-    decode_bins, decode_scope_path, decode_u32, Acquisition, AcquisitionData, Scope, ScopePath,
+    Acquisition, AcquisitionData, Scope, ScopePath, decode_bins, decode_scope_path, decode_u32,
 };
 use super::identity::{
-    check_is_supported, has_acquisitions, has_waveforms, parse_identity, parse_modules, Identity,
-    Module,
+    Identity, Module, check_is_supported, has_acquisitions, has_waveforms, parse_identity,
+    parse_modules,
 };
 use super::scpi::ScpiConnection;
 use super::sequence::{
-    check_name, get_clean_program, get_sample_bytes, AcquisitionSpec, Sequence, Waveform,
+    AcquisitionSpec, Sequence, Waveform, check_name, get_clean_program, get_sample_bytes,
 };
-use super::status::{is_running, parse_sequencer_status, SequencerStatus};
+use super::status::{SequencerStatus, is_running, parse_sequencer_status};
 
 const STATUS_POLL_INTERVAL: Duration = Duration::from_millis(20);
 const ALL_NAMES: &str = "all";

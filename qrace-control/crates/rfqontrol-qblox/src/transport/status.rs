@@ -13,6 +13,7 @@
 //! What a sequencer reports about itself.
 
 use rfqontrol_error::{Error, ErrorKind, Result};
+use serde::Serialize;
 
 const FIELD_SEPARATOR: char = ';';
 const FLAG_SEPARATOR: char = ',';
@@ -20,7 +21,7 @@ const FLAG_SEPARATOR: char = ',';
 const FIELD_COUNT_WITH_FLAGS: usize = 6;
 
 /// A sequencer's answer to `STATE?`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SequencerStatus {
     pub status: SequencerStatuses,
     pub state: SequencerStates,
@@ -33,7 +34,8 @@ pub struct SequencerStatus {
 }
 
 /// How bad a sequencer's flags are, as qblox-instruments names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SequencerStatuses {
     Okay,
     Warning,
@@ -41,7 +43,8 @@ pub enum SequencerStatuses {
 }
 
 /// Where a sequencer is in a run, as qblox-instruments names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SequencerStates {
     Idle,
     Armed,
@@ -183,6 +186,17 @@ mod tests {
         assert_eq!(status.state, SequencerStates::Q1Stopped);
         assert!(is_running(status.state));
         assert!(!is_running(SequencerStates::Stopped));
+    }
+
+    #[test]
+    fn a_status_serializes_with_the_names_a_cluster_uses() {
+        let status = parse_sequencer_status("OKAY;Q1 STOPPED;;;;").unwrap();
+
+        let json = serde_json::to_value(&status).unwrap();
+
+        assert_eq!(json["status"], "OKAY");
+        assert_eq!(json["state"], "Q1_STOPPED");
+        assert_eq!(json["info_flags"], serde_json::json!([]));
     }
 
     #[test]

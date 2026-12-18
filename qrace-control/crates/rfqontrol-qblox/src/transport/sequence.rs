@@ -93,7 +93,9 @@ pub(crate) fn check_name(name: &str) -> Result<()> {
     if name.is_empty() || !name.is_ascii() || name.contains(CHARACTERS_NOT_IN_NAMES) {
         return Err(Error::new(
             ErrorKind::InvalidInput,
-            format!("'{name}' cannot name a waveform, weight or acquisition: a name is ASCII, not empty, and has no quote or comma"),
+            format!(
+                "'{name}' cannot name a waveform, weight or acquisition: a name is ASCII, not empty, and has no quote or comma"
+            ),
         ));
     }
     Ok(())
