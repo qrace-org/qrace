@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Publishes the built book to the gh-pages branch under <version>/, keeping every earlier version.
+#
+# Usage: docs/publish.sh <version>
+#   <version> is "dev" or a release such as 2026.12.0
+
+set -euo pipefail
+
+BOOK_DIR="docs/book"
+PAGES_BRANCH="gh-pages"
+REMOTE="origin"
+DEV_VERSION="dev"
+LATEST_ALIAS="latest"
+COMMITTER_NAME="github-actions[bot]"
+COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+
+main() {
+  if [ "$#" -ne 1 ]; then
+    echo "usage: $0 <version>" >&2
+    exit 2
+  fi
+  local version="$1"
+  local site_dir
+  site_dir="$(mktemp -d)"
+  # A worktree left behind by a failed run would block the next one.
+  trap "git worktree remove --force '$site_dir' 2>/dev/null || true" EXIT
+
+  check_out_site "$site_dir"
+  copy_book "$site_dir" "$version"
+  write_index "$site_dir"
+  push_site "$site_dir" "$version"
+}
+
+check_out_site() {
+  local site_dir="$1"
+  if git fetch --quiet --depth 1 "$REMOTE" "$PAGES_BRANCH" 2>/dev/null; then
+    git worktree add --quiet -B "$PAGES_BRANCH" "$site_dir" FETCH_HEAD
+  else
+    # A local branch with no remote one is a leftover of a failed run.
+    git branch --quiet -D "$PAGES_BRANCH" 2>/dev/null || true
+    git worktree add --quiet --orphan -b "$PAGES_BRANCH" "$site_dir"
+  fi
+}
+
+copy_book() {
+  local site_dir="$1" version="$2"
+  replace_dir "$BOOK_DIR" "$site_dir/$version"
+  # .nojekyll stops GitHub Pages from dropping mdBook's files that start with an underscore.
+  touch "$site_dir/.nojekyll"
+
+  local newest_release
+  newest_release="$(list_releases "$site_dir" | head -n 1)"
+  if [ -n "$newest_release" ]; then
+    replace_dir "$site_dir/$newest_release" "$site_dir/$LATEST_ALIAS"
+  fi
+}
+
+write_index() {
+  local site_dir="$1" version
+  {
+    echo '<!doctype html>'
+    echo '<html lang="en"><head><meta charset="utf-8"><title>rfqontrol documentation</title></head><body>'
+    echo '<h1>rfqontrol documentation</h1>'
+    echo '<ul>'
+    for version in $(list_versions "$site_dir"); do
+      echo "<li><a href=\"$version/\">$version</a></li>"
+    done
+    echo '</ul>'
+    echo '</body></html>'
+  } > "$site_dir/index.html"
+}
+
+push_site() {
+  local site_dir="$1" version="$2"
+  git -C "$site_dir" add --all
+  if git -C "$site_dir" diff --cached --quiet; then
+    return
+  fi
+  git -C "$site_dir" -c user.name="$COMMITTER_NAME" -c user.email="$COMMITTER_EMAIL" \
+    commit --quiet -m "Publish documentation for $version"
+  git -C "$site_dir" push --quiet "$REMOTE" "$PAGES_BRANCH"
+}
+
+replace_dir() {
+  local source_dir="$1" target_dir="$2"
+  rm -rf "$target_dir"
+  cp -R "$source_dir" "$target_dir"
+}
+
+list_versions() {
+  local site_dir="$1"
+  if [ -d "$site_dir/$LATEST_ALIAS" ]; then echo "$LATEST_ALIAS"; fi
+  list_releases "$site_dir"
+  if [ -d "$site_dir/$DEV_VERSION" ]; then echo "$DEV_VERSION"; fi
+}
+
+# Newest first; versions are {year}.{month}.{patch}.
+list_releases() {
+  local site_dir="$1"
+  find "$site_dir" -mindepth 1 -maxdepth 1 -type d \
+    ! -name '.*' ! -name "$DEV_VERSION" ! -name "$LATEST_ALIAS" -exec basename {} \; |
+    sort -t. -k1,1nr -k2,2nr -k3,3nr
+}
+
+main "$@"
