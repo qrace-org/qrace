@@ -1,0 +1,23 @@
+# rfqontrol
+
+A native library that turns an OpenQASM 3 program into the instructions a radio frequency (RF) controller runs,
+sends them, and returns the results.
+
+It is written in Rust and exposes a C ABI, so it can be used from Python, Go, or any language that can call C.
+No Python is needed at runtime. For Qblox hardware it replaces `qblox-scheduler`, `qblox-instruments` and
+`spirack` together.
+
+## Status
+
+Design stage. No code has been released yet. See the [roadmap](./ROADMAP.md) for what comes first.
+
+## Documentation
+
+- [Design](./DESIGN.md): what the library does and how its parts fit.
+- [Roadmap](./ROADMAP.md): the prototypes still to be built.
+- [Changelog](./CHANGELOG.md): what changed in each release.
+- [Contributing](./CONTRIBUTING.md): how the code is written and released.
+
+## License
+
+[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0). See the `LICENSE` file.

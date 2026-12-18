@@ -1,0 +1,104 @@
+# Contributing to rfqontrol
+
+**This project is currently not accepting pull requests from the general public yet.**
+
+**It is currently being developed by the core developers only.**
+
+[Chalmers Next Labs AB (CNL)](https://chalmersnextlabs.se) manages and maintains this project on behalf of all
+contributors.
+
+What the software is and how its parts fit is in [DESIGN.md](./DESIGN.md).
+
+### How we work
+
+- **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
+  [ROADMAP.md](./ROADMAP.md). A prototype runs end to end and is shown working before the next one starts.
+- **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
+- **Document as you go.** A change and the documentation it affects go in the same commit.
+
+### Checks
+
+Every commit passes these:
+
+```shell
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+The tests that compare a stage with its Python reference need Python; nothing else does.
+
+### Code structure
+
+The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the
+detail below it.
+
+1. **A function is a composition of functions.** A public function's body is a short sequence of calls, each to a
+   function that does one thing and is named for it. Do not extract a step that would be a one-line function.
+2. **Callees sit below their callers.** A file runs: constants, public items in the order a caller uses them,
+   then private helpers in the order they are first called.
+3. **A comment that labels a phase is a missing function.**
+4. **Data is a plain struct or enum; state gets methods.** A syntax tree node, a schedule, an operation, a device
+   or hardware configuration or a sequencer's program is a struct or enum with public fields and no behaviour. A
+   connection to an instrument is a struct with methods. A struct that holds only what its single method needs is
+   a function.
+5. **Stateless behaviour is a module-level function**, taking explicit arguments. No trait with one
+   implementation, and none used only to share behaviour.
+6. **Dependencies arrive as arguments.** A function is given the device configuration, the hardware configuration
+   or the value it needs.
+7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
+   mutable state, no write into the working directory. No panic crosses the C ABI: it is caught and returned as
+   an error. Errors are the one error type in `error.rs`.
+8. **One home per kind of thing.** Each crate knows only what DESIGN.md says it knows: the parser nothing of
+   instruments, the schedule nothing of any one instrument, an instrument's transport nothing of schedules.
+   `unsafe` appears in `rfqontrol-ffi` only. Shared test helpers live in `tests/utils/`.
+9. **Names are qblox-scheduler's** wherever it has one: operations, ports, clocks, acquisition protocols and
+   configuration keys. Invent a name only for what it lacks.
+10. **Protocol and physics constants are named once**, at the top of the module that owns them.
+11. **A reputable crate beats our own code.** Write our own only where no crate does the job, or where getting
+    the behaviour would mean fighting it; the commit says which.
+12. **A name says what the thing is.** Variables are nouns, functions verbs, booleans `is_`/`should_`. No
+    `build_*`: a constructed thing comes from its type's `new` or `from_*`, anything else is a `get_*`.
+13. **Obvious beats clever.**
+14. **A value that is only defined stays where it is used.**
+
+### Style
+
+- **Comments and doc comments earn their place**: the constraint, the gotcha, the *why* the code cannot say.
+  One line where one line does. Never narrate the history of a fix.
+- **Constants at the top** of the file, after imports. **Module-private helpers at the bottom.**
+- **No banner comments** at any indent.
+- **Every `unsafe` block has a `// SAFETY:` comment** saying why it is sound.
+- **Every function in the C ABI documents** who owns each pointer it takes or returns, and which function frees
+  it.
+- **Tests**: the name says what is tested; a comment only when the why is not obvious. Unit tests sit in a `tests`
+  module at the bottom of the file they test; tests of a crate's public API sit in its `tests/` folder.
+- **License header** on every file: copy the block from a neighbouring module, and add a copyright line per
+  contributing party. A file taken or ported from another project keeps its notices and says which file it was
+  modified from.
+
+### Documentation
+
+- The documentation site is an [mdBook](https://rust-lang.github.io/mdBook/) in `docs/`. Preview it with
+  `mdbook serve docs`.
+- The documents at the root of the repository are included in the site, not copied into it.
+- What a prototype learns from a reference library is written as a page under `docs/src/`.
+- CI publishes the site to GitHub Pages: `main` as `dev`, and each release tag under its own version. Earlier
+  versions stay online.
+- Write for a reader new to the project: short sentences, present tense, one idea per paragraph, and an example
+  where it helps.
+
+### Commits and changelog
+
+- One logical change per commit.
+- A commit message has a subject in the imperative, 72 characters at most, and, when the reason is not obvious, a
+  body that says why. No attribution footers.
+- Every change users notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under `[Unreleased]`, in
+  `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what a user would have hit before. The
+  reasoning goes in the commit body.
+- [ROADMAP.md](./ROADMAP.md) lists only what is left to do. The commit that finishes an item deletes it there, and one
+  that finds or leaves a gap adds it.
+- A change to how the parts fit updates [DESIGN.md](./DESIGN.md) in the same commit.
+- Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
+  the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the supported firmware
+  range, and dates the `[Unreleased]` section.
