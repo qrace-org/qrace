@@ -1,0 +1,76 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_pulses_too_close",
+  "repetitions": 1,
+  "clocks": {
+   "q0.01": 50000000.0,
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "GaussPulse",
+    "amplitude": 0.5,
+    "duration": 2e-09,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 2e-09,
+    "name": "GaussPulse",
+    "amplitude": 0.5,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ },
+ "error": "ValueError: Invalid timing. Attempting to wait for -2 ns before Pulse GaussPulse (t=6.000000000000001e-09 to 2.6e-08)\ndata={'wf_func': 'qblox_scheduler.waveforms.drag', 'duration': 2e-08, 'port': 'q0:mw', 'clock': 'q0.01', 'amplitude': 0.5, 'beta': 0, 'nr_sigma': 4, 'sigma': None}. Please note that a wait time of at least 4 ns is required between operations.\nAre multiple operations being started at the same time?"
+}

@@ -1,0 +1,347 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Compares what rfqontrol compiles with what qblox-scheduler compiled from the same schedule
+//! and hardware configuration.
+//!
+//! The fixtures are written by `tests/reference/qblox_compile_fixtures.py` from the scenarios
+//! in `tests/reference/scenarios`.
+
+use std::fs;
+use std::path::PathBuf;
+
+use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_qblox::compile::{CompiledInstructions, compile};
+use rfqontrol_qblox::config::HardwareConfig;
+use rfqontrol_schedule::TimedSchedule;
+use serde_json::Value;
+
+/// How far a sample may be from the reference's: both are sums of a few rounded terms.
+const SAMPLE_TOLERANCE: f64 = 1e-12;
+/// Fixtures of what qblox-scheduler compiles and rfqontrol refuses as not implemented.
+const UNSUPPORTED_FIXTURES: &[&str] = &["overlapping_pulses"];
+/// The settings of a sequencer that are compared, by qblox-scheduler's names.
+const SEQUENCER_SETTINGS: &[&str] = &[
+    "sync_en",
+    "channel_name",
+    "connected_output_indices",
+    "connected_input_indices",
+    "nco_en",
+    "modulation_freq",
+    "init_offset_awg_path_I",
+    "init_offset_awg_path_Q",
+    "init_gain_awg_path_I",
+    "init_gain_awg_path_Q",
+    "mixer_corr_phase_offset_degree",
+    "mixer_corr_gain_ratio",
+    "integration_length_acq",
+    "thresholded_acq_threshold",
+    "thresholded_acq_rotation",
+    "nco_prop_delay_comp",
+];
+/// The settings of a module that are compared. qblox-scheduler leaves out those a module
+/// type does not have.
+const MODULE_SETTINGS: &[&str] = &[
+    "offset_ch0_path_I",
+    "offset_ch0_path_Q",
+    "offset_ch1_path_I",
+    "offset_ch1_path_Q",
+    "in0_gain",
+    "in1_gain",
+    "lo0_freq",
+    "lo1_freq",
+    "out0_att",
+    "out1_att",
+    "in0_att",
+];
+
+fn get_fixtures() -> Vec<(String, Value)> {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut fixtures: Vec<(String, Value)> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .map(|path| {
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let fixture = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            (name, fixture)
+        })
+        .collect();
+    fixtures.sort_by(|first, second| first.0.cmp(&second.0));
+    fixtures
+}
+
+fn compile_fixture(fixture: &Value) -> Result<CompiledInstructions> {
+    let schedule = TimedSchedule::from_json(&fixture["timed_schedule"].to_string())?;
+    let config = HardwareConfig::from_json(&fixture["hardware_config"].to_string())?;
+    compile(&schedule, &config)
+}
+
+/// Whether two JSON values are the same, numbers to within the tolerance.
+fn is_same(ours: &Value, reference: &Value) -> bool {
+    match (ours, reference) {
+        (Value::Number(ours), Value::Number(reference)) => {
+            let (ours, reference) = (ours.as_f64().unwrap(), reference.as_f64().unwrap());
+            (ours - reference).abs() <= SAMPLE_TOLERANCE * reference.abs().max(1.0)
+        }
+        (Value::Array(ours), Value::Array(reference)) => {
+            ours.len() == reference.len()
+                && ours
+                    .iter()
+                    .zip(reference)
+                    .all(|(ours, reference)| is_same(ours, reference))
+        }
+        _ => ours == reference,
+    }
+}
+
+/// Waveforms by index: the names differ, as qblox-scheduler's are hashes that change from
+/// run to run.
+fn get_by_index(waveforms: &Value) -> Vec<(u64, Value)> {
+    let mut by_index: Vec<(u64, Value)> = waveforms
+        .as_object()
+        .map(|waveforms| {
+            waveforms
+                .values()
+                .map(|waveform| {
+                    (
+                        waveform["index"].as_u64().unwrap(),
+                        waveform["data"].clone(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    by_index.sort_by_key(|(index, _)| *index);
+    by_index
+}
+
+/// Lists how what was compiled differs from the reference.
+fn get_differences(ours: &CompiledInstructions, reference: &Value) -> Vec<String> {
+    let mut differences = Vec::new();
+    let ours = serde_json::to_value(ours).unwrap();
+    let reference_clusters: Vec<&String> = reference.as_object().unwrap().keys().collect();
+    let our_clusters: Vec<&String> = ours.as_object().unwrap().keys().collect();
+    if our_clusters != reference_clusters {
+        differences.push(format!(
+            "clusters {our_clusters:?}, reference {reference_clusters:?}"
+        ));
+        return differences;
+    }
+    for (cluster_name, reference_cluster) in reference.as_object().unwrap() {
+        let our_cluster = &ours[cluster_name];
+        let source = &reference_cluster["settings"]["reference_source"];
+        if &our_cluster["settings"]["reference_source"] != source {
+            differences.push(format!("{cluster_name}: reference source is not {source}"));
+        }
+        let reference_modules: Vec<(String, &Value)> = reference_cluster
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, module)| module.get("sequencers").is_some())
+            .map(|(key, module)| (key.replace(&format!("{cluster_name}_module"), ""), module))
+            .collect();
+        let our_modules = our_cluster["modules"].as_object().unwrap();
+        let mut reference_slots: Vec<&String> =
+            reference_modules.iter().map(|(slot, _)| slot).collect();
+        reference_slots.sort();
+        let mut our_slots: Vec<&String> = our_modules.keys().collect();
+        our_slots.sort();
+        if our_slots != reference_slots {
+            differences.push(format!(
+                "{cluster_name}: modules {our_slots:?}, reference {reference_slots:?}"
+            ));
+            continue;
+        }
+        for (slot, reference_module) in reference_modules {
+            let our_module = &our_modules[&slot];
+            let place = format!("{cluster_name} module {slot}");
+            for name in MODULE_SETTINGS {
+                let reference_setting = reference_module["settings"]
+                    .get(name)
+                    .unwrap_or(&Value::Null);
+                let our_setting = &our_module["settings"][name];
+                if !is_same(our_setting, reference_setting) {
+                    differences.push(format!(
+                        "{place}: {name} is {our_setting}, reference {reference_setting}"
+                    ));
+                }
+            }
+            let reference_sequencers = reference_module["sequencers"].as_object().unwrap();
+            let our_sequencers = our_module["sequencers"].as_object().unwrap();
+            let reference_indices: Vec<String> = reference_sequencers
+                .keys()
+                .map(|key| key.replace("seq", ""))
+                .collect();
+            let our_indices: Vec<String> = our_sequencers.keys().cloned().collect();
+            if our_indices != reference_indices {
+                differences.push(format!(
+                    "{place}: sequencers {our_indices:?}, reference {reference_indices:?}"
+                ));
+                continue;
+            }
+            for (key, reference_sequencer) in reference_sequencers {
+                let index = key.replace("seq", "");
+                let our_sequencer = &our_sequencers[&index];
+                let place = format!("{place} sequencer {index}");
+                compare_sequencers(&place, our_sequencer, reference_sequencer, &mut differences);
+            }
+        }
+    }
+    differences
+}
+
+fn compare_sequencers(place: &str, ours: &Value, reference: &Value, differences: &mut Vec<String>) {
+    for name in SEQUENCER_SETTINGS {
+        let (our_setting, reference_setting) = (&ours["settings"][name], &reference[name]);
+        if !is_same(our_setting, reference_setting) {
+            differences.push(format!(
+                "{place}: {name} is {our_setting}, reference {reference_setting}"
+            ));
+        }
+    }
+    // qblox-scheduler lists the inputs a sequencer measures on; there is one at most here.
+    let reference_measure = reference["channel_name_measure"]
+        .get(0)
+        .unwrap_or(&Value::Null);
+    if &ours["settings"]["channel_name_measure"] != reference_measure {
+        differences.push(format!(
+            "{place}: channel_name_measure is not {reference_measure}"
+        ));
+    }
+
+    let (our_sequence, reference_sequence) = (&ours["sequence"], &reference["sequence"]);
+    let our_program = our_sequence["program"].as_str().unwrap();
+    let reference_program = reference_sequence["program"].as_str().unwrap();
+    if our_program != reference_program {
+        let mut lines = vec![format!("{place}: the program differs (ours | reference)")];
+        let (our_lines, reference_lines): (Vec<&str>, Vec<&str>) = (
+            our_program.lines().collect(),
+            reference_program.lines().collect(),
+        );
+        for index in 0..our_lines.len().max(reference_lines.len()) {
+            let our_line = our_lines.get(index).copied().unwrap_or("<none>");
+            let reference_line = reference_lines.get(index).copied().unwrap_or("<none>");
+            let mark = if our_line == reference_line { ' ' } else { '!' };
+            lines.push(format!("  {mark} {our_line:<60} | {reference_line}"));
+        }
+        differences.push(lines.join("\n"));
+    }
+    for stored in ["waveforms", "weights"] {
+        let (our_waveforms, reference_waveforms) = (
+            get_by_index(&our_sequence[stored]),
+            get_by_index(&reference_sequence[stored]),
+        );
+        let our_shape: Vec<(u64, usize)> = our_waveforms
+            .iter()
+            .map(|(index, data)| (*index, data.as_array().unwrap().len()))
+            .collect();
+        let reference_shape: Vec<(u64, usize)> = reference_waveforms
+            .iter()
+            .map(|(index, data)| (*index, data.as_array().unwrap().len()))
+            .collect();
+        if our_shape != reference_shape {
+            differences.push(format!(
+                "{place}: {stored} are (index, length) {our_shape:?}, reference {reference_shape:?}"
+            ));
+            continue;
+        }
+        for ((index, our_data), (_, reference_data)) in
+            our_waveforms.iter().zip(&reference_waveforms)
+        {
+            if !is_same(our_data, reference_data) {
+                differences.push(format!(
+                    "{place}: {stored} {index} is\n  {our_data}\nreference\n  {reference_data}"
+                ));
+            }
+        }
+    }
+    let empty = Value::Object(serde_json::Map::new());
+    let reference_acquisitions = match &reference_sequence["acquisitions"] {
+        Value::Null => &empty,
+        acquisitions => acquisitions,
+    };
+    if &our_sequence["acquisitions"] != reference_acquisitions {
+        differences.push(format!(
+            "{place}: acquisitions are {}, reference {reference_acquisitions}",
+            our_sequence["acquisitions"]
+        ));
+    }
+}
+
+#[test]
+fn schedules_compile_to_what_qblox_scheduler_compiles_them_to() {
+    let mut failures = Vec::new();
+    let mut compared = 0;
+    for (name, fixture) in get_fixtures() {
+        let Some(reference) = fixture.get("compiled_instructions") else {
+            continue;
+        };
+        if UNSUPPORTED_FIXTURES.contains(&name.as_str()) {
+            continue;
+        }
+        compared += 1;
+        match compile_fixture(&fixture) {
+            Ok(compiled) => {
+                let differences = get_differences(&compiled, reference);
+                if !differences.is_empty() {
+                    failures.push(format!("== {name}\n{}", differences.join("\n")));
+                }
+            }
+            Err(error) => failures.push(format!("== {name}\nfailed to compile: {error}")),
+        }
+    }
+
+    assert!(compared >= 23, "only {compared} fixtures were compared");
+    assert!(failures.is_empty(), "\n{}", failures.join("\n\n"));
+}
+
+#[test]
+fn schedules_qblox_scheduler_refuses_are_invalid_input() {
+    let mut refused = 0;
+    for (name, fixture) in get_fixtures() {
+        let Some(reference_error) = fixture.get("error") else {
+            continue;
+        };
+        refused += 1;
+
+        let result = compile_fixture(&fixture);
+
+        match result {
+            Err(error) => assert_eq!(error.kind, ErrorKind::InvalidInput, "{name}: {error}"),
+            Ok(_) => panic!("{name} compiled; qblox-scheduler refuses it with {reference_error}"),
+        }
+    }
+
+    assert!(
+        refused >= 6,
+        "only {refused} fixtures of refusals were found"
+    );
+}
+
+#[test]
+fn schedules_that_need_what_is_not_implemented_are_unsupported() {
+    let fixtures = get_fixtures();
+    for name in UNSUPPORTED_FIXTURES {
+        let (_, fixture) = fixtures
+            .iter()
+            .find(|(fixture_name, _)| fixture_name == name)
+            .unwrap();
+
+        let error = compile_fixture(fixture).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Unsupported, "{name}: {error}");
+    }
+}

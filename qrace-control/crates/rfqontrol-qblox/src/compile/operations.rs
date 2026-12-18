@@ -1,0 +1,976 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The operations of one sequencer, in the order and at the times it runs them.
+//!
+//! The passes are qblox-scheduler's, in its order, so that the programs come out the same:
+//! the schedule is repeated in a loop that resets the clock's phase and idles 4 ns, long
+//! square pulses become offsets, pulses with a phase are wrapped in phase shifts, and every
+//! parameter that needs it gets an instruction that makes it take effect.
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_schedule::{
+    BASEBAND_CLOCK, Complex64, Interpolation, PulseOperation, TimedSchedule, get_duration,
+};
+
+use super::instructions::AcquisitionProtocol;
+use super::program::MIN_TIME_BETWEEN_OPERATIONS;
+use super::time::to_grid_time;
+use super::waveforms::Shape;
+
+/// The clock of digital channels, which has no phase to reset.
+const DIGITAL_CLOCK: &str = "digital";
+/// Nanoseconds the loop idles before the schedule starts.
+const SCHEDULE_START: i64 = 4;
+/// A square pulse this long, in nanoseconds, or longer is played as an offset.
+const PULSE_STITCHING_DURATION: i64 = 100;
+/// A ramp longer than this, in nanoseconds, is played in parts, which is not implemented.
+const RAMP_STITCHING_DURATION: i64 = 2000;
+const MIN_TIME_BETWEEN_NCO_OPERATIONS: i64 = 4;
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Operation {
+    /// Nanoseconds since the start of the repetition.
+    pub(crate) time: i64,
+    pub(crate) kind: OperationKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum OperationKind {
+    LoopBegin {
+        repetitions: u32,
+    },
+    LoopEnd,
+    ResetPhase,
+    ShiftPhase {
+        degrees: f64,
+    },
+    SetFrequency {
+        frequency: Option<f64>,
+    },
+    Offset {
+        path_i: f64,
+        path_q: f64,
+    },
+    UpdateParameters,
+    Pulse(Pulse),
+    Acquisition(Acquisition),
+    /// Plays nothing, but the program waits until it starts.
+    Idle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Pulse {
+    /// The schedule's name for the operation, as the program's comments give it.
+    pub(crate) name: &'static str,
+    /// Nanoseconds.
+    pub(crate) duration: i64,
+    pub(crate) duration_seconds: f64,
+    pub(crate) shape: Shape,
+    /// Degrees the clock is shifted by while the pulse plays.
+    pub(crate) phase: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Acquisition {
+    pub(crate) label: String,
+    pub(crate) protocol: AcquisitionProtocol,
+    /// Nanoseconds.
+    pub(crate) duration: i64,
+    pub(crate) duration_seconds: f64,
+    pub(crate) weights: Option<(Vec<f64>, Vec<f64>)>,
+    /// Degrees, and the threshold of the averaged value, of a thresholded acquisition.
+    pub(crate) rotation: f64,
+    pub(crate) threshold: f64,
+    /// Whether every repetition is kept, rather than averaged with the others.
+    pub(crate) is_appended: bool,
+}
+
+/// Nanoseconds one repetition of the schedule lasts, the idling before it included.
+pub(crate) fn get_repetition_duration(schedule: &TimedSchedule) -> Result<i64> {
+    let mut end = 0;
+    for (index, operation) in schedule.operations.iter().enumerate() {
+        let start = to_grid_time(operation.time, &format!("the time of operation {index}"))?;
+        let duration = to_grid_time(
+            get_duration(&operation.operation),
+            &format!("the duration of operation {index}"),
+        )?;
+        end = end.max(start + duration);
+    }
+    Ok(SCHEDULE_START + end)
+}
+
+/// The operations of the sequencer that drives `port` and `clock`, ready to be written as a
+/// program.
+pub(crate) fn get_operations(
+    schedule: &TimedSchedule,
+    port: &str,
+    clock: &str,
+) -> Result<Vec<Operation>> {
+    let mut operations = vec![Operation {
+        time: 0,
+        kind: OperationKind::LoopBegin {
+            repetitions: schedule.repetitions,
+        },
+    }];
+    if clock == BASEBAND_CLOCK {
+        operations.push(Operation {
+            time: 0,
+            kind: OperationKind::Idle,
+        });
+    } else if clock != DIGITAL_CLOCK {
+        operations.push(Operation {
+            time: 0,
+            kind: OperationKind::ResetPhase,
+        });
+    }
+    let mut pulse_spans = Vec::new();
+    for (index, timed) in schedule.operations.iter().enumerate() {
+        let start =
+            SCHEDULE_START + to_grid_time(timed.time, &format!("the time of operation {index}"))?;
+        let duration_seconds = get_duration(&timed.operation);
+        let duration = to_grid_time(
+            duration_seconds,
+            &format!("the duration of operation {index}"),
+        )?;
+        let converted = convert(
+            &timed.operation,
+            port,
+            clock,
+            start,
+            duration,
+            duration_seconds,
+        )
+        .map_err(|error| Error::new(error.kind, format!("operation {index}: {}", error.message)))?;
+        if converted
+            .iter()
+            .any(|operation| matches!(operation.kind, OperationKind::Pulse(_)))
+        {
+            pulse_spans.push((start, start + duration, index));
+        }
+        operations.extend(converted);
+    }
+    check_pulses_do_not_overlap(&mut pulse_spans, port, clock)?;
+    operations.push(Operation {
+        time: get_repetition_duration(schedule)?,
+        kind: OperationKind::LoopEnd,
+    });
+    // Operations at the same time stay in the order the schedule has them.
+    operations.sort_by_key(|operation| operation.time);
+
+    wrap_pulses_with_phase_shifts(&mut operations)?;
+    let mut operations = combine_phase_shifts(operations);
+    check_time_between_nco_updates(&operations)?;
+    insert_parameter_updates(&mut operations)?;
+    Ok(operations)
+}
+
+/// Whether the operation plays or acquires, which makes parameters set before it take effect.
+pub(crate) fn is_real_time(kind: &OperationKind) -> bool {
+    matches!(
+        kind,
+        OperationKind::Pulse(_) | OperationKind::Acquisition(_) | OperationKind::UpdateParameters
+    )
+}
+
+/// Whether the operation sets a parameter that only takes effect at the next instruction that
+/// plays, acquires or updates.
+pub(crate) fn is_parameter(kind: &OperationKind) -> bool {
+    matches!(
+        kind,
+        OperationKind::ResetPhase
+            | OperationKind::ShiftPhase { .. }
+            | OperationKind::SetFrequency { .. }
+            | OperationKind::Offset { .. }
+    )
+}
+
+/// One operation of the schedule as the sequencer's operations, none if it is another's.
+fn convert(
+    operation: &PulseOperation,
+    port: &str,
+    clock: &str,
+    start: i64,
+    duration: i64,
+    duration_seconds: f64,
+) -> Result<Vec<Operation>> {
+    let at = |time: i64, kind: OperationKind| Operation { time, kind };
+    let is_here = |operation_port: &str, operation_clock: &str| {
+        operation_port == port && operation_clock == clock
+    };
+    let get_pulse = |name: &'static str, shape: Shape, phase: f64| {
+        OperationKind::Pulse(Pulse {
+            name,
+            duration,
+            duration_seconds,
+            shape,
+            phase,
+        })
+    };
+    let operations = match operation {
+        PulseOperation::IdlePulse { .. } if clock == BASEBAND_CLOCK => {
+            vec![at(start, OperationKind::Idle)]
+        }
+        PulseOperation::SquarePulse {
+            amplitude,
+            port,
+            clock,
+            phase,
+            ..
+        } if is_here(port, clock) => {
+            if duration >= PULSE_STITCHING_DURATION {
+                get_long_square_pulse(*amplitude, *phase, start, duration)
+            } else {
+                vec![at(
+                    start,
+                    get_pulse(
+                        "SquarePulse",
+                        Shape::Square {
+                            amplitude: *amplitude,
+                        },
+                        *phase,
+                    ),
+                )]
+            }
+        }
+        PulseOperation::DragPulse {
+            amplitude,
+            beta,
+            sigma,
+            phase,
+            port,
+            clock,
+            ..
+        } if is_here(port, clock) => {
+            let shape = Shape::Drag {
+                amplitude: *amplitude,
+                beta: *beta,
+                sigma: *sigma,
+                phase: *phase,
+            };
+            // The phase turns the waveform, not the clock.
+            vec![at(start, get_pulse("DRAGPulse", shape, 0.0))]
+        }
+        PulseOperation::GaussPulse {
+            amplitude,
+            sigma,
+            phase,
+            port,
+            clock,
+            ..
+        } if is_here(port, clock) => {
+            let shape = Shape::Drag {
+                amplitude: *amplitude,
+                beta: 0.0,
+                sigma: *sigma,
+                phase: *phase,
+            };
+            vec![at(start, get_pulse("GaussPulse", shape, 0.0))]
+        }
+        PulseOperation::RampPulse {
+            amplitude,
+            phase,
+            port,
+            clock,
+            ..
+        } if is_here(port, clock) => {
+            if duration > RAMP_STITCHING_DURATION {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "a ramp of {duration} ns; ramps longer than {RAMP_STITCHING_DURATION} ns are not \
+                         supported"
+                    ),
+                ));
+            }
+            vec![at(
+                start,
+                get_pulse(
+                    "RampPulse",
+                    Shape::Ramp {
+                        amplitude: *amplitude,
+                    },
+                    *phase,
+                ),
+            )]
+        }
+        PulseOperation::SoftSquarePulse {
+            amplitude,
+            phase,
+            port,
+            clock,
+            ..
+        } if is_here(port, clock) => {
+            vec![at(
+                start,
+                get_pulse(
+                    "SoftSquarePulse",
+                    Shape::SoftSquare {
+                        amplitude: *amplitude,
+                    },
+                    *phase,
+                ),
+            )]
+        }
+        PulseOperation::NumericalPulse {
+            samples,
+            t_samples,
+            amplitude,
+            interpolation,
+            phase,
+            port,
+            clock,
+        } if is_here(port, clock) => {
+            if *interpolation != Interpolation::Linear {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "a numerical pulse interpolated as {interpolation:?}; only linear interpolation \
+                         is supported"
+                    ),
+                ));
+            }
+            let shape = Shape::Numerical {
+                samples: samples.clone(),
+                t_samples: t_samples.clone(),
+                amplitude: *amplitude,
+            };
+            vec![at(start, get_pulse("NumericalPulse", shape, *phase))]
+        }
+        PulseOperation::VoltageOffset {
+            offset_path_i,
+            offset_path_q,
+            port,
+            clock,
+        } if is_here(port, clock) => {
+            vec![at(
+                start,
+                OperationKind::Offset {
+                    path_i: *offset_path_i,
+                    path_q: *offset_path_q,
+                },
+            )]
+        }
+        PulseOperation::ShiftClockPhase {
+            phase_shift,
+            clock: shifted,
+        } if shifted == clock => {
+            vec![at(
+                start,
+                OperationKind::ShiftPhase {
+                    degrees: *phase_shift,
+                },
+            )]
+        }
+        PulseOperation::ResetClockPhase { clock: reset } if reset == clock => {
+            vec![at(start, OperationKind::ResetPhase)]
+        }
+        PulseOperation::SetClockFrequency {
+            clock: set,
+            frequency,
+        } if set == clock => {
+            vec![at(
+                start,
+                OperationKind::SetFrequency {
+                    frequency: *frequency,
+                },
+            )]
+        }
+        PulseOperation::IqIntegration {
+            port,
+            clock,
+            acq_label,
+            weights_a,
+            weights_b,
+            average_segment_repetitions,
+            ..
+        } if is_here(port, clock) => {
+            let weights = match (weights_a, weights_b) {
+                (Some(weights_a), Some(weights_b)) => Some((weights_a.clone(), weights_b.clone())),
+                (None, None) => None,
+                _ => {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        "an IQIntegration with weights for one path only; give both or neither"
+                            .to_owned(),
+                    ));
+                }
+            };
+            let protocol = if weights.is_some() {
+                AcquisitionProtocol::NumericalSeparatedWeightedIntegration
+            } else {
+                AcquisitionProtocol::SsbIntegrationComplex
+            };
+            vec![at(
+                start,
+                OperationKind::Acquisition(Acquisition {
+                    label: acq_label.clone(),
+                    protocol,
+                    duration,
+                    duration_seconds,
+                    weights,
+                    rotation: 0.0,
+                    threshold: 0.0,
+                    is_appended: !average_segment_repetitions,
+                }),
+            )]
+        }
+        PulseOperation::ThresholdedIqIntegration {
+            port,
+            clock,
+            acq_label,
+            acq_rotation,
+            acq_threshold,
+            average_segment_repetitions,
+            ..
+        } if is_here(port, clock) => {
+            vec![at(
+                start,
+                OperationKind::Acquisition(Acquisition {
+                    label: acq_label.clone(),
+                    protocol: AcquisitionProtocol::ThresholdedIqIntegration,
+                    duration,
+                    duration_seconds,
+                    weights: None,
+                    rotation: *acq_rotation,
+                    threshold: *acq_threshold,
+                    is_appended: !average_segment_repetitions,
+                }),
+            )]
+        }
+        PulseOperation::Trace {
+            port,
+            clock,
+            acq_label,
+            ..
+        } if is_here(port, clock) => {
+            vec![at(
+                start,
+                OperationKind::Acquisition(Acquisition {
+                    label: acq_label.clone(),
+                    protocol: AcquisitionProtocol::Trace,
+                    duration,
+                    duration_seconds,
+                    weights: None,
+                    rotation: 0.0,
+                    threshold: 0.0,
+                    is_appended: false,
+                }),
+            )]
+        }
+        _ => Vec::new(),
+    };
+    Ok(operations)
+}
+
+/// A long square pulse as an offset that is held, and a pulse over its last 4 ns.
+fn get_long_square_pulse(
+    amplitude: Complex64,
+    phase: f64,
+    start: i64,
+    duration: i64,
+) -> Vec<Operation> {
+    let at = |time: i64, kind: OperationKind| Operation { time, kind };
+    let tail_start = start + duration - MIN_TIME_BETWEEN_OPERATIONS;
+    let mut operations = Vec::new();
+    if phase != 0.0 {
+        operations.push(at(start, OperationKind::ShiftPhase { degrees: phase }));
+    }
+    operations.push(at(
+        start,
+        OperationKind::Offset {
+            path_i: amplitude.re,
+            path_q: amplitude.im,
+        },
+    ));
+    operations.push(at(
+        tail_start,
+        OperationKind::Offset {
+            path_i: 0.0,
+            path_q: 0.0,
+        },
+    ));
+    operations.push(at(
+        tail_start,
+        OperationKind::Pulse(Pulse {
+            name: "SquarePulse",
+            duration: MIN_TIME_BETWEEN_OPERATIONS,
+            duration_seconds: MIN_TIME_BETWEEN_OPERATIONS as f64 * 1e-9,
+            shape: Shape::Square { amplitude },
+            phase: 0.0,
+        }),
+    ));
+    if phase != 0.0 {
+        operations.push(at(
+            start + duration,
+            OperationKind::ShiftPhase { degrees: -phase },
+        ));
+    }
+    operations
+}
+
+/// qblox-scheduler adds pulses that overlap on one port and clock into one; that is not
+/// implemented.
+fn check_pulses_do_not_overlap(
+    spans: &mut [(i64, i64, usize)],
+    port: &str,
+    clock: &str,
+) -> Result<()> {
+    spans.sort_unstable();
+    for pair in spans.windows(2) {
+        let ((_, end, first), (start, _, second)) = (pair[0], pair[1]);
+        if start < end {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "operations {first} and {second} are pulses on port '{port}' and clock '{clock}' that \
+                     overlap; pulses that overlap on one port and clock are not supported"
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Shifts the clock's phase for the time of each pulse that has a phase.
+fn wrap_pulses_with_phase_shifts(operations: &mut Vec<Operation>) -> Result<()> {
+    let mut index = 0;
+    while index < operations.len() {
+        let (start, end, phase) = match &operations[index] {
+            Operation {
+                time,
+                kind: OperationKind::Pulse(pulse),
+            } if pulse.phase != 0.0 => (*time, time + pulse.duration, pulse.phase),
+            _ => {
+                index += 1;
+                continue;
+            }
+        };
+        let acquires_during_pulse = operations[index + 1..]
+            .iter()
+            .take_while(|operation| operation.time <= end)
+            .any(|operation| matches!(operation.kind, OperationKind::Acquisition(_)));
+        if acquires_during_pulse {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "a pulse with a phase of {phase} degrees plays from {} ns to {} ns, and an \
+                     acquisition on the same port and clock starts before it ends; the phase shift \
+                     would change what is acquired",
+                    start - SCHEDULE_START,
+                    end - SCHEDULE_START
+                ),
+            ));
+        }
+        // The shift back goes right after the pulse, whatever else starts before the pulse
+        // ends: as qblox-scheduler has it, and it then refuses what cannot be played so.
+        operations.insert(
+            index + 1,
+            Operation {
+                time: end,
+                kind: OperationKind::ShiftPhase { degrees: -phase },
+            },
+        );
+        operations.insert(
+            index,
+            Operation {
+                time: start,
+                kind: OperationKind::ShiftPhase { degrees: phase },
+            },
+        );
+        index += 3;
+    }
+    Ok(())
+}
+
+/// Adds up phase shifts that follow one another at the same time.
+fn combine_phase_shifts(operations: Vec<Operation>) -> Vec<Operation> {
+    let mut combined: Vec<Operation> = Vec::with_capacity(operations.len());
+    for operation in operations {
+        if let OperationKind::ShiftPhase { degrees } = operation.kind
+            && let Some(Operation {
+                time,
+                kind: OperationKind::ShiftPhase { degrees: total },
+            }) = combined.last_mut()
+            && *time == operation.time
+        {
+            *total += degrees;
+        } else {
+            combined.push(operation);
+        }
+    }
+    combined
+}
+
+/// Checks that updates of the phase, and of the frequency, are far enough apart.
+fn check_time_between_nco_updates(operations: &[Operation]) -> Result<()> {
+    let mut last_frequency_update: Option<i64> = None;
+    let mut last_phase_update: Option<i64> = None;
+    for operation in operations {
+        let (last_update, what) = match operation.kind {
+            OperationKind::SetFrequency { .. } => (&mut last_frequency_update, "frequency"),
+            OperationKind::ShiftPhase { .. } | OperationKind::ResetPhase => {
+                (&mut last_phase_update, "phase")
+            }
+            _ => continue,
+        };
+        if let Some(last) = *last_update
+            && operation.time - last < MIN_TIME_BETWEEN_NCO_OPERATIONS
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the clock's {what} is updated at {} ns and again at {} ns; updates of the {what} \
+                     are at least {MIN_TIME_BETWEEN_NCO_OPERATIONS} ns apart",
+                    last - SCHEDULE_START,
+                    operation.time - SCHEDULE_START
+                ),
+            ));
+        }
+        *last_update = Some(operation.time);
+    }
+    Ok(())
+}
+
+/// Adds an update after each parameter that nothing playing or acquiring at the same time
+/// makes take effect.
+fn insert_parameter_updates(operations: &mut Vec<Operation>) -> Result<()> {
+    let end_time = operations.last().map_or(0, |operation| operation.time);
+    let mut index = 0;
+    while index < operations.len() {
+        if is_parameter(&operations[index].kind) {
+            let time = operations[index].time;
+            if time == end_time {
+                // It takes effect at the start of the next repetition.
+                insert_parameter_update(operations, 0, 0)?;
+                // What was inserted is before this operation.
+                while !is_parameter(&operations[index].kind) || operations[index].time != time {
+                    index += 1;
+                }
+            } else {
+                insert_parameter_update(operations, index, time)?;
+            }
+        }
+        index += 1;
+    }
+    Ok(())
+}
+
+/// Adds an update at `time` after the operations at that time, from `index` on, unless one of
+/// them makes parameters take effect.
+fn insert_parameter_update(operations: &mut Vec<Operation>, index: usize, time: i64) -> Result<()> {
+    let update = Operation {
+        time,
+        kind: OperationKind::UpdateParameters,
+    };
+    for position in index..operations.len() {
+        let operation = &operations[position];
+        // The loop's end is not part of what it repeats: an update goes before it.
+        let is_end = matches!(operation.kind, OperationKind::LoopEnd);
+        if operation.time != time || is_end {
+            if operation.time - time < MIN_TIME_BETWEEN_OPERATIONS {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "a parameter is set at {} ns and the next operation on the same port and \
+                         clock is at {} ns; it must be at the same time or at least \
+                         {MIN_TIME_BETWEEN_OPERATIONS} ns later",
+                        time - SCHEDULE_START,
+                        operation.time - SCHEDULE_START
+                    ),
+                ));
+            }
+            operations.insert(position, update);
+            return Ok(());
+        }
+        if is_real_time(&operation.kind) {
+            return Ok(());
+        }
+    }
+    operations.push(update);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PORT: &str = "q0:mw";
+    const CLOCK: &str = "q0.01";
+
+    /// The operations of the test port and clock for a schedule with these operations, as JSON.
+    fn get_test_operations(operations: &str) -> Result<Vec<Operation>> {
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "repetitions": 3, "clocks": {{"q0.01": 5e7, "q0.12": 6e7}}, "operations": [{operations}]}}"#
+        ))?;
+        get_operations(&schedule, PORT, CLOCK)
+    }
+
+    /// Each operation's time, and a word for its kind.
+    fn summarize(operations: &[Operation]) -> Vec<(i64, String)> {
+        operations
+            .iter()
+            .map(|operation| {
+                let kind = match &operation.kind {
+                    OperationKind::LoopBegin { repetitions } => format!("begin {repetitions}"),
+                    OperationKind::LoopEnd => "end".to_owned(),
+                    OperationKind::ResetPhase => "reset".to_owned(),
+                    OperationKind::ShiftPhase { degrees } => format!("shift {degrees}"),
+                    OperationKind::SetFrequency { .. } => "frequency".to_owned(),
+                    OperationKind::Offset { path_i, path_q } => format!("offset {path_i} {path_q}"),
+                    OperationKind::UpdateParameters => "update".to_owned(),
+                    OperationKind::Pulse(pulse) => format!("pulse {}", pulse.duration),
+                    OperationKind::Acquisition(acquisition) => {
+                        format!("acquire {}", acquisition.label)
+                    }
+                    OperationKind::Idle => "idle".to_owned(),
+                };
+                (operation.time, kind)
+            })
+            .collect()
+    }
+
+    fn assert_operations(operations: &str, expected: &[(i64, &str)]) {
+        let summary = summarize(&get_test_operations(operations).unwrap());
+        let expected: Vec<(i64, String)> = expected
+            .iter()
+            .map(|(time, kind)| (*time, (*kind).to_owned()))
+            .collect();
+        assert_eq!(summary, expected);
+    }
+
+    #[test]
+    fn the_schedule_runs_in_a_loop_that_resets_the_phase_and_idles_4_ns() {
+        assert_operations(
+            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 1e-7, "name": "IdlePulse", "duration": 1e-7}"#,
+            &[
+                (0, "begin 3"),
+                (0, "reset"),
+                (0, "update"),
+                (4, "pulse 20"),
+                (204, "end"),
+            ],
+        );
+    }
+
+    #[test]
+    fn operations_of_other_ports_and_clocks_are_left_out() {
+        assert_operations(
+            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q1:mw", "clock": "q0.01"},
+               {"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.12"},
+               {"time": 0, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "q0.12"}"#,
+            &[(0, "begin 3"), (0, "reset"), (0, "update"), (24, "end")],
+        );
+    }
+
+    #[test]
+    fn a_long_square_pulse_is_an_offset_and_a_pulse_over_its_last_4_ns() {
+        assert_operations(
+            r#"{"time": 0, "name": "SquarePulse", "amplitude": [0.25, -0.5], "duration": 1e-7, "port": "q0:mw", "clock": "q0.01"}"#,
+            &[
+                (0, "begin 3"),
+                (0, "reset"),
+                (0, "update"),
+                (4, "offset 0.25 -0.5"),
+                (4, "update"),
+                (100, "offset 0 0"),
+                (100, "pulse 4"),
+                (104, "end"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_square_pulse_shorter_than_100_ns_is_played_whole() {
+        assert_operations(
+            r#"{"time": 0, "name": "SquarePulse", "amplitude": 0.25, "duration": 9.9e-8, "port": "q0:mw", "clock": "q0.01"}"#,
+            &[
+                (0, "begin 3"),
+                (0, "reset"),
+                (0, "update"),
+                (4, "pulse 99"),
+                (103, "end"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_pulse_with_a_phase_is_wrapped_in_shifts_that_add_up_between_pulses() {
+        assert_operations(
+            r#"{"time": 0, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8, "phase": 90, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 2e-8, "name": "RampPulse", "amplitude": 0.25, "duration": 2e-8, "phase": 30, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 1e-7, "name": "GaussPulse", "amplitude": 0.25, "duration": 2e-8, "phase": 45, "port": "q0:mw", "clock": "q0.01"}"#,
+            &[
+                (0, "begin 3"),
+                (0, "reset"),
+                (0, "update"),
+                (4, "shift 90"),
+                (4, "pulse 20"),
+                (24, "shift -60"),
+                (24, "pulse 20"),
+                (44, "shift -30"),
+                (44, "update"),
+                // A Gaussian's phase turns its waveform instead.
+                (104, "pulse 20"),
+                (124, "end"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_parameter_set_with_a_pulse_needs_no_update() {
+        assert_operations(
+            r#"{"time": 0, "name": "VoltageOffset", "offset_path_I": 0.1, "offset_path_Q": 0, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 0, "name": "ShiftClockPhase", "phase_shift": 10, "clock": "q0.01"},
+               {"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}"#,
+            &[
+                (0, "begin 3"),
+                (0, "reset"),
+                (0, "update"),
+                (4, "offset 0.1 0"),
+                (4, "shift 10"),
+                (4, "pulse 20"),
+                (24, "end"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_parameter_set_at_the_end_takes_effect_with_the_next_repetitions_reset() {
+        assert_operations(
+            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 2e-8, "name": "ShiftClockPhase", "phase_shift": 10, "clock": "q0.01"}"#,
+            &[
+                (0, "begin 3"),
+                (0, "reset"),
+                (0, "update"),
+                (4, "pulse 20"),
+                (24, "shift 10"),
+                (24, "end"),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_baseband_clock_is_not_reset_and_idles_with_the_schedule() {
+        let schedule = TimedSchedule::from_json(
+            r#"{"name": "test", "operations": [
+                {"time": 0, "name": "SquarePulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:fl"},
+                {"time": 4e-8, "name": "IdlePulse", "duration": 2e-8},
+                {"time": 6e-8, "name": "VoltageOffset", "offset_path_I": 0.1, "offset_path_Q": 0, "port": "q0:fl"}
+            ]}"#,
+        )
+        .unwrap();
+
+        let operations = get_operations(&schedule, "q0:fl", BASEBAND_CLOCK).unwrap();
+
+        assert_eq!(
+            summarize(&operations),
+            [
+                (0, "begin 1".to_owned()),
+                (0, "idle".to_owned()),
+                // The offset set at the end takes effect here, at the next repetition.
+                (0, "update".to_owned()),
+                (4, "pulse 20".to_owned()),
+                (44, "idle".to_owned()),
+                (64, "offset 0.1 0".to_owned()),
+                (64, "end".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn an_integration_keeps_its_kind_and_whether_repetitions_are_kept() {
+        let operations = get_test_operations(
+            r#"{"time": 0, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0",
+                "weights_a": [0.5, 0.5], "weights_b": [0, 1], "average_segment_repetitions": false,
+                "port": "q0:mw", "clock": "q0.01"}"#,
+        )
+        .unwrap();
+
+        let OperationKind::Acquisition(acquisition) = &operations[3].kind else {
+            panic!("{:?} is not an acquisition", operations[3]);
+        };
+        assert_eq!(
+            acquisition.protocol,
+            AcquisitionProtocol::NumericalSeparatedWeightedIntegration
+        );
+        assert_eq!(acquisition.duration, 300);
+        assert!(acquisition.is_appended);
+        assert_eq!(acquisition.weights, Some((vec![0.5, 0.5], vec![0.0, 1.0])));
+    }
+
+    #[test]
+    fn what_cannot_be_played_is_invalid_input() {
+        let cases = [
+            // An operation 2 ns after a parameter is set.
+            r#"{"time": 0, "name": "ShiftClockPhase", "phase_shift": 10, "clock": "q0.01"},
+               {"time": 2e-9, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}"#,
+            // Two phase updates 2 ns apart, and one at the time of the loop's reset.
+            r#"{"time": 2e-8, "name": "ShiftClockPhase", "phase_shift": 10, "clock": "q0.01"},
+               {"time": 2.2e-8, "name": "ResetClockPhase", "clock": "q0.01"}"#,
+            r#"{"time": 2e-8, "name": "SetClockFrequency", "frequency": 1e6, "clock": "q0.01"},
+               {"time": 2.2e-8, "name": "SetClockFrequency", "frequency": 2e6, "clock": "q0.01"}"#,
+            // An acquisition while a pulse's phase shift is in effect.
+            r#"{"time": 0, "name": "SquarePulse", "amplitude": 0.25, "duration": 8e-8, "phase": 90, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 8e-8, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:mw", "clock": "q0.01"}"#,
+            // Weights for one path only.
+            r#"{"time": 0, "name": "IQIntegration", "weights_a": [0.5, 0.5], "acq_label": "m0", "port": "q0:mw", "clock": "q0.01"}"#,
+            // A time off the grid.
+            r#"{"time": 1.5e-9, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}"#,
+            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2.05e-8, "port": "q0:mw", "clock": "q0.01"}"#,
+        ];
+        for case in cases {
+            let error = get_test_operations(case).unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::InvalidInput,
+                "{case}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_not_implemented_is_unsupported() {
+        let cases = [
+            // Pulses that overlap.
+            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 4e-8, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 2e-8, "name": "SquarePulse", "amplitude": 0.2, "duration": 2e-7, "port": "q0:mw", "clock": "q0.01"}"#,
+            r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 2.001e-6, "port": "q0:mw", "clock": "q0.01"}"#,
+            r#"{"time": 0, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8],
+                "interpolation": "cubic", "port": "q0:mw", "clock": "q0.01"}"#,
+        ];
+        for case in cases {
+            let error = get_test_operations(case).unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::Unsupported,
+                "{case}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[test]
+    fn pulses_that_touch_do_not_overlap() {
+        let operations = get_test_operations(
+            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 2e-8, "name": "RampPulse", "amplitude": 0.5, "duration": 2e-6, "port": "q0:mw", "clock": "q0.01"}"#,
+        );
+
+        assert!(operations.is_ok(), "{operations:?}");
+    }
+}

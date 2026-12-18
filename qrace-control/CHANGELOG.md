@@ -18,3 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - C ABI for the Qblox transport, `rfqontrol-ffi`, with its header `include/rfqontrol.h`.
 - Python wrapper in `bindings/python`.
 - Go wrapper in `bindings/go`.
+- `rfqontrol-schedule`: the timed schedule, with pulses, clock phase and frequency changes, voltage
+  offsets and acquisitions.
+- `rfqontrol::qblox::HardwareConfig`: the hardware configuration, read from JSON or YAML.
+- `Cluster` calls that set and read module parameters, sequencer configuration, channel maps and the
+  scope configuration.
+- `rfqontrol::qblox::compile`: compile a timed schedule into Q1ASM programs, waveforms, weights and
+  settings that match `qblox-scheduler`'s.

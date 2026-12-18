@@ -1,0 +1,607 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "shaped_pulses",
+  "repetitions": 100,
+  "clocks": {
+   "q0.01": 50000000.0,
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "IdlePulse",
+    "duration": 1e-06
+   },
+   {
+    "time": 1e-06,
+    "name": "GaussPulse",
+    "amplitude": 0.8,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.1e-06,
+    "name": "GaussPulse",
+    "amplitude": 0.8,
+    "duration": 4e-08,
+    "phase": 30,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.2e-06,
+    "name": "DRAGPulse",
+    "amplitude": 0.4,
+    "beta": 2e-09,
+    "duration": 2e-08,
+    "sigma": 4e-09,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.3e-06,
+    "name": "RampPulse",
+    "amplitude": 0.6,
+    "duration": 6e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.4e-06,
+    "name": "SoftSquarePulse",
+    "amplitude": -0.35,
+    "duration": 8e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.5e-06,
+    "name": "GaussPulse",
+    "amplitude": 0.8,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.6e-06,
+    "name": "GaussPulse",
+    "amplitude": 0.2,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.7e-06,
+    "name": "GaussPulse",
+    "amplitude": 0.5,
+    "duration": 3.3e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module2": {
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "complex_output_0",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       0,
+       1
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 100,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 1004 \n set_awg_gain 26200,0 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 22690,13100 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 12298,4202 # setting gain for DRAGPulse\n play 1,2,100 # play DRAGPulse (20 ns)\n set_awg_gain 19333,0 # setting gain for RampPulse\n play 3,3,100 # play RampPulse (60 ns)\n set_awg_gain -11469,0 # setting gain for SoftSquarePulse\n play 4,4,100 # play SoftSquarePulse (80 ns)\n set_awg_gain 26200,0 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 6550,0 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 16254,0 # setting gain for GaussPulse\n play 5,5,33 # play GaussPulse (33 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
+       "waveforms": {
+        "-8040267697859111378": {
+         "data": [
+          -0.00019827570185208766,
+          0.0001982757018520857,
+          0.0010007121684926326,
+          0.002556447088155848,
+          0.005445296158744254,
+          0.010581010386123184,
+          0.01931777081176339,
+          0.03353171582533737,
+          0.05563081672384893,
+          0.08843517682255925,
+          0.1348736236653567,
+          0.1974704432111291,
+          0.2776518319775251,
+          0.3749775665530631,
+          0.4864782240388489,
+          0.6063205795701019,
+          0.7260028232688698,
+          0.8351822593044049,
+          0.9230752968631896,
+          0.9801881010331165,
+          1.0,
+          0.9801881010331165,
+          0.9230752968631899,
+          0.8351822593044049,
+          0.7260028232688698,
+          0.6063205795701023,
+          0.4864782240388489,
+          0.3749775665530631,
+          0.27765183197752524,
+          0.1974704432111291,
+          0.1348736236653569,
+          0.08843517682255929,
+          0.05563081672384886,
+          0.03353171582533742,
+          0.01931777081176339,
+          0.010581010386123184,
+          0.00544529615874427,
+          0.002556447088155848,
+          0.0010007121684926302,
+          0.0001982757018520876
+         ],
+         "index": 0
+        },
+        "3539497678077506760": {
+         "data": [
+          -0.018983483910508876,
+          0.01898348391050894,
+          0.07842997341035937,
+          0.16468601408023661,
+          0.2802064990653179,
+          0.4221522938065303,
+          0.5806356575434735,
+          0.7387051071547968,
+          0.8747637893508358,
+          0.9672084122642975,
+          1.0,
+          0.9672084122642978,
+          0.8747637893508358,
+          0.7387051071547968,
+          0.5806356575434735,
+          0.42215229380653063,
+          0.2802064990653179,
+          0.16468601408023661,
+          0.07842997341035947,
+          0.018983483910508865
+         ],
+         "index": 1
+        },
+        "907192763539431857": {
+         "data": [
+          0.22527292783433656,
+          0.3331579015387357,
+          0.47613041568878756,
+          0.6442650774940302,
+          0.813524630775122,
+          0.9465945827061945,
+          1.0,
+          0.9369831855139182,
+          0.7421952665347474,
+          0.4318913872026489,
+          0.05394248685219948,
+          -0.3240064134982493,
+          -0.6343102928303485,
+          -0.8290982118095193,
+          -0.892115026295601,
+          -0.8387096090017955,
+          -0.7056396570707233,
+          -0.5363801037896312,
+          -0.36824544198438874,
+          -0.22527292783433656
+         ],
+         "index": 2
+        },
+        "-1429480714979116065": {
+         "data": [
+          0.0,
+          0.01694915254237288,
+          0.03389830508474576,
+          0.05084745762711865,
+          0.06779661016949153,
+          0.08474576271186442,
+          0.1016949152542373,
+          0.11864406779661016,
+          0.13559322033898305,
+          0.15254237288135594,
+          0.16949152542372883,
+          0.18644067796610167,
+          0.2033898305084746,
+          0.22033898305084748,
+          0.23728813559322032,
+          0.2542372881355932,
+          0.2711864406779661,
+          0.288135593220339,
+          0.3050847457627119,
+          0.3220338983050848,
+          0.33898305084745767,
+          0.3559322033898305,
+          0.37288135593220334,
+          0.3898305084745763,
+          0.4067796610169492,
+          0.42372881355932207,
+          0.44067796610169496,
+          0.45762711864406785,
+          0.47457627118644063,
+          0.49152542372881364,
+          0.5084745762711864,
+          0.5254237288135594,
+          0.5423728813559322,
+          0.559322033898305,
+          0.576271186440678,
+          0.5932203389830509,
+          0.6101694915254238,
+          0.6271186440677966,
+          0.6440677966101696,
+          0.6610169491525424,
+          0.6779661016949153,
+          0.6949152542372882,
+          0.711864406779661,
+          0.728813559322034,
+          0.7457627118644067,
+          0.7627118644067797,
+          0.7796610169491526,
+          0.7966101694915254,
+          0.8135593220338984,
+          0.8305084745762713,
+          0.8474576271186441,
+          0.864406779661017,
+          0.8813559322033899,
+          0.8983050847457628,
+          0.9152542372881357,
+          0.9322033898305085,
+          0.9491525423728813,
+          0.9661016949152544,
+          0.9830508474576273,
+          1.0
+         ],
+         "index": 3
+        },
+        "157117066126736630": {
+         "data": [
+          0.49999999999999994,
+          0.5511989053367746,
+          0.6017358750143655,
+          0.6509661171594637,
+          0.6982786834554584,
+          0.7431122923829224,
+          0.7849698661161373,
+          0.8234314045776758,
+          0.858164863219792,
+          0.8889347528037933,
+          0.9156082384476242,
+          0.9381585799795391,
+          0.956665824494502,
+          0.971314733176475,
+          0.9823899960808041,
+          0.9902688588113274,
+          0.9954113520573916,
+          0.9983483770406424,
+          0.999667955452254,
+          1.0,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.999667955452254,
+          0.9983483770406424,
+          0.9954113520573916,
+          0.9902688588113274,
+          0.9823899960808041,
+          0.971314733176475,
+          0.9566658244945018,
+          0.9381585799795392,
+          0.9156082384476242,
+          0.8889347528037933,
+          0.8581648632197922,
+          0.8234314045776758,
+          0.7849698661161374,
+          0.7431122923829225,
+          0.6982786834554584,
+          0.6509661171594637,
+          0.6017358750143657,
+          0.5511989053367746
+         ],
+         "index": 4
+        },
+        "-1892672970689526083": {
+         "data": [
+          -0.00026388083439432124,
+          0.00026388083439432363,
+          0.0014888035918419187,
+          0.004158378258248635,
+          0.009617862065354772,
+          0.020086298604440306,
+          0.03888744300442331,
+          0.070472507816255,
+          0.12001912926169382,
+          0.19242124844845557,
+          0.29065244562139364,
+          0.41379082199485506,
+          0.5553388748699704,
+          0.7026673832389729,
+          0.8382619650979009,
+          0.942889714689271,
+          1.0,
+          0.9999999999999999,
+          0.942889714689271,
+          0.8382619650979005,
+          0.7026673832389725,
+          0.55533887486997,
+          0.41379082199485506,
+          0.29065244562139325,
+          0.19242124844845543,
+          0.12001912926169372,
+          0.07047250781625482,
+          0.038887443004423226,
+          0.02008629860444029,
+          0.009617862065354746,
+          0.004158378258248635,
+          0.0014888035918419168,
+          0.0002638808343943213
+         ],
+         "index": 5
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 50000000.0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": null,
+      "thresholded_acq_threshold": null,
+      "thresholded_acq_rotation": null,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     }
+    },
+    "settings": {
+     "offset_ch0_path_I": null,
+     "offset_ch0_path_Q": null,
+     "offset_ch1_path_I": null,
+     "offset_ch1_path_Q": null,
+     "out0_lo_freq_cal_type_default": "off",
+     "out1_lo_freq_cal_type_default": "off",
+     "in0_gain": null,
+     "in1_gain": null,
+     "distortion_corrections": [
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      }
+     ],
+     "net_zero_pulse_settings": {}
+    },
+    "repetitions": 1
+   },
+   "acq_labels_data": {},
+   "repetitions": 1
+  }
+ }
+}

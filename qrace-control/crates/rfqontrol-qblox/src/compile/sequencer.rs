@@ -1,0 +1,881 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! One sequencer's program, waveforms, weights, acquisitions and settings.
+
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_schedule::TimedSchedule;
+
+use super::assign::{
+    Sequencer, get_connected_input_indices, get_connected_output_indices, get_port_clock,
+    has_acquisitions, is_rf,
+};
+use super::instructions::{
+    AcquisitionMapping, AcquisitionProtocol, BinMode, SequencerInstructions, SequencerSettings,
+};
+use super::is_within;
+use super::operations::{
+    Acquisition, Operation, OperationKind, Pulse, get_operations, is_parameter,
+};
+use super::program::{MIN_TIME_BETWEEN_OPERATIONS, Program};
+use super::settings::{MAX_NCO_FREQUENCY, Modulation};
+use super::waveforms::{
+    MAX_SAMPLE_SIZE_WAVEFORMS, WaveformStore, check_is_interpolable, get_samples, interpolate,
+    normalize,
+};
+use crate::config::{ChannelKind, HardwareOptions, ModuleType};
+use crate::transport::{AcquisitionSpec, Sequence};
+
+const MIN_TIME_BETWEEN_ACQUISITIONS: i64 = 300;
+/// The most lines a program has, blank and label lines counted.
+const MAX_INSTRUCTIONS_QCM: usize = 16384;
+const MAX_INSTRUCTIONS_QRM: usize = 12288;
+/// The acquisition every integration of a sequencer is binned in.
+const BINNED_ACQUISITION_INDEX: u32 = 0;
+/// The most samples a trace holds.
+const MAX_TRACE_LENGTH: i64 = 16384;
+/// The largest integrated value a threshold is compared with.
+const MAX_THRESHOLD: f64 = 16_777_212.0;
+const NCO_PHASE_STEPS_PER_DEGREE: f64 = 1e9 / 360.0;
+const NCO_FREQUENCY_STEPS_PER_HERTZ: f64 = 4.0;
+/// Steps of the 16 bits a gain or offset is written in, for full scale.
+const FULL_SCALE: f64 = 32768.0;
+
+/// What a sequencer is compiled from.
+pub(crate) struct SequencerInput<'a> {
+    pub(crate) schedule: &'a TimedSchedule,
+    pub(crate) sequencer: &'a Sequencer,
+    pub(crate) options: &'a HardwareOptions,
+    pub(crate) modulation: Modulation,
+    /// Nanoseconds the sequencer starts after the earliest one.
+    pub(crate) latency: i64,
+    /// Whether an RF module's outputs are switched on.
+    pub(crate) is_rf_output_on: bool,
+}
+
+/// What generating an operation's data gives, for writing its instructions.
+enum Data {
+    None,
+    Pulse {
+        gain_i: f64,
+        gain_q: f64,
+        index_i: Option<u32>,
+        index_q: Option<u32>,
+    },
+    Acquisition {
+        /// The indices of the weights of a weighted integration.
+        weights: Option<(u32, u32)>,
+        /// The position of its group, or `None` for a trace.
+        group: Option<usize>,
+    },
+}
+
+/// Integrations whose bins a register counts: those averaged over the repetitions, or those
+/// that keep every repetition.
+struct Group {
+    is_appended: bool,
+    /// Integrations in one repetition.
+    count: u32,
+    bin_offset: u32,
+    register: u32,
+}
+
+pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstructions> {
+    let sequencer = input.sequencer;
+    let operations = get_operations(input.schedule, &sequencer.port, &sequencer.clock)?;
+    let acquisitions: Vec<&Acquisition> = operations
+        .iter()
+        .filter_map(|operation| match &operation.kind {
+            OperationKind::Acquisition(acquisition) => Some(acquisition),
+            _ => None,
+        })
+        .collect();
+    if !acquisitions.is_empty() && !has_acquisitions(sequencer.module_type) {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "it acquires, and a {:?} has no inputs",
+                sequencer.module_type
+            ),
+        ));
+    }
+
+    let mut waveforms = WaveformStore::default();
+    let mut weights = WaveformStore::default();
+    let mut groups: Vec<Group> = Vec::new();
+    let mut data = Vec::with_capacity(operations.len());
+    for operation in &operations {
+        data.push(match &operation.kind {
+            OperationKind::Pulse(pulse) => {
+                get_pulse_data(pulse, &mut waveforms).map_err(|error| {
+                    get_error(
+                        sequencer,
+                        format!(
+                            "{} at {} ns: {}",
+                            pulse.name,
+                            operation.time - 4,
+                            error.message
+                        ),
+                    )
+                })?
+            }
+            OperationKind::Acquisition(acquisition) => {
+                get_acquisition_data(acquisition, &mut weights, &mut groups)
+                    .map_err(|error| get_error(sequencer, error.message))?
+            }
+            _ => Data::None,
+        });
+    }
+    for (store, what) in [(&waveforms, "waveforms"), (&weights, "weights")] {
+        if store.get_sample_count() > MAX_SAMPLE_SIZE_WAVEFORMS {
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "its {what} take {} samples; a sequencer stores {MAX_SAMPLE_SIZE_WAVEFORMS}",
+                    store.get_sample_count()
+                ),
+            ));
+        }
+    }
+
+    let mut bin_count = 0;
+    for group in &mut groups {
+        group.bin_offset = bin_count;
+        let repetitions = if group.is_appended {
+            input.schedule.repetitions
+        } else {
+            1
+        };
+        bin_count = group
+            .count
+            .checked_mul(repetitions)
+            .and_then(|bins| bins.checked_add(bin_count))
+            .ok_or_else(|| {
+                get_error(
+                    sequencer,
+                    "it acquires more bins than can be counted".to_owned(),
+                )
+            })?;
+    }
+    let trace_index = if groups.is_empty() {
+        0
+    } else {
+        BINNED_ACQUISITION_INDEX + 1
+    };
+
+    let mut settings = get_settings(input)?;
+    set_acquisition_settings(&mut settings, &acquisitions)
+        .map_err(|error| get_error(sequencer, error.message))?;
+
+    let program = write_program(input, &operations, &data, &mut groups, trace_index)?;
+
+    let mut acquisition_specs = BTreeMap::new();
+    if !groups.is_empty() {
+        acquisition_specs.insert(
+            BINNED_ACQUISITION_INDEX.to_string(),
+            AcquisitionSpec {
+                num_bins: bin_count,
+                index: Some(BINNED_ACQUISITION_INDEX),
+            },
+        );
+    }
+    let has_trace = acquisitions
+        .iter()
+        .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
+    if has_trace {
+        acquisition_specs.insert(
+            trace_index.to_string(),
+            AcquisitionSpec {
+                num_bins: 1,
+                index: Some(trace_index),
+            },
+        );
+    }
+
+    Ok(SequencerInstructions {
+        settings,
+        sequence: Sequence {
+            program,
+            waveforms: waveforms.get_waveforms(),
+            weights: weights.get_waveforms(),
+            acquisitions: acquisition_specs,
+        },
+        acq_hardware_mapping: get_acquisition_mapping(&acquisitions, &data, &groups, trace_index),
+    })
+}
+
+/// Samples a pulse and stores its waveforms.
+fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> {
+    let sample_count = usize::try_from(pulse.duration).unwrap_or_default();
+    if sample_count == 0 {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "it has no duration".to_owned(),
+        ));
+    }
+    let samples = get_samples(&pulse.shape, pulse.duration_seconds, sample_count)?;
+    let normalized = normalize(&samples).ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            "its amplitude is beyond full scale; amplitudes are between -1 and 1".to_owned(),
+        )
+    })?;
+    Ok(Data::Pulse {
+        gain_i: normalized.gain_i,
+        gain_q: normalized.gain_q,
+        index_i: normalized
+            .waveform_i
+            .map(|waveform| waveforms.add(waveform)),
+        index_q: normalized
+            .waveform_q
+            .map(|waveform| waveforms.add(waveform)),
+    })
+}
+
+/// Stores an acquisition's weights and counts it in its group.
+fn get_acquisition_data(
+    acquisition: &Acquisition,
+    weights: &mut WaveformStore,
+    groups: &mut Vec<Group>,
+) -> Result<Data> {
+    let what = format!("the acquisition '{}'", acquisition.label);
+    if acquisition.duration < MIN_TIME_BETWEEN_OPERATIONS {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{what} lasts {} ns; an acquisition lasts {MIN_TIME_BETWEEN_OPERATIONS} ns or \
+                 longer, and one without weights needs its duration given",
+                acquisition.duration
+            ),
+        ));
+    }
+    let weight_indices = match &acquisition.weights {
+        Some((weights_a, weights_b)) => {
+            let sample_count = usize::try_from(acquisition.duration).unwrap_or_default();
+            let times: Vec<f64> = (0..sample_count).map(|index| index as f64 / 1e9).collect();
+            let mut indices = [0; 2];
+            for (index, path_weights) in indices.iter_mut().zip([weights_a, weights_b]) {
+                if weights_a.len() != weights_b.len() {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "{what} has {} weights for one path and {} for the other",
+                            weights_a.len(),
+                            weights_b.len()
+                        ),
+                    ));
+                }
+                // The weights are spread evenly over the acquisition.
+                let rate = path_weights.len() as f64 / acquisition.duration_seconds;
+                let t_samples: Vec<f64> = (0..path_weights.len())
+                    .map(|sample| sample as f64 / rate)
+                    .collect();
+                check_is_interpolable(
+                    &t_samples,
+                    path_weights.len(),
+                    &format!("a path of {what}"),
+                )?;
+                let sampled = interpolate(&times, &t_samples, path_weights);
+                if sampled.iter().any(|weight| !is_within(*weight, 1.0)) {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "{what} has a weight beyond full scale; weights are between -1 and 1"
+                        ),
+                    ));
+                }
+                *index = weights.add(sampled);
+            }
+            Some((indices[0], indices[1]))
+        }
+        None => None,
+    };
+    if acquisition.protocol == AcquisitionProtocol::Trace {
+        return Ok(Data::Acquisition {
+            weights: None,
+            group: None,
+        });
+    }
+    let position = groups
+        .iter()
+        .position(|group| group.is_appended == acquisition.is_appended)
+        .unwrap_or_else(|| {
+            groups.push(Group {
+                is_appended: acquisition.is_appended,
+                count: 0,
+                bin_offset: 0,
+                register: 0,
+            });
+            groups.len() - 1
+        });
+    groups[position].count += 1;
+    Ok(Data::Acquisition {
+        weights: weight_indices,
+        group: Some(position),
+    })
+}
+
+/// The settings that do not depend on what the sequencer acquires.
+fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
+    let sequencer = input.sequencer;
+    let key = get_port_clock(&sequencer.port, &sequencer.clock);
+    let sequencer_options = input.options.sequencer_options.get(&key);
+    let get_fraction = |value: Option<f64>, default: f64, name: &str| {
+        let value = value.unwrap_or(default);
+        if !is_within(value, 1.0) {
+            return Err(get_error(
+                sequencer,
+                format!("'{name}' is {value}; it is between -1 and 1"),
+            ));
+        }
+        Ok(value)
+    };
+    let mixer_corrections = input.options.mixer_corrections.get(&key);
+    let amp_ratio = mixer_corrections.and_then(|corrections| corrections.amp_ratio);
+    if let Some(amp_ratio) = amp_ratio
+        && !(0.5..=2.0).contains(&amp_ratio)
+    {
+        return Err(get_error(
+            sequencer,
+            format!("'amp_ratio' is {amp_ratio}; it is between 0.5 and 2"),
+        ));
+    }
+    let phase_error = mixer_corrections.and_then(|corrections| corrections.phase_error);
+    if let Some(phase_error) = phase_error
+        && !(-45.0..=45.0).contains(&phase_error)
+    {
+        return Err(get_error(
+            sequencer,
+            format!("'phase_error' is {phase_error} degrees; it is between -45 and 45"),
+        ));
+    }
+    let nco_prop_delay_comp = input.options.nco_prop_delay_comp.get(&key).copied();
+    if let Some(delay) = nco_prop_delay_comp
+        && !(-50..=109).contains(&delay)
+    {
+        return Err(get_error(
+            sequencer,
+            format!("'nco_prop_delay_comp' is {delay} ns; it is between -50 and 109"),
+        ));
+    }
+
+    Ok(SequencerSettings {
+        port: sequencer.port.clone(),
+        clock: sequencer.clock.clone(),
+        sync_en: true,
+        channel_name: sequencer.channel.name.clone(),
+        channel_name_measure: sequencer
+            .channel_measure
+            .as_ref()
+            .map(|channel| channel.name.clone()),
+        connected_output_indices: get_connected_output_indices(sequencer),
+        connected_input_indices: get_connected_input_indices(sequencer),
+        default_markers: get_default_markers(sequencer, input.is_rf_output_on),
+        nco_en: input.modulation.nco_en,
+        modulation_freq: input.modulation.modulation_freq,
+        init_offset_awg_path_i: get_fraction(
+            sequencer_options.and_then(|options| options.init_offset_awg_path_i),
+            0.0,
+            "init_offset_awg_path_I",
+        )?,
+        init_offset_awg_path_q: get_fraction(
+            sequencer_options.and_then(|options| options.init_offset_awg_path_q),
+            0.0,
+            "init_offset_awg_path_Q",
+        )?,
+        init_gain_awg_path_i: get_fraction(
+            sequencer_options.and_then(|options| options.init_gain_awg_path_i),
+            1.0,
+            "init_gain_awg_path_I",
+        )?,
+        init_gain_awg_path_q: get_fraction(
+            sequencer_options.and_then(|options| options.init_gain_awg_path_q),
+            1.0,
+            "init_gain_awg_path_Q",
+        )?,
+        mixer_corr_phase_offset_degree: phase_error,
+        mixer_corr_gain_ratio: amp_ratio,
+        integration_length_acq: None,
+        thresholded_acq_threshold: None,
+        thresholded_acq_rotation: None,
+        nco_prop_delay_comp,
+    })
+}
+
+/// The markers that switch on the output of an RF module the sequencer plays on.
+fn get_default_markers(sequencer: &Sequencer, is_rf_output_on: bool) -> u32 {
+    if !is_rf(sequencer.module_type) || !is_rf_output_on {
+        return 0;
+    }
+    match (
+        sequencer.module_type,
+        sequencer.channel.kind,
+        sequencer.channel.index,
+    ) {
+        (ModuleType::QcmRf, ChannelKind::ComplexOutput, 0) => 0b0001,
+        (ModuleType::QcmRf, ChannelKind::ComplexOutput, 1) | (ModuleType::QrmRf, _, 0) => 0b0010,
+        _ => 0,
+    }
+}
+
+/// Sets the integration length, and the threshold and rotation, all acquisitions share.
+fn set_acquisition_settings(
+    settings: &mut SequencerSettings,
+    acquisitions: &[&Acquisition],
+) -> Result<()> {
+    let mut trace_count = 0;
+    for acquisition in acquisitions {
+        let length = u32::try_from(acquisition.duration).map_err(|_| {
+            Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the acquisition '{}' lasts {} ns, which is too long",
+                    acquisition.label, acquisition.duration
+                ),
+            )
+        })?;
+        match settings.integration_length_acq {
+            Some(previous) if previous != length => {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "the acquisition '{}' lasts {length} ns and another {previous} ns; the \
+                         acquisitions on one port and clock all last the same",
+                        acquisition.label
+                    ),
+                ));
+            }
+            _ => settings.integration_length_acq = Some(length),
+        }
+        if acquisition.protocol == AcquisitionProtocol::Trace {
+            trace_count += 1;
+            if acquisition.duration > MAX_TRACE_LENGTH {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "the trace '{}' lasts {} ns; a trace holds {MAX_TRACE_LENGTH} ns",
+                        acquisition.label, acquisition.duration
+                    ),
+                ));
+            }
+        }
+        if acquisition.protocol != AcquisitionProtocol::ThresholdedIqIntegration {
+            continue;
+        }
+        if !(0.0..=360.0).contains(&acquisition.rotation) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the acquisition '{}' has an 'acq_rotation' of {} degrees; it is between 0 and 360",
+                    acquisition.label, acquisition.rotation
+                ),
+            ));
+        }
+        let threshold = acquisition.threshold * f64::from(length);
+        if !is_within(threshold, MAX_THRESHOLD) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the acquisition '{}' has an 'acq_threshold' of {}, which over {length} ns is \
+                     {threshold}; that is between -{MAX_THRESHOLD} and {MAX_THRESHOLD}",
+                    acquisition.label, acquisition.threshold
+                ),
+            ));
+        }
+        let is_same = settings
+            .thresholded_acq_rotation
+            .is_none_or(|rotation| rotation == acquisition.rotation)
+            && settings
+                .thresholded_acq_threshold
+                .is_none_or(|previous| previous == threshold);
+        if !is_same {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the acquisition '{}' has another threshold or rotation than one before it; the \
+                     thresholded acquisitions on one port and clock share them",
+                    acquisition.label
+                ),
+            ));
+        }
+        settings.thresholded_acq_rotation = Some(acquisition.rotation);
+        settings.thresholded_acq_threshold = Some(threshold);
+    }
+    if trace_count > 1 {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "it records more than one trace; a port and clock takes one in a schedule".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn get_acquisition_mapping(
+    acquisitions: &[&Acquisition],
+    data: &[Data],
+    groups: &[Group],
+    trace_index: u32,
+) -> Vec<AcquisitionMapping> {
+    let mut positions = vec![0; groups.len()];
+    let acquisition_data = data.iter().filter_map(|data| match data {
+        Data::Acquisition { group, .. } => Some(*group),
+        _ => None,
+    });
+    acquisitions
+        .iter()
+        .zip(acquisition_data)
+        .map(|(acquisition, group)| {
+            let Some(group) = group else {
+                return AcquisitionMapping {
+                    acq_label: acquisition.label.clone(),
+                    protocol: acquisition.protocol,
+                    qblox_acq_index: trace_index,
+                    bin_mode: BinMode::Average,
+                    qblox_acq_bin: 0,
+                    bins_per_repetition: 0,
+                };
+            };
+            let position = positions[group];
+            positions[group] += 1;
+            let is_appended = groups[group].is_appended;
+            AcquisitionMapping {
+                acq_label: acquisition.label.clone(),
+                protocol: acquisition.protocol,
+                qblox_acq_index: BINNED_ACQUISITION_INDEX,
+                bin_mode: if is_appended {
+                    BinMode::Append
+                } else {
+                    BinMode::Average
+                },
+                qblox_acq_bin: groups[group].bin_offset + position,
+                bins_per_repetition: if is_appended { groups[group].count } else { 0 },
+            }
+        })
+        .collect()
+}
+
+fn write_program(
+    input: &SequencerInput,
+    operations: &[Operation],
+    data: &[Data],
+    groups: &mut [Group],
+    trace_index: u32,
+) -> Result<String> {
+    let sequencer = input.sequencer;
+    let mut program = Program::new();
+    let markers = get_default_markers(sequencer, input.is_rf_output_on);
+    program.emit(
+        "set_mrk",
+        &[markers.to_string()],
+        &format!("set markers to {markers} (init)"),
+    );
+    program.emit("wait_sync", &[MIN_TIME_BETWEEN_OPERATIONS.to_string()], "");
+    program.emit("upd_param", &[MIN_TIME_BETWEEN_OPERATIONS.to_string()], "");
+    for group in groups.iter_mut() {
+        group.register = program.allocate_bin_register(group.is_appended)?;
+        program.emit(
+            "move",
+            &[group.bin_offset.to_string(), format!("R{}", group.register)],
+            "Initialize acquisition bin_idx for acq. group",
+        );
+    }
+    let latency = input.latency;
+    program.auto_wait(
+        MIN_TIME_BETWEEN_OPERATIONS + latency,
+        false,
+        Some(&format!(
+            "latency correction of {MIN_TIME_BETWEEN_OPERATIONS} + {latency} ns"
+        )),
+    )?;
+
+    for (operation, data) in operations.iter().zip(data) {
+        let wait = operation.time - program.get_elapsed_time();
+        if wait > 0 {
+            program
+                .auto_wait(wait, true, None)
+                .map_err(|error| get_error(sequencer, error.message))?;
+        } else if wait < 0 && operation.kind != OperationKind::Idle {
+            let what = if is_parameter(&operation.kind) {
+                "a parameter is set"
+            } else {
+                "an operation starts"
+            };
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "{what} at {} ns, {} ns before what is ahead of it in the schedule is done; \
+                     operations on one port and clock start {MIN_TIME_BETWEEN_OPERATIONS} ns apart or \
+                     more, and a parameter is set before what plays at the same time",
+                    operation.time - MIN_TIME_BETWEEN_OPERATIONS,
+                    -wait
+                ),
+            ));
+        }
+        write_operation(&mut program, input, operation, data, groups, trace_index)
+            .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
+    }
+    program.emit("stop", &[], "");
+
+    let max_instructions = if has_acquisitions(sequencer.module_type) {
+        MAX_INSTRUCTIONS_QRM
+    } else {
+        MAX_INSTRUCTIONS_QCM
+    };
+    if program.get_line_count() > max_instructions {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "its program has {} lines; a {:?} takes {max_instructions}",
+                program.get_line_count(),
+                sequencer.module_type
+            ),
+        ));
+    }
+    Ok(program.get_text())
+}
+
+fn write_operation(
+    program: &mut Program,
+    input: &SequencerInput,
+    operation: &Operation,
+    data: &Data,
+    groups: &[Group],
+    trace_index: u32,
+) -> Result<()> {
+    let elapsed_time = program.get_elapsed_time();
+    match (&operation.kind, data) {
+        (OperationKind::LoopBegin { repetitions }, _) => program.begin_loop(*repetitions)?,
+        (OperationKind::LoopEnd, _) => program.end_loop(),
+        (OperationKind::Idle, _) => {}
+        (OperationKind::ResetPhase, _) => program.emit("reset_ph", &[], ""),
+        (OperationKind::ShiftPhase { degrees }, _) => {
+            if *degrees != 0.0 {
+                let steps = to_integer(degrees.rem_euclid(360.0) * NCO_PHASE_STEPS_PER_DEGREE);
+                program.emit("set_ph_delta", &[steps.to_string()], "increment nco phase");
+            }
+        }
+        (OperationKind::SetFrequency { frequency }, _) => {
+            let clock = &input.sequencer.clock;
+            let (Some(modulation_freq), Some(clock_frequency)) = (
+                input.modulation.modulation_freq,
+                input.schedule.clocks.get(clock),
+            ) else {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "the frequency of the clock '{clock}' is set, and it has none to start from"
+                    ),
+                ));
+            };
+            let new_frequency = frequency.map_or(modulation_freq, |new| {
+                modulation_freq + new - clock_frequency
+            });
+            if !is_within(new_frequency, MAX_NCO_FREQUENCY) {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "setting the clock '{clock}' to {frequency:?} Hz takes the sequencer to \
+                         {new_frequency} Hz; it reaches -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz"
+                    ),
+                ));
+            }
+            let steps = to_integer(new_frequency * NCO_FREQUENCY_STEPS_PER_HERTZ);
+            program.emit("set_freq", &[steps.to_string()], "Update NCO frequency");
+        }
+        (OperationKind::Offset { path_i, path_q }, _) => {
+            let args = [get_steps(*path_i, "offset")?, get_steps(*path_q, "offset")?];
+            program.emit("set_awg_offs", &args, "setting offset for VoltageOffset");
+        }
+        (OperationKind::UpdateParameters, _) => {
+            program.emit("upd_param", &[MIN_TIME_BETWEEN_OPERATIONS.to_string()], "");
+            program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        }
+        (
+            OperationKind::Pulse(pulse),
+            Data::Pulse {
+                gain_i,
+                gain_q,
+                index_i,
+                index_q,
+            },
+        ) => {
+            if let Some(last) = program.time_last_pulse
+                && elapsed_time - last < MIN_TIME_BETWEEN_OPERATIONS
+            {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "a pulse starts at {} ns and the one before it at {} ns; pulses start \
+                         {MIN_TIME_BETWEEN_OPERATIONS} ns apart or more",
+                        elapsed_time - MIN_TIME_BETWEEN_OPERATIONS,
+                        last - MIN_TIME_BETWEEN_OPERATIONS
+                    ),
+                ));
+            }
+            program.time_last_pulse = Some(elapsed_time);
+            let name = pulse.name;
+            match (index_i.or(*index_q), index_q.or(*index_i)) {
+                (Some(first), Some(second)) => {
+                    let gains = [get_steps(*gain_i, "gain")?, get_steps(*gain_q, "gain")?];
+                    program.emit("set_awg_gain", &gains, &format!("setting gain for {name}"));
+                    program.emit(
+                        "play",
+                        &[
+                            first.to_string(),
+                            second.to_string(),
+                            MIN_TIME_BETWEEN_OPERATIONS.to_string(),
+                        ],
+                        &format!("play {name} ({} ns)", pulse.duration),
+                    );
+                }
+                _ => program.emit(
+                    "upd_param",
+                    &[MIN_TIME_BETWEEN_OPERATIONS.to_string()],
+                    &format!(
+                        "{name} has too low amplitude to be played, updating parameters instead"
+                    ),
+                ),
+            }
+            program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        }
+        (OperationKind::Acquisition(acquisition), Data::Acquisition { weights, group }) => {
+            if let Some(last) = program.time_last_acquisition
+                && elapsed_time - last < MIN_TIME_BETWEEN_ACQUISITIONS
+            {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "an acquisition starts at {} ns and the one before it at {} ns; \
+                         acquisitions start {MIN_TIME_BETWEEN_ACQUISITIONS} ns apart or more",
+                        elapsed_time - MIN_TIME_BETWEEN_OPERATIONS,
+                        last - MIN_TIME_BETWEEN_OPERATIONS
+                    ),
+                ));
+            }
+            program.time_last_acquisition = Some(elapsed_time);
+            write_acquisition(
+                program,
+                acquisition,
+                *weights,
+                group.map(|group| &groups[group]),
+                trace_index,
+            )?;
+        }
+        (OperationKind::Pulse(_) | OperationKind::Acquisition(_), _) => {
+            return Err(Error::new(
+                ErrorKind::Protocol,
+                "an operation's data was not generated; this is a defect in rfqontrol".to_owned(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn write_acquisition(
+    program: &mut Program,
+    acquisition: &Acquisition,
+    weights: Option<(u32, u32)>,
+    group: Option<&Group>,
+    trace_index: u32,
+) -> Result<()> {
+    let duration = MIN_TIME_BETWEEN_OPERATIONS.to_string();
+    let Some(group) = group else {
+        // A trace has one bin.
+        program.emit(
+            "acquire",
+            &[trace_index.to_string(), "0".to_owned(), duration],
+            "",
+        );
+        program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        return Ok(());
+    };
+    let bin_register = format!("R{}", group.register);
+    let index = BINNED_ACQUISITION_INDEX.to_string();
+    let increment = [bin_register.clone(), "1".to_owned(), bin_register.clone()];
+    let label = &acquisition.label;
+    match weights {
+        Some((weights_a, weights_b)) => {
+            let register_a = program.allocate_register()?;
+            let register_b = program.allocate_register()?;
+            let (name_a, name_b) = (format!("R{register_a}"), format!("R{register_b}"));
+            program.emit_blank_line();
+            program.emit(
+                "move",
+                &[weights_a.to_string(), name_a.clone()],
+                &format!("Store idx of acq I wave in {name_a}"),
+            );
+            program.emit(
+                "move",
+                &[weights_b.to_string(), name_b.clone()],
+                &format!("Store idx of acq Q wave in {name_b}."),
+            );
+            program.emit(
+                "acquire_weighed",
+                &[index, bin_register.clone(), name_a, name_b, duration],
+                &format!("Store acq in acq_label:{label}, bin_idx:{bin_register}"),
+            );
+            program.emit(
+                "add",
+                &increment,
+                &format!("Increment bin_idx for ch{label}"),
+            );
+            program.count_bin(group.register);
+            program.emit_blank_line();
+            program.free_register(register_a);
+            program.free_register(register_b);
+        }
+        None => {
+            program.emit_blank_line();
+            program.emit("acquire", &[index, bin_register, duration], "");
+            program.emit(
+                "add",
+                &increment,
+                &format!("Increment bin_idx for ch{label}"),
+            );
+            program.count_bin(group.register);
+            program.emit_blank_line();
+        }
+    }
+    program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+    Ok(())
+}
+
+/// A gain or offset, a fraction of full scale, as the 16 bits an instruction takes.
+fn get_steps(fraction: f64, what: &str) -> Result<String> {
+    if !is_within(fraction, 1.0) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("a {what} of {fraction}; it is between -1 and 1"),
+        ));
+    }
+    let steps = to_integer((fraction * FULL_SCALE).clamp(-FULL_SCALE, FULL_SCALE - 1.0));
+    Ok(steps.to_string())
+}
+
+/// The nearest whole number, halves to the even one, as qblox-scheduler rounds.
+fn to_integer(value: f64) -> i64 {
+    #[allow(clippy::cast_possible_truncation)] // Callers pass values checked to be small.
+    let integer = value.round_ties_even() as i64;
+    integer
+}
+
+fn get_error(sequencer: &Sequencer, message: String) -> Error {
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!(
+            "port '{}', clock '{}': {message}",
+            sequencer.port, sequencer.clock
+        ),
+    )
+}

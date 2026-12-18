@@ -1,0 +1,483 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Which sequencer of which module drives each port and clock.
+
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+
+use crate::config::{
+    Channel, ChannelKind, ClusterDescription, HardwareConfig, InstrumentDescription,
+    ModuleDescription, ModuleType, get_channel,
+};
+
+/// A module has this many sequencers.
+const SEQUENCER_COUNT: u32 = 6;
+
+/// The sequencer that drives one port and clock.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Sequencer {
+    pub(crate) cluster: String,
+    pub(crate) slot: u32,
+    pub(crate) index: u32,
+    pub(crate) module_type: ModuleType,
+    pub(crate) port: String,
+    pub(crate) clock: String,
+    /// The output, or the input if only that is wired.
+    pub(crate) channel: Channel,
+    /// The input, if an output is wired too.
+    pub(crate) channel_measure: Option<Channel>,
+}
+
+/// Gives each port and clock in use a sequencer, as qblox-scheduler numbers them: within a
+/// module, those that also acquire first, then by `port-clock`.
+pub(crate) fn assign_sequencers(
+    port_clocks: &[(String, String)],
+    config: &HardwareConfig,
+) -> Result<Vec<Sequencer>> {
+    let mut by_module: BTreeMap<(String, u32), Vec<Sequencer>> = BTreeMap::new();
+    for (port, clock) in port_clocks {
+        let (channel, channel_measure) = get_channels(port, config)?;
+        let module = get_module(config, &channel)?;
+        let module_type = module.instrument_type;
+        check_channels(module_type, &channel, channel_measure.as_ref())?;
+        check_module_options(module, &channel, channel_measure.as_ref())?;
+        by_module
+            .entry((channel.cluster.clone(), channel.slot))
+            .or_default()
+            .push(Sequencer {
+                cluster: channel.cluster.clone(),
+                slot: channel.slot,
+                index: 0,
+                module_type,
+                port: port.clone(),
+                clock: clock.clone(),
+                channel,
+                channel_measure,
+            });
+    }
+
+    let mut sequencers = Vec::new();
+    for ((cluster, slot), mut module_sequencers) in by_module {
+        module_sequencers.sort_by_key(|sequencer| {
+            (
+                sequencer.channel_measure.is_none(),
+                get_port_clock(&sequencer.port, &sequencer.clock),
+            )
+        });
+        if module_sequencers.len() > SEQUENCER_COUNT as usize {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the module in slot {slot} of '{cluster}' is given {} ports and clocks; it has \
+                     {SEQUENCER_COUNT} sequencers, one for each",
+                    module_sequencers.len()
+                ),
+            ));
+        }
+        for (index, mut sequencer) in (0..).zip(module_sequencers) {
+            sequencer.index = index;
+            sequencers.push(sequencer);
+        }
+    }
+    Ok(sequencers)
+}
+
+/// The key hardware options are given under.
+pub(crate) fn get_port_clock(port: &str, clock: &str) -> String {
+    format!("{port}-{clock}")
+}
+
+/// The outputs of the module a sequencer plays on: two for a complex output.
+pub(crate) fn get_connected_output_indices(sequencer: &Sequencer) -> Vec<u32> {
+    match sequencer.channel.kind {
+        ChannelKind::ComplexOutput => get_pair(sequencer.channel.index),
+        _ => Vec::new(),
+    }
+}
+
+/// The inputs of the module a sequencer acquires from.
+pub(crate) fn get_connected_input_indices(sequencer: &Sequencer) -> Vec<u32> {
+    let input = sequencer
+        .channel_measure
+        .as_ref()
+        .unwrap_or(&sequencer.channel);
+    match input.kind {
+        ChannelKind::ComplexInput => get_pair(input.index),
+        _ => Vec::new(),
+    }
+}
+
+pub(crate) fn is_rf(module_type: ModuleType) -> bool {
+    matches!(module_type, ModuleType::QcmRf | ModuleType::QrmRf)
+}
+
+pub(crate) fn has_acquisitions(module_type: ModuleType) -> bool {
+    matches!(module_type, ModuleType::Qrm | ModuleType::QrmRf)
+}
+
+pub(crate) fn get_cluster<'a>(
+    config: &'a HardwareConfig,
+    name: &str,
+) -> Result<&'a ClusterDescription> {
+    match config.hardware_description.get(name) {
+        Some(InstrumentDescription::Cluster(cluster)) => Ok(cluster),
+        Some(_) => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("'{name}' in the connectivity is not a cluster in the hardware description"),
+        )),
+        None => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("'{name}' in the connectivity is not in the hardware description"),
+        )),
+    }
+}
+
+fn get_pair(index: u32) -> Vec<u32> {
+    vec![2 * index, 2 * index + 1]
+}
+
+/// The channels a port is wired to: the output first, or the only one.
+fn get_channels(port: &str, config: &HardwareConfig) -> Result<(Channel, Option<Channel>)> {
+    let mut channels = Vec::new();
+    for (source, target) in &config.connectivity.graph {
+        let neighbour = if source == port {
+            target
+        } else if target == port {
+            source
+        } else {
+            continue;
+        };
+        let channel = get_channel(neighbour)?.ok_or_else(|| {
+            Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "the port '{port}' is wired to '{neighbour}', which is not a channel of a \
+                     cluster module; only ports wired straight to a module are supported"
+                ),
+            )
+        })?;
+        channels.push(channel);
+    }
+    // The output first: a stable sort keeps the order of the others.
+    channels.sort_by_key(|channel| channel.kind != ChannelKind::ComplexOutput);
+    if let [first, .., last] = channels.as_slice()
+        && let Some(other) = channels
+            .iter()
+            .find(|other| other.cluster != first.cluster || other.slot != first.slot)
+            .or((channels.len() > 2).then_some(last))
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the port '{port}' is wired to '{}' of the module in slot {} and to '{}' of the one \
+                 in slot {}, among {} channels; a port takes one output and one input of one module",
+                first.name,
+                first.slot,
+                other.name,
+                other.slot,
+                channels.len()
+            ),
+        ));
+    }
+    let mut channels = channels.into_iter();
+    let Some(channel) = channels.next() else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("the port '{port}' was not found in the connectivity"),
+        ));
+    };
+    Ok((channel, channels.next()))
+}
+
+fn get_module<'a>(config: &'a HardwareConfig, channel: &Channel) -> Result<&'a ModuleDescription> {
+    let cluster = get_cluster(config, &channel.cluster)?;
+    cluster.modules.get(&channel.slot).ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the connectivity names module {} of '{}', which the hardware description does \
+                 not have",
+                channel.slot, channel.cluster
+            ),
+        )
+    })
+}
+
+/// Checks that a module of this type has the channels, and that they can share a sequencer.
+fn check_channels(
+    module_type: ModuleType,
+    channel: &Channel,
+    channel_measure: Option<&Channel>,
+) -> Result<()> {
+    let (output_count, input_count) = match module_type {
+        ModuleType::Qcm | ModuleType::QcmRf => (2, 0),
+        ModuleType::Qrm | ModuleType::QrmRf => (1, 1),
+        ModuleType::Qrc | ModuleType::Qtm | ModuleType::Qsm => {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "the module in slot {} is a {module_type:?}; only QCM, QRM, QCM_RF and \
+                     QRM_RF modules are supported",
+                    channel.slot
+                ),
+            ));
+        }
+    };
+    for channel in [Some(channel), channel_measure].into_iter().flatten() {
+        let count = match channel.kind {
+            ChannelKind::ComplexOutput => output_count,
+            ChannelKind::ComplexInput => input_count,
+            _ => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "'{}' is a real or digital channel; only complex outputs and inputs are \
+                         supported",
+                        channel.name
+                    ),
+                ));
+            }
+        };
+        if channel.index >= count {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the module in slot {} is a {module_type:?}, which has no channel '{}'",
+                    channel.slot, channel.name
+                ),
+            ));
+        }
+    }
+    match channel_measure {
+        Some(measure) if measure.kind == channel.kind => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a port is wired to both '{}' and '{}'; it takes one output and one input at most",
+                channel.name, measure.name
+            ),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Refuses the options of a module and its channels that are not implemented.
+fn check_module_options(
+    module: &ModuleDescription,
+    channel: &Channel,
+    channel_measure: Option<&Channel>,
+) -> Result<()> {
+    let get_unsupported = |option: &str| {
+        Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "the module in slot {} sets '{option}', which is not supported",
+                channel.slot
+            ),
+        )
+    };
+    if module
+        .rf_output_on
+        .as_ref()
+        .is_some_and(|value| !value.is_boolean())
+    {
+        return Err(get_unsupported("rf_output_on: auto"));
+    }
+    for channel in [Some(channel), channel_measure].into_iter().flatten() {
+        let Some(Some(description)) = module.channels.get(&channel.name) else {
+            continue;
+        };
+        if description.marker_debug_mode_enable {
+            return Err(get_unsupported("marker_debug_mode_enable"));
+        }
+        if !description.mix_lo {
+            return Err(get_unsupported("mix_lo: false"));
+        }
+        if description.downconverter_freq.is_some() {
+            return Err(get_unsupported("downconverter_freq"));
+        }
+        if description.distortion_correction_latency_compensation != 0 {
+            return Err(get_unsupported(
+                "distortion_correction_latency_compensation",
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn get_config(graph: &str) -> HardwareConfig {
+        let json = format!(
+            r#"{{
+                "hardware_description": {{
+                    "cluster0": {{
+                        "instrument_type": "Cluster",
+                        "ref": "internal",
+                        "modules": {{
+                            "2": {{"instrument_type": "QCM"}},
+                            "4": {{"instrument_type": "QRM"}},
+                            "9": {{"instrument_type": "QTM"}}
+                        }}
+                    }},
+                    "lo0": {{"instrument_type": "LocalOscillator", "power": 1}}
+                }},
+                "connectivity": {{"graph": {graph}}}
+            }}"#
+        );
+        HardwareConfig::from_json(&json).unwrap()
+    }
+
+    fn get_port_clocks(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(port, clock)| ((*port).to_owned(), (*clock).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn a_port_wired_to_an_output_and_an_input_gets_one_sequencer_for_both() {
+        let config = get_config(
+            r#"[["cluster0.module2.complex_output_0", "q0:mw"],
+                ["cluster0.module4.complex_input_0", "q0:res"],
+                ["q0:res", "cluster0.module4.complex_output_0"]]"#,
+        );
+        let port_clocks = get_port_clocks(&[("q0:mw", "q0.01"), ("q0:res", "q0.ro")]);
+
+        let sequencers = assign_sequencers(&port_clocks, &config).unwrap();
+
+        assert_eq!(sequencers.len(), 2);
+        assert_eq!((sequencers[0].slot, sequencers[0].index), (2, 0));
+        assert_eq!(get_connected_output_indices(&sequencers[0]), [0, 1]);
+        assert_eq!(get_connected_input_indices(&sequencers[0]), [] as [u32; 0]);
+        assert_eq!(sequencers[1].channel.name, "complex_output_0");
+        assert_eq!(
+            sequencers[1].channel_measure.as_ref().unwrap().name,
+            "complex_input_0"
+        );
+        assert_eq!(get_connected_input_indices(&sequencers[1]), [0, 1]);
+    }
+
+    #[test]
+    fn sequencers_of_a_module_are_numbered_by_port_and_clock() {
+        let config = get_config(
+            r#"[["cluster0.module2.complex_output_0", ["q1:mw", "q0:mw"]],
+                ["cluster0.module2.complex_output_1", "q0:fl"]]"#,
+        );
+        let port_clocks = get_port_clocks(&[
+            ("q1:mw", "q1.01"),
+            ("q0:mw", "q0.12"),
+            ("q0:mw", "q0.01"),
+            ("q0:fl", "cl0.baseband"),
+        ]);
+
+        let sequencers = assign_sequencers(&port_clocks, &config).unwrap();
+
+        let order: Vec<(u32, &str, &str)> = sequencers
+            .iter()
+            .map(|sequencer| {
+                (
+                    sequencer.index,
+                    sequencer.port.as_str(),
+                    sequencer.clock.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            order,
+            [
+                (0, "q0:fl", "cl0.baseband"),
+                (1, "q0:mw", "q0.01"),
+                (2, "q0:mw", "q0.12"),
+                (3, "q1:mw", "q1.01")
+            ]
+        );
+        assert_eq!(get_connected_output_indices(&sequencers[0]), [2, 3]);
+    }
+
+    #[test]
+    fn a_port_that_is_not_wired_is_invalid_input() {
+        let config = get_config(r#"[["cluster0.module2.complex_output_0", "q0:mw"]]"#);
+
+        let error =
+            assign_sequencers(&get_port_clocks(&[("q9:mw", "q9.01")]), &config).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        assert!(error.message.contains("q9:mw"), "{}", error.message);
+    }
+
+    #[test]
+    fn wiring_that_cannot_be_is_invalid_input() {
+        let graphs = [
+            // No module in the slot.
+            r#"[["cluster0.module3.complex_output_0", "q0:mw"]]"#,
+            // A control module has no input, and a readout module one output.
+            r#"[["cluster0.module2.complex_input_0", "q0:mw"]]"#,
+            r#"[["cluster0.module4.complex_output_1", "q0:mw"]]"#,
+            // Two modules, and two outputs, for one port.
+            r#"[["cluster0.module2.complex_output_0", "q0:mw"], ["cluster0.module4.complex_input_0", "q0:mw"]]"#,
+            r#"[["cluster0.module2.complex_output_0", "q0:mw"], ["cluster0.module2.complex_output_1", "q0:mw"]]"#,
+            // No such cluster.
+            r#"[["cluster1.module2.complex_output_0", "q0:mw"]]"#,
+        ];
+        for graph in graphs {
+            let error =
+                assign_sequencers(&get_port_clocks(&[("q0:mw", "q0.01")]), &get_config(graph))
+                    .unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::InvalidInput,
+                "{graph}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[test]
+    fn wiring_that_is_not_implemented_is_unsupported() {
+        let graphs = [
+            r#"[["cluster0.module2.real_output_0", "q0:mw"]]"#,
+            r#"[["cluster0.module9.complex_output_0", "q0:mw"]]"#,
+            r#"[["lo0.output", "q0:mw"]]"#,
+        ];
+        for graph in graphs {
+            let error =
+                assign_sequencers(&get_port_clocks(&[("q0:mw", "q0.01")]), &get_config(graph))
+                    .unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::Unsupported,
+                "{graph}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[test]
+    fn a_seventh_port_and_clock_on_a_module_is_invalid_input() {
+        let config = get_config(r#"[["cluster0.module2.complex_output_0", "q0:mw"]]"#);
+        let clocks: Vec<String> = (0..7).map(|index| format!("q0.{index}")).collect();
+        let port_clocks: Vec<(String, String)> = clocks
+            .iter()
+            .map(|clock| ("q0:mw".to_owned(), clock.clone()))
+            .collect();
+
+        let error = assign_sequencers(&port_clocks, &config).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+    }
+}

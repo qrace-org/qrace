@@ -1,0 +1,676 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Compiles a timed schedule for the modules of a cluster.
+//!
+//! The result is what qblox-scheduler 1.1.1 compiles the same schedule to: the same Q1ASM
+//! programs, waveforms and settings. Parts of this module are a port of its `backends.qblox`
+//! package, which is under the BSD 3-Clause licence; see `NOTICE`.
+
+mod assign;
+mod instructions;
+mod operations;
+mod program;
+mod sequencer;
+mod settings;
+mod time;
+mod waveforms;
+
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_schedule::{
+    BASEBAND_CLOCK, PulseOperation, TimedSchedule, check_timed_schedule, get_acq_label, get_clock,
+    get_port,
+};
+
+pub use instructions::{
+    AcquisitionMapping, AcquisitionProtocol, BinMode, ClusterInstructions, ClusterSettings,
+    CompiledInstructions, ModuleInstructions, ModuleSettings, SequencerInstructions,
+    SequencerSettings,
+};
+
+use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription};
+use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock};
+use sequencer::{SequencerInput, compile_sequencer};
+use settings::{assign_frequencies, get_module_settings};
+
+/// The instruction set programs are written in.
+const QASM_ISA_VERSION: (u32, u32) = (1, 0);
+/// The most bins the sequencers of one module acquire.
+const MAX_BINS_PER_MODULE: u64 = 3_000_000;
+const NANOSECONDS_PER_SECOND: f64 = 1e9;
+/// The longest, in seconds, a sequencer is held back to line up with the others.
+const MAX_LATENCY_CORRECTION: f64 = 1.0;
+
+/// Compiles a timed schedule to the programs, waveforms and settings of the modules that the
+/// hardware configuration wires its ports to.
+///
+/// Fails with `InvalidInput` if the schedule cannot be played on that hardware, and with
+/// `Unsupported` if playing it takes something rfqontrol does not implement.
+pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<CompiledInstructions> {
+    check_timed_schedule(schedule)?;
+    check_config(config)?;
+    let port_clocks = get_port_clocks(schedule)?;
+    check_acquisition_labels(schedule)?;
+    let sequencers = assign_sequencers(&port_clocks, config)?;
+    let latencies = get_latency_corrections(&port_clocks, &config.hardware_options)?;
+
+    let mut clusters: BTreeMap<String, ClusterInstructions> = BTreeMap::new();
+    // The sequencers of a module follow one another, by index.
+    for module_sequencers in sequencers
+        .chunk_by(|first, second| first.cluster == second.cluster && first.slot == second.slot)
+    {
+        let first = &module_sequencers[0];
+        let cluster = get_cluster(config, &first.cluster)?;
+        let module = compile_module(schedule, config, module_sequencers, &latencies)?;
+        clusters
+            .entry(first.cluster.clone())
+            .or_insert_with(|| ClusterInstructions {
+                settings: ClusterSettings {
+                    reference_source: cluster.reference_source,
+                },
+                modules: BTreeMap::new(),
+            })
+            .modules
+            .insert(first.slot, module);
+    }
+    Ok(CompiledInstructions { clusters })
+}
+
+fn compile_module(
+    schedule: &TimedSchedule,
+    config: &HardwareConfig,
+    sequencers: &[Sequencer],
+    latencies: &BTreeMap<String, i64>,
+) -> Result<ModuleInstructions> {
+    let first = &sequencers[0];
+    let options = &config.hardware_options;
+    let description = get_cluster(config, &first.cluster)?
+        .modules
+        .get(&first.slot);
+    let is_rf_output_on = description
+        .and_then(|module| module.rf_output_on.as_ref())
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    let mut settings = get_module_settings(first.module_type, sequencers, options)?;
+
+    let mut compiled = BTreeMap::new();
+    let mut bin_count: u64 = 0;
+    let mut trace_count = 0;
+    for sequencer in sequencers {
+        // The baseband clock is at zero hertz without being listed.
+        let clock_frequency = if sequencer.clock == BASEBAND_CLOCK {
+            Some(0.0)
+        } else {
+            schedule.clocks.get(&sequencer.clock).copied()
+        };
+        let modulation = assign_frequencies(sequencer, options, clock_frequency, &mut settings)?;
+        let key = get_port_clock(&sequencer.port, &sequencer.clock);
+        let instructions = compile_sequencer(&SequencerInput {
+            schedule,
+            sequencer,
+            options,
+            modulation,
+            latency: latencies.get(&key).copied().unwrap_or_default(),
+            is_rf_output_on,
+        })?;
+        bin_count += instructions
+            .sequence
+            .acquisitions
+            .values()
+            .map(|acquisition| u64::from(acquisition.num_bins))
+            .sum::<u64>();
+        let has_trace = instructions
+            .acq_hardware_mapping
+            .iter()
+            .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
+        trace_count += u32::from(has_trace);
+        compiled.insert(sequencer.index, instructions);
+    }
+    let get_module_error = |message: String| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the module in slot {} of '{}' {message}",
+                first.slot, first.cluster
+            ),
+        )
+    };
+    if bin_count > MAX_BINS_PER_MODULE {
+        return Err(get_module_error(format!(
+            "would acquire {bin_count} bins; it holds {MAX_BINS_PER_MODULE}"
+        )));
+    }
+    if trace_count > 1 {
+        return Err(get_module_error(
+            "would record traces on more than one port and clock; it records one".to_owned(),
+        ));
+    }
+    Ok(ModuleInstructions {
+        instrument_type: first.module_type,
+        settings,
+        sequencers: compiled,
+    })
+}
+
+/// Whether a value is no further from zero than a limit. A value that is not a number is not.
+fn is_within(value: f64, limit: f64) -> bool {
+    value.abs() <= limit
+}
+
+/// Each port and clock that an operation plays or acquires on, in the order of first use.
+fn get_port_clocks(schedule: &TimedSchedule) -> Result<Vec<(String, String)>> {
+    let mut port_clocks: Vec<(String, String)> = Vec::new();
+    for timed in &schedule.operations {
+        let (Some(port), Some(clock)) = (get_port(&timed.operation), get_clock(&timed.operation))
+        else {
+            continue;
+        };
+        // Hardware options are given under `port-clock`, which a dash in either would garble.
+        for (name, what) in [(port, "port"), (clock, "clock")] {
+            if name.is_empty() || name.contains('-') {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("'{name}' cannot name a {what}; a name is not empty and has no '-'"),
+                ));
+            }
+        }
+        let is_known = port_clocks
+            .iter()
+            .any(|(known_port, known_clock)| known_port == port && known_clock == clock);
+        if !is_known {
+            port_clocks.push((port.to_owned(), clock.to_owned()));
+        }
+    }
+    Ok(port_clocks)
+}
+
+/// Checks that a label names acquisitions of one kind, on one port and clock, so that their
+/// results can be told apart.
+fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
+    let mut labels: BTreeMap<&str, &PulseOperation> = BTreeMap::new();
+    for timed in &schedule.operations {
+        let operation = &timed.operation;
+        let Some(label) = get_acq_label(operation) else {
+            continue;
+        };
+        let Some(first) = labels.get(label) else {
+            labels.insert(label, operation);
+            continue;
+        };
+        let get_invalid = |reason: &str| {
+            Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("the acquisitions labelled '{label}' {reason}"),
+            ))
+        };
+        if get_port(first) != get_port(operation) || get_clock(first) != get_clock(operation) {
+            return get_invalid("are on more than one port and clock; a label is used on one");
+        }
+        let is_same_kind = match (first, operation) {
+            (
+                PulseOperation::IqIntegration {
+                    weights_a: first_weights,
+                    average_segment_repetitions: first_average,
+                    ..
+                },
+                PulseOperation::IqIntegration {
+                    weights_a,
+                    average_segment_repetitions,
+                    ..
+                },
+            ) => {
+                first_weights.is_some() == weights_a.is_some()
+                    && first_average == average_segment_repetitions
+            }
+            (
+                PulseOperation::ThresholdedIqIntegration {
+                    average_segment_repetitions: first_average,
+                    ..
+                },
+                PulseOperation::ThresholdedIqIntegration {
+                    average_segment_repetitions,
+                    ..
+                },
+            ) => first_average == average_segment_repetitions,
+            (PulseOperation::Trace { .. }, PulseOperation::Trace { .. }) => {
+                return get_invalid("are more than one trace; a trace has a label of its own");
+            }
+            _ => false,
+        };
+        if !is_same_kind {
+            return get_invalid(
+                "differ in kind, or in whether repetitions are averaged; a label names one kind",
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Nanoseconds each sequencer starts after the earliest, by `port-clock`.
+fn get_latency_corrections(
+    port_clocks: &[(String, String)],
+    options: &HardwareOptions,
+) -> Result<BTreeMap<String, i64>> {
+    let mut corrections = BTreeMap::new();
+    for (port, clock) in port_clocks {
+        let key = get_port_clock(port, clock);
+        let correction = options
+            .latency_corrections
+            .get(&key)
+            .copied()
+            .unwrap_or_default();
+        if !is_within(correction, MAX_LATENCY_CORRECTION) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the latency correction of '{key}' is {correction} s; it is between \
+                     -{MAX_LATENCY_CORRECTION} s and {MAX_LATENCY_CORRECTION} s"
+                ),
+            ));
+        }
+        corrections.insert(key, correction);
+    }
+    let earliest = corrections.values().copied().fold(f64::INFINITY, f64::min);
+    Ok(corrections
+        .into_iter()
+        .map(|(key, correction)| {
+            let relative = ((correction - earliest) * NANOSECONDS_PER_SECOND).round_ties_even();
+            #[allow(clippy::cast_possible_truncation)] // At most two seconds: checked above.
+            (key, relative as i64)
+        })
+        .collect())
+}
+
+/// Refuses what the configuration asks for that is not implemented, rather than compiling as
+/// if it were not there.
+fn check_config(config: &HardwareConfig) -> Result<()> {
+    let get_unsupported = |what: &str| {
+        Err(Error::new(
+            ErrorKind::Unsupported,
+            format!("the hardware configuration sets {what}, which is not supported"),
+        ))
+    };
+    let options = &config.hardware_options;
+    let unimplemented_options = [
+        ("crosstalk", options.crosstalk.is_some()),
+        (
+            "distortion_corrections",
+            options
+                .distortion_corrections
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "net_zero_pulse_parameters",
+            options
+                .net_zero_pulse_parameters
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "digitization_thresholds",
+            options
+                .digitization_thresholds
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "source_mode",
+            options
+                .source_mode
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "measure_mode",
+            options
+                .measure_mode
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "slew_rate",
+            options
+                .slew_rate
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "integration_time",
+            options
+                .integration_time
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+        (
+            "safe_voltage_range",
+            options
+                .safe_voltage_range
+                .as_ref()
+                .is_some_and(|map| !map.is_empty()),
+        ),
+    ];
+    for (name, is_set) in unimplemented_options {
+        if is_set {
+            return get_unsupported(&format!("the hardware option '{name}'"));
+        }
+    }
+    for (key, sequencer_options) in &options.sequencer_options {
+        if sequencer_options.ttl_acq_threshold.is_some() {
+            return get_unsupported(&format!("'ttl_acq_threshold' for '{key}'"));
+        }
+        if sequencer_options.qasm_hook_func.is_some() {
+            return get_unsupported(&format!("'qasm_hook_func' for '{key}'"));
+        }
+        if sequencer_options
+            .qasm_isa_version
+            .is_some_and(|version| version != QASM_ISA_VERSION)
+        {
+            return get_unsupported(&format!("a 'qasm_isa_version' other than 1.0 for '{key}'"));
+        }
+    }
+    for (name, instrument) in &config.hardware_description {
+        let InstrumentDescription::Cluster(cluster) = instrument else {
+            continue;
+        };
+        if cluster.sync_on_external_trigger.is_some() {
+            return get_unsupported(&format!("'sync_on_external_trigger' for '{name}'"));
+        }
+        let has_other_version = cluster.modules.values().any(|module| {
+            module
+                .sequencer_isa_version
+                .is_some_and(|version| version != QASM_ISA_VERSION)
+        });
+        if has_other_version {
+            return get_unsupported(&format!(
+                "a 'sequencer_isa_version' other than 1.0 in '{name}'"
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CONFIG: &str = r#"{
+        "hardware_description": {"cluster0": {"instrument_type": "Cluster", "ref": "external", "modules": {
+            "2": {"instrument_type": "QCM"}, "4": {"instrument_type": "QRM"}, "6": {"instrument_type": "QCM_RF"}
+        }}},
+        "hardware_options": OPTIONS,
+        "connectivity": {"graph": [
+            ["cluster0.module2.complex_output_0", "q0:mw"],
+            ["cluster0.module4.complex_output_0", "q0:res"],
+            ["cluster0.module4.complex_input_0", "q0:res"],
+            ["cluster0.module6.complex_output_0", "q1:mw"],
+            ["cluster0.module6.complex_output_1", "q2:mw"]
+        ]}
+    }"#;
+    const PULSE: &str = r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}"#;
+
+    fn compile_test(operations: &str, options: &str) -> Result<CompiledInstructions> {
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "clocks": {{"q0.01": 5e7, "q0.ro": 3e7, "q1.01": 5.1e9, "q2.01": 5.2e9}},
+                "operations": [{operations}]}}"#
+        ))?;
+        let config = HardwareConfig::from_json(&CONFIG.replace("OPTIONS", options))?;
+        compile(&schedule, &config)
+    }
+
+    fn get_acquisition(label: &str, port: &str, extra: &str) -> String {
+        format!(
+            r#"{{"time": 0, "name": "IQIntegration", "duration": 3e-7, "acq_label": "{label}", "port": "{port}",
+                "clock": "q0.ro"{extra}}}"#
+        )
+    }
+
+    #[test]
+    fn only_modules_and_sequencers_that_are_used_are_compiled_for() {
+        let compiled = compile_test(PULSE, "{}").unwrap();
+
+        let cluster = &compiled.clusters["cluster0"];
+        assert_eq!(
+            cluster.settings.reference_source,
+            crate::config::ReferenceSource::External
+        );
+        assert_eq!(cluster.modules.keys().collect::<Vec<_>>(), [&2]);
+        let sequencer = &cluster.modules[&2].sequencers[&0];
+        assert_eq!(sequencer.settings.port, "q0:mw");
+        assert_eq!(sequencer.settings.modulation_freq, Some(5e7));
+        assert!(sequencer.sequence.program.contains(" play 0,0,20 # play GaussPulse (20 ns)\n"));
+        assert!(sequencer.acq_hardware_mapping.is_empty());
+    }
+
+    #[test]
+    fn an_acquisition_is_mapped_to_its_bin() {
+        let operations = [
+            get_acquisition("mean", "q0:res", ""),
+            get_acquisition(
+                "shots",
+                "q0:res",
+                r#", "average_segment_repetitions": false"#,
+            )
+            .replace(": 0,", ": 1e-6,"),
+        ]
+        .join(",");
+
+        let compiled = compile_test(&operations, "{}").unwrap();
+
+        let mapping =
+            &compiled.clusters["cluster0"].modules[&4].sequencers[&0].acq_hardware_mapping;
+        assert_eq!(
+            *mapping,
+            [
+                AcquisitionMapping {
+                    acq_label: "mean".to_owned(),
+                    protocol: AcquisitionProtocol::SsbIntegrationComplex,
+                    qblox_acq_index: 0,
+                    bin_mode: BinMode::Average,
+                    qblox_acq_bin: 0,
+                    bins_per_repetition: 0,
+                },
+                AcquisitionMapping {
+                    acq_label: "shots".to_owned(),
+                    protocol: AcquisitionProtocol::SsbIntegrationComplex,
+                    qblox_acq_index: 0,
+                    bin_mode: BinMode::Append,
+                    qblox_acq_bin: 1,
+                    bins_per_repetition: 1,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn compiled_instructions_survive_a_round_trip_through_json() {
+        let compiled = compile_test(
+            &[PULSE.to_owned(), get_acquisition("m0", "q0:res", "")].join(","),
+            "{}",
+        )
+        .unwrap();
+
+        let json = serde_json::to_string(&compiled).unwrap();
+
+        assert_eq!(
+            serde_json::from_str::<CompiledInstructions>(&json).unwrap(),
+            compiled
+        );
+        assert!(json.contains(r#""init_gain_awg_path_I":1.0"#), "{json}");
+    }
+
+    #[test]
+    fn sequencers_start_later_by_how_much_their_latency_correction_exceeds_the_least() {
+        let operations = [PULSE.to_owned(), get_acquisition("m0", "q0:res", "")].join(",");
+
+        let compiled = compile_test(
+            &operations,
+            r#"{"latency_corrections": {"q0:mw-q0.01": 2e-8, "q0:res-q0.ro": -4e-9}}"#,
+        )
+        .unwrap();
+
+        let modules = &compiled.clusters["cluster0"].modules;
+        assert!(
+            modules[&2].sequencers[&0]
+                .sequence
+                .program
+                .contains(" upd_param 32 \n")
+        );
+        assert!(
+            modules[&4].sequencers[&0]
+                .sequence
+                .program
+                .contains("latency correction of 4 + 0 ns")
+        );
+    }
+
+    #[test]
+    fn schedules_that_cannot_be_compiled_are_invalid_input() {
+        let cases = [
+            // A dash in a name.
+            PULSE.replace("q0.01", "q0-01"),
+            // A label on two ports, of two kinds, and on two traces.
+            [
+                get_acquisition("m0", "q0:res", ""),
+                get_acquisition("m0", "q1:res", ""),
+            ]
+            .join(","),
+            [
+                get_acquisition("m0", "q0:res", ""),
+                get_acquisition(
+                    "m0",
+                    "q0:res",
+                    r#", "weights_a": [1, 1], "weights_b": [1, 1]"#,
+                ),
+            ]
+            .join(","),
+            [
+                get_acquisition("m0", "q0:res", ""),
+                get_acquisition("m0", "q0:res", "").replace("IQIntegration", "Trace"),
+            ]
+            .join(","),
+            // A clock without a frequency, and no operations at all.
+            PULSE.replace("q0.01", "q0.12"),
+        ];
+        for case in &cases {
+            let error = compile_test(case, "{}").unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::InvalidInput,
+                "{case}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[test]
+    fn hardware_options_that_do_not_fit_the_module_are_invalid_input() {
+        let rf_pulses = [
+            PULSE.replace("q0:mw", "q1:mw").replace("q0.01", "q1.01"),
+            PULSE.replace("q0:mw", "q2:mw").replace("q0.01", "q2.01"),
+        ]
+        .join(",");
+        let cases = [
+            (PULSE, r#"{"output_att": {"q0:mw-q0.01": 4}}"#),
+            (PULSE, r#"{"input_att": {"q0:mw-q0.01": 4}}"#),
+            (
+                PULSE,
+                r#"{"input_gain": {"q0:mw-q0.01": {"gain_I": 2, "gain_Q": 2}}}"#,
+            ),
+            (
+                PULSE,
+                r#"{"mixer_corrections": {"q0:mw-q0.01": {"dc_offset_i": 2.6}}}"#,
+            ),
+            (
+                PULSE,
+                r#"{"mixer_corrections": {"q0:mw-q0.01": {"amp_ratio": 2.5}}}"#,
+            ),
+            (
+                PULSE,
+                r#"{"mixer_corrections": {"q0:mw-q0.01": {"phase_error": 50}}}"#,
+            ),
+            (
+                PULSE,
+                r#"{"sequencer_options": {"q0:mw-q0.01": {"init_gain_awg_path_I": 1.5}}}"#,
+            ),
+            (PULSE, r#"{"nco_prop_delay_comp": {"q0:mw-q0.01": 200}}"#),
+            (PULSE, r#"{"latency_corrections": {"q0:mw-q0.01": 5}}"#),
+            (
+                rf_pulses.as_str(),
+                r#"{"modulation_frequencies": {"q1:mw-q1.01": {"interm_freq": 1e8}, "q2:mw-q2.01": {"interm_freq": 1e8}},
+                    "output_att": {"q1:mw-q1.01": 4.5}}"#,
+            ),
+            (
+                rf_pulses.as_str(),
+                r#"{"modulation_frequencies": {"q1:mw-q1.01": {"interm_freq": 1e8}, "q2:mw-q2.01": {"interm_freq": 1e8}},
+                    "mixer_corrections": {"q1:mw-q1.01": {"dc_offset_q": -0.06}}}"#,
+            ),
+        ];
+        for (operations, options) in cases {
+            let error = compile_test(operations, options).unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::InvalidInput,
+                "{options}: {}",
+                error.message
+            );
+        }
+    }
+
+    #[test]
+    fn ports_on_one_rf_output_share_its_local_oscillator() {
+        let pulses = [
+            PULSE.replace("q0:mw", "q1:mw").replace("q0.01", "q1.01"),
+            PULSE.replace("q0:mw", "q1:mw").replace("q0.01", "q2.01"),
+        ]
+        .join(",");
+
+        let compiled = compile_test(
+            &pulses,
+            r#"{"modulation_frequencies": {"q1:mw-q1.01": {"interm_freq": 1e8}}}"#,
+        )
+        .unwrap();
+        let conflict = compile_test(
+            &pulses,
+            r#"{"modulation_frequencies": {"q1:mw-q1.01": {"interm_freq": 1e8}, "q1:mw-q2.01": {"interm_freq": 1e8}}}"#,
+        );
+
+        let module = &compiled.clusters["cluster0"].modules[&6];
+        assert_eq!(module.settings.lo0_freq, Some(5e9));
+        assert_eq!(module.sequencers[&1].settings.modulation_freq, Some(2e8));
+        assert_eq!(conflict.unwrap_err().kind, ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn options_that_are_not_implemented_are_unsupported() {
+        let cases = [
+            r#"{"crosstalk": {"q0:mw-q0.01": {}}}"#,
+            r#"{"distortion_corrections": {"q0:mw-q0.01": {"filter_func": "x"}}}"#,
+            r#"{"sequencer_options": {"q0:mw-q0.01": {"qasm_isa_version": [2, 0]}}}"#,
+            r#"{"mixer_corrections": {"q0:mw-q0.01": {"auto_lo_cal": "on_lo_freq_change"}}}"#,
+        ];
+        for options in cases {
+            let error = compile_test(PULSE, options).unwrap_err();
+
+            assert_eq!(
+                error.kind,
+                ErrorKind::Unsupported,
+                "{options}: {}",
+                error.message
+            );
+        }
+    }
+}

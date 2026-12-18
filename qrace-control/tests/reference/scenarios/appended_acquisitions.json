@@ -1,0 +1,103 @@
+{
+  "timed_schedule": {
+    "name": "appended_acquisitions",
+    "repetitions": 5,
+    "clocks": {
+      "q0.01": 50000000.0,
+      "q0.ro": 30000000.0
+    },
+    "operations": [
+      {
+        "time": 0,
+        "name": "SquarePulse",
+        "amplitude": 0.2,
+        "duration": 2e-06,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 1e-07,
+        "name": "IQIntegration",
+        "duration": 2e-07,
+        "acq_label": "shots_a",
+        "average_segment_repetitions": false,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 5e-07,
+        "name": "IQIntegration",
+        "duration": 2e-07,
+        "acq_label": "mean",
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 9e-07,
+        "name": "IQIntegration",
+        "duration": 2e-07,
+        "acq_label": "shots_b",
+        "average_segment_repetitions": false,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 1.3e-06,
+        "name": "ThresholdedIQIntegration",
+        "duration": 2e-07,
+        "acq_label": "state",
+        "acq_rotation": 12.5,
+        "acq_threshold": -0.004,
+        "average_segment_repetitions": false,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM"
+          },
+          "4": {
+            "instrument_type": "QRM"
+          }
+        }
+      }
+    },
+    "hardware_options": {
+      "modulation_frequencies": {
+        "q0:mw-q0.01": {
+          "interm_freq": 50000000.0,
+          "lo_freq": null
+        },
+        "q0:res-q0.ro": {
+          "interm_freq": 30000000.0,
+          "lo_freq": null
+        }
+      }
+    },
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module2.complex_output_0",
+          "q0:mw"
+        ],
+        [
+          "cluster0.module4.complex_output_0",
+          "q0:res"
+        ],
+        [
+          "cluster0.module4.complex_input_0",
+          "q0:res"
+        ]
+      ]
+    }
+  }
+}

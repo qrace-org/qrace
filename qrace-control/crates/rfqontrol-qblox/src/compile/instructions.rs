@@ -1,0 +1,155 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What compiling gives: for each cluster, module and sequencer, its settings and its sequence.
+//! Field names are qblox-scheduler's.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::{ModuleType, ReferenceSource};
+use crate::transport::Sequence;
+
+/// Everything needed to run a schedule, by cluster name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct CompiledInstructions {
+    pub clusters: BTreeMap<String, ClusterInstructions>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClusterInstructions {
+    pub settings: ClusterSettings,
+    /// The modules that play or acquire something, by slot.
+    pub modules: BTreeMap<u32, ModuleInstructions>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClusterSettings {
+    pub reference_source: ReferenceSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModuleInstructions {
+    pub instrument_type: ModuleType,
+    pub settings: ModuleSettings,
+    /// The sequencers that play or acquire something, by index.
+    pub sequencers: BTreeMap<u32, SequencerInstructions>,
+}
+
+/// Settings of a module. One that is `None` is left as the module has it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ModuleSettings {
+    /// Offsets on the paths of complex output 0 and 1: volts on a baseband module,
+    /// millivolts on an RF one.
+    #[serde(rename = "offset_ch0_path_I")]
+    pub offset_ch0_path_i: Option<f64>,
+    #[serde(rename = "offset_ch0_path_Q")]
+    pub offset_ch0_path_q: Option<f64>,
+    #[serde(rename = "offset_ch1_path_I")]
+    pub offset_ch1_path_i: Option<f64>,
+    #[serde(rename = "offset_ch1_path_Q")]
+    pub offset_ch1_path_q: Option<f64>,
+    /// Decibels.
+    pub in0_gain: Option<i64>,
+    pub in1_gain: Option<i64>,
+    /// Hertz.
+    pub lo0_freq: Option<f64>,
+    pub lo1_freq: Option<f64>,
+    /// Decibels.
+    pub out0_att: Option<i64>,
+    pub out1_att: Option<i64>,
+    pub in0_att: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SequencerInstructions {
+    pub settings: SequencerSettings,
+    /// The program, waveforms, weights and acquisitions to upload.
+    pub sequence: Sequence,
+    /// Where each acquisition of the schedule is found in what the sequencer acquired, in
+    /// the order they are made.
+    pub acq_hardware_mapping: Vec<AcquisitionMapping>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SequencerSettings {
+    pub port: String,
+    pub clock: String,
+    pub sync_en: bool,
+    /// The output the sequencer plays on, or the input if it only acquires.
+    pub channel_name: String,
+    /// The input, if the sequencer both plays and acquires.
+    pub channel_name_measure: Option<String>,
+    pub connected_output_indices: Vec<u32>,
+    pub connected_input_indices: Vec<u32>,
+    /// The markers held throughout: on an RF module, they switch the output on.
+    pub default_markers: u32,
+    pub nco_en: bool,
+    /// Hertz, of the numerically controlled oscillator.
+    pub modulation_freq: Option<f64>,
+    #[serde(rename = "init_offset_awg_path_I")]
+    pub init_offset_awg_path_i: f64,
+    #[serde(rename = "init_offset_awg_path_Q")]
+    pub init_offset_awg_path_q: f64,
+    #[serde(rename = "init_gain_awg_path_I")]
+    pub init_gain_awg_path_i: f64,
+    #[serde(rename = "init_gain_awg_path_Q")]
+    pub init_gain_awg_path_q: f64,
+    /// Degrees.
+    pub mixer_corr_phase_offset_degree: Option<f64>,
+    pub mixer_corr_gain_ratio: Option<f64>,
+    /// Nanoseconds every acquisition integrates over.
+    pub integration_length_acq: Option<u32>,
+    /// The threshold of the integrated, not averaged, value.
+    pub thresholded_acq_threshold: Option<f64>,
+    /// Degrees.
+    pub thresholded_acq_rotation: Option<f64>,
+    /// Nanoseconds.
+    pub nco_prop_delay_comp: Option<i64>,
+}
+
+/// Where one acquisition's result is, in what a sequencer acquired.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AcquisitionMapping {
+    pub acq_label: String,
+    pub protocol: AcquisitionProtocol,
+    /// The acquisition, as the sequencer numbers and names it.
+    pub qblox_acq_index: u32,
+    pub bin_mode: BinMode,
+    /// The bin of the first repetition; a trace has no bins.
+    pub qblox_acq_bin: u32,
+    /// With [`BinMode::Append`], how far apart the bins of successive repetitions are.
+    pub bins_per_repetition: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AcquisitionProtocol {
+    /// Integration over a square window.
+    #[serde(rename = "SSBIntegrationComplex")]
+    SsbIntegrationComplex,
+    NumericalSeparatedWeightedIntegration,
+    #[serde(rename = "ThresholdedIQIntegration")]
+    ThresholdedIqIntegration,
+    Trace,
+}
+
+/// What repeating the schedule does to an acquisition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BinMode {
+    /// All repetitions are averaged into one bin.
+    Average,
+    /// Each repetition has a bin of its own.
+    Append,
+}

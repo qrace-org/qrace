@@ -1,0 +1,329 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Settings that follow from the hardware options: frequencies, offsets, gains, attenuations.
+
+use std::fmt::Display;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+
+use super::assign::{Sequencer, get_port_clock, is_rf};
+use super::instructions::ModuleSettings;
+use crate::config::{
+    ChannelKind, HardwareOptions, InputGain, LoCalibration, ModuleType, SidebandCalibration,
+};
+
+/// The furthest, in hertz, a sequencer's oscillator goes from zero.
+pub(crate) const MAX_NCO_FREQUENCY: f64 = 500e6;
+/// How close two frequencies are, relative to the larger, to count as the same.
+const FREQUENCY_TOLERANCE: f64 = 1e-9;
+const MAX_RF_OFFSET_MILLIVOLTS: f64 = 50.0;
+const MAX_QCM_OFFSET_VOLTS: f64 = 2.5;
+const MAX_QRM_OFFSET_VOLTS: f64 = 0.5;
+
+/// A sequencer's oscillator: whether it modulates, and at what frequency in hertz.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Modulation {
+    pub(crate) nco_en: bool,
+    pub(crate) modulation_freq: Option<f64>,
+}
+
+/// The settings of a module that its sequencers' hardware options give, without the
+/// frequencies that follow from the clocks.
+pub(crate) fn get_module_settings(
+    module_type: ModuleType,
+    sequencers: &[Sequencer],
+    options: &HardwareOptions,
+) -> Result<ModuleSettings> {
+    let mut settings = ModuleSettings::default();
+    for sequencer in sequencers {
+        let key = get_port_clock(&sequencer.port, &sequencer.clock);
+        let output = (sequencer.channel.kind == ChannelKind::ComplexOutput)
+            .then_some(sequencer.channel.index);
+
+        if let Some(lo_freq) = options
+            .modulation_frequencies
+            .get(&key)
+            .and_then(|frequencies| frequencies.lo_freq)
+            && is_rf(module_type)
+        {
+            set_lo_frequency(&mut settings, sequencer.channel.index, lo_freq)?;
+        }
+
+        if let Some(corrections) = options.mixer_corrections.get(&key) {
+            if corrections.auto_lo_cal != LoCalibration::Off
+                || corrections.auto_sideband_cal != SidebandCalibration::Off
+            {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!("'{key}' asks for automatic mixer calibration, which is not supported"),
+                ));
+            }
+            let Some(output) = output else {
+                return Err(get_option_error(
+                    "mixer_corrections",
+                    &key,
+                    "a port wired to an output",
+                ));
+            };
+            let (scale, limit, unit) = match module_type {
+                ModuleType::Qcm => (1.0, MAX_QCM_OFFSET_VOLTS, "V"),
+                ModuleType::Qrm => (1.0, MAX_QRM_OFFSET_VOLTS, "V"),
+                _ => (1e3, MAX_RF_OFFSET_MILLIVOLTS, "mV"),
+            };
+            let (path_i, path_q) = if output == 0 {
+                (
+                    &mut settings.offset_ch0_path_i,
+                    &mut settings.offset_ch0_path_q,
+                )
+            } else {
+                (
+                    &mut settings.offset_ch1_path_i,
+                    &mut settings.offset_ch1_path_q,
+                )
+            };
+            for (offset, setting, path) in [
+                (corrections.dc_offset_i, path_i, "I"),
+                (corrections.dc_offset_q, path_q, "Q"),
+            ] {
+                let Some(offset) = offset else { continue };
+                let offset = offset * scale;
+                if offset.is_nan() || offset.abs() > limit {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "the mixer offset of '{key}' on path {path} is {offset} {unit}; a \
+                             {module_type:?} takes -{limit} {unit} to {limit} {unit}"
+                        ),
+                    ));
+                }
+                set_unique(
+                    setting,
+                    offset,
+                    &format!("the offset of output {output} on path {path}"),
+                )?;
+            }
+        }
+
+        if let Some(gain) = options.input_gain.get(&key) {
+            let InputGain::Complex { gain_i, gain_q } = *gain else {
+                return Err(get_option_error(
+                    "input_gain",
+                    &key,
+                    "'gain_I' and 'gain_Q' on a complex input",
+                ));
+            };
+            if module_type != ModuleType::Qrm {
+                return Err(get_option_error("input_gain", &key, "a port on a QRM"));
+            }
+            set_unique(&mut settings.in0_gain, gain_i, "the gain of input 0")?;
+            set_unique(&mut settings.in1_gain, gain_q, "the gain of input 1")?;
+        }
+
+        if let Some(attenuation) = options.output_att.get(&key) {
+            let (true, Some(output)) = (is_rf(module_type), output) else {
+                return Err(get_option_error(
+                    "output_att",
+                    &key,
+                    "a port wired to an output of an RF module",
+                ));
+            };
+            let attenuation = get_whole_decibels(*attenuation, "output_att", &key)?;
+            let setting = if output == 0 {
+                &mut settings.out0_att
+            } else {
+                &mut settings.out1_att
+            };
+            set_unique(
+                setting,
+                attenuation,
+                &format!("the attenuation of output {output}"),
+            )?;
+        }
+
+        if let Some(attenuation) = options.input_att.get(&key) {
+            if module_type != ModuleType::QrmRf {
+                return Err(get_option_error("input_att", &key, "a port on a QRM_RF"));
+            }
+            let attenuation = get_whole_decibels(*attenuation, "input_att", &key)?;
+            set_unique(
+                &mut settings.in0_att,
+                attenuation,
+                "the attenuation of input 0",
+            )?;
+        }
+    }
+    Ok(settings)
+}
+
+/// Works out a sequencer's oscillator from its clock and options, and with it, on an RF
+/// module, the local oscillator of its output.
+pub(crate) fn assign_frequencies(
+    sequencer: &Sequencer,
+    options: &HardwareOptions,
+    clock_frequency: Option<f64>,
+    module_settings: &mut ModuleSettings,
+) -> Result<Modulation> {
+    let key = get_port_clock(&sequencer.port, &sequencer.clock);
+    let interm_freq = options
+        .modulation_frequencies
+        .get(&key)
+        .and_then(|frequencies| frequencies.interm_freq);
+    let nco_en = interm_freq != Some(0.0);
+    let Some(clock_frequency) = clock_frequency else {
+        return Ok(Modulation {
+            nco_en,
+            modulation_freq: interm_freq,
+        });
+    };
+
+    if !is_rf(sequencer.module_type) {
+        // A baseband module has no local oscillator: its sequencer makes the whole frequency.
+        if !nco_en {
+            return Ok(Modulation {
+                nco_en,
+                modulation_freq: interm_freq,
+            });
+        }
+        if let Some(interm_freq) = interm_freq
+            && !is_close(interm_freq, clock_frequency)
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "'{key}' has an 'interm_freq' of {interm_freq} Hz and its clock is at \
+                     {clock_frequency} Hz; on a module without a local oscillator the two are \
+                     the same, or 'interm_freq' is zero or left out"
+                ),
+            ));
+        }
+        check_nco_frequency(clock_frequency, &key)?;
+        return Ok(Modulation {
+            nco_en,
+            modulation_freq: Some(clock_frequency),
+        });
+    }
+
+    let output = sequencer.channel.index;
+    let lo_freq = if output == 0 {
+        module_settings.lo0_freq
+    } else {
+        module_settings.lo1_freq
+    };
+    let (lo_freq, interm_freq) = match (lo_freq, interm_freq) {
+        (None, None) => {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "'{key}' has neither 'lo_freq' nor 'interm_freq' in 'modulation_frequencies'; \
+                     one of them is needed to reach its clock's {clock_frequency} Hz"
+                ),
+            ));
+        }
+        (Some(lo_freq), Some(interm_freq)) => {
+            if !is_close(lo_freq + interm_freq, clock_frequency) {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "'{key}' has a local oscillator at {lo_freq} Hz and an 'interm_freq' of \
+                         {interm_freq} Hz, which do not add up to its clock's {clock_frequency} Hz"
+                    ),
+                ));
+            }
+            (lo_freq, interm_freq)
+        }
+        (None, Some(interm_freq)) => (clock_frequency - interm_freq, interm_freq),
+        (Some(lo_freq), None) => (lo_freq, clock_frequency - lo_freq),
+    };
+    check_nco_frequency(interm_freq, &key)?;
+    set_lo_frequency(module_settings, output, lo_freq)?;
+    Ok(Modulation {
+        nco_en,
+        modulation_freq: Some(interm_freq),
+    })
+}
+
+/// Checks a frequency is one a sequencer's oscillator reaches.
+pub(crate) fn check_nco_frequency(frequency: f64, key: &str) -> Result<()> {
+    if frequency.is_nan() || frequency.abs() > MAX_NCO_FREQUENCY {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the sequencer of '{key}' would modulate at {frequency} Hz; it reaches \
+                 -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn set_lo_frequency(settings: &mut ModuleSettings, output: u32, frequency: f64) -> Result<()> {
+    let setting = if output == 0 {
+        &mut settings.lo0_freq
+    } else {
+        &mut settings.lo1_freq
+    };
+    match *setting {
+        Some(previous) if !is_close(previous, frequency) => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the local oscillator of output {output} would be at both {previous} Hz and \
+                 {frequency} Hz; ports on one output share it"
+            ),
+        )),
+        _ => {
+            *setting = Some(frequency);
+            Ok(())
+        }
+    }
+}
+
+fn set_unique<T: PartialEq + Copy + Display>(
+    setting: &mut Option<T>,
+    value: T,
+    what: &str,
+) -> Result<()> {
+    match *setting {
+        Some(previous) if previous != value => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("{what} would be both {previous} and {value}; ports on one module share it"),
+        )),
+        _ => {
+            *setting = Some(value);
+            Ok(())
+        }
+    }
+}
+
+fn get_whole_decibels(attenuation: f64, option: &str, key: &str) -> Result<i64> {
+    if attenuation.fract() != 0.0 || !(0.0..=1e3).contains(&attenuation) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "'{option}' of '{key}' is {attenuation} dB; it is a whole number that is not negative"
+            ),
+        ));
+    }
+    #[allow(clippy::cast_possible_truncation)] // Whole and small: checked above.
+    Ok(attenuation as i64)
+}
+
+fn get_option_error(option: &str, key: &str, takes: &str) -> Error {
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!("'{option}' is given for '{key}'; it takes {takes}"),
+    )
+}
+
+fn is_close(left: f64, right: f64) -> bool {
+    (left - right).abs() <= FREQUENCY_TOLERANCE * left.abs().max(right.abs())
+}

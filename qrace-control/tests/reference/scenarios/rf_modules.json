@@ -1,0 +1,103 @@
+{
+ "timed_schedule": {
+  "name": "rf_modules",
+  "repetitions": 1024,
+  "clocks": {
+   "q0.01": 5100000000.0,
+   "q0.ro": 7200000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "IdlePulse",
+    "duration": 0.0002
+   },
+   {
+    "time": 0.0002,
+    "name": "DRAGPulse",
+    "amplitude": 0.5,
+    "beta": 1e-10,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 0.000200024,
+    "name": "SquarePulse",
+    "amplitude": 0.25,
+    "duration": 3e-07,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 0.000200124,
+    "name": "IQIntegration",
+    "duration": 3e-07,
+    "acq_label": "m0",
+    "port": "q0:res",
+    "clock": "q0.ro"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM_RF"
+     },
+     "4": {
+      "instrument_type": "QRM_RF"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 80000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": null,
+     "lo_freq": 7100000000.0
+    }
+   },
+   "mixer_corrections": {
+    "q0:mw-q0.01": {
+     "dc_offset_i": -0.0054,
+     "dc_offset_q": 0.0038,
+     "amp_ratio": 0.9997,
+     "phase_error": -4.0
+    }
+   },
+   "output_att": {
+    "q0:mw-q0.01": 4,
+    "q0:res-q0.ro": 12
+   },
+   "input_att": {
+    "q0:res-q0.ro": 10
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ }
+}

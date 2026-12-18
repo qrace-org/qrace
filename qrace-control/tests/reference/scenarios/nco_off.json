@@ -1,0 +1,70 @@
+{
+  "timed_schedule": {
+    "name": "nco_off",
+    "repetitions": 1,
+    "clocks": {
+      "q0.01": 50000000.0,
+      "q0.ro": 30000000.0
+    },
+    "operations": [
+      {
+        "time": 0,
+        "name": "GaussPulse",
+        "amplitude": 0.5,
+        "duration": 2e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 1e-07,
+        "name": "IQIntegration",
+        "duration": 3e-07,
+        "acq_label": "m0",
+        "port": "q0:res",
+        "clock": "q0.ro"
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM"
+          },
+          "4": {
+            "instrument_type": "QRM"
+          }
+        }
+      }
+    },
+    "hardware_options": {
+      "modulation_frequencies": {
+        "q0:mw-q0.01": {
+          "interm_freq": 0
+        },
+        "q0:res-q0.ro": {}
+      }
+    },
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module2.complex_output_0",
+          "q0:mw"
+        ],
+        [
+          "cluster0.module4.complex_output_0",
+          "q0:res"
+        ],
+        [
+          "cluster0.module4.complex_input_0",
+          "q0:res"
+        ]
+      ]
+    }
+  }
+}
