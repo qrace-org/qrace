@@ -1,0 +1,13 @@
+[package]
+name = "rfqontrol-emulator"
+description = "Emulators of the instruments rfqontrol controls, speaking their wire protocols"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
