@@ -1,0 +1,201 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What only an emulated cluster can show: odd instruments, queued errors, chosen results.
+
+mod utils;
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use rfqontrol::qblox::Cluster;
+use rfqontrol::ErrorKind;
+use rfqontrol_emulator::qblox::{ClusterConfig, RawBin, DEFAULT_IDN};
+use utils::{
+    get_acquiring_sequence, get_cluster_config, start_emulator, QRM_SLOT, SEQUENCER, TIMEOUT,
+};
+
+const LEGACY_IDN: &str = "Qblox,Cluster MM,00000_000_000,fwVersion=0.4.0 swVersion=0.4.0";
+const SHORT_TIMEOUT: Duration = Duration::from_millis(200);
+/// A full-scale integration: a full-scale input against a weight of ones is 2048 * 2048 a sample.
+const FULL_SCALE_SUM: i64 = 2048 * 2048;
+
+fn connect_with_idn(idn: &str) -> rfqontrol::Result<Cluster> {
+    let emulator = start_emulator(&ClusterConfig {
+        idn: idn.to_owned(),
+        ..get_cluster_config()
+    });
+    Cluster::connect(&emulator.get_address(), TIMEOUT)
+}
+
+#[test]
+fn an_instrument_of_another_manufacturer_is_refused() {
+    let error = connect_with_idn("Acme,Cluster MM,1,swVersion=1.0.0 swSCPIVersion=1.2")
+        .err()
+        .unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Unsupported);
+    assert!(error.message.contains("Acme"), "{}", error.message);
+}
+
+#[test]
+fn a_qblox_instrument_that_is_not_a_cluster_is_refused() {
+    let error = connect_with_idn("Qblox,Pulsar QRM,1,swVersion=1.0.0 swSCPIVersion=1.2")
+        .err()
+        .unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Unsupported);
+}
+
+#[test]
+fn a_cluster_on_an_unknown_scpi_version_is_refused() {
+    let error = connect_with_idn("Qblox,Cluster MM,1,swVersion=3.0.0 swSCPIVersion=2.0")
+        .err()
+        .unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Unsupported);
+    assert!(error.message.contains("2.0"), "{}", error.message);
+}
+
+#[test]
+fn an_answer_that_is_no_identity_is_a_protocol_error() {
+    let error = connect_with_idn("hello").err().unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Protocol);
+}
+
+#[test]
+fn a_cluster_on_legacy_firmware_is_accepted() {
+    let cluster = connect_with_idn(LEGACY_IDN).unwrap();
+
+    assert_eq!(cluster.get_identity().scpi_version.major, 0);
+    assert_eq!(
+        cluster.get_identity().firmware_version.as_deref(),
+        Some("0.4.0")
+    );
+}
+
+#[test]
+fn nothing_listening_is_a_connection_error() {
+    let free_port = {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+
+    let error = Cluster::connect(&format!("127.0.0.1:{free_port}"), TIMEOUT)
+        .err()
+        .unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Connection);
+}
+
+#[test]
+fn an_address_that_is_none_is_a_connection_error() {
+    let error = Cluster::connect("not an address", TIMEOUT).err().unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Connection);
+}
+
+#[test]
+fn an_instrument_that_never_answers_times_out() {
+    // Accepts connections, as the operating system does for a bound port, and says nothing.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = silent.local_addr().unwrap().to_string();
+    let started = Instant::now();
+
+    let error = Cluster::connect(&address, SHORT_TIMEOUT).err().unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Timeout);
+    assert!(started.elapsed() < TIMEOUT);
+}
+
+#[test]
+fn queued_errors_are_reported_once_and_together() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    emulator.push_error("First thing.");
+    emulator.push_error("Second thing.");
+
+    let error = cluster.check_error_queue().unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Instrument);
+    assert_eq!(error.message, "First thing.\nSecond thing.");
+    assert_eq!(cluster.check_error_queue(), Ok(()));
+}
+
+#[test]
+fn acquired_bins_are_averaged_and_scaled() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster
+        .upload_sequence(QRM_SLOT, SEQUENCER, &get_acquiring_sequence())
+        .unwrap();
+    emulator.set_next_bins(
+        QRM_SLOT,
+        SEQUENCER as usize,
+        "single",
+        vec![RawBin {
+            is_valid: true,
+            path0: 4 * FULL_SCALE_SUM / 2,
+            path1: -4 * FULL_SCALE_SUM,
+            threshold: 1,
+            avg_cnt: 4,
+        }],
+    );
+
+    cluster.arm_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+    let before = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
+    cluster.start_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+    cluster
+        .wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT)
+        .unwrap();
+    let after = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
+
+    let empty = &before["single"].acquisition.bins;
+    assert!(empty.integration.path0[0].is_nan());
+    assert_eq!(empty.avg_cnt, [0]);
+    let bins = &after["single"].acquisition.bins;
+    assert_eq!(bins.integration.path0, [0.5]);
+    assert_eq!(bins.integration.path1, [-1.0]);
+    assert_eq!(bins.threshold, [0.25]);
+    assert_eq!(bins.avg_cnt, [4]);
+    // Nothing was set aside for the other acquisition, so it stays empty.
+    assert!(after["averaged"].acquisition.bins.threshold[0].is_nan());
+}
+
+#[test]
+fn a_cluster_that_hangs_up_is_a_connection_error() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let server = thread::spawn(move || answer_then_hang_up(&listener));
+    let mut cluster = Cluster::connect(&address, TIMEOUT).unwrap();
+    server.join().unwrap();
+
+    let error = cluster.check_error_queue().unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Connection);
+}
+
+/// Answers the two questions a connection opens with, then closes it.
+fn answer_then_hang_up(listener: &TcpListener) {
+    let (mut stream, _) = listener.accept().unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    stream
+        .write_all(format!("{DEFAULT_IDN}\r\n").as_bytes())
+        .unwrap();
+    reader.read_line(&mut line).unwrap();
+    stream.write_all(b"#12{}\r\n").unwrap();
+}

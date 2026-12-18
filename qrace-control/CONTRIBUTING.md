@@ -28,7 +28,16 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The tests that compare a stage with its Python reference need Python; nothing else does.
+The tests that compare a stage with its Python reference need Python; nothing else does. To run the cluster
+tests against the dummy cluster of `qblox-instruments`:
+
+```shell
+uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/qblox_dummy_server.py --port 5026
+```
+
+```shell
+RFQONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p rfqontrol --test qblox_cluster -- --test-threads=1
+```
 
 ### Code structure
 

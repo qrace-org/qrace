@@ -7,19 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 1: run a hand-written sequence from Rust
-
-A Rust program connects to an emulated cluster, uploads a hand-written Q1ASM sequence, runs it, and prints what
-it acquired.
-
-- The Cargo workspace, the licence header every source file copies, and CI running `cargo fmt`, `cargo clippy`
-  and `cargo test`.
-- A cluster emulator that speaks SCPI over a socket.
-- The transport: connect, identify, refuse an instrument it does not support, read the error queue.
-- Upload a sequence; arm, start, stop, and read the sequencer status; fetch acquisitions.
-- An example program that does all of the above.
-- The same tests run against qblox-instruments' own dummy cluster, put behind a socket.
-
 ## Prototype 2: the same from Python and Go
 
 A Python script and a Go program each do what the Rust program of prototype 1 does.

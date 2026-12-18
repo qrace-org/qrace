@@ -112,12 +112,14 @@ One Cargo workspace. A crate depends only on those listed above it.
 
 | Crate | Does | Knows nothing of |
 |---|---|---|
+| `rfqontrol-error` | The error type every crate returns | Everything else |
 | `rfqontrol-qasm` | Lexer, hand-written parser, syntax tree | Schedules, instruments |
 | `rfqontrol-schedule` | Schedule, timed schedule, conversion from a syntax tree, compilation to device | Instruments |
 | `rfqontrol-qblox` | Compilation to Qblox instructions; the SCPI transport | Other instruments |
 | `rfqontrol-spirack` | The SPI rack's serial protocol | Schedules, other instruments |
 | `rfqontrol` | The public Rust API: the pipeline's functions | The C ABI |
 | `rfqontrol-ffi` | The C ABI and its generated header | |
+| `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules |
 
 Inside `rfqontrol-qblox`, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.
@@ -168,6 +170,8 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 
 - **Emulators speak the real wire protocols**: a cluster over a socket, an SPI rack over a serial port. The
   vendors' own dummies run inside Python, so a native library cannot connect to them.
+- **The transport is checked against the vendor's dummy too**: `tests/reference/` puts the dummy cluster of
+  `qblox-instruments` behind a socket, and the same cluster tests run against it.
 - **Each stage is compared with its Python reference** on the same input: syntax trees with `openqasm3` and
   `openpulse`, timed schedules and compiled instructions with `qblox-scheduler`. Python is needed for these tests
   only.
