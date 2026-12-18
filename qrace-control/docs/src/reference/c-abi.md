@@ -13,6 +13,7 @@ cargo build --release -p rfqontrol-ffi   # target/release/librfqontrol_ffi.{a,so
 
 int main(void) {
     RfqQbloxCluster *cluster = NULL;
+    /* The address is a host or a host:port; 10000 is the timeout in milliseconds. */
     if (rfq_qblox_connect("192.168.0.2", 10000, &cluster) != RFQ_OK) {
         fprintf(stderr, "%s\n", rfq_last_error_message());
         return 1;

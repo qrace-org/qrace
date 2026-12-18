@@ -16,6 +16,7 @@
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -63,7 +64,19 @@ def run(arguments: list[str]) -> None:
         )
 
         if modules[slot]["model"] == "cluster_qrm":
-            print(json.dumps(cluster.get_acquisitions(slot, sequencer), indent=2))
+            acquisitions = replace_nan(cluster.get_acquisitions(slot, sequencer))
+            print(json.dumps(acquisitions, indent=2))
+
+
+def replace_nan(value):
+    """JSON has no NaN; a bin nothing was acquired into is printed as null."""
+    if isinstance(value, dict):
+        return {key: replace_nan(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [replace_nan(item) for item in value]
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
 
 
 if __name__ == "__main__":

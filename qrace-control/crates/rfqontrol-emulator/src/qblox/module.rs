@@ -20,7 +20,8 @@ use super::settings::{ModuleSettings, SequencerSettings};
 const SEQUENCER_COUNT: usize = 6;
 const IDLE_STATUS: &str = "OKAY;IDLE;;;;";
 const ARMED_STATUS: &str = "OKAY;ARMED;;;;";
-const STOPPED_STATUS: &str = "OKAY;STOPPED;ACQ_BINNING_DONE,;;;";
+const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
+const STOPPED_AFTER_ACQUIRING_STATUS: &str = "OKAY;STOPPED;ACQ_BINNING_DONE,;;;";
 const ALL_NAMES: &str = "all";
 const LABEL_END: char = ':';
 const COMMENT_START: char = '#';
@@ -266,11 +267,11 @@ impl Sequencer {
             "ACQ:ALISt?" => Reply::Blocks(self.get_acquisition_list()),
             "STATE?" => Reply::Line(self.status.clone()),
             "ARM" => self.set_status(ARMED_STATUS),
-            "START" => {
+            "START" if acquires => {
                 self.acquire();
-                self.set_status(STOPPED_STATUS)
+                self.set_status(STOPPED_AFTER_ACQUIRING_STATUS)
             }
-            "STOP" => self.set_status(STOPPED_STATUS),
+            "START" | "STOP" => self.set_status(STOPPED_STATUS),
             _ => get_unknown_reply(header, errors),
         }
     }

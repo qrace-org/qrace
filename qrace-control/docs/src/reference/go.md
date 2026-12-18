@@ -55,7 +55,13 @@ go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
 
 The module path, `github.com/chalmersnextlabs/rfqontrol/bindings/go`, is provisional. Until the
 module is published, use it from another module with a `replace` directive that points at the
-checkout.
+checkout:
+
+```
+require github.com/chalmersnextlabs/rfqontrol/bindings/go v0.0.0
+
+replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/bindings/go
+```
 
 ## The API
 
@@ -64,15 +70,32 @@ Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as m
 `ArmSequencer`, `StartSequencer`, `StopSequencer`, `GetSequencerStatus`, `WaitForSequencer`,
 `GetAcquisitions` and `CheckErrorQueue`.
 
+| Type | Fields |
+| --- | --- |
+| `Identity` | `Manufacturer`, `Model`, `Serial`, `FirmwareVersion`, `ScpiVersion` (`Major`, `Minor`) |
+| `Module` | `Slot`, `Model`, `IsRF`; `GetModules` returns them by slot |
+| `Sequence` | `Program`, `Waveforms`, `Weights`, `Acquisitions` |
+| `Waveform` | `Data`, `Index` |
+| `AcquisitionSpec` | `NumBins`, `Index` |
+| `SequencerStatus` | `Status`, `State`, `ExitCode`, `InfoFlags`, `WarnFlags`, `ErrFlags`, `Log` |
+| `Acquisition` | `Index`, `Acquisition.Scope.Path0` and `.Path1` (`Data`, `IsOutOfRange`, `AvgCnt`), `Acquisition.Bins` (`Integration.Path0` and `.Path1`, `Threshold`, `AvgCnt`) |
+
 - `SequencerStatus.Status` and `.State` are strings: `"OKAY"`, `"STOPPED"` and so on.
 - In an acquisition, a bin nothing was acquired into is NaN.
 - `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
 
-Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`:
+Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`. Package `rfqontrol` is
+the module's root:
 
 ```go
+import rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+
 var rfqError *rfqontrol.Error
 if errors.As(err, &rfqError) && rfqError.Kind == rfqontrol.Timeout {
+	// ...
+}
+// Or, to match on the kind alone:
+if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Timeout}) {
 	// ...
 }
 ```

@@ -36,7 +36,8 @@ pub(crate) struct Cluster {
 #[pymethods]
 impl Cluster {
     /// Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to
-    /// 5025). `timeout`, in seconds, bounds the connection attempt and every later exchange.
+    /// 5025). `timeout`, in seconds (10 by default), bounds the connection attempt and every
+    /// later exchange.
     #[staticmethod]
     #[pyo3(signature = (address, timeout=DEFAULT_TIMEOUT))]
     fn connect(py: Python<'_>, address: &str, timeout: f64) -> PyResult<Self> {
@@ -87,10 +88,11 @@ impl Cluster {
     fn upload_sequence(
         &self,
         py: Python<'_>,
-        slot: u32,
-        sequencer: u32,
+        slot: i64,
+        sequencer: i64,
         sequence: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let sequence: Sequence = depythonize(sequence)
             .map_err(|error| get_invalid_input_err(&format!("not a sequence: {error}")))?;
         self.run(py, |cluster| {
@@ -99,17 +101,20 @@ impl Cluster {
     }
 
     /// Readies a sequencer to start. Its acquisitions are cleared.
-    fn arm_sequencer(&self, py: Python<'_>, slot: u32, sequencer: u32) -> PyResult<()> {
+    fn arm_sequencer(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         self.run(py, |cluster| cluster.arm_sequencer(slot, sequencer))
     }
 
     /// Starts an armed sequencer.
-    fn start_sequencer(&self, py: Python<'_>, slot: u32, sequencer: u32) -> PyResult<()> {
+    fn start_sequencer(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         self.run(py, |cluster| cluster.start_sequencer(slot, sequencer))
     }
 
     /// Stops a sequencer.
-    fn stop_sequencer(&self, py: Python<'_>, slot: u32, sequencer: u32) -> PyResult<()> {
+    fn stop_sequencer(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         self.run(py, |cluster| cluster.stop_sequencer(slot, sequencer))
     }
 
@@ -118,23 +123,25 @@ impl Cluster {
     fn get_sequencer_status<'py>(
         &self,
         py: Python<'py>,
-        slot: u32,
-        sequencer: u32,
+        slot: i64,
+        sequencer: i64,
     ) -> PyResult<Bound<'py, PyAny>> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let status = self.run(py, |cluster| cluster.get_sequencer_status(slot, sequencer))?;
         Ok(pythonize(py, &status)?)
     }
 
     /// Waits until a sequencer is no longer running, and returns its status then. Raises with
-    /// kind 'timeout' if it is still running after `timeout` seconds.
+    /// kind 'timeout' if it is still running after `timeout` seconds (10 by default).
     #[pyo3(signature = (slot, sequencer, timeout=DEFAULT_TIMEOUT))]
     fn wait_for_sequencer<'py>(
         &self,
         py: Python<'py>,
-        slot: u32,
-        sequencer: u32,
+        slot: i64,
+        sequencer: i64,
         timeout: f64,
     ) -> PyResult<Bound<'py, PyAny>> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let timeout = get_duration(timeout)?;
         let status = self.run(py, |cluster| {
             cluster.wait_for_sequencer(slot, sequencer, timeout)
@@ -147,9 +154,10 @@ impl Cluster {
     fn get_acquisitions<'py>(
         &self,
         py: Python<'py>,
-        slot: u32,
-        sequencer: u32,
+        slot: i64,
+        sequencer: i64,
     ) -> PyResult<Bound<'py, PyAny>> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let acquisitions = self.run(py, |cluster| cluster.get_acquisitions(slot, sequencer))?;
         Ok(pythonize(py, &acquisitions)?)
     }
@@ -177,6 +185,19 @@ impl Cluster {
     fn lock(&self) -> std::sync::MutexGuard<'_, Option<RustCluster>> {
         self.cluster.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Python integers have no bounds; a slot and a sequencer are numbered from zero.
+fn get_sequencer_address(slot: i64, sequencer: i64) -> PyResult<(u32, u32)> {
+    Ok((get_index("slot", slot)?, get_index("sequencer", sequencer)?))
+}
+
+fn get_index(name: &str, value: i64) -> PyResult<u32> {
+    u32::try_from(value).map_err(|_| {
+        get_invalid_input_err(&format!(
+            "{value} is not a {name}: it is a whole number, zero or more"
+        ))
+    })
 }
 
 fn get_duration(seconds: f64) -> PyResult<Duration> {

@@ -22,5 +22,15 @@ dev = ["pytest>=8"]
 module-name = "rfqontrol._native"
 python-source = "python"
 
+# Rebuild the extension when Rust sources change, not only when this file does.
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "src/**/*.rs" },
+    { file = "../../Cargo.lock" },
+    { file = "../../crates/**/*.rs" },
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

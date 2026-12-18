@@ -44,7 +44,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `Cluster.connect(address, timeout=10.0)` | A `Cluster`; also a context manager that closes itself. |
 | `close()` | Nothing. Closing twice does nothing. |
 | `get_identity()` | A dict: `manufacturer`, `model`, `serial`, `firmware_version`, `scpi_version`. |
-| `get_modules()` | A dict from slot to `{"slot", "model", "is_rf"}`. |
+| `get_modules()` | A dict from slot, an `int`, to `{"slot", "model", "is_rf"}`. |
 | `upload_sequence(slot, sequencer, sequence)` | Nothing. `sequence` is a dict in the layout of a sequence file. |
 | `arm_sequencer`, `start_sequencer`, `stop_sequencer` | Nothing. |
 | `get_sequencer_status(slot, sequencer)` | A dict: `status`, `state`, `exit_code`, `info_flags`, `warn_flags`, `err_flags`, `log`. |
@@ -52,8 +52,24 @@ Timeouts are seconds, as floats, and default to 10.
 | `get_acquisitions(slot, sequencer)` | A dict by acquisition name, as `qblox-instruments` returns it. Empty bins are NaN. |
 | `check_error_queue()` | Nothing; raises if the queue held anything. |
 
-Every failure raises `rfqontrol.RfqontrolError`. Its `kind` is one of `"connection"`,
+A sequence with an acquisition, and what `get_acquisitions` returns for it:
+
+```python
+sequence = {
+    "program": "move 0, R0\nacquire 0, R0, 100\nstop",
+    "acquisitions": {"readout": {"num_bins": 10, "index": 0}},
+}
+# ...
+acquisitions = cluster.get_acquisitions(4, 0)
+bins = acquisitions["readout"]["acquisition"]["bins"]
+bins["integration"]["path0"]  # ten floats
+bins["avg_cnt"]               # ten ints
+```
+
+Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is one of `"connection"`,
 `"timeout"`, `"protocol"`, `"instrument"`, `"unsupported"`, `"invalid_input"` and `"internal"`.
+An argument of the wrong type raises `TypeError`, as in any Python call. `Cluster()` raises
+it too: a cluster is made with `Cluster.connect`.
 
 Calls release the interpreter lock while they wait for the cluster. Several threads may share a
 `Cluster`; their calls run one at a time.

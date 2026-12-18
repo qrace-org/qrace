@@ -163,6 +163,15 @@ def test_a_timeout_that_is_no_duration_is_invalid_input(address, timeout):
     assert raised.value.kind == "invalid_input"
 
 
+@pytest.mark.parametrize(("slot", "sequencer", "name"), [(-1, 0, "slot"), (2, -1, "sequencer")])
+def test_a_negative_slot_or_sequencer_is_invalid_input(address, slot, sequencer, name):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        with pytest.raises(RfqontrolError, match=name) as raised:
+            cluster.arm_sequencer(slot, sequencer)
+
+    assert raised.value.kind == "invalid_input"
+
+
 def test_a_closed_cluster_refuses_calls(address):
     cluster = Cluster.connect(address, TIMEOUT)
 
