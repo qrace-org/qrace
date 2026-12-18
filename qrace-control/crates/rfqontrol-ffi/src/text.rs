@@ -1,0 +1,65 @@
+//! Strings across the boundary: borrowed on the way in, owned by the caller on the way out.
+
+use std::ffi::{CStr, CString, c_char};
+
+use rfqontrol::{Error, ErrorKind, Result};
+use serde::Serialize;
+
+/// Frees a string this library returned. Passing null does nothing.
+///
+/// # Safety
+///
+/// `text` must be null or a string returned by a function of this library through an output
+/// parameter, and not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_free_string(text: *mut c_char) {
+    if text.is_null() {
+        return;
+    }
+    // SAFETY: the caller guarantees `text` came from `CString::into_raw` in `set_json`.
+    drop(unsafe { CString::from_raw(text) });
+}
+
+/// Borrows a string the caller passed in.
+///
+/// # Safety
+///
+/// `text` must be null or point to a zero-terminated string that outlives `'a`.
+pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a str> {
+    if text.is_null() {
+        return Err(get_null_error(name));
+    }
+    // SAFETY: `text` is not null, and the caller guarantees it is a zero-terminated string.
+    unsafe { CStr::from_ptr(text) }.to_str().map_err(|_| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("'{name}' is not UTF-8 text"),
+        )
+    })
+}
+
+/// Hands `value` to the caller as a JSON string, which `rfq_free_string` frees.
+///
+/// # Safety
+///
+/// `output` must be null or point to memory a `char *` can be written to.
+pub(crate) unsafe fn set_json(
+    output: *mut *mut c_char,
+    name: &str,
+    value: &impl Serialize,
+) -> Result<()> {
+    if output.is_null() {
+        return Err(get_null_error(name));
+    }
+    let json = serde_json::to_string(value)
+        .ok()
+        .and_then(|json| CString::new(json).ok())
+        .ok_or_else(|| Error::new(ErrorKind::Protocol, "the result cannot be written as JSON"))?;
+    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+    unsafe { *output = json.into_raw() };
+    Ok(())
+}
+
+pub(crate) fn get_null_error(name: &str) -> Error {
+    Error::new(ErrorKind::InvalidInput, format!("'{name}' is null"))
+}

@@ -1,0 +1,75 @@
+//! Status codes, and the message that goes with the last failure.
+
+use std::cell::RefCell;
+use std::ffi::{CString, c_char};
+use std::panic::{UnwindSafe, catch_unwind};
+
+use rfqontrol::{Error, ErrorKind, Result};
+
+thread_local! {
+    static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
+}
+
+/// What a call came to. Anything but `RFQ_OK` is a failure.
+#[repr(i32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+pub enum RfqStatus {
+    RFQ_OK = 0,
+    /// The instrument could not be reached, or the connection broke.
+    RFQ_CONNECTION_ERROR = 1,
+    /// The instrument did not answer in time.
+    RFQ_TIMEOUT = 2,
+    /// The instrument answered with something its protocol does not allow.
+    RFQ_PROTOCOL_ERROR = 3,
+    /// The instrument reported an error of its own.
+    RFQ_INSTRUMENT_ERROR = 4,
+    /// The instrument, or something asked of it, is not supported.
+    RFQ_UNSUPPORTED = 5,
+    /// The caller passed a value that cannot be used.
+    RFQ_INVALID_INPUT = 6,
+    /// A fault in rfqontrol itself.
+    RFQ_INTERNAL_ERROR = 7,
+}
+
+/// The message of the last failure on the calling thread, or an empty string.
+///
+/// The library owns the string: do not free it. It is valid until the calling thread next
+/// calls a function of this library. Never null.
+#[unsafe(no_mangle)]
+pub extern "C" fn rfq_last_error_message() -> *const c_char {
+    LAST_ERROR_MESSAGE.with(|message| message.borrow().as_ptr())
+}
+
+/// Runs `action`, turning its failure or panic into a status and a last error message.
+pub(crate) fn run(action: impl FnOnce() -> Result<()> + UnwindSafe) -> RfqStatus {
+    match catch_unwind(action) {
+        Ok(Ok(())) => RfqStatus::RFQ_OK,
+        Ok(Err(error)) => {
+            set_last_error_message(&error.to_string());
+            get_status(&error)
+        }
+        Err(_) => {
+            set_last_error_message("internal error: rfqontrol panicked; please report this");
+            RfqStatus::RFQ_INTERNAL_ERROR
+        }
+    }
+}
+
+fn get_status(error: &Error) -> RfqStatus {
+    match error.kind {
+        ErrorKind::Connection => RfqStatus::RFQ_CONNECTION_ERROR,
+        ErrorKind::Timeout => RfqStatus::RFQ_TIMEOUT,
+        ErrorKind::Protocol => RfqStatus::RFQ_PROTOCOL_ERROR,
+        ErrorKind::Instrument => RfqStatus::RFQ_INSTRUMENT_ERROR,
+        ErrorKind::Unsupported => RfqStatus::RFQ_UNSUPPORTED,
+        ErrorKind::InvalidInput => RfqStatus::RFQ_INVALID_INPUT,
+        _ => RfqStatus::RFQ_INTERNAL_ERROR,
+    }
+}
+
+fn set_last_error_message(message: &str) {
+    // C strings end at the first zero byte, so a message cannot hold one.
+    let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
+    LAST_ERROR_MESSAGE.with(|last| *last.borrow_mut() = message);
+}
