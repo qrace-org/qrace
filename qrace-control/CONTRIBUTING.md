@@ -28,6 +28,17 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+The wrappers have their own, which need the release build of the library and the emulator:
+
+```shell
+cargo build --release -p rfqontrol-ffi -p rfqontrol-emulator
+(cd bindings/python && uv run pytest)
+(cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
+```
+
+`crates/rfqontrol-ffi/include/rfqontrol.h` is generated. After changing the C ABI, rewrite it with
+`RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`.
+
 The tests that compare a stage with its Python reference need Python; nothing else does. To run the cluster
 tests against the dummy cluster of `qblox-instruments`:
 

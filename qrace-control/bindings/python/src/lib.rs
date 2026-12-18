@@ -1,0 +1,28 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The Python wrapper of rfqontrol: `rfqontrol._native`, re-exported by the Python package.
+
+mod error;
+mod qblox;
+
+use pyo3::prelude::*;
+
+#[pymodule]
+fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add(
+        "RfqontrolError",
+        module.py().get_type::<error::RfqontrolError>(),
+    )?;
+    module.add_class::<qblox::Cluster>()?;
+    Ok(())
+}

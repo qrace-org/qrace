@@ -1,3 +1,7 @@
 /target/
 /docs/book/
 /.claude/
+.venv/
+__pycache__/
+*.so
+*.pyd

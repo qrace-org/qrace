@@ -21,11 +21,32 @@ jobs:
           components: rustfmt, clippy
       - name: Licence headers
         run: |
-          missing=$(git ls-files '*.rs' '*.py' '*.sh' | xargs grep -L "$LICENSE_HEADER" || true)
+          missing=$(git ls-files '*.rs' '*.py' '*.pyi' '*.go' '*.sh' | xargs grep -L "$LICENSE_HEADER" || true)
           test -z "$missing" || { echo "No licence header in: $missing"; exit 1; }
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+
+  wrappers:
+    name: Python and Go wrappers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bindings/go/go.mod
+      - run: cargo build --release -p rfqontrol-ffi -p rfqontrol-emulator
+      - name: Python
+        working-directory: bindings/python
+        run: uv run pytest
+      - name: Go
+        working-directory: bindings/go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
 
   reference:
     name: Tests against the dummy cluster of qblox-instruments

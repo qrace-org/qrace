@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*"]
+members = ["crates/*", "bindings/python"]
 
 [workspace.package]
 version = "2026.12.0"
@@ -12,6 +12,9 @@ rfqontrol-error = { path = "crates/rfqontrol-error", version = "2026.12.0" }
 rfqontrol-qblox = { path = "crates/rfqontrol-qblox", version = "2026.12.0" }
 rfqontrol-emulator = { path = "crates/rfqontrol-emulator", version = "2026.12.0" }
 rfqontrol = { path = "crates/rfqontrol", version = "2026.12.0" }
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+pyo3-build-config = "0.30"
+pythonize = "0.30"
 cbindgen = { version = "0.29", default-features = false }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

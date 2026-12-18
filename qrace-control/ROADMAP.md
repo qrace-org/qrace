@@ -7,14 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 2: the same from Python and Go
-
-A Python script and a Go program each do what the Rust program of prototype 1 does.
-
-- The C ABI for the transport, with its generated header.
-- The Python wrapper.
-- The Go wrapper.
-
 ## Prototype 3: compile pulses for one qubit
 
 A timed schedule of pulses and one acquisition on a single qubit is compiled into Qblox instructions and run.
@@ -84,6 +76,10 @@ Answers these prototypes wait on. None is a prototype.
 - The licence of `qblox-applications`, which is not on PyPI. Needed by prototype 4.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. Needed by
   prototype 7.
+- The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote
+  exists.
+- How the wrappers are packaged: wheels for Python, and a prebuilt library for Go, which today links the one in
+  `target/release`.
 - The GitHub remote. The documentation workflow has never run, and its mdBook 0.5.4 is newer than the 0.4.52
   the site was built with locally.
 

@@ -1,0 +1,194 @@
+# This code is part of rfqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+"""A cluster as a Python caller sees it, against the emulator."""
+
+import math
+import threading
+
+import pytest
+
+from rfqontrol import RfqontrolError
+from rfqontrol.qblox import Cluster
+
+TIMEOUT = 5.0
+QCM_SLOT = 2
+QRM_SLOT = 4
+EMPTY_SLOT = 7
+SEQUENCER = 0
+BIN_COUNT = 10
+ACQUIRING_SEQUENCE = {
+    "program": """
+              move    0, R0     # bin
+              move    10, R1    # bins left
+              move    0, R2     # weight
+        shot: play    0, 0, 4
+              acquire_weighed 0, R0, R2, R2, 100
+              add     R0, 1, R0
+              wait    1000
+              loop    R1, @shot
+              stop
+    """,
+    "waveforms": {"block": {"data": [0.5] * 4, "index": 0}},
+    "weights": {"flat": {"data": [1.0] * 4, "index": 0}},
+    "acquisitions": {
+        "averaged": {"num_bins": BIN_COUNT, "index": 0},
+        "single": {"num_bins": 1, "index": 1},
+    },
+}
+
+
+def test_connecting_identifies_the_cluster_and_its_modules(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        identity = cluster.get_identity()
+        modules = cluster.get_modules()
+
+    assert identity["manufacturer"] == "Qblox"
+    assert identity["model"] == "Cluster MM"
+    assert identity["scpi_version"] == {"major": 1, "minor": 2}
+    assert identity["firmware_version"]
+    assert modules[QCM_SLOT] == {"slot": QCM_SLOT, "model": "cluster_qcm", "is_rf": False}
+    assert modules[QRM_SLOT]["model"] == "cluster_qrm"
+    assert EMPTY_SLOT not in modules
+
+
+def test_a_sequence_runs_and_its_acquisitions_come_back(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.upload_sequence(QRM_SLOT, SEQUENCER, ACQUIRING_SEQUENCE)
+        cluster.arm_sequencer(QRM_SLOT, SEQUENCER)
+        armed = cluster.get_sequencer_status(QRM_SLOT, SEQUENCER)
+        cluster.start_sequencer(QRM_SLOT, SEQUENCER)
+        stopped = cluster.wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT)
+        acquisitions = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)
+        cluster.stop_sequencer(QRM_SLOT, SEQUENCER)
+        cluster.check_error_queue()
+
+    assert (armed["state"], armed["status"]) == ("ARMED", "OKAY")
+    assert (stopped["state"], stopped["status"]) == ("STOPPED", "OKAY")
+    assert stopped["err_flags"] == []
+    assert sorted(acquisitions) == ["averaged", "single"]
+    bins = acquisitions["averaged"]["acquisition"]["bins"]
+    assert len(bins["integration"]["path0"]) == BIN_COUNT
+    assert len(bins["integration"]["path1"]) == BIN_COUNT
+    assert len(bins["threshold"]) == BIN_COUNT
+    assert bins["avg_cnt"] == [0] * BIN_COUNT
+    # The emulator measures nothing, and an empty bin must not read as a measured zero.
+    assert math.isnan(bins["integration"]["path0"][0])
+    assert acquisitions["single"]["index"] == 1
+    assert acquisitions["single"]["acquisition"]["scope"]["path0"] == {
+        "data": [],
+        "out-of-range": False,
+        "avg_cnt": 0,
+    }
+
+
+def test_a_sequence_needs_only_a_program(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.upload_sequence(QCM_SLOT, SEQUENCER, {"program": "wait 100\nstop"})
+
+
+def test_a_program_that_does_not_assemble_is_an_instrument_error(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        with pytest.raises(RfqontrolError, match="fly") as raised:
+            cluster.upload_sequence(QCM_SLOT, SEQUENCER, {"program": "fly R0\nstop"})
+
+        assert raised.value.kind == "instrument"
+        cluster.check_error_queue()
+
+
+@pytest.mark.parametrize(
+    "sequence",
+    [
+        pytest.param({}, id="no program"),
+        pytest.param({"program": 3}, id="program is not text"),
+        pytest.param("stop", id="not a dict"),
+        pytest.param({"program": "stop", "waveforms": {"a": {"data": "x"}}}, id="bad samples"),
+    ],
+)
+def test_something_that_is_no_sequence_is_invalid_input(address, sequence):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        with pytest.raises(RfqontrolError, match="not a sequence") as raised:
+            cluster.upload_sequence(QCM_SLOT, SEQUENCER, sequence)
+
+    assert raised.value.kind == "invalid_input"
+
+
+def test_a_slot_without_a_module_is_invalid_input(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        with pytest.raises(RfqontrolError, match="slot 7") as raised:
+            cluster.arm_sequencer(EMPTY_SLOT, SEQUENCER)
+
+    assert raised.value.kind == "invalid_input"
+
+
+def test_acquiring_on_a_module_that_only_plays_is_invalid_input(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        with pytest.raises(RfqontrolError) as raised:
+            cluster.get_acquisitions(QCM_SLOT, SEQUENCER)
+
+    assert raised.value.kind == "invalid_input"
+
+
+def test_nothing_listening_is_a_connection_error():
+    with pytest.raises(RfqontrolError) as raised:
+        Cluster.connect("127.0.0.1:1", TIMEOUT)
+
+    assert raised.value.kind == "connection"
+    assert str(raised.value).startswith("connection error: ")
+
+
+def test_another_manufacturers_instrument_is_unsupported(start_emulator):
+    address = start_emulator("--idn", "Acme,Cluster MM,1,swVersion=1.0.0")
+
+    with pytest.raises(RfqontrolError, match="Acme") as raised:
+        Cluster.connect(address, TIMEOUT)
+
+    assert raised.value.kind == "unsupported"
+
+
+@pytest.mark.parametrize("timeout", [-1.0, math.nan, math.inf])
+def test_a_timeout_that_is_no_duration_is_invalid_input(address, timeout):
+    with pytest.raises(RfqontrolError) as raised:
+        Cluster.connect(address, timeout)
+
+    assert raised.value.kind == "invalid_input"
+
+
+def test_a_closed_cluster_refuses_calls(address):
+    cluster = Cluster.connect(address, TIMEOUT)
+
+    cluster.close()
+    cluster.close()
+
+    with pytest.raises(RfqontrolError, match="closed") as raised:
+        cluster.get_identity()
+    assert raised.value.kind == "invalid_input"
+
+
+def test_threads_may_share_a_cluster(address):
+    failures: list[BaseException] = []
+
+    def work(cluster: Cluster, sequencer: int) -> None:
+        try:
+            for _ in range(20):
+                assert cluster.get_sequencer_status(QCM_SLOT, sequencer)["state"] == "IDLE"
+        except BaseException as error:  # noqa: BLE001 - reported by the test thread below
+            failures.append(error)
+
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        threads = [threading.Thread(target=work, args=(cluster, index % 6)) for index in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    assert failures == []

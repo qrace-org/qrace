@@ -15,3 +15,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sequencer, read its status and fetch its acquisitions.
 - `rfqontrol-emulator`: an emulated Qblox cluster that answers SCPI on a local port.
 - `run_sequence` example.
+- C ABI for the Qblox transport, `rfqontrol-ffi`, with its header `include/rfqontrol.h`.
+- Python wrapper in `bindings/python`.
+- Go wrapper in `bindings/go`.

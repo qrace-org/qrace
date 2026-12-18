@@ -129,31 +129,32 @@ and the transport knows nothing of schedules.
 ## C ABI
 
 - **Text and numbers cross the boundary, not structs.** Source and both configurations go in as UTF-8 text;
-  compiled instructions come out as text; measured values come out as flat arrays with their shape. No language
-  has to mirror a Rust struct's layout.
+  compiled instructions and measured values come out as JSON text. No language has to mirror a Rust struct's
+  layout.
 - **Stateful things are opaque handles**: a connection to an instrument is created, used and closed through
   functions.
 - **Every function returns a status code.** The message for the last error on the calling thread is read with a
   separate function.
 - **rfqontrol frees what rfqontrol allocates.** Every buffer it returns has a matching free function.
 - **No panic crosses the boundary.** A panic is caught and returned as an error.
-- **`unsafe` appears in `rfqontrol-ffi` only.**
+- **`unsafe` is written in `rfqontrol-ffi` only.** The Python wrapper has none of its own; PyO3 generates it.
 
-The shape, not the final signatures:
+The shape; `rfq_compile` is not there yet:
 
 ```c
-rfq_status rfq_qblox_connect(const char *host, uint32_t timeout_ms, rfq_qblox **out);
-rfq_status rfq_qblox_upload_sequence(rfq_qblox *cluster, uint32_t slot, uint32_t sequencer, const char *sequence);
-rfq_status rfq_compile(const char *qasm, const char *device_config, const char *hardware_config, char **out);
+RfqStatus rfq_qblox_connect(const char *address, uint32_t timeout_ms, RfqQbloxCluster **cluster);
+RfqStatus rfq_qblox_upload_sequence(RfqQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
+                                    const char *sequence_json);
+RfqStatus rfq_compile(const char *qasm, const char *device_config, const char *hardware_config, char **json);
 const char *rfq_last_error_message(void);
 void rfq_free_string(char *text);
-void rfq_qblox_close(rfq_qblox *cluster);
+void rfq_qblox_close(RfqQbloxCluster *cluster);
 ```
 
 ## Wrappers
 
-- **Python** binds the Rust API directly with PyO3.
-- **Go** binds the C ABI with cgo.
+- **Python** binds the Rust API directly with PyO3, in `bindings/python`.
+- **Go** binds the C ABI with cgo, in `bindings/go`.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
 
