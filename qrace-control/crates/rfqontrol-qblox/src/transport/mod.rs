@@ -15,6 +15,7 @@
 mod acquisition;
 mod cluster;
 mod identity;
+mod parameters;
 mod scpi;
 mod sequence;
 mod status;
@@ -22,5 +23,6 @@ mod status;
 pub use acquisition::{Acquisition, AcquisitionData, Bins, Integration, Scope, ScopePath};
 pub use cluster::Cluster;
 pub use identity::{Identity, Module, ScpiVersion, has_acquisitions, has_waveforms};
+pub use parameters::{ChannelMap, ModuleParameter};
 pub use sequence::{AcquisitionSpec, Sequence, Waveform};
 pub use status::{SequencerStates, SequencerStatus, SequencerStatuses, is_running};

@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 
 use super::message::{Reply, get_block};
+use super::settings::{ModuleSettings, SequencerSettings};
 
 const SEQUENCER_COUNT: usize = 6;
 const IDLE_STATUS: &str = "OKAY;IDLE;;;;";
@@ -114,12 +115,14 @@ pub(crate) struct Module {
     pub(crate) module_type: ModuleType,
     has_assembled: bool,
     assembler_log: String,
+    settings: ModuleSettings,
     sequencers: Vec<Sequencer>,
 }
 
 #[derive(Clone)]
 struct Sequencer {
     status: String,
+    settings: SequencerSettings,
     waveforms: BTreeMap<String, StoredWaveform>,
     weights: BTreeMap<String, StoredWaveform>,
     acquisitions: BTreeMap<String, StoredAcquisition>,
@@ -144,7 +147,8 @@ impl Module {
             module_type,
             has_assembled: false,
             assembler_log: String::new(),
-            sequencers: vec![Sequencer::new(); SEQUENCER_COUNT],
+            settings: ModuleSettings::new(),
+            sequencers: vec![Sequencer::new(module_type); SEQUENCER_COUNT],
         }
     }
 
@@ -169,7 +173,10 @@ impl Module {
             _ => {}
         }
         let Some(command) = header.strip_prefix("SEQuencer#:") else {
-            return get_unknown_reply(header, errors);
+            return self
+                .settings
+                .handle(header, numbers, arguments, block, errors)
+                .unwrap_or_else(|| get_unknown_reply(header, errors));
         };
         let index = numbers.first().copied().unwrap_or_default() as usize;
         if index >= SEQUENCER_COUNT {
@@ -181,6 +188,16 @@ impl Module {
             return Reply::None;
         }
         let acquires = is_acquiring(self.module_type);
+        if command.starts_with("ACQ:CHANnelmap") && !acquires {
+            errors.push("This module does not acquire.".to_owned());
+            return get_default_reply(header);
+        }
+        if let Some(reply) = self.sequencers[index]
+            .settings
+            .handle(command, block, errors)
+        {
+            return reply;
+        }
         self.sequencers[index].handle(header, command, arguments, acquires, errors)
     }
 
@@ -206,9 +223,10 @@ impl Module {
 }
 
 impl Sequencer {
-    fn new() -> Self {
+    fn new(module_type: ModuleType) -> Self {
         Self {
             status: IDLE_STATUS.to_owned(),
+            settings: SequencerSettings::new(module_type),
             waveforms: BTreeMap::new(),
             weights: BTreeMap::new(),
             acquisitions: BTreeMap::new(),

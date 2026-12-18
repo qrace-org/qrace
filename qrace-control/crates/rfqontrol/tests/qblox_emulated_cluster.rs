@@ -20,10 +20,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rfqontrol::ErrorKind;
-use rfqontrol::qblox::Cluster;
-use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, RawBin};
+use rfqontrol::qblox::{Cluster, ModuleParameter};
+use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType, RawBin};
 use utils::{
-    QRM_SLOT, SEQUENCER, TIMEOUT, get_acquiring_sequence, get_cluster_config, start_emulator,
+    QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, get_acquiring_sequence, get_cluster_config,
+    start_emulator,
 };
 
 const LEGACY_IDN: &str = "Qblox,Cluster MM,00000_000_000,fwVersion=0.4.0 swVersion=0.4.0";
@@ -172,6 +173,42 @@ fn acquired_bins_are_averaged_and_scaled() {
     assert_eq!(bins.avg_cnt, [4]);
     // Nothing was set aside for the other acquisition, so it stays empty.
     assert!(after["averaged"].acquisition.bins.threshold[0].is_nan());
+}
+
+#[test]
+fn rf_module_parameters_are_set_and_read_back() {
+    let emulator = start_emulator(&ClusterConfig {
+        modules: [(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)].into(),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    let values = [
+        (QCM_SLOT, ModuleParameter::LoFrequency(1), 5.02e9),
+        (QCM_SLOT, ModuleParameter::LoEnabled(1), 1.0),
+        (QCM_SLOT, ModuleParameter::OutputAttenuation(0), 12.0),
+        (QCM_SLOT, ModuleParameter::OutputAmplifierOffset(3), -5.4),
+        (QRM_SLOT, ModuleParameter::InputAttenuation(0), 10.0),
+        (QRM_SLOT, ModuleParameter::InputOffset(1), 0.03),
+    ];
+
+    for (slot, parameter, value) in values {
+        cluster
+            .set_module_parameter(slot, parameter, value)
+            .unwrap();
+    }
+
+    for (slot, parameter, value) in values {
+        assert_eq!(
+            cluster.get_module_parameter(slot, parameter).unwrap(),
+            value
+        );
+    }
+    assert_eq!(
+        cluster
+            .get_module_parameter(QCM_SLOT, ModuleParameter::LoFrequency(0))
+            .unwrap(),
+        0.0
+    );
 }
 
 #[test]

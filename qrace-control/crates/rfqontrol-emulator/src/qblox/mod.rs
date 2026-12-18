@@ -15,6 +15,7 @@
 mod cluster;
 mod message;
 mod module;
+mod settings;
 
 pub use cluster::{ClusterConfig, ClusterEmulator, DEFAULT_IDN};
 pub use module::{ModuleType, RawBin};

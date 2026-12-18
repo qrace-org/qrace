@@ -32,6 +32,8 @@ pub const DEFAULT_IDN: &str = "Qblox,Cluster MM,00000_000_000,osVersion=0.0.0, f
 const RESPONSE_END: &[u8] = b"\r\n";
 const NO_ERROR: &str = "0,\"No error\"";
 const SLOT_PREFIX: &str = "SLOT#:";
+const REFERENCE_SOURCE: &str = "STATus:QUEStionable:FREQuency:REFerence:SRC";
+const REFERENCE_SOURCE_QUERY: &str = "STATus:QUEStionable:FREQuency:REFerence:SRC?";
 
 /// What the emulated cluster is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +58,7 @@ struct State {
     idn: String,
     modules: BTreeMap<u32, Module>,
     errors: Vec<String>,
+    has_internal_reference: bool,
 }
 
 impl Default for ClusterConfig {
@@ -81,6 +84,7 @@ impl ClusterEmulator {
                 .map(|(slot, module_type)| (*slot, Module::new(*module_type)))
                 .collect(),
             errors: Vec::new(),
+            has_internal_reference: true,
         }));
         let is_stopping = Arc::new(AtomicBool::new(false));
         let listener_thread = {
@@ -139,6 +143,13 @@ impl State {
             "SYSTem:ERRor:COUNt?" => Reply::Line(self.errors.len().to_string()),
             "SYSTem:ERRor:NEXT?" if self.errors.is_empty() => Reply::Line(NO_ERROR.to_owned()),
             "SYSTem:ERRor:NEXT?" => Reply::Line(format!("0,{}", self.errors.remove(0))),
+            REFERENCE_SOURCE => {
+                self.has_internal_reference = message.arguments.first().is_none_or(|v| v != "0");
+                Reply::None
+            }
+            REFERENCE_SOURCE_QUERY => {
+                Reply::Line(u8::from(self.has_internal_reference).to_string())
+            }
             "*CLS" | "*RST" => {
                 self.errors.clear();
                 Reply::None

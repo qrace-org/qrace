@@ -38,7 +38,7 @@ const FLOAT_SAMPLES: u8 = 0;
 
 /// An open connection to a cluster. One thread uses it at a time.
 pub struct Cluster {
-    connection: ScpiConnection,
+    pub(super) connection: ScpiConnection,
     identity: Identity,
     modules: BTreeMap<u32, Module>,
 }
@@ -198,7 +198,7 @@ impl Cluster {
         Ok(message.trim().trim_matches('"').to_owned())
     }
 
-    fn get_module(&self, slot: u32) -> Result<&Module> {
+    pub(super) fn get_module(&self, slot: u32) -> Result<&Module> {
         self.modules.get(&slot).ok_or_else(|| {
             Error::new(
                 ErrorKind::InvalidInput,
@@ -288,7 +288,7 @@ impl Cluster {
         ))
     }
 
-    fn run(&mut self, command: &str) -> Result<()> {
+    pub(super) fn run(&mut self, command: &str) -> Result<()> {
         self.connection.write_command(command)?;
         self.check_error_queue()
     }
@@ -338,7 +338,7 @@ fn check_fits_module(module: &Module, sequence: &Sequence) -> Result<()> {
     Ok(())
 }
 
-fn get_no_acquisitions_error(module: &Module) -> Error {
+pub(super) fn get_no_acquisitions_error(module: &Module) -> Error {
     Error::new(
         ErrorKind::InvalidInput,
         format!(
@@ -348,6 +348,6 @@ fn get_no_acquisitions_error(module: &Module) -> Error {
     )
 }
 
-fn get_sequencer_prefix(slot: u32, sequencer: u32) -> String {
+pub(super) fn get_sequencer_prefix(slot: u32, sequencer: u32) -> String {
     format!("SLOT{slot}:SEQuencer{sequencer}")
 }
