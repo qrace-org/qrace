@@ -28,14 +28,19 @@ jobs:
             | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Pick the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "DOCS_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "DOCS_VERSION=dev" >> "$GITHUB_ENV"
+          fi
+
       - name: Build
+        env:
+          # The 404 page finds its styles only if it knows where the book is served from.
+          MDBOOK_OUTPUT__HTML__SITE_URL: /${{ github.event.repository.name }}/${{ env.DOCS_VERSION }}/
         run: mdbook build docs
 
       - name: Publish
-        run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            version="dev"
-          fi
-          docs/publish.sh "$version"
+        run: docs/publish.sh "$DOCS_VERSION"

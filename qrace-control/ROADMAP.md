@@ -14,7 +14,8 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
   is right, and what the driver does on a firmware outside the range.
 - Check the licence of `qblox-applications`.
 - Set up the Cargo workspace and CI running `cargo fmt`, `cargo clippy` and `cargo test`.
-- Build the documentation site with mdBook and publish it once; neither has been run yet.
+- Publish the documentation site once from GitHub. The workflow has never run, and its mdBook 0.5.4 is newer
+  than the 0.4.52 the site was built with locally.
 
 ## Prototype 1: run a hand-written sequence
 
