@@ -16,11 +16,11 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyString};
+use pyo3::types::{PyComplex, PyDict, PyList, PyString};
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
-    Cluster as RustCluster, ClusterInstructions, HardwareConfig, Sequence,
+    AcquisitionValues, Cluster as RustCluster, ClusterInstructions, HardwareConfig, Sequence,
     compile as compile_schedule,
 };
 use rfqontrol::schedule::TimedSchedule;
@@ -194,6 +194,37 @@ impl Cluster {
         let instructions = get_instructions(instructions)?;
         let timeout = get_duration(timeout)?;
         self.run(py, |cluster| cluster.wait_done(&instructions, timeout))
+    }
+
+    /// What a run of the instructions measured, by acquisition label. Each is a dict of
+    /// `protocol`, `bin_mode`, `repetitions` and `values`: complex numbers, or floats for a
+    /// thresholded acquisition. A value nothing was acquired for is NaN. Call it after
+    /// `wait_done`.
+    fn get_results<'py>(
+        &self,
+        py: Python<'py>,
+        instructions: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let instructions = get_instructions(instructions)?;
+        let results = self.run(py, |cluster| cluster.get_results(&instructions))?;
+        let by_label = PyDict::new(py);
+        for (label, result) in results {
+            let entry = PyDict::new(py);
+            entry.set_item("protocol", pythonize(py, &result.protocol)?)?;
+            entry.set_item("bin_mode", pythonize(py, &result.bin_mode)?)?;
+            entry.set_item("repetitions", result.repetitions)?;
+            match result.values {
+                AcquisitionValues::Iq(points) => {
+                    let points = points
+                        .iter()
+                        .map(|point| PyComplex::from_doubles(py, point.re, point.im));
+                    entry.set_item("values", PyList::new(py, points)?)?;
+                }
+                AcquisitionValues::Thresholded(values) => entry.set_item("values", values)?,
+            }
+            by_label.set_item(label, entry)?;
+        }
+        Ok(by_label)
     }
 }
 

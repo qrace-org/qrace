@@ -14,7 +14,6 @@ A schedule of `Rxy`, `Rz`, `Measure` and `Reset` on one qubit is run, given a de
 - The schedule, with gate-level and pulse-level operations.
 - Read the device configuration, as JSON and as YAML.
 - Compile a schedule into a timed schedule, pass by pass, with the transmon element's gates.
-- Return results per acquisition label, as IQ values or thresholded bits.
 - The timed schedules match `qblox-scheduler`'s.
 
 ## Prototype 5: OpenQASM 3 for one qubit

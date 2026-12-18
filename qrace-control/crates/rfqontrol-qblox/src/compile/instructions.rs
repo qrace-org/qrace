@@ -29,6 +29,8 @@ pub struct CompiledInstructions {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClusterInstructions {
+    /// How many times the schedule is run.
+    pub repetitions: u32,
     pub settings: ClusterSettings,
     /// The modules that play or acquire something, by slot.
     pub modules: BTreeMap<u32, ModuleInstructions>,

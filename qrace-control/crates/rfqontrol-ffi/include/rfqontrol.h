@@ -224,6 +224,19 @@ RfqStatus rfq_qblox_wait_done(struct RfqQbloxCluster *cluster,
                               const char *instructions_json,
                               uint32_t timeout_ms);
 
+// Writes what a run of the instructions measured to `*json`: an object from acquisition label
+// to `protocol`, `bin_mode`, `repetitions` and `values`. A value is `[I, Q]`, or a number for a
+// thresholded acquisition; one nothing was acquired for is `null`. Call it after
+// `rfq_qblox_wait_done`. Free `*json` with `rfq_free_string`.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+// `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
+                                const char *instructions_json,
+                                char **json);
+
 // Frees a string this library returned. Passing null does nothing.
 //
 // # Safety

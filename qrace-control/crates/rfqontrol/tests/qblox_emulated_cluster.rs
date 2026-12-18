@@ -20,11 +20,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{Cluster, ModuleParameter};
+use rfqontrol::qblox::{AcquisitionValues, Cluster, ModuleParameter};
 use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType, RawBin};
 use utils::{
-    QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, get_acquiring_sequence, get_cluster_config,
-    start_emulator,
+    QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, get_acquiring_sequence,
+    get_cluster_config, start_emulator,
 };
 
 const LEGACY_IDN: &str = "Qblox,Cluster MM,00000_000_000,fwVersion=0.4.0 swVersion=0.4.0";
@@ -236,6 +236,34 @@ fn a_sequencer_that_is_not_armed_does_not_start_with_the_others() {
     };
     assert_eq!(get_count(&mut cluster, SEQUENCER), [1]);
     assert_eq!(get_count(&mut cluster, other_sequencer), [0]);
+}
+
+#[test]
+fn a_result_is_the_integration_averaged_over_its_length() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    let instructions = compile_for(READOUT, QCM_SLOT, "{}");
+    cluster.prepare(&instructions).unwrap();
+    // Half of full scale on path 0 and minus a quarter on path 1, for each of the 300 ns the
+    // schedule integrates over, in each of 8 repetitions.
+    let bin = RawBin {
+        is_valid: true,
+        path0: 8 * 300 * FULL_SCALE_SUM / 2,
+        path1: -8 * 300 * FULL_SCALE_SUM / 4,
+        threshold: 0,
+        avg_cnt: 8,
+    };
+    emulator.set_next_bins(QRM_SLOT, SEQUENCER as usize, "0", vec![bin]);
+
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(&instructions).unwrap();
+
+    let AcquisitionValues::Iq(points) = &results["m0"].values else {
+        panic!("{:?}", results["m0"]);
+    };
+    assert!((points[0].re - 0.5).abs() < 1e-12, "{points:?}");
+    assert!((points[0].im + 0.25).abs() < 1e-12, "{points:?}");
 }
 
 #[test]

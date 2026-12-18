@@ -58,24 +58,9 @@ def run(arguments: list[str]) -> None:
         cluster.prepare(instructions)
         cluster.start(instructions)
         cluster.wait_done(instructions, TIMEOUT)
-        print_acquisitions(cluster, instructions)
-
-
-def print_acquisitions(cluster: Cluster, instructions: dict) -> None:
-    """Prints the first bin of each acquisition. A bin nothing was acquired into is NaN."""
-    for slot, module in instructions["modules"].items():
-        for index, sequencer in module["sequencers"].items():
-            if not sequencer["acq_hardware_mapping"]:
-                continue
-            acquired = cluster.get_acquisitions(slot, index)
-            for mapping in sequencer["acq_hardware_mapping"]:
-                bins = acquired[str(mapping["qblox_acq_index"])]["acquisition"]["bins"]
-                integration = bins["integration"]
-                bin_index = mapping["qblox_acq_bin"]
-                print(
-                    f"{mapping['acq_label']}: "
-                    f"I = {integration['path0'][bin_index]}, Q = {integration['path1'][bin_index]}"
-                )
+        # A value nothing was acquired for is NaN.
+        for label, result in cluster.get_results(instructions).items():
+            print(f"{label}: {result['values']}")
 
 
 if __name__ == "__main__":

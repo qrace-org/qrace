@@ -26,8 +26,9 @@ fn main() -> rfqontrol::Result<()> {
     cluster.prepare(instructions)?; // settings, programs, waveforms
     cluster.start(instructions)?; // all sequencers together
     cluster.wait_done(instructions, timeout)?;
-    let acquired = cluster.get_acquisitions(4, 0)?; // slot 4, sequencer 0
-    println!("{:?}", acquired["0"].acquisition.bins.integration.path0);
+    for (label, result) in cluster.get_results(instructions)? {
+        println!("{label}: {:?}", result.values);
+    }
     Ok(())
 }
 ```
@@ -47,6 +48,7 @@ cargo run --example run_schedule -- 127.0.0.1:5025 \
 | `cluster.prepare(&instructions)` | Sets the reference source, the module and sequencer settings, the channel maps and the scope, then uploads each sequence. Fails with `InvalidInput` if the cluster lacks a module that was compiled for. |
 | `cluster.start(&instructions)` | Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together. |
 | `cluster.wait_done(&instructions, timeout)` | Waits for every sequencer. Fails with `Timeout`, or with `Instrument` if one stopped on an error. Stores a recorded trace with its acquisition. |
+| `cluster.get_results(&instructions)` | Returns what was measured, by acquisition label: see [Results](#results). |
 
 To run again, call `start` and `wait_done` again; `prepare` is needed once per set of instructions.
 
@@ -106,6 +108,7 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 ```text
 CompiledInstructions
 └─ clusters[name]: ClusterInstructions
+   ├─ repetitions
    ├─ settings: reference_source
    └─ modules[slot]: ModuleInstructions
       ├─ instrument_type: QCM, QRM, QCM_RF or QRM_RF
@@ -120,7 +123,8 @@ Settings carry `qblox-scheduler`'s names. A setting that is `null` is left as it
 instrument. The instructions are serde types: write them as JSON to keep them, or to pass them to
 another language.
 
-`acq_hardware_mapping` leads from a schedule's `acq_label` to the sequencer's results:
+`acq_hardware_mapping` leads from a schedule's `acq_label` to the sequencer's raw results;
+`get_results` follows it for you:
 
 | Field | Meaning |
 | --- | --- |
@@ -130,6 +134,28 @@ another language.
 | `bin_mode` | `average`: one bin per acquisition, averaged over the repetitions. `append`: one bin per acquisition per repetition. |
 | `qblox_acq_bin` | The bin of the first repetition. |
 | `bins_per_repetition` | With `append`, how far apart the bins of successive repetitions are. |
+
+## Results
+
+`get_results` returns an `AcquisitionResult` per acquisition label:
+
+| Field | Meaning |
+| --- | --- |
+| `protocol` | As in `acq_hardware_mapping`. |
+| `bin_mode` | `average` or `append`. |
+| `repetitions` | How many repetitions `values` holds: 1 with `average`. |
+| `values` | Repetition by repetition; within one, the label's acquisitions in the order they come in the schedule. |
+
+| Protocol | A value is |
+| --- | --- |
+| `SSBIntegrationComplex` | A point in the IQ plane: the integrated input divided by the integration length in nanoseconds. A constant full-scale input gives 1. |
+| `NumericalSeparatedWeightedIntegration` | A point in the IQ plane: the input integrated against the weights, not divided. |
+| `ThresholdedIQIntegration` | 0 or 1. With `average`, the fraction of repetitions that were 1. |
+| `Trace` | A point per nanosecond: the raw input, averaged over the repetitions. |
+
+In Rust, `values` is `AcquisitionValues::Iq(Vec<Complex64>)` or `::Thresholded(Vec<f64>)`; in JSON,
+a point is `[I, Q]`. A value nothing was acquired for is NaN, `null` in JSON. `qblox-scheduler`
+returns -1 for a thresholded value that is missing; rfqontrol returns NaN there too.
 
 ## Limits
 

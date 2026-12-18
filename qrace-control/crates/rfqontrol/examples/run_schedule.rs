@@ -23,7 +23,7 @@ use std::fs;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use rfqontrol::qblox::{Cluster, ClusterInstructions, HardwareConfig, compile};
+use rfqontrol::qblox::{AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig, compile};
 use rfqontrol::schedule::TimedSchedule;
 use rfqontrol::{Error, ErrorKind, Result};
 
@@ -65,31 +65,17 @@ fn run(arguments: &[String]) -> Result<()> {
     cluster.prepare(&instructions)?;
     cluster.start(&instructions)?;
     cluster.wait_done(&instructions, TIMEOUT)?;
-    print_acquisitions(&mut cluster, &instructions)
-}
-
-/// Prints the first bin of each acquisition. A bin nothing was acquired into is NaN.
-fn print_acquisitions(cluster: &mut Cluster, instructions: &ClusterInstructions) -> Result<()> {
-    for (slot, module) in &instructions.modules {
-        for (index, sequencer) in &module.sequencers {
-            if sequencer.acq_hardware_mapping.is_empty() {
-                continue;
+    // A value nothing was acquired for is NaN.
+    for (label, result) in cluster.get_results(&instructions)? {
+        match result.values {
+            AcquisitionValues::Iq(points) => {
+                let points: Vec<String> = points
+                    .iter()
+                    .map(|point| format!("({}, {})", point.re, point.im))
+                    .collect();
+                println!("{label}: {}", points.join(" "));
             }
-            let acquired = cluster.get_acquisitions(*slot, *index)?;
-            for mapping in &sequencer.acq_hardware_mapping {
-                let bins = acquired
-                    .get(&mapping.qblox_acq_index.to_string())
-                    .map(|acquisition| &acquisition.acquisition.bins);
-                let bin = mapping.qblox_acq_bin as usize;
-                let path0 = bins.and_then(|bins| bins.integration.path0.get(bin));
-                let path1 = bins.and_then(|bins| bins.integration.path1.get(bin));
-                println!(
-                    "{}: I = {}, Q = {}",
-                    mapping.acq_label,
-                    path0.copied().unwrap_or(f64::NAN),
-                    path1.copied().unwrap_or(f64::NAN)
-                );
-            }
+            AcquisitionValues::Thresholded(values) => println!("{label}: {values:?}"),
         }
     }
     Ok(())

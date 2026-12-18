@@ -68,7 +68,7 @@ replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/
 Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as methods of
 `*qblox.Cluster`: `Connect`, `Close`, `GetIdentity`, `GetModules`, `UploadSequence`,
 `ArmSequencer`, `StartSequencer`, `StopSequencer`, `GetSequencerStatus`, `WaitForSequencer`,
-`GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start` and `WaitDone`. `qblox.Compile` is a
+`GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`. `qblox.Compile` is a
 function.
 
 | Type | Fields |
@@ -107,17 +107,22 @@ if err := cluster.Start(instructions); err != nil { // all sequencers together
 if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
 	return err
 }
-acquired, err := cluster.GetAcquisitions(4, 0) // slot 4, sequencer 0
+results, err := cluster.GetResults(instructions) // by acquisition label
 ```
 
 | Type | Fields |
 | --- | --- |
-| `ClusterInstructions` | `Settings.ReferenceSource`, `Modules` by slot |
+| `ClusterInstructions` | `Repetitions`, `Settings.ReferenceSource`, `Modules` by slot |
 | `ModuleInstructions` | `InstrumentType`, `Settings`, `Sequencers` by index |
 | `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att` |
 | `SequencerInstructions` | `Settings`, `Sequence`, `AcqHardwareMapping` |
 | `SequencerSettings` | `Port`, `Clock`, `ChannelName`, `ModulationFreq`, `IntegrationLengthAcq` and the rest of [the settings](./qblox-compiler.md#compiled-instructions) |
 | `AcquisitionMapping` | `AcqLabel`, `Protocol`, `QbloxAcqIndex`, `BinMode`, `QbloxAcqBin`, `BinsPerRepetition` |
+| `AcquisitionResult` | `Protocol`, `BinMode`, `Repetitions`, `IQ` (`[]complex128`), `Thresholded` (`[]float64`): see [Results](./qblox-compiler.md#results) |
+
+`IQ` is nil for a thresholded acquisition, and `Thresholded` nil for any other. The protocols are
+the constants `qblox.SSBIntegrationComplex`, `qblox.NumericalSeparatedWeightedIntegration`,
+`qblox.ThresholdedIQIntegration` and `qblox.Trace`.
 
 A setting that is a nil pointer is left as it is on the instrument. The types are written and
 read as JSON with `encoding/json`, in the layout the other languages use.

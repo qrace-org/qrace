@@ -21,9 +21,9 @@ use rfqontrol_ffi::{
     RfqQbloxCluster, RfqStatus, rfq_free_string, rfq_last_error_message, rfq_qblox_arm_sequencer,
     rfq_qblox_check_error_queue, rfq_qblox_close, rfq_qblox_compile, rfq_qblox_connect,
     rfq_qblox_get_acquisitions, rfq_qblox_get_identity, rfq_qblox_get_modules,
-    rfq_qblox_get_sequencer_status, rfq_qblox_prepare, rfq_qblox_start, rfq_qblox_start_sequencer,
-    rfq_qblox_stop_sequencer, rfq_qblox_upload_sequence, rfq_qblox_wait_done,
-    rfq_qblox_wait_for_sequencer,
+    rfq_qblox_get_results, rfq_qblox_get_sequencer_status, rfq_qblox_prepare, rfq_qblox_start,
+    rfq_qblox_start_sequencer, rfq_qblox_stop_sequencer, rfq_qblox_upload_sequence,
+    rfq_qblox_wait_done, rfq_qblox_wait_for_sequencer,
 };
 use serde_json::Value;
 
@@ -199,6 +199,15 @@ fn a_schedule_is_compiled_and_run_through_the_c_abi() {
                 .len(),
             1
         );
+
+        let status = rfq_qblox_get_results(cluster, instructions.as_ptr(), &mut json);
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        let results = take_json(json);
+        assert_eq!(results["m0"]["protocol"], "SSBIntegrationComplex");
+        assert_eq!(results["m0"]["bin_mode"], "average");
+        assert_eq!(results["m0"]["repetitions"], 1);
+        // The emulator measures nothing: one point, without a value.
+        assert_eq!(results["m0"]["values"], serde_json::json!([[null, null]]));
         rfq_qblox_close(cluster);
     }
 }

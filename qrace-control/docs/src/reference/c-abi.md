@@ -68,6 +68,7 @@ int main(void) {
 | `rfq_qblox_prepare(cluster, instructions_json)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |
 | `rfq_qblox_start(cluster, instructions_json)` | Starts the instructions' sequencers together. |
 | `rfq_qblox_wait_done(cluster, instructions_json, timeout_ms)` | Waits until every one of them has stopped. |
+| `rfq_qblox_get_results(cluster, instructions_json, &json)` | What was measured, by acquisition label: see [Results](./qblox-compiler.md#results). |
 | `rfq_last_error_message()` | The message of the calling thread's last failure. |
 | `rfq_free_string(text)` | Frees a string the library returned. |
 

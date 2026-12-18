@@ -369,6 +369,31 @@ pub unsafe extern "C" fn rfq_qblox_wait_done(
     }))
 }
 
+/// Writes what a run of the instructions measured to `*json`: an object from acquisition label
+/// to `protocol`, `bin_mode`, `repetitions` and `values`. A value is `[I, Q]`, or a number for a
+/// thresholded acquisition; one nothing was acquired for is `null`. Call it after
+/// `rfq_qblox_wait_done`. Free `*json` with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+/// `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_results(
+    cluster: *mut RfqQbloxCluster,
+    instructions_json: *const c_char,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `instructions_json` is a zero-terminated string.
+        let instructions = unsafe { get_instructions(instructions_json) }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let results = unsafe { get_cluster_mut(cluster) }?.get_results(&instructions)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &results) }
+    }))
+}
+
 /// # Safety
 ///
 /// `instructions_json` must be null or a zero-terminated string.

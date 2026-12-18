@@ -12,6 +12,7 @@
 
 import copy
 import json
+import math
 
 import pytest
 
@@ -129,6 +130,52 @@ def test_compiled_instructions_are_prepared_started_and_acquired(address):
     assert len(acquisitions["0"]["acquisition"]["bins"]["avg_cnt"]) == 1
 
 
+def test_results_come_back_by_acquisition_label(address):
+    instructions = compile(SCHEDULE, HARDWARE_CONFIG)["cluster0"]
+
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, timeout=TIMEOUT)
+        results = cluster.get_results(instructions)
+
+    assert list(results) == ["m0"]
+    result = results["m0"]
+    assert result["protocol"] == "SSBIntegrationComplex"
+    assert result["bin_mode"] == "average"
+    assert result["repetitions"] == 1
+    # The emulator measures nothing: one point, without a value.
+    (point,) = result["values"]
+    assert isinstance(point, complex)
+    assert math.isnan(point.real) and math.isnan(point.imag)
+
+
+def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
+    schedule = copy.deepcopy(SCHEDULE)
+    schedule["operations"][2] = {
+        "time": 1.2e-7,
+        "name": "ThresholdedIQIntegration",
+        "duration": 3e-7,
+        "acq_label": "state",
+        "average_segment_repetitions": False,
+        "port": "q0:res",
+        "clock": "q0.ro",
+    }
+    instructions = compile(schedule, HARDWARE_CONFIG)["cluster0"]
+
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, timeout=TIMEOUT)
+        result = cluster.get_results(instructions)["state"]
+
+    assert result["protocol"] == "ThresholdedIQIntegration"
+    assert result["bin_mode"] == "append"
+    assert result["repetitions"] == schedule["repetitions"]
+    assert len(result["values"]) == schedule["repetitions"]
+    assert all(isinstance(value, float) and math.isnan(value) for value in result["values"])
+
+
 def test_instructions_survive_being_saved_as_json(address):
     saved = json.dumps(compile(SCHEDULE, HARDWARE_CONFIG)["cluster0"])
 
@@ -190,7 +237,7 @@ def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):
 
 def test_what_are_not_instructions_are_invalid_input(address):
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
-        for call in (cluster.prepare, cluster.start, cluster.wait_done):
+        for call in (cluster.prepare, cluster.start, cluster.wait_done, cluster.get_results):
             with pytest.raises(RfqontrolError) as raised:
                 call({"modules": 3})
 

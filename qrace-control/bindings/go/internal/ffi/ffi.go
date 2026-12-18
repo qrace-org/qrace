@@ -147,6 +147,14 @@ func (c *QbloxCluster) WaitDone(instructionsJSON string, timeoutMs uint32) error
 	})
 }
 
+func (c *QbloxCluster) GetResults(instructionsJSON string) (string, error) {
+	cInstructions := C.CString(instructionsJSON)
+	defer C.free(unsafe.Pointer(cInstructions))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_results(c.handle, cInstructions, json)
+	})
+}
+
 // callForJSON runs a call that returns a string, and frees the library's copy of it.
 func callForJSON(action func(json **C.char) C.RfqStatus) (string, error) {
 	var json *C.char

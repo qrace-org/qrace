@@ -27,5 +27,6 @@ pub mod schedule {
 pub mod qblox {
     pub use rfqontrol_qblox::compile::*;
     pub use rfqontrol_qblox::config::*;
+    pub use rfqontrol_qblox::results::*;
     pub use rfqontrol_qblox::transport::*;
 }

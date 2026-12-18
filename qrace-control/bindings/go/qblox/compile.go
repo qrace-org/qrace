@@ -32,7 +32,9 @@ func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstruction
 
 // ClusterInstructions is everything one cluster needs to run a schedule.
 type ClusterInstructions struct {
-	Settings ClusterSettings `json:"settings"`
+	// Repetitions is how many times the schedule is run.
+	Repetitions uint32          `json:"repetitions"`
+	Settings    ClusterSettings `json:"settings"`
 	// Modules is by slot.
 	Modules map[uint32]ModuleInstructions `json:"modules"`
 }

@@ -32,3 +32,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rfqontrol.qblox.compile` and `Cluster.prepare`, `start` and `wait_done` in the Python wrapper.
 - `qblox.Compile` and `Cluster.Prepare`, `Start` and `WaitDone` in the Go wrapper.
 - `run_schedule` example in Rust, Python and Go.
+- `Cluster::get_results`, `rfq_qblox_get_results`, `Cluster.get_results` and `Cluster.GetResults`: what a run
+  measured, by acquisition label, as IQ points or thresholded values.

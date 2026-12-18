@@ -150,6 +150,21 @@ func (c *Cluster) WaitDone(instructions ClusterInstructions, timeout time.Durati
 	})
 }
 
+// GetResults fetches what a run of the instructions measured, by acquisition label. Call it
+// after WaitDone.
+func (c *Cluster) GetResults(instructions ClusterInstructions) (map[string]AcquisitionResult, error) {
+	var text string
+	err := c.runInstructions(instructions, func(handle *ffi.QbloxCluster, instructionsJSON string) error {
+		var err error
+		text, err = handle.GetResults(instructionsJSON)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return readJSON[map[string]AcquisitionResult](text)
+}
+
 func (c *Cluster) runInstructions(
 	instructions ClusterInstructions, action func(handle *ffi.QbloxCluster, text string) error,
 ) error {

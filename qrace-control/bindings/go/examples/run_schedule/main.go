@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"os"
 	"slices"
 	"strings"
@@ -89,36 +88,17 @@ func run(arguments []string) error {
 	if err := cluster.WaitDone(instructions, timeout); err != nil {
 		return err
 	}
-	return printAcquisitions(cluster, instructions)
-}
-
-// printAcquisitions prints the first bin of each acquisition. A bin nothing was acquired into
-// is NaN.
-func printAcquisitions(cluster *qblox.Cluster, instructions qblox.ClusterInstructions) error {
-	for _, slot := range slices.Sorted(maps.Keys(instructions.Modules)) {
-		sequencers := instructions.Modules[slot].Sequencers
-		for _, index := range slices.Sorted(maps.Keys(sequencers)) {
-			mappings := sequencers[index].AcqHardwareMapping
-			if len(mappings) == 0 {
-				continue
-			}
-			acquired, err := cluster.GetAcquisitions(slot, index)
-			if err != nil {
-				return err
-			}
-			for _, mapping := range mappings {
-				integration := acquired[fmt.Sprint(mapping.QbloxAcqIndex)].Acquisition.Bins.Integration
-				fmt.Printf("%s: I = %v, Q = %v\n", mapping.AcqLabel,
-					getBin(integration.Path0, mapping.QbloxAcqBin), getBin(integration.Path1, mapping.QbloxAcqBin))
-			}
+	results, err := cluster.GetResults(instructions)
+	if err != nil {
+		return err
+	}
+	// A value nothing was acquired for is NaN.
+	for _, label := range slices.Sorted(maps.Keys(results)) {
+		if results[label].Protocol == qblox.ThresholdedIQIntegration {
+			fmt.Printf("%s: %v\n", label, results[label].Thresholded)
+		} else {
+			fmt.Printf("%s: %v\n", label, results[label].IQ)
 		}
 	}
 	return nil
-}
-
-func getBin(bins []float64, index uint32) float64 {
-	if int(index) >= len(bins) {
-		return math.NaN()
-	}
-	return bins[index]
 }

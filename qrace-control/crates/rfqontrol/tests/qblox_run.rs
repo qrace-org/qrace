@@ -19,45 +19,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{ClusterInstructions, HardwareConfig, SequencerStates, compile};
+use rfqontrol::qblox::{AcquisitionValues, HardwareConfig, SequencerStates, compile};
 use rfqontrol::schedule::TimedSchedule;
 use serde_json::{Value, json};
-use utils::{QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, connect, start_cluster};
-
-const CLUSTER_NAME: &str = "cluster0";
-const READOUT: &str = r#"
-    {"time": 0, "name": "IdlePulse", "duration": 1e-6},
-    {"time": 1e-6, "name": "DRAGPulse", "amplitude": 0.5, "beta": 1e-10, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
-    {"time": 1.02e-6, "name": "SquarePulse", "amplitude": 0.25, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"},
-    {"time": 1.12e-6, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:res", "clock": "q0.ro"}
-"#;
-
-/// Compiles operations, as JSON, for a control module in `control_slot` and a readout module.
-fn compile_for(operations: &str, control_slot: u32, options: &str) -> ClusterInstructions {
-    let schedule = TimedSchedule::from_json(&format!(
-        r#"{{"name": "test", "repetitions": 8, "clocks": {{"q0.01": 5e7, "q0.ro": 3e7}}, "operations": [{operations}]}}"#
-    ))
-    .unwrap();
-    let config = HardwareConfig::from_json(&format!(
-        r#"{{
-            "hardware_description": {{"{CLUSTER_NAME}": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
-                "{control_slot}": {{"instrument_type": "QCM"}}, "{QRM_SLOT}": {{"instrument_type": "QRM"}}
-            }}}}}},
-            "hardware_options": {options},
-            "connectivity": {{"graph": [
-                ["{CLUSTER_NAME}.module{control_slot}.complex_output_1", "q0:mw"],
-                ["{CLUSTER_NAME}.module{QRM_SLOT}.complex_output_0", "q0:res"],
-                ["{CLUSTER_NAME}.module{QRM_SLOT}.complex_input_0", "q0:res"]
-            ]}}
-        }}"#
-    ))
-    .unwrap();
-    compile(&schedule, &config)
-        .unwrap()
-        .clusters
-        .remove(CLUSTER_NAME)
-        .unwrap()
-}
+use utils::{QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, connect, start_cluster};
 
 #[test]
 fn a_compiled_schedule_is_prepared_started_and_acquired() {
@@ -80,6 +45,26 @@ fn a_compiled_schedule_is_prepared_started_and_acquired() {
     let acquisitions = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
     assert_eq!(acquisitions.keys().collect::<Vec<_>>(), ["0"]);
     assert_eq!(acquisitions["0"].acquisition.bins.avg_cnt.len(), 1);
+}
+
+#[test]
+fn results_come_back_by_acquisition_label() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let instructions = compile_for(READOUT, QCM_SLOT, "{}");
+    cluster.prepare(&instructions).unwrap();
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
+
+    let results = cluster.get_results(&instructions).unwrap();
+
+    assert_eq!(results.keys().collect::<Vec<_>>(), ["m0"]);
+    assert_eq!(results["m0"].repetitions, 1);
+    assert!(
+        matches!(&results["m0"].values, AcquisitionValues::Iq(points) if points.len() == 1),
+        "{:?}",
+        results["m0"]
+    );
 }
 
 #[test]

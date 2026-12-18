@@ -76,6 +76,7 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
         clusters
             .entry(first.cluster.clone())
             .or_insert_with(|| ClusterInstructions {
+                repetitions: schedule.repetitions,
                 settings: ClusterSettings {
                     reference_source: cluster.reference_source,
                 },

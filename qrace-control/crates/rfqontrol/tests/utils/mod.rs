@@ -19,7 +19,10 @@ use std::collections::BTreeMap;
 use std::env;
 use std::time::Duration;
 
-use rfqontrol::qblox::{AcquisitionSpec, Cluster, Sequence, Waveform};
+use rfqontrol::qblox::{
+    AcquisitionSpec, Cluster, ClusterInstructions, HardwareConfig, Sequence, Waveform, compile,
+};
+use rfqontrol::schedule::TimedSchedule;
 use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 
 /// Set to a `host:port` to run the tests against that cluster instead of the emulator.
@@ -135,4 +138,40 @@ fn get_ramp(length: u32) -> Vec<f64> {
     (0..length)
         .map(|sample| f64::from(sample) / f64::from(length))
         .collect()
+}
+
+pub const CLUSTER_NAME: &str = "cluster0";
+/// A pulse on the qubit, then a readout pulse and an integration labelled `m0`.
+pub const READOUT: &str = r#"
+    {"time": 0, "name": "IdlePulse", "duration": 1e-6},
+    {"time": 1e-6, "name": "DRAGPulse", "amplitude": 0.5, "beta": 1e-10, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+    {"time": 1.02e-6, "name": "SquarePulse", "amplitude": 0.25, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"},
+    {"time": 1.12e-6, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:res", "clock": "q0.ro"}
+"#;
+
+/// Compiles operations, as JSON, for a control module in `control_slot` and a readout module.
+pub fn compile_for(operations: &str, control_slot: u32, options: &str) -> ClusterInstructions {
+    let schedule = TimedSchedule::from_json(&format!(
+        r#"{{"name": "test", "repetitions": 8, "clocks": {{"q0.01": 5e7, "q0.ro": 3e7}}, "operations": [{operations}]}}"#
+    ))
+    .unwrap();
+    let config = HardwareConfig::from_json(&format!(
+        r#"{{
+            "hardware_description": {{"{CLUSTER_NAME}": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                "{control_slot}": {{"instrument_type": "QCM"}}, "{QRM_SLOT}": {{"instrument_type": "QRM"}}
+            }}}}}},
+            "hardware_options": {options},
+            "connectivity": {{"graph": [
+                ["{CLUSTER_NAME}.module{control_slot}.complex_output_1", "q0:mw"],
+                ["{CLUSTER_NAME}.module{QRM_SLOT}.complex_output_0", "q0:res"],
+                ["{CLUSTER_NAME}.module{QRM_SLOT}.complex_input_0", "q0:res"]
+            ]}}
+        }}"#
+    ))
+    .unwrap();
+    compile(&schedule, &config)
+        .unwrap()
+        .clusters
+        .remove(CLUSTER_NAME)
+        .unwrap()
 }

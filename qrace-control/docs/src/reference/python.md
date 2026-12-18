@@ -53,6 +53,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `check_error_queue()` | Nothing; raises if the queue held anything. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is one cluster's entry of what `compile` returned. |
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
+| `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`, a list of `complex`, or of `float` for a thresholded acquisition. See [Results](./qblox-compiler.md#results). |
 
 ## Compile a schedule
 
@@ -73,12 +74,13 @@ with Cluster.connect("192.168.0.2") as cluster:
     cluster.prepare(instructions)  # settings, programs, waveforms
     cluster.start(instructions)  # all sequencers together
     cluster.wait_done(instructions)
-    acquired = cluster.get_acquisitions(4, 0)  # slot 4, sequencer 0
+    for label, result in cluster.get_results(instructions).items():
+        print(label, result["values"])
 ```
 
 `compile` returns [the instructions](./qblox-compiler.md#compiled-instructions) as dicts, with
 slots and sequencer indices as `int` keys. They survive `json.dumps` and `json.loads`: `prepare`,
-`start` and `wait_done` take the dict, its JSON text, or what the text loads to.
+`start`, `wait_done` and `get_results` take the dict, its JSON text, or what the text loads to.
 
 `examples/run_schedule.py` compiles and runs a schedule file and prints what it measured.
 
