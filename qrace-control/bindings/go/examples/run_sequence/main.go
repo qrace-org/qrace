@@ -112,7 +112,7 @@ func run(arguments []string) error {
 func parseNumber(text string) (uint32, error) {
 	number, err := strconv.ParseUint(text, 10, 32)
 	if err != nil {
-		return 0, fmt.Errorf("invalid input: '%s' is not a number\n%s", text, usage)
+		return 0, fmt.Errorf("invalid input: '%s' is not a number; %s", text, usage)
 	}
 	return uint32(number), nil
 }

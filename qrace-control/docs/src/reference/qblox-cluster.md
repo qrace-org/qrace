@@ -33,16 +33,25 @@ cargo run --example run_sequence -- <address> <slot> <sequencer> <sequence file>
 
 ## The API
 
-| Call | What it does |
-| --- | --- |
-| `Cluster::connect(address, timeout)` | Connects, identifies the instrument and lists its modules. The port defaults to 5025. |
-| `get_identity()`, `get_modules()` | What was learned on connecting. |
-| `upload_sequence(slot, sequencer, &sequence)` | Replaces the sequencer's program, waveforms, weights and acquisitions. |
-| `arm_sequencer`, `start_sequencer`, `stop_sequencer` | Control one sequencer. |
-| `get_sequencer_status(slot, sequencer)` | Status, state and flags. |
-| `wait_for_sequencer(slot, sequencer, timeout)` | Polls until the sequencer is no longer running. |
-| `get_acquisitions(slot, sequencer)` | Everything acquired, by acquisition name. |
-| `check_error_queue()` | Empties the cluster's error queue; fails if it held anything. |
+Everything is in `rfqontrol::qblox`. Slots, sequencers and indices are `u32`; timeouts are
+`std::time::Duration`.
+
+| Call | Returns | What it does |
+| --- | --- | --- |
+| `Cluster::connect(address, timeout)` | `Cluster` | Connects, identifies the instrument and lists its modules. The port defaults to 5025. |
+| `get_identity()` | `&Identity` | `manufacturer`, `model`, `serial`, `firmware_version`, `scpi_version`. |
+| `get_modules()` | `&BTreeMap<u32, Module>` | By slot: `slot`, `model` (such as `cluster_qrm`), `is_rf`. |
+| `upload_sequence(slot, sequencer, &sequence)` | `()` | Replaces the sequencer's program, waveforms, weights and acquisitions. |
+| `arm_sequencer`, `start_sequencer`, `stop_sequencer` | `()` | Control one sequencer. |
+| `get_sequencer_status(slot, sequencer)` | `SequencerStatus` | `status`, `state`, `exit_code`, `info_flags`, `warn_flags`, `err_flags`, `log`. |
+| `wait_for_sequencer(slot, sequencer, timeout)` | `SequencerStatus` | Polls until the sequencer is no longer running. |
+| `get_acquisitions(slot, sequencer)` | `BTreeMap<String, Acquisition>` | Everything acquired, by acquisition name. |
+| `check_error_queue()` | `()` | Empties the cluster's error queue; fails if it held anything. |
+
+`SequencerStatus.state` is a `SequencerStates` (`Idle`, `Armed`, `Running`, `Q1Stopped`,
+`Stopped`) and `.status` a `SequencerStatuses` (`Okay`, `Warning`, `Error`). `has_waveforms(&module)`
+and `has_acquisitions(&module)` say what a module can do. The types are plain structs with public
+fields, and `cargo doc --open -p rfqontrol` lists them all.
 
 Every call returns `rfqontrol::Result`. An `Error` has a `kind` and a `message`:
 
@@ -69,10 +78,19 @@ A `Sequence` has the layout of a qblox-instruments sequence file, so files writt
 }
 ```
 
-Acquisitions come back in the layout of qblox-instruments too: `index`, then
+Only `program` is required; `waveforms`, `weights` and `acquisitions` may be left out, and so may
+an `index`, which the cluster then picks. In Rust, a `Sequence` is a struct of `program: String`
+and three `BTreeMap`s by name, of `Waveform { data: Vec<f64>, index: Option<u32> }` and
+`AcquisitionSpec { num_bins: u32, index: Option<u32> }`; it implements `Default` and serde's
+`Deserialize`.
+
+Acquisitions come back in the layout of qblox-instruments too, as an `Acquisition` with the same
+field names (`acquisition.bins.integration.path0`, and `is_out_of_range` for `out-of-range`): `index`, then
 `acquisition.scope.path0/path1` (`data`, `out-of-range`, `avg_cnt`) and `acquisition.bins`
 (`integration.path0/path1`, `threshold`, `avg_cnt`). Values are scaled as the driver scales
 them. A bin nothing was acquired into is NaN, which JSON writes as `null`.
+
+A program that does not assemble fails with the assembler's log, which runs over several lines.
 
 ## What is supported
 
@@ -87,7 +105,7 @@ them. A bin nothing was acquired into is NaN, which JSON writes as `null`.
 `rfqontrol-emulator` answers SCPI on a local port as a cluster does. It checks that a program
 uses Q1ASM instructions, keeps what is uploaded, and reports the states of a run. It plays and
 measures nothing: a started sequencer stops at once, and its bins stay empty unless a test fills
-them.
+them. Its error queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
 ```sh
 cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm

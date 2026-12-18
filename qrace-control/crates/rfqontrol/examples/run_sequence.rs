@@ -88,7 +88,7 @@ fn parse_number(text: &str) -> Result<u32> {
     text.parse().map_err(|_| {
         Error::new(
             ErrorKind::InvalidInput,
-            format!("'{text}' is not a number\n{USAGE}"),
+            format!("'{text}' is not a number; {USAGE}"),
         )
     })
 }
