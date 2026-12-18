@@ -1,0 +1,136 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+package qblox
+
+import (
+	"encoding/json"
+	"math"
+)
+
+// Identity is a cluster's answer to *IDN?.
+type Identity struct {
+	Manufacturer string `json:"manufacturer"`
+	Model        string `json:"model"`
+	// Serial and FirmwareVersion are empty if the cluster did not report them.
+	Serial          string      `json:"serial"`
+	FirmwareVersion string      `json:"firmware_version"`
+	ScpiVersion     ScpiVersion `json:"scpi_version"`
+}
+
+// ScpiVersion is the version of the SCPI command set a cluster's firmware speaks.
+type ScpiVersion struct {
+	Major uint32 `json:"major"`
+	Minor uint32 `json:"minor"`
+}
+
+// Module is a module in one of a cluster's slots.
+type Module struct {
+	Slot uint32 `json:"slot"`
+	// Model is as the cluster names it, for example "cluster_qcm".
+	Model string `json:"model"`
+	IsRF  bool   `json:"is_rf"`
+}
+
+// Sequence is what one sequencer runs, in the layout of qblox-instruments' sequence files.
+type Sequence struct {
+	// Program is Q1ASM source.
+	Program      string                     `json:"program"`
+	Waveforms    map[string]Waveform        `json:"waveforms,omitempty"`
+	Weights      map[string]Waveform        `json:"weights,omitempty"`
+	Acquisitions map[string]AcquisitionSpec `json:"acquisitions,omitempty"`
+}
+
+// Waveform holds samples a program plays, or integrates an input against.
+type Waveform struct {
+	// Data holds samples between -1 and 1.
+	Data []float64 `json:"data"`
+	// Index is the number the program refers to it by; the cluster picks one if it is nil.
+	Index *uint32 `json:"index,omitempty"`
+}
+
+// AcquisitionSpec is room for what a program acquires.
+type AcquisitionSpec struct {
+	NumBins uint32 `json:"num_bins"`
+	// Index is the number the program refers to it by; the cluster picks one if it is nil.
+	Index *uint32 `json:"index,omitempty"`
+}
+
+// SequencerStatus is a sequencer's answer to STATE?.
+type SequencerStatus struct {
+	// Status is "OKAY", "WARNING" or "ERROR".
+	Status string `json:"status"`
+	// State is "IDLE", "ARMED", "RUNNING", "Q1_STOPPED" or "STOPPED".
+	State     string   `json:"state"`
+	ExitCode  int32    `json:"exit_code"`
+	InfoFlags []string `json:"info_flags"`
+	WarnFlags []string `json:"warn_flags"`
+	ErrFlags  []string `json:"err_flags"`
+	Log       string   `json:"log"`
+}
+
+// Acquisition is one named acquisition of a sequencer, in the layout qblox-instruments returns.
+type Acquisition struct {
+	Index       uint32          `json:"index"`
+	Acquisition AcquisitionData `json:"acquisition"`
+}
+
+type AcquisitionData struct {
+	Scope Scope `json:"scope"`
+	Bins  Bins  `json:"bins"`
+}
+
+// Scope holds the raw input traces.
+type Scope struct {
+	Path0 ScopePath `json:"path0"`
+	Path1 ScopePath `json:"path1"`
+}
+
+type ScopePath struct {
+	// Data holds samples between -1 and 1, averaged over AvgCnt traces.
+	Data         Samples `json:"data"`
+	IsOutOfRange bool    `json:"out-of-range"`
+	AvgCnt       uint32  `json:"avg_cnt"`
+}
+
+// Bins has one entry per bin. A bin nothing was acquired into is NaN, with an AvgCnt of 0.
+type Bins struct {
+	Integration Integration `json:"integration"`
+	Threshold   Samples     `json:"threshold"`
+	AvgCnt      []uint32    `json:"avg_cnt"`
+}
+
+// Integration is the integrated input of each path, averaged over the bin's acquisitions.
+type Integration struct {
+	Path0 Samples `json:"path0"`
+	Path1 Samples `json:"path1"`
+}
+
+// Samples is a list of numbers in which a missing value is NaN.
+type Samples []float64
+
+// UnmarshalJSON reads null as NaN: JSON has no way to write NaN.
+func (s *Samples) UnmarshalJSON(data []byte) error {
+	var values []*float64
+	if err := json.Unmarshal(data, &values); err != nil {
+		return err
+	}
+	*s = make(Samples, len(values))
+	for i, value := range values {
+		if value == nil {
+			(*s)[i] = math.NaN()
+		} else {
+			(*s)[i] = *value
+		}
+	}
+	return nil
+}

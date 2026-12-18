@@ -1,0 +1,81 @@
+# Go
+
+The Go wrapper is in `bindings/go`. It binds the [C ABI](./c-abi.md) with cgo.
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+)
+
+func main() {
+	cluster, err := qblox.Connect("192.168.0.2", 10*time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer cluster.Close()
+
+	index := uint32(0)
+	sequence := qblox.Sequence{
+		Program:   "play 0, 0, 4\nstop",
+		Waveforms: map[string]qblox.Waveform{"block": {Data: []float64{0.5, 0.5, 0.5, 0.5}, Index: &index}},
+	}
+	if err := cluster.UploadSequence(2, 0, sequence); err != nil { // slot 2, sequencer 0
+		log.Fatal(err)
+	}
+	if err := cluster.ArmSequencer(2, 0); err != nil {
+		log.Fatal(err)
+	}
+	if err := cluster.StartSequencer(2, 0); err != nil {
+		log.Fatal(err)
+	}
+	status, err := cluster.WaitForSequencer(2, 0, 10*time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(status.State)
+}
+```
+
+## Build
+
+The wrapper links the static library in `target/release`, so build that first. It needs a Rust
+toolchain, Go 1.24 or later and a C compiler:
+
+```sh
+cargo build --release -p rfqontrol-ffi
+cd bindings/go
+go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
+```
+
+The module path, `github.com/chalmersnextlabs/rfqontrol/bindings/go`, is provisional. Until the
+module is published, use it from another module with a `replace` directive that points at the
+checkout.
+
+## The API
+
+Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as methods of
+`*qblox.Cluster`: `Connect`, `Close`, `GetIdentity`, `GetModules`, `UploadSequence`,
+`ArmSequencer`, `StartSequencer`, `StopSequencer`, `GetSequencerStatus`, `WaitForSequencer`,
+`GetAcquisitions` and `CheckErrorQueue`.
+
+- `SequencerStatus.Status` and `.State` are strings: `"OKAY"`, `"STOPPED"` and so on.
+- In an acquisition, a bin nothing was acquired into is NaN.
+- `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
+
+Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`:
+
+```go
+var rfqError *rfqontrol.Error
+if errors.As(err, &rfqError) && rfqError.Kind == rfqontrol.Timeout {
+	// ...
+}
+```
+
+The kinds are `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`
+and `Internal`. Goroutines may share a `Cluster`; their calls run one at a time.

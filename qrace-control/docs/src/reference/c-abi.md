@@ -1,0 +1,78 @@
+# C ABI
+
+`rfqontrol-ffi` builds a static and a shared library, `librfqontrol_ffi`, with the header
+`crates/rfqontrol-ffi/include/rfqontrol.h`. Any language that can call C can use it.
+
+```sh
+cargo build --release -p rfqontrol-ffi   # target/release/librfqontrol_ffi.{a,so,dylib}
+```
+
+```c
+#include <stdio.h>
+#include "rfqontrol.h"
+
+int main(void) {
+    RfqQbloxCluster *cluster = NULL;
+    if (rfq_qblox_connect("192.168.0.2", 10000, &cluster) != RFQ_OK) {
+        fprintf(stderr, "%s\n", rfq_last_error_message());
+        return 1;
+    }
+
+    const char *sequence = "{\"program\": \"wait 100\\nstop\"}";
+    char *status = NULL;
+    if (rfq_qblox_upload_sequence(cluster, 2, 0, sequence) != RFQ_OK ||
+        rfq_qblox_arm_sequencer(cluster, 2, 0) != RFQ_OK ||
+        rfq_qblox_start_sequencer(cluster, 2, 0) != RFQ_OK ||
+        rfq_qblox_wait_for_sequencer(cluster, 2, 0, 10000, &status) != RFQ_OK) {
+        fprintf(stderr, "%s\n", rfq_last_error_message());
+        rfq_qblox_close(cluster);
+        return 1;
+    }
+    printf("%s\n", status); /* JSON */
+    rfq_free_string(status);
+    rfq_qblox_close(cluster);
+    return 0;
+}
+```
+
+## Rules
+
+- **Every function returns an `RfqStatus`.** `RFQ_OK` is 0. On anything else,
+  `rfq_last_error_message()` returns the reason: a string the library owns, valid until the
+  calling thread next calls the library. Read it on the thread that made the failing call.
+- **Structured values are JSON text.** A sequence goes in as the JSON of a sequence file;
+  identity, modules, status and acquisitions come out as JSON. A bin nothing was acquired into
+  is `null`.
+- **Free what the library returns.** A `char **json` output is yours to free with
+  `rfq_free_string`. A handle is yours to close with `rfq_qblox_close`. Both accept null.
+- **One thread at a time per handle.** Different handles may be used from different threads.
+- **Null is an error, not a crash.** A null argument gives `RFQ_INVALID_INPUT`.
+- **Timeouts are milliseconds.**
+
+## Functions
+
+| Function | Does |
+| --- | --- |
+| `rfq_qblox_connect(address, timeout_ms, &cluster)` | Connects and identifies the cluster. |
+| `rfq_qblox_close(cluster)` | Closes the connection and frees the handle. |
+| `rfq_qblox_get_identity(cluster, &json)` | What the cluster said it is. |
+| `rfq_qblox_get_modules(cluster, &json)` | The modules, by slot. |
+| `rfq_qblox_upload_sequence(cluster, slot, sequencer, sequence_json)` | Replaces a sequencer's sequence. |
+| `rfq_qblox_arm_sequencer`, `_start_sequencer`, `_stop_sequencer` `(cluster, slot, sequencer)` | Control one sequencer. |
+| `rfq_qblox_get_sequencer_status(cluster, slot, sequencer, &json)` | Status, state and flags. |
+| `rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, &json)` | The status once it is no longer running. |
+| `rfq_qblox_get_acquisitions(cluster, slot, sequencer, &json)` | Everything acquired, by name. |
+| `rfq_qblox_check_error_queue(cluster)` | Empties the cluster's error queue; fails if it held anything. |
+| `rfq_last_error_message()` | The message of the calling thread's last failure. |
+| `rfq_free_string(text)` | Frees a string the library returned. |
+
+| Status | Value |
+| --- | --- |
+| `RFQ_OK` | 0 |
+| `RFQ_CONNECTION_ERROR` | 1 |
+| `RFQ_TIMEOUT` | 2 |
+| `RFQ_PROTOCOL_ERROR` | 3 |
+| `RFQ_INSTRUMENT_ERROR` | 4 |
+| `RFQ_UNSUPPORTED` | 5 |
+| `RFQ_INVALID_INPUT` | 6 |
+| `RFQ_INTERNAL_ERROR` | 7 |
