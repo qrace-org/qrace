@@ -12,4 +12,5 @@
 
 //! Qblox cluster support for rfqontrol.
 
+pub mod config;
 pub mod transport;

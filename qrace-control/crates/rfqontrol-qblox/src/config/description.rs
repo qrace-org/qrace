@@ -1,0 +1,130 @@
+//! `hardware_description`: the instruments and, for a cluster, the module in each slot.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Deserializer, Serialize};
+
+/// One entry of `hardware_description`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "instrument_type")]
+pub enum InstrumentDescription {
+    Cluster(ClusterDescription),
+    /// Instruments rfqontrol does not drive. They are read so that a file listing them is not
+    /// refused; a port wired through one cannot be compiled for.
+    LocalOscillator(serde_json::Value),
+    #[serde(rename = "IQMixer")]
+    IqMixer(serde_json::Value),
+    OpticalModulator(serde_json::Value),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClusterDescription {
+    /// Where the cluster takes its 10 MHz reference from.
+    #[serde(rename = "ref")]
+    pub reference_source: ReferenceSource,
+    /// The module in each occupied slot.
+    #[serde(default, deserialize_with = "deserialize_modules")]
+    pub modules: BTreeMap<u32, ModuleDescription>,
+    /// The cluster's address; rfqontrol leaves connecting to the caller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ip: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub module_base_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sequence_to_file: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_on_external_trigger: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReferenceSource {
+    Internal,
+    External,
+}
+
+/// A module, with the description of each channel that has one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModuleDescription {
+    pub instrument_type: ModuleType,
+    /// For RF modules, whether the outputs are switched on: `true`, `false`, or `"auto"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rf_output_on: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sequence_to_file: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sequencer_isa_version: Option<(u32, u32)>,
+    /// By channel name, such as `complex_output_0`.
+    #[serde(flatten)]
+    pub channels: BTreeMap<String, Option<ChannelDescription>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ModuleType {
+    #[serde(rename = "QCM")]
+    Qcm,
+    #[serde(rename = "QRM")]
+    Qrm,
+    #[serde(rename = "QCM_RF")]
+    QcmRf,
+    #[serde(rename = "QRM_RF")]
+    QrmRf,
+    /// Modules rfqontrol does not compile for.
+    #[serde(rename = "QRC")]
+    Qrc,
+    #[serde(rename = "QTM")]
+    Qtm,
+    #[serde(rename = "QSM")]
+    Qsm,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChannelDescription {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub marker_debug_mode_enable: bool,
+    /// Whether the output is mixed with the module's local oscillator.
+    #[serde(default = "get_true_flag")]
+    pub mix_lo: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downconverter_freq: Option<f64>,
+    #[serde(default)]
+    pub distortion_correction_latency_compensation: i64,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // The signature serde's `skip_serializing_if` calls.
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// JSON object keys are text, so a slot arrives as `"2"` there and as `2` in YAML.
+fn deserialize_modules<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<u32, ModuleDescription>, D::Error> {
+    #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+    #[serde(untagged)]
+    enum Slot {
+        Number(u32),
+        Text(String),
+    }
+
+    BTreeMap::<Slot, ModuleDescription>::deserialize(deserializer)?
+        .into_iter()
+        .map(|(slot, module)| {
+            let slot = match slot {
+                Slot::Number(slot) => slot,
+                Slot::Text(text) => text.trim().parse().map_err(|_| {
+                    serde::de::Error::custom(format!("'{text}' is not a slot number"))
+                })?,
+            };
+            Ok((slot, module))
+        })
+        .collect()
+}
+
+fn get_true_flag() -> bool {
+    true
+}
