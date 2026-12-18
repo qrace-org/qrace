@@ -47,7 +47,16 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/qblox_dummy
 ```
 
 ```shell
-RFQONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p rfqontrol --test qblox_cluster -- --test-threads=1
+RFQONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p rfqontrol --test qblox_cluster \
+    --test qblox_parameters --test qblox_run -- --test-threads=1
+```
+
+The Qblox compiler is compared with `qblox-scheduler` on the fixtures in `crates/rfqontrol-qblox/tests/fixtures`.
+Each comes from a scenario in `tests/reference/scenarios/`: a timed schedule and a hardware configuration. After
+adding or changing a scenario, regenerate the fixtures and commit them:
+
+```shell
+uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile_fixtures.py
 ```
 
 ### Code structure

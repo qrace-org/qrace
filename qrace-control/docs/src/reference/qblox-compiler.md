@@ -1,0 +1,164 @@
+# Qblox compiler
+
+`rfqontrol::qblox::compile` turns a [timed schedule](./timed-schedule.md) and a hardware
+configuration into what each cluster needs to run it: per sequencer a Q1ASM program, waveforms,
+weights and acquisitions, and the settings of the sequencers and modules.
+
+For the schedules it supports, the instructions are the ones `qblox-scheduler` 1.1.1 compiles.
+
+## Compile and run
+
+```rust
+use std::time::Duration;
+
+use rfqontrol::qblox::{Cluster, HardwareConfig, compile};
+use rfqontrol::schedule::TimedSchedule;
+
+fn main() -> rfqontrol::Result<()> {
+    let timeout = Duration::from_secs(10);
+    let schedule = TimedSchedule::from_json(&std::fs::read_to_string("schedule.json").unwrap())?;
+    let config = HardwareConfig::from_json_or_yaml(&std::fs::read_to_string("hardware.yaml").unwrap())?;
+
+    let compiled = compile(&schedule, &config)?;
+    let instructions = &compiled.clusters["cluster0"];
+
+    let mut cluster = Cluster::connect("192.168.0.2", timeout)?;
+    cluster.prepare(instructions)?; // settings, programs, waveforms
+    cluster.start(instructions)?; // all sequencers together
+    cluster.wait_done(instructions, timeout)?;
+    let acquired = cluster.get_acquisitions(4, 0)?; // slot 4, sequencer 0
+    println!("{:?}", acquired["0"].acquisition.bins.integration.path0);
+    Ok(())
+}
+```
+
+`examples/run_schedule.rs` in the `rfqontrol` crate does this from two files, against the
+emulator or a cluster:
+
+```sh
+cargo run -p rfqontrol-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
+cargo run --example run_schedule -- 127.0.0.1:5025 \
+    crates/rfqontrol/examples/data/schedule.json crates/rfqontrol/examples/data/hardware_config.json
+```
+
+| Call | What it does |
+| --- | --- |
+| `compile(&schedule, &config)` | Returns `CompiledInstructions`: `clusters`, by cluster name. Touches no instrument. |
+| `cluster.prepare(&instructions)` | Sets the reference source, the module and sequencer settings, the channel maps and the scope, then uploads each sequence. Fails with `InvalidInput` if the cluster lacks a module that was compiled for. |
+| `cluster.start(&instructions)` | Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together. |
+| `cluster.wait_done(&instructions, timeout)` | Waits for every sequencer. Fails with `Timeout`, or with `Instrument` if one stopped on an error. Stores a recorded trace with its acquisition. |
+
+To run again, call `start` and `wait_done` again; `prepare` is needed once per set of instructions.
+
+## Hardware configuration
+
+The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, `from_yaml` or
+`from_json_or_yaml`.
+
+```json
+{
+  "hardware_description": {
+    "cluster0": {
+      "instrument_type": "Cluster",
+      "ref": "internal",
+      "modules": {"2": {"instrument_type": "QCM_RF"}, "4": {"instrument_type": "QRM_RF"}}
+    }
+  },
+  "hardware_options": {
+    "modulation_frequencies": {
+      "q0:mw-q0.01": {"interm_freq": 80e6},
+      "q0:res-q0.ro": {"lo_freq": 7.1e9}
+    },
+    "output_att": {"q0:mw-q0.01": 10, "q0:res-q0.ro": 20},
+    "input_att": {"q0:res-q0.ro": 4}
+  },
+  "connectivity": {
+    "graph": [
+      ["cluster0.module2.complex_output_0", "q0:mw"],
+      ["cluster0.module4.complex_output_0", "q0:res"],
+      ["cluster0.module4.complex_input_0", "q0:res"]
+    ]
+  }
+}
+```
+
+- `hardware_description` lists each cluster, its reference source (`internal` or `external`) and
+  the module in each slot.
+- `connectivity.graph` wires a module channel to a port. A port that is acquired from is wired to
+  an output and an input of the same module.
+- `hardware_options` are by `"<port>-<clock>"`:
+
+| Option | Fields | Meaning |
+| --- | --- | --- |
+| `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. On a baseband module the sequencer is modulated at the clock frequency. |
+| `mixer_corrections` | `dc_offset_i`, `dc_offset_q`, `amp_ratio`, `phase_error` | Offsets in volts, on an RF module too, where they are set in millivolts. |
+| `latency_corrections` | seconds | Delays one port and clock against the others. |
+| `input_gain` | `gain_I`, `gain_Q` | Decibels, baseband readout modules. |
+| `output_att`, `input_att` | decibels | RF modules. |
+| `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q` | The sequencer's offsets and gains before the program changes them. |
+| `nco_prop_delay_comp` | nanoseconds | Compensates the delay between output and input. |
+
+## Compiled instructions
+
+```text
+CompiledInstructions
+└─ clusters[name]: ClusterInstructions
+   ├─ settings: reference_source
+   └─ modules[slot]: ModuleInstructions
+      ├─ instrument_type: QCM, QRM, QCM_RF or QRM_RF
+      ├─ settings: offsets, input gains, attenuations, local oscillator frequencies
+      └─ sequencers[index]: SequencerInstructions
+         ├─ settings: port, clock, channel, modulation frequency, mixer corrections, integration length, ...
+         ├─ sequence: program, waveforms, weights, acquisitions
+         └─ acq_hardware_mapping: where each acquisition label's results are
+```
+
+Settings carry `qblox-scheduler`'s names. A setting that is `null` is left as it is on the
+instrument. The instructions are serde types: write them as JSON to keep them, or to pass them to
+another language.
+
+`acq_hardware_mapping` leads from a schedule's `acq_label` to the sequencer's results:
+
+| Field | Meaning |
+| --- | --- |
+| `acq_label` | The label in the schedule. |
+| `protocol` | `SSBIntegrationComplex`, `NumericalSeparatedWeightedIntegration`, `ThresholdedIQIntegration` or `Trace`. |
+| `qblox_acq_index` | The acquisition on the sequencer. As text, it is the key in what `get_acquisitions` returns. |
+| `bin_mode` | `average`: one bin per acquisition, averaged over the repetitions. `append`: one bin per acquisition per repetition. |
+| `qblox_acq_bin` | The bin of the first repetition. |
+| `bins_per_repetition` | With `append`, how far apart the bins of successive repetitions are. |
+
+## Limits
+
+The compiler refuses what a cluster cannot do, with `InvalidInput`:
+
+- Times and durations are whole nanoseconds, and operations on one sequencer are at least 4 ns
+  apart.
+- Acquisitions on one sequencer are at least 300 ns apart, and share one integration length.
+- A trace is at most 16384 ns, and a module records one trace.
+- A sequencer's waveforms hold at most 16384 samples together.
+- A module has six sequencers: at most six port and clock pairs.
+- A modulation frequency is at most 500 MHz either way.
+
+## Not supported yet
+
+These fail with `Unsupported`:
+
+- Pulses that overlap on one port and clock.
+- A ramp longer than 2 µs, and `NumericalPulse` interpolation other than `linear`.
+- Real and digital channels: only `complex_output_<n>` and `complex_input_<n>`.
+- External local oscillators and IQ mixers.
+- QRC, QTM and QSM modules.
+- Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
+- `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
+  supported.
+
+Two rules are stricter than `qblox-scheduler`'s: an acquisition label is used on one port and
+clock, and integration weights are between -1 and 1.
+
+## How it is checked
+
+`crates/rfqontrol-qblox/tests/fixtures` holds schedules with what `qblox-scheduler` compiled them
+to, or the fact that it refused them. The tests compare programs line by line, waveforms and
+weights sample by sample, and the settings. `tests/reference/qblox_compile_fixtures.py`
+regenerates the fixtures; see [Contributing](../CONTRIBUTING.md).

@@ -1,7 +1,8 @@
 # Qblox cluster
 
-rfqontrol talks to a cluster over its SCPI port. So far it runs sequences written by hand: a
-Q1ASM program with its waveforms, weights and acquisitions.
+rfqontrol talks to a cluster over its SCPI port. A `Cluster` runs what the
+[compiler](./qblox-compiler.md) made of a schedule, and sequences written by hand: a Q1ASM
+program with its waveforms, weights and acquisitions.
 
 ## Run a sequence
 
@@ -47,6 +48,20 @@ Everything is in `rfqontrol::qblox`. Slots, sequencers and indices are `u32`; ti
 | `wait_for_sequencer(slot, sequencer, timeout)` | `SequencerStatus` | Polls until the sequencer is no longer running. |
 | `get_acquisitions(slot, sequencer)` | `BTreeMap<String, Acquisition>` | Everything acquired, by acquisition name. |
 | `check_error_queue()` | `()` | Empties the cluster's error queue; fails if it held anything. |
+| `prepare`, `start`, `wait_done` | `()` | Run compiled instructions: see the [compiler](./qblox-compiler.md#compile-and-run). |
+| `start_all_sequencers()`, `stop_all_sequencers()` | `()` | Start every armed sequencer together; stop every sequencer. |
+| `delete_acquisition_data(slot, sequencer)` | `()` | Clears what a sequencer acquired, keeping its acquisitions. |
+| `store_scope_acquisition(slot, sequencer, name)` | `()` | Moves the trace the module's scope recorded into an acquisition. |
+
+Settings, in Rust only so far:
+
+| Call | What it does |
+| --- | --- |
+| `set_reference_source(is_internal)` | Picks the cluster's 10 MHz reference. |
+| `set_module_parameter(slot, parameter, value)`, `get_module_parameter(slot, parameter)` | One number of a module. `ModuleParameter` is `OutputAttenuation(n)`, `InputAttenuation(n)`, `InputGain(n)`, `DacOffset(n)`, `OutputAmplifierOffset(n)`, `InputOffset(n)`, `LoFrequency(n)` or `LoEnabled(n)`. |
+| `get_sequencer_config(slot, sequencer)`, `update_sequencer_config(slot, sequencer, &changes)` | A sequencer's settings, as the JSON the cluster keeps. A change is a JSON pointer and a value, such as `("/awg/0/nco/freq_hz", json!(50e6))`; the rest is kept. |
+| `get_channel_map`, `set_channel_map`, `get_acquisition_channel_map`, `set_acquisition_channel_map` | Which outputs, or inputs, each of a sequencer's two paths is connected to. |
+| `get_scope_config(slot)`, `update_scope_config(slot, &changes)` | What a readout module's scope records, and when. |
 
 `SequencerStatus.state` is a `SequencerStates` (`Idle`, `Armed`, `Running`, `Q1Stopped`,
 `Stopped`) and `.status` a `SequencerStatuses` (`Okay`, `Warning`, `Error`). `has_waveforms(&module)`
@@ -97,13 +112,13 @@ A program that does not assemble fails with the assembler's log, which runs over
 - QCM and QRM modules, baseband and RF. QTM and QRC modules are listed but cannot be used.
 - Clusters that report SCPI version 0.x or 1.x. The lowest firmware is not pinned down yet: see
   the [roadmap](../ROADMAP.md).
-- Parameters such as gain, offset and frequency are not set yet. A sequencer runs with the
-  settings it already has.
+- `upload_sequence` changes no setting: a sequencer runs a hand-written sequence with the
+  settings it already has. `prepare` sets what was compiled.
 
 ## The emulator
 
 `rfqontrol-emulator` answers SCPI on a local port as a cluster does. It checks that a program
-uses Q1ASM instructions, keeps what is uploaded, and reports the states of a run. It plays and
+uses Q1ASM instructions, keeps what is uploaded and set, and reports the states of a run. It plays and
 measures nothing: a started sequencer stops at once, and its bins stay empty unless a test fills
 them. Its error queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
@@ -127,8 +142,11 @@ number of length digits, the length, then that many bytes.
 | Waveforms | `...:AWG:WLISt:WAVeform:DELete "all"`, `:NEW "<name>",<length>,0`, `:DATA "<name>",<block>`, `:INDex "<name>",<index>` |
 | Weights | The same under `...:ACQ:WLISt:WEIght` |
 | Acquisitions | `...:ACQ:ALISt:ACQuisition:DELete "all"`, `:NEW "<name>",<bins>`, `:INDex "<name>",<index>` |
-| Run | `...:ARM`, `...:START`, `...:STOP`, `...:STATE?` |
-| Results | `...:ACQ:ALISt?` |
+| Run | `...:ARM`, `...:START`, `...:STOP`, `...:STATE?`; `SLOT:SEQuencer:START` and `:STOP` for all |
+| Results | `...:ACQ:ALISt?`, `...:ACQ:ALISt:ACQuisition:DATA "<name>"`, `:DATA:DELete "all"` |
+| Sequencer settings | `SLOT<s>:SEQuencer<q>:CONFiguration` and `?`, a JSON block; `...:CHANnelmap`, `...:ACQ:CHANnelmap` |
+| Module settings | `SLOT<s>:AFE:ATT:OUT<n>`, `:ATT:IN<n>`, `:GAIN:INAMP<n>`, `:OFFSet:DAC<n>`, `:OFFSet:OUTAMP<n>`, `SLOT<s>:STATus:QUEStionable:FREQuency:LO<n>`, `SLOT<s>:ACQ:SCOpe:CONFiguration` |
+| Reference | `STATus:QUEStionable:FREQuency:REFerence:SRC` |
 
 Samples are 32-bit floats, least significant byte first. The program is sent without comments
 or blank lines. These commands are the same in every SCPI version up to 1.2.

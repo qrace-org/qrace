@@ -103,6 +103,41 @@ fn a_stopped_sequencer_reports_stopped() {
 }
 
 #[test]
+fn armed_sequencers_start_together_and_stop_together() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let sequencers = [(QCM_SLOT, SEQUENCER), (QRM_SLOT, SEQUENCER)];
+    let get_states = |cluster: &mut rfqontrol::qblox::Cluster| {
+        sequencers.map(|(slot, sequencer)| {
+            cluster
+                .wait_for_sequencer(slot, sequencer, TIMEOUT)
+                .unwrap()
+                .state
+        })
+    };
+    for (slot, sequencer) in sequencers {
+        cluster
+            .upload_sequence(slot, sequencer, &get_playing_sequence())
+            .unwrap();
+        cluster.arm_sequencer(slot, sequencer).unwrap();
+    }
+    let armed = get_states(&mut cluster);
+
+    cluster.start_all_sequencers().unwrap();
+    let started = get_states(&mut cluster);
+
+    for (slot, sequencer) in sequencers {
+        cluster.arm_sequencer(slot, sequencer).unwrap();
+    }
+    cluster.stop_all_sequencers().unwrap();
+    let stopped = get_states(&mut cluster);
+
+    assert_eq!(armed, [SequencerStates::Armed; 2]);
+    assert_eq!(started, [SequencerStates::Stopped; 2]);
+    assert_eq!(stopped, [SequencerStates::Stopped; 2]);
+}
+
+#[test]
 fn acquisitions_come_back_by_name_with_their_bins() {
     let test_cluster = start_cluster();
     let mut cluster = connect(&test_cluster);

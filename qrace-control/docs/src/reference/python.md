@@ -51,6 +51,36 @@ Timeouts are seconds, as floats, and default to 10.
 | `wait_for_sequencer(slot, sequencer, timeout=10.0)` | The status once the sequencer is no longer running. |
 | `get_acquisitions(slot, sequencer)` | A dict by acquisition name, as `qblox-instruments` returns it. Empty bins are NaN. |
 | `check_error_queue()` | Nothing; raises if the queue held anything. |
+| `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is one cluster's entry of what `compile` returned. |
+| `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
+
+## Compile a schedule
+
+`rfqontrol.qblox.compile(schedule, hardware_config)` compiles a
+[timed schedule](./timed-schedule.md) for the clusters of a
+[hardware configuration](./qblox-compiler.md#hardware-configuration). Each argument is a dict, or
+the text of a file: JSON for the schedule, JSON or YAML for the configuration.
+
+```python
+from pathlib import Path
+
+from rfqontrol.qblox import Cluster, compile
+
+compiled = compile(Path("schedule.json").read_text(), Path("hardware.yaml").read_text())
+instructions = compiled["cluster0"]  # by cluster name
+
+with Cluster.connect("192.168.0.2") as cluster:
+    cluster.prepare(instructions)  # settings, programs, waveforms
+    cluster.start(instructions)  # all sequencers together
+    cluster.wait_done(instructions)
+    acquired = cluster.get_acquisitions(4, 0)  # slot 4, sequencer 0
+```
+
+`compile` returns [the instructions](./qblox-compiler.md#compiled-instructions) as dicts, with
+slots and sequencer indices as `int` keys. They survive `json.dumps` and `json.loads`: `prepare`,
+`start` and `wait_done` take the dict, its JSON text, or what the text loads to.
+
+`examples/run_schedule.py` compiles and runs a schedule file and prints what it measured.
 
 A sequence with an acquisition, and what `get_acquisitions` returns for it:
 

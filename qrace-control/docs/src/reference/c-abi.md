@@ -41,8 +41,8 @@ int main(void) {
 - **Every function returns an `RfqStatus`.** `RFQ_OK` is 0. On anything else,
   `rfq_last_error_message()` returns the reason: a string the library owns, valid until the
   calling thread next calls the library. Read it on the thread that made the failing call.
-- **Structured values are JSON text.** A sequence goes in as the JSON of a sequence file;
-  identity, modules, status and acquisitions come out as JSON. A bin nothing was acquired into
+- **Structured values are JSON text.** A sequence, a schedule and instructions go in as JSON;
+  identity, modules, status, instructions and acquisitions come out as JSON. A bin nothing was acquired into
   is `null`.
 - **Free what the library returns.** A `char **json` output is yours to free with
   `rfq_free_string`. A handle is yours to close with `rfq_qblox_close`. Both accept null.
@@ -64,6 +64,10 @@ int main(void) {
 | `rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, &json)` | The status once it is no longer running. |
 | `rfq_qblox_get_acquisitions(cluster, slot, sequencer, &json)` | Everything acquired, by name. |
 | `rfq_qblox_check_error_queue(cluster)` | Empties the cluster's error queue; fails if it held anything. |
+| `rfq_qblox_compile(schedule_json, hardware_config, &json)` | Compiles a [timed schedule](./timed-schedule.md). `hardware_config` is JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
+| `rfq_qblox_prepare(cluster, instructions_json)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |
+| `rfq_qblox_start(cluster, instructions_json)` | Starts the instructions' sequencers together. |
+| `rfq_qblox_wait_done(cluster, instructions_json, timeout_ms)` | Waits until every one of them has stopped. |
 | `rfq_last_error_message()` | The message of the calling thread's last failure. |
 | `rfq_free_string(text)` | Frees a string the library returned. |
 

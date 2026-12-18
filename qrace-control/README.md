@@ -9,8 +9,8 @@ No Python is needed at runtime. For Qblox hardware it replaces `qblox-scheduler`
 
 ## Status
 
-Early prototype, not released. It runs hand-written sequences on a Qblox cluster from Rust, Python, Go and C. See the
-[roadmap](./ROADMAP.md) for what comes next.
+Early prototype, not released. It compiles a timed schedule of pulses for a Qblox cluster and runs it, from Rust,
+Python, Go and C. See the [roadmap](./ROADMAP.md) for what comes next.
 
 ## Documentation
 

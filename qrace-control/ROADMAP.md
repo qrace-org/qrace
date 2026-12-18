@@ -7,16 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 3: compile pulses for one qubit
-
-A timed schedule of pulses and one acquisition on a single qubit is compiled into Qblox instructions and run.
-
-- The timed schedule, with the pulses and acquisition a single-qubit experiment needs.
-- Read the hardware configuration, as JSON and as YAML.
-- Compile for one control module and one readout module.
-- Set module and sequencer parameters over the transport.
-- The compiled instructions match `qblox-scheduler`'s for the same schedules.
-
 ## Prototype 4: gates on one qubit
 
 A schedule of `Rxy`, `Rz`, `Measure` and `Reset` on one qubit is run, given a device configuration.
@@ -64,6 +54,9 @@ An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - The rest of the gate library.
+- The rest of the Qblox compiler: pulses that overlap on one port and clock, ramps longer than 2 µs, real and
+  digital channels, external local oscillators, and automatic mixer calibration.
+- Set module and sequencer parameters from Python, Go and C; only Rust has the calls.
 - Run on the lowest and the newest supported firmware.
 
 ## Open questions

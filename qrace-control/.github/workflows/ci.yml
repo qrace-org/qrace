@@ -61,6 +61,6 @@ jobs:
             tests/reference/qblox_dummy_server.py --port "${DUMMY_ADDRESS##*:}" > dummy.log 2>&1 &
           timeout 300 sh -c 'until grep -q listening dummy.log; do sleep 1; done' || { cat dummy.log; exit 1; }
       - name: Test
-        run: cargo test -p rfqontrol --test qblox_cluster -- --test-threads=1
+        run: cargo test -p rfqontrol --test qblox_cluster --test qblox_parameters --test qblox_run -- --test-threads=1
         env:
           RFQONTROL_TEST_QBLOX_ADDRESS: ${{ env.DUMMY_ADDRESS }}

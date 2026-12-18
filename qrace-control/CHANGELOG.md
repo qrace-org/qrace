@@ -31,3 +31,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rfq_qblox_compile`, `rfq_qblox_prepare`, `rfq_qblox_start` and `rfq_qblox_wait_done` in the C ABI.
 - `rfqontrol.qblox.compile` and `Cluster.prepare`, `start` and `wait_done` in the Python wrapper.
 - `qblox.Compile` and `Cluster.Prepare`, `Start` and `WaitDone` in the Go wrapper.
+- `run_schedule` example in Rust, Python and Go.

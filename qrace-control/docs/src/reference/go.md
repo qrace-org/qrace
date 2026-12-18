@@ -68,7 +68,8 @@ replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/
 Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as methods of
 `*qblox.Cluster`: `Connect`, `Close`, `GetIdentity`, `GetModules`, `UploadSequence`,
 `ArmSequencer`, `StartSequencer`, `StopSequencer`, `GetSequencerStatus`, `WaitForSequencer`,
-`GetAcquisitions` and `CheckErrorQueue`.
+`GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start` and `WaitDone`. `qblox.Compile` is a
+function.
 
 | Type | Fields |
 | --- | --- |
@@ -83,6 +84,47 @@ Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as m
 - `SequencerStatus.Status` and `.State` are strings: `"OKAY"`, `"STOPPED"` and so on.
 - In an acquisition, a bin nothing was acquired into is NaN.
 - `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
+
+## Compile a schedule
+
+`qblox.Compile(scheduleJSON, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md)
+for the clusters of a [hardware configuration](./qblox-compiler.md#hardware-configuration). Both
+are the text of a file: JSON for the schedule, JSON or YAML for the configuration.
+
+```go
+compiled, err := qblox.Compile(string(schedule), string(hardwareConfig))
+if err != nil {
+	return err
+}
+instructions := compiled["cluster0"] // by cluster name
+
+if err := cluster.Prepare(instructions); err != nil { // settings, programs, waveforms
+	return err
+}
+if err := cluster.Start(instructions); err != nil { // all sequencers together
+	return err
+}
+if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
+	return err
+}
+acquired, err := cluster.GetAcquisitions(4, 0) // slot 4, sequencer 0
+```
+
+| Type | Fields |
+| --- | --- |
+| `ClusterInstructions` | `Settings.ReferenceSource`, `Modules` by slot |
+| `ModuleInstructions` | `InstrumentType`, `Settings`, `Sequencers` by index |
+| `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att` |
+| `SequencerInstructions` | `Settings`, `Sequence`, `AcqHardwareMapping` |
+| `SequencerSettings` | `Port`, `Clock`, `ChannelName`, `ModulationFreq`, `IntegrationLengthAcq` and the rest of [the settings](./qblox-compiler.md#compiled-instructions) |
+| `AcquisitionMapping` | `AcqLabel`, `Protocol`, `QbloxAcqIndex`, `BinMode`, `QbloxAcqBin`, `BinsPerRepetition` |
+
+A setting that is a nil pointer is left as it is on the instrument. The types are written and
+read as JSON with `encoding/json`, in the layout the other languages use.
+
+`examples/run_schedule` compiles and runs a schedule file and prints what it measured.
+
+## Errors
 
 Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`. Package `rfqontrol` is
 the module's root:

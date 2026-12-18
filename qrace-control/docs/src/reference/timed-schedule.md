@@ -1,0 +1,75 @@
+# Timed schedule
+
+A timed schedule says what to play and acquire, on which port and clock, and when. It names no
+instrument: the [Qblox compiler](./qblox-compiler.md) turns it into instructions for a cluster.
+
+It is the JSON below, and `rfqontrol::schedule::TimedSchedule` in Rust. Operations carry the names
+and fields of `qblox-scheduler`'s operations.
+
+```json
+{
+  "name": "excite and read out q0",
+  "repetitions": 1024,
+  "clocks": {"q0.01": 5.1e9, "q0.ro": 7.2e9},
+  "operations": [
+    {"time": 0, "name": "IdlePulse", "duration": 200e-6},
+    {"time": 200e-6, "name": "DRAGPulse", "amplitude": 0.25, "beta": 2e-10, "duration": 20e-9,
+     "port": "q0:mw", "clock": "q0.01"},
+    {"time": 200.02e-6, "name": "SquarePulse", "amplitude": 0.1, "duration": 1e-6,
+     "port": "q0:res", "clock": "q0.ro"},
+    {"time": 200.12e-6, "name": "IQIntegration", "duration": 1e-6, "acq_label": "q0",
+     "port": "q0:res", "clock": "q0.ro"}
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Free text. Optional. |
+| `repetitions` | How many times the whole schedule is run. 1 if left out. |
+| `clocks` | The frequency, in hertz, of each clock an operation is on. |
+| `operations` | The operations. Each has a `time`, in seconds from the start of a repetition, and a `name`. |
+
+One repetition lasts until the end of its last operation.
+
+## Units
+
+Times and durations are seconds, frequencies hertz, phases degrees. An amplitude is a fraction of
+the output's full scale, between -1 and 1. A complex number is written `[real, imaginary]`; a real
+number is accepted in its place.
+
+## Operations
+
+Fields in brackets may be left out.
+
+| `name` | Fields | What it is |
+| --- | --- | --- |
+| `IdlePulse` | `duration` | Nothing, for a while. |
+| `SquarePulse` | `amplitude` (complex), `duration`, `port`, [`clock`], [`phase`] | A constant level. |
+| `DRAGPulse` | `amplitude`, `beta`, `duration`, `port`, `clock`, [`sigma`], [`phase`] | A Gaussian, with its derivative times `beta` on the other quadrature. `sigma` is an eighth of the duration unless given. |
+| `GaussPulse` | `amplitude`, `duration`, `port`, [`clock`], [`sigma`], [`phase`] | A Gaussian. |
+| `RampPulse` | `amplitude`, `duration`, `port`, [`clock`], [`phase`] | A line from zero to the amplitude. |
+| `SoftSquarePulse` | `amplitude`, `duration`, `port`, [`clock`], [`phase`] | A square with Hann-shaped edges. |
+| `NumericalPulse` | `samples` (complex list), `t_samples`, `port`, [`clock`], [`amplitude`], [`interpolation`], [`phase`] | Samples of your own, at the times `t_samples`, interpolated onto the instrument's time grid. |
+| `VoltageOffset` | `offset_path_I`, `offset_path_Q`, `port`, [`clock`] | Sets a constant level, which holds until it is set again. |
+| `ShiftClockPhase` | `phase_shift`, `clock` | Shifts the phase of a clock. |
+| `ResetClockPhase` | `clock` | Sets the phase of a clock to zero. |
+| `SetClockFrequency` | `clock`, `frequency` | Changes the frequency of a clock; `null` returns it to its own. |
+| `IQIntegration` | `port`, `clock`, `acq_label`, [`duration`], [`weights_a`], [`weights_b`], [`average_segment_repetitions`] | Integrates the input, against weights if given. |
+| `ThresholdedIQIntegration` | `port`, `clock`, `duration`, `acq_label`, [`acq_rotation`], [`acq_threshold`], [`average_segment_repetitions`] | Integrates the input, rotates the result and compares it with a threshold. |
+| `Trace` | `duration`, `port`, `clock`, `acq_label` | Records the raw input. |
+
+- A `clock` left out is `cl0.baseband`: a signal with no carrier.
+- `acq_label` names an acquisition's results. Acquisitions that share a label are numbered in the
+  order they come.
+- `average_segment_repetitions` is true unless given: the repetitions are averaged into one
+  value. If false, each repetition keeps its own.
+- `weights_a` and `weights_b` are real numbers between -1 and 1 for the two paths, spread evenly
+  over the duration: one per nanosecond if there is no duration.
+- `interpolation` is `linear` unless given.
+
+## What is checked
+
+`TimedSchedule::from_json`, and compiling, fail with `InvalidInput` unless every time and duration
+is a number that is not negative, there is at least one repetition, and every clock an operation
+is on has a frequency. `cl0.baseband` needs none.

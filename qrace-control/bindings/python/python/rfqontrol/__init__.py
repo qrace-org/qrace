@@ -12,7 +12,8 @@
 
 """Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them.
 
-So far it runs hand-written sequences on a Qblox cluster: see `rfqontrol.qblox`.
+So far it compiles timed schedules of pulses for a Qblox cluster and runs them: see
+`rfqontrol.qblox`.
 """
 
 from rfqontrol._native import RfqontrolError

@@ -176,6 +176,81 @@ fn acquired_bins_are_averaged_and_scaled() {
 }
 
 #[test]
+fn acquired_data_is_cleared_and_the_acquisitions_are_kept() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster
+        .upload_sequence(QRM_SLOT, SEQUENCER, &get_acquiring_sequence())
+        .unwrap();
+    let bin = RawBin {
+        is_valid: true,
+        path0: FULL_SCALE_SUM,
+        path1: 0,
+        threshold: 0,
+        avg_cnt: 1,
+    };
+    emulator.set_next_bins(QRM_SLOT, SEQUENCER as usize, "single", vec![bin]);
+    cluster.arm_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+    cluster.start_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+    let acquired = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
+
+    cluster
+        .delete_acquisition_data(QRM_SLOT, SEQUENCER)
+        .unwrap();
+
+    let cleared = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
+    assert_eq!(acquired["single"].acquisition.bins.avg_cnt, [1]);
+    assert_eq!(cleared.keys().collect::<Vec<_>>(), ["averaged", "single"]);
+    assert_eq!(cleared["single"].acquisition.bins.avg_cnt, [0]);
+    assert!(cleared["single"].acquisition.bins.integration.path0[0].is_nan());
+}
+
+#[test]
+fn a_sequencer_that_is_not_armed_does_not_start_with_the_others() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    let other_sequencer = SEQUENCER + 1;
+    let bin = RawBin {
+        is_valid: true,
+        path0: FULL_SCALE_SUM,
+        path1: 0,
+        threshold: 0,
+        avg_cnt: 1,
+    };
+    for sequencer in [SEQUENCER, other_sequencer] {
+        cluster
+            .upload_sequence(QRM_SLOT, sequencer, &get_acquiring_sequence())
+            .unwrap();
+        emulator.set_next_bins(QRM_SLOT, sequencer as usize, "single", vec![bin]);
+    }
+    cluster.arm_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+
+    cluster.start_all_sequencers().unwrap();
+
+    let get_count = |cluster: &mut Cluster, sequencer| {
+        cluster.get_acquisitions(QRM_SLOT, sequencer).unwrap()["single"]
+            .acquisition
+            .bins
+            .avg_cnt
+            .clone()
+    };
+    assert_eq!(get_count(&mut cluster, SEQUENCER), [1]);
+    assert_eq!(get_count(&mut cluster, other_sequencer), [0]);
+}
+
+#[test]
+fn a_sequencer_that_only_plays_has_no_acquired_data_to_clear() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+
+    let error = cluster
+        .delete_acquisition_data(QCM_SLOT, SEQUENCER)
+        .unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+}
+
+#[test]
 fn rf_module_parameters_are_set_and_read_back() {
     let emulator = start_emulator(&ClusterConfig {
         modules: [(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)].into(),

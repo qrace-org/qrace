@@ -49,7 +49,7 @@ pub enum PulseOperation {
         duration: f64,
         port: String,
         clock: String,
-        /// Width of the Gaussian; a quarter of the duration if left out.
+        /// Width of the Gaussian; an eighth of the duration if left out.
         #[serde(default)]
         sigma: Option<f64>,
         #[serde(default)]
