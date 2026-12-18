@@ -15,6 +15,8 @@ What the software is and how its parts fit is in [DESIGN.md](./DESIGN.md).
   [ROADMAP.md](./ROADMAP.md). A prototype runs end to end and is shown working before the next one starts.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
+- **Two remotes.** Development happens on CNL's internal GitLab. GitHub is the public repository: releases are
+  pushed there, and its CI publishes the documentation.
 
 ### Checks
 
