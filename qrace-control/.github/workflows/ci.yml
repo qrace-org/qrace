@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  LICENSE_HEADER: "This code is part of rfqontrol"
+  QBLOX_INSTRUMENTS_VERSION: "1.4.2"
+  DUMMY_ADDRESS: "127.0.0.1:5026"
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Licence headers
+        run: |
+          missing=$(git ls-files '*.rs' '*.py' '*.sh' | xargs grep -L "$LICENSE_HEADER" || true)
+          test -z "$missing" || { echo "No licence header in: $missing"; exit 1; }
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  reference:
+    name: Tests against the dummy cluster of qblox-instruments
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v5
+      - name: Start the dummy cluster
+        run: |
+          uv run --python 3.12 --with "qblox-instruments==$QBLOX_INSTRUMENTS_VERSION" \
+            tests/reference/qblox_dummy_server.py --port "${DUMMY_ADDRESS##*:}" > dummy.log 2>&1 &
+          timeout 300 sh -c 'until grep -q listening dummy.log; do sleep 1; done' || { cat dummy.log; exit 1; }
+      - name: Test
+        run: cargo test -p rfqontrol --test qblox_cluster -- --test-threads=1
+        env:
+          RFQONTROL_TEST_QBLOX_ADDRESS: ${{ env.DUMMY_ADDRESS }}
