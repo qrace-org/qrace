@@ -18,10 +18,9 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::pulse::{
-    BASEBAND_CLOCK, PulseOperation, get_clock, get_duration, get_number_not_finite,
+    BASEBAND_CLOCK, DIGITAL_CLOCK, PulseOperation, get_clock, get_duration, get_number_not_finite,
+    get_window_fault,
 };
-
-pub(crate) const DIGITAL_CLOCK: &str = "digital";
 
 /// What to play and acquire, and when. It names no instrument.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -99,6 +98,9 @@ pub fn check_timed_schedule(schedule: &TimedSchedule) -> Result<()> {
             return Err(get_error(&format!(
                 "'{name}' of operation {index} is not a finite number"
             )));
+        }
+        if let Some(fault) = get_window_fault(&timed.operation) {
+            return Err(get_error(&format!("operation {index} {fault}")));
         }
         if let Some(clock) = get_clock(&timed.operation)
             && clock != BASEBAND_CLOCK

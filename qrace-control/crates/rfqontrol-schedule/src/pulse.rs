@@ -21,6 +21,8 @@ use crate::complex;
 
 /// The clock of a signal with no carrier.
 pub const BASEBAND_CLOCK: &str = "cl0.baseband";
+/// The clock of what is not modulated and not analog: the triggers on a digital input.
+pub const DIGITAL_CLOCK: &str = "digital";
 
 /// One pulse-level operation, with the fields of qblox-scheduler's operation of the same name.
 ///
@@ -171,6 +173,119 @@ pub enum PulseOperation {
         clock: String,
         acq_label: String,
     },
+    /// Counts the triggers on an input.
+    TriggerCount {
+        port: String,
+        clock: String,
+        duration: f64,
+        acq_label: String,
+        #[serde(default = "get_true")]
+        average_segment_repetitions: bool,
+        /// Seconds the window opens later than the operation starts, finer than a nanosecond.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_start_delay: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_end_delay: f64,
+    },
+    /// Counts the triggers on an input, and keeps how many repetitions had each count.
+    TriggerCountDistribution {
+        port: String,
+        clock: String,
+        duration: f64,
+        acq_label: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_start_delay: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_end_delay: f64,
+    },
+    /// Counts the triggers on an input and compares the count with a threshold.
+    ThresholdedTriggerCount {
+        port: String,
+        clock: String,
+        duration: f64,
+        threshold: u32,
+        /// What count is a 1.
+        #[serde(default)]
+        feedback_trigger_condition: TriggerCondition,
+        acq_label: String,
+        #[serde(default = "get_true")]
+        average_segment_repetitions: bool,
+    },
+    /// Records the time of one trigger on an input.
+    Timetag {
+        duration: f64,
+        port: String,
+        #[serde(default = "get_digital_clock")]
+        clock: String,
+        acq_label: String,
+        #[serde(default = "get_true")]
+        average_segment_repetitions: bool,
+        /// Which trigger of the window.
+        #[serde(default)]
+        time_source: TimeSource,
+        /// What its time is counted from.
+        #[serde(default)]
+        time_ref: TimeRef,
+        /// The port whose first trigger the time is counted from, with `time_ref: port`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time_ref_port: Option<String>,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_start_delay: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_end_delay: f64,
+    },
+    /// Records the times of all the triggers on an input.
+    TimetagTrace {
+        duration: f64,
+        port: String,
+        #[serde(default = "get_digital_clock")]
+        clock: String,
+        acq_label: String,
+        #[serde(default)]
+        time_ref: TimeRef,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time_ref_port: Option<String>,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_start_delay: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_end_delay: f64,
+    },
+}
+
+/// The count of triggers that a thresholded count is 1 for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerCondition {
+    LessThan,
+    #[default]
+    GreaterThanEqualTo,
+}
+
+/// The trigger of a window whose time a time tag is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeSource {
+    #[default]
+    First,
+    Second,
+    Last,
+}
+
+/// What the time of a time tag is counted from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeRef {
+    /// The start of the window.
+    #[default]
+    Start,
+    /// The end of the window.
+    End,
+    /// The first trigger of the window.
+    First,
+    /// A `Timestamp` operation. rfqontrol has none yet.
+    Timestamp,
+    /// The first trigger on `time_ref_port`.
+    Port,
 }
 
 /// How a numerical pulse's samples become samples on the instrument's grid.
@@ -207,9 +322,39 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
     let is_optional = |value: &Option<f64>| value.is_none_or(f64::is_finite);
     let are_real = |values: &Option<Vec<f64>>| values.iter().flatten().all(is_real);
     let numbers: Vec<(&'static str, bool)> = match operation {
-        PulseOperation::IdlePulse { duration } | PulseOperation::Trace { duration, .. } => {
+        PulseOperation::IdlePulse { duration }
+        | PulseOperation::Trace { duration, .. }
+        | PulseOperation::ThresholdedTriggerCount { duration, .. } => {
             vec![("duration", is_real(duration))]
         }
+        PulseOperation::TriggerCount {
+            duration,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::TriggerCountDistribution {
+            duration,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::Timetag {
+            duration,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::TimetagTrace {
+            duration,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } => vec![
+            ("duration", is_real(duration)),
+            ("fine_start_delay", is_real(fine_start_delay)),
+            ("fine_end_delay", is_real(fine_end_delay)),
+        ],
         PulseOperation::SquarePulse {
             amplitude,
             duration,
@@ -325,7 +470,12 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
         | PulseOperation::RampPulse { duration, .. }
         | PulseOperation::SoftSquarePulse { duration, .. }
         | PulseOperation::ThresholdedIqIntegration { duration, .. }
-        | PulseOperation::Trace { duration, .. } => *duration,
+        | PulseOperation::Trace { duration, .. }
+        | PulseOperation::TriggerCount { duration, .. }
+        | PulseOperation::TriggerCountDistribution { duration, .. }
+        | PulseOperation::ThresholdedTriggerCount { duration, .. }
+        | PulseOperation::Timetag { duration, .. }
+        | PulseOperation::TimetagTrace { duration, .. } => *duration,
         PulseOperation::NumericalPulse { t_samples, .. } => {
             match (t_samples.first(), t_samples.last()) {
                 (Some(first), Some(last)) => last - first,
@@ -363,7 +513,12 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::VoltageOffset { port, .. }
         | PulseOperation::IqIntegration { port, .. }
         | PulseOperation::ThresholdedIqIntegration { port, .. }
-        | PulseOperation::Trace { port, .. } => Some(port),
+        | PulseOperation::Trace { port, .. }
+        | PulseOperation::TriggerCount { port, .. }
+        | PulseOperation::TriggerCountDistribution { port, .. }
+        | PulseOperation::ThresholdedTriggerCount { port, .. }
+        | PulseOperation::Timetag { port, .. }
+        | PulseOperation::TimetagTrace { port, .. } => Some(port),
         PulseOperation::IdlePulse { .. }
         | PulseOperation::ShiftClockPhase { .. }
         | PulseOperation::SetClockPhase { .. }
@@ -388,7 +543,12 @@ pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::SetClockFrequency { clock, .. }
         | PulseOperation::IqIntegration { clock, .. }
         | PulseOperation::ThresholdedIqIntegration { clock, .. }
-        | PulseOperation::Trace { clock, .. } => Some(clock),
+        | PulseOperation::Trace { clock, .. }
+        | PulseOperation::TriggerCount { clock, .. }
+        | PulseOperation::TriggerCountDistribution { clock, .. }
+        | PulseOperation::ThresholdedTriggerCount { clock, .. }
+        | PulseOperation::Timetag { clock, .. }
+        | PulseOperation::TimetagTrace { clock, .. } => Some(clock),
         PulseOperation::IdlePulse { .. } => None,
     }
 }
@@ -398,7 +558,12 @@ pub fn get_acq_label(operation: &PulseOperation) -> Option<&str> {
     match operation {
         PulseOperation::IqIntegration { acq_label, .. }
         | PulseOperation::ThresholdedIqIntegration { acq_label, .. }
-        | PulseOperation::Trace { acq_label, .. } => Some(acq_label),
+        | PulseOperation::Trace { acq_label, .. }
+        | PulseOperation::TriggerCount { acq_label, .. }
+        | PulseOperation::TriggerCountDistribution { acq_label, .. }
+        | PulseOperation::ThresholdedTriggerCount { acq_label, .. }
+        | PulseOperation::Timetag { acq_label, .. }
+        | PulseOperation::TimetagTrace { acq_label, .. } => Some(acq_label),
         _ => None,
     }
 }
@@ -417,4 +582,84 @@ fn get_unit_amplitude() -> Complex64 {
 
 fn get_true() -> bool {
     true
+}
+
+fn get_digital_clock() -> String {
+    DIGITAL_CLOCK.to_owned()
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}
+
+/// What is wrong with the window of an operation that counts triggers or records their times,
+/// if anything is.
+pub(crate) fn get_window_fault(operation: &PulseOperation) -> Option<String> {
+    let (start, end) = match operation {
+        PulseOperation::TriggerCount {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::TriggerCountDistribution {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::Timetag {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::TimetagTrace {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } => (*fine_start_delay, *fine_end_delay),
+        _ => return None,
+    };
+    for (name, delay) in [("fine_start_delay", start), ("fine_end_delay", end)] {
+        if delay < 0.0 {
+            return Some(format!("has a '{name}' of {delay} s; it is zero or more"));
+        }
+    }
+    let (time_ref, time_ref_port) = match operation {
+        PulseOperation::Timetag {
+            time_ref,
+            time_ref_port,
+            ..
+        }
+        | PulseOperation::TimetagTrace {
+            time_ref,
+            time_ref_port,
+            ..
+        } => (*time_ref, time_ref_port),
+        _ => return None,
+    };
+    match (time_ref, time_ref_port) {
+        (TimeRef::Port, None) => Some(
+            "has the 'time_ref' port and no 'time_ref_port' to count its times from".to_owned(),
+        ),
+        (TimeRef::Port, Some(_)) | (_, None) => None,
+        (_, Some(port)) => Some(format!(
+            "has the 'time_ref_port' '{port}', which is read only with the 'time_ref' port"
+        )),
+    }
+}
+
+/// The name of an operation that counts triggers or records their times, if it is one: an
+/// instrument that does not acquire by integrating is needed for it.
+pub fn get_trigger_protocol(operation: &PulseOperation) -> Option<&'static str> {
+    match operation {
+        PulseOperation::TriggerCount { .. } => Some("TriggerCount"),
+        PulseOperation::TriggerCountDistribution { .. } => Some("TriggerCountDistribution"),
+        PulseOperation::ThresholdedTriggerCount { .. } => Some("ThresholdedTriggerCount"),
+        PulseOperation::Timetag { .. } => Some("Timetag"),
+        PulseOperation::TimetagTrace { .. } => Some("TimetagTrace"),
+        _ => None,
+    }
 }

@@ -55,6 +55,9 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 SCENARIOS = REPOSITORY / "tests/reference/gate_scenarios"
 DEVICES = REPOSITORY / "tests/reference/devices"
 FIXTURES = REPOSITORY / "crates/rfqontrol-schedule/tests/fixtures"
+TRIGGER_PROTOCOLS = {
+    "TriggerCount", "TriggerCountDistribution", "ThresholdedTriggerCount", "Timetag", "TimetagTrace",
+}
 GATES_OF_SEVERAL_QUBITS = {"H", "Reset", "Measure"}
 GATES_OF_TWO_QUBITS = {"CZ", "CNOT"}
 GATES_OF_ONE_QUBIT = {
@@ -359,6 +362,8 @@ def get_acquisition_fields(info: dict) -> dict:
     }
     if protocol == "Trace":
         return {"name": "Trace", **fields}
+    if protocol in TRIGGER_PROTOCOLS:
+        return {"name": protocol, **fields, **get_trigger_fields(info)}
     fields["average_segment_repetitions"] = bool(info["average_segment_repetitions"])
     if protocol == "SSBIntegrationComplex":
         return {"name": "IQIntegration", **fields}
@@ -369,6 +374,28 @@ def get_acquisition_fields(info: dict) -> dict:
     fields["acq_rotation"] = info["acq_rotation"]
     fields["acq_threshold"] = info["acq_threshold"]
     return {"name": "ThresholdedIQIntegration", **fields}
+
+
+def get_trigger_fields(info: dict) -> dict:
+    """The fields of an acquisition that counts triggers or records their times: those that
+    are not what rfqontrol leaves out."""
+    fields = {}
+    if "average_segment_repetitions" in info:
+        fields["average_segment_repetitions"] = bool(info["average_segment_repetitions"])
+    for key in ("fine_start_delay", "fine_end_delay"):
+        if info.get(key):
+            fields[key] = info[key]
+    for key in ("time_source", "time_ref"):
+        # The times of a trace are always those of its first trigger on: it has no source.
+        if key in info and (key, info["protocol"]) != ("time_source", "TimetagTrace"):
+            fields[key] = str(getattr(info[key], "value", info[key]))
+    if info.get("time_ref_port") is not None:
+        fields["time_ref_port"] = info["time_ref_port"]
+    if "thresholded_trigger_count" in info:
+        count = info["thresholded_trigger_count"]
+        fields["threshold"] = count["threshold"]
+        fields["feedback_trigger_condition"] = str(getattr(count["condition"], "value", count["condition"]))
+    return fields
 
 
 def to_plain(value):

@@ -19,9 +19,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 
 use super::{Block, Node};
 use crate::device::{DeviceElement, QuantumDevice};
-use crate::pulse::{BASEBAND_CLOCK, get_clock};
+use crate::pulse::{BASEBAND_CLOCK, DIGITAL_CLOCK, get_clock};
 use crate::schedule::{Operation, Schedule};
-use crate::timed::DIGITAL_CLOCK;
 
 /// A clock of the schedule is used with the schedule's frequency, also when the device has
 /// another for it.

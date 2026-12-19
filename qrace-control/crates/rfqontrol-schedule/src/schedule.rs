@@ -258,7 +258,11 @@ impl<'de> Deserialize<'de> for Operation {
         serde_json::from_value(Value::Object(fields))
             .map(Self::Pulse)
             .map_err(|error| {
-                if error.to_string().starts_with("unknown variant") {
+                // A field may be of an unknown variant too: only that of the name is no operation.
+                if error
+                    .to_string()
+                    .starts_with(&format!("unknown variant `{name}`"))
+                {
                     D::Error::custom(format!("there is no operation named '{name}'"))
                 } else {
                     get_error(error)

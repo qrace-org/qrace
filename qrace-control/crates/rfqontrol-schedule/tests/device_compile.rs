@@ -297,10 +297,16 @@ fn a_measure_with_a_protocol_it_cannot_do_is_refused() {
         compile(&get_measure("NumericalSeparatedWeightedIntegration")),
         &["'measure.acq_weights_a'", "'q0'"],
     );
-    for protocol in ["TriggerCount", "IQIntegrationMixed", "LongTimeTrace"] {
+    for protocol in ["IQIntegrationMixed", "LongTimeTrace"] {
         let error = compile(&get_measure(protocol)).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
         assert!(error.message.contains(protocol), "{error}");
+    }
+    for protocol in ["TriggerCount", "Timetag", "ThresholdedTriggerCount"] {
+        assert_refused(
+            compile(&get_measure(protocol)),
+            &[protocol, "operation", "schedule itself"],
+        );
     }
     let device = get_changed_device(
         "\"pulse_type\": \"SquarePulse\"",
@@ -309,6 +315,55 @@ fn a_measure_with_a_protocol_it_cannot_do_is_refused() {
     let error = compile_with(&get_measure("Trace"), &device).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
     assert!(error.message.contains("GaussPulse"), "{error}");
+}
+
+#[test]
+fn an_acquisition_of_triggers_is_placed_as_it_is() {
+    let timed = compile(
+        r#"[
+            {"name": "X", "qubit": "q0"},
+            {"name": "TriggerCount", "port": "q0:res", "clock": "q0.ro", "duration": 1e-6,
+             "acq_label": "counts", "fine_end_delay": 5e-10},
+            {"name": "Timetag", "port": "d0:in", "duration": 2e-6, "acq_label": "tag",
+             "time_source": "last", "time_ref": "port", "time_ref_port": "d1:in"}
+        ]"#,
+    )
+    .unwrap();
+
+    assert_eq!(
+        get_times(&timed)[1..],
+        [(40, "acquisition"), (1040, "acquisition")]
+    );
+    let json = serde_json::to_value(&timed.operations[2].operation).unwrap();
+    assert_eq!(json["clock"], "digital");
+    assert_eq!(json["time_ref_port"], "d1:in");
+    assert!(json.get("fine_start_delay").is_none());
+}
+
+#[test]
+fn an_acquisition_of_triggers_with_a_window_that_cannot_be_is_refused() {
+    let get_tag = |fields: &str| {
+        format!(
+            r#"[{{"name": "Timetag", "port": "d0:in", "duration": 1e-6, "acq_label": "t"{fields}}}]"#
+        )
+    };
+
+    assert_refused(
+        compile(&get_tag(r#", "time_ref": "port""#)),
+        &["'time_ref_port'"],
+    );
+    assert_refused(
+        compile(&get_tag(r#", "time_ref_port": "d1:in""#)),
+        &["'d1:in'", "'time_ref' port"],
+    );
+    assert_refused(
+        compile(&get_tag(r#", "fine_start_delay": -1e-9"#)),
+        &["'fine_start_delay'", "zero or more"],
+    );
+    assert_refused(
+        compile(&get_tag(r#", "time_source": "third""#)),
+        &["Timetag", "`third`", "`first`"],
+    );
 }
 
 #[test]

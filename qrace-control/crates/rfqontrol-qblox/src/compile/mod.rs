@@ -30,7 +30,7 @@ use std::collections::BTreeMap;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
     BASEBAND_CLOCK, PulseOperation, TimedSchedule, check_timed_schedule, get_acq_label, get_clock,
-    get_port,
+    get_port, get_trigger_protocol,
 };
 
 pub use instructions::{
@@ -60,6 +60,7 @@ const MAX_LATENCY_CORRECTION: f64 = 1.0;
 pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<CompiledInstructions> {
     check_timed_schedule(schedule)?;
     check_config(config)?;
+    check_trigger_protocols(schedule)?;
     let port_clocks = get_port_clocks(schedule)?;
     check_acquisition_labels(schedule)?;
     let sequencers = assign_sequencers(&port_clocks, config)?;
@@ -254,6 +255,28 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
                 "differ in kind, or in whether repetitions are averaged; a label names one kind",
             );
         }
+    }
+    Ok(())
+}
+
+/// Refuses the acquisitions that count triggers or record their times: they are of a real
+/// input of a QRM, or of a QTM, neither of which is compiled for yet.
+fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
+    for (index, timed) in schedule.operations.iter().enumerate() {
+        let Some(protocol) = get_trigger_protocol(&timed.operation) else {
+            continue;
+        };
+        let needs = match &timed.operation {
+            PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => "a QTM",
+            _ => "a real input of a QRM, or a QTM",
+        };
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "operation {index} is a {protocol}, which needs {needs}: neither is compiled \
+                 for yet"
+            ),
+        ));
     }
     Ok(())
 }
@@ -658,6 +681,30 @@ mod tests {
         assert_eq!(module.settings.lo0_freq, Some(5e9));
         assert_eq!(module.sequencers[&1].settings.modulation_freq, Some(2e8));
         assert_eq!(conflict.unwrap_err().kind, ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn an_acquisition_of_triggers_is_not_compiled_yet() {
+        for (operation, needs) in [
+            (
+                r#""name": "TriggerCount", "port": "q0:res", "clock": "q0.ro""#,
+                "a real input of a QRM",
+            ),
+            (
+                r#""name": "ThresholdedTriggerCount", "port": "q0:res", "clock": "q0.ro", "threshold": 2"#,
+                "a real input of a QRM",
+            ),
+            (r#""name": "TimetagTrace", "port": "q0:res""#, "a QTM"),
+        ] {
+            let timed =
+                format!(r#"{{"time": 0, "duration": 1e-6, "acq_label": "m", {operation}}}"#);
+
+            let error = compile_test(&timed, "{}").unwrap_err();
+
+            assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+            assert!(error.message.contains("operation 0"), "{error}");
+            assert!(error.message.contains(needs), "{error}");
+        }
     }
 
     #[test]

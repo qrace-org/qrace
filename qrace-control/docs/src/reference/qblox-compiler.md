@@ -214,7 +214,9 @@ These fail with `Unsupported`:
 
 - Pulses that overlap on one port and clock.
 - A ramp longer than 2 µs, and `NumericalPulse` interpolation other than `linear`.
-- Real inputs and digital channels.
+- Real inputs and digital channels, and with them `TriggerCount`, `TriggerCountDistribution` and
+  `ThresholdedTriggerCount`.
+- The QTM, and with it `Timetag` and `TimetagTrace`.
 - On a real output, a clock that is modulated and a pulse with a part on path Q, such as a DRAG
   pulse: `qblox-scheduler` plays these in real mode, which is not set yet.
 - External local oscillators and IQ mixers.

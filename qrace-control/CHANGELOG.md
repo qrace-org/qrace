@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The acquisitions `TriggerCount`, `TriggerCountDistribution`, `ThresholdedTriggerCount`, `Timetag` and
+  `TimetagTrace` in schedules and timed schedules. The Qblox compiler does not compile them yet.
 - `LoopOperation`, and `repetitions` of a schedule inside a schedule: the body pass after pass, written out
   in the timed schedule.
 - The scheduling strategy `alap` of a device configuration: each operation as late as possible.

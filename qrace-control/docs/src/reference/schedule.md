@@ -245,8 +245,11 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - `T` is a rotation by 45 degrees. `qblox-scheduler` 1.1.1 compiles it as `Z`.
 - A `device_overrides` value the gate does not have is refused. `qblox-scheduler` ignores it.
 - `Measure` has no `coords` and no `feedback_trigger_label`, and its `device_overrides` cannot give weights.
-- The protocols `IQIntegrationMixed`, `ThresholdedIQIntegrationMixed`, `LongTimeTrace`, `Timetag`,
-  `TimetagTrace`, `TriggerCount` and `ThresholdedTriggerCount` are `Unsupported`.
+- The protocols `IQIntegrationMixed`, `ThresholdedIQIntegrationMixed` and `LongTimeTrace` of a
+  `Measure` are `Unsupported`. As in `qblox-scheduler`, a `Measure` is not done with a protocol that
+  counts triggers or records their times: those are
+  [operations of their own](./timed-schedule.md#operations).
+- `DualThresholdedTriggerCount` and `Timestamp` are not implemented.
 - `CNOT` is compiled, as `H`, `CZ`, `H`. The edge of `qblox-scheduler` has no `CNOT` and refuses it.
 - The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
   `timing_constraints`.

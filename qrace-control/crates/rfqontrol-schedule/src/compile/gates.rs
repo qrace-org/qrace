@@ -61,9 +61,14 @@ const UNSUPPORTED_PROTOCOLS: &[&str] = &[
     "IQIntegrationMixed",
     "ThresholdedIQIntegrationMixed",
     "LongTimeTrace",
+];
+/// Protocols that are acquisitions of their own and never those of a `Measure`, in
+/// qblox-scheduler too.
+const PROTOCOLS_OF_AN_OPERATION: &[&str] = &[
     "Timetag",
     "TimetagTrace",
     "TriggerCount",
+    "TriggerCountDistribution",
     "ThresholdedTriggerCount",
 ];
 
@@ -625,6 +630,10 @@ fn get_acquisition(
             ErrorKind::Unsupported,
             format!("Measure with the protocol '{protocol}' is not supported"),
         )),
+        protocol if PROTOCOLS_OF_AN_OPERATION.contains(&protocol) => Err(get_error(format!(
+            "Measure is not done with the protocol '{protocol}': add a '{protocol}' operation \
+             to the schedule itself"
+        ))),
         protocol => Err(get_error(format!(
             "Measure has no protocol named '{protocol}'"
         ))),

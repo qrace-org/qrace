@@ -33,8 +33,9 @@ pub use device::QuantumDevice;
 pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 pub use num_complex::Complex64;
 pub use pulse::{
-    BASEBAND_CLOCK, Interpolation, PulseOperation, get_acq_label, get_clock, get_duration,
-    get_port, is_acquisition,
+    BASEBAND_CLOCK, DIGITAL_CLOCK, Interpolation, PulseOperation, TimeRef, TimeSource,
+    TriggerCondition, get_acq_label, get_clock, get_duration, get_port, get_trigger_protocol,
+    is_acquisition,
 };
 pub use schedule::{
     LoopOperation, Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint,

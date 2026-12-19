@@ -61,6 +61,11 @@ Fields in brackets may be left out.
 | `IQIntegration` | `port`, `clock`, `acq_label`, [`duration`], [`weights_a`], [`weights_b`], [`average_segment_repetitions`] | Integrates the input, against weights if given. It needs a `duration`, or weights. |
 | `ThresholdedIQIntegration` | `port`, `clock`, `duration`, `acq_label`, [`acq_rotation`], [`acq_threshold`], [`average_segment_repetitions`] | Integrates the input, rotates the result and compares it with a threshold. |
 | `Trace` | `duration`, `port`, `clock`, `acq_label` | Records the raw input. |
+| `TriggerCount` | `port`, `clock`, `duration`, `acq_label`, [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Counts the triggers on an input. |
+| `TriggerCountDistribution` | `port`, `clock`, `duration`, `acq_label`, [`fine_start_delay`], [`fine_end_delay`] | Counts the triggers on an input, and keeps how many repetitions had each count. |
+| `ThresholdedTriggerCount` | `port`, `clock`, `duration`, `threshold`, `acq_label`, [`feedback_trigger_condition`], [`average_segment_repetitions`] | Counts the triggers and compares the count with `threshold`: 1 if it is `greater_than_equal_to` it, or `less_than` it if the condition says so. |
+| `Timetag` | `duration`, `port`, `acq_label`, [`clock`], [`time_source`], [`time_ref`], [`time_ref_port`], [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Records the time of one trigger: the `first`, `second` or `last` of the window. |
+| `TimetagTrace` | `duration`, `port`, `acq_label`, [`clock`], [`time_ref`], [`time_ref_port`], [`fine_start_delay`], [`fine_end_delay`] | Records the times of all the triggers of the window. |
 
 - A `clock` left out is `cl0.baseband`: a signal with no carrier.
 - A timed schedule has no `SetClockPhase`: compiling for a device makes each the `ShiftClockPhase`
@@ -72,6 +77,16 @@ Fields in brackets may be left out.
 - `weights_a` and `weights_b` are real numbers between -1 and 1 for the two paths, spread evenly
   over the duration: one per nanosecond if there is no duration. Give both or neither.
 - `interpolation` is `linear` unless given.
+- The `clock` of a `Timetag` and of a `TimetagTrace` is `digital` unless given: an input that is
+  not modulated. It needs no frequency.
+- `time_ref` is what a time is counted from: `start` unless given, `end`, `first` (the first trigger
+  of the window), `timestamp`, or `port`, the first trigger on `time_ref_port`, which is then
+  needed and otherwise refused.
+- `fine_start_delay` and `fine_end_delay` move the start and the end of the window by seconds finer
+  than a nanosecond. They are zero or more.
+
+The five acquisitions that count triggers and record their times are compiled for a device, which
+leaves them as they are, and [not yet for a cluster](./qblox-compiler.md#not-supported-yet).
 
 ## What is checked
 
