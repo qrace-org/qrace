@@ -83,7 +83,7 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     };
     if !given.is_finite() || given < 0.0 {
         return Err(get_error(format!(
-            "the duration of {} is a number of seconds that is not negative",
+            "{} is given a duration of {given} s; a duration is a number, zero or more",
             get_schedule_name(&block.name)
         )));
     }

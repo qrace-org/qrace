@@ -91,6 +91,15 @@ impl Tracks {
         self.last.insert(name.to_owned(), last);
     }
 
+    /// Counts `names` among what something was added on, and changes nothing else: a gate
+    /// that is nothing, such as `id`, is still on its qubit.
+    pub(super) fn touch(&mut self, names: &[String]) {
+        for name in names {
+            let last = self.get_last(Some(std::slice::from_ref(name)));
+            self.last.insert(name.clone(), last);
+        }
+    }
+
     /// Makes what comes next on any of `qubits` wait for all of them, as a barrier does. With
     /// no `qubits`, it is every qubit and bit.
     pub(super) fn align(&mut self, qubits: Option<&[String]>) {

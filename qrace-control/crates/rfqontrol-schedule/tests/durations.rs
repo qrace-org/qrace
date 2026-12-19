@@ -146,6 +146,72 @@ fn a_box_starts_when_every_qubit_it_is_on_is_free() {
 }
 
 #[test]
+fn a_gate_that_is_nothing_holds_its_qubit_for_the_duration_it_is_given() {
+    // 'id' with a duration is how a wait is often written.
+    for wait in [
+        "id[100ns] q;",
+        "box[100ns] { id q; }",
+        "rx(0)[100ns] q;",
+        "U(0, 0, 0)[100ns] q;",
+        "pow(0) @ x[100ns] q;",
+        "box[100ns] { rz(0) q; }",
+    ] {
+        let program = format!("qubit q; {wait} x q;");
+        assert_eq!(
+            get_times(&program, ONE_QUBIT),
+            ["100 DRAGPulse q0:mw"],
+            "{wait}"
+        );
+    }
+    // The other qubits are not held.
+    assert_eq!(
+        get_times("qubit[2] q; id[100ns] q[0]; x q[1]; x q[0];", TWO_QUBITS),
+        ["0 DRAGPulse q1:mw", "100 DRAGPulse q0:mw"]
+    );
+    // A box with nothing in it is on no qubit.
+    assert_eq!(
+        get_times("qubit q; box[100ns] { } x q;", ONE_QUBIT),
+        ["0 DRAGPulse q0:mw"]
+    );
+}
+
+#[test]
+fn a_box_of_an_included_file_is_named_with_its_file() {
+    let tree = parse("include \"my.inc\";\nqubit q;\nwait(q);").unwrap();
+    let mut options = ConversionOptions::default();
+    let file = "def wait(qubit a) {\n  box[5ns] { x a; }\n}";
+    options.includes = [("my.inc".to_owned(), file.to_owned())].into();
+    let schedule = convert_to_schedule_with(&tree, &options).unwrap();
+    let device = QuantumDevice::from_json(ONE_QUBIT).unwrap();
+
+    let error = compile_to_device(&schedule, &device).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        error.message,
+        "the schedule 'box at line 2, column 3 of my.inc' is given 5 ns and its operations take 40 ns"
+    );
+}
+
+#[test]
+fn the_duration_of_the_outermost_schedule_is_checked_as_that_of_an_inner_one() {
+    let device = QuantumDevice::from_json(ONE_QUBIT).unwrap();
+    let get = |duration: &str| {
+        let text = format!(
+            r#"{{"name": "outer", "duration": {duration}, "operations": [{{"name": "X", "qubit": "q0"}}]}}"#
+        );
+        compile_to_device(&Schedule::from_json(&text).unwrap(), &device)
+    };
+    assert!(get("100e-9").is_ok());
+    let error = get("10e-9").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        error.message,
+        "the schedule 'outer' is given 10 ns and its operations take 40 ns"
+    );
+}
+
+#[test]
 fn a_gate_that_is_given_a_duration_is_a_box_of_that_length() {
     assert_eq!(
         get_times("qubit q; x[50ns] q; y q;", ONE_QUBIT),
@@ -237,7 +303,7 @@ fn a_box_that_is_too_short_for_its_operations_is_invalid_input() {
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     assert_eq!(
         error.message,
-        "the duration of the schedule 'inner' is a number of seconds that is not negative"
+        "the schedule 'inner' is given a duration of -0.000000001 s; a duration is a number, zero or more"
     );
 }
 
@@ -332,4 +398,14 @@ wait($0); x $0;",
         );
         assert_eq!(error.position, None);
     }
+
+    // A length that no number holds is refused where it is written.
+    let tree = parse("qubit q;\ndelay[2dt] q;").unwrap();
+    let options = ConversionOptions::from_json(r#"{"time_step": 1e308}"#).unwrap();
+    let error = convert_to_schedule_with(&tree, &options).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        error.to_string(),
+        "invalid input: line 2, column 6: the value is not a finite number"
+    );
 }

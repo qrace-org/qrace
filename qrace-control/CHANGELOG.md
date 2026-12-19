@@ -106,6 +106,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A gate that is nothing, such as `id` or `rx(0)`, holds its qubit for the duration it is given, and puts its
+  qubit in the box it is in: `id[100ns] q;` is a wait. The time was dropped.
+- An `input` of a file that is included after the `end` of a program is one of its inputs.
+- `input` and `include` in a block are refused whether or not the block is done. One in a case of a `switch`
+  that was not taken, or in a block after `end`, was let through.
+- A duration in `dt` that is too long for a number is `InvalidInput` where it is written. The schedule had an
+  infinite duration.
+- An error in the body of a `defcal` of an included file has the line and the column of the gate that uses it.
+- A box of an included file is named with its file.
+- In Python, `time_step=True` is a `TypeError`, and a time step that is not a number or is infinite is
+  `InvalidInput` with the message of any other time step.
+- A name that is called in an expression and is no function or subroutine is `InvalidInput`. It was
+  `Unsupported`.
 - An error in the body of a subroutine, a gate definition or a calibration of an included file says where in
   the file. It gave the line of the file as a line of the program.
 - A call that returns a `bit`, used as a value, is `Unsupported` and says why. It was said to return no value.

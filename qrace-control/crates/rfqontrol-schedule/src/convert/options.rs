@@ -27,7 +27,7 @@ use rfqontrol_qasm::parse;
 use serde::{Deserialize, Serialize};
 
 use super::tracks::Tracks;
-use super::{Converter, MAX_DEPTH, get_error};
+use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, get_error};
 use crate::pulse::PulseOperation;
 use crate::schedule::Schedule;
 
@@ -99,6 +99,69 @@ fn get_message_in_file(error: &Error, file: Option<&str>) -> String {
     }
 }
 
+/// Refuses an `input` or an `include` in a block of these statements, whether or not the
+/// block is done: what a program is given does not depend on what it computes.
+pub(super) fn check_are_at_top(statements: &[Statement]) -> Result<()> {
+    for statement in statements {
+        for block in get_blocks(statement) {
+            check_has_no_top(block)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_has_no_top(statements: &[Statement]) -> Result<()> {
+    for statement in statements {
+        let what = match &statement.kind {
+            StatementKind::IODeclaration {
+                io_identifier: IOKeyword::Input,
+                ..
+            } => Some("an 'input' declaration"),
+            StatementKind::Include { .. } => Some("'include'"),
+            _ => None,
+        };
+        if let Some(what) = what {
+            return Err(get_not_at_top(statement.span, what));
+        }
+        for block in get_blocks(statement) {
+            check_has_no_top(block)?;
+        }
+    }
+    Ok(())
+}
+
+/// The blocks of a statement that is not a definition or a calibration.
+fn get_blocks(statement: &Statement) -> Vec<&[Statement]> {
+    match &statement.kind {
+        StatementKind::CompoundStatement { statements }
+        | StatementKind::Box {
+            body: statements, ..
+        }
+        | StatementKind::WhileLoop {
+            block: statements, ..
+        }
+        | StatementKind::ForInLoop {
+            block: statements, ..
+        } => vec![statements],
+        StatementKind::BranchingStatement {
+            if_block,
+            else_block,
+            ..
+        } => vec![if_block, else_block],
+        StatementKind::SwitchStatement { cases, default, .. } => {
+            let blocks = cases.iter().map(|(_, block)| block).chain(default);
+            blocks.map(|block| block.statements.as_slice()).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn get_not_at_top(span: Span, what: &str) -> Error {
+    let message =
+        format!("{what} belongs at the top of a program, outside every block and definition");
+    get_error(ErrorKind::InvalidInput, span, &message)
+}
+
 impl Converter<'_> {
     /// Declares `input <type> <identifier>;`, which is a constant of the value that was
     /// given, or `output <type> <identifier>;`, which for bits is a declaration of them.
@@ -158,6 +221,7 @@ impl Converter<'_> {
         // The error of a file is at the place that includes it, and says where in the file.
         let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
         let tree = parse(text).map_err(wrap)?;
+        check_are_at_top(&tree.statements).map_err(wrap)?;
         self.included.push(filename.to_owned());
         let outer = self.file.replace(Rc::from(filename));
         let result = self.add_statements(&tree.statements);
@@ -196,23 +260,24 @@ impl Converter<'_> {
         if !self.registers.is_in_block() {
             return Ok(());
         }
-        let message =
-            format!("{what} belongs at the top of a program, outside every block and definition");
-        Err(get_error(ErrorKind::InvalidInput, span, &message))
+        Err(get_not_at_top(span, what))
     }
 
     /// Declares an input that is after the `end` of a program: what a program is given does
     /// not depend on where it ends.
     pub(super) fn add_input_after_end(&mut self, statement: &Statement) -> Result<()> {
-        if let StatementKind::IODeclaration {
-            io_identifier: IOKeyword::Input,
-            classical_type,
-            identifier,
-        } = &statement.kind
-        {
-            self.add_io(statement.span, IOKeyword::Input, classical_type, identifier)?;
+        match &statement.kind {
+            StatementKind::IODeclaration {
+                io_identifier: IOKeyword::Input,
+                classical_type,
+                identifier,
+            } => self.add_io(statement.span, IOKeyword::Input, classical_type, identifier),
+            // The inputs of a file that is included after the end are inputs too.
+            StatementKind::Include { filename } if !GATE_LIBRARIES.contains(&&**filename) => {
+                self.add_include(statement.span, filename)
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     /// Refuses a time step that is not a length of time.
@@ -237,11 +302,14 @@ impl Converter<'_> {
         add: impl FnOnce(&mut Self) -> Result<()>,
     ) -> Result<()> {
         let seconds = self.variables.get_duration(duration)?;
-        let name = format!(
+        let mut name = format!(
             "{what} at line {}, column {}",
             span.start_line,
             span.start_column + 1
         );
+        if let Some(file) = &self.file {
+            name = format!("{name} of {file}");
+        }
         let mut inner = Schedule::new(&name, 1);
         inner.duration = Some(seconds);
         let mut tracks = Tracks::default();
@@ -252,7 +320,9 @@ impl Converter<'_> {
         }
         let outer = std::mem::replace(&mut self.schedule, inner);
         let outer_tracks = std::mem::replace(&mut self.tracks, tracks);
+        self.timed_depth += 1;
         let result = add(self);
+        self.timed_depth -= 1;
         let mut inner = std::mem::replace(&mut self.schedule, outer);
         let tracks = std::mem::replace(&mut self.tracks, outer_tracks);
         result?;

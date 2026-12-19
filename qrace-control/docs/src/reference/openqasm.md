@@ -234,7 +234,9 @@ for int i in [0:3] {
   `switch`, either is for the loop the `switch` is in.
 - What a body declares ends with it. An `end` in a body ends the program.
 - The bodies of the loops and the subroutines of a program are run at most 1,000,000 times in all,
-  so a `while` that never ends is refused.
+  so a `while` that never ends is refused. Every operation of a schedule is kept in memory: a
+  million gates are about 1 GB when the schedule is compiled for a device, and a million boxes
+  some four times that.
 
 What is measured is not known before the program is run. An `if`, a `while` or a `switch` on a bit,
 and a value worked out of one, are `Unsupported`.
@@ -401,10 +403,11 @@ let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &opti
   is: `1.5` is not an `int`. A `duration` is a number of seconds.
 - JSON does not tell `2.0` from `2`, so an `int` or a `uint` takes either. A whole number is at
   most 2^63 - 1.
-- An `input` is declared at the top of a program or of a file it includes, not in a block.
+- An `input` is declared at the top of a program or of a file it includes, not in a block: one in
+  a block is `InvalidInput` whether or not the block is done, and so is an `include` in one.
 - It is `InvalidInput` to give an input no value, and to give a value for an input the program
   does not declare. An input that is declared after the `end` of a program is still one of its
-  inputs.
+  inputs, also in a file that is included after it.
 - The schedule has the operations the values come to. A program is compiled again for other values.
 - `output` of bits declares them. Every bit that is measured into is in the results, whether or not
   it is an `output`; an `output` of another type is `Unsupported`.
@@ -462,18 +465,20 @@ A `box` with a duration is [a schedule inside the schedule](./schedule.md#a-sche
 that lasts as long as the box says, named after where it is: `box at line 2, column 1`. It starts
 when every qubit it is on is free, its statements start at its start, and what follows on any of
 its qubits waits for all of its length. It is on the qubits of its gates, delays and barriers, so a
-`delay` or a `barrier` in it puts a qubit in it that has no gate there.
+`delay` or a `barrier` in it puts a qubit in it that has no gate there. A gate that is nothing,
+such as `id` or `rz(0)`, is on its qubit too. A box of an included file is named with the file:
+`box at line 2, column 1 of my.inc`.
 
 A gate with a duration is a box of that length around the gate, named `gate at line 3, column 1`.
 The gate is not stretched: it is as long as the device configuration makes it, and the rest of the
-length is waited.
+length is waited. So `id[100ns] q;` is a wait of 100 ns on `q`.
 
 How long the gates take is known when the schedule is compiled for a device. A box or a gate that
 is given less time than its operations take is `InvalidInput` there, and its message names the box:
 `the schedule 'box at line 2, column 1' is given 30 ns and its operations take 80 ns`.
 
-A box that is on no qubit is nothing. A gate with a duration in a gate definition, and a box or a
-gate with a duration in a calibration, are `Unsupported`.
+A box that is on no qubit, such as one with no statement in it, is nothing. A gate with a duration
+in a gate definition is `Unsupported`.
 
 ### The unit dt
 
@@ -482,6 +487,10 @@ in seconds, as `time_step`: see [Python](./python.md), [Go](./go.md) and the
 [C ABI](./c-abi.md), and `ConversionOptions` in Rust. `delay[25dt] q;` with a time step of 4 ns
 is `delay[100ns] q;`. A program that uses `dt` and is given no time step is `Unsupported`, and a
 time step that is not above 0 is `InvalidInput`.
+
+A duration in `dt` is rounded to the attosecond, so that 25 steps of 4 ns are the number written
+`100ns`. Sums of such durations are then not always equal to the last bit: `3dt + 4dt == 7dt` may
+be false. One that is too long for a number is `InvalidInput`.
 
 ## Angles and durations
 
@@ -773,4 +782,5 @@ keyword `rfqontrol.clock` and the command `q0.ro` anywhere else.
 - A whole number is at most 2^64 - 1, and a float is 64 bits.
 - Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as
   it is in the tree: a sum of more than about 60 terms is refused, and can be split over constants.
+  A statement with a block, such as an `if` or a `box`, is two levels: they nest 31 deep.
 - A byte order mark at the start of a program is skipped.

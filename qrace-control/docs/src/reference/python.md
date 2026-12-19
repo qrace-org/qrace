@@ -101,7 +101,8 @@ compiled = rfqontrol.compile(
 ```
 
 `time_step`, another keyword argument of both, is how long [`1dt`](./openqasm.md#the-unit-dt) is, in
-seconds: `rfqontrol.compile(program, device, hardware, time_step=1e-9)`.
+seconds: `rfqontrol.compile(program, device, hardware, time_step=1e-9)`. It is a number: `True` is a
+`TypeError`.
 
 `rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree) and
 `rfqontrol.convert_to_schedule(program)` the [schedule](./schedule.md) the program is, to be run once:

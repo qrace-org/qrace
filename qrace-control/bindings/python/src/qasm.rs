@@ -12,8 +12,9 @@
 
 //! OpenQASM 3 programs from Python.
 
+use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyBool, PyDict};
 use pythonize::pythonize;
 use rfqontrol::qasm::parse as parse_program;
 use rfqontrol::qblox::HardwareConfig;
@@ -21,7 +22,7 @@ use rfqontrol::schedule::{
     ConversionOptions, QuantumDevice, convert_to_schedule_with as convert_program,
 };
 
-use crate::error::to_py_err;
+use crate::error::{get_invalid_input_err, to_py_err};
 use crate::text::get_json_text;
 
 /// Parses an OpenQASM 3 program.
@@ -42,7 +43,7 @@ fn get_options(
     py: Python<'_>,
     inputs: Option<&Bound<'_, PyDict>>,
     includes: Option<&Bound<'_, PyDict>>,
-    time_step: Option<f64>,
+    time_step: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<String> {
     let options = PyDict::new(py);
     if let Some(inputs) = inputs {
@@ -52,7 +53,18 @@ fn get_options(
         options.set_item("includes", includes)?;
     }
     if let Some(time_step) = time_step {
-        options.set_item("time_step", time_step)?;
+        // True is the number 1 to Python, and is no length of time.
+        if time_step.is_instance_of::<PyBool>() {
+            return Err(PyTypeError::new_err(
+                "'time_step' is a number of seconds, not a bool",
+            ));
+        }
+        let seconds: f64 = time_step.extract()?;
+        if !seconds.is_finite() {
+            let message = "the time step is a number of seconds above 0";
+            return Err(get_invalid_input_err(message));
+        }
+        options.set_item("time_step", seconds)?;
     }
     get_json_text(options.as_any(), "inputs, includes and time_step", false)
 }
@@ -70,7 +82,7 @@ pub(crate) fn convert_to_schedule<'py>(
     program: &str,
     inputs: Option<&Bound<'py, PyDict>>,
     includes: Option<&Bound<'py, PyDict>>,
-    time_step: Option<f64>,
+    time_step: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let options = get_options(py, inputs, includes, time_step)?;
     let schedule = py
@@ -101,7 +113,7 @@ pub(crate) fn compile<'py>(
     repetitions: u32,
     inputs: Option<&Bound<'py, PyDict>>,
     includes: Option<&Bound<'py, PyDict>>,
-    time_step: Option<f64>,
+    time_step: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let device_config = get_json_text(device_config, "device_config", true)?;
     let hardware_config = get_json_text(hardware_config, "hardware_config", false)?;

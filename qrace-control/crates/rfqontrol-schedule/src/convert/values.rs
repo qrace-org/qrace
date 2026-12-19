@@ -577,8 +577,11 @@ impl Variables {
                             return Err(get_error(ErrorKind::Unsupported, span, message));
                         };
                         // To the attosecond: 40dt of 1 ns is then the number written 40e-9.
-                        let attoseconds = (value * time_step * 1e18).round();
-                        return Ok(Value::Duration(attoseconds / 1e18));
+                        let seconds = (value * time_step * 1e18).round() / 1e18;
+                        if !seconds.is_finite() {
+                            return Err(invalid("the value is not a finite number"));
+                        }
+                        return Ok(Value::Duration(seconds));
                     }
                 };
                 Value::Duration(value / per_second)
@@ -1064,9 +1067,16 @@ fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, R
             };
             return get_binary(BinaryOperator::Modulo, arguments[0], arguments[1]);
         }
-        _ => {
+        _ if is_function(name) => {
             let message = format!("the function '{name}' is not evaluated");
             return Err((ErrorKind::Unsupported, message));
+        }
+        _ => {
+            let message = format!(
+                "there is no function or subroutine named '{name}': a subroutine is defined \
+                 before it is called"
+            );
+            return Err((ErrorKind::InvalidInput, message));
         }
     };
     match arguments {

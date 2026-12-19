@@ -104,6 +104,7 @@ pub fn convert_to_schedule_with(
         jump: None,
         subroutines: BTreeMap::new(),
         frames: Vec::new(),
+        timed_depth: 0,
         options,
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
@@ -111,6 +112,7 @@ pub fn convert_to_schedule_with(
     };
     converter.check_time_step()?;
     converter.variables.set_time_step(options.time_step);
+    options::check_are_at_top(&program.statements)?;
     converter.add_statements(&program.statements)?;
     converter.check_inputs()?;
     Ok(converter.schedule)
@@ -147,6 +149,8 @@ struct Converter<'a> {
     subroutines: BTreeMap<String, Rc<Subroutine>>,
     /// The calls of subroutines that are being done, the innermost last.
     frames: Vec<Frame>,
+    /// How many boxes and gates with a duration are open.
+    timed_depth: usize,
     /// What the program was given.
     options: &'a ConversionOptions,
     /// The names of the inputs the program declared so far.
@@ -228,6 +232,23 @@ impl Converter<'_> {
 
     /// Adds a statement whose calls of subroutines are done.
     fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
+        self.add_prepared_statement(statement)?;
+        // A gate that is nothing, such as `id`, is on its qubits all the same: a box that
+        // it is in, or the duration it has, holds them.
+        if self.timed_depth > 0
+            && let StatementKind::QuantumGate { qubits, .. }
+            | StatementKind::QuantumPhase { qubits, .. } = &statement.kind
+        {
+            for operand in qubits {
+                if let Ok(names) = self.registers.get_qubits(operand, &self.variables) {
+                    self.tracks.touch(&names);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn add_prepared_statement(&mut self, statement: &Statement) -> Result<()> {
         let span = statement.span;
         if self.add_in_calibration(statement)? {
             return Ok(());

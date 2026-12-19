@@ -174,7 +174,8 @@ The inner schedule is placed as one operation, as long as its operations take to
 own.
 
 An inner schedule may be given a `duration`, in seconds: it is then that long, and it is
-`InvalidInput` if its operations take longer. qblox-scheduler has no such field. A
+`InvalidInput` if its operations take longer. qblox-scheduler has no such field. On the outermost
+schedule a `duration` is checked the same way, and nothing waits for the rest of it. A
 [`box` with a duration](./openqasm.md#boxes-and-gates-of-a-given-length) is converted to one.
 
 ```json

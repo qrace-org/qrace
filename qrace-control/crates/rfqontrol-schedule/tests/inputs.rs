@@ -240,13 +240,13 @@ fn an_error_of_a_body_says_the_file_the_body_is_written_in() {
             "{program}"
         );
     }
-    // A calibration of a file is done where a gate is, which has no place of its own.
+    // A calibration of a file is done where a gate is.
     let program = format!("{cal}include \"t.inc\";\nx $0;");
     let files = [("t.inc", "defcal x $0 {\n play(fr, constant(1/0, 20ns)); }")];
     let error = get_refusal(&program, &get_options(&[], &files));
     assert_eq!(
         error.to_string(),
-        "invalid input: in 't.inc', line 2, column 20: division by zero"
+        "invalid input: line 4, column 1: in 't.inc', line 2, column 20: division by zero"
     );
 }
 
@@ -565,6 +565,77 @@ fn an_input_after_the_end_of_a_program_is_still_an_input_of_it() {
     assert_eq!(
         error.to_string(),
         "invalid input: line 2, column 1: in 'a.inc', line 1, column 21: the input 'n' is given no value"
+    );
+}
+
+#[test]
+fn an_input_of_a_file_that_is_included_after_the_end_is_an_input() {
+    let program = "qubit q; x q; end;\ninclude \"late.inc\";";
+    let files = [
+        ("late.inc", "include \"later.inc\";\ny q;"),
+        ("later.inc", "input int z;"),
+    ];
+    let options = get_options(&[("z", Input::Integer(1))], &files);
+    assert_eq!(get_operations(program, &options), ["X q0"]);
+
+    let error = get_refusal(program, &get_options(&[], &files));
+    assert_eq!(
+        error.to_string(),
+        "invalid input: line 2, column 1: in 'late.inc', line 1, column 1: in 'later.inc', line 1, column 11: the input 'z' is given no value"
+    );
+    // A file that is included after the end is given as any other is.
+    let error = get_refusal(program, &get_options(&[], &[]));
+    assert!(
+        error
+            .message
+            .contains("the file 'late.inc' is included and was not given")
+    );
+}
+
+#[test]
+fn an_input_or_an_include_in_a_block_is_refused_whether_or_not_the_block_is_done() {
+    let top = "belongs at the top of a program, outside every block and definition";
+    let cases: &[(&str, &str)] = &[
+        (
+            "qubit q; int n = 5; switch (n) { case 1 { input int x; } }",
+            "line 1, column 43: an 'input' declaration",
+        ),
+        (
+            "qubit q; int n = 5; switch (n) { case 1 { } default { include \"no.inc\"; } }",
+            "line 1, column 55: 'include'",
+        ),
+        (
+            "qubit q; end; { input int x; }",
+            "line 1, column 17: an 'input' declaration",
+        ),
+        (
+            "qubit q; end; { include \"no.inc\"; }",
+            "line 1, column 17: 'include'",
+        ),
+    ];
+    for (program, place) in cases {
+        // With a value for it or without one.
+        for inputs in [&[][..], &[("x", Input::Integer(1))][..]] {
+            let error = get_refusal(program, &get_options(inputs, &[]));
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}");
+            assert_eq!(
+                error.to_string(),
+                format!("invalid input: {place} {top}"),
+                "{program}"
+            );
+        }
+    }
+    // In a file too, with where in the file.
+    let files = [(
+        "a.inc",
+        "int n = 1;\nswitch (n) { case 2 { input int x; } }",
+    )];
+    let error = get_refusal("include \"a.inc\";", &get_options(&[], &files));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "invalid input: line 1, column 1: in 'a.inc', line 2, column 23: an 'input' declaration {top}"
+        )
     );
 }
 

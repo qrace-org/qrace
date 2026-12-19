@@ -269,6 +269,15 @@ fn a_call_that_makes_no_sense_is_invalid_input_with_its_place() {
             "g();",
             "line 1, column 1: there is no subroutine named 'g': one is defined before it is called",
         ),
+        // In an expression too.
+        (
+            "qubit q; rx(foo(1)) q;",
+            "line 1, column 13: there is no function or subroutine named 'foo': a subroutine is defined before it is called",
+        ),
+        (
+            "int n = later(); def later() -> int { return 1; }",
+            "line 1, column 9: there is no function or subroutine named 'later': a subroutine is defined before it is called",
+        ),
         (
             "f();\ndef f() { x $0; }",
             "line 1, column 1: there is no subroutine named 'f': one is defined before it is called",

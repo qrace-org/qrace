@@ -121,6 +121,13 @@ def test_dt_is_as_long_as_the_time_step_that_is_given():
     with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
         convert_to_schedule(program, time_step=0.0)
     assert raised.value.kind == "invalid_input"
+    for time_step in (math.nan, math.inf):
+        with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
+            convert_to_schedule(program, time_step=time_step)
+        assert raised.value.kind == "invalid_input"
+    # True is the number 1 to Python, and is no length of time.
+    with pytest.raises(TypeError, match="'time_step' is a number of seconds, not a bool"):
+        convert_to_schedule(program, time_step=True)
 
 
 def test_a_program_is_given_its_inputs_and_the_files_it_includes():

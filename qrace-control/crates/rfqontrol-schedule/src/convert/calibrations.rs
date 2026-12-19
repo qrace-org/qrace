@@ -379,7 +379,7 @@ impl Converter<'_> {
         let outer_start = std::mem::replace(&mut self.pulses.start, qubits.first().cloned());
         self.pulses.open_scope();
         let outer_returned = std::mem::replace(&mut self.pulses.is_returned, false);
-        let result = self.add_from_file(None, calibration.file.as_ref(), |converter| {
+        let result = self.add_from_file(Some(span), calibration.file.as_ref(), |converter| {
             for (name, value) in values {
                 converter.add_calibration_argument(span, &calibration, &name, value)?;
             }
