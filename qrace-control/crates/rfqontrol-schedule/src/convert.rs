@@ -16,6 +16,7 @@ mod calibrations;
 mod expand;
 mod flow;
 mod gates;
+mod options;
 mod pulses;
 mod registers;
 mod subroutines;
@@ -38,6 +39,7 @@ use crate::pulse::PulseOperation;
 use crate::schedule::{Operation, ReferencePoint, Schedule};
 use expand::Applied;
 use flow::Jump;
+pub use options::{ConversionOptions, Input};
 use pulses::Pulses;
 use registers::Registers;
 use subroutines::{Frame, Subroutine};
@@ -69,12 +71,25 @@ const MAX_DEPTH: usize = 64;
 /// them at once. A measurement into a bit is kept for each repetition, under the bit's name:
 /// `c`, or `c[0]` in a register.
 ///
-/// Variables, loops and branches are worked out here: the schedule has the operations they
-/// come to. What depends on a measurement is not known by then, and is `Unsupported`.
+/// Variables, loops, branches and subroutines are worked out here: the schedule has the
+/// operations they come to. What depends on a measurement is not known by then, and is
+/// `Unsupported`.
 ///
 /// Fails with `InvalidInput` if the program does not make sense, and with `Unsupported` if it
 /// has what is not converted yet. Either names the line and the column.
 pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
+    convert_to_schedule_with(program, &ConversionOptions::default())
+}
+
+/// Converts the syntax tree of an OpenQASM 3 program as [`convert_to_schedule`] does, with
+/// the values of its inputs and the files it includes.
+///
+/// Fails with `InvalidInput` if an input of the program is given no value, a value is given
+/// for an input it does not have, or it includes a file that is not given.
+pub fn convert_to_schedule_with(
+    program: &Program,
+    options: &ConversionOptions,
+) -> Result<Schedule> {
     let mut converter = Converter {
         schedule: Schedule::new("", 1),
         registers: Registers::default(),
@@ -88,8 +103,12 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
         jump: None,
         subroutines: BTreeMap::new(),
         frames: Vec::new(),
+        options,
+        used_inputs: Vec::new(),
+        include_depth: 0,
     };
     converter.add_statements(&program.statements)?;
+    converter.check_inputs()?;
     Ok(converter.schedule)
 }
 
@@ -102,7 +121,7 @@ pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
     Error::at(kind, position, message)
 }
 
-struct Converter {
+struct Converter<'a> {
     schedule: Schedule,
     registers: Registers,
     variables: Variables,
@@ -124,6 +143,12 @@ struct Converter {
     subroutines: BTreeMap<String, Rc<Subroutine>>,
     /// The calls of subroutines that are being done, the innermost last.
     frames: Vec<Frame>,
+    /// What the program was given.
+    options: &'a ConversionOptions,
+    /// The names of the inputs the program declared so far.
+    used_inputs: Vec<String>,
+    /// How many files that include one another the statement that is converted is in.
+    include_depth: usize,
 }
 
 /// `gate name(angles) qubits { body }`
@@ -150,7 +175,7 @@ impl Call<'_> {
     }
 }
 
-impl Converter {
+impl Converter<'_> {
     fn add_statements(&mut self, statements: &[Statement]) -> Result<()> {
         for statement in statements {
             if self.has_ended || self.jump.is_some() {
@@ -180,8 +205,7 @@ impl Converter {
                     self.has_library = true;
                     return Ok(());
                 }
-                let message = format!("'{filename}' is not read; only \"stdgates.inc\" is known");
-                Err(get_error(ErrorKind::Unsupported, span, &message))
+                self.add_include(span, filename)
             }
             StatementKind::CompoundStatement { statements }
             | StatementKind::Box {
@@ -406,6 +430,11 @@ impl Converter {
             StatementKind::ClassicalAssignment { lvalue, op, rvalue } => {
                 self.add_assignment(span, lvalue, *op, rvalue)
             }
+            StatementKind::IODeclaration {
+                io_identifier,
+                classical_type,
+                identifier,
+            } => self.add_io(span, *io_identifier, classical_type, identifier),
             StatementKind::SubroutineDefinition {
                 name,
                 arguments,

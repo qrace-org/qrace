@@ -112,6 +112,18 @@ results, err := cluster.GetResults(instructions)
 bits := results["c"].Thresholded // 0 or 1 for every repetition
 ```
 
+`qblox.CompileProgramWith` and `qasm.ConvertToScheduleWith` also take a `qasm.Options`: the values
+of the program's [inputs](./openqasm.md#inputs) and the text of the
+[files it includes](./openqasm.md#included-files).
+
+```go
+options := qasm.Options{
+	Inputs:   map[string]any{"theta": 0.5, "count": 3},
+	Includes: map[string]string{"mygates.inc": string(gates)},
+}
+compiled, err := qblox.CompileProgramWith(string(program), string(device), string(hardware), 1024, options)
+```
+
 In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree) and `qasm.ConvertToSchedule(program)` the
 [schedule](./schedule.md) the program is, to be run once, each as JSON text.

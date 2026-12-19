@@ -16,7 +16,9 @@ use std::ffi::c_char;
 
 use rfqontrol::qasm::parse;
 use rfqontrol::qblox::HardwareConfig;
-use rfqontrol::schedule::{QuantumDevice, convert_to_schedule};
+use rfqontrol::schedule::{
+    ConversionOptions, QuantumDevice, convert_to_schedule, convert_to_schedule_with,
+};
 
 use crate::error::{RfqStatus, run};
 use crate::text::{get_text, set_json};
@@ -64,6 +66,35 @@ pub unsafe extern "C" fn rfq_convert_to_schedule(
     })
 }
 
+/// Converts an OpenQASM 3 program to a schedule of gates, with the values of its inputs and
+/// the files it includes.
+///
+/// `options` is JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc": "gate ..."}}`, either
+/// of which may be left out. An input is a number, `true` or `false`; a duration is a number
+/// of seconds. `*json` becomes the schedule, as with `rfq_convert_to_schedule`. Free it with
+/// `rfq_free_string`.
+///
+/// # Safety
+///
+/// `qasm` and `options` must be zero-terminated strings. `json` must point to memory a
+/// pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_convert_to_schedule_with(
+    qasm: *const c_char,
+    options: *const c_char,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(|| {
+        // SAFETY: the caller guarantees both are zero-terminated strings.
+        let (program, options) =
+            unsafe { (get_text(qasm, "qasm")?, get_text(options, "options")?) };
+        let options = ConversionOptions::from_json(options)?;
+        let schedule = convert_to_schedule_with(&parse(program)?, &options)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &schedule) }
+    })
+}
+
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 ///
 /// `device_config` and `hardware_config` are the texts of a qblox-scheduler device
@@ -95,6 +126,43 @@ pub unsafe extern "C" fn rfq_compile(
         let device = QuantumDevice::from_json_or_yaml(device)?;
         let hardware = HardwareConfig::from_json_or_yaml(hardware)?;
         let compiled = rfqontrol::compile(program, repetitions, &device, &hardware)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &compiled) }
+    })
+}
+
+/// Compiles an OpenQASM 3 program to instructions, with the values of its inputs and the
+/// files it includes.
+///
+/// `options` is as for `rfq_convert_to_schedule_with`, and the rest as for `rfq_compile`.
+///
+/// # Safety
+///
+/// `qasm`, `device_config`, `hardware_config` and `options` must be zero-terminated strings.
+/// `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_compile_with(
+    qasm: *const c_char,
+    device_config: *const c_char,
+    hardware_config: *const c_char,
+    repetitions: u32,
+    options: *const c_char,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(|| {
+        // SAFETY: the caller guarantees all four are zero-terminated strings.
+        let (program, device, hardware, options) = unsafe {
+            (
+                get_text(qasm, "qasm")?,
+                get_text(device_config, "device_config")?,
+                get_text(hardware_config, "hardware_config")?,
+                get_text(options, "options")?,
+            )
+        };
+        let device = QuantumDevice::from_json_or_yaml(device)?;
+        let hardware = HardwareConfig::from_json_or_yaml(hardware)?;
+        let options = ConversionOptions::from_json(options)?;
+        let compiled = rfqontrol::compile_with(program, repetitions, &device, &hardware, &options)?;
         // SAFETY: the caller guarantees `json` can be written to.
         unsafe { set_json(json, "json", &compiled) }
     })

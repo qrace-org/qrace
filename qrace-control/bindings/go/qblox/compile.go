@@ -14,6 +14,7 @@ package qblox
 
 import (
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 )
 
 // Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
@@ -56,6 +57,28 @@ func CompileProgram(
 		return nil, err
 	}
 	text, err := ffi.Compile(program, deviceConfig, hardwareConfig, repetitions)
+	if err != nil {
+		return nil, err
+	}
+	return readJSON[map[string]ClusterInstructions](text)
+}
+
+// CompileProgramWith compiles an OpenQASM 3 program as CompileProgram does, with the values
+// of its inputs and the files it includes.
+func CompileProgramWith(
+	program, deviceConfig, hardwareConfig string, repetitions uint32, options qasm.Options,
+) (map[string]ClusterInstructions, error) {
+	err := ffi.CheckTexts(
+		"program", program, "deviceConfig", deviceConfig, "hardwareConfig", hardwareConfig,
+	)
+	if err != nil {
+		return nil, err
+	}
+	given, err := options.JSON()
+	if err != nil {
+		return nil, err
+	}
+	text, err := ffi.CompileWith(program, deviceConfig, hardwareConfig, repetitions, given)
 	if err != nil {
 		return nil, err
 	}

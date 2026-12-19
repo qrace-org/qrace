@@ -1,0 +1,387 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! When each statement of a program starts: as soon as what it is on is free.
+
+//! Tests of what a program is given when it is converted: the values of its inputs, and the
+//! files it includes.
+
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind};
+use rfqontrol_qasm::parse;
+use rfqontrol_schedule::{ConversionOptions, Input, convert_to_schedule, convert_to_schedule_with};
+use serde_json::Value;
+
+fn get_options(inputs: &[(&str, Input)], includes: &[(&str, &str)]) -> ConversionOptions {
+    let inputs = inputs
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), *value));
+    let includes = includes
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()));
+    ConversionOptions {
+        inputs: inputs.collect(),
+        includes: includes.collect(),
+    }
+}
+
+/// Each operation of a program as its name and what it is on or how long or large it is.
+fn get_operations(program: &str, options: &ConversionOptions) -> Vec<String> {
+    let tree = parse(program).unwrap_or_else(|error| panic!("{program}: {error}"));
+    let schedule = convert_to_schedule_with(&tree, options)
+        .unwrap_or_else(|error| panic!("{program}: {error}"));
+    let schedule = serde_json::to_value(schedule).unwrap();
+    let operations = schedule["operations"].as_array().unwrap();
+    operations
+        .iter()
+        .map(|operation| {
+            let name = operation["name"].as_str().unwrap();
+            let detail = [
+                "qubit",
+                "qubits",
+                "qC",
+                "qT",
+                "theta",
+                "duration",
+                "acq_label",
+            ]
+            .iter()
+            .filter_map(|key| operation.get(*key))
+            .map(|value| match value {
+                Value::String(text) => text.clone(),
+                Value::Array(items) => {
+                    let names: Vec<&str> = items.iter().filter_map(Value::as_str).collect();
+                    names.join(",")
+                }
+                Value::Number(number) => {
+                    let rounded = (number.as_f64().unwrap() * 1e9).round() / 1e9;
+                    rounded.to_string()
+                }
+                other => other.to_string(),
+            });
+            let detail: Vec<String> = detail.collect();
+            format!("{name} {}", detail.join(" "))
+        })
+        .collect()
+}
+
+fn get_refusal(program: &str, options: &ConversionOptions) -> Error {
+    let tree = parse(program).unwrap_or_else(|error| panic!("{program}: {error}"));
+    convert_to_schedule_with(&tree, options).expect_err(program)
+}
+
+#[test]
+fn an_input_is_a_constant_of_the_value_it_is_given() {
+    let program = "input angle theta; input int n; input bool flip; input duration wait;
+qubit[4] q;
+rx(theta) q[n];
+if (flip) x q[0];
+delay[wait] q[0];";
+    let inputs = [
+        ("theta", Input::Float(std::f64::consts::FRAC_PI_2)),
+        ("n", Input::Integer(3)),
+        ("flip", Input::Bool(true)),
+        ("wait", Input::Float(40e-9)),
+    ];
+    assert_eq!(
+        get_operations(program, &get_options(&inputs, &[])),
+        ["Rxy q3 90", "X q0", "IdlePulse 0.00000004"]
+    );
+    let inputs = [
+        ("theta", Input::Integer(0)),
+        ("n", Input::Integer(1)),
+        ("flip", Input::Bool(false)),
+        ("wait", Input::Integer(0)),
+    ];
+    assert!(get_operations(program, &get_options(&inputs, &[])).is_empty());
+}
+
+#[test]
+fn an_input_is_seen_where_a_constant_of_the_program_is() {
+    let program = "input float theta; input int count;
+gate turn q { rx(theta) q; }
+def turns(qubit q) { for int i in [1:count] { turn q; } }
+qubit q; turns(q);
+const float half = theta / 2; rz(half) q;";
+    let inputs = [
+        ("theta", Input::Float(std::f64::consts::PI)),
+        ("count", Input::Integer(2)),
+    ];
+    assert_eq!(
+        get_operations(program, &get_options(&inputs, &[])),
+        ["Rxy q0 180", "Rxy q0 180", "Rz q0 90"]
+    );
+}
+
+#[test]
+fn an_output_of_bits_is_a_declaration_of_them() {
+    assert_eq!(
+        get_operations(
+            "qubit[2] q; output bit[2] c; output bit d; c[1] = measure q[0]; d = measure q[1];",
+            &ConversionOptions::default()
+        ),
+        ["Measure q0 c[1]", "Measure q1 d"]
+    );
+}
+
+#[test]
+fn options_are_read_from_json() {
+    let options = ConversionOptions::from_json(
+        r#"{"inputs": {"theta": 0.5, "n": 2, "flip": true}, "includes": {"a.inc": "x $0;"}}"#,
+    )
+    .unwrap();
+    let expected = get_options(
+        &[
+            ("theta", Input::Float(0.5)),
+            ("n", Input::Integer(2)),
+            ("flip", Input::Bool(true)),
+        ],
+        &[("a.inc", "x $0;")],
+    );
+    assert_eq!(options, expected);
+    assert_eq!(
+        ConversionOptions::from_json("{}").unwrap(),
+        ConversionOptions::default()
+    );
+    // Written and read back, they are the same.
+    let text = serde_json::to_string(&options).unwrap();
+    assert_eq!(ConversionOptions::from_json(&text).unwrap(), options);
+
+    for text in [
+        "",
+        "[]",
+        r#"{"inputs": {"a": "1"}}"#,
+        r#"{"input": {}}"#,
+        r#"{"includes": {"a": 1}}"#,
+    ] {
+        let error = ConversionOptions::from_json(text).expect_err(text);
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{text}");
+        assert!(
+            error
+                .message
+                .starts_with("the conversion options cannot be read: "),
+            "{error}"
+        );
+        assert_eq!(error.position, None);
+    }
+}
+
+#[test]
+fn an_included_file_is_its_statements_where_it_is_included() {
+    let files = [
+        (
+            "mygates.inc",
+            "gate turn(theta) q { rx(theta) q; }\nconst float half = pi / 2;",
+        ),
+        (
+            "prepare.inc",
+            "include \"mygates.inc\";\ndef prepare(qubit q) { turn(half) q; }",
+        ),
+        ("body.qasm", "OPENQASM 3;\nprepare(q[1]);"),
+    ];
+    assert_eq!(
+        get_operations(
+            "include \"stdgates.inc\";\ninclude \"prepare.inc\";\nqubit[2] q;\nturn(pi) q[0];\n\
+             include \"body.qasm\";\nx q[0];",
+            &get_options(&[], &files)
+        ),
+        ["Rxy q0 180", "Rxy q1 90", "X q0"]
+    );
+    // An end in a file ends the program.
+    assert_eq!(
+        get_operations(
+            "qubit q; x q; include \"stop.inc\"; y q;",
+            &get_options(&[], &[("stop.inc", "end;")])
+        ),
+        ["X q0"]
+    );
+    // An input may be declared in a file.
+    assert_eq!(
+        get_operations(
+            "include \"inputs.inc\"; qubit q; rx(theta) q;",
+            &get_options(
+                &[("theta", Input::Float(std::f64::consts::PI))],
+                &[("inputs.inc", "input float theta;")]
+            )
+        ),
+        ["Rxy q0 180"]
+    );
+}
+
+#[test]
+fn what_is_given_wrongly_is_invalid_input() {
+    let pi = Input::Float(std::f64::consts::PI);
+    let cases = [
+        (
+            "qubit q;\ninput float theta;\nrx(theta) q;",
+            get_options(&[], &[]),
+            Some((2, 13)),
+            "the input 'theta' is given no value",
+        ),
+        (
+            "qubit q; x q;",
+            get_options(&[("theta", pi)], &[]),
+            None,
+            "the program has no input 'theta'",
+        ),
+        (
+            "input int n;",
+            get_options(&[("n", Input::Float(1.5))], &[]),
+            Some((1, 11)),
+            "the value of the input 'n' is not a whole number",
+        ),
+        (
+            "input uint[4] n;",
+            get_options(&[("n", Input::Integer(16))], &[]),
+            Some((1, 15)),
+            "the value of the input 'n' is 16, which does not fit in uint[4]",
+        ),
+        (
+            "input bool b;",
+            get_options(&[("b", Input::Integer(1))], &[]),
+            Some((1, 12)),
+            "the value of the input 'b' is a number, not true or false",
+        ),
+        (
+            "input float t;",
+            get_options(&[("t", Input::Bool(true))], &[]),
+            Some((1, 13)),
+            "the value of the input 't' is true or false, not a number",
+        ),
+        (
+            "input duration d;",
+            get_options(&[("d", Input::Bool(true))], &[]),
+            Some((1, 16)),
+            "the value of the input 'd' is not a duration",
+        ),
+        (
+            "input float t;",
+            get_options(&[("t", Input::Float(f64::NAN))], &[]),
+            Some((1, 13)),
+            "the value of the input 't' is not a finite number",
+        ),
+        (
+            "input float t; t = 1.0;",
+            get_options(&[("t", pi)], &[]),
+            Some((1, 16)),
+            "'t' is a constant, and is given no other value",
+        ),
+        (
+            "input float t; input float t;",
+            get_options(&[("t", pi)], &[]),
+            Some((1, 28)),
+            "'t' is declared twice",
+        ),
+        (
+            "if (true) { input float t; }",
+            get_options(&[("t", pi)], &[]),
+            None,
+            "",
+        ),
+        (
+            "qubit q;\ninclude \"missing.inc\";",
+            get_options(&[], &[("other.inc", "")]),
+            Some((2, 1)),
+            "the file 'missing.inc' is included and was not given: the files of a program are given with it, by name",
+        ),
+        (
+            "qubit q;\ninclude \"bad.inc\";",
+            get_options(&[], &[("bad.inc", "x q;\n\nfoo q;")]),
+            Some((2, 1)),
+            "in 'bad.inc', line 3, column 1: there is no gate named 'foo'",
+        ),
+        (
+            "qubit q;\ninclude \"bad.inc\";",
+            get_options(&[], &[("bad.inc", "x q")]),
+            Some((2, 1)),
+            "in 'bad.inc', line 1, column 4: expected ';' after a gate, found the end of the program",
+        ),
+        (
+            "qubit q;\ninclude \"outer.inc\";",
+            get_options(
+                &[],
+                &[
+                    ("outer.inc", "\ninclude \"inner.inc\";"),
+                    ("inner.inc", "y r;"),
+                ],
+            ),
+            Some((2, 1)),
+            "in 'outer.inc', line 2, column 1: in 'inner.inc', line 1, column 3: 'r' is not a declared qubit",
+        ),
+        (
+            "qubit q; if (true) { include \"a.inc\"; }",
+            get_options(&[], &[("a.inc", "x q;")]),
+            None,
+            "",
+        ),
+    ];
+    for (program, options, place, message) in cases {
+        let tree = match parse(program) {
+            Ok(tree) => tree,
+            // The parser refuses an include in a block itself.
+            Err(error) => {
+                assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}: {error}");
+                assert!(message.is_empty(), "{program}: {error}");
+                continue;
+            }
+        };
+        let error = convert_to_schedule_with(&tree, &options).expect_err(program);
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}: {error}");
+        let found = error
+            .position
+            .map(|position| (position.line, position.column));
+        assert_eq!(
+            (found, error.message.as_str()),
+            (place, message),
+            "{program}"
+        );
+    }
+}
+
+#[test]
+fn what_is_not_converted_yet_is_unsupported() {
+    let cases = [
+        (
+            "output int n;",
+            get_options(&[], &[]),
+            "line 1, column 1: an 'output' that is not of bits is not converted yet",
+        ),
+        (
+            "input bit[2] b;",
+            get_options(&[("b", Input::Integer(1))], &[]),
+            "line 1, column 7: the input 'b' is not a float, an angle, an int, a uint, a bool or a duration",
+        ),
+        (
+            "include \"a.inc\";",
+            get_options(&[], &[("a.inc", "include \"a.inc\";")]),
+            "files that include one another more than 64 deep",
+        ),
+    ];
+    for (program, options, message) in cases {
+        let error = get_refusal(program, &options);
+        assert_eq!(error.kind, ErrorKind::Unsupported, "{program}: {error}");
+        assert!(error.to_string().contains(message), "{program}: {error}");
+    }
+}
+
+#[test]
+fn a_program_with_no_options_is_converted_as_before() {
+    let tree = parse("qubit q; x q;").unwrap();
+    let plain = convert_to_schedule(&tree).unwrap();
+    let with = convert_to_schedule_with(&tree, &ConversionOptions::default()).unwrap();
+    assert_eq!(
+        serde_json::to_value(plain).unwrap(),
+        serde_json::to_value(with).unwrap()
+    );
+    let _: BTreeMap<String, Input> = ConversionOptions::default().inputs;
+}

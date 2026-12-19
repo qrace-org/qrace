@@ -100,6 +100,20 @@ RfqStatus rfq_qasm_parse(const char *qasm, char **json);
 // written to.
 RfqStatus rfq_convert_to_schedule(const char *qasm, char **json);
 
+// Converts an OpenQASM 3 program to a schedule of gates, with the values of its inputs and
+// the files it includes.
+//
+// `options` is JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc": "gate ..."}}`, either
+// of which may be left out. An input is a number, `true` or `false`; a duration is a number
+// of seconds. `*json` becomes the schedule, as with `rfq_convert_to_schedule`. Free it with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `qasm` and `options` must be zero-terminated strings. `json` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_convert_to_schedule_with(const char *qasm, const char *options, char **json);
+
 // Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 //
 // `device_config` and `hardware_config` are the texts of a qblox-scheduler device
@@ -116,6 +130,22 @@ RfqStatus rfq_compile(const char *qasm,
                       const char *hardware_config,
                       uint32_t repetitions,
                       char **json);
+
+// Compiles an OpenQASM 3 program to instructions, with the values of its inputs and the
+// files it includes.
+//
+// `options` is as for `rfq_convert_to_schedule_with`, and the rest as for `rfq_compile`.
+//
+// # Safety
+//
+// `qasm`, `device_config`, `hardware_config` and `options` must be zero-terminated strings.
+// `json` must point to memory a pointer can be written to.
+RfqStatus rfq_compile_with(const char *qasm,
+                           const char *device_config,
+                           const char *hardware_config,
+                           uint32_t repetitions,
+                           const char *options,
+                           char **json);
 
 // Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to 5025).
 //

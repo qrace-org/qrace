@@ -13,10 +13,13 @@
 //! OpenQASM 3 programs from Python.
 
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use pythonize::pythonize;
 use rfqontrol::qasm::parse as parse_program;
 use rfqontrol::qblox::HardwareConfig;
-use rfqontrol::schedule::{QuantumDevice, convert_to_schedule as convert_program};
+use rfqontrol::schedule::{
+    ConversionOptions, QuantumDevice, convert_to_schedule_with as convert_program,
+};
 
 use crate::error::to_py_err;
 use crate::text::get_json_text;
@@ -33,16 +36,43 @@ pub(crate) fn parse<'py>(py: Python<'py>, program: &str) -> PyResult<Bound<'py, 
     Ok(pythonize(py, &tree)?)
 }
 
+/// What a program is given: the values of its inputs and the files it includes, either of
+/// which may be `None`.
+fn get_options(
+    py: Python<'_>,
+    inputs: Option<&Bound<'_, PyDict>>,
+    includes: Option<&Bound<'_, PyDict>>,
+) -> PyResult<String> {
+    let options = PyDict::new(py);
+    if let Some(inputs) = inputs {
+        options.set_item("inputs", inputs)?;
+    }
+    if let Some(includes) = includes {
+        options.set_item("includes", includes)?;
+    }
+    get_json_text(options.as_any(), "inputs and includes", false)
+}
+
 /// Converts an OpenQASM 3 program to a schedule of gates that is run once.
 ///
-/// Returns the schedule, for `compile_to_device`.
+/// `inputs` is the value of each `input` of the program, by name: a number, `True` or
+/// `False`, and a duration as a number of seconds. `includes` is the text of each file the
+/// program includes, by the name it is included as. Returns the schedule, for
+/// `compile_to_device`.
 #[pyfunction]
+#[pyo3(signature = (program, *, inputs=None, includes=None))]
 pub(crate) fn convert_to_schedule<'py>(
     py: Python<'py>,
     program: &str,
+    inputs: Option<&Bound<'py, PyDict>>,
+    includes: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Bound<'py, PyAny>> {
+    let options = get_options(py, inputs, includes)?;
     let schedule = py
-        .detach(|| convert_program(&parse_program(program)?))
+        .detach(|| {
+            let options = ConversionOptions::from_json(&options)?;
+            convert_program(&parse_program(program)?, &options)
+        })
         .map_err(|error| to_py_err(&error))?;
     Ok(pythonize(py, &schedule)?)
 }
@@ -50,25 +80,30 @@ pub(crate) fn convert_to_schedule<'py>(
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 ///
 /// `device_config` and `hardware_config` are qblox-scheduler's configurations: each a dict,
-/// or the text of a JSON or YAML file. Returns the instructions of each cluster, by its name.
+/// or the text of a JSON or YAML file. `inputs` and `includes` are as for
+/// `convert_to_schedule`. Returns the instructions of each cluster, by its name.
 ///
 /// It is `rfqontrol.compile`; the timed schedule compiler of `rfqontrol.qblox` has the name here.
 #[pyfunction(name = "compile_program")]
-#[pyo3(signature = (program, device_config, hardware_config, repetitions=1))]
+#[pyo3(signature = (program, device_config, hardware_config, repetitions=1, *, inputs=None, includes=None))]
 pub(crate) fn compile<'py>(
     py: Python<'py>,
     program: &str,
     device_config: &Bound<'py, PyAny>,
     hardware_config: &Bound<'py, PyAny>,
     repetitions: u32,
+    inputs: Option<&Bound<'py, PyDict>>,
+    includes: Option<&Bound<'py, PyDict>>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let device_config = get_json_text(device_config, "device_config", true)?;
     let hardware_config = get_json_text(hardware_config, "hardware_config", false)?;
+    let options = get_options(py, inputs, includes)?;
     let compiled = py
         .detach(|| {
             let device = QuantumDevice::from_json_or_yaml(&device_config)?;
             let hardware = HardwareConfig::from_json_or_yaml(&hardware_config)?;
-            rfqontrol::compile(program, repetitions, &device, &hardware)
+            let options = ConversionOptions::from_json(&options)?;
+            rfqontrol::compile_with(program, repetitions, &device, &hardware, &options)
         })
         .map_err(|error| to_py_err(&error))?;
     Ok(pythonize(py, &compiled)?)

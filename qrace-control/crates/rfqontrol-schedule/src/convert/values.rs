@@ -23,6 +23,7 @@ use rfqontrol_qasm::ast::{
 };
 
 use super::get_error;
+use super::options::Input;
 
 /// The most bits a whole number has.
 const MAX_WIDTH: u32 = 64;
@@ -158,6 +159,39 @@ impl Variables {
     ) -> Result<()> {
         let kind = self.get_declared_type(classical_type, identifier, what)?;
         self.add(kind, identifier, Some(value), what, is_constant)
+    }
+
+    /// Declares `input <type> <identifier>;` with the value it was given, as a constant. A
+    /// duration is given as a number of seconds.
+    pub(crate) fn add_input(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        input: Input,
+    ) -> Result<()> {
+        let what = "input";
+        let kind = self.get_declared_type(classical_type, identifier, what)?;
+        let value = match (kind, input) {
+            (Type::Duration, Input::Integer(seconds)) => Value::Duration(seconds as f64),
+            (Type::Duration, Input::Float(seconds)) => Value::Duration(seconds),
+            (_, Input::Bool(value)) => Value::Bool(value),
+            (_, Input::Integer(value)) => Value::Integer(value),
+            (_, Input::Float(value)) => Value::Float(value),
+        };
+        if let Value::Float(number) | Value::Duration(number) = value
+            && !number.is_finite()
+        {
+            let message = format!(
+                "the value of the input '{}' is not a finite number",
+                identifier.name
+            );
+            return Err(get_error(
+                ErrorKind::InvalidInput,
+                identifier.span,
+                &message,
+            ));
+        }
+        self.add(kind, identifier, Some(value), what, true)
     }
 
     /// Notes the name of a subroutine, for the error of a call that is not converted.

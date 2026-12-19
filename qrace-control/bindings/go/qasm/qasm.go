@@ -14,8 +14,35 @@
 package qasm
 
 import (
+	"encoding/json"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
+
+// Options is what a program is given when it is converted.
+type Options struct {
+	// Inputs is the value of each input of the program, by its name: a whole number, a
+	// float or a bool. A duration is a number of seconds.
+	Inputs map[string]any `json:"inputs,omitempty"`
+	// Includes is the text of each file the program includes, by the name it is included
+	// as. The gate libraries stdgates.inc and qelib1.inc are known without being given.
+	Includes map[string]string `json:"includes,omitempty"`
+}
+
+// JSON is the options as the JSON text the library takes.
+//
+// It fails with rfqontrol.InvalidInput if an input is not a value JSON has.
+func (options Options) JSON() (string, error) {
+	text, err := json.Marshal(options)
+	if err != nil {
+		return "", &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the options cannot be written: " + err.Error(),
+		}
+	}
+	return string(text), nil
+}
 
 // Parse parses an OpenQASM 3 program and returns its syntax tree as JSON text, in the shape
 // of the Python package openqasm3: each node an object with its type under "node".
@@ -40,4 +67,20 @@ func ConvertToSchedule(program string) (string, error) {
 		return "", err
 	}
 	return ffi.ConvertToSchedule(program)
+}
+
+// ConvertToScheduleWith converts an OpenQASM 3 program as ConvertToSchedule does, with the
+// values of its inputs and the files it includes.
+//
+// It fails with rfqontrol.InvalidInput too if an input of the program is given no value, a
+// value is given for an input it does not have, or it includes a file that is not given.
+func ConvertToScheduleWith(program string, options Options) (string, error) {
+	if err := ffi.CheckTexts("program", program); err != nil {
+		return "", err
+	}
+	text, err := options.JSON()
+	if err != nil {
+		return "", err
+	}
+	return ffi.ConvertToScheduleWith(program, text)
 }

@@ -160,6 +160,34 @@ func Compile(program, deviceConfig, hardwareConfig string, repetitions uint32) (
 	})
 }
 
+func ConvertToScheduleWith(program, options string) (string, error) {
+	cProgram := C.CString(program)
+	defer C.free(unsafe.Pointer(cProgram))
+	cOptions := C.CString(options)
+	defer C.free(unsafe.Pointer(cOptions))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_convert_to_schedule_with(cProgram, cOptions, json)
+	})
+}
+
+func CompileWith(
+	program, deviceConfig, hardwareConfig string, repetitions uint32, options string,
+) (string, error) {
+	cProgram := C.CString(program)
+	defer C.free(unsafe.Pointer(cProgram))
+	cDevice := C.CString(deviceConfig)
+	defer C.free(unsafe.Pointer(cDevice))
+	cHardware := C.CString(hardwareConfig)
+	defer C.free(unsafe.Pointer(cHardware))
+	cOptions := C.CString(options)
+	defer C.free(unsafe.Pointer(cOptions))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_compile_with(
+			cProgram, cDevice, cHardware, C.uint32_t(repetitions), cOptions, json,
+		)
+	})
+}
+
 func QbloxCompile(scheduleJSON, hardwareConfig string) (string, error) {
 	cSchedule := C.CString(scheduleJSON)
 	defer C.free(unsafe.Pointer(cSchedule))

@@ -35,6 +35,9 @@ let compiled = compile(&program, 1024, &device, &hardware)?;  // run 1024 times
 | Compile to device | `rfqontrol::schedule::compile_to_device` | A [timed schedule](./timed-schedule.md), with a [device configuration](./device-configuration.md). |
 | Compile to hardware | `rfqontrol::qblox::compile` | [Instructions](./qblox-compiler.md#compiled-instructions), with a hardware configuration. |
 
+`compile_with` and `convert_to_schedule_with` also take the values of the program's
+[inputs](#inputs) and the [files it includes](#included-files).
+
 The same calls are in [Python](./python.md), [Go](./go.md) and the [C ABI](./c-abi.md).
 `examples/run_program` in each language compiles a program, runs it on a cluster and counts what each
 bit measured.
@@ -188,7 +191,10 @@ has at most 64 modifiers.
 | `nop`, `pragma`, annotations | Nothing. |
 | `{ ... }`, `box { ... }` | The statements inside. |
 | `end;` | Nothing after it is done. |
-| `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing. No other file is read. |
+| `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing: the gates are known. |
+| `include "mygates.inc";` | The statements of the file, which is given with the program. See [Included files](#included-files). |
+| `input float theta;` | Declares a constant of the value the program is given. See [Inputs](#inputs). |
+| `output bit[2] c;` | Declares bits, as `bit[2] c;` does. |
 | `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
 | `const` | Declares a constant of type `float`, `angle`, `int`, `uint`, `bool` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
 | `int n = 3;`, `n += 1;` | Declares a variable, and gives it a value. See [Variables](#variables). |
@@ -314,6 +320,53 @@ it is given, each time.
 These are `Unsupported`: a call inside a larger expression, such as `rx(double(1)) q;` or
 `int n = double(1) + 1;`; an argument that is a bit or an array; a `bit` that is returned and is
 not `measure` of qubits; and `extern`.
+
+## Inputs
+
+`input` declares a value that whoever compiles the program gives, by its name. It is a constant from
+there on: a gate definition and a subroutine see it, and it is given no other value.
+
+```
+input angle theta;
+input int count;
+qubit q;
+for int i in [1:count] { rx(theta) q; }
+```
+
+```rust
+use rfqontrol::schedule::{ConversionOptions, Input};
+
+let mut options = ConversionOptions::default();
+options.inputs.insert("theta".to_owned(), Input::Float(0.5));
+options.inputs.insert("count".to_owned(), Input::Integer(3));
+let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &options)?;
+```
+
+- An input is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`. A value is a
+  whole number, a float, or true or false, and is checked as the value of a constant of that type
+  is: `1.5` is not an `int`. A `duration` is a number of seconds.
+- It is `InvalidInput` to give an input no value, and to give a value for an input the program
+  does not declare.
+- The schedule has the operations the values come to. A program is compiled again for other values.
+- `output` of bits declares them. Every bit that is measured into is in the results, whether or not
+  it is an `output`; an `output` of another type is `Unsupported`.
+
+## Included files
+
+`include` of a file other than a gate library is the statements of that file, where it is included.
+The library does not read files: the text of each is given with the program, by the name it is
+included as.
+
+```rust
+options.includes.insert("mygates.inc".to_owned(), std::fs::read_to_string("mygates.inc")?);
+```
+
+- A file may include files, at most 64 deep, and may start with `OPENQASM 3;`.
+- What a file declares is declared in the program: a gate, a constant, a subroutine, a calibration.
+- An error in a file is at the `include`, and says where in the file:
+  `line 2, column 1: in 'mygates.inc', line 3, column 1: there is no gate named 'foo'`.
+- It is `InvalidInput` to include a file that is not given. One that is given and not included is
+  not read.
 
 ## Bits
 
@@ -528,11 +581,10 @@ These are `Unsupported`:
 - `for`, `while` and `if` in a gate definition;
 - an `if`, a `while` or a `switch` on what is measured, and a `for` over an array or a register;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
-- `input` and `output`, and [some of what subroutines do](#subroutines);
+- an `output` that is not of bits, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit
   that is given a value, bits declared in a block, and `~`;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;
-- an `include` of any other file;
 - versions of OpenQASM other than 3.0 and 3.1.
 
 ## The syntax tree

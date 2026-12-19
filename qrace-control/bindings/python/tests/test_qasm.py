@@ -10,6 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
+import math
 from pathlib import Path
 
 import pytest
@@ -85,6 +86,53 @@ def test_a_program_that_computes_is_converted_as_the_one_written_out():
     assert convert_to_schedule(computed) == convert_to_schedule(written)
 
 
+def test_a_program_is_given_its_inputs_and_the_files_it_includes():
+    program = """
+        include "mygates.inc";
+        input angle theta;
+        input int n;
+        input bool flip;
+        input duration wait;
+        qubit[4] q;
+        turn(theta) q[n];
+        if (flip) x q[0];
+        delay[wait] q[0];
+    """
+    includes = {"mygates.inc": "gate turn(a) q { rx(a) q; }"}
+    inputs = {"theta": math.pi / 2, "n": 3, "flip": True, "wait": 40e-9}
+
+    schedule = convert_to_schedule(program, inputs=inputs, includes=includes)
+
+    written = "qubit[4] q; rx(pi / 2) q[3]; x q[0]; delay[40ns] q[0];"
+    assert schedule == convert_to_schedule(written)
+
+    one_qubit = "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
+    compiled = rfqontrol.compile(one_qubit, DEVICE, HARDWARE, SHOTS, inputs={"theta": math.pi})
+    assert compiled == rfqontrol.compile("qubit q; bit c; x q; c = measure q;", DEVICE, HARDWARE, SHOTS)
+
+
+@pytest.mark.parametrize(
+    ("inputs", "includes", "text", "place"),
+    [
+        ({}, {}, "the input 'theta' is given no value", (1, 13)),
+        ({"theta": 1.0, "phi": 2.0}, {"a.inc": ""}, "the program has no input 'phi'", (None, None)),
+        ({"theta": True}, {}, "the value of the input 'theta' is true or false", (1, 13)),
+        ({"theta": "1"}, {}, "the conversion options cannot be read", (None, None)),
+        ({"theta": 1.0}, {}, "the file 'a.inc' is included and was not given", (1, 20)),
+        ({"theta": 1.0}, {"a.inc": "foo $0;"}, "in 'a.inc', line 1, column 1: there is no gate", (1, 20)),
+    ],
+)
+def test_what_a_program_is_given_wrongly_is_refused(inputs, includes, text, place):
+    program = "input float theta; include \"a.inc\";"
+
+    with pytest.raises(RfqontrolError) as raised:
+        convert_to_schedule(program, inputs=inputs, includes=includes)
+
+    assert raised.value.kind == "invalid_input"
+    assert text in str(raised.value)
+    assert (raised.value.line, raised.value.column) == place
+
+
 def test_a_program_with_calibrations_is_converted_to_pulses():
     tree = parse(CALIBRATED)
     # The body of a calibration is statements, with the types of OpenPulse.
@@ -155,7 +203,7 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
             "line 2, column 1: there is no gate named 'foo'",
             (2, 1),
         ),
-        ("qubit q;\ninput float t;", "unsupported", "line 2, column 1: 'input'", (2, 1)),
+        ("qubit q;\noutput float t;", "unsupported", "line 2, column 1: an 'output'", (2, 1)),
         ("qubit q; extern f(int) -> int;", "unsupported", "'extern' is not converted yet", (1, 10)),
         ("qubit q; int n; rx(n) q;", "invalid_input", "'n' has no value yet", (1, 20)),
         # What the program asks of the device is found after it is converted: it has no place.

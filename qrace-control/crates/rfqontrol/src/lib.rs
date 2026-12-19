@@ -60,8 +60,21 @@ pub fn compile(
     device: &schedule::QuantumDevice,
     hardware: &qblox::HardwareConfig,
 ) -> Result<qblox::CompiledInstructions> {
+    let options = schedule::ConversionOptions::default();
+    compile_with(program, repetitions, device, hardware, &options)
+}
+
+/// Compiles an OpenQASM 3 program as [`compile`] does, with the values of its inputs and the
+/// files it includes.
+pub fn compile_with(
+    program: &str,
+    repetitions: u32,
+    device: &schedule::QuantumDevice,
+    hardware: &qblox::HardwareConfig,
+    options: &schedule::ConversionOptions,
+) -> Result<qblox::CompiledInstructions> {
     let tree = qasm::parse(program)?;
-    let mut schedule = schedule::convert_to_schedule(&tree)?;
+    let mut schedule = schedule::convert_to_schedule_with(&tree, options)?;
     if schedule.operations.is_empty() {
         return Err(Error::new(
             ErrorKind::InvalidInput,

@@ -133,9 +133,9 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             "line 2, column 1: there is no gate named 'foo'",
         ),
         (
-            "qubit q;\ninput float t;",
+            "qubit q;\noutput float t;",
             ErrorKind::Unsupported,
-            "line 2, column 1: 'input'",
+            "line 2, column 1: an 'output'",
         ),
         (
             "qubit q;\nint n;\nwhile (n < 2) x q;",

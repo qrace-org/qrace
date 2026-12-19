@@ -16,8 +16,9 @@ use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
 use rfqontrol_ffi::{
-    RfqStatus, rfq_compile, rfq_compile_to_device, rfq_convert_to_schedule, rfq_free_string,
-    rfq_last_error_column, rfq_last_error_line, rfq_last_error_message, rfq_qasm_parse,
+    RfqStatus, rfq_compile, rfq_compile_to_device, rfq_compile_with, rfq_convert_to_schedule,
+    rfq_convert_to_schedule_with, rfq_free_string, rfq_last_error_column, rfq_last_error_line,
+    rfq_last_error_message, rfq_qasm_parse,
 };
 use serde_json::Value;
 
@@ -222,11 +223,11 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
 
     let cases = [
         (
-            "qubit q; input float t;",
+            "qubit q; output float t;",
             DEVICE,
             1,
             RfqStatus::RFQ_UNSUPPORTED,
-            "'input'",
+            "'output'",
         ),
         (
             "qubit[2] q; x q[1];",
@@ -289,4 +290,107 @@ fn a_null_pointer_is_invalid_input() {
 
     assert_eq!(statuses, [RfqStatus::RFQ_INVALID_INPUT; 8]);
     assert!(json.is_null());
+}
+
+fn convert_with(program: &str, options: &str) -> (RfqStatus, *mut c_char) {
+    let program = CString::new(program).unwrap();
+    let options = CString::new(options).unwrap();
+    let mut json = ptr::null_mut();
+    // SAFETY: the strings are zero-terminated and `json` can be written to.
+    let status =
+        unsafe { rfq_convert_to_schedule_with(program.as_ptr(), options.as_ptr(), &mut json) };
+    (status, json)
+}
+
+#[test]
+fn a_program_is_given_its_inputs_and_the_files_it_includes() {
+    let program = "include \"mygates.inc\";\ninput angle theta; input int n; input bool flip;\n\
+                   input duration wait;\nqubit[4] q;\nturn(theta) q[n];\nif (flip) x q[0];\n\
+                   delay[wait] q[0];";
+    let options = r#"{
+        "inputs": {"theta": 1.5707963267948966, "n": 3, "flip": true, "wait": 40e-9},
+        "includes": {"mygates.inc": "gate turn(a) q { rx(a) q; }"}
+    }"#;
+
+    let (status, json) = convert_with(program, options);
+
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let written = "qubit[4] q; rx(pi / 2) q[3]; x q[0]; delay[40ns] q[0];";
+    let (status, expected) = call(rfq_convert_to_schedule, written);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(take_json(json), take_json(expected));
+
+    // The same in one call, down to the instructions.
+    let one_qubit = "input float theta; qubit q; bit c; rx(theta) q; c = measure q;";
+    let texts = [
+        one_qubit,
+        DEVICE,
+        HARDWARE,
+        r#"{"inputs": {"theta": 3.141592653589793}}"#,
+    ];
+    let [program, device, hardware, options] = texts.map(|text| CString::new(text).unwrap());
+    let mut json = ptr::null_mut();
+    // SAFETY: the strings are zero-terminated and `json` can be written to.
+    let status = unsafe {
+        rfq_compile_with(
+            program.as_ptr(),
+            device.as_ptr(),
+            hardware.as_ptr(),
+            100,
+            options.as_ptr(),
+            &mut json,
+        )
+    };
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let (status, expected) = compile("qubit q; bit c; x q; c = measure q;", DEVICE, 100);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(take_json(json), take_json(expected));
+}
+
+#[test]
+fn what_a_program_is_given_wrongly_fails_with_its_place() {
+    let program = "input float theta;\ninclude \"a.inc\";";
+    let cases = [
+        ("{}", "the input 'theta' is given no value", (1, 13)),
+        (
+            r#"{"inputs": {"theta": 1.0, "phi": 2.0}, "includes": {"a.inc": ""}}"#,
+            "the program has no input 'phi'",
+            (0, 0),
+        ),
+        (
+            r#"{"inputs": {"theta": "1"}}"#,
+            "the conversion options cannot be read",
+            (0, 0),
+        ),
+        ("", "the conversion options cannot be read", (0, 0)),
+        (
+            r#"{"inputs": {"theta": 1.0}}"#,
+            "the file 'a.inc' is included and was not given",
+            (2, 1),
+        ),
+        (
+            r#"{"inputs": {"theta": 1.0}, "includes": {"a.inc": "foo $0;"}}"#,
+            "in 'a.inc', line 1, column 1: there is no gate named 'foo'",
+            (2, 1),
+        ),
+    ];
+    for (options, text, place) in cases {
+        let (status, json) = convert_with(program, options);
+
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{}", get_last_error());
+        assert!(json.is_null());
+        assert!(get_last_error().contains(text), "{}", get_last_error());
+        assert_eq!((rfq_last_error_line(), rfq_last_error_column()), place);
+    }
+    // No options at all is a null pointer, which is refused and not read.
+    let program = CString::new(program).unwrap();
+    let mut json = ptr::null_mut();
+    // SAFETY: the program is zero-terminated, and a null pointer is checked for.
+    let status = unsafe { rfq_convert_to_schedule_with(program.as_ptr(), ptr::null(), &mut json) };
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{}", get_last_error());
+    assert!(
+        get_last_error().contains("'options'"),
+        "{}",
+        get_last_error()
+    );
 }

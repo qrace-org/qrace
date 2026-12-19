@@ -88,6 +88,18 @@ with Cluster.connect("192.168.0.2") as cluster:
     bits = cluster.get_results(instructions)["c"]["values"]  # 0.0 or 1.0 for every repetition
 ```
 
+The values of the program's [inputs](./openqasm.md#inputs) and the text of the
+[files it includes](./openqasm.md#included-files) are keyword arguments of `compile` and of
+`convert_to_schedule`:
+
+```python
+compiled = rfqontrol.compile(
+    program, device, hardware, 1024,
+    inputs={"theta": 0.5, "count": 3},
+    includes={"mygates.inc": Path("mygates.inc").read_text()},
+)
+```
+
 `rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree) and
 `rfqontrol.convert_to_schedule(program)` the [schedule](./schedule.md) the program is, to be run once:
 set its `"repetitions"` before compiling it. `examples/run_program.py` runs a program file and counts

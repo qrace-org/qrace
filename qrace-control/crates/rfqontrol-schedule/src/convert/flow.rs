@@ -34,7 +34,7 @@ pub(super) enum Jump {
     Return,
 }
 
-impl Converter {
+impl Converter<'_> {
     /// Runs the body of a `for` once for each value, with the loop variable as a constant.
     pub(super) fn add_loop(
         &mut self,

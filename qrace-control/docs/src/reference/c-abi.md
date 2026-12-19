@@ -72,8 +72,10 @@ int main(void) {
 | `rfq_qblox_get_channel_map`, `rfq_qblox_get_acquisition_channel_map` `(cluster, slot, sequencer, &json)`; `rfq_qblox_set_channel_map`, `rfq_qblox_set_acquisition_channel_map` `(cluster, slot, sequencer, map_json)` | Which outputs, or inputs, each of a sequencer's two paths is connected to: `[[0], [1]]`. |
 | `rfq_qblox_get_scope_config(cluster, slot, &json)`, `rfq_qblox_update_scope_config(cluster, slot, changes_json)` | What a readout module's scope records, and when. |
 | `rfq_compile(qasm, device_config, hardware_config, repetitions, &json)` | Compiles an [OpenQASM 3](./openqasm.md) program, to be run `repetitions` times. The configurations are JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
+| `rfq_compile_with(qasm, device_config, hardware_config, repetitions, options, &json)` | As `rfq_compile`, with the values of the program's [inputs](./openqasm.md#inputs) and the [files it includes](./openqasm.md#included-files). `options` is JSON, `{"inputs": {"theta": 0.5}, "includes": {"mygates.inc": "gate ..."}}`, either of which may be left out. |
 | `rfq_qasm_parse(qasm, &json)` | Parses a program. `json` is the [syntax tree](./openqasm.md#the-syntax-tree). |
 | `rfq_convert_to_schedule(qasm, &json)` | Converts a program to a [schedule](./schedule.md) that is run once. |
+| `rfq_convert_to_schedule_with(qasm, options, &json)` | As `rfq_convert_to_schedule`, with `options` as for `rfq_compile_with`. |
 | `rfq_compile_to_device(schedule_json, device_config, &json)` | Compiles a [schedule](./schedule.md) of gates to a timed schedule. `device_config` is a [device configuration](./device-configuration.md), JSON or YAML. `json` is the timed schedule. Needs no cluster. |
 | `rfq_qblox_compile(schedule_json, hardware_config, &json)` | Compiles a [timed schedule](./timed-schedule.md). `hardware_config` is JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
 | `rfq_qblox_prepare(cluster, instructions_json)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |

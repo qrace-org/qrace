@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM 3: `input` values and the files a program includes, given when it is converted or compiled:
+  `compile_with` and `convert_to_schedule_with` in Rust, `inputs` and `includes` in Python,
+  `CompileProgramWith` and `ConvertToScheduleWith` in Go, `rfq_compile_with` and
+  `rfq_convert_to_schedule_with` in C. `output` of bits declares them.
 - OpenQASM 3: subroutines, with arguments that are numbers, qubits and registers, `return` of a value, and
   `return measure` into the bits a call is assigned to.
 - OpenQASM 3: variables of type `float`, `angle`, `int`, `uint`, `bool` and `duration`, assignments, `while`,

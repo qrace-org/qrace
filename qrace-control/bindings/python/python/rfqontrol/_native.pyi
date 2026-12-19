@@ -100,16 +100,32 @@ def compile_to_device(
 def parse(program: str) -> dict[str, Any]:
     """Parses an OpenQASM 3 program to its syntax tree."""
 
-def convert_to_schedule(program: str) -> dict[str, Any]:
-    """Converts an OpenQASM 3 program to a schedule of gates that is run once."""
+def convert_to_schedule(
+    program: str,
+    *,
+    inputs: dict[str, bool | int | float] | None = None,
+    includes: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Converts an OpenQASM 3 program to a schedule of gates that is run once.
+
+    `inputs` is the value of each `input` of the program, by name; a duration is a number of
+    seconds. `includes` is the text of each file the program includes, by the name it is
+    included as.
+    """
 
 def compile_program(
     program: str,
     device_config: dict[str, Any] | str,
     hardware_config: dict[str, Any] | str,
     repetitions: int = 1,
+    *,
+    inputs: dict[str, bool | int | float] | None = None,
+    includes: dict[str, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times."""
+    """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
+
+    `inputs` and `includes` are as for `convert_to_schedule`.
+    """
 
 class SpiRack:
     """An open connection to a Qblox SPI rack.

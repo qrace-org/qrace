@@ -15,7 +15,9 @@ package qasm_test
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -124,6 +126,106 @@ func TestAProgramThatComputesIsConvertedAsTheOneWrittenOut(t *testing.T) {
 	}
 }
 
+func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
+	program := `
+		include "mygates.inc";
+		input angle theta;
+		input int n;
+		input bool flip;
+		input duration wait;
+		qubit[4] q;
+		turn(theta) q[n];
+		if (flip) x q[0];
+		delay[wait] q[0];`
+	options := qasm.Options{
+		Inputs:   map[string]any{"theta": math.Pi / 2, "n": 3, "flip": true, "wait": 40e-9},
+		Includes: map[string]string{"mygates.inc": "gate turn(a) q { rx(a) q; }"},
+	}
+
+	got, err := qasm.ConvertToScheduleWith(program, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := qasm.ConvertToSchedule("qubit[4] q; rx(pi / 2) q[3]; x q[0]; delay[40ns] q[0];")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("the schedule is %s, not %s", got, want)
+	}
+
+	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
+	oneQubit := "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
+	given := qasm.Options{Inputs: map[string]any{"theta": math.Pi}}
+	compiled, err := qblox.CompileProgramWith(oneQubit, device, hardware, shots, given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := qblox.CompileProgram("qubit q; bit c; x q; c = measure q;", device, hardware, shots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(compiled, written) {
+		t.Errorf("the instructions differ from those of the program written out")
+	}
+}
+
+func TestWhatAProgramIsGivenWronglyIsRefused(t *testing.T) {
+	program := "input float theta; include \"a.inc\";"
+	cases := []struct {
+		name         string
+		options      qasm.Options
+		text         string
+		line, column int
+	}{
+		{"no value", qasm.Options{}, "the input 'theta' is given no value", 1, 13},
+		{
+			"no such input",
+			qasm.Options{
+				Inputs:   map[string]any{"theta": 1.0, "phi": 2.0},
+				Includes: map[string]string{"a.inc": ""},
+			},
+			"the program has no input 'phi'", 0, 0,
+		},
+		{
+			"wrong type", qasm.Options{Inputs: map[string]any{"theta": "1"}},
+			"the conversion options cannot be read", 0, 0,
+		},
+		{
+			"not a value", qasm.Options{Inputs: map[string]any{"theta": math.NaN()}},
+			"the options cannot be written", 0, 0,
+		},
+		{
+			"no file", qasm.Options{Inputs: map[string]any{"theta": 1.0}},
+			"the file 'a.inc' is included and was not given", 1, 20,
+		},
+		{
+			"bad file",
+			qasm.Options{
+				Inputs:   map[string]any{"theta": 1.0},
+				Includes: map[string]string{"a.inc": "foo $0;"},
+			},
+			"in 'a.inc', line 1, column 1: there is no gate", 1, 20,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := qasm.ConvertToScheduleWith(program, test.options)
+
+			var failure *rfqontrol.Error
+			if !errors.As(err, &failure) {
+				t.Fatalf("the error is %v", err)
+			}
+			if failure.Kind != rfqontrol.InvalidInput || !strings.Contains(failure.Message, test.text) {
+				t.Errorf("kind %v, message %q", failure.Kind, failure.Message)
+			}
+			if failure.Line != test.line || failure.Column != test.column {
+				t.Errorf("line %d, column %d", failure.Line, failure.Column)
+			}
+		})
+	}
+}
+
 func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 	program := readFile(t, "calibrated.qasm")
 	tree, err := qasm.Parse(program)
@@ -206,7 +308,7 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	}{
 		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'", 2, 4},
 		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'", 2, 1},
-		{"input", "qubit q;\ninput float t;", rfqontrol.Unsupported, "line 2, column 1: 'input'", 2, 1},
+		{"output", "qubit q;\noutput float t;", rfqontrol.Unsupported, "line 2, column 1: an 'output'", 2, 1},
 		{"no value", "qubit q; int n; rx(n) q;", rfqontrol.InvalidInput, "'n' has no value yet", 1, 20},
 		// What the program asks of the device is found after it is converted: it has no place.
 		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'", 0, 0},

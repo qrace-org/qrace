@@ -53,7 +53,7 @@ pub(super) struct Returned {
     pub(super) has_measured: bool,
 }
 
-impl Converter {
+impl Converter<'_> {
     /// Defines `def name(arguments) -> return_type { body }`.
     pub(super) fn add_subroutine(
         &mut self,

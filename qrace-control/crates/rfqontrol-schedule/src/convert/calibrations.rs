@@ -59,7 +59,7 @@ enum Filter {
     Weights(Vec<f64>),
 }
 
-impl Converter {
+impl Converter<'_> {
     pub(super) fn check_grammar(&self, span: Span, name: &str) -> Result<()> {
         if name == GRAMMAR {
             return Ok(());

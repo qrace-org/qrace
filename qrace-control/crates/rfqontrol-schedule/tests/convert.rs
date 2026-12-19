@@ -927,10 +927,6 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
 fn what_is_not_converted_yet_is_unsupported_with_its_place() {
     let cases = [
         (
-            "include \"mygates.inc\";",
-            "line 1, column 1: 'mygates.inc' is not read; only \"stdgates.inc\" is known",
-        ),
-        (
             "qubit[2] q;\npow(0.5) @ swap q[0], q[1];",
             "line 2, column 1: 'swap' to a power that is not a whole number is not converted yet: \
              it is not a gate on one qubit",
@@ -964,8 +960,8 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 8: a bit that is given a value is not converted yet",
         ),
         (
-            "input float theta;",
-            "line 1, column 1: 'input' and 'output' is not converted yet",
+            "output float theta;",
+            "line 1, column 1: an 'output' that is not of bits is not converted yet",
         ),
         (
             "extern f(int) -> int;",

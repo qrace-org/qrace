@@ -28,7 +28,7 @@ mod schedule;
 mod timed;
 
 pub use compile::compile_to_device;
-pub use convert::convert_to_schedule;
+pub use convert::{ConversionOptions, Input, convert_to_schedule, convert_to_schedule_with};
 pub use device::QuantumDevice;
 pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 pub use num_complex::Complex64;
