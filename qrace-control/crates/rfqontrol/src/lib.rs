@@ -54,6 +54,12 @@ pub fn compile(
 ) -> Result<qblox::CompiledInstructions> {
     let tree = qasm::parse(program)?;
     let mut schedule = schedule::convert_to_schedule(&tree)?;
+    if schedule.operations.is_empty() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "the program has nothing to run: no gate, reset, delay or measurement",
+        ));
+    }
     schedule.repetitions = repetitions;
     let timed = schedule::compile_to_device(&schedule, device)?;
     qblox::compile(&timed, hardware)

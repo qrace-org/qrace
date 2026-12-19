@@ -19,8 +19,8 @@ mod values;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::Program;
 use rfqontrol_qasm::ast::{
-    self, ClassicalTypeKind, Expression, Identifier, Measurement, Operand, QuantumGateModifier,
-    Span, Statement, StatementKind,
+    self, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Measurement, Operand,
+    QuantumGateModifier, Span, Statement, StatementKind,
 };
 
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
@@ -97,12 +97,21 @@ impl Converter {
             | StatementKind::Box {
                 duration: None,
                 body: statements,
-            } => self.add_statements(statements),
+            } => {
+                self.constants.open_block();
+                let result = self.add_statements(statements);
+                self.constants.close_block();
+                result
+            }
             StatementKind::EndStatement => {
                 self.has_ended = true;
                 Ok(())
             }
             StatementKind::QubitDeclaration { qubit, size } => {
+                if self.constants.is_in_block() {
+                    let message = "qubits are declared outside every block";
+                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                }
                 self.check_is_new(qubit)?;
                 self.registers
                     .add_qubits(qubit, size.as_ref(), &self.constants)
@@ -116,6 +125,10 @@ impl Converter {
                     let message = "a variable that is not a bit is not converted yet";
                     return Err(get_error(ErrorKind::Unsupported, span, message));
                 };
+                if self.constants.is_in_block() {
+                    let message = "a bit that is declared in a block is not converted yet";
+                    return Err(get_error(ErrorKind::Unsupported, span, message));
+                }
                 self.check_is_new(identifier)?;
                 self.registers
                     .add_bits(identifier, size.as_deref(), &self.constants)?;
@@ -188,6 +201,13 @@ impl Converter {
             // Statements are done one after the other as it is, so a barrier adds nothing.
             StatementKind::QuantumBarrier { qubits }
             | StatementKind::QuantumNop { operands: qubits } => self.check_qubits(qubits),
+            StatementKind::ExpressionStatement { expression }
+                if get_gate_name(expression).is_some() =>
+            {
+                let name = get_gate_name(expression).unwrap_or_default();
+                let message = format!("the gate '{name}' is on no qubit");
+                Err(get_error(ErrorKind::InvalidInput, span, &message))
+            }
             other => {
                 let message = format!("{} is not converted yet", get_statement_name(other));
                 Err(get_error(ErrorKind::Unsupported, span, &message))
@@ -197,6 +217,10 @@ impl Converter {
 
     fn check_is_new(&self, identifier: &Identifier) -> Result<()> {
         let name = &identifier.name;
+        if self.registers.has(name) && self.constants.is_in_block() {
+            let message = format!("'{name}' hides a qubit or a bit, which is not converted yet");
+            return Err(get_error(ErrorKind::Unsupported, identifier.span, &message));
+        }
         if self.registers.has(name) || self.constants.has(name) {
             let message = format!("'{name}' is declared twice");
             return Err(get_error(
@@ -245,10 +269,16 @@ impl Converter {
             );
             return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
         };
-        let angles = arguments
-            .iter()
-            .map(|argument| self.constants.get_angle(argument))
-            .collect::<Result<Vec<_>>>()?;
+        let mut angles = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            let angle = self.constants.get_angle(argument)?;
+            // A schedule has angles in degrees, which are some 57 times the radians.
+            if !angle.to_degrees().is_finite() {
+                let message = "the angle is too large";
+                return Err(get_error(ErrorKind::InvalidInput, argument.span, message));
+            }
+            angles.push(angle);
+        }
         let qubits = self.registers.get_qubits(operand, &self.constants)?;
         if gate == HADAMARD {
             self.schedule.add(GateOperation::H(QubitsGate {
@@ -294,9 +324,9 @@ impl Converter {
         let bits = self.registers.get_bits(target, &self.constants)?;
         if bits.len() != qubits.len() {
             let message = format!(
-                "{} qubits are measured into {} bits",
-                qubits.len(),
-                bits.len()
+                "{} measured into {}",
+                get_count(qubits.len(), "qubit is", "qubits are"),
+                get_count(bits.len(), "bit", "bits")
             );
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
@@ -334,6 +364,23 @@ impl Converter {
         }
         self.schedule.add(together);
     }
+}
+
+/// "1 qubit" or "2 qubits".
+fn get_count(count: usize, one: &str, several: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { several })
+}
+
+/// The gate that an expression names, alone or as if it were called: a gate statement that
+/// lacks its qubits parses as an expression.
+fn get_gate_name(expression: &Expression) -> Option<&str> {
+    let name = match &expression.kind {
+        ExpressionKind::Identifier { name } => name,
+        ExpressionKind::FunctionCall { name, .. } => &name.name,
+        _ => return None,
+    };
+    (gates::get_angle_count(name).is_some() || gates::is_on_several_qubits(name))
+        .then_some(name.as_str())
 }
 
 fn check_modifiers(modifiers: &[QuantumGateModifier]) -> Result<()> {

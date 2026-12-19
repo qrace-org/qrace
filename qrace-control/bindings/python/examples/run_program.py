@@ -29,6 +29,7 @@ from rfqontrol.qblox import Cluster
 
 TIMEOUT = 10.0
 DEFAULT_SHOTS = 1024
+MAX_SHOTS = 2**32 - 1
 USAGE = (
     "usage: run_program.py <address> <program file> <device configuration file> "
     "<hardware configuration file> [shots]"
@@ -49,6 +50,8 @@ def run(arguments: list[str]) -> None:
         raise ValueError(USAGE)
     address, program_path, device_path, hardware_path = arguments[:4]
     shots = int(arguments[4]) if len(arguments) == 5 else DEFAULT_SHOTS
+    if shots > MAX_SHOTS:
+        raise ValueError(USAGE)
 
     compiled = rfqontrol.compile(
         Path(program_path).read_text(),

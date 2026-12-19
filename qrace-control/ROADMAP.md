@@ -27,7 +27,8 @@ A two-qubit OpenQASM 3 program with `CZ` is run, with the flux bias set on an SP
 
 An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is run.
 
-- Parse `defcalgrammar`, `cal`, `defcal`, `extern`, and the calls and assignments inside them.
+- Parse the bodies of `cal` and `defcal`, which the parser now keeps as text: the calls and assignments
+  inside them.
 - Convert `cal` and `defcal` bodies to pulse-level operations.
 - Use gate definitions when converting gates.
 - The gate modifiers `inv`, `pow`, `ctrl` and `negctrl`.
@@ -37,7 +38,9 @@ An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - The rest of the gate library.
-- The rest of OpenQASM 3: control flow, variables, subroutines, `input`, and bits joined into registers.
+- The rest of OpenQASM 3: control flow, variables, assignments, `let`, subroutines, `input`, bits joined into
+  registers, `stretch`, `dt`, durations of gates and boxes, and `include` of a program's own files.
+- The line and column of an error as fields of their own, in Rust, the C ABI and the wrappers.
 - The rest of the device compiler: scheduling as late as possible, repeated inner schedules, loops, conditional
   playback, several placements of one operation, and the acquisition protocols that count triggers and tag
   times.

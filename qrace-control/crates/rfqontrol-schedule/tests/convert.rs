@@ -506,6 +506,54 @@ fn angles_and_durations_are_expressions_of_constants() {
 }
 
 #[test]
+fn a_constant_of_a_block_hides_one_outside_it_and_ends_with_it() {
+    let program = "qubit q; const float a = 1.0;
+        { const float a = 2.0; rx(a) q; { rx(a) q; const float a = 3.0; rx(a) q; } rx(a) q; }
+        box { const int a = 4; rx(a) q; }
+        rx(a) q;";
+
+    let operations = get_operations(program);
+
+    let thetas: Vec<f64> = operations
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|operation| operation["theta"].as_f64().unwrap().to_radians())
+        .collect();
+    for (theta, expected) in thetas.iter().zip([2.0, 2.0, 3.0, 2.0, 4.0, 1.0]) {
+        assert!((theta - expected).abs() < 1e-12, "{thetas:?}");
+    }
+    assert_eq!(thetas.len(), 6);
+}
+
+#[test]
+fn a_whole_number_type_takes_what_fits_and_a_cast_drops_the_fraction() {
+    let program = "qubit q;
+        const int[8] low = -128; const int[8] high = 127; const uint[8] byte = 255;
+        const int[64] wide = -9223372036854775807; const uint[63] large = 9223372036854775807;
+        const uint[64] larger = 9223372036854775807; const int[32] n = 3;
+        const float[32] f = 0.5; const angle[20] t = 0.25;
+        qubit[n] r;
+        rx(int(2.7)) q; rx(int(-2.7)) q; rx(uint(2.7)) q; rx(int[8](127.9)) q;
+        rx(float(int(7.9)) / 2) q; rx(int(7) / 2) q; rx(angle[3](1)) q;
+        rx(low + high + byte) q; rx(f + t) q; x r[n - 1];";
+
+    let operations = get_operations(program);
+
+    let operations = operations.as_array().unwrap();
+    let thetas: Vec<f64> = operations[..9]
+        .iter()
+        .map(|operation| operation["theta"].as_f64().unwrap().to_radians())
+        .collect();
+    let expected = [2.0, -2.0, 2.0, 127.0, 3.5, 3.0, 1.0, 254.0, 0.75];
+    for (theta, expected) in thetas.iter().zip(expected) {
+        assert!((theta - expected).abs() < 1e-9, "{thetas:?}");
+    }
+    // The register comes after `q`, so its last qubit is the fourth of the program.
+    assert_eq!(operations[9]["qubit"], "q3");
+}
+
+#[test]
 fn what_changes_nothing_adds_nothing() {
     let operations = get_operations(
         "OPENQASM 3.1;\ninclude \"stdgates.inc\";\ninclude 'qelib1.inc';\npragma anything at all\n\
@@ -706,7 +754,7 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; rx(mod(2)) q;",
-            "line 1, column 13: 'mod' takes two numbers",
+            "line 1, column 13: 'mod' takes two whole numbers",
         ),
         (
             "qubit q; delay[1] q;",
@@ -742,23 +790,95 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit[2] q; bit c; c = measure q;",
-            "line 1, column 20: 2 qubits are measured into 1 bits",
+            "line 1, column 20: 2 qubits are measured into 1 bit",
         ),
         (
             "qubit q; bit[2] c; c = measure q;",
-            "line 1, column 20: 1 qubits are measured into 2 bits",
+            "line 1, column 20: 1 qubit is measured into 2 bits",
+        ),
+        (
+            "qubit q; rz(1e308) q;",
+            "line 1, column 13: the angle is too large",
+        ),
+        (
+            "qubit q; U(0, 4e306, 0) q;",
+            "line 1, column 15: the angle is too large",
+        ),
+        (
+            "qubit q; rx(mod(7.5, 2)) q;",
+            "line 1, column 13: 'mod' takes two whole numbers",
+        ),
+        (
+            "qubit q;\nx;",
+            "line 2, column 1: the gate 'x' is on no qubit",
+        ),
+        (
+            "qubit q; rx(pi);",
+            "line 1, column 10: the gate 'rx' is on no qubit",
+        ),
+        (
+            "const uint u = -1;",
+            "line 1, column 12: the value of the constant 'u' is -1, and a uint is not negative",
+        ),
+        (
+            "const int[8] i = 300;",
+            "line 1, column 14: the value of the constant 'i' is 300, which does not fit in int[8]",
+        ),
+        (
+            "const int[8] i = -129;",
+            "line 1, column 14: the value of the constant 'i' is -129, which does not fit in int[8]",
+        ),
+        (
+            "const uint[4] u = 16;",
+            "line 1, column 15: the value of the constant 'u' is 16, which does not fit in uint[4]",
+        ),
+        (
+            "const int[65] i = 0;",
+            "line 1, column 10: a whole number has 1 to 64 bits",
+        ),
+        (
+            "const int i = 2ns;",
+            "line 1, column 11: the value of the constant 'i' is a duration, not a whole number",
+        ),
+        (
+            "qubit q; rx(float(2ns)) q;",
+            "line 1, column 13: the value that is cast is a duration, not a number",
+        ),
+        (
+            "qubit q; rx(int(1e30)) q;",
+            "line 1, column 13: the value that is cast is too large for a whole number",
+        ),
+        (
+            "qubit q; rx(uint(-2.5)) q;",
+            "line 1, column 13: the value that is cast is -2, and a uint is not negative",
+        ),
+        (
+            "qubit q; rx(uint[2](7)) q;",
+            "line 1, column 13: the value that is cast is 7, which does not fit in uint[2]",
+        ),
+        (
+            "qubit q; { const int j = 3; } rz(j) q;",
+            "line 1, column 34: 'j' is not a constant",
+        ),
+        (
+            "qubit q; { const int j = 3; const float j = 1.0; }",
+            "line 1, column 41: 'j' is declared twice",
+        ),
+        (
+            "qubit q; { qubit r; }",
+            "line 1, column 12: qubits are declared outside every block",
         ),
         (
             "const int n = 1.5;",
-            "line 1, column 11: the value of the constant 'n' is not of its type",
+            "line 1, column 11: the value of the constant 'n' is not a whole number",
         ),
         (
             "const duration d = 2;",
-            "line 1, column 16: the value of the constant 'd' is not of its type",
+            "line 1, column 16: the value of the constant 'd' is not a duration",
         ),
         (
             "const float f = 2ns;",
-            "line 1, column 13: the constant 'f' is a number, not a duration",
+            "line 1, column 13: the value of the constant 'f' is a duration, not a number",
         ),
         (
             "x $99999999999;",
@@ -886,7 +1006,15 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
         ),
         (
             "qubit q; rx(bool(1)) q;",
-            "line 1, column 13: only a cast of a number to float or angle is evaluated",
+            "line 1, column 13: only a cast to float, angle, int or uint is evaluated",
+        ),
+        (
+            "qubit q; { bit c; }",
+            "line 1, column 12: a bit that is declared in a block is not converted yet",
+        ),
+        (
+            "qubit q; { const int q = 1; }",
+            "line 1, column 22: 'q' hides a qubit or a bit, which is not converted yet",
         ),
         (
             "const bool b = true;",

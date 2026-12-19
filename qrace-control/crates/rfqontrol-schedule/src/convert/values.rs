@@ -23,6 +23,11 @@ use rfqontrol_qasm::ast::{
 
 use super::get_error;
 
+/// The most bits a whole number has.
+const MAX_WIDTH: u32 = 64;
+/// 2^63: a float below it, and not below its negative, is in the range of an i64.
+const WHOLE_LIMIT: f64 = 9_223_372_036_854_775_808.0;
+
 /// What an expression of constants comes to.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
@@ -32,15 +37,42 @@ pub(crate) enum Value {
     Duration(f64),
 }
 
-/// The constants a program has declared, by name.
-#[derive(Debug, Default)]
+/// The constants a program has declared, by name. A block has constants of its own, which
+/// hide those of the same name outside it and end with it.
+#[derive(Debug)]
 pub(crate) struct Constants {
-    values: BTreeMap<String, Value>,
+    /// The innermost block last; the first is the program.
+    scopes: Vec<BTreeMap<String, Value>>,
+}
+
+impl Default for Constants {
+    fn default() -> Self {
+        Self {
+            scopes: vec![BTreeMap::new()],
+        }
+    }
 }
 
 impl Constants {
+    /// Whether the block that is open, or the program if none is, declared the name.
     pub(crate) fn has(&self, name: &str) -> bool {
-        self.values.contains_key(name)
+        self.scopes
+            .last()
+            .is_some_and(|scope| scope.contains_key(name))
+    }
+
+    pub(crate) fn is_in_block(&self) -> bool {
+        self.scopes.len() > 1
+    }
+
+    pub(crate) fn open_block(&mut self) {
+        self.scopes.push(BTreeMap::new());
+    }
+
+    pub(crate) fn close_block(&mut self) {
+        if self.is_in_block() {
+            self.scopes.pop();
+        }
     }
 
     /// Declares `const <type> <identifier> = <value>;`.
@@ -51,32 +83,19 @@ impl Constants {
         value: &Expression,
     ) -> Result<()> {
         let name = &identifier.name;
-        let value = match (&classical_type.kind, self.get_value(value)?) {
-            (ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. }, value) => {
-                Value::Float(get_real(value).ok_or_else(|| {
-                    let message = format!("the constant '{name}' is a number, not a duration");
-                    get_error(ErrorKind::InvalidInput, identifier.span, &message)
-                })?)
-            }
-            (
-                ClassicalTypeKind::IntType { .. } | ClassicalTypeKind::UintType { .. },
-                Value::Integer(value),
-            ) => Value::Integer(value),
-            (ClassicalTypeKind::DurationType, Value::Duration(value)) => Value::Duration(value),
-            (
-                ClassicalTypeKind::IntType { .. }
-                | ClassicalTypeKind::UintType { .. }
-                | ClassicalTypeKind::DurationType,
-                _,
-            ) => {
-                let message = format!("the value of the constant '{name}' is not of its type");
+        let width = self.get_width(classical_type)?;
+        let value = self.get_value(value)?;
+        let value = match get_typed(&classical_type.kind, width, value, false) {
+            Some(Ok(value)) => value,
+            Some(Err(fault)) => {
+                let message = format!("the value of the constant '{name}' {fault}");
                 return Err(get_error(
                     ErrorKind::InvalidInput,
                     identifier.span,
                     &message,
                 ));
             }
-            _ => {
+            None => {
                 let message = format!(
                     "the constant '{name}' is not a float, an angle, an int, a uint or a duration"
                 );
@@ -87,8 +106,26 @@ impl Constants {
                 ));
             }
         };
-        self.values.insert(name.clone(), value);
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.clone(), value);
+        }
         Ok(())
+    }
+
+    /// The width in bits that an `int` or a `uint` is given, if any.
+    fn get_width(&self, classical_type: &ClassicalType) -> Result<Option<u32>> {
+        let (ClassicalTypeKind::IntType { size: Some(size) }
+        | ClassicalTypeKind::UintType { size: Some(size) }) = &classical_type.kind
+        else {
+            return Ok(None);
+        };
+        match u32::try_from(self.get_integer(size)?) {
+            Ok(width) if (1..=MAX_WIDTH).contains(&width) => Ok(Some(width)),
+            _ => {
+                let message = format!("a whole number has 1 to {MAX_WIDTH} bits");
+                Err(get_error(ErrorKind::InvalidInput, size.span, &message))
+            }
+        }
     }
 
     /// An angle, in radians.
@@ -155,7 +192,7 @@ impl Constants {
                 "pi" | "π" => Value::Float(PI),
                 "tau" | "τ" => Value::Float(TAU),
                 "euler" | "ℇ" => Value::Float(E),
-                _ => *self.values.get(name).ok_or_else(|| {
+                _ => self.get(name).ok_or_else(|| {
                     let message = format!("'{name}' is not a constant");
                     get_error(ErrorKind::InvalidInput, span, &message)
                 })?,
@@ -186,24 +223,21 @@ impl Constants {
             ExpressionKind::Cast {
                 classical_type,
                 argument,
-            } => match (&classical_type.kind, self.get_value(argument)?) {
-                (
-                    ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. },
-                    Value::Integer(value),
-                ) => Value::Float(value as f64),
-                (
-                    ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. },
-                    Value::Float(value),
-                ) => Value::Float(value),
-                (
-                    ClassicalTypeKind::IntType { .. } | ClassicalTypeKind::UintType { .. },
-                    Value::Integer(value),
-                ) => Value::Integer(value),
-                _ => {
-                    let message = "only a cast of a number to float or angle is evaluated";
-                    return Err(get_error(ErrorKind::Unsupported, span, message));
+            } => {
+                let width = self.get_width(classical_type)?;
+                let value = self.get_value(argument)?;
+                match get_typed(&classical_type.kind, width, value, true) {
+                    Some(Ok(value)) => value,
+                    Some(Err(fault)) => {
+                        let message = format!("the value that is cast {fault}");
+                        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+                    }
+                    None => {
+                        let message = "only a cast to float, angle, int or uint is evaluated";
+                        return Err(get_error(ErrorKind::Unsupported, span, message));
+                    }
                 }
-            },
+            }
             _ => {
                 let message = "only numbers, durations, constants and arithmetic are evaluated";
                 return Err(get_error(ErrorKind::Unsupported, span, message));
@@ -220,9 +254,80 @@ impl Constants {
             value => Ok(value),
         }
     }
+
+    fn get(&self, name: &str) -> Option<Value> {
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).copied())
+    }
 }
 
 type Refusal = (ErrorKind, String);
+
+/// A value as a type; `None` for a type that is not evaluated. The error is what is wrong
+/// with the value, to follow what the value is called.
+///
+/// A cast to a whole number drops the fraction, as in C. The widths of `float` and `angle`
+/// are not applied: either is 64 bits.
+fn get_typed(
+    kind: &ClassicalTypeKind,
+    width: Option<u32>,
+    value: Value,
+    is_cast: bool,
+) -> Option<std::result::Result<Value, String>> {
+    let is_signed = match kind {
+        ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
+            return Some(match get_real(value) {
+                Some(number) => Ok(Value::Float(number)),
+                None => Err("is a duration, not a number".to_owned()),
+            });
+        }
+        ClassicalTypeKind::DurationType => {
+            return Some(match value {
+                Value::Duration(_) => Ok(value),
+                _ => Err("is not a duration".to_owned()),
+            });
+        }
+        ClassicalTypeKind::IntType { .. } => true,
+        ClassicalTypeKind::UintType { .. } => false,
+        _ => return None,
+    };
+    let number = match value {
+        Value::Integer(number) => number,
+        Value::Float(number) if is_cast => {
+            let whole = number.trunc();
+            // Every float in this range is a whole number that an i64 holds.
+            if !(-WHOLE_LIMIT..WHOLE_LIMIT).contains(&whole) {
+                return Some(Err("is too large for a whole number".to_owned()));
+            }
+            whole as i64
+        }
+        Value::Float(_) => return Some(Err("is not a whole number".to_owned())),
+        Value::Duration(_) => return Some(Err("is a duration, not a whole number".to_owned())),
+    };
+    if !is_signed && number < 0 {
+        return Some(Err(format!("is {number}, and a uint is not negative")));
+    }
+    let type_name = if is_signed { "int" } else { "uint" };
+    let fits = match (width, is_signed) {
+        (None, _) => true,
+        (Some(width), true) => {
+            width == MAX_WIDTH || {
+                let limit = 1_i64 << (width - 1);
+                (-limit..limit).contains(&number)
+            }
+        }
+        // A value is held in 63 bits and a sign, so one that is not negative fits in 63.
+        (Some(width), false) => width >= MAX_WIDTH - 1 || number < 1_i64 << width,
+    };
+    Some(match (fits, width) {
+        (false, Some(width)) => Err(format!(
+            "is {number}, which does not fit in {type_name}[{width}]"
+        )),
+        _ => Ok(Value::Integer(number)),
+    })
+}
 
 fn get_real(value: Value) -> Option<f64> {
     match value {
@@ -317,10 +422,10 @@ fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, R
         "floor" => f64::floor,
         "ceiling" => f64::ceil,
         "mod" => {
-            let [lhs, rhs] = arguments else {
-                return Err(get_invalid("'mod' takes two numbers"));
+            let [Value::Integer(_), Value::Integer(_)] = arguments else {
+                return Err(get_invalid("'mod' takes two whole numbers"));
             };
-            return get_binary(BinaryOperator::Modulo, *lhs, *rhs);
+            return get_binary(BinaryOperator::Modulo, arguments[0], arguments[1]);
         }
         _ => {
             let message = format!("the function '{name}' is not evaluated");

@@ -104,7 +104,13 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
         ),
         // The compilation to device: the device configuration has one qubit.
         ("qubit[2] q;\nx q[1];", ErrorKind::InvalidInput, "'q1'"),
-        ("OPENQASM 3;", ErrorKind::InvalidInput, "no operations"),
+        // A program that does nothing.
+        ("OPENQASM 3;", ErrorKind::InvalidInput, "nothing to run"),
+        (
+            "qubit q; id q; delay[0ns] q;",
+            ErrorKind::InvalidInput,
+            "nothing to run",
+        ),
     ];
     for (program, kind, text) in cases {
         let result = compile(program, SHOTS, &device, &hardware);

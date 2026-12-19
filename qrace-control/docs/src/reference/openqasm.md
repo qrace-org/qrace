@@ -57,7 +57,8 @@ qubit[2] a;   // a[0] is q0, a[1] is q1
 qubit b;      // b is q2
 ```
 
-A program has declared qubits or hardware qubits, not both.
+A program has declared qubits or hardware qubits, not both. A register has 1 to 65,536 qubits or
+bits, and qubits are declared outside every block.
 
 A gate, `reset` or `measure` takes one qubit, or several of one register: all of it (`a`), one
 (`a[1]`, `a[-1]` for the last), a range with both ends included (`a[0:1]`, `a[0:2:4]` with the step in
@@ -67,8 +68,9 @@ the middle) or a set (`a[{0, 2}]`).
 
 Statements are done one after the other, in the order they are written, also when they are on
 different qubits. A statement on several qubits is done on all of them at the same time, and the next
-one starts when all are done. In the schedule, such a statement is a schedule of its own, named after
-its line and column.
+one starts when all are done. In the schedule, `h`, `reset` and a `measure` that no bit keeps name all
+their qubits in one operation; any other such statement is a schedule of its own, named after its line
+and column.
 
 ## Gates
 
@@ -95,7 +97,7 @@ whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does n
 | OpenQASM | Schedule |
 | --- | --- |
 | `reset q;` | `Reset` |
-| `delay[100ns] q;` | An `IdlePulse` of that length. The units are `ns`, `us` or `µs`, `ms` and `s`. Since statements are done one after the other, it delays everything after it. |
+| `delay[100ns] q;` | An `IdlePulse` of that length. The units are `ns`, `us` or `µs` (the micro sign, U+00B5), `ms` and `s`. Since statements are done one after the other, it delays everything after it. A Qblox cluster takes whole nanoseconds; the compiler for the hardware checks that, and its error names the operation, not the line. |
 | `c = measure q;`, `measure q -> c;`, `bit c = measure q;` | `Measure`, kept under the name of the bit. |
 | `measure q;` | `Measure` that no bit keeps: averaged, under the label of the device configuration. |
 | `barrier`, `nop`, `pragma`, annotations | Nothing. |
@@ -103,7 +105,7 @@ whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does n
 | `end;` | Nothing after it is done. |
 | `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing. No other file is read. |
 | `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
-| `const` | Declares a constant of type `float`, `angle`, `int`, `uint` or `duration`. |
+| `const` | Declares a constant of type `float`, `angle`, `int`, `uint` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
 
 ## Bits
 
@@ -131,10 +133,15 @@ The argument of a gate, the size of a register, an index and a duration are expr
 - `+`, `-`, `*`, `/`, `%` and `**`. As in C, dividing two whole numbers gives a whole number: `1/2` is
   0, and `pi/2` or `1.0/2` is not;
 - `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`, `ceiling`, `mod`;
-- `float(...)`, `angle(...)` and `int(...)` of a number;
+- `float(...)`, `angle(...)`, `int(...)` and `uint(...)` of a number. A cast to a whole number drops
+  the fraction, as in C;
 - durations, which add and subtract, and multiply and divide by a number.
 
-A whole number is at most 2^63 - 1, and a result that is infinite or not a number is refused.
+A whole number is at most 2^63 - 1. A result that is infinite or not a number is refused, and so is
+an angle too large to be written in degrees, which is from about 3e306 rad.
+
+An `int[8]` or a `uint[8]` takes a value that fits in its bits, and a `uint` one that is not negative.
+The widths of `float` and `angle` are not applied: both are 64-bit floats.
 
 ## Not converted yet
 
@@ -143,8 +150,8 @@ These are `Unsupported`:
 - gates on two or more qubits (`cx`, `cz`, `swap`, ...);
 - `gate` definitions, and the modifiers `inv`, `pow`, `ctrl` and `negctrl`;
 - `cal`, `defcal`, `defcalgrammar` and `extern`;
-- `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, and variables
-  other than bits;
+- `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, variables
+  other than bits, and bits declared in a block;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;
 - an `include` of any other file;
 - versions of OpenQASM other than 3.0 and 3.1.
@@ -161,8 +168,12 @@ where it is under `span`:
  "qubits": [{"span": {...}, "name": "q"}], "duration": null}
 ```
 
-In a span, lines count from 1 and columns from 0, as in the reference. The parser reads all of
-OpenQASM 3, also what is not converted yet; the bodies of `cal` and `defcal` are kept as text.
+In a span, lines count from 1 and columns from 0, as in the reference. A span ends at the last
+character of its node; the reference ends it at the first character of the node's last token, so the
+two agree on where a node starts and not always on where it ends. The parser reads all of OpenQASM 3,
+also what is not converted yet; the bodies of `cal` and `defcal` are kept as text.
 
 - A whole number is at most 2^64 - 1, and a float is 64 bits.
-- Statements and expressions nest at most 64 deep.
+- Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as
+  it is in the tree: a sum of more than about 60 terms is refused, and can be split over constants.
+- A byte order mark at the start of a program is skipped.

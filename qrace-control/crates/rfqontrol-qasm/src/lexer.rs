@@ -280,10 +280,17 @@ const HEADER_OPERATORS: &[&str] = &[
 /// Units of time, the longest of those with the same start first.
 const TIME_UNITS: &[&str] = &["dt", "ns", "us", "µs", "ms", "s"];
 
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
 /// Cuts a program into tokens. The last is the end of the program.
 pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
     let mut lexer = Lexer {
-        characters: text.chars().collect(),
+        // A byte order mark, which some editors start a file with, is not part of the program.
+        characters: text
+            .strip_prefix(BYTE_ORDER_MARK)
+            .unwrap_or(text)
+            .chars()
+            .collect(),
         index: 0,
         position: Position { line: 1, column: 0 },
         mode: Mode::Default,
@@ -520,7 +527,8 @@ impl Lexer {
             } else {
                 ""
             };
-            return Err(self.get_error(&format!("unexpected character '{character}'{place}")));
+            let shown = get_shown(character);
+            return Err(self.get_error(&format!("unexpected character {shown}{place}")));
         };
         self.push(*kind, operator.len());
         if is_header && *kind == TokenKind::LBrace {
@@ -693,6 +701,17 @@ impl Lexer {
 
     fn get_error(&self, message: &str) -> Error {
         get_error_at(self.position, message)
+    }
+}
+
+/// A character as an error names it: in quotes, or by its number if it would not show.
+fn get_shown(character: char) -> String {
+    let is_hidden = character.is_control()
+        || matches!(character, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{2060}'..='\u{206f}' | BYTE_ORDER_MARK);
+    if is_hidden {
+        format!("U+{:04X}, which does not show", u32::from(character))
+    } else {
+        format!("'{character}'")
     }
 }
 
@@ -956,6 +975,14 @@ mod tests {
     }
 
     #[test]
+    fn a_byte_order_mark_at_the_start_is_not_part_of_the_program() {
+        let tokens = get_tokens("\u{feff}x q;").unwrap();
+
+        assert_eq!(tokens[0].text, "x");
+        assert_eq!(tokens[0].start, Position { line: 1, column: 0 });
+    }
+
+    #[test]
     fn what_no_rule_reads_is_an_error_that_says_where() {
         let cases = [
             ("x q;\n  ?", "line 2, column 3: unexpected character '?'"),
@@ -983,6 +1010,14 @@ mod tests {
                 "unexpected character ':' in the header of a 'defcal'",
             ),
             ("$a", "line 1, column 1: unexpected character '$'"),
+            (
+                "x q;\u{feff}",
+                "line 1, column 5: unexpected character U+FEFF, which does not show",
+            ),
+            (
+                "x\0 q;",
+                "line 1, column 2: unexpected character U+0000, which does not show",
+            ),
         ];
 
         for (text, message) in cases {
