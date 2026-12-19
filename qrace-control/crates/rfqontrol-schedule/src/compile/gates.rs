@@ -1,0 +1,557 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Every gate as the pulse-level operations the device configuration has for it.
+
+use num_complex::Complex64;
+use rfqontrol_error::{Error, ErrorKind, Result};
+use serde_json::Value;
+
+use super::{Block, Item, Node, Reference};
+use crate::device::{BasicTransmonElement, DeviceElement, QuantumDevice};
+use crate::gate::{DeviceOverrides, GateOperation, QubitGate};
+use crate::pulse::PulseOperation;
+use crate::schedule::{Operation, ReferencePoint, Schedule};
+
+const ROTATION_OVERRIDES: &[&str] = &["amp180", "beta", "duration", "port", "clock"];
+const FIXED_ROTATION_OVERRIDES: &[&str] = &[
+    "amp180", "beta", "duration", "port", "clock", "theta", "phi",
+];
+const PHASE_OVERRIDES: &[&str] = &["clock"];
+const FIXED_PHASE_OVERRIDES: &[&str] = &["clock", "theta"];
+const RESET_OVERRIDES: &[&str] = &["duration"];
+const MEASURE_OVERRIDES: &[&str] = &[
+    "pulse_amp",
+    "pulse_duration",
+    "acq_delay",
+    "acq_duration",
+    "acq_rotation",
+    "acq_threshold",
+    "reset_clock_phase",
+    "port",
+    "clock",
+];
+const SUPPORTED_PULSE_TYPE: &str = "SquarePulse";
+const DEFAULT_PROTOCOL: &str = "IQIntegration";
+/// Protocols of qblox-scheduler that a `Measure` cannot ask for here.
+const UNSUPPORTED_PROTOCOLS: &[&str] = &[
+    "IQIntegrationMixed",
+    "ThresholdedIQIntegrationMixed",
+    "LongTimeTrace",
+    "Timetag",
+    "TimetagTrace",
+    "TriggerCount",
+    "ThresholdedTriggerCount",
+];
+
+/// A gate on one qubit, with what its values come from.
+struct Target<'a> {
+    gate: &'static str,
+    qubit: &'a str,
+    element: &'a BasicTransmonElement,
+    overrides: &'a DeviceOverrides,
+}
+
+/// What a `Measure` says besides its qubits.
+struct Acquisition<'a> {
+    label: Option<&'a str>,
+    protocol: &'a str,
+    is_averaged: bool,
+}
+
+pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<Block> {
+    let mut items = Vec::with_capacity(schedule.operations.len());
+    for schedulable in &schedule.operations {
+        let node = match &schedulable.operation {
+            Operation::Pulse(pulse) => Node::Operation(pulse.clone()),
+            Operation::Gate(gate) => get_gate_node(gate, device)?,
+            Operation::Schedule(inner) if inner.repetitions == 1 => {
+                Node::Block(get_block(inner, device)?)
+            }
+            Operation::Schedule(inner) => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "the schedule '{}' inside '{}' has {} repetitions; only the outermost \
+                         schedule is repeated",
+                        inner.name, schedule.name, inner.repetitions
+                    ),
+                ));
+            }
+        };
+        let reference = match &schedulable.ref_op {
+            Some(label) => Reference::Label(label.clone()),
+            None => Reference::Previous,
+        };
+        items.push(Item {
+            label: schedulable.label.clone(),
+            reference,
+            ref_pt: schedulable.ref_pt.unwrap_or(ReferencePoint::End),
+            ref_pt_new: schedulable.ref_pt_new.unwrap_or(ReferencePoint::Start),
+            rel_time: schedulable.rel_time,
+            node,
+            time: 0.0,
+        });
+    }
+    Ok(Block {
+        name: schedule.name.clone(),
+        items,
+    })
+}
+
+fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
+    let name = gate.get_name();
+    let get_fixed_rotation = |gate: &QubitGate, theta: f64, phi: f64| {
+        let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
+        target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
+        get_fixed_rotation(&target, theta, phi)
+    };
+    let get_fixed_phase_shift = |gate: &QubitGate, theta: f64| {
+        let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
+        target.check_overrides(FIXED_PHASE_OVERRIDES)?;
+        get_fixed_phase_shift(&target, theta)
+    };
+    match gate {
+        GateOperation::Rxy {
+            theta,
+            phi,
+            qubit,
+            device_overrides,
+        } => {
+            let target = get_target(name, qubit, device_overrides, device)?;
+            target.check_overrides(ROTATION_OVERRIDES)?;
+            check_is_finite(name, "theta", *theta)?;
+            check_is_finite(name, "phi", *phi)?;
+            let theta = get_rounded(get_wrapped(*theta));
+            let phi = get_rounded(get_modulo(*phi, 360.0));
+            get_rotation(&target, theta, phi)
+        }
+        GateOperation::Rz {
+            theta,
+            qubit,
+            device_overrides,
+        } => {
+            let target = get_target(name, qubit, device_overrides, device)?;
+            target.check_overrides(PHASE_OVERRIDES)?;
+            check_is_finite(name, "theta", *theta)?;
+            get_phase_shift(&target, get_wrapped(*theta))
+        }
+        GateOperation::X(gate) => get_fixed_rotation(gate, 180.0, 0.0),
+        GateOperation::Y(gate) => get_fixed_rotation(gate, 180.0, 90.0),
+        GateOperation::X90(gate) => get_fixed_rotation(gate, 90.0, 0.0),
+        GateOperation::Y90(gate) => get_fixed_rotation(gate, 90.0, 90.0),
+        GateOperation::Z(gate) => get_fixed_phase_shift(gate, 180.0),
+        GateOperation::Z90(gate) | GateOperation::S(gate) => get_fixed_phase_shift(gate, 90.0),
+        GateOperation::SDagger(gate) => get_fixed_phase_shift(gate, -90.0),
+        GateOperation::T(gate) => get_fixed_phase_shift(gate, 45.0),
+        GateOperation::TDagger(gate) => get_fixed_phase_shift(gate, -45.0),
+        GateOperation::H(gate) => get_on_each(name, &gate.qubits, |qubit| {
+            let target = get_target(name, qubit, &gate.device_overrides, device)?;
+            target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
+            get_hadamard(&target)
+        }),
+        GateOperation::Reset(gate) => get_on_each(name, &gate.qubits, |qubit| {
+            let target = get_target(name, qubit, &gate.device_overrides, device)?;
+            target.check_overrides(RESET_OVERRIDES)?;
+            let duration =
+                target.get_number("duration", target.element.reset.duration, "reset.duration")?;
+            Ok(Node::Operation(PulseOperation::IdlePulse { duration }))
+        }),
+        GateOperation::Measure {
+            qubits,
+            acq_label,
+            acq_protocol,
+            average_segment_repetitions,
+            device_overrides,
+        } => {
+            let acquisition = Acquisition {
+                label: acq_label.as_deref(),
+                protocol: acq_protocol.as_deref().unwrap_or(DEFAULT_PROTOCOL),
+                is_averaged: *average_segment_repetitions,
+            };
+            get_on_each(name, qubits, |qubit| {
+                let target = get_target(name, qubit, device_overrides, device)?;
+                target.check_overrides(MEASURE_OVERRIDES)?;
+                get_measurement(&target, &acquisition)
+            })
+        }
+    }
+}
+
+fn get_target<'a>(
+    gate: &'static str,
+    qubit: &'a str,
+    overrides: &'a DeviceOverrides,
+    device: &'a QuantumDevice,
+) -> Result<Target<'a>> {
+    let Some(DeviceElement::BasicTransmonElement(element)) = device.elements.get(qubit) else {
+        let elements: Vec<&str> = device.elements.keys().map(String::as_str).collect();
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{gate} is on '{qubit}', which is not an element of the device configuration; \
+                 it has {}",
+                get_list(&elements)
+            ),
+        ));
+    };
+    Ok(Target {
+        gate,
+        qubit,
+        element,
+        overrides,
+    })
+}
+
+/// A gate on several qubits is done on all of them at once.
+fn get_on_each(
+    gate: &str,
+    qubits: &[String],
+    get_node: impl Fn(&str) -> Result<Node>,
+) -> Result<Node> {
+    if qubits.is_empty() {
+        return Err(get_error(format!("{gate} is on no qubit")));
+    }
+    for (index, qubit) in qubits.iter().enumerate() {
+        if qubits[..index].contains(qubit) {
+            return Err(get_error(format!("{gate} is on '{qubit}' twice")));
+        }
+    }
+    let mut nodes = Vec::with_capacity(qubits.len());
+    for qubit in qubits {
+        nodes.push(get_node(qubit)?);
+    }
+    if nodes.len() == 1 {
+        return Ok(nodes.remove(0));
+    }
+    let mut items: Vec<Item> = nodes.into_iter().map(Item::new).collect();
+    for item in &mut items[1..] {
+        item.reference = Reference::Index(0);
+        item.ref_pt = ReferencePoint::Start;
+    }
+    Ok(Node::Block(Block {
+        name: format!("{gate} on {}", qubits.join(", ")),
+        items,
+    }))
+}
+
+fn get_fixed_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
+    let theta = target.get_number("theta", Some(theta), "")?;
+    let phi = target.get_number("phi", Some(phi), "")?;
+    get_rotation(target, theta, phi)
+}
+
+fn get_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
+    let rxy = &target.element.rxy;
+    let amp180 = target.get_number("amp180", rxy.amp180, "rxy.amp180")?;
+    let microwave = target.element.ports.microwave.clone();
+    Ok(Node::Operation(PulseOperation::DragPulse {
+        amplitude: amp180 * theta / 180.0,
+        beta: target.get_number("beta", rxy.beta, "rxy.beta")?,
+        duration: target.get_number("duration", rxy.duration, "rxy.duration")?,
+        port: target.get_text(
+            "port",
+            microwave.unwrap_or_else(|| format!("{}:mw", target.qubit)),
+        )?,
+        clock: target.get_text("clock", format!("{}.01", target.qubit))?,
+        sigma: None,
+        phase: phi,
+    }))
+}
+
+fn get_fixed_phase_shift(target: &Target, theta: f64) -> Result<Node> {
+    let theta = target.get_number("theta", Some(theta), "")?;
+    get_phase_shift(target, theta)
+}
+
+/// A rotation about z by `theta` is a shift of the clock's phase the other way.
+fn get_phase_shift(target: &Target, theta: f64) -> Result<Node> {
+    Ok(Node::Operation(PulseOperation::ShiftClockPhase {
+        phase_shift: -theta,
+        clock: target.get_text("clock", format!("{}.01", target.qubit))?,
+    }))
+}
+
+/// A Hadamard is a Z and then a Y90; the Z takes no time.
+fn get_hadamard(target: &Target) -> Result<Node> {
+    Ok(Node::Block(Block {
+        name: "Hadamard".to_owned(),
+        items: vec![
+            Item::new(get_fixed_phase_shift(target, 180.0)?),
+            Item::new(get_fixed_rotation(target, 90.0, 90.0)?),
+        ],
+    }))
+}
+
+/// A readout pulse, and an acquisition that starts `acq_delay` after the pulse does.
+fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
+    let measure = &target.element.measure;
+    if measure.pulse_type != SUPPORTED_PULSE_TYPE {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "'measure.pulse_type' of '{}' is '{}'; only '{SUPPORTED_PULSE_TYPE}' is supported",
+                target.qubit, measure.pulse_type
+            ),
+        ));
+    }
+    let readout = target.element.ports.readout.clone();
+    let port = target.get_text(
+        "port",
+        readout.unwrap_or_else(|| format!("{}:res", target.qubit)),
+    )?;
+    let clock = target.get_text("clock", format!("{}.ro", target.qubit))?;
+    let pulse_amp = target.get_number("pulse_amp", measure.pulse_amp, "measure.pulse_amp")?;
+    let pulse = PulseOperation::SquarePulse {
+        amplitude: Complex64::new(pulse_amp, 0.0),
+        duration: target.get_number(
+            "pulse_duration",
+            measure.pulse_duration,
+            "measure.pulse_duration",
+        )?,
+        port: port.clone(),
+        clock: clock.clone(),
+        phase: 0.0,
+    };
+
+    let mut items = Vec::with_capacity(3);
+    if target.get_flag("reset_clock_phase", measure.reset_clock_phase)? {
+        let reset = PulseOperation::ResetClockPhase {
+            clock: clock.clone(),
+        };
+        items.push(Item::new(Node::Operation(reset)));
+    }
+    items.push(Item {
+        ref_pt: ReferencePoint::Start,
+        ..Item::new(Node::Operation(pulse))
+    });
+    items.push(Item {
+        ref_pt: ReferencePoint::Start,
+        rel_time: target.get_number("acq_delay", measure.acq_delay, "measure.acq_delay")?,
+        ..Item::new(Node::Operation(get_acquisition(
+            target,
+            acquisition,
+            port,
+            clock,
+        )?))
+    });
+    Ok(Node::Block(Block {
+        name: "dispersive_measurement".to_owned(),
+        items,
+    }))
+}
+
+fn get_acquisition(
+    target: &Target,
+    acquisition: &Acquisition,
+    port: String,
+    clock: String,
+) -> Result<PulseOperation> {
+    let measure = &target.element.measure;
+    let duration = target.get_number(
+        "acq_duration",
+        measure.integration_time,
+        "measure.integration_time",
+    )?;
+    let acq_label = acquisition.label.unwrap_or(&measure.acq_label).to_owned();
+    let average_segment_repetitions = acquisition.is_averaged;
+    match acquisition.protocol {
+        "IQIntegration" | "SSBIntegrationComplex" => Ok(PulseOperation::IqIntegration {
+            port,
+            clock,
+            duration: Some(duration),
+            acq_label,
+            weights_a: None,
+            weights_b: None,
+            average_segment_repetitions,
+        }),
+        "NumericalSeparatedWeightedIntegration" => {
+            if measure.acq_weights_a.is_empty() || measure.acq_weights_b.is_empty() {
+                return Err(get_error(format!(
+                    "Measure with the protocol '{}' needs 'measure.acq_weights_a' and \
+                     'measure.acq_weights_b' of '{}', which the device configuration does not set",
+                    acquisition.protocol, target.qubit
+                )));
+            }
+            Ok(PulseOperation::IqIntegration {
+                port,
+                clock,
+                duration: Some(duration),
+                acq_label,
+                weights_a: Some(measure.acq_weights_a.clone()),
+                weights_b: Some(measure.acq_weights_b.clone()),
+                average_segment_repetitions,
+            })
+        }
+        "ThresholdedIQIntegration" => Ok(PulseOperation::ThresholdedIqIntegration {
+            port,
+            clock,
+            duration,
+            acq_label,
+            acq_rotation: target.get_number(
+                "acq_rotation",
+                Some(measure.acq_rotation.unwrap_or(0.0)),
+                "",
+            )?,
+            acq_threshold: target.get_number(
+                "acq_threshold",
+                Some(measure.acq_threshold.unwrap_or(0.0)),
+                "",
+            )?,
+            average_segment_repetitions,
+        }),
+        "Trace" => Ok(PulseOperation::Trace {
+            duration,
+            port,
+            clock,
+            acq_label,
+        }),
+        protocol if UNSUPPORTED_PROTOCOLS.contains(&protocol) => Err(Error::new(
+            ErrorKind::Unsupported,
+            format!("Measure with the protocol '{protocol}' is not supported"),
+        )),
+        protocol => Err(get_error(format!(
+            "Measure has no protocol named '{protocol}'"
+        ))),
+    }
+}
+
+impl Target<'_> {
+    /// Fails if the gate is given a value to override that it does not have.
+    fn check_overrides(&self, allowed: &[&str]) -> Result<()> {
+        match self
+            .overrides
+            .keys()
+            .find(|key| !allowed.contains(&key.as_str()))
+        {
+            None => Ok(()),
+            Some(key) => Err(get_error(format!(
+                "{} has no '{key}' to override; it has {}",
+                self.gate,
+                get_list(allowed)
+            ))),
+        }
+    }
+
+    /// The gate's own value if it has one, else the device configuration's at `path`.
+    fn get_number(&self, key: &str, device_value: Option<f64>, path: &str) -> Result<f64> {
+        match self.overrides.get(key) {
+            Some(value) => value
+                .as_f64()
+                .ok_or_else(|| self.get_type_error(key, "a number")),
+            None => device_value.ok_or_else(|| {
+                get_error(format!(
+                    "{} on '{}' needs '{path}', which the device configuration does not set",
+                    self.gate, self.qubit
+                ))
+            }),
+        }
+    }
+
+    fn get_text(&self, key: &str, device_value: String) -> Result<String> {
+        match self.overrides.get(key) {
+            Some(Value::String(text)) => Ok(text.clone()),
+            Some(_) => Err(self.get_type_error(key, "text")),
+            None => Ok(device_value),
+        }
+    }
+
+    fn get_flag(&self, key: &str, device_value: bool) -> Result<bool> {
+        match self.overrides.get(key) {
+            Some(Value::Bool(flag)) => Ok(*flag),
+            Some(_) => Err(self.get_type_error(key, "true or false")),
+            None => Ok(device_value),
+        }
+    }
+
+    fn get_type_error(&self, key: &str, expected: &str) -> Error {
+        get_error(format!(
+            "the '{key}' that {} on '{}' overrides is {expected}",
+            self.gate, self.qubit
+        ))
+    }
+}
+
+/// An angle in ]-180, 180], as qblox-scheduler wraps the angle of a rotation.
+fn get_wrapped(theta: f64) -> f64 {
+    -get_modulo(-theta - 180.0, 360.0) + 180.0
+}
+
+/// What is left of a division by a positive divisor, as Python's `%` computes it.
+fn get_modulo(value: f64, divisor: f64) -> f64 {
+    let remainder = value % divisor;
+    if remainder < 0.0 {
+        remainder + divisor
+    } else {
+        // Zero, also when the remainder is the negative zero.
+        remainder + 0.0
+    }
+}
+
+/// A number rounded to eight decimals, as Python's `round` does it.
+fn get_rounded(value: f64) -> f64 {
+    format!("{value:.8}")
+        .parse()
+        .expect("a number that was just written")
+}
+
+fn check_is_finite(gate: &str, name: &str, value: f64) -> Result<()> {
+    if value.is_finite() {
+        Ok(())
+    } else {
+        Err(get_error(format!(
+            "'{name}' of {gate} is {value}; an angle is a number"
+        )))
+    }
+}
+
+fn get_list(names: &[&str]) -> String {
+    if names.is_empty() {
+        "none".to_owned()
+    } else {
+        names.join(", ")
+    }
+}
+
+fn get_error(message: String) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_angle_is_wrapped_as_python_wraps_it() {
+        assert_eq!(get_wrapped(180.0), 180.0);
+        assert_eq!(get_wrapped(-180.0), 180.0);
+        assert_eq!(get_wrapped(540.0), 180.0);
+        assert_eq!(get_wrapped(270.0), -90.0);
+        assert_eq!(get_wrapped(360.0), 0.0);
+        assert_eq!(get_wrapped(180.000_000_004), -179.999_999_996_000_04);
+        assert_eq!(get_wrapped(1e-9), 9.999_894_245_993_346e-10);
+    }
+
+    #[test]
+    fn a_remainder_is_never_negative() {
+        assert_eq!(get_modulo(-90.0, 360.0), 270.0);
+        assert_eq!(get_modulo(450.0, 360.0), 90.0);
+        assert!(get_modulo(-360.0, 360.0).is_sign_positive());
+    }
+
+    #[test]
+    fn rounding_is_to_eight_decimals() {
+        assert_eq!(get_rounded(0.123_456_789_123), 0.123_456_79);
+        assert_eq!(get_rounded(359.999_999_999_9), 360.0);
+        assert_eq!(get_rounded(-179.999_999_996), -180.0);
+    }
+}

@@ -1,0 +1,240 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The device configuration: qblox-scheduler's `QuantumDevice`, as it writes it to a file.
+
+mod array;
+mod number;
+mod transmon;
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use serde::{Deserialize, Serialize};
+
+pub use transmon::{
+    BasicTransmonElement, ClocksFrequencies, DispersiveMeasurement, IdlingReset, Ports, RxyDrag,
+};
+
+/// What marks a file of quantify-scheduler, which names its Python classes this way.
+const LEGACY_MARK: &str = "\"deserialization_type\"";
+
+/// The qubits of a device and what it takes to do a gate on each.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuantumDevice {
+    #[serde(default)]
+    pub name: String,
+    /// The qubits, by name.
+    pub elements: BTreeMap<String, DeviceElement>,
+    /// The couplings between two qubits, by `<parent>_<child>`. Read; no gate uses them yet.
+    #[serde(default)]
+    pub edges: BTreeMap<String, Edge>,
+    /// Read so that a file that has it is not refused: a schedule has its own repetitions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cfg_sched_repetitions: Option<u32>,
+    /// Read so that a file that has it is not refused: a schedule is never changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_original_schedule: Option<bool>,
+    /// The hardware configuration, when the file carries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware_config: Option<serde_json::Value>,
+    #[serde(default)]
+    pub scheduling_strategy: SchedulingStrategy,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "element_type")]
+pub enum DeviceElement {
+    BasicTransmonElement(BasicTransmonElement),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "edge_type")]
+pub enum Edge {
+    CompositeSquareEdge(CompositeSquareEdge),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompositeSquareEdge {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub parent_element_name: String,
+    pub child_element_name: String,
+    #[serde(default)]
+    pub cz: ControlledZ,
+}
+
+/// A controlled-Z done with a square flux pulse on the parent.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlledZ {
+    #[serde(default, skip_serializing)]
+    name: Option<String>,
+    #[serde(default, with = "number")]
+    pub square_amp: Option<f64>,
+    #[serde(default, with = "number")]
+    pub square_duration: Option<f64>,
+    /// Degrees.
+    #[serde(default, with = "number")]
+    pub parent_phase_correction: Option<f64>,
+    /// Degrees.
+    #[serde(default, with = "number")]
+    pub child_phase_correction: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SchedulingStrategy {
+    /// Each operation as soon as what it is placed against allows.
+    #[default]
+    Asap,
+    Alap,
+}
+
+impl QuantumDevice {
+    /// A value that is not set is `null`, or `NaN` as qblox-scheduler writes it.
+    pub fn from_json(text: &str) -> Result<Self> {
+        check_is_not_legacy(text)?;
+        let device = serde_json::from_str(&get_without_nan(text))
+            .map_err(|error| get_parse_error(&error))?;
+        check_device(device)
+    }
+
+    /// A YAML tag, which qblox-scheduler writes to name a Python class, is the type of an
+    /// element or of an edge that has none; other tags are ignored.
+    pub fn from_yaml(text: &str) -> Result<Self> {
+        let value: yaml_serde::Value =
+            yaml_serde::from_str(text).map_err(|error| get_parse_error(&error))?;
+        let mut value = get_without_tag(value);
+        set_types_from_tags(&mut value, "elements", "element_type");
+        set_types_from_tags(&mut value, "edges", "edge_type");
+        let device = yaml_serde::from_value(get_without_tags(value))
+            .map_err(|error| get_parse_error(&error))?;
+        check_device(device)
+    }
+
+    /// Reads a device configuration from the text of a JSON or a YAML file.
+    pub fn from_json_or_yaml(text: &str) -> Result<Self> {
+        if text.trim_start().starts_with('{') {
+            Self::from_json(text)
+        } else {
+            Self::from_yaml(text)
+        }
+    }
+}
+
+fn check_device(device: QuantumDevice) -> Result<QuantumDevice> {
+    for (key, element) in &device.elements {
+        let DeviceElement::BasicTransmonElement(element) = element;
+        if let Some(name) = &element.name
+            && name != key
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("the device configuration has the element '{name}' under '{key}'"),
+            ));
+        }
+    }
+    Ok(device)
+}
+
+fn check_is_not_legacy(text: &str) -> Result<()> {
+    if text.contains(LEGACY_MARK) {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "the device configuration is a quantify-scheduler file; convert it with \
+             'qblox-scheduler migrate-configs'",
+        ));
+    }
+    Ok(())
+}
+
+/// Python writes a number that is not one as a bare `NaN`, which JSON does not have.
+fn get_without_nan(text: &str) -> Cow<'_, str> {
+    const NAN: &str = "NaN";
+    if !text.contains(NAN) {
+        return Cow::Borrowed(text);
+    }
+    let mut result = String::with_capacity(text.len() + 8);
+    let mut is_in_string = false;
+    let mut is_escaped = false;
+    let mut rest = text;
+    while let Some(character) = rest.chars().next() {
+        if !is_in_string && rest.starts_with(NAN) {
+            result.push_str("null");
+            rest = &rest[NAN.len()..];
+            continue;
+        }
+        if is_in_string {
+            is_in_string = is_escaped || character != '"';
+            is_escaped = !is_escaped && character == '\\';
+        } else {
+            is_in_string = character == '"';
+        }
+        result.push(character);
+        rest = &rest[character.len_utf8()..];
+    }
+    Cow::Owned(result)
+}
+
+/// Gives each member of a group the type its tag names, as the JSON file has it.
+fn set_types_from_tags(device: &mut yaml_serde::Value, group: &str, type_key: &str) {
+    use yaml_serde::Value;
+    let Some(Value::Mapping(members)) = device.get_mut(group) else {
+        return;
+    };
+    for (_, member) in members.iter_mut() {
+        let Value::Tagged(tagged) = member else {
+            continue;
+        };
+        let name = tagged.tag.to_string().trim_start_matches('!').to_owned();
+        if let Value::Mapping(fields) = &mut tagged.value
+            && !fields.contains_key(type_key)
+        {
+            fields.insert(Value::String(type_key.to_owned()), Value::String(name));
+        }
+    }
+}
+
+fn get_without_tag(value: yaml_serde::Value) -> yaml_serde::Value {
+    match value {
+        yaml_serde::Value::Tagged(tagged) => tagged.value,
+        other => other,
+    }
+}
+
+fn get_without_tags(value: yaml_serde::Value) -> yaml_serde::Value {
+    use yaml_serde::Value;
+    match value {
+        Value::Tagged(tagged) => get_without_tags(tagged.value),
+        Value::Sequence(items) => {
+            Value::Sequence(items.into_iter().map(get_without_tags).collect())
+        }
+        Value::Mapping(mapping) => Value::Mapping(
+            mapping
+                .into_iter()
+                .map(|(key, item)| (key, get_without_tags(item)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+fn get_parse_error(error: &dyn std::fmt::Display) -> Error {
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!("the device configuration cannot be read: {error}"),
+    )
+}

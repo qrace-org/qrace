@@ -59,6 +59,15 @@ adding or changing a scenario, regenerate the fixtures and commit them:
 uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile_fixtures.py
 ```
 
+Compilation to a timed schedule is compared with `qblox-scheduler` on the fixtures in
+`crates/rfqontrol-schedule/tests/fixtures`. A fixture is written from a scenario in
+`tests/reference/gate_scenarios`: a schedule of gates and a device in `tests/reference/devices`. After adding or
+changing a scenario, regenerate the fixtures and commit them:
+
+```shell
+uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/device_compile_fixtures.py
+```
+
 The OpenQASM 3 parser is compared with `openqasm3`, the Python reference parser, on the programs in
 `tests/reference/programs/`. A file there is one program, or several cases, each after a line `//// name`. After
 adding or changing a program, regenerate the trees in `crates/rfqontrol-qasm/tests/fixtures` and commit them:

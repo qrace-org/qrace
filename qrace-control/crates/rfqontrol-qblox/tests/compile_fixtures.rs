@@ -14,7 +14,8 @@
 //! and hardware configuration.
 //!
 //! The fixtures are written by `tests/reference/qblox_compile_fixtures.py` from the scenarios
-//! in `tests/reference/scenarios`.
+//! in `tests/reference/scenarios`. Some have a schedule of gates and a device configuration
+//! in place of a timed schedule: both compilers then start from the gates.
 
 use std::fs;
 use std::path::PathBuf;
@@ -22,7 +23,7 @@ use std::path::PathBuf;
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qblox::compile::{CompiledInstructions, compile};
 use rfqontrol_qblox::config::HardwareConfig;
-use rfqontrol_schedule::TimedSchedule;
+use rfqontrol_schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
 use serde_json::Value;
 
 /// How far a sample may be from the reference's: both are sums of a few rounded terms.
@@ -84,7 +85,13 @@ fn get_fixtures() -> Vec<(String, Value)> {
 }
 
 fn compile_fixture(fixture: &Value) -> Result<CompiledInstructions> {
-    let schedule = TimedSchedule::from_json(&fixture["timed_schedule"].to_string())?;
+    let schedule = match fixture.get("schedule") {
+        Some(gates) => compile_to_device(
+            &Schedule::from_json(&gates.to_string())?,
+            &QuantumDevice::from_json(&fixture["device"].to_string())?,
+        )?,
+        None => TimedSchedule::from_json(&fixture["timed_schedule"].to_string())?,
+    };
     let config = HardwareConfig::from_json(&fixture["hardware_config"].to_string())?;
     compile(&schedule, &config)
 }
@@ -128,8 +135,17 @@ fn get_by_index(waveforms: &Value) -> Vec<(u64, Value)> {
     by_index
 }
 
-/// Lists how what was compiled differs from the reference.
-fn get_differences(ours: &CompiledInstructions, reference: &Value) -> Vec<String> {
+/// A program without its comments. qblox-scheduler names the gate an instruction is for; a
+/// timed schedule has no gates.
+fn get_instructions(program: &str) -> String {
+    let get_instruction = |line: &str| line.split('#').next().unwrap_or("").trim_end().to_owned();
+    let instructions: Vec<String> = program.lines().map(get_instruction).collect();
+    instructions.join("\n")
+}
+
+/// Lists how what was compiled differs from the reference. Comments of a program are compared
+/// unless `has_gates`.
+fn get_differences(ours: &CompiledInstructions, reference: &Value, has_gates: bool) -> Vec<String> {
     let mut differences = Vec::new();
     let ours = serde_json::to_value(ours).unwrap();
     let reference_clusters: Vec<&String> = reference.as_object().unwrap().keys().collect();
@@ -196,14 +212,26 @@ fn get_differences(ours: &CompiledInstructions, reference: &Value) -> Vec<String
                 let index = key.replace("seq", "");
                 let our_sequencer = &our_sequencers[&index];
                 let place = format!("{place} sequencer {index}");
-                compare_sequencers(&place, our_sequencer, reference_sequencer, &mut differences);
+                compare_sequencers(
+                    &place,
+                    our_sequencer,
+                    reference_sequencer,
+                    has_gates,
+                    &mut differences,
+                );
             }
         }
     }
     differences
 }
 
-fn compare_sequencers(place: &str, ours: &Value, reference: &Value, differences: &mut Vec<String>) {
+fn compare_sequencers(
+    place: &str,
+    ours: &Value,
+    reference: &Value,
+    has_gates: bool,
+    differences: &mut Vec<String>,
+) {
     for name in SEQUENCER_SETTINGS {
         let (our_setting, reference_setting) = (&ours["settings"][name], &reference[name]);
         if !is_same(our_setting, reference_setting) {
@@ -223,8 +251,12 @@ fn compare_sequencers(place: &str, ours: &Value, reference: &Value, differences:
     }
 
     let (our_sequence, reference_sequence) = (&ours["sequence"], &reference["sequence"]);
-    let our_program = our_sequence["program"].as_str().unwrap();
-    let reference_program = reference_sequence["program"].as_str().unwrap();
+    let mut our_program = our_sequence["program"].as_str().unwrap().to_owned();
+    let mut reference_program = reference_sequence["program"].as_str().unwrap().to_owned();
+    if has_gates {
+        our_program = get_instructions(&our_program);
+        reference_program = get_instructions(&reference_program);
+    }
     if our_program != reference_program {
         let mut lines = vec![format!("{place}: the program differs (ours | reference)")];
         let (our_lines, reference_lines): (Vec<&str>, Vec<&str>) = (
@@ -295,7 +327,8 @@ fn schedules_compile_to_what_qblox_scheduler_compiles_them_to() {
         compared += 1;
         match compile_fixture(&fixture) {
             Ok(compiled) => {
-                let differences = get_differences(&compiled, reference);
+                let has_gates = fixture.get("schedule").is_some();
+                let differences = get_differences(&compiled, reference, has_gates);
                 if !differences.is_empty() {
                     failures.push(format!("== {name}\n{}", differences.join("\n")));
                 }
@@ -304,7 +337,7 @@ fn schedules_compile_to_what_qblox_scheduler_compiles_them_to() {
         }
     }
 
-    assert!(compared >= 23, "only {compared} fixtures were compared");
+    assert!(compared >= 26, "only {compared} fixtures were compared");
     assert!(failures.is_empty(), "\n{}", failures.join("\n\n"));
 }
 

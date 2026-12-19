@@ -1,0 +1,119 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The clocks of a timed schedule: those of the schedule, and those of the device that an
+//! operation is on.
+
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+
+use super::{Block, Node};
+use crate::device::{DeviceElement, QuantumDevice};
+use crate::pulse::{BASEBAND_CLOCK, get_clock};
+use crate::schedule::{Operation, Schedule};
+use crate::timed::DIGITAL_CLOCK;
+
+/// A clock of the schedule is used with the schedule's frequency, also when the device has
+/// another for it.
+pub(super) fn get_clocks(
+    schedule: &Schedule,
+    block: &Block,
+    device: &QuantumDevice,
+) -> Result<BTreeMap<String, f64>> {
+    let mut clocks = BTreeMap::new();
+    add_schedule_clocks(schedule, &mut clocks)?;
+    let device_clocks = get_device_clocks(device);
+    add_device_clocks(block, &device_clocks, &mut clocks)?;
+    Ok(clocks)
+}
+
+fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) -> Result<()> {
+    for schedulable in &schedule.operations {
+        if let Operation::Schedule(inner) = &schedulable.operation {
+            add_schedule_clocks(inner, clocks)?;
+        }
+    }
+    for (clock, &frequency) in &schedule.clocks {
+        if let Some(&other) = clocks.get(clock)
+            && other != frequency
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the clock '{clock}' has two frequencies in the schedule: {other} Hz and \
+                     {frequency} Hz"
+                ),
+            ));
+        }
+        clocks.insert(clock.clone(), frequency);
+    }
+    Ok(())
+}
+
+/// The frequency of each clock of the device; none when it is not set.
+fn get_device_clocks(device: &QuantumDevice) -> BTreeMap<String, Option<f64>> {
+    let mut clocks = BTreeMap::new();
+    for (name, element) in &device.elements {
+        let DeviceElement::BasicTransmonElement(element) = element;
+        clocks.insert(format!("{name}.01"), element.clock_freqs.f01);
+        clocks.insert(format!("{name}.12"), element.clock_freqs.f12);
+        clocks.insert(format!("{name}.ro"), element.clock_freqs.readout);
+    }
+    clocks
+}
+
+fn add_device_clocks(
+    block: &Block,
+    device_clocks: &BTreeMap<String, Option<f64>>,
+    clocks: &mut BTreeMap<String, f64>,
+) -> Result<()> {
+    for item in &block.items {
+        let operation = match &item.node {
+            Node::Block(inner) => {
+                add_device_clocks(inner, device_clocks, clocks)?;
+                continue;
+            }
+            Node::Operation(operation) => operation,
+        };
+        let Some(clock) = get_clock(operation) else {
+            continue;
+        };
+        if clock == BASEBAND_CLOCK || clock == DIGITAL_CLOCK || clocks.contains_key(clock) {
+            continue;
+        }
+        match device_clocks.get(clock) {
+            Some(Some(frequency)) => {
+                clocks.insert(clock.to_owned(), *frequency);
+            }
+            Some(None) => {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "an operation is on the clock '{clock}', whose frequency is not set in \
+                         the device configuration; set it there or in the schedule's 'clocks'"
+                    ),
+                ));
+            }
+            None => {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "an operation is on the clock '{clock}', which neither the schedule's \
+                         'clocks' nor the device configuration has"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}

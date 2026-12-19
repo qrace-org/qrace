@@ -1,0 +1,207 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The schedule: gates and pulse-level operations, each placed against another.
+
+use std::collections::BTreeMap;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use serde::de::Error as _;
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value};
+
+use crate::gate::{GATE_NAMES, GateOperation};
+use crate::pulse::PulseOperation;
+
+const NESTED_SCHEDULE: &str = "Schedule";
+
+/// What to do, without the times: qblox-scheduler's `TimeableSchedule`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Schedule {
+    #[serde(default)]
+    pub name: String,
+    /// How many times the whole schedule is run.
+    #[serde(default = "get_one")]
+    pub repetitions: u32,
+    /// The frequency, in hertz, of clocks the device configuration does not have, or has with
+    /// another frequency.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub clocks: BTreeMap<String, f64>,
+    pub operations: Vec<Schedulable>,
+}
+
+/// An operation and where it goes: `rel_time` seconds from the point `ref_pt` of the
+/// operation `ref_op` to its own point `ref_pt_new`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Schedulable {
+    /// A name others refer to; no two operations of a schedule have the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rel_time: f64,
+    /// The label of the operation this one is placed against; the one before it when there is
+    /// none, and the start of the schedule for the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ref_op: Option<String>,
+    /// `end` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ref_pt: Option<ReferencePoint>,
+    /// `start` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ref_pt_new: Option<ReferencePoint>,
+    #[serde(flatten)]
+    pub operation: Operation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReferencePoint {
+    Start,
+    Center,
+    End,
+}
+
+/// In JSON a gate and a pulse-level operation are told apart by `name`; a schedule inside a
+/// schedule is `{"name": "Schedule", "schedule": {...}}`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Operation {
+    Gate(GateOperation),
+    Pulse(PulseOperation),
+    Schedule(Box<Schedule>),
+}
+
+impl Schedule {
+    pub fn new(name: &str, repetitions: u32) -> Self {
+        Self {
+            name: name.to_owned(),
+            repetitions,
+            clocks: BTreeMap::new(),
+            operations: Vec::new(),
+        }
+    }
+
+    pub fn from_json(text: &str) -> Result<Self> {
+        serde_json::from_str(text).map_err(|error| {
+            Error::new(
+                ErrorKind::InvalidInput,
+                format!("the schedule cannot be read: {error}"),
+            )
+        })
+    }
+
+    /// Adds an operation that starts when the one before it ends.
+    pub fn add(&mut self, operation: impl Into<Operation>) -> &mut Schedulable {
+        self.operations.push(Schedulable::new(operation));
+        self.operations.last_mut().expect("just pushed")
+    }
+}
+
+impl Schedulable {
+    /// An operation that starts when the one before it ends.
+    pub fn new(operation: impl Into<Operation>) -> Self {
+        Self {
+            label: None,
+            rel_time: 0.0,
+            ref_op: None,
+            ref_pt: None,
+            ref_pt_new: None,
+            operation: operation.into(),
+        }
+    }
+}
+
+impl From<GateOperation> for Operation {
+    fn from(gate: GateOperation) -> Self {
+        Self::Gate(gate)
+    }
+}
+
+impl From<PulseOperation> for Operation {
+    fn from(pulse: PulseOperation) -> Self {
+        Self::Pulse(pulse)
+    }
+}
+
+impl From<Schedule> for Operation {
+    fn from(schedule: Schedule) -> Self {
+        Self::Schedule(Box::new(schedule))
+    }
+}
+
+impl Serialize for Operation {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        match self {
+            Self::Gate(gate) => gate.serialize(serializer),
+            Self::Pulse(pulse) => pulse.serialize(serializer),
+            Self::Schedule(schedule) => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("name", NESTED_SCHEDULE)?;
+                map.serialize_entry("schedule", schedule)?;
+                map.end()
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Operation {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let mut fields = Map::<String, Value>::deserialize(deserializer)?;
+        let Some(name) = fields
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        else {
+            return Err(D::Error::custom("an operation has a 'name', which is text"));
+        };
+        let get_error = |error: serde_json::Error| D::Error::custom(format!("{name}: {error}"));
+        if GATE_NAMES.contains(&name.as_str()) {
+            return serde_json::from_value(Value::Object(fields))
+                .map(Self::Gate)
+                .map_err(get_error);
+        }
+        if name == NESTED_SCHEDULE {
+            fields.remove("name");
+            let nested: NestedSchedule =
+                serde_json::from_value(Value::Object(fields)).map_err(get_error)?;
+            return Ok(Self::Schedule(Box::new(nested.schedule)));
+        }
+        serde_json::from_value(Value::Object(fields))
+            .map(Self::Pulse)
+            .map_err(|error| {
+                if error.to_string().starts_with("unknown variant") {
+                    D::Error::custom(format!("there is no operation named '{name}'"))
+                } else {
+                    get_error(error)
+                }
+            })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NestedSchedule {
+    schedule: Schedule,
+}
+
+fn get_one() -> u32 {
+    1
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}

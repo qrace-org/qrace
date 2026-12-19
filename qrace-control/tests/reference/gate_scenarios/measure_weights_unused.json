@@ -1,0 +1,49 @@
+{
+ "description": "The device has weights, and the Measure does not ask for them.",
+ "device": "one_qubit",
+ "device_changes": {
+  "q0": {
+   "measure": {
+    "acq_weights_a": [
+     0.0,
+     0.010101,
+     0.020202,
+     0.030303,
+     0.040404,
+     0.050505,
+     0.060606,
+     0.070707
+    ],
+    "acq_weights_b": [
+     0.0,
+     0.010101,
+     0.020202,
+     0.030303,
+     0.040404,
+     0.050505,
+     0.060606,
+     0.070707
+    ]
+   }
+  }
+ },
+ "schedule": {
+  "name": "measure_weights_unused",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "SSBIntegrationComplex"
+   }
+  ]
+ }
+}

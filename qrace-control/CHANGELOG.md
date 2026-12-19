@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rfqontrol-schedule`: the schedule, with gates, pulse-level operations and schedules inside it, each placed
+  against another.
+- `rfqontrol-schedule`: `QuantumDevice`, the device configuration with its transmon elements, read from the
+  JSON or YAML `qblox-scheduler` writes.
+- `compile_to_device`: compile a schedule into a timed schedule that matches `qblox-scheduler`'s.
 - `rfqontrol-qasm`: a hand-written OpenQASM 3 parser. `parse` gives the syntax tree `openqasm3`, the Python
   reference parser, gives, and an error that names its line and column.
 - Design, roadmap and contribution guide.

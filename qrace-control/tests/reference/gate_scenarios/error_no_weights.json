@@ -1,0 +1,17 @@
+{
+ "description": "Weighted integration with a device that has no weights.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_no_weights",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "NumericalSeparatedWeightedIntegration"
+   }
+  ]
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "description": "A schedule with nothing in it.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_no_operations",
+  "repetitions": 1,
+  "operations": []
+ }
+}

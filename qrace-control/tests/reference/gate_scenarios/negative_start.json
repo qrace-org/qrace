@@ -1,0 +1,23 @@
+{
+ "description": "An operation placed before the first one moves the whole schedule.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "negative_start",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "rel_time": -1e-08,
+    "ref_op": "a",
+    "ref_pt": "start",
+    "ref_pt_new": "end"
+   }
+  ]
+ }
+}

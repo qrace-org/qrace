@@ -1,0 +1,28 @@
+{
+ "description": "Measures that keep every repetition.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "measure_append",
+  "repetitions": 4,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "average_segment_repetitions": false
+   },
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "average_segment_repetitions": false
+   }
+  ]
+ }
+}

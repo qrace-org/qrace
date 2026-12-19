@@ -1,0 +1,17 @@
+{
+ "description": "A trace.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "measure_trace",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "Trace"
+   }
+  ]
+ }
+}

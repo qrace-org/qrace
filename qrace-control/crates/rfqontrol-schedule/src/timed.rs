@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::pulse::{BASEBAND_CLOCK, PulseOperation, get_clock, get_duration};
 
-const DIGITAL_CLOCK: &str = "digital";
+pub(crate) const DIGITAL_CLOCK: &str = "digital";
 
 /// What to play and acquire, and when. It names no instrument.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -1,0 +1,35 @@
+{
+ "description": "An operation placed against one that is added after it.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "forward_reference",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "label": "b",
+    "ref_op": "c",
+    "ref_pt": "end",
+    "rel_time": 2e-08
+   },
+   {
+    "name": "X90",
+    "qubit": "q0",
+    "label": "c",
+    "ref_op": "a",
+    "ref_pt": "start",
+    "rel_time": 1e-07
+   },
+   {
+    "name": "Y90",
+    "qubit": "q0"
+   }
+  ]
+ }
+}

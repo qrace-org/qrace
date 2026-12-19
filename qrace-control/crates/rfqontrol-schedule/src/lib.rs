@@ -12,16 +12,26 @@
 
 //! Schedules, as rfqontrol passes them between its stages. Names are qblox-scheduler's.
 //!
-//! So far there is the timed schedule: pulses and acquisitions, each with its time. It names
-//! no instrument.
+//! A schedule is gates and pulse-level operations, each placed against another. With a device
+//! configuration it compiles to a timed schedule: pulses and acquisitions, each with its time.
+//! Neither names an instrument.
 
+mod compile;
 mod complex;
+pub mod device;
+mod gate;
+mod label;
 mod pulse;
+mod schedule;
 mod timed;
 
+pub use compile::compile_to_device;
+pub use device::QuantumDevice;
+pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate};
 pub use num_complex::Complex64;
 pub use pulse::{
     BASEBAND_CLOCK, Interpolation, PulseOperation, get_acq_label, get_clock, get_duration,
     get_port, is_acquisition,
 };
+pub use schedule::{Operation, ReferencePoint, Schedulable, Schedule};
 pub use timed::{TimedOperation, TimedSchedule, check_timed_schedule};

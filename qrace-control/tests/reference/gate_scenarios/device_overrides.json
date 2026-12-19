@@ -1,0 +1,115 @@
+{
+ "description": "Values given with a gate replace the device's.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "device_overrides",
+  "repetitions": 1,
+  "clocks": {
+   "q0.12": 4900000000.0
+  },
+  "operations": [
+   {
+    "name": "Rxy",
+    "theta": 90,
+    "phi": 0,
+    "qubit": "q0",
+    "device_overrides": {
+     "amp180": 0.4,
+     "duration": 2e-08
+    }
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "device_overrides": {
+     "beta": 0.0
+    }
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "device_overrides": {
+     "acq_delay": 1e-07,
+     "pulse_amp": 0.2,
+     "acq_duration": 1e-06
+    }
+   },
+   {
+    "name": "Reset",
+    "qubits": [
+     "q0"
+    ],
+    "device_overrides": {
+     "duration": 1e-06
+    }
+   },
+   {
+    "name": "H",
+    "qubits": [
+     "q0"
+    ],
+    "device_overrides": {
+     "amp180": 0.3
+    }
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "device_overrides": {
+     "theta": 90.0,
+     "phi": 45.0
+    }
+   },
+   {
+    "name": "Z",
+    "qubit": "q0",
+    "device_overrides": {
+     "theta": 30.0
+    }
+   },
+   {
+    "name": "Rz",
+    "theta": 10,
+    "qubit": "q0",
+    "device_overrides": {
+     "clock": "q0.ro"
+    }
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "device_overrides": {
+     "port": "q0:fl",
+     "clock": "q0.12"
+    }
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "device_overrides": {
+     "pulse_duration": 1e-06,
+     "reset_clock_phase": false,
+     "acq_rotation": 5.0,
+     "acq_threshold": 0.5,
+     "port": "q0:mw",
+     "clock": "q0.01"
+    },
+    "acq_protocol": "ThresholdedIQIntegration"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_label": "gate",
+    "device_overrides": {
+     "acq_delay": 0.0
+    }
+   }
+  ]
+ }
+}

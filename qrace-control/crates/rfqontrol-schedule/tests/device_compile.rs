@@ -1,0 +1,417 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What compilation to a timed schedule does that the comparison with the reference does not
+//! show: what it refuses and how it says so, and where it differs from qblox-scheduler.
+
+use rfqontrol_error::{Error, ErrorKind};
+use rfqontrol_schedule::{
+    GateOperation, PulseOperation, QuantumDevice, QubitGate, QubitsGate, ReferencePoint, Schedule,
+    TimedSchedule, compile_to_device,
+};
+
+const DEVICE: &str = include_str!("../../../tests/reference/devices/one_qubit.json");
+
+fn get_device() -> QuantumDevice {
+    QuantumDevice::from_json(DEVICE).unwrap()
+}
+
+/// The device with one text of its file replaced by another.
+fn get_changed_device(from: &str, to: &str) -> QuantumDevice {
+    assert!(DEVICE.contains(from), "the device file has no {from}");
+    QuantumDevice::from_json(&DEVICE.replace(from, to)).unwrap()
+}
+
+fn compile(operations: &str) -> Result<TimedSchedule, Error> {
+    compile_with(operations, &get_device())
+}
+
+fn compile_with(operations: &str, device: &QuantumDevice) -> Result<TimedSchedule, Error> {
+    let schedule = Schedule::from_json(&format!(
+        r#"{{"name": "test", "operations": {operations}}}"#
+    ))?;
+    compile_to_device(&schedule, device)
+}
+
+/// Asserts that compiling is refused as invalid input, with a message that has every part.
+fn assert_refused(result: Result<TimedSchedule, Error>, parts: &[&str]) {
+    let error = result.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    for part in parts {
+        assert!(error.message.contains(part), "no '{part}' in: {error}");
+    }
+}
+
+#[test]
+fn a_schedule_built_in_code_compiles_as_the_one_read_from_json() {
+    let mut schedule = Schedule::new("test", 3);
+    schedule.add(GateOperation::Reset(QubitsGate::new(&["q0"])));
+    schedule.add(GateOperation::X90(QubitGate::new("q0"))).label = Some("first".to_owned());
+    let pulse = schedule.add(PulseOperation::IdlePulse { duration: 2e-8 });
+    pulse.ref_op = Some("first".to_owned());
+    pulse.ref_pt = Some(ReferencePoint::Start);
+    pulse.rel_time = 1e-7;
+    schedule.add(GateOperation::Measure {
+        qubits: vec!["q0".to_owned()],
+        acq_label: Some("m".to_owned()),
+        acq_protocol: None,
+        average_segment_repetitions: true,
+        device_overrides: Default::default(),
+    });
+    let json = r#"{"name": "test", "repetitions": 3, "operations": [
+        {"name": "Reset", "qubits": ["q0"]},
+        {"name": "X90", "qubit": "q0", "label": "first"},
+        {"name": "IdlePulse", "duration": 2e-8, "ref_op": "first", "ref_pt": "start",
+         "rel_time": 1e-7},
+        {"name": "Measure", "qubits": ["q0"], "acq_label": "m"}
+    ]}"#;
+
+    let read = Schedule::from_json(json).unwrap();
+
+    assert_eq!(read, schedule);
+    let timed = compile_to_device(&schedule, &get_device()).unwrap();
+    assert_eq!(timed, compile_to_device(&read, &get_device()).unwrap());
+    assert_eq!(timed.repetitions, 3);
+    let times: Vec<f64> = timed.operations.iter().map(|timed| timed.time).collect();
+    assert_eq!(times[..3], [0.0, 2e-4, 2e-4 + 1e-7]);
+}
+
+#[test]
+fn a_schedule_survives_a_round_trip_through_json() {
+    let json = r#"{"name": "outer", "repetitions": 2, "clocks": {"extra": 1e9}, "operations": [
+        {"name": "Rxy", "theta": 90, "phi": 45, "qubit": "q0", "device_overrides": {"amp180": 0.2}},
+        {"name": "Rz", "theta": 10, "qubit": "q0"},
+        {"name": "H", "qubits": ["q0"], "label": "h"},
+        {"name": "SquarePulse", "amplitude": [0.1, 0.2], "duration": 1e-7, "port": "q0:fl"},
+        {"name": "Schedule", "schedule": {"name": "inner", "operations": [
+            {"name": "TDagger", "qubit": "q0"}]}, "ref_op": "h", "ref_pt_new": "center"},
+        {"name": "Measure", "qubits": ["q0"], "acq_label": 3, "acq_protocol": "Trace",
+         "average_segment_repetitions": false, "rel_time": -1e-8}
+    ]}"#;
+
+    let schedule = Schedule::from_json(json).unwrap();
+    let written = serde_json::to_string(&schedule).unwrap();
+
+    assert_eq!(Schedule::from_json(&written).unwrap(), schedule);
+    let GateOperation::Measure { acq_label, .. } = (match &schedule.operations[5].operation {
+        rfqontrol_schedule::Operation::Gate(gate) => gate,
+        other => panic!("{other:?} should be a gate"),
+    }) else {
+        panic!("operation 5 should be a Measure");
+    };
+    assert_eq!(acq_label.as_deref(), Some("3"));
+}
+
+#[test]
+fn a_schedule_that_cannot_be_read_says_what_is_wrong() {
+    for (operation, part) in [
+        (
+            r#"{"name": "Xx", "qubit": "q0"}"#,
+            "no operation named 'Xx'",
+        ),
+        (r#"{"qubit": "q0"}"#, "'name'"),
+        (r#"{"name": "X", "qubit": "q0", "theta": 1}"#, "theta"),
+        (r#"{"name": "X", "qubits": ["q0"]}"#, "qubits"),
+        (r#"{"name": "H", "qubit": "q0"}"#, "qubit"),
+        (r#"{"name": "Rxy", "theta": 90, "qubit": "q0"}"#, "phi"),
+        (
+            r#"{"name": "X", "qubit": "q0", "ref_pt": "middle"}"#,
+            "middle",
+        ),
+        (
+            r#"{"name": "SquarePulse", "duration": 1e-7, "port": "p"}"#,
+            "amplitude",
+        ),
+        (
+            r#"{"name": "Schedule", "schedule": {"operations": []}, "x": 1}"#,
+            "x",
+        ),
+        (
+            r#"{"name": "Measure", "qubits": ["q0"], "coords": {"a": 1}}"#,
+            "coords",
+        ),
+    ] {
+        let error = Schedule::from_json(&format!(r#"{{"operations": [{operation}]}}"#))
+            .expect_err(operation);
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        assert!(error.message.contains(part), "no '{part}' in: {error}");
+    }
+}
+
+#[test]
+fn t_is_a_rotation_by_45_degrees() {
+    // qblox-scheduler 1.1.1 compiles T as Z.
+    let timed =
+        compile(r#"[{"name": "T", "qubit": "q0"}, {"name": "TDagger", "qubit": "q0"}]"#).unwrap();
+
+    let shifts: Vec<f64> = timed
+        .operations
+        .iter()
+        .map(|timed| match &timed.operation {
+            PulseOperation::ShiftClockPhase { phase_shift, clock } => {
+                assert_eq!(clock, "q0.01");
+                *phase_shift
+            }
+            other => panic!("{other:?} should be a shift of a clock's phase"),
+        })
+        .collect();
+    assert_eq!(shifts, [-45.0, 45.0]);
+}
+
+#[test]
+fn a_gate_on_what_the_device_does_not_have_is_refused() {
+    assert_refused(
+        compile(r#"[{"name": "X", "qubit": "q9"}]"#),
+        &["X", "'q9'", "q0"],
+    );
+    assert_refused(
+        compile(r#"[{"name": "Measure", "qubits": ["q0", "q9"]}]"#),
+        &["Measure", "'q9'"],
+    );
+    assert_refused(
+        compile(r#"[{"name": "Reset", "qubits": []}]"#),
+        &["Reset", "no qubit"],
+    );
+    assert_refused(
+        compile(r#"[{"name": "H", "qubits": ["q0", "q0"]}]"#),
+        &["H", "'q0'", "twice"],
+    );
+}
+
+#[test]
+fn a_value_the_device_does_not_set_is_refused_only_when_a_gate_needs_it() {
+    let device = get_changed_device("\"amp180\": 0.1", "\"amp180\": NaN");
+    let measure =
+        r#"[{"name": "Measure", "qubits": ["q0"]}, {"name": "Rz", "theta": 1, "qubit": "q0"}]"#;
+
+    assert!(compile_with(measure, &device).is_ok());
+    assert_refused(
+        compile_with(r#"[{"name": "Y90", "qubit": "q0"}]"#, &device),
+        &["Y90", "'q0'", "'rxy.amp180'"],
+    );
+    assert_refused(
+        compile_with(r#"[{"name": "H", "qubits": ["q0"]}]"#, &device),
+        &["H", "'rxy.amp180'"],
+    );
+    let with_own = r#"[{"name": "Y90", "qubit": "q0", "device_overrides": {"amp180": 0.3}}]"#;
+    assert!(compile_with(with_own, &device).is_ok());
+
+    for (from, to, operations, path) in [
+        (
+            "\"duration\": 0.0002",
+            "\"duration\": null",
+            r#"[{"name": "Reset", "qubits": ["q0"]}]"#,
+            "reset.duration",
+        ),
+        (
+            "\"pulse_amp\": 0.05,",
+            "",
+            r#"[{"name": "Measure", "qubits": ["q0"]}]"#,
+            "measure.pulse_amp",
+        ),
+        (
+            "\"acq_delay\": 2e-7,",
+            "",
+            r#"[{"name": "Measure", "qubits": ["q0"]}]"#,
+            "measure.acq_delay",
+        ),
+        (
+            "\"integration_time\": 1.9e-6,",
+            "",
+            r#"[{"name": "Measure", "qubits": ["q0"]}]"#,
+            "measure.integration_time",
+        ),
+        (
+            "\"beta\": 1.25e-10,",
+            "",
+            r#"[{"name": "X", "qubit": "q0"}]"#,
+            "rxy.beta",
+        ),
+    ] {
+        assert_refused(
+            compile_with(operations, &get_changed_device(from, to)),
+            &[path, "'q0'"],
+        );
+    }
+}
+
+#[test]
+fn an_override_a_gate_does_not_have_is_refused() {
+    // qblox-scheduler ignores it.
+    for (operation, parts) in [
+        (
+            r#"{"name": "X", "qubit": "q0", "device_overrides": {"nonsense": 1}}"#,
+            vec!["X", "'nonsense'", "amp180"],
+        ),
+        (
+            r#"{"name": "Rxy", "theta": 1, "phi": 0, "qubit": "q0", "device_overrides": {"theta": 1}}"#,
+            vec!["Rxy", "'theta'"],
+        ),
+        (
+            r#"{"name": "Rz", "theta": 1, "qubit": "q0", "device_overrides": {"amp180": 1}}"#,
+            vec!["Rz", "'amp180'", "clock"],
+        ),
+        (
+            r#"{"name": "Reset", "qubits": ["q0"], "device_overrides": {"clock": "c"}}"#,
+            vec!["Reset", "'clock'", "duration"],
+        ),
+        (
+            r#"{"name": "Measure", "qubits": ["q0"], "device_overrides": {"acq_channel": 1}}"#,
+            vec!["Measure", "'acq_channel'", "acq_delay"],
+        ),
+        (
+            r#"{"name": "X", "qubit": "q0", "device_overrides": {"amp180": "0.1"}}"#,
+            vec!["'amp180'", "a number"],
+        ),
+        (
+            r#"{"name": "X", "qubit": "q0", "device_overrides": {"port": 1}}"#,
+            vec!["'port'", "text"],
+        ),
+        (
+            r#"{"name": "Measure", "qubits": ["q0"], "device_overrides": {"reset_clock_phase": 1}}"#,
+            vec!["'reset_clock_phase'", "true or false"],
+        ),
+    ] {
+        assert_refused(compile(&format!("[{operation}]")), &parts);
+    }
+}
+
+#[test]
+fn a_measure_with_a_protocol_it_cannot_do_is_refused() {
+    let get_measure = |protocol: &str| {
+        format!(r#"[{{"name": "Measure", "qubits": ["q0"], "acq_protocol": "{protocol}"}}]"#)
+    };
+
+    assert_refused(compile(&get_measure("bogus")), &["Measure", "'bogus'"]);
+    assert_refused(
+        compile(&get_measure("NumericalSeparatedWeightedIntegration")),
+        &["'measure.acq_weights_a'", "'q0'"],
+    );
+    for protocol in ["TriggerCount", "IQIntegrationMixed", "LongTimeTrace"] {
+        let error = compile(&get_measure(protocol)).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+        assert!(error.message.contains(protocol), "{error}");
+    }
+    let device = get_changed_device(
+        "\"pulse_type\": \"SquarePulse\"",
+        "\"pulse_type\": \"GaussPulse\"",
+    );
+    let error = compile_with(&get_measure("Trace"), &device).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+    assert!(error.message.contains("GaussPulse"), "{error}");
+}
+
+#[test]
+fn operations_that_cannot_be_placed_are_refused() {
+    assert_refused(compile("[]"), &["'test'", "no operations"]);
+    assert_refused(
+        compile(
+            r#"[{"name": "X", "qubit": "q0"}, {"name": "Schedule", "schedule": {"name": "inner", "operations": []}}]"#,
+        ),
+        &["'inner'", "no operations"],
+    );
+    assert_refused(
+        compile(r#"[{"name": "X", "qubit": "q0", "ref_op": "zzz"}]"#),
+        &["'zzz'", "'test'"],
+    );
+    assert_refused(
+        compile(
+            r#"[{"name": "X", "qubit": "q0", "label": "a"}, {"name": "Y", "qubit": "q0", "label": "a"}]"#,
+        ),
+        &["'a'", "two operations"],
+    );
+    assert_refused(
+        compile(
+            r#"[{"name": "X", "qubit": "q0", "label": "a", "ref_op": "b"}, {"name": "Y", "qubit": "q0", "label": "b"}]"#,
+        ),
+        &["circle"],
+    );
+    assert_refused(
+        compile(r#"[{"name": "X", "qubit": "q0", "label": "a", "ref_op": "a"}]"#),
+        &["circle"],
+    );
+}
+
+#[test]
+fn a_clock_without_a_frequency_is_refused() {
+    let get_pulse = |clock: &str| {
+        format!(
+            r#"[{{"name": "SquarePulse", "amplitude": 0.1, "duration": 1e-7, "port": "q0:mw", "clock": "{clock}"}}]"#
+        )
+    };
+
+    assert_refused(compile(&get_pulse("q0.12")), &["'q0.12'", "not set"]);
+    assert_refused(compile(&get_pulse("q7.01")), &["'q7.01'", "neither"]);
+    assert!(compile(&get_pulse("cl0.baseband")).is_ok());
+    assert!(compile(&get_pulse("digital")).is_ok());
+    let device = get_changed_device("\"readout\": 7600000000.0", "\"readout\": NaN");
+    assert_refused(
+        compile_with(r#"[{"name": "Measure", "qubits": ["q0"]}]"#, &device),
+        &["'q0.ro'", "not set"],
+    );
+    let schedule = Schedule::from_json(
+        r#"{"clocks": {"c": 1e9}, "operations": [{"name": "Schedule", "schedule":
+            {"clocks": {"c": 2e9}, "operations": [{"name": "IdlePulse", "duration": 1e-8}]}}]}"#,
+    )
+    .unwrap();
+    let error = compile_to_device(&schedule, &get_device()).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(
+        error.message.contains("'c'") && error.message.contains("two frequencies"),
+        "{error}"
+    );
+}
+
+#[test]
+fn what_is_not_implemented_is_unsupported() {
+    let device = get_changed_device(
+        "\"scheduling_strategy\": \"asap\"",
+        "\"scheduling_strategy\": \"alap\"",
+    );
+    let error = compile_with(r#"[{"name": "X", "qubit": "q0"}]"#, &device).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+    assert!(error.message.contains("alap"), "{error}");
+
+    let nested = r#"[{"name": "Schedule", "schedule": {"name": "inner", "repetitions": 3,
+        "operations": [{"name": "X", "qubit": "q0"}]}}]"#;
+    let error = compile(nested).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+    assert!(error.message.contains("'inner'"), "{error}");
+}
+
+#[test]
+fn a_schedule_is_run_at_least_once() {
+    let schedule =
+        Schedule::from_json(r#"{"repetitions": 0, "operations": [{"name": "X", "qubit": "q0"}]}"#)
+            .unwrap();
+
+    let error = compile_to_device(&schedule, &get_device()).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.contains("repetitions"), "{error}");
+}
+
+#[test]
+fn a_long_schedule_compiles() {
+    let gates = vec![r#"{"name": "X90", "qubit": "q0"}"#; 20_000].join(",");
+
+    let timed = compile(&format!("[{gates}]")).unwrap();
+
+    assert_eq!(timed.operations.len(), 20_000);
+    assert!(
+        timed
+            .operations
+            .windows(2)
+            .all(|pair| pair[0].time < pair[1].time)
+    );
+}

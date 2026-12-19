@@ -1,0 +1,21 @@
+{
+ "description": "A nested schedule with nothing in it.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_nested_no_operations",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Schedule",
+    "schedule": {
+     "name": "inner",
+     "operations": []
+    }
+   }
+  ]
+ }
+}

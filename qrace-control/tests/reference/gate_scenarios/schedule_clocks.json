@@ -1,0 +1,62 @@
+{
+ "description": "Clocks of the schedule: one the device does not have, and one it has with another frequency.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "schedule_clocks",
+  "repetitions": 1,
+  "clocks": {
+   "q0.12": 4800000000.0,
+   "sideband": 5050000000.0,
+   "q0.01": 5110000000.0,
+   "unused": 1000000000.0
+  },
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 6e-08,
+    "port": "q0:mw",
+    "clock": "q0.12"
+   },
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "sideband"
+   },
+   {
+    "name": "Schedule",
+    "schedule": {
+     "name": "inner",
+     "clocks": {
+      "other": 3000000000.0
+     },
+     "operations": [
+      {
+       "name": "SquarePulse",
+       "amplitude": 0.3,
+       "duration": 6e-08,
+       "port": "q0:mw",
+       "clock": "other"
+      },
+      {
+       "name": "Y",
+       "qubit": "q0"
+      }
+     ]
+    }
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   }
+  ]
+ }
+}

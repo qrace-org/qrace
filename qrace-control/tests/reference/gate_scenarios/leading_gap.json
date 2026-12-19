@@ -1,0 +1,19 @@
+{
+ "description": "The first operation is 100 ns after the start.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "leading_gap",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "rel_time": 1e-07
+   },
+   {
+    "name": "Y",
+    "qubit": "q0"
+   }
+  ]
+ }
+}

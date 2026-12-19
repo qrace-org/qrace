@@ -1,0 +1,29 @@
+{
+ "description": "No clock phase reset, no delay, and an integration longer than the pulse.",
+ "device": "one_qubit",
+ "device_changes": {
+  "q0": {
+   "measure": {
+    "reset_clock_phase": false,
+    "acq_delay": 0.0,
+    "integration_time": 2.5e-06
+   }
+  }
+ },
+ "schedule": {
+  "name": "readout_options",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "X",
+    "qubit": "q0"
+   }
+  ]
+ }
+}

@@ -1,0 +1,124 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Compilation of a schedule to a timed schedule with a device configuration, pass by pass,
+//! as qblox-scheduler's device passes do it.
+
+mod clocks;
+mod gates;
+mod timing;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+
+use crate::device::{QuantumDevice, SchedulingStrategy};
+use crate::pulse::PulseOperation;
+use crate::schedule::{ReferencePoint, Schedule};
+use crate::timed::{TimedOperation, TimedSchedule, check_timed_schedule};
+
+const NANOSECONDS_PER_SECOND: f64 = 1e9;
+
+/// A schedule whose gates are pulse-level operations.
+struct Block {
+    name: String,
+    items: Vec<Item>,
+}
+
+struct Item {
+    label: Option<String>,
+    reference: Reference,
+    ref_pt: ReferencePoint,
+    ref_pt_new: ReferencePoint,
+    rel_time: f64,
+    node: Node,
+    /// Seconds from the start of the block; set by the timing pass.
+    time: f64,
+}
+
+/// The item another is placed against.
+enum Reference {
+    /// The item before it; the start of the block for the first.
+    Previous,
+    Label(String),
+    Index(usize),
+}
+
+enum Node {
+    Operation(PulseOperation),
+    Block(Block),
+}
+
+impl Item {
+    /// An item that starts when the one before it ends.
+    fn new(node: Node) -> Self {
+        Self {
+            label: None,
+            reference: Reference::Previous,
+            ref_pt: ReferencePoint::End,
+            ref_pt_new: ReferencePoint::Start,
+            rel_time: 0.0,
+            node,
+            time: 0.0,
+        }
+    }
+}
+
+/// Compiles a schedule to a timed schedule: every gate becomes the pulse-level operations the
+/// device configuration has for it, and every operation gets its time.
+///
+/// Fails with `InvalidInput` when the schedule or the device configuration cannot be used,
+/// and with `Unsupported` when either asks for something that is not implemented.
+pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<TimedSchedule> {
+    if device.scheduling_strategy != SchedulingStrategy::Asap {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "the device configuration's scheduling strategy is 'alap'; only 'asap' is supported",
+        ));
+    }
+    if schedule.repetitions == 0 {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "a schedule is run at least once; 'repetitions' is 0",
+        ));
+    }
+    let mut block = gates::get_block(schedule, device)?;
+    let clocks = clocks::get_clocks(schedule, &block, device)?;
+    timing::set_times(&mut block)?;
+
+    let mut operations = Vec::new();
+    add_operations(block, 0.0, &mut operations);
+    // A stable sort: operations at the same nanosecond stay in the order they were written.
+    operations.sort_by(|first, second| {
+        get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
+    });
+    let timed = TimedSchedule {
+        name: schedule.name.clone(),
+        repetitions: schedule.repetitions,
+        clocks,
+        operations,
+    };
+    check_timed_schedule(&timed)?;
+    Ok(timed)
+}
+
+fn add_operations(block: Block, start: f64, operations: &mut Vec<TimedOperation>) {
+    for item in block.items {
+        let time = start + item.time;
+        match item.node {
+            Node::Operation(operation) => operations.push(TimedOperation { time, operation }),
+            Node::Block(inner) => add_operations(inner, time, operations),
+        }
+    }
+}
+
+fn get_nanosecond(time: f64) -> f64 {
+    (time * NANOSECONDS_PER_SECOND).round_ties_even()
+}

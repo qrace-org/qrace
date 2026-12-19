@@ -1,0 +1,20 @@
+{
+ "description": "Two operations with one label.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_duplicate_label",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "label": "a"
+   }
+  ]
+ }
+}

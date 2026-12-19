@@ -1,0 +1,17 @@
+{
+ "description": "A Measure of a qubit the device does not have.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_unknown_element_in_measure",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0",
+     "q9"
+    ]
+   }
+  ]
+ }
+}

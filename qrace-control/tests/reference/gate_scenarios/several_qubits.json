@@ -1,0 +1,51 @@
+{
+ "description": "Reset, H and Measure on two qubits at once; other gates one after the other.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "several_qubits",
+  "repetitions": 10,
+  "operations": [
+   {
+    "name": "Reset",
+    "qubits": [
+     "q0",
+     "q1"
+    ]
+   },
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "X",
+    "qubit": "q1"
+   },
+   {
+    "name": "H",
+    "qubits": [
+     "q0",
+     "q1"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0",
+     "q1"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q1",
+     "q0"
+    ],
+    "acq_label": "both"
+   },
+   {
+    "name": "Y90",
+    "qubit": "q1"
+   }
+  ]
+ }
+}

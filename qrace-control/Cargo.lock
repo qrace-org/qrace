@@ -431,6 +431,7 @@ dependencies = [
  "rfqontrol-error",
  "serde",
  "serde_json",
+ "yaml_serde",
 ]
 
 [[package]]

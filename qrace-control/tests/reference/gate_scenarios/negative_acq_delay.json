@@ -1,0 +1,31 @@
+{
+ "description": "The acquisition starts before the readout pulse.",
+ "device": "one_qubit",
+ "device_changes": {
+  "q0": {
+   "measure": {
+    "acq_delay": -1e-07
+   }
+  }
+ },
+ "schedule": {
+  "name": "negative_acq_delay",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "Y",
+    "qubit": "q0"
+   }
+  ]
+ }
+}

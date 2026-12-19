@@ -1,0 +1,63 @@
+{
+ "description": "Rz and the named rotations about z, between two X90.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "rz_family",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "Rz",
+    "theta": 30,
+    "qubit": "q0"
+   },
+   {
+    "name": "Z",
+    "qubit": "q0"
+   },
+   {
+    "name": "Z90",
+    "qubit": "q0"
+   },
+   {
+    "name": "S",
+    "qubit": "q0"
+   },
+   {
+    "name": "SDagger",
+    "qubit": "q0"
+   },
+   {
+    "name": "TDagger",
+    "qubit": "q0"
+   },
+   {
+    "name": "Rz",
+    "theta": 270,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rz",
+    "theta": -180,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rz",
+    "theta": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rz",
+    "theta": 180.000000004,
+    "qubit": "q0"
+   },
+   {
+    "name": "X90",
+    "qubit": "q0"
+   }
+  ]
+ }
+}

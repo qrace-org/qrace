@@ -18,24 +18,33 @@
 A scenario in `tests/reference/scenarios/` is a timed schedule and a hardware configuration, as
 rfqontrol reads them. The same schedule is built with qblox-scheduler and compiled; the result
 goes to `crates/rfqontrol-qblox/tests/fixtures/<scenario>.json`, next to the inputs.
+
+A scenario may have a schedule of gates and the name of a device in `tests/reference/devices/`
+instead of a timed schedule. qblox-scheduler then compiles the gates too: see
+`device_compile_fixtures.py`.
 """
 
 import argparse
 import dataclasses
 import enum
 import json
+import math
 from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
 import qblox_scheduler
 from qblox_scheduler import QuantumDevice, operations
-from qblox_scheduler.backends.graph_compilation import SerialCompiler
+from qblox_scheduler.backends.graph_compilation import (
+    SerialCompilationConfig,
+    SerialCompiler,
+)
 from qblox_scheduler.resources import ClockResource
 from qblox_scheduler.schedules.schedule import TimeableSchedule
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SCENARIOS = REPOSITORY / "tests/reference/scenarios"
+DEVICES = REPOSITORY / "tests/reference/devices"
 FIXTURES = REPOSITORY / "crates/rfqontrol-qblox/tests/fixtures"
 COMPLEX_FIELDS = {"amplitude", "samples", "weights_a", "weights_b"}
 WAVEFORM_FIELDS = {"waveforms", "weights"}
@@ -49,20 +58,29 @@ def main() -> None:
 
     for name in names:
         scenario = json.loads((SCENARIOS / f"{name}.json").read_text())
+        if "schedule" in scenario:
+            scenario["device"] = json.loads((DEVICES / f"{scenario['device']}.json").read_text())
+            inputs = {"schedule": scenario["schedule"], "device": without_nan(scenario["device"])}
+        else:
+            inputs = {"timed_schedule": scenario["timed_schedule"]}
         fixture = {
             "reference": f"qblox-scheduler {qblox_scheduler.__version__}",
-            "timed_schedule": scenario["timed_schedule"],
+            **inputs,
             "hardware_config": scenario["hardware_config"],
             **compile_scenario(scenario),
         }
-        (FIXTURES / f"{name}.json").write_text(json.dumps(fixture, indent=1) + "\n")
+        text = json.dumps(fixture, indent=1, allow_nan=False)
+        (FIXTURES / f"{name}.json").write_text(text + "\n")
         print(f"wrote {name}")
 
 
 def compile_scenario(scenario: dict) -> dict:
     """Compiles a scenario with qblox-scheduler; a scenario it refuses yields the refusal."""
     try:
-        compiled = compile_schedule(scenario["timed_schedule"], scenario["hardware_config"])
+        if "schedule" in scenario:
+            compiled = compile_gates(**scenario)
+        else:
+            compiled = compile_schedule(scenario["timed_schedule"], scenario["hardware_config"])
     except Exception as error:  # noqa: BLE001 - whatever the reference raises is the fixture
         return {"error": f"{type(error).__name__}: {error}"}
     return {"compiled_instructions": to_stable(to_json(compiled.compiled_instructions))}
@@ -86,6 +104,30 @@ def compile_schedule(timed_schedule: dict, hardware_config: dict):
     device = QuantumDevice("device")
     device.hardware_config = hardware_config
     return SerialCompiler("compiler").compile(schedule, device.generate_compilation_config())
+
+
+def compile_gates(schedule: dict, device: dict, hardware_config: dict):
+    """Compiles a schedule of gates, through the device passes and the hardware passes."""
+    # Imported here: that module imports this one.
+    import device_compile_fixtures as gates
+
+    hardware = QuantumDevice("device")
+    hardware.hardware_config = hardware_config
+    config = SerialCompilationConfig(
+        name="device and hardware passes",
+        device_compilation_config=gates.get_device_config(device),
+        hardware_compilation_config=hardware.generate_hardware_compilation_config(),
+    )
+    return SerialCompiler("compiler").compile(gates.get_schedule(schedule), config)
+
+
+def without_nan(value):
+    """A device file has `NaN` where a value is not set; in a fixture that is `null`."""
+    if isinstance(value, dict):
+        return {key: without_nan(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [without_nan(item) for item in value]
+    return None if isinstance(value, float) and math.isnan(value) else value
 
 
 def to_arguments(fields: dict) -> dict:

@@ -1,0 +1,86 @@
+{
+ "schedule": {
+  "name": "gates_measured_twice",
+  "repetitions": 4,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "average_segment_repetitions": false
+   },
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "average_segment_repetitions": false,
+    "acq_label": "b"
+   },
+   {
+    "name": "S",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration",
+    "acq_label": "t"
+   }
+  ]
+ },
+ "device": "one_qubit",
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM_RF"
+     },
+     "4": {
+      "instrument_type": "QRM_RF"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": null,
+     "lo_freq": 5000000000.0
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 100000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ }
+}
