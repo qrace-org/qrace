@@ -206,10 +206,10 @@ impl Converter<'_> {
         arguments: &[Expression],
         operands: &[Operand],
     ) -> Result<bool> {
-        if !self.pulses.has_calibrations() {
+        let gate = name.name.as_str();
+        if !self.pulses.has_calibrations() && !self.is_done_gate_by_gate(gate) {
             return Ok(false);
         }
-        let gate = name.name.as_str();
         if modifiers.is_empty() {
             return self.add_plain_gate(span, gate, arguments, None, operands);
         }
@@ -224,7 +224,7 @@ impl Converter<'_> {
         };
         if self.definitions.contains_key(gate) {
             // Each gate of the body has the modifiers, so that its `defcal` is looked for.
-            if !self.uses_calibration(gate) {
+            if !self.is_done_gate_by_gate(gate) {
                 return Ok(false);
             }
             let pushed = get_pushed(span, modifiers, &changes);
@@ -277,7 +277,7 @@ impl Converter<'_> {
         operands: &[Operand],
     ) -> Result<bool> {
         let is_calibrated = self.pulses.has_calibration(gate);
-        if !is_calibrated && !self.uses_calibration(gate) {
+        if !is_calibrated && !self.is_done_gate_by_gate(gate) {
             return Ok(false);
         }
         let values = match values {
@@ -343,25 +343,75 @@ impl Converter<'_> {
         Ok(Some(changes))
     }
 
-    /// Whether a gate is defined by a `gate` whose body comes to a gate with a `defcal`.
-    fn uses_calibration(&self, gate: &str) -> bool {
+    /// Whether a gate is defined by a `gate` whose body is done statement by statement, and
+    /// not worked out as gates first: it comes to a gate with a `defcal`, to a gate that is
+    /// given a duration, or to a call of a subroutine.
+    fn is_done_gate_by_gate(&self, gate: &str) -> bool {
         let mut seen = BTreeSet::new();
-        self.is_using_calibration(gate, &mut seen)
+        self.is_stepping(gate, &mut seen)
     }
 
-    fn is_using_calibration<'a>(&'a self, gate: &'a str, seen: &mut BTreeSet<&'a str>) -> bool {
+    fn is_stepping<'a>(&'a self, gate: &'a str, seen: &mut BTreeSet<&'a str>) -> bool {
         let Some(definition) = self.definitions.get(gate) else {
             return false;
         };
         if !seen.insert(gate) {
             return false;
         }
-        definition.body.iter().any(|statement| {
-            let StatementKind::QuantumGate { name, .. } = &statement.kind else {
-                return false;
-            };
-            self.pulses.has_calibration(&name.name) || self.is_using_calibration(&name.name, seen)
-        })
+        let has_call = |modifiers: &[QuantumGateModifier], arguments: &[Expression]| {
+            let of_modifiers = modifiers
+                .iter()
+                .filter_map(|modifier| modifier.argument.as_ref());
+            let mut all = of_modifiers.chain(arguments);
+            all.any(|argument| self.has_call(argument))
+        };
+        definition
+            .body
+            .iter()
+            .any(|statement| match &statement.kind {
+                StatementKind::QuantumGate {
+                    modifiers,
+                    name,
+                    arguments,
+                    duration,
+                    ..
+                } => {
+                    duration.is_some()
+                        || has_call(modifiers, arguments)
+                        || self.pulses.has_calibration(&name.name)
+                        || self.is_stepping(&name.name, seen)
+                }
+                StatementKind::QuantumPhase {
+                    modifiers,
+                    argument,
+                    ..
+                } => has_call(modifiers, std::slice::from_ref(argument)),
+                _ => false,
+            })
+    }
+
+    /// Whether an expression calls a subroutine.
+    fn has_call(&self, expression: &Expression) -> bool {
+        match &expression.kind {
+            ExpressionKind::FunctionCall { name, arguments } => {
+                self.subroutines.contains_key(&name.name)
+                    || arguments.iter().any(|argument| self.has_call(argument))
+            }
+            ExpressionKind::UnaryExpression { expression, .. }
+            | ExpressionKind::Cast {
+                argument: expression,
+                ..
+            }
+            | ExpressionKind::IndexExpression {
+                collection: expression,
+                ..
+            } => self.has_call(expression),
+            ExpressionKind::BinaryExpression { lhs, rhs, .. }
+            | ExpressionKind::Concatenation { lhs, rhs } => {
+                self.has_call(lhs) || self.has_call(rhs)
+            }
+            _ => false,
+        }
     }
 
     /// Adds a gate that a `gate` defines, gate by gate of its body, so that each is done by

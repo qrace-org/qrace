@@ -1042,13 +1042,6 @@ impl Converter<'_> {
         for statement in body {
             let (modifiers, called) = match &statement.kind {
                 StatementKind::QuantumGate {
-                    duration: Some(duration),
-                    ..
-                } => {
-                    let message = "a gate that is given a duration is not converted yet";
-                    return Err(get_error(ErrorKind::Unsupported, duration.span, message));
-                }
-                StatementKind::QuantumGate {
                     modifiers, name, ..
                 } => (modifiers, Some(name)),
                 StatementKind::QuantumPhase { modifiers, .. } => (modifiers, None),
@@ -1330,6 +1323,18 @@ impl Converter<'_> {
         let mut gates = Vec::new();
         for statement in &definition.body {
             let (inner, operands) = match &statement.kind {
+                StatementKind::QuantumGate {
+                    duration: Some(duration),
+                    ..
+                } => {
+                    // Its gates are done one by one wherever they can be.
+                    let message = format!(
+                        "a gate that is given a duration in the definition of '{gate}' is \
+                         not converted yet where '{gate}' is worked out as one gate: with a \
+                         power that is not a whole number, or more controls than a gate has"
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, duration.span, &message));
+                }
                 StatementKind::QuantumGate {
                     modifiers,
                     name,

@@ -229,11 +229,14 @@ impl Converter<'_> {
                 self.prepare(lhs)?;
                 self.prepare(rhs)
             }
-            ExpressionKind::UnaryExpression { expression, .. }
-            | ExpressionKind::Cast {
-                argument: expression,
-                ..
-            } => self.prepare(expression),
+            ExpressionKind::UnaryExpression { expression, .. } => self.prepare(expression),
+            ExpressionKind::Cast {
+                classical_type,
+                argument,
+            } => {
+                self.prepare_type(classical_type)?;
+                self.prepare(argument)
+            }
             ExpressionKind::IndexExpression { collection, index } => {
                 self.prepare(collection)?;
                 self.prepare_index(index)
@@ -302,7 +305,16 @@ impl Converter<'_> {
             }
             converter.prepare(value)
         };
+        if let StatementKind::ClassicalDeclaration { classical_type, .. }
+        | StatementKind::ConstantDeclaration { classical_type, .. }
+        | StatementKind::IODeclaration { classical_type, .. } = &statement.kind
+        {
+            self.prepare_type(classical_type)?;
+        }
         match &statement.kind {
+            StatementKind::QubitDeclaration {
+                size: Some(size), ..
+            } => self.prepare(size),
             StatementKind::QuantumGate {
                 modifiers,
                 arguments,
@@ -365,6 +377,27 @@ impl Converter<'_> {
             | StatementKind::ReturnStatement {
                 expression: Some(ast::Value::Expression(value)),
             } if is_of_calibration => prepare_given(self, value),
+            _ => Ok(()),
+        }
+    }
+
+    /// Does the subroutines that the sizes of a type call.
+    fn prepare_type(&mut self, classical_type: &ClassicalType) -> Result<()> {
+        match &classical_type.kind {
+            ClassicalTypeKind::IntType { size }
+            | ClassicalTypeKind::UintType { size }
+            | ClassicalTypeKind::FloatType { size }
+            | ClassicalTypeKind::AngleType { size }
+            | ClassicalTypeKind::BitType { size } => {
+                size.iter().try_for_each(|size| self.prepare(size))
+            }
+            ClassicalTypeKind::ArrayType {
+                base_type,
+                dimensions,
+            } => {
+                self.prepare_type(base_type)?;
+                self.prepare_all(dimensions)
+            }
             _ => Ok(()),
         }
     }

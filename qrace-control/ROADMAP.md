@@ -11,11 +11,9 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 - An `if` on a bit that a `defcal` or a box with a duration measured into, on a bit measured in an `if`, and
   on bits of which some are known. An `if` in another whose conditions a cluster does not play on together.
-- A call of a subroutine in a gate definition and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.
 - An `output` that is not of bits, and an array as an `input`.
 - `stretch` and `durationof`, which need how long a gate takes when the program is converted.
-- A gate with a duration in a gate definition.
 - `get_phase`, which needs the phase of a frame when the program is converted.
 - A bit and an array that are declared in a calibration.
 - `let` of a frame, a port or a waveform.

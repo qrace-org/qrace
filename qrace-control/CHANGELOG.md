@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenQASM: a subroutine takes bits as arguments, `def f(bit b, bit[2] r)`, and returns bits that are not a
   measurement, `return 1;`, `return b;`. A bit is given another bit that was measured into, `d = c;`, and
   is played on as that one is.
+- OpenQASM: a subroutine is called in a gate definition and in the size of a register, of a type or of an
+  array, and a gate in a gate definition is given a duration, `gate slow a { x[50ns] a; }`.
 - Schedules: a `ConditionalOperation` has `other_feedback_trigger_labels` and a `feedback_trigger_operator`
   (`or`, `nor`, `and`, `nand`, `xor`, `xnor`), which the Qblox compiler writes into `set_cond`.
 - OpenQASM: a bit that is given a value is known while the program is converted, alone and in a register:

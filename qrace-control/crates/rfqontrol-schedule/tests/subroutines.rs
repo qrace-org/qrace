@@ -136,6 +136,33 @@ bool odd = is_odd(3); if (odd) x q;"
 }
 
 #[test]
+fn a_subroutine_is_called_in_a_gate_definition_and_in_a_size() {
+    let cases = [
+        (
+            "def half(float t) -> float { return t / 2; } gate g(t) a { rx(half(t)) a; }
+             qubit[2] q; g(pi) q[0]; inv @ g(pi) q[0]; pow(2) @ g(pi) q[1];",
+            vec!["Rxy q0 90", "Rxy q0 -90", "Rxy q1 90", "Rxy q1 90"],
+        ),
+        // A definition that uses one that calls is done gate by gate too.
+        (
+            "def two() -> int { return 2; } gate g a { rx(pi / two()) a; } gate h a { g a; x a; }
+             qubit q; h q;",
+            vec!["Rxy q0 90", "X q0"],
+        ),
+        (
+            "def two() -> int { return 2; } qubit[two()] q; bit[two()] c; int[4 * two()] n = 1;
+             array[int, two()] a = {0, 1}; c[1] = 1; if (c[1] && uint[two()](3) == 3) x q[a[n]];",
+            vec!["X q1"],
+        ),
+    ];
+    for (program, operations) in cases {
+        let converted = get_operations(program);
+        let converted: Vec<&str> = converted.iter().map(|name| name.trim()).collect();
+        assert_eq!(converted, operations, "{program}");
+    }
+}
+
+#[test]
 fn a_subroutine_is_given_bits_as_it_is_given_any_value() {
     let cases = [
         // Bits that are known, and values that bits are given.
@@ -510,12 +537,12 @@ fn a_call_that_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 58: a value from what 'mm' measures is not converted yet",
         ),
         (
-            "def f(int n) -> int { return n; } gate g a { rx(f(1)) a; } qubit q; g q;",
-            "line 1, column 49: a call of the subroutine 'f' is not converted yet here: a gate definition and the size of a register call none",
+            "def f(int n) -> int { return n; } gate g a { rx(f(1)) a; } qubit q; pow(0.5) @ g q;",
+            "line 1, column 49: a call of the subroutine 'f' is not converted yet here: in the size of an argument, or in a gate that is worked out as one gate, with a power that is not a whole number or more controls than a gate has",
         ),
         (
-            "def f(int n) -> int { return n; } qubit[f(2)] q;",
-            "line 1, column 40: a call of the subroutine 'f' is not converted yet here",
+            "def f(int n) -> int { return n; } def g(qubit[f(2)] r) { } qubit[2] q; g(q);",
+            "line 1, column 46: a call of the subroutine 'f' is not converted yet here",
         ),
         (
             "def f(qubit r) -> bit { bit d = measure r; return d; } qubit q; if (f(q)) { }",

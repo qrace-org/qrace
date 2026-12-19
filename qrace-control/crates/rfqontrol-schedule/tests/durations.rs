@@ -233,6 +233,31 @@ fn a_gate_that_is_given_a_duration_is_a_box_of_that_length() {
 }
 
 #[test]
+fn a_gate_that_is_given_a_duration_in_a_gate_definition_is_a_box_where_the_gate_is_used() {
+    assert_eq!(
+        get_times(
+            "gate slow a { x[50ns] a; y a; } qubit q; slow q; z q; slow q;",
+            ONE_QUBIT
+        ),
+        [
+            "0 DRAGPulse q0:mw",
+            "50 DRAGPulse q0:mw",
+            "90 ShiftClockPhase",
+            "90 DRAGPulse q0:mw",
+            "140 DRAGPulse q0:mw"
+        ]
+    );
+    // A definition that uses it, and its inverse, have the box too.
+    assert_eq!(
+        get_times(
+            "gate slow a { x[50ns] a; } gate two a { slow a; y a; } qubit q; inv @ two q;",
+            ONE_QUBIT
+        ),
+        ["0 DRAGPulse q0:mw", "40 DRAGPulse q0:mw"]
+    );
+}
+
+#[test]
 fn a_box_is_a_schedule_of_its_length_in_the_schedule() {
     let schedule = convert("qubit[2] q;\nx q[1];\nbox[100ns] { x q[0]; y q[0]; z q[1]; }");
     let schedule = serde_json::to_value(schedule).unwrap();
@@ -341,9 +366,11 @@ fn a_duration_that_makes_no_sense_is_refused_with_its_place() {
             "line 1, column 23: 'durationof' is not converted yet: how long a gate takes is known when the schedule is compiled for a device",
         ),
         (
-            "gate g a { x[40ns] a; } qubit q; g q;",
+            "gate g a { x[40ns] a; } qubit q; pow(0.5) @ g q;",
             ErrorKind::Unsupported,
-            "line 1, column 13: a gate that is given a duration is not converted yet",
+            "line 1, column 13: a gate that is given a duration in the definition of 'g' is not \
+             converted yet where 'g' is worked out as one gate: with a power that is not a whole \
+             number, or more controls than a gate has",
         ),
     ];
     for (program, kind, message) in cases {

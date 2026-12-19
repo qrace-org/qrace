@@ -838,8 +838,9 @@ impl Variables {
             ExpressionKind::FunctionCall { name, .. } if self.subroutines.contains(&name.name) => {
                 let Some(value) = self.get_result(span) else {
                     let message = format!(
-                        "a call of the subroutine '{}' is not converted yet here: a gate \
-                         definition and the size of a register call none",
+                        "a call of the subroutine '{}' is not converted yet here: in the size \
+                         of an argument, or in a gate that is worked out as one gate, with a \
+                         power that is not a whole number or more controls than a gate has",
                         name.name
                     );
                     return Err(get_error(ErrorKind::Unsupported, span, &message));

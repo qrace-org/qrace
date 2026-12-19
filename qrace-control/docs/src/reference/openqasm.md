@@ -503,9 +503,12 @@ it is given, each time.
 - A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
   1,000,000 that the loops of a program have.
 
-These are `Unsupported`: a call in a gate definition or in the size of a register, of a type or of
-an array; a call that returns what is measured as a value, `int n = parity(q[0], q[1]);`; and
-`extern`.
+- A call is a value in a gate definition too, `gate g(t) a { rx(half(t)) a; }`, and in the size of
+  a register, of a type or of an array: `qubit[count()] q;`. A gate whose definition calls is done
+  gate by gate, so a power of it that is not a whole number is `Unsupported`.
+
+These are `Unsupported`: a call in the size of an argument of a subroutine; a call that returns what
+is measured as a value, `int n = parity(q[0], q[1]);`; and `extern`.
 
 ## Inputs
 
@@ -609,8 +612,10 @@ How long the gates take is known when the schedule is compiled for a device. A b
 is given less time than its operations take is `InvalidInput` there, and its message names the box:
 `the schedule 'box at line 2, column 1' is given 30 ns and its operations take 80 ns`.
 
-A box that is on no qubit, such as one with no statement in it, is nothing. A gate with a duration
-in a gate definition is `Unsupported`.
+A box that is on no qubit, such as one with no statement in it, is nothing.
+
+A gate with a duration in a gate definition is a box wherever the defined gate is used. Such a
+definition is done gate by gate, so a power of it that is not a whole number is `Unsupported`.
 
 ### The unit dt
 
@@ -905,7 +910,6 @@ These are `Unsupported`:
   outside it;
 - `stretch` and `durationof`: how long a gate takes is known when the schedule is compiled for a
   device, which is after the program is converted;
-- a gate with a duration in a gate definition;
 - versions of OpenQASM other than 3.0 and 3.1.
 
 ## The syntax tree
