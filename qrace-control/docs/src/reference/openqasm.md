@@ -1,7 +1,8 @@
 # OpenQASM 3
 
 rfqontrol reads a program in [OpenQASM 3](https://openqasm.com), converts it to a
-[schedule](./schedule.md) of gates, and from there compiles it as any schedule.
+[schedule](./schedule.md) of gates, and from there compiles it as any schedule. A program may say in
+[OpenPulse](#calibrations) which pulses a gate is.
 
 ```qasm
 OPENQASM 3;
@@ -218,6 +219,148 @@ an angle too large to be written in degrees, which is from about 3e306 rad.
 An `int[8]` or a `uint[8]` takes a value that fits in its bits, and a `uint` one that is not negative.
 The widths of `float` and `angle` are not applied: both are 64-bit floats.
 
+## Calibrations
+
+A program that calibrates its own gates says so in OpenPulse: in `cal` blocks, which are done where
+they stand, and in `defcal`s, each of which is the pulses of one gate. What is in them becomes
+[pulse-level operations](./schedule.md#pulse-level-operations) of the schedule.
+
+```qasm
+OPENQASM 3;
+defcalgrammar "openpulse";
+
+cal {
+    port q0_mw;
+    port q0_res;
+    frame q0_01 = newframe(q0_mw, 5.1e9, 0.0);
+    frame q0_ro = newframe(q0_res, 7.2e9, 0.0);
+    @rfqontrol.clock q0.ro
+    frame q0_acquire = newframe(q0_res, 7.2e9, 0.0);
+}
+
+defcal x $0 {
+    play(q0_01, drag(0.4, 20ns, 5ns, 1e-10));
+}
+
+defcal measure $0 -> bit {
+    play(q0_ro, constant(0.2, 300ns));
+    delay[100ns] q0_acquire;
+    return capture_v2(q0_acquire, 200ns);
+}
+
+qubit q;
+bit c;
+x q;
+c = measure q;
+```
+
+`examples/data/calibrated.qasm` is this program; `examples/run_program` runs it. The only grammar is
+`"openpulse"`, and a program need not name it.
+
+### Ports and frames
+
+A frame is a port and a clock of qblox-scheduler, and the hardware configuration says which output
+they are, as for any schedule. Their names come from the names in the program:
+
+| In the program | Name | Rule |
+| --- | --- | --- |
+| `port q0_mw;` | Port `q0:mw` | The last `_` inside the name is the `:`. |
+| `frame q0_01 = newframe(...)` | Clock `q0.01` | The last `_` inside the name is the `.`. |
+| `@rfqontrol.port feedline`, then `port p;` | Port `feedline` | The annotation gives the name. |
+| `@rfqontrol.clock q0.ro`, then `frame f = ...` | Clock `q0.ro` | The annotation gives the name. |
+
+A name with no `_` inside it is used as it is. An `extern port` is refused, as the reference parser
+refuses it: a port is declared `port name;`.
+
+`newframe(port, frequency, phase)` gives the clock its frequency, in hertz, and shifts it to the
+phase. Frames may share a clock, as one that plays a readout tone and one that acquires it do; they
+are then made with one frequency and one phase, and a shift of either is a shift of both.
+
+A frame is busy as a qubit is: what is on one frame is done one after the other, and two frames do
+not wait for each other, also when they share a port and a clock. So a pulse and a capture overlap
+when they are on two frames.
+
+### Waveforms
+
+| OpenPulse | Schedule |
+| --- | --- |
+| `constant(amplitude, duration)` | `SquarePulse` |
+| `gaussian(amplitude, duration, sigma)` | `GaussPulse` |
+| `drag(amplitude, duration, sigma, beta)` | `DRAGPulse` |
+| `{0.1, 0.2, ...}` in a `waveform` declaration | `NumericalPulse`: a sample for each nanosecond. |
+| `scale(waveform, factor)` | The waveform with its amplitude times the factor. |
+| `phase_shift(waveform, angle)` | The waveform turned by the angle. |
+
+An amplitude is a part of full scale, between -1 and 1, and may be complex: `0.2 + 0.1im`. `beta` is
+in seconds, as in qblox-scheduler: the other quadrature is the derivative of the Gaussian times it.
+A Qblox cluster plays nothing shorter than 4 ns.
+
+`sine`, `sech`, `gaussian_square`, `mix` and `sum` are `Unsupported`.
+
+### What is done on a frame
+
+| OpenPulse | Schedule |
+| --- | --- |
+| `play(frame, waveform);` | The pulse of the waveform. |
+| `shift_phase(frame, angle);` | `ShiftClockPhase` |
+| `set_phase(frame, angle);` | `ShiftClockPhase` from the phase the clock has by then. The carrier runs on. |
+| `set_frequency(frame, hertz);` | `SetClockFrequency` |
+| `shift_frequency(frame, hertz);` | `SetClockFrequency` to what the clock has by then, plus the shift. |
+| `delay[100ns] frame;` | `IdlePulse` that holds the frames it names. It may name qubits too. |
+| `barrier frame;` | What follows on the frames and qubits it names waits for all of them. |
+
+The phase a clock has by then counts what the calibrations of the program shifted it by, and not what
+a gate that the device configuration does, such as an `rz` with no `defcal`, shifted it by.
+
+A calibration may also declare a `const`, and a `waveform` to play later. What a `cal` declares, every
+calibration after it sees; what the body of a `defcal` declares ends with the body.
+
+### Captures
+
+| OpenPulse | Schedule |
+| --- | --- |
+| `capture_v1(frame, duration)` | `IQIntegration` over the duration. |
+| `capture_v1(frame, waveform)` | `IQIntegration` with the waveform as the weights of both quadratures. The waveform is real and a `constant` or a list of samples. |
+| `capture_v2(frame, duration)` | `ThresholdedIQIntegration`: a 0 or a 1. |
+| `capture_v2(frame, duration, rotation, threshold)` | The same, turned by the rotation, in radians, and compared with the threshold. |
+| `capture_v3(frame, duration)` | `Trace` |
+
+What a capture acquires is kept under a label, as [a bit](#bits) is: the bit it is assigned to,
+`c = capture_v2(...);`, or the bit of the measurement when a `defcal measure` returns it. A `measure`
+with no bit keeps it under the name of the qubit, `q0`. A capture that is kept nowhere is refused.
+
+`capture`, `capture_v0` and `capture_v4` are `Unsupported`.
+
+### Which defcal a gate is done by
+
+A gate, a `measure` or a `reset` is done by the body of a `defcal` of that name that is for its
+qubits and its angles:
+
+- `$0` in a `defcal` is the element `q0`: the hardware qubit `$0` of a program, and the first qubit
+  a program declares. A name, `defcal x q { ... }`, is any qubit.
+- An argument with a type, `defcal rz(angle theta) $0`, is any angle, and the body uses it as a
+  constant. An argument that is a value, `defcal rx(pi) $0`, is that angle only. Arguments are angles.
+- Of several that fit, the one that names the most hardware qubits is used, then the one that names
+  the most values, then the one written last.
+
+A gate on a register is done qubit by qubit: by a `defcal` where one fits, and as the device
+configuration says where none does. A gate that only a `defcal` gives a meaning, such as one named
+`bump`, is refused on qubits no `defcal` of it is for.
+
+A `defcal` starts when its qubits and the frames its body names are free, and its qubits are free
+again when those frames are. Its body is converted where the gate is used, so one that is never used
+is never refused. Nothing of a body is done after its `return`.
+
+A `defcal` is not looked for when a gate has a modifier, such as `inv @ x`, or is used in the body of
+a `gate`: those are done as the device configuration says.
+
+### Not converted in a calibration
+
+These are `Unsupported`: gates, `measure` and `reset` in a `cal` or in the body of a `defcal`; `if`,
+`for`, `while` and subroutines; variables other than `const`, `port`, `frame` and `waveform`;
+assignments other than of a capture to a bit; a `cal` in a block; and a `defcal` that returns what is
+not a capture.
+
 ## Not converted yet
 
 These are `Unsupported`:
@@ -225,7 +368,7 @@ These are `Unsupported`:
 - `pow` with an exponent that is not a whole number, of gates that are not one gate on one qubit,
   such as `pow(0.5) @ swap`;
 - `for`, `while` and `if` in a gate definition;
-- `cal`, `defcal`, `defcalgrammar` and `extern`;
+- `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
 - `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, variables
   other than bits, and bits declared in a block;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;
@@ -247,7 +390,7 @@ where it is under `span`:
 In a span, lines count from 1 and columns from 0, as in the reference. A span ends at the last
 character of its node; the reference ends it at the first character of the node's last token, so the
 two agree on where a node starts and not always on where it ends. The parser reads all of OpenQASM 3,
-also what is not converted yet; the bodies of `cal` and `defcal` are kept as text.
+also what is not converted yet.
 
 - A whole number is at most 2^64 - 1, and a float is 64 bits.
 - Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as

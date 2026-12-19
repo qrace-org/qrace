@@ -9,8 +9,9 @@ No Python is needed at runtime. For Qblox hardware it replaces `qblox-scheduler`
 
 ## Status
 
-Early prototype, not released. It compiles an OpenQASM 3 program of gates on one and two qubits, given a device
-configuration and a hardware configuration, for a Qblox cluster, runs it and returns its bits, and it sets the
+Early prototype, not released. It compiles an OpenQASM 3 program of gates on one and two qubits, with the pulses
+of its `cal` and `defcal` blocks, given a device configuration and a hardware configuration, for a Qblox cluster,
+runs it and returns its bits, and it sets the
 currents and voltages of a Qblox SPI rack, from Rust, Python, Go and C. Both are tested against emulators only. See the [roadmap](./ROADMAP.md) for what comes next.
 
 ## Documentation
