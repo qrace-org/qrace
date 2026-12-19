@@ -102,20 +102,21 @@ and is placed with `ref_op` and [`timing_constraints`](./schedule.md#placing-an-
 
 ## Gates
 
-The gates on one qubit of `stdgates.inc`, and the built-in `U`, are converted to the gates of the
-schedule. They are known whether or not the program includes `stdgates.inc`. Angles are radians in a
-program and degrees in a schedule.
+The gates on one qubit of `stdgates.inc` and of `qelib1.inc`, the library of OpenQASM 2, and the
+built-in `U`, are converted to the gates of the schedule. They are known whether or not the program
+includes either file. Angles are radians in a program and degrees in a schedule.
 
 | OpenQASM | Schedule |
 | --- | --- |
 | `x`, `y`, `z`, `h`, `s`, `sdg`, `t`, `tdg` | `X`, `Y`, `Z`, `H`, `S`, `SDagger`, `T`, `TDagger` |
 | `sx` | `X90` |
+| `sxdg` | `Rxy(-90, 0)` |
 | `rx(θ)` | `Rxy(θ, 0)` |
 | `ry(θ)` | `Rxy(θ, 90)` |
 | `rz(λ)`, `p(λ)`, `phase(λ)`, `u1(λ)` | `Rz(λ)` |
-| `U(θ, φ, λ)`, `u3(θ, φ, λ)` | `Rz(λ)`, then `Rxy(θ, 90)`, then `Rz(φ)` |
+| `U(θ, φ, λ)`, `u3(θ, φ, λ)`, `u(θ, φ, λ)` | `Rz(λ)`, then `Rxy(θ, 90)`, then `Rz(φ)` |
 | `u2(φ, λ)` | `U(π/2, φ, λ)` |
-| `id` | Nothing. It takes no time: use `delay`. |
+| `id`, `u0(γ)` | Nothing. It takes no time: use `delay`. |
 
 A gate is what OpenQASM says it is but for a global phase, which nothing measures. A rotation by a
 whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does nothing.
@@ -131,6 +132,20 @@ The other gates on several qubits of `stdgates.inc` are made of these and of gat
 `cy`, `ch`, `cp`, `cphase`, `crx`, `cry`, `crz`, `cu`, `swap`, `ccx` and `cswap`. A `swap` is three
 `CNOT`, a `ccx` six, and a controlled rotation two with rotations of the target between them.
 
+So are those that only `qelib1.inc` has:
+
+| OpenQASM | Is |
+| --- | --- |
+| `cu1(λ) a, b;` | `cp(λ) a, b;` |
+| `cu3(θ, φ, λ) a, b;` | `u3(θ, φ, λ)` on `b` if `a` is 1, with the phase Qiskit gives `u3`: `cu(θ, φ, λ, 0)`. |
+| `csx a, b;`, `c3sqrtx a, b, c, d;` | `sx` on the last qubit if the others are 1. |
+| `c3x a, b, c, d;`, `c4x a, b, c, d, e;` | `x` on the last qubit if the others are 1. |
+| `rxx(θ) a, b;`, `rzz(θ) a, b;` | `exp(-i θ/2 X⊗X)` and `exp(-i θ/2 Z⊗Z)`: two `CNOT` with an `Rz` between them. |
+| `rccx a, b, c;`, `rc3x a, b, c, d;` | A flip of the last qubit if the others are 1, with signs on some states that the flip does not have: three and six `CNOT`. |
+
+A program that includes `stdgates.inc` and not `qelib1.inc` may define a gate of this table, as
+programs that Qiskit writes do, and its definition is then the gate.
+
 Each operand of a gate is one qubit, or several of a register. Registers of as many qubits are taken
 qubit by qubit, and one qubit goes with each qubit of a register: `cx a, b;` with
 `qubit a; qubit[2] b;` is `cx a, b[0]; cx a, b[1];`. Gates that share no qubit are done at the same
@@ -142,7 +157,7 @@ time. Every two qubits that a `CZ` or a `CNOT` is on need an
 | Modifier | Is |
 | --- | --- |
 | `inv @ g` | The gate that undoes `g`. Where that has a name it is that gate: `inv @ s` is `sdg`, `inv @ rx(θ)` is `rx(-θ)`. |
-| `pow(k) @ g` | `g` done `k` times for a whole `k`, `3` or `3.0`, its inverse for a negative one. For any other `k`, the principal power, of a gate that is on one qubit, with or without controls: `pow(0.5) @ x` is `sx`, `pow(0.5) @ cx` a controlled `sx`. |
+| `pow(k) @ g` | `g` done `k` times for a whole `k`, `3` or `3.0`, its inverse for a negative one. For any other `k`, the principal power: `pow(0.5) @ x` is `sx`, `pow(0.5) @ cx` a controlled `sx`. |
 | `ctrl @ g`, `ctrl(n) @ g` | `g` done if the control qubits are 1. They come first among the qubits. |
 | `negctrl @ g`, `negctrl(n) @ g` | `g` done if the control qubits are 0. |
 
@@ -150,9 +165,24 @@ Modifiers are read from the right, and the controls of the first are the first q
 `ctrl @ negctrl @ x a, b, c;` flips `c` if `a` is 1 and `b` is 0.
 
 `ctrl @ x` is a `CNOT` and `ctrl @ z` a `CZ`. Any other gate on one qubit with one control is two
-`CNOT`, rotations of the target and a `Rz` of the control. Each control more makes it some three
-times as long, and a statement of more than 100,000 gates is `Unsupported`: that is a gate with
-some ten controls. Under a control the phase of a gate counts, and is what `stdgates.inc` gives it:
+`CNOT`, rotations of the target and a `Rz` of the control. With more controls a gate is as many
+`CNOT` as the square of their number, times some twelve: 18 for three, 58 for four, 146 for five,
+734 for eight. No qubit that the gate is not on is used. A statement of more than 100,000 gates is
+`Unsupported`: that is a gate with some forty controls.
+
+The principal power of a gate has each of its phases, taken from -π to π, times the exponent. One
+gate on one qubit, with or without controls, is one such gate to the power. Anything else, such as
+`pow(0.5) @ swap` or a power of a gate that a `gate` defines, is worked out as a matrix on at most
+5 qubits, and done as gates on one qubit with the other qubits as controls: correct, and not the
+fewest gates there are. The root of a `swap` is eight `CNOT`, and a gate that mixes every state of
+three qubits is some two hundred.
+
+What a statement is worked out as is made shorter where it can be: gates on one qubit that follow
+one another are one `Rxy` and one `Rz`, and a `CNOT` or a `CZ` that is done twice is left out. So
+`pow(0.5) @ x` is `Rxy(90, 0)`. Only what is worked out is touched: gates a program writes one
+after the other, in a `gate` too, stay as they are written, and `pow(2) @ x` is two `X`.
+
+Under a control the phase of a gate counts, and is what `stdgates.inc` gives it:
 `ctrl @ rz(λ)` is not `ctrl @ p(λ)`, and `U(θ, φ, λ)` is as the specification of OpenQASM 3
 defines it, with the phase `(θ + φ + λ)/2` more than the `u3` of OpenQASM 2. Some other importers
 of OpenQASM 3 give `U` the phase of `u3`, and differ under a control. `ctrl @ gphase(λ) a;` is
@@ -739,10 +769,10 @@ A gate with a modifier is done by a `defcal` where it is another gate by name:
 
 | Gate | Done by the `defcal` of |
 | --- | --- |
-| `inv @ g`, for `g` one of `id`, `x`, `y`, `z`, `h`, `cx`, `cy`, `cz`, `ch`, `swap`, `ccx`, `cswap` | `g` |
-| `inv @ g(θ)`, for `g` one of `rx`, `ry`, `rz`, `p`, `phase`, `u1`, `cp`, `cphase`, `crx`, `cry`, `crz` | `g(-θ)` |
-| `inv @ s`, `inv @ sdg`, `inv @ t`, `inv @ tdg` | `sdg`, `s`, `tdg`, `t` |
-| `ctrl @ g`, for `g` one of `x`, `y`, `z`, `h`, `p`, `phase`, `rx`, `ry`, `rz`, `cx`, `swap` | `cx`, `cy`, `cz`, `ch`, `cp`, `cphase`, `crx`, `cry`, `crz`, `ccx`, `cswap` |
+| `inv @ g`, for `g` one of `id`, `u0`, `x`, `y`, `z`, `h`, `cx`, `cy`, `cz`, `ch`, `swap`, `ccx`, `cswap`, `c3x`, `c4x`, `rccx` | `g` |
+| `inv @ g(θ)`, for `g` one of `rx`, `ry`, `rz`, `p`, `phase`, `u1`, `cp`, `cphase`, `cu1`, `crx`, `cry`, `crz`, `rxx`, `rzz` | `g(-θ)` |
+| `inv @ s`, `inv @ sdg`, `inv @ t`, `inv @ tdg`, `inv @ sx`, `inv @ sxdg` | `sdg`, `s`, `tdg`, `t`, `sxdg`, `sx` |
+| `ctrl @ g`, for `g` one of `x`, `y`, `z`, `h`, `p`, `phase`, `u1`, `rx`, `ry`, `rz`, `sx`, `cx`, `ccx`, `c3x`, `swap` | `cx`, `cy`, `cz`, `ch`, `cp`, `cphase`, `cu1`, `crx`, `cry`, `crz`, `csx`, `ccx`, `c3x`, `c4x`, `cswap` |
 | `pow(k) @ g`, for a whole `k` | `g`, done `k` times; the gate `inv @ g` is, for a negative `k`. At most 10,000 times. |
 
 Modifiers are taken one after the other, so `ctrl @ inv @ rz(θ)` is done by the `defcal` of
@@ -763,8 +793,7 @@ in a block; and a `defcal` that returns what is not a capture.
 
 These are `Unsupported`:
 
-- `pow` with an exponent that is not a whole number, of gates that are not one gate on one qubit,
-  such as `pow(0.5) @ swap`;
+- `pow` with an exponent that is not a whole number, of gates on more than 5 qubits;
 - `for`, `while` and `if` in a gate definition;
 - an `if`, a `while` or a `switch` on what is measured, and a `for` over bits;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);

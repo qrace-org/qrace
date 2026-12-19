@@ -16,8 +16,10 @@ mod calibrations;
 mod expand;
 mod flow;
 mod gates;
+mod merge;
 mod modified;
 mod options;
+mod power;
 mod pulses;
 mod registers;
 mod subroutines;
@@ -48,7 +50,8 @@ use tracks::Tracks;
 use values::{Number, Value, Variables};
 
 /// The gate libraries a program may include. Their gates are known without them too.
-const GATE_LIBRARIES: &[&str] = &["stdgates.inc", "qelib1.inc"];
+const GATE_LIBRARIES: &[&str] = &["stdgates.inc", OLD_GATE_LIBRARY];
+const OLD_GATE_LIBRARY: &str = "qelib1.inc";
 const HADAMARD: &str = "h";
 /// A bit is what a measurement is on one side of a threshold or the other, in each repetition.
 const BIT_PROTOCOL: &str = "ThresholdedIQIntegration";
@@ -99,6 +102,7 @@ pub fn convert_to_schedule_with(
         definitions: BTreeMap::new(),
         pulses: Pulses::default(),
         has_library: false,
+        has_old_library: false,
         has_ended: false,
         runs: 0,
         jump: None,
@@ -136,8 +140,10 @@ struct Converter<'a> {
     definitions: BTreeMap<String, Definition>,
     /// What the calibrations of the program declare.
     pulses: Pulses,
-    /// Whether the program includes a gate library, whose gates it then cannot define.
+    /// Whether the program includes `stdgates.inc`, whose gates it then cannot define.
     has_library: bool,
+    /// Whether the program includes `qelib1.inc`, the gates of OpenQASM 2.
+    has_old_library: bool,
     /// Whether an `end` statement was met: nothing after it is done.
     has_ended: bool,
     /// How many times the bodies of loops were run so far.
@@ -257,7 +263,11 @@ impl Converter<'_> {
             StatementKind::Pragma { .. } => Ok(()),
             StatementKind::Include { filename } => {
                 if GATE_LIBRARIES.contains(&filename.as_str()) {
-                    self.has_library = true;
+                    if filename == OLD_GATE_LIBRARY {
+                        self.has_old_library = true;
+                    } else {
+                        self.has_library = true;
+                    }
                     return Ok(());
                 }
                 self.add_include(span, filename)
@@ -879,9 +889,17 @@ impl Converter<'_> {
             let message = format!("'{gate}' is built in and cannot be defined");
             return Err(invalid(name.span, &message));
         }
-        if self.has_library && expand::get_counts(gate).is_some() {
+        // A gate of a file the program does not include may be defined: one that is only in
+        // "qelib1.inc" is often defined by a program that includes "stdgates.inc".
+        let is_old_alone = expand::is_of_old_library_alone(gate);
+        let library = match (self.has_library, self.has_old_library) {
+            (true, _) if !is_old_alone => Some(GATE_LIBRARIES[0]),
+            (_, true) => Some(OLD_GATE_LIBRARY),
+            _ => None,
+        };
+        if let (Some(library), true) = (library, expand::get_counts(gate).is_some()) {
             let message =
-                format!("'{gate}' is a gate of \"stdgates.inc\", which the program includes");
+                format!("'{gate}' is a gate of \"{library}\", which the program includes");
             return Err(invalid(name.span, &message));
         }
         self.check_is_new(name)?;
@@ -974,6 +992,7 @@ impl Converter<'_> {
             return Err(get_error(ErrorKind::InvalidInput, call.span, &message));
         }
         let mut placed = Vec::new();
+        let mut is_made = Vec::new();
         for turn in 0..count {
             // One qubit goes with each qubit of the registers beside it.
             let qubits: Vec<String> = registers
@@ -985,9 +1004,10 @@ impl Converter<'_> {
                     // More than the limit, however many more there would be.
                     check_gate_count(MAX_GATES + 1, call.span)?;
                 }
+                is_made.resize(placed.len(), !gate.is_written());
             }
         }
-        for (gate, qubits) in placed {
+        for (gate, qubits) in merge::merge(placed, &is_made) {
             self.tracks.add(&mut self.schedule, Some(&qubits), gate);
         }
         Ok(())
@@ -1037,15 +1057,26 @@ impl Converter<'_> {
                         let repeated = std::iter::repeat_n(gates, times).flatten();
                         repeated.collect()
                     }
-                    Number::Float(exponent) => {
-                        expand::get_power(&gates, exponent).ok_or_else(|| {
+                    // One gate on one qubit is one gate to the power; anything else is
+                    // worked out as a matrix.
+                    Number::Float(exponent) => match expand::get_power(&gates, exponent) {
+                        Some(gates) => gates,
+                        None => power::get_power(&gates, exponent).map_err(|refusal| {
+                            let why = match refusal {
+                                power::Refusal::TooManyQubits => {
+                                    format!("it is on more than {} qubits", power::MAX_QUBITS)
+                                }
+                                power::Refusal::NotWorkedOut => {
+                                    "its matrix was not taken apart".to_owned()
+                                }
+                            };
                             let message = format!(
                                 "'{gate}' to a power that is not a whole number is not converted \
-                                 yet: it is not a gate on one qubit"
+                                 yet: {why}"
                             );
                             get_error(ErrorKind::Unsupported, modifier.span, &message)
-                        })?
-                    }
+                        })?,
+                    },
                 }
             }
             GateModifierName::Ctrl | GateModifierName::Negctrl => {

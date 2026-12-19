@@ -15,9 +15,11 @@
 use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
 
 /// The gates on one qubit, each with how many angles it takes: `U`, which the language has
-/// built in, and those of `stdgates.inc`.
+/// built in, and those of `stdgates.inc` and `qelib1.inc`.
 const ONE_QUBIT_GATES: &[(&str, usize)] = &[
     ("U", 3),
+    ("u", 3),
+    ("u0", 1),
     ("u3", 3),
     ("u2", 2),
     ("u1", 1),
@@ -35,6 +37,7 @@ const ONE_QUBIT_GATES: &[(&str, usize)] = &[
     ("t", 0),
     ("tdg", 0),
     ("sx", 0),
+    ("sxdg", 0),
     ("id", 0),
 ];
 /// The gates on a control and a target qubit that are converted.
@@ -90,7 +93,7 @@ pub(crate) fn get_gates(name: &str, angles: &[f64], qubit: &str) -> Vec<GateOper
     // then one about z by φ.
     let get_u = |theta, phi, lambda| vec![phase(lambda), rotation(theta, Y_AXIS), phase(phi)];
     let gates = match (name, angles) {
-        ("U" | "u3", &[theta, phi, lambda]) => get_u(theta, phi, lambda),
+        ("U" | "u3" | "u", &[theta, phi, lambda]) => get_u(theta, phi, lambda),
         ("u2", &[phi, lambda]) => get_u(std::f64::consts::FRAC_PI_2, phi, lambda),
         ("u1" | "p" | "phase" | "rz", &[lambda]) => vec![phase(lambda)],
         ("rx", &[theta]) => vec![rotation(theta, 0.0)],
@@ -103,6 +106,7 @@ pub(crate) fn get_gates(name: &str, angles: &[f64], qubit: &str) -> Vec<GateOper
         ("t", []) => vec![Some(GateOperation::T(gate))],
         ("tdg", []) => vec![Some(GateOperation::TDagger(gate))],
         ("sx", []) => vec![Some(GateOperation::X90(gate))],
+        ("sxdg", []) => vec![rotation(-std::f64::consts::FRAC_PI_2, 0.0)],
         _ => Vec::new(),
     };
     gates.into_iter().flatten().collect()

@@ -242,6 +242,15 @@ fn get_one_qubit_gates() -> Vec<(&'static str, Matrix)> {
         ("p(0.7)", get_p(0.7)),
         ("phase(-0.4)", get_p(-0.4)),
         ("u1(1.9)", get_p(1.9)),
+        (
+            "sxdg",
+            [
+                [SX[0][0].conj(), SX[1][0].conj()],
+                [SX[0][1].conj(), SX[1][1].conj()],
+            ],
+        ),
+        ("u0(0.4)", IDENTITY),
+        ("u(0.3, 0.5, 0.7)", scale(get_old_u(0.3, 0.5, 0.7), -0.6)),
         ("u2(0.3, 0.5)", scale(get_old_u(PI / 2.0, 0.3, 0.5), -0.4)),
         ("u3(0.3, 0.5, 0.7)", scale(get_old_u(0.3, 0.5, 0.7), -0.6)),
         ("U(0.3, 0.5, 0.7)", scale(get_old_u(0.3, 0.5, 0.7), 0.15)),
@@ -836,8 +845,8 @@ fn a_gate_with_many_controls_is_refused_before_it_is_worked_out() {
     };
     let stacked = "ctrl @ ".repeat(64);
     let programs = [
-        format!("qubit[17] q;\nctrl(16) @ x {};", get_qubits(17)),
-        format!("qubit[33] q;\nnegctrl(32) @ h {};", get_qubits(33)),
+        format!("qubit[49] q;\nctrl(48) @ x {};", get_qubits(49)),
+        format!("qubit[301] q;\nnegctrl(300) @ h {};", get_qubits(301)),
         format!("qubit[65] q;\n{stacked}x {};", get_qubits(65)),
     ];
     for program in programs {
@@ -853,4 +862,233 @@ fn a_gate_with_many_controls_is_refused_before_it_is_worked_out() {
         // It is not expanded first: that takes minutes, and more memory than there is.
         assert!(start.elapsed().as_secs() < 10, "{program}");
     }
+}
+
+/// The qubits `q[0]` to `q[count - 1]`, as the operands of a gate.
+fn get_operands(count: usize) -> String {
+    let qubits: Vec<String> = (0..count).map(|qubit| format!("q[{qubit}]")).collect();
+    qubits.join(", ")
+}
+
+/// How many gates on two qubits a program is.
+fn count_two_qubit_gates(program: &str) -> usize {
+    let operations = serde_json::to_value(convert(program)).expect("JSON")["operations"].take();
+    let operations = operations.as_array().expect("operations").iter();
+    operations
+        .filter(|operation| operation["name"] == "CNOT" || operation["name"] == "CZ")
+        .count()
+}
+
+const QUBITS: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+#[test]
+fn a_gate_with_many_controls_is_done_if_all_are_one() {
+    let gates = [
+        ("x", X),
+        ("z", Z),
+        ("h", H),
+        ("rx(0.7)", get_rx(0.7)),
+        ("U(0.3, 0.5, 0.7)", scale(get_old_u(0.3, 0.5, 0.7), 0.15)),
+    ];
+    for count in 3..=6 {
+        for (gate, matrix) in gates {
+            let program = format!(
+                "qubit[{}] q;\nctrl({count}) @ {gate} {};",
+                count + 1,
+                get_operands(count + 1)
+            );
+            assert_does(&program, count + 1, &[(&QUBITS[..count], count, matrix)]);
+        }
+    }
+    // With qubits that are not in order, and controls that are 0.
+    assert_does(
+        "qubit[6] q;\nnegctrl(2) @ ctrl(3) @ x q[5], q[1], q[4], q[0], q[3], q[2];",
+        6,
+        &[
+            (&[], 5, X),
+            (&[], 1, X),
+            (&[5, 1, 4, 0, 3], 2, X),
+            (&[], 5, X),
+            (&[], 1, X),
+        ],
+    );
+}
+
+#[test]
+fn a_gate_with_many_controls_is_the_square_of_them_in_gates_and_no_more() {
+    // Each was three times the one before it when a flip borrowed no qubit.
+    let counts = [(3, 18), (4, 58), (5, 146), (6, 294), (7, 490), (8, 734)];
+    for (count, expected) in counts {
+        for gate in ["x", "rx(0.7)"] {
+            let program = format!(
+                "qubit[{}] q;\nctrl({count}) @ {gate} {};",
+                count + 1,
+                get_operands(count + 1)
+            );
+            assert_eq!(count_two_qubit_gates(&program), expected, "{program}");
+        }
+    }
+}
+
+/// `cos(theta / 2) - i sin(theta / 2) P P` on two qubits, for `P` the gate `x` or `z`.
+fn get_two_qubit_rotation(theta: f64, is_of_x: bool) -> Unitary {
+    let (sin, cos) = (theta / 2.0).sin_cos();
+    let mut unitary = vec![vec![ZERO; 4]; 4];
+    for (state, column) in unitary.iter_mut().enumerate() {
+        if is_of_x {
+            column[state] = cos.into();
+            column[state ^ 3] = -I * sin;
+        } else {
+            let sign = if state == 0 || state == 3 { 1.0 } else { -1.0 };
+            column[state] = Complex64::new(cos, -sin * sign);
+        }
+    }
+    unitary
+}
+
+#[test]
+fn the_gates_of_the_old_library_are_what_it_defines() {
+    let old_u = get_old_u(0.3, 0.5, 0.7);
+    let cases: Vec<(&str, Vec<Gate>)> = vec![
+        ("cu1(0.7) q[0], q[1];", vec![(&[0], 1, get_p(0.7))]),
+        ("cu3(0.3, 0.5, 0.7) q[1], q[0];", vec![(&[1], 0, old_u)]),
+        ("csx q[0], q[1];", vec![(&[0], 1, SX)]),
+        ("c3x q[0], q[1], q[2], q[3];", vec![(&[0, 1, 2], 3, X)]),
+        ("c3sqrtx q[3], q[1], q[2], q[0];", vec![(&[3, 1, 2], 0, SX)]),
+        (
+            "c4x q[0], q[1], q[2], q[3], q[4];",
+            vec![(&[0, 1, 2, 3], 4, X)],
+        ),
+        ("ctrl @ sxdg q[0], q[1]; csx q[0], q[1];", vec![]),
+        ("rccx q[0], q[1], q[2]; rccx q[0], q[1], q[2];", vec![]),
+        (
+            "rc3x q[0], q[1], q[2], q[3]; inv @ rc3x q[0], q[1], q[2], q[3];",
+            vec![],
+        ),
+        ("ctrl @ u0(0.3) q[0], q[1];", vec![]),
+    ];
+    for (statement, gates) in cases {
+        assert_does(&format!("qubit[5] q;\n{statement}"), 5, &gates);
+    }
+    for (statement, is_of_x) in [
+        ("rxx(0.7) q[0], q[1];", true),
+        ("rzz(0.7) q[1], q[0];", false),
+    ] {
+        let actual = run(&convert(&format!("qubit[2] q;\n{statement}")), 2);
+        assert!(
+            is_same(&actual, &get_two_qubit_rotation(0.7, is_of_x)),
+            "{statement}"
+        );
+    }
+    // With a control, the phase of the gate is seen.
+    let actual = run(
+        &convert("qubit[3] q;\nh q[0];\nctrl @ rzz(0.7) q[0], q[1], q[2];"),
+        3,
+    );
+    let mut expected = get_unitary(3, &[(&[], 0, H)]);
+    let rotation = get_two_qubit_rotation(0.7, false);
+    for column in &mut expected {
+        // The states with the first qubit 1 are the odd ones; the other two qubits are the rest.
+        let before = column.clone();
+        for row in (1..8).step_by(2) {
+            column[row] = (0..4)
+                .map(|other| rotation[other][row >> 1] * before[other << 1 | 1])
+                .sum();
+        }
+    }
+    assert!(is_same(&actual, &expected));
+}
+
+#[test]
+fn a_flip_with_signs_flips_as_the_flip_does() {
+    let cases: [(&str, usize, Vec<Gate>); 2] = [
+        ("rccx q[0], q[1], q[2];", 3, vec![(&[0, 1], 2, X)]),
+        ("rc3x q[0], q[1], q[2], q[3];", 4, vec![(&[0, 1, 2], 3, X)]),
+    ];
+    for (statement, qubit_count, gates) in cases {
+        let actual = run(&convert(&format!("qubit[4] q;\n{statement}")), qubit_count);
+        let expected = get_unitary(qubit_count, &gates);
+        let entries = actual.iter().flatten().zip(expected.iter().flatten());
+        for (ours, theirs) in entries {
+            assert!(
+                (ours.norm() - theirs.norm()).abs() < TOLERANCE,
+                "{statement}"
+            );
+        }
+        // Three gates on two qubits for each control, where the flip itself is far more.
+        let expected = if qubit_count == 3 { 3 } else { 6 };
+        assert_eq!(
+            count_two_qubit_gates(&format!("qubit[4] q;\n{statement}")),
+            expected
+        );
+    }
+}
+
+#[test]
+fn a_power_that_is_not_whole_of_gates_on_several_qubits_is_done_as_its_matrix() {
+    let swap: Vec<Gate> = vec![(&[0], 1, X), (&[1], 0, X), (&[0], 1, X)];
+    let cswap: Vec<Gate> = vec![(&[2, 0], 1, X), (&[2, 1], 0, X), (&[2, 0], 1, X)];
+    let bell = "gate bell a, b { h a; cx a, b; }\n";
+    let cases: Vec<(String, Vec<Gate>)> = vec![
+        // As often as it takes, it is the gate.
+        ("pow(0.5) @ swap q[0], q[1];".repeat(2), swap.clone()),
+        ("pow(1 / 3.0) @ swap q[0], q[1];".repeat(3), swap.clone()),
+        (
+            "pow(0.25) @ cswap q[2], q[0], q[1];".repeat(4),
+            cswap.clone(),
+        ),
+        // A control sees the phase of the root.
+        ("ctrl @ pow(0.5) @ swap q[2], q[0], q[1];".repeat(2), cswap),
+        (
+            format!("{bell}{}", "pow(0.5) @ bell q[0], q[1];".repeat(2)),
+            vec![(&[], 0, H), (&[0], 1, X)],
+        ),
+        // A negative power undoes the positive one, and so does its inverse.
+        (
+            "pow(0.3) @ swap q[0], q[1]; pow(-0.3) @ swap q[0], q[1];".to_owned(),
+            vec![],
+        ),
+        (
+            "pow(0.3) @ cswap q[0], q[1], q[2]; inv @ pow(0.3) @ cswap q[0], q[1], q[2];"
+                .to_owned(),
+            vec![],
+        ),
+        (
+            "pow(1.5) @ swap q[0], q[1]; pow(0.5) @ swap q[0], q[1];".to_owned(),
+            vec![],
+        ),
+    ];
+    for (statements, gates) in cases {
+        assert_does(&format!("qubit[3] q;\n{statements}"), 3, &gates);
+    }
+    let thirds = "pow(1 / 3.0) @ rxx(0.7) q[0], q[1];".repeat(3);
+    let actual = run(&convert(&format!("qubit[2] q;\n{thirds}")), 2);
+    assert!(is_same(&actual, &get_two_qubit_rotation(0.7, true)));
+    // The root of a swap mixes two states alone, and is few gates.
+    let count = count_two_qubit_gates("qubit[2] q;\npow(0.5) @ swap q[0], q[1];");
+    assert!(count <= 8, "{count}");
+}
+
+#[test]
+fn a_gate_of_a_library_the_program_does_not_include_may_be_defined() {
+    // `rxx` is of "qelib1.inc" alone, and a program that includes "stdgates.inc" defines it.
+    let mine = "gate rxx(theta) a, b { cx a, b; }\nqubit[2] q;\nrxx(0.7) q[0], q[1];";
+    assert_does(
+        &format!("include \"stdgates.inc\";\n{mine}"),
+        2,
+        &[(&[0], 1, X)],
+    );
+    assert_does(mine, 2, &[(&[0], 1, X)]);
+
+    let (kind, message) = get_refusal(&format!("include \"qelib1.inc\";\n{mine}"));
+    assert_eq!(kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        message,
+        "line 2, column 6: 'rxx' is a gate of \"qelib1.inc\", which the program includes"
+    );
+    let (_, message) = get_refusal("include \"qelib1.inc\";\ngate h a { }");
+    assert_eq!(
+        message,
+        "line 2, column 6: 'h' is a gate of \"qelib1.inc\", which the program includes"
+    );
 }

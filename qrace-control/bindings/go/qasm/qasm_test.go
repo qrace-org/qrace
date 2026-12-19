@@ -126,6 +126,27 @@ func TestAProgramThatComputesIsConvertedAsTheOneWrittenOut(t *testing.T) {
 	}
 }
 
+func TestAGateOfTheOldLibraryAndAGateWithManyControlsAreFewGates(t *testing.T) {
+	cases := []struct {
+		program string
+		flips   int
+	}{
+		{"qubit[9] q; ctrl(8) @ x q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8];", 734},
+		{`include "qelib1.inc"; qubit[5] q; c4x q[0], q[1], q[2], q[3], q[4];`, 58},
+		{"qubit[2] q; rzz(0.7) q[0], q[1];", 2},
+		{"qubit[2] q; pow(0.5) @ swap q[0], q[1]; pow(0.5) @ swap q[0], q[1];", 16},
+	}
+	for _, c := range cases {
+		schedule, err := qasm.ConvertToSchedule(c.program)
+		if err != nil {
+			t.Fatalf("%s: %v", c.program, err)
+		}
+		if flips := strings.Count(schedule, `"name":"CNOT"`); flips != c.flips {
+			t.Errorf("%s is %d CNOT, not %d", c.program, flips, c.flips)
+		}
+	}
+}
+
 func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 	program := "qubit q; box[50dt] { x q; } delay[25dt] q; x q;"
 	got, err := qasm.ConvertToScheduleWith(program, qasm.Options{TimeStep: 4e-9})

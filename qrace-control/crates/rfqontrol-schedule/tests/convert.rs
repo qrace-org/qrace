@@ -927,9 +927,9 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
 fn what_is_not_converted_yet_is_unsupported_with_its_place() {
     let cases = [
         (
-            "qubit[2] q;\npow(0.5) @ swap q[0], q[1];",
+            "qubit[6] q;\npow(0.5) @ ctrl(4) @ swap q[0], q[1], q[2], q[3], q[4], q[5];",
             "line 2, column 1: 'swap' to a power that is not a whole number is not converted yet: \
-             it is not a gate on one qubit",
+             it is on more than 5 qubits",
         ),
         (
             "qubit q; pow(1000000) @ x q;",

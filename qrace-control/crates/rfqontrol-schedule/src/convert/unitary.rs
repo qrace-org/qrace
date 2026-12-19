@@ -65,12 +65,24 @@ fn get_su(theta: f64, phi: f64, lambda: f64) -> Matrix {
     ]
 }
 
+/// A rotation by `theta` about the axis in the equator at `phi` from x, in degrees: the gate
+/// `Rxy` of a schedule.
+pub(crate) fn get_rxy(theta: f64, phi: f64) -> Matrix {
+    let phi = phi.to_radians();
+    get_su(theta.to_radians(), phi - FRAC_PI_2, FRAC_PI_2 - phi)
+}
+
+/// A rotation by `theta` about z, in degrees: the gate `Rz` of a schedule.
+pub(crate) fn get_rz(theta: f64) -> Matrix {
+    get_su(0.0, theta.to_radians(), 0.0)
+}
+
 /// The matrix of a gate on one qubit of `stdgates.inc`, or of `U`, with its phase as the
 /// file defines it. `angles` are in radians and as many as the gate takes.
 pub(crate) fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
     let matrix = match (name, angles) {
         ("U", &[theta, phi, lambda]) => get_u(theta, phi, lambda),
-        ("u3", &[theta, phi, lambda]) => get_su(theta, phi, lambda),
+        ("u3" | "u", &[theta, phi, lambda]) => get_su(theta, phi, lambda),
         ("u2", &[phi, lambda]) => get_su(FRAC_PI_2, phi, lambda),
         ("u1" | "p" | "phase", &[lambda]) => get_phase_gate(lambda),
         ("rz", &[lambda]) => get_su(0.0, lambda, 0.0),
@@ -88,7 +100,8 @@ pub(crate) fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
         ("t", []) => get_phase_gate(PI / 4.0),
         ("tdg", []) => get_phase_gate(-PI / 4.0),
         ("sx", []) => get_power(&X, 0.5),
-        ("id", []) => [[ONE, ZERO], [ZERO, ONE]],
+        ("sxdg", []) => get_power(&X, -0.5),
+        ("id", []) | ("u0", [_]) => [[ONE, ZERO], [ZERO, ONE]],
         _ => return None,
     };
     Some(matrix)

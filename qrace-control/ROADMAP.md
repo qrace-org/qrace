@@ -7,13 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 14: fewer gates
-
-- The rest of the gate library.
-- Fewer gates for what gate modifiers make: a gate with several controls is now built from controlled roots,
-  which is correct and long, and nothing merges rotations that follow one another.
-- `pow` with an exponent that is not a whole number, of gates on several qubits.
-
 ## Prototype 15: the rest of the device compiler
 
 - Scheduling as late as possible, repeated inner schedules, loops, and several placements of one operation.
@@ -43,6 +36,9 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 - A gate with a duration in a gate definition.
 - `get_phase`, which needs the phase of a frame when the program is converted.
 - A bit and an array that are declared in a calibration.
+- `let` of a frame, a port or a waveform.
+- The fewest gates for a matrix on two qubits, which is three `CNOT`: a power that is not a whole number of a
+  gate on several qubits is built from gates with controls, which is correct and long.
 
 ## Prototype 19: real hardware
 

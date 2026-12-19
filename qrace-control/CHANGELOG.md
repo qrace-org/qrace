@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The gates that only `qelib1.inc` has: `u`, `u0`, `sxdg`, `cu1`, `cu3`, `csx`, `rxx`, `rzz`, `rccx`, `rc3x`,
+  `c3x`, `c3sqrtx` and `c4x`. A program that includes `stdgates.inc` alone may define one.
+- `pow` with an exponent that is not a whole number, of gates on up to 5 qubits: `pow(0.5) @ swap`.
 - OpenPulse: the waveforms `sine`, `sech`, `gaussian_square`, `sum` and `mix`, worked out sample by sample.
 - OpenPulse: gates, `measure`, `reset`, `box`, `if`, `for`, `while`, `switch`, `let`, variables and calls of
   subroutines in a `cal` and in the body of a `defcal`. A `defcal` may be made of others.
@@ -170,6 +173,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A gate with several controls is as many `CNOT` as the square of its controls: 734 for eight, where it was
+  6316. One statement is at most 100,000 gates, which was ten controls and is forty.
+- What a statement with a modifier is worked out as is made shorter: gates on one qubit that follow one
+  another are one `Rxy` and one `Rz`, and a `CNOT` or a `CZ` done twice is left out. `pow(0.5) @ x` is one
+  `Rxy`. Gates a program writes one after the other stay as written.
+- `inv @ sx` is `sxdg`, and so one `Rxy`.
 - `set_phase` of a calibration is converted to `SetClockPhase`, and counts the shifts of the gates that the
   device configuration does. It was a `ShiftClockPhase` from what the calibrations alone had shifted the clock
   by.

@@ -662,7 +662,7 @@ defcal sdg $0 { play(f, constant(0.3, 4ns)); }
     // says.
     assert_eq!(get("ctrl @ x $1, $0;"), ["CNOT q1 q0"]);
     assert_eq!(get("negctrl @ x $0, $1;"), ["X q0", "CNOT q0 q1", "X q0"]);
-    assert_eq!(get("pow(0.5) @ x $0;").len(), 3);
+    assert_eq!(get("pow(0.5) @ x $0;"), ["Rxy q0 90"]);
 
     // A gate that a 'gate' defines: each gate of its body has the modifiers.
     assert_eq!(get("gate mine a { x a; }\ninv @ mine $0;"), [x]);

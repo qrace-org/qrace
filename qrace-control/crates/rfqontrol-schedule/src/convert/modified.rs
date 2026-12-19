@@ -37,16 +37,17 @@ const MAX_TIMES: u64 = 10_000;
 
 /// Gates that undo themselves.
 const OWN_INVERSES: &[&str] = &[
-    "id", "x", "y", "z", "h", "cx", "CX", "cy", "cz", "ch", "swap", "ccx", "cswap",
+    "id", "x", "y", "z", "h", "cx", "CX", "cy", "cz", "ch", "swap", "ccx", "cswap", "u0", "c3x",
+    "c4x", "rccx",
 ];
 
 /// Gates that are undone by the same gate with the angle the other way.
 const ROTATIONS: &[&str] = &[
-    "rx", "ry", "rz", "p", "phase", "u1", "cp", "cphase", "crx", "cry", "crz",
+    "rx", "ry", "rz", "p", "phase", "u1", "cp", "cphase", "crx", "cry", "crz", "cu1", "rxx", "rzz",
 ];
 
 /// Gates that undo one another.
-const INVERSES: &[(&str, &str)] = &[("s", "sdg"), ("t", "tdg")];
+const INVERSES: &[(&str, &str)] = &[("s", "sdg"), ("t", "tdg"), ("sx", "sxdg")];
 
 /// What each gate is by name when one more qubit controls it.
 const CONTROLLED: &[(&str, &str)] = &[
@@ -62,6 +63,10 @@ const CONTROLLED: &[(&str, &str)] = &[
     ("cx", "ccx"),
     ("CX", "ccx"),
     ("swap", "cswap"),
+    ("u1", "cu1"),
+    ("sx", "csx"),
+    ("ccx", "c3x"),
+    ("c3x", "c4x"),
 ];
 
 /// The modifiers of a gate that a `gate` defines, as each gate of its body has them.
@@ -530,11 +535,14 @@ mod tests {
             ("x", &[], &[Change::Inverse], Some(("x", 0.0, 1))),
             ("s", &[], &[Change::Inverse], Some(("sdg", 0.0, 1))),
             ("tdg", &[], &[Change::Inverse], Some(("t", 0.0, 1))),
-            ("sx", &[], &[Change::Inverse], None),
+            ("sx", &[], &[Change::Inverse], Some(("sxdg", 0.0, 1))),
             ("rz", ANGLE, &[Change::Inverse], Some(("rz", -0.5, 1))),
             ("x", &[], &[Change::Control(1)], Some(("cx", 0.0, 1))),
             ("x", &[], &[Change::Control(2)], Some(("ccx", 0.0, 1))),
-            ("x", &[], &[Change::Control(3)], None),
+            ("x", &[], &[Change::Control(3)], Some(("c3x", 0.0, 1))),
+            ("x", &[], &[Change::Control(4)], Some(("c4x", 0.0, 1))),
+            ("x", &[], &[Change::Control(5)], None),
+            ("sx", &[], &[Change::Control(1)], Some(("csx", 0.0, 1))),
             (
                 "rz",
                 ANGLE,
@@ -550,7 +558,7 @@ mod tests {
                 Some(("x", 0.0, 6)),
             ),
             ("x", &[], &[Change::Power(0)], Some(("x", 0.0, 0))),
-            ("sx", &[], &[Change::Power(-1)], None),
+            ("sx", &[], &[Change::Power(-1)], Some(("sxdg", 0.0, 1))),
             ("u3", &[], &[Change::Control(1)], None),
             ("x", &[], &[Change::Control0(1)], None),
         ];

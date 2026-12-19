@@ -17,8 +17,8 @@ use crate::convert::gates;
 use crate::convert::unitary::{self, Matrix};
 use crate::gate::{GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 
-/// The gates of `stdgates.inc` on several qubits, each with how many angles and qubits it
-/// takes.
+/// The gates of `stdgates.inc` and `qelib1.inc` on several qubits, each with how many angles
+/// and qubits it takes.
 const SEVERAL_QUBIT_GATES: &[(&str, usize, usize)] = &[
     ("cx", 0, 2),
     ("CX", 0, 2),
@@ -34,11 +34,32 @@ const SEVERAL_QUBIT_GATES: &[(&str, usize, usize)] = &[
     ("swap", 0, 2),
     ("ccx", 0, 3),
     ("cswap", 0, 3),
+    ("cu1", 1, 2),
+    ("cu3", 3, 2),
+    ("csx", 0, 2),
+    ("rxx", 1, 2),
+    ("rzz", 1, 2),
+    ("rccx", 0, 3),
+    ("rc3x", 0, 4),
+    ("c3x", 0, 4),
+    ("c3sqrtx", 0, 4),
+    ("c4x", 0, 5),
+];
+/// The gates of `qelib1.inc` that `stdgates.inc` does not have.
+const OLD_LIBRARY_ALONE: &[&str] = &[
+    "u", "u0", "sxdg", "cu1", "cu3", "csx", "rxx", "rzz", "rccx", "rc3x", "c3x", "c3sqrtx", "c4x",
 ];
 /// The gates that are their own inverse.
-const OWN_INVERSES: &[&str] = &["x", "y", "z", "h", "id"];
+const OWN_INVERSES: &[&str] = &["x", "y", "z", "h", "id", "u0"];
 /// The gates whose inverse is another gate.
-const INVERSES: &[(&str, &str)] = &[("s", "sdg"), ("sdg", "s"), ("t", "tdg"), ("tdg", "t")];
+const INVERSES: &[(&str, &str)] = &[
+    ("s", "sdg"),
+    ("sdg", "s"),
+    ("t", "tdg"),
+    ("tdg", "t"),
+    ("sx", "sxdg"),
+    ("sxdg", "sx"),
+];
 /// The gates whose inverse is the same gate by the opposite angle.
 const ROTATIONS: &[&str] = &["rx", "ry", "rz", "p", "phase", "u1"];
 
@@ -66,14 +87,14 @@ pub(crate) enum Applied {
 }
 
 impl Basic {
-    fn new(name: &str, angles: &[f64]) -> Self {
+    pub(crate) fn new(name: &str, angles: &[f64]) -> Self {
         Self::Named {
             name: name.to_owned(),
             angles: angles.to_vec(),
         }
     }
 
-    fn get_matrix(&self) -> Matrix {
+    pub(crate) fn get_matrix(&self) -> Matrix {
         match self {
             Self::Named { name, angles } => unitary::get_matrix(name, angles).unwrap_or(unitary::X),
             Self::Matrix(matrix) => *matrix,
@@ -109,6 +130,23 @@ impl Applied {
             basic: Basic::new(name, angles),
             controls: controls.iter().map(|&control| control.clone()).collect(),
             target: target.to_owned(),
+        }
+    }
+
+    /// Whether this is one gate of a schedule that a program wrote by name, such as `h` or
+    /// `cx`: what is not, the library makes out of several gates.
+    pub(crate) fn is_written(&self) -> bool {
+        match self {
+            Self::Gate {
+                basic: Basic::Named { name, .. },
+                controls,
+                ..
+            } => match controls.as_slice() {
+                [] => true,
+                [_] => name == "x" || name == "z",
+                _ => false,
+            },
+            _ => false,
         }
     }
 
@@ -151,8 +189,13 @@ impl Applied {
     }
 }
 
-/// How many angles and qubits a gate of `stdgates.inc`, or `U`, takes; none if there is no
-/// such gate.
+/// Whether a gate is one of `qelib1.inc` and not of `stdgates.inc`.
+pub(crate) fn is_of_old_library_alone(name: &str) -> bool {
+    OLD_LIBRARY_ALONE.contains(&name)
+}
+
+/// How many angles and qubits a gate of `stdgates.inc` or `qelib1.inc`, or `U`, takes; none
+/// if there is no such gate.
 pub(crate) fn get_counts(name: &str) -> Option<(usize, usize)> {
     if let Some(angle_count) = gates::get_angle_count(name) {
         return Some((angle_count, 1));
@@ -172,19 +215,25 @@ pub(crate) fn get_standard_gate(name: &str, angles: &[f64], qubits: &[String]) -
         [] => Vec::new(),
     };
     match (name, qubits) {
-        ("cx" | "CX" | "ccx", _) => controlled("x", &[]),
+        ("cx" | "CX" | "ccx" | "c3x" | "c4x", _) => controlled("x", &[]),
+        ("csx" | "c3sqrtx", _) => controlled("sx", &[]),
         ("cy", _) => controlled("y", &[]),
         ("cz", _) => controlled("z", &[]),
         ("ch", _) => controlled("h", &[]),
-        ("cp" | "cphase", _) => controlled("p", angles),
+        ("cp" | "cphase" | "cu1", _) => controlled("p", angles),
+        // `u3` as Qiskit has it, with no phase of half the sum of its angles.
+        ("cu3", [control, target]) => vec![Applied::Gate {
+            basic: Basic::Matrix(get_old_u(angles)),
+            controls: vec![control.clone()],
+            target: target.clone(),
+        }],
         ("crx", _) => controlled("rx", angles),
         ("cry", _) => controlled("ry", angles),
         ("crz", _) => controlled("rz", angles),
         // `U` as it was before OpenQASM 3 gave it a phase of half its first angle, if the
         // control is 1, and a phase of the fourth angle with it.
         ("cu", [control, target]) => {
-            let old_u = unitary::get_matrix("u3", &angles[..3]).unwrap_or(unitary::X);
-            let old_u = unitary::scale(&old_u, (angles[1] + angles[2]) / 2.0);
+            let old_u = get_old_u(angles);
             vec![
                 Applied::Phase {
                     angle: angles[3],
@@ -207,9 +256,58 @@ pub(crate) fn get_standard_gate(name: &str, angles: &[f64], qubits: &[String]) -
             Applied::new("x", &[], &[control, a], b),
             Applied::new("x", &[], &[b], a),
         ],
+        // `e^(-i theta / 2 Z Z)`, and the same of `X X`.
+        ("rzz", [a, b]) => vec![
+            Applied::new("x", &[], &[a], b),
+            Applied::new("rz", angles, &[], b),
+            Applied::new("x", &[], &[a], b),
+        ],
+        ("rxx", [a, b]) => {
+            let turn = |qubit: &String| Applied::new("h", &[], &[], qubit);
+            let mut gates = vec![turn(a), turn(b)];
+            gates.extend(get_standard_gate("rzz", angles, qubits));
+            gates.extend([turn(a), turn(b)]);
+            gates
+        }
+        ("rccx", [a, b, target]) => get_relative_toffoli(a, b, target),
+        // A flip if all three controls are 1, but for a phase that depends on the state.
+        ("rc3x", [a, b, c, target]) => {
+            let get = |name: &str| Applied::new(name, &[], &[], target);
+            let flip = |control: &String| Applied::new("x", &[], &[control], target);
+            let ends = || [get("h"), get("t"), flip(c), get("tdg"), get("h")];
+            let middle = [flip(a), get("t"), flip(b), get("tdg")];
+            let twice = middle.iter().cloned().chain(middle.clone());
+            ends().into_iter().chain(twice).chain(ends()).collect()
+        }
         (_, [qubit]) => vec![Applied::new(name, angles, &[], qubit)],
         _ => Vec::new(),
     }
+}
+
+/// The first three angles of `cu` and `cu3` as a matrix: `U` as it was before OpenQASM 3 gave
+/// it a phase of half its first angle.
+fn get_old_u(angles: &[f64]) -> Matrix {
+    let old_u = unitary::get_matrix("u3", &angles[..3]).unwrap_or(unitary::X);
+    unitary::scale(&old_u, (angles[1] + angles[2]) / 2.0)
+}
+
+/// `rccx`: a flip of the target if both controls are 1, but for a sign that depends on the
+/// state. It is three gates on two qubits where the flip itself is six, and it undoes itself.
+fn get_relative_toffoli(a: &String, b: &String, target: &str) -> Vec<Applied> {
+    let get = |name: &str| Applied::new(name, &[], &[], target);
+    let flip = |control: &String| Applied::new("x", &[], &[control], target);
+    let (first, second) = (flip(a), flip(b));
+    vec![
+        get("h"),
+        get("t"),
+        second.clone(),
+        get("tdg"),
+        first,
+        get("t"),
+        second,
+        get("tdg"),
+        get("h"),
+    ]
 }
 
 /// The gates that undo `gates`: the inverse of each, last first.
@@ -316,23 +414,127 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
                 controls: controls.to_vec(),
                 target: target.clone(),
             };
-            let flip = Applied::Gate {
-                basic: Basic::new("x", &[]),
-                controls: rest.to_vec(),
-                target: last.clone(),
-            };
             let by_last = std::slice::from_ref(last);
-            let steps = [
-                get_gate(root, by_last),
-                flip.clone(),
-                get_gate(unitary::get_inverse(&root), by_last),
-                flip,
-                get_gate(root, rest),
-            ];
-            return steps.iter().all(|step| add_gates(step, placed, limit));
+            // The target is in the way of neither flip, so they borrow it. What is between
+            // them only reads the last control, so a sign of the first is undone by the other.
+            let spare = std::slice::from_ref(target);
+            return add_gates(&get_gate(root, by_last), placed, limit)
+                && add_flip(rest, last, spare, true, placed, limit)
+                && add_gates(
+                    &get_gate(unitary::get_inverse(&root), by_last),
+                    placed,
+                    limit,
+                )
+                && add_flip(rest, last, spare, true, placed, limit)
+                && add_gates(&get_gate(root, rest), placed, limit);
         }
     }
     placed.len() <= limit
+}
+
+/// A flip of `target` if all of `controls` are 1.
+///
+/// `borrowed` are qubits that are none of those: they are in any state, are used, and are left
+/// as they were. With them a flip is as many gates as it has controls, times a constant; with
+/// none it is the square of that. With `is_relative`, a state may get a sign of its own: the
+/// same flip again takes it away, if what is between the two only reads the target.
+fn add_flip(
+    controls: &[String],
+    target: &str,
+    borrowed: &[String],
+    is_relative: bool,
+    placed: &mut Vec<Placed>,
+    limit: usize,
+) -> bool {
+    if placed.len() > limit {
+        return false;
+    }
+    match controls {
+        [] => add_named("x", &[], target, placed),
+        [control] => add_cnot(control, target, placed),
+        [first, second] if is_relative => add_relative_toffoli(first, second, target, placed),
+        [first, second] => add_toffoli(first, second, target, true, placed),
+        _ if borrowed.len() >= controls.len() - 2 => {
+            return add_ladder(controls, target, borrowed, placed, limit);
+        }
+        _ => {
+            let Some(spare) = borrowed.first() else {
+                // Nothing to borrow: as any gate with controls is done.
+                let gate = Applied::Gate {
+                    basic: Basic::new("x", &[]),
+                    controls: controls.to_vec(),
+                    target: target.to_owned(),
+                };
+                return add_gates(&gate, placed, limit);
+            };
+            // One qubit to borrow: it is flipped if the first half of the controls are 1, and
+            // the target if it and the other half are. Done twice, the borrowed qubit is as
+            // it was, and the target is flipped if all the controls are 1. Each half borrows
+            // the qubits of the other.
+            let (near, far) = controls.split_at(controls.len().div_ceil(2));
+            let mut for_near = far.to_vec();
+            for_near.push(target.to_owned());
+            let mut with_spare = far.to_vec();
+            with_spare.push(spare.clone());
+            for _ in 0..2 {
+                if !add_flip(near, spare, &for_near, true, placed, limit)
+                    || !add_flip(&with_spare, target, near, false, placed, limit)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    placed.len() <= limit
+}
+
+/// A flip of `target` if all of three or more `controls` are 1, with two fewer `borrowed`
+/// qubits than controls.
+///
+/// Each borrowed qubit is flipped if the controls below it are 1, and the target if the last
+/// control and the last borrowed qubit are; then all but the target once more, which leaves
+/// the borrowed qubits as they were. Every flip but the two of the target is done four times
+/// or twice, so that it may be the shorter one with signs of its own: they cancel.
+fn add_ladder(
+    controls: &[String],
+    target: &str,
+    borrowed: &[String],
+    placed: &mut Vec<Placed>,
+    limit: usize,
+) -> bool {
+    let count = controls.len();
+    let add_step = |step: usize, placed: &mut Vec<Placed>| {
+        let (control, below) = (&controls[step], &borrowed[step - 2]);
+        if step == count - 1 {
+            add_toffoli(control, below, target, true, placed);
+        } else {
+            add_relative_toffoli(control, below, &borrowed[step - 1], placed);
+        }
+    };
+    for top in [count - 1, count - 2] {
+        for step in (2..=top).rev() {
+            add_step(step, placed);
+        }
+        add_relative_toffoli(&controls[0], &controls[1], &borrowed[0], placed);
+        for step in 2..=top {
+            add_step(step, placed);
+        }
+        if placed.len() > limit {
+            return false;
+        }
+    }
+    true
+}
+
+/// `rccx` as gates of a schedule: see [`get_relative_toffoli`].
+fn add_relative_toffoli(first: &str, second: &str, target: &str, placed: &mut Vec<Placed>) {
+    add_named("h", &[], target, placed);
+    for (before, control) in [("t", second), ("tdg", first), ("t", second)] {
+        add_named(before, &[], target, placed);
+        add_cnot(control, target, placed);
+    }
+    add_named("tdg", &[], target, placed);
+    add_named("h", &[], target, placed);
 }
 
 /// A gate on one qubit.
