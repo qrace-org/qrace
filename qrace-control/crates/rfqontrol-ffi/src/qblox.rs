@@ -377,7 +377,8 @@ pub unsafe extern "C" fn rfq_qblox_wait_done(
 
 /// Writes what a run of the instructions measured to `*json`: an object from acquisition label
 /// to `protocol`, `bin_mode`, `repetitions` and `values`. A value is `[I, Q]`, or a number for a
-/// thresholded acquisition; one nothing was acquired for is `null`. Call it after
+/// thresholded acquisition and a count of triggers; one nothing was acquired for is `null`. The
+/// values of a distribution of counts are an object of `counts` and `occurrences`. Call it after
 /// `rfq_qblox_wait_done`. Free `*json` with `rfq_free_string`.
 ///
 /// # Safety

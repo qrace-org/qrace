@@ -45,7 +45,7 @@ type AcquisitionResult struct {
 	Repetitions uint32
 	// IQ holds points in the IQ plane, repetition by repetition; within one, the label's
 	// acquisitions in the order they come in the schedule. For a trace it holds one point per
-	// nanosecond. It is nil for a thresholded acquisition.
+	// nanosecond. It is nil for a thresholded acquisition and a count of triggers.
 	IQ []complex128
 	// Thresholded holds 0 or 1 per acquisition, in the order of IQ; averaged over
 	// repetitions, the fraction that were 1. Of a ThresholdedTriggerCount that is averaged
