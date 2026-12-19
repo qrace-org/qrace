@@ -16,7 +16,7 @@ use std::fmt::Display;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use super::assign::{Sequencer, get_port_clock, is_rf};
+use super::assign::{Sequencer, get_input, get_port_clock, is_rf};
 use super::instructions::ModuleSettings;
 use crate::config::{
     ChannelKind, HardwareOptions, InputGain, LoCalibration, ModuleType, SidebandCalibration,
@@ -115,18 +115,47 @@ pub(crate) fn get_module_settings(
         }
 
         if let Some(gain) = options.input_gain.get(&key) {
-            let InputGain::Complex { gain_i, gain_q } = *gain else {
-                return Err(get_option_error(
-                    "input_gain",
-                    &key,
-                    "'gain_I' and 'gain_Q' on a complex input",
-                ));
-            };
             if module_type != ModuleType::Qrm {
                 return Err(get_option_error("input_gain", &key, "a port on a QRM"));
             }
-            set_unique(&mut settings.in0_gain, gain_i, "the gain of input 0")?;
-            set_unique(&mut settings.in1_gain, gain_q, "the gain of input 1")?;
+            // The input the port is wired to, or the one beside its output.
+            let channel = get_input(sequencer).unwrap_or(&sequencer.channel);
+            let is_real = matches!(
+                channel.kind,
+                ChannelKind::RealInput | ChannelKind::RealOutput
+            );
+            match (*gain, is_real) {
+                (InputGain::Complex { gain_i, gain_q }, false) => {
+                    set_unique(&mut settings.in0_gain, gain_i, "the gain of input 0")?;
+                    set_unique(&mut settings.in1_gain, gain_q, "the gain of input 1")?;
+                }
+                (InputGain::Real(gain), true) => {
+                    let setting = if channel.index == 0 {
+                        &mut settings.in0_gain
+                    } else {
+                        &mut settings.in1_gain
+                    };
+                    set_unique(
+                        setting,
+                        gain,
+                        &format!("the gain of input {}", channel.index),
+                    )?;
+                }
+                (InputGain::Complex { .. }, true) => {
+                    return Err(get_option_error(
+                        "input_gain",
+                        &key,
+                        "one number on a real channel",
+                    ));
+                }
+                (InputGain::Real(_), false) => {
+                    return Err(get_option_error(
+                        "input_gain",
+                        &key,
+                        "'gain_I' and 'gain_Q' on a complex channel",
+                    ));
+                }
+            }
         }
 
         if let Some(attenuation) = options.output_att.get(&key) {

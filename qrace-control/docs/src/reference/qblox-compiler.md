@@ -90,10 +90,13 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 - `hardware_description` lists each cluster, its reference source (`internal` or `external`) and
   the module in each slot.
 - `connectivity.graph` wires a module channel to a port. A port that is acquired from is wired to
-  an output and an input of the same module. A channel is `complex_output_<n>` or
-  `complex_input_<n>`, or on a baseband module `real_output_<n>`, one output on its own: 0 to 3 on
-  a QCM, 0 and 1 on a QRM. A flux line is wired to a real output and played with the clock
+  an output and an input of the same module, or to an input alone. A channel is
+  `complex_output_<n>` or `complex_input_<n>`, or on a baseband module `real_output_<n>` or
+  `real_input_<n>`, one output or input on its own: outputs 0 to 3 on a QCM, and outputs and
+  inputs 0 and 1 on a QRM. A flux line is wired to a real output and played with the clock
   `cl0.baseband`.
+- Real input 0 is acquired on path I and real input 1 on path Q, as `qblox-scheduler` connects
+  them.
 - `hardware_options` are by `"<port>-<clock>"`:
 
 | Option | Fields | Meaning |
@@ -101,7 +104,7 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 | `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. Every port and clock on an RF module needs one of them, `cl0.baseband` included: a pulse with no clock on `q0:mw` needs an entry for `q0:mw-cl0.baseband`. On a baseband module the sequencer is modulated at the clock frequency. |
 | `mixer_corrections` | `dc_offset_i`, `dc_offset_q`, `amp_ratio`, `phase_error` | Offsets in volts, on an RF module too, where they are set in millivolts. |
 | `latency_corrections` | seconds | Delays one port and clock against the others. Rounded to a whole nanosecond. |
-| `input_gain` | `gain_I`, `gain_Q` | Decibels, baseband readout modules. |
+| `input_gain` | `gain_I`, `gain_Q`, or one number | Decibels, baseband readout modules: the two of a complex input, or the one of a real input. |
 | `output_att`, `input_att` | decibels | RF modules. |
 | `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q` | The sequencer's offsets and gains before the program changes them. |
 | `nco_prop_delay_comp` | nanoseconds | Compensates the delay between output and input. |
@@ -282,8 +285,8 @@ These fail with `Unsupported`:
 - A ramp longer than 2 µs in a `ConditionalOperation`, or with anything else on its port and
   clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
   is not played in parts.
-- Real inputs and digital channels, and with them `TriggerCount`, `TriggerCountDistribution` and
-  `ThresholdedTriggerCount`.
+- Digital channels, and `TriggerCount`, `TriggerCountDistribution` and `ThresholdedTriggerCount`,
+  which count on a real input or a digital one.
 - The QTM, and with it `Timetag` and `TimetagTrace`.
 - External local oscillators and IQ mixers.
 - QRC, QTM and QSM modules.
@@ -306,6 +309,8 @@ Some rules are stricter than `qblox-scheduler`'s:
 
 Some are looser, or differ:
 
+- An `input_gain` of one number is that of the real input its port is wired to. `qblox-scheduler`
+  1.1.1 gives it to the input with the number of the port's output, if it has one.
 - A `ConditionalOperation` needs its result on the sequencers that play it only. `qblox-scheduler`
   refuses an acquisition with a label while a result with another label was not played on, so two
   qubits cannot be read out and reset at once there.

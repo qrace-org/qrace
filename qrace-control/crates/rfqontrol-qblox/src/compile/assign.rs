@@ -116,8 +116,17 @@ pub(crate) fn get_connected_input_indices(sequencer: &Sequencer) -> Vec<u32> {
         .unwrap_or(&sequencer.channel);
     match input.kind {
         ChannelKind::ComplexInput => get_pair(input.index),
+        ChannelKind::RealInput => vec![input.index],
         _ => Vec::new(),
     }
+}
+
+/// The input a sequencer acquires from, if its port is wired to one.
+pub(crate) fn get_input(sequencer: &Sequencer) -> Option<&Channel> {
+    [sequencer.channel_measure.as_ref(), Some(&sequencer.channel)]
+        .into_iter()
+        .flatten()
+        .find(|channel| !is_output(channel))
 }
 
 pub(crate) fn is_rf(module_type: ModuleType) -> bool {
@@ -229,12 +238,13 @@ fn check_channels(
     channel: &Channel,
     channel_measure: Option<&Channel>,
 ) -> Result<()> {
-    // A baseband module's outputs are also real outputs, one each; an RF module has none.
-    let (output_count, real_output_count, input_count) = match module_type {
-        ModuleType::Qcm => (2, 4, 0),
-        ModuleType::QcmRf => (2, 0, 0),
-        ModuleType::Qrm => (1, 2, 1),
-        ModuleType::QrmRf => (1, 0, 1),
+    // A baseband module's outputs and inputs are also real ones, one each; an RF module has
+    // none.
+    let (output_count, real_output_count, input_count, real_input_count) = match module_type {
+        ModuleType::Qcm => (2, 4, 0, 0),
+        ModuleType::QcmRf => (2, 0, 0, 0),
+        ModuleType::Qrm => (1, 2, 1, 2),
+        ModuleType::QrmRf => (1, 0, 1, 0),
         ModuleType::Qrc | ModuleType::Qtm | ModuleType::Qsm => {
             return Err(Error::new(
                 ErrorKind::Unsupported,
@@ -251,12 +261,12 @@ fn check_channels(
             ChannelKind::ComplexOutput => output_count,
             ChannelKind::RealOutput => real_output_count,
             ChannelKind::ComplexInput => input_count,
-            _ => {
+            ChannelKind::RealInput => real_input_count,
+            ChannelKind::DigitalOutput | ChannelKind::DigitalInput => {
                 return Err(Error::new(
                     ErrorKind::Unsupported,
                     format!(
-                        "'{}' is a real input or a digital channel; only complex channels and \
-                         real outputs are supported",
+                        "'{}' is a digital channel; only complex and real channels are supported",
                         channel.name
                     ),
                 ));
@@ -438,6 +448,9 @@ mod tests {
             r#"[["cluster0.module3.complex_output_0", "q0:mw"]]"#,
             // A control module has no input, and a readout module one output.
             r#"[["cluster0.module2.complex_input_0", "q0:mw"]]"#,
+            r#"[["cluster0.module2.real_input_0", "q0:mw"]]"#,
+            r#"[["cluster0.module4.real_input_2", "q0:mw"]]"#,
+            r#"[["cluster0.module4.real_input_0", "q0:mw"], ["cluster0.module4.real_input_1", "q0:mw"]]"#,
             r#"[["cluster0.module4.complex_output_1", "q0:mw"]]"#,
             // Two modules, and two outputs, for one port.
             r#"[["cluster0.module2.complex_output_0", "q0:mw"], ["cluster0.module4.complex_input_0", "q0:mw"]]"#,
@@ -463,7 +476,7 @@ mod tests {
     fn wiring_that_is_not_implemented_is_unsupported() {
         let graphs = [
             r#"[["cluster0.module2.digital_output_0", "q0:mw"]]"#,
-            r#"[["cluster0.module2.real_input_0", "q0:mw"]]"#,
+            r#"[["cluster0.module4.digital_input_0", "q0:mw"]]"#,
             r#"[["cluster0.module9.complex_output_0", "q0:mw"]]"#,
             r#"[["lo0.output", "q0:mw"]]"#,
         ];

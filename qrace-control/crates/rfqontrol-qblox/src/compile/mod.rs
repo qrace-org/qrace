@@ -815,6 +815,53 @@ mod tests {
     }
 
     #[test]
+    fn a_port_on_real_channels_plays_and_acquires_on_one_of_each() {
+        let real = CONFIG
+            .replace("module4.complex_output_0", "module4.real_output_0")
+            .replace("module4.complex_input_0", "module4.real_input_1");
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "clocks": {{"q0.ro": 3e7}}, "operations": [{}]}}"#,
+            get_acquisition("m0", "q0:res", "")
+        ))
+        .unwrap();
+        let compile_with = |config: &str, options: &str| {
+            let config = HardwareConfig::from_json(&config.replace("OPTIONS", options))?;
+            compile(&schedule, &config)
+        };
+
+        let compiled = compile_with(&real, r#"{"input_gain": {"q0:res-q0.ro": 4}}"#).unwrap();
+        let complex_gain = r#"{"input_gain": {"q0:res-q0.ro": {"gain_I": 2, "gain_Q": 2}}}"#;
+        let on_real = compile_with(&real, complex_gain).unwrap_err();
+        let on_complex =
+            compile_with(CONFIG, r#"{"input_gain": {"q0:res-q0.ro": 4}}"#).unwrap_err();
+
+        let module = &compiled.clusters["cluster0"].modules[&4];
+        let settings = &module.sequencers[&0].settings;
+        assert_eq!(settings.channel_name, "real_output_0");
+        assert_eq!(
+            settings.channel_name_measure.as_deref(),
+            Some("real_input_1")
+        );
+        assert_eq!(settings.connected_output_indices, [0]);
+        assert_eq!(settings.connected_input_indices, [1]);
+        // The gain is that of the input the port is wired to.
+        assert_eq!(
+            (module.settings.in0_gain, module.settings.in1_gain),
+            (None, Some(4))
+        );
+        for (error, part) in [
+            (on_real, "it takes one number on a real channel"),
+            (
+                on_complex,
+                "it takes 'gain_I' and 'gain_Q' on a complex channel",
+            ),
+        ] {
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{}", error.message);
+            assert!(error.message.contains(part), "{}", error.message);
+        }
+    }
+
+    #[test]
     fn hardware_options_that_do_not_fit_the_module_are_invalid_input() {
         let rf_pulses = [
             PULSE.replace("q0:mw", "q1:mw").replace("q0.01", "q1.01"),

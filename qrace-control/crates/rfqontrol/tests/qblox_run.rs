@@ -132,6 +132,57 @@ fn preparing_sets_what_was_compiled_on_the_modules_and_sequencers() {
 }
 
 #[test]
+fn a_port_on_real_channels_is_played_in_real_mode_and_acquired_on_its_input() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let schedule = TimedSchedule::from_json(
+        r#"{"name": "real", "repetitions": 4, "clocks": {"q0.ro": 3e7}, "operations": [
+            {"time": 0, "name": "GaussPulse", "amplitude": 0.25, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"},
+            {"time": 1e-7, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:res", "clock": "q0.ro"}
+        ]}"#,
+    )
+    .unwrap();
+    let config = HardwareConfig::from_json(&format!(
+        r#"{{
+            "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                "{QRM_SLOT}": {{"instrument_type": "QRM"}}
+            }}}}}},
+            "hardware_options": {{"input_gain": {{"q0:res-q0.ro": 6}}}},
+            "connectivity": {{"graph": [
+                ["cluster0.module{QRM_SLOT}.real_output_1", "q0:res"],
+                ["cluster0.module{QRM_SLOT}.real_input_1", "q0:res"]
+            ]}}
+        }}"#
+    ))
+    .unwrap();
+    let instructions = &compile(&schedule, &config).unwrap().clusters["cluster0"];
+
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    let readout = cluster.get_sequencer_config(QRM_SLOT, SEQUENCER).unwrap();
+    assert_eq!(readout["awg"][0]["real_mode_en"], json!(true));
+    // Output 1 plays path I, and input 1 is acquired on path Q.
+    assert_eq!(
+        cluster.get_channel_map(QRM_SLOT, SEQUENCER).unwrap(),
+        [vec![1], vec![]]
+    );
+    assert_eq!(
+        cluster
+            .get_acquisition_channel_map(QRM_SLOT, SEQUENCER)
+            .unwrap(),
+        [vec![], vec![1]]
+    );
+    let gain = cluster
+        .get_module_parameter(QRM_SLOT, rfqontrol::qblox::ModuleParameter::InputGain(1))
+        .unwrap();
+    assert!((gain - 6.0).abs() < 1e-9, "{gain}");
+    assert_eq!(results.keys().collect::<Vec<_>>(), ["m0"]);
+}
+
+#[test]
 fn sequencers_that_were_not_compiled_for_do_not_start_with_the_others() {
     let test_cluster = start_cluster();
     let mut cluster = connect(&test_cluster);

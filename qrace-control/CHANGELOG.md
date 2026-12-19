@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Loops that the instrument runs: a `LoopOperation` with the strategy `realtime` is one operation of
   the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - Real mode on a real output: a clock that is modulated, and a pulse or an offset on path Q, compile for one.
+- Real inputs of a QRM: `real_input_0` and `real_input_1` in the connectivity, and an `input_gain` of one number.
 - The Qblox compiler adds pulses that overlap on one port and clock to one another.
 - The Qblox compiler plays a ramp longer than 2 µs in parts, by a loop in the program.
 - Conditional playback: `ConditionalOperation` plays its body only if the last measurement with its

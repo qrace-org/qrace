@@ -261,7 +261,7 @@ fn configure_sequencer(
         cluster.set_acquisition_channel_map(
             slot,
             index,
-            &get_channel_map(&settings.connected_input_indices),
+            &get_acquisition_channel_map(&settings.connected_input_indices),
         )?;
     }
     Ok(())
@@ -366,6 +366,19 @@ fn get_channel_map(connected_indices: &[u32]) -> ChannelMap {
         [only] => [vec![*only], Vec::new()],
         _ => [Vec::new(), Vec::new()],
     }
+}
+
+/// Input 0 is acquired on path I and input 1 on path Q, also when only one is connected, as
+/// qblox-scheduler connects them.
+fn get_acquisition_channel_map(connected_indices: &[u32]) -> ChannelMap {
+    let get_path = |input: u32| -> Vec<u32> {
+        connected_indices
+            .iter()
+            .copied()
+            .filter(|index| *index == input)
+            .collect()
+    };
+    [get_path(0), get_path(1)]
 }
 
 fn check_status(slot: u32, sequencer: u32, status: &SequencerStatus) -> Result<()> {
@@ -510,6 +523,21 @@ mod tests {
             .as_f64()
             .unwrap();
         assert!((sine + 1.0).abs() < 1e-12, "{sine}");
+    }
+
+    #[test]
+    fn an_input_is_acquired_on_the_path_of_its_number() {
+        let none: Vec<u32> = Vec::new();
+
+        assert_eq!(get_acquisition_channel_map(&[0, 1]), [vec![0], vec![1]]);
+        assert_eq!(get_acquisition_channel_map(&[0]), [vec![0], none.clone()]);
+        assert_eq!(get_acquisition_channel_map(&[1]), [none.clone(), vec![1]]);
+        assert_eq!(
+            get_acquisition_channel_map(&[]),
+            [none.clone(), none.clone()]
+        );
+        // An output is played from path I.
+        assert_eq!(get_channel_map(&[1]), [vec![1], none]);
     }
 
     #[test]

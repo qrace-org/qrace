@@ -1,0 +1,143 @@
+{
+ "description": "A QRM with real channels: an output with input 0, an output with input 1, an output on its own and an input on its own.",
+ "timed_schedule": {
+  "name": "real_inputs",
+  "repetitions": 3,
+  "clocks": {
+   "q0.ro": 30000000.0,
+   "q1.ro": 40000000.0,
+   "q2.ro": 50000000.0,
+   "q3.ro": 60000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 3e-07,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.30000000000000004,
+    "duration": 3e-07,
+    "port": "q1:res",
+    "clock": "q1.ro"
+   },
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.4,
+    "duration": 3e-07,
+    "port": "q2:res",
+    "clock": "q2.ro"
+   },
+   {
+    "time": 1e-07,
+    "name": "IQIntegration",
+    "duration": 2e-07,
+    "acq_label": "m0",
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 1e-07,
+    "name": "ThresholdedIQIntegration",
+    "duration": 2e-07,
+    "acq_label": "m1",
+    "acq_rotation": 30,
+    "acq_threshold": 0.1,
+    "average_segment_repetitions": false,
+    "port": "q1:res",
+    "clock": "q1.ro"
+   },
+   {
+    "time": 1e-07,
+    "name": "IQIntegration",
+    "duration": 2e-07,
+    "acq_label": "m3",
+    "average_segment_repetitions": false,
+    "port": "q3:res",
+    "clock": "q3.ro"
+   },
+   {
+    "time": 6e-07,
+    "name": "IQIntegration",
+    "duration": 2e-07,
+    "acq_label": "m0",
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 1e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0
+    },
+    "q1:res-q1.ro": {
+     "interm_freq": 40000000.0
+    },
+    "q2:res-q2.ro": {
+     "interm_freq": 50000000.0
+    },
+    "q3:res-q3.ro": {
+     "interm_freq": 60000000.0
+    }
+   },
+   "input_gain": {
+    "q0:res-q0.ro": 3,
+    "q3:res-q3.ro": 5
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module4.real_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.real_input_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.real_output_1",
+     "q1:res"
+    ],
+    [
+     "cluster0.module4.real_input_1",
+     "q1:res"
+    ],
+    [
+     "cluster0.module4.real_output_1",
+     "q2:res"
+    ],
+    [
+     "cluster0.module4.real_input_1",
+     "q3:res"
+    ]
+   ]
+  }
+ }
+}
