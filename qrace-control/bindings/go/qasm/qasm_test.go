@@ -95,6 +95,59 @@ func TestAProgramIsConvertedToAScheduleTheNextStageTakes(t *testing.T) {
 	}
 }
 
+func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
+	program := readFile(t, "calibrated.qasm")
+	tree, err := qasm.Parse(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The body of a calibration is statements, with the types of OpenPulse.
+	if !strings.Contains(tree, `"node":"PortType"`) {
+		t.Errorf("the tree has no port: %s", tree)
+	}
+
+	text, err := qasm.ConvertToSchedule(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var pulses struct {
+		Clocks     map[string]float64 `json:"clocks"`
+		Operations []struct {
+			Name     string `json:"name"`
+			Port     string `json:"port"`
+			AcqLabel string `json:"acq_label"`
+		} `json:"operations"`
+	}
+	if err := json.Unmarshal([]byte(text), &pulses); err != nil {
+		t.Fatal(err)
+	}
+	if pulses.Clocks["q0.01"] != 5.1e9 || pulses.Clocks["q0.ro"] != 7.2e9 {
+		t.Errorf("the clocks are %v", pulses.Clocks)
+	}
+	names := make([]string, 0, len(pulses.Operations))
+	for _, operation := range pulses.Operations {
+		names = append(names, operation.Name)
+	}
+	expected := "Reset DRAGPulse SquarePulse IdlePulse ThresholdedIQIntegration"
+	if strings.Join(names, " ") != expected {
+		t.Fatalf("the operations are %v", names)
+	}
+	if last := pulses.Operations[4]; last.Port != "q0:res" || last.AcqLabel != "c" {
+		t.Errorf("the acquisition is %+v", last)
+	}
+	compiled, err := qblox.CompileProgram(
+		program, readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json"), shots,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapping := compiled["cluster0"].Modules[4].Sequencers[0].AcqHardwareMapping
+	if len(mapping) != 1 || mapping[0].AcqLabel != "c" {
+		t.Errorf("the acquisitions are %+v", mapping)
+	}
+}
+
 func TestAProgramIsCompiledInOneCall(t *testing.T) {
 	compiled, err := qblox.CompileProgram(
 		readFile(t, "program.qasm"), readFile(t, "device_config.yaml"),

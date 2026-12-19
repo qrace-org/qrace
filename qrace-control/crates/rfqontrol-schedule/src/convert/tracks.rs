@@ -81,6 +81,13 @@ impl Tracks {
         self.set_last(busy, vec![index]);
     }
 
+    /// Makes what comes next on `name` wait for what `other` is busy with, too.
+    pub(super) fn start_with(&mut self, name: &str, other: &str) {
+        let names = [name.to_owned(), other.to_owned()];
+        let last = self.get_last(Some(&names));
+        self.last.insert(name.to_owned(), last);
+    }
+
     /// Makes what comes next on any of `qubits` wait for all of them, as a barrier does. With
     /// no `qubits`, it is every qubit and bit.
     pub(super) fn align(&mut self, qubits: Option<&[String]>) {

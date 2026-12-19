@@ -22,6 +22,7 @@ use rfqontrol_ffi::{
 use serde_json::Value;
 
 const PROGRAM: &str = include_str!("../../rfqontrol/examples/data/program.qasm");
+const CALIBRATED: &str = include_str!("../../rfqontrol/examples/data/calibrated.qasm");
 const DEVICE: &str = include_str!("../../rfqontrol/examples/data/device_config.yaml");
 const HARDWARE: &str = include_str!("../../rfqontrol/examples/data/hardware_config.json");
 
@@ -117,6 +118,45 @@ fn a_program_is_converted_to_a_schedule_the_device_compiler_takes() {
     assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
     let timed = take_json(json);
     assert_eq!(timed["operations"][5]["name"], "ThresholdedIQIntegration");
+}
+
+#[test]
+fn a_program_with_calibrations_is_converted_to_pulses() {
+    let (status, json) = call(rfq_qasm_parse, CALIBRATED);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let tree = take_json(json);
+    // The body of a calibration is statements, with the types of OpenPulse.
+    let port = &tree["statements"][1]["body"][0];
+    assert_eq!(port["node"], "ClassicalDeclaration");
+    assert_eq!(port["type"]["node"], "PortType");
+
+    let (status, json) = call(rfq_convert_to_schedule, CALIBRATED);
+
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let schedule = take_json(json);
+    assert_eq!(schedule["clocks"]["q0.ro"], 7.2e9);
+    let names: Vec<&str> = schedule["operations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|operation| operation["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "Reset",
+            "DRAGPulse",
+            "SquarePulse",
+            "IdlePulse",
+            "ThresholdedIQIntegration"
+        ]
+    );
+
+    let (status, json) = compile(CALIBRATED, DEVICE, 100);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let compiled = take_json(json);
+    let readout = &compiled["cluster0"]["modules"]["4"]["sequencers"]["0"];
+    assert_eq!(readout["acq_hardware_mapping"][0]["acq_label"], "c");
 }
 
 #[test]

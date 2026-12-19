@@ -981,15 +981,6 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 1: 'extern' is not converted yet",
         ),
         (
-            "defcalgrammar \"openpulse\";",
-            "line 1, column 1: 'defcalgrammar' is not converted yet",
-        ),
-        ("cal { }", "line 1, column 1: 'cal' is not converted yet"),
-        (
-            "defcal x $0 { }",
-            "line 1, column 1: 'defcal' is not converted yet",
-        ),
-        (
             "qubit q; box[100ns] { x q; }",
             "line 1, column 10: a 'box' with a duration is not converted yet",
         ),

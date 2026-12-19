@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `cal` and `defcal` of a program are converted to pulses: frames, the waveforms `constant`, `gaussian`, `drag`
+  and lists of samples, `play`, phase and frequency calls, `delay` and `barrier` on frames, and `capture_v1`,
+  `capture_v2` and `capture_v3`. A gate, a `measure` or a `reset` is done by the `defcal` that fits it best.
 - The bodies of `cal` and `defcal` are parsed into statements, with the OpenPulse types `port`,
   `frame` and `waveform`, as the `openpulse` reference parser gives them. They were kept as text.
 - `CZ` and `CNOT` gates in a schedule, compiled over an edge of the device configuration: a square pulse on the

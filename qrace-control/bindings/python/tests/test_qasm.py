@@ -20,6 +20,7 @@ from rfqontrol.qblox import Cluster
 TIMEOUT = 5.0
 DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
 PROGRAM = (DATA / "program.qasm").read_text()
+CALIBRATED = (DATA / "calibrated.qasm").read_text()
 DEVICE = (DATA / "device_config.yaml").read_text()
 HARDWARE = (DATA / "hardware_config.json").read_text()
 SHOTS = 16
@@ -62,6 +63,38 @@ def test_a_program_is_converted_to_a_schedule():
     timed = compile_to_device(schedule, DEVICE)
     assert timed["repetitions"] == SHOTS
     assert timed["operations"][-1]["name"] == "ThresholdedIQIntegration"
+
+
+def test_a_program_with_calibrations_is_converted_to_pulses():
+    tree = parse(CALIBRATED)
+    # The body of a calibration is statements, with the types of OpenPulse.
+    port = tree["statements"][1]["body"][0]
+    assert (port["node"], port["type"]["node"]) == ("ClassicalDeclaration", "PortType")
+
+    schedule = convert_to_schedule(CALIBRATED)
+
+    assert schedule["clocks"] == {"q0.01": 5.1e9, "q0.ro": 7.2e9}
+    assert [operation["name"] for operation in schedule["operations"]] == [
+        "Reset",
+        "DRAGPulse",
+        "SquarePulse",
+        "IdlePulse",
+        "ThresholdedIQIntegration",
+    ]
+    assert schedule["operations"][1] == {
+        "name": "DRAGPulse",
+        "amplitude": 0.4,
+        "beta": 1e-10,
+        "duration": 2e-8,
+        "port": "q0:mw",
+        "clock": "q0.01",
+        "sigma": 5e-9,
+        "phase": 0.0,
+        "label": "1",
+    }
+    compiled = rfqontrol.compile(CALIBRATED, DEVICE, HARDWARE, repetitions=SHOTS)
+    readout = compiled["cluster0"]["modules"][4]["sequencers"][0]
+    assert readout["acq_hardware_mapping"][0]["acq_label"] == "c"
 
 
 def test_a_program_is_compiled_in_one_call_as_in_its_stages():

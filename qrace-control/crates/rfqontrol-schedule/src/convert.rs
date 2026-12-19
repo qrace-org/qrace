@@ -12,8 +12,10 @@
 
 //! From an OpenQASM 3 syntax tree to a schedule.
 
+mod calibrations;
 mod expand;
 mod gates;
+mod pulses;
 mod registers;
 mod tracks;
 mod unitary;
@@ -32,6 +34,7 @@ use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
 use crate::schedule::{Operation, ReferencePoint, Schedule};
 use expand::Applied;
+use pulses::Pulses;
 use registers::Registers;
 use tracks::Tracks;
 use values::{Constants, Value};
@@ -70,6 +73,7 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
         constants: Constants::default(),
         tracks: Tracks::default(),
         definitions: BTreeMap::new(),
+        pulses: Pulses::default(),
         has_library: false,
         has_ended: false,
     };
@@ -90,6 +94,8 @@ struct Converter {
     tracks: Tracks,
     /// The gates the program defines, by name.
     definitions: BTreeMap<String, Definition>,
+    /// What the calibrations of the program declare.
+    pulses: Pulses,
     /// Whether the program includes a gate library, whose gates it then cannot define.
     has_library: bool,
     /// Whether an `end` statement was met: nothing after it is done.
@@ -218,6 +224,12 @@ impl Converter {
                     return Err(get_error(ErrorKind::Unsupported, duration.span, message));
                 }
                 let gate = name.name.as_str();
+                if modifiers.is_empty()
+                    && self.pulses.has_calibration(gate)
+                    && self.add_calibrated_gate(span, name, arguments, qubits)?
+                {
+                    return Ok(());
+                }
                 let is_standard = gates::get_angle_count(gate).is_some()
                     || gates::is_on_two_qubits(gate)
                     || expand::get_counts(gate).is_none();
@@ -258,8 +270,20 @@ impl Converter {
             StatementKind::QuantumMeasurementStatement { measure, target } => {
                 self.add_measurement(span, measure, target.as_ref())
             }
+            StatementKind::CalibrationGrammarDeclaration { name } => self.check_grammar(span, name),
+            StatementKind::CalibrationStatement { body } => self.add_calibration(span, body),
+            StatementKind::CalibrationDefinition {
+                name,
+                arguments,
+                qubits,
+                body,
+                ..
+            } => self.add_calibration_definition(span, name, arguments, qubits, body),
             StatementKind::QuantumReset { qubits } => {
                 let qubits = self.registers.get_qubits(qubits, &self.constants)?;
+                if self.has_calibrated_reset() {
+                    return self.add_calibrated_reset(&qubits);
+                }
                 let reset = GateOperation::Reset(QubitsGate {
                     qubits: qubits.clone(),
                     device_overrides: DeviceOverrides::new(),
@@ -359,21 +383,25 @@ impl Converter {
         // A gate on a register is the gate on each of its qubits, which do not wait for one
         // another.
         for qubit in &qubits {
-            let on_qubit = std::slice::from_ref(qubit);
-            let operations = if gate == HADAMARD {
-                vec![GateOperation::H(QubitsGate {
-                    qubits: on_qubit.to_vec(),
-                    device_overrides: DeviceOverrides::new(),
-                })]
-            } else {
-                gates::get_gates(gate, &angles, qubit)
-            };
-            for operation in operations {
-                self.tracks
-                    .add(&mut self.schedule, Some(on_qubit), operation);
-            }
+            self.add_one_qubit_gate(gate, &angles, qubit);
         }
         Ok(())
+    }
+
+    fn add_one_qubit_gate(&mut self, gate: &str, angles: &[f64], qubit: &String) {
+        let on_qubit = std::slice::from_ref(qubit);
+        let operations = if gate == HADAMARD {
+            vec![GateOperation::H(QubitsGate {
+                qubits: on_qubit.to_vec(),
+                device_overrides: DeviceOverrides::new(),
+            })]
+        } else {
+            gates::get_gates(gate, angles, qubit)
+        };
+        for operation in operations {
+            self.tracks
+                .add(&mut self.schedule, Some(on_qubit), operation);
+        }
     }
 
     /// Adds a gate on a control and a target qubit; on registers, on each pair in turn.
@@ -437,6 +465,9 @@ impl Converter {
         };
         let qubits = self.registers.get_qubits(&measure.qubit, &self.constants)?;
         let Some(target) = target else {
+            if self.has_calibrated_measurement() {
+                return self.add_calibrated_measurement(&qubits, None);
+            }
             let measurement = GateOperation::Measure {
                 qubits: qubits.clone(),
                 acq_label: None,
@@ -456,6 +487,9 @@ impl Converter {
                 get_count(bits.len(), "bit", "bits")
             );
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        if self.has_calibrated_measurement() {
+            return self.add_calibrated_measurement(&qubits, Some(&bits));
         }
         // A bit is busy as a qubit is, so that what is measured into it comes in order.
         let mut busy = qubits.clone();

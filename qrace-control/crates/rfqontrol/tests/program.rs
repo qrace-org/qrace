@@ -23,6 +23,7 @@ use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
 use utils::{TIMEOUT, start_emulator};
 
 const PROGRAM: &str = include_str!("../examples/data/program.qasm");
+const CALIBRATED: &str = include_str!("../examples/data/calibrated.qasm");
 const DEVICE: &str = include_str!("../examples/data/device_config.yaml");
 const HARDWARE: &str = include_str!("../examples/data/hardware_config.json");
 const QCM_SLOT: u32 = 2;
@@ -133,4 +134,62 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
     }
     let no_shots = compile(PROGRAM, 0, &device, &hardware).unwrap_err();
     assert_eq!(no_shots.kind, ErrorKind::InvalidInput, "{no_shots}");
+}
+
+#[test]
+fn a_program_that_calibrates_its_gates_runs_as_it_says() {
+    let compiled = compile(CALIBRATED, SHOTS, &get_device(), &get_hardware()).unwrap();
+
+    let instructions = &compiled.clusters["cluster0"];
+    let get_lines = |slot: u32, instruction: &str| -> Vec<String> {
+        let program = &instructions.modules[&slot].sequencers[&0].sequence.program;
+        let lines = program.lines().map(str::trim);
+        let found = lines.filter(|line| line.starts_with(instruction));
+        found.map(str::to_owned).collect()
+    };
+    // The X of the program: one pulse of 20 ns, and not the 40 ns of the device.
+    let drive = &instructions.modules[&QCM_SLOT].sequencers[&0].sequence;
+    assert_eq!(get_lines(QCM_SLOT, "play ").len(), 1);
+    assert!(
+        drive
+            .waveforms
+            .values()
+            .all(|waveform| waveform.data.len() == 20)
+    );
+    // The readout: a tone, and an acquisition of 200 ns that starts 100 ns into it.
+    let readout = &instructions.modules[&QRM_SLOT].sequencers[&0];
+    assert_eq!(get_lines(QRM_SLOT, "acquire ").len(), 1);
+    assert_eq!(readout.settings.integration_length_acq, Some(200));
+    let between: Vec<String> = instructions.modules[&QRM_SLOT].sequencers[&0]
+        .sequence
+        .program
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| !line.starts_with("set_awg_offs") && !line.starts_with("play"))
+        .take_while(|line| !line.starts_with("acquire"))
+        .filter(|line| line.starts_with("upd_param") || line.starts_with("wait"))
+        .map(str::to_owned)
+        .collect();
+    let waited: u32 = between
+        .iter()
+        .map(|line| {
+            let number = line.split_whitespace().nth(1).unwrap_or_default();
+            number.parse::<u32>().unwrap_or_default()
+        })
+        .sum();
+    assert_eq!(waited, 100, "{between:?}");
+
+    let emulator = start_emulator(&ClusterConfig {
+        modules: BTreeMap::from([(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)]),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+    let AcquisitionValues::Thresholded(values) = &results["c"].values else {
+        panic!("{:?}", results["c"]);
+    };
+    assert_eq!(values.len(), SHOTS as usize);
 }
