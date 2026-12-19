@@ -82,7 +82,20 @@ with Cluster.connect("192.168.0.2") as cluster:
 slots and sequencer indices as `int` keys. They survive `json.dumps` and `json.loads`: `prepare`,
 `start`, `wait_done` and `get_results` take the dict, its JSON text, or what the text loads to.
 
-`examples/run_schedule.py` compiles and runs a schedule file and prints what it measured.
+`rfqontrol.compile_to_device(schedule, device_config)` compiles a [schedule](./schedule.md) of gates
+to a timed schedule with a [device configuration](./device-configuration.md). Each argument is a dict,
+or the text of a file: JSON for the schedule, JSON or YAML for the configuration. A device
+configuration read with `json.load` may have `nan` where a value is not set.
+
+```python
+from rfqontrol import compile_to_device
+
+timed = compile_to_device(Path("gates.json").read_text(), Path("device.yaml").read_text())
+compiled = compile(timed, Path("hardware.yaml").read_text())
+```
+
+`examples/run_schedule.py` compiles and runs a schedule file and prints what it measured. With a
+device configuration as its last argument, the schedule is one of gates.
 
 A sequence with an acquisition, and what `get_acquisitions` returns for it:
 

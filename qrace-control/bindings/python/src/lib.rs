@@ -14,6 +14,8 @@
 
 mod error;
 mod qblox;
+mod schedule;
+mod text;
 
 use pyo3::prelude::*;
 
@@ -25,5 +27,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     module.add_class::<qblox::Cluster>()?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
+    module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;
     Ok(())
 }

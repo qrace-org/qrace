@@ -7,23 +7,12 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 4: gates on one qubit
-
-A schedule of `Rxy`, `Rz`, `Measure` and `Reset` on one qubit is run, given a device configuration.
-
-- The schedule, with gate-level and pulse-level operations.
-- Read the device configuration, as JSON and as YAML.
-- Compile a schedule into a timed schedule, pass by pass, with the transmon element's gates.
-- The timed schedules match `qblox-scheduler`'s.
-
 ## Prototype 5: OpenQASM 3 for one qubit
 
 A gate-level OpenQASM 3 program on one qubit is run and its bits returned.
 
-- A lexer and hand-written parser for declarations, gates, `measure`, `reset`, `delay` and `barrier`.
-- Syntax errors that say where they are.
 - Convert a syntax tree to a schedule, decomposing gates outside the gate library.
-- The syntax trees match the Python reference's on its own test programs.
+- `rfq_compile`, from source text, in the C ABI and both wrappers.
 
 ## Prototype 6: set an SPI rack
 
@@ -53,6 +42,9 @@ An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - The rest of the gate library.
+- The rest of the device compiler: scheduling as late as possible, repeated inner schedules, loops, conditional
+  playback, several placements of one operation, and the acquisition protocols that count triggers and tag
+  times.
 - The rest of the Qblox compiler: pulses that overlap on one port and clock, ramps longer than 2 µs, real and
   digital channels, external local oscillators, and automatic mixer calibration.
 - Set module and sequencer parameters from Python, Go and C; only Rust has the calls.

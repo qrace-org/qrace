@@ -86,6 +86,7 @@ Both are qblox-scheduler's own files, read as JSON or YAML, so an existing set-u
 - **Device configuration**: the quantum device, its elements and its edges. Per element, the ports, the clock
   frequencies, and the parameters of each gate (for a transmon: `rxy`, `measure`, `reset`). It says how a
   gate-level operation becomes pulses.
+  A number that sets what is played has no default: a gate that needs one that is not set is refused.
 - **Hardware configuration**: `hardware_description` (the cluster and the module in each slot),
   `hardware_options` (per port and clock: modulation frequencies, mixer corrections, gains, attenuations,
   latency corrections) and `connectivity` (which module output or input is which port).
@@ -145,6 +146,7 @@ The shape; `rfq_compile`, from source text, is not there yet:
 RfqStatus rfq_qblox_connect(const char *address, uint32_t timeout_ms, RfqQbloxCluster **cluster);
 RfqStatus rfq_qblox_upload_sequence(RfqQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
                                     const char *sequence_json);
+RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
 RfqStatus rfq_qblox_compile(const char *schedule_json, const char *hardware_config, char **json);
 RfqStatus rfq_qblox_prepare(RfqQbloxCluster *cluster, const char *instructions_json);
 RfqStatus rfq_compile(const char *qasm, const char *device_config, const char *hardware_config, char **json);

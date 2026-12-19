@@ -54,3 +54,8 @@ def compile(
     schedule: dict[str, Any] | str, hardware_config: dict[str, Any] | str
 ) -> dict[str, dict[str, Any]]:
     """Compiles a timed schedule for the Qblox clusters of a hardware configuration."""
+
+def compile_to_device(
+    schedule: dict[str, Any] | str, device_config: dict[str, Any] | str
+) -> dict[str, Any]:
+    """Compiles a schedule of gates and pulse-level operations to a timed schedule."""

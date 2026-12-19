@@ -3,6 +3,9 @@
 A timed schedule says what to play and acquire, on which port and clock, and when. It names no
 instrument: the [Qblox compiler](./qblox-compiler.md) turns it into instructions for a cluster.
 
+Write one by hand, or compile it from a [schedule](./schedule.md) of gates and a
+[device configuration](./device-configuration.md).
+
 It is the JSON below, and `rfqontrol::schedule::TimedSchedule` in Rust. Operations carry the names
 and fields of `qblox-scheduler`'s operations.
 

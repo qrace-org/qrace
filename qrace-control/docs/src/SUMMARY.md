@@ -5,6 +5,8 @@
 - [Design](DESIGN.md)
 - [Roadmap](ROADMAP.md)
 - [Reference]()
+  - [Schedule](reference/schedule.md)
+  - [Device configuration](reference/device-configuration.md)
   - [Timed schedule](reference/timed-schedule.md)
   - [Qblox compiler](reference/qblox-compiler.md)
   - [Qblox cluster](reference/qblox-cluster.md)

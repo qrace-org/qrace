@@ -18,8 +18,10 @@
 
 mod error;
 mod qblox;
+mod schedule;
 mod text;
 
 pub use error::{RfqStatus, rfq_last_error_message};
 pub use qblox::*;
+pub use schedule::rfq_compile_to_device;
 pub use text::rfq_free_string;

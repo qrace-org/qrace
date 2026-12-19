@@ -1,0 +1,158 @@
+# Schedule
+
+A schedule says what to do on which qubit, without times, ports or amplitudes. With a
+[device configuration](./device-configuration.md) it compiles to a
+[timed schedule](./timed-schedule.md).
+
+It is the JSON below, and `rfqontrol::schedule::Schedule` in Rust. It corresponds to
+`qblox-scheduler`'s `TimeableSchedule`, and its operations carry the names and arguments of
+`qblox-scheduler`'s.
+
+```json
+{
+  "name": "superpose and read out q0",
+  "repetitions": 1024,
+  "operations": [
+    {"name": "Reset", "qubits": ["q0"]},
+    {"name": "H", "qubits": ["q0"]},
+    {"name": "Rz", "theta": 90, "qubit": "q0"},
+    {"name": "X90", "qubit": "q0"},
+    {"name": "Measure", "qubits": ["q0"], "acq_label": "q0"}
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Free text. Optional. |
+| `repetitions` | How many times the whole schedule is run. 1 if left out. |
+| `clocks` | The frequency, in hertz, of clocks the device configuration does not have, or has with another frequency. Optional. |
+| `operations` | The operations, in the order they are added. Each has a `name`. |
+
+## Compiling
+
+```rust
+use rfqontrol::schedule::{QuantumDevice, Schedule, compile_to_device};
+
+let schedule = Schedule::from_json(&schedule_text)?;
+let device = QuantumDevice::from_json_or_yaml(&device_text)?;
+let timed = compile_to_device(&schedule, &device)?;
+```
+
+The same call is `rfqontrol.compile_to_device` in [Python](./python.md), `schedule.CompileToDevice`
+in [Go](./go.md) and `rfq_compile_to_device` in the [C ABI](./c-abi.md). `examples/run_schedule` in
+each language compiles a schedule of gates and runs it on a cluster when given a device configuration.
+
+A schedule or a device configuration that cannot be used fails with `InvalidInput`, and one that needs
+what is not implemented with `Unsupported`. The message names the gate, the qubit and the value.
+
+## Placing an operation
+
+An operation starts when the one added before it ends, and the first one at the start of the schedule.
+These fields, on any operation, place it elsewhere:
+
+| Field | Meaning |
+| --- | --- |
+| `label` | A name other operations refer to. No two operations of a schedule have the same. |
+| `ref_op` | The label of the operation this one is placed against. The one added before it if left out. |
+| `ref_pt` | The point of that operation: `start`, `center` or `end`. `end` if left out. |
+| `ref_pt_new` | The point of this operation: `start`, `center` or `end`. `start` if left out. |
+| `rel_time` | Seconds from the one point to the other. May be negative. 0 if left out. |
+
+```json
+{"name": "X", "qubit": "q0", "label": "pi"},
+{"name": "Measure", "qubits": ["q0"], "ref_op": "pi", "ref_pt": "center", "rel_time": 100e-9}
+```
+
+An operation may refer to one added after it. Operations that refer to each other in a circle are
+refused. If an operation would start before the schedule does, the whole schedule moves so that it starts
+at zero. Times are not rounded to the instrument's grid here: the
+[Qblox compiler](./qblox-compiler.md) refuses what does not fit it.
+
+## Gates
+
+Angles are degrees.
+
+| `name` | Fields | What it is |
+| --- | --- | --- |
+| `Rxy` | `theta`, `phi`, `qubit` | A rotation by `theta` about the axis in the equator at the angle `phi` from x. |
+| `Rz` | `theta`, `qubit` | A rotation by `theta` about z. |
+| `X`, `Y` | `qubit` | A rotation by 180 degrees about x or y. |
+| `X90`, `Y90` | `qubit` | A rotation by 90 degrees about x or y. |
+| `Z`, `Z90`, `S`, `SDagger`, `T`, `TDagger` | `qubit` | A rotation about z by 180, 90, 90, -90, 45 and -45 degrees. |
+| `H` | `qubits` | A Hadamard on each qubit. |
+| `Reset` | `qubits` | Waits for each qubit to relax. |
+| `Measure` | `qubits`, [`acq_label`], [`acq_protocol`], [`average_segment_repetitions`] | Reads each qubit out. |
+
+`H`, `Reset` and `Measure` take a list and act on all its qubits at the same time. Two gates added one
+after the other run one after the other, also when they are on different qubits.
+
+`theta` of `Rxy` is brought into ]-180, 180] and `phi` into [0, 360[, and both are rounded to eight
+decimals; `theta` of `Rz` is brought into ]-180, 180].
+
+### Measure
+
+| Field | Meaning |
+| --- | --- |
+| `acq_label` | The label the result is returned under: text, or a whole number, which is read as text. The device configuration's `measure.acq_label` if left out. |
+| `acq_protocol` | `IQIntegration` if left out. Also `SSBIntegrationComplex`, which is the same; `NumericalSeparatedWeightedIntegration`, which integrates against the device configuration's weights; `ThresholdedIQIntegration`; and `Trace`. |
+| `average_segment_repetitions` | Whether the repetitions of the schedule are averaged into one value. `true` if left out; if `false`, every repetition is kept. |
+
+Several `Measure` under one label give one value each, in order of time.
+
+### Values of one gate
+
+`device_overrides` on a gate replaces values of the device configuration for that gate alone:
+
+```json
+{"name": "X", "qubit": "q0", "device_overrides": {"amp180": 0.3, "duration": 40e-9}}
+```
+
+| Gates | Values |
+| --- | --- |
+| `Rxy` | `amp180`, `beta`, `duration`, `port`, `clock` |
+| `X`, `Y`, `X90`, `Y90`, `H` | those, and `theta`, `phi` |
+| `Rz` | `clock` |
+| `Z`, `Z90`, `S`, `SDagger`, `T`, `TDagger` | `clock`, `theta` |
+| `Reset` | `duration` |
+| `Measure` | `pulse_amp`, `pulse_duration`, `acq_delay`, `acq_duration`, `acq_rotation`, `acq_threshold`, `reset_clock_phase`, `port`, `clock` |
+
+`acq_duration` replaces the device configuration's `measure.integration_time`.
+
+## Pulse-level operations
+
+Any operation of a [timed schedule](./timed-schedule.md#operations) may stand next to gates, without
+its `time`:
+
+```json
+{"name": "SquarePulse", "amplitude": 0.2, "duration": 100e-9, "port": "q0:fl"}
+```
+
+Its clock has a frequency in the schedule's `clocks` or in the device configuration.
+
+## A schedule inside a schedule
+
+```json
+{"name": "Schedule", "schedule": {"name": "echo", "operations": [
+  {"name": "X90", "qubit": "q0"},
+  {"name": "X", "qubit": "q0", "rel_time": 1e-6},
+  {"name": "X90", "qubit": "q0", "rel_time": 1e-6}
+]}, "label": "echo"}
+```
+
+The inner schedule is placed as one operation, as long as its operations take together. Labels are its
+own. Only the outermost schedule is repeated: an inner one with `repetitions` other than 1 is
+`Unsupported`.
+
+## Differences from qblox-scheduler
+
+Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except that:
+
+- `T` is a rotation by 45 degrees. `qblox-scheduler` 1.1.1 compiles it as `Z`.
+- A `device_overrides` value the gate does not have is refused. `qblox-scheduler` ignores it.
+- `Measure` has no `coords` and no `feedback_trigger_label`, and its `device_overrides` cannot give weights.
+- The protocols `IQIntegrationMixed`, `ThresholdedIQIntegrationMixed`, `LongTimeTrace`, `Timetag`,
+  `TimetagTrace`, `TriggerCount` and `ThresholdedTriggerCount` are `Unsupported`.
+- An operation has one placement; `qblox-scheduler` lets one be given several.
+- A qubit named twice in one gate is refused.
+- Two-qubit gates, loops and conditional playback are not implemented.

@@ -16,7 +16,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use pyo3::prelude::*;
-use pyo3::types::{PyComplex, PyDict, PyList, PyString};
+use pyo3::types::{PyComplex, PyDict, PyList};
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
@@ -26,6 +26,7 @@ use rfqontrol::qblox::{
 use rfqontrol::schedule::TimedSchedule;
 
 use crate::error::{get_invalid_input_err, to_py_err};
+use crate::text::get_json_text;
 
 const DEFAULT_TIMEOUT: f64 = 10.0;
 
@@ -239,8 +240,8 @@ pub(crate) fn compile<'py>(
     schedule: &Bound<'py, PyAny>,
     hardware_config: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let schedule = get_json_text(schedule, "schedule")?;
-    let hardware_config = get_json_text(hardware_config, "hardware_config")?;
+    let schedule = get_json_text(schedule, "schedule", false)?;
+    let hardware_config = get_json_text(hardware_config, "hardware_config", false)?;
     let compiled = py
         .detach(|| {
             let schedule = TimedSchedule::from_json(&schedule)?;
@@ -253,34 +254,12 @@ pub(crate) fn compile<'py>(
 
 /// One cluster's instructions, from the dict `compile` returned or from its JSON text.
 fn get_instructions(instructions: &Bound<'_, PyAny>) -> PyResult<ClusterInstructions> {
-    let text = get_json_text(instructions, "instructions")?;
+    let text = get_json_text(instructions, "instructions", false)?;
     serde_json::from_str(&text).map_err(|error| {
         get_invalid_input_err(&format!(
             "'instructions' is not a cluster's instructions: {error}"
         ))
     })
-}
-
-/// The text itself, or a dict as the JSON text Python's `json` module writes for it.
-fn get_json_text(value: &Bound<'_, PyAny>, name: &str) -> PyResult<String> {
-    if let Ok(text) = value.cast::<PyString>() {
-        return Ok(text.to_str()?.to_owned());
-    }
-    if !value.is_instance_of::<PyDict>() {
-        return Err(get_invalid_input_err(&format!(
-            "'{name}' is a {}; it is a dict or text",
-            value.get_type().name()?
-        )));
-    }
-    let py = value.py();
-    let options = PyDict::new(py);
-    options.set_item("allow_nan", false)?;
-    py.import("json")?
-        .call_method("dumps", (value,), Some(&options))
-        .and_then(|text| text.extract())
-        .map_err(|error| {
-            get_invalid_input_err(&format!("'{name}' cannot be written as JSON: {error}"))
-        })
 }
 
 impl Cluster {

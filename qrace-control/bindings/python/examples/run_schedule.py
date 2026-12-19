@@ -10,21 +10,32 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Compiles a timed schedule for a cluster, runs it and prints what each acquisition measured.
+"""Compiles a schedule for a cluster, runs it and prints what each acquisition measured.
 
     python examples/run_schedule.py 127.0.0.1:5025 \
         ../../crates/rfqontrol/examples/data/schedule.json \
         ../../crates/rfqontrol/examples/data/hardware_config.json
+
+The schedule is a timed schedule. With a device configuration as a last argument it is a
+schedule of gates:
+
+    python examples/run_schedule.py 127.0.0.1:5025 \
+        ../../crates/rfqontrol/examples/data/gates.json \
+        ../../crates/rfqontrol/examples/data/hardware_config.json \
+        ../../crates/rfqontrol/examples/data/device_config.yaml
 """
 
 import sys
 from pathlib import Path
 
-from rfqontrol import RfqontrolError
+from rfqontrol import RfqontrolError, compile_to_device
 from rfqontrol.qblox import Cluster, compile
 
 TIMEOUT = 10.0
-USAGE = "usage: run_schedule.py <address> <schedule file> <hardware configuration file>"
+USAGE = (
+    "usage: run_schedule.py <address> <schedule file> <hardware configuration file> "
+    "[device configuration file]"
+)
 
 
 def main(arguments: list[str]) -> int:
@@ -37,11 +48,17 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
-    if len(arguments) != 3:
+    if len(arguments) not in (3, 4):
         raise ValueError(USAGE)
-    address, schedule_path, config_path = arguments
+    address, schedule_path, config_path, *device_path = arguments
+    schedule = Path(schedule_path).read_text()
+    if device_path:
+        schedule = compile_to_device(schedule, Path(device_path[0]).read_text())
+        for operation in schedule["operations"]:
+            fields = {key: value for key, value in operation.items() if key != "time"}
+            print(f"{operation['time'] * 1e9:>12.1f} ns  {fields}")
 
-    compiled = compile(Path(schedule_path).read_text(), Path(config_path).read_text())
+    compiled = compile(schedule, Path(config_path).read_text())
     if len(compiled) != 1:
         raise ValueError("this example runs a schedule that uses exactly one cluster")
     ((name, instructions),) = compiled.items()

@@ -10,12 +10,21 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Compiles a timed schedule for a cluster, runs it and prints what each acquisition measured.
+//! Compiles a schedule for a cluster, runs it and prints what each acquisition measured.
 //!
 //! ```text
 //! cargo run -p rfqontrol-emulator -- qblox --module 2=qcm-rf --module 4=qrm-rf
 //! cargo run --example run_schedule -- 127.0.0.1:5025 \
 //!     crates/rfqontrol/examples/data/schedule.json crates/rfqontrol/examples/data/hardware_config.json
+//! ```
+//!
+//! The schedule is a timed schedule. With a device configuration as a last argument it is a
+//! schedule of gates:
+//!
+//! ```text
+//! cargo run --example run_schedule -- 127.0.0.1:5025 \
+//!     crates/rfqontrol/examples/data/gates.json crates/rfqontrol/examples/data/hardware_config.json \
+//!     crates/rfqontrol/examples/data/device_config.yaml
 //! ```
 
 use std::env;
@@ -24,11 +33,12 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use rfqontrol::qblox::{AcquisitionValues, Cluster, ClusterInstructions, HardwareConfig, compile};
-use rfqontrol::schedule::TimedSchedule;
+use rfqontrol::schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
 use rfqontrol::{Error, ErrorKind, Result};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
-const USAGE: &str = "usage: run_schedule <address> <schedule file> <hardware configuration file>";
+const USAGE: &str = "usage: run_schedule <address> <schedule file> <hardware configuration file> \
+                     [device configuration file]";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -42,10 +52,23 @@ fn main() -> ExitCode {
 }
 
 fn run(arguments: &[String]) -> Result<()> {
-    let [address, schedule_path, config_path] = arguments else {
-        return Err(Error::new(ErrorKind::InvalidInput, USAGE));
+    let (address, schedule) = match arguments {
+        [address, schedule_path, _] => (
+            address,
+            TimedSchedule::from_json(&read_file(schedule_path)?)?,
+        ),
+        [address, schedule_path, _, device_path] => {
+            let gates = Schedule::from_json(&read_file(schedule_path)?)?;
+            let device = QuantumDevice::from_json_or_yaml(&read_file(device_path)?)?;
+            let schedule = compile_to_device(&gates, &device)?;
+            for timed in &schedule.operations {
+                println!("{:>12.1} ns  {:?}", timed.time * 1e9, timed.operation);
+            }
+            (address, schedule)
+        }
+        _ => return Err(Error::new(ErrorKind::InvalidInput, USAGE)),
     };
-    let schedule = TimedSchedule::from_json(&read_file(schedule_path)?)?;
+    let config_path = &arguments[2];
     let config = HardwareConfig::from_json_or_yaml(&read_file(config_path)?)?;
 
     let compiled = compile(&schedule, &config)?;

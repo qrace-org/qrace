@@ -237,6 +237,19 @@ RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
                                 const char *instructions_json,
                                 char **json);
 
+// Compiles a schedule of gates and pulse-level operations to a timed schedule.
+//
+// `schedule_json` is a schedule: `name`, `repetitions`, `clocks` and `operations`.
+// `device_config` is the text of a qblox-scheduler device configuration file, JSON or YAML.
+// `*json` becomes the timed schedule, which `rfq_qblox_compile` takes. Free it with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `schedule_json` and `device_config` must be zero-terminated strings. `json` must point to
+// memory a pointer can be written to.
+RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
+
 // Frees a string this library returned. Passing null does nothing.
 //
 // # Safety

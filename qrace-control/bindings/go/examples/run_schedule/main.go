@@ -10,11 +10,19 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Compiles a timed schedule for a cluster, runs it and prints what each acquisition measured.
+// Compiles a schedule for a cluster, runs it and prints what each acquisition measured.
 //
 //	go run ./examples/run_schedule 127.0.0.1:5025 \
 //	    ../../crates/rfqontrol/examples/data/schedule.json \
 //	    ../../crates/rfqontrol/examples/data/hardware_config.json
+//
+// The schedule is a timed schedule. With a device configuration as a last argument it is a
+// schedule of gates:
+//
+//	go run ./examples/run_schedule 127.0.0.1:5025 \
+//	    ../../crates/rfqontrol/examples/data/gates.json \
+//	    ../../crates/rfqontrol/examples/data/hardware_config.json \
+//	    ../../crates/rfqontrol/examples/data/device_config.yaml
 package main
 
 import (
@@ -27,11 +35,13 @@ import (
 	"time"
 
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 const (
 	timeout = 10 * time.Second
-	usage   = "usage: run_schedule <address> <schedule file> <hardware configuration file>"
+	usage   = "usage: run_schedule <address> <schedule file> <hardware configuration file> " +
+		"[device configuration file]"
 )
 
 func main() {
@@ -42,20 +52,31 @@ func main() {
 }
 
 func run(arguments []string) error {
-	if len(arguments) != 3 {
+	if len(arguments) != 3 && len(arguments) != 4 {
 		return errors.New(usage)
 	}
 	address := arguments[0]
-	schedule, err := os.ReadFile(arguments[1])
+	text, err := os.ReadFile(arguments[1])
 	if err != nil {
 		return err
+	}
+	timed := string(text)
+	if len(arguments) == 4 {
+		device, err := os.ReadFile(arguments[3])
+		if err != nil {
+			return err
+		}
+		if timed, err = schedule.CompileToDevice(timed, string(device)); err != nil {
+			return err
+		}
+		fmt.Println(timed)
 	}
 	config, err := os.ReadFile(arguments[2])
 	if err != nil {
 		return err
 	}
 
-	compiled, err := qblox.Compile(string(schedule), string(config))
+	compiled, err := qblox.Compile(timed, string(config))
 	if err != nil {
 		return err
 	}

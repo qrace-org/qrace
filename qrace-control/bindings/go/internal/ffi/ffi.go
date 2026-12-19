@@ -127,6 +127,16 @@ func QbloxCompile(scheduleJSON, hardwareConfig string) (string, error) {
 	})
 }
 
+func CompileToDevice(scheduleJSON, deviceConfig string) (string, error) {
+	cSchedule := C.CString(scheduleJSON)
+	defer C.free(unsafe.Pointer(cSchedule))
+	cDevice := C.CString(deviceConfig)
+	defer C.free(unsafe.Pointer(cDevice))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_compile_to_device(cSchedule, cDevice, json)
+	})
+}
+
 func (c *QbloxCluster) Prepare(instructionsJSON string) error {
 	cInstructions := C.CString(instructionsJSON)
 	defer C.free(unsafe.Pointer(cInstructions))

@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rfqontrol-schedule`: `QuantumDevice`, the device configuration with its transmon elements, read from the
   JSON or YAML `qblox-scheduler` writes.
 - `compile_to_device`: compile a schedule into a timed schedule that matches `qblox-scheduler`'s.
+- `rfq_compile_to_device` in the C ABI, `rfqontrol.compile_to_device` in the Python wrapper and
+  `schedule.CompileToDevice` in the Go wrapper.
+- The `run_schedule` examples take a device configuration, and then a schedule of gates.
 - `rfqontrol-qasm`: a hand-written OpenQASM 3 parser. `parse` gives the syntax tree `openqasm3`, the Python
   reference parser, gives, and an error that names its line and column.
 - Design, roadmap and contribution guide.

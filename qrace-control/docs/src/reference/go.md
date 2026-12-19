@@ -127,7 +127,21 @@ the constants `qblox.SSBIntegrationComplex`, `qblox.NumericalSeparatedWeightedIn
 A setting that is a nil pointer is left as it is on the instrument. The types are written and
 read as JSON with `encoding/json`, in the layout the other languages use.
 
-`examples/run_schedule` compiles and runs a schedule file and prints what it measured.
+`schedule.CompileToDevice(scheduleJSON, deviceConfig)`, in the package
+`github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule`, compiles a [schedule](./schedule.md) of
+gates to a timed schedule with a [device configuration](./device-configuration.md), given as the text
+of a JSON or YAML file. It returns the timed schedule as JSON text, which `qblox.Compile` takes.
+
+```go
+timed, err := schedule.CompileToDevice(string(gates), string(device))
+if err != nil {
+	return err
+}
+compiled, err := qblox.Compile(timed, string(hardware))
+```
+
+`examples/run_schedule` compiles and runs a schedule file and prints what it measured. With a device
+configuration as its last argument, the schedule is one of gates.
 
 ## Errors
 
