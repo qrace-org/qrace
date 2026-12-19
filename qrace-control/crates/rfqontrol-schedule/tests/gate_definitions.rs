@@ -1070,6 +1070,69 @@ fn a_power_that_is_not_whole_of_gates_on_several_qubits_is_done_as_its_matrix() 
 }
 
 #[test]
+fn the_principal_power_of_minus_one_is_one_however_the_gate_is_written() {
+    use std::f64::consts::FRAC_PI_2;
+    let gates = "gate neg a { x a; x a; gphase(pi); }\ngate m a, b { z a; x a; z a; x a; }\n";
+    // The root of a phase of half a turn is a quarter turn, whichever side of half a turn
+    // rounding left the phase on.
+    let controlled_s: Vec<Gate> = vec![(&[0], 1, get_p(FRAC_PI_2))];
+    for gate in [
+        "z",
+        "p(pi)",
+        "p(-pi)",
+        "p(3 * pi)",
+        "pow(2) @ sdg",
+        "pow(2) @ s",
+        "u1(-pi)",
+    ] {
+        let program = format!("qubit[2] q;\nctrl @ pow(0.5) @ {gate} q[0], q[1];");
+        assert_does(&program, 2, &controlled_s);
+    }
+    for gate in ["cz", "cp(-pi)", "cu1(-pi)", "cp(-3 * pi)"] {
+        let program = format!("qubit[2] q;\npow(0.5) @ {gate} q[0], q[1];");
+        assert_does(&program, 2, &controlled_s);
+    }
+    // The root of minus one on every state is a quarter turn of them all: under a control, a
+    // quarter turn of the control.
+    let s_on_the_control: Vec<Gate> = vec![(&[], 0, get_p(FRAC_PI_2))];
+    for statement in [
+        "ctrl @ pow(0.5) @ rz(2 * pi) q[0], q[1];",
+        "ctrl @ pow(0.5) @ neg q[0], q[1];",
+        "ctrl @ pow(0.5) @ m q[0], q[1], q[2];",
+        "ctrl @ pow(0.5) @ u3(2 * pi, 0, 0) q[0], q[1];",
+    ] {
+        assert_does(
+            &format!("{gates}qubit[3] q;\n{statement}"),
+            3,
+            &s_on_the_control,
+        );
+    }
+    for statement in [
+        "pow(0.5) @ neg q[0];",
+        "pow(0.5) @ m q[0], q[1];",
+        "pow(1.5) @ neg q[0];",
+    ] {
+        let schedule = convert(&format!("{gates}qubit[3] q;\n{statement}"));
+        assert!(schedule.operations.is_empty(), "{statement}: {schedule:?}");
+    }
+}
+
+#[test]
+fn a_gate_that_does_nothing_leaves_no_rotation_by_next_to_nothing() {
+    for statement in [
+        "cp(2 * pi) q[0], q[1];",
+        "cp(4 * pi) q[0], q[1];",
+        "ctrl(3) @ p(2 * pi) q[0], q[1], q[2], q[3];",
+        "ctrl @ U(2 * pi, 2 * pi, 2 * pi) q[0], q[1];",
+        "pow(0.5) @ cp(2 * pi) q[0], q[1];",
+        "ctrl @ rx(4 * pi) q[0], q[1];",
+    ] {
+        let schedule = convert(&format!("qubit[4] q;\n{statement}"));
+        assert!(schedule.operations.is_empty(), "{statement}: {schedule:?}");
+    }
+}
+
+#[test]
 fn a_gate_of_a_library_the_program_does_not_include_may_be_defined() {
     // `rxx` is of "qelib1.inc" alone, and a program that includes "stdgates.inc" defines it.
     let mine = "gate rxx(theta) a, b { cx a, b; }\nqubit[2] q;\nrxx(0.7) q[0], q[1];";

@@ -112,6 +112,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The principal power of a gate with a phase of half a turn is the same however the gate is written:
+  `pow(0.5) @ p(-pi)` is `pow(0.5) @ z`, and the root of a gate that is minus one on every state is a phase,
+  not a `Z`.
+- A gate that does nothing, such as `cp(2*pi)`, no longer leaves a rotation by some 1e-14 degrees.
 - Many uses of a gate that has a `defcal` take as long as as many gates. Each waited for every use before it:
   10,000 took 20 s and 10 GB.
 - All the waveforms of a program that are worked out sample by sample have at most 16,000,000 samples. A long

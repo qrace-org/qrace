@@ -25,6 +25,8 @@ const ONE: Complex64 = Complex64::new(1.0, 0.0);
 const I: Complex64 = Complex64::new(0.0, 1.0);
 /// Below this, a number that comes of sines and cosines is zero.
 const TOLERANCE: f64 = 1e-12;
+/// How close to minus half a turn a phase is half a turn.
+const HALF_TURN_CLOSE: f64 = 1e-9;
 
 /// A matrix as a phase and three rotations: `e^(i alpha) Rz(beta) Ry(gamma) Rz(delta)`, in
 /// radians.
@@ -148,7 +150,15 @@ fn get_rotation(matrix: &Matrix) -> (f64, f64, [f64; 3]) {
 /// `exponent`.
 pub(crate) fn get_power(matrix: &Matrix, exponent: f64) -> Matrix {
     let (alpha, half, axis) = get_rotation(matrix);
-    let principal = |angle: f64| Complex64::from_polar(1.0, angle).arg();
+    // A phase of half a turn is pi, whichever side of it rounding left it on.
+    let principal = |angle: f64| {
+        let angle = Complex64::from_polar(1.0, angle).arg();
+        if angle < HALF_TURN_CLOSE - PI {
+            -angle
+        } else {
+            angle
+        }
+    };
     let (first, second) = (principal(alpha + half), principal(alpha - half));
     let alpha = exponent * (first + second) / 2.0;
     let (sin, cos) = (exponent * (first - second) / 2.0).sin_cos();

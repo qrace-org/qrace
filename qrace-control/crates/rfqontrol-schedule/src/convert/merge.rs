@@ -124,7 +124,8 @@ fn add_run(
 ) {
     let is_made = run.gates.iter().any(|(_, is_made)| *is_made);
     let mut gates = run.gates;
-    if is_made && gates.len() > 1 {
+    // One gate too: what the library made may be a rotation by nothing.
+    if is_made {
         let rotation = get_rotation(&run.matrix, qubit);
         if rotation.len() < gates.len() {
             let name = vec![qubit.to_owned()];

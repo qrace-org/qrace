@@ -170,7 +170,9 @@ Modifiers are read from the right, and the controls of the first are the first q
 734 for eight. No qubit that the gate is not on is used. A statement of more than 100,000 gates is
 `Unsupported`: that is a gate with some forty controls.
 
-The principal power of a gate has each of its phases, taken from -π to π, times the exponent. One
+The principal power of a gate has each of its phases, taken from -π to π, times the exponent. A
+phase of half a turn is π, so the root of `z` is `s` however the `z` is written. An exponent is a
+number as any other: `1/3` is 0, as a division of whole numbers is, and `1/3.0` a third. One
 gate on one qubit, with or without controls, is one such gate to the power. Anything else, such as
 `pow(0.5) @ swap` or a power of a gate that a `gate` defines, is worked out as a matrix on at most
 5 qubits, and done as gates on one qubit with the other qubits as controls: correct, and not the
@@ -180,13 +182,15 @@ three qubits is some two hundred.
 What a statement is worked out as is made shorter where it can be: gates on one qubit that follow
 one another are one `Rxy` and one `Rz`, and a `CNOT` or a `CZ` that is done twice is left out. So
 `pow(0.5) @ x` is `Rxy(90, 0)`. Only what is worked out is touched: gates a program writes one
-after the other, in a `gate` too, stay as they are written, and `pow(2) @ x` is two `X`.
+after the other, in a `gate` too, stay as they are written, and `pow(2) @ x` is two `X`. Under a
+modifier they stay too: with `gate echo a { x a; x a; }`, `ctrl @ echo` is two `CNOT`.
 
 Under a control the phase of a gate counts, and is what `stdgates.inc` gives it:
 `ctrl @ rz(λ)` is not `ctrl @ p(λ)`, and `U(θ, φ, λ)` is as the specification of OpenQASM 3
 defines it, with the phase `(θ + φ + λ)/2` more than the `u3` of OpenQASM 2. Some other importers
-of OpenQASM 3 give `U` the phase of `u3`, and differ under a control. `ctrl @ gphase(λ) a;` is
-`p(λ) a;`.
+of OpenQASM 3 give `U` the phase of `u3`, and differ under a control. `u3` and `u` have the phase
+of OpenQASM 2, so `ctrl @ u(θ, φ, λ)` is not `ctrl @ U(θ, φ, λ)`, and neither is `cu3(θ, φ, λ)`,
+which has the phase Qiskit gives it. `ctrl @ gphase(λ) a;` is `p(λ) a;`.
 
 ## Gate definitions
 
@@ -780,8 +784,7 @@ A gate with a modifier is done by a `defcal` where it is another gate by name:
 Modifiers are taken one after the other, so `ctrl @ inv @ rz(θ)` is done by the `defcal` of
 `crz(-θ)`. A gate that a `gate` defines has its modifiers on each gate of its body: `inv @ g` is the
 gates of the body undone, the last one first, `ctrl @ g` each of them controlled, and `pow(k) @ g`
-the body `k` times. Any other gate with a modifier, such as `inv @ sx`, `negctrl @ x` or
-`pow(0.5) @ x`, and one whose gate by name has no `defcal` for its qubits, is worked out as
+the body `k` times. Any other gate with a modifier, such as `negctrl @ x` or `pow(0.5) @ x`, and one whose gate by name has no `defcal` for its qubits, is worked out as
 [without calibrations](#gate-modifiers) and done as the device configuration says: a `defcal x`
 says what `x` is, and not what `negctrl @ x` is.
 
