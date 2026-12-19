@@ -12,10 +12,18 @@
 
 """Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them.
 
-So far it compiles a schedule of gates and pulses to a timed schedule with `compile_to_device`,
-and compiles timed schedules for a Qblox cluster and runs them: see `rfqontrol.qblox`.
+`compile` takes a program on single qubits, a device configuration and a hardware configuration
+to instructions for a Qblox cluster, which a `rfqontrol.qblox.Cluster` runs. Each stage is a
+function of its own: `parse`, `convert_to_schedule`, `compile_to_device` and
+`rfqontrol.qblox.compile`.
 """
 
-from rfqontrol._native import RfqontrolError, compile_to_device
+from rfqontrol._native import (
+    RfqontrolError,
+    compile_to_device,
+    convert_to_schedule,
+    parse,
+)
+from rfqontrol._native import compile_program as compile
 
-__all__ = ["RfqontrolError", "compile_to_device"]
+__all__ = ["RfqontrolError", "compile", "compile_to_device", "convert_to_schedule", "parse"]

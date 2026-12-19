@@ -364,6 +364,7 @@ version = "2026.12.0"
 dependencies = [
  "rfqontrol-emulator",
  "rfqontrol-error",
+ "rfqontrol-qasm",
  "rfqontrol-qblox",
  "rfqontrol-schedule",
  "serde_json",
@@ -429,6 +430,7 @@ version = "2026.12.0"
 dependencies = [
  "num-complex",
  "rfqontrol-error",
+ "rfqontrol-qasm",
  "serde",
  "serde_json",
  "yaml_serde",

@@ -13,9 +13,6 @@
 package qblox
 
 import (
-	"strings"
-
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
 
@@ -28,16 +25,37 @@ import (
 // It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, and
 // with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
 func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstructions, error) {
-	// A C string ends at its first zero byte, so one inside the text would cut it short.
-	for name, text := range map[string]string{"scheduleJSON": scheduleJSON, "hardwareConfig": hardwareConfig} {
-		if strings.ContainsRune(text, 0) {
-			return nil, &rfqontrol.Error{
-				Kind:    rfqontrol.InvalidInput,
-				Message: "invalid input: '" + name + "' holds a zero byte",
-			}
-		}
+	err := ffi.CheckTexts("scheduleJSON", scheduleJSON, "hardwareConfig", hardwareConfig)
+	if err != nil {
+		return nil, err
 	}
 	text, err := ffi.QbloxCompile(scheduleJSON, hardwareConfig)
+	if err != nil {
+		return nil, err
+	}
+	return readJSON[map[string]ClusterInstructions](text)
+}
+
+// CompileProgram compiles an OpenQASM 3 program for the Qblox clusters of a hardware
+// configuration, to be run repetitions times, and returns each cluster's instructions by
+// cluster name.
+//
+// deviceConfig and hardwareConfig are the texts of a qblox-scheduler device configuration
+// file and hardware configuration file, each JSON or YAML.
+//
+// It fails with rfqontrol.InvalidInput if the program does not make sense or cannot be played
+// on the hardware, and with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
+// The error of a program names the line and the column.
+func CompileProgram(
+	program, deviceConfig, hardwareConfig string, repetitions uint32,
+) (map[string]ClusterInstructions, error) {
+	err := ffi.CheckTexts(
+		"program", program, "deviceConfig", deviceConfig, "hardwareConfig", hardwareConfig,
+	)
+	if err != nil {
+		return nil, err
+	}
+	text, err := ffi.Compile(program, deviceConfig, hardwareConfig, repetitions)
 	if err != nil {
 		return nil, err
 	}

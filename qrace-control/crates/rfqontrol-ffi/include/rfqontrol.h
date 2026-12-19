@@ -65,6 +65,45 @@ extern "C" {
 // calls a function of this library. Never null.
 const char *rfq_last_error_message(void);
 
+// Parses an OpenQASM 3 program.
+//
+// `*json` becomes the syntax tree, in the shape of the Python package `openqasm3`: each node
+// an object with its type under `node`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `qasm` must be a zero-terminated string. `json` must point to memory a pointer can be
+// written to.
+RfqStatus rfq_qasm_parse(const char *qasm, char **json);
+
+// Converts an OpenQASM 3 program to a schedule of gates that is run once.
+//
+// `*json` becomes the schedule, which `rfq_compile_to_device` takes. Free it with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `qasm` must be a zero-terminated string. `json` must point to memory a pointer can be
+// written to.
+RfqStatus rfq_convert_to_schedule(const char *qasm, char **json);
+
+// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
+//
+// `device_config` and `hardware_config` are the texts of a qblox-scheduler device
+// configuration file and hardware configuration file, each JSON or YAML. `*json` becomes an
+// object from cluster name to that cluster's instructions, each of which `rfq_qblox_prepare`
+// takes. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `qasm`, `device_config` and `hardware_config` must be zero-terminated strings. `json` must
+// point to memory a pointer can be written to.
+RfqStatus rfq_compile(const char *qasm,
+                      const char *device_config,
+                      const char *hardware_config,
+                      uint32_t repetitions,
+                      char **json);
+
 // Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to 5025).
 //
 // `timeout_ms` bounds the connection attempt and every later exchange with the cluster.

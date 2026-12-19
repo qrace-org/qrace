@@ -141,7 +141,7 @@ and the transport knows nothing of schedules.
 - **No panic crosses the boundary.** A panic is caught and returned as an error.
 - **`unsafe` is written in `rfqontrol-ffi` only.** The Python wrapper has none of its own; PyO3 generates it.
 
-The shape; `rfq_compile`, from source text, is not there yet:
+The shape:
 
 ```c
 RfqStatus rfq_qblox_connect(const char *address, uint32_t timeout_ms, RfqQbloxCluster **cluster);
@@ -150,7 +150,8 @@ RfqStatus rfq_qblox_upload_sequence(RfqQbloxCluster *cluster, uint32_t slot, uin
 RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
 RfqStatus rfq_qblox_compile(const char *schedule_json, const char *hardware_config, char **json);
 RfqStatus rfq_qblox_prepare(RfqQbloxCluster *cluster, const char *instructions_json);
-RfqStatus rfq_compile(const char *qasm, const char *device_config, const char *hardware_config, char **json);
+RfqStatus rfq_compile(const char *qasm, const char *device_config, const char *hardware_config,
+                      uint32_t repetitions, char **json);
 const char *rfq_last_error_message(void);
 void rfq_free_string(char *text);
 void rfq_qblox_close(RfqQbloxCluster *cluster);

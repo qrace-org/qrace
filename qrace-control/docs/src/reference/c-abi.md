@@ -64,6 +64,9 @@ int main(void) {
 | `rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, &json)` | The status once it is no longer running. |
 | `rfq_qblox_get_acquisitions(cluster, slot, sequencer, &json)` | Everything acquired, by name. |
 | `rfq_qblox_check_error_queue(cluster)` | Empties the cluster's error queue; fails if it held anything. |
+| `rfq_compile(qasm, device_config, hardware_config, repetitions, &json)` | Compiles an [OpenQASM 3](./openqasm.md) program, to be run `repetitions` times. The configurations are JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
+| `rfq_qasm_parse(qasm, &json)` | Parses a program. `json` is the [syntax tree](./openqasm.md#the-syntax-tree). |
+| `rfq_convert_to_schedule(qasm, &json)` | Converts a program to a [schedule](./schedule.md) that is run once. |
 | `rfq_compile_to_device(schedule_json, device_config, &json)` | Compiles a [schedule](./schedule.md) of gates to a timed schedule. `device_config` is a [device configuration](./device-configuration.md), JSON or YAML. `json` is the timed schedule. Needs no cluster. |
 | `rfq_qblox_compile(schedule_json, hardware_config, &json)` | Compiles a [timed schedule](./timed-schedule.md). `hardware_config` is JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
 | `rfq_qblox_prepare(cluster, instructions_json)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |

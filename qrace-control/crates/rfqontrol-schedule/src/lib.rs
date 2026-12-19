@@ -12,12 +12,14 @@
 
 //! Schedules, as rfqontrol passes them between its stages. Names are qblox-scheduler's.
 //!
-//! A schedule is gates and pulse-level operations, each placed against another. With a device
+//! A schedule is gates and pulse-level operations, each placed against another: built by the
+//! caller, or converted from the syntax tree of an OpenQASM 3 program. With a device
 //! configuration it compiles to a timed schedule: pulses and acquisitions, each with its time.
 //! Neither names an instrument.
 
 mod compile;
 mod complex;
+mod convert;
 pub mod device;
 mod gate;
 mod label;
@@ -26,6 +28,7 @@ mod schedule;
 mod timed;
 
 pub use compile::compile_to_device;
+pub use convert::convert_to_schedule;
 pub use device::QuantumDevice;
 pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate};
 pub use num_complex::Complex64;

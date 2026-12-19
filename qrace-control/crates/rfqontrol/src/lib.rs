@@ -12,12 +12,20 @@
 
 //! Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them.
 //!
-//! So far it compiles a [`schedule::Schedule`] of gates and pulses to a
-//! [`schedule::TimedSchedule`] with [`schedule::compile_to_device`], compiles that for a Qblox
-//! cluster with [`qblox::compile`], and runs the result on a [`qblox::Cluster`] with its
-//! `prepare`, `start` and `wait_done`.
+//! [`compile`] takes a program on single qubits, a device configuration and a hardware
+//! configuration to instructions for a Qblox cluster, which a [`qblox::Cluster`] runs with its
+//! `prepare`, `start`, `wait_done` and `get_results`.
+//!
+//! Each stage is a function of its own: [`qasm::parse`], [`schedule::convert_to_schedule`],
+//! [`schedule::compile_to_device`] and [`qblox::compile`]. A caller that builds schedules
+//! itself starts at the third.
 
 pub use rfqontrol_error::{Error, ErrorKind, Result};
+
+/// OpenQASM 3: the parser and the syntax tree.
+pub mod qasm {
+    pub use rfqontrol_qasm::*;
+}
 
 /// Schedules: gates and pulses, the device configuration, and what is played and acquired, on
 /// which port and clock, and when.
@@ -31,4 +39,22 @@ pub mod qblox {
     pub use rfqontrol_qblox::config::*;
     pub use rfqontrol_qblox::results::*;
     pub use rfqontrol_qblox::transport::*;
+}
+
+/// Compiles an OpenQASM 3 program to instructions for the instruments of a hardware
+/// configuration, to be run `repetitions` times.
+///
+/// It parses the program, converts it to a schedule, compiles that to a timed schedule with
+/// the device configuration, and compiles that for the hardware.
+pub fn compile(
+    program: &str,
+    repetitions: u32,
+    device: &schedule::QuantumDevice,
+    hardware: &qblox::HardwareConfig,
+) -> Result<qblox::CompiledInstructions> {
+    let tree = qasm::parse(program)?;
+    let mut schedule = schedule::convert_to_schedule(&tree)?;
+    schedule.repetitions = repetitions;
+    let timed = schedule::compile_to_device(&schedule, device)?;
+    qblox::compile(&timed, hardware)
 }

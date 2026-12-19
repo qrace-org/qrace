@@ -17,11 +17,13 @@
 //! [`rfq_last_error_message`] says why. No panic leaves the library.
 
 mod error;
+mod qasm;
 mod qblox;
 mod schedule;
 mod text;
 
 pub use error::{RfqStatus, rfq_last_error_message};
+pub use qasm::{rfq_compile, rfq_convert_to_schedule, rfq_qasm_parse};
 pub use qblox::*;
 pub use schedule::rfq_compile_to_device;
 pub use text::rfq_free_string;

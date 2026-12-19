@@ -59,3 +59,17 @@ def compile_to_device(
     schedule: dict[str, Any] | str, device_config: dict[str, Any] | str
 ) -> dict[str, Any]:
     """Compiles a schedule of gates and pulse-level operations to a timed schedule."""
+
+def parse(program: str) -> dict[str, Any]:
+    """Parses an OpenQASM 3 program to its syntax tree."""
+
+def convert_to_schedule(program: str) -> dict[str, Any]:
+    """Converts an OpenQASM 3 program to a schedule of gates that is run once."""
+
+def compile_program(
+    program: str,
+    device_config: dict[str, Any] | str,
+    hardware_config: dict[str, Any] | str,
+    repetitions: int = 1,
+) -> dict[str, dict[str, Any]]:
+    """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times."""

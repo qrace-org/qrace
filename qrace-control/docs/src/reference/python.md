@@ -55,6 +55,38 @@ Timeouts are seconds, as floats, and default to 10.
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
 | `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`, a list of `complex`, or of `float` for a thresholded acquisition. See [Results](./qblox-compiler.md#results). |
 
+## Run a program
+
+`rfqontrol.compile(program, device_config, hardware_config, repetitions=1)` compiles an
+[OpenQASM 3](./openqasm.md) program for the clusters of a hardware configuration. Each configuration
+is a dict, or the text of a JSON or YAML file.
+
+```python
+from pathlib import Path
+
+import rfqontrol
+from rfqontrol.qblox import Cluster
+
+compiled = rfqontrol.compile(
+    Path("program.qasm").read_text(),
+    Path("device.yaml").read_text(),
+    Path("hardware.yaml").read_text(),
+    repetitions=1024,
+)
+instructions = compiled["cluster0"]  # by cluster name
+
+with Cluster.connect("192.168.0.2") as cluster:
+    cluster.prepare(instructions)
+    cluster.start(instructions)
+    cluster.wait_done(instructions)
+    bits = cluster.get_results(instructions)["c"]["values"]  # 0.0 or 1.0 for every repetition
+```
+
+`rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree) and
+`rfqontrol.convert_to_schedule(program)` the [schedule](./schedule.md) the program is, to be run once:
+set its `"repetitions"` before compiling it. `examples/run_program.py` runs a program file and counts
+what each bit measured.
+
 ## Compile a schedule
 
 `rfqontrol.qblox.compile(schedule, hardware_config)` compiles a

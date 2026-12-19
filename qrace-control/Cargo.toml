@@ -9,6 +9,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 rfqontrol-error = { path = "crates/rfqontrol-error", version = "2026.12.0" }
+rfqontrol-qasm = { path = "crates/rfqontrol-qasm", version = "2026.12.0" }
 rfqontrol-schedule = { path = "crates/rfqontrol-schedule", version = "2026.12.0" }
 rfqontrol-qblox = { path = "crates/rfqontrol-qblox", version = "2026.12.0" }
 rfqontrol-emulator = { path = "crates/rfqontrol-emulator", version = "2026.12.0" }

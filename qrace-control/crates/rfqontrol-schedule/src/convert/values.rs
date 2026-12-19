@@ -1,0 +1,339 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The numbers of a program: what an expression of constants comes to.
+
+use std::collections::BTreeMap;
+use std::f64::consts::{E, PI, TAU};
+
+use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_qasm::ast::{
+    BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier,
+    TimeUnit, UnaryOperator,
+};
+
+use super::get_error;
+
+/// What an expression of constants comes to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Value {
+    Integer(i64),
+    Float(f64),
+    /// In seconds.
+    Duration(f64),
+}
+
+/// The constants a program has declared, by name.
+#[derive(Debug, Default)]
+pub(crate) struct Constants {
+    values: BTreeMap<String, Value>,
+}
+
+impl Constants {
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.values.contains_key(name)
+    }
+
+    /// Declares `const <type> <identifier> = <value>;`.
+    pub(crate) fn add(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: &Expression,
+    ) -> Result<()> {
+        let name = &identifier.name;
+        let value = match (&classical_type.kind, self.get_value(value)?) {
+            (ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. }, value) => {
+                Value::Float(get_real(value).ok_or_else(|| {
+                    let message = format!("the constant '{name}' is a number, not a duration");
+                    get_error(ErrorKind::InvalidInput, identifier.span, &message)
+                })?)
+            }
+            (
+                ClassicalTypeKind::IntType { .. } | ClassicalTypeKind::UintType { .. },
+                Value::Integer(value),
+            ) => Value::Integer(value),
+            (ClassicalTypeKind::DurationType, Value::Duration(value)) => Value::Duration(value),
+            (
+                ClassicalTypeKind::IntType { .. }
+                | ClassicalTypeKind::UintType { .. }
+                | ClassicalTypeKind::DurationType,
+                _,
+            ) => {
+                let message = format!("the value of the constant '{name}' is not of its type");
+                return Err(get_error(
+                    ErrorKind::InvalidInput,
+                    identifier.span,
+                    &message,
+                ));
+            }
+            _ => {
+                let message = format!(
+                    "the constant '{name}' is not a float, an angle, an int, a uint or a duration"
+                );
+                return Err(get_error(
+                    ErrorKind::Unsupported,
+                    classical_type.span,
+                    &message,
+                ));
+            }
+        };
+        self.values.insert(name.clone(), value);
+        Ok(())
+    }
+
+    /// An angle, in radians.
+    pub(crate) fn get_angle(&self, expression: &Expression) -> Result<f64> {
+        get_real(self.get_value(expression)?).ok_or_else(|| {
+            let message = "expected an angle, found a duration";
+            get_error(ErrorKind::InvalidInput, expression.span, message)
+        })
+    }
+
+    pub(crate) fn get_integer(&self, expression: &Expression) -> Result<i64> {
+        match self.get_value(expression)? {
+            Value::Integer(value) => Ok(value),
+            _ => Err(get_error(
+                ErrorKind::InvalidInput,
+                expression.span,
+                "expected a whole number",
+            )),
+        }
+    }
+
+    /// A duration that is not negative, in seconds.
+    pub(crate) fn get_duration(&self, expression: &Expression) -> Result<f64> {
+        match self.get_value(expression)? {
+            Value::Duration(value) if value >= 0.0 => Ok(value),
+            Value::Duration(_) => Err(get_error(
+                ErrorKind::InvalidInput,
+                expression.span,
+                "a duration cannot be negative",
+            )),
+            _ => Err(get_error(
+                ErrorKind::InvalidInput,
+                expression.span,
+                "expected a duration, such as 100ns",
+            )),
+        }
+    }
+
+    fn get_value(&self, expression: &Expression) -> Result<Value> {
+        let span = expression.span;
+        let value = match &expression.kind {
+            ExpressionKind::IntegerLiteral { value } => {
+                Value::Integer(i64::try_from(*value).map_err(|_| {
+                    let message = format!("{value} is too large a whole number");
+                    get_error(ErrorKind::InvalidInput, span, &message)
+                })?)
+            }
+            ExpressionKind::FloatLiteral { value } => Value::Float(*value),
+            ExpressionKind::DurationLiteral { value, unit } => {
+                // Divided, not multiplied by 1e-9: 200 ns is then the number written 200e-9.
+                let per_second = match unit {
+                    TimeUnit::Ns => 1e9,
+                    TimeUnit::Us => 1e6,
+                    TimeUnit::Ms => 1e3,
+                    TimeUnit::S => 1.0,
+                    TimeUnit::Dt => {
+                        let message = "the unit 'dt' has no length here; write ns, us, ms or s";
+                        return Err(get_error(ErrorKind::Unsupported, span, message));
+                    }
+                };
+                Value::Duration(value / per_second)
+            }
+            ExpressionKind::Identifier { name } => match name.as_str() {
+                "pi" | "π" => Value::Float(PI),
+                "tau" | "τ" => Value::Float(TAU),
+                "euler" | "ℇ" => Value::Float(E),
+                _ => *self.values.get(name).ok_or_else(|| {
+                    let message = format!("'{name}' is not a constant");
+                    get_error(ErrorKind::InvalidInput, span, &message)
+                })?,
+            },
+            ExpressionKind::UnaryExpression {
+                op: UnaryOperator::Negate,
+                expression,
+            } => match self.get_value(expression)? {
+                Value::Integer(value) => Value::Integer(value.checked_neg().ok_or_else(|| {
+                    get_error(ErrorKind::InvalidInput, span, "the number is too large")
+                })?),
+                Value::Float(value) => Value::Float(-value),
+                Value::Duration(value) => Value::Duration(-value),
+            },
+            ExpressionKind::BinaryExpression { op, lhs, rhs } => {
+                let (lhs, rhs) = (self.get_value(lhs)?, self.get_value(rhs)?);
+                get_binary(*op, lhs, rhs)
+                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+            }
+            ExpressionKind::FunctionCall { name, arguments } => {
+                let arguments = arguments
+                    .iter()
+                    .map(|argument| self.get_value(argument))
+                    .collect::<Result<Vec<_>>>()?;
+                get_function(&name.name, &arguments)
+                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+            }
+            ExpressionKind::Cast {
+                classical_type,
+                argument,
+            } => match (&classical_type.kind, self.get_value(argument)?) {
+                (
+                    ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. },
+                    Value::Integer(value),
+                ) => Value::Float(value as f64),
+                (
+                    ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. },
+                    Value::Float(value),
+                ) => Value::Float(value),
+                (
+                    ClassicalTypeKind::IntType { .. } | ClassicalTypeKind::UintType { .. },
+                    Value::Integer(value),
+                ) => Value::Integer(value),
+                _ => {
+                    let message = "only a cast of a number to float or angle is evaluated";
+                    return Err(get_error(ErrorKind::Unsupported, span, message));
+                }
+            },
+            _ => {
+                let message = "only numbers, durations, constants and arithmetic are evaluated";
+                return Err(get_error(ErrorKind::Unsupported, span, message));
+            }
+        };
+        match value {
+            Value::Float(number) | Value::Duration(number) if !number.is_finite() => {
+                Err(get_error(
+                    ErrorKind::InvalidInput,
+                    span,
+                    "the value is not a finite number",
+                ))
+            }
+            value => Ok(value),
+        }
+    }
+}
+
+type Refusal = (ErrorKind, String);
+
+fn get_real(value: Value) -> Option<f64> {
+    match value {
+        Value::Integer(value) => Some(value as f64),
+        Value::Float(value) => Some(value),
+        Value::Duration(_) => None,
+    }
+}
+
+fn get_invalid(message: &str) -> Refusal {
+    (ErrorKind::InvalidInput, message.to_owned())
+}
+
+fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{Add, Divide, Modulo, Multiply, Power, Subtract};
+    use Value::{Duration, Float, Integer};
+
+    if !matches!(op, Add | Subtract | Multiply | Divide | Modulo | Power) {
+        let message = "only +, -, *, /, % and ** are evaluated";
+        return Err((ErrorKind::Unsupported, message.to_owned()));
+    }
+    let too_large = || get_invalid("the number is too large");
+    match (op, lhs, rhs) {
+        (Add, Integer(lhs), Integer(rhs)) => {
+            lhs.checked_add(rhs).map(Integer).ok_or_else(too_large)
+        }
+        (Subtract, Integer(lhs), Integer(rhs)) => {
+            lhs.checked_sub(rhs).map(Integer).ok_or_else(too_large)
+        }
+        (Multiply, Integer(lhs), Integer(rhs)) => {
+            lhs.checked_mul(rhs).map(Integer).ok_or_else(too_large)
+        }
+        (Divide | Modulo, Integer(_) | Float(_) | Duration(_), Integer(0)) => {
+            Err(get_invalid("division by zero"))
+        }
+        // As in C: the division of whole numbers is a whole number.
+        (Divide, Integer(lhs), Integer(rhs)) => {
+            lhs.checked_div(rhs).map(Integer).ok_or_else(too_large)
+        }
+        (Modulo, Integer(lhs), Integer(rhs)) => {
+            lhs.checked_rem(rhs).map(Integer).ok_or_else(too_large)
+        }
+        (Modulo, _, _) => Err(get_invalid("'%' takes whole numbers")),
+        (Power, Integer(lhs), Integer(rhs)) if rhs >= 0 => u32::try_from(rhs)
+            .ok()
+            .and_then(|rhs| lhs.checked_pow(rhs))
+            .map(Integer)
+            .ok_or_else(too_large),
+        (Add, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs + rhs)),
+        (Subtract, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs - rhs)),
+        (Divide, Duration(lhs), Duration(rhs)) => Ok(Float(lhs / rhs)),
+        (Multiply, Duration(duration), number) | (Multiply, number, Duration(duration)) => {
+            match get_real(number) {
+                Some(number) => Ok(Duration(duration * number)),
+                None => Err(get_invalid("a duration is not multiplied by a duration")),
+            }
+        }
+        (Divide, Duration(duration), number) => match get_real(number) {
+            Some(number) => Ok(Duration(duration / number)),
+            None => unreachable!("a duration by a duration is matched above"),
+        },
+        (_, Duration(_), _) | (_, _, Duration(_)) => Err(get_invalid(
+            "a duration and a number are not combined this way",
+        )),
+        (op, lhs, rhs) => {
+            let (lhs, rhs) = match (get_real(lhs), get_real(rhs)) {
+                (Some(lhs), Some(rhs)) => (lhs, rhs),
+                _ => unreachable!("durations are matched above"),
+            };
+            Ok(Float(match op {
+                Add => lhs + rhs,
+                Subtract => lhs - rhs,
+                Multiply => lhs * rhs,
+                Divide => lhs / rhs,
+                _ => lhs.powf(rhs),
+            }))
+        }
+    }
+}
+
+fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, Refusal> {
+    let function: fn(f64) -> f64 = match name {
+        "sin" => f64::sin,
+        "cos" => f64::cos,
+        "tan" => f64::tan,
+        "arcsin" => f64::asin,
+        "arccos" => f64::acos,
+        "arctan" => f64::atan,
+        "exp" => f64::exp,
+        "log" => f64::ln,
+        "sqrt" => f64::sqrt,
+        "floor" => f64::floor,
+        "ceiling" => f64::ceil,
+        "mod" => {
+            let [lhs, rhs] = arguments else {
+                return Err(get_invalid("'mod' takes two numbers"));
+            };
+            return get_binary(BinaryOperator::Modulo, *lhs, *rhs);
+        }
+        _ => {
+            let message = format!("the function '{name}' is not evaluated");
+            return Err((ErrorKind::Unsupported, message));
+        }
+    };
+    match arguments {
+        [argument] => match get_real(*argument) {
+            Some(argument) => Ok(Value::Float(function(argument))),
+            None => Err(get_invalid(&format!(
+                "'{name}' takes a number, not a duration"
+            ))),
+        },
+        _ => Err(get_invalid(&format!("'{name}' takes one number"))),
+    }
+}

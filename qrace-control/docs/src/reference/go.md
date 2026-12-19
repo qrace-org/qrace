@@ -85,6 +85,28 @@ function.
 - In an acquisition, a bin nothing was acquired into is NaN.
 - `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
 
+## Run a program
+
+`qblox.CompileProgram(program, deviceConfig, hardwareConfig, repetitions)` compiles an
+[OpenQASM 3](./openqasm.md) program for the clusters of a hardware configuration. Each configuration
+is the text of a JSON or YAML file.
+
+```go
+compiled, err := qblox.CompileProgram(string(program), string(device), string(hardware), 1024)
+if err != nil {
+	return err
+}
+instructions := compiled["cluster0"] // by cluster name
+// Prepare, Start and WaitDone as below.
+results, err := cluster.GetResults(instructions)
+bits := results["c"].Thresholded // 0 or 1 for every repetition
+```
+
+In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
+returns the [syntax tree](./openqasm.md#the-syntax-tree) and `qasm.ConvertToSchedule(program)` the
+[schedule](./schedule.md) the program is, to be run once, each as JSON text.
+`examples/run_program` runs a program file and counts what each bit measured.
+
 ## Compile a schedule
 
 `qblox.Compile(scheduleJSON, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md)

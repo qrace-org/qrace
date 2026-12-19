@@ -1,0 +1,152 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+package qasm_test
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+)
+
+const (
+	dataFolder = "../../../crates/rfqontrol/examples/data/"
+	shots      = 16
+)
+
+func readFile(t *testing.T, name string) string {
+	t.Helper()
+	text, err := os.ReadFile(dataFolder + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
+}
+
+func TestAProgramIsParsedToItsSyntaxTree(t *testing.T) {
+	text, err := qasm.Parse(readFile(t, "program.qasm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var tree struct {
+		Version    string `json:"version"`
+		Statements []struct {
+			Node string `json:"node"`
+		} `json:"statements"`
+	}
+	if err := json.Unmarshal([]byte(text), &tree); err != nil {
+		t.Fatal(err)
+	}
+	nodes := make([]string, 0, len(tree.Statements))
+	for _, statement := range tree.Statements {
+		nodes = append(nodes, statement.Node)
+	}
+	expected := "Include QubitDeclaration ClassicalDeclaration QuantumReset QuantumGate QuantumMeasurementStatement"
+	if tree.Version != "3" || strings.Join(nodes, " ") != expected {
+		t.Errorf("version %q, statements %v", tree.Version, nodes)
+	}
+}
+
+func TestAProgramIsConvertedToAScheduleTheNextStageTakes(t *testing.T) {
+	text, err := qasm.ConvertToSchedule(readFile(t, "program.qasm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var gates struct {
+		Repetitions uint32 `json:"repetitions"`
+		Operations  []struct {
+			Name     string `json:"name"`
+			AcqLabel string `json:"acq_label"`
+		} `json:"operations"`
+	}
+	if err := json.Unmarshal([]byte(text), &gates); err != nil {
+		t.Fatal(err)
+	}
+	if gates.Repetitions != 1 || len(gates.Operations) != 3 {
+		t.Fatalf("the schedule is %s", text)
+	}
+	if last := gates.Operations[2]; last.Name != "Measure" || last.AcqLabel != "c" {
+		t.Errorf("the last operation is %+v", last)
+	}
+	timed, err := schedule.CompileToDevice(text, readFile(t, "device_config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(timed, "ThresholdedIQIntegration") {
+		t.Errorf("the timed schedule has no thresholded acquisition: %s", timed)
+	}
+}
+
+func TestAProgramIsCompiledInOneCall(t *testing.T) {
+	compiled, err := qblox.CompileProgram(
+		readFile(t, "program.qasm"), readFile(t, "device_config.yaml"),
+		readFile(t, "hardware_config.json"), shots,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cluster := compiled["cluster0"]
+	if cluster.Repetitions != shots {
+		t.Errorf("repetitions %d", cluster.Repetitions)
+	}
+	mapping := cluster.Modules[4].Sequencers[0].AcqHardwareMapping
+	if len(mapping) != 1 || mapping[0].AcqLabel != "c" || mapping[0].Protocol != qblox.ThresholdedIQIntegration {
+		t.Errorf("the acquisitions are %+v", mapping)
+	}
+}
+
+func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
+	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
+	cases := []struct {
+		name, program string
+		kind          rfqontrol.ErrorKind
+		text          string
+	}{
+		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'"},
+		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'"},
+		{"two qubits", "qubit[2] q;\ncx q[0], q[1];", rfqontrol.Unsupported, "line 2, column 1: 'cx'"},
+		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'"},
+		{"zero byte", "qubit q;\x00 x q;", rfqontrol.InvalidInput, "'program' holds a zero byte"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := qblox.CompileProgram(test.program, device, hardware, shots)
+
+			var failure *rfqontrol.Error
+			if !errors.As(err, &failure) {
+				t.Fatalf("the error is %v", err)
+			}
+			if failure.Kind != test.kind || !strings.Contains(failure.Message, test.text) {
+				t.Errorf("kind %v, message %q", failure.Kind, failure.Message)
+			}
+		})
+	}
+	for _, convert := range []func(string) (string, error){qasm.Parse, qasm.ConvertToSchedule} {
+		text, err := convert("qubit q;\x00")
+		if text != "" || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.InvalidInput}) {
+			t.Errorf("a zero byte gave %q and %v", text, err)
+		}
+		if _, err := convert("qubit q;\nh q"); err == nil || !strings.Contains(err.Error(), "line 2, column 4") {
+			t.Errorf("a syntax error gave %v", err)
+		}
+	}
+}

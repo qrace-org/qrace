@@ -5,6 +5,7 @@
 - [Design](DESIGN.md)
 - [Roadmap](ROADMAP.md)
 - [Reference]()
+  - [OpenQASM 3](reference/openqasm.md)
   - [Schedule](reference/schedule.md)
   - [Device configuration](reference/device-configuration.md)
   - [Timed schedule](reference/timed-schedule.md)

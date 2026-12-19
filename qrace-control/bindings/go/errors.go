@@ -13,8 +13,10 @@
 // Package rfqontrol turns OpenQASM 3 programs into instructions for radio frequency
 // controllers, and runs them. It wraps the rfqontrol library through its C ABI.
 //
-// So far it compiles a schedule of gates and pulses to a timed schedule, in the schedule
-// package, and compiles timed schedules for a Qblox cluster and runs them, in the qblox package.
+// The qblox package compiles a program on single qubits for a Qblox cluster, with
+// CompileProgram, and runs it. Each stage is a function of its own: Parse and
+// ConvertToSchedule in the qasm package, CompileToDevice in the schedule package and Compile
+// in the qblox package.
 package rfqontrol
 
 // ErrorKind is the broad cause of an Error, for callers that react differently to each.

@@ -7,13 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 5: OpenQASM 3 for one qubit
-
-A gate-level OpenQASM 3 program on one qubit is run and its bits returned.
-
-- Convert a syntax tree to a schedule, decomposing gates outside the gate library.
-- `rfq_compile`, from source text, in the C ABI and both wrappers.
-
 ## Prototype 6: set an SPI rack
 
 A program in Rust, Python or Go sets and reads back a current and a voltage on an emulated SPI rack.
@@ -28,6 +21,7 @@ A two-qubit OpenQASM 3 program with `CZ` is run, with the flux bias set on an SP
 
 - Edges in the device configuration, `CZ` and `CNOT`, and the flux port.
 - Several modules in one cluster, started together.
+- Statements on different qubits at the same time: a program's statements are now done one after the other.
 
 ## Prototype 8: pulses in the program
 
@@ -36,12 +30,14 @@ An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is
 - Parse `defcalgrammar`, `cal`, `defcal`, `extern`, and the calls and assignments inside them.
 - Convert `cal` and `defcal` bodies to pulse-level operations.
 - Use gate definitions when converting gates.
+- The gate modifiers `inv`, `pow`, `ctrl` and `negctrl`.
 
 ## Prototype 9: real hardware
 
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - The rest of the gate library.
+- The rest of OpenQASM 3: control flow, variables, subroutines, `input`, and bits joined into registers.
 - The rest of the device compiler: scheduling as late as possible, repeated inner schedules, loops, conditional
   playback, several placements of one operation, and the acquisition protocols that count triggers and tag
   times.

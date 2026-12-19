@@ -1,0 +1,118 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! An OpenQASM 3 program, from its text to the bits a cluster measured.
+
+mod utils;
+
+use std::collections::BTreeMap;
+
+use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use rfqontrol::schedule::QuantumDevice;
+use rfqontrol::{ErrorKind, compile};
+use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
+use utils::{TIMEOUT, start_emulator};
+
+const PROGRAM: &str = include_str!("../examples/data/program.qasm");
+const DEVICE: &str = include_str!("../examples/data/device_config.yaml");
+const HARDWARE: &str = include_str!("../examples/data/hardware_config.json");
+const QCM_SLOT: u32 = 2;
+const QRM_SLOT: u32 = 4;
+const SHOTS: u32 = 8;
+
+fn get_device() -> QuantumDevice {
+    QuantumDevice::from_json_or_yaml(DEVICE).unwrap()
+}
+
+fn get_hardware() -> HardwareConfig {
+    HardwareConfig::from_json_or_yaml(HARDWARE).unwrap()
+}
+
+#[test]
+fn a_program_runs_and_its_bit_comes_back_for_every_shot() {
+    let compiled = compile(PROGRAM, SHOTS, &get_device(), &get_hardware()).unwrap();
+
+    let instructions = &compiled.clusters["cluster0"];
+    assert_eq!(instructions.repetitions, SHOTS);
+    let drive = &instructions.modules[&QCM_SLOT].sequencers[&0]
+        .sequence
+        .program;
+    let count = |instruction: &str| {
+        let lines = drive.lines().map(str::trim_start);
+        lines.filter(|line| line.starts_with(instruction)).count()
+    };
+    // H is a phase shift and a pulse.
+    assert_eq!((count("play "), count("set_ph_delta ")), (1, 1), "{drive}");
+
+    let emulator = start_emulator(&ClusterConfig {
+        modules: BTreeMap::from([(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)]),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster.prepare(instructions).unwrap();
+    let shots = [0, 1, 1, 0, 1, 0, 0, 1];
+    let bins = shots.map(|threshold| RawBin {
+        is_valid: true,
+        path0: 0,
+        path1: 0,
+        threshold,
+        avg_cnt: 1,
+    });
+    emulator.set_next_bins(QRM_SLOT, 0, "0", bins.to_vec());
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+
+    let results = cluster.get_results(instructions).unwrap();
+
+    assert_eq!(results.keys().collect::<Vec<_>>(), ["c"]);
+    assert_eq!(results["c"].repetitions, SHOTS);
+    assert_eq!(
+        results["c"].values,
+        AcquisitionValues::Thresholded(shots.map(f64::from).to_vec())
+    );
+}
+
+#[test]
+fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
+    let (device, hardware) = (get_device(), get_hardware());
+    let cases = [
+        // The parser.
+        (
+            "qubit q;\nh q",
+            ErrorKind::InvalidInput,
+            "line 2, column 4: expected ';'",
+        ),
+        // The conversion to a schedule.
+        (
+            "qubit q;\nfoo q;",
+            ErrorKind::InvalidInput,
+            "line 2, column 1: there is no gate named 'foo'",
+        ),
+        (
+            "qubit[2] q;\ncx q[0], q[1];",
+            ErrorKind::Unsupported,
+            "line 2, column 1: 'cx'",
+        ),
+        // The compilation to device: the device configuration has one qubit.
+        ("qubit[2] q;\nx q[1];", ErrorKind::InvalidInput, "'q1'"),
+        ("OPENQASM 3;", ErrorKind::InvalidInput, "no operations"),
+    ];
+    for (program, kind, text) in cases {
+        let result = compile(program, SHOTS, &device, &hardware);
+        let error = result.expect_err(program);
+
+        assert_eq!(error.kind, kind, "{program}: {error}");
+        assert!(error.message.contains(text), "{program}: {error}");
+    }
+    let no_shots = compile(PROGRAM, 0, &device, &hardware).unwrap_err();
+    assert_eq!(no_shots.kind, ErrorKind::InvalidInput, "{no_shots}");
+}

@@ -1,0 +1,125 @@
+# This code is part of rfqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+from pathlib import Path
+
+import pytest
+import rfqontrol
+from rfqontrol import RfqontrolError, compile_to_device, convert_to_schedule, parse
+from rfqontrol.qblox import Cluster
+
+TIMEOUT = 5.0
+DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
+PROGRAM = (DATA / "program.qasm").read_text()
+DEVICE = (DATA / "device_config.yaml").read_text()
+HARDWARE = (DATA / "hardware_config.json").read_text()
+SHOTS = 16
+
+
+def test_a_program_is_parsed_to_its_syntax_tree():
+    tree = parse(PROGRAM)
+
+    assert tree["version"] == "3"
+    assert [statement["node"] for statement in tree["statements"]] == [
+        "Include",
+        "QubitDeclaration",
+        "ClassicalDeclaration",
+        "QuantumReset",
+        "QuantumGate",
+        "QuantumMeasurementStatement",
+    ]
+    gate = tree["statements"][4]
+    assert gate["name"]["name"] == "h"
+    assert gate["span"]["start_line"] == 9
+
+
+def test_a_program_is_converted_to_a_schedule():
+    schedule = convert_to_schedule(PROGRAM)
+
+    assert schedule["repetitions"] == 1
+    assert schedule["operations"] == [
+        {"name": "Reset", "qubits": ["q0"]},
+        {"name": "H", "qubits": ["q0"]},
+        {
+            "name": "Measure",
+            "qubits": ["q0"],
+            "acq_label": "c",
+            "acq_protocol": "ThresholdedIQIntegration",
+            "average_segment_repetitions": False,
+        },
+    ]
+    # The schedule is one the next stage takes, once it says how often to run.
+    schedule["repetitions"] = SHOTS
+    timed = compile_to_device(schedule, DEVICE)
+    assert timed["repetitions"] == SHOTS
+    assert timed["operations"][-1]["name"] == "ThresholdedIQIntegration"
+
+
+def test_a_program_is_compiled_in_one_call_as_in_its_stages():
+    schedule = convert_to_schedule(PROGRAM)
+    schedule["repetitions"] = SHOTS
+    in_stages = rfqontrol.qblox.compile(compile_to_device(schedule, DEVICE), HARDWARE)
+
+    compiled = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=SHOTS)
+
+    assert compiled == in_stages
+    assert compiled["cluster0"]["repetitions"] == SHOTS
+    assert rfqontrol.compile(PROGRAM, DEVICE, HARDWARE)["cluster0"]["repetitions"] == 1
+
+
+def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
+    address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
+    instructions = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, SHOTS)["cluster0"]
+
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, TIMEOUT)
+        results = cluster.get_results(instructions)
+
+    assert list(results) == ["c"]
+    assert results["c"]["protocol"] == "ThresholdedIQIntegration"
+    assert results["c"]["bin_mode"] == "append"
+    assert len(results["c"]["values"]) == SHOTS
+
+
+@pytest.mark.parametrize(
+    ("program", "kind", "text"),
+    [
+        ("qubit q;\nh q", "invalid_input", "line 2, column 4: expected ';'"),
+        ("qubit q;\nfoo q;", "invalid_input", "line 2, column 1: there is no gate named 'foo'"),
+        ("qubit[2] q;\ncx q[0], q[1];", "unsupported", "line 2, column 1: 'cx'"),
+        ("qubit q; if (true) x q;", "unsupported", "'if' is not converted yet"),
+        ("qubit[2] q; x q[1];", "invalid_input", "'q1'"),
+    ],
+)
+def test_a_program_that_is_refused_says_where(program, kind, text):
+    with pytest.raises(RfqontrolError) as raised:
+        rfqontrol.compile(program, DEVICE, HARDWARE)
+
+    assert raised.value.kind == kind
+    assert text in str(raised.value)
+
+
+def test_arguments_of_the_wrong_type_are_type_errors():
+    with pytest.raises(TypeError):
+        parse(3)
+    with pytest.raises(TypeError):
+        convert_to_schedule(None)
+    with pytest.raises(TypeError):
+        rfqontrol.compile(PROGRAM, 3, HARDWARE)
+    with pytest.raises(TypeError):
+        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions="many")
+    with pytest.raises((OverflowError, TypeError)):
+        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=-1)
+    with pytest.raises(RfqontrolError, match="repetitions"):
+        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)

@@ -4,7 +4,8 @@ A schedule says what to do on which qubit, without times, ports or amplitudes. W
 [device configuration](./device-configuration.md) it compiles to a
 [timed schedule](./timed-schedule.md).
 
-It is the JSON below, and `rfqontrol::schedule::Schedule` in Rust. It corresponds to
+Write one yourself, or convert it from an [OpenQASM 3](./openqasm.md) program. It is the JSON below,
+and `rfqontrol::schedule::Schedule` in Rust. It corresponds to
 `qblox-scheduler`'s `TimeableSchedule`, and its operations carry the names and arguments of
 `qblox-scheduler`'s.
 

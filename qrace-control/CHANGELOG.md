@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rfq_compile_to_device` in the C ABI, `rfqontrol.compile_to_device` in the Python wrapper and
   `schedule.CompileToDevice` in the Go wrapper.
 - The `run_schedule` examples take a device configuration, and then a schedule of gates.
+- `convert_to_schedule`: convert an OpenQASM 3 program of gates on single qubits to a schedule, with a
+  measurement into a bit kept for every repetition under the bit's name.
+- `rfqontrol::compile`, `rfq_compile`, `rfqontrol.compile` and `qblox.CompileProgram`: compile a program to
+  instructions in one call. `rfq_qasm_parse` and `rfq_convert_to_schedule`, `rfqontrol.parse` and
+  `rfqontrol.convert_to_schedule`, and `qasm.Parse` and `qasm.ConvertToSchedule` are its first two stages.
+- `run_program` examples.
 - `rfqontrol-qasm`: a hand-written OpenQASM 3 parser. `parse` gives the syntax tree `openqasm3`, the Python
   reference parser, gives, and an error that names its line and column.
 - Design, roadmap and contribution guide.

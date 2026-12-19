@@ -13,6 +13,7 @@
 //! The Python wrapper of rfqontrol: `rfqontrol._native`, re-exported by the Python package.
 
 mod error;
+mod qasm;
 mod qblox;
 mod schedule;
 mod text;
@@ -28,5 +29,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<qblox::Cluster>()?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;
+    module.add_function(wrap_pyfunction!(qasm::parse, module)?)?;
+    module.add_function(wrap_pyfunction!(qasm::convert_to_schedule, module)?)?;
+    module.add_function(wrap_pyfunction!(qasm::compile, module)?)?;
     Ok(())
 }

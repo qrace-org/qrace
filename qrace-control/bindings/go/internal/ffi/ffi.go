@@ -27,6 +27,7 @@ import "C"
 
 import (
 	"runtime"
+	"strings"
 	"unsafe"
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
@@ -114,6 +115,48 @@ func (c *QbloxCluster) WaitForSequencer(slot, sequencer, timeoutMs uint32) (stri
 func (c *QbloxCluster) GetAcquisitions(slot, sequencer uint32) (string, error) {
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qblox_get_acquisitions(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
+	})
+}
+
+// CheckTexts fails with rfqontrol.InvalidInput if a text holds a zero byte: a C string ends
+// at its first one, so the rest of the text would be cut off. It takes names and texts in turn.
+func CheckTexts(namesAndTexts ...string) error {
+	for index := 0; index+1 < len(namesAndTexts); index += 2 {
+		if strings.ContainsRune(namesAndTexts[index+1], 0) {
+			return &rfqontrol.Error{
+				Kind:    rfqontrol.InvalidInput,
+				Message: "invalid input: '" + namesAndTexts[index] + "' holds a zero byte",
+			}
+		}
+	}
+	return nil
+}
+
+func QasmParse(program string) (string, error) {
+	cProgram := C.CString(program)
+	defer C.free(unsafe.Pointer(cProgram))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qasm_parse(cProgram, json)
+	})
+}
+
+func ConvertToSchedule(program string) (string, error) {
+	cProgram := C.CString(program)
+	defer C.free(unsafe.Pointer(cProgram))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_convert_to_schedule(cProgram, json)
+	})
+}
+
+func Compile(program, deviceConfig, hardwareConfig string, repetitions uint32) (string, error) {
+	cProgram := C.CString(program)
+	defer C.free(unsafe.Pointer(cProgram))
+	cDevice := C.CString(deviceConfig)
+	defer C.free(unsafe.Pointer(cDevice))
+	cHardware := C.CString(hardwareConfig)
+	defer C.free(unsafe.Pointer(cHardware))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_compile(cProgram, cDevice, cHardware, C.uint32_t(repetitions), json)
 	})
 }
 

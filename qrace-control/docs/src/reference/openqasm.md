@@ -1,0 +1,168 @@
+# OpenQASM 3
+
+rfqontrol reads a program in [OpenQASM 3](https://openqasm.com), converts it to a
+[schedule](./schedule.md) of gates, and from there compiles it as any schedule.
+
+```qasm
+OPENQASM 3;
+include "stdgates.inc";
+
+qubit q;
+bit c;
+
+reset q;
+h q;
+c = measure q;
+```
+
+```rust
+use rfqontrol::compile;
+use rfqontrol::qblox::HardwareConfig;
+use rfqontrol::schedule::QuantumDevice;
+
+let device = QuantumDevice::from_json_or_yaml(&device_text)?;
+let hardware = HardwareConfig::from_json_or_yaml(&hardware_text)?;
+let compiled = compile(&program, 1024, &device, &hardware)?;  // run 1024 times
+```
+
+`compile` is the four stages one after the other, each of which can be called alone:
+
+| Stage | Rust | Gives |
+| --- | --- | --- |
+| Parse | `rfqontrol::qasm::parse` | The syntax tree. |
+| Convert | `rfqontrol::schedule::convert_to_schedule` | A [schedule](./schedule.md) that is run once. Set its `repetitions`. |
+| Compile to device | `rfqontrol::schedule::compile_to_device` | A [timed schedule](./timed-schedule.md), with a [device configuration](./device-configuration.md). |
+| Compile to hardware | `rfqontrol::qblox::compile` | [Instructions](./qblox-compiler.md#compiled-instructions), with a hardware configuration. |
+
+The same calls are in [Python](./python.md), [Go](./go.md) and the [C ABI](./c-abi.md).
+`examples/run_program` in each language compiles a program, runs it on a cluster and counts what each
+bit measured.
+
+An error in a program names its line and its column, both counted from 1:
+
+```text
+invalid input: line 9, column 1: there is no gate named 'hh'
+```
+
+A program that does not make sense is `InvalidInput`; one that has what is not converted yet is
+`Unsupported`.
+
+## Qubits
+
+Qubits are numbered from 0 in the order they are declared, and qubit `n` is the element `q<n>` of the
+device configuration. A hardware qubit `$n` is the element `q<n>` too.
+
+```qasm
+qubit[2] a;   // a[0] is q0, a[1] is q1
+qubit b;      // b is q2
+```
+
+A program has declared qubits or hardware qubits, not both.
+
+A gate, `reset` or `measure` takes one qubit, or several of one register: all of it (`a`), one
+(`a[1]`, `a[-1]` for the last), a range with both ends included (`a[0:1]`, `a[0:2:4]` with the step in
+the middle) or a set (`a[{0, 2}]`).
+
+## What is done when
+
+Statements are done one after the other, in the order they are written, also when they are on
+different qubits. A statement on several qubits is done on all of them at the same time, and the next
+one starts when all are done. In the schedule, such a statement is a schedule of its own, named after
+its line and column.
+
+## Gates
+
+The gates on one qubit of `stdgates.inc`, and the built-in `U`, are converted to the gates of the
+schedule. They are known whether or not the program includes `stdgates.inc`. Angles are radians in a
+program and degrees in a schedule.
+
+| OpenQASM | Schedule |
+| --- | --- |
+| `x`, `y`, `z`, `h`, `s`, `sdg`, `t`, `tdg` | `X`, `Y`, `Z`, `H`, `S`, `SDagger`, `T`, `TDagger` |
+| `sx` | `X90` |
+| `rx(θ)` | `Rxy(θ, 0)` |
+| `ry(θ)` | `Rxy(θ, 90)` |
+| `rz(λ)`, `p(λ)`, `phase(λ)`, `u1(λ)` | `Rz(λ)` |
+| `U(θ, φ, λ)`, `u3(θ, φ, λ)` | `Rz(λ)`, then `Rxy(θ, 90)`, then `Rz(φ)` |
+| `u2(φ, λ)` | `U(π/2, φ, λ)` |
+| `id` | Nothing. It takes no time: use `delay`. |
+
+A gate is what OpenQASM says it is but for a global phase, which nothing measures. A rotation by a
+whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does nothing.
+
+## Other statements
+
+| OpenQASM | Schedule |
+| --- | --- |
+| `reset q;` | `Reset` |
+| `delay[100ns] q;` | An `IdlePulse` of that length. The units are `ns`, `us` or `µs`, `ms` and `s`. Since statements are done one after the other, it delays everything after it. |
+| `c = measure q;`, `measure q -> c;`, `bit c = measure q;` | `Measure`, kept under the name of the bit. |
+| `measure q;` | `Measure` that no bit keeps: averaged, under the label of the device configuration. |
+| `barrier`, `nop`, `pragma`, annotations | Nothing. |
+| `{ ... }`, `box { ... }` | The statements inside. |
+| `end;` | Nothing after it is done. |
+| `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing. No other file is read. |
+| `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
+| `const` | Declares a constant of type `float`, `angle`, `int`, `uint` or `duration`. |
+
+## Bits
+
+A measurement into a bit is a `Measure` with the protocol `ThresholdedIQIntegration` that keeps every
+repetition. Its label is the name of the bit: `c`, or `c[0]` in a register. So
+[the results](./qblox-compiler.md#results) of a run have, under each bit that was measured into, a 0
+or a 1 for every repetition, in order.
+
+```qasm
+bit[2] c;
+c[0] = measure q;    // results["c[0]"]
+```
+
+The 0 or 1 is which side of `measure.acq_threshold` the measurement fell on, after it was turned by
+`measure.acq_rotation`: both are in the device configuration.
+
+A bit that is measured into twice has two values for every repetition, in the order they were
+measured. The bits of a register are separate results; rfqontrol does not join them into a number.
+
+## Angles and durations
+
+The argument of a gate, the size of a register, an index and a duration are expressions of constants:
+
+- numbers, `pi` or `π`, `tau` or `τ`, `euler` or `ℇ`, and constants the program declares;
+- `+`, `-`, `*`, `/`, `%` and `**`. As in C, dividing two whole numbers gives a whole number: `1/2` is
+  0, and `pi/2` or `1.0/2` is not;
+- `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`, `ceiling`, `mod`;
+- `float(...)`, `angle(...)` and `int(...)` of a number;
+- durations, which add and subtract, and multiply and divide by a number.
+
+A whole number is at most 2^63 - 1, and a result that is infinite or not a number is refused.
+
+## Not converted yet
+
+These are `Unsupported`:
+
+- gates on two or more qubits (`cx`, `cz`, `swap`, ...);
+- `gate` definitions, and the modifiers `inv`, `pow`, `ctrl` and `negctrl`;
+- `cal`, `defcal`, `defcalgrammar` and `extern`;
+- `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, and variables
+  other than bits;
+- a `box` or a gate with a duration, `stretch`, and the unit `dt`;
+- an `include` of any other file;
+- versions of OpenQASM other than 3.0 and 3.1.
+
+## The syntax tree
+
+`parse` gives the tree that `openqasm3`, the reference parser in Python, gives for the same program:
+the same nodes, with the same fields. As JSON, a node is an object with its type under `node` and
+where it is under `span`:
+
+```json
+{"node": "QuantumGate", "span": {"start_line": 9, "start_column": 0, "end_line": 9, "end_column": 3},
+ "annotations": [], "modifiers": [], "name": {"span": {...}, "name": "h"}, "arguments": [],
+ "qubits": [{"span": {...}, "name": "q"}], "duration": null}
+```
+
+In a span, lines count from 1 and columns from 0, as in the reference. The parser reads all of
+OpenQASM 3, also what is not converted yet; the bodies of `cal` and `defcal` are kept as text.
+
+- A whole number is at most 2^64 - 1, and a float is 64 bits.
+- Statements and expressions nest at most 64 deep.

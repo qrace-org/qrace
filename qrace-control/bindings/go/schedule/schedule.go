@@ -14,9 +14,6 @@
 package schedule
 
 import (
-	"strings"
-
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
 
@@ -29,16 +26,9 @@ import (
 // It fails with rfqontrol.InvalidInput if the schedule cannot be compiled with the device
 // configuration, and with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
 func CompileToDevice(scheduleJSON, deviceConfig string) (string, error) {
-	// A C string ends at its first zero byte, so one inside the text would cut it short.
-	for _, argument := range []struct{ name, text string }{
-		{"scheduleJSON", scheduleJSON}, {"deviceConfig", deviceConfig},
-	} {
-		if strings.ContainsRune(argument.text, 0) {
-			return "", &rfqontrol.Error{
-				Kind:    rfqontrol.InvalidInput,
-				Message: "invalid input: '" + argument.name + "' holds a zero byte",
-			}
-		}
+	err := ffi.CheckTexts("scheduleJSON", scheduleJSON, "deviceConfig", deviceConfig)
+	if err != nil {
+		return "", err
 	}
 	return ffi.CompileToDevice(scheduleJSON, deviceConfig)
 }
