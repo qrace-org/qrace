@@ -187,6 +187,31 @@ has at most 64 modifiers.
 | `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing. No other file is read. |
 | `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
 | `const` | Declares a constant of type `float`, `angle`, `int`, `uint` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
+| `for int i in [0:3] { ... }` | The statements inside, once for each value, with `i` as a constant. See [Loops and branches](#loops-and-branches). |
+| `if (n > 2) { ... } else { ... }` | The statements of the side the condition picks. |
+
+## Loops and branches
+
+A `for` and an `if` are worked out while the program is converted: the schedule has the operations
+they come to, and no loop or branch of its own.
+
+```qasm
+qubit[4] q;
+bit[4] c;
+for int i in [0:3] {
+    if (i % 2 == 0) { x q[i]; }
+    c[i] = measure q[i];
+}
+```
+
+- A `for` runs over a range, `[start:end]` or `[start:step:end]`, of whole numbers and with its end
+  among them, or over a set, `{0.5, 1}`. Its variable is a `float`, an `angle`, an `int`, a `uint`
+  or a `duration`, and is a constant in the body.
+- The condition of an `if` is of constants: `true`, `false`, and comparisons with `==`, `!=`, `<`,
+  `<=`, `>` and `>=`, joined by `!`, `&&` and `||`. An `if` on a bit, which is what was measured,
+  is `Unsupported`.
+- What a body declares ends with it. An `end` in a body ends the program.
+- The bodies of the loops of a program are run at most 1,000,000 times in all.
 
 ## Bits
 
@@ -373,9 +398,11 @@ These are `Unsupported`:
 - `pow` with an exponent that is not a whole number, of gates that are not one gate on one qubit,
   such as `pow(0.5) @ swap`;
 - `for`, `while` and `if` in a gate definition;
+- an `if` on what is measured, a `for` over an array or a register, `while`, `switch`, `break` and
+  `continue`;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
-- `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, variables
-  other than bits, and bits declared in a block;
+- subroutines, `input`, `output`, assignments, `let`, variables other than bits, and bits declared
+  in a block;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;
 - an `include` of any other file;
 - versions of OpenQASM other than 3.0 and 3.1.

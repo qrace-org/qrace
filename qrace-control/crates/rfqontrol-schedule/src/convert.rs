@@ -14,6 +14,7 @@
 
 mod calibrations;
 mod expand;
+mod flow;
 mod gates;
 mod pulses;
 mod registers;
@@ -76,6 +77,7 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
         pulses: Pulses::default(),
         has_library: false,
         has_ended: false,
+        runs: 0,
     };
     converter.add_statements(&program.statements)?;
     Ok(converter.schedule)
@@ -103,6 +105,8 @@ struct Converter {
     has_library: bool,
     /// Whether an `end` statement was met: nothing after it is done.
     has_ended: bool,
+    /// How many times the bodies of loops were run so far.
+    runs: u64,
 }
 
 /// `gate name(angles) qubits { body }`
@@ -309,6 +313,17 @@ impl Converter {
                 Ok(())
             }
             StatementKind::QuantumNop { operands } => self.get_all_qubits(operands).map(|_| ()),
+            StatementKind::ForInLoop {
+                classical_type,
+                identifier,
+                set_declaration,
+                block,
+            } => self.add_loop(span, classical_type, identifier, set_declaration, block),
+            StatementKind::BranchingStatement {
+                condition,
+                if_block,
+                else_block,
+            } => self.add_branch(condition, if_block, else_block),
             StatementKind::ExpressionStatement { expression }
                 if get_gate_name(expression).is_some() =>
             {

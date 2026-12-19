@@ -957,11 +957,7 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
         ),
         (
             "qubit q; bit c; c = measure q; if (c) x q;",
-            "line 1, column 32: 'if' is not converted yet",
-        ),
-        (
-            "qubit q; for int i in [0:2] x q;",
-            "line 1, column 10: 'for' is not converted yet",
+            "line 1, column 36: an 'if' on 'c' is not converted yet: a condition is of constants, not of what is measured",
         ),
         (
             "qubit q; while (true) x q;",

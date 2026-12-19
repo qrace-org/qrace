@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `for` loops over ranges and sets, and `if` on conditions of constants, in a program: they are worked out
+  while the program is converted.
 - The settings of a cluster from Python, Go and C, as Rust has them: the reference source, the parameters of a
   module, the configuration and the channel maps of a sequencer, and the configuration of a scope.
 - The line and the column of an error in a program are fields of the error: `position` in Rust, `line` and

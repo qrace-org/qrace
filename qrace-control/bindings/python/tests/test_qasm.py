@@ -136,7 +136,7 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
             (2, 1),
         ),
         ("qubit q;\nwhile (true) x q;", "unsupported", "line 2, column 1: 'while'", (2, 1)),
-        ("qubit q; if (true) x q;", "unsupported", "'if' is not converted yet", (1, 10)),
+        ("qubit q; switch (1) { }", "unsupported", "'switch' is not converted yet", (1, 10)),
         # What the program asks of the device is found after it is converted: it has no place.
         ("qubit[2] q; x q[1];", "invalid_input", "'q1'", (None, None)),
     ],

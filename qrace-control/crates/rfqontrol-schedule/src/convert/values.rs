@@ -112,6 +112,103 @@ impl Constants {
         Ok(())
     }
 
+    /// Declares the variable of a loop, which is a constant each time the body is run.
+    pub(crate) fn add_value(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: Value,
+    ) -> Result<()> {
+        let name = &identifier.name;
+        let width = self.get_width(classical_type)?;
+        let value = match get_typed(&classical_type.kind, width, value, false) {
+            Some(Ok(value)) => value,
+            Some(Err(fault)) => {
+                let message = format!("a value of the loop variable '{name}' {fault}");
+                return Err(get_error(
+                    ErrorKind::InvalidInput,
+                    identifier.span,
+                    &message,
+                ));
+            }
+            None => {
+                let message = format!(
+                    "the loop variable '{name}' is not a float, an angle, an int, a uint or a \
+                     duration"
+                );
+                return Err(get_error(
+                    ErrorKind::Unsupported,
+                    classical_type.span,
+                    &message,
+                ));
+            }
+        };
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.clone(), value);
+        }
+        Ok(())
+    }
+
+    /// What an expression of constants comes to: a number or a duration.
+    pub(crate) fn get_constant(&self, expression: &Expression) -> Result<Value> {
+        self.get_value(expression)
+    }
+
+    /// Whether a condition of constants holds: comparisons, `true`, `false`, `!`, `&&`, `||`.
+    pub(crate) fn get_condition(&self, expression: &Expression) -> Result<bool> {
+        use BinaryOperator::{And, Equal, Greater, GreaterEqual, Less, LessEqual, NotEqual, Or};
+
+        let span = expression.span;
+        match &expression.kind {
+            ExpressionKind::BooleanLiteral { value } => Ok(*value),
+            ExpressionKind::UnaryExpression {
+                op: UnaryOperator::Not,
+                expression,
+            } => Ok(!self.get_condition(expression)?),
+            ExpressionKind::BinaryExpression { op: And, lhs, rhs } => {
+                Ok(self.get_condition(lhs)? && self.get_condition(rhs)?)
+            }
+            ExpressionKind::BinaryExpression { op: Or, lhs, rhs } => {
+                Ok(self.get_condition(lhs)? || self.get_condition(rhs)?)
+            }
+            ExpressionKind::BinaryExpression { op, lhs, rhs }
+                if matches!(
+                    op,
+                    Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
+                ) =>
+            {
+                let order = match (self.get_value(lhs)?, self.get_value(rhs)?) {
+                    (Value::Integer(lhs), Value::Integer(rhs)) => Some(lhs.cmp(&rhs)),
+                    (Value::Duration(lhs), Value::Duration(rhs)) => lhs.partial_cmp(&rhs),
+                    (lhs, rhs) => match (get_real(lhs), get_real(rhs)) {
+                        (Some(lhs), Some(rhs)) => lhs.partial_cmp(&rhs),
+                        _ => {
+                            let message = "a duration is compared with a duration, not a number";
+                            return Err(get_error(ErrorKind::InvalidInput, span, message));
+                        }
+                    },
+                };
+                let Some(order) = order else {
+                    let message = "the values cannot be compared";
+                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                };
+                Ok(match op {
+                    Equal => order.is_eq(),
+                    NotEqual => order.is_ne(),
+                    Less => order.is_lt(),
+                    LessEqual => order.is_le(),
+                    Greater => order.is_gt(),
+                    _ => order.is_ge(),
+                })
+            }
+            _ => {
+                let message = "a condition is true, false, or a comparison of constants, with \
+                               !, && and ||";
+                Err(get_error(ErrorKind::Unsupported, span, message))
+            }
+        }
+    }
+
     /// The width in bits that an `int` or a `uint` is given, if any.
     fn get_width(&self, classical_type: &ClassicalType) -> Result<Option<u32>> {
         let (ClassicalTypeKind::IntType { size: Some(size) }

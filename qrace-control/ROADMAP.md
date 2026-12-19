@@ -12,8 +12,9 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - The rest of the gate library.
-- The rest of OpenQASM 3: control flow, variables, assignments, `let`, subroutines, `input`, bits joined into
-  registers, `stretch`, `dt`, durations of gates and boxes, and `include` of a program's own files.
+- The rest of OpenQASM 3: an `if` on what is measured, `while`, `switch`, variables, assignments, `let`,
+  subroutines, `input`, bits joined into registers, `stretch`, `dt`, durations of gates and boxes, and `include`
+  of a program's own files.
 - The rest of OpenPulse: the waveforms `sine`, `sech`, `gaussian_square`, `mix` and `sum`; gates, control flow,
   variables and subroutines in a calibration; arguments of a `defcal` that are not angles; a `defcal` for a gate
   with a modifier or in the body of a `gate`; and the phase of a frame after a gate the device configuration does.
