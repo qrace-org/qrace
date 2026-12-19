@@ -131,7 +131,9 @@ pub(crate) fn get_samples(
         )),
         Shape::Ramp { amplitude } => Ok(times
             .iter()
-            .map(|time| Complex64::new(amplitude / duration * time, 0.0))
+            // Adding zero makes the first sample of a ramp down 0 and not -0, which names
+            // another waveform, as it does for qblox-scheduler.
+            .map(|time| Complex64::new(amplitude / duration * time + 0.0, 0.0))
             .collect()),
         Shape::SoftSquare { amplitude } => Ok(get_soft_square_samples(sample_count)
             .into_iter()

@@ -15,7 +15,7 @@
 //! The text it gives is, character for character, what qblox-scheduler writes for the same
 //! steps, so that the two can be compared.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
@@ -89,6 +89,8 @@ pub(crate) struct Program {
     pub(crate) time_last_acquisition: Option<i64>,
     /// The conditional that is open, if one is.
     conditional: Option<OpenConditional>,
+    /// The register of each variable, by the variable's name.
+    variables: HashMap<i64, u32>,
 }
 
 struct OpenConditional {
@@ -109,7 +111,67 @@ impl Program {
             time_last_pulse: None,
             time_last_acquisition: None,
             conditional: None,
+            variables: HashMap::new(),
         }
+    }
+
+    /// Gives a variable a register, which it keeps to the end of the program, and a value.
+    pub(crate) fn assign(&mut self, variable: i64, value: u32) -> Result<()> {
+        let register = match self.variables.get(&variable) {
+            Some(register) => *register,
+            None => {
+                let register = self.allocate_register()?;
+                self.variables.insert(variable, register);
+                register
+            }
+        };
+        self.emit(
+            "move",
+            &[value.to_string(), format!("R{register}")],
+            "assign",
+        );
+        Ok(())
+    }
+
+    pub(crate) fn add_to_variable(&mut self, variable: i64, amount: u32) -> Result<()> {
+        let register = self.get_variable(variable)?;
+        self.emit_arithmetic("add", register, i64::from(amount));
+        Ok(())
+    }
+
+    /// Sets the offset of path I to the upper 16 bits of a variable, and that of path Q to
+    /// none.
+    pub(crate) fn emit_variable_offset(&mut self, variable: i64, comment: &str) -> Result<()> {
+        let register = self.get_variable(variable)?;
+        let path_i = self.allocate_register()?;
+        self.emit(
+            "asr",
+            &[
+                format!("R{register}"),
+                "16".to_owned(),
+                format!("R{path_i}"),
+            ],
+            "",
+        );
+        let path_q = self.allocate_register()?;
+        self.emit("move", &["0".to_owned(), format!("R{path_q}")], "");
+        self.emit(
+            "set_awg_offs",
+            &[format!("R{path_i}"), format!("R{path_q}")],
+            comment,
+        );
+        self.free_register(path_i);
+        self.free_register(path_q);
+        Ok(())
+    }
+
+    fn get_variable(&self, variable: i64) -> Result<u32> {
+        self.variables.get(&variable).copied().ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidInput,
+                "a variable is used before it has a value",
+            )
+        })
     }
 
     /// From here to [`Program::end_conditional`], instructions that take time are done only
@@ -305,14 +367,16 @@ impl Program {
         Ok(())
     }
 
-    /// Opens the loop that repeats the schedule.
-    pub(crate) fn begin_loop(&mut self, repetitions: u32) -> Result<()> {
-        let label = format!("loop{}", self.lines.len());
+    /// Opens a loop. Its sweep variable starts at `first`: 0 for the loop that repeats the
+    /// schedule and 1 for a loop in it, as qblox-scheduler has them.
+    pub(crate) fn begin_loop(&mut self, repetitions: u32, first: u32) -> Result<()> {
+        // The label counts the lines so far, with the `nop`s they get.
+        let label = format!("loop{}", insert_missing_nops(&self.lines).len());
         let counter = self.allocate_register()?;
         let sweep_variable = self.allocate_register()?;
         self.emit(
             "move",
-            &["0".to_owned(), format!("R{sweep_variable}")],
+            &[first.to_string(), format!("R{sweep_variable}")],
             "Initialize sweep var",
         );
         self.emit(
@@ -673,7 +737,7 @@ mod tests {
         let averaged = program.allocate_bin_register(false).unwrap();
         let appended = program.allocate_bin_register(true).unwrap();
 
-        program.begin_loop(8).unwrap();
+        program.begin_loop(8, 0).unwrap();
         program.count_bin(averaged);
         program.count_bin(averaged);
         program.count_bin(appended);
@@ -693,7 +757,7 @@ mod tests {
     fn a_single_repetition_does_not_update_the_sweep_variable() {
         let mut program = Program::new();
 
-        program.begin_loop(1).unwrap();
+        program.begin_loop(1, 0).unwrap();
         program.end_loop();
 
         assert!(!program.get_text().contains("add"));

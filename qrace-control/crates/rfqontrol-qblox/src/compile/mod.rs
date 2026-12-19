@@ -970,6 +970,78 @@ mod tests {
     }
 
     #[test]
+    fn a_long_ramp_with_a_phase_shifts_the_clock_around_its_parts() {
+        let ramp = r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 4.5e-6, "phase": 90,
+            "port": "q0:mw", "clock": "q0.01"}"#;
+        let end = r#"{"time": 5e-6, "name": "IdlePulse", "duration": 4e-9}"#;
+
+        let compiled = compile_test(&format!("{ramp}, {end}"), "{}").unwrap();
+
+        assert_eq!(
+            get_loop_body(&compiled, 2),
+            [
+                "reset_ph",
+                "upd_param 4",
+                "set_ph_delta 250000000",
+                "move 0,R2",
+                "move 1,R4",
+                "move 2,R3",
+                "loop10:",
+                "asr R2,16,R5",
+                "move 0,R6",
+                "nop",
+                "set_awg_offs R5,R6",
+                "set_awg_gain 7278,0",
+                "play 0,0,2000",
+                "set_awg_offs 0,0",
+                "add R2,477218588,R2",
+                "add R4,1,R4",
+                "loop R3,@loop10",
+                "asr R2,16,R4",
+                "move 0,R3",
+                "nop",
+                "set_awg_offs R4,R3",
+                "set_awg_gain 1817,0",
+                "play 1,1,500",
+                "set_awg_offs 0,0",
+                "set_ph_delta 750000000",
+                "upd_param 504",
+                "loop R0,@loop3",
+                "stop",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_long_ramp_that_cannot_be_played_is_refused() {
+        let ramp = |duration: &str| {
+            format!(
+                r#"{{"time": 800e-9, "name": "RampPulse", "amplitude": 0.5, "duration": {duration},
+                    "port": "q0:mw", "clock": "q0.01"}}"#
+            )
+        };
+        let end = r#"{"time": 1e-5, "name": "IdlePulse", "duration": 4e-9}"#;
+        // What is left after the parts is too short to play.
+        let short = format!("{}, {end}", ramp("4.002e-6"));
+        let conditional = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(800, 4004, "q0", &ramp("4e-6")),
+        ];
+
+        let short = compile_test(&short, "{}").unwrap_err();
+        let conditional = compile_test(&conditional.join(","), "{}").unwrap_err();
+
+        assert_eq!(short.kind, ErrorKind::InvalidInput, "{}", short.message);
+        assert_eq!(conditional.kind, ErrorKind::Unsupported);
+        assert_eq!(
+            conditional.message,
+            "operation 0 of operation 1: a ramp longer than 2000 ns in a ConditionalOperation; it is \
+             played in parts by a loop, which a conditional does not hold yet"
+        );
+        println!("{}", short.message);
+    }
+
+    #[test]
     fn an_acquisition_of_triggers_is_not_compiled_yet() {
         for (operation, needs) in [
             (

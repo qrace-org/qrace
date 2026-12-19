@@ -36,8 +36,10 @@ const DIGITAL_CLOCK: &str = "digital";
 const SCHEDULE_START: i64 = 4;
 /// A square pulse this long, in nanoseconds, or longer is played as an offset.
 const PULSE_STITCHING_DURATION: i64 = 100;
-/// A ramp longer than this, in nanoseconds, is played in parts, which is not implemented.
+/// A ramp longer than this, in nanoseconds, is played in parts this long.
 const RAMP_STITCHING_DURATION: i64 = 2000;
+/// What an amplitude of 1 is in a register.
+const REGISTER_AMPLITUDE: f64 = 2_147_483_648.0;
 const MIN_TIME_BETWEEN_NCO_OPERATIONS: i64 = 4;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -77,6 +79,28 @@ pub(crate) enum OperationKind {
     ConditionalEnd,
     /// Sets the count of triggers at every address back to none.
     LatchReset,
+    /// Gives a variable a register of its own, and the value it starts with. A variable is
+    /// named by when the ramp that has it starts.
+    Assign {
+        variable: i64,
+        value: u32,
+    },
+    /// Adds to a variable; a register wraps around, so this also takes away.
+    AddToVariable {
+        variable: i64,
+        amount: u32,
+    },
+    /// Holds the amplitude a variable has as the offset of path I.
+    VariableOffset {
+        variable: i64,
+    },
+    /// Sets the offset back to none where what plays next makes that take effect.
+    ClearOffset,
+    /// What follows, up to the end, is done this many times, one after the other.
+    RepeatBegin {
+        repetitions: u32,
+    },
+    RepeatEnd,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -147,6 +171,7 @@ pub(crate) fn get_operations(
     }
     // When each conditional starts and is over, and when what is not in one starts and ends.
     let mut conditional_spans = Vec::new();
+    let mut ramp_spans = Vec::new();
     let mut other_spans = Vec::new();
     for reset in feedback.get_latch_resets(port, clock) {
         let time = SCHEDULE_START + reset;
@@ -187,6 +212,9 @@ pub(crate) fn get_operations(
             if !converted.is_empty() {
                 other_spans.push((start, start + duration, Some(index)));
             }
+            if has_repeat(&converted) {
+                ramp_spans.push((start, start + duration, index));
+            }
             operations.extend(converted);
             continue;
         };
@@ -204,6 +232,16 @@ pub(crate) fn get_operations(
                 continue;
             }
             let (_, _, converted) = convert_timed(inner, inner_name, port, clock)?;
+            if has_repeat(&converted) {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "{inner_name}: a ramp longer than {RAMP_STITCHING_DURATION} ns in a \
+                         ConditionalOperation; it is played in parts by a loop, which a \
+                         conditional does not hold yet"
+                    ),
+                ));
+            }
             body.extend(converted);
         }
         for (_, _, _, converted) in stacked.into_iter().flatten() {
@@ -234,18 +272,40 @@ pub(crate) fn get_operations(
         });
     }
     check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock)?;
+    check_long_ramps_are_alone(&ramp_spans, &other_spans, port, clock)?;
     operations.push(Operation {
         time: get_repetition_duration(schedule)?,
         kind: OperationKind::LoopEnd,
     });
-    // Operations at the same time stay in the order the schedule has them.
-    operations.sort_by_key(|operation| operation.time);
+    // Operations at the same time stay in the order the schedule has them, and what a loop
+    // in the repetition repeats stays together, where the loop starts.
+    let mut loop_start = None;
+    let mut keyed: Vec<(i64, Operation)> = Vec::with_capacity(operations.len());
+    for operation in operations {
+        if matches!(operation.kind, OperationKind::RepeatBegin { .. }) {
+            loop_start = Some(operation.time);
+        }
+        let key = loop_start.unwrap_or(operation.time);
+        if matches!(operation.kind, OperationKind::RepeatEnd) {
+            loop_start = None;
+        }
+        keyed.push((key, operation));
+    }
+    keyed.sort_by_key(|(key, _)| *key);
+    let mut operations: Vec<Operation> =
+        keyed.into_iter().map(|(_, operation)| operation).collect();
 
     wrap_pulses_with_phase_shifts(&mut operations)?;
     let mut operations = combine_phase_shifts(operations);
     check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
+}
+
+fn has_repeat(operations: &[Operation]) -> bool {
+    operations
+        .iter()
+        .any(|operation| matches!(operation.kind, OperationKind::RepeatBegin { .. }))
 }
 
 /// One operation of the schedule as the sequencer's, with when it starts and how long it
@@ -519,13 +579,9 @@ fn convert(
             Shape::Square { amplitude } if duration >= PULSE_STITCHING_DURATION => {
                 Ok(get_long_square_pulse(amplitude, phase, start, duration))
             }
-            Shape::Ramp { .. } if duration > RAMP_STITCHING_DURATION => Err(Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "a ramp of {duration} ns; ramps longer than {RAMP_STITCHING_DURATION} ns are not \
-                     supported"
-                ),
-            )),
+            Shape::Ramp { amplitude } if duration > RAMP_STITCHING_DURATION => {
+                Ok(get_long_ramp_pulse(amplitude, phase, start, duration))
+            }
             shape => Ok(vec![at(start, get_pulse(name, shape, phase))]),
         };
     }
@@ -703,6 +759,128 @@ fn get_long_square_pulse(
         ));
     }
     operations
+}
+
+/// A long ramp as ramps of [`RAMP_STITCHING_DURATION`], each from nothing, on an offset that
+/// a register steps up from one to the next, and a last ramp of what is left.
+///
+fn get_long_ramp_pulse(amplitude: f64, phase: f64, start: i64, duration: i64) -> Vec<Operation> {
+    let at = |time: i64, kind: OperationKind| Operation { time, kind };
+    let get_ramp = |duration: i64, amplitude: f64| {
+        OperationKind::Pulse(Pulse {
+            name: "RampPulse",
+            duration,
+            duration_seconds: duration as f64 * 1e-9,
+            shape: Shape::Ramp { amplitude },
+            phase: 0.0,
+        })
+    };
+    let whole_parts = (duration - 1) / RAMP_STITCHING_DURATION;
+    let rest = duration - whole_parts * RAMP_STITCHING_DURATION;
+    let part_amplitude = RAMP_STITCHING_DURATION as f64 / duration as f64 * amplitude;
+    let rest_amplitude = rest as f64 / duration as f64 * amplitude;
+    let rest_start = start + whole_parts * RAMP_STITCHING_DURATION;
+    let part_end = start + RAMP_STITCHING_DURATION;
+    let variable = start;
+
+    let mut operations = Vec::new();
+    if phase != 0.0 {
+        operations.push(at(start, OperationKind::ShiftPhase { degrees: phase }));
+    }
+    operations.extend([
+        at(start, OperationKind::Assign { variable, value: 0 }),
+        at(
+            start,
+            OperationKind::RepeatBegin {
+                repetitions: u32::try_from(whole_parts).unwrap_or(u32::MAX),
+            },
+        ),
+        at(start, OperationKind::VariableOffset { variable }),
+        at(start, get_ramp(RAMP_STITCHING_DURATION, part_amplitude)),
+        at(part_end, OperationKind::ClearOffset),
+        at(
+            part_end,
+            OperationKind::AddToVariable {
+                variable,
+                amount: get_register_amplitude(part_amplitude),
+            },
+        ),
+        at(part_end, OperationKind::RepeatEnd),
+        at(rest_start, OperationKind::VariableOffset { variable }),
+        at(rest_start, get_ramp(rest, rest_amplitude)),
+        at(
+            start + duration,
+            OperationKind::Offset {
+                path_i: 0.0,
+                path_q: 0.0,
+            },
+        ),
+    ]);
+    if phase != 0.0 {
+        operations.push(at(
+            start + duration,
+            OperationKind::ShiftPhase { degrees: -phase },
+        ));
+    }
+    operations
+}
+
+/// An amplitude as a register holds it: 32 bits, of which an offset takes the upper 16.
+fn get_register_amplitude(amplitude: f64) -> u32 {
+    let value = (amplitude * REGISTER_AMPLITUDE)
+        .round_ties_even()
+        .clamp(-REGISTER_AMPLITUDE, REGISTER_AMPLITUDE - 1.0);
+    // A negative value wraps around, as the register does.
+    (value as i64).rem_euclid(1_i64 << 32) as u32
+}
+
+/// Checks that nothing else happens on the port and clock while a ramp is played in parts:
+/// the sequencer would do that with every part.
+fn check_long_ramps_are_alone(
+    ramps: &[(i64, i64, usize)],
+    others: &[(i64, i64, Option<usize>)],
+    port: &str,
+    clock: &str,
+) -> Result<()> {
+    for &(start, end, index) in ramps {
+        for &(other_start, other_end, other) in others {
+            if other == Some(index) {
+                continue;
+            }
+            // What is set at the instant the ramp starts, and is before it in the schedule,
+            // is set before its loop.
+            let is_listed_first = other.is_none_or(|other| other < index);
+            let is_instant = other_start == other_end;
+            let is_apart = if is_instant {
+                other_start < start
+                    || (other_start == start && is_listed_first)
+                    || other_start >= end
+            } else {
+                other_end <= start || other_start >= end
+            };
+            if is_apart {
+                continue;
+            }
+            let what = other.map_or_else(
+                || "the count of triggers is set back for an acquisition".to_owned(),
+                |other| format!("operation {other} is"),
+            );
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "{what} on port '{port}' and clock '{clock}' from {} ns to {} ns, while \
+                     operation {index}, a ramp longer than {RAMP_STITCHING_DURATION} ns, has them \
+                     from {} ns to {} ns; such a ramp is played in parts by a loop, and nothing \
+                     else is done during it",
+                    other_start - SCHEDULE_START,
+                    other_end - SCHEDULE_START,
+                    start - SCHEDULE_START,
+                    end - SCHEDULE_START
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Shifts the clock's phase for the time of each pulse that has a phase.
@@ -931,6 +1109,12 @@ mod tests {
                     OperationKind::ConditionalBegin { mask } => format!("if {mask}"),
                     OperationKind::ConditionalEnd => "end if".to_owned(),
                     OperationKind::LatchReset => "latch reset".to_owned(),
+                    OperationKind::Assign { value, .. } => format!("assign {value}"),
+                    OperationKind::AddToVariable { amount, .. } => format!("add {amount}"),
+                    OperationKind::VariableOffset { .. } => "variable offset".to_owned(),
+                    OperationKind::ClearOffset => "clear offset".to_owned(),
+                    OperationKind::RepeatBegin { repetitions } => format!("repeat {repetitions}"),
+                    OperationKind::RepeatEnd => "end repeat".to_owned(),
                 };
                 (operation.time, kind)
             })
@@ -1142,9 +1326,83 @@ mod tests {
     }
 
     #[test]
+    fn a_long_ramp_is_a_loop_of_parts_and_what_is_left() {
+        let ramp = |duration: &str, extra: &str| {
+            format!(
+                r#"{{"time": 2e-8, "name": "RampPulse", "amplitude": -0.5, "duration": {duration}{extra},
+                    "port": "q0:mw", "clock": "q0.01"}}"#
+            )
+        };
+        let end = r#"{"time": 1e-5, "name": "IdlePulse", "duration": 4e-9}"#;
+
+        let short = get_test_operations(&format!("{}, {end}", ramp("2e-6", ""))).unwrap();
+        let long = get_test_operations(&format!("{}, {end}", ramp("5e-6", ""))).unwrap();
+        let turned =
+            get_test_operations(&format!("{}, {end}", ramp("4e-6", r#", "phase": 90"#))).unwrap();
+
+        let kinds = |operations: &[Operation]| -> Vec<(i64, String)> {
+            let summary = summarize(operations);
+            summary[2..summary.len() - 1]
+                .iter()
+                .filter(|(time, _)| *time > 0)
+                .cloned()
+                .collect()
+        };
+        let word = |time: i64, kind: &str| (time, kind.to_owned());
+        assert_eq!(kinds(&short), [word(24, "pulse 2000")]);
+        // Two fifths of -0.5 a part, of the 2^31 that is 1, wrapped around.
+        assert_eq!(
+            kinds(&long),
+            [
+                word(24, "assign 0"),
+                word(24, "repeat 2"),
+                word(24, "variable offset"),
+                word(24, "pulse 2000"),
+                word(2024, "clear offset"),
+                word(2024, "add 3865470566"),
+                word(2024, "end repeat"),
+                word(4024, "variable offset"),
+                word(4024, "pulse 1000"),
+                word(5024, "offset 0 0"),
+                word(5024, "update"),
+            ]
+        );
+        // A ramp of a whole number of parts has the last of them left.
+        let turned = kinds(&turned);
+        assert_eq!(turned[0], word(24, "shift 90"));
+        assert_eq!(turned[2], word(24, "repeat 1"));
+        assert_eq!(
+            turned[8..],
+            [
+                word(2024, "variable offset"),
+                word(2024, "pulse 2000"),
+                word(4024, "offset 0 0"),
+                word(4024, "shift -90"),
+                word(4024, "update"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_register_holds_an_amplitude_in_32_bits() {
+        assert_eq!(get_register_amplitude(0.0), 0);
+        assert_eq!(get_register_amplitude(0.2), 429_496_730);
+        assert_eq!(get_register_amplitude(1.0), 2_147_483_647);
+        assert_eq!(get_register_amplitude(-1.0), 2_147_483_648);
+        assert_eq!(get_register_amplitude(-0.2), 3_865_470_566);
+    }
+
+    #[test]
     fn what_is_not_implemented_is_unsupported() {
         let cases = [
-            r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 2.001e-6, "port": "q0:mw", "clock": "q0.01"}"#,
+            // Something else during a ramp that is played in parts.
+            r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 4.1e-6, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 2e-6, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "q0.01"}"#,
+            r#"{"time": 1e-6, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m0", "port": "q0:mw", "clock": "q0.01"},
+               {"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 4.1e-6, "port": "q0:mw", "clock": "q0.01"}"#,
+            // A phase shifted as the ramp starts, and listed after it.
+            r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 4.1e-6, "port": "q0:mw", "clock": "q0.01"},
+               {"time": 0, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "q0.01"}"#,
             r#"{"time": 0, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8],
                 "interpolation": "cubic", "port": "q0:mw", "clock": "q0.01"}"#,
         ];

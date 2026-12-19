@@ -145,6 +145,10 @@ line by line:
 
 - A square pulse of 100 ns or more is played as an offset that is set, held and cleared, with
   a 4 ns waveform at its end, so it takes no waveform memory.
+- A ramp longer than 2 µs is played in parts of 2 µs by a loop: each part is a ramp from zero on
+  an offset that a register steps up, and what is left after the last whole part is a ramp of its
+  own. So it takes the waveform memory of two parts at most, and a register for the rest of the
+  program.
 - A pulse's amplitude is a gain on a waveform scaled to full scale; equal shapes share one.
 - Waits longer than 65535 ns are split, and many of them become a loop.
 - A bin counter is stepped around each acquisition.
@@ -252,7 +256,10 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
 
 These fail with `Unsupported`:
 
-- A ramp longer than 2 µs, and `NumericalPulse` interpolation other than `linear`.
+- `NumericalPulse` interpolation other than `linear`.
+- A ramp longer than 2 µs in a `ConditionalOperation`, or with anything else on its port and
+  clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
+  is not played in parts.
 - Real inputs and digital channels, and with them `TriggerCount`, `TriggerCountDistribution` and
   `ThresholdedTriggerCount`.
 - The QTM, and with it `Timetag` and `TimetagTrace`.
@@ -284,6 +291,7 @@ Some are looser, or differ:
   whatever was measured.
 - A pulse keeps its `phase` when it is added to one that overlaps it. `qblox-scheduler` 1.1.1 adds
   it as if it had none.
+- A ramp longer than 2 µs has its `phase`. `qblox-scheduler` 1.1.1 fails on one that has a phase.
 - A sequencer that plays on an address is set to count one trigger as a result of 1.
   `qblox-scheduler` leaves that to what the cluster starts with, which is the same.
 

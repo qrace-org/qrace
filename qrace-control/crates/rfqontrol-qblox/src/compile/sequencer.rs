@@ -733,8 +733,20 @@ fn write_operation(
 ) -> Result<()> {
     let elapsed_time = program.get_elapsed_time();
     match (&operation.kind, data) {
-        (OperationKind::LoopBegin { repetitions }, _) => program.begin_loop(*repetitions)?,
-        (OperationKind::LoopEnd, _) => program.end_loop(),
+        (OperationKind::LoopBegin { repetitions }, _) => program.begin_loop(*repetitions, 0)?,
+        (OperationKind::RepeatBegin { repetitions }, _) => program.begin_loop(*repetitions, 1)?,
+        (OperationKind::LoopEnd | OperationKind::RepeatEnd, _) => program.end_loop(),
+        (OperationKind::Assign { variable, value }, _) => program.assign(*variable, *value)?,
+        (OperationKind::AddToVariable { variable, amount }, _) => {
+            program.add_to_variable(*variable, *amount)?;
+        }
+        (OperationKind::VariableOffset { variable }, _) => {
+            program.emit_variable_offset(*variable, "setting offset for VoltageOffset")?;
+        }
+        (OperationKind::ClearOffset, _) => {
+            let args = ["0".to_owned(), "0".to_owned()];
+            program.emit("set_awg_offs", &args, "setting offset for VoltageOffset");
+        }
         (OperationKind::Idle, _) => {}
         (OperationKind::ConditionalBegin { mask }, _) => program.begin_conditional(*mask)?,
         (OperationKind::ConditionalEnd, _) => program.end_conditional()?,
