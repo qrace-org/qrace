@@ -26,6 +26,7 @@ use rfqontrol_schedule::{
 use super::feedback::Feedback;
 use super::instructions::AcquisitionProtocol;
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
+use super::stack::{SourcePulse, stack_pulses};
 use super::time::to_grid_time;
 use super::waveforms::Shape;
 
@@ -144,7 +145,6 @@ pub(crate) fn get_operations(
             kind: OperationKind::ResetPhase,
         });
     }
-    let mut pulse_spans = Vec::new();
     // When each conditional starts and is over, and when what is not in one starts and ends.
     let mut conditional_spans = Vec::new();
     let mut other_spans = Vec::new();
@@ -156,6 +156,22 @@ pub(crate) fn get_operations(
             kind: OperationKind::LatchReset,
         });
     }
+    // Pulses that overlap are added to one another; those of a conditional among themselves.
+    let outside: Vec<(usize, String, &TimedOperation)> = schedule
+        .operations
+        .iter()
+        .enumerate()
+        .filter(|(_, timed)| {
+            !matches!(timed.operation, PulseOperation::ConditionalOperation { .. })
+        })
+        .map(|(index, timed)| (index, format!("operation {index}"), timed))
+        .collect();
+    let stacked = get_stacked_pulses(&outside, port, clock)?;
+    let is_stacked = stacked.is_some();
+    for (start, end, index, converted) in stacked.into_iter().flatten() {
+        other_spans.push((start, end, Some(index)));
+        operations.extend(converted);
+    }
     for (index, timed) in schedule.operations.iter().enumerate() {
         let name = format!("operation {index}");
         let PulseOperation::ConditionalOperation {
@@ -164,23 +180,33 @@ pub(crate) fn get_operations(
             ..
         } = &timed.operation
         else {
-            let (start, duration, converted) = convert_timed(timed, &name, port, clock)?;
-            if has_pulse(&converted) {
-                pulse_spans.push((start, start + duration, index));
+            if is_stacked && get_pulse_shape(&timed.operation, port, clock)?.is_some() {
+                continue;
             }
+            let (start, duration, converted) = convert_timed(timed, &name, port, clock)?;
             if !converted.is_empty() {
                 other_spans.push((start, start + duration, Some(index)));
             }
             operations.extend(converted);
             continue;
         };
+        let inside: Vec<(usize, String, &TimedOperation)> = inner_operations
+            .iter()
+            .enumerate()
+            .map(|(inner_index, inner)| {
+                (index, format!("operation {inner_index} of {name}"), inner)
+            })
+            .collect();
+        let stacked = get_stacked_pulses(&inside, port, clock)?;
         let mut body = Vec::new();
-        for (inner_index, inner) in inner_operations.iter().enumerate() {
-            let inner_name = format!("operation {inner_index} of {name}");
-            let (start, duration, converted) = convert_timed(inner, &inner_name, port, clock)?;
-            if has_pulse(&converted) {
-                pulse_spans.push((start, start + duration, index));
+        for (_, inner_name, inner) in &inside {
+            if stacked.is_some() && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
+                continue;
             }
+            let (_, _, converted) = convert_timed(inner, inner_name, port, clock)?;
+            body.extend(converted);
+        }
+        for (_, _, _, converted) in stacked.into_iter().flatten() {
             body.extend(converted);
         }
         if body.is_empty() {
@@ -207,7 +233,6 @@ pub(crate) fn get_operations(
             kind: OperationKind::ConditionalEnd,
         });
     }
-    check_pulses_do_not_overlap(&mut pulse_spans, port, clock)?;
     check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock)?;
     operations.push(Operation {
         time: get_repetition_duration(schedule)?,
@@ -221,12 +246,6 @@ pub(crate) fn get_operations(
     check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
-}
-
-fn has_pulse(operations: &[Operation]) -> bool {
-    operations
-        .iter()
-        .any(|operation| matches!(operation.kind, OperationKind::Pulse(_)))
 }
 
 /// One operation of the schedule as the sequencer's, with when it starts and how long it
@@ -312,32 +331,17 @@ pub(crate) fn is_parameter(kind: &OperationKind) -> bool {
     )
 }
 
-/// One operation of the schedule as the sequencer's operations, none if it is another's.
-fn convert(
+/// What a pulse of the port and clock is called, its shape, and the degrees the clock is
+/// shifted by while it plays; none for what is not a pulse of theirs.
+fn get_pulse_shape(
     operation: &PulseOperation,
     port: &str,
     clock: &str,
-    start: i64,
-    duration: i64,
-    duration_seconds: f64,
-) -> Result<Vec<Operation>> {
-    let at = |time: i64, kind: OperationKind| Operation { time, kind };
+) -> Result<Option<(&'static str, Shape, f64)>> {
     let is_here = |operation_port: &str, operation_clock: &str| {
         operation_port == port && operation_clock == clock
     };
-    let get_pulse = |name: &'static str, shape: Shape, phase: f64| {
-        OperationKind::Pulse(Pulse {
-            name,
-            duration,
-            duration_seconds,
-            shape,
-            phase,
-        })
-    };
-    let operations = match operation {
-        PulseOperation::IdlePulse { .. } if clock == BASEBAND_CLOCK => {
-            vec![at(start, OperationKind::Idle)]
-        }
+    let pulse = match operation {
         PulseOperation::SquarePulse {
             amplitude,
             port,
@@ -345,20 +349,10 @@ fn convert(
             phase,
             ..
         } if is_here(port, clock) => {
-            if duration >= PULSE_STITCHING_DURATION {
-                get_long_square_pulse(*amplitude, *phase, start, duration)
-            } else {
-                vec![at(
-                    start,
-                    get_pulse(
-                        "SquarePulse",
-                        Shape::Square {
-                            amplitude: *amplitude,
-                        },
-                        *phase,
-                    ),
-                )]
-            }
+            let shape = Shape::Square {
+                amplitude: *amplitude,
+            };
+            ("SquarePulse", shape, *phase)
         }
         PulseOperation::DragPulse {
             amplitude,
@@ -376,7 +370,7 @@ fn convert(
                 phase: *phase,
             };
             // The phase turns the waveform, not the clock.
-            vec![at(start, get_pulse("DRAGPulse", shape, 0.0))]
+            ("DRAGPulse", shape, 0.0)
         }
         PulseOperation::GaussPulse {
             amplitude,
@@ -392,7 +386,7 @@ fn convert(
                 sigma: *sigma,
                 phase: *phase,
             };
-            vec![at(start, get_pulse("GaussPulse", shape, 0.0))]
+            ("GaussPulse", shape, 0.0)
         }
         PulseOperation::RampPulse {
             amplitude,
@@ -401,25 +395,10 @@ fn convert(
             clock,
             ..
         } if is_here(port, clock) => {
-            if duration > RAMP_STITCHING_DURATION {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!(
-                        "a ramp of {duration} ns; ramps longer than {RAMP_STITCHING_DURATION} ns are not \
-                         supported"
-                    ),
-                ));
-            }
-            vec![at(
-                start,
-                get_pulse(
-                    "RampPulse",
-                    Shape::Ramp {
-                        amplitude: *amplitude,
-                    },
-                    *phase,
-                ),
-            )]
+            let shape = Shape::Ramp {
+                amplitude: *amplitude,
+            };
+            ("RampPulse", shape, *phase)
         }
         PulseOperation::SoftSquarePulse {
             amplitude,
@@ -428,16 +407,10 @@ fn convert(
             clock,
             ..
         } if is_here(port, clock) => {
-            vec![at(
-                start,
-                get_pulse(
-                    "SoftSquarePulse",
-                    Shape::SoftSquare {
-                        amplitude: *amplitude,
-                    },
-                    *phase,
-                ),
-            )]
+            let shape = Shape::SoftSquare {
+                amplitude: *amplitude,
+            };
+            ("SoftSquarePulse", shape, *phase)
         }
         PulseOperation::NumericalPulse {
             samples,
@@ -462,7 +435,103 @@ fn convert(
                 t_samples: t_samples.clone(),
                 amplitude: *amplitude,
             };
-            vec![at(start, get_pulse("NumericalPulse", shape, *phase))]
+            ("NumericalPulse", shape, *phase)
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(pulse))
+}
+
+/// The pulses of the port and clock among operations, each with its position in the schedule
+/// and what an error calls it, added to one another where they overlap: when each stacked
+/// pulse starts and ends, the position of the first it is made of, and the operations of the
+/// sequencer it is. None if no two overlap.
+#[allow(clippy::type_complexity)]
+fn get_stacked_pulses(
+    timed_operations: &[(usize, String, &TimedOperation)],
+    port: &str,
+    clock: &str,
+) -> Result<Option<Vec<(i64, i64, usize, Vec<Operation>)>>> {
+    let mut pulses = Vec::new();
+    for (index, name, timed) in timed_operations {
+        let shape = get_pulse_shape(&timed.operation, port, clock)
+            .map_err(|error| Error::new(error.kind, format!("{name}: {}", error.message)))?;
+        let Some((_, shape, phase)) = shape else {
+            continue;
+        };
+        let duration_seconds = get_duration(&timed.operation);
+        pulses.push(SourcePulse {
+            index: *index,
+            name: name.clone(),
+            start: to_grid_time(timed.time, &format!("the time of {name}"))?,
+            duration: to_grid_time(duration_seconds, &format!("the duration of {name}"))?,
+            duration_seconds,
+            shape,
+            phase,
+        });
+    }
+    let Some(stacked) = stack_pulses(&pulses, port, clock)? else {
+        return Ok(None);
+    };
+    let mut converted_pulses = Vec::with_capacity(stacked.len());
+    for pulse in stacked {
+        let name = format!(
+            "what plays on port '{port}' and clock '{clock}' from {} ns on, of pulses that overlap",
+            (pulse.timed.time * 1e9).round()
+        );
+        let (start, duration, mut converted) = convert_timed(&pulse.timed, &name, port, clock)?;
+        if pulse.is_numerical {
+            for operation in &mut converted {
+                if let OperationKind::Pulse(played) = &mut operation.kind {
+                    played.name = "SimpleNumericalPulse";
+                }
+            }
+        }
+        converted_pulses.push((start, start + duration, pulse.index, converted));
+    }
+    Ok(Some(converted_pulses))
+}
+
+/// One operation of the schedule as the sequencer's operations, none if it is another's.
+fn convert(
+    operation: &PulseOperation,
+    port: &str,
+    clock: &str,
+    start: i64,
+    duration: i64,
+    duration_seconds: f64,
+) -> Result<Vec<Operation>> {
+    let at = |time: i64, kind: OperationKind| Operation { time, kind };
+    let is_here = |operation_port: &str, operation_clock: &str| {
+        operation_port == port && operation_clock == clock
+    };
+    let get_pulse = |name: &'static str, shape: Shape, phase: f64| {
+        OperationKind::Pulse(Pulse {
+            name,
+            duration,
+            duration_seconds,
+            shape,
+            phase,
+        })
+    };
+    if let Some((name, shape, phase)) = get_pulse_shape(operation, port, clock)? {
+        return match shape {
+            Shape::Square { amplitude } if duration >= PULSE_STITCHING_DURATION => {
+                Ok(get_long_square_pulse(amplitude, phase, start, duration))
+            }
+            Shape::Ramp { .. } if duration > RAMP_STITCHING_DURATION => Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "a ramp of {duration} ns; ramps longer than {RAMP_STITCHING_DURATION} ns are not \
+                     supported"
+                ),
+            )),
+            shape => Ok(vec![at(start, get_pulse(name, shape, phase))]),
+        };
+    }
+    let operations = match operation {
+        PulseOperation::IdlePulse { .. } if clock == BASEBAND_CLOCK => {
+            vec![at(start, OperationKind::Idle)]
         }
         PulseOperation::VoltageOffset {
             offset_path_i,
@@ -634,29 +703,6 @@ fn get_long_square_pulse(
         ));
     }
     operations
-}
-
-/// qblox-scheduler adds pulses that overlap on one port and clock into one; that is not
-/// implemented.
-fn check_pulses_do_not_overlap(
-    spans: &mut [(i64, i64, usize)],
-    port: &str,
-    clock: &str,
-) -> Result<()> {
-    spans.sort_unstable();
-    for pair in spans.windows(2) {
-        let ((_, end, first), (start, _, second)) = (pair[0], pair[1]);
-        if start < end {
-            return Err(Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "operations {first} and {second} are pulses on port '{port}' and clock '{clock}' that \
-                     overlap; pulses that overlap on one port and clock are not supported"
-                ),
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// Shifts the clock's phase for the time of each pulse that has a phase.
@@ -1098,9 +1144,6 @@ mod tests {
     #[test]
     fn what_is_not_implemented_is_unsupported() {
         let cases = [
-            // Pulses that overlap.
-            r#"{"time": 0, "name": "GaussPulse", "amplitude": 0.5, "duration": 4e-8, "port": "q0:mw", "clock": "q0.01"},
-               {"time": 2e-8, "name": "SquarePulse", "amplitude": 0.2, "duration": 2e-7, "port": "q0:mw", "clock": "q0.01"}"#,
             r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 2.001e-6, "port": "q0:mw", "clock": "q0.01"}"#,
             r#"{"time": 0, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8],
                 "interpolation": "cubic", "port": "q0:mw", "clock": "q0.01"}"#,

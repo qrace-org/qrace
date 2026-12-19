@@ -29,11 +29,7 @@ use serde_json::Value;
 /// How far a sample may be from the reference's: both are sums of a few rounded terms.
 const SAMPLE_TOLERANCE: f64 = 1e-12;
 /// Fixtures of what qblox-scheduler compiles and rfqontrol refuses as not implemented.
-const UNSUPPORTED_FIXTURES: &[&str] = &[
-    "overlapping_pulses",
-    "real_output_modulated",
-    "real_output_complex_pulse",
-];
+const UNSUPPORTED_FIXTURES: &[&str] = &["real_output_modulated", "real_output_complex_pulse"];
 /// The settings of a sequencer that are compared, by qblox-scheduler's names.
 const SEQUENCER_SETTINGS: &[&str] = &[
     "sync_en",

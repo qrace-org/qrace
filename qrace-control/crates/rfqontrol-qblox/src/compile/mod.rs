@@ -23,6 +23,7 @@ mod operations;
 mod program;
 mod sequencer;
 mod settings;
+mod stack;
 mod time;
 mod waveforms;
 
@@ -902,6 +903,70 @@ mod tests {
             acquires.message.contains("operation 0 of operation 1"),
             "{acquires}"
         );
+    }
+
+    #[test]
+    fn pulses_that_overlap_are_added_to_one_another_with_their_phases() {
+        let square = |time: u32, phase: u32| {
+            format!(
+                r#"{{"time": {time}e-9, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8,
+                    "phase": {phase}, "port": "q0:mw", "clock": "q0.01"}}"#
+            )
+        };
+        let operations = [square(0, 0), square(12, 90), square(100, 90)];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        // The second is a quarter turn from the first: where both play, it is on the other
+        // path. qblox-scheduler leaves the phase of a pulse out when it adds it to another.
+        assert_eq!(
+            get_loop_body(&compiled, 2),
+            [
+                "reset_ph",
+                "upd_param 4",
+                "set_awg_gain 8192,0",
+                "play 0,0,12",
+                "set_awg_gain 8192,8192",
+                "play 1,1,8",
+                // What is left of the second keeps its phase, as does a pulse that is alone.
+                "set_ph_delta 250000000",
+                "set_awg_gain 8192,0",
+                "play 0,0,12",
+                "set_ph_delta 750000000",
+                "upd_param 68",
+                "set_ph_delta 250000000",
+                "set_awg_gain 8192,0",
+                "play 2,2,20",
+                "set_ph_delta 750000000",
+                "loop R0,@loop3",
+                "stop",
+            ]
+        );
+    }
+
+    #[test]
+    fn pulses_that_overlap_in_a_conditional_are_added_in_it() {
+        let later = PULSE.replace(r#""time": 0"#, r#""time": 808e-9"#);
+        let pulses = format!(
+            "{}, {later}",
+            PULSE.replace(r#""time": 0"#, r#""time": 800e-9"#)
+        );
+        let operations = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(800, 32, "q0", &pulses),
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        // Three pieces of 8, 12 and 8 ns: if none is played, 12 ns for them and 20 ns more.
+        let body = get_loop_body(&compiled, 2);
+        let plays: Vec<&String> = body
+            .iter()
+            .filter(|line| line.starts_with("play"))
+            .collect();
+        assert_eq!(plays.len(), 3, "{body:?}");
+        let start = body.iter().position(|line| line == "set_cond 1,1,1,4");
+        assert_eq!(body[start.unwrap() + 1], "upd_param 20", "{body:?}");
     }
 
     #[test]

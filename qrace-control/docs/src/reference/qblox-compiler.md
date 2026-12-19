@@ -148,6 +148,10 @@ line by line:
 - A pulse's amplitude is a gain on a waveform scaled to full scale; equal shapes share one.
 - Waits longer than 65535 ns are split, and many of them become a loop.
 - A bin counter is stepped around each acquisition.
+- Pulses that overlap on one port and clock are added to one another: the time they take is cut
+  where one of them starts or ends, and each piece is one pulse. A piece in which every pulse is
+  square is a square pulse; any other is a waveform of its own, a `SimpleNumericalPulse` in the
+  comments. Every pulse of that port and clock is then cut out so, also one that overlaps nothing.
 
 ## Conditional playback
 
@@ -248,7 +252,6 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
 
 These fail with `Unsupported`:
 
-- Pulses that overlap on one port and clock.
 - A ramp longer than 2 µs, and `NumericalPulse` interpolation other than `linear`.
 - Real inputs and digital channels, and with them `TriggerCount`, `TriggerCountDistribution` and
   `ThresholdedTriggerCount`.
@@ -279,6 +282,8 @@ Some are looser, or differ:
   qubits cannot be read out and reset at once there.
 - A conditional that only shifts a phase is conditional. `qblox-scheduler` 1.1.1 shifts the phase
   whatever was measured.
+- A pulse keeps its `phase` when it is added to one that overlaps it. `qblox-scheduler` 1.1.1 adds
+  it as if it had none.
 - A sequencer that plays on an address is set to count one trigger as a result of 1.
   `qblox-scheduler` leaves that to what the cluster starts with, which is the same.
 

@@ -22,7 +22,7 @@ use rfqontrol_schedule::Complex64;
 
 use crate::transport::Waveform;
 
-const SAMPLING_RATE: f64 = 1e9;
+pub(crate) const SAMPLING_RATE: f64 = 1e9;
 /// A Gaussian with no width given is this many of its widths long.
 const SIGMAS_IN_DURATION: f64 = 8.0;
 /// A gain smaller than two steps of the instruction's 16 bits plays nothing.

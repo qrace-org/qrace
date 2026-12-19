@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The Qblox compiler adds pulses that overlap on one port and clock to one another.
 - Conditional playback: `ConditionalOperation` plays its body only if the last measurement with its
   `feedback_trigger_label` came to 1, and `ConditionalReset` reads a qubit out and puts it in its ground
   state. The Qblox compiler sends results over the cluster's trigger network.
