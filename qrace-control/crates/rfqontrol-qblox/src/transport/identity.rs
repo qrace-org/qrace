@@ -28,6 +28,7 @@ const FIRMWARE_VERSION_KEYS: [&str; 2] = ["swVersionFull", "swVersion"];
 const SCPI_VERSION_KEY: &str = "swSCPIVersion";
 const ACQUIRING_MODEL: &str = "cluster_qrm";
 const PLAYING_MODELS: [&str; 2] = ["cluster_qcm", "cluster_qrm"];
+const TIMETAG_MODEL: &str = "cluster_qtm";
 
 /// A cluster's answer to `*IDN?`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -58,6 +59,12 @@ pub struct Module {
 /// Whether sequencers of `module` play waveforms.
 pub fn has_waveforms(module: &Module) -> bool {
     PLAYING_MODELS.contains(&module.model.as_str())
+}
+
+/// Whether `module` is a QTM: its sequencers set digital outputs and time the triggers on
+/// digital inputs, and hold acquisitions but no waveforms or weights.
+pub fn is_timetag(module: &Module) -> bool {
+    module.model == TIMETAG_MODEL
 }
 
 /// Whether sequencers of `module` acquire, and so hold weights and acquisitions.

@@ -464,6 +464,41 @@ RfqStatus rfq_qblox_update_scope_config(struct RfqQbloxCluster *cluster,
                                         uint32_t slot,
                                         const char *changes_json);
 
+// Writes to `*json` the configuration of a channel of a QTM. Free it with `rfq_free_string`.
+// Fails with `RFQ_INVALID_INPUT` on a module that is not a QTM.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_io_channel_config(struct RfqQbloxCluster *cluster,
+                                          uint32_t slot,
+                                          uint32_t channel,
+                                          char **json);
+
+// Sets some values of the configuration of a channel of a QTM and leaves the rest as it is.
+// `changes_json` is a JSON object from the name of a value, such as `out_mode`, to what to
+// set it to. Fails with `RFQ_INVALID_INPUT` if the configuration has no such value.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `changes_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_update_io_channel_config(struct RfqQbloxCluster *cluster,
+                                             uint32_t slot,
+                                             uint32_t channel,
+                                             const char *changes_json);
+
+// Writes to `*json` what the scope of a channel of a QTM recorded since it was last read: a
+// JSON list of its level each nanosecond, or of `[kind, time]` for each event, as the
+// channel's `scope_mode` says. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_io_channel_scope_data(struct RfqQbloxCluster *cluster,
+                                              uint32_t slot,
+                                              uint32_t channel,
+                                              char **json);
+
 // Compiles a schedule of gates and pulse-level operations to a timed schedule.
 //
 // `schedule_json` is a schedule: `name`, `repetitions`, `clocks` and `operations`.

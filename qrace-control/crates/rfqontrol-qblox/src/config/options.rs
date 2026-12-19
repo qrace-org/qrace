@@ -40,6 +40,9 @@ pub struct HardwareOptions {
     /// Nanoseconds of delay between the two paths of a numerically controlled oscillator.
     #[serde(default, deserialize_with = "deserialize_map")]
     pub nco_prop_delay_comp: BTreeMap<String, i64>,
+    /// Volts above which a digital input of a QTM is high.
+    #[serde(default, deserialize_with = "deserialize_map")]
+    pub digitization_thresholds: BTreeMap<String, DigitizationThresholds>,
     /// Options rfqontrol does not implement. A configuration that sets one for a port and
     /// clock in use is refused when compiling, not silently ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,8 +51,6 @@ pub struct HardwareOptions {
     pub distortion_corrections: Option<BTreeMap<String, serde_json::Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub net_zero_pulse_parameters: Option<BTreeMap<String, serde_json::Value>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub digitization_thresholds: Option<BTreeMap<String, serde_json::Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_mode: Option<BTreeMap<String, serde_json::Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,6 +61,15 @@ pub struct HardwareOptions {
     pub integration_time: Option<BTreeMap<String, serde_json::Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub safe_voltage_range: Option<BTreeMap<String, serde_json::Value>>,
+}
+
+/// When an input of a QTM is high.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DigitizationThresholds {
+    /// Volts.
+    #[serde(default)]
+    pub analog_threshold: Option<f64>,
 }
 
 /// A signal's carrier is the sum of the two; give one and the other follows from the clock.

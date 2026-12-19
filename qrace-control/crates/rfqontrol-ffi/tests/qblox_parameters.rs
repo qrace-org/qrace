@@ -22,9 +22,11 @@ use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 use rfqontrol_ffi::{
     RfqQbloxCluster, RfqStatus, rfq_free_string, rfq_last_error_message, rfq_qblox_close,
     rfq_qblox_connect, rfq_qblox_get_acquisition_channel_map, rfq_qblox_get_channel_map,
+    rfq_qblox_get_io_channel_config, rfq_qblox_get_io_channel_scope_data,
     rfq_qblox_get_module_parameter, rfq_qblox_get_scope_config, rfq_qblox_get_sequencer_config,
     rfq_qblox_set_acquisition_channel_map, rfq_qblox_set_channel_map,
-    rfq_qblox_set_module_parameter, rfq_qblox_set_reference_source, rfq_qblox_update_scope_config,
+    rfq_qblox_set_module_parameter, rfq_qblox_set_reference_source,
+    rfq_qblox_update_io_channel_config, rfq_qblox_update_scope_config,
     rfq_qblox_update_sequencer_config,
 };
 use serde_json::{Value, json};
@@ -32,6 +34,8 @@ use serde_json::{Value, json};
 const TIMEOUT_MS: u32 = 5000;
 const QCM_SLOT: u32 = 2;
 const QRM_SLOT: u32 = 4;
+const QTM_SLOT: u32 = 5;
+const CHANNEL: u32 = 3;
 const SEQUENCER: u32 = 0;
 
 type MapGetter =
@@ -53,7 +57,11 @@ impl Drop for Connection {
 
 fn connect() -> Connection {
     let emulator = ClusterEmulator::start(&ClusterConfig {
-        modules: BTreeMap::from([(QCM_SLOT, ModuleType::Qcm), (QRM_SLOT, ModuleType::Qrm)]),
+        modules: BTreeMap::from([
+            (QCM_SLOT, ModuleType::Qcm),
+            (QRM_SLOT, ModuleType::Qrm),
+            (QTM_SLOT, ModuleType::Qtm),
+        ]),
         ..ClusterConfig::default()
     })
     .unwrap();
@@ -349,6 +357,62 @@ fn the_reference_source_is_set() {
 }
 
 /// The JSON pointer and the value of the first number in a configuration.
+#[test]
+fn a_channel_of_a_qtm_is_read_and_updated() {
+    let connection = connect();
+    connection
+        ._emulator
+        .set_next_scope_data(QTM_SLOT, CHANNEL as usize, json!([0, 1, 1]));
+    let changes = CString::new(json!({"out_mode": "high"}).to_string()).unwrap();
+
+    // SAFETY: the handle is open and `changes` is a C string.
+    let status = unsafe {
+        rfq_qblox_update_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, changes.as_ptr())
+    };
+
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let mut json = ptr::null_mut();
+    // SAFETY: the handle is open and `json` is a local the callee may write to.
+    let status = unsafe {
+        rfq_qblox_get_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, &mut json)
+    };
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(take_json(json)["out_mode"], "high");
+    let mut json = ptr::null_mut();
+    // SAFETY: as above.
+    let status = unsafe {
+        rfq_qblox_get_io_channel_scope_data(connection.cluster, QTM_SLOT, CHANNEL, &mut json)
+    };
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(take_json(json), json!([0, 1, 1]));
+
+    // Another module has no such channels, a QTM has eight, and a setting must be one it has.
+    let unknown = CString::new(json!({"no_such": 1}).to_string()).unwrap();
+    for (slot, channel, changes, status) in [
+        (QRM_SLOT, CHANNEL, &changes, RfqStatus::RFQ_INVALID_INPUT),
+        (QTM_SLOT, 8, &changes, RfqStatus::RFQ_INVALID_INPUT),
+        (QTM_SLOT, CHANNEL, &unknown, RfqStatus::RFQ_INVALID_INPUT),
+    ] {
+        // SAFETY: the handle is open and `changes` is a C string.
+        let result = unsafe {
+            rfq_qblox_update_io_channel_config(connection.cluster, slot, channel, changes.as_ptr())
+        };
+        assert_eq!(result, status, "slot {slot}, channel {channel}");
+    }
+    let mut json = ptr::null_mut();
+    // SAFETY: the handle is open; a null `json` is refused.
+    let status = unsafe {
+        rfq_qblox_get_io_channel_scope_data(connection.cluster, QRM_SLOT, CHANNEL, &mut json)
+    };
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(json.is_null());
+    // SAFETY: as above.
+    let status = unsafe {
+        rfq_qblox_get_io_channel_config(connection.cluster, QTM_SLOT, CHANNEL, ptr::null_mut())
+    };
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+}
+
 fn get_first_number(value: &Value, pointer: String) -> Option<(String, f64)> {
     match value {
         Value::Number(number) => Some((pointer, number.as_f64()?)),

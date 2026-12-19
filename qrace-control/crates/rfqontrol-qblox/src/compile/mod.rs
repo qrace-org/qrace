@@ -25,23 +25,24 @@ mod sequencer;
 mod settings;
 mod stack;
 mod time;
+mod timetag;
 mod waveforms;
 
 use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, DIGITAL_CLOCK, PulseOperation, TimedOperation, TimedSchedule,
-    check_timed_schedule, get_acq_label, get_clock, get_port, get_trigger_protocol,
+    BASEBAND_CLOCK, DIGITAL_CLOCK, PulseOperation, TimedSchedule, check_timed_schedule,
+    get_acq_label, get_clock, get_port,
 };
 
 pub use instructions::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, ClusterInstructions, ClusterSettings,
-    CompiledInstructions, CountThreshold, ModuleInstructions, ModuleSettings,
-    SequencerInstructions, SequencerSettings, TriggerReadSettings,
+    CompiledInstructions, CountThreshold, ModuleInstructions, ModuleSettings, ScopeTraceType,
+    SequencerInstructions, SequencerSettings, TimetagSettings, TriggerReadSettings,
 };
 
-use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription};
+use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription, ModuleType};
 use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock, is_digital};
 use feedback::{Feedback, get_feedback};
 use instructions::GENERIC_NAME;
@@ -66,11 +67,17 @@ const MAX_LATENCY_CORRECTION: f64 = 1.0;
 pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<CompiledInstructions> {
     check_timed_schedule(schedule)?;
     check_config(config)?;
-    check_trigger_protocols(schedule)?;
     let port_clocks = get_port_clocks(schedule)?;
     check_acquisition_labels(schedule)?;
-    let feedback = get_feedback(schedule, &port_clocks)?;
+    let mut feedback = get_feedback(schedule, &port_clocks)?;
     let sequencers = assign_sequencers(&port_clocks, config)?;
+    // A QTM compares a count with its threshold itself, and sends one trigger or none.
+    for sequencer in sequencers
+        .iter()
+        .filter(|sequencer| timetag::is_timetag(sequencer))
+    {
+        feedback.set_sends_one_trigger(&sequencer.port, &sequencer.clock);
+    }
     let latencies = get_latency_corrections(&port_clocks, &config.hardware_options)?;
     let lo_frequencies =
         get_local_oscillator_frequencies(&sequencers, &config.hardware_options, &schedule.clocks)?;
@@ -177,7 +184,7 @@ fn compile_module(
         } else {
             schedule.clocks.get(&sequencer.clock).copied()
         };
-        let modulation = if is_digital(sequencer) {
+        let modulation = if is_digital(sequencer) || timetag::is_timetag(sequencer) {
             // A marker is not modulated.
             Modulation {
                 nco_en: false,
@@ -196,6 +203,7 @@ fn compile_module(
         let instructions = compile_sequencer(&SequencerInput {
             schedule,
             sequencer,
+            config,
             options,
             modulation,
             latency: latencies.get(&key).copied().unwrap_or_default(),
@@ -229,7 +237,8 @@ fn compile_module(
             "would acquire {bin_count} bins; it holds {MAX_BINS_PER_MODULE}"
         )));
     }
-    if trace_count > 1 {
+    // Each channel of a QTM has a scope of its own.
+    if trace_count > 1 && first.module_type != ModuleType::Qtm {
         return Err(get_module_error(
             "would record traces on more than one port and clock; it records one".to_owned(),
         ));
@@ -356,6 +365,17 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
             (PulseOperation::Trace { .. }, PulseOperation::Trace { .. }) => {
                 return get_invalid("are more than one trace; a trace has a label of its own");
             }
+            (
+                PulseOperation::Timetag {
+                    average_segment_repetitions: first_average,
+                    ..
+                },
+                PulseOperation::Timetag {
+                    average_segment_repetitions,
+                    ..
+                },
+            ) => first_average == average_segment_repetitions,
+            (PulseOperation::TimetagTrace { .. }, PulseOperation::TimetagTrace { .. }) => true,
             _ => false,
         };
         if !is_same_kind {
@@ -366,35 +386,6 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Refuses the acquisitions that record the times of triggers, which are of a QTM: it is not
-/// compiled for yet.
-fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
-    // One in a conditional is refused as an acquisition there.
-    fn check(operations: &[TimedOperation], parent: &str) -> Result<()> {
-        for (index, timed) in operations.iter().enumerate() {
-            let name = format!("operation {index}{parent}");
-            if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
-                check(operations, &format!(" of {name}"))?;
-            }
-            let Some(protocol) = get_trigger_protocol(&timed.operation) else {
-                continue;
-            };
-            let reason = match &timed.operation {
-                PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => {
-                    "which needs a QTM: that is not compiled for yet"
-                }
-                _ => continue,
-            };
-            return Err(Error::new(
-                ErrorKind::Unsupported,
-                format!("{name} is a {protocol}, {reason}"),
-            ));
-        }
-        Ok(())
-    }
-    check(&schedule.operations, "")
 }
 
 /// Nanoseconds each sequencer starts after the earliest, by `port-clock`.
@@ -455,13 +446,6 @@ fn check_config(config: &HardwareConfig) -> Result<()> {
             "net_zero_pulse_parameters",
             options
                 .net_zero_pulse_parameters
-                .as_ref()
-                .is_some_and(|map| !map.is_empty()),
-        ),
-        (
-            "digitization_thresholds",
-            options
-                .digitization_thresholds
                 .as_ref()
                 .is_some_and(|map| !map.is_empty()),
         ),
@@ -918,8 +902,8 @@ mod tests {
             ),
             (
                 &trigger,
-                ErrorKind::Unsupported,
-                &["operation 0 of operation 0 is a TimetagTrace"][..],
+                ErrorKind::InvalidInput,
+                &["a TimetagTrace needs a QTM"][..],
             ),
         ] {
             assert_eq!(error.kind, kind, "{}", error.message);
@@ -1955,15 +1939,19 @@ mod tests {
     }
 
     #[test]
-    fn what_of_triggers_is_not_compiled_yet_is_unsupported() {
+    fn what_of_triggers_needs_a_qtm_is_refused_on_another_module() {
         for (operation, parts) in [
             (
-                r#""name": "TimetagTrace", "port": "q0:res""#,
-                &["operation 0 is a TimetagTrace", "a QTM"][..],
+                r#""name": "TimetagTrace", "port": "q0:res", "clock": "q0.ro""#,
+                &["a TimetagTrace needs a QTM", "wired to a QRM"][..],
+            ),
+            (
+                r#""name": "Timetag", "port": "q0:res", "clock": "q0.ro""#,
+                &["a Timetag needs a QTM", "wired to a QRM"][..],
             ),
             (
                 r#""name": "TriggerCount", "port": "q0:res", "clock": "q0.ro", "fine_end_delay": 1e-10"#,
-                &["a TriggerCount with a 'fine_start_delay'", "a QTM"][..],
+                &["a TriggerCount with a 'fine_start_delay'", "needs a QTM"][..],
             ),
         ] {
             let timed =
@@ -1971,10 +1959,298 @@ mod tests {
 
             let error = compile_counts(&timed, "{}").unwrap_err();
 
-            assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
             for part in parts {
                 assert!(error.message.contains(part), "{error}");
             }
+        }
+    }
+
+    /// Compiles for a QTM in slot 5, beside the QCM of `CONFIG`.
+    fn compile_timetag(operations: &str, options: &str) -> Result<CompiledInstructions> {
+        let config = format!(
+            r#"{{"hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                    "2": {{"instrument_type": "QCM"}}, "5": {{"instrument_type": "QTM"}}}}}}}},
+                "hardware_options": {options},
+                "connectivity": {{"graph": [
+                    ["cluster0.module2.complex_output_0", "q0:mw"],
+                    ["cluster0.module5.digital_output_0", "qe0:switch"],
+                    ["cluster0.module5.digital_input_4", "qe0:in"],
+                    ["cluster0.module5.digital_input_6", "qe0:ref"]]}}}}"#
+        );
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "repetitions": 2, "clocks": {{"q0.01": 5e7}}, "operations": [{operations}]}}"#
+        ))?;
+        compile(&schedule, &HardwareConfig::from_json(&config)?)
+    }
+
+    fn get_on_input(name: &str, time: u32, label: &str, extra: &str) -> String {
+        format!(
+            r#"{{"time": {time}e-9, "name": "{name}", "duration": 1e-6, "acq_label": "{label}", "port": "qe0:in",
+                "clock": "digital"{extra}}}"#
+        )
+    }
+
+    #[test]
+    fn a_sequencer_of_a_qtm_is_that_of_its_channel() {
+        let operations = [
+            get_marker(0, 100, "qe0:switch"),
+            get_on_input("TriggerCount", 0, "c", ""),
+            r#"{"time": 0, "name": "Timetag", "duration": 1e-6, "acq_label": "t", "port": "qe0:ref"}"#
+                .to_owned(),
+        ]
+        .join(",");
+        let options =
+            r#"{"digitization_thresholds": {"qe0:in-digital": {"analog_threshold": 0.5}}}"#;
+
+        let compiled = compile_timetag(&operations, options).unwrap();
+
+        let module = &compiled.clusters["cluster0"].modules[&5];
+        assert_eq!(module.instrument_type, ModuleType::Qtm);
+        assert_eq!(
+            module.sequencers.keys().copied().collect::<Vec<u32>>(),
+            [0, 4, 6]
+        );
+        let get_settings = |index: u32| &module.sequencers[&index].settings;
+        assert_eq!(get_settings(0).connected_output_indices, [0]);
+        assert!(get_settings(0).connected_input_indices.is_empty());
+        assert_eq!(get_settings(4).connected_input_indices, [4]);
+        let get_timetag = |index: u32| get_settings(index).timetag.clone().unwrap();
+        assert_eq!(get_timetag(0), TimetagSettings::default());
+        assert_eq!(get_timetag(4).analog_threshold, Some(0.5));
+        assert_eq!(get_timetag(4).time_source, None);
+        assert_eq!(get_timetag(6).analog_threshold, None);
+        assert_eq!(
+            get_timetag(6).time_source,
+            Some(rfqontrol_schedule::TimeSource::First)
+        );
+        assert_eq!(
+            get_timetag(6).time_ref,
+            Some(rfqontrol_schedule::TimeRef::Start)
+        );
+        let mapping = &module.sequencers[&6].acq_hardware_mapping[0];
+        assert_eq!(mapping.protocol, AcquisitionProtocol::Timetag);
+        assert_eq!(mapping.bin_mode, BinMode::Average);
+        // No other module has the settings of a QTM.
+        let other = &compiled.clusters["cluster0"].modules.get(&2);
+        assert!(other.is_none());
+    }
+
+    #[test]
+    fn a_trace_of_times_in_a_loop_has_a_bin_for_each_pass() {
+        let trace = r#"{"time": 0, "name": "TimetagTrace", "duration": 1e-6, "acq_label": "LABEL", "port": "qe0:in"}"#;
+        let looped = format!(
+            r#"{{"time": 0, "name": "LoopOperation", "repetitions": 3, "pass_duration": 2e-6,
+                "operations": [{}]}}"#,
+            trace.replace("LABEL", "a")
+        );
+        let after = trace
+            .replace(r#""time": 0"#, r#""time": 6e-6"#)
+            .replace("LABEL", "a");
+
+        let compiled = compile_timetag(&format!("{looped},{after}"), "{}").unwrap();
+
+        let sequencer = &compiled.clusters["cluster0"].modules[&5].sequencers[&4];
+        let mappings: Vec<(u32, u32, BinMode)> = sequencer
+            .acq_hardware_mapping
+            .iter()
+            .map(|mapping| {
+                (
+                    mapping.qblox_acq_bin,
+                    mapping.bins_per_repetition,
+                    mapping.bin_mode,
+                )
+            })
+            .collect();
+        // Three passes in each of two repetitions, then the one after the loop.
+        assert_eq!(
+            mappings,
+            [
+                (0, 3, BinMode::Append),
+                (1, 3, BinMode::Append),
+                (2, 3, BinMode::Append),
+                (6, 1, BinMode::Append)
+            ]
+        );
+        assert_eq!(sequencer.sequence.acquisitions["0"].num_bins, 8);
+        let timetag = sequencer.settings.timetag.clone().unwrap();
+        assert_eq!(timetag.scope_trace_type, Some(ScopeTraceType::Timetag));
+    }
+
+    #[test]
+    fn what_a_qtm_cannot_do_is_refused() {
+        let pulse = |port: &str| {
+            format!(
+                r#"{{"time": 0, "name": "SquarePulse", "amplitude": 0.1, "duration": 2e-8, "port": "{port}",
+                    "clock": "digital"}}"#
+            )
+        };
+        let on_switch = |name: &str, extra: &str| {
+            format!(
+                r#"{{"time": 0, "name": "{name}", "port": "qe0:switch", "clock": "digital"{extra}}}"#
+            )
+        };
+        let timetag =
+            |time: u32, label: &str, extra: &str| get_on_input("Timetag", time, label, extra);
+        let delayed = |start: &str, end: &str| {
+            format!(
+                r#"{{"time": 0, "name": "MarkerPulse", "duration": 2e-8, "port": "qe0:switch",
+                    "fine_start_delay": {start}, "fine_end_delay": {end}}}"#
+            )
+        };
+        let threshold = |key: &str| {
+            format!(r#"{{"digitization_thresholds": {{"{key}": {{"analog_threshold": 0.5}}}}}}"#)
+        };
+        let count = get_on_input("TriggerCount", 0, "c", "");
+        for (operations, options, part) in [
+            (
+                pulse("qe0:switch"),
+                "{}".to_owned(),
+                "it plays a SquarePulse, and the port is wired to a QTM",
+            ),
+            (
+                format!(
+                    r#"{},{{"time": 0, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "digital"}}"#,
+                    get_marker(0, 20, "qe0:switch")
+                ),
+                "{}".to_owned(),
+                "its phase is shifted, and a QTM has no oscillator",
+            ),
+            (
+                on_switch(
+                    "VoltageOffset",
+                    r#", "offset_path_I": 0.1, "offset_path_Q": 0"#,
+                ),
+                "{}".to_owned(),
+                "it holds an offset, and a QTM has no waveforms",
+            ),
+            (
+                get_marker(0, 20, "qe0:in"),
+                "{}".to_owned(),
+                "a MarkerPulse is for an output, and the port is wired to 'digital_input_4'",
+            ),
+            (
+                on_switch("TriggerCount", r#", "duration": 1e-6, "acq_label": "c""#),
+                "{}".to_owned(),
+                "it acquires, and the port is wired to 'digital_output_0', which is an output",
+            ),
+            (
+                on_switch("Timestamp", ""),
+                "{}".to_owned(),
+                "a Timestamp is for an input",
+            ),
+            (
+                get_on_input("IQIntegration", 0, "m", ""),
+                "{}".to_owned(),
+                "'m' is a SSBIntegrationComplex, and the port is wired to a QTM, which does not integrate",
+            ),
+            (
+                get_on_input("TriggerCountDistribution", 0, "d", ""),
+                "{}".to_owned(),
+                "'d' is a TriggerCountDistribution, which a QRM keeps",
+            ),
+            (
+                timetag(0, "t", r#", "duration": 4e-9"#).replacen(r#""duration": 1e-6, "#, "", 1),
+                "{}".to_owned(),
+                "'t' lasts 4 ns; an acquisition of a QTM lasts 8 ns or longer",
+            ),
+            (
+                timetag(0, "t", r#", "time_ref": "timestamp""#),
+                "{}".to_owned(),
+                "'t' counts its times from a Timestamp, and the port has none",
+            ),
+            (
+                timetag(0, "t", r#", "time_ref": "port", "time_ref_port": "q0:mw""#),
+                "{}".to_owned(),
+                "which the schedule acquires nothing on",
+            ),
+            (
+                format!(
+                    "{},{PULSE}",
+                    timetag(0, "t", r#", "time_ref": "port", "time_ref_port": "q0:mw""#)
+                ),
+                "{}".to_owned(),
+                "the 'time_ref_port' 'q0:mw' is wired to no channel of the module in slot 5",
+            ),
+            (
+                format!(
+                    "{},{}",
+                    timetag(0, "a", ""),
+                    timetag(1500, "b", r#", "time_source": "last""#)
+                ),
+                "{}".to_owned(),
+                "'a' and 'b' have two of 'time_source', 'time_ref' or 'time_ref_port'",
+            ),
+            (
+                format!(
+                    "{count},{}",
+                    get_on_input("ThresholdedTriggerCount", 1500, "d", r#", "threshold": 2"#)
+                ),
+                "{}".to_owned(),
+                "'c' is a TriggerCount and 'd' a ThresholdedTriggerCount",
+            ),
+            (
+                format!(
+                    "{},{}",
+                    get_on_input("ThresholdedTriggerCount", 0, "c", r#", "threshold": 2"#),
+                    get_on_input("ThresholdedTriggerCount", 1500, "d", r#", "threshold": 3"#)
+                ),
+                "{}".to_owned(),
+                "'c' and 'd' are counts with two thresholds or conditions",
+            ),
+            (
+                format!("{},{}", timetag(0, "a", ""), timetag(200, "b", ""))
+                    .replace("1e-6", "1e-7"),
+                "{}".to_owned(),
+                "300 ns apart",
+            ),
+            (
+                format!(
+                    "{},{}",
+                    timetag(0, "a", ""),
+                    get_on_input("TimetagTrace", 1500, "b", "")
+                ),
+                "{}".to_owned(),
+                "a port that records a TimetagTrace acquires nothing else",
+            ),
+            (
+                delayed("2e-8", "0"),
+                "{}".to_owned(),
+                "a fine delay of 0.00000002 s; it is from 0 to 15.9921875 ns",
+            ),
+            (
+                delayed("0", "5e-10").replace("2e-8", "4e-9"),
+                "{}".to_owned(),
+                "the MarkerPulse at 0 ns ends 4500 ps after it starts",
+            ),
+            (
+                format!("{count},{}", get_marker(0, 20, "qe0:switch")),
+                threshold("qe0:switch-digital"),
+                "'digitization_thresholds' for it, which is of an input",
+            ),
+            (
+                format!("{count},{PULSE}"),
+                threshold("q0:mw-q0.01"),
+                "'digitization_thresholds' for it, which is of an input of a QTM",
+            ),
+            (
+                count.clone(),
+                r#"{"modulation_frequencies": {"qe0:in-digital": {"interm_freq": 5e7}}}"#
+                    .to_owned(),
+                "the hardware options set 'modulation_frequencies' for it, which a QTM has not",
+            ),
+            (
+                count.clone(),
+                r#"{"input_gain": {"qe0:in-digital": 2}}"#.to_owned(),
+                "'input_gain'",
+            ),
+        ] {
+            let error = match compile_timetag(&operations, &options) {
+                Ok(_) => panic!("{operations} compiled"),
+                Err(error) => error,
+            };
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{}", error.message);
+            assert!(error.message.contains(part), "{part}: {}", error.message);
         }
     }
 
@@ -2139,7 +2415,7 @@ mod tests {
             ),
             (
                 compile_markers(&pulse, &get_graph("module4.digital_input_0")),
-                ErrorKind::Unsupported,
+                ErrorKind::InvalidInput,
                 "'digital_input_0' is a digital input, which a QTM has",
             ),
             (
@@ -2147,9 +2423,8 @@ mod tests {
                     &pulse.replace('}', r#", "fine_start_delay": 1e-10}"#),
                     digital,
                 ),
-                ErrorKind::Unsupported,
-                "operation 0: a MarkerPulse with a 'fine_start_delay' or a 'fine_end_delay' needs \
-                 a QTM",
+                ErrorKind::InvalidInput,
+                "a MarkerPulse with a 'fine_start_delay' or a 'fine_end_delay' needs a QTM",
             ),
         ] {
             let error = error.unwrap_err();

@@ -43,6 +43,9 @@ pub(crate) struct Sequencer {
 
 /// Gives each port and clock in use a sequencer, as qblox-scheduler numbers them: within a
 /// module, those that also acquire first, then by `port-clock`.
+/// A QTM has eight connectors, each a digital input or a digital output.
+const QTM_CHANNEL_COUNT: u32 = 8;
+
 pub(crate) fn assign_sequencers(
     port_clocks: &[(String, String)],
     config: &HardwareConfig,
@@ -100,8 +103,37 @@ pub(crate) fn assign_sequencers(
                 ),
             ));
         }
+        // A channel of a QTM has the sequencer of its number, and nothing else has it.
+        let is_timetag = module_sequencers
+            .first()
+            .is_some_and(|sequencer| sequencer.module_type == ModuleType::Qtm);
+        if is_timetag {
+            module_sequencers.sort_by_key(|sequencer| sequencer.channel.index);
+            if let Some(pair) = module_sequencers
+                .windows(2)
+                .find(|pair| pair[0].channel.index == pair[1].channel.index)
+            {
+                let (first, second) = (&pair[0], &pair[1]);
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "the ports and clocks '{}' and '{}' are on '{}' and '{}' of the QTM in \
+                         slot {slot} of '{cluster}', which are one connector; a channel of a \
+                         QTM is an input or an output, of one port and clock",
+                        get_port_clock(&first.port, &first.clock),
+                        get_port_clock(&second.port, &second.clock),
+                        first.channel.name,
+                        second.channel.name
+                    ),
+                ));
+            }
+        }
         for (index, mut sequencer) in (0..).zip(module_sequencers) {
-            sequencer.index = index;
+            sequencer.index = if is_timetag {
+                sequencer.channel.index
+            } else {
+                index
+            };
             sequencers.push(sequencer);
         }
     }
@@ -109,6 +141,43 @@ pub(crate) fn assign_sequencers(
 }
 
 /// The key hardware options are given under.
+/// The number of the channel that a port is wired to on the module of a sequencer.
+pub(crate) fn get_channel_of_port(
+    config: &HardwareConfig,
+    port: &str,
+    sequencer: &Sequencer,
+) -> Result<u32> {
+    let mut channels = Vec::new();
+    for node in get_neighbours(config, port) {
+        if let Some(channel) = get_channel(node)?
+            && channel.cluster == sequencer.cluster
+            && channel.slot == sequencer.slot
+        {
+            channels.push(channel.index);
+        }
+    }
+    match channels.as_slice() {
+        [channel] => Ok(*channel),
+        [] => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the 'time_ref_port' '{port}' is wired to no channel of the module in slot {}, \
+                 which the port that counts its times from it is on",
+                sequencer.slot
+            ),
+        )),
+        _ => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the 'time_ref_port' '{port}' is wired to {} channels of the module in slot {}; \
+                 times are counted from one",
+                channels.len(),
+                sequencer.slot
+            ),
+        )),
+    }
+}
+
 pub(crate) fn get_port_clock(port: &str, clock: &str) -> String {
     format!("{port}-{clock}")
 }
@@ -136,7 +205,7 @@ pub(crate) fn get_connected_input_indices(sequencer: &Sequencer) -> Vec<u32> {
         .unwrap_or(&sequencer.channel);
     match input.kind {
         ChannelKind::ComplexInput => get_pair(input.index),
-        ChannelKind::RealInput => vec![input.index],
+        ChannelKind::RealInput | ChannelKind::DigitalInput => vec![input.index],
         _ => Vec::new(),
     }
 }
@@ -345,32 +414,51 @@ fn check_channels(
         ModuleType::QcmRf => (2, 0, 0, 0),
         ModuleType::Qrm => (1, 2, 1, 2),
         ModuleType::QrmRf => (1, 0, 1, 0),
-        ModuleType::Qrc | ModuleType::Qtm | ModuleType::Qsm => {
+        // Its eight channels are digital, each an input or an output.
+        ModuleType::Qtm => (0, 0, 0, 0),
+        ModuleType::Qrc | ModuleType::Qsm => {
             return Err(Error::new(
                 ErrorKind::Unsupported,
                 format!(
-                    "the module in slot {} is a {module_type}; only QCM, QRM, QCM_RF and \
-                     QRM_RF modules are supported",
+                    "the module in slot {} is a {module_type}; only QCM, QRM, QCM_RF, QRM_RF \
+                     and QTM modules are supported",
                     channel.slot
                 ),
             ));
         }
     };
+    if module_type == ModuleType::Qtm
+        && let Some(measure) = channel_measure
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a port is wired to both '{}' and '{}' of the QTM in slot {}; a port on a QTM \
+                 is wired to one channel, which is an input or an output",
+                channel.name, measure.name, channel.slot
+            ),
+        ));
+    }
     for channel in [Some(channel), channel_measure].into_iter().flatten() {
         let count = match channel.kind {
             ChannelKind::ComplexOutput => output_count,
             ChannelKind::RealOutput => real_output_count,
             ChannelKind::ComplexInput => input_count,
             ChannelKind::RealInput => real_input_count,
+            ChannelKind::DigitalOutput | ChannelKind::DigitalInput
+                if module_type == ModuleType::Qtm =>
+            {
+                QTM_CHANNEL_COUNT
+            }
             ChannelKind::DigitalOutput if is_rf(module_type) => 2,
             ChannelKind::DigitalOutput => 4,
             ChannelKind::DigitalInput => {
                 return Err(Error::new(
-                    ErrorKind::Unsupported,
+                    ErrorKind::InvalidInput,
                     format!(
-                        "'{}' is a digital input, which a QTM has; only complex and real inputs \
-                         are supported",
-                        channel.name
+                        "'{}' is a digital input, which a QTM has; the module in slot {} is a \
+                         {module_type}",
+                        channel.name, channel.slot
                     ),
                 ));
             }
@@ -574,6 +662,8 @@ mod tests {
             r#"[["cluster0.module2.complex_output_0", "q0:mw"], ["cluster0.module2.complex_output_1", "q0:mw"]]"#,
             // No such cluster.
             r#"[["cluster1.module2.complex_output_0", "q0:mw"]]"#,
+            // A digital input is of a QTM.
+            r#"[["cluster0.module4.digital_input_0", "q0:mw"]]"#,
         ];
         for graph in graphs {
             let error =
@@ -591,11 +681,7 @@ mod tests {
 
     #[test]
     fn wiring_that_is_not_implemented_is_unsupported() {
-        let graphs = [
-            r#"[["cluster0.module4.digital_input_0", "q0:mw"]]"#,
-            r#"[["cluster0.module9.complex_output_0", "q0:mw"]]"#,
-            r#"[["lo0.output", "q0:mw"]]"#,
-        ];
+        let graphs = [r#"[["lo0.output", "q0:mw"]]"#];
         for graph in graphs {
             let error =
                 assign_sequencers(&get_port_clocks(&[("q0:mw", "q0.01")]), &get_config(graph))

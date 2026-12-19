@@ -65,6 +65,14 @@ impl Feedback {
     }
 
     /// The address the sequencer of a port and clock sends its results to, if it sends any.
+    /// Notes that what a port and clock sends is one trigger or none, whatever it acquires:
+    /// what plays on it counts one.
+    pub(crate) fn set_sends_one_trigger(&mut self, port: &str, clock: &str) {
+        if let Some(label) = self.writers.get(&(port.to_owned(), clock.to_owned())) {
+            self.triggers.insert(label.clone(), ONE_TRIGGER);
+        }
+    }
+
     pub(crate) fn get_write_address(&self, port: &str, clock: &str) -> Option<u32> {
         let label = self.writers.get(&(port.to_owned(), clock.to_owned()))?;
         self.addresses.get(label).copied()

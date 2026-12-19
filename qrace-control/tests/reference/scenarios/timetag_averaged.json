@@ -1,0 +1,51 @@
+{
+ "description": "An averaged time tag: the second trigger of the window, counted from its end.",
+ "timed_schedule": {
+  "name": "timetag_averaged",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "Timetag",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "t",
+    "time_source": "second",
+    "time_ref": "end"
+   },
+   {
+    "time": 2e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ }
+}

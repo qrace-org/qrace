@@ -63,10 +63,14 @@ Settings:
 | `get_sequencer_config(slot, sequencer)`, `update_sequencer_config(slot, sequencer, &changes)` | A sequencer's settings, as the JSON the cluster keeps. A change is a JSON pointer and a value, such as `("/awg/0/nco/freq_hz", json!(50e6))`; the rest is kept. |
 | `get_channel_map`, `set_channel_map`, `get_acquisition_channel_map`, `set_acquisition_channel_map` | Which outputs, or inputs, each of a sequencer's two paths is connected to. |
 | `get_scope_config(slot)`, `update_scope_config(slot, &changes)` | What a readout module's scope records, and when. |
+| `get_io_channel_config(slot, channel)`, `update_io_channel_config(slot, channel, &changes)` | The settings of a channel of a [QTM](./qblox-compiler.md#the-qtm), 0 to 7, as the JSON the cluster keeps. A change is the name of a value and what to set it to, such as `("out_mode", json!("high"))`; the rest is kept. |
+| `get_io_channel_scope_data(slot, channel)` | What the scope of a channel of a QTM recorded since it was last read: its level each nanosecond, or `[kind, time]` for each event, as the channel's `scope_mode` says. |
 
 `SequencerStatus.state` is a `SequencerStates` (`Idle`, `Armed`, `Running`, `Q1Stopped`,
-`Stopped`) and `.status` a `SequencerStatuses` (`Okay`, `Warning`, `Error`). `has_waveforms(&module)`
-and `has_acquisitions(&module)` say what a module can do. The types are plain structs with public
+`Stopped`) and `.status` a `SequencerStatuses` (`Okay`, `Warning`, `Error`). `has_waveforms(&module)`,
+`has_acquisitions(&module)` and `is_timetag(&module)` say what a module can do. Of a QTM, the bins
+`get_acquisitions` returns hold counts on path 0 and times, in 1/2048 ns, on path 1, both averaged
+and neither scaled. The types are plain structs with public
 fields, and `cargo doc --open -p rfqontrol` lists them all.
 
 Every call returns `rfqontrol::Result`. An `Error` has a `kind` and a `message`:
@@ -110,7 +114,8 @@ A program that does not assemble fails with the assembler's log, which runs over
 
 ## What is supported
 
-- QCM and QRM modules, baseband and RF. QTM and QRC modules are listed but cannot be used.
+- QCM and QRM modules, baseband and RF, and the QTM, which holds acquisitions but no waveforms
+  or weights. QRC modules are listed but cannot be used.
 - Clusters that report SCPI version 0.x or 1.x. The lowest firmware is not pinned down yet: see
   the [roadmap](../ROADMAP.md).
 - `upload_sequence` changes no setting: a sequencer runs a hand-written sequence with the
@@ -126,6 +131,9 @@ them. Its error queue answers as the dummy cluster of qblox-instruments does: `0
 ```sh
 cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm
 ```
+
+A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers and
+eight channels, and keeps the configuration of each channel.
 
 In Rust tests, `rfqontrol_emulator::qblox::ClusterEmulator::start` runs one on a free port.
 

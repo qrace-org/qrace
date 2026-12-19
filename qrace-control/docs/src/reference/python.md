@@ -57,11 +57,13 @@ Timeouts are seconds, as floats, and default to 10.
 | `set_module_parameter(slot, parameter, index, value)`, `get_module_parameter(slot, parameter, index)` | Nothing, and a `float`. `parameter` is a name: `"output_attenuation"`, `"input_attenuation"`, `"input_gain"`, `"dac_offset"`, `"output_amplifier_offset"`, `"input_offset"`, `"lo_frequency"` or `"lo_enabled"`. |
 | `get_sequencer_config(slot, sequencer)`, `get_scope_config(slot)` | A dict, as the cluster keeps it. |
 | `update_sequencer_config(slot, sequencer, changes)`, `update_scope_config(slot, changes)` | Nothing. `changes` is a dict from JSON pointer to value: `{"/awg/0/nco/freq_hz": 50e6}`. |
+| `get_io_channel_config(slot, channel)`, `update_io_channel_config(slot, channel, changes)` | The configuration of a channel of a [QTM](./qblox-compiler.md#the-qtm), a dict; `changes` is a dict from the name of a value to what to set it to: `{"out_mode": "high"}`. |
+| `get_io_channel_scope_data(slot, channel)` | A list: what the scope of a channel of a QTM recorded since it was last read. |
 | `get_channel_map(slot, sequencer)`, `get_acquisition_channel_map(slot, sequencer)` | A tuple of two lists: the channels of path 0 and of path 1. |
 | `set_channel_map(slot, sequencer, channel_map)`, `set_acquisition_channel_map(slot, sequencer, channel_map)` | Nothing. `channel_map` is two lists, `([0], [1])`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is one cluster's entry of what `compile` returned. |
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
-| `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`: a list of `complex`, of `float` for a thresholded acquisition or a count of triggers, or a dict of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
+| `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`: a list of `complex`, of `float` for a thresholded acquisition, a count of triggers or a `Timetag` (nanoseconds), of lists of `float` for a `TimetagTrace`, or a dict of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
 
 ## Run a program
 

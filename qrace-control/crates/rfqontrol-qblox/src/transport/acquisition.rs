@@ -59,7 +59,8 @@ pub struct Bins {
     pub avg_cnt: Vec<u32>,
 }
 
-/// The integrated input of each path, averaged over the bin's acquisitions.
+/// The integrated input of each path, averaged over the bin's acquisitions. Of a QTM, `path0`
+/// is how many triggers a window counted and `path1` the time of its time tag, in 1/2048 ns.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Integration {
     pub path0: Vec<f64>,
@@ -88,7 +89,17 @@ pub(crate) fn decode_scope_path(
     })
 }
 
-pub(crate) fn decode_bins(records: &[u8]) -> Result<Bins> {
+/// `is_integration` is whether the bins hold integrations, which are scaled to full scale: a
+/// QTM's hold counts and times, which are not.
+pub(crate) fn decode_bins(records: &[u8], is_integration: bool) -> Result<Bins> {
+    let get_path = |is_valid: bool, sum: i64, avg_cnt: u32| {
+        if is_integration {
+            get_integration(is_valid, sum, avg_cnt)
+        } else {
+            // A sum that large would have overflowed the cluster's own registers first.
+            get_average(is_valid, sum as f64, avg_cnt)
+        }
+    };
     let (records, rest) = records.as_chunks::<BIN_RECORD_LENGTH>();
     if !rest.is_empty() {
         return Err(get_length_error("the bins", rest.len()));
@@ -110,10 +121,10 @@ pub(crate) fn decode_bins(records: &[u8]) -> Result<Bins> {
 
         bins.integration
             .path0
-            .push(get_integration(is_valid, path0_sum, avg_cnt));
+            .push(get_path(is_valid, path0_sum, avg_cnt));
         bins.integration
             .path1
-            .push(get_integration(is_valid, path1_sum, avg_cnt));
+            .push(get_path(is_valid, path1_sum, avg_cnt));
         bins.threshold
             .push(get_average(is_valid, f64::from(threshold_sum), avg_cnt));
         bins.avg_cnt.push(if is_valid { avg_cnt } else { 0 });
@@ -182,12 +193,24 @@ mod tests {
         // Two acquisitions, each a full-scale integration on path 0 and half that, negative, on path 1.
         let record = get_bin_record(true, 2 * 2048 * 2048, -2048 * 2048, 1, 2);
 
-        let bins = decode_bins(&record).unwrap();
+        let bins = decode_bins(&record, true).unwrap();
 
         assert_eq!(bins.integration.path0, [1.0]);
         assert_eq!(bins.integration.path1, [-0.5]);
         assert_eq!(bins.threshold, [0.5]);
         assert_eq!(bins.avg_cnt, [2]);
+    }
+
+    #[test]
+    fn a_bin_of_counts_and_times_is_averaged_and_not_scaled() {
+        // Three windows that counted 7 triggers together, whose times add up to -6144.
+        let record = get_bin_record(true, 7, -6144, 3, 3);
+
+        let bins = decode_bins(&record, false).unwrap();
+
+        assert_eq!(bins.integration.path0, [7.0 / 3.0]);
+        assert_eq!(bins.integration.path1, [-2048.0]);
+        assert_eq!(bins.threshold, [1.0]);
     }
 
     #[test]
@@ -198,7 +221,7 @@ mod tests {
         ]
         .concat();
 
-        let bins = decode_bins(&records).unwrap();
+        let bins = decode_bins(&records, true).unwrap();
 
         assert!(bins.integration.path0[0].is_nan() && bins.integration.path1[0].is_nan());
         assert!(bins.threshold[0].is_nan());
@@ -208,7 +231,10 @@ mod tests {
 
     #[test]
     fn bins_of_a_wrong_length_are_a_protocol_error() {
-        assert_eq!(decode_bins(&[0; 31]).unwrap_err().kind, ErrorKind::Protocol);
+        assert_eq!(
+            decode_bins(&[0; 31], true).unwrap_err().kind,
+            ErrorKind::Protocol
+        );
     }
 
     #[test]
@@ -242,7 +268,7 @@ mod tests {
                     path0: decode_scope_path(&[], &[0], &0_u32.to_le_bytes()).unwrap(),
                     path1: decode_scope_path(&[], &[1], &0_u32.to_le_bytes()).unwrap(),
                 },
-                bins: decode_bins(&get_bin_record(true, 0, 0, 0, 1)).unwrap(),
+                bins: decode_bins(&get_bin_record(true, 0, 0, 0, 1), true).unwrap(),
             },
         };
 

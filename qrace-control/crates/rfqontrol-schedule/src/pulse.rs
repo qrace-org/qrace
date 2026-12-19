@@ -284,6 +284,12 @@ pub enum PulseOperation {
         #[serde(default, skip_serializing_if = "is_zero")]
         fine_end_delay: f64,
     },
+    /// Marks the instant that time tags with the `time_ref` `timestamp` are counted from.
+    Timestamp {
+        port: String,
+        #[serde(default = "get_digital_clock")]
+        clock: String,
+    },
     /// Records the times of all the triggers on an input.
     TimetagTrace {
         duration: f64,
@@ -370,7 +376,7 @@ pub enum TimeRef {
     End,
     /// The first trigger of the window.
     First,
-    /// A `Timestamp` operation. rfqontrol has none yet.
+    /// The last `Timestamp` operation on the port.
     Timestamp,
     /// The first trigger on `time_ref_port`.
     Port,
@@ -529,7 +535,7 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
             vec![("phase_shift", is_real(phase_shift))]
         }
         PulseOperation::SetClockPhase { phase, .. } => vec![("phase", is_real(phase))],
-        PulseOperation::ResetClockPhase { .. } => Vec::new(),
+        PulseOperation::ResetClockPhase { .. } | PulseOperation::Timestamp { .. } => Vec::new(),
         PulseOperation::SetClockFrequency { frequency, .. } => {
             vec![("frequency", is_optional(frequency))]
         }
@@ -602,6 +608,7 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
         | PulseOperation::ShiftClockPhase { .. }
         | PulseOperation::SetClockPhase { .. }
         | PulseOperation::ResetClockPhase { .. }
+        | PulseOperation::Timestamp { .. }
         | PulseOperation::SetClockFrequency { .. } => 0.0,
     }
 }
@@ -624,6 +631,7 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::ThresholdedTriggerCount { port, .. }
         | PulseOperation::Timetag { port, .. }
         | PulseOperation::TimetagTrace { port, .. }
+        | PulseOperation::Timestamp { port, .. }
         | PulseOperation::MarkerPulse { port, .. } => Some(port),
         PulseOperation::IdlePulse { .. }
         | PulseOperation::ShiftClockPhase { .. }
@@ -657,6 +665,7 @@ pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::ThresholdedTriggerCount { clock, .. }
         | PulseOperation::Timetag { clock, .. }
         | PulseOperation::TimetagTrace { clock, .. }
+        | PulseOperation::Timestamp { clock, .. }
         | PulseOperation::MarkerPulse { clock, .. } => Some(clock),
         PulseOperation::IdlePulse { .. }
         | PulseOperation::ConditionalOperation { .. }

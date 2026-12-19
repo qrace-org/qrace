@@ -1,0 +1,53 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_timetag_trace_and_trace_of_times",
+  "repetitions": 1,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "Trace",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "clock": "digital",
+    "acq_label": "tr"
+   },
+   {
+    "time": 1.5e-06,
+    "name": "TimetagTrace",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "tt"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ },
+ "error": "ValueError: Acquisition protocols Trace and TimeTagTrace are incompatible on the same port-clock (qe0:in-digital) for QTM."
+}

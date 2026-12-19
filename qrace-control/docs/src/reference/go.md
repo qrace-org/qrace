@@ -71,7 +71,9 @@ Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as m
 `GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`, and the settings:
 `SetReferenceSource`, `SetModuleParameter`, `GetModuleParameter`, `GetSequencerConfig`,
 `UpdateSequencerConfig`, `GetChannelMap`, `SetChannelMap`, `GetAcquisitionChannelMap`,
-`SetAcquisitionChannelMap`, `GetScopeConfig` and `UpdateScopeConfig`. `qblox.Compile` is a function.
+`SetAcquisitionChannelMap`, `GetScopeConfig`, `UpdateScopeConfig`, and for a channel of a
+[QTM](./qblox-compiler.md#the-qtm) `GetIOChannelConfig`, `UpdateIOChannelConfig` and
+`GetIOChannelScopeData`. `qblox.Compile` is a function.
 `calibrate_lo` and `calibrate_sidebands` are of Rust alone: `Prepare` calibrates the mixers that the
 [hardware configuration](./qblox-compiler.md#automatic-mixer-calibration) asks for.
 
@@ -216,16 +218,18 @@ results, err := cluster.GetResults(instructions) // by acquisition label
 | `ModuleInstructions` | `InstrumentType`, `Settings`, `Sequencers` by index |
 | `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att`, `Out0LoFreqCalTypeDefault`, `Out1LoFreqCalTypeDefault` |
 | `SequencerInstructions` | `Settings`, `Sequence`, `AcqHardwareMapping` |
-| `SequencerSettings` | `Port`, `Clock`, `ChannelName`, `ModulationFreq`, `IntegrationLengthAcq` and the rest of [the settings](./qblox-compiler.md#compiled-instructions) |
+| `SequencerSettings` | `Port`, `Clock`, `ChannelName`, `ModulationFreq`, `IntegrationLengthAcq` and the rest of [the settings](./qblox-compiler.md#compiled-instructions); `Timetag` (`*TimetagSettings`) on a QTM |
+| `TimetagSettings` | `AnalogThreshold`, `TimeSource`, `TimeRef`, `TimeRefChannel`, `ScopeTraceType`, `TraceAcqDuration` and the addresses and thresholds a count is played on with |
 | `AcquisitionMapping` | `AcqLabel`, `Protocol`, `QbloxAcqIndex`, `BinMode`, `QbloxAcqBin`, `BinsPerRepetition`, `CountThreshold` |
-| `AcquisitionResult` | `Protocol`, `BinMode`, `Repetitions`, `IQ` (`[]complex128`), `Thresholded` (`[]float64`), `Counts` (`[]float64`), `Distribution` (`*CountDistribution`): see [Results](./qblox-compiler.md#results) |
+| `AcquisitionResult` | `Protocol`, `BinMode`, `Repetitions`, `IQ` (`[]complex128`), `Thresholded` (`[]float64`), `Counts` (`[]float64`), `Distribution` (`*CountDistribution`), `Times` (`[]float64`), `TimeTraces` (`[][]float64`): see [Results](./qblox-compiler.md#results) |
 | `CountDistribution` | `Counts`, `Occurrences` (`[]uint32`) |
 
-A result has one of the four: `Thresholded` for a thresholded acquisition, `Counts` for a
-`TriggerCount`, `Distribution` if `BinMode` is `qblox.BinModeDistribution`, and `IQ` for any
-other; the rest are nil. The protocols are the constants `qblox.SSBIntegrationComplex`,
+A result has one of the six: `Thresholded` for a thresholded acquisition, `Counts` for a
+`TriggerCount`, `Distribution` if `BinMode` is `qblox.BinModeDistribution`, `Times` for a
+`Timetag`, `TimeTraces` for a `TimetagTrace`, and `IQ` for any other; the rest are nil. The
+protocols are the constants `qblox.SSBIntegrationComplex`,
 `qblox.NumericalSeparatedWeightedIntegration`, `qblox.ThresholdedIQIntegration`, `qblox.Trace`,
-`qblox.TriggerCount` and `qblox.ThresholdedTriggerCount`.
+`qblox.TriggerCount`, `qblox.ThresholdedTriggerCount`, `qblox.Timetag` and `qblox.TimetagTrace`.
 
 A setting that is a nil pointer is left as it is on the instrument. The types are written and
 read as JSON with `encoding/json`, in the layout the other languages use.

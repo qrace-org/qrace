@@ -47,6 +47,64 @@ pub(crate) struct SequencerSettings {
     acquisition_channel_map: Value,
 }
 
+/// A channel of a QTM: its configuration, and what its scope gives when it is read.
+#[derive(Clone)]
+pub(crate) struct IoChannel {
+    config: Value,
+    pub(crate) scope_data: Value,
+}
+
+impl IoChannel {
+    pub(crate) fn new() -> Self {
+        Self {
+            config: json!({
+                "out_mode": "disabled",
+                "in_threshold_primary": 0.0,
+                "binned_acq_time_source": "first",
+                "binned_acq_time_ref": "start",
+                "binned_acq_on_invalid_time_delta": "error",
+                "binned_acq_count_source": "timetags",
+                "binned_acq_on_invalid_count": "error",
+                "binned_acq_on_invalid_threshold": "error",
+                "binned_acq_threshold_source": "thresh0",
+                "in_trigger_en": false,
+                "in_trigger_mode": "sampled-high",
+                "in_trigger_address": 1,
+                "scope_trigger_mode": "sequencer",
+                "scope_trigger_level": "any",
+                "scope_mode": "scope",
+                "thresholded_acq_trigger_en": false,
+                "thresholded_acq_trigger_address_low": 0,
+                "thresholded_acq_trigger_address_mid": 0,
+                "thresholded_acq_trigger_address_high": 0,
+                "thresholded_acq_trigger_address_invalid": 0,
+                "thresholded_acq_lut_en": false,
+            }),
+            scope_data: json!([]),
+        }
+    }
+
+    pub(crate) fn handle(
+        &mut self,
+        command: &str,
+        block: Option<&[u8]>,
+        errors: &mut Vec<String>,
+    ) -> Option<Reply> {
+        match command {
+            "CONFig?" => Some(get_json_reply(&self.config)),
+            "CONFig" => {
+                set_json(&mut self.config, block, errors);
+                Some(Reply::None)
+            }
+            // The scope gives what it recorded once.
+            "SCOpe:DATA?" => Some(get_json_reply(&self.scope_data.take())).inspect(|_| {
+                self.scope_data = json!([]);
+            }),
+            _ => None,
+        }
+    }
+}
+
 impl ModuleSettings {
     pub(crate) fn new() -> Self {
         Self {
@@ -101,6 +159,7 @@ impl SequencerSettings {
         let channel_map = match module_type {
             ModuleType::Qcm | ModuleType::QcmRf => json!([[0, 2], [1, 3]]),
             ModuleType::Qrm | ModuleType::QrmRf => json!([[0], [1]]),
+            ModuleType::Qtm => json!([[], []]),
         };
         Self {
             config: get_default_config(),

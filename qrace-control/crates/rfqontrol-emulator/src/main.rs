@@ -42,7 +42,7 @@ enum Instrument {
         /// The local port to listen on; 0 picks a free one.
         #[arg(long, default_value_t = DEFAULT_QBLOX_PORT)]
         port: u16,
-        /// A module as SLOT=TYPE, where TYPE is qcm, qcm-rf, qrm or qrm-rf. May be repeated.
+        /// A module as SLOT=TYPE, where TYPE is qcm, qcm-rf, qrm, qrm-rf or qtm. May be repeated.
         #[arg(long = "module", value_name = "SLOT=TYPE", value_parser = parse_module,
               default_values = DEFAULT_MODULES)]
         modules: Vec<(u32, ModuleType)>,
@@ -184,7 +184,12 @@ fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
         "qcm-rf" => ModuleType::QcmRf,
         "qrm" => ModuleType::Qrm,
         "qrm-rf" => ModuleType::QrmRf,
-        other => return Err(format!("'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf")),
+        "qtm" => ModuleType::Qtm,
+        other => {
+            return Err(format!(
+                "'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf, qtm"
+            ));
+        }
     };
     Ok((slot, module_type))
 }

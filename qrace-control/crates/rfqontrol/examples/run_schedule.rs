@@ -98,9 +98,12 @@ fn run(arguments: &[String]) -> Result<()> {
                     .collect();
                 println!("{label}: {}", points.join(" "));
             }
-            AcquisitionValues::Thresholded(values) | AcquisitionValues::Counts(values) => {
+            AcquisitionValues::Thresholded(values)
+            | AcquisitionValues::Counts(values)
+            | AcquisitionValues::Times(values) => {
                 println!("{label}: {values:?}");
             }
+            AcquisitionValues::TimeTraces(traces) => println!("{label}: {traces:?}"),
             AcquisitionValues::Distribution {
                 counts,
                 occurrences,

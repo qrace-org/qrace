@@ -690,6 +690,75 @@ pub unsafe extern "C" fn rfq_qblox_update_scope_config(
     }))
 }
 
+/// Writes to `*json` the configuration of a channel of a QTM. Free it with `rfq_free_string`.
+/// Fails with `RFQ_INVALID_INPUT` on a module that is not a QTM.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_io_channel_config(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    channel: u32,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let config = unsafe { get_cluster_mut(cluster) }?.get_io_channel_config(slot, channel)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &config) }
+    }))
+}
+
+/// Sets some values of the configuration of a channel of a QTM and leaves the rest as it is.
+/// `changes_json` is a JSON object from the name of a value, such as `out_mode`, to what to
+/// set it to. Fails with `RFQ_INVALID_INPUT` if the configuration has no such value.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `changes_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_update_io_channel_config(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    channel: u32,
+    changes_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `changes_json` is a zero-terminated string.
+        let changes = unsafe { get_changes(changes_json) }?;
+        let changes: Vec<(&str, Value)> = changes
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.clone()))
+            .collect();
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.update_io_channel_config(slot, channel, &changes)
+    }))
+}
+
+/// Writes to `*json` what the scope of a channel of a QTM recorded since it was last read: a
+/// JSON list of its level each nanosecond, or of `[kind, time]` for each event, as the
+/// channel's `scope_mode` says. Free it with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_io_channel_scope_data(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    channel: u32,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let data = unsafe { get_cluster_mut(cluster) }?.get_io_channel_scope_data(slot, channel)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &data) }
+    }))
+}
+
 /// # Safety
 ///
 /// `changes_json` must be null or a zero-terminated string.

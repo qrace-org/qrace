@@ -28,8 +28,8 @@ pub use description::{
     ModuleDescription, ModuleType, ReferenceSource,
 };
 pub use options::{
-    HardwareOptions, InputGain, LoCalibration, MixerCorrections, ModulationFrequencies,
-    SequencerOptions, SidebandCalibration,
+    DigitizationThresholds, HardwareOptions, InputGain, LoCalibration, MixerCorrections,
+    ModulationFrequencies, SequencerOptions, SidebandCalibration,
 };
 
 const SUPPORTED_CONFIG_TYPE: &str = "QbloxHardwareCompilationConfig";

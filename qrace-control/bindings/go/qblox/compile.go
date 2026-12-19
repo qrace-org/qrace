@@ -244,6 +244,33 @@ type SequencerSettings struct {
 	TtlAcqThreshold *float64 `json:"ttl_acq_threshold"`
 	// TtlAcqAutoBinIncrEn says whether a count of triggers is kept as a distribution.
 	TtlAcqAutoBinIncrEn *bool `json:"ttl_acq_auto_bin_incr_en"`
+	// Timetag is what a sequencer of a QTM has beside; nil on another module.
+	Timetag *TimetagSettings `json:"timetag,omitempty"`
+}
+
+// TimetagSettings are the settings of the channel of a QTM that a sequencer is on.
+type TimetagSettings struct {
+	// AnalogThreshold is the volts above which an input is high.
+	AnalogThreshold *float64 `json:"analog_threshold"`
+	// TimeSource is which trigger of a window is its time tag: "first", "second" or "last".
+	TimeSource *string `json:"time_source"`
+	// TimeRef is what the time is counted from: "start", "end", "first", "timestamp" or
+	// "port".
+	TimeRef *string `json:"time_ref"`
+	// TimeRefChannel is the channel whose first trigger the time is counted from, for the
+	// TimeRef "port".
+	TimeRefChannel *uint32 `json:"time_ref_channel"`
+	// ScopeTraceType is what the scope of the channel records, if the sequencer acquires a
+	// trace: "scope" for the level of the input, "timetag" for the times of the triggers.
+	ScopeTraceType *string `json:"scope_trace_type"`
+	// TraceAcqDuration is the nanoseconds a Trace lasts.
+	TraceAcqDuration *uint32 `json:"trace_acq_duration"`
+	// The address a trigger is sent to when a count is below the low threshold, and when it
+	// is at or above the high one; 0 for none.
+	ThresholdedAcqTriggerWriteAddressLow    uint32  `json:"thresholded_acq_trigger_write_address_low"`
+	ThresholdedAcqTriggerWriteAddressHigh   uint32  `json:"thresholded_acq_trigger_write_address_high"`
+	ThresholdedAcqTriggerWriteThresholdLow  *uint32 `json:"thresholded_acq_trigger_write_threshold_low"`
+	ThresholdedAcqTriggerWriteThresholdHigh *uint32 `json:"thresholded_acq_trigger_write_threshold_high"`
 }
 
 // TriggerReadSettings says when a sequencer takes an address of the trigger network to have

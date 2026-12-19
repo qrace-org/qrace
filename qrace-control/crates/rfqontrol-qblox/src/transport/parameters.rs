@@ -17,7 +17,10 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::cluster::{Cluster, Oscillator, get_no_acquisitions_error, get_sequencer_prefix};
-use super::identity::has_acquisitions;
+use super::identity::{has_acquisitions, is_timetag};
+
+/// A QTM has this many channels.
+const TIMETAG_CHANNEL_COUNT: u32 = 8;
 
 /// Which outputs or inputs each of a sequencer's two paths is connected to.
 ///
@@ -261,6 +264,70 @@ impl Cluster {
             *target = value.clone();
         }
         self.write_json(&format!("SLOT{slot}:ACQ:SCOpe:CONFiguration"), &config)
+    }
+
+    /// The whole configuration of a channel of a QTM, as the cluster keeps it.
+    pub fn get_io_channel_config(&mut self, slot: u32, channel: u32) -> Result<Value> {
+        self.check_is_io_channel(slot, channel)?;
+        self.query_json(&format!("SLOT{slot}:IO:CHANnel{channel}:CONFig?"))
+    }
+
+    /// Sets some values of the configuration of a channel of a QTM and leaves the rest as it
+    /// is. Each change is the name of a value, such as `scope_mode`, and what to set it to.
+    /// Fails with `InvalidInput` if the configuration has no such value.
+    pub fn update_io_channel_config(
+        &mut self,
+        slot: u32,
+        channel: u32,
+        changes: &[(&str, Value)],
+    ) -> Result<()> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let mut config = self.get_io_channel_config(slot, channel)?;
+        for (name, value) in changes {
+            let target = config.get_mut(*name).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("a channel of the module in slot {slot} has no setting '{name}'"),
+                )
+            })?;
+            *target = value.clone();
+        }
+        self.write_json(&format!("SLOT{slot}:IO:CHANnel{channel}:CONFig"), &config)
+    }
+
+    /// What the scope of a channel of a QTM recorded since it was last read: its level each
+    /// nanosecond, or `[kind, time]` for each event, as the channel's `scope_mode` says.
+    pub fn get_io_channel_scope_data(&mut self, slot: u32, channel: u32) -> Result<Value> {
+        self.check_is_io_channel(slot, channel)?;
+        self.query_json(&format!("SLOT{slot}:IO:CHANnel{channel}:SCOpe:DATA?"))
+    }
+
+    /// Checks that a module is a QTM and has the channel.
+    fn check_is_io_channel(&self, slot: u32, channel: u32) -> Result<()> {
+        let module = self.get_module(slot)?;
+        if !is_timetag(module) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the module in slot {slot} is a '{}'; channels that are set up one by one \
+                     are those of a QTM",
+                    module.model
+                ),
+            ));
+        }
+        if channel >= TIMETAG_CHANNEL_COUNT {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "a QTM has channels 0 to {}; the module in slot {slot} has no channel \
+                     {channel}",
+                    TIMETAG_CHANNEL_COUNT - 1
+                ),
+            ));
+        }
+        Ok(())
     }
 
     pub(super) fn check_acquires(&self, slot: u32) -> Result<()> {

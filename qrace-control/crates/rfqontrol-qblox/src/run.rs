@@ -20,17 +20,19 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use serde_json::{Value, json};
 
 use crate::compile::{
-    AcquisitionProtocol, ClusterInstructions, ModuleInstructions, ModuleSettings,
-    SequencerInstructions, SequencerSettings,
+    AcquisitionProtocol, ClusterInstructions, ModuleInstructions, ModuleSettings, ScopeTraceType,
+    SequencerInstructions, SequencerSettings, TimetagSettings,
 };
 use crate::config::{LoCalibration, ModuleType, ReferenceSource, SidebandCalibration};
 use crate::transport::{
     ChannelMap, Cluster, ModuleParameter, NCO_FREQUENCY, Oscillator, SequencerStatus,
-    SequencerStatuses, has_acquisitions,
+    SequencerStatuses, has_acquisitions, is_timetag,
 };
+use rfqontrol_schedule::TimeRef;
 
-/// A module has this many sequencers.
+/// A module has this many sequencers; a QTM, one for each of its channels.
 const SEQUENCER_COUNT: u32 = 6;
+const TIMETAG_SEQUENCER_COUNT: u32 = 8;
 /// What the name of a digital channel starts with.
 const DIGITAL_CHANNEL_PREFIX: &str = "digital_";
 const SYNC_ENABLED: &str = "/seq_proc/sync_en";
@@ -106,9 +108,11 @@ impl Cluster {
                 let remaining = deadline.saturating_duration_since(Instant::now());
                 let status = self.wait_for_sequencer(*slot, *index, remaining)?;
                 check_status(*slot, *index, &status)?;
+                // The trace of a QTM stays with its channel, where the results read it.
                 let trace = sequencer
                     .acq_hardware_mapping
                     .iter()
+                    .filter(|_| module.instrument_type != ModuleType::Qtm)
                     .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
                 if let Some(trace) = trace {
                     self.store_scope_acquisition(
@@ -134,8 +138,9 @@ fn check_module(cluster: &Cluster, slot: u32, instructions: &ModuleInstructions)
             ),
         ));
     };
-    let is_same =
-        has_acquisitions(module) == acquires(compiled_for) && module.is_rf == is_rf(compiled_for);
+    let is_same = has_acquisitions(module) == acquires(compiled_for)
+        && module.is_rf == is_rf(compiled_for)
+        && is_timetag(module) == (compiled_for == ModuleType::Qtm);
     if !is_same {
         return Err(Error::new(
             ErrorKind::InvalidInput,
@@ -166,8 +171,18 @@ fn configure_module(
 ) -> Result<Vec<MixerCalibration>> {
     let module_type = module.instrument_type;
     // Sequencers that are not used must not hold back the ones that start together.
-    for sequencer in 0..SEQUENCER_COUNT {
+    let sequencer_count = match module_type {
+        ModuleType::Qtm => TIMETAG_SEQUENCER_COUNT,
+        _ => SEQUENCER_COUNT,
+    };
+    for sequencer in 0..sequencer_count {
         cluster.update_sequencer_config(slot, sequencer, &[(SYNC_ENABLED, json!(false))])?;
+    }
+    if module_type == ModuleType::Qtm {
+        for (index, sequencer) in &module.sequencers {
+            configure_timetag_sequencer(cluster, slot, *index, &sequencer.settings)?;
+        }
+        return Ok(Vec::new());
     }
     // A frequency is changed if this connection did not set it to the same before.
     let is_changed = |cluster: &Cluster, oscillator: Oscillator, frequency: Option<f64>| {
@@ -393,6 +408,82 @@ fn configure_sequencer(
     Ok(())
 }
 
+/// Sets up a sequencer of a QTM and the channel of its number, which it alone uses.
+fn configure_timetag_sequencer(
+    cluster: &mut Cluster,
+    slot: u32,
+    index: u32,
+    settings: &SequencerSettings,
+) -> Result<()> {
+    let trigger_changes = get_trigger_config_changes(ModuleType::Qtm, settings);
+    let mut changes = vec![(SYNC_ENABLED, json!(settings.sync_en))];
+    changes.extend(
+        trigger_changes
+            .iter()
+            .map(|(pointer, value)| (pointer.as_str(), value.clone())),
+    );
+    cluster.update_sequencer_config(slot, index, &changes)?;
+    let default = TimetagSettings::default();
+    let timetag = settings.timetag.as_ref().unwrap_or(&default);
+    cluster.update_io_channel_config(slot, index, &get_io_channel_changes(settings, timetag))
+}
+
+/// The settings of a sequencer of a QTM as changes to the configuration of its channel, by
+/// name.
+fn get_io_channel_changes(
+    settings: &SequencerSettings,
+    timetag: &TimetagSettings,
+) -> Vec<(&'static str, Value)> {
+    let is_output = !settings.connected_output_indices.is_empty();
+    let mut changes = vec![(
+        "out_mode",
+        json!(if is_output { "sequencer" } else { "disabled" }),
+    )];
+    if let Some(threshold) = timetag.analog_threshold {
+        changes.push(("in_threshold_primary", json!(threshold)));
+    }
+    // The input sends no trigger of its own, and a window with no trigger has the time 0.
+    changes.push(("in_trigger_en", json!(false)));
+    changes.push(("binned_acq_on_invalid_time_delta", json!("record_0")));
+    if let Some(trace) = timetag.scope_trace_type {
+        changes.push(("scope_trigger_mode", json!("sequencer")));
+        changes.push((
+            "scope_mode",
+            json!(match trace {
+                ScopeTraceType::Scope => "scope",
+                ScopeTraceType::Timetag => "timetags-windowed",
+            }),
+        ));
+    }
+    if let Some(source) = timetag.time_source {
+        changes.push(("binned_acq_time_source", json!(source)));
+    }
+    if let Some(reference) = timetag.time_ref {
+        let reference = match (reference, timetag.time_ref_channel) {
+            (TimeRef::Timestamp, _) => json!("sequencer"),
+            (TimeRef::Port, Some(channel)) => json!(format!("first{channel}")),
+            (reference, _) => json!(reference),
+        };
+        changes.push(("binned_acq_time_ref", reference));
+    }
+    // Set also when it sends nothing, so that what an earlier run sent is not sent again.
+    changes.push((
+        "thresholded_acq_trigger_address_high",
+        json!(timetag.thresholded_acq_trigger_write_address_high),
+    ));
+    changes.push(("thresholded_acq_trigger_address_mid", json!(0)));
+    changes.push((
+        "thresholded_acq_trigger_address_low",
+        json!(timetag.thresholded_acq_trigger_write_address_low),
+    ));
+    changes.push(("thresholded_acq_trigger_address_invalid", json!(0)));
+    changes.push((
+        "thresholded_acq_trigger_en",
+        json!(settings.thresholded_acq_trigger_write_en),
+    ));
+    changes
+}
+
 /// The sequencer's settings as changes to its configuration, by JSON pointer.
 fn get_sequencer_config_changes(
     module_type: ModuleType,
@@ -575,6 +666,7 @@ mod tests {
             thresholded_acq_trigger_write_invert: false,
             thresholded_acq_trigger_read_settings: BTreeMap::new(),
             nco_prop_delay_comp: None,
+            timetag: None,
         }
     }
 
@@ -711,6 +803,82 @@ mod tests {
                 .iter()
                 .all(|(pointer, _)| !pointer.starts_with("/acq"))
         );
+    }
+
+    #[test]
+    fn the_settings_of_a_sequencer_of_a_qtm_become_changes_to_its_channel() {
+        let get = |changes: &[(&str, Value)], name: &str| {
+            changes
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.clone())
+        };
+        let mut settings = get_settings();
+        settings.connected_output_indices = Vec::new();
+        settings.connected_input_indices = vec![4];
+        settings.thresholded_acq_trigger_write_en = true;
+        let timetag = TimetagSettings {
+            analog_threshold: Some(0.25),
+            time_source: Some(rfqontrol_schedule::TimeSource::Second),
+            time_ref: Some(TimeRef::Port),
+            time_ref_channel: Some(6),
+            scope_trace_type: Some(ScopeTraceType::Timetag),
+            thresholded_acq_trigger_write_address_low: 3,
+            ..TimetagSettings::default()
+        };
+
+        let changes = get_io_channel_changes(&settings, &timetag);
+
+        assert_eq!(get(&changes, "out_mode"), Some(json!("disabled")));
+        assert_eq!(get(&changes, "in_threshold_primary"), Some(json!(0.25)));
+        assert_eq!(
+            get(&changes, "binned_acq_time_source"),
+            Some(json!("second"))
+        );
+        assert_eq!(get(&changes, "binned_acq_time_ref"), Some(json!("first6")));
+        assert_eq!(
+            get(&changes, "scope_mode"),
+            Some(json!("timetags-windowed"))
+        );
+        assert_eq!(
+            get(&changes, "thresholded_acq_trigger_en"),
+            Some(json!(true))
+        );
+        assert_eq!(
+            get(&changes, "thresholded_acq_trigger_address_low"),
+            Some(json!(3))
+        );
+        assert_eq!(
+            get(&changes, "thresholded_acq_trigger_address_high"),
+            Some(json!(0))
+        );
+
+        // An output is driven by its sequencer, and what was not asked for is left as it is.
+        settings.connected_output_indices = vec![0];
+        let changes = get_io_channel_changes(&settings, &TimetagSettings::default());
+
+        assert_eq!(get(&changes, "out_mode"), Some(json!("sequencer")));
+        for name in [
+            "in_threshold_primary",
+            "scope_mode",
+            "binned_acq_time_source",
+            "binned_acq_time_ref",
+        ] {
+            assert_eq!(get(&changes, name), None, "{name}");
+        }
+        for (reference, text) in [
+            (TimeRef::Start, "start"),
+            (TimeRef::End, "end"),
+            (TimeRef::First, "first"),
+            (TimeRef::Timestamp, "sequencer"),
+        ] {
+            let timetag = TimetagSettings {
+                time_ref: Some(reference),
+                ..TimetagSettings::default()
+            };
+            let changes = get_io_channel_changes(&settings, &timetag);
+            assert_eq!(get(&changes, "binned_acq_time_ref"), Some(json!(text)));
+        }
     }
 
     #[test]

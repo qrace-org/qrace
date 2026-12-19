@@ -1,0 +1,83 @@
+{
+ "description": "Marker pulses on a digital output of a QTM: with fine delays, one after the other, and beside a pulse on a QCM.",
+ "timed_schedule": {
+  "name": "timetag_markers",
+  "repetitions": 3,
+  "clocks": {
+   "q0.01": 50000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "MarkerPulse",
+    "duration": 4e-08,
+    "port": "qe0:switch",
+    "fine_start_delay": 3.90625e-10,
+    "fine_end_delay": 7.8125e-10
+   },
+   {
+    "time": 1.4e-07,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "qe0:switch"
+   },
+   {
+    "time": 1.6e-07,
+    "name": "MarkerPulse",
+    "duration": 1e-07,
+    "port": "qe0:switch",
+    "fine_end_delay": 1.5e-09
+   },
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_output_0",
+     "qe0:switch"
+    ],
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ]
+   ]
+  }
+ }
+}

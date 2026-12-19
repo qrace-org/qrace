@@ -1,0 +1,172 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "timetag_trace_of_times",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "TimetagTrace",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "tt",
+    "time_ref": "first"
+   },
+   {
+    "time": 1.3e-06,
+    "name": "TimetagTrace",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "tt",
+    "time_ref": "first"
+   },
+   {
+    "time": 3e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module5": {
+    "acq_hardware_mapping": {
+     "seq4": {
+      "non_binned": {},
+      "binned": [],
+      "timetagtrace": [
+       "tt",
+       0,
+       {
+        "0": {
+         "bin": 0,
+         "stride": 3
+        },
+        "1": {
+         "bin": 1,
+         "stride": 3
+        },
+        "2": {
+         "bin": 2,
+         "stride": 3
+        },
+        "3": {
+         "bin": 3,
+         "stride": 3
+        },
+        "4": {
+         "bin": 4,
+         "stride": 3
+        },
+        "5": {
+         "bin": 5,
+         "stride": 3
+        }
+       }
+      ]
+     }
+    },
+    "sequencers": {
+     "seq4": {
+      "sync_en": true,
+      "channel_name": "digital_input_4",
+      "channel_name_measure": null,
+      "connected_output_indices": [],
+      "connected_input_indices": [
+       4
+      ],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for channel tt, index AcquisitionIndices(acq_index=[0, 1, 2], loop_bin_modes=[<BinMode.APPEND: 'append'>])\n move 3,R1 # Initialize acquisition bin_idx for channel tt, index AcquisitionIndices(acq_index=[3, 4, 5], loop_bin_modes=[<BinMode.APPEND: 'append'>])\n wait 4 # latency correction of 4 + 0 ns\n move 0,R3 # Initialize sweep var\n move 3,R2 # iterator for loop with label loop5\nloop5:   \n wait 4 # auto generated wait (4 ns)\n set_scope_en 1 \n move 0,R4 \n nop  \n acquire_timetags 0,R0,1,R4,996 # Enable timetag acquisition of acq_label:tt, store in bin:R0\n acquire_timetags 0,R0,0,R4,4 # Disable timetag acquisition of acq_label:tt, store in bin:R0\n add R0,1,R0 \n set_scope_en 0 \n wait 300 # auto generated wait (300 ns)\n set_scope_en 1 \n move 0,R4 \n nop  \n acquire_timetags 0,R1,1,R4,996 # Enable timetag acquisition of acq_label:tt, store in bin:R1\n acquire_timetags 0,R1,0,R4,4 # Disable timetag acquisition of acq_label:tt, store in bin:R1\n add R1,1,R1 \n set_scope_en 0 \n wait 704 # auto generated wait (704 ns)\n add R3,1,R3 \n loop R2,@loop5 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 6,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": "first",
+      "time_ref": "first",
+      "time_ref_channel": null,
+      "scope_trace_type": "timetag",
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     }
+    },
+    "settings": {},
+    "repetitions": 1
+   },
+   "acq_labels_data": {
+    "tt": {
+     "protocol": "TimetagTrace",
+     "bin_mode": "append",
+     "coords": {
+      "0": {
+       "repetition": 0
+      },
+      "1": {
+       "repetition": 1
+      },
+      "2": {
+       "repetition": 2
+      },
+      "3": {
+       "repetition": 0
+      },
+      "4": {
+       "repetition": 1
+      },
+      "5": {
+       "repetition": 2
+      }
+     }
+    }
+   },
+   "repetitions": 1
+  }
+ }
+}

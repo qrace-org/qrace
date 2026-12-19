@@ -142,6 +142,35 @@ func (c *Cluster) UpdateScopeConfig(slot uint32, changes map[string]any) error {
 	return c.run(func(handle *ffi.QbloxCluster) error { return handle.UpdateScopeConfig(slot, changesJSON) })
 }
 
+// GetIOChannelConfig returns the configuration of a channel of a QTM.
+func (c *Cluster) GetIOChannelConfig(slot, channel uint32) (map[string]any, error) {
+	return query[map[string]any](c, func(handle *ffi.QbloxCluster) (string, error) {
+		return handle.GetIOChannelConfig(slot, channel)
+	})
+}
+
+// UpdateIOChannelConfig sets some values of the configuration of a channel of a QTM and
+// leaves the rest as it is. changes maps the name of a value, such as "out_mode", to what to
+// set it to.
+func (c *Cluster) UpdateIOChannelConfig(slot, channel uint32, changes map[string]any) error {
+	changesJSON, err := writeJSON("the changes", changes)
+	if err != nil {
+		return err
+	}
+	return c.run(func(handle *ffi.QbloxCluster) error {
+		return handle.UpdateIOChannelConfig(slot, channel, changesJSON)
+	})
+}
+
+// GetIOChannelScopeData returns what the scope of a channel of a QTM recorded since it was
+// last read: its level each nanosecond, or [kind, time] for each event, as the channel's
+// "scope_mode" says.
+func (c *Cluster) GetIOChannelScopeData(slot, channel uint32) ([]any, error) {
+	return query[[]any](c, func(handle *ffi.QbloxCluster) (string, error) {
+		return handle.GetIOChannelScopeData(slot, channel)
+	})
+}
+
 // writeChannelMap writes a channel map as JSON; a path with no channels is an empty list.
 func writeChannelMap(channelMap ChannelMap) string {
 	paths := [2][]uint32{{}, {}}

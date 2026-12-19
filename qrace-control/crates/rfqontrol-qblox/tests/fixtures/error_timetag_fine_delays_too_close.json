@@ -1,0 +1,51 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_timetag_fine_delays_too_close",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "qe0:switch",
+    "fine_end_delay": 5e-10
+   },
+   {
+    "time": 2.4e-08,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "qe0:switch"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_output_0",
+     "qe0:switch"
+    ]
+   ]
+  }
+ },
+ "error": "FineDelayTimingError: Operation Pulse \"MarkerPulse\" (timing=2.8000000000000003e-08, duration=2e-08) is started too soon after another operation with fine delay. This operation starts at 28000 ps including fine delay, while the previous operation with fine delay ended at 24500 ps. To avoid undefined behaviour, there must be at least 7ns between the end of the previous operation and the start of this one including the fine delay, OR the time between the end and start must be an integer number of nanoseconds."
+}

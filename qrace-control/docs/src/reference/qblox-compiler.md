@@ -187,7 +187,7 @@ CompiledInstructions
    ├─ repetitions
    ├─ settings: reference_source
    └─ modules[slot]: ModuleInstructions
-      ├─ instrument_type: QCM, QRM, QCM_RF or QRM_RF
+      ├─ instrument_type: QCM, QRM, QCM_RF, QRM_RF or QTM
       ├─ settings: offsets, input gains, attenuations, local oscillator frequencies
       └─ sequencers[index]: SequencerInstructions
          ├─ settings: port, clock, channel, modulation frequency, mixer corrections, integration length, ...
@@ -206,7 +206,7 @@ another language. As JSON, the clusters are by name at the top, with `generic` b
 | Field | Meaning |
 | --- | --- |
 | `acq_label` | The label in the schedule. |
-| `protocol` | `SSBIntegrationComplex`, `NumericalSeparatedWeightedIntegration`, `ThresholdedIQIntegration`, `Trace`, `TriggerCount` or `ThresholdedTriggerCount`. |
+| `protocol` | `SSBIntegrationComplex`, `NumericalSeparatedWeightedIntegration`, `ThresholdedIQIntegration`, `Trace`, `TriggerCount`, `ThresholdedTriggerCount`, `Timetag` or `TimetagTrace`. |
 | `qblox_acq_index` | The acquisition on the sequencer. As text, it is the key in what `get_acquisitions` returns. |
 | `bin_mode` | `average`: one bin per acquisition, averaged over the repetitions. `append`: one bin per acquisition per repetition. `distribution`, of a `TriggerCountDistribution`: one bin per count of triggers. |
 | `qblox_acq_bin` | The bin of the first repetition. |
@@ -302,6 +302,91 @@ add R0,1,R0
   read. One with a `feedback_trigger_label` is also [played on](#conditional-playback).
 - A count on a port that is not wired to one real input is `InvalidInput`.
 
+## The QTM
+
+A QTM sets digital outputs and times the triggers on digital inputs. It has eight channels, each
+an output or an input, and no waveforms:
+
+```json
+{
+  "hardware_description": {
+    "cluster0": {"instrument_type": "Cluster", "ref": "internal",
+                 "modules": {"5": {"instrument_type": "QTM"}}}
+  },
+  "hardware_options": {
+    "digitization_thresholds": {"qe0:in-digital": {"analog_threshold": 0.5}}
+  },
+  "connectivity": {
+    "graph": [
+      ["cluster0.module5.digital_output_0", "qe0:switch"],
+      ["cluster0.module5.digital_input_4", "qe0:in"]
+    ]
+  }
+}
+```
+
+- A channel is `digital_output_<n>` or `digital_input_<n>`, 0 to 7, and is one of the two. A
+  port is wired to one channel, and a channel has one port and clock.
+- The sequencer of a port has the number of its channel. It is not modulated, whatever its clock.
+- `digitization_thresholds` gives the volts an input rises above to be a trigger,
+  `analog_threshold`. It is the one hardware option of a port on a QTM.
+
+| Operation | On | Compiles to |
+| --- | --- | --- |
+| `MarkerPulse` | an output | `set_digital 1,1,<fine>` and, when it ends, `set_digital 0,1,<fine>`. |
+| `Timestamp` | an input | `set_time_ref`: the moment the time tags with `time_ref: timestamp` are counted from. |
+| `Timetag` | an input | A window, and the time of one of its triggers. |
+| `TimetagTrace` | an input | A window, and the times of all its triggers. |
+| `TriggerCount`, `ThresholdedTriggerCount` | an input | A window, and how many triggers it had. |
+| `Trace` | an input | The level of the input each nanosecond. |
+
+```text
+set_time_ref
+upd_param 100
+move 128,R3
+nop
+acquire_timetags 0,R0,1,R3,996 # Enable timetag acquisition of acq_label:t, store in bin:R0
+acquire_timetags 0,R0,0,R3,4 # Disable timetag acquisition of acq_label:t, store in bin:R0
+add R0,1,R0
+```
+
+- A `fine_start_delay` and a `fine_end_delay` move an edge of a marker pulse or of a window by 0
+  to 15.99 ns, in steps of 1/128 ns: the `<fine>` of `set_digital`, and the registers of
+  `acquire_timetags`.
+- A window lasts 8 ns or more: its last 4 ns close it.
+- `time_source` is which trigger of the window is the time tag: `first`, `second` or `last`.
+  `time_ref` is what its time is counted from: the `start` or the `end` of the window, its
+  `first` trigger, the last `Timestamp`, or with `port` the first trigger on `time_ref_port`.
+- The settings of the channel are under `timetag` in the sequencer's settings: `analog_threshold`,
+  `time_source`, `time_ref`, `time_ref_channel`, `scope_trace_type`, `trace_acq_duration`, and
+  the addresses and thresholds a count is [played on](#conditional-playback) with.
+- A `ThresholdedTriggerCount` with a `feedback_trigger_label` sends one trigger when the count is
+  on the side of its threshold that its condition names. The sequencers that play on it wait for
+  one trigger, where they count those of a QRM.
+
+These are `InvalidInput`:
+
+- A pulse, an offset, a frequency or a phase on a QTM, a `MarkerPulse` on an input, and a
+  `Timestamp` or an acquisition on an output.
+- A `Timetag`, a `TimetagTrace`, a `Timestamp`, a digital input, a fine delay or
+  `digitization_thresholds` on another module.
+- An integration and a `TriggerCountDistribution` on a QTM.
+- Two edges of marker pulses, or of windows, less than 7 ns apart, unless they are a whole number
+  of nanoseconds apart.
+- Time tags of one port with two of `time_source`, `time_ref` or `time_ref_port`; a `time_ref` of
+  `timestamp` on a port with no `Timestamp`; and a `time_ref_port` that the schedule acquires
+  nothing on, or that is on another module.
+- A `TimetagTrace` with another acquisition on its port, or under two labels; a `TriggerCount` and
+  a `ThresholdedTriggerCount` on one port; and counts of one port with two thresholds or
+  conditions.
+
+`prepare` sets up each channel in use: its `out_mode` (`sequencer` for an output, `disabled` for
+an input), its threshold, what its time tags are and are counted from, what its scope records, and
+whether it sends a trigger. `get_io_channel_config(slot, channel)` reads the configuration of a
+channel, `update_io_channel_config(slot, channel, changes)` sets some of its values by name, such
+as `{"out_mode": "high"}`, and `get_io_channel_scope_data(slot, channel)` reads what its scope
+recorded.
+
 ## Conditional playback
 
 An acquisition with a `feedback_trigger_label` sends its result to an address of the cluster's
@@ -370,12 +455,19 @@ played by sequencers that count the triggers at that address:
 | `Trace` | A point per nanosecond: the raw input, averaged over the repetitions. |
 | `TriggerCount` | The triggers that were counted. With `average`, those of all repetitions together. With `distribution`, see below. |
 | `ThresholdedTriggerCount` | 0 or 1: whether the count is on the side of its threshold that its condition names. With `average`, of the count of all repetitions together. |
+| `Timetag` | Nanoseconds: the time of the window's time tag, counted from its `time_ref`. With `average`, the mean of the repetitions. |
+| `TimetagTrace` | A list of nanoseconds for each window: the times of all its triggers. The first is counted from the window's `time_ref`, and the others are as long after it as they came. A window with no trigger has an empty list. |
+
+On a [QTM](#the-qtm) a `Trace` is the level of the input each nanosecond, 0 or 1, as the real part
+of a point. It is what the scope of the channel holds when the results are read, and is not
+averaged.
 
 In Rust, `values` is `AcquisitionValues::Iq(Vec<Complex64>)`, `::Thresholded(Vec<f64>)`,
-`::Counts(Vec<f64>)` or `::Distribution { counts, occurrences }`; in JSON, a point is `[I, Q]`. A
-value nothing was acquired for is NaN, `null` in JSON. `qblox-scheduler` returns -1 for a
-thresholded value that is missing; rfqontrol returns NaN there too. A count that was not acquired
-is 0, as the cluster has it.
+`::Counts(Vec<f64>)`, `::Distribution { counts, occurrences }`, `::Times(Vec<f64>)` or
+`::TimeTraces(Vec<Vec<f64>>)`; in JSON, a point is `[I, Q]`. A value nothing was acquired for is
+NaN, `null` in JSON. `qblox-scheduler` returns -1 for a thresholded value, a count or a time of a
+QTM that is missing; rfqontrol returns NaN there too. A count that a QRM did not acquire is 0, as
+the cluster has it.
 
 The values of a distribution are how many repetitions counted each number of triggers:
 `{"counts": [1, 3], "occurrences": [6, 2]}` is 6 repetitions that counted one trigger and 2 that
@@ -418,8 +510,9 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
 - A module holds 3,000,000 bins: one for each acquisition of each pass of the loops it is in. The
   compiled instructions name each bin, so a loop of many passes that acquires is as many entries.
 - A sequencer's waveforms hold at most 16384 samples together.
-- A sequencer's program is at most 16384 instructions on a QCM and 12288 on a QRM.
-- A module has six sequencers: at most six port and clock pairs.
+- A sequencer's program is at most 16384 instructions on a QCM and a QTM, and 12288 on a QRM.
+- A module has six sequencers: at most six port and clock pairs. A QTM has eight, one for each
+  channel.
 - A modulation frequency is at most 500 MHz either way.
 
 ## Not supported yet
@@ -430,10 +523,8 @@ These fail with `Unsupported`:
 - A ramp longer than 2 µs in a `ConditionalOperation`, or with anything else on its port and
   clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
   is not played in parts.
-- The QTM, and with it digital inputs, `Timetag` and `TimetagTrace`, counts of triggers on a
-  digital input, and a `fine_start_delay` or `fine_end_delay` of a count or a `MarkerPulse`.
 - Optical modulators.
-- QRC, QTM and QSM modules.
+- QRC and QSM modules.
 - `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
@@ -457,12 +548,19 @@ Some rules are stricter than `qblox-scheduler`'s:
 - A `fine_start_delay` or `fine_end_delay` of a count of triggers or of a `MarkerPulse` is
   refused on a QCM and a QRM, which cannot do it. `qblox-scheduler` leaves it out without saying
   so.
+- A hardware option of a port on a [QTM](#the-qtm) other than `digitization_thresholds` is
+  refused. `qblox-scheduler` leaves it unused.
+- A count of a QTM is compared with its threshold when the results are read, as a QRM's is.
+  `qblox-scheduler` returns what the module kept of the comparison.
 - A digital output takes marker pulses only, and they do not overlap. `qblox-scheduler` plays a
   pulse on one as on a real output, and sets the marker low when the first of two marker pulses
   that overlap ends.
 
 Some are looser, or differ:
 
+- The windows of a `TimetagTrace` are matched to their bins by the loop they are in.
+  `qblox-scheduler` 1.1.1 takes them in the order of the bins of the acquisition, which is another
+  order when a port has several in a repetition.
 - An `input_gain` of one number is that of the real input its port is wired to. `qblox-scheduler`
   1.1.1 gives it to the input with the number of the port's output, if it has one.
 - A `ConditionalOperation` plays on several results and on what an operator makes of them.

@@ -31,12 +31,13 @@ use super::operations::{
 };
 use super::program::{LoopKind, MIN_TIME_BETWEEN_OPERATIONS, Program};
 use super::settings::{MAX_NCO_FREQUENCY, Modulation};
+use super::timetag;
 use super::waveforms::{
     MAX_SAMPLE_SIZE_WAVEFORMS, Shape, WaveformStore, check_is_interpolable, get_samples,
     interpolate, normalize,
 };
 use crate::config::{
-    ChannelKind, HardwareOptions, ModuleType, SequencerOptions, SidebandCalibration,
+    ChannelKind, HardwareConfig, HardwareOptions, ModuleType, SequencerOptions, SidebandCalibration,
 };
 use crate::transport::{AcquisitionSpec, Sequence};
 
@@ -63,6 +64,7 @@ const FULL_SCALE: f64 = 32768.0;
 pub(crate) struct SequencerInput<'a> {
     pub(crate) schedule: &'a TimedSchedule,
     pub(crate) sequencer: &'a Sequencer,
+    pub(crate) config: &'a HardwareConfig,
     pub(crate) options: &'a HardwareOptions,
     pub(crate) modulation: Modulation,
     /// Nanoseconds the sequencer starts after the earliest one.
@@ -116,15 +118,20 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             _ => None,
         })
         .collect();
-    if !acquisitions.is_empty() && !has_acquisitions(sequencer.module_type) {
-        return Err(get_error(
-            sequencer,
-            format!("it acquires, and a {} has no inputs", sequencer.module_type),
-        ));
+    let is_timetag = timetag::is_timetag(sequencer);
+    if is_timetag {
+        timetag::check_operations(sequencer, &operations)?;
+    } else {
+        timetag::check_needs_no_timetag(sequencer, &operations)?;
+        if !acquisitions.is_empty() && !has_acquisitions(sequencer.module_type) {
+            return Err(get_error(
+                sequencer,
+                format!("it acquires, and a {} has no inputs", sequencer.module_type),
+            ));
+        }
+        check_counts(sequencer, &acquisitions)?;
+        check_markers(sequencer, &operations)?;
     }
-
-    check_counts(sequencer, &acquisitions)?;
-    check_markers(sequencer, &operations)?;
 
     // Those with a bin for each time they are done share the first acquisition; a trace and
     // each label of a distribution have one of their own after it, in the order they come.
@@ -205,12 +212,17 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
                 )
             })?;
     }
-    let mut settings = get_settings(input)?;
-    settings.real_mode_enabled = real_mode_enabled;
-    set_acquisition_settings(&mut settings, &acquisitions)
-        .map_err(|error| get_error(sequencer, error.message))?;
+    let settings = if is_timetag {
+        timetag::get_settings(input, &operations)?
+    } else {
+        let mut settings = get_settings(input)?;
+        settings.real_mode_enabled = real_mode_enabled;
+        set_acquisition_settings(&mut settings, &acquisitions)
+            .map_err(|error| get_error(sequencer, error.message))?;
+        settings
+    };
 
-    let program = write_program(input, &operations, &data, &mut groups)?;
+    let program = write_program(input, &settings, &operations, &data, &mut groups)?;
 
     let mut acquisition_specs = BTreeMap::new();
     if !groups.is_empty() {
@@ -484,9 +496,12 @@ fn get_acquisition_data(
             index,
         });
     }
+    // Each trace of times has bins of its own, one after the other, as its windows are in
+    // what the scope of the channel records.
+    let is_apart = acquisition.protocol == AcquisitionProtocol::TimetagTrace;
     let position = groups
         .iter()
-        .position(|group| group.is_appended == acquisition.is_appended)
+        .position(|group| group.is_appended == acquisition.is_appended && !is_apart)
         .unwrap_or_else(|| {
             groups.push(Group {
                 is_appended: acquisition.is_appended,
@@ -557,6 +572,16 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
                 .to_owned(),
         ));
     }
+    if input.options.digitization_thresholds.contains_key(&key) {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "the hardware options set 'digitization_thresholds' for it, which is of an \
+                 input of a QTM; the port is wired to a {}",
+                sequencer.module_type
+            ),
+        ));
+    }
     let nco_prop_delay_comp = input.options.nco_prop_delay_comp.get(&key).copied();
     if let Some(delay) = nco_prop_delay_comp
         && !(-50..=109).contains(&delay)
@@ -621,6 +646,7 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
             .feedback
             .get_read_settings(&sequencer.port, &sequencer.clock),
         nco_prop_delay_comp,
+        timetag: None,
     })
 }
 
@@ -872,18 +898,24 @@ fn get_acquisition_order(operations: &[Operation]) -> Vec<usize> {
 
 fn write_program(
     input: &SequencerInput,
+    settings: &SequencerSettings,
     operations: &[Operation],
     data: &[Data],
     groups: &mut [Group],
 ) -> Result<String> {
     let sequencer = input.sequencer;
     let mut program = Program::new();
-    let markers = get_default_markers(sequencer, input.is_rf_output_on);
-    program.emit(
-        "set_mrk",
-        &[markers.to_string()],
-        &format!("set markers to {markers} (init)"),
-    );
+    let is_timetag = timetag::is_timetag(sequencer);
+    if is_timetag {
+        timetag::write_thresholds(&mut program, settings);
+    } else {
+        let markers = get_default_markers(sequencer, input.is_rf_output_on);
+        program.emit(
+            "set_mrk",
+            &[markers.to_string()],
+            &format!("set markers to {markers} (init)"),
+        );
+    }
     let has_conditional = operations
         .iter()
         .any(|operation| matches!(operation.kind, OperationKind::ConditionalBegin { .. }));
@@ -942,7 +974,9 @@ fn write_program(
     }
     program.emit("stop", &[], "");
 
-    let max_instructions = if has_acquisitions(sequencer.module_type) {
+    let max_instructions = if is_timetag {
+        timetag::MAX_INSTRUCTIONS_QTM
+    } else if has_acquisitions(sequencer.module_type) {
         MAX_INSTRUCTIONS_QRM
     } else {
         MAX_INSTRUCTIONS_QCM
@@ -1011,7 +1045,17 @@ fn write_operation(
             );
             program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
         }
+        // A QTM has no oscillator to set back.
+        (OperationKind::ResetPhase, _) if timetag::is_timetag(input.sequencer) => {}
         (OperationKind::ResetPhase, _) => program.emit("reset_ph", &[], ""),
+        (OperationKind::Timestamp, _) => {
+            program.emit("set_time_ref", &[], "count time tags from here");
+        }
+        (OperationKind::Markers { is_on, fine_delay }, _)
+            if timetag::is_timetag(input.sequencer) =>
+        {
+            timetag::write_digital(program, *is_on, *fine_delay)?;
+        }
         (OperationKind::ShiftPhase { degrees }, _) => {
             if *degrees != 0.0 {
                 let steps = to_integer(degrees.rem_euclid(360.0) * NCO_PHASE_STEPS_PER_DEGREE);
@@ -1054,7 +1098,7 @@ fn write_operation(
             let args = [get_steps(*path_i, "offset")?, get_steps(*path_q, "offset")?];
             program.emit("set_awg_offs", &args, "setting offset for VoltageOffset");
         }
-        (OperationKind::Markers { is_on }, _) => {
+        (OperationKind::Markers { is_on, .. }, _) => {
             let default = get_default_markers(input.sequencer, input.is_rf_output_on);
             let (markers, what) = if *is_on {
                 (default | get_marker(input.sequencer), "marker pulse")
@@ -1129,7 +1173,10 @@ fn write_operation(
         ) => {
             program.set_acquisition_time(elapsed_time, MIN_TIME_BETWEEN_ACQUISITIONS)?;
             let group = group.map(|group| &groups[group]);
-            if acquisition.is_count() {
+            if timetag::is_timetag(input.sequencer) {
+                let register = group.map(|group| group.register);
+                timetag::write_acquisition(program, acquisition, register, *index)?;
+            } else if acquisition.is_count() {
                 write_count(program, acquisition, group, *index);
             } else {
                 write_acquisition(program, acquisition, *weights, group, *index)?;

@@ -57,6 +57,26 @@ const SEQUENCER_SETTINGS: &[&str] = &[
 ];
 /// The settings of a module that are compared. qblox-scheduler leaves out those a module
 /// type does not have.
+const TIMETAG_SEQUENCER_SETTINGS: &[&str] = &[
+    "sync_en",
+    "channel_name",
+    "connected_output_indices",
+    "connected_input_indices",
+    "thresholded_acq_trigger_write_address",
+    "thresholded_acq_trigger_write_invert",
+];
+const TIMETAG_SETTINGS: &[&str] = &[
+    "analog_threshold",
+    "time_source",
+    "time_ref",
+    "time_ref_channel",
+    "scope_trace_type",
+    "trace_acq_duration",
+    "thresholded_acq_trigger_write_address_low",
+    "thresholded_acq_trigger_write_address_high",
+    "thresholded_acq_trigger_write_threshold_low",
+    "thresholded_acq_trigger_write_threshold_high",
+];
 const MODULE_SETTINGS: &[&str] = &[
     "offset_ch0_path_I",
     "offset_ch0_path_Q",
@@ -239,7 +259,9 @@ fn get_differences(
         for (slot, reference_module) in reference_modules {
             let our_module = &our_modules[&slot];
             let place = format!("{cluster_name} module {slot}");
-            for name in MODULE_SETTINGS {
+            // A QTM has no settings of its own.
+            let is_timetag = our_module["instrument_type"] == "QTM";
+            for name in MODULE_SETTINGS.iter().filter(|_| !is_timetag) {
                 let reference_setting = reference_module["settings"]
                     .get(name)
                     .unwrap_or(&Value::Null);
@@ -287,13 +309,32 @@ fn compare_sequencers(
     exceptions: Exceptions,
     differences: &mut Vec<String>,
 ) {
-    for name in SEQUENCER_SETTINGS {
+    // A sequencer of a QTM has settings of its own, and none of a waveform or an oscillator.
+    let is_timetag = reference.get("time_source").is_some();
+    let settings = if is_timetag {
+        TIMETAG_SEQUENCER_SETTINGS
+    } else {
+        SEQUENCER_SETTINGS
+    };
+    for name in settings {
         let (our_setting, reference_setting) = (&ours["settings"][name], &reference[name]);
         if !is_same(our_setting, reference_setting) {
             differences.push(format!(
                 "{place}: {name} is {our_setting}, reference {reference_setting}"
             ));
         }
+    }
+    for name in TIMETAG_SETTINGS.iter().filter(|_| is_timetag) {
+        let (our_setting, reference_setting) =
+            (&ours["settings"]["timetag"][name], &reference[name]);
+        if !is_same(our_setting, reference_setting) {
+            differences.push(format!(
+                "{place}: {name} is {our_setting}, reference {reference_setting}"
+            ));
+        }
+    }
+    if !is_timetag && !ours["settings"]["timetag"].is_null() {
+        differences.push(format!("{place}: it has the settings of a QTM"));
     }
     // qblox-scheduler leaves unset what rfqontrol sets to what the cluster starts with: that
     // nothing is sent, and that one trigger is a result of 1.
@@ -345,7 +386,8 @@ fn compare_sequencers(
     let (our_sequence, reference_sequence) = (&ours["sequence"], &reference["sequence"]);
     let mut our_program = our_sequence["program"].as_str().unwrap().to_owned();
     let mut reference_program = reference_sequence["program"].as_str().unwrap().to_owned();
-    if exceptions.has_gates {
+    // The comments of the bins of a QTM are written by Python.
+    if exceptions.has_gates || is_timetag {
         our_program = get_instructions(&our_program);
         reference_program = get_instructions(&reference_program);
     }

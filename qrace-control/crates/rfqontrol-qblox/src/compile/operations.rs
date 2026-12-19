@@ -19,8 +19,8 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, Interpolation, PulseOperation, TimedOperation,
-    TimedSchedule, TriggerOperator, get_duration,
+    BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, Interpolation, PulseOperation, TimeRef, TimeSource,
+    TimedOperation, TimedSchedule, TriggerOperator, get_duration,
 };
 
 use super::feedback::Feedback;
@@ -64,10 +64,14 @@ pub(crate) enum OperationKind {
         path_i: f64,
         path_q: f64,
     },
-    /// Sets the marker of the sequencer's digital output high, or back to low.
+    /// Sets the marker of the sequencer's digital output high, or back to low. A QTM does so
+    /// `fine_delay` seconds later, which is less than a step of the nanosecond grid.
     Markers {
         is_on: bool,
+        fine_delay: f64,
     },
+    /// Marks the instant that the time tags of a QTM are counted from.
+    Timestamp,
     UpdateParameters,
     Pulse(Pulse),
     Acquisition(Acquisition),
@@ -138,6 +142,21 @@ pub(crate) struct Acquisition {
     pub(crate) is_distribution: bool,
     /// What count a thresholded count of triggers is 1 for.
     pub(crate) count_threshold: Option<CountThreshold>,
+    /// What only a QTM does: none of it for an acquisition that any module makes.
+    pub(crate) timing: Timing,
+}
+
+/// The finer timing of an acquisition of a QTM, and what its time tags are.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Timing {
+    /// Seconds after its start on the nanosecond grid that the window opens, and after its
+    /// end that it closes.
+    pub(crate) fine_start_delay: f64,
+    pub(crate) fine_end_delay: f64,
+    /// Which trigger of the window is its time tag, and what its time is counted from.
+    pub(crate) time_source: Option<TimeSource>,
+    pub(crate) time_ref: Option<TimeRef>,
+    pub(crate) time_ref_port: Option<String>,
 }
 
 impl Acquisition {
@@ -146,6 +165,14 @@ impl Acquisition {
         matches!(
             self.protocol,
             AcquisitionProtocol::TriggerCount | AcquisitionProtocol::ThresholdedTriggerCount
+        )
+    }
+
+    /// Whether it records times of triggers, which only a QTM does.
+    pub(crate) fn is_timetag(&self) -> bool {
+        matches!(
+            self.protocol,
+            AcquisitionProtocol::Timetag | AcquisitionProtocol::TimetagTrace
         )
     }
 
@@ -286,7 +313,7 @@ pub(crate) fn get_operations(
 fn check_markers_are_apart(operations: &[Operation], port: &str) -> Result<()> {
     let mut high_since = None;
     for operation in operations {
-        let OperationKind::Markers { is_on } = operation.kind else {
+        let OperationKind::Markers { is_on, .. } = operation.kind else {
             continue;
         };
         if let (true, Some(since)) = (is_on, high_since) {
@@ -332,7 +359,7 @@ fn sort_operations(operations: Vec<Operation>) -> Vec<Operation> {
     // A marker goes low before what else is at that time, so one that follows it at once
     // goes high after.
     keyed.sort_by_key(|(key, operation)| {
-        let is_marker_end = matches!(operation.kind, OperationKind::Markers { is_on: false });
+        let is_marker_end = matches!(operation.kind, OperationKind::Markers { is_on: false, .. });
         (*key, !is_marker_end || operation.time != *key)
     });
     keyed.into_iter().map(|(_, operation)| operation).collect()
@@ -715,6 +742,7 @@ pub(crate) fn is_parameter(kind: &OperationKind) -> bool {
             | OperationKind::SetFrequency { .. }
             | OperationKind::Offset { .. }
             | OperationKind::Markers { .. }
+            | OperationKind::Timestamp
     )
 }
 
@@ -1007,6 +1035,7 @@ fn convert(
                     is_appended: !average_segment_repetitions,
                     is_distribution: false,
                     count_threshold: None,
+                    timing: Timing::default(),
                 }),
             )]
         }
@@ -1032,6 +1061,7 @@ fn convert(
                     is_appended: !average_segment_repetitions,
                     is_distribution: false,
                     count_threshold: None,
+                    timing: Timing::default(),
                 }),
             )]
         }
@@ -1054,6 +1084,7 @@ fn convert(
                     is_appended: false,
                     is_distribution: false,
                     count_threshold: None,
+                    timing: Timing::default(),
                 }),
             )]
         }
@@ -1064,7 +1095,6 @@ fn convert(
             fine_end_delay,
             ..
         } if is_here(port, clock) => {
-            check_no_fine_delay("MarkerPulse", *fine_start_delay, *fine_end_delay)?;
             if duration < MIN_TIME_BETWEEN_OPERATIONS {
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
@@ -1075,8 +1105,20 @@ fn convert(
                 ));
             }
             vec![
-                at(start, OperationKind::Markers { is_on: true }),
-                at(start + duration, OperationKind::Markers { is_on: false }),
+                at(
+                    start,
+                    OperationKind::Markers {
+                        is_on: true,
+                        fine_delay: *fine_start_delay,
+                    },
+                ),
+                at(
+                    start + duration,
+                    OperationKind::Markers {
+                        is_on: false,
+                        fine_delay: *fine_end_delay,
+                    },
+                ),
             ]
         }
         PulseOperation::TriggerCount {
@@ -1088,7 +1130,6 @@ fn convert(
             fine_end_delay,
             ..
         } if is_here(port, clock) => {
-            check_no_fine_delay("TriggerCount", *fine_start_delay, *fine_end_delay)?;
             let is_appended = !average_segment_repetitions;
             vec![at(
                 start,
@@ -1099,6 +1140,7 @@ fn convert(
                     is_appended,
                     false,
                     None,
+                    (*fine_start_delay, *fine_end_delay),
                 ),
             )]
         }
@@ -1110,14 +1152,17 @@ fn convert(
             fine_end_delay,
             ..
         } if is_here(port, clock) => {
-            check_no_fine_delay(
-                "TriggerCountDistribution",
-                *fine_start_delay,
-                *fine_end_delay,
-            )?;
             vec![at(
                 start,
-                get_count(acq_label, duration, duration_seconds, false, true, None),
+                get_count(
+                    acq_label,
+                    duration,
+                    duration_seconds,
+                    false,
+                    true,
+                    None,
+                    (*fine_start_delay, *fine_end_delay),
+                ),
             )]
         }
         PulseOperation::ThresholdedTriggerCount {
@@ -1142,6 +1187,74 @@ fn convert(
                     !average_segment_repetitions,
                     false,
                     Some(count_threshold),
+                    (0.0, 0.0),
+                ),
+            )]
+        }
+        PulseOperation::Timestamp { port, clock } if is_here(port, clock) => {
+            vec![at(start, OperationKind::Timestamp)]
+        }
+        PulseOperation::Timetag {
+            port,
+            clock,
+            acq_label,
+            average_segment_repetitions,
+            time_source,
+            time_ref,
+            time_ref_port,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } if is_here(port, clock) => {
+            let timing = Timing {
+                fine_start_delay: *fine_start_delay,
+                fine_end_delay: *fine_end_delay,
+                time_source: Some(*time_source),
+                time_ref: Some(*time_ref),
+                time_ref_port: time_ref_port.clone(),
+            };
+            let protocol = AcquisitionProtocol::Timetag;
+            let is_appended = !average_segment_repetitions;
+            vec![at(
+                start,
+                get_timetag(
+                    acq_label,
+                    protocol,
+                    duration,
+                    duration_seconds,
+                    is_appended,
+                    timing,
+                ),
+            )]
+        }
+        PulseOperation::TimetagTrace {
+            port,
+            clock,
+            acq_label,
+            time_ref,
+            time_ref_port,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } if is_here(port, clock) => {
+            // Every trigger of the window is recorded, from the first on.
+            let timing = Timing {
+                fine_start_delay: *fine_start_delay,
+                fine_end_delay: *fine_end_delay,
+                time_source: Some(TimeSource::First),
+                time_ref: Some(*time_ref),
+                time_ref_port: time_ref_port.clone(),
+            };
+            let protocol = AcquisitionProtocol::TimetagTrace;
+            vec![at(
+                start,
+                get_timetag(
+                    acq_label,
+                    protocol,
+                    duration,
+                    duration_seconds,
+                    true,
+                    timing,
                 ),
             )]
         }
@@ -1158,6 +1271,7 @@ fn get_count(
     is_appended: bool,
     is_distribution: bool,
     count_threshold: Option<CountThreshold>,
+    fine_delays: (f64, f64),
 ) -> OperationKind {
     let protocol = if count_threshold.is_some() {
         AcquisitionProtocol::ThresholdedTriggerCount
@@ -1175,22 +1289,36 @@ fn get_count(
         is_appended,
         is_distribution,
         count_threshold,
+        timing: Timing {
+            fine_start_delay: fine_delays.0,
+            fine_end_delay: fine_delays.1,
+            ..Timing::default()
+        },
     })
 }
 
-/// A QCM and a QRM open and close the window of a count, and set a marker, on their nanosecond
-/// grid; a QTM, which is not compiled for yet, can do so finer.
-fn check_no_fine_delay(name: &str, fine_start_delay: f64, fine_end_delay: f64) -> Result<()> {
-    if fine_start_delay == 0.0 && fine_end_delay == 0.0 {
-        return Ok(());
-    }
-    Err(Error::new(
-        ErrorKind::Unsupported,
-        format!(
-            "a {name} with a 'fine_start_delay' or a 'fine_end_delay' needs a QTM, which is not \
-             compiled for yet"
-        ),
-    ))
+/// An acquisition of the times of triggers.
+fn get_timetag(
+    label: &str,
+    protocol: AcquisitionProtocol,
+    duration: i64,
+    duration_seconds: f64,
+    is_appended: bool,
+    timing: Timing,
+) -> OperationKind {
+    OperationKind::Acquisition(Acquisition {
+        label: label.to_owned(),
+        protocol,
+        duration,
+        duration_seconds,
+        weights: None,
+        rotation: 0.0,
+        threshold: 0.0,
+        is_appended,
+        is_distribution: false,
+        count_threshold: None,
+        timing,
+    })
 }
 
 /// A long square pulse as an offset that is held, and a pulse over its last 4 ns.
@@ -1547,7 +1675,8 @@ mod tests {
                     OperationKind::ShiftPhase { degrees } => format!("shift {degrees}"),
                     OperationKind::SetFrequency { .. } => "frequency".to_owned(),
                     OperationKind::Offset { path_i, path_q } => format!("offset {path_i} {path_q}"),
-                    OperationKind::Markers { is_on } => format!("markers {is_on}"),
+                    OperationKind::Markers { is_on, .. } => format!("markers {is_on}"),
+                    OperationKind::Timestamp => "timestamp".to_owned(),
                     OperationKind::UpdateParameters => "update".to_owned(),
                     OperationKind::Pulse(pulse) => format!("pulse {}", pulse.duration),
                     OperationKind::Acquisition(acquisition) => {

@@ -115,6 +115,14 @@ impl ClusterEmulator {
         }
     }
 
+    /// Sets what the scope of a channel of a QTM gives when it is next read: a list of levels,
+    /// or of `[kind, time]` events.
+    pub fn set_next_scope_data(&self, slot: u32, channel: usize, data: Value) {
+        if let Some(module) = lock(&self.state).modules.get_mut(&slot) {
+            module.set_next_scope_data(channel, data);
+        }
+    }
+
     /// The calibrations of its mixers that the module in a slot was told to do, in that order.
     pub fn get_mixer_calibrations(&self, slot: u32) -> Vec<MixerCalibration> {
         let state = lock(&self.state);
@@ -253,6 +261,7 @@ fn get_module_description(module_type: ModuleType) -> Value {
         ModuleType::QcmRf => ("cluster_qcm", true),
         ModuleType::Qrm => ("cluster_qrm", false),
         ModuleType::QrmRf => ("cluster_qrm", true),
+        ModuleType::Qtm => ("cluster_qtm", false),
     };
     json!({
         "manufacturer": "qblox",

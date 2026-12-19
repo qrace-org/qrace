@@ -28,9 +28,10 @@ use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 /// Set to a `host:port` to run the tests against that cluster instead of the emulator.
 pub const ADDRESS_VARIABLE: &str = "RFQONTROL_TEST_QBLOX_ADDRESS";
 pub const TIMEOUT: Duration = Duration::from_secs(5);
-/// The slots the tests expect a QCM and a QRM in.
+/// The slots the tests expect a QCM, a QRM and a QTM in.
 pub const QCM_SLOT: u32 = 2;
 pub const QRM_SLOT: u32 = 4;
+pub const QTM_SLOT: u32 = 5;
 pub const EMPTY_SLOT: u32 = 7;
 pub const SEQUENCER: u32 = 0;
 pub const BIN_COUNT: u32 = 10;
@@ -61,7 +62,11 @@ pub fn start_emulator(config: &ClusterConfig) -> ClusterEmulator {
 
 pub fn get_cluster_config() -> ClusterConfig {
     ClusterConfig {
-        modules: BTreeMap::from([(QCM_SLOT, ModuleType::Qcm), (QRM_SLOT, ModuleType::Qrm)]),
+        modules: BTreeMap::from([
+            (QCM_SLOT, ModuleType::Qcm),
+            (QRM_SLOT, ModuleType::Qrm),
+            (QTM_SLOT, ModuleType::Qtm),
+        ]),
         ..ClusterConfig::default()
     }
 }

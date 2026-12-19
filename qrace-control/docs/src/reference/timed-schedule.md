@@ -66,6 +66,7 @@ Fields in brackets may be left out.
 | `TriggerCount` | `port`, `clock`, `duration`, `acq_label`, [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Counts the triggers on an input. |
 | `TriggerCountDistribution` | `port`, `clock`, `duration`, `acq_label`, [`fine_start_delay`], [`fine_end_delay`] | Counts the triggers on an input, and keeps how many repetitions had each count. |
 | `ThresholdedTriggerCount` | `port`, `clock`, `duration`, `threshold`, `acq_label`, [`feedback_trigger_condition`], [`feedback_trigger_label`], [`average_segment_repetitions`] | Counts the triggers and compares the count with `threshold`: 1 if it is `greater_than_equal_to` it, or `less_than` it if the condition says so. |
+| `Timestamp` | `port`, [`clock`] | Marks the moment the time tags of its port with `time_ref: timestamp` are counted from. It lasts no time. |
 | `Timetag` | `duration`, `port`, `acq_label`, [`clock`], [`time_source`], [`time_ref`], [`time_ref_port`], [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Records the time of one trigger: the `first`, `second` or `last` of the window. |
 | `TimetagTrace` | `duration`, `port`, `acq_label`, [`clock`], [`time_ref`], [`time_ref_port`], [`fine_start_delay`], [`fine_end_delay`] | Records the times of all the triggers of the window. |
 | `ConditionalOperation` | `feedback_trigger_label`, `duration`, `operations`, [`other_feedback_trigger_labels`], [`feedback_trigger_operator`] | Plays its `operations` only if the last acquisition with its `feedback_trigger_label` came to 1, or on what its operator makes of the last with each of its labels. |
@@ -81,8 +82,10 @@ Fields in brackets may be left out.
 - `weights_a` and `weights_b` are real numbers between -1 and 1 for the two paths, spread evenly
   over the duration: one per nanosecond if there is no duration. Give both or neither.
 - `interpolation` is `linear` unless given.
-- The `clock` of a `MarkerPulse`, a `Timetag` and a `TimetagTrace` is `digital` unless given: a
-  channel that is not modulated. It needs no frequency.
+- The `clock` of a `MarkerPulse`, a `Timestamp`, a `Timetag` and a `TimetagTrace` is `digital`
+  unless given: a channel that is not modulated. It needs no frequency.
+- A `Timestamp`, a `Timetag` and a `TimetagTrace` compile for a
+  [QTM](./qblox-compiler.md#the-qtm) only, and so does a fine delay that is not zero.
 - `time_ref` is what a time is counted from: `start` unless given, `end`, `first` (the first trigger
   of the window), `timestamp`, or `port`, the first trigger on `time_ref_port`, which is then
   needed and otherwise refused.

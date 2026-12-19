@@ -19,10 +19,12 @@ use std::fs;
 use std::path::PathBuf;
 
 use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{AcquisitionValues, HardwareConfig, SequencerStates, compile};
+use rfqontrol::qblox::{AcquisitionValues, HardwareConfig, ModuleType, SequencerStates, compile};
 use rfqontrol::schedule::TimedSchedule;
 use serde_json::{Value, json};
-use utils::{QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, connect, start_cluster};
+use utils::{
+    QCM_SLOT, QRM_SLOT, QTM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, connect, start_cluster,
+};
 
 #[test]
 fn a_compiled_schedule_is_prepared_started_and_acquired() {
@@ -475,7 +477,11 @@ fn compiled_programs_are_assembled_by_the_cluster() {
             for (index, sequencer) in &module.sequencers {
                 // The test cluster's modules are baseband ones; a program does not differ for RF.
                 let acquires = !sequencer.sequence.acquisitions.is_empty();
-                let slot = if acquires { QRM_SLOT } else { QCM_SLOT };
+                let slot = match (module.instrument_type, acquires) {
+                    (ModuleType::Qtm, _) => QTM_SLOT,
+                    (_, true) => QRM_SLOT,
+                    (_, false) => QCM_SLOT,
+                };
 
                 let result = cluster.upload_sequence(slot, *index, &sequencer.sequence);
 

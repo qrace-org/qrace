@@ -15,9 +15,13 @@
 use std::collections::BTreeMap;
 
 use super::message::{Reply, get_block};
-use super::settings::{ModuleSettings, SequencerSettings};
+use serde_json::Value;
+
+use super::settings::{IoChannel, ModuleSettings, SequencerSettings};
 
 const SEQUENCER_COUNT: usize = 6;
+/// A QTM has a sequencer for each of its channels.
+const TIMETAG_CHANNEL_COUNT: usize = 8;
 const IDLE_STATUS: &str = "OKAY;IDLE;;;;";
 const ARMED_STATUS: &str = "OKAY;ARMED;;;;";
 const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
@@ -100,6 +104,8 @@ pub enum ModuleType {
     QcmRf,
     Qrm,
     QrmRf,
+    /// Eight digital channels, each with a sequencer of its own: no waveforms or weights.
+    Qtm,
 }
 
 /// One bin as a cluster sends it, before any averaging or scaling.
@@ -128,6 +134,8 @@ pub(crate) struct Module {
     assembler_log: String,
     settings: ModuleSettings,
     sequencers: Vec<Sequencer>,
+    /// The channels of a QTM; none on another module.
+    io_channels: Vec<IoChannel>,
 }
 
 #[derive(Clone)]
@@ -139,6 +147,8 @@ struct Sequencer {
     acquisitions: BTreeMap<String, StoredAcquisition>,
     /// What the next start acquires, by acquisition name.
     next_bins: BTreeMap<String, Vec<RawBin>>,
+    /// Whether it plays waveforms and integrates against weights: one of a QTM does neither.
+    is_analog: bool,
 }
 
 #[derive(Clone)]
@@ -160,7 +170,11 @@ impl Module {
             has_assembled: false,
             assembler_log: String::new(),
             settings: ModuleSettings::new(),
-            sequencers: vec![Sequencer::new(module_type); SEQUENCER_COUNT],
+            sequencers: vec![Sequencer::new(module_type); get_sequencer_count(module_type)],
+            io_channels: match module_type {
+                ModuleType::Qtm => vec![IoChannel::new(); TIMETAG_CHANNEL_COUNT],
+                _ => Vec::new(),
+            },
         }
     }
 
@@ -188,6 +202,19 @@ impl Module {
             }
             _ => {}
         }
+        if let Some(command) = header.strip_prefix("IO:CHANnel#:") {
+            let index = numbers.first().copied().unwrap_or_default() as usize;
+            let Some(channel) = self.io_channels.get_mut(index) else {
+                errors.push(match self.module_type {
+                    ModuleType::Qtm => format!("IO channel index {index} is out of range."),
+                    _ => "This module has no IO channels.".to_owned(),
+                });
+                return get_default_reply(header);
+            };
+            return channel
+                .handle(command, block, errors)
+                .unwrap_or_else(|| get_unknown_reply(header, errors));
+        }
         let Some(command) = header.strip_prefix("SEQuencer#:") else {
             return self
                 .settings
@@ -195,7 +222,7 @@ impl Module {
                 .unwrap_or_else(|| get_unknown_reply(header, errors));
         };
         let index = numbers.first().copied().unwrap_or_default() as usize;
-        if index >= SEQUENCER_COUNT {
+        if index >= self.sequencers.len() {
             errors.push(format!("Sequencer index {index} is out of range."));
             return get_default_reply(header);
         }
@@ -224,7 +251,7 @@ impl Module {
             ModuleType::QcmRf => &[0, 1],
             // The output and the input of an RF readout module share its second oscillator.
             ModuleType::QrmRf => &[1],
-            ModuleType::Qcm | ModuleType::Qrm => {
+            ModuleType::Qcm | ModuleType::Qrm | ModuleType::Qtm => {
                 errors.push("This module has no mixer to calibrate.".to_owned());
                 return;
             }
@@ -242,7 +269,7 @@ impl Module {
             } else {
                 errors.push(format!("This module has no local oscillator {index}."));
             }
-        } else if (index as usize) < SEQUENCER_COUNT {
+        } else if (index as usize) < self.sequencers.len() {
             self.calibrations.push(MixerCalibration::Sidebands(index));
         } else {
             errors.push(format!("Sequencer index {index} is out of range."));
@@ -257,6 +284,12 @@ impl Module {
                 continue;
             }
             sequencer.handle(command, command, &[], acquires, &mut Vec::new());
+        }
+    }
+
+    pub(crate) fn set_next_scope_data(&mut self, channel: usize, data: Value) {
+        if let Some(channel) = self.io_channels.get_mut(channel) {
+            channel.scope_data = data;
         }
     }
 
@@ -290,6 +323,7 @@ impl Sequencer {
             weights: BTreeMap::new(),
             acquisitions: BTreeMap::new(),
             next_bins: BTreeMap::new(),
+            is_analog: module_type != ModuleType::Qtm,
         }
     }
 
@@ -301,6 +335,11 @@ impl Sequencer {
         acquires: bool,
         errors: &mut Vec<String>,
     ) -> Reply {
+        let is_list = command.starts_with("AWG:WLISt:") || command.starts_with("ACQ:WLISt:");
+        if is_list && !self.is_analog {
+            errors.push("This module has no waveforms or weights.".to_owned());
+            return get_default_reply(header);
+        }
         if let Some(action) = command.strip_prefix("AWG:WLISt:WAVeform:") {
             return handle_waveform_list(
                 &mut self.waveforms,
@@ -425,7 +464,17 @@ impl Sequencer {
 }
 
 fn is_acquiring(module_type: ModuleType) -> bool {
-    matches!(module_type, ModuleType::Qrm | ModuleType::QrmRf)
+    matches!(
+        module_type,
+        ModuleType::Qrm | ModuleType::QrmRf | ModuleType::Qtm
+    )
+}
+
+fn get_sequencer_count(module_type: ModuleType) -> usize {
+    match module_type {
+        ModuleType::Qtm => TIMETAG_CHANNEL_COUNT,
+        _ => SEQUENCER_COUNT,
+    }
 }
 
 fn handle_waveform_list(

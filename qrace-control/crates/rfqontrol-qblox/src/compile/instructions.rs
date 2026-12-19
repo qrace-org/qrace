@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use rfqontrol_schedule::TriggerCondition;
+use rfqontrol_schedule::{TimeRef, TimeSource, TriggerCondition};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -184,6 +184,41 @@ pub struct SequencerSettings {
     /// was reached is stepped up, and not one bin set.
     #[serde(default)]
     pub ttl_acq_auto_bin_incr_en: Option<bool>,
+    /// What a sequencer of a QTM has beside: none of it on another module.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timetag: Option<TimetagSettings>,
+}
+
+/// The settings of the channel of a QTM that a sequencer is on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TimetagSettings {
+    /// Volts above which an input is high.
+    pub analog_threshold: Option<f64>,
+    /// Which trigger of a window is its time tag, and what its time is counted from.
+    pub time_source: Option<TimeSource>,
+    pub time_ref: Option<TimeRef>,
+    /// The channel whose first trigger the time is counted from, for the `time_ref` port.
+    pub time_ref_channel: Option<u32>,
+    /// What the scope of the channel records, if the sequencer acquires a trace.
+    pub scope_trace_type: Option<ScopeTraceType>,
+    /// Nanoseconds a `Trace` lasts: as many samples are read.
+    pub trace_acq_duration: Option<u32>,
+    /// The address a trigger is sent to when a count is below the low threshold, and when it
+    /// is at or above the high one; 0 for none.
+    pub thresholded_acq_trigger_write_address_low: u32,
+    pub thresholded_acq_trigger_write_address_high: u32,
+    pub thresholded_acq_trigger_write_threshold_low: Option<u32>,
+    pub thresholded_acq_trigger_write_threshold_high: Option<u32>,
+}
+
+/// What the scope of a channel of a QTM records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScopeTraceType {
+    /// The level of the input, a sample each nanosecond.
+    Scope,
+    /// The times of the triggers.
+    Timetag,
 }
 
 /// When a sequencer takes an address of the trigger network to have triggered.
@@ -234,6 +269,10 @@ pub enum AcquisitionProtocol {
     TriggerCount,
     /// The triggers on a real input, counted and compared with a threshold.
     ThresholdedTriggerCount,
+    /// The time of one trigger of a window, which a QTM records.
+    Timetag,
+    /// The times of all the triggers of a window, which a QTM records.
+    TimetagTrace,
 }
 
 impl AcquisitionProtocol {
@@ -246,6 +285,8 @@ impl AcquisitionProtocol {
             Self::Trace => "Trace",
             Self::TriggerCount => "TriggerCount",
             Self::ThresholdedTriggerCount => "ThresholdedTriggerCount",
+            Self::Timetag => "Timetag",
+            Self::TimetagTrace => "TimetagTrace",
         }
     }
 }

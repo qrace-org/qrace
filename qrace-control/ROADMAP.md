@@ -7,16 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 19: the QTM
-
-A module of its own kind: it has no waveforms, and its eight channels are each an input or an output.
-
-- Digital inputs and outputs of a QTM, `Timetag` and `TimetagTrace`, and counting triggers on a digital input.
-- A `fine_start_delay` or `fine_end_delay` of a count of triggers or of a `MarkerPulse`.
-- A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
-  result to play on that is acquired in a conditional, and a loop in a conditional.
-- A QTM in the cluster emulator.
-
 ## Prototype 20: real hardware
 
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
@@ -31,6 +21,9 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - Conditional playback: that 364 ns after an acquisition is when its result is counted, that a phase shift
   in a conditional is skipped with it, and that a result sent before a count is set back is never counted
   after it.
+- Run on a real QTM: that it names itself `cluster_qtm`, that a channel takes the settings `prepare` writes,
+  what its scope gives for a trace and for a trace of times, and that a window with no trigger leaves a bin
+  as the results read it. All are checked against the emulator and the source of `qblox-instruments` only.
 - Calibrate a `CZ` on a real pair of qubits: the flux pulse here is one square pulse, with no compensation for
   the distortion of the flux line.
 
@@ -59,6 +52,10 @@ Answers these prototypes wait on. None is a prototype.
   yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
   `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
   interpolations of a `NumericalPulse`.
+- A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
+  result to play on that is acquired in a conditional, and a loop in a conditional. Each turns on when a
+  cluster counts a result and when it forgets one, which the emulator, playing no program, cannot show:
+  they wait for the conditional playback of prototype 20.
 - An `if` on a bit that was measured into in an `if` on what is measured: a cluster plays on the last result
   that was sent, which is an older one when the outer `if` did not hold. An `if` in a box on a bit that was
   measured outside it, and an `if` in another whose conditions are not one operator on bits: a cluster takes

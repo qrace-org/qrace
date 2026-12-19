@@ -1,0 +1,56 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_timetag_reference_port_unused",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "Timetag",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "t",
+    "time_ref": "port",
+    "time_ref_port": "qe0:ref"
+   },
+   {
+    "time": 2e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ],
+    [
+     "cluster0.module5.digital_input_6",
+     "qe0:ref"
+    ]
+   ]
+  }
+ },
+ "error": "ValueError: Found no channels connected to time_ref_port=qe0:ref on the same module as the acquisition port=qe0:in"
+}

@@ -29,6 +29,8 @@ const (
 	Trace                                 = "Trace"
 	TriggerCount                          = "TriggerCount"
 	ThresholdedTriggerCount               = "ThresholdedTriggerCount"
+	Timetag                               = "Timetag"
+	TimetagTrace                          = "TimetagTrace"
 )
 
 // BinModeDistribution is the BinMode of a distribution of counts of triggers.
@@ -59,6 +61,13 @@ type AcquisitionResult struct {
 	// Distribution holds how many repetitions counted each number of triggers. It is nil
 	// unless the bin mode is BinModeDistribution.
 	Distribution *CountDistribution
+	// Times holds the time of the time tag of each acquisition, in nanoseconds, in the order
+	// of IQ; averaged over repetitions, their mean. It is nil unless the protocol is Timetag.
+	Times []float64
+	// TimeTraces holds the times of all the triggers of each window, in nanoseconds, window
+	// by window in the order of IQ. A window with no trigger has none. It is nil unless the
+	// protocol is TimetagTrace.
+	TimeTraces [][]float64
 }
 
 // CountDistribution is how many repetitions counted each number of triggers: Occurrences[i]
@@ -72,15 +81,16 @@ type CountDistribution struct {
 // hasNumbers tells whether the values are one number per acquisition, not a point.
 func (r *AcquisitionResult) hasNumbers() bool {
 	switch r.Protocol {
-	case ThresholdedIQIntegration, TriggerCount, ThresholdedTriggerCount:
+	case ThresholdedIQIntegration, TriggerCount, ThresholdedTriggerCount, Timetag:
 		return true
 	}
 	return false
 }
 
 // UnmarshalJSON reads the layout the library writes: values are [I, Q] pairs, or numbers for
-// a thresholded acquisition and a count of triggers, with null for NaN; those of a
-// distribution of counts are an object.
+// a thresholded acquisition, a count of triggers and a time tag, with null for NaN; those of
+// a trace of time tags are a list of numbers for each window, and those of a distribution of
+// counts are an object.
 func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 	var fields struct {
 		Protocol    string          `json:"protocol"`
@@ -105,10 +115,24 @@ func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(fields.Values, &values); err != nil {
 			return err
 		}
-		if fields.Protocol == TriggerCount {
+		switch fields.Protocol {
+		case TriggerCount:
 			r.Counts = values
-		} else {
+		case Timetag:
+			r.Times = values
+		default:
 			r.Thresholded = values
+		}
+		return nil
+	}
+	if fields.Protocol == TimetagTrace {
+		var traces []Samples
+		if err := json.Unmarshal(fields.Values, &traces); err != nil {
+			return err
+		}
+		r.TimeTraces = make([][]float64, len(traces))
+		for i, trace := range traces {
+			r.TimeTraces[i] = trace
 		}
 		return nil
 	}
@@ -134,14 +158,19 @@ func (r AcquisitionResult) MarshalJSON() ([]byte, error) {
 		values = distribution
 	} else if r.hasNumbers() {
 		source := r.Thresholded
-		if r.Protocol == TriggerCount {
+		switch r.Protocol {
+		case TriggerCount:
 			source = r.Counts
+		case Timetag:
+			source = r.Times
 		}
-		numbers := make([]*float64, len(source))
-		for i, number := range source {
-			numbers[i] = getPointer(number)
+		values = getPointers(source)
+	} else if r.Protocol == TimetagTrace {
+		traces := make([][]*float64, len(r.TimeTraces))
+		for i, trace := range r.TimeTraces {
+			traces[i] = getPointers(trace)
 		}
-		values = numbers
+		values = traces
 	} else {
 		points := make([][2]*float64, len(r.IQ))
 		for i, point := range r.IQ {
@@ -155,6 +184,15 @@ func (r AcquisitionResult) MarshalJSON() ([]byte, error) {
 		Repetitions uint32 `json:"repetitions"`
 		Values      any    `json:"values"`
 	}{r.Protocol, r.BinMode, r.Repetitions, values})
+}
+
+// getPointers gives the numbers as JSON has them: null for a NaN.
+func getPointers(numbers []float64) []*float64 {
+	pointers := make([]*float64, len(numbers))
+	for i, number := range numbers {
+		pointers[i] = getPointer(number)
+	}
+	return pointers
 }
 
 // JoinBits joins the bits of a register into one number for each repetition: bit k of the

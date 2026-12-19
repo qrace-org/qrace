@@ -519,6 +519,26 @@ func (c *QbloxCluster) GetScopeConfig(slot uint32) (string, error) {
 	})
 }
 
+func (c *QbloxCluster) GetIOChannelConfig(slot, channel uint32) (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_io_channel_config(c.handle, C.uint32_t(slot), C.uint32_t(channel), json)
+	})
+}
+
+func (c *QbloxCluster) UpdateIOChannelConfig(slot, channel uint32, changesJSON string) error {
+	cChanges := C.CString(changesJSON)
+	defer C.free(unsafe.Pointer(cChanges))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_update_io_channel_config(c.handle, C.uint32_t(slot), C.uint32_t(channel), cChanges)
+	})
+}
+
+func (c *QbloxCluster) GetIOChannelScopeData(slot, channel uint32) (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_io_channel_scope_data(c.handle, C.uint32_t(slot), C.uint32_t(channel), json)
+	})
+}
+
 func (c *QbloxCluster) UpdateScopeConfig(slot uint32, changesJSON string) error {
 	cChanges := C.CString(changesJSON)
 	defer C.free(unsafe.Pointer(cChanges))

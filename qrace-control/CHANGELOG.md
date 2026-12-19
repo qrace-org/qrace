@@ -9,6 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Qblox: the QTM. A port is wired to `digital_output_<n>` or `digital_input_<n>` of one, 0 to 7. A
+  `MarkerPulse` sets an output, with a `fine_start_delay` and a `fine_end_delay`; `Timetag`, `TimetagTrace`,
+  `TriggerCount`, `ThresholdedTriggerCount` and `Trace` acquire on an input, and a `ConditionalOperation`
+  plays on a count. The hardware option `digitization_thresholds` sets the threshold of an input.
+- Schedules: `Timestamp`, the moment that time tags with `time_ref: timestamp` are counted from.
+- Qblox: results of a `Timetag` are times in nanoseconds, `AcquisitionValues::Times`, and those of a
+  `TimetagTrace` a list of times for each window, `AcquisitionValues::TimeTraces`: lists of numbers in
+  JSON and in Python, `Times` and `TimeTraces` in Go.
+- Qblox: `get_io_channel_config`, `update_io_channel_config` and `get_io_channel_scope_data` read and set a
+  channel of a QTM, in Rust, C, Python and Go; `is_timetag` tells whether a module is one.
+- Emulator: a QTM, `--module 5=qtm`, with eight sequencers and eight channels.
 - OpenQASM: an `if` on what is measured is played on a bit that is 0, on several bits (`c[0] && c[1]`,
   `c == 3`, `c[0] != c[1]`), with an `else`, in another `if`, and with a measurement in it. A `switch` on
   what is measured is an `if` for each case.
@@ -255,6 +266,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Qblox: a `Timetag`, a `TimetagTrace`, a digital input and a fine delay on a module that is not a QTM are
+  `InvalidInput`, not `Unsupported`.
+- Rust: `HardwareOptions.digitization_thresholds` is a map of `DigitizationThresholds`, not of JSON values;
+  `SequencerSettings` has a `timetag` field; `AcquisitionValues` has the variants `Times` and `TimeTraces`;
+  and `AcquisitionProtocol` has `Timetag` and `TimetagTrace`.
 - Rust: `Input` has an `Array` variant, and is no longer `Copy`.
 - Go: `qblox.Compile`, `CompileProgram` and `CompileProgramWith` return a `CompiledInstructions`, with the
   clusters in `Clusters` and the settings of external local oscillators in `Generic`, not a map of clusters.

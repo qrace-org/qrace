@@ -22,8 +22,8 @@ use super::acquisition::{
     Acquisition, AcquisitionData, Scope, ScopePath, decode_bins, decode_scope_path, decode_u32,
 };
 use super::identity::{
-    Identity, Module, check_is_supported, has_acquisitions, has_waveforms, parse_identity,
-    parse_modules,
+    Identity, Module, check_is_supported, has_acquisitions, has_waveforms, is_timetag,
+    parse_identity, parse_modules,
 };
 use super::scpi::ScpiConnection;
 use super::sequence::{
@@ -112,6 +112,8 @@ impl Cluster {
         }
         if has_acquisitions(&module) {
             self.replace_waveforms(&format!("{prefix}:ACQ:WLISt:WEIght"), &sequence.weights)?;
+        }
+        if has_acquisitions(&module) || is_timetag(&module) {
             self.replace_acquisitions(&prefix, &sequence.acquisitions)?;
         }
         Ok(())
@@ -143,7 +145,7 @@ impl Cluster {
 
     /// Clears what a sequencer acquired, keeping its acquisitions.
     pub fn delete_acquisition_data(&mut self, slot: u32, sequencer: u32) -> Result<()> {
-        self.check_acquires(slot)?;
+        self.check_keeps_bins(slot)?;
         let prefix = get_sequencer_prefix(slot, sequencer);
         self.run(&format!(
             "{prefix}:ACQ:ALISt:ACQuisition:DATA:DELete \"all\""
@@ -200,10 +202,8 @@ impl Cluster {
         slot: u32,
         sequencer: u32,
     ) -> Result<BTreeMap<String, Acquisition>> {
-        let module = self.get_module(slot)?;
-        if !has_acquisitions(module) {
-            return Err(get_no_acquisitions_error(module));
-        }
+        self.check_keeps_bins(slot)?;
+        let is_integration = !is_timetag(self.get_module(slot)?);
         let prefix = get_sequencer_prefix(slot, sequencer);
         self.connection
             .write_command(&format!("{prefix}:ACQ:ALISt?"))?;
@@ -211,7 +211,7 @@ impl Cluster {
 
         let mut acquisitions = BTreeMap::new();
         for _ in 0..count {
-            let (name, acquisition) = self.read_acquisition()?;
+            let (name, acquisition) = self.read_acquisition(is_integration)?;
             acquisitions.insert(name, acquisition);
         }
         self.connection.read_response_end()?;
@@ -320,6 +320,16 @@ impl Cluster {
         Ok(())
     }
 
+    /// Checks that the sequencers of a module hold acquisitions.
+    fn check_keeps_bins(&self, slot: u32) -> Result<()> {
+        let module = self.get_module(slot)?;
+        if has_acquisitions(module) || is_timetag(module) {
+            Ok(())
+        } else {
+            Err(get_no_acquisitions_error(module))
+        }
+    }
+
     fn run_sequencer_command(&mut self, slot: u32, sequencer: u32, command: &str) -> Result<()> {
         self.get_module(slot)?;
         self.run(&format!(
@@ -334,12 +344,12 @@ impl Cluster {
     }
 
     /// Reads one entry of the acquisition list: name, index, both scope paths, then the bins.
-    fn read_acquisition(&mut self) -> Result<(String, Acquisition)> {
+    fn read_acquisition(&mut self, is_integration: bool) -> Result<(String, Acquisition)> {
         let name = String::from_utf8_lossy(&self.connection.read_block()?).into_owned();
         let index = decode_u32(&self.connection.read_block()?)?;
         let path0 = self.read_scope_path()?;
         let path1 = self.read_scope_path()?;
-        let bins = decode_bins(&self.connection.read_block()?)?;
+        let bins = decode_bins(&self.connection.read_block()?, is_integration)?;
 
         Ok((
             name,
@@ -362,11 +372,23 @@ impl Cluster {
 }
 
 fn check_fits_module(module: &Module, sequence: &Sequence) -> Result<()> {
+    if is_timetag(module) {
+        if sequence.waveforms.is_empty() && sequence.weights.is_empty() {
+            return Ok(());
+        }
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the module in slot {} is a '{}', which has no waveforms or weights",
+                module.slot, module.model
+            ),
+        ));
+    }
     if !has_waveforms(module) {
         return Err(Error::new(
             ErrorKind::Unsupported,
             format!(
-                "the module in slot {} is a '{}'; only QCM and QRM modules are supported",
+                "the module in slot {} is a '{}'; only QCM, QRM and QTM modules are supported",
                 module.slot, module.model
             ),
         ));

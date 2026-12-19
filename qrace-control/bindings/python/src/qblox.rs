@@ -203,8 +203,9 @@ impl Cluster {
 
     /// What a run of the instructions measured, by acquisition label. Each is a dict of
     /// `protocol`, `bin_mode`, `repetitions` and `values`: complex numbers, or floats for a
-    /// thresholded acquisition and for a count of triggers. A value nothing was acquired for
-    /// is NaN. The values of a distribution of counts are a dict of `counts` and
+    /// thresholded acquisition, a count of triggers and a time tag (nanoseconds), or a list of
+    /// floats for each window of a trace of time tags. A value nothing was acquired for is
+    /// NaN. The values of a distribution of counts are a dict of `counts` and
     /// `occurrences`, two lists of ints. Call it after `wait_done`.
     fn get_results<'py>(
         &self,
@@ -226,8 +227,13 @@ impl Cluster {
                         .map(|point| PyComplex::from_doubles(py, point.re, point.im));
                     entry.set_item("values", PyList::new(py, points)?)?;
                 }
-                AcquisitionValues::Thresholded(values) | AcquisitionValues::Counts(values) => {
+                AcquisitionValues::Thresholded(values)
+                | AcquisitionValues::Counts(values)
+                | AcquisitionValues::Times(values) => {
                     entry.set_item("values", values)?;
+                }
+                AcquisitionValues::TimeTraces(traces) => {
+                    entry.set_item("values", traces)?;
                 }
                 AcquisitionValues::Distribution {
                     counts,
@@ -395,6 +401,57 @@ impl Cluster {
                 .collect();
             cluster.update_scope_config(slot, &changes)
         })
+    }
+
+    /// The configuration of a channel of a QTM.
+    fn get_io_channel_config<'py>(
+        &self,
+        py: Python<'py>,
+        slot: i64,
+        channel: i64,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let slot = get_index("slot", slot)?;
+        let channel = get_index("channel", channel)?;
+        let config = self.run(py, |cluster| cluster.get_io_channel_config(slot, channel))?;
+        Ok(pythonize(py, &config)?)
+    }
+
+    /// Sets some values of the configuration of a channel of a QTM and leaves the rest as it
+    /// is. `changes` is a dict from the name of a value, such as 'out_mode', to what to set it
+    /// to.
+    fn update_io_channel_config(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        channel: i64,
+        changes: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let slot = get_index("slot", slot)?;
+        let channel = get_index("channel", channel)?;
+        let changes = get_changes(changes)?;
+        self.run(py, |cluster| {
+            let changes: Vec<(&str, Value)> = changes
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.clone()))
+                .collect();
+            cluster.update_io_channel_config(slot, channel, &changes)
+        })
+    }
+
+    /// What the scope of a channel of a QTM recorded since it was last read: its level each
+    /// nanosecond, or `[kind, time]` for each event, as the channel's 'scope_mode' says.
+    fn get_io_channel_scope_data<'py>(
+        &self,
+        py: Python<'py>,
+        slot: i64,
+        channel: i64,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let slot = get_index("slot", slot)?;
+        let channel = get_index("channel", channel)?;
+        let data = self.run(py, |cluster| {
+            cluster.get_io_channel_scope_data(slot, channel)
+        })?;
+        Ok(pythonize(py, &data)?)
     }
 }
 

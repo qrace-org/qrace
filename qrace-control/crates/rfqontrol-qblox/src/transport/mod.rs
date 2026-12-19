@@ -23,7 +23,7 @@ mod status;
 pub use acquisition::{Acquisition, AcquisitionData, Bins, Integration, Scope, ScopePath};
 pub use cluster::Cluster;
 pub(crate) use cluster::Oscillator;
-pub use identity::{Identity, Module, ScpiVersion, has_acquisitions, has_waveforms};
+pub use identity::{Identity, Module, ScpiVersion, has_acquisitions, has_waveforms, is_timetag};
 pub(crate) use parameters::NCO_FREQUENCY;
 pub use parameters::{ChannelMap, ModuleParameter};
 pub use sequence::{AcquisitionSpec, Sequence, Waveform};

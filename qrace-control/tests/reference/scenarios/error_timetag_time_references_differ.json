@@ -1,0 +1,53 @@
+{
+ "description": "Two time tags of one port that are counted from two things.",
+ "timed_schedule": {
+  "name": "error_timetag_time_references_differ",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "Timetag",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "a",
+    "time_ref": "start"
+   },
+   {
+    "time": 1.5e-06,
+    "name": "Timetag",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "b",
+    "time_ref": "end"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ }
+}
