@@ -296,7 +296,7 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
         ),
         (
             "qubit q; for int q in [0:1] { }",
-            "line 1, column 18: 'q' hides a qubit or a bit, which is not converted yet",
+            "line 1, column 18: 'q' hides a qubit, a bit or an alias, which is not converted yet",
         ),
         (
             "qubit q; for int i in [0:1] { bit b; }",

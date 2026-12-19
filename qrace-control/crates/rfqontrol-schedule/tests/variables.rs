@@ -533,7 +533,7 @@ fn a_value_that_is_not_worked_out_while_converting_is_unsupported_with_its_place
         ),
         (
             "qubit q; { let q = q; }",
-            "line 1, column 16: 'q' hides a qubit or a bit, which is not converted yet",
+            "line 1, column 16: 'q' hides a qubit, a bit or an alias, which is not converted yet",
         ),
         ("int n = ~1;", "line 1, column 9: '~' is not evaluated"),
     ];
@@ -547,4 +547,141 @@ fn a_value_that_is_not_worked_out_while_converting_is_unsupported_with_its_place
         }
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+#[test]
+fn a_name_of_a_constant_of_the_language_is_not_declared() {
+    let message = |name: &str| {
+        format!("'{name}' is a constant of the language, and nothing else is given its name")
+    };
+    let cases = [
+        ("float pi = 1.0;", 7, "pi"),
+        ("const float euler = 1.0;", 13, "euler"),
+        ("duration tau = 100ns;", 10, "tau"),
+        ("int τ = 1;", 5, "τ"),
+        ("for float pi in {1.0} { }", 11, "pi"),
+        ("qubit tau;", 7, "tau"),
+        ("bit pi;", 5, "pi"),
+        ("qubit q; let tau = q;", 14, "tau"),
+        ("gate tau a { }", 6, "tau"),
+        ("gate g(pi) a { rx(pi) a; }", 8, "pi"),
+        ("gate g euler { }", 8, "euler"),
+        ("def tau() { }", 5, "tau"),
+        ("def f(float pi) { }", 13, "pi"),
+        ("def f(qubit tau) { }", 13, "tau"),
+    ];
+    for (program, column, name) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
+        assert_eq!(
+            text,
+            format!("line 1, column {column}: {}", message(name)),
+            "{program}"
+        );
+    }
+}
+
+#[test]
+fn a_shift_past_the_bits_of_a_whole_number_is_refused() {
+    assert_eq!(
+        get_operations(
+            "qubit q; int a = 1 << 62; int b = -1 << 63; int c = -4 << 61; int d = 0 << 63;
+             if (a == 4611686018427387904 && b < 0 && c < 0 && d == 0 && -8 >> 1 == -4) x q;"
+        ),
+        ["X q0"]
+    );
+    let cases = [
+        (
+            "int a = 1 << 63;",
+            "line 1, column 9: the number is too large",
+        ),
+        (
+            "int a = 1 << 62 << 1;",
+            "line 1, column 9: the number is too large",
+        ),
+        (
+            "int a = 3 << 62;",
+            "line 1, column 9: the number is too large",
+        ),
+        (
+            "int a = -2 << 63;",
+            "line 1, column 9: the number is too large",
+        ),
+        (
+            "uint a = 1; a <<= 63;",
+            "line 1, column 13: the number is too large",
+        ),
+    ];
+    for (program, expected) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
+        assert_eq!(text, expected, "{program}");
+    }
+}
+
+#[test]
+fn a_value_from_a_bit_is_unsupported_wherever_it_is_read() {
+    let cases = [
+        ("qubit q; bit c; c = measure q; rx(c) q;", 35),
+        ("qubit[2] q; bit c; c = measure q[0]; x q[c];", 42),
+        ("qubit q; output bit c; c = measure q; rx(2 * c) q;", 46),
+        (
+            "qubit q; bit[2] c; c[0] = measure q; delay[c[0] * 10ns] q;",
+            44,
+        ),
+    ];
+    for (program, column) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::Unsupported, "{program}: {text}");
+        let expected = format!(
+            "line 1, column {column}: a value from 'c' is not converted yet: what is measured \
+             is not known before the program is run"
+        );
+        assert_eq!(text, expected, "{program}");
+    }
+    // A variable of a block that has the name of a bit is read as the variable.
+    let (kind, text) = get_refusal("qubit q; bit c; { rx(d) q; }");
+    assert_eq!(kind, ErrorKind::InvalidInput, "{text}");
+    assert_eq!(
+        text,
+        "line 1, column 22: 'd' is not a constant or a variable"
+    );
+}
+
+#[test]
+fn a_name_that_is_declared_again_in_its_block_is_declared_twice() {
+    let cases = [
+        ("qubit[2] q; { let n = q[1]; let n = q[0]; }", 33),
+        ("qubit[2] q; { int n = 1; let n = q[0]; }", 30),
+        ("qubit[2] q; { let n = q[0]; int n = 1; }", 33),
+        (
+            "qubit[2] q; for int i in [0:1] { let n = q[i]; let n = q[i]; }",
+            52,
+        ),
+    ];
+    for (program, column) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
+        assert_eq!(
+            text,
+            format!("line 1, column {column}: 'n' is declared twice"),
+            "{program}"
+        );
+    }
+    // One of a block that has the name of one outside it hides it, which is not converted.
+    let cases = [
+        ("qubit[2] q; let a = q[0]; { int a = 1; }", 33, "a"),
+        ("qubit[2] q; { int q = 1; }", 19, "q"),
+        ("bit c; { int c = 1; }", 14, "c"),
+        ("qubit[2] q; let a = q[0]; { let a = q[1]; }", 33, "a"),
+    ];
+    for (program, column, name) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::Unsupported, "{program}: {text}");
+        let expected = format!(
+            "line 1, column {column}: '{name}' hides a qubit, a bit or an alias, which is not \
+             converted yet"
+        );
+        assert_eq!(text, expected, "{program}");
+    }
 }

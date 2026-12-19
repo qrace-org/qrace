@@ -91,6 +91,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A name of a constant of the language, such as `pi` or `tau`, is refused where a program declares it. It
+  was accepted and never read.
+- A `<<` that goes past the bits of a whole number is refused. It wrapped around.
+- A `cal` sees the constants of a program and not its variables, as a `defcal` does.
+- A bit read as a value, as in `rx(c) q;`, is `Unsupported` and says why. It was said not to be declared.
+- A name declared twice in one block is `InvalidInput` when it is an alias, too.
 - OpenQASM 3: a gate with many controls is refused at once as more than 100,000 gates; it was worked out
   first, which took minutes and gigabytes.
 - OpenQASM 3: `pow` with a float that is a whole number, `pow(3.0)`, is the gate that many times; a large

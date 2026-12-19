@@ -265,6 +265,7 @@ impl Converter<'_> {
                 self.check_is_new(identifier)?;
                 self.registers
                     .add_bits(identifier, size.as_deref(), &self.variables)?;
+                self.variables.add_bits(&identifier.name);
                 match init_expression {
                     None => Ok(()),
                     Some(ast::Value::Measurement(measure)) => {
@@ -520,8 +521,11 @@ impl Converter<'_> {
 
     fn check_is_new(&self, identifier: &Identifier) -> Result<()> {
         let name = &identifier.name;
-        if self.registers.has(name) && self.variables.is_in_block() {
-            let message = format!("'{name}' hides a qubit or a bit, which is not converted yet");
+        Variables::check_name(identifier)?;
+        let is_hiding = self.registers.has(name) && self.variables.is_in_block();
+        if is_hiding && !self.registers.has_here(name) {
+            let message =
+                format!("'{name}' hides a qubit, a bit or an alias, which is not converted yet");
             return Err(get_error(ErrorKind::Unsupported, identifier.span, &message));
         }
         let is_gate = self.definitions.contains_key(name) || self.subroutines.contains_key(name);
@@ -751,6 +755,7 @@ impl Converter<'_> {
         self.check_is_new(name)?;
         let mut names: Vec<&str> = Vec::new();
         for identifier in angles.iter().chain(qubits) {
+            Variables::check_name(identifier)?;
             if names.contains(&identifier.name.as_str()) {
                 let message = format!("the gate '{gate}' has '{}' twice", identifier.name);
                 return Err(invalid(identifier.span, &message));

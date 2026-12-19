@@ -159,11 +159,11 @@ fn what_is_out_of_place_is_refused_where_it_starts() {
         ),
         (
             "if (a) { qubit q; }",
-            "line 1, column 10: a declaration of qubits in a block",
+            "line 1, column 10: a declaration of qubits belongs at the top of a program",
         ),
         (
             "if (a) { gate g q { } }",
-            "line 1, column 10: the definition of a gate in a block",
+            "line 1, column 10: the definition of a gate belongs at the top of a program",
         ),
         (
             "while (a) { def f() { } }",
@@ -171,19 +171,19 @@ fn what_is_out_of_place_is_refused_where_it_starts() {
         ),
         (
             "def f() { extern g(); }",
-            "line 1, column 11: an 'extern' in a block or a definition",
+            "line 1, column 11: an 'extern' belongs at the top of a program, outside every block",
         ),
         (
             "if (a) { include \"a.inc\"; }",
-            "line 1, column 10: 'include' in a block",
+            "line 1, column 10: 'include' belongs at the top of a program",
         ),
         (
             "if (a) { input int b; }",
-            "line 1, column 10: an 'input' declaration in a block",
+            "line 1, column 10: an 'input' declaration belongs at the top of a program",
         ),
         (
             "if (a) { pragma b\n}",
-            "line 1, column 10: a pragma in a block",
+            "line 1, column 10: a pragma belongs at the top of a program",
         ),
         (
             "if (a) { array[int, 2] b; }",
@@ -191,11 +191,11 @@ fn what_is_out_of_place_is_refused_where_it_starts() {
         ),
         (
             "int[0] a;",
-            "line 1, column 4: the size of a 'int' is positive",
+            "line 1, column 4: the size of 'int' is 1 or more",
         ),
         (
             "qreg q[-1];",
-            "line 1, column 7: the size of a 'qreg' is positive",
+            "line 1, column 7: the size of 'qreg' is 1 or more",
         ),
         (
             "complex[int] a;",

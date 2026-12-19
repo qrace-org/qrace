@@ -211,7 +211,7 @@ impl Parser {
             ExpressionKind::UnaryExpression { .. } | ExpressionKind::IntegerLiteral { value: 0 }
         );
         if !is_positive {
-            return Err(self.get_error(start, &format!("the size of a '{name}' is positive")));
+            return Err(self.get_error(start, &format!("the size of '{name}' is 1 or more")));
         }
         Ok(())
     }

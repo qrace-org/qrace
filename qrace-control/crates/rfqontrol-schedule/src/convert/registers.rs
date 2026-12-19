@@ -73,6 +73,14 @@ impl Registers {
         self.get_alias(name).is_some() || self.is_declared(name)
     }
 
+    /// Whether the block that is open, or the program if none is, declared the name.
+    pub(crate) fn has_here(&self, name: &str) -> bool {
+        let is_here = |(depth, declared, _): &(usize, String, Alias)| {
+            *depth == self.depth && declared == name
+        };
+        self.aliases.iter().any(is_here) || (self.depth == 0 && self.is_declared(name))
+    }
+
     /// Whether the name is of bits: declared ones, or an alias of some.
     pub(crate) fn has_bits(&self, name: &str) -> bool {
         match self.get_alias(name) {

@@ -1105,3 +1105,35 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
         );
     }
 }
+
+#[test]
+fn a_cal_sees_the_constants_of_the_program_and_not_its_variables() {
+    let seen = "not seen here: a gate definition, a calibration and a subroutine see only the \
+                constants of the program";
+    let cases = [
+        (
+            "int n = 2; n = 5; cal { port p; frame f = newframe(p, 1e9, 0.0); \
+             play(f, constant(0.1, 20ns * n)); }",
+            "line 1, column 95: 'n'",
+        ),
+        (
+            "float n = 1; cal { port p; frame f = newframe(p, 1e9, 0.0); shift_phase(f, n); }",
+            "line 1, column 76: 'n'",
+        ),
+        (
+            "float n = 1e9; cal { port p; frame f = newframe(p, n, 0.0); }",
+            "line 1, column 52: 'n'",
+        ),
+    ];
+    for (program, start) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
+        assert_eq!(text, format!("{start} is {seen}"), "{program}");
+    }
+    // A constant is seen, and so is what the 'cal' itself declares, by a later 'cal' too.
+    let program = "const int n = 2; float m = 1; cal { const duration d = 20ns * n; port p; } \
+                   m = 2; cal { frame f = newframe(p, 1e9, 0.0); play(f, constant(0.1, d)); }";
+    let tree = parse(program).unwrap();
+    let schedule = serde_json::to_value(convert_to_schedule(&tree).unwrap()).unwrap();
+    assert_eq!(schedule["operations"][0]["duration"], 40e-9);
+}

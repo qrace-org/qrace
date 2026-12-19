@@ -985,7 +985,7 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
         ),
         (
             "qubit q; { const int q = 1; }",
-            "line 1, column 22: 'q' hides a qubit or a bit, which is not converted yet",
+            "line 1, column 22: 'q' hides a qubit, a bit or an alias, which is not converted yet",
         ),
         (
             "const complex z = 1.0;",

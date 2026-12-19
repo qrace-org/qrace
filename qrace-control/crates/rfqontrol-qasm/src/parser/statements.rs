@@ -1103,7 +1103,9 @@ impl Parser {
         if !self.is_global() {
             return Err(self.get_error(
                 start,
-                &format!("{what} in a block or a definition; it belongs at the top of a program"),
+                &format!(
+                    "{what} belongs at the top of a program, outside every block and definition"
+                ),
             ));
         }
         Ok(())

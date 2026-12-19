@@ -74,7 +74,11 @@ impl Converter<'_> {
             let message = "a 'cal' in a block is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
-        self.add_calibration_statements(body, None)
+        // What a 'cal' declares stays, so the variables are hidden and not put aside.
+        let before = self.variables.set_sees_only_constants(true);
+        let result = self.add_calibration_statements(body, None);
+        self.variables.set_sees_only_constants(before);
+        result
     }
 
     /// `defcal`: kept until a gate, a `measure` or a `reset` it is for is converted.

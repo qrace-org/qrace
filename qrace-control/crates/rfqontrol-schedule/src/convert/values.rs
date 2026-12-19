@@ -74,6 +74,10 @@ pub(crate) struct Variables {
     hidden: Vec<String>,
     /// The names of the subroutines of the program.
     subroutines: Vec<String>,
+    /// The names of the bits of the program, whose values are not known here.
+    bits: Vec<String>,
+    /// Whether only constants are seen, as in a `cal`.
+    sees_only_constants: bool,
 }
 
 impl Default for Variables {
@@ -82,6 +86,8 @@ impl Default for Variables {
             scopes: vec![BTreeMap::new()],
             hidden: Vec::new(),
             subroutines: Vec::new(),
+            bits: Vec::new(),
+            sees_only_constants: false,
         }
     }
 }
@@ -194,6 +200,33 @@ impl Variables {
         self.add(kind, identifier, Some(value), what, true)
     }
 
+    /// Notes the name of bits, for the error of a value that is worked out of them.
+    pub(crate) fn add_bits(&mut self, name: &str) {
+        self.bits.push(name.to_owned());
+    }
+
+    /// Hides the variables, or shows them again: a `cal` sees only constants. Returns what
+    /// was set before.
+    pub(crate) fn set_sees_only_constants(&mut self, sees_only_constants: bool) -> bool {
+        std::mem::replace(&mut self.sees_only_constants, sees_only_constants)
+    }
+
+    /// Refuses a name that the language has a constant of: it would never be read.
+    pub(crate) fn check_name(identifier: &Identifier) -> Result<()> {
+        if get_built_in(&identifier.name).is_none() {
+            return Ok(());
+        }
+        let message = format!(
+            "'{}' is a constant of the language, and nothing else is given its name",
+            identifier.name
+        );
+        Err(get_error(
+            ErrorKind::InvalidInput,
+            identifier.span,
+            &message,
+        ))
+    }
+
     /// Notes the name of a subroutine, for the error of a call that is not converted.
     pub(crate) fn add_subroutine(&mut self, name: &str) {
         self.subroutines.push(name.to_owned());
@@ -244,6 +277,7 @@ impl Variables {
         is_constant: bool,
     ) -> Result<()> {
         let name = &identifier.name;
+        Self::check_name(identifier)?;
         let value = match value {
             Some(value) => Some(get_typed(kind, value, false).map_err(|fault| {
                 let message = format!("the value of the {what} '{name}' {fault}");
@@ -429,6 +463,8 @@ impl Variables {
             scopes: vec![program, angles.into_iter().map(get_angle).collect()],
             hidden,
             subroutines: self.subroutines.clone(),
+            bits: Vec::new(),
+            sees_only_constants: false,
         }
     }
 
@@ -475,12 +511,12 @@ impl Variables {
                 };
                 Value::Duration(value / per_second)
             }
-            ExpressionKind::Identifier { name } => match name.as_str() {
-                "pi" | "π" => Value::Float(PI),
-                "tau" | "τ" => Value::Float(TAU),
-                "euler" | "ℇ" => Value::Float(E),
-                _ => {
-                    let Some(variable) = self.get(name) else {
+            ExpressionKind::Identifier { name } => match get_built_in(name) {
+                Some(number) => Value::Float(number),
+                None => {
+                    let seen = self.get(name);
+                    let seen = seen.filter(|seen| seen.is_constant || !self.sees_only_constants);
+                    let Some(variable) = seen else {
                         return Err(self.get_unknown(name, span));
                     };
                     variable
@@ -566,6 +602,14 @@ impl Variables {
                 })?
             }
             _ => {
+                // A part of bits, such as `c[0]`, is a value that is measured.
+                if let ExpressionKind::IndexExpression { collection, .. } = &expression.kind
+                    && let ExpressionKind::Identifier { name } = &collection.kind
+                    && self.get(name).is_none()
+                    && self.bits.contains(name)
+                {
+                    return Err(self.get_unknown(name, collection.span));
+                }
                 let message = "only numbers, durations, true and false, constants, variables \
                                and what is worked out of them are evaluated";
                 return Err(get_error(ErrorKind::Unsupported, span, message));
@@ -589,7 +633,15 @@ impl Variables {
 
     /// The error for a name that is no constant or variable here.
     fn get_unknown(&self, name: &str, span: Span) -> Error {
-        let message = if self.hidden.iter().any(|hidden| hidden == name) {
+        let is_hidden = self.hidden.iter().any(|hidden| hidden == name);
+        if !is_hidden && self.get(name).is_none() && self.bits.iter().any(|bits| bits == name) {
+            let message = format!(
+                "a value from '{name}' is not converted yet: what is measured is not known \
+                 before the program is run"
+            );
+            return get_error(ErrorKind::Unsupported, span, &message);
+        }
+        let message = if is_hidden || self.get(name).is_some() {
             format!(
                 "'{name}' is not seen here: a gate definition, a calibration and a subroutine \
                  see only the constants of the program"
@@ -598,6 +650,16 @@ impl Variables {
             format!("'{name}' is not a constant or a variable")
         };
         get_error(ErrorKind::InvalidInput, span, &message)
+    }
+}
+
+/// The constant of the language that has the name.
+fn get_built_in(name: &str) -> Option<f64> {
+    match name {
+        "pi" | "π" => Some(PI),
+        "tau" | "τ" => Some(TAU),
+        "euler" | "ℇ" => Some(E),
+        _ => None,
     }
 }
 
@@ -780,7 +842,11 @@ fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result
         (BitXor, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs ^ rhs)),
         (ShiftLeft | ShiftRight, Integer(lhs), Integer(rhs)) => {
             match u32::try_from(rhs).ok().filter(|bits| *bits < MAX_WIDTH) {
-                Some(bits) if op == ShiftLeft => Ok(Integer(lhs << bits)),
+                // A shift that drops a bit that is set, or sets the sign, is past 63 bits.
+                Some(bits) if op == ShiftLeft => Some(lhs << bits)
+                    .filter(|shifted| shifted >> bits == lhs && (*shifted < 0) == (lhs < 0))
+                    .map(Integer)
+                    .ok_or_else(too_large),
                 Some(bits) => Ok(Integer(lhs >> bits)),
                 None => Err(get_invalid("a shift is by 0 to 63 bits")),
             }

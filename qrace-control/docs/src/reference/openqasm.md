@@ -392,14 +392,15 @@ The argument of a gate, the size of a register, an index, a duration and the val
 a variable are expressions:
 
 - numbers, `pi` or `π`, `tau` or `τ`, `euler` or `ℇ`, and the constants and variables the program
-  declares;
+  declares. Those six names are the language's: nothing a program declares has one of them;
 - `+`, `-`, `*`, `/`, `%` and `**`. As in C, dividing two whole numbers gives a whole number: `1/2` is
-  0, and `pi/2` or `1.0/2` is not;
+  0, and `pi/2` or `1.0/2` is not. `%` and `mod` take whole numbers;
 - `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`, `ceiling`, `mod`;
 - `float(...)`, `angle(...)`, `int(...)` and `uint(...)` of a number. A cast to a whole number drops
   the fraction, as in C;
 - durations, which add and subtract, and multiply and divide by a number;
-- `&`, `|`, `^`, `<<` and `>>` of whole numbers. A shift is by 0 to 63 bits;
+- `&`, `|`, `^`, `<<` and `>>` of whole numbers, and `&`, `|` and `^` of two bools. A shift is by 0 to
+  63 bits, and one that goes past the bits of a whole number is refused;
 - `true` and `false`, comparisons, and `!`, `&&` and `||`. As in C, the right side of `&&` and `||`
   is not looked at when the left side decides. `bool(...)` of a number is whether it is not 0, and
   `int(...)` of a `bool` is 0 or 1.
@@ -584,6 +585,8 @@ These are `Unsupported`:
 - an `output` that is not of bits, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit
   that is given a value, bits declared in a block, and `~`;
+- a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
+  outside it;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;
 - versions of OpenQASM other than 3.0 and 3.1.
 

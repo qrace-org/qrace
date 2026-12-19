@@ -78,9 +78,10 @@ impl Converter<'_> {
                 let message = "an 'output' that is not of bits is not converted yet";
                 return Err(get_error(ErrorKind::Unsupported, span, message));
             };
-            return self
-                .registers
-                .add_bits(identifier, size.as_deref(), &self.variables);
+            self.registers
+                .add_bits(identifier, size.as_deref(), &self.variables)?;
+            self.variables.add_bits(name);
+            return Ok(());
         }
         let Some(input) = self.options.inputs.get(name).copied() else {
             let message = format!("the input '{name}' is given no value");

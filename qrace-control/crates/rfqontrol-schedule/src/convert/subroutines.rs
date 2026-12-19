@@ -26,7 +26,7 @@ use rfqontrol_qasm::ast::{
 
 use super::flow::Jump;
 use super::registers::{MAX_SIZE, Registers};
-use super::values::Value;
+use super::values::{Value, Variables};
 use super::{Converter, MAX_DEPTH, get_count, get_error};
 
 /// `def name(arguments) -> return_type { body }`
@@ -71,6 +71,7 @@ impl Converter<'_> {
         let mut names: Vec<&str> = Vec::new();
         for argument in arguments {
             let identifier = get_argument_name(argument);
+            Variables::check_name(identifier)?;
             if names.contains(&identifier.name.as_str()) {
                 let message = format!(
                     "the subroutine '{}' has '{}' twice",
