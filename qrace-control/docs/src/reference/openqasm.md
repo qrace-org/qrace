@@ -198,6 +198,7 @@ has at most 64 modifiers.
 | `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
 | `const` | Declares a constant of type `float`, `angle`, `int`, `uint`, `bool` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
 | `int n = 3;`, `n += 1;` | Declares a variable, and gives it a value. See [Variables](#variables). |
+| `array[float, 3] a = {0.1, 0.2, 0.3};` | Declares an array. See [Arrays](#arrays). |
 | `let pair = q[0:1];` | Another name for qubits or bits. See [Aliases](#aliases). |
 | `for int i in [0:3] { ... }` | The statements inside, once for each value, with `i` as a constant. See [Loops and branches](#loops-and-branches). |
 | `while (n < 3) { ... }` | The statements inside, for as long as the condition holds. |
@@ -221,7 +222,7 @@ for int i in [0:3] {
 ```
 
 - A `for` runs over a range, `[start:end]` or `[start:step:end]`, of whole numbers and with its end
-  among them, or over a set, `{0.5, 1}`. Its variable is a `float`, an `angle`, an `int`, a `uint`,
+  among them, over a set, `{0.5, 1}`, or over an [array](#arrays). Its variable is a `float`, an `angle`, an `int`, a `uint`,
   a `bool` or a `duration`, and is a constant in the body.
 - A `while` runs its body for as long as its condition holds, which it is asked before each run.
 - A condition is true or false: `true`, `false`, a `bool`, and comparisons with `==`, `!=`, `<`,
@@ -265,8 +266,47 @@ an index that names a variable takes the value it has by then.
 - A gate definition, a calibration and a subroutine see the constants of the program and not its
   variables.
 
-Variables of other types, such as `complex`, `array` and `stretch`, a bit that is given a value, and
-an assignment to a part of a variable, `n[0] = 1;`, are `Unsupported`.
+Variables of other types, such as `complex` and `stretch`, a bit that is given a value, and an
+assignment to a bit of a variable, `n[0] = 1;`, are `Unsupported`.
+
+## Arrays
+
+```qasm
+qubit q;
+array[float, 5] amplitudes = {0.1, 0.2, 0.3, 0.4, 0.5};
+array[int, 2, 3] grid = {{0, 1, 2}, {3, 4, 5}};
+array[duration, 3] waits;
+
+for float amplitude in amplitudes { rx(amplitude * pi) q; }
+waits[0] = 20ns;
+waits[1] = 2 * waits[0];
+delay[waits[grid[0, 1]]] q;
+```
+
+An array has elements of one type, a `float`, an `angle`, an `int`, a `uint`, a `bool` or a
+`duration`, in 1 to 7 dimensions and at most 65,536 in all. Like a variable, it is worked out while
+the program is converted.
+
+- It is declared with a list in braces for each dimension, with another array of its shape, or with
+  nothing: an element has no value until it is given one.
+- An element has an index for each dimension, `grid[1][2]` or `grid[1, 2]`, from 0, or from the end
+  if it is negative: `amplitudes[-1]`. It is read and given a value as a variable is, with `=` and
+  with an operator and `=`.
+- `a = b;` gives an array all the elements of another of its shape.
+- A `for` runs over an array of one dimension, or over a part that has one: a range of it,
+  `amplitudes[1:3]` or `amplitudes[0:2:4]`, or what is left when the other dimensions have an
+  index, `grid[1]` or `grid[:, 0]`. It runs over the values the array has when it starts.
+- `sizeof(grid)` is how many elements the first dimension has, and `sizeof(grid, 1)` the second.
+- A subroutine takes an array as `readonly array[int, 3] a` or `mutable array[int, 3] a`, or with
+  `#dim = 1` in place of the sizes for any array of that many dimensions. It is given the name of
+  an array of that type and shape. What the body does to a `mutable` one is done to the array it
+  was given, when the subroutine returns.
+- An array of a block ends with the block. A gate definition and a calibration do not see arrays,
+  and a subroutine sees those it is given.
+
+These are `Unsupported`: a part of an array as a value, `int row = grid[0];`, or as what is given
+a value; a set of indexes, `a[{0, 2}]`; an array of `complex` or of bits; and an array as an
+`input`.
 
 ## Aliases
 
@@ -321,7 +361,7 @@ it is given, each time.
   1,000,000 that the loops of a program have.
 
 These are `Unsupported`: a call in a gate definition, in a calibration, or in the size of a
-register or of a type; an argument that is a bit or an array; a `bit` that is returned and is not
+register or of a type; an argument that is a bit; a `bit` that is returned and is not
 `measure` of qubits; and `extern`.
 
 ## Inputs
@@ -584,7 +624,7 @@ These are `Unsupported`:
 - `pow` with an exponent that is not a whole number, of gates that are not one gate on one qubit,
   such as `pow(0.5) @ swap`;
 - `for`, `while` and `if` in a gate definition;
-- an `if`, a `while` or a `switch` on what is measured, and a `for` over an array or a register;
+- an `if`, a `while` or a `switch` on what is measured, and a `for` over bits;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
 - an `output` that is not of bits, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit

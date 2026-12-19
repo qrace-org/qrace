@@ -1,0 +1,569 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The numbers of a program: what an expression of constants comes to.
+
+//! Arrays: variables of several elements of one type, in up to seven dimensions.
+
+use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_qasm::ast::{
+    AccessControl, ArrayReferenceDimensions, AssignmentOperator, ClassicalArgument, ClassicalType,
+    ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement, IndexItem,
+    IndexedIdentifier, RangeDefinition, Span,
+};
+
+use super::super::get_error;
+use super::{TYPES, Type, Value, Variables, get_binary, get_operator, get_typed};
+
+/// The most dimensions an array has.
+const MAX_DIMENSIONS: usize = 7;
+/// The most elements an array has.
+const MAX_ELEMENTS: usize = 65_536;
+
+/// An array a program has declared. Its elements are in the order of its indexes, the last
+/// index changing first.
+#[derive(Debug, Clone)]
+pub(crate) struct Array {
+    kind: Type,
+    dimensions: Vec<usize>,
+    /// None for an element that has no value yet.
+    values: Vec<Option<Value>>,
+    /// Whether it is an argument of a subroutine that may only be read.
+    is_readonly: bool,
+}
+
+/// The elements of an array that indexes pick.
+struct Selection {
+    /// Where each is among the values of the array.
+    places: Vec<usize>,
+    /// How many of the dimensions no single index was given for.
+    free: usize,
+    /// The indexes as they are written in an error: `[1, 0]`.
+    text: String,
+}
+
+fn invalid(span: Span, message: &str) -> rfqontrol_error::Error {
+    get_error(ErrorKind::InvalidInput, span, message)
+}
+
+fn unsupported(span: Span, message: &str) -> rfqontrol_error::Error {
+    get_error(ErrorKind::Unsupported, span, message)
+}
+
+/// The name of what is indexed, and the indexes after it, in the order they are written.
+pub(super) fn get_indexed(expression: &Expression) -> Option<(Named<'_>, Vec<&IndexElement>)> {
+    let mut indexes = Vec::new();
+    let mut inner = expression;
+    loop {
+        match &inner.kind {
+            ExpressionKind::IndexExpression { collection, index } => {
+                indexes.push(index);
+                inner = collection;
+            }
+            ExpressionKind::Identifier { name } => {
+                indexes.reverse();
+                return Some(((name.as_str(), inner.span), indexes));
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// A name and where it is written.
+type Named<'a> = (&'a str, Span);
+
+impl Variables {
+    /// The innermost array of a name, if no constant or variable of a block inside hides it.
+    pub(super) fn get_array(&self, name: &str) -> Option<&Array> {
+        let scopes = self.scopes.iter().zip(&self.arrays).rev();
+        for (scope, arrays) in scopes {
+            if scope.contains_key(name) {
+                return None;
+            }
+            if let Some(array) = arrays.get(name) {
+                return Some(array);
+            }
+        }
+        None
+    }
+
+    fn get_array_mut(&mut self, name: &str) -> Option<&mut Array> {
+        let scopes = self.scopes.iter().zip(&mut self.arrays).rev();
+        for (scope, arrays) in scopes {
+            if scope.contains_key(name) {
+                return None;
+            }
+            if let Some(array) = arrays.get_mut(name) {
+                return Some(array);
+            }
+        }
+        None
+    }
+
+    pub(crate) fn has_array(&self, name: &str) -> bool {
+        self.get_array(name).is_some()
+    }
+
+    /// Declares `array[<type>, <dimensions>] <identifier>;`, with the elements it is given,
+    /// if any: a list for each dimension, `{{1, 2}, {3, 4}}`, or an array of the same shape.
+    pub(crate) fn add_array(
+        &mut self,
+        base_type: &ClassicalType,
+        dimensions: &[Expression],
+        identifier: &Identifier,
+        value: Option<&Expression>,
+    ) -> Result<()> {
+        let name = &identifier.name;
+        Self::check_name(identifier)?;
+        let Some(kind) = self.get_type(base_type)? else {
+            let message = format!("the elements of the array '{name}' are not {TYPES}");
+            return Err(unsupported(base_type.span, &message));
+        };
+        if dimensions.is_empty() || dimensions.len() > MAX_DIMENSIONS {
+            let message = format!("an array has 1 to {MAX_DIMENSIONS} dimensions");
+            return Err(invalid(identifier.span, &message));
+        }
+        let mut sizes = Vec::new();
+        let mut count = 1_usize;
+        for dimension in dimensions {
+            let size = usize::try_from(self.get_integer(dimension)?).ok();
+            let size = size
+                .filter(|size| *size > 0)
+                .ok_or_else(|| invalid(dimension.span, "a dimension of an array is 1 or more"))?;
+            count = count.saturating_mul(size);
+            sizes.push(size);
+        }
+        if count > MAX_ELEMENTS {
+            let message = format!("an array has at most {MAX_ELEMENTS} elements, not {count}");
+            return Err(invalid(identifier.span, &message));
+        }
+        let mut array = Array {
+            kind,
+            dimensions: sizes,
+            values: vec![None; count],
+            is_readonly: false,
+        };
+        if let Some(value) = value {
+            array.values = self.get_elements(name, &array, value)?;
+        }
+        if let Some(arrays) = self.arrays.last_mut() {
+            arrays.insert(name.clone(), array);
+        }
+        Ok(())
+    }
+
+    /// The elements that an array of the shape and type of `array`, named `name`, is given.
+    fn get_elements(
+        &self,
+        name: &str,
+        array: &Array,
+        value: &Expression,
+    ) -> Result<Vec<Option<Value>>> {
+        let typed = |element: Value, span: Span| {
+            get_typed(array.kind, element, false).map_err(|fault| {
+                let message = format!("an element that '{name}' is given {fault}");
+                invalid(span, &message)
+            })
+        };
+        if let ExpressionKind::Identifier { name: other } = &value.kind
+            && let Some(other) = self.get_array(other)
+        {
+            if other.dimensions != array.dimensions {
+                let message = format!("'{name}' is given an array of another shape");
+                return Err(invalid(value.span, &message));
+            }
+            let values = other.values.iter();
+            return values
+                .map(|element| {
+                    element
+                        .map(|element| typed(element, value.span))
+                        .transpose()
+                })
+                .collect();
+        }
+        let mut values = Vec::with_capacity(array.values.len());
+        self.add_elements(name, &array.dimensions, value, &typed, &mut values)?;
+        Ok(values)
+    }
+
+    /// Adds the elements of one list of an array literal, which has a list in it for each
+    /// dimension after the first.
+    fn add_elements(
+        &self,
+        name: &str,
+        dimensions: &[usize],
+        value: &Expression,
+        typed: &dyn Fn(Value, Span) -> Result<Value>,
+        values: &mut Vec<Option<Value>>,
+    ) -> Result<()> {
+        let Some((size, rest)) = dimensions.split_first() else {
+            let element = self.get_value(value)?;
+            values.push(Some(typed(element, value.span)?));
+            return Ok(());
+        };
+        let ExpressionKind::ArrayLiteral { values: elements } = &value.kind else {
+            let message = format!(
+                "'{name}' is given a list of {size} in braces here, or an array of its shape"
+            );
+            return Err(invalid(value.span, &message));
+        };
+        if elements.len() != *size {
+            let message = format!("'{name}' has {size} here, and is given {}", elements.len());
+            return Err(invalid(value.span, &message));
+        }
+        elements
+            .iter()
+            .try_for_each(|element| self.add_elements(name, rest, element, typed, values))
+    }
+
+    /// The elements of an array that the indexes after its name pick.
+    fn select(
+        &self,
+        (name, span): Named<'_>,
+        array: &Array,
+        indexes: &[&IndexElement],
+    ) -> Result<Selection> {
+        let mut items = Vec::new();
+        for index in indexes {
+            match index {
+                IndexElement::Items(listed) => items.extend(listed),
+                IndexElement::DiscreteSet(set) => {
+                    let message = "a set of indexes of an array is not converted yet";
+                    return Err(unsupported(set.span, message));
+                }
+            }
+        }
+        let count = array.dimensions.len();
+        if items.len() > count {
+            let message = format!(
+                "'{name}' has {count} dimension{}, and is given {} indexes",
+                if count == 1 { "" } else { "s" },
+                items.len()
+            );
+            return Err(invalid(span, &message));
+        }
+        let mut places = vec![0_usize];
+        let mut free = 0;
+        let mut text = Vec::new();
+        for (dimension, size) in array.dimensions.iter().enumerate() {
+            let chosen = match items.get(dimension) {
+                Some(IndexItem::Expression(index)) => {
+                    let place = self.get_place(name, index, *size)?;
+                    text.push(place.to_string());
+                    vec![place]
+                }
+                Some(IndexItem::RangeDefinition(range)) => {
+                    free += 1;
+                    self.get_range(name, range, *size)?
+                }
+                None => {
+                    free += 1;
+                    (0..*size).collect()
+                }
+            };
+            places = places
+                .iter()
+                .flat_map(|place| chosen.iter().map(move |index| place * size + index))
+                .collect();
+        }
+        Ok(Selection {
+            places,
+            free,
+            text: format!("{name}[{}]", text.join(", ")),
+        })
+    }
+
+    /// An index of a dimension of `size`, counted from its end if it is negative.
+    fn get_place(&self, name: &str, index: &Expression, size: usize) -> Result<usize> {
+        let given = self.get_integer(index)?;
+        let from_start = if given < 0 {
+            given + size as i64
+        } else {
+            given
+        };
+        let place = usize::try_from(from_start)
+            .ok()
+            .filter(|place| *place < size);
+        place.ok_or_else(|| {
+            let message = format!(
+                "the index {given} is not one of the {size} of '{name}', which are 0 to {} or \
+                 -{size} to -1",
+                size - 1
+            );
+            invalid(index.span, &message)
+        })
+    }
+
+    /// The indexes of a dimension of `size` that `[start:end]` or `[start:step:end]` picks,
+    /// its end among them.
+    fn get_range(&self, name: &str, range: &RangeDefinition, size: usize) -> Result<Vec<usize>> {
+        let step = match &range.step {
+            Some(step) => self.get_integer(step)?,
+            None => 1,
+        };
+        if step == 0 {
+            return Err(invalid(range.span, "the step of a range is not 0"));
+        }
+        let get_end = |part: &Option<Expression>, is_start: bool| match part {
+            Some(part) => self.get_place(name, part, size).map(|place| place as i64),
+            None if is_start == (step > 0) => Ok(0),
+            None => Ok(size as i64 - 1),
+        };
+        let (start, end) = (get_end(&range.start, true)?, get_end(&range.end, false)?);
+        let mut places = Vec::new();
+        let mut place = start;
+        while (step > 0 && place <= end) || (step < 0 && place >= end) {
+            places.push(place as usize);
+            place += step;
+        }
+        Ok(places)
+    }
+
+    /// The value of `name[indexes]`, if the name is of an array.
+    pub(super) fn get_element(&self, expression: &Expression) -> Result<Option<Value>> {
+        let Some((identifier, indexes)) = get_indexed(expression) else {
+            return Ok(None);
+        };
+        let Some(array) = self.get_array(identifier.0) else {
+            return Ok(None);
+        };
+        // An array is a variable, which a 'cal' does not see.
+        if self.sees_only_constants {
+            return Err(self.get_unknown(identifier.0, identifier.1));
+        }
+        let selection = self.select(identifier, array, &indexes)?;
+        if selection.free > 0 {
+            let message = "a part of an array as a value is not converted yet; an element has \
+                           an index for each dimension";
+            return Err(unsupported(expression.span, message));
+        }
+        let value = selection
+            .places
+            .first()
+            .and_then(|place| array.values[*place]);
+        value.map(Some).ok_or_else(|| {
+            let message = format!("'{}' has no value yet", selection.text);
+            invalid(expression.span, &message)
+        })
+    }
+
+    /// Gives an element of an array a value: `name[indexes] = value;`, or with an operator.
+    pub(crate) fn assign_element(
+        &mut self,
+        span: Span,
+        indexed: &IndexedIdentifier,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
+        let identifier = (indexed.name.name.as_str(), indexed.name.span);
+        let Some(array) = self.get_array(identifier.0) else {
+            return Err(self.get_unknown(identifier.0, identifier.1));
+        };
+        if array.is_readonly {
+            let message = format!("'{}' is readonly, and is given no value", identifier.0);
+            return Err(invalid(identifier.1, &message));
+        }
+        let indexes: Vec<&IndexElement> = indexed.indices.iter().collect();
+        let selection = self.select(identifier, array, &indexes)?;
+        let (false, Some(place)) = (selection.free > 0, selection.places.first().copied()) else {
+            let message = "an assignment to a part of an array is not converted yet; an \
+                           element has an index for each dimension";
+            return Err(unsupported(indexed.span, message));
+        };
+        let given = self.get_value(value)?;
+        let given = match get_operator(op) {
+            None => given,
+            Some(operator) => {
+                let Some(current) = array.values[place] else {
+                    let message = format!("'{}' has no value yet", selection.text);
+                    return Err(invalid(indexed.span, &message));
+                };
+                get_binary(operator, current, given)
+                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+            }
+        };
+        let given = get_typed(array.kind, given, false).map_err(|fault| {
+            let message = format!("the value that '{}' is given {fault}", selection.text);
+            invalid(indexed.span, &message)
+        })?;
+        if let Some(array) = self.get_array_mut(identifier.0) {
+            array.values[place] = Some(given);
+        }
+        Ok(())
+    }
+
+    /// Gives an array all its elements: `name = {1, 2};` or `name = other;`.
+    pub(crate) fn assign_array(
+        &mut self,
+        span: Span,
+        identifier: &Identifier,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
+        let name = &identifier.name;
+        let Some(array) = self.get_array(name) else {
+            return Err(self.get_unknown(name, identifier.span));
+        };
+        if array.is_readonly {
+            let message = format!("'{name}' is readonly, and is given no value");
+            return Err(invalid(identifier.span, &message));
+        }
+        if get_operator(op).is_some() {
+            let message = "an array is given all its elements with '=', or one at a time";
+            return Err(invalid(span, message));
+        }
+        let values = self.get_elements(name, array, value)?;
+        if let Some(array) = self.get_array_mut(name) {
+            array.values = values;
+        }
+        Ok(())
+    }
+
+    /// The values that a `for` over an array runs through: those of an array of one
+    /// dimension, or of a part of an array that has one.
+    pub(crate) fn get_array_values(&self, expression: &Expression) -> Result<Vec<Value>> {
+        let indexed = get_indexed(expression);
+        let found = indexed.and_then(|(identifier, indexes)| {
+            let array = self.get_array(identifier.0)?;
+            Some((identifier, indexes, array))
+        });
+        let Some((identifier, indexes, array)) = found else {
+            let message = "a 'for' runs over a range, [0:3], a set, {0, 2}, or an array";
+            return Err(invalid(expression.span, message));
+        };
+        let selection = self.select(identifier, array, &indexes)?;
+        if selection.free != 1 {
+            let message = "a 'for' runs over an array of one dimension, or a part of an array \
+                           that has one, such as 'a[0]' of an array of two";
+            return Err(invalid(expression.span, message));
+        }
+        let values = selection.places.iter().map(|place| array.values[*place]);
+        values.collect::<Option<Vec<Value>>>().ok_or_else(|| {
+            let message = format!("an element of '{}' has no value yet", identifier.0);
+            invalid(expression.span, &message)
+        })
+    }
+
+    /// `sizeof(array)` or `sizeof(array, dimension)`: how many elements a dimension has, the
+    /// first if none is named.
+    pub(super) fn get_size(
+        &self,
+        span: Span,
+        target: &Expression,
+        dimension: Option<&Expression>,
+    ) -> Result<Value> {
+        let array = match &target.kind {
+            ExpressionKind::Identifier { name } => self.get_array(name),
+            _ => None,
+        };
+        let Some(array) = array else {
+            return Err(invalid(target.span, "'sizeof' takes the name of an array"));
+        };
+        let place = match dimension {
+            Some(dimension) => self.get_integer(dimension)?,
+            None => 0,
+        };
+        let size = usize::try_from(place)
+            .ok()
+            .and_then(|place| array.dimensions.get(place));
+        let Some(size) = size else {
+            let message = format!(
+                "the array has the dimensions 0 to {}, not {place}",
+                array.dimensions.len() - 1
+            );
+            return Err(invalid(
+                dimension.map_or(span, |dimension| dimension.span),
+                &message,
+            ));
+        };
+        Ok(Value::Integer(*size as i64))
+    }
+
+    /// The array that a subroutine is given for an argument, if the argument is an array.
+    /// With it is the name it has where the call is, if the subroutine may change it.
+    pub(crate) fn get_argument_array(
+        &self,
+        argument: &ClassicalArgument,
+        given: &Expression,
+    ) -> Result<Option<(Array, Option<String>)>> {
+        let (base_type, dimensions) = match &argument.classical_type.kind {
+            ClassicalTypeKind::ArrayReferenceType {
+                base_type,
+                dimensions,
+            } => (base_type, dimensions),
+            ClassicalTypeKind::ArrayType { .. } => {
+                let message = "an array that is an argument is 'readonly' or 'mutable'";
+                return Err(invalid(argument.span, message));
+            }
+            _ => return Ok(None),
+        };
+        let name = &argument.name.name;
+        let found = match &given.kind {
+            ExpressionKind::Identifier { name: given } => {
+                self.get_array(given).map(|array| (given, array))
+            }
+            _ => None,
+        };
+        let Some((given_name, array)) = found else {
+            let message = format!("the argument '{name}' takes the name of an array");
+            return Err(invalid(given.span, &message));
+        };
+        let Some(kind) = self.get_type(base_type)? else {
+            let message = format!("the elements of the array '{name}' are not {TYPES}");
+            return Err(unsupported(base_type.span, &message));
+        };
+        let is_shaped = match dimensions {
+            ArrayReferenceDimensions::Count(count) => {
+                usize::try_from(self.get_integer(count)?).ok() == Some(array.dimensions.len())
+            }
+            ArrayReferenceDimensions::Sizes(sizes) => {
+                let sizes = sizes.iter().map(|size| self.get_integer(size));
+                let sizes = sizes.collect::<Result<Vec<i64>>>()?;
+                let given = array.dimensions.iter().map(|size| *size as i64);
+                sizes == given.collect::<Vec<i64>>()
+            }
+        };
+        if kind != array.kind || !is_shaped {
+            let message = format!(
+                "'{given_name}' is not an array of the type and the shape of the argument \
+                 '{name}'"
+            );
+            return Err(invalid(given.span, &message));
+        }
+        let is_readonly = argument.access != Some(AccessControl::Mutable);
+        if !is_readonly && array.is_readonly {
+            let message = format!("'{given_name}' is readonly, and '{name}' may be changed");
+            return Err(invalid(given.span, &message));
+        }
+        let array = Array {
+            is_readonly,
+            ..array.clone()
+        };
+        Ok(Some((array, (!is_readonly).then(|| given_name.clone()))))
+    }
+
+    /// Declares an array that is worked out already, as an argument of a subroutine is.
+    pub(crate) fn add_given_array(&mut self, name: &str, array: Array) {
+        if let Some(arrays) = self.arrays.last_mut() {
+            arrays.insert(name.to_owned(), array);
+        }
+    }
+
+    /// Gives the array `name` the elements that the array `argument` of `inside`, the
+    /// variables of a subroutine that was given it, has now.
+    pub(crate) fn set_from_argument(&mut self, name: &str, inside: &Self, argument: &str) {
+        let changed = inside.arrays.iter().find_map(|arrays| arrays.get(argument));
+        if let (Some(changed), Some(array)) = (changed.cloned(), self.get_array_mut(name)) {
+            array.values = changed.values;
+        }
+    }
+}

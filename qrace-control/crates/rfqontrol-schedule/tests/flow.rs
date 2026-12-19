@@ -289,10 +289,9 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
             "qubit q; bit[2] c; if (int(c) == 1) x q;",
             "line 1, column 28: an 'if' on 'c' is not converted yet",
         ),
-        ("qubit q; for int i in a x q;", ""),
         (
             "qubit q; bit[2] c; for bit b in c x q;",
-            "line 1, column 33: a 'for' over an array or a register is not converted yet",
+            "line 1, column 33: a 'for' over 'c' is not converted yet",
         ),
         (
             "qubit q; for int q in [0:1] { }",

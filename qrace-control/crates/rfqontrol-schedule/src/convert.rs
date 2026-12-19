@@ -496,8 +496,23 @@ impl Converter<'_> {
             let message = format!("'{name}' is a qubit, and is given no value");
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
+        if self.variables.has_array(name) {
+            self.check_is_known(rvalue, "a value from")?;
+            return match lvalue {
+                Operand::Identifier(identifier) => {
+                    self.variables.assign_array(span, identifier, op, rvalue)
+                }
+                Operand::IndexedIdentifier(indexed) => {
+                    // A value that is a call alone is left for where it is given.
+                    if is_call {
+                        self.prepare(rvalue)?;
+                    }
+                    self.variables.assign_element(span, indexed, op, rvalue)
+                }
+            };
+        }
         if is_indexed {
-            let message = "an assignment to a part of a variable is not converted yet";
+            let message = "an assignment to a bit of a variable is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
         if is_call {

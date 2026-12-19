@@ -7,14 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 11: arrays and bits
-
-- Arrays, a `for` over an array or a register, and `sizeof`.
-- A bit that is given a value, bits declared in a block, and an assignment to a part of a variable.
-- A bit or an array as the argument of a subroutine, and a `bit` it returns that is not a measurement.
-- A call of a subroutine in a gate definition, in a calibration and in the size of a register.
-- An `output` that is not of bits.
-
 ## Prototype 12: durations
 
 - The duration of a `box` and of a gate, and `durationof`.
@@ -54,7 +46,15 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 - A ramp that can be stopped, from another thread and by Ctrl-C in Python, and `is_ramping`.
 - An SPI rack emulator on Windows, where there is no pseudo-terminal.
 
-## Prototype 18: real hardware
+## Prototype 18: the rest of the language
+
+- A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
+- A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
+- A call of a subroutine in a gate definition, in a calibration and in the size of a register.
+- A part of an array as a value, and a set of indexes of an array.
+- An `output` that is not of bits, and an array as an `input`.
+
+## Prototype 19: real hardware
 
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
@@ -70,12 +70,12 @@ Answers these prototypes wait on. None is a prototype.
 
 - The lowest cluster firmware to support. `qblox-scheduler` 1.x names 0.17.0 and nothing from 2.0.0 up, while
   `qblox-instruments` from 1.1.0 names 0.13.0 up to 3.0.0 and the newest firmware is 2.2.1. Ask Qblox which is
-  right. Needed by prototype 18; until then the transport accepts what `qblox-instruments` 1.4 accepts.
+  right. Needed by prototype 19; until then the transport accepts what `qblox-instruments` 1.4 accepts.
 - Whether `qblox-applications`, which is not published, reads the transmon element as rfqontrol does. Its
   fields here are those of `qblox-scheduler`'s shipped example, and its gates those of `quantify-scheduler`'s
-  transmon. Needed by prototype 18.
+  transmon. Needed by prototype 19.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
-  sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 18.
+  sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 19.
 - The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote
   exists.
 - How the wrappers are packaged: wheels for Python, and a prebuilt library for Go, which today links the one in

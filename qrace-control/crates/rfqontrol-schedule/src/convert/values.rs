@@ -27,6 +27,10 @@ use super::options::Input;
 
 /// The most bits a whole number has.
 const MAX_WIDTH: u32 = 64;
+mod arrays;
+
+pub(crate) use arrays::Array;
+
 /// The functions of OpenPulse that read what a frame is at.
 const FRAME_READS: &[&str] = &["get_phase", "get_frequency", "get_scale"];
 /// 2^63: a float below it, and not below its negative, is in the range of an i64.
@@ -69,6 +73,8 @@ struct Variable {
 pub(crate) struct Variables {
     /// The innermost block last; the first is the program.
     scopes: Vec<BTreeMap<String, Variable>>,
+    /// The arrays of each of the scopes.
+    arrays: Vec<BTreeMap<String, Array>>,
     /// The names that are declared and not seen here: a gate definition, a calibration and a
     /// subroutine see only the constants of the program.
     hidden: Vec<String>,
@@ -87,6 +93,7 @@ impl Default for Variables {
     fn default() -> Self {
         Self {
             scopes: vec![BTreeMap::new()],
+            arrays: vec![BTreeMap::new()],
             hidden: Vec::new(),
             subroutines: Vec::new(),
             bits: Vec::new(),
@@ -99,9 +106,10 @@ impl Default for Variables {
 impl Variables {
     /// Whether the block that is open, or the program if none is, declared the name.
     pub(crate) fn has(&self, name: &str) -> bool {
-        self.scopes
-            .last()
-            .is_some_and(|scope| scope.contains_key(name))
+        let is_array = self.arrays.last();
+        let is_variable = self.scopes.last();
+        is_variable.is_some_and(|scope| scope.contains_key(name))
+            || is_array.is_some_and(|arrays| arrays.contains_key(name))
     }
 
     pub(crate) fn is_in_block(&self) -> bool {
@@ -110,11 +118,13 @@ impl Variables {
 
     pub(crate) fn open_block(&mut self) {
         self.scopes.push(BTreeMap::new());
+        self.arrays.push(BTreeMap::new());
     }
 
     pub(crate) fn close_block(&mut self) {
         if self.is_in_block() {
             self.scopes.pop();
+            self.arrays.pop();
         }
     }
 
@@ -138,6 +148,13 @@ impl Variables {
         identifier: &Identifier,
         value: Option<&Expression>,
     ) -> Result<()> {
+        if let ClassicalTypeKind::ArrayType {
+            base_type,
+            dimensions,
+        } = &classical_type.kind
+        {
+            return self.add_array(base_type, dimensions, identifier, value);
+        }
         let what = "variable";
         let kind = self.get_declared_type(classical_type, identifier, what)?;
         let value = match value {
@@ -460,6 +477,7 @@ impl Variables {
                 }
             }
         }
+        hidden.extend(self.arrays.iter().flat_map(|arrays| arrays.keys().cloned()));
         hidden.retain(|name| !program.contains_key(name));
         let get_angle = |(name, value): (String, Value)| {
             let variable = Variable {
@@ -471,6 +489,7 @@ impl Variables {
         };
         Self {
             scopes: vec![program, angles.into_iter().map(get_angle).collect()],
+            arrays: vec![BTreeMap::new(), BTreeMap::new()],
             hidden,
             subroutines: self.subroutines.clone(),
             bits: Vec::new(),
@@ -616,14 +635,20 @@ impl Variables {
                     invalid(&message)
                 })?
             }
+            ExpressionKind::SizeOf { target, index } => {
+                self.get_size(span, target, index.as_deref())?
+            }
             _ => {
-                // A part of bits, such as `c[0]`, is a value that is measured.
-                if let ExpressionKind::IndexExpression { collection, .. } = &expression.kind
-                    && let ExpressionKind::Identifier { name } = &collection.kind
+                if let Some(element) = self.get_element(expression)? {
+                    return Ok(element);
+                }
+                // A part of bits, such as `c[0]`, is a value that is measured, and a part of
+                // an array may be of one that is not seen here.
+                if let Some(((name, named), _)) = arrays::get_indexed(expression)
                     && self.get(name).is_none()
-                    && self.bits.contains(name)
+                    && (self.bits.iter().chain(&self.hidden)).any(|known| known == name)
                 {
-                    return Err(self.get_unknown(name, collection.span));
+                    return Err(self.get_unknown(name, named));
                 }
                 let message = "only numbers, durations, true and false, constants, variables \
                                and what is worked out of them are evaluated";
@@ -640,21 +665,33 @@ impl Variables {
 
     /// The innermost constant or variable of a name.
     fn get(&self, name: &str) -> Option<Variable> {
-        self.scopes
-            .iter()
-            .rev()
-            .find_map(|scope| scope.get(name).copied())
+        let scopes = self.scopes.iter().zip(&self.arrays).rev();
+        for (scope, arrays) in scopes {
+            if let Some(variable) = scope.get(name) {
+                return Some(*variable);
+            }
+            // An array of a block hides a variable of the name outside it.
+            if arrays.contains_key(name) {
+                return None;
+            }
+        }
+        None
     }
 
     /// The error for a name that is no constant or variable here.
     fn get_unknown(&self, name: &str, span: Span) -> Error {
-        let is_hidden = self.hidden.iter().any(|hidden| hidden == name);
+        let is_hidden = self.hidden.iter().any(|hidden| hidden == name)
+            || (self.sees_only_constants && self.has_array(name));
         if !is_hidden && self.get(name).is_none() && self.bits.iter().any(|bits| bits == name) {
             let message = format!(
                 "a value from '{name}' is not converted yet: what is measured is not known \
                  before the program is run"
             );
             return get_error(ErrorKind::Unsupported, span, &message);
+        }
+        if !is_hidden && self.has_array(name) {
+            let message = format!("'{name}' is an array; an element of it is '{name}[0]'");
+            return get_error(ErrorKind::InvalidInput, span, &message);
         }
         let message = if is_hidden || self.get(name).is_some() {
             format!(

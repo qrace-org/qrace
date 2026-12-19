@@ -335,9 +335,26 @@ impl Converter<'_> {
         // The arguments are worked out where the call is, and seen where the body is.
         let mut inside = self.variables.get_for_gate(BTreeMap::new());
         let mut qubits = Vec::new();
+        // The arrays that the body may change, by their name there and where the call is.
+        let mut changed = Vec::new();
         for (argument, given) in subroutine.arguments.iter().zip(arguments) {
             match argument {
                 SubroutineArgument::Classical(argument) => {
+                    let name = &argument.name.name;
+                    if let Some((array, outer)) =
+                        self.variables.get_argument_array(argument, given)?
+                    {
+                        if let Some(outer) = outer {
+                            if changed.iter().any(|(_, other)| *other == outer) {
+                                let message =
+                                    format!("'{called}' is given '{outer}' to change twice");
+                                return Err(invalid(given.span, &message));
+                            }
+                            changed.push((name.clone(), outer));
+                        }
+                        inside.add_given_array(name, array);
+                        continue;
+                    }
                     let value = self.get_given(given)?;
                     let identifier = Identifier {
                         span: given.span,
@@ -393,7 +410,10 @@ impl Converter<'_> {
         let result = self.add_statements(&subroutine.body);
         let frame = self.frames.pop();
         self.registers.leave_subroutine(outer);
-        self.variables = outside;
+        let inside = std::mem::replace(&mut self.variables, outside);
+        for (name, outer) in &changed {
+            self.variables.set_from_argument(outer, &inside, name);
+        }
         self.jump = None;
         result?;
 

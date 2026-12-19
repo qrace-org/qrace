@@ -221,9 +221,8 @@ impl Converter<'_> {
                     .collect()
             }
             SetDeclaration::Expression(expression) => {
-                let message = "a 'for' over an array or a register is not converted yet; write \
-                               a range, [0:3], or a set, {0, 2}";
-                Err(get_error(ErrorKind::Unsupported, expression.span, message))
+                self.check_is_known(expression, "a 'for' over")?;
+                self.variables.get_array_values(expression)
             }
         }
     }
