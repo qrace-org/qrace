@@ -340,7 +340,7 @@ func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mapping := compiled["cluster0"].Modules[4].Sequencers[0].AcqHardwareMapping
+	mapping := compiled.Clusters["cluster0"].Modules[4].Sequencers[0].AcqHardwareMapping
 	if len(mapping) != 1 || mapping[0].AcqLabel != "c" {
 		t.Errorf("the acquisitions are %+v", mapping)
 	}
@@ -407,7 +407,7 @@ func TestAProgramIsCompiledInOneCall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cluster := compiled["cluster0"]
+	cluster := compiled.Clusters["cluster0"]
 	if cluster.Repetitions != shots {
 		t.Errorf("repetitions %d", cluster.Repetitions)
 	}
@@ -435,8 +435,8 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	drive := compiled["cluster0"].Modules[2].Sequencers[0]
-	readout := compiled["cluster0"].Modules[4].Sequencers[0]
+	drive := compiled.Clusters["cluster0"].Modules[2].Sequencers[0]
+	readout := compiled.Clusters["cluster0"].Modules[4].Sequencers[0]
 	for _, line := range []string{"set_latch_en 1,4", "latch_rst", "set_cond 1,1,0,4", "set_cond 1,1,1,4", "set_cond 0,0,0,0"} {
 		if strings.Count(drive.Sequence.Program, line) != 1 {
 			t.Errorf("the program has not one %q:\n%s", line, drive.Sequence.Program)

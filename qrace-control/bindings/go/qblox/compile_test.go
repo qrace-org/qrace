@@ -64,9 +64,9 @@ func compile(t *testing.T) qblox.ClusterInstructions {
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
-	instructions, ok := compiled[clusterName]
-	if !ok || len(compiled) != 1 {
-		t.Fatalf("compiled for %d clusters, without %s or with others", len(compiled), clusterName)
+	instructions, ok := compiled.Clusters[clusterName]
+	if !ok || len(compiled.Clusters) != 1 {
+		t.Fatalf("compiled for %d clusters, without %s or with others", len(compiled.Clusters), clusterName)
 	}
 	return instructions
 }
@@ -86,7 +86,7 @@ func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
-	sequencer := compiled[clusterName].Modules[qcmSlot].Sequencers[0]
+	sequencer := compiled.Clusters[clusterName].Modules[qcmSlot].Sequencers[0]
 	if sequencer.Settings.ChannelName != "digital_output_1" || sequencer.Settings.NcoEn {
 		t.Errorf("settings %+v", sequencer.Settings)
 	}
@@ -142,7 +142,7 @@ func TestAYAMLConfigurationCompilesToWhatAJSONOneCompilesTo(t *testing.T) {
 		t.Fatalf("Compile: %v", err)
 	}
 
-	if !reflect.DeepEqual(fromYAML[clusterName], compile(t)) {
+	if !reflect.DeepEqual(fromYAML.Clusters[clusterName], compile(t)) {
 		t.Errorf("the instructions differ")
 	}
 }
@@ -257,10 +257,77 @@ func TestAScheduleThatCannotBeCompiledFailsWithItsKind(t *testing.T) {
 			if !strings.Contains(rfqError.Message, testCase.text) {
 				t.Errorf("the message does not name %q: %s", testCase.text, rfqError.Message)
 			}
-			if compiled != nil {
+			if len(compiled.Clusters) != 0 || len(compiled.Generic) != 0 {
 				t.Errorf("instructions were returned with the error")
 			}
 		})
+	}
+}
+
+func TestAPortThroughAMixerSetsItsLocalOscillator(t *testing.T) {
+	pulse := `{"name": "mixed", "clocks": {"q0.01": 5.1e9}, "operations": [
+        {"time": 0, "name": "SquarePulse", "amplitude": 0.3, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}]}`
+	config := `{
+        "hardware_description": {
+            "cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {"2": {"instrument_type": "QCM"}}},
+            "lo0": {"instrument_type": "LocalOscillator", "power": 20},
+            "iq0": {"instrument_type": "IQMixer"}},
+        "hardware_options": {"modulation_frequencies": {"q0:mw-q0.01": {"interm_freq": 5e7}}},
+        "connectivity": {"graph": [["cluster0.module2.complex_output_0", "iq0.if"], ["lo0.output", "iq0.lo"], ["iq0.rf", "q0:mw"]]}
+    }`
+
+	compiled, err := qblox.Compile(pulse, config)
+
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	wanted := map[string]float64{"lo0.frequency": 5.05e9, "lo0.power": 20}
+	if !reflect.DeepEqual(compiled.Generic, wanted) || len(compiled.Clusters) != 1 {
+		t.Errorf("generic %v, with %d clusters", compiled.Generic, len(compiled.Clusters))
+	}
+	frequency := compiled.Clusters[clusterName].Modules[qcmSlot].Sequencers[0].Settings.ModulationFreq
+	if frequency == nil || *frequency != 5e7 {
+		t.Errorf("modulation frequency %v", frequency)
+	}
+	written, err := json.Marshal(compiled)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var read qblox.CompiledInstructions
+	if err := json.Unmarshal(written, &read); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if !reflect.DeepEqual(read, compiled) {
+		t.Errorf("read back as %+v", read)
+	}
+	if plain, err := qblox.Compile(schedule, hardwareConfig); err != nil || len(plain.Generic) != 0 {
+		t.Errorf("generic %v, error %v", plain.Generic, err)
+	}
+}
+
+func TestAMixerThatTheModuleCalibratesIsCompiledIntoTheSettings(t *testing.T) {
+	pulse := `{"name": "calibrated", "clocks": {"q0.01": 5.1e9}, "operations": [
+        {"time": 0, "name": "SquarePulse", "amplitude": 0.3, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}]}`
+	config := `{
+        "hardware_description": {"cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {
+            "2": {"instrument_type": "QCM_RF"}}}},
+        "hardware_options": {
+            "modulation_frequencies": {"q0:mw-q0.01": {"interm_freq": 5e7}},
+            "mixer_corrections": {"q0:mw-q0.01": {"auto_lo_cal": "on_lo_freq_change", "auto_sideband_cal": "on_interm_freq_change"}}},
+        "connectivity": {"graph": [["cluster0.module2.complex_output_1", "q0:mw"]]}
+    }`
+
+	compiled, err := qblox.Compile(pulse, config)
+
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	module := compiled.Clusters[clusterName].Modules[qcmSlot]
+	if module.Settings.Out0LoFreqCalTypeDefault != "off" || module.Settings.Out1LoFreqCalTypeDefault != "on_lo_freq_change" {
+		t.Errorf("module settings %+v", module.Settings)
+	}
+	if calibration := module.Sequencers[0].Settings.AutoSidebandCal; calibration != "on_interm_freq_change" {
+		t.Errorf("sideband calibration %q", calibration)
 	}
 }
 

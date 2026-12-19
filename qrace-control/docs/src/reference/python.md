@@ -143,7 +143,10 @@ sets one DAC and reads it back.
 `rfqontrol.qblox.compile(schedule, hardware_config)` compiles a
 [timed schedule](./timed-schedule.md) for the clusters of a
 [hardware configuration](./qblox-compiler.md#hardware-configuration). Each argument is a dict, or
-the text of a file: JSON for the schedule, JSON or YAML for the configuration.
+the text of a file: JSON for the schedule, JSON or YAML for the configuration. The result is a dict
+by cluster name, with the settings of
+[external local oscillators](./qblox-compiler.md#external-local-oscillators) under `"generic"` if
+there are any.
 
 ```python
 from pathlib import Path

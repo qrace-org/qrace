@@ -148,7 +148,7 @@ func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
-	instructions := compiled[clusterName]
+	instructions := compiled.Clusters[clusterName]
 	counting := instructions.Modules[qrmSlot].Sequencers[0]
 	settings := counting.Settings
 	if settings.TtlAcqInputSelect == nil || *settings.TtlAcqInputSelect != 1 ||

@@ -104,7 +104,7 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 
 | Option | Fields | Meaning |
 | --- | --- | --- |
-| `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. Every port and clock on an RF module needs one of them, `cl0.baseband` included: a pulse with no clock on `q0:mw` needs an entry for `q0:mw-cl0.baseband`. On a baseband module the sequencer is modulated at the clock frequency. |
+| `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. Every port and clock on an RF module needs one of them, `cl0.baseband` included: a pulse with no clock on `q0:mw` needs an entry for `q0:mw-cl0.baseband`. On a baseband module the sequencer is modulated at the clock frequency, unless its port is wired through an [IQ mixer](#external-local-oscillators) outside the cluster. |
 | `mixer_corrections` | `dc_offset_i`, `dc_offset_q`, `amp_ratio`, `phase_error`, `auto_lo_cal`, `auto_sideband_cal` | Offsets in volts, on an RF module too, where they are set in millivolts. An RF module finds them itself with [`auto_lo_cal` and `auto_sideband_cal`](#automatic-mixer-calibration). |
 | `latency_corrections` | seconds | Delays one port and clock against the others. Rounded to a whole nanosecond. |
 | `input_gain` | `gain_I`, `gain_Q`, or one number | Decibels, baseband readout modules: the two of a complex input, or the one of a real input. |
@@ -140,10 +140,48 @@ through its mixer, and sets the corrections itself.
 - `cluster.calibrate_lo(slot, index)` and `cluster.calibrate_sidebands(slot, sequencer)` calibrate
   at once. The index is that of the output on a QCM_RF, and 1 on a QRM_RF.
 
+### External local oscillators
+
+A baseband module reaches a microwave frequency through an IQ mixer and a local oscillator outside
+the cluster. Both are listed in `hardware_description`, and the connectivity wires a channel to
+the `if` of the mixer, the `output` of the oscillator to its `lo`, and its `rf` to the ports.
+
+```json
+{
+  "hardware_description": {
+    "cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {"2": {"instrument_type": "QCM"}}},
+    "lo0": {"instrument_type": "LocalOscillator", "power": 20},
+    "iq0": {"instrument_type": "IQMixer"}
+  },
+  "hardware_options": {"modulation_frequencies": {"q0:mw-q0.01": {"interm_freq": 50e6}}},
+  "connectivity": {
+    "graph": [
+      ["cluster0.module2.complex_output_0", "iq0.if"],
+      ["lo0.output", "iq0.lo"],
+      ["iq0.rf", "q0:mw"]
+    ]
+  }
+}
+```
+
+- The clock frequency is `lo_freq + interm_freq`, as on an RF module: give one and the other
+  follows.
+- The ports and clocks on one oscillator share its frequency. One of them gives it, and the
+  sequencers of the others are modulated at what is left of their clocks.
+- rfqontrol does not drive the oscillator. What to set it to is compiled under `generic`, beside
+  the clusters: `{"lo0.frequency": 5.05e9, "lo0.power": 20}`. Set it with the driver of the
+  instrument before the cluster is started.
+- `frequency_param` and `power_param` of the oscillator name what is set, in place of `frequency`
+  and `power`. A `power` that is not given is not compiled.
+- `mixer_corrections` are those of the module's output and sequencer.
+- A mixer on an RF module, on no channel or no oscillator, a port on two oscillators, and
+  frequencies that do not reach the clock or that two ports give differently are `InvalidInput`.
+
 ## Compiled instructions
 
 ```text
 CompiledInstructions
+├─ generic: the settings of the local oscillators outside the clusters, if there are any
 └─ clusters[name]: ClusterInstructions
    ├─ repetitions
    ├─ settings: reference_source
@@ -158,7 +196,8 @@ CompiledInstructions
 
 Settings carry `qblox-scheduler`'s names. A setting that is `null` is left as it is on the
 instrument. The instructions are serde types: write them as JSON to keep them, or to pass them to
-another language.
+another language. As JSON, the clusters are by name at the top, with `generic` beside them, as in
+`qblox-scheduler`; a cluster is not called `generic` when there are such settings.
 
 `acq_hardware_mapping` leads from a schedule's `acq_label` to the sequencer's raw results;
 `get_results` follows it for you:
@@ -383,7 +422,7 @@ These fail with `Unsupported`:
   is not played in parts.
 - The QTM, and with it digital inputs, `Timetag` and `TimetagTrace`, counts of triggers on a
   digital input, and a `fine_start_delay` or `fine_end_delay` of a count or a `MarkerPulse`.
-- External local oscillators and IQ mixers.
+- Optical modulators.
 - QRC, QTM and QSM modules.
 - `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
@@ -434,7 +473,14 @@ Some are looser, or differ:
 - A sequencer that plays on an address is set to count one trigger as a result of 1.
   `qblox-scheduler` leaves that to what the cluster starts with, which is the same.
 
-A `lo_freq` for a port of a baseband module is not used: such a module has no local oscillator.
+- An external local oscillator's `frequency_param` and `power_param` name what is compiled.
+  `qblox-scheduler` 1.1.1 reads them and writes `frequency` and `power` whatever they are. A
+  `power` that is not given is left out; `qblox-scheduler` writes it as `null`.
+- A port through a mixer whose oscillator no port and clock gives a frequency for is
+  `InvalidInput`. `qblox-scheduler` 1.1.1 fails on it with a `KeyError`.
+
+A `lo_freq` for a port of a baseband module that is not wired through an IQ mixer is not used:
+such a module has no local oscillator.
 
 Mixers are calibrated in another order: `qblox-scheduler` 1.1.1 calibrates the sidebands before it
 sets the frequency of the local oscillator, and rfqontrol after it, as a module that calibrates on

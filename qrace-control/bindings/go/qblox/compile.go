@@ -13,28 +13,31 @@
 package qblox
 
 import (
+	"encoding/json"
+
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 )
 
 // Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
-// returns each cluster's instructions by cluster name.
+// returns each cluster's instructions by cluster name, with the settings of the local
+// oscillators outside the clusters.
 //
 // scheduleJSON is a timed schedule: name, repetitions, clocks and operations. hardwareConfig is
 // the text of a qblox-scheduler hardware configuration file, JSON or YAML.
 //
 // It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, and
 // with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
-func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstructions, error) {
+func Compile(scheduleJSON, hardwareConfig string) (CompiledInstructions, error) {
 	err := ffi.CheckTexts("scheduleJSON", scheduleJSON, "hardwareConfig", hardwareConfig)
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
 	text, err := ffi.QbloxCompile(scheduleJSON, hardwareConfig)
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
-	return readJSON[map[string]ClusterInstructions](text)
+	return readJSON[CompiledInstructions](text)
 }
 
 // CompileProgram compiles an OpenQASM 3 program for the Qblox clusters of a hardware
@@ -50,40 +53,93 @@ func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstruction
 // stage has neither: it names an operation by its position in the timed schedule.
 func CompileProgram(
 	program, deviceConfig, hardwareConfig string, repetitions uint32,
-) (map[string]ClusterInstructions, error) {
+) (CompiledInstructions, error) {
 	err := ffi.CheckTexts(
 		"program", program, "deviceConfig", deviceConfig, "hardwareConfig", hardwareConfig,
 	)
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
 	text, err := ffi.Compile(program, deviceConfig, hardwareConfig, repetitions)
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
-	return readJSON[map[string]ClusterInstructions](text)
+	return readJSON[CompiledInstructions](text)
 }
 
 // CompileProgramWith compiles an OpenQASM 3 program as CompileProgram does, with the values
 // of its inputs and the files it includes.
 func CompileProgramWith(
 	program, deviceConfig, hardwareConfig string, repetitions uint32, options qasm.Options,
-) (map[string]ClusterInstructions, error) {
+) (CompiledInstructions, error) {
 	err := ffi.CheckTexts(
 		"program", program, "deviceConfig", deviceConfig, "hardwareConfig", hardwareConfig,
 	)
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
 	given, err := options.JSON()
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
 	text, err := ffi.CompileWith(program, deviceConfig, hardwareConfig, repetitions, given)
 	if err != nil {
-		return nil, err
+		return CompiledInstructions{}, err
 	}
-	return readJSON[map[string]ClusterInstructions](text)
+	return readJSON[CompiledInstructions](text)
+}
+
+// CompiledInstructions is everything needed to run a schedule.
+type CompiledInstructions struct {
+	// Clusters is each cluster's instructions, by cluster name.
+	Clusters map[string]ClusterInstructions
+	// Generic is what to set the local oscillators outside the clusters to, which rfqontrol
+	// does not drive: by the name of the oscillator, a dot, and what is set, such as
+	// "lo0.frequency" in hertz and "lo0.power". It is empty if no port is wired through one.
+	Generic map[string]float64
+}
+
+// genericName is what the settings of the instruments rfqontrol does not drive are under.
+const genericName = "generic"
+
+// MarshalJSON writes the instructions as the library does: the clusters by name, and beside
+// them "generic", if there are such settings.
+func (compiled CompiledInstructions) MarshalJSON() ([]byte, error) {
+	written := make(map[string]any, len(compiled.Clusters)+1)
+	for name, cluster := range compiled.Clusters {
+		written[name] = cluster
+	}
+	if len(compiled.Generic) > 0 {
+		written[genericName] = compiled.Generic
+	}
+	return json.Marshal(written)
+}
+
+// UnmarshalJSON reads the instructions as the library writes them.
+func (compiled *CompiledInstructions) UnmarshalJSON(text []byte) error {
+	var entries map[string]json.RawMessage
+	if err := json.Unmarshal(text, &entries); err != nil {
+		return err
+	}
+	read := CompiledInstructions{
+		Clusters: make(map[string]ClusterInstructions, len(entries)),
+		Generic:  map[string]float64{},
+	}
+	for name, entry := range entries {
+		if name == genericName {
+			if err := json.Unmarshal(entry, &read.Generic); err != nil {
+				return err
+			}
+			continue
+		}
+		var cluster ClusterInstructions
+		if err := json.Unmarshal(entry, &cluster); err != nil {
+			return err
+		}
+		read.Clusters[name] = cluster
+	}
+	*compiled = read
+	return nil
 }
 
 // ClusterInstructions is everything one cluster needs to run a schedule.

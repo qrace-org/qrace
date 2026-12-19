@@ -37,6 +37,8 @@ pub(crate) struct Sequencer {
     pub(crate) channel: Channel,
     /// The input, if an output is wired too.
     pub(crate) channel_measure: Option<Channel>,
+    /// The local oscillator outside the cluster that the port is wired through, if it is.
+    pub(crate) local_oscillator: Option<String>,
 }
 
 /// Gives each port and clock in use a sequencer, as qblox-scheduler numbers them: within a
@@ -47,9 +49,21 @@ pub(crate) fn assign_sequencers(
 ) -> Result<Vec<Sequencer>> {
     let mut by_module: BTreeMap<(String, u32), Vec<Sequencer>> = BTreeMap::new();
     for (port, clock) in port_clocks {
-        let (channel, channel_measure) = get_channels(port, config)?;
+        let (channel, channel_measure, local_oscillator) = get_channels(port, config)?;
         let module = get_module(config, &channel)?;
         let module_type = module.instrument_type;
+        if let Some(oscillator) = &local_oscillator
+            && is_rf(module_type)
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the port '{port}' is wired through the local oscillator '{oscillator}' to \
+                     a {module_type}, which has local oscillators and mixers of its own; a \
+                     mixer outside the cluster is for a baseband module"
+                ),
+            ));
+        }
         check_channels(module_type, &channel, channel_measure.as_ref())?;
         check_module_options(module, &channel, channel_measure.as_ref())?;
         by_module
@@ -64,6 +78,7 @@ pub(crate) fn assign_sequencers(
                 clock: clock.clone(),
                 channel,
                 channel_measure,
+                local_oscillator,
             });
     }
 
@@ -170,27 +185,106 @@ fn get_pair(index: u32) -> Vec<u32> {
     vec![2 * index, 2 * index + 1]
 }
 
-/// The channels a port is wired to: the output first, or the only one.
-fn get_channels(port: &str, config: &HardwareConfig) -> Result<(Channel, Option<Channel>)> {
-    let mut channels = Vec::new();
-    for (source, target) in &config.connectivity.graph {
-        let neighbour = if source == port {
-            target
-        } else if target == port {
-            source
+/// The nodes that the connectivity wires a node to.
+fn get_neighbours<'a>(config: &'a HardwareConfig, node: &str) -> Vec<&'a str> {
+    let graph = &config.connectivity.graph;
+    let neighbours = graph.iter().filter_map(|(source, target)| {
+        if source == node {
+            Some(target.as_str())
+        } else if target == node {
+            Some(source.as_str())
         } else {
+            None
+        }
+    });
+    neighbours.collect()
+}
+
+/// The IQ mixer of the hardware description whose `rf` a node is, if it is one.
+fn get_mixer<'a>(config: &HardwareConfig, node: &'a str) -> Option<&'a str> {
+    let name = node.strip_suffix(".rf")?;
+    let description = config.hardware_description.get(name)?;
+    matches!(description, InstrumentDescription::IqMixer(_)).then_some(name)
+}
+
+/// The channels on the `if` of a mixer, and the local oscillator on its `lo`.
+fn get_mixer_wiring(config: &HardwareConfig, mixer: &str) -> Result<(Vec<Channel>, String)> {
+    let get_error = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    let mut channels = Vec::new();
+    for node in get_neighbours(config, &format!("{mixer}.if")) {
+        let channel = get_channel(node)?.ok_or_else(|| {
+            get_error(format!(
+                "the 'if' of the mixer '{mixer}' is wired to '{node}', which is not a channel \
+                 of a cluster module"
+            ))
+        })?;
+        channels.push(channel);
+    }
+    if channels.is_empty() {
+        return Err(get_error(format!(
+            "the 'if' of the mixer '{mixer}' is wired to nothing; it takes a channel of a \
+             cluster module"
+        )));
+    }
+    let oscillators = get_neighbours(config, &format!("{mixer}.lo"));
+    let [node] = oscillators.as_slice() else {
+        return Err(get_error(format!(
+            "the 'lo' of the mixer '{mixer}' is wired to {} nodes; it takes the 'output' of \
+             one local oscillator",
+            oscillators.len()
+        )));
+    };
+    let oscillator = node.strip_suffix(".output").filter(|name| {
+        let description = config.hardware_description.get(*name);
+        matches!(description, Some(InstrumentDescription::LocalOscillator(_)))
+    });
+    let Some(oscillator) = oscillator else {
+        return Err(get_error(format!(
+            "the 'lo' of the mixer '{mixer}' is wired to '{node}', which is not the 'output' \
+             of a LocalOscillator of the hardware description"
+        )));
+    };
+    Ok((channels, oscillator.to_owned()))
+}
+
+/// The channels a port is wired to, straight or through an IQ mixer: the output first, or the
+/// only one. With them, the local oscillator of the mixer, if there is one.
+fn get_channels(
+    port: &str,
+    config: &HardwareConfig,
+) -> Result<(Channel, Option<Channel>, Option<String>)> {
+    let mut channels = Vec::new();
+    let mut oscillators: Vec<String> = Vec::new();
+    for neighbour in get_neighbours(config, port) {
+        if let Some(mixer) = get_mixer(config, neighbour) {
+            let (mixed, oscillator) = get_mixer_wiring(config, mixer)?;
+            channels.extend(mixed);
+            if !oscillators.contains(&oscillator) {
+                oscillators.push(oscillator);
+            }
             continue;
-        };
+        }
         let channel = get_channel(neighbour)?.ok_or_else(|| {
             Error::new(
                 ErrorKind::Unsupported,
                 format!(
-                    "the port '{port}' is wired to '{neighbour}', which is not a channel of a \
-                     cluster module; only ports wired straight to a module are supported"
+                    "the port '{port}' is wired to '{neighbour}', which is neither a channel \
+                     of a cluster module nor the 'rf' of an IQMixer of the hardware \
+                     description; only ports wired to a module, straight or through an IQ \
+                     mixer, are supported"
                 ),
             )
         })?;
         channels.push(channel);
+    }
+    if let [first, second, ..] = oscillators.as_slice() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the port '{port}' is wired through the local oscillators '{first}' and \
+                 '{second}'; a port takes one"
+            ),
+        ));
     }
     // The output first: a stable sort keeps the order of the others.
     channels.sort_by_key(|channel| !is_output(channel));
@@ -220,7 +314,7 @@ fn get_channels(port: &str, config: &HardwareConfig) -> Result<(Channel, Option<
             format!("the port '{port}' was not found in the connectivity"),
         ));
     };
-    Ok((channel, channels.next()))
+    Ok((channel, channels.next(), oscillators.pop()))
 }
 
 fn get_module<'a>(config: &'a HardwareConfig, channel: &Channel) -> Result<&'a ModuleDescription> {

@@ -77,7 +77,7 @@ int main(void) {
 | `rfq_convert_to_schedule(qasm, &json)` | Converts a program to a [schedule](./schedule.md) that is run once. |
 | `rfq_convert_to_schedule_with(qasm, options, &json)` | As `rfq_convert_to_schedule`, with `options` as for `rfq_compile_with`. |
 | `rfq_compile_to_device(schedule_json, device_config, &json)` | Compiles a [schedule](./schedule.md) of gates to a timed schedule. `device_config` is a [device configuration](./device-configuration.md), JSON or YAML. `json` is the timed schedule. Needs no cluster. |
-| `rfq_qblox_compile(schedule_json, hardware_config, &json)` | Compiles a [timed schedule](./timed-schedule.md). `hardware_config` is JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
+| `rfq_qblox_compile(schedule_json, hardware_config, &json)` | Compiles a [timed schedule](./timed-schedule.md). `hardware_config` is JSON or YAML. `json` is an object from cluster name to that cluster's instructions, with the settings of [external local oscillators](./qblox-compiler.md#external-local-oscillators) under `generic` if there are any. Needs no cluster. |
 | `rfq_qblox_prepare(cluster, instructions_json)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |
 | `rfq_qblox_start(cluster, instructions_json)` | Starts the instructions' sequencers together. |
 | `rfq_qblox_wait_done(cluster, instructions_json, timeout_ms)` | Waits until every one of them has stopped. |

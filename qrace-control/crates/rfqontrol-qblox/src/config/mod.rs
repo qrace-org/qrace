@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 
 pub use connectivity::{Channel, ChannelKind, Connectivity, get_channel};
 pub use description::{
-    ChannelDescription, ClusterDescription, InstrumentDescription, ModuleDescription, ModuleType,
-    ReferenceSource,
+    ChannelDescription, ClusterDescription, InstrumentDescription, LocalOscillatorDescription,
+    ModuleDescription, ModuleType, ReferenceSource,
 };
 pub use options::{
     HardwareOptions, InputGain, LoCalibration, MixerCorrections, ModulationFrequencies,

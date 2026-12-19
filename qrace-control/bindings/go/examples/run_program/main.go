@@ -71,11 +71,11 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	if len(compiled) != 1 {
+	if len(compiled.Clusters) != 1 {
 		return errors.New("this example runs a program that uses exactly one cluster")
 	}
-	name := slices.Collect(maps.Keys(compiled))[0]
-	instructions := compiled[name]
+	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
+	instructions := compiled.Clusters[name]
 	fmt.Printf("%d shots on %s\n", shots, name)
 
 	cluster, err := qblox.Connect(address, timeout)

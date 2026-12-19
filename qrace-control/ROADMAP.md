@@ -7,13 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 16: the rest of the Qblox compiler
-
-- A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
-  result to play on that is acquired in a conditional, and a loop in a conditional.
-- The QTM: time tags, and counting triggers on a digital input.
-- External local oscillators, and automatic mixer calibration.
-
 ## Prototype 17: the rest of the SPI rack
 
 - A ramp that can be stopped, from another thread and by Ctrl-C in Python, and `is_ramping`.
@@ -36,13 +29,24 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 - The fewest gates for a matrix on two qubits, which is three `CNOT`: a power that is not a whole number of a
   gate on several qubits is built from gates with controls, which is correct and long.
 
-## Prototype 19: real hardware
+## Prototype 19: the QTM
+
+A module of its own kind: it has no waveforms, and its eight channels are each an input or an output.
+
+- Digital inputs and outputs of a QTM, `Timetag` and `TimetagTrace`, and counting triggers on a digital input.
+- A `fine_start_delay` or `fine_end_delay` of a count of triggers or of a `MarkerPulse`.
+- A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
+  result to play on that is acquired in a conditional, and a loop in a conditional.
+- A QTM in the cluster emulator.
+
+## Prototype 20: real hardware
 
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - Run on the lowest and the newest supported firmware.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
+- External local oscillators: a schedule through an IQ mixer, with the oscillator set from `generic`.
 - Automatic mixer calibration: how long a module takes to calibrate, against the timeout of the connection,
   and that the corrections it finds are kept when the sequencer is configured again.
 - Conditional playback: that 364 ns after an acquisition is when its result is counted, that a phase shift
@@ -57,12 +61,12 @@ Answers these prototypes wait on. None is a prototype.
 
 - The lowest cluster firmware to support. `qblox-scheduler` 1.x names 0.17.0 and nothing from 2.0.0 up, while
   `qblox-instruments` from 1.1.0 names 0.13.0 up to 3.0.0 and the newest firmware is 2.2.1. Ask Qblox which is
-  right. Needed by prototype 19; until then the transport accepts what `qblox-instruments` 1.4 accepts.
+  right. Needed by prototype 20; until then the transport accepts what `qblox-instruments` 1.4 accepts.
 - Whether `qblox-applications`, which is not published, reads the transmon element as rfqontrol does. Its
   fields here are those of `qblox-scheduler`'s shipped example, and its gates those of `quantify-scheduler`'s
-  transmon. Needed by prototype 19.
+  transmon. Needed by prototype 20.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
-  sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 19.
+  sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 20.
 - The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote
   exists.
 - How the wrappers are packaged: wheels for Python, and a prebuilt library for Go, which today links the one in

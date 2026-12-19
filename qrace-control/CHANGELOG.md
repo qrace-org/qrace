@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - Real mode on a real output: a clock that is modulated, and a pulse or an offset on path Q, compile for one.
 - Real inputs of a QRM: `real_input_0` and `real_input_1` in the connectivity, and an `input_gain` of one number.
+- External local oscillators: a port wired through an `IQMixer` to a baseband module is modulated at what
+  is left of its clock below its `LocalOscillator`, whose frequency and power are compiled under `generic`.
 - Automatic mixer calibration: `auto_lo_cal` and `auto_sideband_cal` in `mixer_corrections` have an RF
   module calibrate its mixers as it is prepared, and `Cluster::calibrate_lo` and
   `Cluster::calibrate_sidebands` at once. The emulator notes the calibrations it is told to do.
@@ -211,6 +213,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   less than 4 ns apart, are refused with what is wrong and what to do.
 
 ### Changed
+
+- Go: `qblox.Compile`, `CompileProgram` and `CompileProgramWith` return a `CompiledInstructions`, with the
+  clusters in `Clusters` and the settings of external local oscillators in `Generic`, not a map of clusters.
+- `CompiledInstructions` has a `generic` field, and is no longer only its clusters when read or written.
 
 - A gate with several controls is as many `CNOT` as the square of its controls: 734 for eight, where it was
   6316. One statement is at most 100,000 gates, which was ten controls and is forty.

@@ -28,6 +28,7 @@ use serde_json::Value;
 
 /// How far a sample may be from the reference's: both are sums of a few rounded terms.
 const SAMPLE_TOLERANCE: f64 = 1e-12;
+const GENERIC: &str = "generic";
 /// The settings of a sequencer that are compared, by qblox-scheduler's names.
 const SEQUENCER_SETTINGS: &[&str] = &[
     "sync_en",
@@ -117,6 +118,14 @@ fn is_same(ours: &Value, reference: &Value) -> bool {
                     .zip(reference)
                     .all(|(ours, reference)| is_same(ours, reference))
         }
+        (Value::Object(ours), Value::Object(reference)) => {
+            ours.len() == reference.len()
+                && ours.iter().all(|(name, ours)| {
+                    reference
+                        .get(name)
+                        .is_some_and(|reference| is_same(ours, reference))
+                })
+        }
         _ => ours == reference,
     }
 }
@@ -168,8 +177,31 @@ fn get_differences(
 ) -> Vec<String> {
     let mut differences = Vec::new();
     let ours = serde_json::to_value(ours).unwrap();
-    let reference_clusters: Vec<&String> = reference.as_object().unwrap().keys().collect();
-    let our_clusters: Vec<&String> = ours.as_object().unwrap().keys().collect();
+    // What the local oscillators outside the clusters are set to is beside the clusters.
+    // qblox-scheduler writes a power that is not given as null; rfqontrol leaves it out.
+    let get_generic = |compiled: &Value| -> Vec<(String, Value)> {
+        let settings = compiled.get(GENERIC).and_then(Value::as_object);
+        let settings = settings.into_iter().flatten();
+        let settings = settings.filter(|(_, value)| !value.is_null());
+        settings
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect()
+    };
+    let (our_generic, reference_generic) = (
+        Value::from_iter(get_generic(&ours)),
+        Value::from_iter(get_generic(reference)),
+    );
+    if !is_same(&our_generic, &reference_generic) {
+        differences.push(format!(
+            "generic is {our_generic}, reference {reference_generic}"
+        ));
+    }
+    let get_clusters = |compiled: &Value| -> Vec<String> {
+        let names = compiled.as_object().unwrap().keys();
+        names.filter(|name| *name != GENERIC).cloned().collect()
+    };
+    let reference_clusters = get_clusters(reference);
+    let our_clusters = get_clusters(&ours);
     if our_clusters != reference_clusters {
         differences.push(format!(
             "clusters {our_clusters:?}, reference {reference_clusters:?}"
@@ -177,6 +209,9 @@ fn get_differences(
         return differences;
     }
     for (cluster_name, reference_cluster) in reference.as_object().unwrap() {
+        if cluster_name == GENERIC {
+            continue;
+        }
         let our_cluster = &ours[cluster_name];
         let source = &reference_cluster["settings"]["reference_source"];
         if &our_cluster["settings"]["reference_source"] != source {

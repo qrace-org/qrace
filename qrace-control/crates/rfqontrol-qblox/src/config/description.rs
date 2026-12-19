@@ -22,12 +22,43 @@ use serde::{Deserialize, Deserializer, Serialize};
 #[serde(tag = "instrument_type")]
 pub enum InstrumentDescription {
     Cluster(ClusterDescription),
-    /// Instruments rfqontrol does not drive. They are read so that a file listing them is not
-    /// refused; a port wired through one cannot be compiled for.
-    LocalOscillator(serde_json::Value),
+    /// An oscillator outside the cluster, which rfqontrol does not drive: a schedule is
+    /// compiled to the frequency and the power to set it to.
+    LocalOscillator(LocalOscillatorDescription),
+    /// A mixer outside the cluster: a channel on its `if`, a local oscillator on its `lo`, and a
+    /// port on its `rf`.
     #[serde(rename = "IQMixer")]
     IqMixer(serde_json::Value),
+    /// Read so that a file listing one is not refused; a port wired through one cannot be
+    /// compiled for.
     OpticalModulator(serde_json::Value),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalOscillatorDescription {
+    /// The name of the instrument in what drives it; rfqontrol leaves that to the caller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instrument_name: Option<String>,
+    /// `generic`, if given: the settings of the oscillator are compiled under that name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generic_icc_name: Option<String>,
+    /// What the frequency and the power of the oscillator are called.
+    #[serde(default = "get_frequency_param")]
+    pub frequency_param: String,
+    #[serde(default = "get_power_param")]
+    pub power_param: String,
+    /// The power to set, in the unit of the instrument.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power: Option<i64>,
+}
+
+fn get_frequency_param() -> String {
+    "frequency".to_owned()
+}
+
+fn get_power_param() -> String {
+    "power".to_owned()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

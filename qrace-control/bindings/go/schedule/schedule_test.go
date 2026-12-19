@@ -135,7 +135,7 @@ func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) 
 	if after := math.Round(timed.Operations[1].Time * 1e9); after != 2000 {
 		t.Errorf("the X is at %v ns", after)
 	}
-	program := compiled["cluster0"].Modules[2].Sequencers[0].Sequence.Program
+	program := compiled.Clusters["cluster0"].Modules[2].Sequencers[0].Sequence.Program
 	if !strings.Contains(program, "move 50,R2") || strings.Count(program, "\n play ") != 2 {
 		t.Errorf("the program is:\n%s", program)
 	}
@@ -160,7 +160,7 @@ func TestATimedScheduleOfGatesCompilesForACluster(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	program := compiled["cluster0"].Modules[4].Sequencers[0].Sequence.Program
+	program := compiled.Clusters["cluster0"].Modules[4].Sequencers[0].Sequence.Program
 	if !strings.Contains(program, "acquire") {
 		t.Errorf("the readout module's program does not acquire:\n%s", program)
 	}

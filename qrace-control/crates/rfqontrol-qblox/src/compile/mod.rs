@@ -44,8 +44,11 @@ pub use instructions::{
 use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription};
 use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock, is_digital};
 use feedback::{Feedback, get_feedback};
+use instructions::GENERIC_NAME;
 use sequencer::{SequencerInput, compile_sequencer};
-use settings::{Modulation, assign_frequencies, get_module_settings};
+use settings::{
+    Modulation, assign_frequencies, get_local_oscillator_frequencies, get_module_settings,
+};
 
 /// The instruction set programs are written in.
 const QASM_ISA_VERSION: (u32, u32) = (1, 0);
@@ -69,6 +72,8 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     let feedback = get_feedback(schedule, &port_clocks)?;
     let sequencers = assign_sequencers(&port_clocks, config)?;
     let latencies = get_latency_corrections(&port_clocks, &config.hardware_options)?;
+    let lo_frequencies =
+        get_local_oscillator_frequencies(&sequencers, &config.hardware_options, &schedule.clocks)?;
 
     let mut clusters: BTreeMap<String, ClusterInstructions> = BTreeMap::new();
     // The sequencers of a module follow one another, by index.
@@ -77,7 +82,14 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     {
         let first = &module_sequencers[0];
         let cluster = get_cluster(config, &first.cluster)?;
-        let module = compile_module(schedule, config, module_sequencers, &latencies, &feedback)?;
+        let module = compile_module(
+            schedule,
+            config,
+            module_sequencers,
+            &latencies,
+            &feedback,
+            &lo_frequencies,
+        )?;
         clusters
             .entry(first.cluster.clone())
             .or_insert_with(|| ClusterInstructions {
@@ -90,7 +102,49 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
             .modules
             .insert(first.slot, module);
     }
-    Ok(CompiledInstructions { clusters })
+    let generic = get_generic_settings(config, &lo_frequencies)?;
+    if !generic.is_empty() && clusters.contains_key(GENERIC_NAME) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a cluster is called '{GENERIC_NAME}', which is what the settings of the local \
+                 oscillators outside the clusters are compiled under; give it another name"
+            ),
+        ));
+    }
+    Ok(CompiledInstructions { clusters, generic })
+}
+
+/// What the local oscillators outside the clusters are set to: `<name>.<what>` and a number.
+fn get_generic_settings(
+    config: &HardwareConfig,
+    lo_frequencies: &BTreeMap<String, f64>,
+) -> Result<BTreeMap<String, f64>> {
+    let mut generic = BTreeMap::new();
+    for (name, frequency) in lo_frequencies {
+        let Some(InstrumentDescription::LocalOscillator(oscillator)) =
+            config.hardware_description.get(name)
+        else {
+            continue;
+        };
+        if let Some(other) = &oscillator.generic_icc_name
+            && other != GENERIC_NAME
+        {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "the local oscillator '{name}' has the 'generic_icc_name' '{other}'; only \
+                     '{GENERIC_NAME}' is supported"
+                ),
+            ));
+        }
+        generic.insert(format!("{name}.{}", oscillator.frequency_param), *frequency);
+        if let Some(power) = oscillator.power {
+            #[allow(clippy::cast_precision_loss)] // A power: a small whole number.
+            generic.insert(format!("{name}.{}", oscillator.power_param), power as f64);
+        }
+    }
+    Ok(generic)
 }
 
 fn compile_module(
@@ -99,6 +153,7 @@ fn compile_module(
     sequencers: &[Sequencer],
     latencies: &BTreeMap<String, i64>,
     feedback: &Feedback,
+    lo_frequencies: &BTreeMap<String, f64>,
 ) -> Result<ModuleInstructions> {
     let first = &sequencers[0];
     let options = &config.hardware_options;
@@ -129,7 +184,13 @@ fn compile_module(
                 modulation_freq: None,
             }
         } else {
-            assign_frequencies(sequencer, options, clock_frequency, &mut settings)?
+            assign_frequencies(
+                sequencer,
+                options,
+                clock_frequency,
+                &mut settings,
+                lo_frequencies,
+            )?
         };
         let key = get_port_clock(&sequencer.port, &sequencer.clock);
         let instructions = compile_sequencer(&SequencerInput {
@@ -2090,6 +2151,129 @@ mod tests {
             assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
             assert!(error.message.contains(part), "no {part:?} in: {error}");
         }
+    }
+
+    /// Compiles two pulses for a QCM in slot 2 and an RF one in slot 6, with local oscillators
+    /// and mixers outside the cluster.
+    fn compile_mixed(graph: &str, frequencies: &str, lo0: &str) -> Result<CompiledInstructions> {
+        let second = PULSE.replace("q0:mw", "q1:mw").replace("q0.01", "q1.01");
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "clocks": {{"q0.01": 5.1e9, "q1.01": 5.3e9}},
+                "operations": [{PULSE}, {second}]}}"#
+        ))?;
+        let config = HardwareConfig::from_json(&format!(
+            r#"{{"hardware_description": {{
+                    "cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                        "2": {{"instrument_type": "QCM"}}, "6": {{"instrument_type": "QCM_RF"}}}}}},
+                    "lo0": {{"instrument_type": "LocalOscillator"{lo0}}},
+                    "lo1": {{"instrument_type": "LocalOscillator"}},
+                    "iq0": {{"instrument_type": "IQMixer"}}, "iq1": {{"instrument_type": "IQMixer"}}}},
+                "hardware_options": {{"modulation_frequencies": {frequencies}}},
+                "connectivity": {{"graph": {graph}}}}}"#
+        ))?;
+        compile(&schedule, &config)
+    }
+
+    const MIXED: &str = r#"[["cluster0.module2.complex_output_0", "iq0.if"], ["lo0.output", "iq0.lo"],
+        ["iq0.rf", "q0:mw"], ["iq0.rf", "q1:mw"]]"#;
+
+    #[test]
+    fn a_port_through_a_mixer_is_played_below_its_local_oscillator() {
+        let frequencies = r#"{"q0:mw-q0.01": {"interm_freq": 5e7}}"#;
+        let named =
+            r#", "power": 20, "frequency_param": "ch1.frequency", "power_param": "ch1.power""#;
+
+        let compiled = compile_mixed(MIXED, frequencies, "").unwrap();
+        let renamed = compile_mixed(MIXED, frequencies, named).unwrap();
+
+        // The second port and clock has neither frequency: it takes what is left of its clock.
+        let sequencers = &compiled.clusters["cluster0"].modules[&2].sequencers;
+        assert_eq!(sequencers[&0].settings.modulation_freq, Some(5e7));
+        assert_eq!(sequencers[&1].settings.modulation_freq, Some(2.5e8));
+        assert_eq!(
+            compiled.generic,
+            BTreeMap::from([("lo0.frequency".to_owned(), 5.05e9)])
+        );
+        assert_eq!(
+            renamed.generic,
+            BTreeMap::from([
+                ("lo0.ch1.frequency".to_owned(), 5.05e9),
+                ("lo0.ch1.power".to_owned(), 20.0)
+            ])
+        );
+        let text = serde_json::to_string(&renamed).unwrap();
+        assert!(text.contains(r#""generic":{"lo0.ch1.frequency":5050000000.0"#));
+        assert_eq!(
+            serde_json::from_str::<CompiledInstructions>(&text).unwrap(),
+            renamed
+        );
+        // Without such an oscillator nothing is written for one.
+        let plain = compile_test(PULSE, "{}").unwrap();
+        assert!(plain.generic.is_empty());
+        assert!(!serde_json::to_string(&plain).unwrap().contains("generic"));
+    }
+
+    #[test]
+    fn a_mixer_that_cannot_reach_a_clock_is_invalid_input() {
+        let half = r#"{"q0:mw-q0.01": {"interm_freq": 5e7}}"#;
+        let cases = [
+            (MIXED, "{}", "no port and clock on it has a 'lo_freq'"),
+            (
+                MIXED,
+                r#"{"q0:mw-q0.01": {"interm_freq": 5e7, "lo_freq": 5e9}}"#,
+                "do not add up to its clock's 5100000000 Hz",
+            ),
+            (
+                MIXED,
+                r#"{"q0:mw-q0.01": {"interm_freq": 5e7}, "q1:mw-q1.01": {"interm_freq": 5e7}}"#,
+                "the ports wired through one oscillator share its frequency",
+            ),
+            (
+                MIXED,
+                r#"{"q0:mw-q0.01": {"lo_freq": 4e9}}"#,
+                "would modulate at 1100000000 Hz",
+            ),
+            (
+                r#"[["cluster0.module6.complex_output_0", "iq0.if"], ["lo0.output", "iq0.lo"],
+                    ["iq0.rf", "q0:mw"], ["iq0.rf", "q1:mw"]]"#,
+                half,
+                "a mixer outside the cluster is for a baseband module",
+            ),
+            (
+                r#"[["cluster0.module2.complex_output_0", "iq0.if"], ["iq0.rf", "q0:mw"],
+                    ["iq0.rf", "q1:mw"]]"#,
+                half,
+                "the 'lo' of the mixer 'iq0' is wired to 0 nodes",
+            ),
+            (
+                r#"[["cluster0.module2.complex_output_0", "iq0.if"], ["iq1.rf", "iq0.lo"],
+                    ["iq0.rf", "q0:mw"], ["iq0.rf", "q1:mw"]]"#,
+                half,
+                "is not the 'output' of a LocalOscillator",
+            ),
+            (
+                r#"[["lo0.output", "iq0.lo"], ["iq0.rf", "q0:mw"], ["iq0.rf", "q1:mw"]]"#,
+                half,
+                "the 'if' of the mixer 'iq0' is wired to nothing",
+            ),
+            (
+                r#"[["cluster0.module2.complex_output_0", "iq0.if"], ["lo0.output", "iq0.lo"],
+                    ["cluster0.module2.complex_output_1", "iq1.if"], ["lo1.output", "iq1.lo"],
+                    ["iq0.rf", "q0:mw"], ["iq1.rf", "q0:mw"], ["iq0.rf", "q1:mw"]]"#,
+                half,
+                "is wired through the local oscillators 'lo0' and 'lo1'",
+            ),
+        ];
+        for (graph, frequencies, part) in cases {
+            let error = compile_mixed(graph, frequencies, "").unwrap_err();
+
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+            assert!(error.message.contains(part), "no {part:?} in: {error}");
+        }
+
+        let other = compile_mixed(MIXED, half, r#", "generic_icc_name": "other""#).unwrap_err();
+        assert_eq!(other.kind, ErrorKind::Unsupported, "{other}");
+        assert!(other.message.contains("only 'generic' is supported"));
     }
 
     #[test]

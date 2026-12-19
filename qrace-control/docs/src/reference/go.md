@@ -106,7 +106,7 @@ compiled, err := qblox.CompileProgram(string(program), string(device), string(ha
 if err != nil {
 	return err
 }
-instructions := compiled["cluster0"] // by cluster name
+instructions := compiled.Clusters["cluster0"] // by cluster name
 // Prepare, Start and WaitDone as below.
 results, err := cluster.GetResults(instructions)
 bits := results["c"].Thresholded // 0 or 1 for every repetition
@@ -172,7 +172,8 @@ compiled, err := qblox.Compile(string(schedule), string(hardwareConfig))
 if err != nil {
 	return err
 }
-instructions := compiled["cluster0"] // by cluster name
+instructions := compiled.Clusters["cluster0"] // by cluster name
+// compiled.Generic is what to set the local oscillators outside the clusters to, if any.
 
 if err := cluster.Prepare(instructions); err != nil { // settings, programs, waveforms
 	return err

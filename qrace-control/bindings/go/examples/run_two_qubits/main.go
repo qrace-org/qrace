@@ -86,11 +86,11 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	if len(compiled) != 1 {
+	if len(compiled.Clusters) != 1 {
 		return errors.New("this example runs a program that uses exactly one cluster")
 	}
-	name := slices.Collect(maps.Keys(compiled))[0]
-	instructions := compiled[name]
+	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
+	instructions := compiled.Clusters[name]
 
 	// Reach the cluster next: one that is not there changes no bias either.
 	cluster, err := qblox.Connect(address, clusterTimeout)

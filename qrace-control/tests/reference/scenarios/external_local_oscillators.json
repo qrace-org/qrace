@@ -1,0 +1,168 @@
+{
+ "description": "Ports wired through IQ mixers with local oscillators outside the cluster: two ports on one oscillator, a real output, an oscillator without a power, and a readout port whose input is wired straight.",
+ "timed_schedule": {
+  "name": "external_local_oscillators",
+  "repetitions": 2,
+  "clocks": {
+   "q0.01": 5100000000.0,
+   "q1.01": 5300000000.0,
+   "q2.01": 6000000000.0,
+   "q0.ro": 7200000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 4e-08,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 2e-08,
+    "port": "q1:mw",
+    "clock": "q1.01"
+   },
+   {
+    "time": 8e-08,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 2e-08,
+    "port": "q2:mw",
+    "clock": "q2.01"
+   },
+   {
+    "time": 1e-07,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 2e-08,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 2e-07,
+    "name": "IQIntegration",
+    "duration": 3e-07,
+    "acq_label": "m",
+    "port": "q0:res",
+    "clock": "q0.ro"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   },
+   "lo0": {
+    "instrument_type": "LocalOscillator",
+    "power": 20
+   },
+   "iq0": {
+    "instrument_type": "IQMixer"
+   },
+   "lo1": {
+    "instrument_type": "LocalOscillator",
+    "power": 13
+   },
+   "iq1": {
+    "instrument_type": "IQMixer"
+   },
+   "lo2": {
+    "instrument_type": "LocalOscillator"
+   },
+   "iq2": {
+    "instrument_type": "IQMixer"
+   },
+   "lo_unused": {
+    "instrument_type": "LocalOscillator",
+    "power": 1
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0
+    },
+    "q1:mw-q1.01": {
+     "lo_freq": 5050000000.0
+    },
+    "q2:mw-q2.01": {
+     "lo_freq": 5900000000.0
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": -30000000.0
+    }
+   },
+   "mixer_corrections": {
+    "q0:mw-q0.01": {
+     "dc_offset_i": 0.01,
+     "amp_ratio": 0.98,
+     "phase_error": 2.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "iq0.if"
+    ],
+    [
+     "lo0.output",
+     "iq0.lo"
+    ],
+    [
+     "iq0.rf",
+     "q0:mw"
+    ],
+    [
+     "iq0.rf",
+     "q1:mw"
+    ],
+    [
+     "cluster0.module2.real_output_2",
+     "iq2.if"
+    ],
+    [
+     "lo2.output",
+     "iq2.lo"
+    ],
+    [
+     "iq2.rf",
+     "q2:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "iq1.if"
+    ],
+    [
+     "lo1.output",
+     "iq1.lo"
+    ],
+    [
+     "iq1.rf",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ }
+}

@@ -16,16 +16,44 @@
 use std::collections::BTreeMap;
 
 use rfqontrol_schedule::TriggerCondition;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::config::{LoCalibration, ModuleType, ReferenceSource, SidebandCalibration};
 use crate::transport::Sequence;
 
-/// Everything needed to run a schedule, by cluster name.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
+/// Everything needed to run a schedule: the instructions of each cluster, by its name, and
+/// under `generic` the settings of the instruments that rfqontrol does not drive.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CompiledInstructions {
+    #[serde(flatten)]
     pub clusters: BTreeMap<String, ClusterInstructions>,
+    /// What to set the local oscillators outside the clusters to, by the name of the
+    /// oscillator, a dot, and what is set: `lo0.frequency` in hertz, and `lo0.power`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub generic: BTreeMap<String, f64>,
+}
+
+/// The name that the settings of the instruments rfqontrol does not drive are compiled under.
+pub(crate) const GENERIC_NAME: &str = "generic";
+
+// Written out: a flattened map cannot read the slots of a module, which are numbers, from the
+// text that a format such as JSON keeps them as.
+impl<'de> Deserialize<'de> for CompiledInstructions {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut entries = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;
+        let generic = match entries.remove(GENERIC_NAME) {
+            Some(generic) => serde_json::from_value(generic).map_err(D::Error::custom)?,
+            None => BTreeMap::new(),
+        };
+        let mut clusters = BTreeMap::new();
+        for (name, cluster) in entries {
+            let cluster = serde_json::from_value(cluster)
+                .map_err(|error| D::Error::custom(format!("'{name}': {error}")))?;
+            clusters.insert(name, cluster);
+        }
+        Ok(Self { clusters, generic })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

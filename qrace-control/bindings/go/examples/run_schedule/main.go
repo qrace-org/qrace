@@ -83,11 +83,11 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	if len(compiled) != 1 {
+	if len(compiled.Clusters) != 1 {
 		return errors.New("this example runs a schedule that uses exactly one cluster")
 	}
-	name := slices.Collect(maps.Keys(compiled))[0]
-	instructions := compiled[name]
+	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
+	instructions := compiled.Clusters[name]
 	for _, slot := range slices.Sorted(maps.Keys(instructions.Modules)) {
 		sequencers := instructions.Modules[slot].Sequencers
 		for _, index := range slices.Sorted(maps.Keys(sequencers)) {

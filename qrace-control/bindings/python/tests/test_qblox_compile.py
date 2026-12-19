@@ -107,6 +107,51 @@ def test_a_schedule_compiles_to_instructions_by_cluster_slot_and_sequencer():
     assert readout["acq_hardware_mapping"][0]["acq_label"] == "m0"
 
 
+def test_a_port_through_a_mixer_sets_its_local_oscillator():
+    pulse = {"time": 0, "name": "SquarePulse", "amplitude": 0.3, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}
+    schedule = {"name": "mixed", "clocks": {"q0.01": 5.1e9}, "operations": [pulse]}
+    config = {
+        "hardware_description": {
+            "cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {"2": {"instrument_type": "QCM"}}},
+            "lo0": {"instrument_type": "LocalOscillator", "power": 20},
+            "iq0": {"instrument_type": "IQMixer"},
+        },
+        "hardware_options": {"modulation_frequencies": {"q0:mw-q0.01": {"interm_freq": 5e7}}},
+        "connectivity": {
+            "graph": [["cluster0.module2.complex_output_0", "iq0.if"], ["lo0.output", "iq0.lo"], ["iq0.rf", "q0:mw"]]
+        },
+    }
+
+    compiled = compile(schedule, config)
+
+    assert sorted(compiled) == ["cluster0", "generic"]
+    assert compiled["generic"] == {"lo0.frequency": 5.05e9, "lo0.power": 20.0}
+    settings = compiled["cluster0"]["modules"][QCM_SLOT]["sequencers"][SEQUENCER]["settings"]
+    assert settings["modulation_freq"] == 5e7
+
+
+def test_a_mixer_that_the_module_calibrates_is_compiled_into_the_settings():
+    pulse = {"time": 0, "name": "SquarePulse", "amplitude": 0.3, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}
+    schedule = {"name": "calibrated", "clocks": {"q0.01": 5.1e9}, "operations": [pulse]}
+    calibrations = {"auto_lo_cal": "on_lo_freq_change", "auto_sideband_cal": "on_interm_freq_change"}
+    config = {
+        "hardware_description": {
+            "cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {"2": {"instrument_type": "QCM_RF"}}}
+        },
+        "hardware_options": {
+            "modulation_frequencies": {"q0:mw-q0.01": {"interm_freq": 5e7}},
+            "mixer_corrections": {"q0:mw-q0.01": calibrations},
+        },
+        "connectivity": {"graph": [["cluster0.module2.complex_output_1", "q0:mw"]]},
+    }
+
+    module = compile(schedule, config)["cluster0"]["modules"][QCM_SLOT]
+
+    assert module["settings"]["out0_lo_freq_cal_type_default"] == "off"
+    assert module["settings"]["out1_lo_freq_cal_type_default"] == "on_lo_freq_change"
+    assert module["sequencers"][SEQUENCER]["settings"]["auto_sideband_cal"] == "on_interm_freq_change"
+
+
 def test_text_compiles_to_what_dicts_compile_to():
     from_dicts = compile(SCHEDULE, HARDWARE_CONFIG)
 

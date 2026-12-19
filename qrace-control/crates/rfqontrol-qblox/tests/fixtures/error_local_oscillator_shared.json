@@ -1,0 +1,104 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_local_oscillator_shared",
+  "repetitions": 2,
+  "clocks": {
+   "q0.01": 5100000000.0,
+   "q1.01": 5300000000.0,
+   "q2.01": 6000000000.0,
+   "q0.ro": 7200000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 4e-08,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 2e-08,
+    "port": "q1:mw",
+    "clock": "q1.01"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   },
+   "lo0": {
+    "instrument_type": "LocalOscillator",
+    "power": 20
+   },
+   "iq0": {
+    "instrument_type": "IQMixer"
+   },
+   "lo1": {
+    "instrument_type": "LocalOscillator",
+    "power": 13
+   },
+   "iq1": {
+    "instrument_type": "IQMixer"
+   },
+   "lo2": {
+    "instrument_type": "LocalOscillator"
+   },
+   "iq2": {
+    "instrument_type": "IQMixer"
+   },
+   "lo_unused": {
+    "instrument_type": "LocalOscillator",
+    "power": 1
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0
+    },
+    "q1:mw-q1.01": {
+     "interm_freq": 50000000.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "iq0.if"
+    ],
+    [
+     "lo0.output",
+     "iq0.lo"
+    ],
+    [
+     "iq0.rf",
+     "q0:mw"
+    ],
+    [
+     "iq0.rf",
+     "q1:mw"
+    ]
+   ]
+  }
+ },
+ "error": "ValueError: Frequency settings overconstrained. freqs.clock=5300000000.0 must be equal to freqs.LO=5050000000.0+freqs.IF=50000000.0 when both are supplied. (for 'seq1' of 'cluster0_module2' with port 'q1:mw' and clock 'q1.01')"
+}
