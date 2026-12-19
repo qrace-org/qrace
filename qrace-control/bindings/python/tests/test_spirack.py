@@ -160,6 +160,37 @@ def test_an_interrupt_stops_a_ramp_and_is_raised(rack: SpiRack) -> None:
     assert rack.get_voltage(D5A, 2) == 0.0
 
 
+@pytest.mark.parametrize("wait", ["get_voltage", "close"])
+def test_an_interrupt_of_a_call_that_waits_for_a_ramp_stops_the_ramp(rack: SpiRack, wait: str) -> None:
+    rack.set_ramp(D5A, 1, rate=1.0, max_step=0.01)
+    kinds = []
+
+    def ramp() -> None:
+        try:
+            rack.set_voltage(D5A, 1, 3.0)
+        except RfqontrolError as error:
+            kinds.append(error.kind)
+
+    # Ctrl-C reaches the main thread, which waits for the ramp of the other.
+    interrupt = stop_when_ramping(rack, lambda: signal.raise_signal(signal.SIGINT))
+    ramping = threading.Thread(target=ramp)
+    ramping.start()
+    while not rack.is_ramping():
+        time.sleep(0.001)
+
+    start = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        rack.get_voltage(D5A, 2) if wait == "get_voltage" else rack.close()
+    elapsed = time.monotonic() - start
+    ramping.join()
+    interrupt.join()
+
+    assert elapsed < 1.0
+    assert kinds == ["stopped"]
+    # The rack was not closed, and is where the ramp left it.
+    assert 0.0 < rack.get_voltage(D5A, 1) < 1.0
+
+
 def test_every_dac_goes_to_zero(rack: SpiRack) -> None:
     rack.set_current(S4G, 3, -20e-3)
     rack.set_voltage(D5A, 15, 3.5)

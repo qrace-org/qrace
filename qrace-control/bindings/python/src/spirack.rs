@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::Duration;
 
@@ -26,8 +26,28 @@ use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack as RustSpi
 use crate::error::{get_invalid_input_err, to_py_err};
 
 const DEFAULT_TIMEOUT: f64 = 1.0;
-/// How often a call that ramps looks for Ctrl-C.
+/// How often a call that ramps, or that waits for one, looks for Ctrl-C.
 const SIGNAL_INTERVAL: Duration = Duration::from_millis(50);
+/// How often a call that waits for a ramp of another thread looks whether the rack is free.
+const LOCK_INTERVAL: Duration = Duration::from_millis(1);
+
+/// Why a call on the rack did not come to a value.
+enum Failure {
+    Closed,
+    Rack(rfqontrol::Error),
+    /// Python was interrupted while the call waited, as by Ctrl-C.
+    Interrupt(PyErr),
+}
+
+impl From<Failure> for PyErr {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Closed => get_invalid_input_err("the SPI rack is closed"),
+            Failure::Rack(error) => to_py_err(&error),
+            Failure::Interrupt(interrupt) => interrupt,
+        }
+    }
+}
 
 /// An open connection to an SPI rack.
 #[pyclass(module = "rfqontrol.spirack")]
@@ -56,9 +76,13 @@ impl SpiRack {
         })
     }
 
-    fn close(&self, py: Python<'_>) {
-        let rack = self.lock().take();
-        py.detach(|| drop(rack));
+    fn close(&self, py: Python<'_>) -> PyResult<()> {
+        py.detach(|| {
+            let rack = self.wait().map_err(Failure::Interrupt)?.take();
+            drop(rack);
+            Ok::<(), Failure>(())
+        })?;
+        Ok(())
     }
 
     fn __enter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
@@ -66,8 +90,8 @@ impl SpiRack {
     }
 
     #[pyo3(signature = (*_arguments))]
-    fn __exit__(&self, py: Python<'_>, _arguments: &Bound<'_, PyAny>) {
-        self.close(py);
+    fn __exit__(&self, py: Python<'_>, _arguments: &Bound<'_, PyAny>) -> PyResult<()> {
+        self.close(py)
     }
 
     fn get_firmware_version(&self, py: Python<'_>) -> PyResult<String> {
@@ -187,15 +211,36 @@ impl SpiRack {
         py: Python<'_>,
         action: impl FnOnce(&mut RustSpiRack) -> Result<T> + Send,
     ) -> PyResult<T> {
-        py.detach(|| {
-            let mut rack = self.lock();
-            let rack = rack.as_mut().ok_or(None)?;
-            action(rack).map_err(Some)
-        })
-        .map_err(|error| match error {
-            Some(error) => to_py_err(&error),
-            None => get_invalid_input_err("the SPI rack is closed"),
-        })
+        let outcome = py.detach(|| {
+            let mut rack = self.wait().map_err(Failure::Interrupt)?;
+            let rack = rack.as_mut().ok_or(Failure::Closed)?;
+            action(rack).map_err(Failure::Rack)
+        });
+        Ok(outcome?)
+    }
+
+    /// Waits for the rack, which a ramp that another thread asked for holds until it is done,
+    /// and looks for an interrupt of Python meanwhile, as by Ctrl-C: the ramp is then stopped,
+    /// and the interrupt is what the call fails with.
+    fn wait(&self) -> std::result::Result<MutexGuard<'_, Option<RustSpiRack>>, PyErr> {
+        let mut waited = Duration::ZERO;
+        loop {
+            match self.rack.try_lock() {
+                Ok(rack) => return Ok(rack),
+                Err(TryLockError::Poisoned(poisoned)) => return Ok(poisoned.into_inner()),
+                Err(TryLockError::WouldBlock) => {}
+            }
+            thread::sleep(LOCK_INTERVAL);
+            waited += LOCK_INTERVAL;
+            if waited < SIGNAL_INTERVAL {
+                continue;
+            }
+            waited = Duration::ZERO;
+            if let Err(interrupt) = Python::attach(|py| py.check_signals()) {
+                self.ramp_control.stop();
+                return Err(interrupt);
+            }
+        }
     }
 
     /// Runs a call that may ramp, and stops the ramp if Python is interrupted meanwhile, as by

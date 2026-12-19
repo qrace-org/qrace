@@ -78,7 +78,9 @@ type SpiRack struct {
 }
 
 // Connect opens the serial port of a rack's controller, such as "/dev/ttyACM0" or "COM4", and
-// unlocks the rack. timeout is how long the rack has to answer anything asked of it.
+// unlocks the rack. timeout is how long the rack has to answer anything asked of it. A port
+// that starts with "socket://", as "socket://127.0.0.1:5026" does, is the TCP socket of an
+// emulated rack.
 //
 // It fails with rfqontrol.Connection if the port cannot be opened, and with rfqontrol.Timeout
 // if nothing answers as a rack does.

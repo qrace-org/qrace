@@ -478,7 +478,8 @@ RfqStatus rfq_qblox_update_scope_config(struct RfqQbloxCluster *cluster,
 RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
 
 // Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and
-// unlocks the rack.
+// unlocks the rack. A port that starts with `socket://`, as `socket://127.0.0.1:5026` does, is
+// the TCP socket of an emulated rack.
 //
 // `timeout_ms` is how long the rack has to answer anything asked of it. On success `*rack` is a
 // handle to close with `rfq_spi_rack_close`; on failure it is null.

@@ -150,11 +150,15 @@ class SpiRack:
         """Opens the serial port of the rack's controller and unlocks it.
 
         `timeout`, in seconds and above 0, is how long the rack has to answer anything asked of
-        it. A rack takes one connection at a time.
+        it. A rack takes one connection at a time. A port that starts with `socket://`, as
+        `socket://127.0.0.1:5026` does, is the TCP socket of an emulated rack.
         """
 
     def close(self) -> None:
-        """Closes the port. What the rack outputs stays as it is."""
+        """Closes the port. What the rack outputs stays as it is.
+
+        Waits for a ramp that is under way; `stop_ramp` first closes at once.
+        """
 
     def __enter__(self) -> "SpiRack": ...
     def __exit__(
@@ -186,7 +190,8 @@ class SpiRack:
 
         Returns when the DAC has read it back, after its ramp if it has one. A ramp that is
         stopped with `stop_ramp` raises an error of the kind 'stopped'; Ctrl-C stops it and
-        raises KeyboardInterrupt. The DAC then stays at the step it is on.
+        raises KeyboardInterrupt, when the main thread is in a call on the rack. The DAC then
+        stays at the step it is on.
         """
 
     def get_current(self, module: int, dac: int) -> float:

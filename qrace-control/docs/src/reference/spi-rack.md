@@ -129,12 +129,16 @@ A ramp is stopped from another thread, through what `get_ramp_control` gives:
 
 ```rust
 let control = rack.get_ramp_control();    // before the ramp: it holds the rack until it is done
-let ramping = thread::spawn(move || rack.set_current(2, 0, 10e-3));
+let ramping = thread::spawn(move || {
+    let result = rack.set_current(2, 0, 10e-3);
+    (rack, result)
+});
 // ...
 if control.is_ramping() {
     control.stop();
 }
-let result = ramping.join();              // Err, of the kind Stopped
+let (mut rack, result) = ramping.join().unwrap();    // result is Err, of the kind Stopped
+let reached = rack.get_current(2, 0)?;
 ```
 
 - `stop()` stops the ramp that is under way at once, not at its next step. The DAC stays at the
@@ -144,8 +148,10 @@ let result = ramping.join();              // Err, of the kind Stopped
   after it are as they were.
 - `stop()` with no ramp under way does nothing: a ramp that starts later is not stopped by it.
 - `is_ramping()` is true while a set of a DAC that has a ramp, or `set_dacs_zero`, is under way.
+- Any other call on the rack waits for a ramp, closing it among them: stop the ramp first to close
+  at once.
 - In Python, `rack.stop_ramp()` and `rack.is_ramping()` are called from another thread, and
-  Ctrl-C stops a ramp and raises `KeyboardInterrupt`. In Go, `rack.StopRamp()` and
+  [Ctrl-C](./python.md#set-an-spi-rack) stops a ramp and raises `KeyboardInterrupt`. In Go, `rack.StopRamp()` and
   `rack.IsRamping()` are called from another goroutine. In C, `rfq_spi_rack_get_ramp_control`
   gives a handle of its own for `rfq_ramp_control_stop` and `rfq_ramp_control_is_ramping`.
 

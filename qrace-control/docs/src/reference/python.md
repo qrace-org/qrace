@@ -135,12 +135,19 @@ Its methods are those of the Rust `SpiRack`, with a span as its name, such as `"
 `get_battery_voltages` returns a tuple, `get_modules` a dict from address to `"S4g"` or `"D5a"`, and
 `get_ramp` a dict with `rate` and `max_step`, or `None`; `clear_ramp` takes a ramp off. A call that
 waits, a ramp among them, does not hold the interpreter, but other calls on the same rack wait for
-it. `examples/set_spi_rack.py` sets one DAC and reads it back.
+it. `connect` takes the serial port of the rack, or the `socket://host:port` of an
+[emulated one](./spi-rack.md#the-emulator). `examples/set_spi_rack.py` sets one DAC and reads it back.
 
 A ramp is [stopped](./spi-rack.md#stopping-a-ramp) by `rack.stop_ramp()` from another thread, and
 the call that ramps then raises an error of the kind `"stopped"`; `rack.is_ramping()` says whether
 one is under way. Ctrl-C stops a ramp too, and `KeyboardInterrupt` is raised from the call. Either
 way the DAC stays at the step it is on:
+
+- Ctrl-C reaches the main thread, as every signal of Python does. It stops the ramp when the main
+  thread is in a call on the rack: the one that ramps, or one that waits for a ramp that another
+  thread asked for, `close` among them. A ramp of another thread runs on while the main thread is
+  elsewhere, such as in `thread.join()`: catch `KeyboardInterrupt` there and call `stop_ramp`.
+- A handler of `SIGINT` that does not raise leaves the ramp running.
 
 ```python
 try:

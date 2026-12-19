@@ -150,6 +150,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Python: Ctrl-C stops a ramp of the SPI rack when the main thread waits for it in another call on the
+  rack, `close` among them, which waited for the ramp to end and held the interpreter in `close`.
 - A sequencer's program is refused by its count of instructions, with the `nop`s it gets and without
   labels and empty lines, which were counted and the `nop`s were not.
 - A message names a protocol as `qblox-scheduler` does: `SSBIntegrationComplex`, not `SsbIntegrationComplex`.
