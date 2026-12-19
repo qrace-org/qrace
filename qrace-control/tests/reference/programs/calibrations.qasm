@@ -5,8 +5,8 @@ defcalgrammar "openpulse";
 pragma shots 1024   
 
 cal {
-    extern port d0;
-    extern port r0;
+    port d0;
+    port r0;
     frame drive = newframe(d0, 5.1e9, 0.0);
     waveform flat = constant(0.2, 100ns);
 }

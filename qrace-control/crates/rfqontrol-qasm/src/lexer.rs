@@ -64,6 +64,10 @@ pub(crate) enum TokenKind {
     Void,
     Duration,
     Stretch,
+    /// `port`, `frame` and `waveform`: types of OpenPulse, known only in a calibration.
+    Port,
+    Frame,
+    Waveform,
     Gphase,
     Inv,
     Pow,
@@ -283,17 +287,31 @@ const TIME_UNITS: &[&str] = &["dt", "ns", "us", "µs", "ms", "s"];
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 /// Cuts a program into tokens. The last is the end of the program.
+/// The words that are types in a calibration and names anywhere else.
+const PULSE_KEYWORDS: &[(&str, TokenKind)] = &[
+    ("port", TokenKind::Port),
+    ("frame", TokenKind::Frame),
+    ("waveform", TokenKind::Waveform),
+];
+
 pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
+    // A byte order mark, which some editors start a file with, is not part of the program.
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    read_tokens(text, Position { line: 1, column: 0 }, false)
+}
+
+/// The tokens of the body of a calibration, which starts at `start` in its program.
+pub(crate) fn get_calibration_tokens(text: &str, start: Position) -> Result<Vec<Token>> {
+    read_tokens(text, start, true)
+}
+
+fn read_tokens(text: &str, start: Position, is_pulse: bool) -> Result<Vec<Token>> {
     let mut lexer = Lexer {
-        // A byte order mark, which some editors start a file with, is not part of the program.
-        characters: text
-            .strip_prefix(BYTE_ORDER_MARK)
-            .unwrap_or(text)
-            .chars()
-            .collect(),
+        characters: text.chars().collect(),
         index: 0,
-        position: Position { line: 1, column: 0 },
+        position: start,
         mode: Mode::Default,
+        is_pulse,
         tokens: Vec::new(),
     };
     while lexer.index < lexer.characters.len() {
@@ -315,6 +333,8 @@ struct Lexer {
     /// Where the character at `index` is.
     position: Position,
     mode: Mode,
+    /// Whether this is the body of a calibration, which has the types of OpenPulse.
+    is_pulse: bool,
     tokens: Vec<Token>,
 }
 
@@ -401,6 +421,11 @@ impl Lexer {
         let kind = match find(HEADER_KEYWORDS) {
             Some(kind) => kind,
             None if is_header => TokenKind::Identifier,
+            None if self.is_pulse => find(PULSE_KEYWORDS)
+                .or_else(|| find(KEYWORDS))
+                // OpenPulse is older than `nop`, which is a name in a calibration.
+                .filter(|kind| *kind != TokenKind::Nop)
+                .unwrap_or(TokenKind::Identifier),
             None => find(KEYWORDS).unwrap_or(TokenKind::Identifier),
         };
         self.push(kind, length);

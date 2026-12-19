@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The bodies of `cal` and `defcal` are parsed into statements, with the OpenPulse types `port`,
+  `frame` and `waveform`, as the `openpulse` reference parser gives them. They were kept as text.
 - `CZ` and `CNOT` gates in a schedule, compiled over an edge of the device configuration: a square pulse on the
   parent's flux line and a phase correction on each qubit. A `CNOT` is the `CZ` between Hadamards on its target.
 - `timing_constraints` on an operation of a schedule: more places it may go, of which it takes the latest.

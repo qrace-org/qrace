@@ -27,6 +27,13 @@ const REFERENCE_FAULTS: &str = "reference_faults";
 /// Fixtures whose programs the reference parses and rfqontrol refuses: numbers that do not
 /// fit in 64 bits.
 const STRICTER: &str = "stricter";
+const CUT_SHORT: &str = "cut_short";
+
+/// Whether a file holds programs that parse to what the reference gives or are refused as it
+/// refuses them.
+fn is_as_the_reference(file: &str) -> bool {
+    ![REFERENCE_FAULTS, STRICTER, CUT_SHORT].contains(&file)
+}
 
 struct Case {
     place: String,
@@ -112,7 +119,7 @@ fn compare(ours: &Value, reference: &Value, path: &str, differences: &mut Vec<St
 
 #[test]
 fn programs_parse_to_the_trees_the_reference_gives() {
-    let cases = get_cases(|file| file != REFERENCE_FAULTS && file != STRICTER);
+    let cases = get_cases(is_as_the_reference);
     let mut failures = Vec::new();
     let mut count = 0;
 
@@ -148,7 +155,7 @@ fn programs_parse_to_the_trees_the_reference_gives() {
 
 #[test]
 fn programs_the_reference_refuses_are_refused() {
-    let cases = get_cases(|file| file != REFERENCE_FAULTS && file != STRICTER);
+    let cases = get_cases(is_as_the_reference);
     let mut failures = Vec::new();
     let mut count = 0;
 
@@ -189,6 +196,31 @@ fn programs_the_reference_fails_on_by_its_own_fault_parse() {
         let program = parse(&case.program);
 
         assert!(program.is_ok(), "{}: {program:?}", case.place);
+    }
+}
+
+/// The reference stops reading the body of a calibration at a statement OpenPulse does not
+/// have, and gives what it read up to there as the whole body.
+#[test]
+fn what_the_reference_cuts_a_calibration_short_at_is_refused() {
+    let cases = get_cases(|file| file == CUT_SHORT);
+    assert!(cases.len() >= 10, "only {} programs", cases.len());
+    for case in cases {
+        let tree = case.tree.expect("the reference parses these");
+        let body = tree["statements"][0]["body"].as_array().unwrap();
+        assert!(body.len() <= 1, "{}: the reference reads on", case.place);
+
+        let error = parse(&case.program).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{}", case.place);
+        assert!(
+            error.message.starts_with("line 1, column ")
+                && error
+                    .message
+                    .contains("expected a statement of a calibration"),
+            "{}: {error}",
+            case.place
+        );
     }
 }
 

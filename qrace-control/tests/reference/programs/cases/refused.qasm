@@ -288,3 +288,43 @@ void a;
 //// a_question_in_a_comment_is_fine_but_not_after
 x q; // ?
 ?
+//// an_extern_port
+cal { extern port d0; }
+//// a_variable_named_frame_in_a_cal
+cal { int frame = 1; }
+//// an_assignment_to_frame
+cal { frame = 1; }
+//// an_argument_named_frame
+cal { play(frame, 1); }
+//// a_return_in_a_cal
+cal { return; }
+//// a_continue_in_a_cal
+cal { continue; }
+//// a_break_in_a_defcal
+defcal x $0 { break; }
+//// a_frame_with_a_size
+cal { frame[2] f; }
+//// an_array_of_frames
+cal { array[frame, 2] f; }
+//// a_sizeof_a_type
+cal { sizeof(frame); }
+//// an_attribute_of_a_frame
+cal { f.phase = 1; }
+//// a_call_without_a_semicolon
+cal { play(f, w) }
+//// a_pragma_in_a_block_of_a_cal
+cal { if (x) { pragma y
+ } }
+//// a_cal_in_a_block_of_a_cal
+cal { a; if (x) { cal { } } c; }
+//// words_in_a_cal
+cal { anything { nested { deep } } goes ; here }
+//// a_gate_definition_in_a_block_of_a_cal
+cal { if (x) { gate g q { } } }
+//// an_unclosed_block_in_a_defcal
+defcal x $0 { if (x) { a; }
+//// a_closing_brace_in_a_comment_of_a_cal
+cal {
+    // a comment with a } brace
+    port p;
+}

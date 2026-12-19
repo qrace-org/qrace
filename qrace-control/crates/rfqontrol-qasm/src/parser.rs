@@ -39,6 +39,7 @@ pub fn parse(text: &str) -> Result<Program> {
         index: 0,
         contexts: vec![Context::new(Base::Program)],
         depth: 0,
+        end: "the end of the program",
     };
     parser.parse_program()
 }
@@ -50,6 +51,8 @@ struct Parser {
     /// The program, and inside it the gate or subroutine being defined.
     contexts: Vec<Context>,
     depth: usize,
+    /// What the last token is the end of, for an error that meets it.
+    end: &'static str,
 }
 
 /// What some statements are only allowed in, or out of.
@@ -65,6 +68,10 @@ enum Base {
     Program,
     Gate,
     Subroutine,
+    /// The body of a `cal`.
+    Calibration,
+    /// The body of a `defcal`, which may return a value.
+    CalibrationDefinition,
 }
 
 impl Context {
@@ -179,7 +186,7 @@ impl Parser {
     fn get_unexpected(&self, what: &str) -> Error {
         let token = &self.tokens[self.index];
         let found = match token.kind {
-            TokenKind::Eof => "the end of the program".to_owned(),
+            TokenKind::Eof => self.end.to_owned(),
             _ if token.text.chars().count() > 24 => {
                 format!("'{}...'", token.text.chars().take(24).collect::<String>())
             }
@@ -224,6 +231,29 @@ impl Parser {
     /// Not in a gate, a subroutine, or the body of an `if`, a loop or a box.
     fn is_global(&self) -> bool {
         self.contexts.len() == 1 && self.contexts[0].bodies == 0
+    }
+
+    /// Refuses what the grammar of OpenPulse leaves out of the body of a calibration.
+    fn check_is_for_calibration(&self) -> Result<()> {
+        if !matches!(
+            self.contexts[0].base,
+            Base::Calibration | Base::CalibrationDefinition
+        ) {
+            return Ok(());
+        }
+        let is_refused = match self.kind() {
+            TokenKind::Cal | TokenKind::Defcal | TokenKind::Defcalgrammar | TokenKind::Openqasm => {
+                true
+            }
+            TokenKind::Gate | TokenKind::Creg | TokenKind::Qreg | TokenKind::Measure => {
+                self.is_global()
+            }
+            _ => false,
+        };
+        match is_refused {
+            true => Err(self.get_unexpected("a statement of a calibration")),
+            false => Ok(()),
+        }
     }
 
     fn is_in(&self, base: Base) -> bool {

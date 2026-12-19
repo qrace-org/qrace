@@ -108,7 +108,7 @@ x /* inside */ q; // after
    lines */ y q; /**/ z q; /* // */ w q; // /* not open
 v q;
 //// cal_and_defcal
-cal { } cal {} cal { anything { nested { deep } } goes ; here }
+cal { } cal {} cal { anything; if (a) { nested; { deep; } } goes ; here; }
 defcal x $0 { } defcal x q { play; } defcal rz(angle[20] t) $0, { } defcal cx $0, $1 { }
 defcal measure $0 -> bit { } defcal measure q -> complex[float[32]] { } defcal reset $0 { } defcal delay(duration d) $0 { }
 //// defcal_arguments

@@ -1,5 +1,5 @@
 {
- "reference": "openqasm3 1.0.2",
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
  "cases": [
   {
    "name": "qasm2_style",

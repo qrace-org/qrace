@@ -1,5 +1,5 @@
 {
- "reference": "openqasm3 1.0.2",
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
  "cases": [
   {
    "name": "an_empty_version",
@@ -13441,7 +13441,7 @@
   },
   {
    "name": "cal_and_defcal",
-   "program": "cal { } cal {} cal { anything { nested { deep } } goes ; here }\ndefcal x $0 { } defcal x q { play; } defcal rz(angle[20] t) $0, { } defcal cx $0, $1 { }\ndefcal measure $0 -> bit { } defcal measure q -> complex[float[32]] { } defcal reset $0 { } defcal delay(duration d) $0 { }\n",
+   "program": "cal { } cal {} cal { anything; if (a) { nested; { deep; } } goes ; here; }\ndefcal x $0 { } defcal x q { play; } defcal rz(angle[20] t) $0, { } defcal cx $0, $1 { }\ndefcal measure $0 -> bit { } defcal measure q -> complex[float[32]] { } defcal reset $0 { } defcal delay(duration d) $0 { }\n",
    "tree": {
     "node": "Program",
     "span": {
@@ -13460,7 +13460,7 @@
        "end_column": 6
       },
       "annotations": [],
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationStatement",
@@ -13471,7 +13471,7 @@
        "end_column": 13
       },
       "annotations": [],
-      "body": ""
+      "body": []
      },
      {
       "node": "CalibrationStatement",
@@ -13479,10 +13479,146 @@
        "start_line": 1,
        "start_column": 15,
        "end_line": 1,
-       "end_column": 62
+       "end_column": 73
       },
       "annotations": [],
-      "body": " anything { nested { deep } } goes ; here "
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 21,
+         "end_line": 1,
+         "end_column": 29
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 21,
+          "end_line": 1,
+          "end_column": 21
+         },
+         "name": "anything"
+        }
+       },
+       {
+        "node": "BranchingStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 31,
+         "end_line": 1,
+         "end_column": 58
+        },
+        "annotations": [],
+        "condition": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 35,
+          "end_line": 1,
+          "end_column": 35
+         },
+         "name": "a"
+        },
+        "if_block": [
+         {
+          "node": "ExpressionStatement",
+          "span": {
+           "start_line": 1,
+           "start_column": 40,
+           "end_line": 1,
+           "end_column": 46
+          },
+          "annotations": [],
+          "expression": {
+           "node": "Identifier",
+           "span": {
+            "start_line": 1,
+            "start_column": 40,
+            "end_line": 1,
+            "end_column": 40
+           },
+           "name": "nested"
+          }
+         },
+         {
+          "node": "CompoundStatement",
+          "span": {
+           "start_line": 1,
+           "start_column": 48,
+           "end_line": 1,
+           "end_column": 56
+          },
+          "annotations": [],
+          "statements": [
+           {
+            "node": "ExpressionStatement",
+            "span": {
+             "start_line": 1,
+             "start_column": 50,
+             "end_line": 1,
+             "end_column": 54
+            },
+            "annotations": [],
+            "expression": {
+             "node": "Identifier",
+             "span": {
+              "start_line": 1,
+              "start_column": 50,
+              "end_line": 1,
+              "end_column": 50
+             },
+             "name": "deep"
+            }
+           }
+          ]
+         }
+        ],
+        "else_block": []
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 60,
+         "end_line": 1,
+         "end_column": 65
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 60,
+          "end_line": 1,
+          "end_column": 60
+         },
+         "name": "goes"
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 67,
+         "end_line": 1,
+         "end_column": 71
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 67,
+          "end_line": 1,
+          "end_column": 67
+         },
+         "name": "here"
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -13517,7 +13653,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -13552,7 +13688,28 @@
        }
       ],
       "return_type": null,
-      "body": " play; "
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 2,
+         "start_column": 29,
+         "end_line": 2,
+         "end_column": 33
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 29,
+          "end_line": 2,
+          "end_column": 29
+         },
+         "name": "play"
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -13627,7 +13784,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -13672,7 +13829,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -13716,7 +13873,7 @@
        },
        "size": null
       },
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -13778,7 +13935,7 @@
         }
        }
       },
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -13813,7 +13970,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -13878,7 +14035,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      }
     ],
     "version": null
@@ -13940,7 +14097,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14006,7 +14163,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14111,7 +14268,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14217,7 +14374,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14273,7 +14430,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14427,7 +14584,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14462,7 +14619,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14508,7 +14665,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14573,7 +14730,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14833,7 +14990,7 @@
         "value": 64
        }
       },
-      "body": " "
+      "body": []
      }
     ],
     "version": null
@@ -14884,7 +15041,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14950,7 +15107,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -14996,7 +15153,7 @@
        }
       ],
       "return_type": null,
-      "body": " "
+      "body": []
      }
     ],
     "version": null

@@ -1,9 +1,9 @@
 {
- "reference": "openqasm3 1.0.2",
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
  "cases": [
   {
    "name": "calibrations",
-   "program": "OPENQASM 3.0;\ndefcalgrammar \"openpulse\";\n\n#pragma backend lab\npragma shots 1024   \n\ncal {\n    extern port d0;\n    extern port r0;\n    frame drive = newframe(d0, 5.1e9, 0.0);\n    waveform flat = constant(0.2, 100ns);\n}\n\ndefcal x $0 {\n    play(drive, gaussian(0.5, 20ns, 5ns));\n}\n\ndefcal rz(angle[20] theta) $0 {\n    shift_phase(drive, -theta);\n}\n\ndefcal rx(pi / 2) $0 { play(drive, flat); }\n\ndefcal cz $0, $1 {\n    if (true) { barrier $0, $1; }\n}\n\ndefcal measure $0 -> bit {\n    play(readout, flat);\n    return capture_v2(acquire, flat);\n}\n\ndefcal measure_iq(float scale) q -> complex[float[32]] {}\n\ndefcal reset $0 { delay[300us] $0; }\n\n@noise.profile depolarizing 0.01\n@crosstalk\n@binding(linear) q0 -> $0\nx $0;\n\n@keep\ncal { set_frequency(drive, 5.2e9); }\n\nqubit q;\nbit c;\nc = measure $0;\ncomplex[float[32]] iq = measure_iq(0.5) q;\nmeasure_iq(2.0) q -> iq;\niq = measure_iq q;\n",
+   "program": "OPENQASM 3.0;\ndefcalgrammar \"openpulse\";\n\n#pragma backend lab\npragma shots 1024   \n\ncal {\n    port d0;\n    port r0;\n    frame drive = newframe(d0, 5.1e9, 0.0);\n    waveform flat = constant(0.2, 100ns);\n}\n\ndefcal x $0 {\n    play(drive, gaussian(0.5, 20ns, 5ns));\n}\n\ndefcal rz(angle[20] theta) $0 {\n    shift_phase(drive, -theta);\n}\n\ndefcal rx(pi / 2) $0 { play(drive, flat); }\n\ndefcal cz $0, $1 {\n    if (true) { barrier $0, $1; }\n}\n\ndefcal measure $0 -> bit {\n    play(readout, flat);\n    return capture_v2(acquire, flat);\n}\n\ndefcal measure_iq(float scale) q -> complex[float[32]] {}\n\ndefcal reset $0 { delay[300us] $0; }\n\n@noise.profile depolarizing 0.01\n@crosstalk\n@binding(linear) q0 -> $0\nx $0;\n\n@keep\ncal { set_frequency(drive, 5.2e9); }\n\nqubit q;\nbit c;\nc = measure $0;\ncomplex[float[32]] iq = measure_iq(0.5) q;\nmeasure_iq(2.0) q -> iq;\niq = measure_iq q;\n",
    "tree": {
     "node": "Program",
     "span": {
@@ -53,7 +53,219 @@
        "end_column": 0
       },
       "annotations": [],
-      "body": "\n    extern port d0;\n    extern port r0;\n    frame drive = newframe(d0, 5.1e9, 0.0);\n    waveform flat = constant(0.2, 100ns);\n"
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 8,
+         "start_column": 4,
+         "end_line": 8,
+         "end_column": 11
+        },
+        "annotations": [],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 8,
+          "start_column": 4,
+          "end_line": 8,
+          "end_column": 4
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 8,
+          "start_column": 9,
+          "end_line": 8,
+          "end_column": 10
+         },
+         "name": "d0"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 9,
+         "start_column": 4,
+         "end_line": 9,
+         "end_column": 11
+        },
+        "annotations": [],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 9,
+          "start_column": 4,
+          "end_line": 9,
+          "end_column": 4
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 9,
+          "start_column": 9,
+          "end_line": 9,
+          "end_column": 10
+         },
+         "name": "r0"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 10,
+         "start_column": 4,
+         "end_line": 10,
+         "end_column": 42
+        },
+        "annotations": [],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 10,
+          "start_column": 4,
+          "end_line": 10,
+          "end_column": 4
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 10,
+          "start_column": 10,
+          "end_line": 10,
+          "end_column": 14
+         },
+         "name": "drive"
+        },
+        "init_expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 10,
+          "start_column": 18,
+          "end_line": 10,
+          "end_column": 41
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 10,
+           "start_column": 18,
+           "end_line": 10,
+           "end_column": 25
+          },
+          "name": "newframe"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 10,
+            "start_column": 27,
+            "end_line": 10,
+            "end_column": 27
+           },
+           "name": "d0"
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 10,
+            "start_column": 31,
+            "end_line": 10,
+            "end_column": 31
+           },
+           "value": 5100000000.0
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 10,
+            "start_column": 38,
+            "end_line": 10,
+            "end_column": 38
+           },
+           "value": 0.0
+          }
+         ]
+        }
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 11,
+         "start_column": 4,
+         "end_line": 11,
+         "end_column": 40
+        },
+        "annotations": [],
+        "type": {
+         "node": "WaveformType",
+         "span": {
+          "start_line": 11,
+          "start_column": 4,
+          "end_line": 11,
+          "end_column": 4
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 11,
+          "start_column": 13,
+          "end_line": 11,
+          "end_column": 16
+         },
+         "name": "flat"
+        },
+        "init_expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 11,
+          "start_column": 20,
+          "end_line": 11,
+          "end_column": 39
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 11,
+           "start_column": 20,
+           "end_line": 11,
+           "end_column": 27
+          },
+          "name": "constant"
+         },
+         "arguments": [
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 11,
+            "start_column": 29,
+            "end_line": 11,
+            "end_column": 29
+           },
+           "value": 0.2
+          },
+          {
+           "node": "DurationLiteral",
+           "span": {
+            "start_line": 11,
+            "start_column": 34,
+            "end_line": 11,
+            "end_column": 34
+           },
+           "value": 100.0,
+           "unit": "ns"
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -88,7 +300,102 @@
        }
       ],
       "return_type": null,
-      "body": "\n    play(drive, gaussian(0.5, 20ns, 5ns));\n"
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 15,
+         "start_column": 4,
+         "end_line": 15,
+         "end_column": 41
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 15,
+          "start_column": 4,
+          "end_line": 15,
+          "end_column": 40
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 15,
+           "start_column": 4,
+           "end_line": 15,
+           "end_column": 7
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 15,
+            "start_column": 9,
+            "end_line": 15,
+            "end_column": 9
+           },
+           "name": "drive"
+          },
+          {
+           "node": "FunctionCall",
+           "span": {
+            "start_line": 15,
+            "start_column": 16,
+            "end_line": 15,
+            "end_column": 39
+           },
+           "name": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 15,
+             "start_column": 16,
+             "end_line": 15,
+             "end_column": 23
+            },
+            "name": "gaussian"
+           },
+           "arguments": [
+            {
+             "node": "FloatLiteral",
+             "span": {
+              "start_line": 15,
+              "start_column": 25,
+              "end_line": 15,
+              "end_column": 25
+             },
+             "value": 0.5
+            },
+            {
+             "node": "DurationLiteral",
+             "span": {
+              "start_line": 15,
+              "start_column": 30,
+              "end_line": 15,
+              "end_column": 30
+             },
+             "value": 20.0,
+             "unit": "ns"
+            },
+            {
+             "node": "DurationLiteral",
+             "span": {
+              "start_line": 15,
+              "start_column": 36,
+              "end_line": 15,
+              "end_column": 36
+             },
+             "value": 5.0,
+             "unit": "ns"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -163,7 +470,69 @@
        }
       ],
       "return_type": null,
-      "body": "\n    shift_phase(drive, -theta);\n"
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 19,
+         "start_column": 4,
+         "end_line": 19,
+         "end_column": 30
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 19,
+          "start_column": 4,
+          "end_line": 19,
+          "end_column": 29
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 19,
+           "start_column": 4,
+           "end_line": 19,
+           "end_column": 14
+          },
+          "name": "shift_phase"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 19,
+            "start_column": 16,
+            "end_line": 19,
+            "end_column": 16
+           },
+           "name": "drive"
+          },
+          {
+           "node": "UnaryExpression",
+           "span": {
+            "start_line": 19,
+            "start_column": 23,
+            "end_line": 19,
+            "end_column": 24
+           },
+           "op": "-",
+           "expression": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 19,
+             "start_column": 24,
+             "end_line": 19,
+             "end_column": 24
+            },
+            "name": "theta"
+           }
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -229,7 +598,59 @@
        }
       ],
       "return_type": null,
-      "body": " play(drive, flat); "
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 22,
+         "start_column": 23,
+         "end_line": 22,
+         "end_column": 40
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 22,
+          "start_column": 23,
+          "end_line": 22,
+          "end_column": 39
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 22,
+           "start_column": 23,
+           "end_line": 22,
+           "end_column": 26
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 22,
+            "start_column": 28,
+            "end_line": 22,
+            "end_column": 28
+           },
+           "name": "drive"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 22,
+            "start_column": 35,
+            "end_line": 22,
+            "end_column": 35
+           },
+           "name": "flat"
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -274,7 +695,63 @@
        }
       ],
       "return_type": null,
-      "body": "\n    if (true) { barrier $0, $1; }\n"
+      "body": [
+       {
+        "node": "BranchingStatement",
+        "span": {
+         "start_line": 25,
+         "start_column": 4,
+         "end_line": 25,
+         "end_column": 32
+        },
+        "annotations": [],
+        "condition": {
+         "node": "BooleanLiteral",
+         "span": {
+          "start_line": 25,
+          "start_column": 8,
+          "end_line": 25,
+          "end_column": 8
+         },
+         "value": true
+        },
+        "if_block": [
+         {
+          "node": "QuantumBarrier",
+          "span": {
+           "start_line": 25,
+           "start_column": 16,
+           "end_line": 25,
+           "end_column": 30
+          },
+          "annotations": [],
+          "qubits": [
+           {
+            "node": "Identifier",
+            "span": {
+             "start_line": 25,
+             "start_column": 24,
+             "end_line": 25,
+             "end_column": 24
+            },
+            "name": "$0"
+           },
+           {
+            "node": "Identifier",
+            "span": {
+             "start_line": 25,
+             "start_column": 28,
+             "end_line": 25,
+             "end_column": 28
+            },
+            "name": "$1"
+           }
+          ]
+         }
+        ],
+        "else_block": []
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -318,7 +795,110 @@
        },
        "size": null
       },
-      "body": "\n    play(readout, flat);\n    return capture_v2(acquire, flat);\n"
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 29,
+         "start_column": 4,
+         "end_line": 29,
+         "end_column": 23
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 29,
+          "start_column": 4,
+          "end_line": 29,
+          "end_column": 22
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 29,
+           "start_column": 4,
+           "end_line": 29,
+           "end_column": 7
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 29,
+            "start_column": 9,
+            "end_line": 29,
+            "end_column": 9
+           },
+           "name": "readout"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 29,
+            "start_column": 18,
+            "end_line": 29,
+            "end_column": 18
+           },
+           "name": "flat"
+          }
+         ]
+        }
+       },
+       {
+        "node": "ReturnStatement",
+        "span": {
+         "start_line": 30,
+         "start_column": 4,
+         "end_line": 30,
+         "end_column": 36
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 30,
+          "start_column": 11,
+          "end_line": 30,
+          "end_column": 35
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 30,
+           "start_column": 11,
+           "end_line": 30,
+           "end_column": 20
+          },
+          "name": "capture_v2"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 30,
+            "start_column": 22,
+            "end_line": 30,
+            "end_column": 22
+           },
+           "name": "acquire"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 30,
+            "start_column": 31,
+            "end_line": 30,
+            "end_column": 31
+           },
+           "name": "flat"
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "node": "CalibrationDefinition",
@@ -411,7 +991,7 @@
         }
        }
       },
-      "body": ""
+      "body": []
      },
      {
       "node": "CalibrationDefinition",
@@ -446,7 +1026,41 @@
        }
       ],
       "return_type": null,
-      "body": " delay[300us] $0; "
+      "body": [
+       {
+        "node": "DelayInstruction",
+        "span": {
+         "start_line": 35,
+         "start_column": 18,
+         "end_line": 35,
+         "end_column": 33
+        },
+        "annotations": [],
+        "duration": {
+         "node": "DurationLiteral",
+         "span": {
+          "start_line": 35,
+          "start_column": 23,
+          "end_line": 35,
+          "end_column": 29
+         },
+         "value": 300.0,
+         "unit": "us"
+        },
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 35,
+           "start_column": 31,
+           "end_line": 35,
+           "end_column": 31
+          },
+          "name": "$0"
+         }
+        ]
+       }
+      ]
      },
      {
       "node": "QuantumGate",
@@ -538,7 +1152,59 @@
         "command": null
        }
       ],
-      "body": " set_frequency(drive, 5.2e9); "
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 43,
+         "start_column": 6,
+         "end_line": 43,
+         "end_column": 33
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 43,
+          "start_column": 6,
+          "end_line": 43,
+          "end_column": 32
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 43,
+           "start_column": 6,
+           "end_line": 43,
+           "end_column": 18
+          },
+          "name": "set_frequency"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 43,
+            "start_column": 20,
+            "end_line": 43,
+            "end_column": 20
+           },
+           "name": "drive"
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 43,
+            "start_column": 27,
+            "end_line": 43,
+            "end_column": 27
+           },
+           "value": 5200000000.0
+          }
+         ]
+        }
+       }
+      ]
      },
      {
       "node": "QubitDeclaration",

@@ -139,6 +139,7 @@ impl Parser {
     /// choice is made apart from the call so that this function, which every nested statement
     /// goes through, keeps a small frame on the stack.
     fn parse_statement_kind(&mut self, is_annotated: bool) -> Result<StatementKind> {
+        self.check_is_for_calibration()?;
         let parse: fn(&mut Self) -> Result<StatementKind> = match self.kind() {
             TokenKind::Let => Self::parse_alias,
             TokenKind::Barrier => Self::parse_barrier,
@@ -254,18 +255,32 @@ impl Parser {
     fn parse_calibration(&mut self) -> Result<StatementKind> {
         self.take();
         self.expect(TokenKind::LBrace, "'{'")?;
-        let body = self.parse_calibration_body()?;
+        let body = self.parse_calibration_body(Base::Calibration)?;
         Ok(StatementKind::CalibrationStatement { body })
     }
 
-    /// The text up to the `}` of a calibration, and the brace.
-    fn parse_calibration_body(&mut self) -> Result<String> {
-        let body = match self.kind() {
-            TokenKind::CalibrationBlock => self.take().text,
-            _ => String::new(),
-        };
+    /// The statements of the body of a calibration, which the lexer kept as written, and the
+    /// brace that closes it.
+    fn parse_calibration_body(&mut self, base: Base) -> Result<Vec<Statement>> {
+        let mut statements = Vec::new();
+        if self.kind() == TokenKind::CalibrationBlock {
+            let block = self.take();
+            let mut body = Parser {
+                tokens: crate::lexer::get_calibration_tokens(&block.text, block.start)?,
+                index: 0,
+                contexts: vec![Context::new(base)],
+                depth: self.depth,
+                end: "the end of the calibration",
+            };
+            while body.kind() != TokenKind::Eof {
+                if body.kind() == TokenKind::LBrace {
+                    return Err(body.get_unexpected("a statement of a calibration"));
+                }
+                statements.push(body.parse_statement()?);
+            }
+        }
         self.expect(TokenKind::RBrace, "'}'")?;
-        Ok(body)
+        Ok(statements)
     }
 
     /// `defcal name(arguments) qubits -> type { body }`
@@ -320,7 +335,7 @@ impl Parser {
 
         let return_type = self.parse_return_signature()?;
         self.expect(TokenKind::LBrace, "'{' and the body of the 'defcal'")?;
-        let body = self.parse_calibration_body()?;
+        let body = self.parse_calibration_body(Base::CalibrationDefinition)?;
         Ok(StatementKind::CalibrationDefinition {
             name,
             arguments,
@@ -729,8 +744,8 @@ impl Parser {
             _ => Some(self.parse_value()?),
         };
         self.end_statement("a 'return'")?;
-        if !self.is_in(Base::Subroutine) {
-            return Err(self.get_error(start, "'return' outside a subroutine"));
+        if !self.is_in(Base::Subroutine) && !self.is_in(Base::CalibrationDefinition) {
+            return Err(self.get_error(start, "'return' outside a subroutine or a 'defcal'"));
         }
         Ok(StatementKind::ReturnStatement { expression })
     }

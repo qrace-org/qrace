@@ -1,0 +1,4124 @@
+{
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "the_types_of_openpulse",
+   "program": "cal { port p; frame f; waveform w; frame g = newframe(p, 5e9, 0.0); waveform v = gaussian(0.5, 20ns, 5ns); }\ncal { waveform a = {1.0, 0.5 + 0.5im}; const frame h = g; input port i; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 2,
+     "end_column": 72
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 107
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 12
+        },
+        "annotations": [],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 11,
+          "end_line": 1,
+          "end_column": 11
+         },
+         "name": "p"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 1,
+         "start_column": 14,
+         "end_line": 1,
+         "end_column": 21
+        },
+        "annotations": [],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 1,
+          "start_column": 14,
+          "end_line": 1,
+          "end_column": 14
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 20,
+          "end_line": 1,
+          "end_column": 20
+         },
+         "name": "f"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 1,
+         "start_column": 23,
+         "end_line": 1,
+         "end_column": 33
+        },
+        "annotations": [],
+        "type": {
+         "node": "WaveformType",
+         "span": {
+          "start_line": 1,
+          "start_column": 23,
+          "end_line": 1,
+          "end_column": 23
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 32,
+          "end_line": 1,
+          "end_column": 32
+         },
+         "name": "w"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 1,
+         "start_column": 35,
+         "end_line": 1,
+         "end_column": 66
+        },
+        "annotations": [],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 1,
+          "start_column": 35,
+          "end_line": 1,
+          "end_column": 35
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 41,
+          "end_line": 1,
+          "end_column": 41
+         },
+         "name": "g"
+        },
+        "init_expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 1,
+          "start_column": 45,
+          "end_line": 1,
+          "end_column": 65
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 45,
+           "end_line": 1,
+           "end_column": 52
+          },
+          "name": "newframe"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 1,
+            "start_column": 54,
+            "end_line": 1,
+            "end_column": 54
+           },
+           "name": "p"
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 1,
+            "start_column": 57,
+            "end_line": 1,
+            "end_column": 57
+           },
+           "value": 5000000000.0
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 1,
+            "start_column": 62,
+            "end_line": 1,
+            "end_column": 62
+           },
+           "value": 0.0
+          }
+         ]
+        }
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 1,
+         "start_column": 68,
+         "end_line": 1,
+         "end_column": 105
+        },
+        "annotations": [],
+        "type": {
+         "node": "WaveformType",
+         "span": {
+          "start_line": 1,
+          "start_column": 68,
+          "end_line": 1,
+          "end_column": 68
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 77,
+          "end_line": 1,
+          "end_column": 77
+         },
+         "name": "v"
+        },
+        "init_expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 1,
+          "start_column": 81,
+          "end_line": 1,
+          "end_column": 104
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 81,
+           "end_line": 1,
+           "end_column": 88
+          },
+          "name": "gaussian"
+         },
+         "arguments": [
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 1,
+            "start_column": 90,
+            "end_line": 1,
+            "end_column": 90
+           },
+           "value": 0.5
+          },
+          {
+           "node": "DurationLiteral",
+           "span": {
+            "start_line": 1,
+            "start_column": 95,
+            "end_line": 1,
+            "end_column": 95
+           },
+           "value": 20.0,
+           "unit": "ns"
+          },
+          {
+           "node": "DurationLiteral",
+           "span": {
+            "start_line": 1,
+            "start_column": 101,
+            "end_line": 1,
+            "end_column": 101
+           },
+           "value": 5.0,
+           "unit": "ns"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 2,
+       "start_column": 0,
+       "end_line": 2,
+       "end_column": 72
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 6,
+         "end_line": 2,
+         "end_column": 37
+        },
+        "annotations": [],
+        "type": {
+         "node": "WaveformType",
+         "span": {
+          "start_line": 2,
+          "start_column": 6,
+          "end_line": 2,
+          "end_column": 6
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 15,
+          "end_line": 2,
+          "end_column": 15
+         },
+         "name": "a"
+        },
+        "init_expression": {
+         "node": "ArrayLiteral",
+         "span": {
+          "start_line": 2,
+          "start_column": 19,
+          "end_line": 2,
+          "end_column": 36
+         },
+         "values": [
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 2,
+            "start_column": 20,
+            "end_line": 2,
+            "end_column": 20
+           },
+           "value": 1.0
+          },
+          {
+           "node": "BinaryExpression",
+           "span": {
+            "start_line": 2,
+            "start_column": 25,
+            "end_line": 2,
+            "end_column": 31
+           },
+           "op": "+",
+           "lhs": {
+            "node": "FloatLiteral",
+            "span": {
+             "start_line": 2,
+             "start_column": 25,
+             "end_line": 2,
+             "end_column": 25
+            },
+            "value": 0.5
+           },
+           "rhs": {
+            "node": "ImaginaryLiteral",
+            "span": {
+             "start_line": 2,
+             "start_column": 31,
+             "end_line": 2,
+             "end_column": 31
+            },
+            "value": 0.5
+           }
+          }
+         ]
+        }
+       },
+       {
+        "node": "ConstantDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 39,
+         "end_line": 2,
+         "end_column": 56
+        },
+        "annotations": [],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 2,
+          "start_column": 45,
+          "end_line": 2,
+          "end_column": 45
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 51,
+          "end_line": 2,
+          "end_column": 51
+         },
+         "name": "h"
+        },
+        "init_expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 55,
+          "end_line": 2,
+          "end_column": 55
+         },
+         "name": "g"
+        }
+       },
+       {
+        "node": "IODeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 58,
+         "end_line": 2,
+         "end_column": 70
+        },
+        "annotations": [],
+        "io_identifier": "input",
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 2,
+          "start_column": 64,
+          "end_line": 2,
+          "end_column": 64
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 69,
+          "end_line": 2,
+          "end_column": 69
+         },
+         "name": "i"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "calls_on_frames",
+   "program": "defcal x $0 {\n    play(f, w);\n    play(f, gaussian(0.5 + 0.1im, 20ns, 5ns));\n    shift_phase(f, pi / 2);\n    set_phase(f, -theta);\n    set_frequency(f, 5.2e9);\n    shift_frequency(f, 1e6 * 2);\n    capture_v1(f, 100ns);\n}\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 9,
+     "end_column": 0
+    },
+    "statements": [
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 9,
+       "end_column": 0
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 9,
+         "end_line": 1,
+         "end_column": 9
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 2,
+         "start_column": 4,
+         "end_line": 2,
+         "end_column": 14
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 2,
+          "start_column": 4,
+          "end_line": 2,
+          "end_column": 13
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 2,
+           "start_column": 4,
+           "end_line": 2,
+           "end_column": 7
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 2,
+            "start_column": 9,
+            "end_line": 2,
+            "end_column": 9
+           },
+           "name": "f"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 2,
+            "start_column": 12,
+            "end_line": 2,
+            "end_column": 12
+           },
+           "name": "w"
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 3,
+         "start_column": 4,
+         "end_line": 3,
+         "end_column": 45
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 3,
+          "start_column": 4,
+          "end_line": 3,
+          "end_column": 44
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 3,
+           "start_column": 4,
+           "end_line": 3,
+           "end_column": 7
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 3,
+            "start_column": 9,
+            "end_line": 3,
+            "end_column": 9
+           },
+           "name": "f"
+          },
+          {
+           "node": "FunctionCall",
+           "span": {
+            "start_line": 3,
+            "start_column": 12,
+            "end_line": 3,
+            "end_column": 43
+           },
+           "name": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 3,
+             "start_column": 12,
+             "end_line": 3,
+             "end_column": 19
+            },
+            "name": "gaussian"
+           },
+           "arguments": [
+            {
+             "node": "BinaryExpression",
+             "span": {
+              "start_line": 3,
+              "start_column": 21,
+              "end_line": 3,
+              "end_column": 27
+             },
+             "op": "+",
+             "lhs": {
+              "node": "FloatLiteral",
+              "span": {
+               "start_line": 3,
+               "start_column": 21,
+               "end_line": 3,
+               "end_column": 21
+              },
+              "value": 0.5
+             },
+             "rhs": {
+              "node": "ImaginaryLiteral",
+              "span": {
+               "start_line": 3,
+               "start_column": 27,
+               "end_line": 3,
+               "end_column": 27
+              },
+              "value": 0.1
+             }
+            },
+            {
+             "node": "DurationLiteral",
+             "span": {
+              "start_line": 3,
+              "start_column": 34,
+              "end_line": 3,
+              "end_column": 34
+             },
+             "value": 20.0,
+             "unit": "ns"
+            },
+            {
+             "node": "DurationLiteral",
+             "span": {
+              "start_line": 3,
+              "start_column": 40,
+              "end_line": 3,
+              "end_column": 40
+             },
+             "value": 5.0,
+             "unit": "ns"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 4,
+         "start_column": 4,
+         "end_line": 4,
+         "end_column": 26
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 4,
+          "start_column": 4,
+          "end_line": 4,
+          "end_column": 25
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 4,
+           "start_column": 4,
+           "end_line": 4,
+           "end_column": 14
+          },
+          "name": "shift_phase"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 4,
+            "start_column": 16,
+            "end_line": 4,
+            "end_column": 16
+           },
+           "name": "f"
+          },
+          {
+           "node": "BinaryExpression",
+           "span": {
+            "start_line": 4,
+            "start_column": 19,
+            "end_line": 4,
+            "end_column": 24
+           },
+           "op": "/",
+           "lhs": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 4,
+             "start_column": 19,
+             "end_line": 4,
+             "end_column": 19
+            },
+            "name": "pi"
+           },
+           "rhs": {
+            "node": "IntegerLiteral",
+            "span": {
+             "start_line": 4,
+             "start_column": 24,
+             "end_line": 4,
+             "end_column": 24
+            },
+            "value": 2
+           }
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 5,
+         "start_column": 4,
+         "end_line": 5,
+         "end_column": 24
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 5,
+          "start_column": 4,
+          "end_line": 5,
+          "end_column": 23
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 5,
+           "start_column": 4,
+           "end_line": 5,
+           "end_column": 12
+          },
+          "name": "set_phase"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 5,
+            "start_column": 14,
+            "end_line": 5,
+            "end_column": 14
+           },
+           "name": "f"
+          },
+          {
+           "node": "UnaryExpression",
+           "span": {
+            "start_line": 5,
+            "start_column": 17,
+            "end_line": 5,
+            "end_column": 18
+           },
+           "op": "-",
+           "expression": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 5,
+             "start_column": 18,
+             "end_line": 5,
+             "end_column": 18
+            },
+            "name": "theta"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 6,
+         "start_column": 4,
+         "end_line": 6,
+         "end_column": 27
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 6,
+          "start_column": 4,
+          "end_line": 6,
+          "end_column": 26
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 6,
+           "start_column": 4,
+           "end_line": 6,
+           "end_column": 16
+          },
+          "name": "set_frequency"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 6,
+            "start_column": 18,
+            "end_line": 6,
+            "end_column": 18
+           },
+           "name": "f"
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 6,
+            "start_column": 21,
+            "end_line": 6,
+            "end_column": 21
+           },
+           "value": 5200000000.0
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 7,
+         "start_column": 4,
+         "end_line": 7,
+         "end_column": 31
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 7,
+          "start_column": 4,
+          "end_line": 7,
+          "end_column": 30
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 7,
+           "start_column": 4,
+           "end_line": 7,
+           "end_column": 18
+          },
+          "name": "shift_frequency"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 7,
+            "start_column": 20,
+            "end_line": 7,
+            "end_column": 20
+           },
+           "name": "f"
+          },
+          {
+           "node": "BinaryExpression",
+           "span": {
+            "start_line": 7,
+            "start_column": 23,
+            "end_line": 7,
+            "end_column": 29
+           },
+           "op": "*",
+           "lhs": {
+            "node": "FloatLiteral",
+            "span": {
+             "start_line": 7,
+             "start_column": 23,
+             "end_line": 7,
+             "end_column": 23
+            },
+            "value": 1000000.0
+           },
+           "rhs": {
+            "node": "IntegerLiteral",
+            "span": {
+             "start_line": 7,
+             "start_column": 29,
+             "end_line": 7,
+             "end_column": 29
+            },
+            "value": 2
+           }
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 8,
+         "start_column": 4,
+         "end_line": 8,
+         "end_column": 24
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 8,
+          "start_column": 4,
+          "end_line": 8,
+          "end_column": 23
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 8,
+           "start_column": 4,
+           "end_line": 8,
+           "end_column": 13
+          },
+          "name": "capture_v1"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 8,
+            "start_column": 15,
+            "end_line": 8,
+            "end_column": 15
+           },
+           "name": "f"
+          },
+          {
+           "node": "DurationLiteral",
+           "span": {
+            "start_line": 8,
+            "start_column": 18,
+            "end_line": 8,
+            "end_column": 18
+           },
+           "value": 100.0,
+           "unit": "ns"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_defcal_that_returns",
+   "program": "defcal measure $0 -> bit {\n    play(f, w);\n    return capture_v2(f, 100ns);\n}\ndefcal x $0 { return; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 5,
+     "end_column": 22
+    },
+    "statements": [
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 4,
+       "end_column": 0
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "measure"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 15,
+         "end_line": 1,
+         "end_column": 15
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": {
+       "node": "BitType",
+       "span": {
+        "start_line": 1,
+        "start_column": 21,
+        "end_line": 1,
+        "end_column": 21
+       },
+       "size": null
+      },
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 2,
+         "start_column": 4,
+         "end_line": 2,
+         "end_column": 14
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 2,
+          "start_column": 4,
+          "end_line": 2,
+          "end_column": 13
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 2,
+           "start_column": 4,
+           "end_line": 2,
+           "end_column": 7
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 2,
+            "start_column": 9,
+            "end_line": 2,
+            "end_column": 9
+           },
+           "name": "f"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 2,
+            "start_column": 12,
+            "end_line": 2,
+            "end_column": 12
+           },
+           "name": "w"
+          }
+         ]
+        }
+       },
+       {
+        "node": "ReturnStatement",
+        "span": {
+         "start_line": 3,
+         "start_column": 4,
+         "end_line": 3,
+         "end_column": 31
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 3,
+          "start_column": 11,
+          "end_line": 3,
+          "end_column": 30
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 3,
+           "start_column": 11,
+           "end_line": 3,
+           "end_column": 20
+          },
+          "name": "capture_v2"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 3,
+            "start_column": 22,
+            "end_line": 3,
+            "end_column": 22
+           },
+           "name": "f"
+          },
+          {
+           "node": "DurationLiteral",
+           "span": {
+            "start_line": 3,
+            "start_column": 25,
+            "end_line": 3,
+            "end_column": 25
+           },
+           "value": 100.0,
+           "unit": "ns"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 5,
+       "start_column": 0,
+       "end_line": 5,
+       "end_column": 22
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 5,
+        "start_column": 7,
+        "end_line": 5,
+        "end_column": 7
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 5,
+         "start_column": 9,
+         "end_line": 5,
+         "end_column": 9
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": [
+       {
+        "node": "ReturnStatement",
+        "span": {
+         "start_line": 5,
+         "start_column": 14,
+         "end_line": 5,
+         "end_column": 20
+        },
+        "annotations": [],
+        "expression": null
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "timing_on_frames",
+   "program": "cal { delay[10ns] f; delay[10dt] f, g; barrier f; barrier f, g; barrier; delay[2 * d]; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 87
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 87
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "DelayInstruction",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 19
+        },
+        "annotations": [],
+        "duration": {
+         "node": "DurationLiteral",
+         "span": {
+          "start_line": 1,
+          "start_column": 11,
+          "end_line": 1,
+          "end_column": 16
+         },
+         "value": 10.0,
+         "unit": "ns"
+        },
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 18,
+           "end_line": 1,
+           "end_column": 18
+          },
+          "name": "f"
+         }
+        ]
+       },
+       {
+        "node": "DelayInstruction",
+        "span": {
+         "start_line": 1,
+         "start_column": 21,
+         "end_line": 1,
+         "end_column": 37
+        },
+        "annotations": [],
+        "duration": {
+         "node": "DurationLiteral",
+         "span": {
+          "start_line": 1,
+          "start_column": 26,
+          "end_line": 1,
+          "end_column": 31
+         },
+         "value": 10.0,
+         "unit": "dt"
+        },
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 33,
+           "end_line": 1,
+           "end_column": 33
+          },
+          "name": "f"
+         },
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 36,
+           "end_line": 1,
+           "end_column": 36
+          },
+          "name": "g"
+         }
+        ]
+       },
+       {
+        "node": "QuantumBarrier",
+        "span": {
+         "start_line": 1,
+         "start_column": 39,
+         "end_line": 1,
+         "end_column": 48
+        },
+        "annotations": [],
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 47,
+           "end_line": 1,
+           "end_column": 47
+          },
+          "name": "f"
+         }
+        ]
+       },
+       {
+        "node": "QuantumBarrier",
+        "span": {
+         "start_line": 1,
+         "start_column": 50,
+         "end_line": 1,
+         "end_column": 62
+        },
+        "annotations": [],
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 58,
+           "end_line": 1,
+           "end_column": 58
+          },
+          "name": "f"
+         },
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 61,
+           "end_line": 1,
+           "end_column": 61
+          },
+          "name": "g"
+         }
+        ]
+       },
+       {
+        "node": "QuantumBarrier",
+        "span": {
+         "start_line": 1,
+         "start_column": 64,
+         "end_line": 1,
+         "end_column": 71
+        },
+        "annotations": [],
+        "qubits": []
+       },
+       {
+        "node": "DelayInstruction",
+        "span": {
+         "start_line": 1,
+         "start_column": 73,
+         "end_line": 1,
+         "end_column": 85
+        },
+        "annotations": [],
+        "duration": {
+         "node": "BinaryExpression",
+         "span": {
+          "start_line": 1,
+          "start_column": 78,
+          "end_line": 1,
+          "end_column": 84
+         },
+         "op": "*",
+         "lhs": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 79,
+           "end_line": 1,
+           "end_column": 79
+          },
+          "value": 2
+         },
+         "rhs": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 83,
+           "end_line": 1,
+           "end_column": 83
+          },
+          "name": "d"
+         }
+        },
+        "qubits": []
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "control_flow",
+   "program": "cal {\n    for int i in [0:2] { play(f, w); }\n    for frame g in {a, b} play(g, w);\n    while (n < 3) { if (n == 1) break; else continue; }\n    if (x) { { b; } } else c;\n    switch (i) { case 1 { b; } default { c; } }\n    box { delay[1ns] f; }\n    end;\n}\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 9,
+     "end_column": 0
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 9,
+       "end_column": 0
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ForInLoop",
+        "span": {
+         "start_line": 2,
+         "start_column": 4,
+         "end_line": 2,
+         "end_column": 37
+        },
+        "annotations": [],
+        "type": {
+         "node": "IntType",
+         "span": {
+          "start_line": 2,
+          "start_column": 8,
+          "end_line": 2,
+          "end_column": 8
+         },
+         "size": null
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 12,
+          "end_line": 2,
+          "end_column": 12
+         },
+         "name": "i"
+        },
+        "set_declaration": {
+         "node": "RangeDefinition",
+         "span": {
+          "start_line": 2,
+          "start_column": 18,
+          "end_line": 2,
+          "end_column": 20
+         },
+         "start": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 2,
+           "start_column": 18,
+           "end_line": 2,
+           "end_column": 18
+          },
+          "value": 0
+         },
+         "end": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 2,
+           "start_column": 20,
+           "end_line": 2,
+           "end_column": 20
+          },
+          "value": 2
+         },
+         "step": null
+        },
+        "block": [
+         {
+          "node": "ExpressionStatement",
+          "span": {
+           "start_line": 2,
+           "start_column": 25,
+           "end_line": 2,
+           "end_column": 35
+          },
+          "annotations": [],
+          "expression": {
+           "node": "FunctionCall",
+           "span": {
+            "start_line": 2,
+            "start_column": 25,
+            "end_line": 2,
+            "end_column": 34
+           },
+           "name": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 2,
+             "start_column": 25,
+             "end_line": 2,
+             "end_column": 28
+            },
+            "name": "play"
+           },
+           "arguments": [
+            {
+             "node": "Identifier",
+             "span": {
+              "start_line": 2,
+              "start_column": 30,
+              "end_line": 2,
+              "end_column": 30
+             },
+             "name": "f"
+            },
+            {
+             "node": "Identifier",
+             "span": {
+              "start_line": 2,
+              "start_column": 33,
+              "end_line": 2,
+              "end_column": 33
+             },
+             "name": "w"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "node": "ForInLoop",
+        "span": {
+         "start_line": 3,
+         "start_column": 4,
+         "end_line": 3,
+         "end_column": 36
+        },
+        "annotations": [],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 3,
+          "start_column": 8,
+          "end_line": 3,
+          "end_column": 8
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 14,
+          "end_line": 3,
+          "end_column": 14
+         },
+         "name": "g"
+        },
+        "set_declaration": {
+         "node": "DiscreteSet",
+         "span": {
+          "start_line": 3,
+          "start_column": 19,
+          "end_line": 3,
+          "end_column": 24
+         },
+         "values": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 3,
+            "start_column": 20,
+            "end_line": 3,
+            "end_column": 20
+           },
+           "name": "a"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 3,
+            "start_column": 23,
+            "end_line": 3,
+            "end_column": 23
+           },
+           "name": "b"
+          }
+         ]
+        },
+        "block": [
+         {
+          "node": "ExpressionStatement",
+          "span": {
+           "start_line": 3,
+           "start_column": 26,
+           "end_line": 3,
+           "end_column": 36
+          },
+          "annotations": [],
+          "expression": {
+           "node": "FunctionCall",
+           "span": {
+            "start_line": 3,
+            "start_column": 26,
+            "end_line": 3,
+            "end_column": 35
+           },
+           "name": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 3,
+             "start_column": 26,
+             "end_line": 3,
+             "end_column": 29
+            },
+            "name": "play"
+           },
+           "arguments": [
+            {
+             "node": "Identifier",
+             "span": {
+              "start_line": 3,
+              "start_column": 31,
+              "end_line": 3,
+              "end_column": 31
+             },
+             "name": "g"
+            },
+            {
+             "node": "Identifier",
+             "span": {
+              "start_line": 3,
+              "start_column": 34,
+              "end_line": 3,
+              "end_column": 34
+             },
+             "name": "w"
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "node": "WhileLoop",
+        "span": {
+         "start_line": 4,
+         "start_column": 4,
+         "end_line": 4,
+         "end_column": 54
+        },
+        "annotations": [],
+        "while_condition": {
+         "node": "BinaryExpression",
+         "span": {
+          "start_line": 4,
+          "start_column": 11,
+          "end_line": 4,
+          "end_column": 15
+         },
+         "op": "<",
+         "lhs": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 4,
+           "start_column": 11,
+           "end_line": 4,
+           "end_column": 11
+          },
+          "name": "n"
+         },
+         "rhs": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 4,
+           "start_column": 15,
+           "end_line": 4,
+           "end_column": 15
+          },
+          "value": 3
+         }
+        },
+        "block": [
+         {
+          "node": "BranchingStatement",
+          "span": {
+           "start_line": 4,
+           "start_column": 20,
+           "end_line": 4,
+           "end_column": 52
+          },
+          "annotations": [],
+          "condition": {
+           "node": "BinaryExpression",
+           "span": {
+            "start_line": 4,
+            "start_column": 24,
+            "end_line": 4,
+            "end_column": 29
+           },
+           "op": "==",
+           "lhs": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 4,
+             "start_column": 24,
+             "end_line": 4,
+             "end_column": 24
+            },
+            "name": "n"
+           },
+           "rhs": {
+            "node": "IntegerLiteral",
+            "span": {
+             "start_line": 4,
+             "start_column": 29,
+             "end_line": 4,
+             "end_column": 29
+            },
+            "value": 1
+           }
+          },
+          "if_block": [
+           {
+            "node": "BreakStatement",
+            "span": {
+             "start_line": 4,
+             "start_column": 32,
+             "end_line": 4,
+             "end_column": 37
+            },
+            "annotations": []
+           }
+          ],
+          "else_block": [
+           {
+            "node": "ContinueStatement",
+            "span": {
+             "start_line": 4,
+             "start_column": 44,
+             "end_line": 4,
+             "end_column": 52
+            },
+            "annotations": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "node": "BranchingStatement",
+        "span": {
+         "start_line": 5,
+         "start_column": 4,
+         "end_line": 5,
+         "end_column": 28
+        },
+        "annotations": [],
+        "condition": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 5,
+          "start_column": 8,
+          "end_line": 5,
+          "end_column": 8
+         },
+         "name": "x"
+        },
+        "if_block": [
+         {
+          "node": "CompoundStatement",
+          "span": {
+           "start_line": 5,
+           "start_column": 13,
+           "end_line": 5,
+           "end_column": 18
+          },
+          "annotations": [],
+          "statements": [
+           {
+            "node": "ExpressionStatement",
+            "span": {
+             "start_line": 5,
+             "start_column": 15,
+             "end_line": 5,
+             "end_column": 16
+            },
+            "annotations": [],
+            "expression": {
+             "node": "Identifier",
+             "span": {
+              "start_line": 5,
+              "start_column": 15,
+              "end_line": 5,
+              "end_column": 15
+             },
+             "name": "b"
+            }
+           }
+          ]
+         }
+        ],
+        "else_block": [
+         {
+          "node": "ExpressionStatement",
+          "span": {
+           "start_line": 5,
+           "start_column": 27,
+           "end_line": 5,
+           "end_column": 28
+          },
+          "annotations": [],
+          "expression": {
+           "node": "Identifier",
+           "span": {
+            "start_line": 5,
+            "start_column": 27,
+            "end_line": 5,
+            "end_column": 27
+           },
+           "name": "c"
+          }
+         }
+        ]
+       },
+       {
+        "node": "SwitchStatement",
+        "span": {
+         "start_line": 6,
+         "start_column": 4,
+         "end_line": 6,
+         "end_column": 46
+        },
+        "annotations": [],
+        "target": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 6,
+          "start_column": 12,
+          "end_line": 6,
+          "end_column": 12
+         },
+         "name": "i"
+        },
+        "cases": [
+         [
+          [
+           {
+            "node": "IntegerLiteral",
+            "span": {
+             "start_line": 6,
+             "start_column": 22,
+             "end_line": 6,
+             "end_column": 22
+            },
+            "value": 1
+           }
+          ],
+          {
+           "node": "CompoundStatement",
+           "span": {
+            "start_line": 6,
+            "start_column": 24,
+            "end_line": 6,
+            "end_column": 29
+           },
+           "annotations": [],
+           "statements": [
+            {
+             "node": "ExpressionStatement",
+             "span": {
+              "start_line": 6,
+              "start_column": 26,
+              "end_line": 6,
+              "end_column": 27
+             },
+             "annotations": [],
+             "expression": {
+              "node": "Identifier",
+              "span": {
+               "start_line": 6,
+               "start_column": 26,
+               "end_line": 6,
+               "end_column": 26
+              },
+              "name": "b"
+             }
+            }
+           ]
+          }
+         ]
+        ],
+        "default": {
+         "node": "CompoundStatement",
+         "span": {
+          "start_line": 6,
+          "start_column": 39,
+          "end_line": 6,
+          "end_column": 44
+         },
+         "annotations": [],
+         "statements": [
+          {
+           "node": "ExpressionStatement",
+           "span": {
+            "start_line": 6,
+            "start_column": 41,
+            "end_line": 6,
+            "end_column": 42
+           },
+           "annotations": [],
+           "expression": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 6,
+             "start_column": 41,
+             "end_line": 6,
+             "end_column": 41
+            },
+            "name": "c"
+           }
+          }
+         ]
+        }
+       },
+       {
+        "node": "Box",
+        "span": {
+         "start_line": 7,
+         "start_column": 4,
+         "end_line": 7,
+         "end_column": 24
+        },
+        "annotations": [],
+        "duration": null,
+        "body": [
+         {
+          "node": "DelayInstruction",
+          "span": {
+           "start_line": 7,
+           "start_column": 10,
+           "end_line": 7,
+           "end_column": 22
+          },
+          "annotations": [],
+          "duration": {
+           "node": "DurationLiteral",
+           "span": {
+            "start_line": 7,
+            "start_column": 15,
+            "end_line": 7,
+            "end_column": 19
+           },
+           "value": 1.0,
+           "unit": "ns"
+          },
+          "qubits": [
+           {
+            "node": "Identifier",
+            "span": {
+             "start_line": 7,
+             "start_column": 21,
+             "end_line": 7,
+             "end_column": 21
+            },
+            "name": "f"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "node": "EndStatement",
+        "span": {
+         "start_line": 8,
+         "start_column": 4,
+         "end_line": 8,
+         "end_column": 7
+        },
+        "annotations": []
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "declarations",
+   "program": "cal {\n    int n = 1; float[64] x; complex[float[32]] z = 1im; duration d = 10ns; stretch s; bit[2] b; bool t = true;\n    const int m = 2; input int i; output float o; array[int, 2] r; let a = q[0:1]; qubit[2] q;\n    def g(frame f, waveform w) -> port { return f; }\n    extern h(frame, port) -> waveform;\n    extern k(int);\n}\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 7,
+     "end_column": 0
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 7,
+       "end_column": 0
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 4,
+         "end_line": 2,
+         "end_column": 13
+        },
+        "annotations": [],
+        "type": {
+         "node": "IntType",
+         "span": {
+          "start_line": 2,
+          "start_column": 4,
+          "end_line": 2,
+          "end_column": 4
+         },
+         "size": null
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 8,
+          "end_line": 2,
+          "end_column": 8
+         },
+         "name": "n"
+        },
+        "init_expression": {
+         "node": "IntegerLiteral",
+         "span": {
+          "start_line": 2,
+          "start_column": 12,
+          "end_line": 2,
+          "end_column": 12
+         },
+         "value": 1
+        }
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 15,
+         "end_line": 2,
+         "end_column": 26
+        },
+        "annotations": [],
+        "type": {
+         "node": "FloatType",
+         "span": {
+          "start_line": 2,
+          "start_column": 15,
+          "end_line": 2,
+          "end_column": 23
+         },
+         "size": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 2,
+           "start_column": 20,
+           "end_line": 2,
+           "end_column": 23
+          },
+          "value": 64
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 25,
+          "end_line": 2,
+          "end_column": 25
+         },
+         "name": "x"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 28,
+         "end_line": 2,
+         "end_column": 54
+        },
+        "annotations": [],
+        "type": {
+         "node": "ComplexType",
+         "span": {
+          "start_line": 2,
+          "start_column": 28,
+          "end_line": 2,
+          "end_column": 45
+         },
+         "base_type": {
+          "node": "FloatType",
+          "span": {
+           "start_line": 2,
+           "start_column": 36,
+           "end_line": 2,
+           "end_column": 44
+          },
+          "size": {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 2,
+            "start_column": 41,
+            "end_line": 2,
+            "end_column": 44
+           },
+           "value": 32
+          }
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 47,
+          "end_line": 2,
+          "end_column": 47
+         },
+         "name": "z"
+        },
+        "init_expression": {
+         "node": "ImaginaryLiteral",
+         "span": {
+          "start_line": 2,
+          "start_column": 51,
+          "end_line": 2,
+          "end_column": 51
+         },
+         "value": 1.0
+        }
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 56,
+         "end_line": 2,
+         "end_column": 73
+        },
+        "annotations": [],
+        "type": {
+         "node": "DurationType",
+         "span": {
+          "start_line": 2,
+          "start_column": 56,
+          "end_line": 2,
+          "end_column": 56
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 65,
+          "end_line": 2,
+          "end_column": 65
+         },
+         "name": "d"
+        },
+        "init_expression": {
+         "node": "DurationLiteral",
+         "span": {
+          "start_line": 2,
+          "start_column": 69,
+          "end_line": 2,
+          "end_column": 69
+         },
+         "value": 10.0,
+         "unit": "ns"
+        }
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 75,
+         "end_line": 2,
+         "end_column": 84
+        },
+        "annotations": [],
+        "type": {
+         "node": "StretchType",
+         "span": {
+          "start_line": 2,
+          "start_column": 75,
+          "end_line": 2,
+          "end_column": 75
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 83,
+          "end_line": 2,
+          "end_column": 83
+         },
+         "name": "s"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 86,
+         "end_line": 2,
+         "end_column": 94
+        },
+        "annotations": [],
+        "type": {
+         "node": "BitType",
+         "span": {
+          "start_line": 2,
+          "start_column": 86,
+          "end_line": 2,
+          "end_column": 91
+         },
+         "size": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 2,
+           "start_column": 89,
+           "end_line": 2,
+           "end_column": 91
+          },
+          "value": 2
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 93,
+          "end_line": 2,
+          "end_column": 93
+         },
+         "name": "b"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 96,
+         "end_line": 2,
+         "end_column": 109
+        },
+        "annotations": [],
+        "type": {
+         "node": "BoolType",
+         "span": {
+          "start_line": 2,
+          "start_column": 96,
+          "end_line": 2,
+          "end_column": 96
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 101,
+          "end_line": 2,
+          "end_column": 101
+         },
+         "name": "t"
+        },
+        "init_expression": {
+         "node": "BooleanLiteral",
+         "span": {
+          "start_line": 2,
+          "start_column": 105,
+          "end_line": 2,
+          "end_column": 105
+         },
+         "value": true
+        }
+       },
+       {
+        "node": "ConstantDeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 4,
+         "end_line": 3,
+         "end_column": 19
+        },
+        "annotations": [],
+        "type": {
+         "node": "IntType",
+         "span": {
+          "start_line": 3,
+          "start_column": 10,
+          "end_line": 3,
+          "end_column": 10
+         },
+         "size": null
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 14,
+          "end_line": 3,
+          "end_column": 14
+         },
+         "name": "m"
+        },
+        "init_expression": {
+         "node": "IntegerLiteral",
+         "span": {
+          "start_line": 3,
+          "start_column": 18,
+          "end_line": 3,
+          "end_column": 18
+         },
+         "value": 2
+        }
+       },
+       {
+        "node": "IODeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 21,
+         "end_line": 3,
+         "end_column": 32
+        },
+        "annotations": [],
+        "io_identifier": "input",
+        "type": {
+         "node": "IntType",
+         "span": {
+          "start_line": 3,
+          "start_column": 27,
+          "end_line": 3,
+          "end_column": 27
+         },
+         "size": null
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 31,
+          "end_line": 3,
+          "end_column": 31
+         },
+         "name": "i"
+        }
+       },
+       {
+        "node": "IODeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 34,
+         "end_line": 3,
+         "end_column": 48
+        },
+        "annotations": [],
+        "io_identifier": "output",
+        "type": {
+         "node": "FloatType",
+         "span": {
+          "start_line": 3,
+          "start_column": 41,
+          "end_line": 3,
+          "end_column": 41
+         },
+         "size": null
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 47,
+          "end_line": 3,
+          "end_column": 47
+         },
+         "name": "o"
+        }
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 50,
+         "end_line": 3,
+         "end_column": 65
+        },
+        "annotations": [],
+        "type": {
+         "node": "ArrayType",
+         "span": {
+          "start_line": 3,
+          "start_column": 50,
+          "end_line": 3,
+          "end_column": 62
+         },
+         "base_type": {
+          "node": "IntType",
+          "span": {
+           "start_line": 3,
+           "start_column": 56,
+           "end_line": 3,
+           "end_column": 56
+          },
+          "size": null
+         },
+         "dimensions": [
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 3,
+            "start_column": 61,
+            "end_line": 3,
+            "end_column": 61
+           },
+           "value": 2
+          }
+         ]
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 64,
+          "end_line": 3,
+          "end_column": 64
+         },
+         "name": "r"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "AliasStatement",
+        "span": {
+         "start_line": 3,
+         "start_column": 67,
+         "end_line": 3,
+         "end_column": 81
+        },
+        "annotations": [],
+        "target": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 71,
+          "end_line": 3,
+          "end_column": 71
+         },
+         "name": "a"
+        },
+        "value": {
+         "node": "IndexExpression",
+         "span": {
+          "start_line": 3,
+          "start_column": 75,
+          "end_line": 3,
+          "end_column": 80
+         },
+         "collection": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 3,
+           "start_column": 75,
+           "end_line": 3,
+           "end_column": 75
+          },
+          "name": "q"
+         },
+         "index": [
+          {
+           "node": "RangeDefinition",
+           "span": {
+            "start_line": 3,
+            "start_column": 77,
+            "end_line": 3,
+            "end_column": 79
+           },
+           "start": {
+            "node": "IntegerLiteral",
+            "span": {
+             "start_line": 3,
+             "start_column": 77,
+             "end_line": 3,
+             "end_column": 77
+            },
+            "value": 0
+           },
+           "end": {
+            "node": "IntegerLiteral",
+            "span": {
+             "start_line": 3,
+             "start_column": 79,
+             "end_line": 3,
+             "end_column": 79
+            },
+            "value": 1
+           },
+           "step": null
+          }
+         ]
+        }
+       },
+       {
+        "node": "QubitDeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 83,
+         "end_line": 3,
+         "end_column": 93
+        },
+        "annotations": [],
+        "qubit": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 92,
+          "end_line": 3,
+          "end_column": 92
+         },
+         "name": "q"
+        },
+        "size": {
+         "node": "IntegerLiteral",
+         "span": {
+          "start_line": 3,
+          "start_column": 88,
+          "end_line": 3,
+          "end_column": 90
+         },
+         "value": 2
+        }
+       },
+       {
+        "node": "SubroutineDefinition",
+        "span": {
+         "start_line": 4,
+         "start_column": 4,
+         "end_line": 4,
+         "end_column": 51
+        },
+        "annotations": [],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 4,
+          "start_column": 8,
+          "end_line": 4,
+          "end_column": 8
+         },
+         "name": "g"
+        },
+        "arguments": [
+         {
+          "node": "ClassicalArgument",
+          "span": {
+           "start_line": 4,
+           "start_column": 10,
+           "end_line": 4,
+           "end_column": 16
+          },
+          "type": {
+           "node": "FrameType",
+           "span": {
+            "start_line": 4,
+            "start_column": 10,
+            "end_line": 4,
+            "end_column": 10
+           }
+          },
+          "name": {
+           "node": "Identifier",
+           "span": {
+            "start_line": 4,
+            "start_column": 16,
+            "end_line": 4,
+            "end_column": 16
+           },
+           "name": "f"
+          },
+          "access": null
+         },
+         {
+          "node": "ClassicalArgument",
+          "span": {
+           "start_line": 4,
+           "start_column": 19,
+           "end_line": 4,
+           "end_column": 28
+          },
+          "type": {
+           "node": "WaveformType",
+           "span": {
+            "start_line": 4,
+            "start_column": 19,
+            "end_line": 4,
+            "end_column": 19
+           }
+          },
+          "name": {
+           "node": "Identifier",
+           "span": {
+            "start_line": 4,
+            "start_column": 28,
+            "end_line": 4,
+            "end_column": 28
+           },
+           "name": "w"
+          },
+          "access": null
+         }
+        ],
+        "body": [
+         {
+          "node": "ReturnStatement",
+          "span": {
+           "start_line": 4,
+           "start_column": 41,
+           "end_line": 4,
+           "end_column": 49
+          },
+          "annotations": [],
+          "expression": {
+           "node": "Identifier",
+           "span": {
+            "start_line": 4,
+            "start_column": 48,
+            "end_line": 4,
+            "end_column": 48
+           },
+           "name": "f"
+          }
+         }
+        ],
+        "return_type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 4,
+          "start_column": 34,
+          "end_line": 4,
+          "end_column": 34
+         }
+        }
+       },
+       {
+        "node": "ExternDeclaration",
+        "span": {
+         "start_line": 5,
+         "start_column": 4,
+         "end_line": 5,
+         "end_column": 37
+        },
+        "annotations": [],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 5,
+          "start_column": 11,
+          "end_line": 5,
+          "end_column": 11
+         },
+         "name": "h"
+        },
+        "arguments": [
+         {
+          "node": "ExternArgument",
+          "span": {
+           "start_line": 5,
+           "start_column": 13,
+           "end_line": 5,
+           "end_column": 13
+          },
+          "type": {
+           "node": "FrameType",
+           "span": {
+            "start_line": 5,
+            "start_column": 13,
+            "end_line": 5,
+            "end_column": 13
+           }
+          },
+          "access": null
+         },
+         {
+          "node": "ExternArgument",
+          "span": {
+           "start_line": 5,
+           "start_column": 20,
+           "end_line": 5,
+           "end_column": 20
+          },
+          "type": {
+           "node": "PortType",
+           "span": {
+            "start_line": 5,
+            "start_column": 20,
+            "end_line": 5,
+            "end_column": 20
+           }
+          },
+          "access": null
+         }
+        ],
+        "return_type": {
+         "node": "WaveformType",
+         "span": {
+          "start_line": 5,
+          "start_column": 29,
+          "end_line": 5,
+          "end_column": 29
+         }
+        }
+       },
+       {
+        "node": "ExternDeclaration",
+        "span": {
+         "start_line": 6,
+         "start_column": 4,
+         "end_line": 6,
+         "end_column": 17
+        },
+        "annotations": [],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 6,
+          "start_column": 11,
+          "end_line": 6,
+          "end_column": 11
+         },
+         "name": "k"
+        },
+        "arguments": [
+         {
+          "node": "ExternArgument",
+          "span": {
+           "start_line": 6,
+           "start_column": 13,
+           "end_line": 6,
+           "end_column": 13
+          },
+          "type": {
+           "node": "IntType",
+           "span": {
+            "start_line": 6,
+            "start_column": 13,
+            "end_line": 6,
+            "end_column": 13
+           },
+           "size": null
+          },
+          "access": null
+         }
+        ],
+        "return_type": null
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "gates_and_qubits",
+   "program": "cal { x $0; ctrl @ x $0, $1; gphase(1); reset $0; c = measure $0; rz(pi) q[0]; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 79
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 79
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "QuantumGate",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 10
+        },
+        "annotations": [],
+        "modifiers": [],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "x"
+        },
+        "arguments": [],
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 8,
+           "end_line": 1,
+           "end_column": 8
+          },
+          "name": "$0"
+         }
+        ],
+        "duration": null
+       },
+       {
+        "node": "QuantumGate",
+        "span": {
+         "start_line": 1,
+         "start_column": 12,
+         "end_line": 1,
+         "end_column": 27
+        },
+        "annotations": [],
+        "modifiers": [
+         {
+          "node": "QuantumGateModifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 12,
+           "end_line": 1,
+           "end_column": 17
+          },
+          "modifier": "ctrl",
+          "argument": null
+         }
+        ],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 19,
+          "end_line": 1,
+          "end_column": 19
+         },
+         "name": "x"
+        },
+        "arguments": [],
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 21,
+           "end_line": 1,
+           "end_column": 21
+          },
+          "name": "$0"
+         },
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 25,
+           "end_line": 1,
+           "end_column": 25
+          },
+          "name": "$1"
+         }
+        ],
+        "duration": null
+       },
+       {
+        "node": "QuantumPhase",
+        "span": {
+         "start_line": 1,
+         "start_column": 29,
+         "end_line": 1,
+         "end_column": 38
+        },
+        "annotations": [],
+        "modifiers": [],
+        "argument": {
+         "node": "IntegerLiteral",
+         "span": {
+          "start_line": 1,
+          "start_column": 36,
+          "end_line": 1,
+          "end_column": 36
+         },
+         "value": 1
+        },
+        "qubits": []
+       },
+       {
+        "node": "QuantumReset",
+        "span": {
+         "start_line": 1,
+         "start_column": 40,
+         "end_line": 1,
+         "end_column": 48
+        },
+        "annotations": [],
+        "qubits": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 46,
+          "end_line": 1,
+          "end_column": 46
+         },
+         "name": "$0"
+        }
+       },
+       {
+        "node": "QuantumMeasurementStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 50,
+         "end_line": 1,
+         "end_column": 64
+        },
+        "annotations": [],
+        "measure": {
+         "node": "QuantumMeasurement",
+         "span": {
+          "start_line": 1,
+          "start_column": 54,
+          "end_line": 1,
+          "end_column": 62
+         },
+         "qubit": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 62,
+           "end_line": 1,
+           "end_column": 62
+          },
+          "name": "$0"
+         }
+        },
+        "target": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 50,
+          "end_line": 1,
+          "end_column": 50
+         },
+         "name": "c"
+        }
+       },
+       {
+        "node": "QuantumGate",
+        "span": {
+         "start_line": 1,
+         "start_column": 66,
+         "end_line": 1,
+         "end_column": 77
+        },
+        "annotations": [],
+        "modifiers": [],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 66,
+          "end_line": 1,
+          "end_column": 67
+         },
+         "name": "rz"
+        },
+        "arguments": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 69,
+           "end_line": 1,
+           "end_column": 69
+          },
+          "name": "pi"
+         }
+        ],
+        "qubits": [
+         {
+          "node": "IndexedIdentifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 73,
+           "end_line": 1,
+           "end_column": 76
+          },
+          "name": {
+           "node": "Identifier",
+           "span": {
+            "start_line": 1,
+            "start_column": 73,
+            "end_line": 1,
+            "end_column": 73
+           },
+           "name": "q"
+          },
+          "indices": [
+           [
+            {
+             "node": "IntegerLiteral",
+             "span": {
+              "start_line": 1,
+              "start_column": 75,
+              "end_line": 1,
+              "end_column": 75
+             },
+             "value": 0
+            }
+           ]
+          ]
+         }
+        ],
+        "duration": null
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "what_belongs_at_the_top_of_a_program",
+   "program": "cal { a; pragma x\n c; }\ncal { include \"x.inc\"; }\ndefcal x $0 { @k\n b; @noise 1 2\n c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 6,
+     "end_column": 4
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 2,
+       "end_column": 4
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       },
+       {
+        "node": "Pragma",
+        "span": {
+         "start_line": 1,
+         "start_column": 9,
+         "end_line": 1,
+         "end_column": 16
+        },
+        "command": "x"
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 2,
+         "start_column": 1,
+         "end_line": 2,
+         "end_column": 2
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 1,
+          "end_line": 2,
+          "end_column": 1
+         },
+         "name": "c"
+        }
+       }
+      ]
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 3,
+       "start_column": 0,
+       "end_line": 3,
+       "end_column": 23
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "Include",
+        "span": {
+         "start_line": 3,
+         "start_column": 6,
+         "end_line": 3,
+         "end_column": 21
+        },
+        "annotations": [],
+        "filename": "x.inc"
+       }
+      ]
+     },
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 4,
+       "start_column": 0,
+       "end_line": 6,
+       "end_column": 4
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 4,
+        "start_column": 7,
+        "end_line": 4,
+        "end_column": 7
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 4,
+         "start_column": 9,
+         "end_line": 4,
+         "end_column": 9
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 4,
+         "start_column": 14,
+         "end_line": 5,
+         "end_column": 2
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 4,
+           "start_column": 14,
+           "end_line": 4,
+           "end_column": 14
+          },
+          "keyword": "k",
+          "command": null
+         }
+        ],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 5,
+          "start_column": 1,
+          "end_line": 5,
+          "end_column": 1
+         },
+         "name": "b"
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 5,
+         "start_column": 4,
+         "end_line": 6,
+         "end_column": 2
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 5,
+           "start_column": 4,
+           "end_line": 5,
+           "end_column": 11
+          },
+          "keyword": "noise",
+          "command": "1 2"
+         }
+        ],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 6,
+          "start_column": 1,
+          "end_line": 6,
+          "end_column": 1
+         },
+         "name": "c"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "casts_to_the_types_of_openpulse",
+   "program": "cal { waveform(x); f(frame(y)); }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 32
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 32
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 17
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Cast",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 16
+         },
+         "type": {
+          "node": "WaveformType",
+          "span": {
+           "start_line": 1,
+           "start_column": 6,
+           "end_line": 1,
+           "end_column": 6
+          }
+         },
+         "argument": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 15,
+           "end_line": 1,
+           "end_column": 15
+          },
+          "name": "x"
+         }
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 19,
+         "end_line": 1,
+         "end_column": 30
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 1,
+          "start_column": 19,
+          "end_line": 1,
+          "end_column": 29
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 19,
+           "end_line": 1,
+           "end_column": 19
+          },
+          "name": "f"
+         },
+         "arguments": [
+          {
+           "node": "Cast",
+           "span": {
+            "start_line": 1,
+            "start_column": 21,
+            "end_line": 1,
+            "end_column": 28
+           },
+           "type": {
+            "node": "FrameType",
+            "span": {
+             "start_line": 1,
+             "start_column": 21,
+             "end_line": 1,
+             "end_column": 21
+            }
+           },
+           "argument": {
+            "node": "Identifier",
+            "span": {
+             "start_line": 1,
+             "start_column": 27,
+             "end_line": 1,
+             "end_column": 27
+            },
+            "name": "y"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "nop_is_a_name",
+   "program": "cal { nop; nop a; nop(1); }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 26
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 26
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 9
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "nop"
+        }
+       },
+       {
+        "node": "QuantumGate",
+        "span": {
+         "start_line": 1,
+         "start_column": 11,
+         "end_line": 1,
+         "end_column": 16
+        },
+        "annotations": [],
+        "modifiers": [],
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 11,
+          "end_line": 1,
+          "end_column": 13
+         },
+         "name": "nop"
+        },
+        "arguments": [],
+        "qubits": [
+         {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 15,
+           "end_line": 1,
+           "end_column": 15
+          },
+          "name": "a"
+         }
+        ],
+        "duration": null
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 18,
+         "end_line": 1,
+         "end_column": 24
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 1,
+          "start_column": 18,
+          "end_line": 1,
+          "end_column": 23
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 1,
+           "start_column": 18,
+           "end_line": 1,
+           "end_column": 20
+          },
+          "name": "nop"
+         },
+         "arguments": [
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 1,
+            "start_column": 22,
+            "end_line": 1,
+            "end_column": 22
+           },
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "comments_and_lines",
+   "program": "cal {\n    // a comment\n    port p;   /* another\n    over lines */ frame f = newframe(p, 1.0, 2.0);\n\n    play(f, w);\n}\nx $0; cal { a; } defcal y $1 { b;\n  c; } cal {d;}\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 9,
+     "end_column": 14
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 7,
+       "end_column": 0
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 4,
+         "end_line": 3,
+         "end_column": 10
+        },
+        "annotations": [],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 3,
+          "start_column": 4,
+          "end_line": 3,
+          "end_column": 4
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 9,
+          "end_line": 3,
+          "end_column": 9
+         },
+         "name": "p"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 4,
+         "start_column": 18,
+         "end_line": 4,
+         "end_column": 49
+        },
+        "annotations": [],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 4,
+          "start_column": 18,
+          "end_line": 4,
+          "end_column": 18
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 4,
+          "start_column": 24,
+          "end_line": 4,
+          "end_column": 24
+         },
+         "name": "f"
+        },
+        "init_expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 4,
+          "start_column": 28,
+          "end_line": 4,
+          "end_column": 48
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 4,
+           "start_column": 28,
+           "end_line": 4,
+           "end_column": 35
+          },
+          "name": "newframe"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 4,
+            "start_column": 37,
+            "end_line": 4,
+            "end_column": 37
+           },
+           "name": "p"
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 4,
+            "start_column": 40,
+            "end_line": 4,
+            "end_column": 40
+           },
+           "value": 1.0
+          },
+          {
+           "node": "FloatLiteral",
+           "span": {
+            "start_line": 4,
+            "start_column": 45,
+            "end_line": 4,
+            "end_column": 45
+           },
+           "value": 2.0
+          }
+         ]
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 6,
+         "start_column": 4,
+         "end_line": 6,
+         "end_column": 14
+        },
+        "annotations": [],
+        "expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 6,
+          "start_column": 4,
+          "end_line": 6,
+          "end_column": 13
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 6,
+           "start_column": 4,
+           "end_line": 6,
+           "end_column": 7
+          },
+          "name": "play"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 6,
+            "start_column": 9,
+            "end_line": 6,
+            "end_column": 9
+           },
+           "name": "f"
+          },
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 6,
+            "start_column": 12,
+            "end_line": 6,
+            "end_column": 12
+           },
+           "name": "w"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "node": "QuantumGate",
+      "span": {
+       "start_line": 8,
+       "start_column": 0,
+       "end_line": 8,
+       "end_column": 4
+      },
+      "annotations": [],
+      "modifiers": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 8,
+        "start_column": 0,
+        "end_line": 8,
+        "end_column": 0
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 8,
+         "start_column": 2,
+         "end_line": 8,
+         "end_column": 2
+        },
+        "name": "$0"
+       }
+      ],
+      "duration": null
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 8,
+       "start_column": 6,
+       "end_line": 8,
+       "end_column": 15
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 8,
+         "start_column": 12,
+         "end_line": 8,
+         "end_column": 13
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 8,
+          "start_column": 12,
+          "end_line": 8,
+          "end_column": 12
+         },
+         "name": "a"
+        }
+       }
+      ]
+     },
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 8,
+       "start_column": 17,
+       "end_line": 9,
+       "end_column": 5
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 8,
+        "start_column": 24,
+        "end_line": 8,
+        "end_column": 24
+       },
+       "name": "y"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 8,
+         "start_column": 26,
+         "end_line": 8,
+         "end_column": 26
+        },
+        "name": "$1"
+       }
+      ],
+      "return_type": null,
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 8,
+         "start_column": 31,
+         "end_line": 8,
+         "end_column": 32
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 8,
+          "start_column": 31,
+          "end_line": 8,
+          "end_column": 31
+         },
+         "name": "b"
+        }
+       },
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 9,
+         "start_column": 2,
+         "end_line": 9,
+         "end_column": 3
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 9,
+          "start_column": 2,
+          "end_line": 9,
+          "end_column": 2
+         },
+         "name": "c"
+        }
+       }
+      ]
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 9,
+       "start_column": 7,
+       "end_line": 9,
+       "end_column": 14
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 9,
+         "start_column": 12,
+         "end_line": 9,
+         "end_column": 13
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 9,
+          "start_column": 12,
+          "end_line": 9,
+          "end_column": 12
+         },
+         "name": "d"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "names_outside_a_calibration",
+   "program": "int frame = 1; float port; waveform = 2; port(frame); nop;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 57
+    },
+    "statements": [
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 13
+      },
+      "annotations": [],
+      "type": {
+       "node": "IntType",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "size": null
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 8
+       },
+       "name": "frame"
+      },
+      "init_expression": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 12,
+        "end_line": 1,
+        "end_column": 12
+       },
+       "value": 1
+      }
+     },
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 1,
+       "start_column": 15,
+       "end_line": 1,
+       "end_column": 25
+      },
+      "annotations": [],
+      "type": {
+       "node": "FloatType",
+       "span": {
+        "start_line": 1,
+        "start_column": 15,
+        "end_line": 1,
+        "end_column": 15
+       },
+       "size": null
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 21,
+        "end_line": 1,
+        "end_column": 24
+       },
+       "name": "port"
+      },
+      "init_expression": null
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 27,
+       "end_line": 1,
+       "end_column": 39
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 27,
+        "end_line": 1,
+        "end_column": 27
+       },
+       "name": "waveform"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 38,
+        "end_line": 1,
+        "end_column": 38
+       },
+       "value": 2
+      }
+     },
+     {
+      "node": "ExpressionStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 41,
+       "end_line": 1,
+       "end_column": 52
+      },
+      "annotations": [],
+      "expression": {
+       "node": "FunctionCall",
+       "span": {
+        "start_line": 1,
+        "start_column": 41,
+        "end_line": 1,
+        "end_column": 51
+       },
+       "name": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 41,
+         "end_line": 1,
+         "end_column": 44
+        },
+        "name": "port"
+       },
+       "arguments": [
+        {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 46,
+          "end_line": 1,
+          "end_column": 46
+         },
+         "name": "frame"
+        }
+       ]
+      }
+     },
+     {
+      "node": "QuantumNop",
+      "span": {
+       "start_line": 1,
+       "start_column": 54,
+       "end_line": 1,
+       "end_column": 57
+      },
+      "annotations": [],
+      "operands": []
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "program": "cal { } cal {} cal {\n} defcal x $0 { /* only a comment */ } cal { // a comment\n}\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 3,
+     "end_column": 0
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 6
+      },
+      "annotations": [],
+      "body": []
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 8,
+       "end_line": 1,
+       "end_column": 13
+      },
+      "annotations": [],
+      "body": []
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 15,
+       "end_line": 2,
+       "end_column": 0
+      },
+      "annotations": [],
+      "body": []
+     },
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 2,
+       "start_column": 2,
+       "end_line": 2,
+       "end_column": 37
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 2,
+        "start_column": 9,
+        "end_line": 2,
+        "end_column": 9
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 2,
+         "start_column": 11,
+         "end_line": 2,
+         "end_column": 11
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": []
+     },
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 2,
+       "start_column": 39,
+       "end_line": 3,
+       "end_column": 0
+      },
+      "annotations": [],
+      "body": []
+     }
+    ],
+    "version": null
+   }
+  }
+ ]
+}

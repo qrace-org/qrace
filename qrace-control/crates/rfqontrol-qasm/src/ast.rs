@@ -131,17 +131,17 @@ pub enum StatementKind {
     CalibrationGrammarDeclaration {
         name: String,
     },
-    /// `cal { body }`, with the body as written.
+    /// `cal { body }`. In the body, `port`, `frame` and `waveform` are types.
     CalibrationStatement {
-        body: String,
+        body: Vec<Statement>,
     },
-    /// `defcal`, with the body as written. The name can be `measure`, `reset` or `delay`.
+    /// `defcal`. The name can be `measure`, `reset` or `delay`.
     CalibrationDefinition {
         name: Identifier,
         arguments: Vec<CalibrationArgument>,
         qubits: Vec<Identifier>,
         return_type: Option<ClassicalType>,
-        body: String,
+        body: Vec<Statement>,
     },
     SubroutineDefinition {
         name: Identifier,
@@ -439,6 +439,10 @@ pub enum ClassicalTypeKind {
     },
     DurationType,
     StretchType,
+    /// The types of OpenPulse, which only a calibration has.
+    PortType,
+    FrameType,
+    WaveformType,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

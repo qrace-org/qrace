@@ -33,6 +33,9 @@ pub(super) fn is_type_start(kind: TokenKind) -> bool {
             | TokenKind::Bool
             | TokenKind::Duration
             | TokenKind::Stretch
+            | TokenKind::Port
+            | TokenKind::Frame
+            | TokenKind::Waveform
             | TokenKind::Complex
             | TokenKind::Array
     )
@@ -68,6 +71,9 @@ impl Parser {
             TokenKind::Bool => ClassicalTypeKind::BoolType,
             TokenKind::Duration => ClassicalTypeKind::DurationType,
             TokenKind::Stretch => ClassicalTypeKind::StretchType,
+            TokenKind::Port => ClassicalTypeKind::PortType,
+            TokenKind::Frame => ClassicalTypeKind::FrameType,
+            TokenKind::Waveform => ClassicalTypeKind::WaveformType,
             TokenKind::Complex => ClassicalTypeKind::ComplexType {
                 base_type: self.parse_complex_base()?,
             },
@@ -119,6 +125,17 @@ impl Parser {
         let base = self.parse_scalar_type()?;
         if matches!(base.kind, ClassicalTypeKind::StretchType) {
             return Err(self.get_error(base_start, "an array cannot hold values of type 'stretch'"));
+        }
+        if matches!(
+            base.kind,
+            ClassicalTypeKind::PortType
+                | ClassicalTypeKind::FrameType
+                | ClassicalTypeKind::WaveformType
+        ) {
+            return Err(self.get_error(
+                base_start,
+                "an array cannot hold ports, frames or waveforms",
+            ));
         }
         self.expect(TokenKind::Comma, "',' and the size of the array")?;
         let mut dimensions = Vec::new();

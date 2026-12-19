@@ -1,5 +1,5 @@
 {
- "reference": "openqasm3 1.0.2",
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
  "cases": [
   {
    "name": "no_semicolon",
@@ -700,6 +700,96 @@
    "name": "a_question_in_a_comment_is_fine_but_not_after",
    "program": "x q; // ?\n?\n",
    "error": "QASM3ParsingError: L2:C0: token recognition error at: '?'"
+  },
+  {
+   "name": "an_extern_port",
+   "program": "cal { extern port d0; }\n",
+   "error": "OpenPulseParsingError: Unexpected token 'port' at line 1, column 8."
+  },
+  {
+   "name": "a_variable_named_frame_in_a_cal",
+   "program": "cal { int frame = 1; }\n",
+   "error": "OpenPulseParsingError: Unexpected token 'frame' at line 1, column 5."
+  },
+  {
+   "name": "an_assignment_to_frame",
+   "program": "cal { frame = 1; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '=' at line 1, column 7."
+  },
+  {
+   "name": "an_argument_named_frame",
+   "program": "cal { play(frame, 1); }\n",
+   "error": "OpenPulseParsingError: Unexpected token ',' at line 1, column 11."
+  },
+  {
+   "name": "a_return_in_a_cal",
+   "program": "cal { return; }\n",
+   "error": "QASM3ParsingError: L1:C1: 'return' statement outside subroutine or defcal"
+  },
+  {
+   "name": "a_continue_in_a_cal",
+   "program": "cal { continue; }\n",
+   "error": "QASM3ParsingError: L1:C1: 'continue' statement outside loop"
+  },
+  {
+   "name": "a_break_in_a_defcal",
+   "program": "defcal x $0 { break; }\n",
+   "error": "QASM3ParsingError: L1:C1: 'break' statement outside loop"
+  },
+  {
+   "name": "a_frame_with_a_size",
+   "program": "cal { frame[2] f; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '[' at line 1, column 6."
+  },
+  {
+   "name": "an_array_of_frames",
+   "program": "cal { array[frame, 2] f; }\n",
+   "error": "QASM3ParsingError: L1:C7: invalid scalar type for array"
+  },
+  {
+   "name": "a_sizeof_a_type",
+   "program": "cal { sizeof(frame); }\n",
+   "error": "OpenPulseParsingError: Unexpected token ')' at line 1, column 13."
+  },
+  {
+   "name": "an_attribute_of_a_frame",
+   "program": "cal { f.phase = 1; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '.' at line 1, column 2."
+  },
+  {
+   "name": "a_call_without_a_semicolon",
+   "program": "cal { play(f, w) }\n",
+   "error": "OpenPulseParsingError: Unexpected token '<EOF>' at line 1, column 12."
+  },
+  {
+   "name": "a_pragma_in_a_block_of_a_cal",
+   "program": "cal { if (x) { pragma y\n } }\n",
+   "error": "QASM3ParsingError: L1:C10: pragmas must be global"
+  },
+  {
+   "name": "a_cal_in_a_block_of_a_cal",
+   "program": "cal { a; if (x) { cal { } } c; }\n",
+   "error": "AttributeError: 'NoneType' object has no attribute 'annotations'"
+  },
+  {
+   "name": "words_in_a_cal",
+   "program": "cal { anything { nested { deep } } goes ; here }\n",
+   "error": "OpenPulseParsingError: Unexpected token '{' at line 1, column 10."
+  },
+  {
+   "name": "a_gate_definition_in_a_block_of_a_cal",
+   "program": "cal { if (x) { gate g q { } } }\n",
+   "error": "QASM3ParsingError: L1:C10: gate definitions must be global"
+  },
+  {
+   "name": "an_unclosed_block_in_a_defcal",
+   "program": "defcal x $0 { if (x) { a; }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_closing_brace_in_a_comment_of_a_cal",
+   "program": "cal {\n    // a comment with a } brace\n    port p;\n}\n",
+   "error": "QASM3ParsingError: parse failed"
   }
  ]
 }
