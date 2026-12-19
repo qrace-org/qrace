@@ -316,10 +316,11 @@ fn get_sequencer_config_changes(
 }
 
 /// Which outputs, or inputs, each path of a sequencer is connected to: the first of a
-/// pair to path 0, the second to path 1.
+/// pair to path 0, the second to path 1; the one of a real output to path 0.
 fn get_channel_map(connected_indices: &[u32]) -> ChannelMap {
     match connected_indices {
         [first, second] => [vec![*first], vec![*second]],
+        [only] => [vec![*only], Vec::new()],
         _ => [Vec::new(), Vec::new()],
     }
 }

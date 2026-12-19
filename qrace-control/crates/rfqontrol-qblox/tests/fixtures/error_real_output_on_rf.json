@@ -1,0 +1,43 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_real_output_on_rf",
+  "repetitions": 2,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 4e-08,
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "6": {
+      "instrument_type": "QCM_RF"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module6.real_output_0",
+     "q0:fl"
+    ]
+   ]
+  }
+ },
+ "error": "ValidationError: 1 validation error for QuantumDevice\nhardware_config.QbloxHardwareCompilationConfig\n  Value error, Error validating channel names for cluster0.module6 (QCM_RF). Full error message:\nInvalid channel name specified for module of type QCM_RF: real_output_0\n\nSupported names for QCM_RF:\n['complex_output_0', 'complex_output_1', 'digital_output_0', 'digital_output_1']. [type=value_error, input_value={'config_type': 'QbloxHar...l_output_0', 'q0:fl']]}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error"
+}

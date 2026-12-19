@@ -90,7 +90,10 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 - `hardware_description` lists each cluster, its reference source (`internal` or `external`) and
   the module in each slot.
 - `connectivity.graph` wires a module channel to a port. A port that is acquired from is wired to
-  an output and an input of the same module.
+  an output and an input of the same module. A channel is `complex_output_<n>` or
+  `complex_input_<n>`, or on a baseband module `real_output_<n>`, one output on its own: 0 to 3 on
+  a QCM, 0 and 1 on a QRM. A flux line is wired to a real output and played with the clock
+  `cl0.baseband`.
 - `hardware_options` are by `"<port>-<clock>"`:
 
 | Option | Fields | Meaning |
@@ -186,7 +189,9 @@ These fail with `Unsupported`:
 
 - Pulses that overlap on one port and clock.
 - A ramp longer than 2 µs, and `NumericalPulse` interpolation other than `linear`.
-- Real and digital channels: only `complex_output_<n>` and `complex_input_<n>`.
+- Real inputs and digital channels.
+- On a real output, a clock that is modulated and a pulse with a part on path Q, such as a DRAG
+  pulse: `qblox-scheduler` plays these in real mode, which is not set yet.
 - External local oscillators and IQ mixers.
 - QRC, QTM and QSM modules.
 - Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.

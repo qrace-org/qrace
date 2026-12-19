@@ -1,0 +1,53 @@
+{
+ "timed_schedule": {
+  "name": "real_output_on_qrm",
+  "repetitions": 2,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 4e-08,
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 4e-08,
+    "port": "q1:fl",
+    "clock": "cl0.baseband"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "6": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module6.real_output_1",
+     "q0:fl"
+    ],
+    [
+     "cluster0.module6.real_output_0",
+     "q1:fl"
+    ]
+   ]
+  }
+ }
+}

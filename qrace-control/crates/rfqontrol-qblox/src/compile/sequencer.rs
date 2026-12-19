@@ -134,6 +134,9 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             _ => Data::None,
         });
     }
+    if sequencer.channel.kind == ChannelKind::RealOutput {
+        check_real_output(input, &operations, &data)?;
+    }
     for (store, what) in [(&waveforms, "waveforms"), (&weights, "weights")] {
         if store.get_sample_count() > MAX_SAMPLE_SIZE_WAVEFORMS {
             return Err(get_error(
@@ -238,6 +241,48 @@ fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> 
             .waveform_q
             .map(|waveform| waveforms.add(waveform)),
     })
+}
+
+/// Refuses what a real output plays only in real mode, where the sequencer outputs the real
+/// part of what it modulates: anything on its second path. qblox-scheduler turns real mode on
+/// for these; rfqontrol does not set it yet.
+fn check_real_output(
+    input: &SequencerInput,
+    operations: &[Operation],
+    data: &[Data],
+) -> Result<()> {
+    let sequencer = input.sequencer;
+    let get_unsupported = |what: String| {
+        Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "port '{}', clock '{}': {what}, which '{}' plays only in real mode; real mode is \
+                 not supported yet",
+                sequencer.port, sequencer.clock, sequencer.channel.name
+            ),
+        )
+    };
+    if let Some(frequency) = input.modulation.modulation_freq
+        && frequency != 0.0
+    {
+        return Err(get_unsupported(format!(
+            "it is modulated at {frequency} Hz"
+        )));
+    }
+    for (operation, data) in operations.iter().zip(data) {
+        let name = match (&operation.kind, data) {
+            (OperationKind::Pulse(pulse), Data::Pulse { gain_q, .. }) if *gain_q != 0.0 => {
+                pulse.name
+            }
+            (OperationKind::Offset { path_q, .. }, _) if *path_q != 0.0 => "VoltageOffset",
+            _ => continue,
+        };
+        return Err(get_unsupported(format!(
+            "{name} at {} ns has a part on path Q",
+            operation.time - 4
+        )));
+    }
+    Ok(())
 }
 
 /// Stores an acquisition's weights and counts it in its group.

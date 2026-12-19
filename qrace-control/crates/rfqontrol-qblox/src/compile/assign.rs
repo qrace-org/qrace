@@ -98,10 +98,12 @@ pub(crate) fn get_port_clock(port: &str, clock: &str) -> String {
     format!("{port}-{clock}")
 }
 
-/// The outputs of the module a sequencer plays on: two for a complex output.
+/// The outputs of the module a sequencer plays on: two for a complex output, one for a real
+/// one.
 pub(crate) fn get_connected_output_indices(sequencer: &Sequencer) -> Vec<u32> {
     match sequencer.channel.kind {
         ChannelKind::ComplexOutput => get_pair(sequencer.channel.index),
+        ChannelKind::RealOutput => vec![sequencer.channel.index],
         _ => Vec::new(),
     }
 }
@@ -143,6 +145,13 @@ pub(crate) fn get_cluster<'a>(
     }
 }
 
+fn is_output(channel: &Channel) -> bool {
+    matches!(
+        channel.kind,
+        ChannelKind::ComplexOutput | ChannelKind::RealOutput
+    )
+}
+
 fn get_pair(index: u32) -> Vec<u32> {
     vec![2 * index, 2 * index + 1]
 }
@@ -170,7 +179,7 @@ fn get_channels(port: &str, config: &HardwareConfig) -> Result<(Channel, Option<
         channels.push(channel);
     }
     // The output first: a stable sort keeps the order of the others.
-    channels.sort_by_key(|channel| channel.kind != ChannelKind::ComplexOutput);
+    channels.sort_by_key(|channel| !is_output(channel));
     if let [first, .., last] = channels.as_slice()
         && let Some(other) = channels
             .iter()
@@ -220,9 +229,12 @@ fn check_channels(
     channel: &Channel,
     channel_measure: Option<&Channel>,
 ) -> Result<()> {
-    let (output_count, input_count) = match module_type {
-        ModuleType::Qcm | ModuleType::QcmRf => (2, 0),
-        ModuleType::Qrm | ModuleType::QrmRf => (1, 1),
+    // A baseband module's outputs are also real outputs, one each; an RF module has none.
+    let (output_count, real_output_count, input_count) = match module_type {
+        ModuleType::Qcm => (2, 4, 0),
+        ModuleType::QcmRf => (2, 0, 0),
+        ModuleType::Qrm => (1, 2, 1),
+        ModuleType::QrmRf => (1, 0, 1),
         ModuleType::Qrc | ModuleType::Qtm | ModuleType::Qsm => {
             return Err(Error::new(
                 ErrorKind::Unsupported,
@@ -237,13 +249,14 @@ fn check_channels(
     for channel in [Some(channel), channel_measure].into_iter().flatten() {
         let count = match channel.kind {
             ChannelKind::ComplexOutput => output_count,
+            ChannelKind::RealOutput => real_output_count,
             ChannelKind::ComplexInput => input_count,
             _ => {
                 return Err(Error::new(
                     ErrorKind::Unsupported,
                     format!(
-                        "'{}' is a real or digital channel; only complex outputs and inputs are \
-                         supported",
+                        "'{}' is a real input or a digital channel; only complex channels and \
+                         real outputs are supported",
                         channel.name
                     ),
                 ));
@@ -260,7 +273,7 @@ fn check_channels(
         }
     }
     match channel_measure {
-        Some(measure) if measure.kind == channel.kind => Err(Error::new(
+        Some(measure) if is_output(measure) == is_output(channel) => Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
                 "a port is wired to both '{}' and '{}'; it takes one output and one input at most",
@@ -449,7 +462,8 @@ mod tests {
     #[test]
     fn wiring_that_is_not_implemented_is_unsupported() {
         let graphs = [
-            r#"[["cluster0.module2.real_output_0", "q0:mw"]]"#,
+            r#"[["cluster0.module2.digital_output_0", "q0:mw"]]"#,
+            r#"[["cluster0.module2.real_input_0", "q0:mw"]]"#,
             r#"[["cluster0.module9.complex_output_0", "q0:mw"]]"#,
             r#"[["lo0.output", "q0:mw"]]"#,
         ];

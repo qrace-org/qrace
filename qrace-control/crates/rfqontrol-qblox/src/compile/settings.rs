@@ -72,7 +72,7 @@ pub(crate) fn get_module_settings(
                 return Err(get_option_error(
                     "mixer_corrections",
                     &key,
-                    "a port wired to an output",
+                    "a port wired to a complex output",
                 ));
             };
             let (scale, limit, unit) = match module_type {

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The Qblox compiler takes `real_output_<n>` channels of baseband modules, for flux lines.
 - `rfqontrol-spirack`: set and read the currents of S4g modules and the voltages of D5a modules of a Qblox SPI
   rack, with spans and ramps, in the bytes `spirack` and `qblox-instruments` send.
 - `rfq_spi_rack_*` in the C ABI, `rfqontrol.spirack.SpiRack` in the Python wrapper and the `spirack` package in
