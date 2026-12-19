@@ -394,6 +394,38 @@ impl Converter<'_> {
             combined.ok_or_else(|| get_unplayed(span))
         };
         match &condition.kind {
+            // `~` of bits is each bit turned over, which holds if any of them was 0. Of one bit
+            // and of a bool that is `!`; of a whole number it is of 64 bits, and not played.
+            ExpressionKind::UnaryExpression {
+                op: UnaryOperator::BitNot,
+                expression,
+            } if self.get_bits_operand(expression).is_some()
+                || matches!(expression.kind, ExpressionKind::Cast { .. }) =>
+            {
+                let cast = match &expression.kind {
+                    ExpressionKind::Cast { classical_type, .. } => Some(&classical_type.kind),
+                    _ => None,
+                };
+                let is_bool = matches!(cast, Some(ClassicalTypeKind::BoolType));
+                if !is_bool && !matches!(cast, None | Some(ClassicalTypeKind::BitType { .. })) {
+                    return Err(get_unplayed(span));
+                }
+                let (bits, is_register) = self.get_measured_bits(expression)?;
+                if !is_register || is_bool {
+                    return Ok(self.get_played(expression)?.get_negated());
+                }
+                if bits.iter().any(|bit| matches!(bit, Held::Known(false))) {
+                    return Ok(Condition::Known(true));
+                }
+                let labels = get_labels(bits);
+                if labels.is_empty() {
+                    return Ok(Condition::Known(false));
+                }
+                Ok(Condition::Played(Played::new(
+                    TriggerOperator::Nand,
+                    labels,
+                )))
+            }
             ExpressionKind::UnaryExpression {
                 op: UnaryOperator::Not | UnaryOperator::BitNot,
                 expression,

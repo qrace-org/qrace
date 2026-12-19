@@ -297,7 +297,7 @@ A cluster plays on one of six things that its results make:
 | any bit is 1 | `c[0]`, `c[0] == 1`, `c[0] \|\| c[1]`, `c`, `c != 0` | `or` |
 | every bit is 0 | `!c[0]`, `c[0] == 0`, `!c[0] && !c[1]`, `c == 0` | `nor` |
 | every bit is 1 | `c[0] && c[1]`, `c == 3` | `and` |
-| any bit is 0 | `!c[0] \|\| !c[1]`, `c != 3` | `nand` |
+| any bit is 0 | `!c[0] \|\| !c[1]`, `c != 3`, `~c` | `nand` |
 | two bits differ | `c[0] != c[1]`, `c[0] ^ c[1]` | `xor` |
 | two bits are the same | `c[0] == c[1]` | `xnor` |
 
@@ -305,6 +305,8 @@ A cluster plays on one of six things that its results make:
   register or a part of one, and on either cast to `bool`, `int`, `uint` or `bit`. What is known in
   it is worked out first: `c[0] && n == 0` is `c[0]` or never holds. A condition that holds
   whatever is measured is no conditional: its statements are done, or left out.
+- `~` of a register turns each of its bits over, so `~c` holds if any bit is 0; of one bit and of
+  a `bool` it is `!`. Of a register cast to `int` or `uint` it is `Unsupported`.
 - A condition that is none of the six, as `c[0] && !c[1]` and `c == 1` of two bits are, is
   `Unsupported`.
 - An `else` is a second conditional, on the operator that holds when the first does not. It is
@@ -319,8 +321,10 @@ A cluster plays on one of six things that its results make:
 - The `if` is on the last measurement of each qubit. If a qubit was measured again since the bit was
   measured into, it is `Unsupported`.
 - The bits of a condition on several are measured at once, as `c = measure q;` does. The Qblox
-  compiler refuses one on results acquired one after another: a sequencer forgets what it counted
-  when the next acquisition it plays on starts.
+  compiler refuses one on results acquired one after another, which those of qubits with two
+  `acq_delay`s are too: a sequencer forgets what it counted when the next acquisition it plays on
+  starts. It also refuses a bit that two qubits were measured into: a label is of one port and
+  clock.
 - Its statements are gates, delays, barriers, measurements, and loops and branches that are worked
   out while the program is converted. A value given to a variable declared outside a subroutine it
   calls, and an `end`, a `break`, a `continue` or a `return` that leaves it are `Unsupported`.
@@ -394,7 +398,10 @@ known while the program is converted, as a variable is; one that a qubit was mea
   `d = !c;`, is `Unsupported`.
 - A bit is read as `true` or `false` and as the number 0 or 1, and a register or a part of one as a
   whole number that is not negative. A string of bits is read as the number it writes. `bit(value)`
-  and `bit[n](value)` cast to them.
+  and `bit[n](value)` cast to them, from a whole number that fits: `bit(5)` and `bit[3](9)` are
+  `InvalidInput`.
+- A bit that was given no value and was not measured into has none: to read it, in an `if` too, is
+  `InvalidInput`.
 - Results hold what was measured into a bit. A bit that was only given a value is not in them, and
   a value given to a bit after a measurement into it does not change them.
 - Bits that a block or a subroutine declares end with it, and are returned under their name, as bits
@@ -521,7 +528,8 @@ is measured as a value, `int n = parity(q[0], q[1]);`; and `extern`.
 ## Inputs
 
 `input` declares a value that whoever compiles the program gives, by its name. It is a constant from
-there on: a gate definition and a subroutine see it, and it is given no other value.
+there on: a gate definition and a subroutine see it, and it is given no other value. One that is an
+array is seen as [an array](#arrays) is: a subroutine takes it as an argument.
 
 ```
 input angle theta;
@@ -832,7 +840,8 @@ cal {
 - Bits that a `cal` declares are seen in every calibration after it, which may give them a value
   and measure into them, and not by the program. A bit that is measured into is in the results.
 - `let` gives a port, a frame or a waveform another name, until the block or the body it is in
-  ends: `let drive = q0_01;`. A frame under two names is one frame: what is played on one waits for
+  ends: `let drive = q0_01;`. One at the top of a `cal` stays for the calibrations after it, as
+  what the `cal` declares does. A frame under two names is one frame: what is played on one waits for
   what is on the other, and they have one scale. Outside a calibration it is `InvalidInput`.
 
 A cluster does one thing at a time on a port and clock, and the next 4 ns later or more. Nothing
@@ -855,7 +864,8 @@ compiled for a cluster, with the port and the clock and no line.
 | `capture_v3(frame, duration)` | `Trace` |
 
 What a capture acquires is kept under a label, as [a bit](#bits) is: the bit it is assigned to,
-`c = capture_v2(...);`, or the bit of the measurement when a `defcal measure` returns it. A `measure`
+`c = capture_v2(...);`, a bit of the calibration that is declared with it,
+`bit b = capture_v2(...);`, or the bit of the measurement when a `defcal measure` returns it. A `measure`
 with no bit keeps it under the name of the qubit, `q0`. A capture that is kept nowhere is refused, in
 a `defcal measure` too: what is measured is what the body returns, and a `defcal measure` whose body
 returns no capture is refused where a qubit is measured by it.
@@ -919,7 +929,7 @@ These are `Unsupported`: a subroutine that is defined in a calibration; `input` 
 These are `Unsupported`:
 
 - `pow` with an exponent that is not a whole number, of gates on more than 5 qubits;
-- `for`, `while` and `if` in a gate definition;
+- `for`, `while`, `if` and `switch` in a gate definition;
 - a `while` on what is measured, a `for` over bits, and an `if` or a `switch` on what is measured
   that [a cluster does not play on](#an-if-on-what-is-measured);
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);

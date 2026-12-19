@@ -1252,6 +1252,27 @@ if (!c) x q;",
     assert_eq!(assigned[1]["feedback_trigger_label"], "q0:res-q0.ro");
     assert_eq!(assigned[1]["feedback_trigger_operator"], "nor");
 
+    // A bit of a calibration is declared with what is captured into it.
+    let declared = get_operations("cal { bit b = capture_v2(q0_acquire, 60ns); }");
+    assert_eq!(declared[0]["name"], "ThresholdedIQIntegration");
+    assert_eq!(declared[0]["acq_label"], "b");
+    let in_a_body = get_operations(
+        "defcal probe $0 { bit b = capture_v2(q0_acquire, 60ns); }\nprobe $0;\nprobe $0;",
+    );
+    assert_eq!(in_a_body[1]["acq_label"], "b");
+    let error = convert_to_schedule(
+        &parse(&format!(
+            "{FRAMES}cal {{ bit[2] b = capture_v2(q0_acquire, 60ns); }}"
+        ))
+        .unwrap(),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(
+        error.message.contains("a capture is measured into one bit"),
+        "{error}"
+    );
+
     let cases = [
         (
             "qubit q;\nbit c;\ncal { c = capture_v1(q0_acquire, 60ns); }\nif (c) x q;",

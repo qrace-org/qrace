@@ -442,6 +442,13 @@ fn an_if_on_several_bits_is_played_on_what_a_cluster_makes_of_them() {
         ("!(c[0] || c[1])", "nor"),
         ("!c[0] || !c[1]", "nand"),
         ("c[0:1] != 3", "nand"),
+        // `~` turns each bit of a register over, and is `!` of one bit and of a bool.
+        ("~c[0:1]", "nand"),
+        ("~bit[2](c[0:1])", "nand"),
+        ("!~c[0:1]", "and"),
+        ("~bool(c[0:1])", "nor"),
+        ("~c[0] && ~c[1]", "nor"),
+        ("~(c[0] && c[1])", "nand"),
         ("c[0] != c[1]", "xor"),
         ("c[0] ^ c[1]", "xor"),
         ("c[0] == c[1]", "xnor"),
@@ -636,6 +643,7 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
         ("c[1] = measure q[1]; if (c[0] && !c[1]) x q[0];", none),
         ("c[1] = measure q[1]; if (c[0] + c[1] == 2) x q[0];", none),
         ("c[1] = measure q[1]; if (c[0] < c[1]) x q[0];", none),
+        ("c[1] = measure q[1]; if (~int(c)) x q[0];", none),
         (
             "c[1] = measure q[1]; if (c == 1) x q[0];",
             "an 'if' on 2 bits that are 1 is not converted yet: a cluster plays on bits that \

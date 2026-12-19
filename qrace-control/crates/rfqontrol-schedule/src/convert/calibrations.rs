@@ -532,6 +532,36 @@ impl Converter<'_> {
         check_annotations(statement)?;
         match &statement.kind {
             StatementKind::Pragma { .. } => {}
+            // A bit that is declared with what is captured into it: declared, then captured.
+            StatementKind::ClassicalDeclaration {
+                classical_type,
+                identifier,
+                init_expression:
+                    Some(ast::Value::Expression(Expression {
+                        kind: ExpressionKind::FunctionCall { name, arguments },
+                        ..
+                    })),
+            } if is_capture(&name.name)
+                && matches!(classical_type.kind, ClassicalTypeKind::BitType { .. }) =>
+            {
+                let declaration = Statement {
+                    span,
+                    annotations: Vec::new(),
+                    kind: StatementKind::ClassicalDeclaration {
+                        classical_type: classical_type.clone(),
+                        identifier: identifier.clone(),
+                        init_expression: None,
+                    },
+                };
+                self.add_prepared_statement(&declaration)?;
+                let lvalue = Operand::Identifier(identifier.clone());
+                let bits = self.registers.get_bits(&lvalue, &self.variables)?;
+                let [bit] = bits.as_slice() else {
+                    let message = "a capture is measured into one bit";
+                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                };
+                self.add_capture(span, name, arguments, Some(bit), Some(bit))?;
+            }
             StatementKind::ClassicalDeclaration {
                 classical_type,
                 identifier,

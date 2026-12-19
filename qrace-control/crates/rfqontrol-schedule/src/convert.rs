@@ -1058,7 +1058,8 @@ impl Converter<'_> {
                 StatementKind::QuantumBarrier { .. } => continue,
                 StatementKind::ForInLoop { .. }
                 | StatementKind::WhileLoop { .. }
-                | StatementKind::BranchingStatement { .. } => {
+                | StatementKind::BranchingStatement { .. }
+                | StatementKind::SwitchStatement { .. } => {
                     let message = format!(
                         "{} in a gate definition is not converted yet",
                         get_statement_name(&statement.kind)

@@ -169,6 +169,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- OpenQASM: `~` of a measured register in an `if` holds when any of its bits is 0, as the bits turned over
+  do; it was converted as `!`, which holds when all are 0.
+- OpenPulse: a bit of a calibration is declared with what is captured into it, `bit b = capture_v2(...);`,
+  which was refused with a message about the frame. A `switch` in a gate definition is `Unsupported`, as a
+  `for`, a `while` and an `if` there are.
 - A ramp longer than 2 µs that leaves 1 to 3 ns for its last part is refused as that, and not as a pulse
   the schedule does not have. Refusals of the Qblox compiler no longer point a timed schedule at a `strategy`
   or a `Measure`, which it has none of, and a `pass_duration` under a nanosecond is refused as the

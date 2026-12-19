@@ -132,6 +132,9 @@ options := qasm.Options{
 compiled, err := qblox.CompileProgramWith(string(program), string(device), string(hardware), 1024, options)
 ```
 
+An input that is an array is given a slice, with a slice in it for each dimension after the first:
+`"places": []int{3, 1, 2}`. A `[]byte` is not one: it is written as a string, and refused.
+
 In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree) and `qasm.ConvertToSchedule(program)` the
 [schedule](./schedule.md) the program is, to be run once, each as JSON text.

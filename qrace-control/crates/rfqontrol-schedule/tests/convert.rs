@@ -940,6 +940,10 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 15: 'for' in a gate definition is not converted yet",
         ),
         (
+            "gate mine a { switch (1) { case 1 { x a; } } }",
+            "line 1, column 15: 'switch' in a gate definition is not converted yet",
+        ),
+        (
             "output float theta;",
             "line 1, column 1: an 'output' that is not of bits is not converted yet",
         ),
