@@ -45,9 +45,30 @@ type Module struct {
 type Sequence struct {
 	// Program is Q1ASM source.
 	Program      string                     `json:"program"`
-	Waveforms    map[string]Waveform        `json:"waveforms,omitempty"`
-	Weights      map[string]Waveform        `json:"weights,omitempty"`
-	Acquisitions map[string]AcquisitionSpec `json:"acquisitions,omitempty"`
+	Waveforms    map[string]Waveform        `json:"waveforms"`
+	Weights      map[string]Waveform        `json:"weights"`
+	Acquisitions map[string]AcquisitionSpec `json:"acquisitions"`
+}
+
+// MarshalJSON writes every field, an empty one as {}, as the other languages do.
+func (s Sequence) MarshalJSON() ([]byte, error) {
+	type fields struct {
+		Program      string                     `json:"program"`
+		Waveforms    map[string]Waveform        `json:"waveforms"`
+		Weights      map[string]Waveform        `json:"weights"`
+		Acquisitions map[string]AcquisitionSpec `json:"acquisitions"`
+	}
+	written := fields{s.Program, s.Waveforms, s.Weights, s.Acquisitions}
+	if written.Waveforms == nil {
+		written.Waveforms = map[string]Waveform{}
+	}
+	if written.Weights == nil {
+		written.Weights = map[string]Waveform{}
+	}
+	if written.Acquisitions == nil {
+		written.Acquisitions = map[string]AcquisitionSpec{}
+	}
+	return json.Marshal(written)
 }
 
 // Waveform holds samples a program plays, or integrates an input against.

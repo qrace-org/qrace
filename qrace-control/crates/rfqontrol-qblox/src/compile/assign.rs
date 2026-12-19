@@ -227,7 +227,7 @@ fn check_channels(
             return Err(Error::new(
                 ErrorKind::Unsupported,
                 format!(
-                    "the module in slot {} is a {module_type:?}; only QCM, QRM, QCM_RF and \
+                    "the module in slot {} is a {module_type}; only QCM, QRM, QCM_RF and \
                      QRM_RF modules are supported",
                     channel.slot
                 ),
@@ -253,7 +253,7 @@ fn check_channels(
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "the module in slot {} is a {module_type:?}, which has no channel '{}'",
+                    "the module in slot {} is a {module_type}, which has no channel '{}'",
                     channel.slot, channel.name
                 ),
             ));

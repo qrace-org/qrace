@@ -102,7 +102,7 @@ pub(crate) fn get_module_settings(
                         ErrorKind::InvalidInput,
                         format!(
                             "the mixer offset of '{key}' on path {path} is {offset} {unit}; a \
-                             {module_type:?} takes -{limit} {unit} to {limit} {unit}"
+                             {module_type} takes -{limit} {unit} to {limit} {unit}"
                         ),
                     ));
                 }

@@ -148,7 +148,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 100,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 1004 \n set_awg_gain 26200,0 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 22690,13100 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 12298,4202 # setting gain for DRAGPulse\n play 1,2,100 # play DRAGPulse (20 ns)\n set_awg_gain 19333,0 # setting gain for RampPulse\n play 3,3,100 # play RampPulse (60 ns)\n set_awg_gain -11469,0 # setting gain for SoftSquarePulse\n play 4,4,100 # play SoftSquarePulse (80 ns)\n set_awg_gain 26200,0 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 6550,0 # setting gain for GaussPulse\n play 0,0,100 # play GaussPulse (40 ns)\n set_awg_gain 16254,0 # setting gain for GaussPulse\n play 5,5,33 # play GaussPulse (33 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "-8040267697859111378": {
+        "0": {
          "data": [
           -0.00019827570185208766,
           0.0001982757018520857,
@@ -193,7 +193,7 @@
          ],
          "index": 0
         },
-        "3539497678077506760": {
+        "1": {
          "data": [
           -0.018983483910508876,
           0.01898348391050894,
@@ -218,7 +218,7 @@
          ],
          "index": 1
         },
-        "907192763539431857": {
+        "2": {
          "data": [
           0.22527292783433656,
           0.3331579015387357,
@@ -243,7 +243,7 @@
          ],
          "index": 2
         },
-        "-1429480714979116065": {
+        "3": {
          "data": [
           0.0,
           0.01694915254237288,
@@ -308,7 +308,7 @@
          ],
          "index": 3
         },
-        "157117066126736630": {
+        "4": {
          "data": [
           0.49999999999999994,
           0.5511989053367746,
@@ -393,7 +393,7 @@
          ],
          "index": 4
         },
-        "-1892672970689526083": {
+        "5": {
          "data": [
           -0.00026388083439432124,
           0.00026388083439432363,

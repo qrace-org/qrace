@@ -12,6 +12,8 @@
 
 //! Pulse-level operations: pulses, phase and frequency changes, and acquisitions.
 
+use std::fmt;
+
 use num_complex::Complex64;
 use serde::{Deserialize, Serialize};
 
@@ -175,6 +177,20 @@ pub enum Interpolation {
     Slinear,
     Quadratic,
     Cubic,
+}
+
+impl fmt::Display for Interpolation {
+    /// The name in a schedule.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Linear => "linear",
+            Self::Nearest => "nearest",
+            Self::Zero => "zero",
+            Self::Slinear => "slinear",
+            Self::Quadratic => "quadratic",
+            Self::Cubic => "cubic",
+        })
+    }
 }
 
 /// Seconds an operation lasts. Zero for those that happen at an instant.

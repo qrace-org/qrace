@@ -215,6 +215,8 @@ fn instructions_for_modules_the_cluster_does_not_have_are_invalid_input() {
 
         assert_eq!(error.kind, ErrorKind::InvalidInput, "slot {slot}: {error}");
         assert!(error.message.contains(&format!("slot {slot}")), "{error}");
+        // Module types are named as a hardware configuration names them.
+        assert!(error.message.contains("for a QCM in"), "{error}");
     }
 }
 

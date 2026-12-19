@@ -13,6 +13,7 @@
 //! `hardware_description`: the instruments and, for a cluster, the module in each slot.
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -91,6 +92,21 @@ pub enum ModuleType {
     Qtm,
     #[serde(rename = "QSM")]
     Qsm,
+}
+
+impl fmt::Display for ModuleType {
+    /// The name in a hardware configuration.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Qcm => "QCM",
+            Self::Qrm => "QRM",
+            Self::QcmRf => "QCM_RF",
+            Self::QrmRf => "QRM_RF",
+            Self::Qrc => "QRC",
+            Self::Qtm => "QTM",
+            Self::Qsm => "QSM",
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -214,6 +214,17 @@ def test_a_schedule_that_cannot_be_compiled_raises_with_its_kind(change, kind, t
     assert text in str(raised.value)
 
 
+def test_messages_name_things_as_the_files_do():
+    schedule = copy.deepcopy(SCHEDULE)
+    schedule["operations"][2]["port"] = "q0:mw"
+    schedule["operations"][2]["clock"] = "q0.01"
+
+    with pytest.raises(RfqontrolError) as raised:
+        compile(schedule, HARDWARE_CONFIG)
+
+    assert "a QCM has no inputs" in str(raised.value)
+
+
 @pytest.mark.parametrize("value", [None, 3, ["a"], b"{}"])
 def test_what_is_neither_a_dict_nor_text_is_invalid_input(value):
     with pytest.raises(RfqontrolError) as raised:

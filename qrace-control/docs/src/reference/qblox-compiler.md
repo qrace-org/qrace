@@ -95,9 +95,9 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 
 | Option | Fields | Meaning |
 | --- | --- | --- |
-| `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. On a baseband module the sequencer is modulated at the clock frequency. |
+| `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. Every port and clock on an RF module needs one of them, `cl0.baseband` included: a pulse with no clock on `q0:mw` needs an entry for `q0:mw-cl0.baseband`. On a baseband module the sequencer is modulated at the clock frequency. |
 | `mixer_corrections` | `dc_offset_i`, `dc_offset_q`, `amp_ratio`, `phase_error` | Offsets in volts, on an RF module too, where they are set in millivolts. |
-| `latency_corrections` | seconds | Delays one port and clock against the others. |
+| `latency_corrections` | seconds | Delays one port and clock against the others. Rounded to a whole nanosecond. |
 | `input_gain` | `gain_I`, `gain_Q` | Decibels, baseband readout modules. |
 | `output_att`, `input_att` | decibels | RF modules. |
 | `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q` | The sequencer's offsets and gains before the program changes them. |
@@ -134,6 +134,17 @@ another language.
 | `bin_mode` | `average`: one bin per acquisition, averaged over the repetitions. `append`: one bin per acquisition per repetition. |
 | `qblox_acq_bin` | The bin of the first repetition. |
 | `bins_per_repetition` | With `append`, how far apart the bins of successive repetitions are. |
+
+## The program
+
+The program is the one `qblox-scheduler` writes, so some of it is not what the schedule says
+line by line:
+
+- A square pulse of 100 ns or more is played as an offset that is set, held and cleared, with
+  a 4 ns waveform at its end, so it takes no waveform memory.
+- A pulse's amplitude is a gain on a waveform scaled to full scale; equal shapes share one.
+- Waits longer than 65535 ns are split, and many of them become a loop.
+- A bin counter is stepped around each acquisition.
 
 ## Results
 

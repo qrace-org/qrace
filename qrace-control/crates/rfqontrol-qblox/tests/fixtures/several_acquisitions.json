@@ -216,7 +216,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 32,R1 # iterator for loop with label loop5\nloop5:   \n reset_ph  \n upd_param 1004 \n set_awg_offs 6554,0 # setting offset for VoltageOffset\n upd_param 100 \n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 392 # auto generated wait (392 ns)\n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,1504 # play SquarePulse (4 ns)\n set_awg_offs 6554,0 # setting offset for VoltageOffset\n upd_param 100 \n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 392 # auto generated wait (392 ns)\n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,1504 # play SquarePulse (4 ns)\n set_awg_offs 6554,0 # setting offset for VoltageOffset\n upd_param 100 \n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 392 # auto generated wait (392 ns)\n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,1504 # play SquarePulse (4 ns)\n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 296 # auto generated wait (296 ns)\n sub R0,4,R0 \n add R2,1,R2 \n loop R1,@loop5 \n add R0,4,R0 \n stop  \n",
        "waveforms": {
-        "8727215353798210460": {
+        "0": {
          "data": [
           1.0,
           1.0,
@@ -417,7 +417,6 @@
    },
    "acq_labels_data": {
     "a": {
-     "acq_index_dim_name": "acq_index_a",
      "protocol": "SSBIntegrationComplex",
      "bin_mode": "average_append",
      "coords": {
@@ -426,7 +425,6 @@
      }
     },
     "b": {
-     "acq_index_dim_name": "acq_index_b",
      "protocol": "SSBIntegrationComplex",
      "bin_mode": "average_append",
      "coords": {
@@ -434,7 +432,6 @@
      }
     },
     "c": {
-     "acq_index_dim_name": "acq_index_c",
      "protocol": "SSBIntegrationComplex",
      "bin_mode": "average_append",
      "coords": {

@@ -12,7 +12,12 @@
 
 package qblox
 
-import "github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+import (
+	"strings"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+)
 
 // Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
 // returns each cluster's instructions by cluster name.
@@ -23,6 +28,15 @@ import "github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 // It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, and
 // with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
 func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstructions, error) {
+	// A C string ends at its first zero byte, so one inside the text would cut it short.
+	for name, text := range map[string]string{"scheduleJSON": scheduleJSON, "hardwareConfig": hardwareConfig} {
+		if strings.ContainsRune(text, 0) {
+			return nil, &rfqontrol.Error{
+				Kind:    rfqontrol.InvalidInput,
+				Message: "invalid input: '" + name + "' holds a zero byte",
+			}
+		}
+	}
 	text, err := ffi.QbloxCompile(scheduleJSON, hardwareConfig)
 	if err != nil {
 		return nil, err

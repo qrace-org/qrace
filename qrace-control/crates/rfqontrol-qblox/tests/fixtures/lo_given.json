@@ -106,7 +106,7 @@
       "sequence": {
        "program": " set_mrk 1 # set markers to 1 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 1024,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 65535 \n wait 65535 # auto generated wait (134469 ns)\n wait 65535 # auto generated wait (134469 ns)\n wait 3399 # auto generated wait (134469 ns)\n set_awg_gain 16369,384 # setting gain for DRAGPulse\n play 0,1,424 # play DRAGPulse (20 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "3753758893873018697": {
+        "0": {
          "data": [
           -0.0005997345596128277,
           0.0005997345596128305,
@@ -131,7 +131,7 @@
          ],
          "index": 0
         },
-        "-5661084540274041543": {
+        "1": {
          "data": [
           0.005854362948054663,
           0.012984899295251632,
@@ -396,7 +396,7 @@
       "sequence": {
        "program": " set_mrk 2 # set markers to 2 (init)\n wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 1024,R1 # iterator for loop with label loop5\nloop5:   \n reset_ph  \n upd_param 65535 \n wait 65535 # auto generated wait (134493 ns)\n wait 65535 # auto generated wait (134493 ns)\n wait 3423 # auto generated wait (134493 ns)\n set_awg_offs 8192,0 # setting offset for VoltageOffset\n upd_param 100 \n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 192 # auto generated wait (192 ns)\n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 8192,0 # setting gain for SquarePulse\n play 0,0,104 # play SquarePulse (4 ns)\n sub R0,1,R0 \n add R2,1,R2 \n loop R1,@loop5 \n add R0,1,R0 \n stop  \n",
        "waveforms": {
-        "8727215353798210460": {
+        "0": {
          "data": [
           1.0,
           1.0,
@@ -597,7 +597,6 @@
    },
    "acq_labels_data": {
     "m0": {
-     "acq_index_dim_name": "acq_index_m0",
      "protocol": "SSBIntegrationComplex",
      "bin_mode": "average_append",
      "coords": {

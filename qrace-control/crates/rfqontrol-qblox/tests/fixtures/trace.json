@@ -111,7 +111,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 16,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 1004 \n set_awg_offs 6554,0 # setting offset for VoltageOffset\n acquire 0,0,996 \n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,1004 # play SquarePulse (4 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "8727215353798210460": {
+        "0": {
          "data": [
           1.0,
           1.0,
@@ -312,7 +312,6 @@
    },
    "acq_labels_data": {
     "trace": {
-     "acq_index_dim_name": "acq_index_trace",
      "protocol": "Trace",
      "bin_mode": "average",
      "coords": {}

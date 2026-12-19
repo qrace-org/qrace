@@ -104,10 +104,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
     if !acquisitions.is_empty() && !has_acquisitions(sequencer.module_type) {
         return Err(get_error(
             sequencer,
-            format!(
-                "it acquires, and a {:?} has no inputs",
-                sequencer.module_type
-            ),
+            format!("it acquires, and a {} has no inputs", sequencer.module_type),
         ));
     }
 
@@ -636,7 +633,7 @@ fn write_program(
         return Err(get_error(
             sequencer,
             format!(
-                "its program has {} lines; a {:?} takes {max_instructions}",
+                "its program has {} lines; a {} takes {max_instructions}",
                 program.get_line_count(),
                 sequencer.module_type
             ),
@@ -685,8 +682,12 @@ fn write_operation(
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
                     format!(
-                        "setting the clock '{clock}' to {frequency:?} Hz takes the sequencer to \
-                         {new_frequency} Hz; it reaches -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz"
+                        "setting the clock '{clock}' to {} takes the sequencer to {new_frequency} Hz; \
+                         it reaches -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz",
+                        frequency.map_or_else(
+                            || "its own frequency".to_owned(),
+                            |frequency| format!("{frequency} Hz")
+                        )
                     ),
                 ));
             }

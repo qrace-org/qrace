@@ -139,7 +139,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 1,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 1004 \n set_awg_gain 16384,0 # setting gain for NumericalPulse\n play 0,0,100 # play NumericalPulse (16 ns)\n set_awg_gain 4915,6554 # setting gain for NumericalPulse\n play 1,2,8 # play NumericalPulse (8 ns)\n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "1988516017459016742": {
+        "0": {
          "data": [
           0.0,
           0.1,
@@ -160,7 +160,7 @@
          ],
          "index": 0
         },
-        "2152962224765597673": {
+        "1": {
          "data": [
           0.3333333333333336,
           0.6666666666666672,
@@ -173,7 +173,7 @@
          ],
          "index": 1
         },
-        "1091118571091981393": {
+        "2": {
          "data": [
           0.25,
           -0.7499999999999999,

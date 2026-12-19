@@ -38,6 +38,8 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 SCENARIOS = REPOSITORY / "tests/reference/scenarios"
 FIXTURES = REPOSITORY / "crates/rfqontrol-qblox/tests/fixtures"
 COMPLEX_FIELDS = {"amplitude", "samples", "weights_a", "weights_b"}
+WAVEFORM_FIELDS = {"waveforms", "weights"}
+UNSTABLE_FIELD = "acq_index_dim_name"
 
 
 def main() -> None:
@@ -63,7 +65,7 @@ def compile_scenario(scenario: dict) -> dict:
         compiled = compile_schedule(scenario["timed_schedule"], scenario["hardware_config"])
     except Exception as error:  # noqa: BLE001 - whatever the reference raises is the fixture
         return {"error": f"{type(error).__name__}: {error}"}
-    return {"compiled_instructions": to_json(compiled.compiled_instructions)}
+    return {"compiled_instructions": to_stable(to_json(compiled.compiled_instructions))}
 
 
 def compile_schedule(timed_schedule: dict, hardware_config: dict):
@@ -112,7 +114,9 @@ def to_json(value, parents: tuple = ()):
         return to_json(value.model_dump(), parents)
     if isinstance(value, Mapping):
         return {str(key): to_json(item, parents) for key, item in value.items()}
-    if isinstance(value, (list, tuple, set, np.ndarray)):
+    if isinstance(value, (set, frozenset)):
+        return sorted((to_json(item, parents) for item in value), key=repr)
+    if isinstance(value, (list, tuple, np.ndarray)):
         return [to_json(item, parents) for item in value]
     if isinstance(value, enum.Enum):
         return to_json(value.value)
@@ -123,6 +127,34 @@ def to_json(value, parents: tuple = ()):
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     return repr(value)
+
+
+def to_stable(value):
+    """Removes what differs from one run of Python to the next, so fixtures regenerate unchanged.
+
+    qblox-scheduler names a waveform or weight by a hash of its samples, and builds the name of
+    an acquisition's dimension from a set of labels; both depend on the interpreter's hash seed.
+    A waveform is named by its index instead, and the dimension's name is left out.
+    """
+    if isinstance(value, list):
+        return [to_stable(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    stable = {}
+    for key, item in value.items():
+        if key == UNSTABLE_FIELD:
+            continue
+        if key in WAVEFORM_FIELDS and is_waveforms(item):
+            by_index = sorted(item.values(), key=lambda waveform: waveform["index"])
+            item = {str(waveform["index"]): waveform for waveform in by_index}
+        stable[key] = to_stable(item)
+    return stable
+
+
+def is_waveforms(value) -> bool:
+    return isinstance(value, dict) and all(
+        isinstance(waveform, dict) and "index" in waveform for waveform in value.values()
+    )
 
 
 if __name__ == "__main__":

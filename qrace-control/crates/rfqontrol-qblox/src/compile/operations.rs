@@ -334,7 +334,7 @@ fn convert(
                 return Err(Error::new(
                     ErrorKind::Unsupported,
                     format!(
-                        "a numerical pulse interpolated as {interpolation:?}; only linear interpolation \
+                        "a numerical pulse with '{interpolation}' interpolation; only 'linear' \
                          is supported"
                     ),
                 ));

@@ -13,7 +13,8 @@
 // Package rfqontrol turns OpenQASM 3 programs into instructions for radio frequency
 // controllers, and runs them. It wraps the rfqontrol library through its C ABI.
 //
-// So far it runs hand-written sequences on a Qblox cluster: see the qblox package.
+// So far it compiles timed schedules of pulses for a Qblox cluster and runs them: see the
+// qblox package.
 package rfqontrol
 
 // ErrorKind is the broad cause of an Error, for callers that react differently to each.
@@ -35,6 +36,28 @@ const (
 	// Internal: a fault in rfqontrol itself.
 	Internal
 )
+
+// String names the kind, as in "invalid input".
+func (k ErrorKind) String() string {
+	switch k {
+	case Connection:
+		return "connection"
+	case Timeout:
+		return "timeout"
+	case Protocol:
+		return "protocol"
+	case Instrument:
+		return "instrument"
+	case Unsupported:
+		return "unsupported"
+	case InvalidInput:
+		return "invalid input"
+	case Internal:
+		return "internal"
+	default:
+		return "unknown"
+	}
+}
 
 // Error is what every failing call returns. Message starts with the kind, in words.
 type Error struct {

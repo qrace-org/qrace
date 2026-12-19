@@ -107,8 +107,8 @@ fn is_same(ours: &Value, reference: &Value) -> bool {
     }
 }
 
-/// Waveforms by index: the names differ, as qblox-scheduler's are hashes that change from
-/// run to run.
+/// Waveforms by index. qblox-scheduler names them by a hash of their samples; the fixtures and
+/// rfqontrol name them by index.
 fn get_by_index(waveforms: &Value) -> Vec<(u64, Value)> {
     let mut by_index: Vec<(u64, Value)> = waveforms
         .as_object()

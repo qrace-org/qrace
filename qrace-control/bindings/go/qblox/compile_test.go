@@ -151,6 +151,33 @@ func TestInstructionsKeepEveryFieldThroughTheGoTypes(t *testing.T) {
 	}
 }
 
+// The control sequencer has no weights or acquisitions; they are written as {} all the same.
+func TestInstructionsAreWrittenAsTheOtherLanguagesWriteThem(t *testing.T) {
+	written, err := json.Marshal(compile(t).Modules[qcmSlot].Sequencers[sequencer].Sequence)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+
+	for _, field := range []string{`"weights":{}`, `"acquisitions":{}`, `"waveforms":{"0":`} {
+		if !strings.Contains(string(written), field) {
+			t.Errorf("no %s in %s", field, written)
+		}
+	}
+	empty, err := json.Marshal(qblox.Sequence{Program: "stop"})
+	if err != nil || string(empty) != `{"program":"stop","waveforms":{},"weights":{},"acquisitions":{}}` {
+		t.Errorf("an empty sequence is written as %s, error %v", empty, err)
+	}
+}
+
+func TestTextWithAZeroByteIsInvalidInput(t *testing.T) {
+	_, err := qblox.Compile(schedule+"\x00", hardwareConfig)
+
+	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
+	if !strings.Contains(rfqError.Message, "scheduleJSON") || rfqError.Kind.String() != "invalid input" {
+		t.Errorf("%v: %s", rfqError.Kind, rfqError.Message)
+	}
+}
+
 func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
 	cluster := connect(t)
 	instructions := compile(t)

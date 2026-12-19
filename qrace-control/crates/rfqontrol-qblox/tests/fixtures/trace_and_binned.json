@@ -373,13 +373,11 @@
    },
    "acq_labels_data": {
     "raw": {
-     "acq_index_dim_name": "acq_index_raw",
      "protocol": "Trace",
      "bin_mode": "average",
      "coords": {}
     },
     "m0": {
-     "acq_index_dim_name": "acq_index_m0",
      "protocol": "SSBIntegrationComplex",
      "bin_mode": "average_append",
      "coords": {
@@ -387,7 +385,6 @@
      }
     },
     "m1": {
-     "acq_index_dim_name": "acq_index_m1",
      "protocol": "SSBIntegrationComplex",
      "bin_mode": "average_append",
      "coords": {

@@ -84,7 +84,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 2,R0 # iterator for loop with label loop3\nloop3:   \n wait 104 # auto generated wait (4 ns)\n set_awg_gain 9830,0 # setting gain for SquarePulse\n play 0,0,100 # play SquarePulse (20 ns)\n set_awg_gain 9825,0 # setting gain for RampPulse\n play 1,1,2000 # play RampPulse (2000 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "2803486133906909942": {
+        "0": {
          "data": [
           1.0,
           1.0,
@@ -109,7 +109,7 @@
          ],
          "index": 0
         },
-        "-5446875863785251141": {
+        "1": {
          "data": [
           0.0,
           0.0005002501250625314,

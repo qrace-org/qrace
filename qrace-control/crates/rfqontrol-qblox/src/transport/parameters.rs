@@ -40,7 +40,8 @@ pub enum ModuleParameter {
     OutputAmplifierOffset(u32),
     /// Volts, on a readout module's input.
     InputOffset(u32),
-    /// Hertz, a whole number. RF modules only.
+    /// Hertz, a whole number. RF modules only. A control module has oscillator 0 for output 0
+    /// and 1 for output 1; a readout module has only oscillator 1, for its output and input.
     LoFrequency(u32),
     /// 1 if the local oscillator is on, else 0. RF modules only.
     LoEnabled(u32),

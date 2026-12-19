@@ -180,7 +180,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 2,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 4 \n set_ph_delta 250000000 # increment nco phase\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,20 # play SquarePulse (20 ns)\n set_awg_gain 9830,0 # setting gain for SquarePulse\n play 0,0,20 # play SquarePulse (20 ns)\n set_ph_delta 666666667 # increment nco phase\n set_awg_gain 9830,0 # setting gain for SquarePulse\n play 0,0,20 # play SquarePulse (20 ns)\n set_ph_delta 83333333 # increment nco phase\n upd_param 40 \n set_ph_delta 527777778 # increment nco phase\n set_awg_gain 15974,0 # setting gain for RampPulse\n play 1,1,40 # play RampPulse (40 ns)\n set_ph_delta 500000000 # increment nco phase\n upd_param 60 \n set_ph_delta 1000000000 # increment nco phase\n set_awg_gain 16384,0 # setting gain for NumericalPulse\n play 2,2,20 # play NumericalPulse (20 ns)\n set_ph_delta 0 # increment nco phase\n upd_param 80 \n set_freq 240000000 # Update NCO frequency\n upd_param 20 # SoftSquarePulse has too low amplitude to be played, updating parameters instead\n set_freq 200000000 # Update NCO frequency\n upd_param 20 \n upd_param 60 \n upd_param 100 # SquarePulse has too low amplitude to be played, updating parameters instead\n set_ph_delta 750000000 # increment nco phase\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "2803486133906909942": {
+        "0": {
          "data": [
           1.0,
           1.0,
@@ -205,7 +205,7 @@
          ],
          "index": 0
         },
-        "1992190584169248012": {
+        "1": {
          "data": [
           0.0,
           0.025641025641025644,
@@ -250,7 +250,7 @@
          ],
          "index": 1
         },
-        "8055802707853050527": {
+        "2": {
          "data": [
           0.0,
           0.1,

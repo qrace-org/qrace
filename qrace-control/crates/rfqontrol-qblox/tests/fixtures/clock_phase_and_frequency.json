@@ -150,7 +150,7 @@
       "sequence": {
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 4,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 1004 \n set_awg_gain 16384,0 # setting gain for SquarePulse\n play 0,0,20 # play SquarePulse (20 ns)\n set_ph_delta 250000000 # increment nco phase\n set_awg_gain 16384,0 # setting gain for SquarePulse\n play 0,0,80 # play SquarePulse (20 ns)\n set_ph_delta 657066667 # increment nco phase\n upd_param 100 \n reset_ph  \n set_awg_gain 16384,0 # setting gain for SquarePulse\n play 0,0,100 # play SquarePulse (20 ns)\n set_freq 240000000 # Update NCO frequency\n set_awg_gain 16384,0 # setting gain for SquarePulse\n play 0,0,100 # play SquarePulse (20 ns)\n set_freq 200000000 # Update NCO frequency\n upd_param 100 \n set_awg_gain 16384,0 # setting gain for SquarePulse\n play 0,0,20 # play SquarePulse (20 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
        "waveforms": {
-        "2803486133906909942": {
+        "0": {
          "data": [
           1.0,
           1.0,

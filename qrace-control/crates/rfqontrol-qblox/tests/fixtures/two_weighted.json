@@ -1380,7 +1380,7 @@
        "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 4,R1 # iterator for loop with label loop5\nloop5:   \n reset_ph  \n upd_param 4 \n   \n move 0,R3 # Store idx of acq I wave in R3\n move 1,R4 # Store idx of acq Q wave in R4.\n nop  \n acquire_weighed 0,R0,R3,R4,4 # Store acq in acq_label:w0, bin_idx:R0\n add R0,1,R0 \n   \n wait 996 # auto generated wait (996 ns)\n   \n move 2,R4 # Store idx of acq I wave in R4\n move 3,R3 # Store idx of acq Q wave in R3.\n nop  \n acquire_weighed 0,R0,R4,R3,4 # Store acq in acq_label:w1, bin_idx:R0\n add R0,1,R0 \n   \n wait 996 # auto generated wait (996 ns)\n   \n move 0,R3 # Store idx of acq I wave in R3\n move 1,R4 # Store idx of acq Q wave in R4.\n nop  \n acquire_weighed 0,R0,R3,R4,4 # Store acq in acq_label:w0, bin_idx:R0\n add R0,1,R0 \n   \n wait 396 # auto generated wait (396 ns)\n sub R0,3,R0 \n add R2,1,R2 \n loop R1,@loop5 \n add R0,3,R0 \n stop  \n",
        "waveforms": {},
        "weights": {
-        "197505343609860759": {
+        "0": {
          "data": [
           0.0,
           0.0025,
@@ -1785,7 +1785,7 @@
          ],
          "index": 0
         },
-        "-6379413764433537362": {
+        "1": {
          "data": [
           1.0,
           0.9975,
@@ -2190,7 +2190,7 @@
          ],
          "index": 1
         },
-        "4538292128749581876": {
+        "2": {
          "data": [
           0.5,
           0.5,
@@ -2595,7 +2595,7 @@
          ],
          "index": 2
         },
-        "1978414815539152121": {
+        "3": {
          "data": [
           0.0,
           0.01,
@@ -3191,7 +3191,6 @@
    },
    "acq_labels_data": {
     "w0": {
-     "acq_index_dim_name": "acq_index_w0",
      "protocol": "NumericalSeparatedWeightedIntegration",
      "bin_mode": "average_append",
      "coords": {
@@ -3200,7 +3199,6 @@
      }
     },
     "w1": {
-     "acq_index_dim_name": "acq_index_w1",
      "protocol": "NumericalSeparatedWeightedIntegration",
      "bin_mode": "average_append",
      "coords": {

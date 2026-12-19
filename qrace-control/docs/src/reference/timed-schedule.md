@@ -36,7 +36,7 @@ One repetition lasts until the end of its last operation.
 
 Times and durations are seconds, frequencies hertz, phases degrees. An amplitude is a fraction of
 the output's full scale, between -1 and 1. A complex number is written `[real, imaginary]`; a real
-number is accepted in its place.
+number is accepted in its place. Each part of a complex amplitude is between -1 and 1.
 
 ## Operations
 
@@ -54,8 +54,8 @@ Fields in brackets may be left out.
 | `VoltageOffset` | `offset_path_I`, `offset_path_Q`, `port`, [`clock`] | Sets a constant level, which holds until it is set again. |
 | `ShiftClockPhase` | `phase_shift`, `clock` | Shifts the phase of a clock. |
 | `ResetClockPhase` | `clock` | Sets the phase of a clock to zero. |
-| `SetClockFrequency` | `clock`, `frequency` | Changes the frequency of a clock; `null` returns it to its own. |
-| `IQIntegration` | `port`, `clock`, `acq_label`, [`duration`], [`weights_a`], [`weights_b`], [`average_segment_repetitions`] | Integrates the input, against weights if given. |
+| `SetClockFrequency` | `clock`, [`frequency`] | Changes the frequency of a clock; `null`, or none, returns it to its own. |
+| `IQIntegration` | `port`, `clock`, `acq_label`, [`duration`], [`weights_a`], [`weights_b`], [`average_segment_repetitions`] | Integrates the input, against weights if given. It needs a `duration`, or weights. |
 | `ThresholdedIQIntegration` | `port`, `clock`, `duration`, `acq_label`, [`acq_rotation`], [`acq_threshold`], [`average_segment_repetitions`] | Integrates the input, rotates the result and compares it with a threshold. |
 | `Trace` | `duration`, `port`, `clock`, `acq_label` | Records the raw input. |
 
@@ -65,7 +65,7 @@ Fields in brackets may be left out.
 - `average_segment_repetitions` is true unless given: the repetitions are averaged into one
   value. If false, each repetition keeps its own.
 - `weights_a` and `weights_b` are real numbers between -1 and 1 for the two paths, spread evenly
-  over the duration: one per nanosecond if there is no duration.
+  over the duration: one per nanosecond if there is no duration. Give both or neither.
 - `interpolation` is `linear` unless given.
 
 ## What is checked

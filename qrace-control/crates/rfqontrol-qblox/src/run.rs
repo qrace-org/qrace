@@ -115,7 +115,7 @@ fn check_module(cluster: &Cluster, slot: u32, instructions: &ModuleInstructions)
         return Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
-                "the instructions are for a {compiled_for:?} in slot {slot}, and the cluster has no module there"
+                "the instructions are for a {compiled_for} in slot {slot}, and the cluster has no module there"
             ),
         ));
     };
@@ -125,7 +125,7 @@ fn check_module(cluster: &Cluster, slot: u32, instructions: &ModuleInstructions)
         return Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
-                "the instructions are for a {compiled_for:?} in slot {slot}, and the cluster has a '{}'{} there",
+                "the instructions are for a {compiled_for} in slot {slot}, and the cluster has a '{}'{} there",
                 module.model,
                 if module.is_rf { " (RF)" } else { "" }
             ),
