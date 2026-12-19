@@ -681,11 +681,16 @@ impl Variables {
                 }
                 // A part of bits, such as `c[0]`, is a value that is measured, and a part of
                 // an array may be of one that is not seen here.
+                // A name that is of nothing is a mistake, with an index as without one.
                 if let Some(((name, named), _)) = arrays::get_indexed(expression)
                     && self.get(name).is_none()
-                    && (self.bits.iter().chain(&self.hidden)).any(|known| known == name)
                 {
                     return Err(self.get_unknown(name, named));
+                }
+                if matches!(expression.kind, ExpressionKind::ArrayLiteral { .. }) {
+                    let message = "a list in braces is the value of an array where it is \
+                                   declared, with a list in it for each dimension after the first";
+                    return Err(invalid(message));
                 }
                 let message = "only numbers, durations, true and false, constants, variables \
                                and what is worked out of them are evaluated";

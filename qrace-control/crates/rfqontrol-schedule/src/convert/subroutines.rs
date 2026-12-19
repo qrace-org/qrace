@@ -35,6 +35,8 @@ pub(super) struct Subroutine {
     arguments: Vec<SubroutineArgument>,
     return_type: Option<ClassicalType>,
     body: Vec<Statement>,
+    /// The file it is written in; none for the program itself.
+    file: Option<Rc<str>>,
 }
 
 /// A call of a subroutine that is being done.
@@ -86,6 +88,7 @@ impl Converter<'_> {
             arguments: arguments.to_vec(),
             return_type: return_type.cloned(),
             body: body.to_vec(),
+            file: self.file.clone(),
         };
         self.subroutines
             .insert(name.name.clone(), Rc::new(subroutine));
@@ -126,6 +129,18 @@ impl Converter<'_> {
             ExpressionKind::FunctionCall { name, arguments } => {
                 if !self.subroutines.contains_key(&name.name) {
                     return self.prepare_all(arguments);
+                }
+                let returns_bits = self.subroutines[&name.name]
+                    .return_type
+                    .as_ref()
+                    .is_some_and(is_bit);
+                if returns_bits {
+                    let message = format!(
+                        "a value from what '{}' measures is not converted yet: what is \
+                         measured is not known before the program is run",
+                        name.name
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, expression.span, &message));
                 }
                 // A call does the calls among its own arguments.
                 let returned = self.call(expression.span, name, arguments, None)?;
@@ -423,7 +438,9 @@ impl Converter<'_> {
             value: None,
             has_measured: false,
         });
-        let result = self.add_statements(&subroutine.body);
+        let result = self.add_from_file(Some(span), subroutine.file.as_ref(), |converter| {
+            converter.add_statements(&subroutine.body)
+        });
         let frame = self.frames.pop();
         self.registers.leave_subroutine(outer);
         let inside = std::mem::replace(&mut self.variables, outside);

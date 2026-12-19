@@ -106,6 +106,7 @@ pub fn convert_to_schedule_with(
         options,
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
+        file: None,
     };
     converter.check_time_step()?;
     converter.variables.set_time_step(options.time_step);
@@ -149,8 +150,10 @@ struct Converter<'a> {
     options: &'a ConversionOptions,
     /// The names of the inputs the program declared so far.
     used_inputs: BTreeSet<String>,
-    /// How many files that include one another the statement that is converted is in.
+    /// The files that include one another that the statement that is converted is in.
     included: Vec<String>,
+    /// The file that what is converted is written in; none for the program itself.
+    file: Option<Rc<str>>,
 }
 
 /// `gate name(angles) qubits { body }`
@@ -160,6 +163,8 @@ struct Definition {
     body: Vec<Statement>,
     /// How many definitions deep its body goes: 1 if it uses none.
     depth: usize,
+    /// The file it is written in; none for the program itself.
+    file: Option<Rc<str>>,
 }
 
 /// A gate with its modifiers and angles, as a statement has it. `gphase` has no name.
@@ -169,6 +174,8 @@ struct Call<'a> {
     modifiers: &'a [QuantumGateModifier],
     name: Option<&'a Identifier>,
     arguments: &'a [Expression],
+    /// The file the statement is written in; none for the program itself.
+    file: Option<&'a str>,
 }
 
 impl Call<'_> {
@@ -365,11 +372,13 @@ impl Converter<'_> {
                 if modifiers.is_empty() && is_standard && !self.definitions.contains_key(gate) {
                     return self.add_gate(name, arguments, qubits);
                 }
+                let file = self.file.clone();
                 let call = Call {
                     span,
                     modifiers,
                     name: Some(name),
                     arguments,
+                    file: file.as_deref(),
                 };
                 self.add_expanded(&call, qubits)
             }
@@ -382,11 +391,13 @@ impl Converter<'_> {
                     // A global phase changes nothing that is measured.
                     return self.variables.get_angle(argument).map(|_| ());
                 }
+                let file = self.file.clone();
                 let call = Call {
                     span,
                     modifiers,
                     name: None,
                     arguments: std::slice::from_ref(argument),
+                    file: file.as_deref(),
                 };
                 self.add_expanded(&call, qubits)
             }
@@ -566,7 +577,7 @@ impl Converter<'_> {
                 }
             };
         }
-        if is_indexed {
+        if is_indexed && self.variables.has(name) {
             let message = "an assignment to a bit of a variable is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
@@ -885,6 +896,7 @@ impl Converter<'_> {
             qubits: get_names(qubits),
             body: body.to_vec(),
             depth,
+            file: self.file.clone(),
         };
         self.definitions.insert(gate.to_owned(), definition);
         Ok(())
@@ -1092,6 +1104,25 @@ impl Converter<'_> {
             .cloned()
             .zip(angles.into_iter().map(Value::Float));
         let inside = variables.get_for_gate(values.collect());
+        // An error of a body that is in another file than what uses it says where in the file.
+        let file = definition.file.as_deref();
+        self.expand_body(gate, definition, call, qubits, &inside)
+            .map_err(|error| match file == call.file {
+                true => error,
+                false => options::get_error_in_file(error, file, call.span),
+            })
+    }
+
+    /// What the body of a gate definition is, on `qubits`, with the angles it is given.
+    fn expand_body(
+        &self,
+        gate: &str,
+        definition: &Definition,
+        call: &Call<'_>,
+        qubits: &[String],
+        inside: &Variables,
+    ) -> Result<Vec<Applied>> {
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let mut gates = Vec::new();
         for statement in &definition.body {
             let (inner, operands) = match &statement.kind {
@@ -1107,6 +1138,7 @@ impl Converter<'_> {
                         modifiers,
                         name: Some(name),
                         arguments,
+                        file: definition.file.as_deref(),
                     };
                     (inner, qubits)
                 }
@@ -1120,6 +1152,7 @@ impl Converter<'_> {
                         modifiers,
                         name: None,
                         arguments: std::slice::from_ref(argument),
+                        file: definition.file.as_deref(),
                     };
                     (inner, qubits)
                 }
@@ -1142,7 +1175,7 @@ impl Converter<'_> {
                 };
                 its_qubits.push(qubits[position].clone());
             }
-            gates.extend(self.expand(&inner, &its_qubits, &inside)?);
+            gates.extend(self.expand(&inner, &its_qubits, inside)?);
             check_gate_count(gates.len(), call.span)?;
         }
         Ok(gates)

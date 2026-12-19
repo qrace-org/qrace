@@ -305,7 +305,7 @@ fn an_array_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "def f(readonly array[int, 2] a) { a[0] = 1; } array[int, 2] b = {1, 2}; f(b);",
-            "line 1, column 35: 'a' is readonly, and is given no value",
+            "line 1, column 35: 'a' is readonly, and is not changed",
         ),
         (
             "def f(readonly array[int, 3] a) { } array[int, 2] b; f(b);",
@@ -342,6 +342,40 @@ fn an_array_that_makes_no_sense_is_invalid_input_with_its_place() {
         (
             "array[int, 2] a = {1, 2}; def f() -> int { return a[0]; } int n = f();",
             "line 1, column 51: 'a' is not seen here",
+        ),
+        // A name that is of nothing, with an index as without one.
+        (
+            "qubit q; { array[int, 2] a = {1, 2}; } rx(a[0]) q;",
+            "line 1, column 43: 'a' is not a constant or a variable",
+        ),
+        (
+            "int n = zz[0];",
+            "line 1, column 9: 'zz' is not a constant or a variable",
+        ),
+        (
+            "zz[0] = 1;",
+            "line 1, column 1: 'zz' is not a constant or a variable",
+        ),
+        (
+            "array[int, 2] a = {1, 2}; def f() { a[0] = 3; } f();",
+            "line 1, column 37: 'a' is not seen here",
+        ),
+        (
+            "array[int, 2] a = {1, 2}; gate g q { rx(sizeof(a)) q; } g $0;",
+            "line 1, column 48: 'a' is not seen here",
+        ),
+        (
+            "defcalgrammar \"openpulse\"; array[int, 2] a = {1, 2};\ncal { port p; frame f = newframe(p, 5e9 * sizeof(a), 0.0); }",
+            "line 2, column 50: 'a' is not seen here",
+        ),
+        // A list where no list goes.
+        (
+            "array[int, 2] a = {{1}, {2}};",
+            "line 1, column 20: a list in braces is the value of an array where it is declared, with a list in it for each dimension after the first",
+        ),
+        (
+            "int a = {1};",
+            "line 1, column 9: a list in braces is the value of an array where it is declared",
         ),
     ];
     let mut differences = Vec::new();

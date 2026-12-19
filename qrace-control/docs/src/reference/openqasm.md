@@ -259,7 +259,8 @@ an index that names a variable takes the value it has by then.
 - An assignment is `=`, or an operator and `=`: `+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `&=`, `|=`,
   `^=`, `<<=` and `>>=`.
 - A value is of the type of its variable. A `float` and an `angle` take any number. An `int` and a
-  `uint` take a whole number that fits: `int n = 2.5;` is refused, and `int n = int(2.5);` is 2. A
+  `uint` take a whole number that fits: `int n = 2.5;` and `int n = 2.0;` are refused, and
+  `int n = int(2.5);` is 2. A
   whole number that goes past its bits is refused and does not wrap around: `uint n = 0; n -= 1;`
   is an error.
 - A variable that is declared in a block ends with the block, and hides one of the same name
@@ -301,9 +302,14 @@ the program is converted.
 - A subroutine takes an array as `readonly array[int, 3] a` or `mutable array[int, 3] a`, or with
   `#dim = 1` in place of the sizes for any array of that many dimensions. It is given the name of
   an array of that type and shape. What the body does to a `mutable` one is done to the array it
-  was given, when the subroutine returns.
-- An array of a block ends with the block. A gate definition and a calibration do not see arrays,
-  and a subroutine sees those it is given.
+  was given, when the subroutine returns. A `float` and an `angle` are one type here, whatever
+  their widths; an `int`, a `uint` and each width of them are types of their own.
+- An array is declared at the top of a program, as the language has it: not in a branch, a loop, a
+  `box` or a subroutine. One in a block on its own, `{ ... }`, or in a `case` ends with the
+  block.
+- A gate definition and a calibration do not see arrays, and neither does `sizeof` in them. A
+  subroutine sees those it is given.
+- The size of an array is not a call of a subroutine.
 
 These are `Unsupported`: a part of an array as a value, `int row = grid[0];`, or as what is given
 a value; a set of indexes, `a[{0, 2}]`; an array of `complex` or of bits; and an array as an
@@ -358,12 +364,16 @@ it is given, each time.
   on the right of `&&` and `||` is not called when the left side decides.
 - `return measure q;` in a subroutine that returns a `bit` measures into the bits the call is
   assigned to, `c = parity(q[0], q[1]);`, or into none if the call is a statement of its own.
+- An error in the body of a subroutine, of a gate definition or of a calibration that is written in
+  an [included file](#included-files) says where in the file, at the place that uses it:
+  `line 5, column 4: in 'mygates.inc', line 3, column 25: division by zero`.
 - A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
   1,000,000 that the loops of a program have.
 
 These are `Unsupported`: a call in a gate definition, in a calibration, or in the size of a
-register or of a type; an argument that is a bit; a `bit` that is returned and is not
-`measure` of qubits; and `extern`.
+register, of a type or of an array; an argument that is a bit; a `bit` that is returned and is not
+`measure` of qubits; a call that returns a `bit` as a value, `int n = parity(q[0], q[1]);`; and
+`extern`.
 
 ## Inputs
 

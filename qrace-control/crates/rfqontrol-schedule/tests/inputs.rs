@@ -177,6 +177,80 @@ fn options_are_read_from_json() {
 }
 
 #[test]
+fn an_error_of_a_body_says_the_file_the_body_is_written_in() {
+    let cal = "defcalgrammar \"openpulse\";\ncal { port p; frame fr = newframe(p, 5e9, 0.0); }\n";
+    let cases = [
+        // A subroutine of a file that the program calls, and one that another of it calls.
+        (
+            "include \"t.inc\";\nqubit q;\nrx(f()) q;",
+            vec![("t.inc", "\n\ndef f() -> int { return 1/0; }")],
+            "line 3, column 4: in 't.inc', line 3, column 25: division by zero",
+        ),
+        (
+            "include \"t.inc\";\nqubit q;\nrx(g()) q;",
+            vec![(
+                "t.inc",
+                "\n\ndef f() -> int { return 1/0; }\ndef g() -> int { return f(); }",
+            )],
+            "line 3, column 4: in 't.inc', line 3, column 25: division by zero",
+        ),
+        // A subroutine of the program that a file calls.
+        (
+            "def f(int n) -> int { return 1/n; }\ninclude \"t.inc\";",
+            vec![("t.inc", "qubit q;\nrx(f(0)) q;")],
+            "line 2, column 1: in 't.inc', line 2, column 4: in the program, line 1, column 30: division by zero",
+        ),
+        // A gate definition of a file, used by the program, by a file and by another file.
+        (
+            "include \"t.inc\";\nqubit q; g q;",
+            vec![("t.inc", "gate h a {\n rx(1/0) a; }\ngate g a { h a; }")],
+            "line 2, column 10: in 't.inc', line 2, column 5: division by zero",
+        ),
+        (
+            "include \"t.inc\";",
+            vec![("t.inc", "gate h a {\n rx(1/0) a; }\nqubit q;\nh q;")],
+            "line 1, column 1: in 't.inc', line 2, column 5: division by zero",
+        ),
+        (
+            "include \"a.inc\";\ninclude \"b.inc\";\nqubit q; g q;",
+            vec![
+                ("a.inc", "gate h a {\n rx(1/0) a; }"),
+                ("b.inc", "\n\ngate g a { h a; }"),
+            ],
+            "line 3, column 10: in 'b.inc', line 3, column 12: in 'a.inc', line 2, column 5: division by zero",
+        ),
+        (
+            "gate h a { rx(1/0) a; }\ninclude \"t.inc\";\nqubit q; g q;",
+            vec![("t.inc", "gate g a {\n h a; }")],
+            "line 3, column 10: in 't.inc', line 2, column 2: in the program, line 1, column 15: division by zero",
+        ),
+        // A body of the program that the program uses says its place alone.
+        (
+            "gate h a { rx(1/0) a; }\nqubit q; h q;",
+            vec![],
+            "line 1, column 15: division by zero",
+        ),
+    ];
+    for (program, files, message) in cases {
+        let error = get_refusal(program, &get_options(&[], &files));
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}");
+        assert_eq!(
+            error.to_string(),
+            format!("invalid input: {message}"),
+            "{program}"
+        );
+    }
+    // A calibration of a file is done where a gate is, which has no place of its own.
+    let program = format!("{cal}include \"t.inc\";\nx $0;");
+    let files = [("t.inc", "defcal x $0 {\n play(fr, constant(1/0, 20ns)); }")];
+    let error = get_refusal(&program, &get_options(&[], &files));
+    assert_eq!(
+        error.to_string(),
+        "invalid input: in 't.inc', line 2, column 20: division by zero"
+    );
+}
+
+#[test]
 fn an_included_file_is_its_statements_where_it_is_included() {
     let files = [
         (

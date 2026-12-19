@@ -97,6 +97,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An error in the body of a subroutine, a gate definition or a calibration of an included file says where in
+  the file. It gave the line of the file as a line of the program.
+- A call that returns a `bit`, used as a value, is `Unsupported` and says why. It was said to return no value.
+- A name that is of nothing is `InvalidInput` with an index as without one, `zz[0]`. It was `Unsupported`.
+- `sizeof` of an array in a calibration is refused: a calibration sees no arrays.
+- A list in braces where none goes is `InvalidInput` and says so.
 - A `defcal` argument or qubit named after a constant of the language, such as `euler`, is refused. Its body
   read the constant.
 - An `int` or a `uint` input takes a whole number written as a float, `2.0`, in every language, and one past

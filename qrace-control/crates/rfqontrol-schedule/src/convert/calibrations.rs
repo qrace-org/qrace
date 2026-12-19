@@ -133,6 +133,7 @@ impl Converter<'_> {
             arguments: values,
             qubits: targets,
             body: body.to_vec(),
+            file: self.file.clone(),
         });
         Ok(())
     }
@@ -353,7 +354,9 @@ impl Converter<'_> {
         self.pulses.start = qubits.first().cloned();
         self.pulses.open_scope();
         self.pulses.is_returned = false;
-        let result = self.add_calibration_statements(&calibration.body, label);
+        let result = self.add_from_file(None, calibration.file.as_ref(), |converter| {
+            converter.add_calibration_statements(&calibration.body, label)
+        });
         let is_returned = std::mem::take(&mut self.pulses.is_returned);
         self.pulses.close_scope();
         self.pulses.start = None;

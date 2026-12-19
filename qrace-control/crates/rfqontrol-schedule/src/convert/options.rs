@@ -16,6 +16,7 @@
 //! includes.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
@@ -81,6 +82,23 @@ pub enum Input {
     Float(f64),
 }
 
+/// An error of a file, at the place the file is used from, that says where in the file.
+///
+/// `file` is none for the program itself, which a file uses a definition of.
+pub(super) fn get_error_in_file(error: Error, file: Option<&str>, span: Span) -> Error {
+    get_error(error.kind, span, &get_message_in_file(&error, file))
+}
+
+fn get_message_in_file(error: &Error, file: Option<&str>) -> String {
+    let place = error.position.map_or_else(String::new, |position| {
+        format!(", line {}, column {}", position.line, position.column)
+    });
+    match file {
+        Some(file) => format!("in '{file}'{place}: {}", error.message),
+        None => format!("in the program{place}: {}", error.message),
+    }
+}
+
 impl Converter<'_> {
     /// Declares `input <type> <identifier>;`, which is a constant of the value that was
     /// given, or `output <type> <identifier>;`, which for bits is a declaration of them.
@@ -138,18 +156,37 @@ impl Converter<'_> {
             return Err(get_error(ErrorKind::Unsupported, span, &message));
         }
         // The error of a file is at the place that includes it, and says where in the file.
-        let wrap = |error: Error| {
-            let place = error.position.map_or_else(String::new, |position| {
-                format!(", line {}, column {}", position.line, position.column)
-            });
-            let message = format!("in '{filename}'{place}: {}", error.message);
-            get_error(error.kind, span, &message)
-        };
+        let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
         let tree = parse(text).map_err(wrap)?;
         self.included.push(filename.to_owned());
+        let outer = self.file.replace(Rc::from(filename));
         let result = self.add_statements(&tree.statements);
+        self.file = outer;
         self.included.pop();
         result.map_err(wrap)
+    }
+
+    /// Does `add`, which is of the body of a subroutine or a calibration that is written in
+    /// `file`. An error of a body that is in another file than what uses it is at `span`,
+    /// where it is used, if that is known, and says where in the file.
+    pub(super) fn add_from_file<T>(
+        &mut self,
+        span: Option<Span>,
+        file: Option<&Rc<str>>,
+        add: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let is_same = self.file.as_deref() == file.map(|file| &**file);
+        let outer = std::mem::replace(&mut self.file, file.cloned());
+        let result = add(self);
+        self.file = outer;
+        if is_same {
+            return result;
+        }
+        let file = file.map(|file| &**file);
+        result.map_err(|error| match span {
+            Some(span) => get_error_in_file(error, file, span),
+            None => Error::new(error.kind, get_message_in_file(&error, file)),
+        })
     }
 
     /// Refuses a statement of the top of a program that is in a block. The parser refuses it

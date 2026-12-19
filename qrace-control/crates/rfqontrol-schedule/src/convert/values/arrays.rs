@@ -369,7 +369,7 @@ impl Variables {
             return Err(self.get_unknown(identifier.0, identifier.1));
         };
         if array.is_readonly {
-            let message = format!("'{}' is readonly, and is given no value", identifier.0);
+            let message = format!("'{}' is readonly, and is not changed", identifier.0);
             return Err(invalid(identifier.1, &message));
         }
         let indexes: Vec<&IndexElement> = indexed.indices.iter().collect();
@@ -414,7 +414,7 @@ impl Variables {
             return Err(self.get_unknown(name, identifier.span));
         };
         if array.is_readonly {
-            let message = format!("'{name}' is readonly, and is given no value");
+            let message = format!("'{name}' is readonly, and is not changed");
             return Err(invalid(identifier.span, &message));
         }
         if get_operator(op).is_some() {
@@ -462,7 +462,15 @@ impl Variables {
         dimension: Option<&Expression>,
     ) -> Result<Value> {
         let array = match &target.kind {
-            ExpressionKind::Identifier { name } => self.get_array(name),
+            ExpressionKind::Identifier { name } => {
+                // An array is a variable, which a gate definition and a calibration do not see.
+                let is_hidden = self.hidden.iter().any(|hidden| hidden == name)
+                    || (self.sees_only_constants && self.has_array(name));
+                if is_hidden {
+                    return Err(self.get_unknown(name, target.span));
+                }
+                self.get_array(name)
+            }
             _ => None,
         };
         let Some(array) = array else {

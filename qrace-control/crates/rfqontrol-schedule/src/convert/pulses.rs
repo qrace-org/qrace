@@ -21,6 +21,7 @@
 //! the clock outright, which is also how two frames are on one port and clock.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use num_complex::Complex64;
 use rfqontrol_error::{ErrorKind, Result};
@@ -198,6 +199,8 @@ pub(super) struct Calibration {
     pub(super) arguments: Vec<Argument>,
     pub(super) qubits: Vec<Target>,
     pub(super) body: Vec<Statement>,
+    /// The file it is written in; none for the program itself.
+    pub(super) file: Option<Rc<str>>,
 }
 
 impl Calibration {

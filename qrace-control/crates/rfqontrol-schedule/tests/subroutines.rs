@@ -373,6 +373,19 @@ fn a_call_that_makes_no_sense_is_invalid_input_with_its_place() {
 #[test]
 fn a_call_that_is_not_converted_yet_is_unsupported_with_its_place() {
     let cases = [
+        // What a subroutine measures is not known before the program is run.
+        (
+            "def mm(qubit r) -> bit { return measure r; } qubit q; int v = mm(q);",
+            "line 1, column 63: a value from what 'mm' measures is not converted yet: what is measured is not known before the program is run",
+        ),
+        (
+            "def mm(qubit r) -> bit { return measure r; } qubit q; if (mm(q)) { }",
+            "line 1, column 59: a value from what 'mm' measures is not converted yet",
+        ),
+        (
+            "def mm(qubit r) -> bit { return measure r; } qubit q; rx(mm(q)) q;",
+            "line 1, column 58: a value from what 'mm' measures is not converted yet",
+        ),
         (
             "def f(int n) -> int { return n; } gate g a { rx(f(1)) a; } qubit q; g q;",
             "line 1, column 49: a call of the subroutine 'f' is not converted yet here: a gate definition, a calibration and the size of a register call none",
