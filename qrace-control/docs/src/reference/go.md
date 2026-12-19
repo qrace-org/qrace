@@ -129,8 +129,8 @@ current, err := rack.GetCurrent(2, 0)
 
 Its methods are those of the Rust `SpiRack`. A span is a `spirack.Span`, such as
 `spirack.RangeMaxBi`, and a ramp a `*spirack.Ramp`, nil for none. A `SpiRack` is safe for use by
-several goroutines, whose calls are made one at a time. `examples/set_spi_rack` sets one DAC and
-reads it back.
+several goroutines, whose calls are made one at a time: a ramp makes the others wait.
+`examples/set_spi_rack` sets one DAC and reads it back.
 
 ## Compile a schedule
 

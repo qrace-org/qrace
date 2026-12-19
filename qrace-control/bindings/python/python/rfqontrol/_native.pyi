@@ -75,11 +75,22 @@ def compile_program(
     """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times."""
 
 class SpiRack:
-    """An open connection to a Qblox SPI rack."""
+    """An open connection to a Qblox SPI rack.
+
+    Every call raises RfqontrolError if the rack refuses it, does not answer in time or is closed.
+    """
 
     @staticmethod
-    def connect(port: str, timeout: float = 1.0) -> "SpiRack": ...
-    def close(self) -> None: ...
+    def connect(port: str, timeout: float = 1.0) -> "SpiRack":
+        """Opens the serial port of the rack's controller and unlocks it.
+
+        `timeout`, in seconds and above 0, is how long the rack has to answer anything asked of
+        it. A rack takes one connection at a time.
+        """
+
+    def close(self) -> None:
+        """Closes the port. What the rack outputs stays as it is."""
+
     def __enter__(self) -> "SpiRack": ...
     def __exit__(
         self,
@@ -87,19 +98,63 @@ class SpiRack:
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> None: ...
-    def get_firmware_version(self) -> str: ...
-    def get_temperature(self) -> float: ...
-    def get_battery_voltages(self) -> tuple[float, float]: ...
-    def add_spi_module(self, address: int, module_type: Literal["S4g", "D5a"]) -> None: ...
-    def get_modules(self) -> dict[int, Literal["S4g", "D5a"]]: ...
-    def set_current(self, module: int, dac: int, current: float) -> None: ...
-    def get_current(self, module: int, dac: int) -> float: ...
-    def set_voltage(self, module: int, dac: int, voltage: float) -> None: ...
-    def get_voltage(self, module: int, dac: int) -> float: ...
-    def set_span(self, module: int, dac: int, span: str) -> None: ...
-    def get_span(self, module: int, dac: int) -> str: ...
-    def get_stepsize(self, module: int, dac: int) -> float: ...
-    def set_ramp(self, module: int, dac: int, rate: float, max_step: float) -> None: ...
-    def clear_ramp(self, module: int, dac: int) -> None: ...
-    def get_ramp(self, module: int, dac: int) -> dict[str, float] | None: ...
-    def set_dacs_zero(self) -> None: ...
+    def get_firmware_version(self) -> str:
+        """The version of the firmware of the controller, such as "v1.6"."""
+
+    def get_temperature(self) -> float:
+        """The temperature of the controller, in degrees Celsius."""
+
+    def get_battery_voltages(self) -> tuple[float, float]:
+        """The positive and the negative battery voltage, in volts."""
+
+    def add_spi_module(self, address: int, module_type: Literal["S4g", "D5a"]) -> None:
+        """Says what module is at an address, 1 to 15. Its DACs are read and not changed.
+
+        A rack cannot tell an S4g from a D5a: check the type against the module.
+        """
+
+    def get_modules(self) -> dict[int, Literal["S4g", "D5a"]]:
+        """The modules that were added, by address."""
+
+    def set_current(self, module: int, dac: int, current: float) -> None:
+        """Sets the current of a DAC of an S4g, in amperes, within its span.
+
+        Returns when the DAC has read it back, after its ramp if it has one.
+        """
+
+    def get_current(self, module: int, dac: int) -> float:
+        """Reads the current a DAC of an S4g outputs, in amperes."""
+
+    def set_voltage(self, module: int, dac: int, voltage: float) -> None:
+        """Sets the voltage of a DAC of a D5a, in volts, within its span.
+
+        Returns when the DAC has read it back, after its ramp if it has one.
+        """
+
+    def get_voltage(self, module: int, dac: int) -> float:
+        """Reads the voltage a DAC of a D5a outputs, in volts."""
+
+    def set_span(self, module: int, dac: int, span: str) -> None:
+        """Changes the span of a DAC, such as "range_max_bi", keeping what it outputs."""
+
+    def get_span(self, module: int, dac: int) -> str:
+        """Reads the span of a DAC."""
+
+    def get_stepsize(self, module: int, dac: int) -> float:
+        """The smallest change a DAC makes in its span, in amperes or volts."""
+
+    def set_ramp(self, module: int, dac: int, rate: float, max_step: float) -> None:
+        """Makes a DAC go to each new value in steps of at most `max_step`, at `rate` a second.
+
+        Both are in amperes or volts and above 0. A ramp cannot be stopped, so a rate that takes
+        more than a day to cross the widest span of the module is refused.
+        """
+
+    def clear_ramp(self, module: int, dac: int) -> None:
+        """Makes a DAC go to each new value at once, which is how it starts."""
+
+    def get_ramp(self, module: int, dac: int) -> dict[str, float] | None:
+        """The `rate` and `max_step` of the ramp of a DAC; None if it has none."""
+
+    def set_dacs_zero(self) -> None:
+        """Sets every DAC of every module that was added to 0, each by its ramp if it has one."""

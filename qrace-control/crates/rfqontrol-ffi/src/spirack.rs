@@ -347,7 +347,8 @@ pub unsafe extern "C" fn rfq_spi_rack_get_stepsize(
 }
 
 /// Makes a DAC go to each new value in steps of at most `max_step`, in amperes or volts, at
-/// `rate`, in amperes or volts a second. Both are above 0.
+/// `rate`, in amperes or volts a second. Both are above 0. A rate that takes more than a day
+/// to cross the widest span of the module is refused, as a ramp cannot be stopped.
 ///
 /// # Safety
 ///

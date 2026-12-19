@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
@@ -24,6 +24,9 @@ use crate::module::{ModuleType, Span};
 
 const CONTROLLER_ADDRESS: u8 = 0;
 const MAX_ADDRESS: u8 = 15;
+/// The longest a ramp may take across the widest span of its module: a rate that needs
+/// longer is taken for a mistake, as a ramp cannot be stopped.
+const MAX_RAMP_DURATION: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How a DAC goes to a new value in steps rather than at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -51,8 +54,18 @@ pub struct SpiRack {
 
 impl SpiRack {
     /// Opens the serial port of a rack's controller, such as `/dev/ttyACM0` or `COM4`, and
-    /// unlocks it. `timeout` is how long the rack has to answer anything asked of it.
+    /// unlocks it. `timeout` is how long the rack has to answer anything asked of it, and is
+    /// above 0.
+    ///
+    /// A rack takes one connection at a time: this fails with `Connection` while another has
+    /// the port.
     pub fn connect(port: &str, timeout: Duration) -> Result<Self> {
+        if timeout.is_zero() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "a timeout is above 0: it is how long the rack has to answer",
+            ));
+        }
         Self::start(Controller::open(port, timeout)?).map_err(|error| match error.kind {
             ErrorKind::Timeout => Error::new(
                 ErrorKind::Timeout,
@@ -77,6 +90,7 @@ impl SpiRack {
         })
     }
 
+    /// The version of the firmware of the controller, as it gives it, such as `v1.6`.
     pub fn get_firmware_version(&mut self) -> Result<String> {
         self.controller.get_firmware_version()
     }
@@ -96,7 +110,8 @@ impl SpiRack {
     ///
     /// The address is set by switches on the module. A rack cannot tell what is at an
     /// address, or whether anything is: this fails only if what answers is not what a module
-    /// of the type could answer.
+    /// of the type could answer. An S4g and a D5a answer alike, so one added as the other is
+    /// not found out, and is then set to a wrong output: check the type against the module.
     pub fn add_spi_module(&mut self, address: u8, module_type: ModuleType) -> Result<()> {
         if address == CONTROLLER_ADDRESS || address > MAX_ADDRESS {
             return Err(Error::new(
@@ -187,7 +202,8 @@ impl SpiRack {
             ));
         };
         let location = module_type.get_location(module, dac);
-        dac::write_span_and_code(&mut self.controller, location, span.get_number(), code)
+        dac::write_span_and_code(&mut self.controller, location, span.get_number(), code)?;
+        self.check_output(location, module, dac, span, code)
     }
 
     /// Reads the span of a DAC.
@@ -203,8 +219,11 @@ impl SpiRack {
 
     /// Makes a DAC go to each new value in steps, or at once for `None`, which is how a DAC
     /// starts.
+    ///
+    /// A ramp cannot be stopped, so a rate that would take more than a day to cross the
+    /// widest span of the module is refused.
     pub fn set_ramp(&mut self, module: u8, dac: u8, ramp: Option<Ramp>) -> Result<()> {
-        self.get_module_type(module, dac)?;
+        let module_type = self.get_module_type(module, dac)?;
         if let Some(ramp) = ramp {
             for (name, number) in [("rate", ramp.rate), ("max_step", ramp.max_step)] {
                 if !(number.is_finite() && number > 0.0) {
@@ -213,6 +232,19 @@ impl SpiRack {
                         format!("the '{name}' of a ramp is above 0, not {number}"),
                     ));
                 }
+            }
+            let widest = get_widest_range(module_type);
+            if widest / ramp.rate > MAX_RAMP_DURATION.as_secs_f64() {
+                let unit = module_type.get_unit();
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "a ramp at a rate of {} {unit} a second takes more than a day to cross \
+                         the {widest} {unit} of {}; a ramp cannot be stopped",
+                        ramp.rate,
+                        get_name_with_article(module_type)
+                    ),
+                ));
             }
         }
         if let Some(module) = self.modules.get_mut(&module) {
@@ -260,9 +292,38 @@ impl SpiRack {
             .get(&module)
             .and_then(|module| module.ramps[usize::from(dac)]);
         if let Some(ramp) = ramp {
-            self.ramp(location, span, present, value, ramp)?;
+            // To the step the DAC ends on: one that is on it already has nowhere to go.
+            self.ramp(location, span, present, span.get_value(code), ramp)?;
         }
-        dac::write_code(&mut self.controller, location, code)
+        dac::write_code(&mut self.controller, location, code)?;
+        self.check_output(location, module, dac, span, code)
+    }
+
+    /// Reads a DAC back after it was written to. Nothing at the address, or something that
+    /// does not take what a module takes, does not answer with what was written.
+    fn check_output(
+        &mut self,
+        location: DacLocation,
+        module: u8,
+        dac: u8,
+        span: Span,
+        code: u32,
+    ) -> Result<()> {
+        let read = dac::read_output(&mut self.controller, location)?;
+        if read == (span.get_number(), code) {
+            return Ok(());
+        }
+        let name = get_name_with_article(span.get_module_type());
+        Err(Error::new(
+            ErrorKind::Protocol,
+            format!(
+                "dac {dac} of module {module} was set to code {code} in span number {} and reads \
+                 back code {} in span number {}; is {name} at address {module}?",
+                span.get_number(),
+                read.1,
+                read.0
+            ),
+        ))
     }
 
     /// Steps the output towards a value, to one step short of it.
@@ -282,22 +343,28 @@ impl SpiRack {
         if step_count < 1.0 {
             return Ok(());
         }
-        let pause =
-            Duration::try_from_secs_f64(change.abs() / ramp.rate / step_count).map_err(|_| {
+        let duration = Duration::try_from_secs_f64(change.abs() / ramp.rate)
+            .ok()
+            .filter(|duration| *duration <= MAX_RAMP_DURATION)
+            .ok_or_else(|| {
                 Error::new(
                     ErrorKind::InvalidInput,
-                    format!("a ramp at a rate of {} takes too long", ramp.rate),
+                    format!("a ramp at a rate of {} takes more than a day", ramp.rate),
                 )
             })?;
         let step_count = step_count as u32;
-        for step in 1..step_count {
-            thread::sleep(pause);
-            let value = start + change * f64::from(step) / f64::from(step_count);
-            if let Some(code) = span.get_code(value) {
+        // Each step has its moment, so that what a step takes does not add up.
+        let begin = Instant::now();
+        for step in 1..=step_count {
+            let part = f64::from(step) / f64::from(step_count);
+            let moment = begin + duration.mul_f64(part);
+            thread::sleep(moment.saturating_duration_since(Instant::now()));
+            if step < step_count
+                && let Some(code) = span.get_code(start + change * part)
+            {
                 dac::write_code(&mut self.controller, location, code)?;
             }
         }
-        thread::sleep(pause);
         Ok(())
     }
 
@@ -372,6 +439,19 @@ fn get_name_with_article(module_type: ModuleType) -> &'static str {
         ModuleType::S4g => "an S4g",
         ModuleType::D5a => "a D5a",
     }
+}
+
+/// The width of the widest span of a module, in amperes or volts.
+fn get_widest_range(module_type: ModuleType) -> f64 {
+    let get_width = |span: &Span| {
+        let (min, max) = span.get_range();
+        max - min
+    };
+    module_type
+        .get_spans()
+        .iter()
+        .map(get_width)
+        .fold(0.0, f64::max)
 }
 
 fn get_quantity(module_type: ModuleType) -> &'static str {

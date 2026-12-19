@@ -67,6 +67,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- SPI rack: a rack takes one connection at a time; a second `connect` to its port fails with `Connection`.
+- SPI rack: a set reads the DAC back and fails with `Protocol` if it did not take the value, as a set to an
+  address with no module does.
+- SPI rack: `set_ramp` refuses a rate that takes more than a day to cross the widest span of the module, and
+  `connect` a timeout of 0. Span names are read in any case.
+- SPI rack: a ramp takes the time its rate gives, however many steps it has, and a ramp to the step a DAC is
+  on already returns at once.
+- `rfqontrol-emulator spirack` refuses an address outside 1 to 15, an address given twice and an empty firmware
+  version as wrong arguments.
 - OpenQASM 3: a statement starts as soon as every qubit and bit it is on is free, so statements on different
   qubits are done at the same time. A `barrier` makes qubits wait for each other; it changed nothing before.
 - Python: a schedule or a configuration that is neither a dict nor text raises `TypeError`, not

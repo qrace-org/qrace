@@ -7,7 +7,7 @@ in the bytes that `spirack` and `qblox-instruments` send.
 ```rust
 use std::time::Duration;
 
-use rfqontrol::spirack::{ModuleType, Ramp, Span, SpiRack};
+use rfqontrol::spirack::{ModuleType, SpiRack};
 
 let mut rack = SpiRack::connect("/dev/ttyACM0", Duration::from_secs(1))?;
 rack.add_spi_module(2, ModuleType::S4g)?;       // the module at address 2 is an S4g
@@ -29,7 +29,12 @@ what it compiled for a cluster.
 `SpiRack::connect(port, timeout)` opens the serial port of the rack's controller: `/dev/ttyACM0` or
 the like on Linux, `/dev/cu.usbmodem...` on macOS, `COM4` on Windows. It unlocks the controller and
 asks for its firmware version, so a port that is not a rack fails here, with `Timeout` if nothing
-answers. `timeout` is how long the rack has to answer anything asked of it.
+answers. `timeout` is how long the rack has to answer anything asked of it, and is above 0.
+
+A rack takes one connection at a time. A second `connect` to its port fails with `Connection`, from
+this program or another, until the first is closed: two that wrote at once would garble each other's
+bytes, and the rack would take what is left as values to set. On Unix the port is also closed to
+other programs that open it afterwards, `spirack` among them.
 
 Closing the connection changes nothing the rack outputs.
 
@@ -50,11 +55,21 @@ nothing they output.
 | `S4g` | 0 to 3 | A current, with `set_current` and `get_current`, in amperes. |
 | `D5a` | 0 to 15 | A voltage, with `set_voltage` and `get_voltage`, in volts. |
 
-> Adding a module fails only if what answers is not what a module of that type could answer, and
-> an address with nothing at it may answer what a module does: zeros read as a DAC at the bottom of
-> `range_max_uni` or `range_4V_uni`. Check the address against the switches.
+> **A rack cannot tell an S4g from a D5a.** Both hold the same DAC chips and answer alike, so a D5a
+> added as an S4g is accepted, and `set_current` then sets it to a voltage nobody asked for: the code
+> for 25 mA is about 2 V. Check the type and the address against the module itself.
+>
+> Adding a module fails only if what answers is not what a module of that type could answer. An
+> address with nothing at it answers zeros, which read as a DAC at the bottom of `range_max_uni` or
+> `range_4V_uni`, so it is accepted too.
 
 A `get_` reads the DAC itself, not what was last set, so it also gives what an earlier program left.
+
+A `set_` reads the DAC back when it has written to it, and fails with `Protocol` if what it reads is
+not what it wrote. That is what a set to an address with nothing at it does, unless the value is the
+zeros such an address answers.
+
+Module and span names are read in any case: `"s4g"` is `"S4g"`.
 
 ## Spans
 
@@ -88,20 +103,30 @@ A DAC goes to a new value at once unless it has a ramp:
 
 ```rust
 rack.set_ramp(2, 0, Some(Ramp { rate: 1e-3, max_step: 0.5e-3 }))?;  // 1 mA/s, in steps of 0.5 mA
-rack.set_current(2, 0, 10e-3)?;                                      // returns after 10 s
+rack.set_current(2, 0, 10e-3)?;                                      // from 0, returns after 10 s
 rack.set_ramp(2, 0, None)?;
 ```
 
 `rate` is in amperes or volts a second and `max_step` in amperes or volts. The DAC goes from what it
 outputs to the new value in equal steps of at most `max_step`, evenly spread over the time the rate
-gives. `set_current`, `set_voltage` and `set_dacs_zero` return when the ramp is done.
+gives: the change divided by the rate. `set_current`, `set_voltage` and `set_dacs_zero` return when
+the ramp is done. A set to the step the DAC is on already returns at once.
+
+A ramp cannot be stopped, and the rack does nothing else until it is done: any other call on the
+same rack waits, and `set_dacs_zero` ramps one DAC after another. So `set_ramp` refuses a rate that
+takes more than a day to cross the widest span of the module, which is below 1.16 µA/s on an S4g
+and below 185 µV/s on a D5a: a slip between amperes and milliamperes fails rather than hangs.
 
 `set_dacs_zero()` sets every DAC of every module that was added to 0, each by its ramp if it has one.
 
 ## Differences from qblox-instruments
 
 - **A ramp blocks.** `qblox-instruments` ramps in a thread and has `is_ramping`; here the call returns
-  when the ramp is done. Run it in a thread of your own to do something meanwhile.
+  when the ramp is done. Run it in a thread of your own to do something meanwhile. It cannot be
+  stopped yet; see the [roadmap](../ROADMAP.md).
+- **A set is read back.** The reference writes and does not look. A set here ends with one more read
+  of the DAC, so it sends what the reference sends and then what a `get_` sends.
+- **A port is taken.** The reference opens the port for anyone to share.
 - **A ramp reaches its value.** The reference's steps start at the present value, so its last step is
   taken one interval late and a ramp of one step never moves.
 - **A value outside the span is refused.** The reference sets the end of the span and prints a warning.
@@ -128,7 +153,11 @@ cargo run -p rfqontrol-emulator -- spirack --module 2=s4g --module 4=d5a
 It has the controller, with its lock, thermometer and battery monitor, and the DAC chips of the
 modules, which keep a written value in an input register until they are updated, as the LTC2758
 does. `spirack` and `qblox-instruments` themselves drive it: `tests/fixtures/reference.json` in
-`rfqontrol-spirack` is what they sent it, and rfqontrol sends the same bytes.
+`rfqontrol-spirack` is what they sent it, and rfqontrol sends the same bytes, but for the read that
+ends a set and a chip it does not select twice.
+
+`--module` takes an address from 1 to 15, once each, and `--firmware` the version the controller
+answers.
 
 A DAC powers up at 0 A or 0 V, in `range_max_bi` or `range_4V_bi`. An address with no module answers
 zeros. In Rust tests, `rfqontrol_emulator::spirack::RackEmulator::start` runs one, and

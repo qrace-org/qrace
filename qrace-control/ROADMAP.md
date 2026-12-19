@@ -44,6 +44,7 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
 - An SPI rack emulator on Windows, where there is no pseudo-terminal.
+- A ramp on an SPI rack that can be stopped, from another thread and by Ctrl-C in Python, and `is_ramping`.
 
 ## Open questions
 

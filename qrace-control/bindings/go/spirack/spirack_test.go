@@ -236,6 +236,39 @@ func TestAPortThatIsNotThereIsAConnectionError(t *testing.T) {
 	}
 }
 
+func TestARackTakesOneConnectionAtATime(t *testing.T) {
+	port := testutils.StartSpiRackEmulator(t)
+	first, err := spirack.Connect(port, timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := spirack.Connect(port, timeout)
+
+	if second != nil || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Connection}) {
+		t.Errorf("got %v and %v", second, err)
+	}
+	first.Close()
+	third, err := spirack.Connect(port, timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	third.Close()
+}
+
+func TestASetToAnAddressWithNoModuleIsAProtocolError(t *testing.T) {
+	rack := connect(t)
+	if err := rack.AddSpiModule(9, spirack.S4g); err != nil {
+		t.Fatal(err)
+	}
+
+	err := rack.SetCurrent(9, 0, 1e-3)
+
+	if !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Protocol}) {
+		t.Errorf("the error is %v", err)
+	}
+}
+
 func TestAClosedRackIsRefused(t *testing.T) {
 	rack := connect(t)
 	rack.Close()

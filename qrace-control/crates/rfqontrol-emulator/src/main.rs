@@ -12,7 +12,7 @@
 
 //! Runs an emulated instrument until it is interrupted.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 use std::thread;
 
@@ -23,6 +23,10 @@ use rfqontrol_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 const DEFAULT_QBLOX_PORT: u16 = 5025;
 const DEFAULT_MODULES: [&str; 2] = ["2=qcm", "4=qrm"];
 const DEFAULT_SPI_MODULES: [&str; 2] = ["2=s4g", "4=d5a"];
+const MAX_SPI_ADDRESS: u8 = 15;
+const MAX_FIRMWARE_LENGTH: usize = 64;
+/// What clap exits with for arguments it cannot take.
+const USAGE_ERROR: u8 = 2;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -53,7 +57,7 @@ enum Instrument {
               default_values = DEFAULT_SPI_MODULES)]
         modules: Vec<(u8, spirack::ModuleType)>,
         /// The firmware version the controller answers with.
-        #[arg(long, default_value = DEFAULT_FIRMWARE_VERSION)]
+        #[arg(long, default_value = DEFAULT_FIRMWARE_VERSION, value_parser = parse_firmware)]
         firmware: String,
     },
 }
@@ -90,6 +94,14 @@ fn run_cluster(port: u16, modules: Vec<(u32, ModuleType)>, idn: String) -> ExitC
 
 #[cfg(unix)]
 fn run_rack(modules: Vec<(u8, spirack::ModuleType)>, firmware_version: String) -> ExitCode {
+    let mut addresses = BTreeSet::new();
+    if let Some((twice, _)) = modules
+        .iter()
+        .find(|(address, _)| !addresses.insert(*address))
+    {
+        eprintln!("error: address {twice} is given to two modules");
+        return ExitCode::from(USAGE_ERROR);
+    }
     let config = RackConfig {
         modules: BTreeMap::from_iter(modules),
         firmware_version,
@@ -116,6 +128,15 @@ fn run_rack(_modules: Vec<(u8, spirack::ModuleType)>, _firmware_version: String)
     ExitCode::FAILURE
 }
 
+fn parse_firmware(text: &str) -> Result<String, String> {
+    if text.is_empty() || text.len() > MAX_FIRMWARE_LENGTH || !text.is_ascii() {
+        return Err(format!(
+            "a firmware version is 1 to {MAX_FIRMWARE_LENGTH} ASCII characters"
+        ));
+    }
+    Ok(text.to_owned())
+}
+
 fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
     let (slot, module_type) = text
         .split_once('=')
@@ -139,7 +160,9 @@ fn parse_spi_module(text: &str) -> Result<(u8, spirack::ModuleType), String> {
         .ok_or_else(|| format!("'{text}' is not ADDRESS=TYPE"))?;
     let address = address
         .parse()
-        .map_err(|_| format!("'{address}' is not an address"))?;
+        .ok()
+        .filter(|address| (1..=MAX_SPI_ADDRESS).contains(address))
+        .ok_or_else(|| format!("'{address}' is not an address from 1 to {MAX_SPI_ADDRESS}"))?;
     let module_type = match module_type.to_ascii_lowercase().as_str() {
         "s4g" => spirack::ModuleType::S4g,
         "d5a" => spirack::ModuleType::D5a,

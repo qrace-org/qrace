@@ -191,6 +191,25 @@ def test_a_port_that_is_not_there_is_a_connection_error() -> None:
     assert "/dev/rfqontrol-no-such-port" in str(raised.value)
 
 
+def test_a_rack_takes_one_connection_at_a_time(port: str) -> None:
+    with SpiRack.connect(port):
+        with pytest.raises(RfqontrolError, match="is in use") as raised:
+            SpiRack.connect(port)
+
+        assert raised.value.kind == "connection"
+    SpiRack.connect(port).close()
+
+
+def test_a_set_to_an_address_with_no_module_is_a_protocol_error(port: str) -> None:
+    with SpiRack.connect(port) as rack:
+        rack.add_spi_module(9, "S4g")
+
+        with pytest.raises(RfqontrolError, match="is an S4g at address 9") as raised:
+            rack.set_current(9, 0, 1e-3)
+
+        assert raised.value.kind == "protocol"
+
+
 def test_a_closed_rack_is_refused(port: str) -> None:
     rack = SpiRack.connect(port)
     rack.close()

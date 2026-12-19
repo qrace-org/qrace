@@ -20,11 +20,18 @@ use utils::MemoryRack;
 
 const REFERENCE: &str = include_str!("fixtures/reference.json");
 
+/// The first byte of the command that selects a chip, in hexadecimal: `c`.
+const SELECT: &str = "63";
+/// The first byte of the command that reads from a chip, in hexadecimal: `r`.
+const READ: &str = "72";
+
 #[test]
 fn every_operation_sends_what_the_reference_sends_and_returns_what_it_returns() {
     let operations: Vec<Value> = serde_json::from_str(REFERENCE).expect("the fixture is JSON");
     let memory = MemoryRack::new();
     let mut rack = memory.connect();
+
+    let mut selected: Option<String> = None;
 
     assert!(operations.len() > 100);
     for (index, operation) in operations.iter().enumerate() {
@@ -34,15 +41,54 @@ fn every_operation_sends_what_the_reference_sends_and_returns_what_it_returns() 
 
         let result = run(&mut rack, name, arguments);
 
-        let sent: Vec<Value> = memory
+        let sent: Vec<String> = memory
             .take_written()
             .iter()
-            .map(|bytes| json!(get_hex(bytes)))
+            .map(|bytes| get_hex(bytes))
+            .collect();
+        let expected: Vec<&str> = operation["sent"]
+            .as_array()
+            .expect("what was sent")
+            .iter()
+            .map(|bytes| bytes.as_str().expect("bytes"))
             .collect();
         // The reference keeps the span it last saw; this reads it, as something else may have
         // changed it.
         if name != "get_stepsize" {
-            assert_eq!(json!(sent), operation["sent"], "{context}");
+            let mut ours = sent.iter().map(String::as_str).peekable();
+            for bytes in expected {
+                // A chip that is selected already is not selected again. It is after a set,
+                // which ends by reading the DAC back, as the reference's does not.
+                let is_selected = bytes.starts_with(SELECT) && selected.as_deref() == Some(bytes);
+                if is_selected && ours.peek() != Some(&bytes) {
+                    continue;
+                }
+                assert_eq!(ours.next(), Some(bytes), "{context}: {sent:?}");
+                if bytes.starts_with(SELECT) {
+                    selected = Some(bytes.to_owned());
+                }
+            }
+            let read_back: Vec<&str> = ours.collect();
+            if name == "set_current" || name == "set_voltage" {
+                // It asks what the read a set starts with asks.
+                let get_reads = |sent: &[&str]| -> Vec<String> {
+                    let reads = sent.iter().filter(|bytes| bytes.starts_with(READ));
+                    reads.map(|bytes| (*bytes).to_owned()).collect()
+                };
+                let all: Vec<&str> = sent.iter().map(String::as_str).collect();
+                let asked = get_reads(&read_back);
+                assert_eq!(asked.len(), 2, "{context}: {sent:?}");
+                assert_eq!(asked, get_reads(&all)[..2], "{context}: {sent:?}");
+                if let Some(select) = read_back
+                    .iter()
+                    .rev()
+                    .find(|bytes| bytes.starts_with(SELECT))
+                {
+                    selected = Some((*select).to_owned());
+                }
+            } else {
+                assert!(read_back.is_empty(), "{context}: {sent:?}");
+            }
         }
         assert_eq!(result, operation["result"], "{context}");
     }

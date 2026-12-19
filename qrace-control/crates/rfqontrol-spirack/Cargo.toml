@@ -9,12 +9,12 @@ license.workspace = true
 rfqontrol-error.workspace = true
 serial2.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 rfqontrol-emulator.workspace = true
 serde_json.workspace = true
-
-[target.'cfg(unix)'.dev-dependencies]
-rustix.workspace = true
 
 [lints]
 workspace = true

@@ -107,7 +107,8 @@ with SpiRack.connect("/dev/ttyACM0", timeout=1.0) as rack:
 Its methods are those of the Rust `SpiRack`, with a span as its name, such as `"range_max_bi"`.
 `get_battery_voltages` returns a tuple, `get_modules` a dict from address to `"S4g"` or `"D5a"`, and
 `get_ramp` a dict with `rate` and `max_step`, or `None`; `clear_ramp` takes a ramp off. A call that
-waits, a ramp among them, does not hold the interpreter. `examples/set_spi_rack.py` sets one DAC and
+waits, a ramp among them, does not hold the interpreter, but other calls on the same rack wait for
+it, and Ctrl-C does not stop a ramp: it is raised when the ramp is done. `examples/set_spi_rack.py` sets one DAC and
 reads it back.
 
 ## Compile a schedule

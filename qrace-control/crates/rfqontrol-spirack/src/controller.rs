@@ -86,6 +86,25 @@ pub(crate) struct Controller {
     active: Option<Chip>,
 }
 
+/// Keeps the port to this connection: two that write to a rack at once garble each other's
+/// bytes, and the rack takes what is left as values to set.
+#[cfg(unix)]
+fn lock(port: &SerialPort) -> io::Result<()> {
+    use rustix::fs::{FlockOperation, flock};
+
+    // A lock stops another connection of this library, as any user; the terminal's own
+    // exclusive mode stops any other program that opens the port after this.
+    flock(port, FlockOperation::NonBlockingLockExclusive)?;
+    rustix::termios::ioctl_tiocexcl(port)?;
+    Ok(())
+}
+
+/// Windows opens a serial port for one program at a time.
+#[cfg(not(unix))]
+fn lock(_port: &SerialPort) -> io::Result<()> {
+    Ok(())
+}
+
 impl Controller {
     pub(crate) fn open(port: &str, timeout: Duration) -> Result<Self> {
         let to_error = |error: io::Error| {
@@ -95,6 +114,15 @@ impl Controller {
             )
         };
         let mut serial_port = SerialPort::open(port, BAUD_RATE).map_err(to_error)?;
+        lock(&serial_port).map_err(|error| {
+            Error::new(
+                ErrorKind::Connection,
+                format!(
+                    "the serial port '{port}' is in use: {error}; a rack takes one connection \
+                     at a time"
+                ),
+            )
+        })?;
         serial_port.set_read_timeout(timeout).map_err(to_error)?;
         serial_port.set_write_timeout(timeout).map_err(to_error)?;
         // What an earlier program left unread is not an answer to this one.

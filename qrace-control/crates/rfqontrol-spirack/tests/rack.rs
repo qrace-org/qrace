@@ -416,6 +416,95 @@ fn an_address_with_nothing_at_it_reads_as_zeros() {
 }
 
 #[test]
+fn a_set_that_does_not_read_back_is_a_protocol_error() {
+    let memory = MemoryRack::new();
+    let mut rack = memory.connect();
+    rack.add_spi_module(EMPTY, ModuleType::S4g).expect("zeros");
+
+    let error = rack.set_current(EMPTY, 0, 1e-3).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Protocol, "{error}");
+    assert!(
+        error.message.ends_with("is an S4g at address 7?"),
+        "{error}"
+    );
+    let error = rack.set_span(EMPTY, 0, Span::RangeMaxBi).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Protocol, "{error}");
+    // With a ramp too, which ends with the same check.
+    let ramp = Ramp {
+        rate: 1.0,
+        max_step: 1e-3,
+    };
+    rack.set_ramp(EMPTY, 0, Some(ramp)).expect("a ramp");
+    let error = rack.set_current(EMPTY, 0, 1e-3).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Protocol, "{error}");
+}
+
+#[test]
+fn a_ramp_that_could_take_more_than_a_day_is_refused() {
+    let mut rack = MemoryRack::new().connect_with_modules();
+    let get_ramp = |rate: f64| Ramp {
+        rate,
+        max_step: 1e-3,
+    };
+
+    // The widest span of an S4g is 0.1 A and that of a D5a is 16 V: a day at 1.16 µA/s and
+    // at 185 µV/s.
+    for (module, rate) in [(S4G, 1e-20), (S4G, 1.1e-6), (D5A, 1e-300), (D5A, 1.8e-4)] {
+        let error = rack.set_ramp(module, 0, Some(get_ramp(rate))).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+        assert!(error.message.contains("more than a day"), "{error}");
+        assert_eq!(rack.get_ramp(module, 0), Ok(None));
+    }
+    rack.set_ramp(S4G, 0, Some(get_ramp(1.2e-6)))
+        .expect("a ramp");
+    rack.set_ramp(D5A, 0, Some(get_ramp(1.9e-4)))
+        .expect("a ramp");
+}
+
+#[test]
+fn a_ramp_to_the_step_a_dac_is_on_returns_at_once() {
+    let memory = MemoryRack::new();
+    let mut rack = memory.connect_with_modules();
+    rack.set_current(S4G, 0, 5e-3).expect("a current");
+    // Slow enough that the part of a step between 5 mA and the step below it would take
+    // a tenth of a second.
+    let ramp = Ramp {
+        rate: 2e-6,
+        max_step: 1e-3,
+    };
+    rack.set_ramp(S4G, 0, Some(ramp)).expect("a ramp");
+
+    let start = Instant::now();
+    rack.set_current(S4G, 0, 5e-3).expect("a current");
+
+    assert!(
+        start.elapsed() < Duration::from_millis(50),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+#[test]
+fn a_ramp_of_many_steps_takes_the_time_of_its_rate() {
+    let mut rack = MemoryRack::new().connect_with_modules();
+    let ramp = Ramp {
+        rate: 20e-3,
+        max_step: 10e-6,
+    };
+    rack.set_ramp(S4G, 1, Some(ramp)).expect("a ramp");
+
+    // 4 mA at 20 mA/s is 200 ms, in 400 steps: what a step takes must not add up.
+    let start = Instant::now();
+    rack.set_current(S4G, 1, 4e-3).expect("a current");
+    let elapsed = start.elapsed();
+
+    assert!(elapsed >= Duration::from_millis(200), "{elapsed:?}");
+    assert!(elapsed < Duration::from_millis(260), "{elapsed:?}");
+}
+
+#[test]
 fn a_module_that_answers_with_a_span_it_does_not_have_is_refused() {
     let memory = MemoryRack::new();
     // Number 3 is -8 V to 8 V on a D5a; an S4g has no such span. Dac 3 of a D5a is on the

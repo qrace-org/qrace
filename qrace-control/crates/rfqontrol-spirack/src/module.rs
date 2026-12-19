@@ -121,12 +121,12 @@ pub enum Span {
 }
 
 impl Span {
-    /// Reads a name such as `range_max_bi`.
+    /// Reads a name such as `range_max_bi`, in any case.
     pub fn from_name(name: &str) -> Result<Self> {
         S4G_SPANS
             .into_iter()
             .chain(D5A_SPANS)
-            .find(|span| span.get_name() == name)
+            .find(|span| span.get_name().eq_ignore_ascii_case(name))
             .ok_or_else(|| {
                 Error::new(
                     ErrorKind::InvalidInput,

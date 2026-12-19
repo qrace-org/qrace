@@ -79,6 +79,30 @@ fn a_rack_keeps_what_it_was_set_to_between_connections() {
 }
 
 #[test]
+fn a_rack_takes_one_connection_at_a_time() {
+    let emulator = start_emulator();
+    let first = SpiRack::connect(emulator.get_port(), TIMEOUT).expect("the rack");
+
+    let Err(error) = SpiRack::connect(emulator.get_port(), TIMEOUT) else {
+        panic!("a second connection was taken");
+    };
+
+    assert_eq!(error.kind, ErrorKind::Connection, "{error}");
+    assert!(error.message.contains("is in use"), "{error}");
+    assert!(
+        error
+            .message
+            .ends_with("a rack takes one connection at a time"),
+        "{error}"
+    );
+    // The refused one sent nothing, and the port is free once the first is closed.
+    drop(first);
+    let mut rack = SpiRack::connect(emulator.get_port(), TIMEOUT).expect("the rack");
+    rack.add_spi_module(S4G, ModuleType::S4g).expect("an S4g");
+    assert_eq!(rack.get_current(S4G, 0), Ok(0.0));
+}
+
+#[test]
 fn a_port_that_is_not_there_is_a_connection_error() {
     let error = SpiRack::connect("/dev/rfqontrol-no-such-port", TIMEOUT)
         .err()
