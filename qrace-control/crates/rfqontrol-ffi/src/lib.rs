@@ -23,7 +23,7 @@ mod schedule;
 mod spirack;
 mod text;
 
-pub use error::{RfqStatus, rfq_last_error_message};
+pub use error::{RfqStatus, rfq_last_error_column, rfq_last_error_line, rfq_last_error_message};
 pub use qasm::{rfq_compile, rfq_convert_to_schedule, rfq_qasm_parse};
 pub use qblox::*;
 pub use schedule::rfq_compile_to_device;

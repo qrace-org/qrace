@@ -14,7 +14,7 @@
 
 //! Tests of the conversion of `cal` and `defcal` to operations at the level of pulses.
 
-use rfqontrol_error::ErrorKind;
+use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_qasm::parse;
 use rfqontrol_schedule::{QuantumDevice, Schedule, compile_to_device, convert_to_schedule};
 use serde_json::{Value, json};
@@ -77,10 +77,17 @@ fn get_starts(body: &str) -> Vec<(i64, String)> {
         .collect()
 }
 
+/// What an error says, with its place and without its kind.
+fn get_text(error: &Error) -> String {
+    let shown = error.to_string();
+    let (_, text) = shown.split_once(": ").unwrap();
+    text.to_owned()
+}
+
 fn get_refusal(program: &str) -> (ErrorKind, String) {
     let tree = parse(program).unwrap_or_else(|error| panic!("{program}: {error}"));
     let error = convert_to_schedule(&tree).expect_err(program);
-    (error.kind, error.message)
+    (error.kind, get_text(&error))
 }
 
 fn at(start: i64, what: &str) -> (i64, String) {
@@ -877,7 +884,7 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
         let error = convert_to_schedule(&tree).expect_err(program);
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}: {error}");
         assert!(
-            error.message.starts_with("line ") && error.message.contains(message),
+            error.position.is_some() && get_text(&error).contains(message),
             "{program}: {error}"
         );
     }

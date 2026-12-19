@@ -46,6 +46,11 @@ from 1. One found later, such as a qubit the device configuration does not have,
 invalid input: line 9, column 1: there is no gate named 'hh'
 ```
 
+The line and the column are also fields of the error, for a program that shows them its own way:
+`position` in Rust, `line` and `column` in Python, `Line` and `Column` in Go, and
+`rfq_last_error_line()` and `rfq_last_error_column()` in C. A column counts characters, not bytes.
+An error with no place in a program has none: `None` in Rust and Python, 0 in Go and C.
+
 A program that does not make sense is `InvalidInput`; one that has what is not converted yet is
 `Unsupported`.
 

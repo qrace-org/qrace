@@ -12,7 +12,7 @@
 
 //! Status codes, and the message that goes with the last failure.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::{CString, c_char};
 use std::panic::{UnwindSafe, catch_unwind};
 
@@ -20,6 +20,8 @@ use rfqontrol::{Error, ErrorKind, Result};
 
 thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
+    /// The line and the column of the last failure, or zeros if it has no place.
+    static LAST_ERROR_POSITION: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
 }
 
 /// What a call came to. Anything but `RFQ_OK` is a failure.
@@ -53,12 +55,32 @@ pub extern "C" fn rfq_last_error_message() -> *const c_char {
     LAST_ERROR_MESSAGE.with(|message| message.borrow().as_ptr())
 }
 
+/// The line of the program text that the last failure on the calling thread is in, from 1.
+///
+/// 0 if the failure is not at a place in a program: only parsing and converting one give a
+/// place.
+#[unsafe(no_mangle)]
+pub extern "C" fn rfq_last_error_line() -> u32 {
+    LAST_ERROR_POSITION.with(|position| position.get().0)
+}
+
+/// The column of the program text that the last failure on the calling thread is at, from 1
+/// and in characters, or 0 as `rfq_last_error_line` is.
+#[unsafe(no_mangle)]
+pub extern "C" fn rfq_last_error_column() -> u32 {
+    LAST_ERROR_POSITION.with(|position| position.get().1)
+}
+
 /// Runs `action`, turning its failure or panic into a status and a last error message.
 pub(crate) fn run(action: impl FnOnce() -> Result<()> + UnwindSafe) -> RfqStatus {
     match catch_unwind(action) {
         Ok(Ok(())) => RfqStatus::RFQ_OK,
         Ok(Err(error)) => {
             set_last_error_message(&error.to_string());
+            let position = error
+                .position
+                .map_or((0, 0), |place| (place.line, place.column));
+            LAST_ERROR_POSITION.with(|last| last.set(position));
             get_status(&error)
         }
         Err(_) => {
@@ -84,4 +106,5 @@ fn set_last_error_message(message: &str) {
     // C strings end at the first zero byte, so a message cannot hold one.
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
     LAST_ERROR_MESSAGE.with(|last| *last.borrow_mut() = message);
+    LAST_ERROR_POSITION.with(|last| last.set((0, 0)));
 }

@@ -742,14 +742,19 @@ fn get_shown(character: char) -> String {
 
 /// An error that says where in the text it is. Columns count from 1 here, as editors show them.
 pub(crate) fn get_error_at(position: Position, message: &str) -> Error {
-    Error::new(
+    Error::at(
         ErrorKind::InvalidInput,
-        format!(
-            "line {}, column {}: {message}",
-            position.line,
-            position.column + 1
-        ),
+        get_shown_position(position),
+        message,
     )
+}
+
+/// A position as an error has it: its column counts from 1.
+pub(crate) fn get_shown_position(position: Position) -> rfqontrol_error::Position {
+    rfqontrol_error::Position {
+        line: position.line,
+        column: position.column + 1,
+    }
 }
 
 fn is_identifier_start(character: char) -> bool {
@@ -1049,7 +1054,7 @@ mod tests {
             let error = get_tokens(text).unwrap_err();
 
             assert_eq!(error.kind, ErrorKind::InvalidInput, "{text}");
-            assert!(error.message.contains(message), "{text}: {error}");
+            assert!(error.to_string().contains(message), "{text}: {error}");
         }
     }
 }

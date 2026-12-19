@@ -12,14 +12,21 @@
 
 //! What the parser says of a program it refuses, where its nodes end, and how deep it goes.
 
-use rfqontrol_error::ErrorKind;
+use rfqontrol_error::{Error, ErrorKind, Position};
 use rfqontrol_qasm::ast::{ExpressionKind, Span, StatementKind};
 use rfqontrol_qasm::parse;
+
+/// What an error says, with its place and without its kind.
+fn get_text(error: &Error) -> String {
+    let shown = error.to_string();
+    let (_, text) = shown.split_once(": ").unwrap();
+    text.to_owned()
+}
 
 fn get_message(program: &str) -> String {
     let error = parse(program).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}");
-    error.message
+    get_text(&error)
 }
 
 #[test]
@@ -235,11 +242,13 @@ fn a_version_other_than_3_is_unsupported() {
                 .contains(&format!("OpenQASM {version} is not supported"))
         );
     }
-    assert!(
-        parse("// old\nOPENQASM 3.2;")
-            .unwrap_err()
-            .message
-            .starts_with("line 2, column 10")
+    let position = parse("// old\nOPENQASM 3.2;").unwrap_err().position;
+    assert_eq!(
+        position,
+        Some(Position {
+            line: 2,
+            column: 10
+        })
     );
     for program in ["OPENQASM 3;", "OPENQASM 3.0;", "OPENQASM 3.1;"] {
         assert!(parse(program).is_ok(), "{program}");
@@ -366,7 +375,7 @@ fn parse_on_a_stack_of(bytes: usize, program: String) -> Result<usize, String> {
     std::thread::Builder::new()
         .stack_size(bytes)
         .spawn(move || {
-            let program = parse(&program).map_err(|error| error.message)?;
+            let program = parse(&program).map_err(|error| get_text(&error))?;
             Ok(serde_json::to_string(&program).unwrap().len())
         })
         .unwrap()

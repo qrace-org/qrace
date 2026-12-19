@@ -130,7 +130,7 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
         let error = result.expect_err(program);
 
         assert_eq!(error.kind, kind, "{program}: {error}");
-        assert!(error.message.contains(text), "{program}: {error}");
+        assert!(error.to_string().contains(text), "{program}: {error}");
     }
     let no_shots = compile(PROGRAM, 0, &device, &hardware).unwrap_err();
     assert_eq!(no_shots.kind, ErrorKind::InvalidInput, "{no_shots}");

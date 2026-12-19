@@ -17,7 +17,7 @@ use std::ptr;
 
 use rfqontrol_ffi::{
     RfqStatus, rfq_compile, rfq_compile_to_device, rfq_convert_to_schedule, rfq_free_string,
-    rfq_last_error_message, rfq_qasm_parse,
+    rfq_last_error_column, rfq_last_error_line, rfq_last_error_message, rfq_qasm_parse,
 };
 use serde_json::Value;
 
@@ -211,7 +211,14 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
             "{}",
             get_last_error()
         );
+        // The place is in the message, and on its own.
+        let place = (rfq_last_error_line(), rfq_last_error_column());
+        let shown = format!("line {}, column {}: ", place.0, place.1);
+        assert!(get_last_error().contains(&shown), "{place:?}");
     }
+    let (status, _) = call(rfq_qasm_parse, "qubit q;\n\n  ¤");
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert_eq!((rfq_last_error_line(), rfq_last_error_column()), (3, 3));
 
     let cases = [
         (
@@ -248,6 +255,10 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
 
         assert_eq!(status, expected_status, "{}", get_last_error());
         assert!(json.is_null());
+        // A failure after the program is converted has no place in it.
+        let has_place = get_last_error().contains(": line ");
+        let place = (rfq_last_error_line(), rfq_last_error_column());
+        assert_eq!(place != (0, 0), has_place, "{}", get_last_error());
         assert!(
             get_last_error().contains(expected_text),
             "{}",

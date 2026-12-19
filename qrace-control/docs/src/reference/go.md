@@ -193,8 +193,8 @@ configuration as its last argument, the schedule is one of gates.
 
 ## Errors
 
-Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`. Package `rfqontrol` is
-the module's root:
+Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`, and with the `Line` and
+the `Column` of a program it is at, from 1, or 0. Package `rfqontrol` is the module's root:
 
 ```go
 import rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"

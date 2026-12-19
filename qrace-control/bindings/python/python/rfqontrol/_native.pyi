@@ -19,6 +19,10 @@ class RfqontrolError(Exception):
     kind: Literal[
         "connection", "timeout", "protocol", "instrument", "unsupported", "invalid_input", "internal"
     ]
+    line: int | None
+    """The line of the program text the failure is in, from 1, if it is in one."""
+    column: int | None
+    """The column of that line, from 1 and in characters."""
 
 class Cluster:
     """An open connection to a Qblox cluster."""

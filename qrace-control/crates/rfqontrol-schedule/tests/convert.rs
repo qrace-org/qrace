@@ -15,7 +15,7 @@
 use std::f64::consts::PI;
 
 use num_complex::Complex64;
-use rfqontrol_error::ErrorKind;
+use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_qasm::parse;
 use rfqontrol_schedule::{
     GateOperation, Operation, PulseOperation, ReferencePoint, Schedule, convert_to_schedule,
@@ -37,10 +37,17 @@ fn get_operations(program: &str) -> Value {
     serde_json::to_value(convert(program)).unwrap()["operations"].take()
 }
 
+/// What an error says, with its place and without its kind.
+fn get_text(error: &Error) -> String {
+    let shown = error.to_string();
+    let (_, text) = shown.split_once(": ").unwrap();
+    text.to_owned()
+}
+
 fn get_refusal(program: &str) -> (ErrorKind, String) {
     let tree = parse(program).unwrap_or_else(|error| panic!("{program}: {error}"));
     let error = convert_to_schedule(&tree).expect_err(program);
-    (error.kind, error.message)
+    (error.kind, get_text(&error))
 }
 
 fn get_phase(angle: f64) -> Complex64 {
@@ -903,7 +910,7 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
             Ok(tree) => convert_to_schedule(&tree).expect_err(program),
             Err(error) => error,
         };
-        if (actual.kind, actual.message.as_str()) != (ErrorKind::InvalidInput, expected) {
+        if (actual.kind, get_text(&actual).as_str()) != (ErrorKind::InvalidInput, expected) {
             differences.push(format!(
                 "{program}\n  expected {expected}\n  actual   {actual}"
             ));

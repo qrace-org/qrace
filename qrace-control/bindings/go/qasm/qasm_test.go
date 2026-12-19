@@ -173,12 +173,14 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 		name, program string
 		kind          rfqontrol.ErrorKind
 		text          string
+		line, column  int
 	}{
-		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'"},
-		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'"},
-		{"loop", "qubit q;\nwhile (true) x q;", rfqontrol.Unsupported, "line 2, column 1: 'while'"},
-		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'"},
-		{"zero byte", "qubit q;\x00 x q;", rfqontrol.InvalidInput, "'program' holds a zero byte"},
+		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'", 2, 4},
+		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'", 2, 1},
+		{"loop", "qubit q;\nwhile (true) x q;", rfqontrol.Unsupported, "line 2, column 1: 'while'", 2, 1},
+		// What the program asks of the device is found after it is converted: it has no place.
+		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'", 0, 0},
+		{"zero byte", "qubit q;\x00 x q;", rfqontrol.InvalidInput, "'program' holds a zero byte", 0, 0},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -190,6 +192,9 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 			}
 			if failure.Kind != test.kind || !strings.Contains(failure.Message, test.text) {
 				t.Errorf("kind %v, message %q", failure.Kind, failure.Message)
+			}
+			if failure.Line != test.line || failure.Column != test.column {
+				t.Errorf("line %d, column %d", failure.Line, failure.Column)
 			}
 		})
 	}

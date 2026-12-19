@@ -163,7 +163,7 @@ fn programs_the_reference_refuses_are_refused() {
         count += 1;
         match parse(&case.program) {
             Ok(_) => failures.push(format!("{}: parsed", case.place)),
-            Err(error) if !error.message.starts_with("line ") => {
+            Err(error) if error.position.is_none() => {
                 failures.push(format!("{}: no place in '{error}'", case.place));
             }
             Err(error) => {
@@ -214,7 +214,7 @@ fn what_the_reference_cuts_a_calibration_short_at_is_refused() {
 
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{}", case.place);
         assert!(
-            error.message.starts_with("line 1, column ")
+            error.position.is_some_and(|position| position.line == 1)
                 && error
                     .message
                     .contains("expected a statement of a calibration"),

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The line and the column of an error in a program are fields of the error: `position` in Rust, `line` and
+  `column` in Python, `Line` and `Column` in Go, `rfq_last_error_line()` and `rfq_last_error_column()` in C.
 - `cal` and `defcal` of a program are converted to pulses: frames, the waveforms `constant`, `gaussian`, `drag`
   and lists of samples, `play`, phase and frequency calls, `delay` and `barrier` on frames, and `capture_v1`,
   `capture_v2` and `capture_v3`. A gate, a `measure` or a `reset` is done by the `defcal` that fits it best.
@@ -75,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- In Rust, the `message` of an error no longer starts with its line and column; the error shown still does.
 - A gate on a register is the gate on each of its qubits, which no longer wait for each other.
 - Of several edges of a device configuration from one element to another, the one named
   `<parent>_<child>` is used, as in `qblox-scheduler`; if none is, the gate is refused.

@@ -68,6 +68,16 @@ extern "C" {
 // calls a function of this library. Never null.
 const char *rfq_last_error_message(void);
 
+// The line of the program text that the last failure on the calling thread is in, from 1.
+//
+// 0 if the failure is not at a place in a program: only parsing and converting one give a
+// place.
+uint32_t rfq_last_error_line(void);
+
+// The column of the program text that the last failure on the calling thread is at, from 1
+// and in characters, or 0 as `rfq_last_error_line` is.
+uint32_t rfq_last_error_column(void);
+
 // Parses an OpenQASM 3 program.
 //
 // `*json` becomes the syntax tree, in the shape of the Python package `openqasm3`: each node

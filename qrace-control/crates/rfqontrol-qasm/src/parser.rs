@@ -22,7 +22,7 @@ mod types;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::ast::{Identifier, Program, Span};
-use crate::lexer::{Token, TokenKind, get_error_at, get_tokens};
+use crate::lexer::{Token, TokenKind, get_error_at, get_shown_position, get_tokens};
 
 /// How deep statements and expressions may nest. It keeps the parser, and whoever walks the
 /// tree after it, within a small stack: a wrapper may call from a thread with 512 KiB, and at
@@ -119,12 +119,11 @@ impl Parser {
             && matches!(parts.next(), None | Some(Ok(0 | 1)))
             && parts.next().is_none();
         if !is_supported {
-            return Err(Error::new(
+            return Err(Error::at(
                 ErrorKind::Unsupported,
+                get_shown_position(version.start),
                 format!(
-                    "line {}, column {}: OpenQASM {} is not supported; versions 3.0 and 3.1 are",
-                    version.start.line,
-                    version.start.column + 1,
+                    "OpenQASM {} is not supported; versions 3.0 and 3.1 are",
                     version.text
                 ),
             ));

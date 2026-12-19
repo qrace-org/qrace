@@ -41,6 +41,8 @@ int main(void) {
 - **Every function returns an `RfqStatus`.** `RFQ_OK` is 0. On anything else,
   `rfq_last_error_message()` returns the reason: a string the library owns, valid until the
   calling thread next calls the library. Read it on the thread that made the failing call.
+  `rfq_last_error_line()` and `rfq_last_error_column()` are where in the text of a program that
+  failure is, from 1, or 0 if it is not at a place in one.
 - **Structured values are JSON text.** A sequence, a schedule and instructions go in as JSON;
   identity, modules, status, instructions and acquisitions come out as JSON. A bin nothing was acquired into
   is `null`.
@@ -87,6 +89,7 @@ int main(void) {
 | `rfq_spi_rack_get_ramp(rack, module, dac, &rate, &max_step)` | The ramp of a DAC; both 0 if it has none. |
 | `rfq_spi_rack_set_dacs_zero(rack)` | Sets every DAC of the modules that were added to 0. |
 | `rfq_last_error_message()` | The message of the calling thread's last failure. |
+| `rfq_last_error_line()`, `rfq_last_error_column()` | Where in a program that failure is, or 0. |
 | `rfq_free_string(text)` | Frees a string the library returned. |
 
 | Status | Value |

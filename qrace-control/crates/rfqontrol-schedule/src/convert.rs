@@ -23,7 +23,7 @@ mod values;
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::{Error, ErrorKind, Position, Result};
 use rfqontrol_qasm::Program;
 use rfqontrol_qasm::ast::{
     self, ClassicalTypeKind, Expression, ExpressionKind, GateModifierName, Identifier, Measurement,
@@ -83,8 +83,11 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
 
 /// An error that says where in the program it is, as the parser's do.
 pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
-    let (line, column) = (span.start_line, span.start_column + 1);
-    Error::new(kind, format!("line {line}, column {column}: {message}"))
+    let position = Position {
+        line: span.start_line,
+        column: span.start_column + 1,
+    };
+    Error::at(kind, position, message)
 }
 
 struct Converter {

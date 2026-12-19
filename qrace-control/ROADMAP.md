@@ -17,7 +17,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - The rest of OpenPulse: the waveforms `sine`, `sech`, `gaussian_square`, `mix` and `sum`; gates, control flow,
   variables and subroutines in a calibration; arguments of a `defcal` that are not angles; a `defcal` for a gate
   with a modifier or in the body of a `gate`; and the phase of a frame after a gate the device configuration does.
-- The line and column of an error as fields of their own, in Rust, the C ABI and the wrappers.
 - The rest of the device compiler: scheduling as late as possible, repeated inner schedules, loops, conditional
   playback, several placements of one operation, and the acquisition protocols that count triggers and tag
   times.

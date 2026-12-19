@@ -18,31 +18,41 @@ use pyo3::prelude::*;
 use rfqontrol::{Error, ErrorKind};
 
 const KIND_ATTRIBUTE: &str = "kind";
+const LINE_ATTRIBUTE: &str = "line";
+const COLUMN_ATTRIBUTE: &str = "column";
 
 create_exception!(
     rfqontrol,
     RfqontrolError,
     PyException,
     "Raised by every failing call. `kind` is one of 'connection', 'timeout', 'protocol', \
-     'instrument', 'unsupported', 'invalid_input' and 'internal'."
+     'instrument', 'unsupported', 'invalid_input' and 'internal'. `line` and `column` are \
+     where in the text of a program the failure is, from 1, or None."
 );
 
 pub(crate) fn to_py_err(error: &Error) -> PyErr {
-    get_py_err(get_kind_name(error.kind), &error.to_string())
+    let place = error
+        .position
+        .map(|position| (position.line, position.column));
+    get_py_err(get_kind_name(error.kind), &error.to_string(), place)
 }
 
 pub(crate) fn get_invalid_input_err(message: &str) -> PyErr {
     get_py_err(
         get_kind_name(ErrorKind::InvalidInput),
         &format!("invalid input: {message}"),
+        None,
     )
 }
 
-fn get_py_err(kind: &str, message: &str) -> PyErr {
+fn get_py_err(kind: &str, message: &str, place: Option<(u32, u32)>) -> PyErr {
     let error = RfqontrolError::new_err(message.to_owned());
     Python::attach(|py| {
-        // An exception without its kind is still the right exception.
-        let _ = error.value(py).setattr(KIND_ATTRIBUTE, kind);
+        // An exception without its kind or its place is still the right exception.
+        let value = error.value(py);
+        let _ = value.setattr(KIND_ATTRIBUTE, kind);
+        let _ = value.setattr(LINE_ATTRIBUTE, place.map(|(line, _)| line));
+        let _ = value.setattr(COLUMN_ATTRIBUTE, place.map(|(_, column)| column));
     });
     error
 }

@@ -170,8 +170,8 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 - **Calls block**, and those that talk to an instrument take a timeout.
 - **A connection is used by one thread at a time.** Compilation holds no state and can run on any number of
   threads.
-- **Errors are one type**, carrying a kind and a message. The message of an error in a program starts with
-  its line and column.
+- **Errors are one type**, carrying a kind and a message. An error in a program also carries its line and
+  column, which it shows before the message.
 - **rfqontrol never takes over its host**: it does not exit the process, print, install signal handlers, or keep
   global state.
 

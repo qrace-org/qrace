@@ -126,21 +126,39 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
 
 
 @pytest.mark.parametrize(
-    ("program", "kind", "text"),
+    ("program", "kind", "text", "place"),
     [
-        ("qubit q;\nh q", "invalid_input", "line 2, column 4: expected ';'"),
-        ("qubit q;\nfoo q;", "invalid_input", "line 2, column 1: there is no gate named 'foo'"),
-        ("qubit q;\nwhile (true) x q;", "unsupported", "line 2, column 1: 'while'"),
-        ("qubit q; if (true) x q;", "unsupported", "'if' is not converted yet"),
-        ("qubit[2] q; x q[1];", "invalid_input", "'q1'"),
+        ("qubit q;\nh q", "invalid_input", "line 2, column 4: expected ';'", (2, 4)),
+        (
+            "qubit q;\nfoo q;",
+            "invalid_input",
+            "line 2, column 1: there is no gate named 'foo'",
+            (2, 1),
+        ),
+        ("qubit q;\nwhile (true) x q;", "unsupported", "line 2, column 1: 'while'", (2, 1)),
+        ("qubit q; if (true) x q;", "unsupported", "'if' is not converted yet", (1, 10)),
+        # What the program asks of the device is found after it is converted: it has no place.
+        ("qubit[2] q; x q[1];", "invalid_input", "'q1'", (None, None)),
     ],
 )
-def test_a_program_that_is_refused_says_where(program, kind, text):
+def test_a_program_that_is_refused_says_where(program, kind, text, place):
     with pytest.raises(RfqontrolError) as raised:
         rfqontrol.compile(program, DEVICE, HARDWARE)
 
     assert raised.value.kind == kind
     assert text in str(raised.value)
+    assert (raised.value.line, raised.value.column) == place
+
+
+def test_an_error_of_a_wrong_argument_has_no_place():
+    with pytest.raises(RfqontrolError) as raised:
+        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)
+
+    assert (raised.value.kind, raised.value.line, raised.value.column) == (
+        "invalid_input",
+        None,
+        None,
+    )
 
 
 def test_arguments_of_the_wrong_type_are_type_errors():

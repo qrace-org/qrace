@@ -23,7 +23,7 @@
 //! A [`spirack::SpiRack`] sets what does not change while a program runs: the currents and
 //! voltages of a Qblox SPI rack.
 
-pub use rfqontrol_error::{Error, ErrorKind, Result};
+pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 /// OpenQASM 3: the parser and the syntax tree.
 pub mod qasm {

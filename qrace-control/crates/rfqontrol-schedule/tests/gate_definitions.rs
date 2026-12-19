@@ -16,7 +16,7 @@
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 use num_complex::Complex64;
-use rfqontrol_error::ErrorKind;
+use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_qasm::parse;
 use rfqontrol_schedule::{Schedule, convert_to_schedule};
 use serde_json::Value;
@@ -57,10 +57,17 @@ fn convert(program: &str) -> Schedule {
     convert_to_schedule(&tree).unwrap_or_else(|error| panic!("{program}: {error}"))
 }
 
+/// What an error says, with its place and without its kind.
+fn get_text(error: &Error) -> String {
+    let shown = error.to_string();
+    let (_, text) = shown.split_once(": ").unwrap();
+    text.to_owned()
+}
+
 fn get_refusal(program: &str) -> (ErrorKind, String) {
     let tree = parse(program).unwrap_or_else(|error| panic!("{program}: {error}"));
     let error = convert_to_schedule(&tree).expect_err(program);
-    (error.kind, error.message)
+    (error.kind, get_text(&error))
 }
 
 fn get_phase(angle: f64) -> Complex64 {

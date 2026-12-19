@@ -20,7 +20,18 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub kind: ErrorKind,
+    /// What went wrong, without where: shown, the position comes before it.
     pub message: String,
+    /// Where in the text of a program the error is, if it is in one.
+    pub position: Option<Position>,
+}
+
+/// A place in a text. Lines and columns count from 1, as editors show them; a column is a
+/// character, not a byte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Position {
+    pub line: u32,
+    pub column: u32,
 }
 
 /// The broad cause of an [`Error`], for callers that react differently to each.
@@ -46,13 +57,27 @@ impl Error {
         Self {
             kind,
             message: message.into(),
+            position: None,
+        }
+    }
+
+    /// An error at a place in the text of a program.
+    pub fn at(kind: ErrorKind, position: Position, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+            position: Some(position),
         }
     }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", get_label(self.kind), self.message)
+        write!(formatter, "{}: ", get_label(self.kind))?;
+        if let Some(Position { line, column }) = self.position {
+            write!(formatter, "line {line}, column {column}: ")?;
+        }
+        formatter.write_str(&self.message)
     }
 }
 
@@ -78,5 +103,23 @@ mod tests {
         let error = Error::new(ErrorKind::Timeout, "no answer from 10.0.0.2:5025");
 
         assert_eq!(error.to_string(), "timeout: no answer from 10.0.0.2:5025");
+        assert_eq!(error.position, None);
+    }
+
+    #[test]
+    fn display_names_the_position_before_the_message() {
+        let position = Position { line: 9, column: 1 };
+        let error = Error::at(
+            ErrorKind::InvalidInput,
+            position,
+            "there is no gate named 'hh'",
+        );
+
+        assert_eq!(
+            error.to_string(),
+            "invalid input: line 9, column 1: there is no gate named 'hh'"
+        );
+        assert_eq!(error.message, "there is no gate named 'hh'");
+        assert_eq!(error.position, Some(position));
     }
 }

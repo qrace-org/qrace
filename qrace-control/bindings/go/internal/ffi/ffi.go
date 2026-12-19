@@ -366,5 +366,7 @@ func call(action func() C.RfqStatus) error {
 	return &rfqontrol.Error{
 		Kind:    rfqontrol.ErrorKind(status),
 		Message: C.GoString(C.rfq_last_error_message()),
+		Line:    int(C.rfq_last_error_line()),
+		Column:  int(C.rfq_last_error_column()),
 	}
 }

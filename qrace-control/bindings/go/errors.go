@@ -62,9 +62,15 @@ func (k ErrorKind) String() string {
 }
 
 // Error is what every failing call returns. Message starts with the kind, in words.
+//
+// Line and Column are where in the text of a program the failure is, both from 1 and the
+// column in characters. They are 0 for a failure that is not at a place in a program: only
+// parsing and converting one give a place.
 type Error struct {
 	Kind    ErrorKind
 	Message string
+	Line    int
+	Column  int
 }
 
 func (e *Error) Error() string {
