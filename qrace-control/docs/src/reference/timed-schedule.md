@@ -67,6 +67,7 @@ Fields in brackets may be left out.
 | `Timetag` | `duration`, `port`, `acq_label`, [`clock`], [`time_source`], [`time_ref`], [`time_ref_port`], [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Records the time of one trigger: the `first`, `second` or `last` of the window. |
 | `TimetagTrace` | `duration`, `port`, `acq_label`, [`clock`], [`time_ref`], [`time_ref_port`], [`fine_start_delay`], [`fine_end_delay`] | Records the times of all the triggers of the window. |
 | `ConditionalOperation` | `feedback_trigger_label`, `duration`, `operations` | Plays its `operations` only if the last acquisition with its `feedback_trigger_label` came to 1. |
+| `LoopOperation` | `repetitions`, `pass_duration`, `operations` | Does its `operations` `repetitions` times, one pass every `pass_duration`. |
 
 - A `clock` left out is `cl0.baseband`: a signal with no carrier.
 - A timed schedule has no `SetClockPhase`: compiling for a device makes each the `ShiftClockPhase`
@@ -103,6 +104,30 @@ schedule, as every other has:
 - It has a label and at least one operation, or it is `InvalidInput`. A conditional in a conditional
   is `Unsupported`.
 - In a [schedule](./schedule.md#conditional-playback), which has no times, it has a `body` instead.
+
+### Loops
+
+A `LoopOperation` is a loop that the instrument runs. It holds the operations of its first pass,
+each with its `time` from the start of the schedule, and is done `repetitions` times, a pass every
+`pass_duration`:
+
+```json
+{"time": 1e-6, "name": "LoopOperation", "repetitions": 100, "pass_duration": 200e-9,
+ "operations": [
+   {"time": 1e-6, "name": "SquarePulse", "amplitude": 0.25, "duration": 20e-9, "port": "q0:mw", "clock": "q0.01"},
+   {"time": 1.04e-6, "name": "ShiftClockPhase", "phase_shift": 30, "clock": "q0.01"}
+ ]}
+```
+
+- It lasts `repetitions` times `pass_duration`: the next operation of this one is at 21 µs or
+  later.
+- What it holds starts and ends within its first pass, or it is `InvalidInput`, as are no
+  repetitions, no operations and a `pass_duration` shorter than a nanosecond.
+- A loop may hold loops. A `ConditionalOperation` in a loop, and a loop in a
+  `ConditionalOperation`, are `Unsupported`.
+- An acquisition in it has a value for every pass, in the order they are done.
+- A loop of a [schedule](./schedule.md#loops) has a `body` instead, and is this operation only with
+  the strategy `realtime`: any other is written out as the operations of its passes.
 
 The five acquisitions that count triggers and record their times are compiled for a device, which
 leaves them as they are, and [not yet for a cluster](./qblox-compiler.md#not-supported-yet).

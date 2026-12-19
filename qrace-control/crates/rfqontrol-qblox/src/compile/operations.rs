@@ -99,6 +99,9 @@ pub(crate) enum OperationKind {
     /// What follows, up to the end, is done this many times, one after the other.
     RepeatBegin {
         repetitions: u32,
+        /// Whether the loop has a variable that counts its passes, as qblox-scheduler gives
+        /// the loop of a ramp.
+        is_swept: bool,
     },
     RepeatEnd,
 }
@@ -171,7 +174,7 @@ pub(crate) fn get_operations(
     }
     // When each conditional starts and is over, and when what is not in one starts and ends.
     let mut conditional_spans = Vec::new();
-    let mut ramp_spans = Vec::new();
+    let mut blocks = Blocks::default();
     let mut other_spans = Vec::new();
     for reset in feedback.get_latch_resets(port, clock) {
         let time = SCHEDULE_START + reset;
@@ -187,7 +190,10 @@ pub(crate) fn get_operations(
         .iter()
         .enumerate()
         .filter(|(_, timed)| {
-            !matches!(timed.operation, PulseOperation::ConditionalOperation { .. })
+            !matches!(
+                timed.operation,
+                PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
+            )
         })
         .map(|(index, timed)| (index, format!("operation {index}"), timed))
         .collect();
@@ -195,10 +201,21 @@ pub(crate) fn get_operations(
     let is_stacked = stacked.is_some();
     for (start, end, index, converted) in stacked.into_iter().flatten() {
         other_spans.push((start, end, Some(index)));
+        blocks.others.push((start, end, Some(index)));
         operations.extend(converted);
     }
     for (index, timed) in schedule.operations.iter().enumerate() {
         let name = format!("operation {index}");
+        if matches!(timed.operation, PulseOperation::LoopOperation { .. }) {
+            let (start, end, converted) = get_loop(timed, &name, port, clock)?;
+            if !converted.is_empty() {
+                other_spans.push((start, end, Some(index)));
+                blocks.others.push((start, end, Some(index)));
+                blocks.loops.push((start, end, index));
+                operations.extend(converted);
+            }
+            continue;
+        }
         let PulseOperation::ConditionalOperation {
             feedback_trigger_label,
             operations: inner_operations,
@@ -212,9 +229,7 @@ pub(crate) fn get_operations(
             if !converted.is_empty() {
                 other_spans.push((start, start + duration, Some(index)));
             }
-            if has_repeat(&converted) {
-                ramp_spans.push((start, start + duration, index));
-            }
+            blocks.add(index, start, start + duration, &converted);
             operations.extend(converted);
             continue;
         };
@@ -271,35 +286,232 @@ pub(crate) fn get_operations(
             kind: OperationKind::ConditionalEnd,
         });
     }
+    for &(start, end, index) in &conditional_spans {
+        blocks.others.push((start, end, Some(index)));
+    }
+    for reset in feedback.get_latch_resets(port, clock) {
+        let time = SCHEDULE_START + reset;
+        blocks
+            .others
+            .push((time, time + MIN_TIME_BETWEEN_OPERATIONS, None));
+    }
     check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock)?;
-    check_long_ramps_are_alone(&ramp_spans, &other_spans, port, clock)?;
+    blocks.check_are_alone(port, clock, "")?;
     operations.push(Operation {
         time: get_repetition_duration(schedule)?,
         kind: OperationKind::LoopEnd,
     });
-    // Operations at the same time stay in the order the schedule has them, and what a loop
-    // in the repetition repeats stays together, where the loop starts.
-    let mut loop_start = None;
-    let mut keyed: Vec<(i64, Operation)> = Vec::with_capacity(operations.len());
-    for operation in operations {
-        if matches!(operation.kind, OperationKind::RepeatBegin { .. }) {
-            loop_start = Some(operation.time);
-        }
-        let key = loop_start.unwrap_or(operation.time);
-        if matches!(operation.kind, OperationKind::RepeatEnd) {
-            loop_start = None;
-        }
-        keyed.push((key, operation));
-    }
-    keyed.sort_by_key(|(key, _)| *key);
-    let mut operations: Vec<Operation> =
-        keyed.into_iter().map(|(_, operation)| operation).collect();
+    let mut operations = sort_operations(operations);
 
     wrap_pulses_with_phase_shifts(&mut operations)?;
     let mut operations = combine_phase_shifts(operations);
     check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
+}
+
+/// Sorts operations by when they start. Those at the same time stay in the order the
+/// schedule has them, and what a loop in the repetition repeats stays together, where the
+/// loop starts.
+fn sort_operations(operations: Vec<Operation>) -> Vec<Operation> {
+    let mut depth = 0_usize;
+    let mut loop_start = 0;
+    let mut keyed: Vec<(i64, Operation)> = Vec::with_capacity(operations.len());
+    for operation in operations {
+        if matches!(operation.kind, OperationKind::RepeatBegin { .. }) {
+            if depth == 0 {
+                loop_start = operation.time;
+            }
+            depth += 1;
+        }
+        let key = if depth == 0 {
+            operation.time
+        } else {
+            loop_start
+        };
+        if matches!(operation.kind, OperationKind::RepeatEnd) {
+            depth = depth.saturating_sub(1);
+        }
+        keyed.push((key, operation));
+    }
+    keyed.sort_by_key(|(key, _)| *key);
+    keyed.into_iter().map(|(_, operation)| operation).collect()
+}
+
+/// A `LoopOperation` as the sequencer's operations: a loop around what its first pass does on
+/// the port and clock, with when the loop starts and when its last pass ends. Nothing if the
+/// port and clock do nothing in it: they then wait for as long.
+fn get_loop(
+    timed: &TimedOperation,
+    name: &str,
+    port: &str,
+    clock: &str,
+) -> Result<(i64, i64, Vec<Operation>)> {
+    let PulseOperation::LoopOperation {
+        repetitions,
+        pass_duration,
+        operations: inner_operations,
+    } = &timed.operation
+    else {
+        return Ok((0, 0, Vec::new()));
+    };
+    let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+    let pass = to_grid_time(*pass_duration, &format!("the time a pass of {name} takes"))?;
+    let end = i64::from(*repetitions)
+        .checked_mul(pass)
+        .and_then(|duration| duration.checked_add(start))
+        .ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidInput,
+                format!("{name} lasts longer than can be counted in nanoseconds"),
+            )
+        })?;
+
+    let leaves: Vec<(usize, String, &TimedOperation)> = inner_operations
+        .iter()
+        .enumerate()
+        .filter(|(_, inner)| !matches!(inner.operation, PulseOperation::LoopOperation { .. }))
+        .map(|(index, inner)| (index, format!("operation {index} of {name}"), inner))
+        .collect();
+    let stacked = get_stacked_pulses(&leaves, port, clock)?;
+    let is_stacked = stacked.is_some();
+    let mut blocks = Blocks::default();
+    let mut body = Vec::new();
+    for (stacked_start, stacked_end, index, converted) in stacked.into_iter().flatten() {
+        blocks
+            .others
+            .push((stacked_start, stacked_end, Some(index)));
+        body.extend(converted);
+    }
+    for (index, inner) in inner_operations.iter().enumerate() {
+        let inner_name = format!("operation {index} of {name}");
+        if matches!(inner.operation, PulseOperation::LoopOperation { .. }) {
+            let (inner_start, inner_end, converted) = get_loop(inner, &inner_name, port, clock)?;
+            if !converted.is_empty() {
+                blocks.others.push((inner_start, inner_end, Some(index)));
+                blocks.loops.push((inner_start, inner_end, index));
+                body.extend(converted);
+            }
+            continue;
+        }
+        if is_stacked && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
+            continue;
+        }
+        let (inner_start, duration, converted) = convert_timed(inner, &inner_name, port, clock)?;
+        blocks.add(index, inner_start, inner_start + duration, &converted);
+        body.extend(converted);
+    }
+    blocks.check_are_alone(port, clock, &format!(" of {name}"))?;
+    if body
+        .iter()
+        .all(|operation| matches!(operation.kind, OperationKind::Idle))
+    {
+        return Ok((start, end, Vec::new()));
+    }
+
+    let mut operations = Vec::with_capacity(body.len() + 2);
+    operations.push(Operation {
+        time: start,
+        kind: OperationKind::RepeatBegin {
+            repetitions: *repetitions,
+            is_swept: false,
+        },
+    });
+    operations.extend(sort_operations(body));
+    operations.push(Operation {
+        time: start + pass,
+        kind: OperationKind::RepeatEnd,
+    });
+    Ok((start, end, operations))
+}
+
+/// What a loop of the program repeats at one level of a schedule, and what else its port and
+/// clock do there.
+#[derive(Default)]
+struct Blocks {
+    /// When each ramp that is played in parts starts and ends, and each `LoopOperation`.
+    ramps: Vec<(i64, i64, usize)>,
+    loops: Vec<(i64, i64, usize)>,
+    /// When everything that is not idling starts and ends.
+    others: Vec<(i64, i64, Option<usize>)>,
+}
+
+impl Blocks {
+    /// Notes what an operation of the schedule became, unless it only idles.
+    fn add(&mut self, index: usize, start: i64, end: i64, converted: &[Operation]) {
+        let is_idle = converted
+            .iter()
+            .all(|operation| matches!(operation.kind, OperationKind::Idle));
+        if !is_idle {
+            self.others.push((start, end, Some(index)));
+        }
+        if has_repeat(converted) {
+            self.ramps.push((start, end, index));
+        }
+    }
+
+    /// Checks that nothing else happens on the port and clock while a loop of the program
+    /// runs: the sequencer would do that in every pass. `parent` is what an operation is of,
+    /// if it is in another.
+    fn check_are_alone(&self, port: &str, clock: &str, parent: &str) -> Result<()> {
+        let ramp = format!("a ramp longer than {RAMP_STITCHING_DURATION} ns");
+        let kinds = [
+            (
+                &self.ramps,
+                ErrorKind::Unsupported,
+                ramp.as_str(),
+                "such a ramp is played in parts by a loop, and nothing else is done during it",
+            ),
+            (
+                &self.loops,
+                ErrorKind::InvalidInput,
+                "a LoopOperation",
+                "what a port and clock do during a loop that the instrument runs is in the \
+                 loop. A loop without the strategy 'realtime' is written out, and has no such \
+                 limit",
+            ),
+        ];
+        for (spans, kind, what, reason) in kinds {
+            for &(start, end, index) in spans {
+                for &(other_start, other_end, other) in &self.others {
+                    if other == Some(index) {
+                        continue;
+                    }
+                    // What is set at the instant the loop starts, and is before it in the
+                    // schedule, is set before the loop.
+                    let is_listed_first = other.is_none_or(|other| other < index);
+                    let is_instant = other_start == other_end;
+                    let is_apart = if is_instant {
+                        other_start < start
+                            || (other_start == start && is_listed_first)
+                            || other_start >= end
+                    } else {
+                        other_end <= start || other_start >= end
+                    };
+                    if is_apart {
+                        continue;
+                    }
+                    let who = other.map_or_else(
+                        || "the count of triggers is set back for an acquisition".to_owned(),
+                        |other| format!("operation {other}{parent} is"),
+                    );
+                    return Err(Error::new(
+                        kind,
+                        format!(
+                            "{who} on port '{port}' and clock '{clock}' from {} ns to {} ns, \
+                             while operation {index}{parent}, {what}, has them from {} ns to {} \
+                             ns; {reason}",
+                            other_start - SCHEDULE_START,
+                            other_end - SCHEDULE_START,
+                            start - SCHEDULE_START,
+                            end - SCHEDULE_START
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 fn has_repeat(operations: &[Operation]) -> bool {
@@ -793,6 +1005,7 @@ fn get_long_ramp_pulse(amplitude: f64, phase: f64, start: i64, duration: i64) ->
             start,
             OperationKind::RepeatBegin {
                 repetitions: u32::try_from(whole_parts).unwrap_or(u32::MAX),
+                is_swept: true,
             },
         ),
         at(start, OperationKind::VariableOffset { variable }),
@@ -832,55 +1045,6 @@ fn get_register_amplitude(amplitude: f64) -> u32 {
         .clamp(-REGISTER_AMPLITUDE, REGISTER_AMPLITUDE - 1.0);
     // A negative value wraps around, as the register does.
     (value as i64).rem_euclid(1_i64 << 32) as u32
-}
-
-/// Checks that nothing else happens on the port and clock while a ramp is played in parts:
-/// the sequencer would do that with every part.
-fn check_long_ramps_are_alone(
-    ramps: &[(i64, i64, usize)],
-    others: &[(i64, i64, Option<usize>)],
-    port: &str,
-    clock: &str,
-) -> Result<()> {
-    for &(start, end, index) in ramps {
-        for &(other_start, other_end, other) in others {
-            if other == Some(index) {
-                continue;
-            }
-            // What is set at the instant the ramp starts, and is before it in the schedule,
-            // is set before its loop.
-            let is_listed_first = other.is_none_or(|other| other < index);
-            let is_instant = other_start == other_end;
-            let is_apart = if is_instant {
-                other_start < start
-                    || (other_start == start && is_listed_first)
-                    || other_start >= end
-            } else {
-                other_end <= start || other_start >= end
-            };
-            if is_apart {
-                continue;
-            }
-            let what = other.map_or_else(
-                || "the count of triggers is set back for an acquisition".to_owned(),
-                |other| format!("operation {other} is"),
-            );
-            return Err(Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "{what} on port '{port}' and clock '{clock}' from {} ns to {} ns, while \
-                     operation {index}, a ramp longer than {RAMP_STITCHING_DURATION} ns, has them \
-                     from {} ns to {} ns; such a ramp is played in parts by a loop, and nothing \
-                     else is done during it",
-                    other_start - SCHEDULE_START,
-                    other_end - SCHEDULE_START,
-                    start - SCHEDULE_START,
-                    end - SCHEDULE_START
-                ),
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// Shifts the clock's phase for the time of each pulse that has a phase.
@@ -1043,11 +1207,28 @@ fn insert_parameter_update(operations: &mut Vec<Operation>, index: usize, time: 
         time,
         kind: OperationKind::UpdateParameters,
     };
+    // Where a loop in the repetition opens at this time: an update is not in it.
+    let mut loop_start = None;
     for position in index..operations.len() {
         let operation = &operations[position];
-        // The loop's end is not part of what it repeats: an update goes before it.
-        let is_end = matches!(operation.kind, OperationKind::LoopEnd);
+        if matches!(operation.kind, OperationKind::RepeatBegin { .. }) && operation.time == time {
+            loop_start.get_or_insert(position);
+        }
+        // A loop's end is not part of what it repeats: an update goes before it.
+        let is_pass_end = matches!(operation.kind, OperationKind::RepeatEnd);
+        let is_end = is_pass_end || matches!(operation.kind, OperationKind::LoopEnd);
         if operation.time != time || is_end {
+            if is_pass_end && operation.time == time {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "a parameter is set at {} ns, as a pass of a loop ends, and nothing \
+                         plays then to make it take effect; leave \
+                         {MIN_TIME_BETWEEN_OPERATIONS} ns or more after it in the pass",
+                        time - SCHEDULE_START
+                    ),
+                ));
+            }
             if operation.time - time < MIN_TIME_BETWEEN_OPERATIONS {
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
@@ -1060,7 +1241,7 @@ fn insert_parameter_update(operations: &mut Vec<Operation>, index: usize, time: 
                     ),
                 ));
             }
-            operations.insert(position, update);
+            operations.insert(loop_start.unwrap_or(position), update);
             return Ok(());
         }
         if is_real_time(&operation.kind) {
@@ -1113,7 +1294,9 @@ mod tests {
                     OperationKind::AddToVariable { amount, .. } => format!("add {amount}"),
                     OperationKind::VariableOffset { .. } => "variable offset".to_owned(),
                     OperationKind::ClearOffset => "clear offset".to_owned(),
-                    OperationKind::RepeatBegin { repetitions } => format!("repeat {repetitions}"),
+                    OperationKind::RepeatBegin { repetitions, .. } => {
+                        format!("repeat {repetitions}")
+                    }
                     OperationKind::RepeatEnd => "end repeat".to_owned(),
                 };
                 (operation.time, kind)

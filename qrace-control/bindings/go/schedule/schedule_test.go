@@ -109,6 +109,46 @@ func TestALoopIsWrittenOutAndAlapEndsEachOperationAtTheNext(t *testing.T) {
 	}
 }
 
+func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) {
+	looped := `{"operations": [
+		{"name": "LoopOperation", "repetitions": 50, "strategy": "realtime", "body": {"name": "Schedule",
+		 "schedule": {"operations": [{"name": "X90", "qubit": "q0"}, {"name": "IdlePulse", "duration": 2e-8}]}}},
+		{"name": "X", "qubit": "q0"}]}`
+
+	text, err := schedule.CompileToDevice(looped, readFile(t, "device_config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := qblox.Compile(text, readFile(t, "hardware_config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var timed timedSchedule
+	if err := json.Unmarshal([]byte(text), &timed); err != nil {
+		t.Fatal(err)
+	}
+	if len(timed.Operations) != 2 || timed.Operations[0].Name != "LoopOperation" {
+		t.Fatalf("the operations are %+v", timed.Operations)
+	}
+	// The X after the loop is after all fifty passes of 40 ns.
+	if after := math.Round(timed.Operations[1].Time * 1e9); after != 2000 {
+		t.Errorf("the X is at %v ns", after)
+	}
+	program := compiled["cluster0"].Modules[2].Sequencers[0].Sequence.Program
+	if !strings.Contains(program, "move 50,R2") || strings.Count(program, "\n play ") != 2 {
+		t.Errorf("the program is:\n%s", program)
+	}
+
+	unknown := strings.Replace(looped, "realtime", "sometimes", 1)
+	_, err = schedule.CompileToDevice(unknown, readFile(t, "device_config.yaml"))
+	var failure *rfqontrol.Error
+	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput ||
+		!strings.Contains(failure.Message, "sometimes") {
+		t.Errorf("an unknown strategy gave %v", err)
+	}
+}
+
 func TestATimedScheduleOfGatesCompilesForACluster(t *testing.T) {
 	timed, err := schedule.CompileToDevice(readFile(t, "gates.json"), readFile(t, "device_config.yaml"))
 	if err != nil {

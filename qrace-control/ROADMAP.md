@@ -9,9 +9,9 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 ## Prototype 16: the rest of the Qblox compiler
 
-- Loops that the sequencer runs: a loop is now written out, pass after pass.
 - Real inputs, digital channels, and real mode on real outputs. Counting triggers on a real input.
 - An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
+- A `ConditionalOperation`, and a result to play on, in a loop that the instrument runs.
 - The QTM: time tags, and counting triggers on a digital input.
 - External local oscillators, and automatic mixer calibration.
 

@@ -157,6 +157,23 @@ line by line:
   square is a square pulse; any other is a waveform of its own, a `SimpleNumericalPulse` in the
   comments. Every pulse of that port and clock is then cut out so, also one that overlaps nothing.
 
+### Loops
+
+A [`LoopOperation`](./timed-schedule.md#loops) is a loop in the program of every sequencer that
+does something in it: `move 100,R2`, a label, the first pass, and `loop R2,@label`. A sequencer
+that does nothing in it waits for as long.
+
+- Each pass of an acquisition has a bin of its own, so the
+  [results](#results) are those of the loop written out: a loop of 100 passes with one acquisition
+  is 100 values under its label, for each repetition if they are not averaged.
+- While a loop runs, what its port and clock do is in the loop: an operation outside it that is
+  during it is `InvalidInput`. Other ports and clocks do what they do meanwhile, in loops of their
+  own or not.
+- A parameter that is set as a pass ends, such as a phase shift after the last pulse, needs 4 ns
+  after it in the pass, or it is `InvalidInput`.
+- Acquisitions are 300 ns apart or more, also from the last of a pass to the first of the next.
+- A `Trace` in a loop is `InvalidInput`: a module records one trace.
+
 ## Conditional playback
 
 An acquisition with a `feedback_trigger_label` sends its result to an address of the cluster's
@@ -272,6 +289,8 @@ These fail with `Unsupported`:
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
 - An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
+- An acquisition with a `feedback_trigger_label` in a `LoopOperation`: a result to play on is
+  acquired in a loop that is written out.
 
 Some rules are stricter than `qblox-scheduler`'s:
 
@@ -294,6 +313,9 @@ Some are looser, or differ:
   measured and played on twice under one `acq_label`, so also in a loop. `qblox-scheduler` 1.1.1
   refuses each of the three.
 - A conditional that plays nothing, such as one with only an `IdlePulse`, is a wait.
+- Every pass of an acquisition in a `LoopOperation` has a bin of its own. `qblox-scheduler` 1.1.1
+  averages the passes into one bin. The programs are the same but for that: a loop with no
+  acquisition is the program `qblox-scheduler` writes, line by line.
 - A pulse keeps its `phase` when it is added to one that overlaps it. `qblox-scheduler` 1.1.1 adds
   it as if it had none.
 - A ramp longer than 2 µs has its `phase`. `qblox-scheduler` 1.1.1 fails on one that has a phase.

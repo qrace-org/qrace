@@ -42,6 +42,8 @@ struct Block {
     repetitions: u32,
     /// How long one pass lasts, in seconds; set by the timing pass.
     pass_duration: f64,
+    /// Whether the instrument runs the passes: the timed schedule then has one.
+    is_realtime: bool,
     items: Vec<Item>,
 }
 
@@ -191,6 +193,26 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
                     }
                 }
             }
+            PulseOperation::LoopOperation {
+                repetitions,
+                operations,
+                ..
+            } => match get_loop_phases(operations) {
+                Ok(shifts) => {
+                    for (clock, (is_reset, phase_shift)) in shifts {
+                        if is_reset {
+                            unknown.remove(&clock);
+                            phases.insert(clock, phase_shift);
+                        } else {
+                            *phases.entry(clock).or_default() +=
+                                phase_shift * f64::from(*repetitions);
+                        }
+                    }
+                }
+                Err(error) => {
+                    fault.get_or_insert(error);
+                }
+            },
             PulseOperation::SetClockPhase { clock, .. } if unknown.contains(clock) => {
                 fault.get_or_insert_with(|| {
                     Error::new(
@@ -228,11 +250,58 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
     fault.map_or(Ok(()), Err)
 }
 
+/// What one pass of a loop does to the phase of each clock it shifts: whether it resets it,
+/// and the shift since that, or over the whole pass.
+///
+/// A `SetClockPhase` in the loop is `Unsupported`: the shift it is differs from pass to pass.
+fn get_loop_phases(operations: &[TimedOperation]) -> Result<BTreeMap<String, (bool, f64)>> {
+    let mut shifts: BTreeMap<String, (bool, f64)> = BTreeMap::new();
+    for timed in operations {
+        match &timed.operation {
+            PulseOperation::ShiftClockPhase { phase_shift, clock } => {
+                shifts.entry(clock.clone()).or_default().1 += phase_shift;
+            }
+            PulseOperation::ResetClockPhase { clock } => {
+                shifts.insert(clock.clone(), (true, 0.0));
+            }
+            PulseOperation::SetClockPhase { clock, .. } => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "a SetClockPhase of the clock '{clock}' in a loop with the strategy \
+                         'realtime' is not implemented; a ShiftClockPhase is, and so is the \
+                         loop without that strategy"
+                    ),
+                ));
+            }
+            PulseOperation::LoopOperation {
+                repetitions,
+                operations,
+                ..
+            } => {
+                for (clock, (is_reset, phase_shift)) in get_loop_phases(operations)? {
+                    if is_reset {
+                        shifts.insert(clock, (true, phase_shift));
+                    } else {
+                        shifts.entry(clock).or_default().1 += phase_shift * f64::from(*repetitions);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(shifts)
+}
+
 /// How many operations a block is with its loops written out; no more than fits a number.
 fn count_operations(block: &Block) -> u64 {
     let pass = block.items.iter().fold(0_u64, |count, item| {
         count.saturating_add(count_node_operations(&item.node))
     });
+    if block.is_realtime && block.repetitions > 1 {
+        // One pass, and the loop it is in.
+        return pass.saturating_add(1);
+    }
     pass.saturating_mul(u64::from(block.repetitions))
 }
 
@@ -265,6 +334,23 @@ fn add_node_operations(node: &Node, time: f64, operations: &mut Vec<TimedOperati
             time,
             operation: operation.clone(),
         }),
+        Node::Block(inner) if inner.is_realtime && inner.repetitions > 1 => {
+            let mut pass = Vec::new();
+            for item in &inner.items {
+                add_node_operations(&item.node, time + item.time, &mut pass);
+            }
+            pass.sort_by(|first, second| {
+                get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
+            });
+            operations.push(TimedOperation {
+                time,
+                operation: PulseOperation::LoopOperation {
+                    repetitions: inner.repetitions,
+                    pass_duration: inner.pass_duration,
+                    operations: pass,
+                },
+            });
+        }
         Node::Block(inner) => add_operations(inner, time, operations),
         Node::Conditional {
             label,

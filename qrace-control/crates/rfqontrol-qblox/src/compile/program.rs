@@ -73,8 +73,24 @@ struct BinRegister {
 struct OpenLoop {
     label: String,
     counter: u32,
-    sweep_variable: u32,
+    sweep_variable: Option<u32>,
     repetitions: u32,
+    kind: LoopKind,
+    /// The time elapsed when it opened.
+    start: i64,
+    /// When the first acquisition in it starts, and how far from the one before it must be.
+    first_acquisition: Option<(i64, i64)>,
+}
+
+/// What a loop is for, which is what registers it has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LoopKind {
+    /// Repeats the schedule.
+    Repetition,
+    /// Repeats what is in it, and has a variable that counts its passes.
+    Swept,
+    /// Repeats what is in it.
+    Counted,
 }
 
 pub(crate) struct Program {
@@ -371,18 +387,30 @@ impl Program {
         Ok(())
     }
 
-    /// Opens a loop. Its sweep variable starts at `first`: 0 for the loop that repeats the
-    /// schedule and 1 for a loop in it, as qblox-scheduler has them.
-    pub(crate) fn begin_loop(&mut self, repetitions: u32, first: u32) -> Result<()> {
+    /// Opens a loop.
+    pub(crate) fn begin_loop(&mut self, repetitions: u32, kind: LoopKind) -> Result<()> {
         // The label counts the lines so far, with the `nop`s they get.
         let label = format!("loop{}", insert_missing_nops(&self.lines).len());
         let counter = self.allocate_register()?;
-        let sweep_variable = self.allocate_register()?;
-        self.emit(
-            "move",
-            &[first.to_string(), format!("R{sweep_variable}")],
-            "Initialize sweep var",
-        );
+        // qblox-scheduler starts the sweep variable of the schedule's repetitions at 0 and
+        // that of a loop in it at 1.
+        let first = match kind {
+            LoopKind::Repetition => Some(0),
+            LoopKind::Swept => Some(1),
+            LoopKind::Counted => None,
+        };
+        let sweep_variable = match first {
+            Some(first) => {
+                let register = self.allocate_register()?;
+                self.emit(
+                    "move",
+                    &[first.to_string(), format!("R{register}")],
+                    "Initialize sweep var",
+                );
+                Some(register)
+            }
+            None => None,
+        };
         self.emit(
             "move",
             &[repetitions.to_string(), format!("R{counter}")],
@@ -392,34 +420,60 @@ impl Program {
         for bin_register in &mut self.bin_registers {
             bin_register.counts.push(0);
         }
-        self.elapsed.push(0);
         self.open_loops.push(OpenLoop {
             label,
             counter,
             sweep_variable,
             repetitions,
+            kind,
+            start: self.get_elapsed_time(),
+            first_acquisition: None,
         });
+        self.elapsed.push(0);
         Ok(())
     }
 
-    /// Closes the innermost loop. Bins that are averaged are counted back, so that every
-    /// repetition writes the same ones.
-    pub(crate) fn end_loop(&mut self) {
+    /// Notes when an acquisition starts, after checking that it is far enough from the one
+    /// before it.
+    pub(crate) fn set_acquisition_time(&mut self, time: i64, min_distance: i64) -> Result<()> {
+        if let Some(last) = self.time_last_acquisition
+            && time - last < min_distance
+        {
+            return Err(get_acquisition_error(time, last, min_distance));
+        }
+        self.time_last_acquisition = Some(time);
+        for open_loop in &mut self.open_loops {
+            open_loop
+                .first_acquisition
+                .get_or_insert((time, min_distance));
+        }
+        Ok(())
+    }
+
+    /// Closes the innermost loop.
+    ///
+    /// When the loop that repeats the schedule closes, bins that are averaged are counted
+    /// back, so that every repetition writes the same ones. A loop in the schedule counts
+    /// on: each of its passes has bins of its own.
+    pub(crate) fn end_loop(&mut self) -> Result<()> {
         let Some(open_loop) = self.open_loops.pop() else {
-            return;
+            return Ok(());
         };
+        let is_repetition = open_loop.kind == LoopKind::Repetition;
         let averaged: Vec<(u32, i64)> = self
             .bin_registers
             .iter()
-            .filter(|bin_register| !bin_register.is_appended)
+            .filter(|bin_register| is_repetition && !bin_register.is_appended)
             .map(|bin_register| (bin_register.register, get_last(&bin_register.counts)))
             .filter(|(_, count)| *count != 0)
             .collect();
         for (register, count) in &averaged {
             self.emit_arithmetic("sub", *register, *count);
         }
-        if open_loop.repetitions > 1 {
-            self.emit_arithmetic("add", open_loop.sweep_variable, 1);
+        if let Some(sweep_variable) = open_loop.sweep_variable
+            && open_loop.repetitions > 1
+        {
+            self.emit_arithmetic("add", sweep_variable, 1);
         }
         self.emit(
             "loop",
@@ -430,10 +484,12 @@ impl Program {
             "",
         );
         self.free_register(open_loop.counter);
-        self.free_register(open_loop.sweep_variable);
+        if let Some(sweep_variable) = open_loop.sweep_variable {
+            self.free_register(sweep_variable);
+        }
         for bin_register in &mut self.bin_registers {
             let mut count = bin_register.counts.pop().unwrap_or_default();
-            if bin_register.is_appended {
+            if bin_register.is_appended || !is_repetition {
                 count *= i64::from(open_loop.repetitions);
             }
             if let Some(outer_count) = bin_register.counts.last_mut() {
@@ -445,6 +501,25 @@ impl Program {
         }
         let body_time = self.elapsed.pop().unwrap_or_default();
         self.add_elapsed_time(body_time * i64::from(open_loop.repetitions));
+        if is_repetition {
+            return Ok(());
+        }
+        // What was last done in the first pass is last done in the last one.
+        let later_passes = body_time * (i64::from(open_loop.repetitions) - 1);
+        if let (Some(last), Some((first, min_distance))) =
+            (self.time_last_acquisition, open_loop.first_acquisition)
+        {
+            if open_loop.repetitions > 1 && first + body_time - last < min_distance {
+                return Err(get_acquisition_error(first + body_time, last, min_distance));
+            }
+            self.time_last_acquisition = Some(last + later_passes);
+        }
+        if let Some(last) = self.time_last_pulse
+            && last >= open_loop.start
+        {
+            self.time_last_pulse = Some(last + later_passes);
+        }
+        Ok(())
     }
 
     /// The program's text, after merging runs of additions and adding the `nop`s that reading
@@ -489,6 +564,18 @@ impl Program {
             "",
         );
     }
+}
+
+fn get_acquisition_error(time: i64, last: i64, min_distance: i64) -> Error {
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!(
+            "an acquisition starts at {} ns and the one before it at {} ns; acquisitions start \
+             {min_distance} ns apart or more",
+            time - MIN_TIME_BETWEEN_OPERATIONS,
+            last - MIN_TIME_BETWEEN_OPERATIONS
+        ),
+    )
 }
 
 fn get_last(counts: &[i64]) -> i64 {
@@ -741,12 +828,12 @@ mod tests {
         let averaged = program.allocate_bin_register(false).unwrap();
         let appended = program.allocate_bin_register(true).unwrap();
 
-        program.begin_loop(8, 0).unwrap();
+        program.begin_loop(8, LoopKind::Repetition).unwrap();
         program.count_bin(averaged);
         program.count_bin(averaged);
         program.count_bin(appended);
         program.auto_wait(100, true, None).unwrap();
-        program.end_loop();
+        program.end_loop().unwrap();
 
         assert_eq!(
             program.get_text(),
@@ -761,8 +848,8 @@ mod tests {
     fn a_single_repetition_does_not_update_the_sweep_variable() {
         let mut program = Program::new();
 
-        program.begin_loop(1, 0).unwrap();
-        program.end_loop();
+        program.begin_loop(1, LoopKind::Repetition).unwrap();
+        program.end_loop().unwrap();
 
         assert!(!program.get_text().contains("add"));
     }
@@ -803,10 +890,10 @@ mod tests {
         let mut program = Program::new();
         program.emit("wait_sync", &args(&["4"]), "");
         program.assign(0, 5).unwrap();
-        program.begin_loop(2, 1).unwrap();
+        program.begin_loop(2, LoopKind::Swept).unwrap();
         program.emit_blank_line();
         program.emit_variable_offset(0, "").unwrap();
-        program.end_loop();
+        program.end_loop().unwrap();
 
         // wait_sync, three moves, the loop's asr, move, nop and set_awg_offs, an add, the loop.
         assert_eq!(

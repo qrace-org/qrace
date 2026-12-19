@@ -31,8 +31,8 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, PulseOperation, TimedSchedule, check_timed_schedule, get_acq_label, get_clock,
-    get_port, get_trigger_protocol,
+    BASEBAND_CLOCK, PulseOperation, TimedOperation, TimedSchedule, check_timed_schedule,
+    get_acq_label, get_clock, get_port, get_trigger_protocol,
 };
 
 pub use instructions::{
@@ -269,23 +269,27 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
 /// input of a QRM, or of a QTM, neither of which is compiled for yet.
 fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
     // One in a conditional is refused as an acquisition there.
-    for (index, timed) in schedule.operations.iter().enumerate() {
-        let Some(protocol) = get_trigger_protocol(&timed.operation) else {
-            continue;
-        };
-        let needs = match &timed.operation {
-            PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => "a QTM",
-            _ => "a real input of a QRM, or a QTM",
-        };
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "operation {index} is a {protocol}, which needs {needs}: neither is compiled \
-                 for yet"
-            ),
-        ));
+    fn check(operations: &[TimedOperation], parent: &str) -> Result<()> {
+        for (index, timed) in operations.iter().enumerate() {
+            let name = format!("operation {index}{parent}");
+            if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
+                check(operations, &format!(" of {name}"))?;
+            }
+            let Some(protocol) = get_trigger_protocol(&timed.operation) else {
+                continue;
+            };
+            let needs = match &timed.operation {
+                PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => "a QTM",
+                _ => "a real input of a QRM, or a QTM",
+            };
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!("{name} is a {protocol}, which needs {needs}: neither is compiled for yet"),
+            ));
+        }
+        Ok(())
     }
-    Ok(())
+    check(&schedule.operations, "")
 }
 
 /// Nanoseconds each sequencer starts after the earliest, by `port-clock`.
@@ -527,6 +531,205 @@ mod tests {
                 },
             ]
         );
+    }
+
+    fn get_loop(time: u32, repetitions: u32, pass: u32, operations: &str) -> String {
+        format!(
+            r#"{{"time": {time}e-9, "name": "LoopOperation", "repetitions": {repetitions},
+                "pass_duration": {pass}e-9, "operations": [{operations}]}}"#
+        )
+    }
+
+    fn at(operation: &str, time: u32) -> String {
+        operation.replacen(r#""time": 0"#, &format!(r#""time": {time}e-9"#), 1)
+    }
+
+    #[test]
+    fn each_pass_of_a_loop_has_bins_of_its_own() {
+        let shots = r#", "average_segment_repetitions": false"#;
+        let inner = [
+            at(&get_acquisition("mean", "q0:res", ""), 400),
+            at(&get_acquisition("shots", "q0:res", shots), 800),
+        ];
+        let operations = [
+            get_acquisition("first", "q0:res", ""),
+            get_loop(400, 3, 800, &inner.join(",")),
+            at(&get_acquisition("mean", "q0:res", ""), 2800),
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        let sequencer = &compiled.clusters["cluster0"].modules[&4].sequencers[&0];
+        let bins: Vec<(&str, u32, u32)> = sequencer
+            .acq_hardware_mapping
+            .iter()
+            .map(|mapping| {
+                let label = mapping.acq_label.as_str();
+                (label, mapping.qblox_acq_bin, mapping.bins_per_repetition)
+            })
+            .collect();
+        // Five averaged bins, then three for each of the repetitions that are kept.
+        assert_eq!(
+            bins,
+            [
+                ("first", 0, 0),
+                ("mean", 1, 0),
+                ("shots", 5, 3),
+                ("mean", 2, 0),
+                ("shots", 6, 3),
+                ("mean", 3, 0),
+                ("shots", 7, 3),
+                ("mean", 4, 0),
+            ]
+        );
+        assert_eq!(sequencer.sequence.acquisitions["0"].num_bins, 5 + 3);
+        assert_eq!(
+            get_loop_body(&compiled, 4),
+            [
+                "reset_ph",
+                "upd_param 4",
+                "acquire 0,R0,4",
+                "add R0,1,R0",
+                "wait 396",
+                "move 3,R4",
+                "loop16:",
+                "acquire 0,R0,4",
+                "add R0,1,R0",
+                "wait 396",
+                "acquire 0,R1,4",
+                "add R1,1,R1",
+                "wait 396",
+                // Nothing is counted back: the next pass has the next bins.
+                "loop R4,@loop16",
+                "acquire 0,R0,4",
+                "add R0,1,R0",
+                "wait 296",
+                // The five that are averaged are counted back for the next repetition.
+                "sub R0,5,R0",
+                "loop R2,@loop6",
+                "add R0,5,R0",
+                "stop",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_port_and_clock_with_nothing_in_a_loop_wait_for_as_long() {
+        let operations = [
+            get_loop(0, 4, 100, PULSE),
+            at(&get_acquisition("after", "q0:res", ""), 400),
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        let drive = get_loop_body(&compiled, 2);
+        assert_eq!(
+            drive[2..6],
+            [
+                "move 4,R2",
+                "loop8:",
+                "set_awg_gain 16369,0",
+                "play 0,0,100"
+            ]
+        );
+        let readout = get_loop_body(&compiled, 4);
+        assert_eq!(
+            readout[..3],
+            ["reset_ph", "upd_param 404", "acquire 0,R0,4"]
+        );
+    }
+
+    #[test]
+    fn a_loop_that_cannot_be_run_is_refused() {
+        let get_error =
+            |operations: &[String]| compile_test(&operations.join(","), "{}").unwrap_err();
+        let acquisition = get_acquisition("m", "q0:res", "");
+
+        let not_alone = get_error(&[get_loop(0, 4, 100, PULSE), at(PULSE, 200)]);
+        let pass_end = get_error(&[get_loop(
+            0,
+            4,
+            20,
+            &format!(
+                r#"{PULSE}, {{"time": 20e-9, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "q0.01"}}"#
+            ),
+        )]);
+        let too_close = get_error(&[get_loop(
+            0,
+            4,
+            200,
+            &at(&acquisition, 8).replace("3e-7", "1e-7"),
+        )]);
+        let trace = get_error(&[get_loop(
+            0,
+            2,
+            1000,
+            r#"{"time": 0, "name": "Trace", "duration": 1e-7, "acq_label": "t", "port": "q0:res", "clock": "q0.ro"}"#,
+        )]);
+        let result = get_error(&[get_loop(
+            0,
+            2,
+            1000,
+            &get_feedback_readout(0, "q0", "q0.ro"),
+        )]);
+        let trigger = get_error(&[get_loop(
+            0,
+            2,
+            1000,
+            r#"{"time": 0, "name": "TriggerCount", "duration": 1e-7, "acq_label": "t", "port": "q0:res", "clock": "digital"}"#,
+        )]);
+
+        for (error, kind, parts) in [
+            (
+                &not_alone,
+                ErrorKind::InvalidInput,
+                &[
+                    "operation 1 is",
+                    "from 200 ns to 220 ns",
+                    "operation 0, a LoopOperation",
+                    "0 ns to 400 ns",
+                    "written out",
+                ][..],
+            ),
+            (
+                &pass_end,
+                ErrorKind::InvalidInput,
+                &["at 20 ns, as a pass of a loop ends", "leave 4 ns"][..],
+            ),
+            (
+                &too_close,
+                ErrorKind::InvalidInput,
+                &["starts at 208 ns", "at 8 ns", "300 ns apart"][..],
+            ),
+            (
+                &trace,
+                ErrorKind::InvalidInput,
+                &["'t' is a trace in a loop"][..],
+            ),
+            (
+                &result,
+                ErrorKind::Unsupported,
+                &[
+                    "operation 0 is a LoopOperation",
+                    "'feedback_trigger_label'",
+                    "written out",
+                ][..],
+            ),
+            (
+                &trigger,
+                ErrorKind::Unsupported,
+                &["operation 0 of operation 0 is a TriggerCount"][..],
+            ),
+        ] {
+            assert_eq!(error.kind, kind, "{}", error.message);
+            for part in parts {
+                assert!(
+                    error.message.contains(part),
+                    "no {part:?} in: {}",
+                    error.message
+                );
+            }
+        }
     }
 
     #[test]

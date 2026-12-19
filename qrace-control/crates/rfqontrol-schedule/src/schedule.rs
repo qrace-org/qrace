@@ -141,6 +141,19 @@ impl ConditionalOperation {
 pub struct LoopOperation {
     pub body: Box<Operation>,
     pub repetitions: u32,
+    /// How the loop is run; written out if it is not given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategy: Option<LoopStrategy>,
+}
+
+/// How a loop is run. What is acquired is the same either way: each pass has its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoopStrategy {
+    /// The instrument runs the loop: its program has the body once.
+    Realtime,
+    /// The body is written out in the timed schedule, pass after pass.
+    Unrolled,
 }
 
 impl LoopOperation {
@@ -148,7 +161,14 @@ impl LoopOperation {
         Self {
             body: Box::new(body.into()),
             repetitions,
+            strategy: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_strategy(mut self, strategy: LoopStrategy) -> Self {
+        self.strategy = Some(strategy);
+        self
     }
 }
 
@@ -243,10 +263,13 @@ impl Serialize for Operation {
                 map.end()
             }
             Self::Loop(operation) => {
-                let mut map = serializer.serialize_map(Some(3))?;
+                let mut map = serializer.serialize_map(None)?;
                 map.serialize_entry("name", LOOP)?;
                 map.serialize_entry("body", &operation.body)?;
                 map.serialize_entry("repetitions", &operation.repetitions)?;
+                if let Some(strategy) = &operation.strategy {
+                    map.serialize_entry("strategy", strategy)?;
+                }
                 map.end()
             }
             Self::Conditional(operation) => {
@@ -287,9 +310,16 @@ impl<'de> Deserialize<'de> for Operation {
         }
         if name == LOOP {
             fields.remove("name");
+            // With times, it is the operation of a timed schedule.
+            let hint = if fields.contains_key("operations") {
+                "; in a schedule that is not timed, it has a 'body' and no 'operations' or \
+                 'pass_duration'"
+            } else {
+                ""
+            };
             return serde_json::from_value(Value::Object(fields))
                 .map(Self::Loop)
-                .map_err(get_error);
+                .map_err(|error| D::Error::custom(format!("{name}: {error}{hint}")));
         }
         if name == CONDITIONAL {
             fields.remove("name");

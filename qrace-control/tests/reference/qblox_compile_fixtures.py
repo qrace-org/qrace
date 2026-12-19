@@ -39,6 +39,7 @@ from qblox_scheduler.backends.graph_compilation import (
     SerialCompilationConfig,
     SerialCompiler,
 )
+from qblox_scheduler.operations.control_flow_library import LoopOperation, LoopStrategy
 from qblox_scheduler.resources import ClockResource
 from qblox_scheduler.schedules.schedule import TimeableSchedule
 
@@ -114,6 +115,14 @@ def add_operations(schedule: TimeableSchedule, timed_operations: list, start: fl
 
 def get_operation(timed: dict):
     fields = {key: value for key, value in timed.items() if key not in ("time", "name")}
+    if timed["name"] == "LoopOperation":
+        # A pass lasts as long as the loop says, whatever is in it.
+        body = TimeableSchedule("body")
+        idle = {"time": timed["time"], "name": "IdlePulse", "duration": timed["pass_duration"]}
+        add_operations(body, [idle, *timed["operations"]], timed["time"])
+        return LoopOperation(
+            body, repetitions=timed["repetitions"], strategy=LoopStrategy.REALTIME
+        )
     if timed["name"] != "ConditionalOperation":
         return getattr(operations, timed["name"])(**to_arguments(fields))
     # The body lasts as long as the conditional says, whatever is in it, but for the 4 ns

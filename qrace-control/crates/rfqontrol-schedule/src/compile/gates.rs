@@ -23,7 +23,7 @@ use crate::device::{
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
 use crate::pulse::{BASEBAND_CLOCK, PulseOperation};
-use crate::schedule::{Operation, ReferencePoint, Schedule};
+use crate::schedule::{LoopStrategy, Operation, ReferencePoint, Schedule};
 
 const ROTATION_OVERRIDES: &[&str] = &["amp180", "beta", "duration", "port", "clock"];
 const FIXED_ROTATION_OVERRIDES: &[&str] = &[
@@ -141,6 +141,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
         is_late,
         repetitions: 1,
         pass_duration: 0.0,
+        is_realtime: false,
         name: schedule.name.clone(),
         items,
     })
@@ -157,6 +158,13 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
         Ok(repetitions)
     };
     Ok(match operation {
+        Operation::Pulse(PulseOperation::LoopOperation { .. }) => {
+            return Err(get_error(
+                "a LoopOperation with 'operations' is of a timed schedule: in a schedule it has \
+                 a 'body'"
+                    .to_owned(),
+            ));
+        }
         Operation::Pulse(PulseOperation::ConditionalOperation { .. }) => {
             return Err(get_error(
                 "a ConditionalOperation with 'operations' is of a timed schedule: in a schedule \
@@ -191,6 +199,7 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
             is_late: false,
             repetitions: check_repetitions("a LoopOperation".to_owned(), operation.repetitions)?,
             pass_duration: 0.0,
+            is_realtime: operation.strategy == Some(LoopStrategy::Realtime),
             name: "LoopOperation".to_owned(),
             items: vec![Item::new(get_node(&operation.body, device)?)],
         }),
@@ -258,6 +267,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 is_late: false,
                 repetitions: 1,
                 pass_duration: 0.0,
+                is_realtime: false,
                 name: name.to_owned(),
                 items: vec![
                     Item::new(get_hadamard()?),
@@ -293,6 +303,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 is_late: false,
                 repetitions: 1,
                 pass_duration: 0.0,
+                is_realtime: false,
                 name: "conditional_reset".to_owned(),
                 items: vec![
                     Item::new(measurement),
@@ -393,6 +404,7 @@ fn get_on_each(
         is_late: false,
         repetitions: 1,
         pass_duration: 0.0,
+        is_realtime: false,
         name: format!("{gate} on {}", qubits.join(", ")),
         items,
     }))
@@ -442,6 +454,7 @@ fn get_hadamard(target: &Target) -> Result<Node> {
         is_late: false,
         repetitions: 1,
         pass_duration: 0.0,
+        is_realtime: false,
         name: "Hadamard".to_owned(),
         items: vec![
             Item::new(get_fixed_phase_shift(target, 180.0)?),
@@ -508,6 +521,7 @@ fn get_controlled_z(
         is_late: false,
         repetitions: 1,
         pass_duration: 0.0,
+        is_realtime: false,
         name: "SquarePulse".to_owned(),
         items: vec![
             Item::new(Node::Operation(square)),
@@ -624,6 +638,7 @@ fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
         is_late: false,
         repetitions: 1,
         pass_duration: 0.0,
+        is_realtime: false,
         name: "dispersive_measurement".to_owned(),
         items,
     }))

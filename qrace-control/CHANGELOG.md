@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Loops that the instrument runs: a `LoopOperation` with the strategy `realtime` is one operation of
+  the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - The Qblox compiler adds pulses that overlap on one port and clock to one another.
 - The Qblox compiler plays a ramp longer than 2 µs in parts, by a loop in the program.
 - Conditional playback: `ConditionalOperation` plays its body only if the last measurement with its

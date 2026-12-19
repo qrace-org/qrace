@@ -444,6 +444,7 @@ fn get_times(schedule: &TimedSchedule) -> Vec<(i64, &'static str)> {
             PulseOperation::IdlePulse { .. } => "idle",
             PulseOperation::ResetClockPhase { .. } => "reset_phase",
             PulseOperation::ShiftClockPhase { .. } => "shift_phase",
+            PulseOperation::LoopOperation { .. } => "loop",
             _ => "acquisition",
         };
         ((timed.time * 1e9).round() as i64, name)
@@ -546,6 +547,130 @@ fn a_loop_is_its_body_pass_after_pass() {
     );
 }
 
+/// A loop with a strategy around the body of the loop of the test above.
+fn get_looped(strategy: &str) -> String {
+    format!(
+        r#"[{{"name": "X", "qubit": "q0"}},
+        {{"name": "LoopOperation", "repetitions": 3, "rel_time": 1e-8, "label": "loop"{strategy},
+         "body": {{"name": "Schedule", "schedule": {{"name": "pass", "operations": [
+            {{"name": "X90", "qubit": "q0"}},
+            {{"name": "Rz", "qubit": "q0", "theta": 40}},
+            {{"name": "LoopOperation", "repetitions": 2{strategy},
+             "body": {{"name": "IdlePulse", "duration": 2e-8}}}}]}}}}}},
+        {{"name": "SetClockPhase", "clock": "q0.01", "phase": 0}},
+        {{"name": "Y", "qubit": "q0"}},
+        {{"name": "Y90", "qubit": "q0", "ref_op": "loop", "ref_pt": "center"}}]"#
+    )
+}
+
+#[test]
+fn a_loop_the_instrument_runs_is_one_operation_with_its_first_pass() {
+    let unrolled = compile(&get_looped(r#", "strategy": "unrolled""#)).unwrap();
+    let realtime = compile(&get_looped(r#", "strategy": "realtime""#)).unwrap();
+
+    assert_eq!(compile(&get_looped("")).unwrap(), unrolled);
+    assert_eq!(unrolled.operations.len(), 16);
+    // What is around the loop is where it is with the loop written out.
+    assert_eq!(
+        get_times(&realtime),
+        [
+            (0, "drag"),
+            (50, "loop"),
+            (170, "drag"),
+            (290, "shift_phase"),
+            (290, "drag")
+        ]
+    );
+    let PulseOperation::LoopOperation {
+        repetitions,
+        pass_duration,
+        operations,
+    } = &realtime.operations[1].operation
+    else {
+        panic!("{:?}", realtime.operations[1]);
+    };
+    assert_eq!((*repetitions, (pass_duration * 1e9).round()), (3, 80.0));
+    let pass = TimedSchedule {
+        operations: operations.clone(),
+        ..realtime.clone()
+    };
+    assert_eq!(
+        get_times(&pass),
+        [(50, "drag"), (90, "shift_phase"), (90, "loop")]
+    );
+    // Three passes shifted the phase by -40 degrees each: setting it to 0 is a shift of 120,
+    // with either strategy.
+    for timed in [&unrolled, &realtime] {
+        let shifts: Vec<f64> = timed
+            .operations
+            .iter()
+            .filter_map(|timed| match &timed.operation {
+                PulseOperation::ShiftClockPhase { phase_shift, .. } if timed.time > 2.8e-7 => {
+                    Some(*phase_shift)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(shifts, [120.0]);
+    }
+    let json = serde_json::to_string(&realtime).unwrap();
+    assert_eq!(TimedSchedule::from_json(&json).unwrap(), realtime);
+}
+
+#[test]
+fn a_loop_the_instrument_cannot_run_is_refused() {
+    let get_loop = |body: &str| {
+        format!(
+            r#"[{FEEDBACK_MEASURE},
+                {{"name": "LoopOperation", "repetitions": 2, "strategy": "realtime", "rel_time": 364e-9,
+                  "body": {body}}}]"#
+        )
+    };
+    let conditional = r#"{"name": "ConditionalOperation", "feedback_trigger_label": "q0",
+        "body": {"name": "X", "qubit": "q0"}}"#;
+    let cases = [
+        (
+            get_loop(conditional),
+            ErrorKind::Unsupported,
+            "operation 0 of operation 3 is a ConditionalOperation in a LoopOperation, which is \
+             not implemented; a loop that is written out can have one",
+        ),
+        (
+            get_loop(r#"{"name": "SetClockPhase", "clock": "q0.01", "phase": 30}"#),
+            ErrorKind::Unsupported,
+            "a SetClockPhase of the clock 'q0.01' in a loop with the strategy 'realtime' is not \
+             implemented",
+        ),
+        (
+            get_loop(r#"{"name": "Rz", "qubit": "q0", "theta": 30}"#),
+            ErrorKind::InvalidInput,
+            "a pass of operation 3, a LoopOperation, lasts 0 s",
+        ),
+        (
+            format!(
+                r#"[{FEEDBACK_MEASURE},
+                    {{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+                      "body": {{"name": "LoopOperation", "repetitions": 2, "strategy": "realtime",
+                                "body": {{"name": "X", "qubit": "q0"}}}}}}]"#
+            ),
+            ErrorKind::Unsupported,
+            "operation 0 of operation 3 is a LoopOperation in a ConditionalOperation, which is \
+             not implemented; a loop that is written out can be in one",
+        ),
+    ];
+
+    for (operations, kind, part) in cases {
+        let error = compile(&operations).unwrap_err();
+
+        assert_eq!(error.kind, kind, "{error}");
+        assert!(error.message.contains(part), "no {part:?} in: {error}");
+    }
+    // One pass is no loop, and neither is a schedule that is repeated.
+    let once = r#"[{"name": "LoopOperation", "repetitions": 1, "strategy": "realtime",
+        "body": {"name": "X", "qubit": "q0"}}]"#;
+    assert_eq!(get_times(&compile(once).unwrap()), [(0, "drag")]);
+}
+
 #[test]
 fn an_inner_schedule_with_repetitions_is_a_loop_of_it() {
     let get = |inner: &str| {
@@ -626,8 +751,8 @@ fn a_loop_that_cannot_be_done_is_refused() {
             "LoopOperation",
         ),
         (
-            r#"[{"name": "LoopOperation", "repetitions": 2, "strategy": "realtime", "body": {"name": "X", "qubit": "q0"}}]"#,
-            "unknown field `strategy`",
+            r#"[{"name": "LoopOperation", "repetitions": 2, "strategy": "sometimes", "body": {"name": "X", "qubit": "q0"}}]"#,
+            "unknown variant `sometimes`",
         ),
         (
             r#"[{"name": "LoopOperation", "repetitions": 2, "body": {"name": "X9", "qubit": "q0"}}]"#,

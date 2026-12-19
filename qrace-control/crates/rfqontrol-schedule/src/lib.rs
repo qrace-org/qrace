@@ -38,7 +38,7 @@ pub use pulse::{
     get_feedback_trigger_label, get_port, get_trigger_protocol, is_acquisition,
 };
 pub use schedule::{
-    ConditionalOperation, LoopOperation, Operation, ReferencePoint, Schedulable, Schedule,
-    TimingConstraint,
+    ConditionalOperation, LoopOperation, LoopStrategy, Operation, ReferencePoint, Schedulable,
+    Schedule, TimingConstraint,
 };
 pub use timed::{TimedOperation, TimedSchedule, check_timed_schedule};

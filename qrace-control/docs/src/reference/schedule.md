@@ -203,13 +203,33 @@ A `LoopOperation` is its `body`, any operation, done `repetitions` times, one pa
 - An inner schedule with `repetitions` is a loop of that schedule. Each pass lasts the `duration`
   the schedule is given, if it is given one. The `repetitions` of the outermost schedule are how
   many times the cluster runs it, and are not written out.
-- Loops are written out in the timed schedule, pass after pass, as `qblox-scheduler` writes out a
-  loop with the strategy `unrolled`. So a measurement in a loop of three passes is three
-  acquisitions under its label, and the results have three values for each repetition, in order.
+- A loop is written out in the timed schedule, pass after pass, unless it has the `strategy`
+  `realtime`. So a measurement in a loop of three passes is three acquisitions under its label, and
+  the results have three values for each repetition, in order.
 - A timed schedule is at most 1,000,000 operations: a schedule that is more with its loops written
   out is `InvalidInput`. Each sequencer holds far fewer
   [instructions](./qblox-compiler.md#limits).
 - `repetitions` of 0 is `InvalidInput`.
+
+### A loop the instrument runs
+
+With `"strategy": "realtime"` a loop is one
+[`LoopOperation` of the timed schedule](./timed-schedule.md#loops), which holds its first pass,
+and the sequencers of the cluster run it as a loop of their programs: a loop of a thousand passes
+is as long a program as one of two.
+
+```json
+{"name": "LoopOperation", "repetitions": 1000, "strategy": "realtime", "body": {"name": "X", "qubit": "q0"}}
+```
+
+- The times and the results are those of the loop written out: every pass of a measurement has a
+  value of its own.
+- `"strategy": "unrolled"` is the loop written out, as is no strategy.
+- A loop of one pass is written out. One in a loop that is written out is a loop in each pass of
+  that one.
+- A `ConditionalOperation` in such a loop, such a loop in a `ConditionalOperation`, and a
+  `SetClockPhase` in one are `Unsupported`. A pass that takes no time is `InvalidInput`.
+- The Qblox compiler has [limits of its own](./qblox-compiler.md#loops) on what is in one.
 
 ## Conditional playback
 
@@ -288,9 +308,11 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
   gate and a `Measure` of one. `qblox-scheduler` 1.1.1 refuses them there, as a circular reference,
   so those times have no reference to compare with. It compiles a `Measure` on its own, with the
   acquisition at the end of the pulse; here the acquisition is where it always is.
-- A loop has no `domain` and no `strategy`: it is always written out. An inner schedule with
-  `repetitions` is a loop; in `qblox-scheduler` 1.1.1 it is played once and lasts as long as all of
-  them.
+- A loop has no `domain`, and one with no `strategy` is written out: in `qblox-scheduler` the
+  instrument runs it unless it is said to be `unrolled`. An inner schedule with `repetitions` is a
+  loop; in `qblox-scheduler` 1.1.1 it is played once and lasts as long as all of them.
+- Every pass of an acquisition in a loop that the instrument runs has a value of its own, as in
+  one that is written out. `qblox-scheduler` 1.1.1 averages the passes into one.
 - A `ConditionalOperation` has no `hardware_buffer_time`: it is always 4 ns. One in another is
   refused here; in `qblox-scheduler` it is its Qblox compiler that refuses it.
 - A `SetClockPhase` in a conditional, and one after a conditional that shifts the phase of its

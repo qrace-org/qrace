@@ -30,7 +30,7 @@ use super::is_within;
 use super::operations::{
     Acquisition, Operation, OperationKind, Pulse, get_operations, is_parameter,
 };
-use super::program::{MIN_TIME_BETWEEN_OPERATIONS, Program};
+use super::program::{LoopKind, MIN_TIME_BETWEEN_OPERATIONS, Program};
 use super::settings::{MAX_NCO_FREQUENCY, Modulation};
 use super::waveforms::{
     MAX_SAMPLE_SIZE_WAVEFORMS, WaveformStore, check_is_interpolable, get_samples, interpolate,
@@ -120,7 +120,8 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
     let mut weights = WaveformStore::default();
     let mut groups: Vec<Group> = Vec::new();
     let mut data = Vec::with_capacity(operations.len());
-    for operation in &operations {
+    let passes = get_passes(&operations).map_err(|error| get_error(sequencer, error.message))?;
+    for (operation, passes) in operations.iter().zip(&passes) {
         data.push(match &operation.kind {
             OperationKind::Pulse(pulse) => {
                 get_pulse_data(pulse, &mut waveforms).map_err(|error| {
@@ -136,7 +137,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
                 })?
             }
             OperationKind::Acquisition(acquisition) => {
-                get_acquisition_data(acquisition, &mut weights, &mut groups)
+                get_acquisition_data(acquisition, *passes, &mut weights, &mut groups)
                     .map_err(|error| get_error(sequencer, error.message))?
             }
             _ => Data::None,
@@ -219,7 +220,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             weights: weights.get_waveforms(),
             acquisitions: acquisition_specs,
         },
-        acq_hardware_mapping: get_acquisition_mapping(&acquisitions, &data, &groups, trace_index),
+        acq_hardware_mapping: get_acquisition_mapping(&operations, &data, &groups, trace_index),
     })
 }
 
@@ -296,6 +297,7 @@ fn check_real_output(
 /// Stores an acquisition's weights and counts it in its group.
 fn get_acquisition_data(
     acquisition: &Acquisition,
+    passes: u32,
     weights: &mut WaveformStore,
     groups: &mut Vec<Group>,
 ) -> Result<Data> {
@@ -352,6 +354,15 @@ fn get_acquisition_data(
         None => None,
     };
     if acquisition.protocol == AcquisitionProtocol::Trace {
+        if passes > 1 {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "{what} is a trace in a loop that the instrument runs: a module records \
+                     one trace"
+                ),
+            ));
+        }
         return Ok(Data::Acquisition {
             weights: None,
             group: None,
@@ -369,7 +380,12 @@ fn get_acquisition_data(
             });
             groups.len() - 1
         });
-    groups[position].count += 1;
+    groups[position].count = groups[position].count.checked_add(passes).ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            "it acquires more bins than can be counted",
+        )
+    })?;
     Ok(Data::Acquisition {
         weights: weight_indices,
         group: Some(position),
@@ -589,19 +605,20 @@ fn set_acquisition_settings(
 }
 
 fn get_acquisition_mapping(
-    acquisitions: &[&Acquisition],
+    operations: &[Operation],
     data: &[Data],
     groups: &[Group],
     trace_index: u32,
 ) -> Vec<AcquisitionMapping> {
     let mut positions = vec![0; groups.len()];
-    let acquisition_data = data.iter().filter_map(|data| match data {
-        Data::Acquisition { group, .. } => Some(*group),
-        _ => None,
-    });
-    acquisitions
-        .iter()
-        .zip(acquisition_data)
+    get_acquisition_order(operations)
+        .into_iter()
+        .filter_map(|index| match (&operations[index].kind, &data[index]) {
+            (OperationKind::Acquisition(acquisition), Data::Acquisition { group, .. }) => {
+                Some((acquisition, *group))
+            }
+            _ => None,
+        })
         .map(|(acquisition, group)| {
             let Some(group) = group else {
                 return AcquisitionMapping {
@@ -630,6 +647,57 @@ fn get_acquisition_mapping(
             }
         })
         .collect()
+}
+
+/// How many times each operation is done in one repetition of the schedule: once, or as often
+/// as the loops it is in have passes.
+fn get_passes(operations: &[Operation]) -> Result<Vec<u32>> {
+    let mut open: Vec<u32> = Vec::new();
+    let mut passes = Vec::with_capacity(operations.len());
+    for operation in operations {
+        if matches!(operation.kind, OperationKind::RepeatEnd) {
+            open.pop();
+        }
+        let count = open.iter().try_fold(1_u32, |count, repetitions| {
+            count.checked_mul(*repetitions).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    "its loops have more passes than can be counted",
+                )
+            })
+        })?;
+        passes.push(count);
+        if let OperationKind::RepeatBegin { repetitions, .. } = operation.kind {
+            open.push(repetitions);
+        }
+    }
+    Ok(passes)
+}
+
+/// The positions of the acquisitions in the order they are done in one repetition: one in a
+/// loop once for each pass.
+fn get_acquisition_order(operations: &[Operation]) -> Vec<usize> {
+    let mut open: Vec<(u32, Vec<usize>)> = vec![(1, Vec::new())];
+    for (index, operation) in operations.iter().enumerate() {
+        match operation.kind {
+            OperationKind::RepeatBegin { repetitions, .. } => open.push((repetitions, Vec::new())),
+            OperationKind::RepeatEnd if open.len() > 1 => {
+                let (repetitions, pass) = open.pop().unwrap_or_default();
+                if let Some((_, outer)) = open.last_mut() {
+                    for _ in 0..repetitions {
+                        outer.extend(&pass);
+                    }
+                }
+            }
+            OperationKind::Acquisition(_) => {
+                if let Some((_, pass)) = open.last_mut() {
+                    pass.push(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    open.pop().map(|(_, order)| order).unwrap_or_default()
 }
 
 fn write_program(
@@ -733,9 +801,24 @@ fn write_operation(
 ) -> Result<()> {
     let elapsed_time = program.get_elapsed_time();
     match (&operation.kind, data) {
-        (OperationKind::LoopBegin { repetitions }, _) => program.begin_loop(*repetitions, 0)?,
-        (OperationKind::RepeatBegin { repetitions }, _) => program.begin_loop(*repetitions, 1)?,
-        (OperationKind::LoopEnd | OperationKind::RepeatEnd, _) => program.end_loop(),
+        (OperationKind::LoopBegin { repetitions }, _) => {
+            program.begin_loop(*repetitions, LoopKind::Repetition)?;
+        }
+        (
+            OperationKind::RepeatBegin {
+                repetitions,
+                is_swept,
+            },
+            _,
+        ) => {
+            let kind = if *is_swept {
+                LoopKind::Swept
+            } else {
+                LoopKind::Counted
+            };
+            program.begin_loop(*repetitions, kind)?;
+        }
+        (OperationKind::LoopEnd | OperationKind::RepeatEnd, _) => program.end_loop()?,
         (OperationKind::Assign { variable, value }, _) => program.assign(*variable, *value)?,
         (OperationKind::AddToVariable { variable, amount }, _) => {
             program.add_to_variable(*variable, *amount)?;
@@ -854,20 +937,7 @@ fn write_operation(
             program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
         }
         (OperationKind::Acquisition(acquisition), Data::Acquisition { weights, group }) => {
-            if let Some(last) = program.time_last_acquisition
-                && elapsed_time - last < MIN_TIME_BETWEEN_ACQUISITIONS
-            {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "an acquisition starts at {} ns and the one before it at {} ns; \
-                         acquisitions start {MIN_TIME_BETWEEN_ACQUISITIONS} ns apart or more",
-                        elapsed_time - MIN_TIME_BETWEEN_OPERATIONS,
-                        last - MIN_TIME_BETWEEN_OPERATIONS
-                    ),
-                ));
-            }
-            program.time_last_acquisition = Some(elapsed_time);
+            program.set_acquisition_time(elapsed_time, MIN_TIME_BETWEEN_ACQUISITIONS)?;
             write_acquisition(
                 program,
                 acquisition,

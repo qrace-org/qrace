@@ -112,6 +112,9 @@ pub(crate) fn get_feedback(
             let key = (port.to_owned(), clock.to_owned());
             feedback.all_acquisitions.push((index, time, key));
         }
+        if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
+            feedback.add_loop(index, operations)?;
+        }
         let PulseOperation::ConditionalOperation {
             feedback_trigger_label,
             duration,
@@ -146,6 +149,38 @@ pub(crate) fn get_feedback(
 }
 
 impl Feedback {
+    /// Notes what a loop that the instrument runs acquires, in its first pass. It sends no
+    /// result to play on: that is not implemented.
+    fn add_loop(&mut self, index: usize, operations: &[TimedOperation]) -> Result<()> {
+        for timed in operations {
+            if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
+                self.add_loop(index, operations)?;
+                continue;
+            }
+            if get_feedback_trigger_label(&timed.operation).is_some() {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "operation {index} is a LoopOperation with an acquisition that has a \
+                         'feedback_trigger_label': a result to play on is not acquired in a \
+                         loop that the instrument runs yet. A loop without the strategy \
+                         'realtime' is written out, and can acquire one"
+                    ),
+                ));
+            }
+            if let (true, Some(port), Some(clock)) = (
+                is_acquisition(&timed.operation),
+                get_port(&timed.operation),
+                get_clock(&timed.operation),
+            ) {
+                let time = to_grid_time(timed.time, &format!("a time in operation {index}"))?;
+                let key = (port.to_owned(), clock.to_owned());
+                self.all_acquisitions.push((index, time, key));
+            }
+        }
+        Ok(())
+    }
+
     fn add_address(&mut self, label: &str) -> Result<()> {
         if self.addresses.contains_key(label) {
             return Ok(());

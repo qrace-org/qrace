@@ -234,6 +234,16 @@ pub enum PulseOperation {
         /// What is played, at times from the start of the schedule.
         operations: Vec<TimedOperation>,
     },
+    /// Operations that the instrument does `repetitions` times, one pass after the other.
+    /// This is the operation of a timed schedule: in a schedule it is a
+    /// [`LoopOperation`](crate::LoopOperation), which has a body.
+    LoopOperation {
+        repetitions: u32,
+        /// Seconds one pass lasts.
+        pass_duration: f64,
+        /// What the first pass does, at times from the start of the schedule.
+        operations: Vec<TimedOperation>,
+    },
     /// Records the time of one trigger on an input.
     Timetag {
         duration: f64,
@@ -350,6 +360,9 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
         | PulseOperation::ThresholdedTriggerCount { duration, .. }
         | PulseOperation::ConditionalOperation { duration, .. } => {
             vec![("duration", is_real(duration))]
+        }
+        PulseOperation::LoopOperation { pass_duration, .. } => {
+            vec![("pass_duration", is_real(pass_duration))]
         }
         PulseOperation::TriggerCount {
             duration,
@@ -501,6 +514,11 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
         | PulseOperation::Timetag { duration, .. }
         | PulseOperation::TimetagTrace { duration, .. }
         | PulseOperation::ConditionalOperation { duration, .. } => *duration,
+        PulseOperation::LoopOperation {
+            repetitions,
+            pass_duration,
+            ..
+        } => pass_duration * f64::from(*repetitions),
         PulseOperation::NumericalPulse { t_samples, .. } => {
             match (t_samples.first(), t_samples.last()) {
                 (Some(first), Some(last)) => last - first,
@@ -549,7 +567,8 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::SetClockPhase { .. }
         | PulseOperation::ResetClockPhase { .. }
         | PulseOperation::SetClockFrequency { .. }
-        | PulseOperation::ConditionalOperation { .. } => None,
+        | PulseOperation::ConditionalOperation { .. }
+        | PulseOperation::LoopOperation { .. } => None,
     }
 }
 
@@ -575,7 +594,9 @@ pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::ThresholdedTriggerCount { clock, .. }
         | PulseOperation::Timetag { clock, .. }
         | PulseOperation::TimetagTrace { clock, .. } => Some(clock),
-        PulseOperation::IdlePulse { .. } | PulseOperation::ConditionalOperation { .. } => None,
+        PulseOperation::IdlePulse { .. }
+        | PulseOperation::ConditionalOperation { .. }
+        | PulseOperation::LoopOperation { .. } => None,
     }
 }
 

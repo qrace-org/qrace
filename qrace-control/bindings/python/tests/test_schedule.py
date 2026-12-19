@@ -157,6 +157,61 @@ def test_a_qubit_is_reset_on_what_is_measured(start_emulator):
     assert len(results["herald"]["values"]) == 4
 
 
+def test_a_loop_the_cluster_runs_acquires_what_one_written_out_does(start_emulator):
+    address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
+
+    def get_schedule(strategy):
+        loop = {
+            "name": "LoopOperation",
+            "repetitions": 5,
+            "body": {"name": "Schedule", "schedule": {"operations": [
+                {"name": "X", "qubit": "q0"},
+                {"name": "Rz", "qubit": "q0", "theta": 30},
+                {"name": "Measure", "qubits": ["q0"], "acq_label": "shots",
+                 "average_segment_repetitions": False},
+                {"name": "Measure", "qubits": ["q0"], "acq_label": "mean"},
+            ]}},
+        }
+        if strategy:
+            loop["strategy"] = strategy
+        return {"repetitions": 4, "operations": [loop, {"name": "Measure", "qubits": ["q0"]}]}
+
+    results, programs, timed = {}, {}, {}
+    for strategy in (None, "unrolled", "realtime"):
+        timed[strategy] = compile_to_device(get_schedule(strategy), DEVICE_YAML)
+        instructions = compile(timed[strategy], HARDWARE)["cluster0"]
+        programs[strategy] = instructions["modules"][2]["sequencers"][0]["sequence"]["program"]
+        with Cluster.connect(address, TIMEOUT) as cluster:
+            cluster.prepare(instructions)
+            cluster.start(instructions)
+            cluster.wait_done(instructions, TIMEOUT)
+            results[strategy] = cluster.get_results(instructions)
+
+    assert timed[None] == timed["unrolled"]
+    loop = timed["realtime"]["operations"][0]
+    assert (loop["name"], loop["repetitions"]) == ("LoopOperation", 5)
+    assert len(timed["realtime"]["operations"]) < len(timed["unrolled"]["operations"]) / 4
+    # The program has the pulse of the body once, and the results are of the same shape.
+    plays = {
+        strategy: sum(line.strip().startswith("play") for line in program.splitlines())
+        for strategy, program in programs.items()
+    }
+    assert plays == {None: 5, "unrolled": 5, "realtime": 1}
+    shapes = {
+        strategy: {
+            label: (result["bin_mode"], result["repetitions"], len(result["values"]))
+            for label, result in strategy_results.items()
+        }
+        for strategy, strategy_results in results.items()
+    }
+    assert shapes["realtime"] == shapes["unrolled"]
+    assert shapes["realtime"] == {
+        "shots": ("append", 4, 20),
+        "mean": ("average", 1, 5),
+        "0": ("average", 1, 1),
+    }
+
+
 @pytest.mark.parametrize(
     ("schedule", "device", "kind", "text"),
     [
