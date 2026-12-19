@@ -479,6 +479,7 @@ fn check_config(config: &HardwareConfig) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{LoCalibration, SidebandCalibration};
 
     const CONFIG: &str = r#"{
         "hardware_description": {"cluster0": {"instrument_type": "Cluster", "ref": "external", "modules": {
@@ -2014,12 +2015,89 @@ mod tests {
     }
 
     #[test]
+    fn a_mixer_that_the_module_calibrates_has_no_corrections_of_its_own() {
+        let pulse = PULSE.replace("q0:mw", "q1:mw").replace("q0.01", "q1.01");
+        let get_options = |corrections: &str| {
+            format!(
+                r#"{{"modulation_frequencies": {{"q1:mw-q1.01": {{"interm_freq": 5e7}}}},
+                    "mixer_corrections": {{"q1:mw-q1.01": {corrections}}}}}"#
+            )
+        };
+        let calibrated = r#"{"auto_lo_cal": "on_lo_interm_freq_change", "auto_sideband_cal": "on_interm_freq_change"}"#;
+
+        let compiled = compile_test(&pulse, &get_options(calibrated)).unwrap();
+        let corrected = compile_test(&pulse, &get_options(r#"{"dc_offset_i": 0.01}"#)).unwrap();
+
+        let module = &compiled.clusters["cluster0"].modules[&6];
+        assert_eq!(
+            (
+                module.settings.out0_lo_freq_cal_type_default,
+                module.settings.out1_lo_freq_cal_type_default
+            ),
+            (LoCalibration::OnLoIntermFreqChange, LoCalibration::Off)
+        );
+        assert_eq!(module.settings.offset_ch0_path_i, None);
+        let sequencer = &module.sequencers[&0].settings;
+        assert_eq!(
+            sequencer.auto_sideband_cal,
+            SidebandCalibration::OnIntermFreqChange
+        );
+        assert_eq!(sequencer.mixer_corr_gain_ratio, None);
+        let module = &corrected.clusters["cluster0"].modules[&6];
+        assert_eq!(
+            module.settings.out0_lo_freq_cal_type_default,
+            LoCalibration::Off
+        );
+        assert_eq!(
+            module.sequencers[&0].settings.auto_sideband_cal,
+            SidebandCalibration::Off
+        );
+
+        let cases = [
+            (
+                compile_test(
+                    &pulse,
+                    &get_options(r#"{"auto_lo_cal": "on_lo_freq_change", "dc_offset_q": 0.01}"#),
+                ),
+                "both an 'auto_lo_cal' and a 'dc_offset_i' or 'dc_offset_q'",
+            ),
+            (
+                compile_test(
+                    &pulse,
+                    &get_options(
+                        r#"{"auto_sideband_cal": "on_interm_freq_change", "phase_error": 2}"#,
+                    ),
+                ),
+                "both an 'auto_sideband_cal' and an 'amp_ratio' or 'phase_error'",
+            ),
+            (
+                compile_test(
+                    PULSE,
+                    r#"{"mixer_corrections": {"q0:mw-q0.01": {"auto_lo_cal": "on_lo_freq_change"}}}"#,
+                ),
+                "is on a QCM; an RF module calibrates its mixers",
+            ),
+            (
+                compile_test(
+                    PULSE,
+                    r#"{"mixer_corrections": {"q0:mw-q0.01": {"auto_sideband_cal": "on_interm_freq_change"}}}"#,
+                ),
+                "is on a QCM; an RF module calibrates its mixers",
+            ),
+        ];
+        for (compiled, part) in cases {
+            let error = compiled.unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+            assert!(error.message.contains(part), "no {part:?} in: {error}");
+        }
+    }
+
+    #[test]
     fn options_that_are_not_implemented_are_unsupported() {
         let cases = [
             r#"{"crosstalk": {"q0:mw-q0.01": {}}}"#,
             r#"{"distortion_corrections": {"q0:mw-q0.01": {"filter_func": "x"}}}"#,
             r#"{"sequencer_options": {"q0:mw-q0.01": {"qasm_isa_version": [2, 0]}}}"#,
-            r#"{"mixer_corrections": {"q0:mw-q0.01": {"auto_lo_cal": "on_lo_freq_change"}}}"#,
         ];
         for options in cases {
             let error = compile_test(PULSE, options).unwrap_err();

@@ -45,7 +45,7 @@ cargo run --example run_schedule -- 127.0.0.1:5025 \
 | Call | What it does |
 | --- | --- |
 | `compile(&schedule, &config)` | Returns `CompiledInstructions`: `clusters`, by cluster name. Touches no instrument. |
-| `cluster.prepare(&instructions)` | Sets the reference source, the module and sequencer settings, the channel maps and the scope, then uploads each sequence. Fails with `InvalidInput` if the cluster lacks a module that was compiled for. |
+| `cluster.prepare(&instructions)` | Sets the reference source, the module and sequencer settings, the channel maps and the scope, uploads each sequence, then has the modules [calibrate the mixers](#automatic-mixer-calibration) that call for it. Fails with `InvalidInput` if the cluster lacks a module that was compiled for. |
 | `cluster.start(&instructions)` | Stops everything on the cluster, clears what the sequencers acquired, arms them and starts them together. |
 | `cluster.wait_done(&instructions, timeout)` | Waits for every sequencer. Fails with `Timeout`, or with `Instrument` if one stopped on an error. Stores a recorded trace with its acquisition. |
 | `cluster.get_results(&instructions)` | Returns what was measured, by acquisition label: see [Results](#results). |
@@ -105,12 +105,40 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 | Option | Fields | Meaning |
 | --- | --- | --- |
 | `modulation_frequencies` | `interm_freq`, `lo_freq` | On an RF module, the clock frequency is `lo_freq + interm_freq`; give one and the other follows. Every port and clock on an RF module needs one of them, `cl0.baseband` included: a pulse with no clock on `q0:mw` needs an entry for `q0:mw-cl0.baseband`. On a baseband module the sequencer is modulated at the clock frequency. |
-| `mixer_corrections` | `dc_offset_i`, `dc_offset_q`, `amp_ratio`, `phase_error` | Offsets in volts, on an RF module too, where they are set in millivolts. |
+| `mixer_corrections` | `dc_offset_i`, `dc_offset_q`, `amp_ratio`, `phase_error`, `auto_lo_cal`, `auto_sideband_cal` | Offsets in volts, on an RF module too, where they are set in millivolts. An RF module finds them itself with [`auto_lo_cal` and `auto_sideband_cal`](#automatic-mixer-calibration). |
 | `latency_corrections` | seconds | Delays one port and clock against the others. Rounded to a whole nanosecond. |
 | `input_gain` | `gain_I`, `gain_Q`, or one number | Decibels, baseband readout modules: the two of a complex input, or the one of a real input. |
 | `output_att`, `input_att` | decibels | RF modules. |
 | `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q`, `ttl_acq_threshold` | The sequencer's offsets and gains before the program changes them. On a QRM, what a real input rises above to be a trigger that is [counted](#counting-triggers), between -1 and 1 of its full scale. |
 | `nco_prop_delay_comp` | nanoseconds | Compensates the delay between output and input. |
+
+### Automatic mixer calibration
+
+An RF module measures the leakage of a local oscillator and the unwanted sideband of a sequencer
+through its mixer, and sets the corrections itself.
+
+```json
+"mixer_corrections": {
+  "q0:mw-q0.01": {"auto_lo_cal": "on_lo_interm_freq_change", "auto_sideband_cal": "on_interm_freq_change"}
+}
+```
+
+| Option | Values | The module calibrates |
+| --- | --- | --- |
+| `auto_lo_cal` | `off`, `on_lo_freq_change`, `on_lo_interm_freq_change` | The leakage of the local oscillator of the port's output, when its frequency changes, or also when the intermediate frequency of a sequencer on that output does. It sets the offsets of the output. |
+| `auto_sideband_cal` | `off`, `on_interm_freq_change` | The sideband of the port and clock's sequencer, when its intermediate frequency changes. It sets the sequencer's gain ratio and phase offset. |
+
+- `prepare` calibrates after it has set the frequencies and uploaded the sequences: the local
+  oscillators first, then the sidebands.
+- A frequency has changed if this connection did not set it to the same value before, so the first
+  `prepare` after connecting calibrates every mixer that is asked for.
+- The settings are `out0_lo_freq_cal_type_default` and `out1_lo_freq_cal_type_default` of a module,
+  and `auto_sideband_cal` of a sequencer.
+- `auto_lo_cal` with a `dc_offset_i` or `dc_offset_q`, `auto_sideband_cal` with an `amp_ratio` or
+  `phase_error`, either of them on a baseband module, and two values of `auto_lo_cal` on one
+  output are `InvalidInput`.
+- `cluster.calibrate_lo(slot, index)` and `cluster.calibrate_sidebands(slot, sequencer)` calibrate
+  at once. The index is that of the output on a QCM_RF, and 1 on a QRM_RF.
 
 ## Compiled instructions
 
@@ -357,7 +385,7 @@ These fail with `Unsupported`:
   digital input, and a `fine_start_delay` or `fine_end_delay` of a count or a `MarkerPulse`.
 - External local oscillators and IQ mixers.
 - QRC, QTM and QSM modules.
-- Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
+- `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
 - An acquisition with a `feedback_trigger_label` in a `ConditionalOperation`.
@@ -374,6 +402,9 @@ Some rules are stricter than `qblox-scheduler`'s:
 - `output_att` is for a port on an output of an RF module, `mixer_corrections` for one on a
   complex output, and `ttl_acq_threshold` for one on a QRM. On another port they are refused, not
   left unused.
+- `auto_lo_cal` with offsets, and `auto_sideband_cal` with an `amp_ratio` or `phase_error`, are
+  refused. `qblox-scheduler` warns and leaves the corrections out. It also takes both options on a
+  baseband module, where they do nothing.
 - A `fine_start_delay` or `fine_end_delay` of a count of triggers or of a `MarkerPulse` is
   refused on a QCM and a QRM, which cannot do it. `qblox-scheduler` leaves it out without saying
   so.
@@ -404,6 +435,10 @@ Some are looser, or differ:
   `qblox-scheduler` leaves that to what the cluster starts with, which is the same.
 
 A `lo_freq` for a port of a baseband module is not used: such a module has no local oscillator.
+
+Mixers are calibrated in another order: `qblox-scheduler` 1.1.1 calibrates the sidebands before it
+sets the frequency of the local oscillator, and rfqontrol after it, as a module that calibrates on
+its own does.
 
 ## How it is checked
 

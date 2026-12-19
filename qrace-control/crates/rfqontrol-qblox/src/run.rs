@@ -23,9 +23,10 @@ use crate::compile::{
     AcquisitionProtocol, ClusterInstructions, ModuleInstructions, ModuleSettings,
     SequencerInstructions, SequencerSettings,
 };
-use crate::config::{ModuleType, ReferenceSource};
+use crate::config::{LoCalibration, ModuleType, ReferenceSource, SidebandCalibration};
 use crate::transport::{
-    ChannelMap, Cluster, ModuleParameter, SequencerStatus, SequencerStatuses, has_acquisitions,
+    ChannelMap, Cluster, ModuleParameter, NCO_FREQUENCY, Oscillator, SequencerStatus,
+    SequencerStatuses, has_acquisitions,
 };
 
 /// A module has this many sequencers.
@@ -51,12 +52,24 @@ impl Cluster {
         }
         let is_internal = instructions.settings.reference_source == ReferenceSource::Internal;
         self.set_reference_source(is_internal)?;
+        let mut calibrations = Vec::new();
         for (slot, module) in &instructions.modules {
-            configure_module(self, *slot, module)?;
+            calibrations.extend(configure_module(self, *slot, module)?);
         }
         for (slot, module) in &instructions.modules {
             for (index, sequencer) in &module.sequencers {
                 self.upload_sequence(*slot, *index, &sequencer.sequence)?;
+            }
+        }
+        // A mixer is calibrated at the frequencies it is to play at: the leakage of its
+        // local oscillator first, then the sidebands, as the module itself does.
+        calibrations.sort();
+        for calibration in calibrations {
+            match calibration {
+                MixerCalibration::Lo { slot, index } => self.calibrate_lo(slot, index)?,
+                MixerCalibration::Sidebands { slot, sequencer } => {
+                    self.calibrate_sidebands(slot, sequencer)?;
+                }
             }
         }
         Ok(())
@@ -136,17 +149,95 @@ fn check_module(cluster: &Cluster, slot: u32, instructions: &ModuleInstructions)
     Ok(())
 }
 
-fn configure_module(cluster: &mut Cluster, slot: u32, module: &ModuleInstructions) -> Result<()> {
+/// A calibration of a mixer that a module does by itself: of the leakage of a local
+/// oscillator, or of the unwanted sideband of a sequencer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum MixerCalibration {
+    Lo { slot: u32, index: u32 },
+    Sidebands { slot: u32, sequencer: u32 },
+}
+
+/// Sets a module and its sequencers up, and lists the calibrations of its mixers that the
+/// frequencies it was set to call for.
+fn configure_module(
+    cluster: &mut Cluster,
+    slot: u32,
+    module: &ModuleInstructions,
+) -> Result<Vec<MixerCalibration>> {
     let module_type = module.instrument_type;
     // Sequencers that are not used must not hold back the ones that start together.
     for sequencer in 0..SEQUENCER_COUNT {
         cluster.update_sequencer_config(slot, sequencer, &[(SYNC_ENABLED, json!(false))])?;
     }
+    // A frequency is changed if this connection did not set it to the same before.
+    let is_changed = |cluster: &Cluster, oscillator: Oscillator, frequency: Option<f64>| {
+        frequency.is_some_and(|frequency| cluster.frequencies.get(&oscillator) != Some(&frequency))
+    };
+    let los = get_local_oscillators(module_type, &module.settings);
+    let changed_los: Vec<bool> = los
+        .iter()
+        .map(|lo| {
+            let oscillator = Oscillator::Local {
+                slot,
+                index: lo.index,
+            };
+            is_changed(cluster, oscillator, lo.frequency)
+        })
+        .collect();
+    let changed_sequencers: Vec<u32> = module
+        .sequencers
+        .iter()
+        .filter(|(index, sequencer)| {
+            let oscillator = Oscillator::Sequencer {
+                slot,
+                index: **index,
+            };
+            is_changed(cluster, oscillator, sequencer.settings.modulation_freq)
+        })
+        .map(|(index, _)| *index)
+        .collect();
     for (parameter, value) in get_module_parameters(module_type, &module.settings) {
         cluster.set_module_parameter(slot, parameter, value)?;
     }
     for (index, sequencer) in &module.sequencers {
         configure_sequencer(cluster, slot, *index, module_type, sequencer)?;
+    }
+    let mut calibrations = Vec::new();
+    for (lo, is_lo_changed) in los.iter().zip(changed_los) {
+        // The sequencers that play on the output of the oscillator.
+        let is_sequencer_changed = module.sequencers.iter().any(|(index, sequencer)| {
+            let settings = &sequencer.settings;
+            let plays = !settings.channel_name.starts_with(DIGITAL_CHANNEL_PREFIX)
+                && settings
+                    .connected_output_indices
+                    .first()
+                    .map(|path| path / 2)
+                    == Some(lo.output);
+            plays && changed_sequencers.contains(index)
+        });
+        let is_due = match lo.calibration {
+            LoCalibration::Off => false,
+            LoCalibration::OnLoFreqChange => is_lo_changed,
+            LoCalibration::OnLoIntermFreqChange => is_lo_changed || is_sequencer_changed,
+        };
+        if is_due {
+            calibrations.push(MixerCalibration::Lo {
+                slot,
+                index: lo.index,
+            });
+        }
+    }
+    for (index, sequencer) in &module.sequencers {
+        let is_due = match sequencer.settings.auto_sideband_cal {
+            SidebandCalibration::Off => false,
+            SidebandCalibration::OnIntermFreqChange => changed_sequencers.contains(index),
+        };
+        if is_due {
+            calibrations.push(MixerCalibration::Sidebands {
+                slot,
+                sequencer: *index,
+            });
+        }
     }
     if acquires(module_type) {
         let mut scope_changes = vec![
@@ -176,7 +267,38 @@ fn configure_module(cluster: &mut Cluster, slot: u32, module: &ModuleInstruction
             .collect();
         cluster.update_scope_config(slot, &scope_changes)?;
     }
-    Ok(())
+    Ok(calibrations)
+}
+
+/// A local oscillator of an RF module: its number, the output it mixes into, the frequency
+/// it is set to, if it is, and when its leakage is calibrated.
+struct LocalOscillator {
+    index: u32,
+    output: u32,
+    frequency: Option<f64>,
+    calibration: LoCalibration,
+}
+
+fn get_local_oscillators(
+    module_type: ModuleType,
+    settings: &ModuleSettings,
+) -> Vec<LocalOscillator> {
+    let first = (settings.lo0_freq, settings.out0_lo_freq_cal_type_default);
+    let second = (settings.lo1_freq, settings.out1_lo_freq_cal_type_default);
+    let get = |index: u32, output: u32, (frequency, calibration): (Option<f64>, LoCalibration)| {
+        LocalOscillator {
+            index,
+            output,
+            frequency,
+            calibration,
+        }
+    };
+    match module_type {
+        // An RF readout module's one output and input share its second oscillator.
+        ModuleType::QrmRf => vec![get(1, 0, first)],
+        ModuleType::QcmRf => vec![get(0, 0, first), get(1, 1, second)],
+        _ => Vec::new(),
+    }
 }
 
 /// The module's settings that were compiled, as the parameters that set them.
@@ -281,7 +403,7 @@ fn get_sequencer_config_changes(
         changes.push(("/acq/0/demod/en", json!(settings.nco_en)));
     }
     if let Some(frequency) = settings.modulation_freq {
-        changes.push(("/awg/0/nco/freq_hz", json!(frequency)));
+        changes.push((NCO_FREQUENCY, json!(frequency)));
     }
     changes.push((
         "/awg/0/nco/delay_comp_en",
@@ -444,6 +566,7 @@ mod tests {
             ttl_acq_auto_bin_incr_en: None,
             mixer_corr_phase_offset_degree: None,
             mixer_corr_gain_ratio: Some(1.01),
+            auto_sideband_cal: SidebandCalibration::Off,
             integration_length_acq: Some(300),
             thresholded_acq_threshold: Some(9.6),
             thresholded_acq_rotation: Some(90.0),

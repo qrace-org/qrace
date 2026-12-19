@@ -59,6 +59,7 @@ Settings:
 | --- | --- |
 | `set_reference_source(is_internal)` | Picks the cluster's 10 MHz reference. |
 | `set_module_parameter(slot, parameter, value)`, `get_module_parameter(slot, parameter)` | One number of a module. `ModuleParameter` is `OutputAttenuation(n)`, `InputAttenuation(n)`, `InputGain(n)`, `DacOffset(n)`, `OutputAmplifierOffset(n)`, `InputOffset(n)`, `LoFrequency(n)` or `LoEnabled(n)`; `ModuleParameter::from_name("output_attenuation", n)` makes one from the name the other languages use. A QCM-RF has local oscillator 0 for output 0 and 1 for output 1; a QRM-RF has only oscillator 1. |
+| `calibrate_lo(slot, index)`, `calibrate_sidebands(slot, sequencer)` | Has an RF module calibrate the leakage of a local oscillator, or the unwanted sideband of a sequencer, and set the corrections itself. Rust only; [`prepare`](./qblox-compiler.md#automatic-mixer-calibration) does both where the hardware options ask for it. |
 | `get_sequencer_config(slot, sequencer)`, `update_sequencer_config(slot, sequencer, &changes)` | A sequencer's settings, as the JSON the cluster keeps. A change is a JSON pointer and a value, such as `("/awg/0/nco/freq_hz", json!(50e6))`; the rest is kept. |
 | `get_channel_map`, `set_channel_map`, `get_acquisition_channel_map`, `set_acquisition_channel_map` | Which outputs, or inputs, each of a sequencer's two paths is connected to. |
 | `get_scope_config(slot)`, `update_scope_config(slot, &changes)` | What a readout module's scope records, and when. |

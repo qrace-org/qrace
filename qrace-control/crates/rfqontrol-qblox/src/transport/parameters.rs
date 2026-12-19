@@ -16,7 +16,7 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::cluster::{Cluster, get_no_acquisitions_error, get_sequencer_prefix};
+use super::cluster::{Cluster, Oscillator, get_no_acquisitions_error, get_sequencer_prefix};
 use super::identity::has_acquisitions;
 
 /// Which outputs or inputs each of a sequencer's two paths is connected to.
@@ -51,6 +51,9 @@ pub enum ModuleParameter {
 type MakeParameter = fn(u32) -> ModuleParameter;
 
 /// The names of the parameters, as [`ModuleParameter::from_name`] takes them.
+/// Where the configuration of a sequencer has the frequency of its oscillator, in hertz.
+pub(crate) const NCO_FREQUENCY: &str = "/awg/0/nco/freq_hz";
+
 const PARAMETER_NAMES: &[(&str, MakeParameter)] = &[
     ("output_attenuation", ModuleParameter::OutputAttenuation),
     ("input_attenuation", ModuleParameter::InputAttenuation),
@@ -107,7 +110,29 @@ impl Cluster {
         } else {
             return Err(get_value_error(parameter, value));
         };
-        self.run(&format!("{header} {value}"))
+        self.run(&format!("{header} {value}"))?;
+        if let ModuleParameter::LoFrequency(index) = parameter
+            && let Ok(frequency) = value.parse()
+        {
+            self.frequencies
+                .insert(Oscillator::Local { slot, index }, frequency);
+        }
+        Ok(())
+    }
+
+    /// Has an RF module calibrate the leakage of a local oscillator through its mixer: 0 or 1
+    /// on a control module, for its output of that number, and 1 on a readout module. The
+    /// module sets the offsets of that output to what it finds.
+    pub fn calibrate_lo(&mut self, slot: u32, index: u32) -> Result<()> {
+        self.get_module(slot)?;
+        self.run(&format!("SLOT{slot}:MIXer:LO:CALIB {index}"))
+    }
+
+    /// Has an RF module calibrate the unwanted sideband of a sequencer. The module sets the
+    /// gain ratio and the phase offset of the sequencer's mixer to what it finds.
+    pub fn calibrate_sidebands(&mut self, slot: u32, sequencer: u32) -> Result<()> {
+        self.get_module(slot)?;
+        self.run(&format!("SLOT{slot}:MIXer:SIDEbands:CALIB {sequencer}"))
     }
 
     pub fn get_module_parameter(&mut self, slot: u32, parameter: ModuleParameter) -> Result<f64> {
@@ -158,7 +183,19 @@ impl Cluster {
         self.write_json(
             &format!("{}:CONFiguration", get_sequencer_prefix(slot, sequencer)),
             &config,
-        )
+        )?;
+        let frequency = changes
+            .iter()
+            .find(|(pointer, _)| *pointer == NCO_FREQUENCY)
+            .and_then(|(_, value)| value.as_f64());
+        if let Some(frequency) = frequency {
+            let oscillator = Oscillator::Sequencer {
+                slot,
+                index: sequencer,
+            };
+            self.frequencies.insert(oscillator, frequency);
+        }
+        Ok(())
     }
 
     pub fn get_channel_map(&mut self, slot: u32, sequencer: u32) -> Result<ChannelMap> {

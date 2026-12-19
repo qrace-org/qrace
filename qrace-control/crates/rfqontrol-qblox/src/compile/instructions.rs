@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use rfqontrol_schedule::TriggerCondition;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{ModuleType, ReferenceSource};
+use crate::config::{LoCalibration, ModuleType, ReferenceSource, SidebandCalibration};
 use crate::transport::Sequence;
 
 /// Everything needed to run a schedule, by cluster name.
@@ -73,6 +73,12 @@ pub struct ModuleSettings {
     pub out0_att: Option<i64>,
     pub out1_att: Option<i64>,
     pub in0_att: Option<i64>,
+    /// When the module calibrates the leakage of the local oscillator of output 0 and 1 by
+    /// itself, as it is prepared. It then sets the offsets of that output.
+    #[serde(default)]
+    pub out0_lo_freq_cal_type_default: LoCalibration,
+    #[serde(default)]
+    pub out1_lo_freq_cal_type_default: LoCalibration,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -116,6 +122,10 @@ pub struct SequencerSettings {
     /// Degrees.
     pub mixer_corr_phase_offset_degree: Option<f64>,
     pub mixer_corr_gain_ratio: Option<f64>,
+    /// When the module calibrates the unwanted sideband of the sequencer by itself, as it is
+    /// prepared. It then sets the two corrections above.
+    #[serde(default)]
+    pub auto_sideband_cal: SidebandCalibration,
     /// Nanoseconds every acquisition integrates over.
     pub integration_length_acq: Option<u32>,
     /// The threshold of the integrated, not averaged, value.

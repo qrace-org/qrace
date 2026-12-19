@@ -22,7 +22,7 @@ use std::thread::{self, JoinHandle};
 use serde_json::{Map, Value, json};
 
 use super::message::{Message, Reply, get_block, read_message};
-use super::module::{Module, ModuleType, RawBin};
+use super::module::{MixerCalibration, Module, ModuleType, RawBin};
 
 /// What a cluster on firmware 1.0.0 answers to `*IDN?`.
 pub const DEFAULT_IDN: &str = "Qblox,Cluster MM,00000_000_000,osVersion=0.0.0, fwVersion=0.0.0 \
@@ -113,6 +113,13 @@ impl ClusterEmulator {
         if let Some(module) = lock(&self.state).modules.get_mut(&slot) {
             module.set_next_bins(sequencer, acquisition, bins);
         }
+    }
+
+    /// The calibrations of its mixers that the module in a slot was told to do, in that order.
+    pub fn get_mixer_calibrations(&self, slot: u32) -> Vec<MixerCalibration> {
+        let state = lock(&self.state);
+        let module = state.modules.get(&slot);
+        module.map_or_else(Vec::new, |module| module.calibrations.clone())
     }
 
     /// Queues an error, as if the cluster had run into one.

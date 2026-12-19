@@ -41,6 +41,17 @@ pub struct Cluster {
     pub(super) connection: ScpiConnection,
     identity: Identity,
     modules: BTreeMap<u32, Module>,
+    /// The frequencies this connection set last, in hertz: a mixer is calibrated by itself
+    /// when one is set to another.
+    pub(crate) frequencies: BTreeMap<Oscillator, f64>,
+}
+
+/// An oscillator whose frequency is set: a local oscillator of the module in a slot, or the
+/// oscillator of one of its sequencers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Oscillator {
+    Local { slot: u32, index: u32 },
+    Sequencer { slot: u32, index: u32 },
 }
 
 impl Cluster {
@@ -58,6 +69,7 @@ impl Cluster {
             connection,
             identity,
             modules,
+            frequencies: BTreeMap::new(),
         })
     }
 

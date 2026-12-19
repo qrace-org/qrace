@@ -172,12 +172,12 @@ func TestInstructionsKeepEveryFieldThroughTheGoTypes(t *testing.T) {
 		t.Errorf("the instructions changed on being written and read")
 	}
 	sequencerSettings := fields["modules"].(map[string]any)["4"].(map[string]any)["sequencers"].(map[string]any)["0"].(map[string]any)["settings"].(map[string]any)
-	if count := len(sequencerSettings); count != 28 {
-		t.Errorf("%d sequencer settings are written, not 28", count)
+	if count := len(sequencerSettings); count != 29 {
+		t.Errorf("%d sequencer settings are written, not 29", count)
 	}
 	moduleSettings := fields["modules"].(map[string]any)["4"].(map[string]any)["settings"].(map[string]any)
-	if count := len(moduleSettings); count != 11 {
-		t.Errorf("%d module settings are written, not 11", count)
+	if count := len(moduleSettings); count != 13 {
+		t.Errorf("%d module settings are written, not 13", count)
 	}
 }
 

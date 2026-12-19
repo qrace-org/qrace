@@ -35,7 +35,9 @@ use super::waveforms::{
     MAX_SAMPLE_SIZE_WAVEFORMS, Shape, WaveformStore, check_is_interpolable, get_samples,
     interpolate, normalize,
 };
-use crate::config::{ChannelKind, HardwareOptions, ModuleType, SequencerOptions};
+use crate::config::{
+    ChannelKind, HardwareOptions, ModuleType, SequencerOptions, SidebandCalibration,
+};
 use crate::transport::{AcquisitionSpec, Sequence};
 
 const MIN_TIME_BETWEEN_ACQUISITIONS: i64 = 300;
@@ -539,6 +541,20 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
             format!("'phase_error' is {phase_error} degrees; it is between -45 and 45"),
         ));
     }
+    // Whether it is on an RF module is checked with the settings of the module.
+    let auto_sideband_cal = mixer_corrections
+        .map(|corrections| corrections.auto_sideband_cal)
+        .unwrap_or_default();
+    if auto_sideband_cal != SidebandCalibration::Off
+        && (amp_ratio.is_some() || phase_error.is_some())
+    {
+        return Err(get_error(
+            sequencer,
+            "it has both an 'auto_sideband_cal' and an 'amp_ratio' or 'phase_error' in \
+             'mixer_corrections'; the calibration sets the two. Leave out one or the other"
+                .to_owned(),
+        ));
+    }
     let nco_prop_delay_comp = input.options.nco_prop_delay_comp.get(&key).copied();
     if let Some(delay) = nco_prop_delay_comp
         && !(-50..=109).contains(&delay)
@@ -592,6 +608,7 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
         ttl_acq_auto_bin_incr_en: None,
         mixer_corr_phase_offset_degree: phase_error,
         mixer_corr_gain_ratio: amp_ratio,
+        auto_sideband_cal,
         integration_length_acq: None,
         thresholded_acq_threshold: None,
         thresholded_acq_rotation: None,

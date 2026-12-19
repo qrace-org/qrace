@@ -112,8 +112,18 @@ pub struct RawBin {
     pub avg_cnt: u32,
 }
 
+/// A calibration of a mixer that a module was told to do: of the leakage of the local
+/// oscillator of that number, or of the unwanted sideband of the sequencer of that number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MixerCalibration {
+    Lo(u32),
+    Sidebands(u32),
+}
+
 pub(crate) struct Module {
     pub(crate) module_type: ModuleType,
+    /// The calibrations of its mixers it was told to do, in that order.
+    pub(crate) calibrations: Vec<MixerCalibration>,
     has_assembled: bool,
     assembler_log: String,
     settings: ModuleSettings,
@@ -146,6 +156,7 @@ impl Module {
     pub(crate) fn new(module_type: ModuleType) -> Self {
         Self {
             module_type,
+            calibrations: Vec::new(),
             has_assembled: false,
             assembler_log: String::new(),
             settings: ModuleSettings::new(),
@@ -170,6 +181,10 @@ impl Module {
             }
             "STATus:ASSEMbler:LOG?" => {
                 return Reply::Blocks(get_block(self.assembler_log.as_bytes()));
+            }
+            "MIXer:LO:CALIB" | "MIXer:SIDEbands:CALIB" => {
+                self.calibrate(header, arguments, errors);
+                return Reply::None;
             }
             _ => {}
         }
@@ -200,6 +215,38 @@ impl Module {
             return reply;
         }
         self.sequencers[index].handle(header, command, arguments, acquires, errors)
+    }
+
+    /// Notes a calibration of a mixer. The emulator has no mixer: its offsets and corrections
+    /// stay as they are.
+    fn calibrate(&mut self, header: &str, arguments: &[String], errors: &mut Vec<String>) {
+        let lo_indices: &[u32] = match self.module_type {
+            ModuleType::QcmRf => &[0, 1],
+            // The output and the input of an RF readout module share its second oscillator.
+            ModuleType::QrmRf => &[1],
+            ModuleType::Qcm | ModuleType::Qrm => {
+                errors.push("This module has no mixer to calibrate.".to_owned());
+                return;
+            }
+        };
+        let Some(index) = arguments
+            .first()
+            .and_then(|index| index.parse::<u32>().ok())
+        else {
+            errors.push(format!("{header} takes a number."));
+            return;
+        };
+        if header == "MIXer:LO:CALIB" {
+            if lo_indices.contains(&index) {
+                self.calibrations.push(MixerCalibration::Lo(index));
+            } else {
+                errors.push(format!("This module has no local oscillator {index}."));
+            }
+        } else if (index as usize) < SEQUENCER_COUNT {
+            self.calibrations.push(MixerCalibration::Sidebands(index));
+        } else {
+            errors.push(format!("Sequencer index {index} is out of range."));
+        }
     }
 
     /// Arms, starts or stops every sequencer. Only armed sequencers start.

@@ -125,6 +125,10 @@ type ModuleSettings struct {
 	Out0Att *int64   `json:"out0_att"`
 	Out1Att *int64   `json:"out1_att"`
 	In0Att  *int64   `json:"in0_att"`
+	// When the module calibrates the leakage of the local oscillator of an output by itself:
+	// "off", "on_lo_freq_change" or "on_lo_interm_freq_change".
+	Out0LoFreqCalTypeDefault string `json:"out0_lo_freq_cal_type_default"`
+	Out1LoFreqCalTypeDefault string `json:"out1_lo_freq_cal_type_default"`
 }
 
 type SequencerInstructions struct {
@@ -157,6 +161,9 @@ type SequencerSettings struct {
 	RealModeEnabled            bool     `json:"real_mode_enabled"`
 	MixerCorrPhaseOffsetDegree *float64 `json:"mixer_corr_phase_offset_degree"`
 	MixerCorrGainRatio         *float64 `json:"mixer_corr_gain_ratio"`
+	// AutoSidebandCal is when the module calibrates the unwanted sideband of the sequencer by
+	// itself: "off" or "on_interm_freq_change".
+	AutoSidebandCal string `json:"auto_sideband_cal"`
 	// IntegrationLengthAcq is in nanoseconds.
 	IntegrationLengthAcq    *uint32  `json:"integration_length_acq"`
 	ThresholdedAcqThreshold *float64 `json:"thresholded_acq_threshold"`

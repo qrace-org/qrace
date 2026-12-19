@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - Real mode on a real output: a clock that is modulated, and a pulse or an offset on path Q, compile for one.
 - Real inputs of a QRM: `real_input_0` and `real_input_1` in the connectivity, and an `input_gain` of one number.
+- Automatic mixer calibration: `auto_lo_cal` and `auto_sideband_cal` in `mixer_corrections` have an RF
+  module calibrate its mixers as it is prepared, and `Cluster::calibrate_lo` and
+  `Cluster::calibrate_sidebands` at once. The emulator notes the calibrations it is told to do.
 - A `ConditionalOperation` in a loop that the instrument runs, on a result acquired in the same pass.
 - An acquisition in a `ConditionalOperation`, acquired on the condition, and a `ConditionalOperation` on a
   count of triggers: a `ThresholdedTriggerCount` with a `feedback_trigger_label`.

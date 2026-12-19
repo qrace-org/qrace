@@ -52,6 +52,7 @@ const SEQUENCER_SETTINGS: &[&str] = &[
     "ttl_acq_input_select",
     "ttl_acq_threshold",
     "ttl_acq_auto_bin_incr_en",
+    "auto_sideband_cal",
 ];
 /// The settings of a module that are compared. qblox-scheduler leaves out those a module
 /// type does not have.
@@ -67,6 +68,8 @@ const MODULE_SETTINGS: &[&str] = &[
     "out0_att",
     "out1_att",
     "in0_att",
+    "out0_lo_freq_cal_type_default",
+    "out1_lo_freq_cal_type_default",
 ];
 
 fn get_fixtures() -> Vec<(String, Value)> {

@@ -43,6 +43,8 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - Run on the lowest and the newest supported firmware.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
+- Automatic mixer calibration: how long a module takes to calibrate, against the timeout of the connection,
+  and that the corrections it finds are kept when the sequencer is configured again.
 - Conditional playback: that 364 ns after an acquisition is when its result is counted, that a phase shift
   in a conditional is skipped with it, and that a result sent before a count is set back is never counted
   after it.

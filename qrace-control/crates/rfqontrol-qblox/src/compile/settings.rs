@@ -60,14 +60,6 @@ pub(crate) fn get_module_settings(
         }
 
         if let Some(corrections) = options.mixer_corrections.get(&key) {
-            if corrections.auto_lo_cal != LoCalibration::Off
-                || corrections.auto_sideband_cal != SidebandCalibration::Off
-            {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!("'{key}' asks for automatic mixer calibration, which is not supported"),
-                ));
-            }
             let Some(output) = output else {
                 return Err(get_option_error(
                     "mixer_corrections",
@@ -75,6 +67,46 @@ pub(crate) fn get_module_settings(
                     "a port wired to a complex output",
                 ));
             };
+            let is_calibrated = corrections.auto_lo_cal != LoCalibration::Off
+                || corrections.auto_sideband_cal != SidebandCalibration::Off;
+            if is_calibrated && !is_rf(module_type) {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "'{key}' has an 'auto_lo_cal' or 'auto_sideband_cal' in \
+                         'mixer_corrections' and is on a {module_type}; an RF module \
+                         calibrates its mixers, and a baseband module has none"
+                    ),
+                ));
+            }
+            if corrections.auto_lo_cal != LoCalibration::Off {
+                if corrections.dc_offset_i.is_some() || corrections.dc_offset_q.is_some() {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "'{key}' has both an 'auto_lo_cal' and a 'dc_offset_i' or \
+                             'dc_offset_q' in 'mixer_corrections'; the calibration sets the \
+                             offsets. Leave out one or the other"
+                        ),
+                    ));
+                }
+                let calibration = if output == 0 {
+                    &mut settings.out0_lo_freq_cal_type_default
+                } else {
+                    &mut settings.out1_lo_freq_cal_type_default
+                };
+                if *calibration != LoCalibration::Off && *calibration != corrections.auto_lo_cal {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "the 'auto_lo_cal' of '{key}' is not that of another port and \
+                             clock on output {output}; those on one output share its local \
+                             oscillator"
+                        ),
+                    ));
+                }
+                *calibration = corrections.auto_lo_cal;
+            }
             let (scale, limit, unit) = match module_type {
                 ModuleType::Qcm => (1.0, MAX_QCM_OFFSET_VOLTS, "V"),
                 ModuleType::Qrm => (1.0, MAX_QRM_OFFSET_VOLTS, "V"),
@@ -189,6 +221,30 @@ pub(crate) fn get_module_settings(
                 attenuation,
                 "the attenuation of input 0",
             )?;
+        }
+    }
+    // Another port and clock on the output may have given the offsets.
+    for (output, calibration, offsets) in [
+        (
+            0,
+            settings.out0_lo_freq_cal_type_default,
+            [settings.offset_ch0_path_i, settings.offset_ch0_path_q],
+        ),
+        (
+            1,
+            settings.out1_lo_freq_cal_type_default,
+            [settings.offset_ch1_path_i, settings.offset_ch1_path_q],
+        ),
+    ] {
+        if calibration != LoCalibration::Off && offsets.iter().any(Option::is_some) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "output {output} has an 'auto_lo_cal' for one port and clock and a \
+                     'dc_offset_i' or 'dc_offset_q' for another in 'mixer_corrections'; the \
+                     calibration sets the offsets of the output. Leave out one or the other"
+                ),
+            ));
         }
     }
     Ok(settings)

@@ -22,11 +22,11 @@ use std::time::{Duration, Instant};
 use rfqontrol::ErrorKind;
 use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig, ModuleParameter, compile};
 use rfqontrol::schedule::TimedSchedule;
-use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType, RawBin};
+use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, MixerCalibration, ModuleType, RawBin};
 use serde_json::json;
 use utils::{
-    QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, get_acquiring_sequence,
-    get_cluster_config, start_emulator,
+    EMPTY_SLOT, QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for,
+    get_acquiring_sequence, get_cluster_config, start_emulator,
 };
 
 const LEGACY_IDN: &str = "Qblox,Cluster MM,00000_000_000,fwVersion=0.4.0 swVersion=0.4.0";
@@ -381,6 +381,87 @@ fn rf_module_parameters_are_set_and_read_back() {
             .unwrap(),
         0.0
     );
+}
+
+#[test]
+fn mixers_are_calibrated_when_a_frequency_of_theirs_is_set_to_another() {
+    let emulator = start_emulator(&ClusterConfig {
+        modules: [(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)].into(),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    let schedule = TimedSchedule::from_json(
+        r#"{"name": "calibrated", "repetitions": 2, "clocks": {"q0.01": 5.1e9, "q0.ro": 7.2e9}, "operations": [
+            {"time": 0, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"},
+            {"time": 1e-7, "name": "SquarePulse", "amplitude": 0.1, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"},
+            {"time": 1e-7, "name": "IQIntegration", "duration": 3e-7, "acq_label": "m", "port": "q0:res", "clock": "q0.ro"}
+        ]}"#,
+    )
+    .unwrap();
+    let get_instructions = |interm_freq: f64| {
+        let config = HardwareConfig::from_json(&format!(
+            r#"{{
+                "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                    "{QCM_SLOT}": {{"instrument_type": "QCM_RF"}}, "{QRM_SLOT}": {{"instrument_type": "QRM_RF"}}
+                }}}}}},
+                "hardware_options": {{
+                    "modulation_frequencies": {{
+                        "q0:mw-q0.01": {{"interm_freq": {interm_freq}}}, "q0:res-q0.ro": {{"lo_freq": 7.1e9}}
+                    }},
+                    "mixer_corrections": {{
+                        "q0:mw-q0.01": {{"auto_lo_cal": "on_lo_interm_freq_change",
+                                        "auto_sideband_cal": "on_interm_freq_change"}},
+                        "q0:res-q0.ro": {{"auto_lo_cal": "on_lo_freq_change"}}
+                    }}
+                }},
+                "connectivity": {{"graph": [
+                    ["cluster0.module{QCM_SLOT}.complex_output_0", "q0:mw"],
+                    ["cluster0.module{QRM_SLOT}.complex_output_0", "q0:res"],
+                    ["cluster0.module{QRM_SLOT}.complex_input_0", "q0:res"]
+                ]}}
+            }}"#
+        ))
+        .unwrap();
+        compile(&schedule, &config).unwrap().clusters["cluster0"].clone()
+    };
+    let control = [MixerCalibration::Lo(0), MixerCalibration::Sidebands(0)];
+
+    // Nothing was set on this connection before: every mixer that is asked for is calibrated.
+    cluster.prepare(&get_instructions(5e7)).unwrap();
+    assert_eq!(emulator.get_mixer_calibrations(QCM_SLOT), control);
+    assert_eq!(
+        emulator.get_mixer_calibrations(QRM_SLOT),
+        [MixerCalibration::Lo(1)]
+    );
+
+    // The same frequencies again call for none.
+    cluster.prepare(&get_instructions(5e7)).unwrap();
+    assert_eq!(emulator.get_mixer_calibrations(QCM_SLOT), control);
+
+    // Another intermediate frequency is another local oscillator frequency for its clock.
+    cluster.prepare(&get_instructions(6e7)).unwrap();
+    assert_eq!(
+        emulator.get_mixer_calibrations(QCM_SLOT),
+        [control, control].concat()
+    );
+    assert_eq!(emulator.get_mixer_calibrations(QRM_SLOT).len(), 1);
+}
+
+#[test]
+fn a_module_without_a_mixer_does_not_calibrate_one() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+
+    let lo = cluster.calibrate_lo(QCM_SLOT, 0).unwrap_err();
+    let sidebands = cluster.calibrate_sidebands(QRM_SLOT, 0).unwrap_err();
+    let no_module = cluster.calibrate_lo(EMPTY_SLOT, 0).unwrap_err();
+
+    for error in [&lo, &sidebands] {
+        assert_eq!(error.kind, ErrorKind::Instrument, "{error}");
+        assert!(error.message.contains("no mixer to calibrate"), "{error}");
+    }
+    assert_eq!(no_module.kind, ErrorKind::InvalidInput, "{no_module}");
+    assert!(emulator.get_mixer_calibrations(QCM_SLOT).is_empty());
 }
 
 #[test]

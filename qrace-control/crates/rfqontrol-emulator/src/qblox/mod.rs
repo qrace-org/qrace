@@ -18,4 +18,4 @@ mod module;
 mod settings;
 
 pub use cluster::{ClusterConfig, ClusterEmulator, DEFAULT_IDN};
-pub use module::{ModuleType, RawBin};
+pub use module::{MixerCalibration, ModuleType, RawBin};
