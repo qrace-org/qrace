@@ -18,11 +18,13 @@ mod flow;
 mod gates;
 mod pulses;
 mod registers;
+mod subroutines;
 mod tracks;
 mod unitary;
 mod values;
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 use rfqontrol_qasm::Program;
@@ -38,6 +40,7 @@ use expand::Applied;
 use flow::Jump;
 use pulses::Pulses;
 use registers::Registers;
+use subroutines::{Frame, Subroutine};
 use tracks::Tracks;
 use values::{Number, Value, Variables};
 
@@ -83,6 +86,8 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
         has_ended: false,
         runs: 0,
         jump: None,
+        subroutines: BTreeMap::new(),
+        frames: Vec::new(),
     };
     converter.add_statements(&program.statements)?;
     Ok(converter.schedule)
@@ -112,8 +117,13 @@ struct Converter {
     has_ended: bool,
     /// How many times the bodies of loops were run so far.
     runs: u64,
-    /// The `break` or `continue` that was met, until the loop it is in takes it.
+    /// The `break`, `continue` or `return` that was met, until the loop or the subroutine it
+    /// is in takes it.
     jump: Option<Jump>,
+    /// The subroutines the program defines, by name.
+    subroutines: BTreeMap<String, Rc<Subroutine>>,
+    /// The calls of subroutines that are being done, the innermost last.
+    frames: Vec<Frame>,
 }
 
 /// `gate name(angles) qubits { body }`
@@ -206,6 +216,17 @@ impl Converter {
                         }
                     };
                     self.check_is_new(identifier)?;
+                    if let Some(value) = value.filter(|value| self.get_call(value).is_some()) {
+                        let given = self.get_given(value)?;
+                        let what = "variable";
+                        return self.variables.add_given(
+                            classical_type,
+                            identifier,
+                            given,
+                            what,
+                            false,
+                        );
+                    }
                     if let Some(value) = value {
                         self.check_is_known(value, "a value from")?;
                     }
@@ -226,6 +247,10 @@ impl Converter {
                         let target = Operand::Identifier(identifier.clone());
                         self.add_measurement(span, measure, Some(&target))
                     }
+                    Some(ast::Value::Expression(value)) if self.get_call(value).is_some() => {
+                        let target = Operand::Identifier(identifier.clone());
+                        self.add_measuring_call(value, &target)
+                    }
                     Some(ast::Value::Expression(value)) => {
                         let message = "a bit that is given a value is not converted yet";
                         Err(get_error(ErrorKind::Unsupported, value.span, message))
@@ -242,6 +267,13 @@ impl Converter {
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
                 };
                 self.check_is_new(identifier)?;
+                if self.get_call(value).is_some() {
+                    let given = self.get_given(value)?;
+                    let what = "constant";
+                    return self
+                        .variables
+                        .add_given(classical_type, identifier, given, what, true);
+                }
                 self.variables
                     .add_constant(classical_type, identifier, value)
             }
@@ -374,6 +406,23 @@ impl Converter {
             StatementKind::ClassicalAssignment { lvalue, op, rvalue } => {
                 self.add_assignment(span, lvalue, *op, rvalue)
             }
+            StatementKind::SubroutineDefinition {
+                name,
+                arguments,
+                body,
+                return_type,
+            } => self.add_subroutine(name, arguments, return_type.as_ref(), body),
+            StatementKind::ReturnStatement { expression } => {
+                self.add_return(span, expression.as_ref())
+            }
+            StatementKind::ExpressionStatement { expression }
+                if self.get_call(expression).is_some() =>
+            {
+                let Some((name, arguments)) = self.get_call(expression) else {
+                    return Ok(());
+                };
+                self.call(span, name, arguments, None).map(|_| ())
+            }
             StatementKind::ExpressionStatement { expression }
                 if get_gate_name(expression).is_some() =>
             {
@@ -401,6 +450,10 @@ impl Converter {
             Operand::IndexedIdentifier(indexed) => (&indexed.name, true),
         };
         let name = &identifier.name;
+        let is_call = self.get_call(rvalue).is_some();
+        if self.registers.has_bits(name) && is_call && op == AssignmentOperator::Assign {
+            return self.add_measuring_call(rvalue, lvalue);
+        }
         if self.registers.has_bits(name) {
             let message = "a bit that is given a value is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
@@ -413,8 +466,27 @@ impl Converter {
             let message = "an assignment to a part of a variable is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
+        if is_call {
+            let given = self.get_given(rvalue)?;
+            return self.variables.assign_value(span, identifier, op, given);
+        }
         self.check_is_known(rvalue, "a value from")?;
         self.variables.assign(span, identifier, op, rvalue)
+    }
+
+    /// `bits = name(arguments);`: a call of a subroutine that returns a measurement, which
+    /// is kept in the bits.
+    fn add_measuring_call(&mut self, call: &Expression, target: &Operand) -> Result<()> {
+        let Some((name, arguments)) = self.get_call(call) else {
+            return Ok(());
+        };
+        let bits = self.registers.get_bits(target, &self.variables)?;
+        let returned = self.call(call.span, name, arguments, Some(bits))?;
+        if !returned.has_measured && !self.has_ended {
+            let message = format!("the subroutine '{}' returns no measurement", name.name);
+            return Err(get_error(ErrorKind::InvalidInput, call.span, &message));
+        }
+        Ok(())
     }
 
     fn check_is_new(&self, identifier: &Identifier) -> Result<()> {
@@ -423,7 +495,7 @@ impl Converter {
             let message = format!("'{name}' hides a qubit or a bit, which is not converted yet");
             return Err(get_error(ErrorKind::Unsupported, identifier.span, &message));
         }
-        let is_gate = self.definitions.contains_key(name);
+        let is_gate = self.definitions.contains_key(name) || self.subroutines.contains_key(name);
         if self.registers.has(name) || self.variables.has(name) || is_gate {
             let message = format!("'{name}' is declared twice");
             return Err(get_error(
@@ -557,12 +629,31 @@ impl Converter {
         measure: &Measurement,
         target: Option<&Operand>,
     ) -> Result<()> {
+        let qubits = self.get_measured_qubits(span, measure)?;
+        let bits = match target {
+            Some(target) => Some(self.registers.get_bits(target, &self.variables)?),
+            None => None,
+        };
+        self.add_measurement_into(span, qubits, bits)
+    }
+
+    /// The qubits that `measure <qubits>` is on.
+    fn get_measured_qubits(&mut self, span: Span, measure: &Measurement) -> Result<Vec<String>> {
         let Measurement::QuantumMeasurement(measure) = measure else {
             let message = "a measurement that is a call is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         };
-        let qubits = self.registers.get_qubits(&measure.qubit, &self.variables)?;
-        let Some(target) = target else {
+        self.registers.get_qubits(&measure.qubit, &self.variables)
+    }
+
+    /// Measures qubits into the bits of those labels, or into none.
+    fn add_measurement_into(
+        &mut self,
+        span: Span,
+        qubits: Vec<String>,
+        bits: Option<Vec<String>>,
+    ) -> Result<()> {
+        let Some(bits) = bits else {
             if self.has_calibrated_measurement() {
                 return self.add_calibrated_measurement(span, &qubits, None);
             }
@@ -577,7 +668,6 @@ impl Converter {
                 .add(&mut self.schedule, Some(&qubits), measurement);
             return Ok(());
         };
-        let bits = self.registers.get_bits(target, &self.variables)?;
         if bits.len() != qubits.len() {
             let message = format!(
                 "{} measured into {}",

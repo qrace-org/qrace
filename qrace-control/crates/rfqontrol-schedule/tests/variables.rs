@@ -288,8 +288,8 @@ qubit q; mine(t / 2) q; t = 0; mine(t) q;"
     assert_eq!(kind, ErrorKind::InvalidInput);
     assert_eq!(
         text,
-        "line 1, column 32: 't' is not seen here: a gate definition and a calibration see only \
-         the constants of the program"
+        "line 1, column 32: 't' is not seen here: a gate definition, a calibration and a \
+         subroutine see only the constants of the program"
     );
 }
 
@@ -433,7 +433,7 @@ fn a_value_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; while (true) { }",
-            "line 1, column 10: the loops of the program run their bodies more than 1000000 times",
+            "line 1, column 10: the bodies of the loops and subroutines of the program are run more than 1000000 times",
         ),
         (
             "qubit q; switch (1.5) { case 1 { x q; } }",

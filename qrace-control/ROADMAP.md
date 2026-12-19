@@ -12,7 +12,8 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 A program takes values from who runs it, and has parts of its own to call.
 
 - `input` values, given when a program is compiled, from Rust, Python, Go and C.
-- Subroutines, with `return`.
+- A call of a subroutine inside a larger expression, a bit or an array as its argument, and a `bit` it returns
+  that is not a measurement.
 - `include` of a program's own files.
 - Arrays, a `for` over an array or a register, and `sizeof`.
 - A bit that is given a value, bits declared in a block, an assignment to a part of a variable, and `~`.

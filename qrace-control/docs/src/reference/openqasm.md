@@ -198,6 +198,7 @@ has at most 64 modifiers.
 | `if (n > 2) { ... } else { ... }` | The statements of the side the condition picks. |
 | `switch (n) { case 0 { ... } default { ... } }` | The statements of the case that has the value. |
 | `break;`, `continue;` | Leaves the loop, or the rest of its body this time. |
+| `def name(...) { ... }`, `name(...);` | Defines a subroutine, and does its body. See [Subroutines](#subroutines). |
 
 ## Loops and branches
 
@@ -224,8 +225,8 @@ for int i in [0:3] {
 - `break` leaves the innermost loop, and `continue` the rest of its body this time. In a case of a
   `switch`, either is for the loop the `switch` is in.
 - What a body declares ends with it. An `end` in a body ends the program.
-- The bodies of the loops of a program are run at most 1,000,000 times in all, so a `while` that
-  never ends is refused.
+- The bodies of the loops and the subroutines of a program are run at most 1,000,000 times in all,
+  so a `while` that never ends is refused.
 
 What is measured is not known before the program is run. An `if`, a `while` or a `switch` on a bit,
 and a value worked out of one, are `Unsupported`.
@@ -255,7 +256,8 @@ an index that names a variable takes the value it has by then.
   is an error.
 - A variable that is declared in a block ends with the block, and hides one of the same name
   outside it. One that is declared outside and given a value inside keeps that value.
-- A gate definition and a calibration see the constants of the program and not its variables.
+- A gate definition, a calibration and a subroutine see the constants of the program and not its
+  variables.
 
 Variables of other types, such as `complex`, `array` and `stretch`, a bit that is given a value, and
 an assignment to a part of a variable, `n[0] = 1;`, are `Unsupported`.
@@ -277,6 +279,41 @@ or several of these joined by `++`. The alias is used as a register is, and what
 alias of bits is kept under the names of the bits themselves, `c[0]` and `c[3]` here. An alias of one
 qubit or bit, `let first = q[0];`, takes no index. An alias has each qubit or bit once, joins qubits
 with qubits and bits with bits, and ends with the block it is declared in.
+
+## Subroutines
+
+```qasm
+def prepare(qubit q, angle theta) { reset q; rx(theta) q; }
+def parity(qubit a, qubit b) -> bit { cx a, b; return measure b; }
+def double(int n) -> int { return 2 * n; }
+
+qubit[2] q;
+bit c;
+prepare(q[0], pi / 2);
+int n = double(2);
+c = parity(q[0], q[1]);
+```
+
+A subroutine is done where it is called: the schedule has the operations of its body, on the qubits
+it is given, each time.
+
+- An argument is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, one qubit
+  (`qubit q`), or a register of a size (`qubit[2] r`), which takes a register, a part of one or an
+  alias of that size. A number is given as a copy: what the body does to it stays in the body.
+- A subroutine sees its arguments, what its body declares, the constants of the program, hardware
+  qubits, and the gates and subroutines defined before the call. It does not see the variables,
+  the qubits or the bits of the program.
+- `return value;` gives the call its value, as the type after `->`. A call is a statement of its
+  own, `prepare(q[0], pi);`, or the whole value that a constant or a variable is given:
+  `int n = double(2);`, `n += double(n);`.
+- `return measure q;` in a subroutine that returns a `bit` measures into the bits the call is
+  assigned to, `c = parity(q[0], q[1]);`, or into none if the call is a statement of its own.
+- A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
+  1,000,000 that the loops of a program have.
+
+These are `Unsupported`: a call inside a larger expression, such as `rx(double(1)) q;` or
+`int n = double(1) + 1;`; an argument that is a bit or an array; a `bit` that is returned and is
+not `measure` of qubits; and `extern`.
 
 ## Bits
 
@@ -491,7 +528,7 @@ These are `Unsupported`:
 - `for`, `while` and `if` in a gate definition;
 - an `if`, a `while` or a `switch` on what is measured, and a `for` over an array or a register;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
-- subroutines, `input` and `output`;
+- `input` and `output`, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit
   that is given a value, bits declared in a block, and `~`;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;

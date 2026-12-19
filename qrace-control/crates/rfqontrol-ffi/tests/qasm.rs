@@ -196,9 +196,9 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
         ),
         (
             rfq_convert_to_schedule,
-            "def f() { }",
+            "extern f(int) -> int;",
             RfqStatus::RFQ_UNSUPPORTED,
-            "a subroutine",
+            "'extern'",
         ),
     ];
     for (function, program, expected_status, expected_text) in cases {

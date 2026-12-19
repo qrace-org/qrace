@@ -30,6 +30,8 @@ const MAX_RUNS: u64 = 1_000_000;
 pub(super) enum Jump {
     Break,
     Continue,
+    /// Out of the subroutine, through every loop of it.
+    Return,
 }
 
 impl Converter {
@@ -162,17 +164,22 @@ impl Converter {
     /// Runs the body of a loop once, and says whether the loop goes on.
     fn run_body(&mut self, block: &[Statement]) -> Result<bool> {
         let result = self.add_statements(block);
-        let jump = self.jump.take();
+        let jump = self.jump;
+        if jump != Some(Jump::Return) {
+            self.jump = None;
+        }
         result?;
-        Ok(!self.has_ended && jump != Some(Jump::Break))
+        Ok(!self.has_ended && !matches!(jump, Some(Jump::Break | Jump::Return)))
     }
 
-    /// Counts one more run of the body of a loop.
-    fn count_run(&mut self, span: Span) -> Result<()> {
+    /// Counts one more run of the body of a loop or of a subroutine.
+    pub(super) fn count_run(&mut self, span: Span) -> Result<()> {
         self.runs += 1;
         if self.runs > MAX_RUNS {
-            let message =
-                format!("the loops of the program run their bodies more than {MAX_RUNS} times");
+            let message = format!(
+                "the bodies of the loops and subroutines of the program are run more than \
+                 {MAX_RUNS} times"
+            );
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
         Ok(())

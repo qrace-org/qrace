@@ -68,9 +68,11 @@ struct Variable {
 pub(crate) struct Variables {
     /// The innermost block last; the first is the program.
     scopes: Vec<BTreeMap<String, Variable>>,
-    /// The names that are declared and not seen here: a gate definition and a calibration see
-    /// only the constants of the program.
+    /// The names that are declared and not seen here: a gate definition, a calibration and a
+    /// subroutine see only the constants of the program.
     hidden: Vec<String>,
+    /// The names of the subroutines of the program.
+    subroutines: Vec<String>,
 }
 
 impl Default for Variables {
@@ -78,6 +80,7 @@ impl Default for Variables {
         Self {
             scopes: vec![BTreeMap::new()],
             hidden: Vec::new(),
+            subroutines: Vec::new(),
         }
     }
 }
@@ -140,9 +143,49 @@ impl Variables {
         identifier: &Identifier,
         value: Value,
     ) -> Result<()> {
-        let what = "loop variable";
+        self.add_given(classical_type, identifier, value, "loop variable", true)
+    }
+
+    /// Declares a constant or a variable with a value that is worked out already. `what` is
+    /// what it is called in an error: "variable", "argument" and the like.
+    pub(crate) fn add_given(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: Value,
+        what: &str,
+        is_constant: bool,
+    ) -> Result<()> {
         let kind = self.get_declared_type(classical_type, identifier, what)?;
-        self.add(kind, identifier, Some(value), what, true)
+        self.add(kind, identifier, Some(value), what, is_constant)
+    }
+
+    /// Notes the name of a subroutine, for the error of a call that is not converted.
+    pub(crate) fn add_subroutine(&mut self, name: &str) {
+        self.subroutines.push(name.to_owned());
+    }
+
+    /// A value as a type, such as what a subroutine returns as the type it says it returns.
+    /// `what` is what the value is called in an error.
+    pub(crate) fn get_as(
+        &self,
+        classical_type: &ClassicalType,
+        value: Value,
+        span: Span,
+        what: &str,
+    ) -> Result<Value> {
+        let Some(kind) = self.get_type(classical_type)? else {
+            let message = format!("{what} is not {TYPES}");
+            return Err(get_error(
+                ErrorKind::Unsupported,
+                classical_type.span,
+                &message,
+            ));
+        };
+        get_typed(kind, value, false).map_err(|fault| {
+            let message = format!("{what} {fault}");
+            get_error(ErrorKind::InvalidInput, span, &message)
+        })
     }
 
     /// The type of a declaration of `what`: "constant", "variable" or "loop variable".
@@ -194,16 +237,22 @@ impl Variables {
         op: AssignmentOperator,
         value: &Expression,
     ) -> Result<()> {
+        self.get_assignable(identifier)?;
+        let value = self.get_value(value)?;
+        self.assign_value(span, identifier, op, value)
+    }
+
+    /// Gives a variable a value that is worked out already.
+    pub(crate) fn assign_value(
+        &mut self,
+        span: Span,
+        identifier: &Identifier,
+        op: AssignmentOperator,
+        value: Value,
+    ) -> Result<()> {
         let name = &identifier.name;
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, identifier.span, message);
-        let Some(variable) = self.get(name) else {
-            return Err(self.get_unknown(name, identifier.span));
-        };
-        if variable.is_constant {
-            let message = format!("'{name}' is a constant, and is given no other value");
-            return Err(invalid(&message));
-        }
-        let value = self.get_value(value)?;
+        let variable = self.get_assignable(identifier)?;
         let value = match get_operator(op) {
             None => value,
             Some(operator) => {
@@ -224,6 +273,23 @@ impl Variables {
             variable.value = Some(value);
         }
         Ok(())
+    }
+
+    /// The variable of a name, which is not a constant.
+    fn get_assignable(&self, identifier: &Identifier) -> Result<Variable> {
+        let name = &identifier.name;
+        let Some(variable) = self.get(name) else {
+            return Err(self.get_unknown(name, identifier.span));
+        };
+        if variable.is_constant {
+            let message = format!("'{name}' is a constant, and is given no other value");
+            return Err(get_error(
+                ErrorKind::InvalidInput,
+                identifier.span,
+                &message,
+            ));
+        }
+        Ok(variable)
     }
 
     /// Whether a condition holds.
@@ -302,8 +368,8 @@ impl Variables {
         }
     }
 
-    /// What a gate definition or a calibration sees: the constants of the program, and its
-    /// own angles by name.
+    /// What a gate definition, a calibration or a subroutine sees: the constants of the
+    /// program, and its own angles by name.
     pub(crate) fn get_for_gate(&self, angles: BTreeMap<String, Value>) -> Self {
         let mut program = BTreeMap::new();
         let mut hidden = self.hidden.clone();
@@ -328,6 +394,7 @@ impl Variables {
         Self {
             scopes: vec![program, angles.into_iter().map(get_angle).collect()],
             hidden,
+            subroutines: self.subroutines.clone(),
         }
     }
 
@@ -434,6 +501,14 @@ impl Variables {
                 );
                 return Err(get_error(ErrorKind::Unsupported, span, &message));
             }
+            ExpressionKind::FunctionCall { name, .. } if self.subroutines.contains(&name.name) => {
+                let message = format!(
+                    "the subroutine '{}' in an expression is not converted yet: it is called \
+                     on its own, or as the whole value that a variable is given",
+                    name.name
+                );
+                return Err(get_error(ErrorKind::Unsupported, span, &message));
+            }
             ExpressionKind::FunctionCall { name, arguments } => {
                 let arguments = arguments
                     .iter()
@@ -482,8 +557,8 @@ impl Variables {
     fn get_unknown(&self, name: &str, span: Span) -> Error {
         let message = if self.hidden.iter().any(|hidden| hidden == name) {
             format!(
-                "'{name}' is not seen here: a gate definition and a calibration see only the \
-                 constants of the program"
+                "'{name}' is not seen here: a gate definition, a calibration and a subroutine \
+                 see only the constants of the program"
             )
         } else {
             format!("'{name}' is not a constant or a variable")

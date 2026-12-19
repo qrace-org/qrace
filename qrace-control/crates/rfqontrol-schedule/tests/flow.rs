@@ -236,7 +236,7 @@ fn a_loop_or_a_branch_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; for int i in [1:1000] for int j in [1:1000] for int k in [1:2] { }",
-            "the loops of the program run their bodies more than 1000000 times",
+            "the bodies of the loops and subroutines of the program are run more than 1000000 times",
         ),
         (
             "qubit q; if (1ns < 2) x q;",

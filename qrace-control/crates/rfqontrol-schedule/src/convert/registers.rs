@@ -39,6 +39,9 @@ pub(crate) struct Registers {
     aliases: Vec<(usize, String, Alias)>,
     /// How many blocks are open.
     depth: usize,
+    /// In a subroutine, how many blocks deep its body is: it sees what is declared from
+    /// there on, and not the qubits and bits of the program.
+    frame: Option<usize>,
     qubit_count: u32,
     has_hardware_qubits: bool,
 }
@@ -49,6 +52,10 @@ struct Register {
     /// None for a qubit that is not in a register.
     size: Option<u32>,
 }
+
+/// The qubits an argument of a subroutine is given.
+#[derive(Debug, Clone)]
+pub(crate) struct Argument(Alias);
 
 /// `let name = value;`: another name for qubits or for bits.
 #[derive(Debug, Clone)]
@@ -61,18 +68,84 @@ struct Alias {
 }
 
 impl Registers {
+    /// Whether the name is of qubits or of bits that are seen here.
     pub(crate) fn has(&self, name: &str) -> bool {
-        self.qubits.contains_key(name)
-            || self.bits.contains_key(name)
-            || self.get_alias(name).is_some()
+        self.get_alias(name).is_some() || self.is_declared(name)
     }
 
     /// Whether the name is of bits: declared ones, or an alias of some.
     pub(crate) fn has_bits(&self, name: &str) -> bool {
         match self.get_alias(name) {
             Some(alias) => !alias.is_of_qubits,
-            None => self.bits.contains_key(name),
+            None => self.frame.is_none() && self.bits.contains_key(name),
         }
+    }
+
+    /// Whether the program declared qubits or bits of the name, and they are seen here.
+    fn is_declared(&self, name: &str) -> bool {
+        self.frame.is_none() && (self.qubits.contains_key(name) || self.bits.contains_key(name))
+    }
+
+    /// Opens the body of a subroutine, and gives what to leave it with.
+    pub(crate) fn enter_subroutine(&mut self) -> Option<usize> {
+        self.depth += 1;
+        self.frame.replace(self.depth)
+    }
+
+    /// Closes the body of a subroutine: `outer` is what entering it gave.
+    pub(crate) fn leave_subroutine(&mut self, outer: Option<usize>) {
+        self.close_block();
+        self.frame = outer;
+    }
+
+    /// What an argument of a subroutine that is qubits is given: one qubit if the argument
+    /// has no size, and a register of that size if it has one.
+    pub(crate) fn get_argument(
+        &mut self,
+        name: &str,
+        size: Option<u32>,
+        value: &Expression,
+        variables: &Variables,
+    ) -> Result<Argument> {
+        let alias = self.get_joined(value, variables)?;
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, value.span, message);
+        if !alias.is_of_qubits {
+            return Err(invalid(&format!("'{name}' is given qubits, not bits")));
+        }
+        let given = alias.members.len();
+        match size {
+            None if alias.is_register => {
+                let message = format!("'{name}' is given one qubit, not a register");
+                return Err(invalid(&message));
+            }
+            Some(size) if !alias.is_register || given != size as usize => {
+                let what = if alias.is_register {
+                    format!("one of {given}")
+                } else {
+                    "one qubit".to_owned()
+                };
+                let message = format!("'{name}' is given a register of {size} qubits, not {what}");
+                return Err(invalid(&message));
+            }
+            _ => {}
+        }
+        let mut seen: Vec<&String> = alias.members.iter().collect();
+        seen.sort_unstable();
+        if seen.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(invalid(&format!("'{name}' is given one qubit twice")));
+        }
+        Ok(Argument(alias))
+    }
+
+    /// Declares an argument of the subroutine that was entered.
+    pub(crate) fn add_argument(&mut self, name: &str, argument: Argument) {
+        self.aliases.push((self.depth, name.to_owned(), argument.0));
+    }
+
+    /// The device elements of all the arguments given, to check that none is given twice.
+    pub(crate) fn get_argument_qubits(arguments: &[Argument]) -> Vec<&String> {
+        let members = arguments.iter().flat_map(|argument| &argument.0.members);
+        members.collect()
     }
 
     pub(crate) fn open_block(&mut self) {
@@ -107,11 +180,27 @@ impl Registers {
     }
 
     fn get_alias(&self, name: &str) -> Option<&Alias> {
+        let frame = self.frame.unwrap_or(0);
         let aliases = self.aliases.iter().rev();
         aliases
-            .filter(|(_, declared, _)| declared == name)
+            .filter(|(depth, declared, _)| *depth >= frame && declared == name)
             .map(|(.., alias)| alias)
             .next()
+    }
+
+    /// The error for qubits or bits of the program that are named in a subroutine.
+    fn get_unseen(&self, identifier: &Identifier) -> Option<rfqontrol_error::Error> {
+        let name = &identifier.name;
+        let is_unseen = self.frame.is_some()
+            && self.get_alias(name).is_none()
+            && (self.qubits.contains_key(name) || self.bits.contains_key(name));
+        is_unseen.then(|| {
+            let message = format!(
+                "'{name}' is not seen here: a subroutine sees its arguments and the constants \
+                 of the program"
+            );
+            get_error(ErrorKind::InvalidInput, identifier.span, &message)
+        })
     }
 
     /// What the value of an alias names.
@@ -171,6 +260,9 @@ impl Registers {
         let (identifier, indexed) = get_parts(operand);
         let name = &identifier.name;
         let alias = self.get_alias(name);
+        if let Some(unseen) = self.get_unseen(identifier) {
+            return Err(unseen);
+        }
         let is_of_qubits = match alias {
             Some(alias) => alias.is_of_qubits,
             None if self.bits.contains_key(name) => false,
@@ -274,6 +366,9 @@ impl Registers {
         if let Some(alias) = self.get_alias(name).filter(|alias| alias.is_of_qubits) {
             return Self::get_aliased(alias, operand, variables);
         }
+        if let Some(unseen) = self.get_unseen(identifier) {
+            return Err(unseen);
+        }
         let Some(register) = self.qubits.get(name) else {
             let message = if self.has_bits(name) {
                 format!("'{name}' is a bit, not a qubit")
@@ -299,6 +394,9 @@ impl Registers {
         let name = &identifier.name;
         if let Some(alias) = self.get_alias(name).filter(|alias| !alias.is_of_qubits) {
             return Self::get_aliased(alias, operand, variables);
+        }
+        if let Some(unseen) = self.get_unseen(identifier) {
+            return Err(unseen);
         }
         let Some(size) = self.bits.get(name) else {
             let message = if self.has(name) {

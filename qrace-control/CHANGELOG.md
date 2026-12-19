@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM 3: subroutines, with arguments that are numbers, qubits and registers, `return` of a value, and
+  `return measure` into the bits a call is assigned to.
 - OpenQASM 3: variables of type `float`, `angle`, `int`, `uint`, `bool` and `duration`, assignments, `while`,
   `switch`, `break`, `continue` and `let`. They are worked out while the program is converted.
 - OpenQASM 3: `true`, `false`, comparisons, `!`, `&&`, `||`, `&`, `|`, `^`, `<<` and `>>` in an expression,
