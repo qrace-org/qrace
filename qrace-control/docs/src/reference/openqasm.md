@@ -310,16 +310,19 @@ it is given, each time.
   qubits, and the gates and subroutines defined before the call. It does not see the variables,
   the qubits or the bits of the program.
 - `return value;` gives the call its value, as the type after `->`. A call is a statement of its
-  own, `prepare(q[0], pi);`, or the whole value that a constant or a variable is given:
-  `int n = double(2);`, `n += double(n);`.
+  own, `prepare(q[0], pi);`, or a value in an expression: `int n = double(2) + 1;`,
+  `rx(double(1) * pi) q[double(0)];`, `while (double(n) < 8) { ... }`.
+- The calls of an expression are done in the order they are written, before the expression is
+  worked out, each time it is: the condition of a `while` calls again before every run. What is
+  on the right of `&&` and `||` is not called when the left side decides.
 - `return measure q;` in a subroutine that returns a `bit` measures into the bits the call is
   assigned to, `c = parity(q[0], q[1]);`, or into none if the call is a statement of its own.
 - A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
   1,000,000 that the loops of a program have.
 
-These are `Unsupported`: a call inside a larger expression, such as `rx(double(1)) q;` or
-`int n = double(1) + 1;`; an argument that is a bit or an array; a `bit` that is returned and is
-not `measure` of qubits; and `extern`.
+These are `Unsupported`: a call in a gate definition, in a calibration, or in the size of a
+register or of a type; an argument that is a bit or an array; a `bit` that is returned and is not
+`measure` of qubits; and `extern`.
 
 ## Inputs
 
@@ -399,8 +402,9 @@ a variable are expressions:
 - `float(...)`, `angle(...)`, `int(...)` and `uint(...)` of a number. A cast to a whole number drops
   the fraction, as in C;
 - durations, which add and subtract, and multiply and divide by a number;
-- `&`, `|`, `^`, `<<` and `>>` of whole numbers, and `&`, `|` and `^` of two bools. A shift is by 0 to
-  63 bits, and one that goes past the bits of a whole number is refused;
+- `&`, `|`, `^`, `<<`, `>>` and `~` of whole numbers, and `&`, `|` and `^` of two bools. A shift is by
+  0 to 63 bits, and one that goes past the bits of a whole number is refused. `~` is of the 64 bits
+  of a whole number with a sign, so `~0` is -1, whatever the width of the variable it is from;
 - `true` and `false`, comparisons, and `!`, `&&` and `||`. As in C, the right side of `&&` and `||`
   is not looked at when the left side decides. `bool(...)` of a number is whether it is not 0, and
   `int(...)` of a `bool` is 0 or 1.
@@ -584,7 +588,7 @@ These are `Unsupported`:
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
 - an `output` that is not of bits, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit
-  that is given a value, bits declared in a block, and `~`;
+  that is given a value, and bits declared in a block;
 - a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
   outside it;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;

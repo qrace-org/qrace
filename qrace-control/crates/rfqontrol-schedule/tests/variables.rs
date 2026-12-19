@@ -535,7 +535,6 @@ fn a_value_that_is_not_worked_out_while_converting_is_unsupported_with_its_place
             "qubit q; { let q = q; }",
             "line 1, column 16: 'q' hides a qubit, a bit or an alias, which is not converted yet",
         ),
-        ("int n = ~1;", "line 1, column 9: '~' is not evaluated"),
     ];
     let mut differences = Vec::new();
     for (program, expected) in cases {
@@ -682,6 +681,36 @@ fn a_name_that_is_declared_again_in_its_block_is_declared_twice() {
             "line 1, column {column}: '{name}' hides a qubit, a bit or an alias, which is not \
              converted yet"
         );
+        assert_eq!(text, expected, "{program}");
+    }
+}
+
+#[test]
+fn a_tilde_flips_the_bits_of_a_whole_number() {
+    assert_eq!(
+        get_operations(
+            "qubit q; int a = ~5; int b = ~-1; int[8] c = ~127;
+             if (a == -6 && b == 0 && c == -128 && ~~7 == 7 && (~0 & 255) == 255) x q;"
+        ),
+        ["X q0"]
+    );
+    let cases = [
+        (
+            "bool b = ~true;",
+            "line 1, column 10: '~' takes a whole number",
+        ),
+        (
+            "float t = ~1.5;",
+            "line 1, column 11: '~' takes a whole number",
+        ),
+        (
+            "uint n = ~0;",
+            "line 1, column 6: the value of the variable 'n' is -1, and a uint is not negative",
+        ),
+    ];
+    for (program, expected) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
         assert_eq!(text, expected, "{program}");
     }
 }

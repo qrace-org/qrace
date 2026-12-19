@@ -78,6 +78,9 @@ pub(crate) struct Variables {
     bits: Vec<String>,
     /// Whether only constants are seen, as in a `cal`.
     sees_only_constants: bool,
+    /// What the calls of subroutines in the expression that is worked out returned, by where
+    /// each call is.
+    results: Vec<(Span, Value)>,
 }
 
 impl Default for Variables {
@@ -88,6 +91,7 @@ impl Default for Variables {
             subroutines: Vec::new(),
             bits: Vec::new(),
             sees_only_constants: false,
+            results: Vec::new(),
         }
     }
 }
@@ -198,6 +202,12 @@ impl Variables {
             ));
         }
         self.add(kind, identifier, Some(value), what, true)
+    }
+
+    /// Keeps what the call of a subroutine at `span` returned, for the expression it is in.
+    pub(crate) fn set_result(&mut self, span: Span, value: Value) {
+        self.results.retain(|(called, _)| *called != span);
+        self.results.push((span, value));
     }
 
     /// Notes the name of bits, for the error of a value that is worked out of them.
@@ -465,6 +475,7 @@ impl Variables {
             subroutines: self.subroutines.clone(),
             bits: Vec::new(),
             sees_only_constants: false,
+            results: Vec::new(),
         }
     }
 
@@ -538,9 +549,9 @@ impl Variables {
                     }
                     (UnaryOperator::Not, Value::Bool(value)) => Value::Bool(!value),
                     (UnaryOperator::Not, _) => return Err(invalid("'!' takes true or false")),
+                    (UnaryOperator::BitNot, Value::Integer(value)) => Value::Integer(!value),
                     (UnaryOperator::BitNot, _) => {
-                        let message = "'~' is not evaluated";
-                        return Err(get_error(ErrorKind::Unsupported, span, message));
+                        return Err(invalid("'~' takes a whole number"));
                     }
                 }
             }
@@ -572,12 +583,16 @@ impl Variables {
                 return Err(get_error(ErrorKind::Unsupported, span, &message));
             }
             ExpressionKind::FunctionCall { name, .. } if self.subroutines.contains(&name.name) => {
-                let message = format!(
-                    "the subroutine '{}' in an expression is not converted yet: it is called \
-                     on its own, or as the whole value that a variable is given",
-                    name.name
-                );
-                return Err(get_error(ErrorKind::Unsupported, span, &message));
+                let result = self.results.iter().find(|(called, _)| *called == span);
+                let Some((_, value)) = result else {
+                    let message = format!(
+                        "a call of the subroutine '{}' is not converted yet here: a gate \
+                         definition, a calibration and the size of a register call none",
+                        name.name
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, span, &message));
+                };
+                *value
             }
             ExpressionKind::FunctionCall { name, arguments } => {
                 let arguments = arguments

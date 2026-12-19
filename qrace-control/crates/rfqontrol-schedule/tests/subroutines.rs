@@ -358,12 +358,16 @@ fn a_call_that_makes_no_sense_is_invalid_input_with_its_place() {
 fn a_call_that_is_not_converted_yet_is_unsupported_with_its_place() {
     let cases = [
         (
-            "def f(int n) -> int { return n; } qubit q; rx(f(1)) q;",
-            "line 1, column 47: the subroutine 'f' in an expression is not converted yet: it is called on its own, or as the whole value that a variable is given",
+            "def f(int n) -> int { return n; } gate g a { rx(f(1)) a; } qubit q; g q;",
+            "line 1, column 49: a call of the subroutine 'f' is not converted yet here: a gate definition, a calibration and the size of a register call none",
         ),
         (
-            "def f(int n) -> int { return n; } int m = f(1) + 1;",
-            "line 1, column 43: the subroutine 'f' in an expression is not converted yet",
+            "def f(int n) -> int { return n; } qubit[f(2)] q;",
+            "line 1, column 40: a call of the subroutine 'f' is not converted yet here",
+        ),
+        (
+            "def f(int n) -> int { return n; } cal { port p; frame a = newframe(p, f(1), 0.0); }",
+            "line 1, column 71: a call of the subroutine 'f' is not converted yet here",
         ),
         (
             "def f() -> bit { return 1; } bit c; c = f();",
@@ -400,4 +404,117 @@ fn a_call_that_is_not_converted_yet_is_unsupported_with_its_place() {
         }
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+#[test]
+fn a_call_in_an_expression_is_done_before_the_expression_is_worked_out() {
+    let subroutines = "def double(int n) -> int { return 2 * n; }
+def half(float t) -> float { return t / 2; }
+qubit[4] q;";
+    let cases: [(&str, &[&str]); 9] = [
+        ("rx(half(pi)) q[double(1)];", &["Rxy q2 90"]),
+        (
+            "int n = double(1) + double(2); if (n == 6) x q[0];",
+            &["X q0"],
+        ),
+        ("if (double(3) == 6 && half(1.0) < 1) x q[0];", &["X q0"]),
+        ("for int i in [1:double(1)] { x q[i]; }", &["X q1", "X q2"]),
+        (
+            "for int i in {double(0), double(1)} { x q[i]; }",
+            &["X q0", "X q2"],
+        ),
+        (
+            "int n = 0; while (double(n) < 4) { n += 1; } x q[n];",
+            &["X q2"],
+        ),
+        (
+            "switch (double(1)) { case 1 { x q[0]; } case double(1) { y q[0]; } }",
+            &["Y q0"],
+        ),
+        ("delay[double(10) * 1ns] q[0];", &["IdlePulse 0.00000002"]),
+        ("x q[double(double(1)) - double(1)];", &["X q2"]),
+    ];
+    for (statements, expected) in cases {
+        let program = format!("{subroutines}\n{statements}");
+        assert_eq!(get_operations(&program), expected, "{statements}");
+    }
+    // A call in the argument of a call, in a gate modifier and in what is returned.
+    assert_eq!(
+        get_operations(
+            "def double(int n) -> int { return 2 * n; }
+def fib(int n) -> int { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }
+qubit[4] q;
+if (fib(double(5)) == 55) x q[0];
+pow(double(1)) @ rx(pi / 4) q[1];"
+        ),
+        ["X q0", "Rxy q1 45", "Rxy q1 45"]
+    );
+}
+
+#[test]
+fn the_calls_of_an_expression_are_done_in_the_order_they_are_written() {
+    let subroutines = "def first(qubit a) -> int { x a; return 1; }
+def second(qubit a) -> int { y a; return 2; }
+def noisy(qubit a) -> bool { z a; return true; }
+qubit[2] q;";
+    let cases: [(&str, &[&str]); 6] = [
+        ("int n = second(q[0]) - first(q[0]);", &["Y q0", "X q0"]),
+        (
+            "rx(first(q[0]) * pi) q[second(q[0]) - 1];",
+            &["X q0", "Y q0", "Rxy q1 180"],
+        ),
+        // The right side of '&&' and '||' is not called when the left side decides.
+        ("bool b = false && noisy(q[0]);", &[]),
+        ("bool b = true || noisy(q[0]);", &[]),
+        ("bool b = true && noisy(q[0]);", &["Z q0"]),
+        (
+            "bool b = (first(q[0]) > 1 || noisy(q[1])) && second(q[0]) == 2;",
+            &["X q0", "Z q1", "Y q0"],
+        ),
+    ];
+    for (statements, expected) in cases {
+        let program = format!("{subroutines}\n{statements}");
+        assert_eq!(get_operations(&program), expected, "{statements}");
+    }
+    // An 'end' in a subroutine that an expression calls ends the program there.
+    assert_eq!(
+        get_operations(
+            "def stop(qubit a) -> int { z a; end; }
+qubit q; x q; rx(stop(q)) q; y q;"
+        ),
+        ["X q0", "Z q0"]
+    );
+}
+
+#[test]
+fn a_call_in_an_expression_that_gives_no_value_is_invalid_input() {
+    let cases = [
+        (
+            "def f(qubit a) { x a; } qubit q; rx(f(q)) q;",
+            "line 1, column 37: the subroutine 'f' returns no value",
+        ),
+        (
+            "def f(int n) -> int { if (n > 0) { return n; } } qubit q; rx(1 + f(0)) q;",
+            "line 1, column 66: the subroutine 'f' ended without the value it returns",
+        ),
+        (
+            "def f(int n) -> int { return n; } qubit q; rx(f(1.5) + 1) q;",
+            "line 1, column 49: the value of the argument 'n' is not a whole number",
+        ),
+        (
+            "def f(int n) -> int { return f(n) + 1; } int m = 1 + f(1);",
+            "line 1, column 30: subroutines that call one another more than 64 deep",
+        ),
+    ];
+    for (program, expected) in cases {
+        let (kind, text) = get_refusal(program);
+        assert!(text.starts_with(expected), "{program}\n  {text}");
+        let is_deep = expected.contains("64 deep");
+        let wanted = if is_deep {
+            ErrorKind::Unsupported
+        } else {
+            ErrorKind::InvalidInput
+        };
+        assert_eq!(kind, wanted, "{program}: {text}");
+    }
 }

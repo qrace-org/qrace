@@ -10,9 +10,9 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 ## Prototype 11: arrays and bits
 
 - Arrays, a `for` over an array or a register, and `sizeof`.
-- A bit that is given a value, bits declared in a block, an assignment to a part of a variable, and `~`.
-- A call of a subroutine inside a larger expression, a bit or an array as its argument, and a `bit` it returns
-  that is not a measurement.
+- A bit that is given a value, bits declared in a block, and an assignment to a part of a variable.
+- A bit or an array as the argument of a subroutine, and a `bit` it returns that is not a measurement.
+- A call of a subroutine in a gate definition, in a calibration and in the size of a register.
 - An `output` that is not of bits.
 
 ## Prototype 12: durations

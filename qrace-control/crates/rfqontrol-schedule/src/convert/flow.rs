@@ -44,6 +44,18 @@ impl Converter<'_> {
         set: &SetDeclaration,
         block: &[Statement],
     ) -> Result<()> {
+        match set {
+            SetDeclaration::RangeDefinition(range) => self.prepare_range(range)?,
+            SetDeclaration::DiscreteSet(set) => {
+                for value in &set.values {
+                    self.prepare(value)?;
+                }
+            }
+            SetDeclaration::Expression(expression) => self.prepare(expression)?,
+        }
+        if self.has_ended {
+            return Ok(());
+        }
         let values = self.get_loop_values(span, set)?;
         for value in values {
             self.count_run(span)?;
@@ -70,8 +82,9 @@ impl Converter<'_> {
         block: &[Statement],
     ) -> Result<()> {
         loop {
+            self.prepare(condition)?;
             self.check_is_known(condition, "a 'while' on")?;
-            if !self.variables.get_condition(condition)? {
+            if self.has_ended || !self.variables.get_condition(condition)? {
                 return Ok(());
             }
             self.count_run(span)?;
@@ -91,6 +104,10 @@ impl Converter<'_> {
         if_block: &[Statement],
         else_block: &[Statement],
     ) -> Result<()> {
+        self.prepare(condition)?;
+        if self.has_ended {
+            return Ok(());
+        }
         self.check_is_known(condition, "an 'if' on")?;
         let block = if self.variables.get_condition(condition)? {
             if_block
@@ -108,6 +125,14 @@ impl Converter<'_> {
         cases: &[(Vec<Expression>, CompoundStatement)],
         default: Option<&CompoundStatement>,
     ) -> Result<()> {
+        self.prepare(target)?;
+        let values = cases.iter().flat_map(|(values, _)| values);
+        for expression in values {
+            self.prepare(expression)?;
+        }
+        if self.has_ended {
+            return Ok(());
+        }
         self.check_is_known(target, "a 'switch' on")?;
         let value = self.variables.get_integer(target)?;
         let mut seen = Vec::new();

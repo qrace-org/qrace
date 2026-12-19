@@ -20,8 +20,9 @@ use std::rc::Rc;
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Span,
-    Statement, SubroutineArgument,
+    self, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier,
+    IndexElement, IndexItem, Measurement, Operand, QuantumGateModifier, RangeDefinition, Span,
+    Statement, StatementKind, SubroutineArgument,
 };
 
 use super::flow::Jump;
@@ -108,17 +109,198 @@ impl Converter<'_> {
         }
     }
 
-    /// What an expression comes to: it may be a call of a subroutine, which is then done.
+    /// What an expression comes to, after the subroutines it calls are done.
     pub(super) fn get_given(&mut self, expression: &Expression) -> Result<Value> {
-        let Some((name, arguments)) = self.get_call(expression) else {
-            self.check_is_known(expression, "a value from")?;
-            return self.variables.get_value(expression);
+        self.prepare(expression)?;
+        self.check_is_known(expression, "a value from")?;
+        self.variables.get_value(expression)
+    }
+
+    /// Does the subroutines that an expression calls, in the order they are written, and
+    /// keeps what each returns for when the expression is worked out.
+    pub(super) fn prepare(&mut self, expression: &Expression) -> Result<()> {
+        if self.subroutines.is_empty() || self.has_ended {
+            return Ok(());
+        }
+        match &expression.kind {
+            ExpressionKind::FunctionCall { name, arguments } => {
+                if !self.subroutines.contains_key(&name.name) {
+                    return self.prepare_all(arguments);
+                }
+                // A call does the calls among its own arguments.
+                let returned = self.call(expression.span, name, arguments, None)?;
+                if self.has_ended {
+                    return Ok(());
+                }
+                let Some(value) = returned.value else {
+                    let message = format!("the subroutine '{}' returns no value", name.name);
+                    return Err(get_error(
+                        ErrorKind::InvalidInput,
+                        expression.span,
+                        &message,
+                    ));
+                };
+                self.variables.set_result(expression.span, value);
+                Ok(())
+            }
+            ExpressionKind::BinaryExpression { op, lhs, rhs } => {
+                self.prepare(lhs)?;
+                // As the right side of '&&' and '||' is not looked at when the left side
+                // decides, what it calls is not done then.
+                let decides = match op {
+                    BinaryOperator::And => Some(false),
+                    BinaryOperator::Or => Some(true),
+                    _ => None,
+                };
+                if let Some(decides) = decides
+                    && !self.has_ended
+                    && self.variables.get_value(lhs)? == Value::Bool(decides)
+                {
+                    return Ok(());
+                }
+                self.prepare(rhs)
+            }
+            ExpressionKind::Concatenation { lhs, rhs } => {
+                self.prepare(lhs)?;
+                self.prepare(rhs)
+            }
+            ExpressionKind::UnaryExpression { expression, .. }
+            | ExpressionKind::Cast {
+                argument: expression,
+                ..
+            } => self.prepare(expression),
+            ExpressionKind::IndexExpression { collection, index } => {
+                self.prepare(collection)?;
+                self.prepare_index(index)
+            }
+            ExpressionKind::ArrayLiteral { values } => self.prepare_all(values),
+            _ => Ok(()),
+        }
+    }
+
+    fn prepare_all(&mut self, expressions: &[Expression]) -> Result<()> {
+        expressions
+            .iter()
+            .try_for_each(|expression| self.prepare(expression))
+    }
+
+    fn prepare_index(&mut self, index: &IndexElement) -> Result<()> {
+        match index {
+            IndexElement::DiscreteSet(set) => self.prepare_all(&set.values),
+            IndexElement::Items(items) => items.iter().try_for_each(|item| match item {
+                IndexItem::Expression(expression) => self.prepare(expression),
+                IndexItem::RangeDefinition(range) => self.prepare_range(range),
+            }),
+        }
+    }
+
+    pub(super) fn prepare_range(&mut self, range: &RangeDefinition) -> Result<()> {
+        let parts = [&range.start, &range.step, &range.end];
+        parts
+            .into_iter()
+            .flatten()
+            .try_for_each(|part| self.prepare(part))
+    }
+
+    fn prepare_operand(&mut self, operand: &Operand) -> Result<()> {
+        match operand {
+            Operand::Identifier(_) => Ok(()),
+            Operand::IndexedIdentifier(indexed) => indexed
+                .indices
+                .iter()
+                .try_for_each(|index| self.prepare_index(index)),
+        }
+    }
+
+    fn prepare_operands(&mut self, operands: &[Operand]) -> Result<()> {
+        operands
+            .iter()
+            .try_for_each(|operand| self.prepare_operand(operand))
+    }
+
+    /// Does the subroutines that the expressions of a statement call. A statement with a
+    /// body has them done when each of its expressions is worked out, which may be many
+    /// times, and one that is a call or is given a call does it itself.
+    pub(super) fn prepare_statement(&mut self, statement: &Statement) -> Result<()> {
+        if self.subroutines.is_empty() {
+            return Ok(());
+        }
+        let prepare_given = |converter: &mut Self, value: &Expression| {
+            if converter.get_call(value).is_some() {
+                return Ok(());
+            }
+            converter.prepare(value)
         };
-        let returned = self.call(expression.span, name, arguments, None)?;
-        returned.value.ok_or_else(|| {
-            let message = format!("the subroutine '{}' returns no value", name.name);
-            get_error(ErrorKind::InvalidInput, expression.span, &message)
-        })
+        match &statement.kind {
+            StatementKind::QuantumGate {
+                modifiers,
+                arguments,
+                qubits,
+                duration,
+                ..
+            } => {
+                self.prepare_modifiers(modifiers)?;
+                self.prepare_all(arguments)?;
+                self.prepare_operands(qubits)?;
+                duration
+                    .iter()
+                    .try_for_each(|duration| self.prepare(duration))
+            }
+            StatementKind::QuantumPhase {
+                modifiers,
+                argument,
+                qubits,
+            } => {
+                self.prepare_modifiers(modifiers)?;
+                self.prepare(argument)?;
+                self.prepare_operands(qubits)
+            }
+            StatementKind::QuantumMeasurementStatement { measure, target } => {
+                self.prepare_measurement(measure)?;
+                target
+                    .iter()
+                    .try_for_each(|target| self.prepare_operand(target))
+            }
+            StatementKind::QuantumBarrier { qubits }
+            | StatementKind::QuantumNop { operands: qubits } => self.prepare_operands(qubits),
+            StatementKind::QuantumReset { qubits } => self.prepare_operand(qubits),
+            StatementKind::DelayInstruction { duration, qubits } => {
+                self.prepare(duration)?;
+                self.prepare_operands(qubits)
+            }
+            StatementKind::ClassicalDeclaration {
+                init_expression: Some(ast::Value::Expression(value)),
+                ..
+            }
+            | StatementKind::ConstantDeclaration {
+                init_expression: ast::Value::Expression(value),
+                ..
+            } => prepare_given(self, value),
+            StatementKind::ClassicalDeclaration {
+                init_expression: Some(ast::Value::Measurement(measure)),
+                ..
+            } => self.prepare_measurement(measure),
+            StatementKind::ClassicalAssignment { lvalue, rvalue, .. } => {
+                self.prepare_operand(lvalue)?;
+                prepare_given(self, rvalue)
+            }
+            StatementKind::AliasStatement { value, .. } => self.prepare(value),
+            _ => Ok(()),
+        }
+    }
+
+    fn prepare_measurement(&mut self, measure: &Measurement) -> Result<()> {
+        match measure {
+            Measurement::QuantumMeasurement(measure) => self.prepare_operand(&measure.qubit),
+            Measurement::QuantumCallExpression(_) => Ok(()),
+        }
+    }
+
+    fn prepare_modifiers(&mut self, modifiers: &[QuantumGateModifier]) -> Result<()> {
+        modifiers
+            .iter()
+            .filter_map(|modifier| modifier.argument.as_ref())
+            .try_for_each(|argument| self.prepare(argument))
     }
 
     /// Does the body of a subroutine with the arguments it is given. `bits` are the labels of
@@ -156,8 +338,7 @@ impl Converter<'_> {
         for (argument, given) in subroutine.arguments.iter().zip(arguments) {
             match argument {
                 SubroutineArgument::Classical(argument) => {
-                    self.check_is_known(given, "a value from")?;
-                    let value = self.variables.get_value(given)?;
+                    let value = self.get_given(given)?;
                     let identifier = Identifier {
                         span: given.span,
                         name: argument.name.name.clone(),

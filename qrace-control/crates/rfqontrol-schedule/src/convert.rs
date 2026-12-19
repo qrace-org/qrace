@@ -198,6 +198,10 @@ impl Converter<'_> {
 
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
         let span = statement.span;
+        self.prepare_statement(statement)?;
+        if self.has_ended {
+            return Ok(());
+        }
         match &statement.kind {
             StatementKind::Pragma { .. } => Ok(()),
             StatementKind::Include { filename } => {

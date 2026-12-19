@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM 3: a call of a subroutine anywhere in an expression, as in `rx(f(1) * pi) q[g(0)];`, and `~`.
 - OpenQASM 3: `input` values and the files a program includes, given when it is converted or compiled:
   `compile_with` and `convert_to_schedule_with` in Rust, `inputs` and `includes` in Python,
   `CompileProgramWith` and `ConvertToScheduleWith` in Go, `rfq_compile_with` and

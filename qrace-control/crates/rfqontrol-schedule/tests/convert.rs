@@ -1000,10 +1000,6 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 12: an assignment to a part of a variable is not converted yet",
         ),
         (
-            "qubit q; rx(~1) q;",
-            "line 1, column 13: '~' is not evaluated",
-        ),
-        (
             "qubit q; rx(\"01\") q;",
             "line 1, column 13: only numbers, durations, true and false, constants, variables and what is worked out of them are evaluated",
         ),
