@@ -95,6 +95,35 @@ func TestAProgramIsConvertedToAScheduleTheNextStageTakes(t *testing.T) {
 	}
 }
 
+func TestAProgramThatComputesIsConvertedAsTheOneWrittenOut(t *testing.T) {
+	computed := `
+		qubit[2] q;
+		let pair = q[0] ++ q[1];
+		float theta = pi;
+		int turn = 0;
+		while (turn < 3) {
+			switch (turn) {
+				case 0 { rx(theta) pair[0]; }
+				default { rz(theta) pair[turn - 1]; }
+			}
+			theta /= 2;
+			turn += 1;
+		}`
+	written := "qubit[2] q; rx(pi) q[0]; rz(pi / 2) q[0]; rz(pi / 4) q[1];"
+
+	got, err := qasm.ConvertToSchedule(computed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := qasm.ConvertToSchedule(written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("the schedule is %s, not %s", got, want)
+	}
+}
+
 func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 	program := readFile(t, "calibrated.qasm")
 	tree, err := qasm.Parse(program)
@@ -177,7 +206,8 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	}{
 		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'", 2, 4},
 		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'", 2, 1},
-		{"loop", "qubit q;\nwhile (true) x q;", rfqontrol.Unsupported, "line 2, column 1: 'while'", 2, 1},
+		{"input", "qubit q;\ninput float t;", rfqontrol.Unsupported, "line 2, column 1: 'input'", 2, 1},
+		{"no value", "qubit q; int n; rx(n) q;", rfqontrol.InvalidInput, "'n' has no value yet", 1, 20},
 		// What the program asks of the device is found after it is converted: it has no place.
 		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'", 0, 0},
 		{"zero byte", "qubit q;\x00 x q;", rfqontrol.InvalidInput, "'program' holds a zero byte", 0, 0},

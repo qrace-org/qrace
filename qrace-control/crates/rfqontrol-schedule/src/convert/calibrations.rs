@@ -70,7 +70,7 @@ impl Converter {
 
     /// `cal { body }`: what every calibration after it sees, and what is done at once.
     pub(super) fn add_calibration(&mut self, span: Span, body: &[Statement]) -> Result<()> {
-        if self.constants.is_in_block() {
+        if self.variables.is_in_block() {
             let message = "a 'cal' in a block is not converted yet";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
@@ -87,7 +87,7 @@ impl Converter {
         body: &[Statement],
     ) -> Result<()> {
         let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        if self.constants.is_in_block() {
+        if self.variables.is_in_block() {
             return Err(invalid(span, "a 'defcal' is outside every block"));
         }
         let mut names: Vec<String> = Vec::new();
@@ -107,7 +107,7 @@ impl Converter {
                     Argument::Name(argument.name.name.clone())
                 }
                 CalibrationArgument::Expression(value) => {
-                    Argument::Value(self.constants.get_angle(value)?)
+                    Argument::Value(self.variables.get_angle(value)?)
                 }
                 CalibrationArgument::Quantum(argument) => {
                     let message = "a qubit of a 'defcal' is written after its arguments";
@@ -143,10 +143,10 @@ impl Converter {
         operands: &[Operand],
     ) -> Result<bool> {
         let gate = name.name.as_str();
-        let angles = get_angles(arguments, &self.constants)?;
+        let angles = get_angles(arguments, &self.variables)?;
         let mut registers = Vec::new();
         for operand in operands {
-            registers.push(self.registers.get_qubits(operand, &self.constants)?);
+            registers.push(self.registers.get_qubits(operand, &self.variables)?);
         }
         let count = registers.iter().map(Vec::len).max().unwrap_or(0);
         if count == 0
@@ -341,8 +341,8 @@ impl Converter {
         busy.extend(self.get_frames_of(&calibration.body));
         self.tracks.align(Some(&busy));
 
-        let inside = self.constants.get_for_gate(values);
-        let outside = std::mem::replace(&mut self.constants, inside);
+        let inside = self.variables.get_for_gate(values);
+        let outside = std::mem::replace(&mut self.variables, inside);
         let outer_names = std::mem::replace(&mut self.pulses.qubits, names);
         let outer_used = std::mem::take(&mut self.pulses.used);
         self.pulses.start = qubits.first().cloned();
@@ -352,7 +352,7 @@ impl Converter {
         let is_returned = std::mem::take(&mut self.pulses.is_returned);
         self.pulses.close_scope();
         self.pulses.start = None;
-        self.constants = outside;
+        self.variables = outside;
         self.pulses.qubits = outer_names;
         let used = std::mem::replace(&mut self.pulses.used, outer_used);
         result?;
@@ -470,7 +470,7 @@ impl Converter {
                         ..
                     },
             } if is_capture(&name.name) => {
-                let bits = self.registers.get_bits(lvalue, &self.constants)?;
+                let bits = self.registers.get_bits(lvalue, &self.variables)?;
                 let [bit] = bits.as_slice() else {
                     let message = "a capture is measured into one bit";
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
@@ -478,7 +478,7 @@ impl Converter {
                 self.add_capture(span, name, arguments, Some(bit), Some(bit))?;
             }
             StatementKind::DelayInstruction { duration, qubits } => {
-                let duration = self.constants.get_duration(duration)?;
+                let duration = self.variables.get_duration(duration)?;
                 let busy = self.get_busy(qubits)?;
                 if duration > 0.0 {
                     let idle = PulseOperation::IdlePulse { duration };
@@ -544,14 +544,16 @@ impl Converter {
                 "a frame is made with newframe(port, frequency, phase)",
             )),
             (ClassicalTypeKind::WaveformType, Some(value)) => {
-                let waveform = self.pulses.get_waveform(value, &self.constants)?;
+                let waveform = self.pulses.get_waveform(value, &self.variables)?;
                 self.pulses.add_waveform(name, waveform);
                 Ok(())
             }
             (ClassicalTypeKind::WaveformType, None) => {
                 Err(invalid("a waveform is declared with what it is"))
             }
-            (_, Some(value)) => self.constants.add(classical_type, identifier, value),
+            (_, Some(value)) => self
+                .variables
+                .add_constant(classical_type, identifier, value),
             (_, None) => {
                 let message = "a variable with no value in a calibration is not converted yet";
                 Err(get_error(ErrorKind::Unsupported, span, message))
@@ -580,12 +582,12 @@ impl Converter {
                 format!("'{port_name}' is not a port; one is declared 'port {port_name};'");
             return Err(invalid(port.span, &message));
         };
-        let hertz = get_real(frequency, &self.constants)?;
+        let hertz = get_real(frequency, &self.variables)?;
         if !hertz.is_finite() || hertz < 0.0 {
             let message = "the frequency of a frame is 0 Hz or more";
             return Err(invalid(frequency.span, message));
         }
-        let phase = self.constants.get_angle(phase)?.to_degrees();
+        let phase = self.variables.get_angle(phase)?.to_degrees();
         let frame = self.pulses.add_frame(name, &port_of_frame, clock);
         if let Some(&other) = self.schedule.clocks.get(&frame.clock)
             && other != hertz
@@ -637,17 +639,17 @@ impl Converter {
         match (function, arguments) {
             ("play", [frame, waveform]) => {
                 let frame = self.get_frame(frame)?;
-                let waveform = self.pulses.get_waveform(waveform, &self.constants)?;
+                let waveform = self.pulses.get_waveform(waveform, &self.variables)?;
                 self.add_on_frame(&frame, None, waveform.get_pulse(&frame));
             }
             ("shift_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
-                let degrees = self.constants.get_angle(angle)?.to_degrees();
+                let degrees = self.variables.get_angle(angle)?.to_degrees();
                 self.add_phase_shift(&frame, degrees);
             }
             ("set_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
-                let degrees = self.constants.get_angle(angle)?.to_degrees();
+                let degrees = self.variables.get_angle(angle)?.to_degrees();
                 // The carrier runs on: the phase is set by a shift from what it is by now.
                 let (_, now) = self
                     .pulses
@@ -659,7 +661,7 @@ impl Converter {
             }
             ("set_frequency" | "shift_frequency", [frame, frequency]) => {
                 let frame = self.get_frame(frame)?;
-                let mut hertz = get_real(frequency, &self.constants)?;
+                let mut hertz = get_real(frequency, &self.variables)?;
                 if function == "shift_frequency" {
                     hertz += self
                         .pulses
@@ -776,14 +778,14 @@ impl Converter {
                 let rotation = match others.first() {
                     // A cluster takes a rotation of 0 to 360 degrees.
                     Some(rotation) => self
-                        .constants
+                        .variables
                         .get_angle(rotation)?
                         .to_degrees()
                         .rem_euclid(360.0),
                     None => 0.0,
                 };
                 let threshold = match others.get(1) {
-                    Some(threshold) => get_real(threshold, &self.constants)?,
+                    Some(threshold) => get_real(threshold, &self.variables)?,
                     None => 0.0,
                 };
                 PulseOperation::ThresholdedIqIntegration {
@@ -830,7 +832,7 @@ impl Converter {
         let span = expression.span;
         let duration = if self.pulses.is_waveform(expression) {
             let weights: Vec<Complex64> =
-                match self.pulses.get_waveform(expression, &self.constants)? {
+                match self.pulses.get_waveform(expression, &self.variables)? {
                     Waveform::Constant {
                         amplitude,
                         duration,
@@ -855,7 +857,7 @@ impl Converter {
                 weights.iter().map(|weight| weight.re).collect(),
             ));
         } else {
-            self.constants.get_duration(expression)?
+            self.variables.get_duration(expression)?
         };
         get_positive(span, duration).map(Filter::Duration)
     }
@@ -892,7 +894,7 @@ impl Converter {
         let mut busy = Vec::new();
         for operand in operands {
             let Operand::Identifier(identifier) = operand else {
-                busy.extend(self.registers.get_qubits(operand, &self.constants)?);
+                busy.extend(self.registers.get_qubits(operand, &self.variables)?);
                 continue;
             };
             let name = identifier.name.as_str();
@@ -905,7 +907,7 @@ impl Converter {
             } else if let Some(number) = name.strip_prefix(HARDWARE_PREFIX) {
                 busy.push(format!("q{}", get_qubit_number(identifier, number)?));
             } else {
-                busy.extend(self.registers.get_qubits(operand, &self.constants)?);
+                busy.extend(self.registers.get_qubits(operand, &self.variables)?);
             }
         }
         Ok(Some(busy))

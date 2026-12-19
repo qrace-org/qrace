@@ -715,7 +715,7 @@ fn a_gate_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "gate mine(theta) a { rx(other) a; }\nqubit q;\nmine(1) q;",
-            "line 1, column 25: 'other' is not a constant",
+            "line 1, column 25: 'other' is not a constant or a variable",
         ),
         (
             "gate mine(theta) a { rx(theta) a; }\nqubit q;\nmine q;",

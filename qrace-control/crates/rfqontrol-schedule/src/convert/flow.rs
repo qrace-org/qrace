@@ -10,15 +10,13 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! When each statement of a program starts: as soon as what it is on is free.
-
-//! Converts `for` and `if`: a loop is unrolled and a branch is taken while the program is
-//! converted, so what they run over and depend on are constants.
+//! Converts `for`, `while`, `if` and `switch`: a loop is unrolled and a branch is taken while
+//! the program is converted, so what they run over and depend on is known by then.
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    ClassicalType, Expression, ExpressionKind, Identifier, IndexElement, IndexItem,
-    RangeDefinition, SetDeclaration, Span, Statement,
+    ClassicalType, CompoundStatement, Expression, ExpressionKind, Identifier, IndexElement,
+    IndexItem, RangeDefinition, SetDeclaration, Span, Statement,
 };
 
 use super::values::Value;
@@ -26,6 +24,13 @@ use super::{Converter, get_error};
 
 /// The most times the bodies of the loops of a program are run, all loops together.
 const MAX_RUNS: u64 = 1_000_000;
+
+/// How a statement leaves the body of the loop it is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Jump {
+    Break,
+    Continue,
+}
 
 impl Converter {
     /// Runs the body of a `for` once for each value, with the loop variable as a constant.
@@ -39,49 +44,138 @@ impl Converter {
     ) -> Result<()> {
         let values = self.get_loop_values(span, set)?;
         for value in values {
-            if self.has_ended {
+            self.count_run(span)?;
+            self.open_block();
+            let variable = self.check_is_new(identifier);
+            let variable = variable.and_then(|()| {
+                self.variables
+                    .add_loop_value(classical_type, identifier, value)
+            });
+            let goes_on = variable.and_then(|()| self.run_body(block));
+            self.close_block();
+            if !goes_on? {
                 break;
             }
-            self.runs += 1;
-            if self.runs > MAX_RUNS {
-                let message =
-                    format!("the loops of the program run their bodies more than {MAX_RUNS} times");
-                return Err(get_error(ErrorKind::InvalidInput, span, &message));
-            }
-            self.constants.open_block();
-            let variable = self.check_is_new(identifier);
-            let variable =
-                variable.and_then(|()| self.constants.add_value(classical_type, identifier, value));
-            let result = variable.and_then(|()| self.add_statements(block));
-            self.constants.close_block();
-            result?;
         }
         Ok(())
     }
 
-    /// Does the statements of the side of an `if` that its condition, of constants, picks.
+    /// Runs the body of a `while` for as long as its condition holds.
+    pub(super) fn add_while(
+        &mut self,
+        span: Span,
+        condition: &Expression,
+        block: &[Statement],
+    ) -> Result<()> {
+        loop {
+            self.check_is_known(condition, "a 'while' on")?;
+            if !self.variables.get_condition(condition)? {
+                return Ok(());
+            }
+            self.count_run(span)?;
+            self.open_block();
+            let goes_on = self.run_body(block);
+            self.close_block();
+            if !goes_on? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Does the statements of the side of an `if` that its condition picks.
     pub(super) fn add_branch(
         &mut self,
         condition: &Expression,
         if_block: &[Statement],
         else_block: &[Statement],
     ) -> Result<()> {
-        if let Some((span, name)) = self.get_measured(condition) {
-            let message = format!(
-                "an 'if' on '{name}' is not converted yet: a condition is of constants, not of \
-                 what is measured"
-            );
-            return Err(get_error(ErrorKind::Unsupported, span, &message));
-        }
-        let block = if self.constants.get_condition(condition)? {
+        self.check_is_known(condition, "an 'if' on")?;
+        let block = if self.variables.get_condition(condition)? {
             if_block
         } else {
             else_block
         };
-        self.constants.open_block();
+        self.add_block(block)
+    }
+
+    /// Does the statements of the case of a `switch` that has the value of its target, or
+    /// those of its default.
+    pub(super) fn add_switch(
+        &mut self,
+        target: &Expression,
+        cases: &[(Vec<Expression>, CompoundStatement)],
+        default: Option<&CompoundStatement>,
+    ) -> Result<()> {
+        self.check_is_known(target, "a 'switch' on")?;
+        let value = self.variables.get_integer(target)?;
+        let mut seen = Vec::new();
+        let mut chosen = None;
+        for (values, block) in cases {
+            for expression in values {
+                let case = self.variables.get_integer(expression)?;
+                if seen.contains(&case) {
+                    let message = format!("the case {case} is in the 'switch' twice");
+                    return Err(get_error(
+                        ErrorKind::InvalidInput,
+                        expression.span,
+                        &message,
+                    ));
+                }
+                seen.push(case);
+                if case == value {
+                    chosen = Some(block);
+                }
+            }
+        }
+        match chosen.or(default) {
+            Some(block) => self.add_block(&block.statements),
+            None => Ok(()),
+        }
+    }
+
+    /// `break` or `continue`: nothing more of the body of the loop is done. The parser
+    /// refuses either outside a loop.
+    pub(super) fn add_jump(&mut self, jump: Jump) {
+        self.jump = Some(jump);
+    }
+
+    /// Refuses an expression that names a bit: `what` is what it is in, as in "an 'if' on".
+    pub(super) fn check_is_known(&self, expression: &Expression, what: &str) -> Result<()> {
+        let Some((span, name)) = self.get_measured(expression) else {
+            return Ok(());
+        };
+        let message = format!(
+            "{what} '{name}' is not converted yet: what is measured is not known before the \
+             program is run"
+        );
+        Err(get_error(ErrorKind::Unsupported, span, &message))
+    }
+
+    /// Does the statements of a block, which has constants, variables and aliases of its own.
+    pub(super) fn add_block(&mut self, block: &[Statement]) -> Result<()> {
+        self.open_block();
         let result = self.add_statements(block);
-        self.constants.close_block();
+        self.close_block();
         result
+    }
+
+    /// Runs the body of a loop once, and says whether the loop goes on.
+    fn run_body(&mut self, block: &[Statement]) -> Result<bool> {
+        let result = self.add_statements(block);
+        let jump = self.jump.take();
+        result?;
+        Ok(!self.has_ended && jump != Some(Jump::Break))
+    }
+
+    /// Counts one more run of the body of a loop.
+    fn count_run(&mut self, span: Span) -> Result<()> {
+        self.runs += 1;
+        if self.runs > MAX_RUNS {
+            let message =
+                format!("the loops of the program run their bodies more than {MAX_RUNS} times");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        Ok(())
     }
 
     /// The values a loop variable takes, in order.
@@ -91,7 +185,7 @@ impl Converter {
             SetDeclaration::DiscreteSet(set) => {
                 let values = set.values.iter();
                 values
-                    .map(|value| self.constants.get_constant(value))
+                    .map(|value| self.variables.get_value(value))
                     .collect()
             }
             SetDeclaration::Expression(expression) => {
@@ -108,10 +202,10 @@ impl Converter {
             let message = "the range of a 'for' has a start and an end";
             return Err(get_error(ErrorKind::InvalidInput, range.span, message));
         };
-        let start = i128::from(self.constants.get_integer(start)?);
-        let end = i128::from(self.constants.get_integer(end)?);
+        let start = i128::from(self.variables.get_integer(start)?);
+        let end = i128::from(self.variables.get_integer(end)?);
         let step = match &range.step {
-            Some(step) => i128::from(self.constants.get_integer(step)?),
+            Some(step) => i128::from(self.variables.get_integer(step)?),
             None => 1,
         };
         if step == 0 {
@@ -132,7 +226,7 @@ impl Converter {
             .collect())
     }
 
-    /// The first name in a condition that is a bit or a qubit, with where it is.
+    /// The first name in an expression that is a bit, with where it is.
     fn get_measured<'a>(&self, expression: &'a Expression) -> Option<(Span, &'a str)> {
         let both = |lhs: &'a Expression, rhs: &'a Expression| {
             self.get_measured(lhs).or_else(|| self.get_measured(rhs))
@@ -140,7 +234,7 @@ impl Converter {
         match &expression.kind {
             ExpressionKind::Identifier { name } => self
                 .registers
-                .has(name)
+                .has_bits(name)
                 .then_some((expression.span, name.as_str())),
             ExpressionKind::UnaryExpression { expression, .. } => self.get_measured(expression),
             ExpressionKind::BinaryExpression { lhs, rhs, .. }

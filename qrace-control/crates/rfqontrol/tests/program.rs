@@ -16,7 +16,7 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
+use rfqontrol::qblox::{AcquisitionValues, Cluster, CompiledInstructions, HardwareConfig};
 use rfqontrol::schedule::QuantumDevice;
 use rfqontrol::{ErrorKind, compile};
 use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
@@ -83,6 +83,40 @@ fn a_program_runs_and_its_bit_comes_back_for_every_shot() {
 }
 
 #[test]
+fn a_program_that_computes_its_gates_compiles_as_the_one_written_out() {
+    let computed = "
+        qubit q; bit c;
+        let target = q;
+        float theta = pi;
+        int turn = 0;
+        while (true) {
+            turn += 1;
+            if (turn > 3) break;
+            switch (turn) {
+                case 1 { rx(theta) target; }
+                default { ry(theta) target; }
+            }
+            theta /= 2;
+        }
+        c = measure target;";
+    let written = "qubit q; bit c; rx(pi) q; ry(pi / 2) q; ry(pi / 4) q; c = measure q;";
+    let (device, hardware) = (get_device(), get_hardware());
+
+    let computed = compile(computed, SHOTS, &device, &hardware).unwrap();
+    let written = compile(written, SHOTS, &device, &hardware).unwrap();
+
+    for slot in [QCM_SLOT, QRM_SLOT] {
+        let get_program = |compiled: &CompiledInstructions| {
+            let module = &compiled.clusters["cluster0"].modules[&slot];
+            module.sequencers[&0].sequence.program.clone()
+        };
+        let program = get_program(&computed);
+        assert_eq!(program, get_program(&written));
+        assert!(program.contains("play "), "{program}");
+    }
+}
+
+#[test]
 fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
     let (device, hardware) = (get_device(), get_hardware());
     let cases = [
@@ -99,9 +133,14 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             "line 2, column 1: there is no gate named 'foo'",
         ),
         (
-            "qubit q;\nwhile (true) x q;",
+            "qubit q;\ninput float t;",
             ErrorKind::Unsupported,
-            "line 2, column 1: 'while'",
+            "line 2, column 1: 'input'",
+        ),
+        (
+            "qubit q;\nint n;\nwhile (n < 2) x q;",
+            ErrorKind::InvalidInput,
+            "line 3, column 8: 'n' has no value yet",
         ),
         // The compilation to device: the device configuration has one qubit and no edge.
         (

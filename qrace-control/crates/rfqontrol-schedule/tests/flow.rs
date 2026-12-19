@@ -12,8 +12,8 @@
 
 //! When each statement of a program starts: as soon as what it is on is free.
 
-//! Tests of the conversion of `for` loops and `if` statements, which are worked out while a
-//! program is converted.
+//! Tests of the conversion of `for` loops and `if` statements over constants, which are worked
+//! out while a program is converted.
 
 use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_qasm::parse;
@@ -216,19 +216,19 @@ fn a_loop_or_a_branch_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; for int i in [0:n] x q;",
-            "line 1, column 26: 'n' is not a constant",
+            "line 1, column 26: 'n' is not a constant or a variable",
         ),
         (
             "qubit q; for int i in {0.5} x q;",
-            "line 1, column 18: a value of the loop variable 'i' is not a whole number",
+            "line 1, column 18: the value of the loop variable 'i' is not a whole number",
         ),
         (
             "qubit q; for uint i in {-1} x q;",
-            "line 1, column 19: a value of the loop variable 'i' is -1, and a uint is not negative",
+            "line 1, column 19: the value of the loop variable 'i' is -1, and a uint is not negative",
         ),
         (
             "qubit q; for int[2] i in [0:9] x q;",
-            "line 1, column 21: a value of the loop variable 'i' is 2, which does not fit in int[2]",
+            "line 1, column 21: the value of the loop variable 'i' is 2, which does not fit in int[2]",
         ),
         (
             "qubit q; for int i in [0:2000000] x q;",
@@ -244,15 +244,23 @@ fn a_loop_or_a_branch_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; if (n > 2) x q;",
-            "line 1, column 14: 'n' is not a constant",
+            "line 1, column 14: 'n' is not a constant or a variable",
         ),
         (
             "qubit q; if (true) { const int n = 1; } rx(n) q;",
-            "line 1, column 44: 'n' is not a constant",
+            "line 1, column 44: 'n' is not a constant or a variable",
         ),
         (
             "qubit q; for int i in [0:1] { } rx(i) q;",
-            "line 1, column 36: 'i' is not a constant",
+            "line 1, column 36: 'i' is not a constant or a variable",
+        ),
+        (
+            "qubit q; if (1) x q;",
+            "line 1, column 14: a condition is true or false; a number is compared, as in 'n != 0'",
+        ),
+        (
+            "qubit q; for bool b in {1} x q;",
+            "line 1, column 19: the value of the loop variable 'b' is a number, not true or false",
         ),
         (
             "qubit q; for int i in [0:1] { const int i = 2; }",
@@ -271,7 +279,7 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
     let cases = [
         (
             "qubit q; bit c; c = measure q; if (c) x q;",
-            "line 1, column 36: an 'if' on 'c' is not converted yet: a condition is of constants, not of what is measured",
+            "line 1, column 36: an 'if' on 'c' is not converted yet: what is measured is not known before the program is run",
         ),
         (
             "qubit q; bit[2] c; if (c[0] == 1) x q;",
@@ -281,43 +289,18 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
             "qubit q; bit[2] c; if (int(c) == 1) x q;",
             "line 1, column 28: an 'if' on 'c' is not converted yet",
         ),
-        (
-            "qubit q; if (1) x q;",
-            "line 1, column 14: a condition is true, false, or a comparison of constants, with !, && and ||",
-        ),
-        ("qubit q; if (1 & 1 == 1) x q;", "line 1, column 14: "),
-        ("qubit q; array[int, 2] a = {0, 1}; for int i in a x q;", ""),
+        ("qubit q; for int i in a x q;", ""),
         (
             "qubit q; bit[2] c; for bit b in c x q;",
             "line 1, column 33: a 'for' over an array or a register is not converted yet",
-        ),
-        (
-            "qubit q; for bool b in {1} x q;",
-            "line 1, column 14: the loop variable 'b' is not a float, an angle, an int, a uint or a duration",
         ),
         (
             "qubit q; for int q in [0:1] { }",
             "line 1, column 18: 'q' hides a qubit or a bit, which is not converted yet",
         ),
         (
-            "qubit q; for int i in [0:1] { break; }",
-            "line 1, column 31: 'break' is not converted yet",
-        ),
-        (
-            "qubit q; for int i in [0:1] { continue; }",
-            "line 1, column 31: 'continue' is not converted yet",
-        ),
-        (
-            "qubit q; while (true) { x q; }",
-            "line 1, column 10: 'while' is not converted yet",
-        ),
-        (
             "qubit q; for int i in [0:1] { bit b; }",
             "line 1, column 31: a bit that is declared in a block is not converted yet",
-        ),
-        (
-            "qubit q; switch (1) { case 1 { x q; } }",
-            "line 1, column 10: 'switch' is not converted yet",
         ),
     ];
     for (program, message) in cases {

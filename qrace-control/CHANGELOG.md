@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM 3: variables of type `float`, `angle`, `int`, `uint`, `bool` and `duration`, assignments, `while`,
+  `switch`, `break`, `continue` and `let`. They are worked out while the program is converted.
+- OpenQASM 3: `true`, `false`, comparisons, `!`, `&&`, `||`, `&`, `|`, `^`, `<<` and `>>` in an expression,
+  and casts to and from `bool`.
 - `for` loops over ranges and sets, and `if` on conditions of constants, in a program: they are worked out
   while the program is converted.
 - The settings of a cluster from Python, Go and C, as Rust has them: the reference source, the parameters of a

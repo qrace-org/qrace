@@ -29,7 +29,7 @@ use rfqontrol_qasm::ast::{
 };
 
 use super::get_error;
-use super::values::{Constants, Value};
+use super::values::Variables;
 use crate::pulse::{Interpolation, PulseOperation};
 
 /// How many samples of a waveform that is written as a list there are in a second.
@@ -390,7 +390,7 @@ impl Pulses {
     pub(super) fn get_waveform(
         &self,
         expression: &Expression,
-        constants: &Constants,
+        variables: &Variables,
     ) -> Result<Waveform> {
         let span = expression.span;
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
@@ -403,11 +403,11 @@ impl Pulses {
                 if values.is_empty() {
                     return Err(invalid("a waveform has at least one sample"));
                 }
-                let samples = values.iter().map(|value| get_complex(value, constants));
+                let samples = values.iter().map(|value| get_complex(value, variables));
                 Ok(Waveform::Samples(samples.collect::<Result<_>>()?))
             }
             ExpressionKind::FunctionCall { name, arguments } => {
-                self.get_waveform_of_call(span, &name.name, arguments, constants)
+                self.get_waveform_of_call(span, &name.name, arguments, variables)
             }
             _ => Err(invalid(
                 "expected a waveform: a name of one, a list of samples, or a call such as \
@@ -421,11 +421,11 @@ impl Pulses {
         span: Span,
         name: &str,
         arguments: &[Expression],
-        constants: &Constants,
+        variables: &Variables,
     ) -> Result<Waveform> {
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let get_length = |expression: &Expression, what: &str| -> Result<f64> {
-            let length = constants.get_duration(expression)?;
+            let length = variables.get_duration(expression)?;
             if length <= 0.0 {
                 let message = format!("the {what} of a waveform is above 0");
                 return Err(get_error(
@@ -438,27 +438,27 @@ impl Pulses {
         };
         match (name, arguments) {
             ("constant", [amplitude, duration]) => Ok(Waveform::Constant {
-                amplitude: get_complex(amplitude, constants)?,
+                amplitude: get_complex(amplitude, variables)?,
                 duration: get_length(duration, "duration")?,
             }),
             ("gaussian", [amplitude, duration, sigma]) => Ok(Waveform::Gaussian {
-                amplitude: get_complex(amplitude, constants)?,
+                amplitude: get_complex(amplitude, variables)?,
                 duration: get_length(duration, "duration")?,
                 sigma: get_length(sigma, "sigma")?,
             }),
             ("drag", [amplitude, duration, sigma, beta]) => Ok(Waveform::Drag {
-                amplitude: get_complex(amplitude, constants)?,
+                amplitude: get_complex(amplitude, variables)?,
                 duration: get_length(duration, "duration")?,
                 sigma: get_length(sigma, "sigma")?,
-                beta: get_real(beta, constants)?,
+                beta: get_real(beta, variables)?,
             }),
             ("scale", [waveform, factor]) => {
-                let waveform = self.get_waveform(waveform, constants)?;
-                Ok(waveform.get_scaled(get_complex(factor, constants)?))
+                let waveform = self.get_waveform(waveform, variables)?;
+                Ok(waveform.get_scaled(get_complex(factor, variables)?))
             }
             ("phase_shift", [waveform, angle]) => {
-                let waveform = self.get_waveform(waveform, constants)?;
-                let angle = constants.get_angle(angle)?;
+                let waveform = self.get_waveform(waveform, variables)?;
+                let angle = variables.get_angle(angle)?;
                 Ok(waveform.get_scaled(Complex64::from_polar(1.0, angle)))
             }
             ("constant", _) => Err(invalid("'constant' takes an amplitude and a duration")),
@@ -494,17 +494,14 @@ fn replace_last_underscore(name: &str, mark: char) -> String {
 }
 
 /// A number that is not a duration, as a real number.
-pub(super) fn get_real(expression: &Expression, constants: &Constants) -> Result<f64> {
-    match constants.get_number(expression)? {
-        Value::Integer(value) => Ok(value as f64),
-        Value::Float(value) | Value::Duration(value) => Ok(value),
-    }
+pub(super) fn get_real(expression: &Expression, variables: &Variables) -> Result<f64> {
+    Ok(variables.get_number(expression)?.get_real())
 }
 
 /// A number that may have an imaginary part, such as `0.5 + 0.1im`.
-pub(super) fn get_complex(expression: &Expression, constants: &Constants) -> Result<Complex64> {
+pub(super) fn get_complex(expression: &Expression, variables: &Variables) -> Result<Complex64> {
     if !has_imaginary_part(expression) {
-        return Ok(Complex64::new(get_real(expression, constants)?, 0.0));
+        return Ok(Complex64::new(get_real(expression, variables)?, 0.0));
     }
     let span = expression.span;
     match &expression.kind {
@@ -512,9 +509,9 @@ pub(super) fn get_complex(expression: &Expression, constants: &Constants) -> Res
         ExpressionKind::UnaryExpression {
             op: UnaryOperator::Negate,
             expression,
-        } => Ok(-get_complex(expression, constants)?),
+        } => Ok(-get_complex(expression, variables)?),
         ExpressionKind::BinaryExpression { op, lhs, rhs } => {
-            let (lhs, rhs) = (get_complex(lhs, constants)?, get_complex(rhs, constants)?);
+            let (lhs, rhs) = (get_complex(lhs, variables)?, get_complex(rhs, variables)?);
             match op {
                 BinaryOperator::Add => Ok(lhs + rhs),
                 BinaryOperator::Subtract => Ok(lhs - rhs),

@@ -222,11 +222,11 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
 
     let cases = [
         (
-            "qubit q; while (true) x q;",
+            "qubit q; input float t;",
             DEVICE,
             1,
             RfqStatus::RFQ_UNSUPPORTED,
-            "'while'",
+            "'input'",
         ),
         (
             "qubit[2] q; x q[1];",

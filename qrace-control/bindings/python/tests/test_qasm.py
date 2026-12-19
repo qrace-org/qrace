@@ -65,6 +65,26 @@ def test_a_program_is_converted_to_a_schedule():
     assert timed["operations"][-1]["name"] == "ThresholdedIQIntegration"
 
 
+def test_a_program_that_computes_is_converted_as_the_one_written_out():
+    computed = """
+        qubit[2] q;
+        let pair = q[0] ++ q[1];
+        float theta = pi;
+        int turn = 0;
+        while (turn < 3) {
+            switch (turn) {
+                case 0 { rx(theta) pair[0]; }
+                default { rz(theta) pair[turn - 1]; }
+            }
+            theta /= 2;
+            turn += 1;
+        }
+    """
+    written = "qubit[2] q; rx(pi) q[0]; rz(pi / 2) q[0]; rz(pi / 4) q[1];"
+
+    assert convert_to_schedule(computed) == convert_to_schedule(written)
+
+
 def test_a_program_with_calibrations_is_converted_to_pulses():
     tree = parse(CALIBRATED)
     # The body of a calibration is statements, with the types of OpenPulse.
@@ -135,8 +155,9 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
             "line 2, column 1: there is no gate named 'foo'",
             (2, 1),
         ),
-        ("qubit q;\nwhile (true) x q;", "unsupported", "line 2, column 1: 'while'", (2, 1)),
-        ("qubit q; switch (1) { }", "unsupported", "'switch' is not converted yet", (1, 10)),
+        ("qubit q;\ninput float t;", "unsupported", "line 2, column 1: 'input'", (2, 1)),
+        ("qubit q; def f() { }", "unsupported", "a subroutine is not converted yet", (1, 10)),
+        ("qubit q; int n; rx(n) q;", "invalid_input", "'n' has no value yet", (1, 20)),
         # What the program asks of the device is found after it is converted: it has no place.
         ("qubit[2] q; x q[1];", "invalid_input", "'q1'", (None, None)),
     ],

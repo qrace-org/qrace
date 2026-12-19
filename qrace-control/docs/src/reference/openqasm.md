@@ -167,8 +167,8 @@ ctrl @ turn(pi / 4) q[0], q[1];
 
 A defined gate is the gates of its body, on the qubits it is given, and takes modifiers as any gate
 does. Its body has gates, `gphase` and `barrier`, which does nothing there; its gates are those
-defined before it. Its angles hide constants of the same name, and of constants it sees those of the
-program, not those of a block it is used in.
+defined before it. Its angles hide constants of the same name. It sees the constants of the program,
+and not its variables or what a block it is used in declares.
 
 A program that does not include `stdgates.inc` may define a gate the file has, such as `h`, and its
 definition is then the gate. `U` cannot be defined.
@@ -190,14 +190,19 @@ has at most 64 modifiers.
 | `end;` | Nothing after it is done. |
 | `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing. No other file is read. |
 | `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
-| `const` | Declares a constant of type `float`, `angle`, `int`, `uint` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
+| `const` | Declares a constant of type `float`, `angle`, `int`, `uint`, `bool` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
+| `int n = 3;`, `n += 1;` | Declares a variable, and gives it a value. See [Variables](#variables). |
+| `let pair = q[0:1];` | Another name for qubits or bits. See [Aliases](#aliases). |
 | `for int i in [0:3] { ... }` | The statements inside, once for each value, with `i` as a constant. See [Loops and branches](#loops-and-branches). |
+| `while (n < 3) { ... }` | The statements inside, for as long as the condition holds. |
 | `if (n > 2) { ... } else { ... }` | The statements of the side the condition picks. |
+| `switch (n) { case 0 { ... } default { ... } }` | The statements of the case that has the value. |
+| `break;`, `continue;` | Leaves the loop, or the rest of its body this time. |
 
 ## Loops and branches
 
-A `for` and an `if` are worked out while the program is converted: the schedule has the operations
-they come to, and no loop or branch of its own.
+A `for`, a `while`, an `if` and a `switch` are worked out while the program is converted: the
+schedule has the operations they come to, and no loop or branch of its own.
 
 ```qasm
 qubit[4] q;
@@ -209,13 +214,69 @@ for int i in [0:3] {
 ```
 
 - A `for` runs over a range, `[start:end]` or `[start:step:end]`, of whole numbers and with its end
-  among them, or over a set, `{0.5, 1}`. Its variable is a `float`, an `angle`, an `int`, a `uint`
-  or a `duration`, and is a constant in the body.
-- The condition of an `if` is of constants: `true`, `false`, and comparisons with `==`, `!=`, `<`,
-  `<=`, `>` and `>=`, joined by `!`, `&&` and `||`. An `if` on a bit, which is what was measured,
-  is `Unsupported`.
+  among them, or over a set, `{0.5, 1}`. Its variable is a `float`, an `angle`, an `int`, a `uint`,
+  a `bool` or a `duration`, and is a constant in the body.
+- A `while` runs its body for as long as its condition holds, which it is asked before each run.
+- A condition is true or false: `true`, `false`, a `bool`, and comparisons with `==`, `!=`, `<`,
+  `<=`, `>` and `>=`, joined by `!`, `&&` and `||`. A number is not a condition: write `n != 0`.
+- A `switch` is on a whole number. It does the statements of the case that has that number among
+  its values, or those of its `default`, or nothing; it does not go on into the next case.
+- `break` leaves the innermost loop, and `continue` the rest of its body this time. In a case of a
+  `switch`, either is for the loop the `switch` is in.
 - What a body declares ends with it. An `end` in a body ends the program.
-- The bodies of the loops of a program are run at most 1,000,000 times in all.
+- The bodies of the loops of a program are run at most 1,000,000 times in all, so a `while` that
+  never ends is refused.
+
+What is measured is not known before the program is run. An `if`, a `while` or a `switch` on a bit,
+and a value worked out of one, are `Unsupported`.
+
+## Variables
+
+```qasm
+qubit q;
+float theta = pi;
+int turn = 0;
+while (turn < 3) {
+    rx(theta) q;
+    theta /= 2;
+    turn += 1;
+}
+```
+
+A variable is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`. It is declared
+with a value or without one, and one without is given a value before it is read. A gate, a delay or
+an index that names a variable takes the value it has by then.
+
+- An assignment is `=`, or an operator and `=`: `+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `&=`, `|=`,
+  `^=`, `<<=` and `>>=`.
+- A value is of the type of its variable. A `float` and an `angle` take any number. An `int` and a
+  `uint` take a whole number that fits: `int n = 2.5;` is refused, and `int n = int(2.5);` is 2. A
+  whole number that goes past its bits is refused and does not wrap around: `uint n = 0; n -= 1;`
+  is an error.
+- A variable that is declared in a block ends with the block, and hides one of the same name
+  outside it. One that is declared outside and given a value inside keeps that value.
+- A gate definition and a calibration see the constants of the program and not its variables.
+
+Variables of other types, such as `complex`, `array` and `stretch`, a bit that is given a value, and
+an assignment to a part of a variable, `n[0] = 1;`, are `Unsupported`.
+
+## Aliases
+
+```qasm
+qubit[4] q;
+bit[4] c;
+let pair = q[1:2];
+let ends = q[0] ++ q[3];
+let out = c[{0, 3}];
+cz pair[0], pair[1];
+out = measure ends;
+```
+
+`let` gives another name to qubits or to bits: a qubit or a bit, a register, a part of a register,
+or several of these joined by `++`. The alias is used as a register is, and what is measured into an
+alias of bits is kept under the names of the bits themselves, `c[0]` and `c[3]` here. An alias of one
+qubit or bit, `let first = q[0];`, takes no index. An alias has each qubit or bit once, joins qubits
+with qubits and bits with bits, and ends with the block it is declared in.
 
 ## Bits
 
@@ -237,15 +298,21 @@ measured. The bits of a register are separate results; rfqontrol does not join t
 
 ## Angles and durations
 
-The argument of a gate, the size of a register, an index and a duration are expressions of constants:
+The argument of a gate, the size of a register, an index, a duration and the value of a constant or
+a variable are expressions:
 
-- numbers, `pi` or `π`, `tau` or `τ`, `euler` or `ℇ`, and constants the program declares;
+- numbers, `pi` or `π`, `tau` or `τ`, `euler` or `ℇ`, and the constants and variables the program
+  declares;
 - `+`, `-`, `*`, `/`, `%` and `**`. As in C, dividing two whole numbers gives a whole number: `1/2` is
   0, and `pi/2` or `1.0/2` is not;
 - `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`, `ceiling`, `mod`;
 - `float(...)`, `angle(...)`, `int(...)` and `uint(...)` of a number. A cast to a whole number drops
   the fraction, as in C;
-- durations, which add and subtract, and multiply and divide by a number.
+- durations, which add and subtract, and multiply and divide by a number;
+- `&`, `|`, `^`, `<<` and `>>` of whole numbers. A shift is by 0 to 63 bits;
+- `true` and `false`, comparisons, and `!`, `&&` and `||`. As in C, the right side of `&&` and `||`
+  is not looked at when the left side decides. `bool(...)` of a number is whether it is not 0, and
+  `int(...)` of a `bool` is 0 or 1.
 
 A whole number is at most 2^63 - 1. A result that is infinite or not a number is refused, and so is
 an angle too large to be written in degrees, which is from about 3e306 rad.
@@ -409,7 +476,8 @@ body of a `gate`: those are done as the device configuration says too, and nothi
 ### Not converted in a calibration
 
 These are `Unsupported`: gates, `measure` and `reset` in a `cal` or in the body of a `defcal`; `if`,
-`for`, `while` and subroutines; a variable that is given no value, or is an array or a bit;
+`for`, `while`, `switch`, `let` and subroutines; a variable that is given no value, or is an array
+or a bit;
 assignments other than of a capture to a bit; `set_scale` and `shift_scale`; `get_phase`,
 `get_frequency` and `get_scale`; a `cal` in a block; and a `defcal` that returns what is not a
 capture.
@@ -421,11 +489,11 @@ These are `Unsupported`:
 - `pow` with an exponent that is not a whole number, of gates that are not one gate on one qubit,
   such as `pow(0.5) @ swap`;
 - `for`, `while` and `if` in a gate definition;
-- an `if` on what is measured, a `for` over an array or a register, `while`, `switch`, `break` and
-  `continue`;
+- an `if`, a `while` or a `switch` on what is measured, and a `for` over an array or a register;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
-- subroutines, `input`, `output`, assignments, `let`, variables other than bits, and bits declared
-  in a block;
+- subroutines, `input` and `output`;
+- variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit
+  that is given a value, bits declared in a block, and `~`;
 - a `box` or a gate with a duration, `stretch`, and the unit `dt`;
 - an `include` of any other file;
 - versions of OpenQASM other than 3.0 and 3.1.

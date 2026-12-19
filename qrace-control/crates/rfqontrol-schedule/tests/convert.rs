@@ -725,7 +725,11 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; rx(theta) q;",
-            "line 1, column 13: 'theta' is not a constant",
+            "line 1, column 13: 'theta' is not a constant or a variable",
+        ),
+        (
+            "qubit q; rx(1 < 2) q;",
+            "line 1, column 13: expected an angle, found true or false",
         ),
         (
             "qubit q; rx(100ns) q;",
@@ -877,7 +881,7 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit q; { const int j = 3; } rz(j) q;",
-            "line 1, column 34: 'j' is not a constant",
+            "line 1, column 34: 'j' is not a constant or a variable",
         ),
         (
             "qubit q; { const int j = 3; const float j = 1.0; }",
@@ -948,28 +952,16 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 11: a gate that is given a duration is not converted yet",
         ),
         (
-            "int i = 1;",
-            "line 1, column 1: a variable that is not a bit is not converted yet",
-        ),
-        (
             "bit c = 1;",
             "line 1, column 9: a bit that is given a value is not converted yet",
         ),
         (
             "qubit q; bit c; c = measure q; if (c) x q;",
-            "line 1, column 36: an 'if' on 'c' is not converted yet: a condition is of constants, not of what is measured",
-        ),
-        (
-            "qubit q; while (true) x q;",
-            "line 1, column 10: 'while' is not converted yet",
+            "line 1, column 36: an 'if' on 'c' is not converted yet: what is measured is not known before the program is run",
         ),
         (
             "bit c; c = 1;",
-            "line 1, column 8: an assignment is not converted yet",
-        ),
-        (
-            "qubit[2] q; let a = q[0:1];",
-            "line 1, column 13: 'let' is not converted yet",
+            "line 1, column 8: a bit that is given a value is not converted yet",
         ),
         (
             "input float theta;",
@@ -992,20 +984,8 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 15: the unit 'dt' has no length here; write ns, us, ms or s",
         ),
         (
-            "qubit q; rx(1 < 2) q;",
-            "line 1, column 13: only +, -, *, /, % and ** are evaluated",
-        ),
-        (
-            "qubit q; rx(!true) q;",
-            "line 1, column 13: only numbers, durations, constants and arithmetic are evaluated",
-        ),
-        (
             "qubit q; rx(popcount(3)) q;",
             "line 1, column 13: the function 'popcount' is not evaluated",
-        ),
-        (
-            "qubit q; rx(bool(1)) q;",
-            "line 1, column 13: only a cast to float, angle, int or uint is evaluated",
         ),
         (
             "qubit q; { bit c; }",
@@ -1016,12 +996,24 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 22: 'q' hides a qubit or a bit, which is not converted yet",
         ),
         (
-            "const bool b = true;",
-            "line 1, column 16: only numbers, durations, constants and arithmetic are evaluated",
+            "const complex z = 1.0;",
+            "line 1, column 7: the constant 'z' is not a float, an angle, an int, a uint, a bool or a duration",
         ),
         (
-            "const complex z = 1.0;",
-            "line 1, column 7: the constant 'z' is not a float, an angle, an int, a uint or a duration",
+            "array[int, 2] a = {0, 1};",
+            "line 1, column 1: the variable 'a' is not a float, an angle, an int, a uint, a bool or a duration",
+        ),
+        (
+            "int n = 1; n[0] = 1;",
+            "line 1, column 12: an assignment to a part of a variable is not converted yet",
+        ),
+        (
+            "qubit q; rx(~1) q;",
+            "line 1, column 13: '~' is not evaluated",
+        ),
+        (
+            "qubit q; rx(\"01\") q;",
+            "line 1, column 13: only numbers, durations, true and false, constants, variables and what is worked out of them are evaluated",
         ),
     ];
     let mut differences = Vec::new();

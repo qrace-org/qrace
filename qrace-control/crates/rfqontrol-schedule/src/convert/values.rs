@@ -10,15 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The numbers of a program: what an expression of constants comes to.
+//! The values of a program: what its constants and variables are, and what an expression of
+//! them comes to.
 
 use std::collections::BTreeMap;
 use std::f64::consts::{E, PI, TAU};
 
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier,
-    TimeUnit, UnaryOperator,
+    AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
+    ExpressionKind, Identifier, Span, TimeUnit, UnaryOperator,
 };
 
 use super::get_error;
@@ -29,33 +30,59 @@ const MAX_WIDTH: u32 = 64;
 const FRAME_READS: &[&str] = &["get_phase", "get_frequency", "get_scale"];
 /// 2^63: a float below it, and not below its negative, is in the range of an i64.
 const WHOLE_LIMIT: f64 = 9_223_372_036_854_775_808.0;
+/// The types a constant or a variable has.
+const TYPES: &str = "a float, an angle, an int, a uint, a bool or a duration";
 
-/// What an expression of constants comes to.
+/// What an expression comes to.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
     Integer(i64),
     Float(f64),
     /// In seconds.
     Duration(f64),
+    Bool(bool),
 }
 
-/// The constants a program has declared, by name. A block has constants of its own, which
+/// The type a constant or a variable is declared with. A whole number has its width in bits,
+/// if it was given one; a `float` and an `angle` are both a float of 64 bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Type {
+    Int(Option<u32>),
+    Uint(Option<u32>),
+    Float,
+    Duration,
+    Bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Variable {
+    kind: Type,
+    /// None until the variable is given a value.
+    value: Option<Value>,
+    is_constant: bool,
+}
+
+/// The constants and variables a program has declared, by name. A block has its own, which
 /// hide those of the same name outside it and end with it.
 #[derive(Debug)]
-pub(crate) struct Constants {
+pub(crate) struct Variables {
     /// The innermost block last; the first is the program.
-    scopes: Vec<BTreeMap<String, Value>>,
+    scopes: Vec<BTreeMap<String, Variable>>,
+    /// The names that are declared and not seen here: a gate definition and a calibration see
+    /// only the constants of the program.
+    hidden: Vec<String>,
 }
 
-impl Default for Constants {
+impl Default for Variables {
     fn default() -> Self {
         Self {
             scopes: vec![BTreeMap::new()],
+            hidden: Vec::new(),
         }
     }
 }
 
-impl Constants {
+impl Variables {
     /// Whether the block that is open, or the program if none is, declared the name.
     pub(crate) fn has(&self, name: &str) -> bool {
         self.scopes
@@ -78,144 +105,155 @@ impl Constants {
     }
 
     /// Declares `const <type> <identifier> = <value>;`.
-    pub(crate) fn add(
+    pub(crate) fn add_constant(
         &mut self,
         classical_type: &ClassicalType,
         identifier: &Identifier,
         value: &Expression,
     ) -> Result<()> {
-        let name = &identifier.name;
-        let width = self.get_width(classical_type)?;
+        let what = "constant";
+        let kind = self.get_declared_type(classical_type, identifier, what)?;
         let value = self.get_value(value)?;
-        let value = match get_typed(&classical_type.kind, width, value, false) {
-            Some(Ok(value)) => value,
-            Some(Err(fault)) => {
-                let message = format!("the value of the constant '{name}' {fault}");
-                return Err(get_error(
-                    ErrorKind::InvalidInput,
-                    identifier.span,
-                    &message,
-                ));
-            }
-            None => {
-                let message = format!(
-                    "the constant '{name}' is not a float, an angle, an int, a uint or a duration"
-                );
-                return Err(get_error(
-                    ErrorKind::Unsupported,
-                    classical_type.span,
-                    &message,
-                ));
-            }
+        self.add(kind, identifier, Some(value), what, true)
+    }
+
+    /// Declares `<type> <identifier>;` or `<type> <identifier> = <value>;`.
+    pub(crate) fn add_variable(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: Option<&Expression>,
+    ) -> Result<()> {
+        let what = "variable";
+        let kind = self.get_declared_type(classical_type, identifier, what)?;
+        let value = match value {
+            Some(value) => Some(self.get_value(value)?),
+            None => None,
         };
-        if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name.clone(), value);
-        }
-        Ok(())
+        self.add(kind, identifier, value, what, false)
     }
 
     /// Declares the variable of a loop, which is a constant each time the body is run.
-    pub(crate) fn add_value(
+    pub(crate) fn add_loop_value(
         &mut self,
         classical_type: &ClassicalType,
         identifier: &Identifier,
         value: Value,
     ) -> Result<()> {
+        let what = "loop variable";
+        let kind = self.get_declared_type(classical_type, identifier, what)?;
+        self.add(kind, identifier, Some(value), what, true)
+    }
+
+    /// The type of a declaration of `what`: "constant", "variable" or "loop variable".
+    fn get_declared_type(
+        &self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        what: &str,
+    ) -> Result<Type> {
+        self.get_type(classical_type)?.ok_or_else(|| {
+            let message = format!("the {what} '{}' is not {TYPES}", identifier.name);
+            get_error(ErrorKind::Unsupported, classical_type.span, &message)
+        })
+    }
+
+    fn add(
+        &mut self,
+        kind: Type,
+        identifier: &Identifier,
+        value: Option<Value>,
+        what: &str,
+        is_constant: bool,
+    ) -> Result<()> {
         let name = &identifier.name;
-        let width = self.get_width(classical_type)?;
-        let value = match get_typed(&classical_type.kind, width, value, false) {
-            Some(Ok(value)) => value,
-            Some(Err(fault)) => {
-                let message = format!("a value of the loop variable '{name}' {fault}");
-                return Err(get_error(
-                    ErrorKind::InvalidInput,
-                    identifier.span,
-                    &message,
-                ));
-            }
-            None => {
-                let message = format!(
-                    "the loop variable '{name}' is not a float, an angle, an int, a uint or a \
-                     duration"
-                );
-                return Err(get_error(
-                    ErrorKind::Unsupported,
-                    classical_type.span,
-                    &message,
-                ));
-            }
+        let value = match value {
+            Some(value) => Some(get_typed(kind, value, false).map_err(|fault| {
+                let message = format!("the value of the {what} '{name}' {fault}");
+                get_error(ErrorKind::InvalidInput, identifier.span, &message)
+            })?),
+            None => None,
+        };
+        let variable = Variable {
+            kind,
+            value,
+            is_constant,
         };
         if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name.clone(), value);
+            scope.insert(name.clone(), variable);
         }
         Ok(())
     }
 
-    /// What an expression of constants comes to: a number or a duration.
-    pub(crate) fn get_constant(&self, expression: &Expression) -> Result<Value> {
-        self.get_value(expression)
+    /// Gives a variable a value: `name = value;`, or `name += value;` and the like, which is
+    /// the operator on what the variable is and the value.
+    pub(crate) fn assign(
+        &mut self,
+        span: Span,
+        identifier: &Identifier,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
+        let name = &identifier.name;
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, identifier.span, message);
+        let Some(variable) = self.get(name) else {
+            return Err(self.get_unknown(name, identifier.span));
+        };
+        if variable.is_constant {
+            let message = format!("'{name}' is a constant, and is given no other value");
+            return Err(invalid(&message));
+        }
+        let value = self.get_value(value)?;
+        let value = match get_operator(op) {
+            None => value,
+            Some(operator) => {
+                let Some(current) = variable.value else {
+                    return Err(invalid(&format!("'{name}' has no value yet")));
+                };
+                get_binary(operator, current, value)
+                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+            }
+        };
+        let value = get_typed(variable.kind, value, false).map_err(|fault| {
+            let message = format!("the value that '{name}' is given {fault}");
+            invalid(&message)
+        })?;
+        // The innermost one of the name is the one that is seen.
+        let scopes = self.scopes.iter_mut().rev();
+        if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
+            variable.value = Some(value);
+        }
+        Ok(())
     }
 
-    /// Whether a condition of constants holds: comparisons, `true`, `false`, `!`, `&&`, `||`.
+    /// Whether a condition holds.
     pub(crate) fn get_condition(&self, expression: &Expression) -> Result<bool> {
-        use BinaryOperator::{And, Equal, Greater, GreaterEqual, Less, LessEqual, NotEqual, Or};
-
-        let span = expression.span;
-        match &expression.kind {
-            ExpressionKind::BooleanLiteral { value } => Ok(*value),
-            ExpressionKind::UnaryExpression {
-                op: UnaryOperator::Not,
-                expression,
-            } => Ok(!self.get_condition(expression)?),
-            ExpressionKind::BinaryExpression { op: And, lhs, rhs } => {
-                Ok(self.get_condition(lhs)? && self.get_condition(rhs)?)
-            }
-            ExpressionKind::BinaryExpression { op: Or, lhs, rhs } => {
-                Ok(self.get_condition(lhs)? || self.get_condition(rhs)?)
-            }
-            ExpressionKind::BinaryExpression { op, lhs, rhs }
-                if matches!(
-                    op,
-                    Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
-                ) =>
-            {
-                let order = match (self.get_value(lhs)?, self.get_value(rhs)?) {
-                    (Value::Integer(lhs), Value::Integer(rhs)) => Some(lhs.cmp(&rhs)),
-                    (Value::Duration(lhs), Value::Duration(rhs)) => lhs.partial_cmp(&rhs),
-                    (lhs, rhs) => match (get_real(lhs), get_real(rhs)) {
-                        (Some(lhs), Some(rhs)) => lhs.partial_cmp(&rhs),
-                        _ => {
-                            let message = "a duration is compared with a duration, not a number";
-                            return Err(get_error(ErrorKind::InvalidInput, span, message));
-                        }
-                    },
-                };
-                let Some(order) = order else {
-                    let message = "the values cannot be compared";
-                    return Err(get_error(ErrorKind::InvalidInput, span, message));
-                };
-                Ok(match op {
-                    Equal => order.is_eq(),
-                    NotEqual => order.is_ne(),
-                    Less => order.is_lt(),
-                    LessEqual => order.is_le(),
-                    Greater => order.is_gt(),
-                    _ => order.is_ge(),
-                })
-            }
+        match self.get_value(expression)? {
+            Value::Bool(value) => Ok(value),
             _ => {
-                let message = "a condition is true, false, or a comparison of constants, with \
-                               !, && and ||";
-                Err(get_error(ErrorKind::Unsupported, span, message))
+                let message = "a condition is true or false; a number is compared, as in 'n != 0'";
+                Err(get_error(ErrorKind::InvalidInput, expression.span, message))
             }
         }
     }
 
+    /// The type a declaration or a cast names; none for one that is not evaluated.
+    fn get_type(&self, classical_type: &ClassicalType) -> Result<Option<Type>> {
+        Ok(Some(match &classical_type.kind {
+            ClassicalTypeKind::IntType { size } => Type::Int(self.get_width(size.as_deref())?),
+            ClassicalTypeKind::UintType { size } => Type::Uint(self.get_width(size.as_deref())?),
+            ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
+                Type::Float
+            }
+            ClassicalTypeKind::DurationType => Type::Duration,
+            ClassicalTypeKind::BoolType => Type::Bool,
+            _ => return Ok(None),
+        }))
+    }
+
     /// The width in bits that an `int` or a `uint` is given, if any.
-    fn get_width(&self, classical_type: &ClassicalType) -> Result<Option<u32>> {
-        let (ClassicalTypeKind::IntType { size: Some(size) }
-        | ClassicalTypeKind::UintType { size: Some(size) }) = &classical_type.kind
-        else {
+    fn get_width(&self, size: Option<&Expression>) -> Result<Option<u32>> {
+        let Some(size) = size else {
             return Ok(None);
         };
         match u32::try_from(self.get_integer(size)?) {
@@ -229,9 +267,10 @@ impl Constants {
 
     /// An angle, in radians.
     pub(crate) fn get_angle(&self, expression: &Expression) -> Result<f64> {
-        get_real(self.get_value(expression)?).ok_or_else(|| {
-            let message = "expected an angle, found a duration";
-            get_error(ErrorKind::InvalidInput, expression.span, message)
+        let value = self.get_value(expression)?;
+        get_real(value).ok_or_else(|| {
+            let message = format!("expected an angle, found {}", get_kind_name(value));
+            get_error(ErrorKind::InvalidInput, expression.span, &message)
         })
     }
 
@@ -263,35 +302,64 @@ impl Constants {
         }
     }
 
-    /// The constants a gate definition sees: those of the program, and its angles by name.
+    /// What a gate definition or a calibration sees: the constants of the program, and its
+    /// own angles by name.
     pub(crate) fn get_for_gate(&self, angles: BTreeMap<String, Value>) -> Self {
-        let program = self.scopes.first().cloned().unwrap_or_default();
+        let mut program = BTreeMap::new();
+        let mut hidden = self.hidden.clone();
+        for (index, scope) in self.scopes.iter().enumerate() {
+            for (name, variable) in scope {
+                if index == 0 && variable.is_constant {
+                    program.insert(name.clone(), *variable);
+                } else {
+                    hidden.push(name.clone());
+                }
+            }
+        }
+        hidden.retain(|name| !program.contains_key(name));
+        let get_angle = |(name, value): (String, Value)| {
+            let variable = Variable {
+                kind: Type::Float,
+                value: Some(value),
+                is_constant: true,
+            };
+            (name, variable)
+        };
         Self {
-            scopes: vec![program, angles],
+            scopes: vec![program, angles.into_iter().map(get_angle).collect()],
+            hidden,
         }
     }
 
     /// A number: a whole one stays whole.
-    pub(crate) fn get_number(&self, expression: &Expression) -> Result<Value> {
+    pub(crate) fn get_number(&self, expression: &Expression) -> Result<Number> {
         match self.get_value(expression)? {
-            Value::Duration(_) => {
-                let message = "expected a number, found a duration";
-                Err(get_error(ErrorKind::InvalidInput, expression.span, message))
+            Value::Integer(number) => Ok(Number::Integer(number)),
+            Value::Float(number) => Ok(Number::Float(number)),
+            value => {
+                let message = format!("expected a number, found {}", get_kind_name(value));
+                Err(get_error(
+                    ErrorKind::InvalidInput,
+                    expression.span,
+                    &message,
+                ))
             }
-            number => Ok(number),
         }
     }
 
-    fn get_value(&self, expression: &Expression) -> Result<Value> {
+    /// What an expression of constants and variables comes to.
+    pub(crate) fn get_value(&self, expression: &Expression) -> Result<Value> {
         let span = expression.span;
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let value = match &expression.kind {
             ExpressionKind::IntegerLiteral { value } => {
                 Value::Integer(i64::try_from(*value).map_err(|_| {
                     let message = format!("{value} is too large a whole number");
-                    get_error(ErrorKind::InvalidInput, span, &message)
+                    invalid(&message)
                 })?)
             }
             ExpressionKind::FloatLiteral { value } => Value::Float(*value),
+            ExpressionKind::BooleanLiteral { value } => Value::Bool(*value),
             ExpressionKind::DurationLiteral { value, unit } => {
                 // Divided, not multiplied by 1e-9: 200 ns is then the number written 200e-9.
                 let per_second = match unit {
@@ -310,21 +378,50 @@ impl Constants {
                 "pi" | "π" => Value::Float(PI),
                 "tau" | "τ" => Value::Float(TAU),
                 "euler" | "ℇ" => Value::Float(E),
-                _ => self.get(name).ok_or_else(|| {
-                    let message = format!("'{name}' is not a constant");
-                    get_error(ErrorKind::InvalidInput, span, &message)
-                })?,
+                _ => {
+                    let Some(variable) = self.get(name) else {
+                        return Err(self.get_unknown(name, span));
+                    };
+                    variable
+                        .value
+                        .ok_or_else(|| invalid(&format!("'{name}' has no value yet")))?
+                }
             },
-            ExpressionKind::UnaryExpression {
-                op: UnaryOperator::Negate,
-                expression,
-            } => match self.get_value(expression)? {
-                Value::Integer(value) => Value::Integer(value.checked_neg().ok_or_else(|| {
-                    get_error(ErrorKind::InvalidInput, span, "the number is too large")
-                })?),
-                Value::Float(value) => Value::Float(-value),
-                Value::Duration(value) => Value::Duration(-value),
-            },
+            ExpressionKind::UnaryExpression { op, expression } => {
+                match (op, self.get_value(expression)?) {
+                    (UnaryOperator::Negate, Value::Integer(value)) => Value::Integer(
+                        value
+                            .checked_neg()
+                            .ok_or_else(|| invalid("the number is too large"))?,
+                    ),
+                    (UnaryOperator::Negate, Value::Float(value)) => Value::Float(-value),
+                    (UnaryOperator::Negate, Value::Duration(value)) => Value::Duration(-value),
+                    (UnaryOperator::Negate, Value::Bool(_)) => {
+                        return Err(invalid("'-' takes a number or a duration"));
+                    }
+                    (UnaryOperator::Not, Value::Bool(value)) => Value::Bool(!value),
+                    (UnaryOperator::Not, _) => return Err(invalid("'!' takes true or false")),
+                    (UnaryOperator::BitNot, _) => {
+                        let message = "'~' is not evaluated";
+                        return Err(get_error(ErrorKind::Unsupported, span, message));
+                    }
+                }
+            }
+            ExpressionKind::BinaryExpression { op, lhs, rhs }
+                if matches!(op, BinaryOperator::And | BinaryOperator::Or) =>
+            {
+                // As in C: the right side is not looked at when the left one decides.
+                let is_and = *op == BinaryOperator::And;
+                let get_side = |side: &Expression| match self.get_value(side)? {
+                    Value::Bool(value) => Ok(value),
+                    _ => {
+                        let message = "'&&' and '||' take true or false";
+                        Err(get_error(ErrorKind::InvalidInput, side.span, message))
+                    }
+                };
+                let decided = get_side(lhs)? != is_and;
+                Value::Bool(if decided { !is_and } else { get_side(rhs)? })
+            }
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
                 let (lhs, rhs) = (self.get_value(lhs)?, self.get_value(rhs)?);
                 get_binary(*op, lhs, rhs)
@@ -349,90 +446,114 @@ impl Constants {
                 classical_type,
                 argument,
             } => {
-                let width = self.get_width(classical_type)?;
+                let Some(kind) = self.get_type(classical_type)? else {
+                    let message = "only a cast to float, angle, int, uint or bool is evaluated";
+                    return Err(get_error(ErrorKind::Unsupported, span, message));
+                };
                 let value = self.get_value(argument)?;
-                match get_typed(&classical_type.kind, width, value, true) {
-                    Some(Ok(value)) => value,
-                    Some(Err(fault)) => {
-                        let message = format!("the value that is cast {fault}");
-                        return Err(get_error(ErrorKind::InvalidInput, span, &message));
-                    }
-                    None => {
-                        let message = "only a cast to float, angle, int or uint is evaluated";
-                        return Err(get_error(ErrorKind::Unsupported, span, message));
-                    }
-                }
+                get_typed(kind, value, true).map_err(|fault| {
+                    let message = format!("the value that is cast {fault}");
+                    invalid(&message)
+                })?
             }
             _ => {
-                let message = "only numbers, durations, constants and arithmetic are evaluated";
+                let message = "only numbers, durations, true and false, constants, variables \
+                               and what is worked out of them are evaluated";
                 return Err(get_error(ErrorKind::Unsupported, span, message));
             }
         };
         match value {
             Value::Float(number) | Value::Duration(number) if !number.is_finite() => {
-                Err(get_error(
-                    ErrorKind::InvalidInput,
-                    span,
-                    "the value is not a finite number",
-                ))
+                Err(invalid("the value is not a finite number"))
             }
             value => Ok(value),
         }
     }
 
-    fn get(&self, name: &str) -> Option<Value> {
+    /// The innermost constant or variable of a name.
+    fn get(&self, name: &str) -> Option<Variable> {
         self.scopes
             .iter()
             .rev()
             .find_map(|scope| scope.get(name).copied())
     }
+
+    /// The error for a name that is no constant or variable here.
+    fn get_unknown(&self, name: &str, span: Span) -> Error {
+        let message = if self.hidden.iter().any(|hidden| hidden == name) {
+            format!(
+                "'{name}' is not seen here: a gate definition and a calibration see only the \
+                 constants of the program"
+            )
+        } else {
+            format!("'{name}' is not a constant or a variable")
+        };
+        get_error(ErrorKind::InvalidInput, span, &message)
+    }
+}
+
+/// A number that is not a duration, true or false.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Number {
+    Integer(i64),
+    Float(f64),
+}
+
+impl Number {
+    pub(crate) fn get_real(self) -> f64 {
+        match self {
+            Self::Integer(number) => number as f64,
+            Self::Float(number) => number,
+        }
+    }
 }
 
 type Refusal = (ErrorKind, String);
 
-/// A value as a type; `None` for a type that is not evaluated. The error is what is wrong
-/// with the value, to follow what the value is called.
+/// A value as a type. The error is what is wrong with the value, to follow what the value is
+/// called.
 ///
-/// A cast to a whole number drops the fraction, as in C. The widths of `float` and `angle`
-/// are not applied: either is 64 bits.
-fn get_typed(
-    kind: &ClassicalTypeKind,
-    width: Option<u32>,
-    value: Value,
-    is_cast: bool,
-) -> Option<std::result::Result<Value, String>> {
-    let is_signed = match kind {
-        ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
-            return Some(match get_real(value) {
+/// A cast to a whole number drops the fraction, as in C, and a number that is cast to a
+/// `bool` is true unless it is 0. The widths of `float` and `angle` are not applied.
+fn get_typed(kind: Type, value: Value, is_cast: bool) -> std::result::Result<Value, String> {
+    let (is_signed, width) = match (kind, value) {
+        (Type::Float, Value::Bool(flag)) if is_cast => {
+            return Ok(Value::Float(f64::from(u8::from(flag))));
+        }
+        (Type::Float, _) => {
+            return match get_real(value) {
                 Some(number) => Ok(Value::Float(number)),
-                None => Err("is a duration, not a number".to_owned()),
-            });
+                None => Err(format!("is {}, not a number", get_kind_name(value))),
+            };
         }
-        ClassicalTypeKind::DurationType => {
-            return Some(match value {
-                Value::Duration(_) => Ok(value),
-                _ => Err("is not a duration".to_owned()),
-            });
+        (Type::Duration, Value::Duration(_)) | (Type::Bool, Value::Bool(_)) => return Ok(value),
+        (Type::Duration, _) => return Err("is not a duration".to_owned()),
+        (Type::Bool, Value::Integer(number)) if is_cast => return Ok(Value::Bool(number != 0)),
+        (Type::Bool, Value::Float(number)) if is_cast => return Ok(Value::Bool(number != 0.0)),
+        (Type::Bool, _) => {
+            return Err(format!("is {}, not true or false", get_kind_name(value)));
         }
-        ClassicalTypeKind::IntType { .. } => true,
-        ClassicalTypeKind::UintType { .. } => false,
-        _ => return None,
+        (Type::Int(width), _) => (true, width),
+        (Type::Uint(width), _) => (false, width),
     };
     let number = match value {
         Value::Integer(number) => number,
+        Value::Bool(flag) if is_cast => i64::from(flag),
         Value::Float(number) if is_cast => {
             let whole = number.trunc();
             // Every float in this range is a whole number that an i64 holds.
             if !(-WHOLE_LIMIT..WHOLE_LIMIT).contains(&whole) {
-                return Some(Err("is too large for a whole number".to_owned()));
+                return Err("is too large for a whole number".to_owned());
             }
             whole as i64
         }
-        Value::Float(_) => return Some(Err("is not a whole number".to_owned())),
-        Value::Duration(_) => return Some(Err("is a duration, not a whole number".to_owned())),
+        Value::Float(_) => return Err("is not a whole number".to_owned()),
+        Value::Duration(_) | Value::Bool(_) => {
+            return Err(format!("is {}, not a whole number", get_kind_name(value)));
+        }
     };
     if !is_signed && number < 0 {
-        return Some(Err(format!("is {number}, and a uint is not negative")));
+        return Err(format!("is {number}, and a uint is not negative"));
     }
     let type_name = if is_signed { "int" } else { "uint" };
     let fits = match (width, is_signed) {
@@ -446,19 +567,28 @@ fn get_typed(
         // A value is held in 63 bits and a sign, so one that is not negative fits in 63.
         (Some(width), false) => width >= MAX_WIDTH - 1 || number < 1_i64 << width,
     };
-    Some(match (fits, width) {
+    match (fits, width) {
         (false, Some(width)) => Err(format!(
             "is {number}, which does not fit in {type_name}[{width}]"
         )),
         _ => Ok(Value::Integer(number)),
-    })
+    }
 }
 
 fn get_real(value: Value) -> Option<f64> {
     match value {
         Value::Integer(value) => Some(value as f64),
         Value::Float(value) => Some(value),
-        Value::Duration(_) => None,
+        Value::Duration(_) | Value::Bool(_) => None,
+    }
+}
+
+/// What a value is, in an error.
+fn get_kind_name(value: Value) -> &'static str {
+    match value {
+        Value::Integer(_) | Value::Float(_) => "a number",
+        Value::Duration(_) => "a duration",
+        Value::Bool(_) => "true or false",
     }
 }
 
@@ -466,16 +596,89 @@ fn get_invalid(message: &str) -> Refusal {
     (ErrorKind::InvalidInput, message.to_owned())
 }
 
-fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<Value, Refusal> {
-    use BinaryOperator::{Add, Divide, Modulo, Multiply, Power, Subtract};
-    use Value::{Duration, Float, Integer};
+/// The operator that `+=` and the like do before they assign; none for `=`.
+fn get_operator(op: AssignmentOperator) -> Option<BinaryOperator> {
+    Some(match op {
+        AssignmentOperator::Assign => return None,
+        AssignmentOperator::Add => BinaryOperator::Add,
+        AssignmentOperator::Subtract => BinaryOperator::Subtract,
+        AssignmentOperator::Multiply => BinaryOperator::Multiply,
+        AssignmentOperator::Divide => BinaryOperator::Divide,
+        AssignmentOperator::BitAnd => BinaryOperator::BitAnd,
+        AssignmentOperator::BitOr => BinaryOperator::BitOr,
+        AssignmentOperator::BitXor => BinaryOperator::BitXor,
+        AssignmentOperator::ShiftLeft => BinaryOperator::ShiftLeft,
+        AssignmentOperator::ShiftRight => BinaryOperator::ShiftRight,
+        AssignmentOperator::Modulo => BinaryOperator::Modulo,
+        AssignmentOperator::Power => BinaryOperator::Power,
+    })
+}
 
-    if !matches!(op, Add | Subtract | Multiply | Divide | Modulo | Power) {
-        let message = "only +, -, *, /, % and ** are evaluated";
-        return Err((ErrorKind::Unsupported, message.to_owned()));
+fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{
+        Add, And, BitAnd, BitOr, BitXor, Divide, Equal, Greater, GreaterEqual, Less, LessEqual,
+        Modulo, Multiply, NotEqual, Or, Power, ShiftLeft, ShiftRight, Subtract,
+    };
+    use Value::{Bool, Duration, Float, Integer};
+
+    if let (Bool(lhs), Bool(rhs)) = (lhs, rhs) {
+        return match op {
+            Equal => Ok(Bool(lhs == rhs)),
+            NotEqual | BitXor => Ok(Bool(lhs != rhs)),
+            And | BitAnd => Ok(Bool(lhs && rhs)),
+            Or | BitOr => Ok(Bool(lhs || rhs)),
+            _ => Err(get_invalid("true and false are not numbers")),
+        };
+    }
+    if matches!(lhs, Bool(_)) || matches!(rhs, Bool(_)) {
+        let message = "true or false is not combined with a number or a duration";
+        return Err(get_invalid(message));
+    }
+    if matches!(op, And | Or) {
+        return Err(get_invalid("'&&' and '||' take true or false"));
+    }
+    if matches!(
+        op,
+        Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
+    ) {
+        let order = match (lhs, rhs) {
+            (Integer(lhs), Integer(rhs)) => Some(lhs.cmp(&rhs)),
+            (Duration(lhs), Duration(rhs)) => lhs.partial_cmp(&rhs),
+            (lhs, rhs) => match (get_real(lhs), get_real(rhs)) {
+                (Some(lhs), Some(rhs)) => lhs.partial_cmp(&rhs),
+                _ => {
+                    let message = "a duration is compared with a duration, not a number";
+                    return Err(get_invalid(message));
+                }
+            },
+        };
+        let Some(order) = order else {
+            return Err(get_invalid("the values cannot be compared"));
+        };
+        return Ok(Bool(match op {
+            Equal => order.is_eq(),
+            NotEqual => order.is_ne(),
+            Less => order.is_lt(),
+            LessEqual => order.is_le(),
+            Greater => order.is_gt(),
+            _ => order.is_ge(),
+        }));
     }
     let too_large = || get_invalid("the number is too large");
     match (op, lhs, rhs) {
+        (BitAnd, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs & rhs)),
+        (BitOr, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs | rhs)),
+        (BitXor, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs ^ rhs)),
+        (ShiftLeft | ShiftRight, Integer(lhs), Integer(rhs)) => {
+            match u32::try_from(rhs).ok().filter(|bits| *bits < MAX_WIDTH) {
+                Some(bits) if op == ShiftLeft => Ok(Integer(lhs << bits)),
+                Some(bits) => Ok(Integer(lhs >> bits)),
+                None => Err(get_invalid("a shift is by 0 to 63 bits")),
+            }
+        }
+        (BitAnd | BitOr | BitXor | ShiftLeft | ShiftRight, _, _) => Err(get_invalid(
+            "'&', '|', '^', '<<' and '>>' take whole numbers",
+        )),
         (Add, Integer(lhs), Integer(rhs)) => {
             lhs.checked_add(rhs).map(Integer).ok_or_else(too_large)
         }
@@ -520,7 +723,7 @@ fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result
         (op, lhs, rhs) => {
             let (lhs, rhs) = match (get_real(lhs), get_real(rhs)) {
                 (Some(lhs), Some(rhs)) => (lhs, rhs),
-                _ => unreachable!("durations are matched above"),
+                _ => unreachable!("durations, true and false are matched above"),
             };
             Ok(Float(match op {
                 Add => lhs + rhs,
@@ -561,7 +764,8 @@ fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, R
         [argument] => match get_real(*argument) {
             Some(argument) => Ok(Value::Float(function(argument))),
             None => Err(get_invalid(&format!(
-                "'{name}' takes a number, not a duration"
+                "'{name}' takes a number, not {}",
+                get_kind_name(*argument)
             ))),
         },
         _ => Err(get_invalid(&format!("'{name}' takes one number"))),
