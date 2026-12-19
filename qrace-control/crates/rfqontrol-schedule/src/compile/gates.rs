@@ -92,23 +92,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
     };
     let mut items = Vec::with_capacity(schedule.operations.len());
     for schedulable in &schedule.operations {
-        let node = match &schedulable.operation {
-            Operation::Pulse(pulse) => Node::Operation(pulse.clone()),
-            Operation::Gate(gate) => get_gate_node(gate, device)?,
-            Operation::Schedule(inner) if inner.repetitions == 1 => {
-                Node::Block(get_block(inner, device)?)
-            }
-            Operation::Schedule(inner) => {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!(
-                        "{} has {} repetitions; only the outermost schedule is repeated",
-                        get_schedule_name(&inner.name),
-                        inner.repetitions
-                    ),
-                ));
-            }
-        };
+        let node = get_node(&schedulable.operation, device)?;
         let reference = match &schedulable.ref_op {
             Some(label) => Reference::Label(label.clone()),
             None => Reference::Neighbour,
@@ -146,8 +130,40 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
     Ok(Block {
         duration: schedule.duration,
         is_late,
+        repetitions: 1,
+        pass_duration: 0.0,
         name: schedule.name.clone(),
         items,
+    })
+}
+
+fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
+    let check_repetitions = |name: String, repetitions: u32| {
+        if repetitions == 0 {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("{name} is done at least once; 'repetitions' is 0"),
+            ));
+        }
+        Ok(repetitions)
+    };
+    Ok(match operation {
+        Operation::Pulse(pulse) => Node::Operation(pulse.clone()),
+        Operation::Gate(gate) => get_gate_node(gate, device)?,
+        Operation::Schedule(inner) => {
+            let mut block = get_block(inner, device)?;
+            block.repetitions =
+                check_repetitions(get_schedule_name(&inner.name), inner.repetitions)?;
+            Node::Block(block)
+        }
+        Operation::Loop(operation) => Node::Block(Block {
+            duration: None,
+            is_late: false,
+            repetitions: check_repetitions("a LoopOperation".to_owned(), operation.repetitions)?,
+            pass_duration: 0.0,
+            name: "LoopOperation".to_owned(),
+            items: vec![Item::new(get_node(&operation.body, device)?)],
+        }),
     })
 }
 
@@ -210,6 +226,8 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             Ok(Node::Block(Block {
                 duration: None,
                 is_late: false,
+                repetitions: 1,
+                pass_duration: 0.0,
                 name: name.to_owned(),
                 items: vec![
                     Item::new(get_hadamard()?),
@@ -300,6 +318,8 @@ fn get_on_each(
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        repetitions: 1,
+        pass_duration: 0.0,
         name: format!("{gate} on {}", qubits.join(", ")),
         items,
     }))
@@ -347,6 +367,8 @@ fn get_hadamard(target: &Target) -> Result<Node> {
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        repetitions: 1,
+        pass_duration: 0.0,
         name: "Hadamard".to_owned(),
         items: vec![
             Item::new(get_fixed_phase_shift(target, 180.0)?),
@@ -411,6 +433,8 @@ fn get_controlled_z(
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        repetitions: 1,
+        pass_duration: 0.0,
         name: "SquarePulse".to_owned(),
         items: vec![
             Item::new(Node::Operation(square)),
@@ -525,6 +549,8 @@ fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        repetitions: 1,
+        pass_duration: 0.0,
         name: "dispersive_measurement".to_owned(),
         items,
     }))

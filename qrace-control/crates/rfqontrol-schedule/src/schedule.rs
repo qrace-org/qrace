@@ -24,6 +24,7 @@ use crate::gate::{GATE_NAMES, GateOperation};
 use crate::pulse::PulseOperation;
 
 const NESTED_SCHEDULE: &str = "Schedule";
+const LOOP: &str = "LoopOperation";
 
 /// What to do, without the times: qblox-scheduler's `TimeableSchedule`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -100,12 +101,33 @@ pub enum ReferencePoint {
 }
 
 /// In JSON a gate and a pulse-level operation are told apart by `name`; a schedule inside a
-/// schedule is `{"name": "Schedule", "schedule": {...}}`.
+/// schedule is `{"name": "Schedule", "schedule": {...}}`, and a loop
+/// `{"name": "LoopOperation", "body": {...}, "repetitions": 3}`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Operation {
     Gate(GateOperation),
     Pulse(PulseOperation),
+    /// A schedule inside a schedule. One with `repetitions` is done that many times, one after
+    /// the other.
     Schedule(Box<Schedule>),
+    Loop(LoopOperation),
+}
+
+/// An operation done `repetitions` times, one after the other.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoopOperation {
+    pub body: Box<Operation>,
+    pub repetitions: u32,
+}
+
+impl LoopOperation {
+    pub fn new(body: impl Into<Operation>, repetitions: u32) -> Self {
+        Self {
+            body: Box::new(body.into()),
+            repetitions,
+        }
+    }
 }
 
 impl Schedule {
@@ -175,6 +197,12 @@ impl From<Schedule> for Operation {
     }
 }
 
+impl From<LoopOperation> for Operation {
+    fn from(operation: LoopOperation) -> Self {
+        Self::Loop(operation)
+    }
+}
+
 impl Serialize for Operation {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         match self {
@@ -184,6 +212,13 @@ impl Serialize for Operation {
                 let mut map = serializer.serialize_map(Some(2))?;
                 map.serialize_entry("name", NESTED_SCHEDULE)?;
                 map.serialize_entry("schedule", schedule)?;
+                map.end()
+            }
+            Self::Loop(operation) => {
+                let mut map = serializer.serialize_map(Some(3))?;
+                map.serialize_entry("name", LOOP)?;
+                map.serialize_entry("body", &operation.body)?;
+                map.serialize_entry("repetitions", &operation.repetitions)?;
                 map.end()
             }
         }
@@ -213,6 +248,12 @@ impl<'de> Deserialize<'de> for Operation {
             let nested: NestedSchedule =
                 serde_json::from_value(Value::Object(fields)).map_err(get_error)?;
             return Ok(Self::Schedule(Box::new(nested.schedule)));
+        }
+        if name == LOOP {
+            fields.remove("name");
+            return serde_json::from_value(Value::Object(fields))
+                .map(Self::Loop)
+                .map_err(get_error);
         }
         serde_json::from_value(Value::Object(fields))
             .map(Self::Pulse)

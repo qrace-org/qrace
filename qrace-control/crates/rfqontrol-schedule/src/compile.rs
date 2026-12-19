@@ -27,6 +27,8 @@ use crate::schedule::{ReferencePoint, Schedule};
 use crate::timed::{TimedOperation, TimedSchedule, check_timed_schedule};
 
 const NANOSECONDS_PER_SECOND: f64 = 1e9;
+/// The most operations of a timed schedule: loops are written out, pass after pass.
+const MAX_OPERATIONS: u64 = 1_000_000;
 
 /// A schedule whose gates are pulse-level operations.
 struct Block {
@@ -36,6 +38,10 @@ struct Block {
     /// Whether each item goes as late as what it is placed against allows. What a gate is
     /// made of never does.
     is_late: bool,
+    /// How many times the items are done, one pass after the other.
+    repetitions: u32,
+    /// How long one pass lasts, in seconds; set by the timing pass.
+    pass_duration: f64,
     items: Vec<Item>,
 }
 
@@ -105,10 +111,21 @@ pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<
     }
     let mut block = gates::get_block(schedule, device)?;
     let clocks = clocks::get_clocks(schedule, &block, device)?;
+    // Before the times are set: a pass is placed after each pass before it.
+    let count = count_operations(&block);
+    if count > MAX_OPERATIONS {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{} is more than {MAX_OPERATIONS} operations with its loops written out",
+                get_schedule_name(&schedule.name)
+            ),
+        ));
+    }
     timing::set_times(&mut block)?;
 
-    let mut operations = Vec::new();
-    add_operations(block, 0.0, &mut operations);
+    let mut operations = Vec::with_capacity(count as usize);
+    add_operations(&block, 0.0, &mut operations);
     // A stable sort: operations at the same nanosecond stay in the order they were written.
     operations.sort_by(|first, second| {
         get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
@@ -160,12 +177,36 @@ fn set_phases(operations: &mut Vec<TimedOperation>) {
     });
 }
 
-fn add_operations(block: Block, start: f64, operations: &mut Vec<TimedOperation>) {
-    for item in block.items {
-        let time = start + item.time;
-        match item.node {
-            Node::Operation(operation) => operations.push(TimedOperation { time, operation }),
-            Node::Block(inner) => add_operations(inner, time, operations),
+/// How many operations a block is with its loops written out; no more than fits a number.
+fn count_operations(block: &Block) -> u64 {
+    let get_count = |item: &Item| match &item.node {
+        Node::Operation(_) => 1,
+        Node::Block(inner) => count_operations(inner),
+    };
+    let pass = block
+        .items
+        .iter()
+        .fold(0_u64, |count, item| count.saturating_add(get_count(item)));
+    pass.saturating_mul(u64::from(block.repetitions))
+}
+
+/// Adds the operations of a block, pass after pass.
+fn add_operations(block: &Block, start: f64, operations: &mut Vec<TimedOperation>) {
+    // Each pass starts where the one before it ends, added up as qblox-scheduler adds it, so
+    // that the times are the same to the last bit.
+    let mut offset = 0.0;
+    for _ in 0..block.repetitions {
+        let start = start + offset;
+        offset += block.pass_duration;
+        for item in &block.items {
+            let time = start + item.time;
+            match &item.node {
+                Node::Operation(operation) => operations.push(TimedOperation {
+                    time,
+                    operation: operation.clone(),
+                }),
+                Node::Block(inner) => add_operations(inner, time, operations),
+            }
         }
     }
 }

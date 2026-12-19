@@ -1,0 +1,33 @@
+{
+ "description": "A measurement in a loop.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "loop_measure",
+  "repetitions": 2,
+  "operations": [
+   {
+    "name": "LoopOperation",
+    "repetitions": 3,
+    "body": {
+     "name": "Schedule",
+     "schedule": {
+      "name": "shot",
+      "operations": [
+       {
+        "name": "X",
+        "qubit": "q0"
+       },
+       {
+        "name": "Measure",
+        "qubits": [
+         "q0"
+        ],
+        "acq_label": "m"
+       }
+      ]
+     }
+    }
+   }
+  ]
+ }
+}

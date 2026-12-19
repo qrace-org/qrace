@@ -47,7 +47,7 @@ from qblox_scheduler.operations import (
     pulse_factories,
     pulse_library,
 )
-from qblox_scheduler.operations.control_flow_library import LoopOperation
+from qblox_scheduler.operations.control_flow_library import LoopOperation, LoopStrategy
 from qblox_scheduler.resources import ClockResource
 from qblox_scheduler.schedules.schedule import TimeableSchedule, TimeableScheduleBase
 
@@ -261,6 +261,13 @@ def get_operation(name: str, fields: dict):
     overrides = fields.pop("device_overrides", {})
     if name == "Schedule":
         return get_schedule(fields["schedule"])
+    if name == "LoopOperation":
+        body = dict(fields["body"])
+        return LoopOperation(
+            body=get_operation(body.pop("name"), body),
+            repetitions=fields["repetitions"],
+            strategy=LoopStrategy.UNROLLED,
+        )
     if name in GATES_OF_SEVERAL_QUBITS:
         return getattr(operations, name)(*fields.pop("qubits"), **fields, **overrides)
     if name in GATES_OF_TWO_QUBITS:

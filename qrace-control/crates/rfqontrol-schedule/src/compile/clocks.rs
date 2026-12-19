@@ -39,7 +39,12 @@ pub(super) fn get_clocks(
 
 fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) -> Result<()> {
     for schedulable in &schedule.operations {
-        if let Operation::Schedule(inner) = &schedulable.operation {
+        // The schedule an operation is, or the one a loop is of, however many loops deep.
+        let mut operation = &schedulable.operation;
+        while let Operation::Loop(inner) = operation {
+            operation = &inner.body;
+        }
+        if let Operation::Schedule(inner) = operation {
             add_schedule_clocks(inner, clocks)?;
         }
     }

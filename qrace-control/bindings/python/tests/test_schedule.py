@@ -51,6 +51,37 @@ def test_gates_compile_to_a_timed_schedule():
     assert timed["operations"][7]["acq_label"] == "q0"
 
 
+def test_a_loop_is_written_out_and_alap_ends_each_operation_at_the_next():
+    schedule = {
+        "operations": [
+            {"name": "X", "qubit": "q0", "rel_time": -1e-8},
+            {
+                "name": "LoopOperation",
+                "repetitions": 3,
+                "body": {"name": "Schedule", "schedule": {"operations": [
+                    {"name": "X90", "qubit": "q0"},
+                    {"name": "IdlePulse", "duration": 2e-8},
+                ]}},
+            },
+        ]
+    }
+
+    soon = compile_to_device(schedule, DEVICE_YAML)
+    late = compile_to_device(schedule, DEVICE_YAML.replace("asap", "alap"))
+
+    names = ["DRAGPulse"] + ["DRAGPulse", "IdlePulse"] * 3
+    assert [operation["name"] for operation in soon["operations"]] == names
+    assert [operation["name"] for operation in late["operations"]] == names
+    # A pass is 40 ns. As late as possible, the X ends 10 ns before the loop starts; as soon as
+    # possible it starts 10 ns before the start, and all is moved by that.
+    assert [round(operation["time"] * 1e9) for operation in late["operations"]] == [
+        0, 30, 50, 70, 90, 110, 130,
+    ]
+    assert [round(operation["time"] * 1e9) for operation in soon["operations"]] == [
+        0, 20, 40, 60, 80, 100, 120,
+    ]
+
+
 def test_the_schedule_and_the_device_are_dicts_or_text():
     # A device file read with Python's json has nan where a value is not set.
     device_text = (REFERENCE_DEVICES / "one_qubit.json").read_text()

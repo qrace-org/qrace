@@ -15,8 +15,8 @@
 
 use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_schedule::{
-    GateOperation, PulseOperation, QuantumDevice, QubitGate, QubitsGate, ReferencePoint, Schedule,
-    TimedSchedule, compile_to_device,
+    GateOperation, LoopOperation, PulseOperation, QuantumDevice, QubitGate, QubitsGate,
+    ReferencePoint, Schedule, TimedSchedule, compile_to_device,
 };
 
 const DEVICE: &str = include_str!("../../../tests/reference/devices/one_qubit.json");
@@ -456,12 +456,154 @@ fn as_late_as_possible_an_operation_is_placed_in_one_place_and_not_against_one_b
 }
 
 #[test]
-fn what_is_not_implemented_is_unsupported() {
-    let nested = r#"[{"name": "Schedule", "schedule": {"name": "inner", "repetitions": 3,
-        "operations": [{"name": "X", "qubit": "q0"}]}}]"#;
-    let error = compile(nested).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
-    assert!(error.message.contains("'inner'"), "{error}");
+fn a_loop_is_its_body_pass_after_pass() {
+    let looped = r#"[{"name": "X", "qubit": "q0"},
+        {"name": "LoopOperation", "repetitions": 3, "rel_time": 1e-8, "label": "loop",
+         "body": {"name": "Schedule", "schedule": {"name": "pass", "operations": [
+            {"name": "X90", "qubit": "q0"},
+            {"name": "LoopOperation", "repetitions": 2,
+             "body": {"name": "IdlePulse", "duration": 2e-8}}]}}},
+        {"name": "Y", "qubit": "q0"},
+        {"name": "Y90", "qubit": "q0", "ref_op": "loop", "ref_pt": "center"}]"#;
+
+    let timed = compile(looped).unwrap();
+
+    // A pass is 80 ns; what follows the loop waits for all of it, and its center is that of
+    // all its passes.
+    assert_eq!(
+        get_times(&timed),
+        [
+            (0, "drag"),
+            (50, "drag"),
+            (90, "idle"),
+            (110, "idle"),
+            (130, "drag"),
+            (170, "idle"),
+            (170, "drag"),
+            (190, "idle"),
+            (210, "drag"),
+            (250, "idle"),
+            (270, "idle"),
+            (290, "drag"),
+        ]
+    );
+}
+
+#[test]
+fn an_inner_schedule_with_repetitions_is_a_loop_of_it() {
+    let get = |inner: &str| {
+        format!(r#"[{{"name": "X", "qubit": "q0"}}, {inner}, {{"name": "Y", "qubit": "q0"}}]"#)
+    };
+    let schedule = r#"{"name": "inner", "duration": 1e-7, "operations": [{"name": "Measure", "qubits": ["q0"],
+        "acq_label": "m", "device_overrides": {"pulse_duration": 4e-8, "acq_duration": 4e-8, "acq_delay": 0}}]}"#;
+    let repeated = schedule.replacen('{', r#"{"repetitions": 3, "#, 1);
+    let looped = format!(
+        r#"{{"name": "LoopOperation", "repetitions": 3, "body": {{"name": "Schedule", "schedule": {schedule}}}}}"#
+    );
+
+    let timed = compile(&get(&format!(
+        r#"{{"name": "Schedule", "schedule": {repeated}}}"#
+    )))
+    .unwrap();
+
+    assert_eq!(timed, compile(&get(&looped)).unwrap());
+    // Each pass lasts what the schedule is given, and has an acquisition of its own.
+    assert_eq!(
+        get_times(&timed),
+        [
+            (0, "drag"),
+            (40, "reset_phase"),
+            (40, "square"),
+            (40, "acquisition"),
+            (140, "reset_phase"),
+            (140, "square"),
+            (140, "acquisition"),
+            (240, "reset_phase"),
+            (240, "square"),
+            (240, "acquisition"),
+            (340, "drag"),
+        ]
+    );
+}
+
+#[test]
+fn a_loop_that_cannot_be_done_is_refused() {
+    assert_refused(
+        compile(
+            r#"[{"name": "LoopOperation", "repetitions": 0, "body": {"name": "X", "qubit": "q0"}}]"#,
+        ),
+        &["a LoopOperation is done at least once; 'repetitions' is 0"],
+    );
+    assert_refused(
+        compile(
+            r#"[{"name": "Schedule", "schedule": {"name": "inner", "repetitions": 0,
+            "operations": [{"name": "X", "qubit": "q0"}]}}]"#,
+        ),
+        &["the schedule 'inner' is done at least once; 'repetitions' is 0"],
+    );
+    // Too long to write out, and refused before it is.
+    let long = r#"[{"name": "LoopOperation", "repetitions": 4000000000, "body":
+        {"name": "LoopOperation", "repetitions": 4000000000, "body": {"name": "X", "qubit": "q0"}}}]"#;
+    assert_refused(
+        compile(long),
+        &["the schedule 'test' is more than 1000000 operations with its loops written out"],
+    );
+    let most = r#"[{"name": "LoopOperation", "repetitions": 1000000, "body": {"name": "X", "qubit": "q0"}}]"#;
+    assert_eq!(compile(most).unwrap().operations.len(), 1_000_000);
+    assert_refused(
+        compile(&most.replace("1000000", "1000001")),
+        &["more than 1000000"],
+    );
+
+    for (operations, part) in [
+        (
+            r#"[{"name": "LoopOperation", "body": {"name": "X", "qubit": "q0"}}]"#,
+            "missing field `repetitions`",
+        ),
+        (
+            r#"[{"name": "LoopOperation", "repetitions": 2}]"#,
+            "missing field `body`",
+        ),
+        (
+            r#"[{"name": "LoopOperation", "repetitions": -1, "body": {"name": "X", "qubit": "q0"}}]"#,
+            "LoopOperation",
+        ),
+        (
+            r#"[{"name": "LoopOperation", "repetitions": 2, "strategy": "realtime", "body": {"name": "X", "qubit": "q0"}}]"#,
+            "unknown field `strategy`",
+        ),
+        (
+            r#"[{"name": "LoopOperation", "repetitions": 2, "body": {"name": "X9", "qubit": "q0"}}]"#,
+            "there is no operation named 'X9'",
+        ),
+    ] {
+        assert_refused(compile(operations), &[part]);
+    }
+}
+
+#[test]
+fn a_loop_survives_a_round_trip_through_json() {
+    let mut inner = Schedule::new("inner", 2);
+    inner.add(GateOperation::X(QubitGate::new("q0")));
+    let mut schedule = Schedule::new("test", 1);
+    schedule
+        .add(LoopOperation::new(LoopOperation::new(inner, 3), 4))
+        .rel_time = 1e-8;
+
+    let json = serde_json::to_string(&schedule).unwrap();
+
+    assert_eq!(Schedule::from_json(&json).unwrap(), schedule);
+    assert!(
+        json.contains(r#"{"rel_time":1e-8,"name":"LoopOperation","body":{"name":"LoopOperation","body":{"name":"Schedule","schedule":{"name":"inner","repetitions":2,"#),
+        "{json}"
+    );
+    assert_eq!(
+        compile_to_device(&schedule, &get_device())
+            .unwrap()
+            .operations
+            .len(),
+        24
+    );
 }
 
 #[test]

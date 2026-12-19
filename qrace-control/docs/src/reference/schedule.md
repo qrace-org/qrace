@@ -183,8 +183,31 @@ schedule a `duration` is checked the same way, and nothing waits for the rest of
   {"name": "X", "qubit": "q0"}
 ]}}
 ```
- Only the outermost schedule is repeated: an inner one with `repetitions` other than 1 is
-`Unsupported`. JSON is read to 128 levels, which is some forty schedules inside each other.
+
+JSON is read to 128 levels, which is some forty schedules inside each other.
+
+## Loops
+
+A `LoopOperation` is its `body`, any operation, done `repetitions` times, one pass after the other:
+
+```json
+{"name": "LoopOperation", "repetitions": 8, "body": {"name": "Schedule", "schedule": {"operations": [
+  {"name": "X", "qubit": "q0"},
+  {"name": "IdlePulse", "duration": 200e-9}
+]}}, "label": "train"}
+```
+
+- It is placed as one operation, as long as all its passes take together.
+- An inner schedule with `repetitions` is a loop of that schedule. Each pass lasts the `duration`
+  the schedule is given, if it is given one. The `repetitions` of the outermost schedule are how
+  many times the cluster runs it, and are not written out.
+- Loops are written out in the timed schedule, pass after pass, as `qblox-scheduler` writes out a
+  loop with the strategy `unrolled`. So a measurement in a loop of three passes is three
+  acquisitions under its label, and the results have three values for each repetition, in order.
+- A timed schedule is at most 1,000,000 operations: a schedule that is more with its loops written
+  out is `InvalidInput`. Each sequencer holds far fewer
+  [instructions](./qblox-compiler.md#limits).
+- `repetitions` of 0 is `InvalidInput`.
 
 ## As late as possible
 
@@ -230,4 +253,7 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - A qubit named twice in one gate is refused.
 - As late as possible, a `Measure` and a gate on several qubits are compiled. `qblox-scheduler` 1.1.1
   refuses them there, as a circular reference.
-- Loops and conditional playback are not implemented.
+- A loop has no `domain` and no `strategy`: it is always written out. An inner schedule with
+  `repetitions` is a loop; in `qblox-scheduler` 1.1.1 it is played once and lasts as long as all of
+  them.
+- Conditional playback is not implemented.

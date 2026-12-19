@@ -15,7 +15,9 @@ package schedule_test
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -75,6 +77,35 @@ func TestGatesCompileToATimedSchedule(t *testing.T) {
 	}
 	if label := timed.Operations[7].AcqLabel; label != "q0" {
 		t.Errorf("the acquisition is under %q", label)
+	}
+}
+
+func TestALoopIsWrittenOutAndAlapEndsEachOperationAtTheNext(t *testing.T) {
+	looped := `{"operations": [
+		{"name": "X", "qubit": "q0", "rel_time": -1e-8},
+		{"name": "LoopOperation", "repetitions": 3, "body": {"name": "Schedule", "schedule": {"operations": [
+			{"name": "X90", "qubit": "q0"}, {"name": "IdlePulse", "duration": 2e-8}]}}}]}`
+	device := readFile(t, "device_config.yaml")
+	cases := map[string][]float64{
+		device: {0, 20, 40, 60, 80, 100, 120},
+		strings.ReplaceAll(device, "asap", "alap"): {0, 30, 50, 70, 90, 110, 130},
+	}
+	for device, expected := range cases {
+		text, err := schedule.CompileToDevice(looped, device)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var timed timedSchedule
+		if err := json.Unmarshal([]byte(text), &timed); err != nil {
+			t.Fatal(err)
+		}
+		times := make([]float64, 0, len(timed.Operations))
+		for _, operation := range timed.Operations {
+			times = append(times, math.Round(operation.Time*1e9))
+		}
+		if !reflect.DeepEqual(times, expected) {
+			t.Errorf("times %v, not %v", times, expected)
+		}
 	}
 }
 

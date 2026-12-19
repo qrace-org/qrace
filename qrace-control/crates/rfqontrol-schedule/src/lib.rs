@@ -36,5 +36,7 @@ pub use pulse::{
     BASEBAND_CLOCK, Interpolation, PulseOperation, get_acq_label, get_clock, get_duration,
     get_port, is_acquisition,
 };
-pub use schedule::{Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint};
+pub use schedule::{
+    LoopOperation, Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint,
+};
 pub use timed::{TimedOperation, TimedSchedule, check_timed_schedule};
