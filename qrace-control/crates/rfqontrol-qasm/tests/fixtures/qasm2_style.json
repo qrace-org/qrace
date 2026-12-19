@@ -1,0 +1,475 @@
+{
+ "reference": "openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "qasm2_style",
+   "program": "OPENQASM 3;\ninclude 'qelib1.inc';\n\nqreg q[2];\nqreg single;\ncreg c[2];\ncreg flag;\n\nU(0, 0, 1.5) q[0];\nCX q[0], q[1];\nmeasure q -> c;\nmeasure single -> flag;\nif (c == 3) reset q;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 13,
+     "end_column": 19
+    },
+    "statements": [
+     {
+      "node": "Include",
+      "span": {
+       "start_line": 2,
+       "start_column": 0,
+       "end_line": 2,
+       "end_column": 20
+      },
+      "annotations": [],
+      "filename": "qelib1.inc"
+     },
+     {
+      "node": "QubitDeclaration",
+      "span": {
+       "start_line": 4,
+       "start_column": 0,
+       "end_line": 4,
+       "end_column": 9
+      },
+      "annotations": [],
+      "qubit": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 4,
+        "start_column": 5,
+        "end_line": 4,
+        "end_column": 5
+       },
+       "name": "q"
+      },
+      "size": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 4,
+        "start_column": 6,
+        "end_line": 4,
+        "end_column": 8
+       },
+       "value": 2
+      }
+     },
+     {
+      "node": "QubitDeclaration",
+      "span": {
+       "start_line": 5,
+       "start_column": 0,
+       "end_line": 5,
+       "end_column": 11
+      },
+      "annotations": [],
+      "qubit": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 5,
+        "start_column": 5,
+        "end_line": 5,
+        "end_column": 10
+       },
+       "name": "single"
+      },
+      "size": null
+     },
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 6,
+       "start_column": 0,
+       "end_line": 6,
+       "end_column": 9
+      },
+      "annotations": [],
+      "type": {
+       "node": "BitType",
+       "span": {
+        "start_line": 6,
+        "start_column": 0,
+        "end_line": 6,
+        "end_column": 8
+       },
+       "size": {
+        "node": "IntegerLiteral",
+        "span": {
+         "start_line": 6,
+         "start_column": 6,
+         "end_line": 6,
+         "end_column": 8
+        },
+        "value": 2
+       }
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 6,
+        "start_column": 5,
+        "end_line": 6,
+        "end_column": 5
+       },
+       "name": "c"
+      },
+      "init_expression": null
+     },
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 7,
+       "start_column": 0,
+       "end_line": 7,
+       "end_column": 9
+      },
+      "annotations": [],
+      "type": {
+       "node": "BitType",
+       "span": {
+        "start_line": 7,
+        "start_column": 0,
+        "end_line": 7,
+        "end_column": 3
+       },
+       "size": null
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 7,
+        "start_column": 5,
+        "end_line": 7,
+        "end_column": 8
+       },
+       "name": "flag"
+      },
+      "init_expression": null
+     },
+     {
+      "node": "QuantumGate",
+      "span": {
+       "start_line": 9,
+       "start_column": 0,
+       "end_line": 9,
+       "end_column": 17
+      },
+      "annotations": [],
+      "modifiers": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 9,
+        "start_column": 0,
+        "end_line": 9,
+        "end_column": 0
+       },
+       "name": "U"
+      },
+      "arguments": [
+       {
+        "node": "IntegerLiteral",
+        "span": {
+         "start_line": 9,
+         "start_column": 2,
+         "end_line": 9,
+         "end_column": 2
+        },
+        "value": 0
+       },
+       {
+        "node": "IntegerLiteral",
+        "span": {
+         "start_line": 9,
+         "start_column": 5,
+         "end_line": 9,
+         "end_column": 5
+        },
+        "value": 0
+       },
+       {
+        "node": "FloatLiteral",
+        "span": {
+         "start_line": 9,
+         "start_column": 8,
+         "end_line": 9,
+         "end_column": 8
+        },
+        "value": 1.5
+       }
+      ],
+      "qubits": [
+       {
+        "node": "IndexedIdentifier",
+        "span": {
+         "start_line": 9,
+         "start_column": 13,
+         "end_line": 9,
+         "end_column": 16
+        },
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 9,
+          "start_column": 13,
+          "end_line": 9,
+          "end_column": 13
+         },
+         "name": "q"
+        },
+        "indices": [
+         [
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 9,
+            "start_column": 15,
+            "end_line": 9,
+            "end_column": 15
+           },
+           "value": 0
+          }
+         ]
+        ]
+       }
+      ],
+      "duration": null
+     },
+     {
+      "node": "QuantumGate",
+      "span": {
+       "start_line": 10,
+       "start_column": 0,
+       "end_line": 10,
+       "end_column": 13
+      },
+      "annotations": [],
+      "modifiers": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 10,
+        "start_column": 0,
+        "end_line": 10,
+        "end_column": 1
+       },
+       "name": "CX"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "IndexedIdentifier",
+        "span": {
+         "start_line": 10,
+         "start_column": 3,
+         "end_line": 10,
+         "end_column": 6
+        },
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 10,
+          "start_column": 3,
+          "end_line": 10,
+          "end_column": 3
+         },
+         "name": "q"
+        },
+        "indices": [
+         [
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 10,
+            "start_column": 5,
+            "end_line": 10,
+            "end_column": 5
+           },
+           "value": 0
+          }
+         ]
+        ]
+       },
+       {
+        "node": "IndexedIdentifier",
+        "span": {
+         "start_line": 10,
+         "start_column": 9,
+         "end_line": 10,
+         "end_column": 12
+        },
+        "name": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 10,
+          "start_column": 9,
+          "end_line": 10,
+          "end_column": 9
+         },
+         "name": "q"
+        },
+        "indices": [
+         [
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 10,
+            "start_column": 11,
+            "end_line": 10,
+            "end_column": 11
+           },
+           "value": 1
+          }
+         ]
+        ]
+       }
+      ],
+      "duration": null
+     },
+     {
+      "node": "QuantumMeasurementStatement",
+      "span": {
+       "start_line": 11,
+       "start_column": 0,
+       "end_line": 11,
+       "end_column": 14
+      },
+      "annotations": [],
+      "measure": {
+       "node": "QuantumMeasurement",
+       "span": {
+        "start_line": 11,
+        "start_column": 0,
+        "end_line": 11,
+        "end_column": 8
+       },
+       "qubit": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 11,
+         "start_column": 8,
+         "end_line": 11,
+         "end_column": 8
+        },
+        "name": "q"
+       }
+      },
+      "target": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 11,
+        "start_column": 13,
+        "end_line": 11,
+        "end_column": 13
+       },
+       "name": "c"
+      }
+     },
+     {
+      "node": "QuantumMeasurementStatement",
+      "span": {
+       "start_line": 12,
+       "start_column": 0,
+       "end_line": 12,
+       "end_column": 22
+      },
+      "annotations": [],
+      "measure": {
+       "node": "QuantumMeasurement",
+       "span": {
+        "start_line": 12,
+        "start_column": 0,
+        "end_line": 12,
+        "end_column": 8
+       },
+       "qubit": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 12,
+         "start_column": 8,
+         "end_line": 12,
+         "end_column": 8
+        },
+        "name": "single"
+       }
+      },
+      "target": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 12,
+        "start_column": 18,
+        "end_line": 12,
+        "end_column": 18
+       },
+       "name": "flag"
+      }
+     },
+     {
+      "node": "BranchingStatement",
+      "span": {
+       "start_line": 13,
+       "start_column": 0,
+       "end_line": 13,
+       "end_column": 19
+      },
+      "annotations": [],
+      "condition": {
+       "node": "BinaryExpression",
+       "span": {
+        "start_line": 13,
+        "start_column": 4,
+        "end_line": 13,
+        "end_column": 9
+       },
+       "op": "==",
+       "lhs": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 13,
+         "start_column": 4,
+         "end_line": 13,
+         "end_column": 4
+        },
+        "name": "c"
+       },
+       "rhs": {
+        "node": "IntegerLiteral",
+        "span": {
+         "start_line": 13,
+         "start_column": 9,
+         "end_line": 13,
+         "end_column": 9
+        },
+        "value": 3
+       }
+      },
+      "if_block": [
+       {
+        "node": "QuantumReset",
+        "span": {
+         "start_line": 13,
+         "start_column": 12,
+         "end_line": 13,
+         "end_column": 19
+        },
+        "annotations": [],
+        "qubits": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 13,
+          "start_column": 18,
+          "end_line": 13,
+          "end_column": 18
+         },
+         "name": "q"
+        }
+       }
+      ],
+      "else_block": []
+     }
+    ],
+    "version": "3"
+   }
+  }
+ ]
+}

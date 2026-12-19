@@ -1,0 +1,30 @@
+{
+ "reference": "openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "an_empty_program",
+   "program": "",
+   "error": "AttributeError: 'NoneType' object has no attribute 'line'"
+  },
+  {
+   "name": "only_a_comment",
+   "program": "// nothing here\n",
+   "error": "AttributeError: 'NoneType' object has no attribute 'line'"
+  },
+  {
+   "name": "only_blank_lines",
+   "program": "\n\n",
+   "error": "AttributeError: 'NoneType' object has no attribute 'line'"
+  },
+  {
+   "name": "a_creg_argument_with_a_size",
+   "program": "def f(creg c[2]) { }\n",
+   "error": "AttributeError: 'IntegerLiteral' object has no attribute 'symbol'"
+  },
+  {
+   "name": "a_creg_argument_of_a_defcal",
+   "program": "defcal f(creg c[2]) $0 { }\n",
+   "error": "AttributeError: 'IntegerLiteral' object has no attribute 'symbol'"
+  }
+ ]
+}

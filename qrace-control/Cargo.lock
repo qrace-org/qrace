@@ -404,6 +404,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rfqontrol-qasm"
+version = "2026.12.0"
+dependencies = [
+ "rfqontrol-error",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rfqontrol-qblox"
 version = "2026.12.0"
 dependencies = [

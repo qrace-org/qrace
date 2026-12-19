@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rfqontrol-qasm`: a hand-written OpenQASM 3 parser. `parse` gives the syntax tree `openqasm3`, the Python
+  reference parser, gives, and an error that names its line and column.
 - Design, roadmap and contribution guide.
 - Documentation site in `docs/`, published once per version.
 - `rfqontrol::qblox::Cluster`: connect to a Qblox cluster, upload a sequence, arm, start and stop a

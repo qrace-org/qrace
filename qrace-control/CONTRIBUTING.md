@@ -59,6 +59,14 @@ adding or changing a scenario, regenerate the fixtures and commit them:
 uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile_fixtures.py
 ```
 
+The OpenQASM 3 parser is compared with `openqasm3`, the Python reference parser, on the programs in
+`tests/reference/programs/`. A file there is one program, or several cases, each after a line `//// name`. After
+adding or changing a program, regenerate the trees in `crates/rfqontrol-qasm/tests/fixtures` and commit them:
+
+```shell
+uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree_fixtures.py
+```
+
 ### Code structure
 
 The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the

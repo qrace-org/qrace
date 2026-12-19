@@ -1,0 +1,16 @@
+[package]
+name = "rfqontrol-qasm"
+description = "A hand-written OpenQASM 3 parser, and its syntax tree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rfqontrol-error.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

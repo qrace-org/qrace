@@ -1,0 +1,194 @@
+{
+ "reference": "openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "an_integer_past_64_bits",
+   "program": "a = 18446744073709551616;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 24
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 24
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 18446744073709551616
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_hex_integer_past_64_bits",
+   "program": "a = 0x1_0000_0000_0000_0000;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 27
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 27
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 18446744073709551616
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_float_past_the_largest",
+   "program": "a = 1e400;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 9
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 9
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": "inf"
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_string_of_65_bits",
+   "program": "a = \"00000000000000000000000000000000000000000000000000000000000000001\";\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 71
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 71
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "BitstringLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 1,
+       "width": 65
+      }
+     }
+    ],
+    "version": null
+   }
+  }
+ ]
+}

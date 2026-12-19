@@ -1,0 +1,277 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Builds the syntax tree from the tokens, by recursive descent.
+//!
+//! It takes what the reference's grammar takes, and refuses what the reference refuses after
+//! parsing: a `measure` in a gate, a `break` outside a loop, and the like.
+
+mod expressions;
+mod statements;
+mod types;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+
+use crate::ast::{Identifier, Program, Span};
+use crate::lexer::{Token, TokenKind, get_error_at, get_tokens};
+
+/// How deep statements and expressions may nest. It keeps the parser, and whoever walks the
+/// tree after it, within a small stack: a wrapper may call from a thread with 512 KiB, and at
+/// this depth a release build parses and writes a tree in under 200 KiB.
+const MAX_DEPTH: usize = 64;
+
+/// Parses the text of an OpenQASM 3 program.
+///
+/// An error is `InvalidInput` and starts with its line and column, `Unsupported` for a version
+/// other than 3.0 and 3.1.
+pub fn parse(text: &str) -> Result<Program> {
+    let mut parser = Parser {
+        tokens: get_tokens(text)?,
+        index: 0,
+        contexts: vec![Context::new(Base::Program)],
+        depth: 0,
+    };
+    parser.parse_program()
+}
+
+struct Parser {
+    /// The last token is the end of the program.
+    tokens: Vec<Token>,
+    index: usize,
+    /// The program, and inside it the gate or subroutine being defined.
+    contexts: Vec<Context>,
+    depth: usize,
+}
+
+/// What some statements are only allowed in, or out of.
+struct Context {
+    base: Base,
+    /// How many bodies, of an `if`, a loop, a box or a definition, the parser is inside.
+    bodies: usize,
+    loops: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Base {
+    Program,
+    Gate,
+    Subroutine,
+}
+
+impl Context {
+    fn new(base: Base) -> Self {
+        Self {
+            base,
+            bodies: 0,
+            loops: 0,
+        }
+    }
+}
+
+impl Parser {
+    fn parse_program(&mut self) -> Result<Program> {
+        let version = self.parse_version()?;
+        let mut statements = Vec::new();
+        while self.kind() != TokenKind::Eof {
+            statements.push(self.parse_statement_or_scope()?);
+        }
+        let span = match self.index {
+            0 => Span {
+                start_line: 1,
+                start_column: 0,
+                end_line: 1,
+                end_column: 0,
+            },
+            _ => self.get_span_from(0),
+        };
+        Ok(Program {
+            span,
+            statements,
+            version,
+        })
+    }
+
+    /// `OPENQASM 3.0;`, which only the start of a program can have.
+    fn parse_version(&mut self) -> Result<Option<String>> {
+        if !self.accept(TokenKind::Openqasm) {
+            return Ok(None);
+        }
+        let version = self.expect(TokenKind::VersionSpecifier, "a version")?;
+        self.expect(TokenKind::Semicolon, "';' after the version")?;
+        let mut parts = version.text.split('.').map(str::parse::<u32>);
+        let is_supported = parts.next() == Some(Ok(3))
+            && matches!(parts.next(), None | Some(Ok(0 | 1)))
+            && parts.next().is_none();
+        if !is_supported {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "line {}, column {}: OpenQASM {} is not supported; versions 3.0 and 3.1 are",
+                    version.start.line,
+                    version.start.column + 1,
+                    version.text
+                ),
+            ));
+        }
+        Ok(Some(version.text))
+    }
+
+    fn kind(&self) -> TokenKind {
+        self.tokens[self.index].kind
+    }
+
+    /// The kind of the token `offset` after this one; past the end, the end of the program.
+    fn kind_at(&self, offset: usize) -> TokenKind {
+        let last = self.tokens.len() - 1;
+        self.tokens[(self.index + offset).min(last)].kind
+    }
+
+    /// Returns this token and moves to the next. The end of the program is never moved past.
+    fn take(&mut self) -> Token {
+        let token = self.tokens[self.index].clone();
+        if token.kind != TokenKind::Eof {
+            self.index += 1;
+        }
+        token
+    }
+
+    /// Moves past this token if it is of the kind given.
+    fn accept(&mut self, kind: TokenKind) -> bool {
+        let is_accepted = self.kind() == kind;
+        if is_accepted {
+            self.take();
+        }
+        is_accepted
+    }
+
+    /// Takes a token of the kind given. `what` names it in the error if another is there.
+    fn expect(&mut self, kind: TokenKind, what: &str) -> Result<Token> {
+        if self.kind() != kind {
+            return Err(self.get_unexpected(what));
+        }
+        Ok(self.take())
+    }
+
+    fn parse_identifier(&mut self, what: &str) -> Result<Identifier> {
+        let token = self.expect(TokenKind::Identifier, what)?;
+        Ok(Identifier {
+            span: get_span(&token, &token),
+            name: token.text,
+        })
+    }
+
+    /// The span from the token at `start` to the last one taken.
+    fn get_span_from(&self, start: usize) -> Span {
+        let end = self.index.saturating_sub(1).max(start);
+        get_span(&self.tokens[start], &self.tokens[end])
+    }
+
+    /// An error that says what was expected where this token is.
+    fn get_unexpected(&self, what: &str) -> Error {
+        let token = &self.tokens[self.index];
+        let found = match token.kind {
+            TokenKind::Eof => "the end of the program".to_owned(),
+            _ if token.text.chars().count() > 24 => {
+                format!("'{}...'", token.text.chars().take(24).collect::<String>())
+            }
+            _ => format!("'{}'", token.text),
+        };
+        get_error_at(token.start, &format!("expected {what}, found {found}"))
+    }
+
+    /// An error at the start of the token at `index`.
+    fn get_error(&self, index: usize, message: &str) -> Error {
+        get_error_at(self.tokens[index].start, message)
+    }
+
+    /// Goes one level deeper into a nested statement or expression.
+    fn enter(&mut self) -> Result<()> {
+        self.depth += 1;
+        self.check_depth(0)
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    /// Refuses a tree deeper than the limit. `links` counts what a chain such as `a + b + c`
+    /// adds to it: it nests in the tree, though not in the text.
+    fn check_depth(&self, links: usize) -> Result<()> {
+        if self.depth + links > MAX_DEPTH {
+            return Err(self.get_error(
+                self.index.min(self.tokens.len() - 1),
+                &format!("nested more than {MAX_DEPTH} deep"),
+            ));
+        }
+        Ok(())
+    }
+
+    fn get_context(&mut self) -> &mut Context {
+        self.contexts
+            .last_mut()
+            .expect("the program is always a context")
+    }
+
+    /// Not in a gate, a subroutine, or the body of an `if`, a loop or a box.
+    fn is_global(&self) -> bool {
+        self.contexts.len() == 1 && self.contexts[0].bodies == 0
+    }
+
+    fn is_in(&self, base: Base) -> bool {
+        self.contexts
+            .last()
+            .is_some_and(|context| context.base == base)
+    }
+
+    fn is_in_loop(&self) -> bool {
+        self.contexts
+            .last()
+            .is_some_and(|context| context.loops > 0)
+    }
+
+    /// The index after the bracket that closes the one at `index`, of any kind of bracket.
+    fn skip_group(&self, index: usize) -> usize {
+        let mut depth = 0_usize;
+        for (offset, token) in self.tokens[index..].iter().enumerate() {
+            match token.kind {
+                TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+                TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        return index + offset + 1;
+                    }
+                }
+                TokenKind::Eof => return index + offset,
+                _ => {}
+            }
+        }
+        self.tokens.len() - 1
+    }
+}
+
+fn get_span(first: &Token, last: &Token) -> Span {
+    Span {
+        start_line: first.start.line,
+        start_column: first.start.column,
+        end_line: last.end.line,
+        end_column: last.end.column,
+    }
+}
+
+/// The span from the start of one to the end of another.
+fn get_joined_span(first: Span, last: Span) -> Span {
+    Span {
+        end_line: last.end_line,
+        end_column: last.end_column,
+        ..first
+    }
+}
