@@ -15,7 +15,10 @@
 use serde::{Deserialize, Deserializer};
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "an acquisition label that is text or a whole number"
+)]
 enum Label {
     Text(String),
     Number(i64),

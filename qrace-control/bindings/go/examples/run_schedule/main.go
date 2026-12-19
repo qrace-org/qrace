@@ -26,6 +26,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -69,7 +70,9 @@ func run(arguments []string) error {
 		if timed, err = schedule.CompileToDevice(timed, string(device)); err != nil {
 			return err
 		}
-		fmt.Println(timed)
+		if err := printOperations(timed); err != nil {
+			return err
+		}
 	}
 	config, err := os.ReadFile(arguments[2])
 	if err != nil {
@@ -120,6 +123,26 @@ func run(arguments []string) error {
 		} else {
 			fmt.Printf("%s: %v\n", label, results[label].IQ)
 		}
+	}
+	return nil
+}
+
+// printOperations prints each operation of a timed schedule with its time.
+func printOperations(timedJSON string) error {
+	var timed struct {
+		Operations []map[string]any `json:"operations"`
+	}
+	if err := json.Unmarshal([]byte(timedJSON), &timed); err != nil {
+		return err
+	}
+	for _, operation := range timed.Operations {
+		seconds, _ := operation["time"].(float64)
+		delete(operation, "time")
+		fields, err := json.Marshal(operation)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%12.1f ns  %s\n", seconds*1e9, fields)
 	}
 	return nil
 }

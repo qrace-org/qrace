@@ -19,7 +19,10 @@ const SUPPORTED_TYPE: &str = "float64";
 const BYTES_OF_A_NUMBER: usize = 8;
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "an array that is a list of numbers, or 'data', 'shape' and 'dtype'"
+)]
 enum Array {
     List(Vec<f64>),
     Numpy {
@@ -38,9 +41,11 @@ enum Data {
 }
 
 pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<f64>, D::Error> {
-    let (data, shape, dtype) = match Array::deserialize(deserializer)? {
-        Array::List(numbers) => return Ok(numbers),
-        Array::Numpy { data, shape, dtype } => (data, shape, dtype),
+    // An array that is null is one that is not set, as a number is.
+    let (data, shape, dtype) = match Option::<Array>::deserialize(deserializer)? {
+        None => return Ok(Vec::new()),
+        Some(Array::List(numbers)) => return Ok(numbers),
+        Some(Array::Numpy { data, shape, dtype }) => (data, shape, dtype),
     };
     if dtype != SUPPORTED_TYPE {
         return Err(D::Error::custom(format!(

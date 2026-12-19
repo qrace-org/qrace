@@ -44,7 +44,8 @@ in [Go](./go.md) and `rfq_compile_to_device` in the [C ABI](./c-abi.md). `exampl
 each language compiles a schedule of gates and runs it on a cluster when given a device configuration.
 
 A schedule or a device configuration that cannot be used fails with `InvalidInput`, and one that needs
-what is not implemented with `Unsupported`. The message names the gate, the qubit and the value.
+what is not implemented with `Unsupported`. The message names the gate, the qubit and the value. No
+number of the timed schedule is infinite: a value too large to compute with is refused.
 
 ## Placing an operation
 
@@ -87,8 +88,9 @@ Angles are degrees.
 `H`, `Reset` and `Measure` take a list and act on all its qubits at the same time. Two gates added one
 after the other run one after the other, also when they are on different qubits.
 
-`theta` of `Rxy` is brought into ]-180, 180] and `phi` into [0, 360[, and both are rounded to eight
-decimals; `theta` of `Rz` is brought into ]-180, 180].
+`theta` of `Rxy` is brought into ]-180, 180] and `phi` into [0, 360[, and both are then rounded to
+eight decimals, as `qblox-scheduler` does: an angle within 5e-9 of the open end becomes that end.
+`theta` of `Rz` is brought into ]-180, 180] and not rounded.
 
 ### Measure
 
@@ -117,7 +119,9 @@ Several `Measure` under one label give one value each, in order of time.
 | `Reset` | `duration` |
 | `Measure` | `pulse_amp`, `pulse_duration`, `acq_delay`, `acq_duration`, `acq_rotation`, `acq_threshold`, `reset_clock_phase`, `port`, `clock` |
 
-`acq_duration` replaces the device configuration's `measure.integration_time`.
+`acq_duration` replaces the device configuration's `measure.integration_time`. `theta` and `phi`
+replace the angle a named gate stands for: `SDagger` with a `theta` of 30 is a rotation about z by 30
+degrees.
 
 ## Pulse-level operations
 
@@ -128,7 +132,8 @@ its `time`:
 {"name": "SquarePulse", "amplitude": 0.2, "duration": 100e-9, "port": "q0:fl"}
 ```
 
-Its clock has a frequency in the schedule's `clocks` or in the device configuration.
+Its clock has a frequency in the schedule's `clocks` or in the device configuration. A pulse with no
+`clock` is on `cl0.baseband`, which has no frequency.
 
 ## A schedule inside a schedule
 
@@ -142,7 +147,7 @@ Its clock has a frequency in the schedule's `clocks` or in the device configurat
 
 The inner schedule is placed as one operation, as long as its operations take together. Labels are its
 own. Only the outermost schedule is repeated: an inner one with `repetitions` other than 1 is
-`Unsupported`.
+`Unsupported`. JSON is read to 128 levels, which is some forty schedules inside each other.
 
 ## Differences from qblox-scheduler
 

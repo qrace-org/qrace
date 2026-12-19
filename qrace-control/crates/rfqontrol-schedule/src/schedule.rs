@@ -93,9 +93,16 @@ impl Schedule {
 
     pub fn from_json(text: &str) -> Result<Self> {
         serde_json::from_str(text).map_err(|error| {
+            let error = error.to_string();
+            let hint = if error.contains("unknown field `time`") {
+                "; an operation of a schedule has no 'time': a timed schedule is not compiled \
+                 with a device configuration"
+            } else {
+                ""
+            };
             Error::new(
                 ErrorKind::InvalidInput,
-                format!("the schedule cannot be read: {error}"),
+                format!("the schedule cannot be read: {error}{hint}"),
             )
         })
     }
@@ -162,7 +169,9 @@ impl<'de> Deserialize<'de> for Operation {
             .and_then(Value::as_str)
             .map(str::to_owned)
         else {
-            return Err(D::Error::custom("an operation has a 'name', which is text"));
+            return Err(D::Error::custom(
+                "an operation has no 'name', or one that is not text",
+            ));
         };
         let get_error = |error: serde_json::Error| D::Error::custom(format!("{name}: {error}"));
         if GATE_NAMES.contains(&name.as_str()) {

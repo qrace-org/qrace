@@ -61,20 +61,32 @@ fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) 
 }
 
 /// The frequency of each clock of the device; none when it is not set.
-fn get_device_clocks(device: &QuantumDevice) -> BTreeMap<String, Option<f64>> {
+fn get_device_clocks(device: &QuantumDevice) -> BTreeMap<String, DeviceClock> {
     let mut clocks = BTreeMap::new();
     for (name, element) in &device.elements {
         let DeviceElement::BasicTransmonElement(element) = element;
-        clocks.insert(format!("{name}.01"), element.clock_freqs.f01);
-        clocks.insert(format!("{name}.12"), element.clock_freqs.f12);
-        clocks.insert(format!("{name}.ro"), element.clock_freqs.readout);
+        let frequencies = &element.clock_freqs;
+        for (suffix, field, frequency) in [
+            ("01", "f01", frequencies.f01),
+            ("12", "f12", frequencies.f12),
+            ("ro", "readout", frequencies.readout),
+        ] {
+            let path = format!("'clock_freqs.{field}' of '{name}'");
+            clocks.insert(format!("{name}.{suffix}"), DeviceClock { frequency, path });
+        }
     }
     clocks
 }
 
+/// A clock of the device: its frequency, none when it is not set, and where that is set.
+struct DeviceClock {
+    frequency: Option<f64>,
+    path: String,
+}
+
 fn add_device_clocks(
     block: &Block,
-    device_clocks: &BTreeMap<String, Option<f64>>,
+    device_clocks: &BTreeMap<String, DeviceClock>,
     clocks: &mut BTreeMap<String, f64>,
 ) -> Result<()> {
     for item in &block.items {
@@ -92,15 +104,22 @@ fn add_device_clocks(
             continue;
         }
         match device_clocks.get(clock) {
-            Some(Some(frequency)) => {
+            Some(DeviceClock {
+                frequency: Some(frequency),
+                ..
+            }) => {
                 clocks.insert(clock.to_owned(), *frequency);
             }
-            Some(None) => {
+            Some(DeviceClock {
+                frequency: None,
+                path,
+            }) => {
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
                     format!(
-                        "an operation is on the clock '{clock}', whose frequency is not set in \
-                         the device configuration; set it there or in the schedule's 'clocks'"
+                        "an operation is on the clock '{clock}', whose frequency is not set: \
+                         set {path} in the device configuration, or '{clock}' in the \
+                         schedule's 'clocks'"
                     ),
                 ));
             }

@@ -42,7 +42,7 @@ let device = QuantumDevice::from_json_or_yaml(&text)?;  // or from_json, from_ya
 A file as `qblox-scheduler` writes it is read as it is:
 
 - A value that is not set is `NaN`, which is not JSON, in a JSON file and `.nan` in a YAML file. Both
-  are read as not set, and so is `null`.
+  are read as not set, and so is `null`, for a number and for weights.
 - Every group repeats its `name`. It is ignored, except that an element's must be the name it is under.
 - A YAML file names Python classes in tags, such as `!BasicTransmonElement`. The tag of an element is
   its `element_type`; other tags are ignored.
@@ -79,8 +79,9 @@ convert it with `qblox-scheduler migrate-configs`.
 | `clock_freqs.readout` | Hz | `Measure` | The frequency of the clock `<element>.ro`. |
 
 **A number that sets what is played has no default.** Amplitudes, durations, the delay and the
-frequencies may be left out of the file, and a schedule that does not need them compiles. A gate that
-needs one that is not set is refused, with a message that names it:
+frequencies may be left out of the file, and a schedule that does not need them compiles: an element
+with its `element_type` and `reset.duration` is enough for a `Reset`. A gate that needs one that is
+not set is refused, with a message that names it:
 
 ```text
 invalid input: Y90 on 'q0' needs 'rxy.amp180', which the device configuration does not set

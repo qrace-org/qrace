@@ -113,7 +113,8 @@ bins["avg_cnt"]               # ten ints
 
 Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is one of `"connection"`,
 `"timeout"`, `"protocol"`, `"instrument"`, `"unsupported"`, `"invalid_input"` and `"internal"`.
-An argument of the wrong type raises `TypeError`, as in any Python call. `Cluster()` raises
+An argument of the wrong type raises `TypeError`, as in any Python call: so does a schedule or a
+configuration that is neither a dict nor text. `Cluster()` raises
 it too: a cluster is made with `Cluster.connect`.
 
 Calls release the interpreter lock while they wait for the cluster. Several threads may share a

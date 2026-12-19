@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use super::{Block, Item, Node, Reference};
+use super::{Block, Item, Node, Reference, get_schedule_name};
 use crate::pulse::get_duration;
 use crate::schedule::ReferencePoint;
 
@@ -28,8 +28,8 @@ use crate::schedule::ReferencePoint;
 pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     if block.items.is_empty() {
         return Err(get_error(format!(
-            "the schedule '{}' has no operations",
-            block.name
+            "{} has no operations",
+            get_schedule_name(&block.name)
         )));
     }
     let mut durations = Vec::with_capacity(block.items.len());
@@ -42,8 +42,8 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     let references = get_references(block)?;
     let order = get_order(&references).ok_or_else(|| {
         get_error(format!(
-            "operations of the schedule '{}' are placed against each other in a circle",
-            block.name
+            "operations of {} are placed against each other in a circle",
+            get_schedule_name(&block.name)
         ))
     })?;
 
@@ -88,8 +88,8 @@ fn get_references(block: &Block) -> Result<Vec<Option<usize>>> {
             && labels.insert(label.as_str(), index).is_some()
         {
             return Err(get_error(format!(
-                "two operations of the schedule '{}' have the label '{label}'",
-                block.name
+                "two operations of {} have the label '{label}'",
+                get_schedule_name(&block.name)
             )));
         }
     }
@@ -99,9 +99,9 @@ fn get_references(block: &Block) -> Result<Vec<Option<usize>>> {
         Reference::Label(label) => match labels.get(label.as_str()) {
             Some(&reference) => Ok(Some(reference)),
             None => Err(get_error(format!(
-                "an operation of the schedule '{}' is placed against '{label}', a label no \
-                 operation of it has",
-                block.name
+                "an operation of {} is placed against '{label}', a label no operation of it \
+                 has",
+                get_schedule_name(&block.name)
             ))),
         },
     };

@@ -17,7 +17,9 @@ use std::collections::BTreeMap;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::pulse::{BASEBAND_CLOCK, PulseOperation, get_clock, get_duration};
+use crate::pulse::{
+    BASEBAND_CLOCK, PulseOperation, get_clock, get_duration, get_number_not_finite,
+};
 
 pub(crate) const DIGITAL_CLOCK: &str = "digital";
 
@@ -48,9 +50,17 @@ impl TimedSchedule {
     /// Reads a schedule and checks that it can be compiled: see [`check_timed_schedule`].
     pub fn from_json(text: &str) -> Result<Self> {
         let schedule: Self = serde_json::from_str(text).map_err(|error| {
+            let error = error.to_string();
+            // What a schedule of gates and pulses without times fails with.
+            let hint = if error.contains("missing field `time`") {
+                "; a schedule whose operations have no 'time' is compiled to a timed schedule \
+                 with a device configuration first"
+            } else {
+                ""
+            };
             Error::new(
                 ErrorKind::InvalidInput,
-                format!("the timed schedule cannot be read: {error}"),
+                format!("the timed schedule cannot be read: {error}{hint}"),
             )
         })?;
         check_timed_schedule(&schedule)?;
@@ -77,6 +87,11 @@ pub fn check_timed_schedule(schedule: &TimedSchedule) -> Result<()> {
         if !duration.is_finite() || duration < 0.0 {
             return Err(get_error(&format!(
                 "operation {index} lasts {duration} s; a duration is a number, zero or more"
+            )));
+        }
+        if let Some(name) = get_number_not_finite(&timed.operation) {
+            return Err(get_error(&format!(
+                "'{name}' of operation {index} is not a finite number"
             )));
         }
         if let Some(clock) = get_clock(&timed.operation)

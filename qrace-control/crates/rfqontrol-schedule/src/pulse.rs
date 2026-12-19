@@ -193,6 +193,120 @@ impl fmt::Display for Interpolation {
     }
 }
 
+/// The name of a number of an operation that is infinite or not a number, if it has one.
+pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'static str> {
+    let is_complex = |value: &Complex64| value.re.is_finite() && value.im.is_finite();
+    let is_real = |value: &f64| value.is_finite();
+    let is_optional = |value: &Option<f64>| value.is_none_or(f64::is_finite);
+    let are_real = |values: &Option<Vec<f64>>| values.iter().flatten().all(is_real);
+    let numbers: Vec<(&'static str, bool)> = match operation {
+        PulseOperation::IdlePulse { duration } | PulseOperation::Trace { duration, .. } => {
+            vec![("duration", is_real(duration))]
+        }
+        PulseOperation::SquarePulse {
+            amplitude,
+            duration,
+            phase,
+            ..
+        } => vec![
+            ("amplitude", is_complex(amplitude)),
+            ("duration", is_real(duration)),
+            ("phase", is_real(phase)),
+        ],
+        PulseOperation::DragPulse {
+            amplitude,
+            beta,
+            duration,
+            sigma,
+            phase,
+            ..
+        } => vec![
+            ("amplitude", is_real(amplitude)),
+            ("beta", is_real(beta)),
+            ("duration", is_real(duration)),
+            ("sigma", is_optional(sigma)),
+            ("phase", is_real(phase)),
+        ],
+        PulseOperation::GaussPulse {
+            amplitude,
+            duration,
+            sigma,
+            phase,
+            ..
+        } => vec![
+            ("amplitude", is_real(amplitude)),
+            ("duration", is_real(duration)),
+            ("sigma", is_optional(sigma)),
+            ("phase", is_real(phase)),
+        ],
+        PulseOperation::RampPulse {
+            amplitude,
+            duration,
+            phase,
+            ..
+        }
+        | PulseOperation::SoftSquarePulse {
+            amplitude,
+            duration,
+            phase,
+            ..
+        } => vec![
+            ("amplitude", is_real(amplitude)),
+            ("duration", is_real(duration)),
+            ("phase", is_real(phase)),
+        ],
+        PulseOperation::NumericalPulse {
+            samples,
+            t_samples,
+            amplitude,
+            phase,
+            ..
+        } => vec![
+            ("samples", samples.iter().all(is_complex)),
+            ("t_samples", t_samples.iter().all(is_real)),
+            ("amplitude", is_complex(amplitude)),
+            ("phase", is_real(phase)),
+        ],
+        PulseOperation::VoltageOffset {
+            offset_path_i,
+            offset_path_q,
+            ..
+        } => vec![
+            ("offset_path_I", is_real(offset_path_i)),
+            ("offset_path_Q", is_real(offset_path_q)),
+        ],
+        PulseOperation::ShiftClockPhase { phase_shift, .. } => {
+            vec![("phase_shift", is_real(phase_shift))]
+        }
+        PulseOperation::ResetClockPhase { .. } => Vec::new(),
+        PulseOperation::SetClockFrequency { frequency, .. } => {
+            vec![("frequency", is_optional(frequency))]
+        }
+        PulseOperation::IqIntegration {
+            duration,
+            weights_a,
+            weights_b,
+            ..
+        } => vec![
+            ("duration", is_optional(duration)),
+            ("weights_a", are_real(weights_a)),
+            ("weights_b", are_real(weights_b)),
+        ],
+        PulseOperation::ThresholdedIqIntegration {
+            duration,
+            acq_rotation,
+            acq_threshold,
+            ..
+        } => vec![
+            ("duration", is_real(duration)),
+            ("acq_rotation", is_real(acq_rotation)),
+            ("acq_threshold", is_real(acq_threshold)),
+        ],
+    };
+    let not_finite = numbers.iter().find(|(_, is_finite)| !is_finite)?;
+    Some(not_finite.0)
+}
+
 /// Seconds an operation lasts. Zero for those that happen at an instant.
 pub fn get_duration(operation: &PulseOperation) -> f64 {
     match operation {

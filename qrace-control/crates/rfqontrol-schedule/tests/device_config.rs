@@ -209,3 +209,64 @@ fn a_device_that_cannot_be_used_is_refused() {
         ErrorKind::InvalidInput
     );
 }
+
+#[test]
+fn weights_that_are_null_are_not_set() {
+    let minimal = |weights: &str| {
+        format!(
+            r#"{{"elements": {{"q0": {{"element_type": "BasicTransmonElement",
+                "measure": {{{weights}}}}}}}}}"#
+        )
+    };
+    for weights in [
+        r#""acq_weights_a": null"#,
+        r#""acq_weights_b": null"#,
+        r#""acq_weights_a": null, "acq_weights_b": NaN"#,
+    ] {
+        let device = QuantumDevice::from_json(&minimal(weights)).unwrap();
+
+        let element = get_element(&device, "q0");
+        assert!(element.measure.acq_weights_a.is_empty(), "{weights}");
+        assert!(element.measure.acq_weights_b.is_empty(), "{weights}");
+    }
+    let yaml = "elements:\n  q0: !BasicTransmonElement\n    measure:\n      acq_weights_a:\n      acq_weights_b: ~\n";
+    let device = QuantumDevice::from_yaml(yaml).unwrap();
+    assert!(get_element(&device, "q0").measure.acq_weights_a.is_empty());
+
+    let error = QuantumDevice::from_json(&minimal(r#""acq_weights_a": "many""#)).unwrap_err();
+    assert!(
+        error
+            .message
+            .contains("an array that is a list of numbers, or 'data', 'shape' and 'dtype'"),
+        "{error}"
+    );
+}
+
+#[test]
+fn text_that_is_no_device_says_what_it_is_not() {
+    let cases = [
+        ("{{{ not: [valid", "the device configuration is not JSON: "),
+        ("{\"elements\": {", "the device configuration is not JSON: "),
+        ("elements: [", "the device configuration is not YAML: "),
+        (
+            "hello world",
+            "it is YAML, but not a mapping with 'elements'",
+        ),
+        (
+            "- 1\n- 2\n",
+            "it is YAML, but not a mapping with 'elements'",
+        ),
+        ("", "it is YAML, but not a mapping with 'elements'"),
+        (
+            "{\"elements\": 3}",
+            "the device configuration cannot be read: ",
+        ),
+        ("elements: 3", "the device configuration cannot be read: "),
+    ];
+    for (text, expected) in cases {
+        let error = QuantumDevice::from_json_or_yaml(text).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{text}");
+        assert!(error.message.contains(expected), "{text}: {error}");
+    }
+}

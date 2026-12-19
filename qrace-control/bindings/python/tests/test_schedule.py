@@ -101,8 +101,10 @@ def test_gates_run_on_a_cluster(start_emulator):
         (GATES, DEVICE_YAML.replace("asap", "alap"), "unsupported", "alap"),
         (GATES, DEVICE_YAML.replace("amp180: 0.25", "amp180: .nan"), "invalid_input", "rxy.amp180"),
         (GATES, "elements: [", "invalid_input", "device configuration"),
-        (GATES, 3, "invalid_input", "'device_config' is a int"),
-        ([], DEVICE_YAML, "invalid_input", "'schedule' is a list"),
+        (GATES, DEVICE_YAML + "\0", "invalid_input", "'device_config' holds a zero byte"),
+        (json.dumps(GATES) + "\0", DEVICE_YAML, "invalid_input", "'schedule' holds a zero byte"),
+        (GATES, {"elements": {"q0": {"element_type": "BasicTransmonElement", "measure": 1}}},
+         "invalid_input", "device configuration"),
         ({"operations": [{"name": "Rz", "theta": math.nan, "qubit": "q0"}]}, DEVICE_YAML,
          "invalid_input", "'schedule' cannot be written as JSON"),
     ],
@@ -113,3 +115,30 @@ def test_what_cannot_be_compiled_says_why(schedule, device, kind, text):
 
     assert raised.value.kind == kind
     assert text in str(raised.value)
+
+
+@pytest.mark.parametrize("argument", [None, 3, 1.5, [], (), b"{}", True])
+def test_an_argument_of_the_wrong_type_is_a_type_error(argument):
+    with pytest.raises(TypeError, match="'schedule' must be a dict or str"):
+        compile_to_device(argument, DEVICE_YAML)
+    with pytest.raises(TypeError, match="'device_config' must be a dict or str"):
+        compile_to_device(GATES, argument)
+    with pytest.raises(TypeError, match="'hardware_config' must be a dict or str"):
+        compile(compile_to_device(GATES, DEVICE_YAML), argument)
+
+
+def test_a_device_read_as_json_may_have_null_weights():
+    device = json.loads((REFERENCE_DEVICES / "one_qubit.json").read_text())
+    device["elements"]["q0"]["measure"]["acq_weights_a"] = None
+    device["elements"]["q0"]["measure"]["acq_weights_b"] = None
+
+    timed = compile_to_device({"operations": [{"name": "Measure", "qubits": ["q0"]}]}, device)
+
+    assert timed["operations"][-1]["name"] == "IQIntegration"
+
+
+def test_a_number_too_large_to_play_is_refused():
+    gate = {"name": "X", "qubit": "q0", "device_overrides": {"amp180": 1.7e308}}
+
+    with pytest.raises(RfqontrolError, match="'amplitude' of operation 0 is not a finite number"):
+        compile_to_device({"operations": [gate]}, DEVICE_YAML)

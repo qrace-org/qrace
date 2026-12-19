@@ -81,7 +81,8 @@ Ports, clocks, operations and acquisition protocols carry qblox-scheduler's name
 
 ## What the caller supplies
 
-Both are qblox-scheduler's own files, read as JSON or YAML, so an existing set-up needs no conversion.
+Both are the files a qblox-scheduler set-up has, read as JSON or YAML, so an existing set-up needs no
+conversion.
 
 - **Device configuration**: the quantum device, its elements and its edges. Per element, the ports, the clock
   frequencies, and the parameters of each gate (for a transmon: `rxy`, `measure`, `reset`). It says how a
@@ -193,7 +194,9 @@ rfqontrol is Apache-2.0.
   becomes Q1ASM. It takes no OpenQASM 3; an OpenQASM 2 adapter is in its unreleased changes. quantify-scheduler is
   deprecated and is not a reference.
 - **`qblox-applications`**: the transmon element, which says how a transmon's gates become pulses. It moved out
-  of qblox-scheduler at 1.0.0. Its licence is not yet checked.
+  of qblox-scheduler at 1.0.0 and is not published, so no code is derived from it: rfqontrol reads the element's
+  fields from qblox-scheduler's shipped example and makes its gates as quantify-scheduler's transmon did, with
+  qblox-scheduler's pulse and measurement factories.
 - **`qblox-instruments`** (BSD 4-Clause) and **`spirack`** (MIT): the commands and bytes each operation sends.
 
 Code derived from any of them keeps its notices. BSD 4-Clause carries an advertising clause, so the Qblox

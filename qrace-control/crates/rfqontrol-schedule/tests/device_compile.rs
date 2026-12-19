@@ -415,3 +415,98 @@ fn a_long_schedule_compiles() {
             .all(|pair| pair[0].time < pair[1].time)
     );
 }
+
+#[test]
+fn a_number_that_is_not_finite_never_leaves_the_compiler() {
+    // 1.7e308 times 180 is more than a number holds.
+    let overflowing =
+        compile(r#"[{"name": "X", "qubit": "q0", "device_overrides": {"amp180": 1.7e308}}]"#);
+    assert_refused(
+        overflowing,
+        &["'amplitude' of operation 0", "not a finite number"],
+    );
+
+    let cases = [
+        r#"[{"name": "Rxy", "theta": 1e308, "phi": 0, "qubit": "q0"}]"#,
+        r#"[{"name": "Rz", "theta": 1e308, "qubit": "q0"}]"#,
+        r#"[{"name": "X", "qubit": "q0", "rel_time": 1e300},
+            {"name": "X", "qubit": "q0", "rel_time": -1e300}]"#,
+        r#"[{"name": "X", "qubit": "q0", "device_overrides": {"beta": 1e308, "amp180": 1e308}}]"#,
+    ];
+    for operations in cases {
+        let Ok(timed) = compile(operations) else {
+            continue;
+        };
+        let text = serde_json::to_string(&timed).unwrap();
+        // A number that is not finite is written as null.
+        assert_eq!(
+            TimedSchedule::from_json(&text).unwrap(),
+            timed,
+            "{operations}"
+        );
+    }
+}
+
+#[test]
+fn a_refusal_says_what_is_wrong_and_what_to_do() {
+    let wrong_type =
+        compile(r#"[{"name": "X", "qubit": "q0", "device_overrides": {"amp180": "much"}}]"#);
+    assert_refused(
+        wrong_type,
+        &["X on 'q0' overrides 'amp180' with \"much\", which is not a number"],
+    );
+    let no_name = compile(r#"[{"qubit": "q0"}]"#);
+    assert_refused(
+        no_name,
+        &["an operation has no 'name', or one that is not text"],
+    );
+    for label in ["1.5", "true", "[1]"] {
+        let operations =
+            format!(r#"[{{"name": "Measure", "qubits": ["q0"], "acq_label": {label}}}]"#);
+        assert_refused(
+            compile(&operations),
+            &["an acquisition label that is text or a whole number"],
+        );
+    }
+    let timed = compile(r#"[{"name": "X", "qubit": "q0", "time": 0}]"#);
+    assert_refused(
+        timed,
+        &[
+            "unknown field `time`",
+            "a timed schedule is not compiled with a device configuration",
+        ],
+    );
+    let gates = TimedSchedule::from_json(r#"{"operations": [{"name": "X", "qubit": "q0"}]}"#);
+    assert_refused(
+        gates,
+        &[
+            "missing field `time`",
+            "is compiled to a timed schedule with a device configuration first",
+        ],
+    );
+
+    // A clock whose frequency is not set names the value that sets it.
+    let device = get_changed_device("\"f01\": 5100000000.0", "\"f01\": NaN");
+    let no_frequency = compile_with(r#"[{"name": "X", "qubit": "q0"}]"#, &device);
+    assert_refused(
+        no_frequency,
+        &[
+            "the clock 'q0.01'",
+            "set 'clock_freqs.f01' of 'q0' in the device configuration",
+        ],
+    );
+
+    // A schedule without a name is not called ''.
+    let unnamed = |operations: &str| {
+        let schedule = Schedule::from_json(&format!(r#"{{"operations": {operations}}}"#))?;
+        compile_to_device(&schedule, &get_device())
+    };
+    assert_refused(unnamed("[]"), &["the schedule has no operations"]);
+    let circle = r#"[{"name": "X", "qubit": "q0", "label": "a", "ref_op": "b"},
+                     {"name": "X", "qubit": "q0", "label": "b", "ref_op": "a"}]"#;
+    assert_refused(unnamed(circle), &["operations of the schedule are placed"]);
+    assert_refused(
+        compile(circle),
+        &["operations of the schedule 'test' are placed"],
+    );
+}

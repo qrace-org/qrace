@@ -226,12 +226,9 @@ def test_messages_name_things_as_the_files_do():
 
 
 @pytest.mark.parametrize("value", [None, 3, ["a"], b"{}"])
-def test_what_is_neither_a_dict_nor_text_is_invalid_input(value):
-    with pytest.raises(RfqontrolError) as raised:
+def test_what_is_neither_a_dict_nor_text_is_a_type_error(value):
+    with pytest.raises(TypeError, match="'schedule' must be a dict or str"):
         compile(value, HARDWARE_CONFIG)
-
-    assert raised.value.kind == "invalid_input"
-    assert "'schedule'" in str(raised.value)
 
 
 def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):

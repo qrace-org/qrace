@@ -16,7 +16,7 @@ use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use serde_json::Value;
 
-use super::{Block, Item, Node, Reference};
+use super::{Block, Item, Node, Reference, get_schedule_name};
 use crate::device::{BasicTransmonElement, DeviceElement, QuantumDevice};
 use crate::gate::{DeviceOverrides, GateOperation, QubitGate};
 use crate::pulse::PulseOperation;
@@ -81,9 +81,9 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
                 return Err(Error::new(
                     ErrorKind::Unsupported,
                     format!(
-                        "the schedule '{}' inside '{}' has {} repetitions; only the outermost \
-                         schedule is repeated",
-                        inner.name, schedule.name, inner.repetitions
+                        "{} has {} repetitions; only the outermost schedule is repeated",
+                        get_schedule_name(&inner.name),
+                        inner.repetitions
                     ),
                 ));
             }
@@ -475,8 +475,10 @@ impl Target<'_> {
 
     fn get_type_error(&self, key: &str, expected: &str) -> Error {
         get_error(format!(
-            "the '{key}' that {} on '{}' overrides is {expected}",
-            self.gate, self.qubit
+            "{} on '{}' overrides '{key}' with {}, which is not {expected}",
+            self.gate,
+            self.qubit,
+            self.overrides.get(key).unwrap_or(&Value::Null)
         ))
     }
 }

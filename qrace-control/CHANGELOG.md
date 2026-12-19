@@ -45,3 +45,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ErrorKind.String` in the Go wrapper.
 - `Cluster::get_results`, `rfq_qblox_get_results`, `Cluster.get_results` and `Cluster.GetResults`: what a run
   measured, by acquisition label, as IQ points or thresholded values.
+
+### Changed
+
+- Python: a schedule or a configuration that is neither a dict nor text raises `TypeError`, not
+  `RfqontrolError`.
+- A timed schedule with a number that is infinite, or not a number, is refused.

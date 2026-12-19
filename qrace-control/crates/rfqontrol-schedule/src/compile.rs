@@ -119,6 +119,15 @@ fn add_operations(block: Block, start: f64, operations: &mut Vec<TimedOperation>
     }
 }
 
+/// What a schedule is called in an error: by its name, if it has one.
+fn get_schedule_name(name: &str) -> String {
+    if name.is_empty() {
+        "the schedule".to_owned()
+    } else {
+        format!("the schedule '{name}'")
+    }
+}
+
 fn get_nanosecond(time: f64) -> f64 {
     (time * NANOSECONDS_PER_SECOND).round_ties_even()
 }

@@ -57,7 +57,9 @@ Answers these prototypes wait on. None is a prototype.
 - The lowest cluster firmware to support. `qblox-scheduler` 1.x names 0.17.0 and nothing from 2.0.0 up, while
   `qblox-instruments` from 1.1.0 names 0.13.0 up to 3.0.0 and the newest firmware is 2.2.1. Ask Qblox which is
   right. Needed by prototype 9; until then the transport accepts what `qblox-instruments` 1.4 accepts.
-- The licence of `qblox-applications`, which is not on PyPI. Needed by prototype 4.
+- Whether `qblox-applications`, which is not published, reads the transmon element as rfqontrol does. Its
+  fields here are those of `qblox-scheduler`'s shipped example, and its gates those of `quantify-scheduler`'s
+  transmon. Needed by prototype 9.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. Needed by
   prototype 7.
 - The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote

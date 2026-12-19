@@ -107,8 +107,13 @@ impl QuantumDevice {
     /// A value that is not set is `null`, or `NaN` as qblox-scheduler writes it.
     pub fn from_json(text: &str) -> Result<Self> {
         check_is_not_legacy(text)?;
-        let device = serde_json::from_str(&get_without_nan(text))
-            .map_err(|error| get_parse_error(&error))?;
+        let device = serde_json::from_str(&get_without_nan(text)).map_err(|error| {
+            if error.is_syntax() || error.is_eof() {
+                get_syntax_error("JSON", &error)
+            } else {
+                get_parse_error(&error)
+            }
+        })?;
         check_device(device)
     }
 
@@ -116,8 +121,15 @@ impl QuantumDevice {
     /// element or of an edge that has none; other tags are ignored.
     pub fn from_yaml(text: &str) -> Result<Self> {
         let value: yaml_serde::Value =
-            yaml_serde::from_str(text).map_err(|error| get_parse_error(&error))?;
+            yaml_serde::from_str(text).map_err(|error| get_syntax_error("YAML", &error))?;
         let mut value = get_without_tag(value);
+        if !value.is_mapping() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "the device configuration is not a device: it is YAML, but not a mapping with \
+                 'elements'",
+            ));
+        }
         set_types_from_tags(&mut value, "elements", "element_type");
         set_types_from_tags(&mut value, "edges", "edge_type");
         let device = yaml_serde::from_value(get_without_tags(value))
@@ -230,6 +242,13 @@ fn get_without_tags(value: yaml_serde::Value) -> yaml_serde::Value {
         ),
         other => other,
     }
+}
+
+fn get_syntax_error(format: &str, error: &dyn std::fmt::Display) -> Error {
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!("the device configuration is not {format}: {error}"),
+    )
 }
 
 fn get_parse_error(error: &dyn std::fmt::Display) -> Error {
