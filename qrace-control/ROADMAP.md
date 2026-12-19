@@ -9,8 +9,8 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 ## Prototype 16: the rest of the Qblox compiler
 
-- An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
-- A `ConditionalOperation`, and a result to play on, in a loop that the instrument runs.
+- A `ConditionalOperation`, and a result to play on, in a loop that the instrument runs or in another
+  conditional.
 - The QTM: time tags, and counting triggers on a digital input.
 - External local oscillators, and automatic mixer calibration.
 
@@ -23,7 +23,7 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 - A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
 - An `if` on a bit that is 0, on several bits, with an `else`, in another, and on a bit that a `defcal` or a
-  box with a duration measured into. A `while` and a `switch` on what is measured.
+  box with a duration measured into. A measurement in an `if`. A `while` and a `switch` on what is measured.
 - A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
 - A call of a subroutine in a gate definition and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.

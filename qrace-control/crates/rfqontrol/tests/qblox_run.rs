@@ -183,6 +183,86 @@ fn a_port_on_real_channels_is_played_in_real_mode_and_acquired_on_its_input() {
 }
 
 #[test]
+fn a_count_of_triggers_is_played_on_and_a_conditional_acquires() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let schedule = TimedSchedule::from_json(
+        r#"{"name": "counted", "repetitions": 4, "clocks": {"q0.01": 5e7, "q0.ro": 3e7}, "operations": [
+            {"time": 0, "name": "ThresholdedTriggerCount", "duration": 1e-6, "acq_label": "few", "threshold": 3,
+             "feedback_trigger_condition": "less_than", "feedback_trigger_label": "dark", "port": "q0:opt",
+             "clock": "digital"},
+            {"time": 1.5e-6, "name": "ConditionalOperation", "feedback_trigger_label": "dark", "duration": 4.04e-7,
+             "operations": [
+                {"time": 1.5e-6, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8, "port": "q0:mw",
+                 "clock": "q0.01"},
+                {"time": 1.5e-6, "name": "IQIntegration", "duration": 3e-7, "acq_label": "then",
+                 "average_segment_repetitions": false, "port": "q0:res", "clock": "q0.ro"}
+             ]}
+        ]}"#,
+    )
+    .unwrap();
+    let config = HardwareConfig::from_json(&format!(
+        r#"{{
+            "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                "{QCM_SLOT}": {{"instrument_type": "QCM"}}, "{QRM_SLOT}": {{"instrument_type": "QRM"}}
+            }}}}}},
+            "hardware_options": {{}},
+            "connectivity": {{"graph": [
+                ["cluster0.module{QCM_SLOT}.complex_output_0", "q0:mw"],
+                ["cluster0.module{QRM_SLOT}.real_input_0", "q0:opt"],
+                ["cluster0.module{QRM_SLOT}.real_input_1", "q0:res"]
+            ]}}
+        }}"#
+    ))
+    .unwrap();
+    let instructions = &compile(&schedule, &config).unwrap().clusters["cluster0"];
+    let get_sequencer = |slot: u32, port: &str| {
+        instructions.modules[&slot]
+            .sequencers
+            .iter()
+            .find(|(_, sequencer)| sequencer.settings.port == port)
+            .map(|(index, _)| *index)
+            .unwrap()
+    };
+
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    // The counting sequencer sends each trigger, and those that play take fewer than three
+    // of them as the result to play on.
+    let counting = cluster
+        .get_sequencer_config(QRM_SLOT, get_sequencer(QRM_SLOT, "q0:opt"))
+        .unwrap();
+    assert_eq!(counting["acq"][0]["th_acq_trg_map"]["en"], true);
+    assert_eq!(counting["acq"][0]["th_acq_trg_map"]["addr"], 1);
+    for (slot, port) in [(QCM_SLOT, "q0:mw"), (QRM_SLOT, "q0:res")] {
+        let playing = cluster
+            .get_sequencer_config(slot, get_sequencer(slot, port))
+            .unwrap();
+        assert_eq!(
+            playing["seq_proc"]["trg"][0]["count_threshold"], 3,
+            "{port}"
+        );
+        assert_eq!(
+            playing["seq_proc"]["trg"][0]["threshold_invert"], true,
+            "{port}"
+        );
+    }
+    // The emulator counts no triggers, and acquires nothing in the conditional.
+    assert_eq!(
+        results["few"].values,
+        AcquisitionValues::Thresholded(vec![1.0])
+    );
+    let AcquisitionValues::Iq(points) = &results["then"].values else {
+        panic!("{:?}", results["then"]);
+    };
+    assert_eq!(points.len(), 4);
+    assert!(points.iter().all(|point| point.re.is_nan()), "{points:?}");
+}
+
+#[test]
 fn a_marker_pulse_is_run_by_a_sequencer_that_no_output_plays() {
     let test_cluster = start_cluster();
     let mut cluster = connect(&test_cluster);

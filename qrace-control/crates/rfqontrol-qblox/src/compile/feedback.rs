@@ -20,15 +20,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    PulseOperation, TimedOperation, TimedSchedule, get_clock, get_feedback_trigger_label, get_port,
-    is_acquisition,
+    PulseOperation, TimedOperation, TimedSchedule, TriggerCondition, get_clock,
+    get_feedback_trigger_label, get_port, is_acquisition,
 };
 
+use super::instructions::TriggerReadSettings;
 use super::program::{IMMEDIATE_MAX_WAIT_TIME, MIN_TIME_BETWEEN_OPERATIONS};
 use super::time::to_grid_time;
 
 /// The addresses of a cluster's trigger network are 1 to this.
 const MAX_TRIGGER_ADDRESS: u32 = 15;
+/// The result of an integration: one trigger if it is 1, and none if it is 0.
+const ONE_TRIGGER: TriggerReadSettings = TriggerReadSettings {
+    thresholded_acq_trigger_invert: false,
+    thresholded_acq_trigger_count: 1,
+};
 
 /// Who sends and who plays on each `feedback_trigger_label` of a schedule.
 #[derive(Debug, Default)]
@@ -39,6 +45,8 @@ pub(crate) struct Feedback {
     readers: BTreeMap<String, BTreeSet<(String, String)>>,
     /// The label each port and clock sends its results under.
     writers: BTreeMap<(String, String), String>,
+    /// How many triggers each label's result is, and whether fewer is the result to play on.
+    triggers: BTreeMap<String, TriggerReadSettings>,
     /// When each acquisition that sends a result starts, in nanoseconds, and its label.
     acquisitions: Vec<(i64, String)>,
     /// Every acquisition: its position in the schedule, when it starts, its port and clock.
@@ -59,17 +67,22 @@ impl Feedback {
         self.addresses.get(label).copied()
     }
 
-    /// The addresses the sequencer of a port and clock plays on.
-    pub(crate) fn get_read_addresses(&self, port: &str, clock: &str) -> Vec<u32> {
+    /// The addresses the sequencer of a port and clock plays on, and when it takes each to
+    /// have triggered.
+    pub(crate) fn get_read_settings(
+        &self,
+        port: &str,
+        clock: &str,
+    ) -> BTreeMap<u32, TriggerReadSettings> {
         let key = (port.to_owned(), clock.to_owned());
-        let mut addresses: Vec<u32> = self
-            .readers
+        self.readers
             .iter()
             .filter(|(_, port_clocks)| port_clocks.contains(&key))
-            .filter_map(|(label, _)| self.addresses.get(label).copied())
-            .collect();
-        addresses.sort_unstable();
-        addresses
+            .filter_map(|(label, _)| {
+                let settings = self.triggers.get(label).copied().unwrap_or(ONE_TRIGGER);
+                Some((*self.addresses.get(label)?, settings))
+            })
+            .collect()
     }
 
     /// When the sequencer of a port and clock sets its count of triggers back to none, in
@@ -134,6 +147,17 @@ pub(crate) fn get_feedback(
             ));
         }
         let readers = get_readers(index, operations, port_clocks)?;
+        for inner in operations {
+            if let (true, Some(port), Some(clock)) = (
+                is_acquisition(&inner.operation),
+                get_port(&inner.operation),
+                get_clock(&inner.operation),
+            ) {
+                let inner_time = to_grid_time(inner.time, &format!("a time in operation {index}"))?;
+                let key = (port.to_owned(), clock.to_owned());
+                feedback.all_acquisitions.push((index, inner_time, key));
+            }
+        }
         feedback.add_address(feedback_trigger_label)?;
         feedback
             .readers
@@ -231,6 +255,34 @@ impl Feedback {
                 ),
             ));
         }
+        // The result of an integration is one trigger or none; a count is as many triggers
+        // as were counted.
+        let triggers = match &timed.operation {
+            PulseOperation::ThresholdedTriggerCount {
+                threshold,
+                feedback_trigger_condition,
+                ..
+            } => TriggerReadSettings {
+                thresholded_acq_trigger_invert: *feedback_trigger_condition
+                    == TriggerCondition::LessThan,
+                thresholded_acq_trigger_count: *threshold,
+            },
+            _ => ONE_TRIGGER,
+        };
+        if let Some(other) = self.triggers.get(label)
+            && *other != triggers
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "operation {index} sends its result under the 'feedback_trigger_label' \
+                     '{label}', as an acquisition before it does that is another kind of \
+                     result, or a count with another 'threshold' or \
+                     'feedback_trigger_condition'; what plays on a label takes one of them"
+                ),
+            ));
+        }
+        self.triggers.insert(label.to_owned(), triggers);
         self.writers.insert(key, label.to_owned());
         self.acquisitions.push((time, label.to_owned()));
         Ok(())
@@ -262,10 +314,11 @@ impl Feedback {
                 ),
             ));
         };
-        // A sequencer that sends results sends that of every acquisition it does.
-        let other = self.all_acquisitions.iter().find(|(_, start, key)| {
+        // A sequencer that sends results sends that of every acquisition it does. Those of
+        // the conditional itself come after it has started, on what was counted by then.
+        let other = self.all_acquisitions.iter().find(|(other, start, key)| {
             let sends = self.writers.get(key).is_some_and(|other| other == label);
-            sends && *start > acquired && *start <= time
+            sends && *other != index && *start > acquired && *start <= time
         });
         if let Some((other, start, (port, clock))) = other {
             return Err(Error::new(
@@ -309,12 +362,13 @@ fn get_readers(
 ) -> Result<BTreeSet<(String, String)>> {
     let mut readers = BTreeSet::new();
     for (inner_index, inner) in operations.iter().enumerate() {
-        if is_acquisition(&inner.operation) {
+        if get_feedback_trigger_label(&inner.operation).is_some() {
             return Err(Error::new(
                 ErrorKind::Unsupported,
                 format!(
-                    "operation {inner_index} of operation {index} is an acquisition in a \
-                     ConditionalOperation, which is not implemented"
+                    "operation {inner_index} of operation {index} is an acquisition with a \
+                     'feedback_trigger_label' in a ConditionalOperation: a result to play on is \
+                     not acquired in a conditional yet"
                 ),
             ));
         }

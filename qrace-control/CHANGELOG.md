@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - Real mode on a real output: a clock that is modulated, and a pulse or an offset on path Q, compile for one.
 - Real inputs of a QRM: `real_input_0` and `real_input_1` in the connectivity, and an `input_gain` of one number.
+- An acquisition in a `ConditionalOperation`, acquired on the condition, and a `ConditionalOperation` on a
+  count of triggers: a `ThresholdedTriggerCount` with a `feedback_trigger_label`.
 - Digital outputs: `digital_output_<n>` in the connectivity, and `MarkerPulse`, which holds the marker of
   its port high.
 - Counting triggers on a real input of a QRM: `TriggerCount`, `TriggerCountDistribution` and

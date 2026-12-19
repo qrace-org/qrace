@@ -306,8 +306,8 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
     Ok(())
 }
 
-/// Refuses the acquisitions that record the times of triggers, which are of a QTM, and a count
-/// of triggers that is played on: neither is compiled for yet.
+/// Refuses the acquisitions that record the times of triggers, which are of a QTM: it is not
+/// compiled for yet.
 fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
     // One in a conditional is refused as an acquisition there.
     fn check(operations: &[TimedOperation], parent: &str) -> Result<()> {
@@ -322,13 +322,6 @@ fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
             let reason = match &timed.operation {
                 PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => {
                     "which needs a QTM: that is not compiled for yet"
-                }
-                PulseOperation::ThresholdedTriggerCount {
-                    feedback_trigger_label: Some(_),
-                    ..
-                } => {
-                    "with a 'feedback_trigger_label': a count of triggers to play on is not \
-                     compiled for yet"
                 }
                 _ => continue,
             };
@@ -1155,6 +1148,11 @@ mod tests {
         ]);
         let acquires = get_error(&[
             readout.clone(),
+            get_conditional(800, 304, "q0", &get_feedback_readout(800, "q1", "q0.ro")),
+        ]);
+        // What a conditional acquires on the port and clock of the result is sent too.
+        let counted_in_conditional = get_error(&[
+            readout.clone(),
             get_conditional(
                 800,
                 304,
@@ -1162,6 +1160,7 @@ mod tests {
                 &get_acquisition("again", "q0:res", "")
                     .replace(r#""time": 0"#, r#""time": 800e-9"#),
             ),
+            get_conditional(1200, 24, "q0", &pulse(1200)),
         ]);
 
         for (error, parts) in [
@@ -1201,6 +1200,10 @@ mod tests {
                 &counted_twice,
                 &["operation 2", "operation 1 acquires", "400 ns"][..],
             ),
+            (
+                &counted_in_conditional,
+                &["operation 2", "operation 1 acquires", "800 ns"][..],
+            ),
         ] {
             assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
             for part in parts {
@@ -1209,8 +1212,137 @@ mod tests {
         }
         assert_eq!(acquires.kind, ErrorKind::Unsupported, "{acquires}");
         assert!(
-            acquires.message.contains("operation 0 of operation 1"),
+            acquires.message.contains(
+                "operation 0 of operation 1 is an acquisition with a 'feedback_trigger_label' in \
+                 a ConditionalOperation"
+            ),
             "{acquires}"
+        );
+    }
+
+    #[test]
+    fn an_acquisition_in_a_conditional_is_acquired_on_the_condition() {
+        let shots = r#", "average_segment_repetitions": false"#;
+        let at = |operation: String, time: u32| {
+            operation.replace(r#""time": 0"#, &format!(r#""time": {time}e-9"#))
+        };
+        let operations = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(
+                800,
+                404,
+                "q0",
+                &at(get_acquisition("again", "q0:res", shots), 800),
+            ),
+            at(get_acquisition("after", "q0:res", shots), 1600),
+        ]
+        .join(",");
+
+        let compiled = compile_test(&operations, "{}").unwrap();
+
+        let sequencer = &compiled.clusters["cluster0"].modules[&4].sequencers[&0];
+        let program = &sequencer.sequence.program;
+        let lines: Vec<&str> = program.lines().map(str::trim).collect();
+        let start = lines
+            .iter()
+            .position(|line| line.starts_with("set_cond 1,1,0,4"))
+            .unwrap();
+        // The bin is counted whether it is acquired or not, so the one after it has its own.
+        assert_eq!(
+            lines[start + 1..start + 7]
+                .iter()
+                .filter(|line| !line.is_empty())
+                .map(|line| line.split(" #").next().unwrap())
+                .collect::<Vec<_>>(),
+            [
+                "acquire 0,R1,4",
+                "add R1,1,R1",
+                "wait 396",
+                "set_cond 1,1,1,4"
+            ],
+            "{program}"
+        );
+        // The sequencer plays on its own result.
+        assert_eq!(
+            sequencer
+                .settings
+                .thresholded_acq_trigger_read_settings
+                .keys()
+                .collect::<Vec<_>>(),
+            [&1]
+        );
+        let bins: Vec<_> = sequencer
+            .acq_hardware_mapping
+            .iter()
+            .map(|mapping| (mapping.acq_label.as_str(), mapping.qblox_acq_bin))
+            .collect();
+        assert_eq!(bins, [("m q0", 0), ("again", 1), ("after", 2)]);
+    }
+
+    #[test]
+    fn a_conditional_on_a_count_plays_on_its_threshold_and_condition() {
+        let get_counted = |time: u32, label: &str, extra: &str| {
+            get_count("ThresholdedTriggerCount", time, label, extra).replace(
+                r#""acq_label""#,
+                &format!(r#""feedback_trigger_label": "{label}", "acq_label""#),
+            )
+        };
+        let pulse = |time: u32| {
+            format!(
+                r#"{{"time": {time}e-9, "name": "SquarePulse", "amplitude": 0.2, "duration": 2e-8,
+                    "port": "q0:mw", "clock": "q0.01"}}"#
+            )
+        };
+        let few = r#", "threshold": 3, "feedback_trigger_condition": "less_than""#;
+        let graph = r#"[["cluster0.module2.complex_output_0", "q0:mw"], ["cluster0.module4.real_input_0", "q0:res"]]"#;
+        let compile_on = |extra: &str| {
+            let operations = [
+                get_counted(0, "n", extra),
+                get_conditional(1500, 24, "n", &pulse(1500)),
+            ]
+            .join(",");
+            compile_markers(&operations, graph).unwrap()
+        };
+        let two_thresholds = [
+            get_counted(0, "n", r#", "threshold": 5"#),
+            get_counted(2000, "n", r#", "threshold": 6"#)
+                .replace(r#""acq_label": "n""#, r#""acq_label": "other""#),
+        ]
+        .join(",");
+
+        let many = compile_on(r#", "threshold": 5"#);
+        let few = compile_on(few);
+        let two_thresholds = compile_markers(&two_thresholds, graph).unwrap_err();
+
+        for (compiled, is_inverted, count) in [(&many, false, 5), (&few, true, 3)] {
+            let modules = &compiled.clusters["cluster0"].modules;
+            let counting = &modules[&4].sequencers[&0].settings;
+            assert!(counting.thresholded_acq_trigger_write_en);
+            assert_eq!(counting.thresholded_acq_trigger_write_address, Some(1));
+            // The sequencer that plays counts the triggers that were sent to it.
+            let playing = &modules[&2].sequencers[&0];
+            assert_eq!(
+                playing.settings.thresholded_acq_trigger_read_settings,
+                BTreeMap::from([(
+                    1,
+                    TriggerReadSettings {
+                        thresholded_acq_trigger_invert: is_inverted,
+                        thresholded_acq_trigger_count: count,
+                    }
+                )])
+            );
+            assert!(playing.sequence.program.contains(" set_cond 1,1,0,4 "));
+        }
+        assert_eq!(
+            two_thresholds.kind,
+            ErrorKind::InvalidInput,
+            "{two_thresholds}"
+        );
+        assert!(
+            two_thresholds
+                .message
+                .contains("operation 1 sends its result under the 'feedback_trigger_label' 'n'"),
+            "{two_thresholds}"
         );
     }
 
@@ -1587,11 +1719,6 @@ mod tests {
             (
                 r#""name": "TimetagTrace", "port": "q0:res""#,
                 &["operation 0 is a TimetagTrace", "a QTM"][..],
-            ),
-            (
-                r#""name": "ThresholdedTriggerCount", "port": "q0:res", "clock": "q0.ro", "threshold": 2,
-                   "feedback_trigger_label": "q0""#,
-                &["operation 0 is a ThresholdedTriggerCount", "to play on"][..],
             ),
             (
                 r#""name": "TriggerCount", "port": "q0:res", "clock": "q0.ro", "fine_end_delay": 1e-10"#,

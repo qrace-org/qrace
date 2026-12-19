@@ -24,7 +24,6 @@ use super::assign::{
 use super::feedback::Feedback;
 use super::instructions::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, SequencerInstructions, SequencerSettings,
-    TriggerReadSettings,
 };
 use super::is_within;
 use super::operations::{
@@ -553,11 +552,6 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
     let write_address = input
         .feedback
         .get_write_address(&sequencer.port, &sequencer.clock);
-    // The result of an integration is one trigger or none.
-    let read_settings = TriggerReadSettings {
-        thresholded_acq_trigger_invert: false,
-        thresholded_acq_trigger_count: 1,
-    };
     Ok(SequencerSettings {
         port: sequencer.port.clone(),
         clock: sequencer.clock.clone(),
@@ -606,10 +600,7 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
         thresholded_acq_trigger_write_invert: false,
         thresholded_acq_trigger_read_settings: input
             .feedback
-            .get_read_addresses(&sequencer.port, &sequencer.clock)
-            .into_iter()
-            .map(|address| (address, read_settings))
-            .collect(),
+            .get_read_settings(&sequencer.port, &sequencer.clock),
         nco_prop_delay_comp,
     })
 }

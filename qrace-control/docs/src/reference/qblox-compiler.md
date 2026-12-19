@@ -227,7 +227,7 @@ add R0,1,R0
   steps the bin of every count that is reached. A port and clock counts as a distribution or not:
   both is `InvalidInput`.
 - A `ThresholdedTriggerCount` is compared with its threshold when the [results](#results) are
-  read. One with a `feedback_trigger_label` is `Unsupported`.
+  read. One with a `feedback_trigger_label` is also [played on](#conditional-playback).
 - A count on a port that is not wired to one real input is `InvalidInput`.
 
 ## Conditional playback
@@ -264,7 +264,14 @@ played by sequencers that count the triggers at that address:
 - A conditional lasts at most 65535 ns.
 - What a conditional sets last, such as a phase at its very end, takes effect right after it, or at
   the start of the next repetition if it ends the schedule.
-- An acquisition in a conditional is `Unsupported`.
+- An acquisition in a conditional is acquired on the condition. Its bin is there either way: a
+  value that was not acquired is NaN, and an average is over the repetitions that acquired it.
+  One with a `feedback_trigger_label` is `Unsupported`. What a conditional acquires on a port and
+  clock that sends results is sent too, so no later conditional plays on the result it played on.
+- A `ThresholdedTriggerCount` with a `feedback_trigger_label` sends each trigger it counts, and a
+  conditional on it plays if they are as many as its `threshold`, or fewer with the condition
+  `less_than`. The acquisitions that send under one label have one threshold and condition, or
+  are all integrations.
 
 ## Results
 
@@ -350,8 +357,7 @@ These fail with `Unsupported`:
 - Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
-- An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers: a
-  `ThresholdedTriggerCount` with a `feedback_trigger_label`.
+- An acquisition with a `feedback_trigger_label` in a `ConditionalOperation`.
 - An acquisition with a `feedback_trigger_label` in a `LoopOperation`: a result to play on is
   acquired in a loop that is written out.
 

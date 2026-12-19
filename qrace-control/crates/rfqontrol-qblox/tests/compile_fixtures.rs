@@ -265,6 +265,22 @@ fn compare_sequencers(
             "{place}: {name} are for {our_addresses:?}, reference {reference_addresses:?}"
         ));
     }
+    // A count of triggers is played on with its threshold and condition.
+    for address in &reference_addresses {
+        let (our_read, reference_read) =
+            (&ours["settings"][name][address], &reference[name][address]);
+        for setting in [
+            "thresholded_acq_trigger_count",
+            "thresholded_acq_trigger_invert",
+        ] {
+            if !reference_read[setting].is_null() && our_read[setting] != reference_read[setting] {
+                differences.push(format!(
+                    "{place}: {setting} of address {address} is {}, reference {}",
+                    our_read[setting], reference_read[setting]
+                ));
+            }
+        }
+    }
     // qblox-scheduler lists the inputs a sequencer measures on; there is one at most here.
     let reference_measure = reference["channel_name_measure"]
         .get(0)
