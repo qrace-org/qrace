@@ -164,6 +164,25 @@ impl Constants {
         }
     }
 
+    /// The constants a gate definition sees: those of the program, and its angles by name.
+    pub(crate) fn get_for_gate(&self, angles: BTreeMap<String, Value>) -> Self {
+        let program = self.scopes.first().cloned().unwrap_or_default();
+        Self {
+            scopes: vec![program, angles],
+        }
+    }
+
+    /// A number: a whole one stays whole.
+    pub(crate) fn get_number(&self, expression: &Expression) -> Result<Value> {
+        match self.get_value(expression)? {
+            Value::Duration(_) => {
+                let message = "expected a number, found a duration";
+                Err(get_error(ErrorKind::InvalidInput, expression.span, message))
+            }
+            number => Ok(number),
+        }
+    }
+
     fn get_value(&self, expression: &Expression) -> Result<Value> {
         let span = expression.span;
         let value = match &expression.kind {

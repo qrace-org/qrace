@@ -98,9 +98,9 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             "line 2, column 1: there is no gate named 'foo'",
         ),
         (
-            "qubit[2] q;\nswap q[0], q[1];",
+            "qubit q;\nwhile (true) x q;",
             ErrorKind::Unsupported,
-            "line 2, column 1: 'swap'",
+            "line 2, column 1: 'while'",
         ),
         // The compilation to device: the device configuration has one qubit and no edge.
         (

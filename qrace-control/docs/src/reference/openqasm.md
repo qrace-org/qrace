@@ -108,17 +108,61 @@ program and degrees in a schedule.
 A gate is what OpenQASM says it is but for a global phase, which nothing measures. A rotation by a
 whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does nothing.
 
-Two gates are on two qubits, the control first:
+Two gates on two qubits are gates of the schedule, the control first:
 
 | OpenQASM | Schedule |
 | --- | --- |
 | `cz a, b;` | `CZ` with `qC` `a` and `qT` `b` |
 | `cx a, b;`, `CX a, b;` | `CNOT` with `qC` `a` and `qT` `b` |
 
-Each operand is one qubit, or several of a register. Two registers of as many qubits are taken pair by
-pair, and one qubit goes with each qubit of a register: `cx a, b;` with `qubit a; qubit[2] b;` is
-`cx a, b[0]; cx a, b[1];`. Pairs that share no qubit are done at the same time. The two qubits need
-an [edge](./device-configuration.md#edges) in the device configuration.
+The other gates on several qubits of `stdgates.inc` are made of these and of gates on one qubit:
+`cy`, `ch`, `cp`, `cphase`, `crx`, `cry`, `crz`, `cu`, `swap`, `ccx` and `cswap`. A `swap` is three
+`CNOT`, a `ccx` six, and a controlled rotation two with rotations of the target between them.
+
+Each operand of a gate is one qubit, or several of a register. Registers of as many qubits are taken
+qubit by qubit, and one qubit goes with each qubit of a register: `cx a, b;` with
+`qubit a; qubit[2] b;` is `cx a, b[0]; cx a, b[1];`. Gates that share no qubit are done at the same
+time. Every two qubits that a `CZ` or a `CNOT` is on need an
+[edge](./device-configuration.md#edges) in the device configuration.
+
+## Gate modifiers
+
+| Modifier | Is |
+| --- | --- |
+| `inv @ g` | The gate that undoes `g`. Where that has a name it is that gate: `inv @ s` is `sdg`, `inv @ rx(θ)` is `rx(-θ)`. |
+| `pow(k) @ g` | `g` done `k` times for a whole `k`, its inverse for a negative one. For any other `k`, the principal power, of a gate that is on one qubit, with or without controls: `pow(0.5) @ x` is `sx`, `pow(0.5) @ cx` a controlled `sx`. |
+| `ctrl @ g`, `ctrl(n) @ g` | `g` done if the control qubits are 1. They come first among the qubits. |
+| `negctrl @ g`, `negctrl(n) @ g` | `g` done if the control qubits are 0. |
+
+Modifiers are read from the right, and the controls of the first are the first qubits:
+`ctrl @ negctrl @ x a, b, c;` flips `c` if `a` is 1 and `b` is 0.
+
+`ctrl @ x` is a `CNOT` and `ctrl @ z` a `CZ`. Any other gate on one qubit with one control is two
+`CNOT`, rotations of the target and a `Rz` of the control. Each control more makes it some three
+times as long. Under a control the phase of a gate counts, and is what `stdgates.inc` gives it:
+`ctrl @ rz(λ)` is not `ctrl @ p(λ)`, and `U(θ, φ, λ)` has the phase `θ/2` more than the `u3` of
+OpenQASM 2. `ctrl @ gphase(λ) a;` is `p(λ) a;`.
+
+## Gate definitions
+
+```text
+gate bell a, b { h a; cx a, b; }
+gate turn(theta) a { rz(theta / 2) a; rx(theta) a; }
+
+bell q[0], q[1];
+ctrl @ turn(pi / 4) q[0], q[1];
+```
+
+A defined gate is the gates of its body, on the qubits it is given, and takes modifiers as any gate
+does. Its body has gates, `gphase` and `barrier`, which does nothing there; its gates are those
+defined before it. Its angles hide constants of the same name, and of constants it sees those of the
+program, not those of a block it is used in.
+
+A program that does not include `stdgates.inc` may define a gate the file has, such as `h`, and its
+definition is then the gate. `U` cannot be defined.
+
+One statement becomes at most 100,000 gates; definitions use one another at most 64 deep, and a gate
+has at most 64 modifiers.
 
 ## Other statements
 
@@ -176,8 +220,9 @@ The widths of `float` and `angle` are not applied: both are 64-bit floats.
 
 These are `Unsupported`:
 
-- gates on several qubits other than `cx` and `cz` (`swap`, `ccx`, `cp`, ...);
-- `gate` definitions, and the modifiers `inv`, `pow`, `ctrl` and `negctrl`;
+- `pow` with an exponent that is not a whole number, of gates that are not one gate on one qubit,
+  such as `pow(0.5) @ swap`;
+- `for`, `while` and `if` in a gate definition;
 - `cal`, `defcal`, `defcalgrammar` and `extern`;
 - `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, variables
   other than bits, and bits declared in a block;

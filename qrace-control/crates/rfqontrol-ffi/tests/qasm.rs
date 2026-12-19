@@ -156,9 +156,9 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
         ),
         (
             rfq_convert_to_schedule,
-            "gate g a { x a; }",
+            "def f() { }",
             RfqStatus::RFQ_UNSUPPORTED,
-            "a gate definition",
+            "a subroutine",
         ),
     ];
     for (function, program, expected_status, expected_text) in cases {
@@ -175,11 +175,11 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
 
     let cases = [
         (
-            "qubit[2] q; swap q[0], q[1];",
+            "qubit q; while (true) x q;",
             DEVICE,
             1,
             RfqStatus::RFQ_UNSUPPORTED,
-            "'swap'",
+            "'while'",
         ),
         (
             "qubit[2] q; x q[1];",

@@ -14,8 +14,6 @@ An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is
 - Parse the bodies of `cal` and `defcal`, which the parser now keeps as text: the calls and assignments
   inside them.
 - Convert `cal` and `defcal` bodies to pulse-level operations.
-- Use gate definitions when converting gates.
-- The gate modifiers `inv`, `pow`, `ctrl` and `negctrl`.
 
 ## Prototype 9: real hardware
 
@@ -38,8 +36,8 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - An SPI rack emulator on Windows, where there is no pseudo-terminal.
 - Calibrate a `CZ` on a real pair of qubits: the flux pulse here is one square pulse, with no compensation for
   the distortion of the flux line.
-- The other gates on several qubits of `stdgates.inc`: `swap`, `cy`, `cp`, `crz`, `ch`, `ccx` and the like, from
-  `CZ` and the gates on one qubit.
+- Fewer gates for what gate modifiers make: a gate with several controls is now built from controlled roots,
+  which is correct and long, and nothing merges rotations that follow one another.
 - A ramp on an SPI rack that can be stopped, from another thread and by Ctrl-C in Python, and `is_ramping`.
 
 ## Open questions

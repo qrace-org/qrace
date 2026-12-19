@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   parent's flux line and a phase correction on each qubit. A `CNOT` is the `CZ` between Hadamards on its target.
 - `timing_constraints` on an operation of a schedule: more places it may go, of which it takes the latest.
 - OpenQASM 3: `cz` and `cx` are converted, on two qubits or on each pair of two registers.
+- OpenQASM 3: gate definitions, the gate modifiers `inv`, `pow`, `ctrl` and `negctrl`, and the other gates on
+  several qubits of `stdgates.inc`: `cy`, `ch`, `cp`, `cphase`, `crx`, `cry`, `crz`, `cu`, `swap`, `ccx` and
+  `cswap`.
 - `run_two_qubits` examples in Rust, Python and Go: set the flux biases on an SPI rack, then run a program on
   two qubits.
 - The Qblox compiler takes `real_output_<n>` channels of baseband modules, for flux lines.

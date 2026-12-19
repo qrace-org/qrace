@@ -12,24 +12,29 @@
 
 //! From an OpenQASM 3 syntax tree to a schedule.
 
+mod expand;
 mod gates;
 mod registers;
 mod tracks;
+mod unitary;
 mod values;
+
+use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::Program;
 use rfqontrol_qasm::ast::{
-    self, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Measurement, Operand,
-    QuantumGateModifier, Span, Statement, StatementKind,
+    self, ClassicalTypeKind, Expression, ExpressionKind, GateModifierName, Identifier, Measurement,
+    Operand, QuantumGateModifier, Span, Statement, StatementKind,
 };
 
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
 use crate::schedule::{Operation, ReferencePoint, Schedule};
+use expand::Applied;
 use registers::Registers;
 use tracks::Tracks;
-use values::Constants;
+use values::{Constants, Value};
 
 /// The gate libraries a program may include. Their gates are known without them too.
 const GATE_LIBRARIES: &[&str] = &["stdgates.inc", "qelib1.inc"];
@@ -38,6 +43,14 @@ const HADAMARD: &str = "h";
 const BIT_PROTOCOL: &str = "ThresholdedIQIntegration";
 /// The label, inside a schedule of operations done together, of the one the others start with.
 const FIRST_LABEL: &str = "0";
+/// The gate the language has built in, which no program defines.
+const BUILT_IN_GATE: &str = "U";
+const GLOBAL_PHASE: &str = "gphase";
+/// The most gates one statement becomes.
+const MAX_GATES: usize = 100_000;
+/// The most modifiers one gate has, and the most gate definitions that use one another in a
+/// row: each is worked out inside the one before it.
+const MAX_DEPTH: usize = 64;
 
 /// Converts the syntax tree of an OpenQASM 3 program to a schedule that is run once.
 ///
@@ -55,6 +68,8 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
         registers: Registers::default(),
         constants: Constants::default(),
         tracks: Tracks::default(),
+        definitions: BTreeMap::new(),
+        has_library: false,
         has_ended: false,
     };
     converter.add_statements(&program.statements)?;
@@ -72,8 +87,36 @@ struct Converter {
     registers: Registers,
     constants: Constants,
     tracks: Tracks,
+    /// The gates the program defines, by name.
+    definitions: BTreeMap<String, Definition>,
+    /// Whether the program includes a gate library, whose gates it then cannot define.
+    has_library: bool,
     /// Whether an `end` statement was met: nothing after it is done.
     has_ended: bool,
+}
+
+/// `gate name(angles) qubits { body }`
+struct Definition {
+    angles: Vec<String>,
+    qubits: Vec<String>,
+    body: Vec<Statement>,
+    /// How many definitions deep its body goes: 1 if it uses none.
+    depth: usize,
+}
+
+/// A gate with its modifiers and angles, as a statement has it. `gphase` has no name.
+#[derive(Clone, Copy)]
+struct Call<'a> {
+    span: Span,
+    modifiers: &'a [QuantumGateModifier],
+    name: Option<&'a Identifier>,
+    arguments: &'a [Expression],
+}
+
+impl Call<'_> {
+    fn get_name(&self) -> &str {
+        self.name.map_or(GLOBAL_PHASE, |name| name.name.as_str())
+    }
 }
 
 impl Converter {
@@ -93,6 +136,7 @@ impl Converter {
             StatementKind::Pragma { .. } => Ok(()),
             StatementKind::Include { filename } => {
                 if GATE_LIBRARIES.contains(&filename.as_str()) {
+                    self.has_library = true;
                     return Ok(());
                 }
                 let message = format!("'{filename}' is not read; only \"stdgates.inc\" is known");
@@ -172,18 +216,44 @@ impl Converter {
                     let message = "a gate that is given a duration is not converted yet";
                     return Err(get_error(ErrorKind::Unsupported, duration.span, message));
                 }
-                check_modifiers(modifiers)?;
-                self.add_gate(span, name, arguments, qubits)
+                let gate = name.name.as_str();
+                let is_standard = gates::get_angle_count(gate).is_some()
+                    || gates::is_on_two_qubits(gate)
+                    || expand::get_counts(gate).is_none();
+                if modifiers.is_empty() && is_standard && !self.definitions.contains_key(gate) {
+                    return self.add_gate(span, name, arguments, qubits);
+                }
+                let call = Call {
+                    span,
+                    modifiers,
+                    name: Some(name),
+                    arguments,
+                };
+                self.add_expanded(&call, qubits)
             }
             StatementKind::QuantumPhase {
                 modifiers,
                 argument,
-                ..
+                qubits,
             } => {
-                // A global phase changes nothing that is measured.
-                check_modifiers(modifiers)?;
-                self.constants.get_angle(argument).map(|_| ())
+                if modifiers.is_empty() && qubits.is_empty() {
+                    // A global phase changes nothing that is measured.
+                    return self.constants.get_angle(argument).map(|_| ());
+                }
+                let call = Call {
+                    span,
+                    modifiers,
+                    name: None,
+                    arguments: std::slice::from_ref(argument),
+                };
+                self.add_expanded(&call, qubits)
             }
+            StatementKind::QuantumGateDefinition {
+                name,
+                arguments,
+                qubits,
+                body,
+            } => self.add_definition(name, arguments, qubits, body),
             StatementKind::QuantumMeasurementStatement { measure, target } => {
                 self.add_measurement(span, measure, target.as_ref())
             }
@@ -231,7 +301,8 @@ impl Converter {
             let message = format!("'{name}' hides a qubit or a bit, which is not converted yet");
             return Err(get_error(ErrorKind::Unsupported, identifier.span, &message));
         }
-        if self.registers.has(name) || self.constants.has(name) {
+        let is_gate = self.definitions.contains_key(name);
+        if self.registers.has(name) || self.constants.has(name) || is_gate {
             let message = format!("'{name}' is declared twice");
             return Err(get_error(
                 ErrorKind::InvalidInput,
@@ -266,10 +337,6 @@ impl Converter {
             return self.add_two_qubit_gate(name, arguments, operands);
         }
         let Some(angle_count) = gates::get_angle_count(gate) else {
-            if gates::is_on_several_qubits(gate) {
-                let message = format!("'{gate}' is on several qubits, which is not converted yet");
-                return Err(get_error(ErrorKind::Unsupported, name.span, &message));
-            }
             let message = format!("there is no gate named '{gate}'");
             return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
         };
@@ -287,16 +354,7 @@ impl Converter {
             );
             return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
         };
-        let mut angles = Vec::with_capacity(arguments.len());
-        for argument in arguments {
-            let angle = self.constants.get_angle(argument)?;
-            // A schedule has angles in degrees, which are some 57 times the radians.
-            if !angle.to_degrees().is_finite() {
-                let message = "the angle is too large";
-                return Err(get_error(ErrorKind::InvalidInput, argument.span, message));
-            }
-            angles.push(angle);
-        }
+        let angles = get_angles(arguments, &self.constants)?;
         let qubits = self.registers.get_qubits(operand, &self.constants)?;
         if gate == HADAMARD {
             let hadamard = GateOperation::H(QubitsGate {
@@ -418,6 +476,340 @@ impl Converter {
         Ok(())
     }
 
+    /// Defines `gate name(angles) qubits { body }`.
+    fn add_definition(
+        &mut self,
+        name: &Identifier,
+        angles: &[Identifier],
+        qubits: &[Identifier],
+        body: &[Statement],
+    ) -> Result<()> {
+        let gate = name.name.as_str();
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        if self.constants.is_in_block() {
+            return Err(invalid(name.span, "gates are defined outside every block"));
+        }
+        if gate == BUILT_IN_GATE {
+            let message = format!("'{gate}' is built in and cannot be defined");
+            return Err(invalid(name.span, &message));
+        }
+        if self.has_library && expand::get_counts(gate).is_some() {
+            let message =
+                format!("'{gate}' is a gate of \"stdgates.inc\", which the program includes");
+            return Err(invalid(name.span, &message));
+        }
+        self.check_is_new(name)?;
+        let mut names: Vec<&str> = Vec::new();
+        for identifier in angles.iter().chain(qubits) {
+            if names.contains(&identifier.name.as_str()) {
+                let message = format!("the gate '{gate}' has '{}' twice", identifier.name);
+                return Err(invalid(identifier.span, &message));
+            }
+            names.push(&identifier.name);
+        }
+        let mut depth = 1;
+        for statement in body {
+            let (modifiers, called) = match &statement.kind {
+                StatementKind::QuantumGate {
+                    duration: Some(duration),
+                    ..
+                } => {
+                    let message = "a gate that is given a duration is not converted yet";
+                    return Err(get_error(ErrorKind::Unsupported, duration.span, message));
+                }
+                StatementKind::QuantumGate {
+                    modifiers, name, ..
+                } => (modifiers, Some(name)),
+                StatementKind::QuantumPhase { modifiers, .. } => (modifiers, None),
+                StatementKind::QuantumBarrier { .. } => continue,
+                StatementKind::ForInLoop { .. }
+                | StatementKind::WhileLoop { .. }
+                | StatementKind::BranchingStatement { .. } => {
+                    let message = format!(
+                        "{} in a gate definition is not converted yet",
+                        get_statement_name(&statement.kind)
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, statement.span, &message));
+                }
+                _ => return Err(invalid(statement.span, "a gate definition has only gates")),
+            };
+            check_modifier_count(modifiers)?;
+            let Some(called) = called else { continue };
+            if let Some(definition) = self.definitions.get(&called.name) {
+                depth = depth.max(definition.depth + 1);
+            } else if expand::get_counts(&called.name).is_none() {
+                let message = format!("there is no gate named '{}'", called.name);
+                return Err(invalid(called.span, &message));
+            }
+        }
+        if depth > MAX_DEPTH {
+            let message =
+                format!("gate definitions that use one another more than {MAX_DEPTH} deep");
+            return Err(get_error(ErrorKind::Unsupported, name.span, &message));
+        }
+        let get_names = |identifiers: &[Identifier]| -> Vec<String> {
+            let names = identifiers.iter().map(|identifier| identifier.name.clone());
+            names.collect()
+        };
+        let definition = Definition {
+            angles: get_names(angles),
+            qubits: get_names(qubits),
+            body: body.to_vec(),
+            depth,
+        };
+        self.definitions.insert(gate.to_owned(), definition);
+        Ok(())
+    }
+
+    /// Adds a gate that has modifiers, or that is made of other gates: on registers, on the
+    /// qubits of each in turn.
+    fn add_expanded(&mut self, call: &Call<'_>, operands: &[Operand]) -> Result<()> {
+        check_modifier_count(call.modifiers)?;
+        let mut registers = Vec::with_capacity(operands.len());
+        for operand in operands {
+            registers.push(self.registers.get_qubits(operand, &self.constants)?);
+        }
+        let count = registers.iter().map(Vec::len).max().unwrap_or(1);
+        if registers
+            .iter()
+            .any(|qubits| qubits.len() != count && qubits.len() != 1)
+        {
+            let sizes: Vec<String> = registers
+                .iter()
+                .map(|qubits| qubits.len().to_string())
+                .collect();
+            let message = format!(
+                "'{}' is on registers of {} qubits; they have as many, or one qubit",
+                call.get_name(),
+                sizes.join(" and ")
+            );
+            return Err(get_error(ErrorKind::InvalidInput, call.span, &message));
+        }
+        let mut placed = Vec::new();
+        for turn in 0..count {
+            // One qubit goes with each qubit of the registers beside it.
+            let qubits: Vec<String> = registers
+                .iter()
+                .map(|qubits| qubits[turn % qubits.len()].clone())
+                .collect();
+            for gate in self.expand(call, &qubits, &self.constants)? {
+                expand::add_gates(&gate, &mut placed);
+                check_gate_count(placed.len(), call.span)?;
+            }
+        }
+        for (gate, qubits) in placed {
+            self.tracks.add(&mut self.schedule, Some(&qubits), gate);
+        }
+        Ok(())
+    }
+
+    /// What a gate with its modifiers is, on `qubits`: the control qubits of its first
+    /// modifier first, and those of the gate itself last.
+    fn expand(
+        &self,
+        call: &Call<'_>,
+        qubits: &[String],
+        constants: &Constants,
+    ) -> Result<Vec<Applied>> {
+        let gate = call.get_name();
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let Some((modifier, rest)) = call.modifiers.split_first() else {
+            return self.expand_gate(call, qubits, constants);
+        };
+        let name = get_modifier_name(modifier.modifier);
+        let inner = Call {
+            modifiers: rest,
+            ..*call
+        };
+        let gates = match modifier.modifier {
+            GateModifierName::Inv => expand::get_inverse(&self.expand(&inner, qubits, constants)?),
+            GateModifierName::Pow => {
+                let Some(argument) = &modifier.argument else {
+                    return Err(invalid(modifier.span, "'pow' takes an exponent"));
+                };
+                let gates = self.expand(&inner, qubits, constants)?;
+                match constants.get_number(argument)? {
+                    Value::Integer(exponent) => {
+                        let gates = if exponent < 0 {
+                            expand::get_inverse(&gates)
+                        } else {
+                            gates
+                        };
+                        let times = usize::try_from(exponent.unsigned_abs()).unwrap_or(usize::MAX);
+                        check_gate_count(gates.len().saturating_mul(times), call.span)?;
+                        let repeated = std::iter::repeat_n(gates, times).flatten();
+                        repeated.collect()
+                    }
+                    Value::Float(exponent) => {
+                        expand::get_power(&gates, exponent).ok_or_else(|| {
+                            let message = format!(
+                                "'{gate}' to a power that is not a whole number is not converted \
+                                 yet: it is not a gate on one qubit"
+                            );
+                            get_error(ErrorKind::Unsupported, modifier.span, &message)
+                        })?
+                    }
+                    Value::Duration(_) => Vec::new(),
+                }
+            }
+            GateModifierName::Ctrl | GateModifierName::Negctrl => {
+                let count = match &modifier.argument {
+                    None => 1,
+                    Some(argument) => {
+                        let count = usize::try_from(constants.get_integer(argument)?).unwrap_or(0);
+                        if count == 0 {
+                            let message = format!("'{name}' takes 1 control qubit or more");
+                            return Err(invalid(argument.span, &message));
+                        }
+                        count
+                    }
+                };
+                if qubits.len() < count {
+                    let message = format!(
+                        "'{name}' needs {}; '{gate}' is on {}",
+                        get_count(count, "control qubit", "control qubits"),
+                        get_count(qubits.len(), "qubit", "qubits")
+                    );
+                    return Err(invalid(modifier.span, &message));
+                }
+                let (controls, others) = qubits.split_at(count);
+                if let Some(twice) = controls.iter().find(|control| others.contains(control)) {
+                    let message = format!("'{gate}' is on one qubit twice: '{twice}'");
+                    return Err(invalid(call.span, &message));
+                }
+                let gates = self.expand(&inner, others, constants)?;
+                let controlled = gates.into_iter().map(|gate| gate.get_controlled(controls));
+                if modifier.modifier == GateModifierName::Ctrl {
+                    controlled.collect()
+                } else {
+                    // Done if the controls are 0: flip them, and flip them back afterwards.
+                    let flips = expand::get_flips(controls);
+                    let flipped = flips.iter().cloned().chain(controlled).chain(flips.clone());
+                    flipped.collect()
+                }
+            }
+        };
+        check_gate_count(gates.len(), call.span)?;
+        Ok(gates)
+    }
+
+    /// What a gate without modifiers is, on `qubits`.
+    fn expand_gate(
+        &self,
+        call: &Call<'_>,
+        qubits: &[String],
+        constants: &Constants,
+    ) -> Result<Vec<Applied>> {
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let Some(name) = call.name else {
+            let [argument] = call.arguments else {
+                return Err(invalid(call.span, "'gphase' takes 1 angle"));
+            };
+            if !qubits.is_empty() {
+                let message = "'gphase' is on no qubit of its own, only on control qubits";
+                return Err(invalid(call.span, message));
+            }
+            return Ok(vec![Applied::Phase {
+                angle: constants.get_angle(argument)?,
+                controls: Vec::new(),
+            }]);
+        };
+        let gate = name.name.as_str();
+        let definition = self.definitions.get(gate);
+        let counts = match definition {
+            Some(definition) => Some((definition.angles.len(), definition.qubits.len())),
+            None => expand::get_counts(gate),
+        };
+        let Some((angle_count, qubit_count)) = counts else {
+            let message = format!("there is no gate named '{gate}'");
+            return Err(invalid(name.span, &message));
+        };
+        if call.arguments.len() != angle_count {
+            let message = format!(
+                "'{gate}' takes {angle_count} angles, not {}",
+                call.arguments.len()
+            );
+            return Err(invalid(name.span, &message));
+        }
+        if qubits.len() != qubit_count {
+            let message = format!(
+                "'{gate}' is on {}, not on {}",
+                get_count(qubit_count, "qubit", "qubits"),
+                qubits.len()
+            );
+            return Err(invalid(name.span, &message));
+        }
+        let is_twice = |(index, qubit): &(usize, &String)| qubits[..*index].contains(qubit);
+        if let Some((_, twice)) = qubits.iter().enumerate().find(is_twice) {
+            let message = format!("'{gate}' is on one qubit twice: '{twice}'");
+            return Err(invalid(call.span, &message));
+        }
+        let angles = get_angles(call.arguments, constants)?;
+        let Some(definition) = definition else {
+            return Ok(expand::get_standard_gate(gate, &angles, qubits));
+        };
+        let values = definition
+            .angles
+            .iter()
+            .cloned()
+            .zip(angles.into_iter().map(Value::Float));
+        let inside = constants.get_for_gate(values.collect());
+        let mut gates = Vec::new();
+        for statement in &definition.body {
+            let (inner, operands) = match &statement.kind {
+                StatementKind::QuantumGate {
+                    modifiers,
+                    name,
+                    arguments,
+                    qubits,
+                    ..
+                } => {
+                    let inner = Call {
+                        span: statement.span,
+                        modifiers,
+                        name: Some(name),
+                        arguments,
+                    };
+                    (inner, qubits)
+                }
+                StatementKind::QuantumPhase {
+                    modifiers,
+                    argument,
+                    qubits,
+                } => {
+                    let inner = Call {
+                        span: statement.span,
+                        modifiers,
+                        name: None,
+                        arguments: std::slice::from_ref(argument),
+                    };
+                    (inner, qubits)
+                }
+                _ => continue,
+            };
+            let mut its_qubits = Vec::with_capacity(operands.len());
+            for operand in operands {
+                let Operand::Identifier(identifier) = operand else {
+                    let message = "a qubit of a gate definition is not indexed";
+                    return Err(invalid(statement.span, message));
+                };
+                let position = definition
+                    .qubits
+                    .iter()
+                    .position(|qubit| *qubit == identifier.name);
+                let Some(position) = position else {
+                    let message =
+                        format!("'{}' is not a qubit of the gate '{gate}'", identifier.name);
+                    return Err(invalid(identifier.span, &message));
+                };
+                its_qubits.push(qubits[position].clone());
+            }
+            gates.extend(self.expand(&inner, &its_qubits, &inside)?);
+            check_gate_count(gates.len(), call.span)?;
+        }
+        Ok(gates)
+    }
+
     /// Adds gates that start at the same time, when all of `busy` are free; what is added next
     /// on any of them starts when all the gates have ended.
     fn add_together(&mut self, span: Span, busy: &[String], mut gates: Vec<GateOperation>) {
@@ -455,26 +847,54 @@ fn get_gate_name(expression: &Expression) -> Option<&str> {
         ExpressionKind::FunctionCall { name, .. } => &name.name,
         _ => return None,
     };
-    (gates::get_angle_count(name).is_some()
-        || gates::is_on_two_qubits(name)
-        || gates::is_on_several_qubits(name))
-    .then_some(name.as_str())
+    expand::get_counts(name).is_some().then_some(name.as_str())
 }
 
-fn check_modifiers(modifiers: &[QuantumGateModifier]) -> Result<()> {
-    match modifiers.first() {
+/// The angles of a gate, in radians.
+fn get_angles(arguments: &[Expression], constants: &Constants) -> Result<Vec<f64>> {
+    let mut angles = Vec::with_capacity(arguments.len());
+    for argument in arguments {
+        let angle = constants.get_angle(argument)?;
+        // A schedule has angles in degrees, which are some 57 times the radians.
+        if !angle.to_degrees().is_finite() {
+            let message = "the angle is too large";
+            return Err(get_error(ErrorKind::InvalidInput, argument.span, message));
+        }
+        angles.push(angle);
+    }
+    Ok(angles)
+}
+
+fn check_modifier_count(modifiers: &[QuantumGateModifier]) -> Result<()> {
+    match modifiers.get(MAX_DEPTH) {
         Some(modifier) => {
-            let message = "'inv', 'pow', 'ctrl' and 'negctrl' are not converted yet";
-            Err(get_error(ErrorKind::Unsupported, modifier.span, message))
+            let message = format!("a gate with more than {MAX_DEPTH} modifiers");
+            Err(get_error(ErrorKind::Unsupported, modifier.span, &message))
         }
         None => Ok(()),
+    }
+}
+
+fn check_gate_count(count: usize, span: Span) -> Result<()> {
+    if count > MAX_GATES {
+        let message = format!("the statement is more than {MAX_GATES} gates");
+        return Err(get_error(ErrorKind::Unsupported, span, &message));
+    }
+    Ok(())
+}
+
+fn get_modifier_name(modifier: GateModifierName) -> &'static str {
+    match modifier {
+        GateModifierName::Inv => "inv",
+        GateModifierName::Pow => "pow",
+        GateModifierName::Ctrl => "ctrl",
+        GateModifierName::Negctrl => "negctrl",
     }
 }
 
 /// What a statement that is not converted is called in the error that says so.
 fn get_statement_name(kind: &StatementKind) -> &'static str {
     match kind {
-        StatementKind::QuantumGateDefinition { .. } => "a gate definition",
         StatementKind::ExternDeclaration { .. } => "'extern'",
         StatementKind::IODeclaration { .. } => "'input' and 'output'",
         StatementKind::CalibrationGrammarDeclaration { .. } => "'defcalgrammar'",

@@ -909,32 +909,25 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 1: 'mygates.inc' is not read; only \"stdgates.inc\" is known",
         ),
         (
-            "qubit[2] q;\nswap q[0], q[1];",
-            "line 2, column 1: 'swap' is on several qubits, which is not converted yet",
+            "qubit[2] q;\npow(0.5) @ swap q[0], q[1];",
+            "line 2, column 1: 'swap' to a power that is not a whole number is not converted yet: \
+             it is not a gate on one qubit",
         ),
         (
-            "ccx $0, $1, $2;",
-            "line 1, column 1: 'ccx' is on several qubits, which is not converted yet",
+            "qubit q; pow(1000000) @ x q;",
+            "line 1, column 10: the statement is more than 100000 gates",
         ),
         (
-            "qubit q; inv @ x q;",
-            "line 1, column 10: 'inv', 'pow', 'ctrl' and 'negctrl' are not converted yet",
+            "gate mine a { for int i in [0:2] x a; }",
+            "line 1, column 15: 'for' in a gate definition is not converted yet",
         ),
         (
-            "qubit q; pow(2) @ x q;",
-            "line 1, column 10: 'inv', 'pow', 'ctrl' and 'negctrl' are not converted yet",
-        ),
-        (
-            "qubit q; ctrl @ gphase(pi) q;",
-            "line 1, column 10: 'inv', 'pow', 'ctrl' and 'negctrl' are not converted yet",
+            "gate mine a { x[20ns] a; }",
+            "line 1, column 16: a gate that is given a duration is not converted yet",
         ),
         (
             "qubit q; x[20ns] q;",
             "line 1, column 11: a gate that is given a duration is not converted yet",
-        ),
-        (
-            "gate mine a { x a; }",
-            "line 1, column 1: a gate definition is not converted yet",
         ),
         (
             "int i = 1;",

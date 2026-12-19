@@ -39,10 +39,6 @@ const ONE_QUBIT_GATES: &[(&str, usize)] = &[
 ];
 /// The gates on a control and a target qubit that are converted.
 const TWO_QUBIT_GATES: &[&str] = &["cx", "CX", "cz"];
-/// The gates of `stdgates.inc` on two or three qubits that are not converted yet.
-const SEVERAL_QUBIT_GATES: &[&str] = &[
-    "cy", "cp", "cphase", "crx", "cry", "crz", "ch", "cu", "swap", "ccx", "cswap",
-];
 const FULL_TURN: f64 = 360.0;
 /// The angle, from x, of the y axis.
 const Y_AXIS: f64 = 90.0;
@@ -51,10 +47,6 @@ const Y_AXIS: f64 = 90.0;
 pub(crate) fn get_angle_count(name: &str) -> Option<usize> {
     let gate = ONE_QUBIT_GATES.iter().find(|(gate, _)| *gate == name)?;
     Some(gate.1)
-}
-
-pub(crate) fn is_on_several_qubits(name: &str) -> bool {
-    SEVERAL_QUBIT_GATES.contains(&name)
 }
 
 pub(crate) fn is_on_two_qubits(name: &str) -> bool {
