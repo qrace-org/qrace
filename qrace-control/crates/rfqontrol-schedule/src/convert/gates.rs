@@ -12,7 +12,7 @@
 
 //! The gates of OpenQASM 3's standard library, as gates of the schedule.
 
-use crate::gate::{DeviceOverrides, GateOperation, QubitGate};
+use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
 
 /// The gates on one qubit, each with how many angles it takes: `U`, which the language has
 /// built in, and those of `stdgates.inc`.
@@ -37,9 +37,11 @@ const ONE_QUBIT_GATES: &[(&str, usize)] = &[
     ("sx", 0),
     ("id", 0),
 ];
-/// The gates of `stdgates.inc` on two or three qubits.
+/// The gates on a control and a target qubit that are converted.
+const TWO_QUBIT_GATES: &[&str] = &["cx", "CX", "cz"];
+/// The gates of `stdgates.inc` on two or three qubits that are not converted yet.
 const SEVERAL_QUBIT_GATES: &[&str] = &[
-    "cx", "CX", "cy", "cz", "cp", "cphase", "crx", "cry", "crz", "ch", "cu", "swap", "ccx", "cswap",
+    "cy", "cp", "cphase", "crx", "cry", "crz", "ch", "cu", "swap", "ccx", "cswap",
 ];
 const FULL_TURN: f64 = 360.0;
 /// The angle, from x, of the y axis.
@@ -53,6 +55,20 @@ pub(crate) fn get_angle_count(name: &str) -> Option<usize> {
 
 pub(crate) fn is_on_several_qubits(name: &str) -> bool {
     SEVERAL_QUBIT_GATES.contains(&name)
+}
+
+pub(crate) fn is_on_two_qubits(name: &str) -> bool {
+    TWO_QUBIT_GATES.contains(&name)
+}
+
+/// The gate of the schedule that a gate on a control and a target qubit is.
+pub(crate) fn get_two_qubit_gate(name: &str, control: &str, target: &str) -> GateOperation {
+    let gate = TwoQubitGate::new(control, target);
+    if name == "cz" {
+        GateOperation::Cz(gate)
+    } else {
+        GateOperation::Cnot(gate)
+    }
 }
 
 /// The gates of the schedule that a gate on one qubit is, in the order they are done. A global

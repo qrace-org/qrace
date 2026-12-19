@@ -159,6 +159,36 @@ fn check_device(device: QuantumDevice) -> Result<QuantumDevice> {
             ));
         }
     }
+    for (key, edge) in &device.edges {
+        let Edge::CompositeSquareEdge(edge) = edge;
+        if let Some(name) = &edge.name
+            && name != key
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("the device configuration has the edge '{name}' under '{key}'"),
+            ));
+        }
+        let (parent, child) = (&edge.parent_element_name, &edge.child_element_name);
+        if let Some(missing) = [parent, child]
+            .into_iter()
+            .find(|element| !device.elements.contains_key(*element))
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the edge '{key}' of the device configuration joins '{parent}' and \
+                     '{child}', and '{missing}' is not an element of it"
+                ),
+            ));
+        }
+        if parent == child {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("the edge '{key}' of the device configuration joins '{parent}' to itself"),
+            ));
+        }
+    }
     Ok(device)
 }
 

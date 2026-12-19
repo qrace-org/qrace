@@ -14,6 +14,7 @@
 
 mod gates;
 mod registers;
+mod tracks;
 mod values;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
@@ -25,8 +26,9 @@ use rfqontrol_qasm::ast::{
 
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
-use crate::schedule::{ReferencePoint, Schedule};
+use crate::schedule::{Operation, ReferencePoint, Schedule};
 use registers::Registers;
+use tracks::Tracks;
 use values::Constants;
 
 /// The gate libraries a program may include. Their gates are known without them too.
@@ -40,8 +42,9 @@ const FIRST_LABEL: &str = "0";
 /// Converts the syntax tree of an OpenQASM 3 program to a schedule that is run once.
 ///
 /// Qubits are numbered in the order they are declared, and qubit `n` is the device element
-/// `q<n>`, as the hardware qubit `$n` is. Statements are done one after the other; a statement
-/// on several qubits is done on all of them at once. A measurement into a bit is kept for each
+/// `q<n>`, as the hardware qubit `$n` is. A statement starts as soon as every qubit and bit it
+/// is on is free, so statements on different qubits are done at the same time; a statement on
+/// several qubits is done on all of them at once. A measurement into a bit is kept for each
 /// repetition, under the bit's name: `c`, or `c[0]` in a register.
 ///
 /// Fails with `InvalidInput` if the program does not make sense, and with `Unsupported` if it
@@ -51,6 +54,7 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
         schedule: Schedule::new("", 1),
         registers: Registers::default(),
         constants: Constants::default(),
+        tracks: Tracks::default(),
         has_ended: false,
     };
     converter.add_statements(&program.statements)?;
@@ -67,6 +71,7 @@ struct Converter {
     schedule: Schedule,
     registers: Registers,
     constants: Constants,
+    tracks: Tracks,
     /// Whether an `end` statement was met: nothing after it is done.
     has_ended: bool,
 }
@@ -184,23 +189,28 @@ impl Converter {
             }
             StatementKind::QuantumReset { qubits } => {
                 let qubits = self.registers.get_qubits(qubits, &self.constants)?;
-                self.schedule.add(GateOperation::Reset(QubitsGate {
-                    qubits,
+                let reset = GateOperation::Reset(QubitsGate {
+                    qubits: qubits.clone(),
                     device_overrides: DeviceOverrides::new(),
-                }));
+                });
+                self.tracks.add(&mut self.schedule, Some(&qubits), reset);
                 Ok(())
             }
             StatementKind::DelayInstruction { duration, qubits } => {
                 let duration = self.constants.get_duration(duration)?;
-                self.check_qubits(qubits)?;
+                let qubits = self.get_all_qubits(qubits)?;
                 if duration > 0.0 {
-                    self.schedule.add(PulseOperation::IdlePulse { duration });
+                    let idle = PulseOperation::IdlePulse { duration };
+                    self.tracks.add(&mut self.schedule, qubits.as_deref(), idle);
                 }
                 Ok(())
             }
-            // Statements are done one after the other as it is, so a barrier adds nothing.
-            StatementKind::QuantumBarrier { qubits }
-            | StatementKind::QuantumNop { operands: qubits } => self.check_qubits(qubits),
+            StatementKind::QuantumBarrier { qubits } => {
+                let qubits = self.get_all_qubits(qubits)?;
+                self.tracks.align(qubits.as_deref());
+                Ok(())
+            }
+            StatementKind::QuantumNop { operands } => self.get_all_qubits(operands).map(|_| ()),
             StatementKind::ExpressionStatement { expression }
                 if get_gate_name(expression).is_some() =>
             {
@@ -232,11 +242,16 @@ impl Converter {
         Ok(())
     }
 
-    fn check_qubits(&mut self, operands: &[Operand]) -> Result<()> {
-        for operand in operands {
-            self.registers.get_qubits(operand, &self.constants)?;
+    /// The qubits of a statement that may name none, which is then on every qubit: none.
+    fn get_all_qubits(&mut self, operands: &[Operand]) -> Result<Option<Vec<String>>> {
+        if operands.is_empty() {
+            return Ok(None);
         }
-        Ok(())
+        let mut qubits = Vec::new();
+        for operand in operands {
+            qubits.extend(self.registers.get_qubits(operand, &self.constants)?);
+        }
+        Ok(Some(qubits))
     }
 
     fn add_gate(
@@ -247,6 +262,9 @@ impl Converter {
         operands: &[Operand],
     ) -> Result<()> {
         let gate = name.name.as_str();
+        if gates::is_on_two_qubits(gate) {
+            return self.add_two_qubit_gate(name, arguments, operands);
+        }
         let Some(angle_count) = gates::get_angle_count(gate) else {
             if gates::is_on_several_qubits(gate) {
                 let message = format!("'{gate}' is on several qubits, which is not converted yet");
@@ -281,10 +299,11 @@ impl Converter {
         }
         let qubits = self.registers.get_qubits(operand, &self.constants)?;
         if gate == HADAMARD {
-            self.schedule.add(GateOperation::H(QubitsGate {
-                qubits,
+            let hadamard = GateOperation::H(QubitsGate {
+                qubits: qubits.clone(),
                 device_overrides: DeviceOverrides::new(),
-            }));
+            });
+            self.tracks.add(&mut self.schedule, Some(&qubits), hadamard);
             return Ok(());
         }
         // Each qubit gets the same gates, with the same angles, so the lists are as long.
@@ -295,7 +314,56 @@ impl Converter {
         let step_count = gates_of_qubits.first().map_or(0, Vec::len);
         for step in 0..step_count {
             let together = gates_of_qubits.iter().map(|gates| gates[step].clone());
-            self.add_together(span, together.collect());
+            self.add_together(span, &qubits, together.collect());
+        }
+        Ok(())
+    }
+
+    /// Adds a gate on a control and a target qubit; on registers, on each pair in turn.
+    fn add_two_qubit_gate(
+        &mut self,
+        name: &Identifier,
+        arguments: &[Expression],
+        operands: &[Operand],
+    ) -> Result<()> {
+        let gate = name.name.as_str();
+        if !arguments.is_empty() {
+            let message = format!("'{gate}' takes 0 angles, not {}", arguments.len());
+            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+        }
+        let [control, target] = operands else {
+            let message = format!(
+                "'{gate}' is on a control and a target qubit, not on {}",
+                get_count(operands.len(), "operand", "operands")
+            );
+            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+        };
+        let controls = self.registers.get_qubits(control, &self.constants)?;
+        let targets = self.registers.get_qubits(target, &self.constants)?;
+        let pair_count = controls.len().max(targets.len());
+        if [&controls, &targets]
+            .iter()
+            .any(|qubits| qubits.len() != pair_count && qubits.len() != 1)
+        {
+            let message = format!(
+                "'{gate}' is on registers of {} and {} qubits; they have as many, or one is one \
+                 qubit",
+                controls.len(),
+                targets.len()
+            );
+            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+        }
+        // One qubit goes with each qubit of the register on the other side.
+        let get_qubit = |qubits: &[String], pair: usize| qubits[pair % qubits.len()].clone();
+        for pair in 0..pair_count {
+            let (control, target) = (get_qubit(&controls, pair), get_qubit(&targets, pair));
+            if control == target {
+                let message = format!("'{gate}' is on one qubit twice");
+                return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            }
+            let operation = gates::get_two_qubit_gate(gate, &control, &target);
+            self.tracks
+                .add(&mut self.schedule, Some(&[control, target]), operation);
         }
         Ok(())
     }
@@ -312,13 +380,15 @@ impl Converter {
         };
         let qubits = self.registers.get_qubits(&measure.qubit, &self.constants)?;
         let Some(target) = target else {
-            self.schedule.add(GateOperation::Measure {
-                qubits,
+            let measurement = GateOperation::Measure {
+                qubits: qubits.clone(),
                 acq_label: None,
                 acq_protocol: None,
                 average_segment_repetitions: true,
                 device_overrides: DeviceOverrides::new(),
-            });
+            };
+            self.tracks
+                .add(&mut self.schedule, Some(&qubits), measurement);
             return Ok(());
         };
         let bits = self.registers.get_bits(target, &self.constants)?;
@@ -330,6 +400,9 @@ impl Converter {
             );
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
+        // A bit is busy as a qubit is, so that what is measured into it comes in order.
+        let mut busy = qubits.clone();
+        busy.extend(bits.iter().map(|bit| tracks::get_bit_name(bit)));
         let measurements =
             qubits
                 .into_iter()
@@ -341,14 +414,16 @@ impl Converter {
                     average_segment_repetitions: false,
                     device_overrides: DeviceOverrides::new(),
                 });
-        self.add_together(span, measurements.collect());
+        self.add_together(span, &busy, measurements.collect());
         Ok(())
     }
 
-    /// Adds gates that start at the same time; what is added next starts when all have ended.
-    fn add_together(&mut self, span: Span, mut gates: Vec<GateOperation>) {
+    /// Adds gates that start at the same time, when all of `busy` are free; what is added next
+    /// on any of them starts when all the gates have ended.
+    fn add_together(&mut self, span: Span, busy: &[String], mut gates: Vec<GateOperation>) {
         if gates.len() == 1 {
-            self.schedule.add(gates.remove(0));
+            self.tracks
+                .add(&mut self.schedule, Some(busy), gates.remove(0));
             return;
         }
         let name = format!("line {}, column {}", span.start_line, span.start_column + 1);
@@ -362,7 +437,8 @@ impl Converter {
                 schedulable.ref_pt = Some(ReferencePoint::Start);
             }
         }
-        self.schedule.add(together);
+        self.tracks
+            .add(&mut self.schedule, Some(busy), Operation::from(together));
     }
 }
 
@@ -379,8 +455,10 @@ fn get_gate_name(expression: &Expression) -> Option<&str> {
         ExpressionKind::FunctionCall { name, .. } => &name.name,
         _ => return None,
     };
-    (gates::get_angle_count(name).is_some() || gates::is_on_several_qubits(name))
-        .then_some(name.as_str())
+    (gates::get_angle_count(name).is_some()
+        || gates::is_on_two_qubits(name)
+        || gates::is_on_several_qubits(name))
+    .then_some(name.as_str())
 }
 
 fn check_modifiers(modifiers: &[QuantumGateModifier]) -> Result<()> {

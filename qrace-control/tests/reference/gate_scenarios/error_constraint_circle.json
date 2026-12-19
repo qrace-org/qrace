@@ -1,0 +1,25 @@
+{
+ "description": "Constraints that go round in a circle.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "error_constraint_circle",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a",
+    "timing_constraints": [
+     {
+      "ref_schedulable": "b"
+     }
+    ]
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "b"
+   }
+  ]
+ }
+}

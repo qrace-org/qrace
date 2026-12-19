@@ -97,7 +97,7 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
     [
         ("qubit q;\nh q", "invalid_input", "line 2, column 4: expected ';'"),
         ("qubit q;\nfoo q;", "invalid_input", "line 2, column 1: there is no gate named 'foo'"),
-        ("qubit[2] q;\ncx q[0], q[1];", "unsupported", "line 2, column 1: 'cx'"),
+        ("qubit[2] q;\nswap q[0], q[1];", "unsupported", "line 2, column 1: 'swap'"),
         ("qubit q; if (true) x q;", "unsupported", "'if' is not converted yet"),
         ("qubit[2] q; x q[1];", "invalid_input", "'q1'"),
     ],

@@ -38,9 +38,20 @@ struct Item {
     ref_pt: ReferencePoint,
     ref_pt_new: ReferencePoint,
     rel_time: f64,
+    /// More places the item may go; it starts at the latest of them all.
+    more: Vec<Constraint>,
     node: Node,
     /// Seconds from the start of the block; set by the timing pass.
     time: f64,
+}
+
+/// A place an item may go, besides the one its own fields give.
+struct Constraint {
+    /// The label of the item it is placed against; the start of the block if none.
+    reference: Option<String>,
+    ref_pt: ReferencePoint,
+    ref_pt_new: ReferencePoint,
+    rel_time: f64,
 }
 
 /// The item another is placed against.
@@ -65,6 +76,7 @@ impl Item {
             ref_pt: ReferencePoint::End,
             ref_pt_new: ReferencePoint::Start,
             rel_time: 0.0,
+            more: Vec::new(),
             node,
             time: 0.0,
         }

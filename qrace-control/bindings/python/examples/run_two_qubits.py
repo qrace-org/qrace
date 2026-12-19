@@ -1,0 +1,100 @@
+# This code is part of rfqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+"""Sets the flux bias of each qubit on an SPI rack, then runs an OpenQASM 3 program on a cluster
+and counts what each bit measured.
+
+    python examples/run_two_qubits.py 127.0.0.1:5025 /dev/ttys004 2 \
+        ../../crates/rfqontrol/examples/data/two_qubits.qasm \
+        ../../crates/rfqontrol/examples/data/two_qubits_device_config.json \
+        ../../crates/rfqontrol/examples/data/two_qubits_hardware_config.json 1.5e-3 -0.5e-3
+
+The arguments are the address of the cluster, the serial port of the rack, the address of its S4g
+module, the three files, and a current in amperes for each DAC of the module from 0 up: the bias
+of the flux line of each qubit.
+"""
+
+import sys
+from pathlib import Path
+
+import rfqontrol
+from rfqontrol import RfqontrolError
+from rfqontrol.qblox import Cluster
+from rfqontrol.spirack import SpiRack
+
+CLUSTER_TIMEOUT = 10.0
+SHOTS = 1024
+S4G_DAC_COUNT = 4
+# A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.
+RAMP_RATE = 10e-3
+RAMP_MAX_STEP = 0.1e-3
+USAGE = (
+    "usage: run_two_qubits.py <cluster address> <rack port> <S4g address> <program file> "
+    "<device configuration file> <hardware configuration file> <current>..."
+)
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        run(arguments)
+    except (RfqontrolError, ValueError, OSError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+def run(arguments: list[str]) -> None:
+    if not 7 <= len(arguments) <= 6 + S4G_DAC_COUNT:
+        raise ValueError(USAGE)
+    address, port, module_text, program_path, device_path, hardware_path = arguments[:6]
+    try:
+        module = int(module_text)
+        currents = [float(current) for current in arguments[6:]]
+    except ValueError:
+        raise ValueError(USAGE) from None
+
+    # Compile first: a program that cannot run changes no bias.
+    compiled = rfqontrol.compile(
+        Path(program_path).read_text(),
+        Path(device_path).read_text(),
+        Path(hardware_path).read_text(),
+        repetitions=SHOTS,
+    )
+    if len(compiled) != 1:
+        raise ValueError("this example runs a program that uses exactly one cluster")
+    ((name, instructions),) = compiled.items()
+
+    with SpiRack.connect(port) as rack:
+        rack.add_spi_module(module, "S4g")
+        for dac, current in enumerate(currents):
+            rack.set_ramp(module, dac, rate=RAMP_RATE, max_step=RAMP_MAX_STEP)
+            rack.set_current(module, dac, current)
+            print(f"flux bias {dac}: {rack.get_current(module, dac)} A")
+
+    print(f"{SHOTS} shots on {name}")
+    with Cluster.connect(address, CLUSTER_TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, CLUSTER_TIMEOUT)
+        for label, result in cluster.get_results(instructions).items():
+            if result["protocol"] != "ThresholdedIQIntegration":
+                print(f"{label}: not a bit")
+                continue
+            # A bit is 0 or 1 in each shot; a shot nothing was acquired in is NaN.
+            values = result["values"]
+            zeros, ones = values.count(0.0), values.count(1.0)
+            missing = len(values) - zeros - ones
+            print(f"{label}: {zeros} zeros, {ones} ones, {missing} not measured")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -55,10 +55,12 @@ SCENARIOS = REPOSITORY / "tests/reference/gate_scenarios"
 DEVICES = REPOSITORY / "tests/reference/devices"
 FIXTURES = REPOSITORY / "crates/rfqontrol-schedule/tests/fixtures"
 GATES_OF_SEVERAL_QUBITS = {"H", "Reset", "Measure"}
+GATES_OF_TWO_QUBITS = {"CZ", "CNOT"}
 GATES_OF_ONE_QUBIT = {
     "Rxy", "Rz", "X", "Y", "X90", "Y90", "Z", "Z90", "S", "SDagger", "T", "TDagger",
 }  # fmt: skip
 TIMING_FIELDS = ("label", "rel_time", "ref_op", "ref_pt", "ref_pt_new")
+MORE_CONSTRAINTS = "timing_constraints"
 FIXED_RXY = {"X": (180.0, 0.0), "X90": (90.0, 0.0), "Y": (180.0, 90.0), "Y90": (90.0, 90.0)}
 FIXED_RZ = {"Z": 180.0, "Z90": 90.0, "S": 90.0, "SDagger": -90.0, "T": 45.0, "TDagger": -45.0}
 PULSE_NAMES = {
@@ -83,6 +85,9 @@ def main() -> None:
         for element, changes in scenario.get("device_changes", {}).items():
             for group, values in changes.items():
                 device["elements"][element][group].update(values)
+        for edge, changes in scenario.get("edge_changes", {}).items():
+            for group, values in changes.items():
+                device["edges"][edge][group].update(values)
         fixture = {
             "reference": f"qblox-scheduler {qblox_scheduler.__version__}",
             "description": scenario["description"],
@@ -121,9 +126,30 @@ def get_device_config(device: dict) -> DeviceCompilationConfig:
     return DeviceCompilationConfig(
         elements=elements,
         clocks=clocks,
-        edges={},
+        edges={name: get_edge_config(edge, device) for name, edge in device["edges"].items()},
         scheduling_strategy=device.get("scheduling_strategy", "asap"),
     )
+
+
+def get_edge_config(edge: dict, device: dict) -> dict[str, OperationCompilationConfig]:
+    """What the composite square edge of quantify-scheduler gives a CZ."""
+    assert edge["edge_type"] == "CompositeSquareEdge", edge["edge_type"]
+    parent, child, cz = edge["parent_element_name"], edge["child_element_name"], edge["cz"]
+    return {
+        "CZ": OperationCompilationConfig(
+            factory_func=pulse_factories.composite_square_pulse,
+            factory_kwargs={
+                "square_port": device["elements"][parent]["ports"]["flux"],
+                "square_clock": "cl0.baseband",
+                "square_amp": cz["square_amp"],
+                "square_duration": cz["square_duration"],
+                "virt_z_parent_qubit_phase": cz["parent_phase_correction"],
+                "virt_z_parent_qubit_clock": f"{parent}.01",
+                "virt_z_child_qubit_phase": cz["child_phase_correction"],
+                "virt_z_child_qubit_clock": f"{child}.01",
+            },
+        ),
+    }
 
 
 def get_element_config(name: str, element: dict) -> dict[str, OperationCompilationConfig]:
@@ -220,9 +246,11 @@ def get_schedule(schedule: dict) -> TimeableSchedule:
         fields = {
             key: value
             for key, value in entry.items()
-            if key not in TIMING_FIELDS and key != "name"
+            if key not in TIMING_FIELDS and key not in ("name", MORE_CONSTRAINTS)
         }
-        built.add(get_operation(entry["name"], fields), **timing)
+        schedulable = built.add(get_operation(entry["name"], fields), **timing)
+        for constraint in entry.get(MORE_CONSTRAINTS, []):
+            schedulable.add_timing_constraint(**constraint)
     return built
 
 
@@ -232,6 +260,8 @@ def get_operation(name: str, fields: dict):
         return get_schedule(fields["schedule"])
     if name in GATES_OF_SEVERAL_QUBITS:
         return getattr(operations, name)(*fields.pop("qubits"), **fields, **overrides)
+    if name in GATES_OF_TWO_QUBITS:
+        return getattr(operations, name)(fields.pop("qC"), fields.pop("qT"), **fields, **overrides)
     if name in GATES_OF_ONE_QUBIT:
         return getattr(operations, name)(**fields, **overrides)
     assert not overrides, f"{name} is not a gate"

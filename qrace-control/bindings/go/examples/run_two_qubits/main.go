@@ -1,0 +1,165 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+// Sets the flux bias of each qubit on an SPI rack, then runs an OpenQASM 3 program on a
+// cluster and counts what each bit measured.
+//
+//	go run ./examples/run_two_qubits 127.0.0.1:5025 /dev/ttys004 2 \
+//	    ../../crates/rfqontrol/examples/data/two_qubits.qasm \
+//	    ../../crates/rfqontrol/examples/data/two_qubits_device_config.json \
+//	    ../../crates/rfqontrol/examples/data/two_qubits_hardware_config.json 1.5e-3 -0.5e-3
+//
+// The arguments are the address of the cluster, the serial port of the rack, the address of
+// its S4g module, the three files, and a current in amperes for each DAC of the module from 0
+// up: the bias of the flux line of each qubit.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack"
+)
+
+const (
+	clusterTimeout = 10 * time.Second
+	rackTimeout    = time.Second
+	shots          = 1024
+	s4gDacCount    = 4
+	usage          = "usage: run_two_qubits <cluster address> <rack port> <S4g address> " +
+		"<program file> <device configuration file> <hardware configuration file> <current>..."
+)
+
+// A flux bias goes to its value at 10 mA a second, in steps of 0.1 mA.
+var ramp = spirack.Ramp{Rate: 10e-3, MaxStep: 0.1e-3}
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(arguments []string) error {
+	if len(arguments) < 7 || len(arguments) > 6+s4gDacCount {
+		return errors.New(usage)
+	}
+	address, port := arguments[0], arguments[1]
+	module, err := strconv.ParseUint(arguments[2], 10, 8)
+	if err != nil {
+		return errors.New(usage)
+	}
+	currents := make([]float64, 0, s4gDacCount)
+	for _, text := range arguments[6:] {
+		current, err := strconv.ParseFloat(text, 64)
+		if err != nil {
+			return errors.New(usage)
+		}
+		currents = append(currents, current)
+	}
+	texts := make([]string, 0, 3)
+	for _, path := range arguments[3:6] {
+		text, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		texts = append(texts, string(text))
+	}
+
+	// Compile first: a program that cannot run changes no bias.
+	compiled, err := qblox.CompileProgram(texts[0], texts[1], texts[2], shots)
+	if err != nil {
+		return err
+	}
+	if len(compiled) != 1 {
+		return errors.New("this example runs a program that uses exactly one cluster")
+	}
+	name := slices.Collect(maps.Keys(compiled))[0]
+	instructions := compiled[name]
+
+	if err := setBiases(port, uint8(module), currents); err != nil {
+		return err
+	}
+
+	fmt.Printf("%d shots on %s\n", shots, name)
+	cluster, err := qblox.Connect(address, clusterTimeout)
+	if err != nil {
+		return err
+	}
+	defer cluster.Close()
+	if err := cluster.Prepare(instructions); err != nil {
+		return err
+	}
+	if err := cluster.Start(instructions); err != nil {
+		return err
+	}
+	if err := cluster.WaitDone(instructions, clusterTimeout); err != nil {
+		return err
+	}
+	results, err := cluster.GetResults(instructions)
+	if err != nil {
+		return err
+	}
+	for _, label := range slices.Sorted(maps.Keys(results)) {
+		result := results[label]
+		if result.Protocol != qblox.ThresholdedIQIntegration {
+			fmt.Printf("%s: not a bit\n", label)
+			continue
+		}
+		// A bit is 0 or 1 in each shot; a shot nothing was acquired in is NaN.
+		zeros, ones := 0, 0
+		for _, value := range result.Thresholded {
+			switch value {
+			case 0:
+				zeros++
+			case 1:
+				ones++
+			}
+		}
+		missing := len(result.Thresholded) - zeros - ones
+		fmt.Printf("%s: %d zeros, %d ones, %d not measured\n", label, zeros, ones, missing)
+	}
+	return nil
+}
+
+// setBiases ramps each DAC of an S4g to its current and prints what it reads back.
+func setBiases(port string, module uint8, currents []float64) error {
+	rack, err := spirack.Connect(port, rackTimeout)
+	if err != nil {
+		return err
+	}
+	defer rack.Close()
+	if err := rack.AddSpiModule(module, spirack.S4g); err != nil {
+		return err
+	}
+	for index, current := range currents {
+		dac := uint8(index)
+		if err := rack.SetRamp(module, dac, &ramp); err != nil {
+			return err
+		}
+		if err := rack.SetCurrent(module, dac, current); err != nil {
+			return err
+		}
+		bias, err := rack.GetCurrent(module, dac)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("flux bias %d: %v A\n", dac, bias)
+	}
+	return nil
+}

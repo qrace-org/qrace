@@ -20,14 +20,17 @@ use crate::label;
 
 /// Values that replace the device configuration's for one gate, by qblox-scheduler's names:
 /// `amp180`, `beta`, `duration`, `port`, `clock`, `theta`, `phi` for a rotation, `duration` for a
-/// `Reset`, and `pulse_amp`, `pulse_duration`, `acq_delay`, `acq_duration`, `acq_rotation`,
-/// `acq_threshold`, `reset_clock_phase`, `port`, `clock` for a `Measure`.
+/// `Reset`, `pulse_amp`, `pulse_duration`, `acq_delay`, `acq_duration`, `acq_rotation`,
+/// `acq_threshold`, `reset_clock_phase`, `port`, `clock` for a `Measure`, and `square_amp`,
+/// `square_duration`, `square_port`, `square_clock`, `virt_z_parent_qubit_phase`,
+/// `virt_z_parent_qubit_clock`, `virt_z_child_qubit_phase`, `virt_z_child_qubit_clock` for a `CZ`
+/// and a `CNOT`.
 pub type DeviceOverrides = BTreeMap<String, serde_json::Value>;
 
 /// The names of the gates, as they are written in a schedule.
 pub const GATE_NAMES: &[&str] = &[
-    "Rxy", "Rz", "X", "Y", "X90", "Y90", "Z", "Z90", "S", "SDagger", "T", "TDagger", "H", "Reset",
-    "Measure",
+    "Rxy", "Rz", "X", "Y", "X90", "Y90", "Z", "Z90", "S", "SDagger", "T", "TDagger", "H", "CZ",
+    "CNOT", "Reset", "Measure",
 ];
 
 /// A gate of qblox-scheduler's gate library. Angles are in degrees.
@@ -60,6 +63,13 @@ pub enum GateOperation {
     T(QubitGate),
     TDagger(QubitGate),
     H(QubitsGate),
+    /// A controlled Z on two qubits that an edge of the device joins. It is the same whichever
+    /// of the two controls.
+    #[serde(rename = "CZ")]
+    Cz(TwoQubitGate),
+    /// A controlled X: `qT` is flipped if `qC` is 1.
+    #[serde(rename = "CNOT")]
+    Cnot(TwoQubitGate),
     /// Waits for the qubits to relax.
     Reset(QubitsGate),
     Measure {
@@ -100,6 +110,29 @@ pub struct QubitsGate {
     pub device_overrides: DeviceOverrides,
 }
 
+/// What a gate on a control and a target qubit has besides its name. The fields are written
+/// `qC` and `qT`, as qblox-scheduler names them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TwoQubitGate {
+    #[serde(rename = "qC")]
+    pub control: String,
+    #[serde(rename = "qT")]
+    pub target: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub device_overrides: DeviceOverrides,
+}
+
+impl TwoQubitGate {
+    pub fn new(control: &str, target: &str) -> Self {
+        Self {
+            control: control.to_owned(),
+            target: target.to_owned(),
+            device_overrides: DeviceOverrides::new(),
+        }
+    }
+}
+
 impl QubitGate {
     pub fn new(qubit: &str) -> Self {
         Self {
@@ -135,6 +168,8 @@ impl GateOperation {
             Self::T(_) => "T",
             Self::TDagger(_) => "TDagger",
             Self::H(_) => "H",
+            Self::Cz(_) => "CZ",
+            Self::Cnot(_) => "CNOT",
             Self::Reset(_) => "Reset",
             Self::Measure { .. } => "Measure",
         }

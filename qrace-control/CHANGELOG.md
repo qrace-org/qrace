@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `CZ` and `CNOT` gates in a schedule, compiled over an edge of the device configuration: a square pulse on the
+  parent's flux line and a phase correction on each qubit. A `CNOT` is the `CZ` between Hadamards on its target.
+- `timing_constraints` on an operation of a schedule: more places it may go, of which it takes the latest.
+- OpenQASM 3: `cz` and `cx` are converted, on two qubits or on each pair of two registers.
+- `run_two_qubits` examples in Rust, Python and Go: set the flux biases on an SPI rack, then run a program on
+  two qubits.
 - The Qblox compiler takes `real_output_<n>` channels of baseband modules, for flux lines.
 - `rfqontrol-spirack`: set and read the currents of S4g modules and the voltages of D5a modules of a Qblox SPI
   rack, with spans and ramps, in the bytes `spirack` and `qblox-instruments` send.
@@ -61,6 +67,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- OpenQASM 3: a statement starts as soon as every qubit and bit it is on is free, so statements on different
+  qubits are done at the same time. A `barrier` makes qubits wait for each other; it changed nothing before.
 - Python: a schedule or a configuration that is neither a dict nor text raises `TypeError`, not
   `RfqontrolError`.
 - A timed schedule with a number that is infinite, or not a number, is refused.

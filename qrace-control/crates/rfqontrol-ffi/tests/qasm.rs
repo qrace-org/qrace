@@ -175,11 +175,11 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
 
     let cases = [
         (
-            "qubit[2] q; cz q[0], q[1];",
+            "qubit[2] q; swap q[0], q[1];",
             DEVICE,
             1,
             RfqStatus::RFQ_UNSUPPORTED,
-            "'cz'",
+            "'swap'",
         ),
         (
             "qubit[2] q; x q[1];",

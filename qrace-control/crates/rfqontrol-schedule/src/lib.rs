@@ -30,11 +30,11 @@ mod timed;
 pub use compile::compile_to_device;
 pub use convert::convert_to_schedule;
 pub use device::QuantumDevice;
-pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate};
+pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 pub use num_complex::Complex64;
 pub use pulse::{
     BASEBAND_CLOCK, Interpolation, PulseOperation, get_acq_label, get_clock, get_duration,
     get_port, is_acquisition,
 };
-pub use schedule::{Operation, ReferencePoint, Schedulable, Schedule};
+pub use schedule::{Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint};
 pub use timed::{TimedOperation, TimedSchedule, check_timed_schedule};

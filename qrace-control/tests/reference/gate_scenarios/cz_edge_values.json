@@ -1,0 +1,47 @@
+{
+ "description": "A CZ with other values in the edge, between gates on both qubits.",
+ "device": "two_qubits",
+ "edge_changes": {
+  "q0_q1": {
+   "cz": {
+    "square_amp": -0.35,
+    "square_duration": 1e-07,
+    "parent_phase_correction": 0,
+    "child_phase_correction": 190.5
+   }
+  }
+ },
+ "schedule": {
+  "name": "cz_edge_values",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "H",
+    "qubits": [
+     "q0",
+     "q1"
+    ]
+   },
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q1",
+    "rel_time": 1e-08
+   },
+   {
+    "name": "H",
+    "qubits": [
+     "q1"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0",
+     "q1"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration"
+   }
+  ]
+ }
+}

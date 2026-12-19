@@ -123,7 +123,7 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	}{
 		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'"},
 		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'"},
-		{"two qubits", "qubit[2] q;\ncx q[0], q[1];", rfqontrol.Unsupported, "line 2, column 1: 'cx'"},
+		{"three qubits", "qubit[3] q;\nccx q[0], q[1], q[2];", rfqontrol.Unsupported, "line 2, column 1: 'ccx'"},
 		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'"},
 		{"zero byte", "qubit q;\x00 x q;", rfqontrol.InvalidInput, "'program' holds a zero byte"},
 	}

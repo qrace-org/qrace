@@ -1,0 +1,96 @@
+{
+ "description": "Operations that start at the latest of several places.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "timing_constraints",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a"
+   },
+   {
+    "name": "IdlePulse",
+    "duration": 1e-07,
+    "label": "long",
+    "ref_op": "a",
+    "ref_pt": "start"
+   },
+   {
+    "name": "Y",
+    "qubit": "q1",
+    "label": "b",
+    "ref_op": "a",
+    "ref_pt": "start"
+   },
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q1",
+    "label": "cz",
+    "ref_op": "a",
+    "timing_constraints": [
+     {
+      "ref_schedulable": "b"
+     },
+     {
+      "ref_schedulable": "long"
+     }
+    ]
+   },
+   {
+    "name": "X90",
+    "qubit": "q0",
+    "label": "c",
+    "ref_op": "cz",
+    "timing_constraints": [
+     {
+      "ref_schedulable": "a",
+      "ref_pt": "start",
+      "rel_time": 1e-08
+     }
+    ]
+   },
+   {
+    "name": "Y90",
+    "qubit": "q1",
+    "label": "d",
+    "ref_op": "cz",
+    "timing_constraints": [
+     {
+      "rel_time": 4e-07
+     }
+    ]
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "e",
+    "ref_op": "c",
+    "timing_constraints": [
+     {
+      "ref_schedulable": "d",
+      "ref_pt": "center",
+      "ref_pt_new": "center"
+     },
+     {
+      "ref_schedulable": "f",
+      "ref_pt": "start",
+      "ref_pt_new": "end",
+      "rel_time": -1e-08
+     }
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q1"
+    ],
+    "label": "f",
+    "ref_op": "d",
+    "rel_time": 2e-07
+   }
+  ]
+ }
+}

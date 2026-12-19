@@ -42,7 +42,8 @@ pub struct Schedule {
 }
 
 /// An operation and where it goes: `rel_time` seconds from the point `ref_pt` of the
-/// operation `ref_op` to its own point `ref_pt_new`.
+/// operation `ref_op` to its own point `ref_pt_new`, or later if one of its
+/// `timing_constraints` says so.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Schedulable {
     /// A name others refer to; no two operations of a schedule have the same.
@@ -60,8 +61,30 @@ pub struct Schedulable {
     /// `start` when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ref_pt_new: Option<ReferencePoint>,
+    /// More places the operation may go, as qblox-scheduler's `add_timing_constraint` adds
+    /// them. It starts at the latest of them all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timing_constraints: Vec<TimingConstraint>,
     #[serde(flatten)]
     pub operation: Operation,
+}
+
+/// A place an operation may go: `rel_time` seconds from the point `ref_pt` of the operation
+/// labelled `ref_schedulable` to its own point `ref_pt_new`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimingConstraint {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rel_time: f64,
+    /// The start of the schedule when there is none: unlike `ref_op`, not the operation before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ref_schedulable: Option<String>,
+    /// `end` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ref_pt: Option<ReferencePoint>,
+    /// `start` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ref_pt_new: Option<ReferencePoint>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +146,7 @@ impl Schedulable {
             ref_op: None,
             ref_pt: None,
             ref_pt_new: None,
+            timing_constraints: Vec::new(),
             operation: operation.into(),
         }
     }

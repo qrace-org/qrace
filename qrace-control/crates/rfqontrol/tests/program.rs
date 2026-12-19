@@ -98,9 +98,15 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             "line 2, column 1: there is no gate named 'foo'",
         ),
         (
-            "qubit[2] q;\ncx q[0], q[1];",
+            "qubit[2] q;\nswap q[0], q[1];",
             ErrorKind::Unsupported,
-            "line 2, column 1: 'cx'",
+            "line 2, column 1: 'swap'",
+        ),
+        // The compilation to device: the device configuration has one qubit and no edge.
+        (
+            "qubit[2] q;\ncx q[0], q[1];",
+            ErrorKind::InvalidInput,
+            "CNOT is on 'q1', which is not an element",
         ),
         // The compilation to device: the device configuration has one qubit.
         ("qubit[2] q;\nx q[1];", ErrorKind::InvalidInput, "'q1'"),

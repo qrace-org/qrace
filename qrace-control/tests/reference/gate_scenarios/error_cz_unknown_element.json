@@ -1,0 +1,15 @@
+{
+ "description": "A CZ on an element the device does not have.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "error_cz_unknown_element",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q7"
+   }
+  ]
+ }
+}

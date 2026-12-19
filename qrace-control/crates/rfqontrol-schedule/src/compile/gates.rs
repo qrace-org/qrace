@@ -16,10 +16,12 @@ use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use serde_json::Value;
 
-use super::{Block, Item, Node, Reference, get_schedule_name};
-use crate::device::{BasicTransmonElement, DeviceElement, QuantumDevice};
-use crate::gate::{DeviceOverrides, GateOperation, QubitGate};
-use crate::pulse::PulseOperation;
+use super::{Block, Constraint, Item, Node, Reference, get_schedule_name};
+use crate::device::{
+    BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge, QuantumDevice,
+};
+use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
+use crate::pulse::{BASEBAND_CLOCK, PulseOperation};
 use crate::schedule::{Operation, ReferencePoint, Schedule};
 
 const ROTATION_OVERRIDES: &[&str] = &["amp180", "beta", "duration", "port", "clock"];
@@ -40,6 +42,17 @@ const MEASURE_OVERRIDES: &[&str] = &[
     "port",
     "clock",
 ];
+const CONTROLLED_Z_OVERRIDES: &[&str] = &[
+    "square_amp",
+    "square_duration",
+    "square_port",
+    "square_clock",
+    "virt_z_parent_qubit_phase",
+    "virt_z_parent_qubit_clock",
+    "virt_z_child_qubit_phase",
+    "virt_z_child_qubit_clock",
+];
+static NO_OVERRIDES: DeviceOverrides = DeviceOverrides::new();
 const SUPPORTED_PULSE_TYPE: &str = "SquarePulse";
 const DEFAULT_PROTOCOL: &str = "IQIntegration";
 /// Protocols of qblox-scheduler that a `Measure` cannot ask for here.
@@ -98,6 +111,16 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
             ref_pt: schedulable.ref_pt.unwrap_or(ReferencePoint::End),
             ref_pt_new: schedulable.ref_pt_new.unwrap_or(ReferencePoint::Start),
             rel_time: schedulable.rel_time,
+            more: schedulable
+                .timing_constraints
+                .iter()
+                .map(|constraint| Constraint {
+                    reference: constraint.ref_schedulable.clone(),
+                    ref_pt: constraint.ref_pt.unwrap_or(ReferencePoint::End),
+                    ref_pt_new: constraint.ref_pt_new.unwrap_or(ReferencePoint::Start),
+                    rel_time: constraint.rel_time,
+                })
+                .collect(),
             node,
             time: 0.0,
         });
@@ -159,6 +182,20 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
             get_hadamard(&target)
         }),
+        GateOperation::Cz(gate) => get_controlled_z(name, gate, device),
+        GateOperation::Cnot(gate) => {
+            let get_hadamard =
+                || get_hadamard(&get_target(name, &gate.target, &NO_OVERRIDES, device)?);
+            let controlled_z = get_controlled_z(name, gate, device)?;
+            Ok(Node::Block(Block {
+                name: name.to_owned(),
+                items: vec![
+                    Item::new(get_hadamard()?),
+                    Item::new(controlled_z),
+                    Item::new(get_hadamard()?),
+                ],
+            }))
+        }
         GateOperation::Reset(gate) => get_on_each(name, &gate.qubits, |qubit| {
             let target = get_target(name, qubit, &gate.device_overrides, device)?;
             target.check_overrides(RESET_OVERRIDES)?;
@@ -290,6 +327,99 @@ fn get_hadamard(target: &Target) -> Result<Node> {
             Item::new(get_fixed_rotation(target, 90.0, 90.0)?),
         ],
     }))
+}
+
+/// A square pulse on the flux line of the edge's parent, and with it a shift of the phase of
+/// each qubit's clock: qblox-scheduler's `composite_square_pulse`.
+fn get_controlled_z(
+    name: &'static str,
+    gate: &TwoQubitGate,
+    device: &QuantumDevice,
+) -> Result<Node> {
+    let (control, target) = (gate.control.as_str(), gate.target.as_str());
+    if control == target {
+        return Err(get_error(format!("{name} is on '{control}' twice")));
+    }
+    for qubit in [control, target] {
+        get_target(name, qubit, &gate.device_overrides, device)?;
+    }
+    let (edge_name, edge) = get_edge(name, control, target, device)?;
+    let (parent, child) = (&edge.parent_element_name, &edge.child_element_name);
+    let values = Target {
+        gate: name,
+        qubit: edge_name,
+        element: get_target(name, parent, &gate.device_overrides, device)?.element,
+        overrides: &gate.device_overrides,
+    };
+    values.check_overrides(CONTROLLED_Z_OVERRIDES)?;
+    let flux = values.element.ports.flux.clone();
+    let square = PulseOperation::SquarePulse {
+        amplitude: Complex64::new(
+            values.get_number("square_amp", edge.cz.square_amp, "cz.square_amp")?,
+            0.0,
+        ),
+        duration: values.get_number(
+            "square_duration",
+            edge.cz.square_duration,
+            "cz.square_duration",
+        )?,
+        port: values.get_text(
+            "square_port",
+            flux.unwrap_or_else(|| format!("{parent}:fl")),
+        )?,
+        clock: values.get_text("square_clock", BASEBAND_CLOCK.to_owned())?,
+        phase: 0.0,
+    };
+    let get_shift = |key: &str, correction: Option<f64>, qubit: &str| {
+        let phase_shift =
+            values.get_number(&format!("{key}_phase"), Some(correction.unwrap_or(0.0)), "")?;
+        let clock = values.get_text(&format!("{key}_clock"), format!("{qubit}.01"))?;
+        Ok(Item {
+            ref_pt: ReferencePoint::Start,
+            ..Item::new(Node::Operation(PulseOperation::ShiftClockPhase {
+                phase_shift,
+                clock,
+            }))
+        })
+    };
+    Ok(Node::Block(Block {
+        name: "SquarePulse".to_owned(),
+        items: vec![
+            Item::new(Node::Operation(square)),
+            get_shift(
+                "virt_z_parent_qubit",
+                edge.cz.parent_phase_correction,
+                parent,
+            )?,
+            get_shift("virt_z_child_qubit", edge.cz.child_phase_correction, child)?,
+        ],
+    }))
+}
+
+/// The edge that joins two elements, whichever of them is its parent.
+fn get_edge<'a>(
+    gate: &str,
+    control: &str,
+    target: &str,
+    device: &'a QuantumDevice,
+) -> Result<(&'a str, &'a CompositeSquareEdge)> {
+    let find = |parent: &str, child: &str| {
+        device.edges.iter().find_map(|(name, edge)| {
+            let Edge::CompositeSquareEdge(edge) = edge;
+            (edge.parent_element_name == parent && edge.child_element_name == child)
+                .then_some((name.as_str(), edge))
+        })
+    };
+    find(control, target)
+        .or_else(|| find(target, control))
+        .ok_or_else(|| {
+            let edges: Vec<&str> = device.edges.keys().map(String::as_str).collect();
+            get_error(format!(
+                "{gate} is on '{control}' and '{target}', which no edge of the device \
+                 configuration joins; it has {}",
+                get_list(&edges)
+            ))
+        })
 }
 
 /// A readout pulse, and an acquisition that starts `acq_delay` after the pulse does.

@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use super::{Block, Item, Node, Reference, get_schedule_name};
+use super::{Block, Node, Reference, get_schedule_name};
 use crate::pulse::get_duration;
 use crate::schedule::ReferencePoint;
 
@@ -39,8 +39,8 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
             Node::Block(inner) => set_times(inner)?,
         });
     }
-    let references = get_references(block)?;
-    let order = get_order(&references).ok_or_else(|| {
+    let placements = get_placements(block)?;
+    let order = get_order(&placements).ok_or_else(|| {
         get_error(format!(
             "operations of {} are placed against each other in a circle",
             get_schedule_name(&block.name)
@@ -48,12 +48,22 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     })?;
 
     for index in order {
-        let (reference_time, reference_duration) = match references[index] {
-            Some(reference) => (block.items[reference].time, durations[reference]),
-            None => (0.0, 0.0),
-        };
-        let item = &mut block.items[index];
-        item.time = get_start(item, reference_time, reference_duration, durations[index]);
+        // The latest of the places the item may go, as qblox-scheduler takes it.
+        let mut time = f64::NEG_INFINITY;
+        for placement in &placements[index] {
+            let (reference_time, reference_duration) = match placement.reference {
+                Some(reference) => (block.items[reference].time, durations[reference]),
+                None => (0.0, 0.0),
+            };
+            let start = get_start(
+                placement,
+                reference_time,
+                reference_duration,
+                durations[index],
+            );
+            time = time.max(start);
+        }
+        block.items[index].time = time;
     }
     let first = get_least(block.items.iter().map(|item| item.time));
     if first < 0.0 {
@@ -67,7 +77,13 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
 
 /// The arithmetic is qblox-scheduler's, term by term, so that the times are the same to the
 /// last bit.
-fn get_start(item: &Item, reference_time: f64, reference_duration: f64, duration: f64) -> f64 {
+fn get_start(
+    placement: &Placement,
+    reference_time: f64,
+    reference_duration: f64,
+    duration: f64,
+) -> f64 {
+    let item = placement;
     let reference_point = match item.ref_pt {
         ReferencePoint::Start => reference_time,
         ReferencePoint::Center => reference_time + reference_duration / 2.0,
@@ -80,8 +96,17 @@ fn get_start(item: &Item, reference_time: f64, reference_duration: f64, duration
     }
 }
 
-/// For each item, the index of the one it is placed against.
-fn get_references(block: &Block) -> Result<Vec<Option<usize>>> {
+/// A place an item may go, with the item it is placed against found.
+struct Placement {
+    /// The index of the item it is placed against; none for the start of the block.
+    reference: Option<usize>,
+    ref_pt: ReferencePoint,
+    ref_pt_new: ReferencePoint,
+    rel_time: f64,
+}
+
+/// For each item, the places it may go: its own first.
+fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
     let mut labels = BTreeMap::new();
     for (index, item) in block.items.iter().enumerate() {
         if let Some(label) = &item.label
@@ -93,37 +118,65 @@ fn get_references(block: &Block) -> Result<Vec<Option<usize>>> {
             )));
         }
     }
-    let get_reference = |(index, item): (usize, &Item)| match &item.reference {
-        Reference::Previous => Ok(index.checked_sub(1)),
-        Reference::Index(reference) => Ok(Some(*reference)),
-        Reference::Label(label) => match labels.get(label.as_str()) {
-            Some(&reference) => Ok(Some(reference)),
-            None => Err(get_error(format!(
+    let get_index = |label: &str| {
+        labels.get(label).copied().ok_or_else(|| {
+            get_error(format!(
                 "an operation of {} is placed against '{label}', a label no operation of it \
                  has",
                 get_schedule_name(&block.name)
-            ))),
-        },
+            ))
+        })
     };
-    block.items.iter().enumerate().map(get_reference).collect()
+    let mut placements = Vec::with_capacity(block.items.len());
+    for (index, item) in block.items.iter().enumerate() {
+        let reference = match &item.reference {
+            Reference::Previous => index.checked_sub(1),
+            Reference::Index(reference) => Some(*reference),
+            Reference::Label(label) => Some(get_index(label)?),
+        };
+        let mut of_item = vec![Placement {
+            reference,
+            ref_pt: item.ref_pt,
+            ref_pt_new: item.ref_pt_new,
+            rel_time: item.rel_time,
+        }];
+        for constraint in &item.more {
+            of_item.push(Placement {
+                reference: constraint.reference.as_deref().map(get_index).transpose()?,
+                ref_pt: constraint.ref_pt,
+                ref_pt_new: constraint.ref_pt_new,
+                rel_time: constraint.rel_time,
+            });
+        }
+        placements.push(of_item);
+    }
+    Ok(placements)
 }
 
-/// The items, each after the one it is placed against; none if that cannot be.
-fn get_order(references: &[Option<usize>]) -> Option<Vec<usize>> {
-    let mut followers = vec![Vec::new(); references.len()];
-    let mut order = Vec::with_capacity(references.len());
-    for (index, reference) in references.iter().enumerate() {
-        match reference {
-            Some(reference) => followers[*reference].push(index),
-            None => order.push(index),
+/// The items, each after all it is placed against; none if that cannot be.
+fn get_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
+    let mut followers = vec![Vec::new(); placements.len()];
+    let mut waiting = vec![0_usize; placements.len()];
+    for (index, of_item) in placements.iter().enumerate() {
+        for reference in of_item.iter().filter_map(|placement| placement.reference) {
+            followers[reference].push(index);
+            waiting[index] += 1;
         }
     }
+    let mut order: Vec<usize> = (0..placements.len())
+        .filter(|&index| waiting[index] == 0)
+        .collect();
     let mut next = 0;
     while let Some(&index) = order.get(next) {
-        order.extend(&followers[index]);
+        for &follower in &followers[index] {
+            waiting[follower] -= 1;
+            if waiting[follower] == 0 {
+                order.push(follower);
+            }
+        }
         next += 1;
     }
-    (order.len() == references.len()).then_some(order)
+    (order.len() == placements.len()).then_some(order)
 }
 
 fn get_least(times: impl Iterator<Item = f64>) -> f64 {

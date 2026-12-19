@@ -268,12 +268,13 @@ fn a_hardware_qubit_is_the_element_of_its_number() {
     assert_eq!(
         operations,
         json!([
-            {"name": "Reset", "qubits": ["q3"]},
-            {"name": "X", "qubit": "q0"},
-            {"name": "H", "qubits": ["q12"]},
+            {"name": "Reset", "qubits": ["q3"], "label": "0"},
+            {"name": "X", "qubit": "q0", "label": "1", "ref_op": "0", "ref_pt": "start"},
+            {"name": "H", "qubits": ["q12"], "ref_op": "0", "ref_pt": "start"},
             {"name": "Measure", "qubits": ["q12"], "acq_label": "c",
              "acq_protocol": "ThresholdedIQIntegration", "average_segment_repetitions": false},
-            {"name": "IdlePulse", "duration": 1e-6},
+            {"name": "IdlePulse", "duration": 1e-6, "ref_op": "0",
+             "timing_constraints": [{"ref_schedulable": "1"}]},
         ])
     );
 }
@@ -908,8 +909,8 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 1: 'mygates.inc' is not read; only \"stdgates.inc\" is known",
         ),
         (
-            "qubit[2] q;\ncx q[0], q[1];",
-            "line 2, column 1: 'cx' is on several qubits, which is not converted yet",
+            "qubit[2] q;\nswap q[0], q[1];",
+            "line 2, column 1: 'swap' is on several qubits, which is not converted yet",
         ),
         (
             "ccx $0, $1, $2;",
@@ -1048,4 +1049,277 @@ fn a_long_program_converts() {
     let schedule = convert(&program);
 
     assert_eq!(schedule.operations.len(), 60_001);
+}
+
+/// The start of each operation of a program, in nanoseconds, on a device whose `q0` takes
+/// 40 ns for a rotation and whose `q1` takes 20 ns, with a CZ of 40 ns between them.
+fn get_starts(program: &str) -> Vec<(i64, String)> {
+    let device = rfqontrol_schedule::QuantumDevice::from_json(include_str!(
+        "../../../tests/reference/devices/two_qubits.json"
+    ))
+    .unwrap();
+    let timed = rfqontrol_schedule::compile_to_device(&convert(program), &device)
+        .unwrap_or_else(|error| panic!("{program}: {error}"));
+    timed
+        .operations
+        .iter()
+        .filter_map(|timed| {
+            let operation = serde_json::to_value(&timed.operation).unwrap();
+            let name = operation["name"].as_str().unwrap();
+            let place = operation["port"].as_str().unwrap_or_default();
+            (name != "ShiftClockPhase" && name != "ResetClockPhase")
+                .then(|| ((timed.time * 1e9).round() as i64, format!("{name} {place}")))
+        })
+        .collect()
+}
+
+#[test]
+fn statements_on_different_qubits_are_done_at_the_same_time() {
+    let operations = get_operations("qubit[2] q;\nx q[0]; x q[0]; x q[1]; y q[1]; z q[0];");
+
+    assert_eq!(
+        operations,
+        json!([
+            {"name": "X", "qubit": "q0", "label": "0"},
+            {"name": "X", "qubit": "q0", "label": "1"},
+            {"name": "X", "qubit": "q1", "ref_op": "0", "ref_pt": "start"},
+            {"name": "Y", "qubit": "q1"},
+            {"name": "Z", "qubit": "q0", "ref_op": "1"},
+        ])
+    );
+    assert_eq!(
+        get_starts("qubit[2] q;\nx q[0]; x q[0]; x q[1]; y q[1]; x q[0];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (0, "DRAGPulse q1:mw".to_owned()),
+            (20, "DRAGPulse q1:mw".to_owned()),
+            (40, "DRAGPulse q0:mw".to_owned()),
+            (80, "DRAGPulse q0:mw".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_gate_on_two_qubits_waits_for_both() {
+    let program = "qubit[2] q;\nx q[0]; x q[1]; cz q[0], q[1]; x q[1]; cx q[1], q[0];";
+
+    assert_eq!(
+        get_operations(program),
+        json!([
+            {"name": "X", "qubit": "q0", "label": "0"},
+            {"name": "X", "qubit": "q1", "label": "1", "ref_op": "0", "ref_pt": "start"},
+            {"name": "CZ", "qC": "q0", "qT": "q1", "ref_op": "0",
+             "timing_constraints": [{"ref_schedulable": "1"}]},
+            {"name": "X", "qubit": "q1"},
+            {"name": "CNOT", "qC": "q1", "qT": "q0"},
+        ])
+    );
+    assert_eq!(
+        get_starts(program),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (0, "DRAGPulse q1:mw".to_owned()),
+            (40, "SquarePulse q0:fl".to_owned()),
+            (80, "DRAGPulse q1:mw".to_owned()),
+            // The CNOT: a Hadamard on q0, the flux pulse, a Hadamard on q0.
+            (100, "DRAGPulse q0:mw".to_owned()),
+            (140, "SquarePulse q0:fl".to_owned()),
+            (180, "DRAGPulse q0:mw".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_gate_on_two_registers_is_on_each_pair_in_turn() {
+    let pairs = |program: &str| -> Vec<(String, String, String)> {
+        get_operations(program)
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|operation| {
+                let get = |key: &str| operation[key].as_str().unwrap().to_owned();
+                (get("name"), get("qC"), get("qT"))
+            })
+            .collect()
+    };
+    let pair = |name: &str, control: &str, target: &str| {
+        (name.to_owned(), control.to_owned(), target.to_owned())
+    };
+
+    assert_eq!(
+        pairs("qubit[2] a; qubit[2] b; cz a, b;"),
+        [pair("CZ", "q0", "q2"), pair("CZ", "q1", "q3")]
+    );
+    assert_eq!(
+        pairs("qubit a; qubit[3] b; CX a, b[1:2];"),
+        [pair("CNOT", "q0", "q2"), pair("CNOT", "q0", "q3")]
+    );
+    assert_eq!(pairs("cx $2, $7;"), [pair("CNOT", "q2", "q7")]);
+    // Pairs that share no qubit are done at the same time.
+    assert_eq!(
+        get_operations("qubit[2] a; qubit[2] b; cz a, b;")[1],
+        json!({"name": "CZ", "qC": "q1", "qT": "q3", "ref_op": "0", "ref_pt": "start"})
+    );
+}
+
+#[test]
+fn a_gate_on_two_qubits_that_makes_no_sense_is_invalid_input() {
+    let cases = [
+        (
+            "qubit[2] q;\ncz q[0];",
+            "line 2, column 1: 'cz' is on a control and a target qubit, not on 1 operand",
+        ),
+        (
+            "qubit[3] q;\n cx q[0], q[1], q[2];",
+            "line 2, column 2: 'cx' is on a control and a target qubit, not on 3 operands",
+        ),
+        (
+            "qubit[2] q;\ncz(pi) q[0], q[1];",
+            "line 2, column 1: 'cz' takes 0 angles, not 1",
+        ),
+        (
+            "qubit[2] q;\ncz q[0], q[0];",
+            "line 2, column 1: 'cz' is on one qubit twice",
+        ),
+        (
+            "qubit[2] q;\ncx q, q;",
+            "line 2, column 1: 'cx' is on one qubit twice",
+        ),
+        (
+            "qubit[2] a; qubit[3] b;\ncz a, b;",
+            "line 2, column 1: 'cz' is on registers of 2 and 3 qubits; they have as many, or \
+             one is one qubit",
+        ),
+        (
+            "qubit[2] q;\ncz q[0], r;",
+            "line 2, column 10: 'r' is not a declared qubit",
+        ),
+    ];
+    for (program, message) in cases {
+        assert_eq!(
+            get_refusal(program),
+            (ErrorKind::InvalidInput, message.to_owned()),
+            "{program}"
+        );
+    }
+}
+
+#[test]
+fn a_barrier_makes_qubits_wait_for_each_other() {
+    // Without the barrier, q1's gate starts with q0's first.
+    assert_eq!(
+        get_starts("qubit[2] q;\nx q[0]; x q[0]; barrier q; x q[1];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (40, "DRAGPulse q0:mw".to_owned()),
+            (80, "DRAGPulse q1:mw".to_owned()),
+        ]
+    );
+    // A barrier that names no qubits is on all of them, those not used yet too.
+    assert_eq!(
+        get_starts("qubit[2] q;\nx q[0]; barrier; x q[1]; x q[0];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (40, "DRAGPulse q1:mw".to_owned()),
+            (40, "DRAGPulse q0:mw".to_owned()),
+        ]
+    );
+    // A barrier on other qubits holds nothing back.
+    assert_eq!(
+        get_starts("qubit[3] q;\nx q[0]; barrier q[0], q[2]; x q[1];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (0, "DRAGPulse q1:mw".to_owned()),
+        ]
+    );
+    assert_eq!(
+        get_operations("qubit[2] q;\nbarrier q; x q[0]; barrier; nop q[1];"),
+        json!([{"name": "X", "qubit": "q0"}])
+    );
+}
+
+#[test]
+fn a_delay_holds_the_qubits_it_names() {
+    assert_eq!(
+        get_starts("qubit[2] q;\ndelay[100ns] q[0]; x q[0]; x q[1];"),
+        [
+            (0, "IdlePulse ".to_owned()),
+            (0, "DRAGPulse q1:mw".to_owned()),
+            (100, "DRAGPulse q0:mw".to_owned()),
+        ]
+    );
+    assert_eq!(
+        get_starts("qubit[2] q;\nx q[0]; delay[100ns] q; x q[1];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (40, "IdlePulse ".to_owned()),
+            (140, "DRAGPulse q1:mw".to_owned()),
+        ]
+    );
+    // A delay that names no qubits is on all of them.
+    assert_eq!(
+        get_starts("qubit[2] q;\nx q[0]; delay[100ns]; x q[1]; x q[0];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (40, "IdlePulse ".to_owned()),
+            (140, "DRAGPulse q1:mw".to_owned()),
+            (140, "DRAGPulse q0:mw".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn measurements_into_one_bit_are_done_in_the_order_they_are_written() {
+    let program = "qubit[2] q; bit c;\nx q[0]; c = measure q[0]; c = measure q[1];";
+
+    let starts = get_starts(program);
+
+    // q1 is free from the start, and still its measurement waits for the bit: the readout
+    // of q0 takes 2 µs from 40 ns.
+    assert_eq!(starts[1], (40, "SquarePulse q0:res".to_owned()));
+    let second = starts
+        .iter()
+        .find(|(_, name)| name == "SquarePulse q1:res")
+        .unwrap();
+    assert!(second.0 >= 2040, "{starts:?}");
+    // Into different bits, both start as soon as their qubits are free.
+    let apart =
+        get_starts("qubit[2] q; bit[2] c;\nx q[0]; c[0] = measure q[0]; c[1] = measure q[1];");
+    assert!(
+        apart.contains(&(0, "SquarePulse q1:res".to_owned())),
+        "{apart:?}"
+    );
+}
+
+#[test]
+fn a_statement_on_a_register_holds_all_its_qubits() {
+    // `x q;` is one statement: it starts when all of q is free, and what follows on any
+    // qubit of q waits for all of it.
+    assert_eq!(
+        get_starts("qubit[2] q;\nx q[0]; x q; x q[1];"),
+        [
+            (0, "DRAGPulse q0:mw".to_owned()),
+            (40, "DRAGPulse q0:mw".to_owned()),
+            (40, "DRAGPulse q1:mw".to_owned()),
+            (80, "DRAGPulse q1:mw".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_long_program_on_two_qubits_converts() {
+    let mut program = String::from("qubit[2] q; bit[2] c;\n");
+    for _ in 0..10_000 {
+        program.push_str("x q[0]; x q[1]; cz q[0], q[1]; c[0] = measure q[0];\n");
+    }
+
+    let schedule = convert(&program);
+
+    assert_eq!(schedule.operations.len(), 40_000);
+    let most = schedule
+        .operations
+        .iter()
+        .map(|operation| operation.timing_constraints.len())
+        .max();
+    assert_eq!(most, Some(1));
 }
