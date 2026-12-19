@@ -17,9 +17,13 @@ use std::panic::AssertUnwindSafe;
 use std::ptr;
 use std::time::Duration;
 
-use rfqontrol::qblox::{Cluster, ClusterInstructions, HardwareConfig, Sequence, compile};
+use rfqontrol::qblox::{
+    ChannelMap, Cluster, ClusterInstructions, HardwareConfig, ModuleParameter, Sequence, compile,
+};
 use rfqontrol::schedule::TimedSchedule;
 use rfqontrol::{Error, ErrorKind, Result};
+
+use serde_json::{Map, Value};
 
 use crate::error::{RfqStatus, run};
 use crate::text::{get_null_error, get_text, set_json};
@@ -392,6 +396,285 @@ pub unsafe extern "C" fn rfq_qblox_get_results(
         // SAFETY: the caller guarantees `json` can be written to.
         unsafe { set_json(json, "json", &results) }
     }))
+}
+
+/// Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_set_reference_source(
+    cluster: *mut RfqQbloxCluster,
+    is_internal: bool,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.set_reference_source(is_internal)
+    }))
+}
+
+/// Sets a setting of a module that is one number.
+///
+/// `parameter` is `output_attenuation` or `input_attenuation` (decibels), `input_gain`
+/// (decibels), `dac_offset` or `input_offset` (volts), `output_amplifier_offset` (millivolts),
+/// `lo_frequency` (hertz) or `lo_enabled` (1 or 0). `index` says which output, input or
+/// oscillator of the module.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `parameter` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_set_module_parameter(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    parameter: *const c_char,
+    index: u32,
+    value: f64,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `parameter` is a zero-terminated string.
+        let name = unsafe { get_text(parameter, "parameter") }?;
+        let parameter = ModuleParameter::from_name(name, index)?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.set_module_parameter(slot, parameter, value)
+    }))
+}
+
+/// Writes a setting of a module to `*value`. The parameters are those of
+/// `rfq_qblox_set_module_parameter`.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `parameter` must be a zero-terminated string. `value` must
+/// point to memory a double can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_module_parameter(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    parameter: *const c_char,
+    index: u32,
+    value: *mut f64,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        if value.is_null() {
+            return Err(get_null_error("value"));
+        }
+        // SAFETY: the caller guarantees `parameter` is a zero-terminated string.
+        let name = unsafe { get_text(parameter, "parameter") }?;
+        let parameter = ModuleParameter::from_name(name, index)?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let read = unsafe { get_cluster_mut(cluster) }?.get_module_parameter(slot, parameter)?;
+        // SAFETY: `value` is not null, and the caller guarantees it can be written to.
+        unsafe { value.write(read) };
+        Ok(())
+    }))
+}
+
+/// Writes the whole configuration of a sequencer to `*json`, as the cluster keeps it. Free it
+/// with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_sequencer_config(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let config = unsafe { get_cluster_mut(cluster) }?.get_sequencer_config(slot, sequencer)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &config) }
+    }))
+}
+
+/// Sets some values of a sequencer's configuration and leaves the rest as it is.
+///
+/// `changes_json` is an object: each key is a JSON pointer into the configuration, such as
+/// `/awg/0/nco/freq_hz`, and its value is what to put there. Fails with `RFQ_INVALID_INPUT` if
+/// the configuration has no such value.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `changes_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_update_sequencer_config(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    changes_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `changes_json` is a zero-terminated string.
+        let changes = unsafe { get_changes(changes_json) }?;
+        let changes: Vec<(&str, Value)> = changes
+            .iter()
+            .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+            .collect();
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.update_sequencer_config(slot, sequencer, &changes)
+    }))
+}
+
+/// Writes to `*json` the outputs a sequencer's paths are connected to: two lists, those of
+/// path 0 (I) and those of path 1 (Q), such as `[[0], [1]]`. Free it with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_channel_map(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let map = unsafe { get_cluster_mut(cluster) }?.get_channel_map(slot, sequencer)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &map) }
+    }))
+}
+
+/// Connects a sequencer's paths to the module's outputs; `[[], []]` disconnects it.
+/// `map_json` is as `rfq_qblox_get_channel_map` writes it.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `map_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_set_channel_map(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    map_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `map_json` is a zero-terminated string.
+        let map = unsafe { get_channel_map(map_json) }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.set_channel_map(slot, sequencer, &map)
+    }))
+}
+
+/// Writes to `*json` the inputs a sequencer's acquisition paths are connected to, as
+/// `rfq_qblox_get_channel_map` does for outputs. Readout modules only.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_acquisition_channel_map(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let cluster = unsafe { get_cluster_mut(cluster) }?;
+        let map = cluster.get_acquisition_channel_map(slot, sequencer)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &map) }
+    }))
+}
+
+/// Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `map_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_set_acquisition_channel_map(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    map_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `map_json` is a zero-terminated string.
+        let map = unsafe { get_channel_map(map_json) }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.set_acquisition_channel_map(slot, sequencer, &map)
+    }))
+}
+
+/// Writes to `*json` the configuration of a readout module's scope, which records raw input.
+/// Free it with `rfq_free_string`. Fails with `RFQ_INVALID_INPUT` on a module that does not
+/// acquire.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_get_scope_config(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        let config = unsafe { get_cluster_mut(cluster) }?.get_scope_config(slot)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &config) }
+    }))
+}
+
+/// Sets some values of a scope's configuration, as `rfq_qblox_update_sequencer_config` does
+/// for a sequencer.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `changes_json` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_update_scope_config(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    changes_json: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `changes_json` is a zero-terminated string.
+        let changes = unsafe { get_changes(changes_json) }?;
+        let changes: Vec<(&str, Value)> = changes
+            .iter()
+            .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+            .collect();
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.update_scope_config(slot, &changes)
+    }))
+}
+
+/// # Safety
+///
+/// `changes_json` must be null or a zero-terminated string.
+unsafe fn get_changes(changes_json: *const c_char) -> Result<Map<String, Value>> {
+    // SAFETY: the caller guarantees a pointer that is not null is a zero-terminated string.
+    let json = unsafe { get_text(changes_json, "changes_json") }?;
+    serde_json::from_str(json).map_err(|error| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("'changes_json' is not an object of settings and their values: {error}"),
+        )
+    })
+}
+
+/// # Safety
+///
+/// `map_json` must be null or a zero-terminated string.
+unsafe fn get_channel_map(map_json: *const c_char) -> Result<ChannelMap> {
+    // SAFETY: the caller guarantees a pointer that is not null is a zero-terminated string.
+    let json = unsafe { get_text(map_json, "map_json") }?;
+    serde_json::from_str(json).map_err(|error| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("'map_json' is not two lists of channels, such as [[0], [1]]: {error}"),
+        )
+    })
 }
 
 /// # Safety

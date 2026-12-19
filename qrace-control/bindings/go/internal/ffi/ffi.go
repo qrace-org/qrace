@@ -370,3 +370,87 @@ func call(action func() C.RfqStatus) error {
 		Column:  int(C.rfq_last_error_column()),
 	}
 }
+
+func (c *QbloxCluster) SetReferenceSource(isInternal bool) error {
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_set_reference_source(c.handle, C.bool(isInternal))
+	})
+}
+
+func (c *QbloxCluster) SetModuleParameter(slot uint32, parameter string, index uint32, value float64) error {
+	cParameter := C.CString(parameter)
+	defer C.free(unsafe.Pointer(cParameter))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_set_module_parameter(
+			c.handle, C.uint32_t(slot), cParameter, C.uint32_t(index), C.double(value),
+		)
+	})
+}
+
+func (c *QbloxCluster) GetModuleParameter(slot uint32, parameter string, index uint32) (float64, error) {
+	cParameter := C.CString(parameter)
+	defer C.free(unsafe.Pointer(cParameter))
+	var value C.double
+	err := call(func() C.RfqStatus {
+		return C.rfq_qblox_get_module_parameter(
+			c.handle, C.uint32_t(slot), cParameter, C.uint32_t(index), &value,
+		)
+	})
+	return float64(value), err
+}
+
+func (c *QbloxCluster) GetSequencerConfig(slot, sequencer uint32) (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_sequencer_config(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
+	})
+}
+
+func (c *QbloxCluster) UpdateSequencerConfig(slot, sequencer uint32, changesJSON string) error {
+	cChanges := C.CString(changesJSON)
+	defer C.free(unsafe.Pointer(cChanges))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_update_sequencer_config(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cChanges)
+	})
+}
+
+func (c *QbloxCluster) GetChannelMap(slot, sequencer uint32) (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
+	})
+}
+
+func (c *QbloxCluster) SetChannelMap(slot, sequencer uint32, mapJSON string) error {
+	cMap := C.CString(mapJSON)
+	defer C.free(unsafe.Pointer(cMap))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_set_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cMap)
+	})
+}
+
+func (c *QbloxCluster) GetAcquisitionChannelMap(slot, sequencer uint32) (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_acquisition_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
+	})
+}
+
+func (c *QbloxCluster) SetAcquisitionChannelMap(slot, sequencer uint32, mapJSON string) error {
+	cMap := C.CString(mapJSON)
+	defer C.free(unsafe.Pointer(cMap))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_set_acquisition_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cMap)
+	})
+}
+
+func (c *QbloxCluster) GetScopeConfig(slot uint32) (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_get_scope_config(c.handle, C.uint32_t(slot), json)
+	})
+}
+
+func (c *QbloxCluster) UpdateScopeConfig(slot uint32, changesJSON string) error {
+	cChanges := C.CString(changesJSON)
+	defer C.free(unsafe.Pointer(cChanges))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_update_scope_config(c.handle, C.uint32_t(slot), cChanges)
+	})
+}

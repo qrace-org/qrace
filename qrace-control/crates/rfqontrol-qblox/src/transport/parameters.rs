@@ -47,6 +47,42 @@ pub enum ModuleParameter {
     LoEnabled(u32),
 }
 
+/// Makes a parameter of the output, input or oscillator with an index.
+type MakeParameter = fn(u32) -> ModuleParameter;
+
+/// The names of the parameters, as [`ModuleParameter::from_name`] takes them.
+const PARAMETER_NAMES: &[(&str, MakeParameter)] = &[
+    ("output_attenuation", ModuleParameter::OutputAttenuation),
+    ("input_attenuation", ModuleParameter::InputAttenuation),
+    ("input_gain", ModuleParameter::InputGain),
+    ("dac_offset", ModuleParameter::DacOffset),
+    (
+        "output_amplifier_offset",
+        ModuleParameter::OutputAmplifierOffset,
+    ),
+    ("input_offset", ModuleParameter::InputOffset),
+    ("lo_frequency", ModuleParameter::LoFrequency),
+    ("lo_enabled", ModuleParameter::LoEnabled),
+];
+
+impl ModuleParameter {
+    /// The parameter with this name, such as `output_attenuation` for
+    /// [`ModuleParameter::OutputAttenuation`], on the output, input or oscillator `index`.
+    pub fn from_name(name: &str, index: u32) -> Result<Self> {
+        let found = PARAMETER_NAMES.iter().find(|(known, _)| *known == name);
+        found.map(|(_, make)| make(index)).ok_or_else(|| {
+            let names: Vec<&str> = PARAMETER_NAMES.iter().map(|(known, _)| *known).collect();
+            Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "a module has no parameter '{name}'; it has {}",
+                    names.join(", ")
+                ),
+            )
+        })
+    }
+}
+
 impl Cluster {
     /// Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
     pub fn set_reference_source(&mut self, is_internal: bool) -> Result<()> {

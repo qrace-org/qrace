@@ -68,8 +68,16 @@ replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/
 Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as methods of
 `*qblox.Cluster`: `Connect`, `Close`, `GetIdentity`, `GetModules`, `UploadSequence`,
 `ArmSequencer`, `StartSequencer`, `StopSequencer`, `GetSequencerStatus`, `WaitForSequencer`,
-`GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`. `qblox.Compile` is a
-function.
+`GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`, and the settings:
+`SetReferenceSource`, `SetModuleParameter`, `GetModuleParameter`, `GetSequencerConfig`,
+`UpdateSequencerConfig`, `GetChannelMap`, `SetChannelMap`, `GetAcquisitionChannelMap`,
+`SetAcquisitionChannelMap`, `GetScopeConfig` and `UpdateScopeConfig`. `qblox.Compile` is a function.
+
+```go
+err := cluster.SetModuleParameter(4, qblox.InputGain, 0, 6)
+err = cluster.UpdateSequencerConfig(2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
+err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
+```
 
 | Type | Fields |
 | --- | --- |
@@ -79,6 +87,8 @@ function.
 | `Waveform` | `Data`, `Index` |
 | `AcquisitionSpec` | `NumBins`, `Index` |
 | `SequencerStatus` | `Status`, `State`, `ExitCode`, `InfoFlags`, `WarnFlags`, `ErrFlags`, `Log` |
+| `ModuleParameter` | A name: `OutputAttenuation`, `InputAttenuation`, `InputGain`, `DacOffset`, `OutputAmplifierOffset`, `InputOffset`, `LoFrequency`, `LoEnabled` |
+| `ChannelMap` | Two lists of channels: those of path 0, then those of path 1 |
 | `Acquisition` | `Index`, `Acquisition.Scope.Path0` and `.Path1` (`Data`, `IsOutOfRange`, `AvgCnt`), `Acquisition.Bins` (`Integration.Path0` and `.Path1`, `Threshold`, `AvgCnt`) |
 
 - `SequencerStatus.Status` and `.State` are strings: `"OKAY"`, `"STOPPED"` and so on.

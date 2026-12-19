@@ -289,6 +289,129 @@ RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
                                 const char *instructions_json,
                                 char **json);
 
+// Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
+//
+// # Safety
+//
+// `cluster` must be an open handle.
+RfqStatus rfq_qblox_set_reference_source(struct RfqQbloxCluster *cluster, bool is_internal);
+
+// Sets a setting of a module that is one number.
+//
+// `parameter` is `output_attenuation` or `input_attenuation` (decibels), `input_gain`
+// (decibels), `dac_offset` or `input_offset` (volts), `output_amplifier_offset` (millivolts),
+// `lo_frequency` (hertz) or `lo_enabled` (1 or 0). `index` says which output, input or
+// oscillator of the module.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `parameter` must be a zero-terminated string.
+RfqStatus rfq_qblox_set_module_parameter(struct RfqQbloxCluster *cluster,
+                                         uint32_t slot,
+                                         const char *parameter,
+                                         uint32_t index,
+                                         double value);
+
+// Writes a setting of a module to `*value`. The parameters are those of
+// `rfq_qblox_set_module_parameter`.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `parameter` must be a zero-terminated string. `value` must
+// point to memory a double can be written to.
+RfqStatus rfq_qblox_get_module_parameter(struct RfqQbloxCluster *cluster,
+                                         uint32_t slot,
+                                         const char *parameter,
+                                         uint32_t index,
+                                         double *value);
+
+// Writes the whole configuration of a sequencer to `*json`, as the cluster keeps it. Free it
+// with `rfq_free_string`.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_sequencer_config(struct RfqQbloxCluster *cluster,
+                                         uint32_t slot,
+                                         uint32_t sequencer,
+                                         char **json);
+
+// Sets some values of a sequencer's configuration and leaves the rest as it is.
+//
+// `changes_json` is an object: each key is a JSON pointer into the configuration, such as
+// `/awg/0/nco/freq_hz`, and its value is what to put there. Fails with `RFQ_INVALID_INPUT` if
+// the configuration has no such value.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `changes_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_update_sequencer_config(struct RfqQbloxCluster *cluster,
+                                            uint32_t slot,
+                                            uint32_t sequencer,
+                                            const char *changes_json);
+
+// Writes to `*json` the outputs a sequencer's paths are connected to: two lists, those of
+// path 0 (I) and those of path 1 (Q), such as `[[0], [1]]`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_channel_map(struct RfqQbloxCluster *cluster,
+                                    uint32_t slot,
+                                    uint32_t sequencer,
+                                    char **json);
+
+// Connects a sequencer's paths to the module's outputs; `[[], []]` disconnects it.
+// `map_json` is as `rfq_qblox_get_channel_map` writes it.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `map_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_set_channel_map(struct RfqQbloxCluster *cluster,
+                                    uint32_t slot,
+                                    uint32_t sequencer,
+                                    const char *map_json);
+
+// Writes to `*json` the inputs a sequencer's acquisition paths are connected to, as
+// `rfq_qblox_get_channel_map` does for outputs. Readout modules only.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_acquisition_channel_map(struct RfqQbloxCluster *cluster,
+                                                uint32_t slot,
+                                                uint32_t sequencer,
+                                                char **json);
+
+// Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `map_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_set_acquisition_channel_map(struct RfqQbloxCluster *cluster,
+                                                uint32_t slot,
+                                                uint32_t sequencer,
+                                                const char *map_json);
+
+// Writes to `*json` the configuration of a readout module's scope, which records raw input.
+// Free it with `rfq_free_string`. Fails with `RFQ_INVALID_INPUT` on a module that does not
+// acquire.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_get_scope_config(struct RfqQbloxCluster *cluster, uint32_t slot, char **json);
+
+// Sets some values of a scope's configuration, as `rfq_qblox_update_sequencer_config` does
+// for a sequencer.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `changes_json` must be a zero-terminated string.
+RfqStatus rfq_qblox_update_scope_config(struct RfqQbloxCluster *cluster,
+                                        uint32_t slot,
+                                        const char *changes_json);
+
 // Compiles a schedule of gates and pulse-level operations to a timed schedule.
 //
 // `schedule_json` is a schedule: `name`, `repetitions`, `clocks` and `operations`.

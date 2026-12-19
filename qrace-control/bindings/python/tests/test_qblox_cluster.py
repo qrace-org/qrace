@@ -201,3 +201,73 @@ def test_threads_may_share_a_cluster(address):
             thread.join()
 
     assert failures == []
+
+
+def test_a_sequencer_configuration_is_updated_in_part(address):
+    with Cluster.connect(address) as cluster:
+        before = cluster.get_sequencer_config(2, 0)
+
+        cluster.update_sequencer_config(
+            2, 0, {"/seq_proc/sync_en": True, "/awg/0/nco/freq_hz": 50e6}
+        )
+
+        after = cluster.get_sequencer_config(2, 0)
+        assert after["seq_proc"]["sync_en"] is True
+        assert after["awg"][0]["nco"]["freq_hz"] == 50e6
+        assert after["awg"][0]["gain_path"] == before["awg"][0]["gain_path"]
+        with pytest.raises(RfqontrolError, match="has no setting '/awg/0/nco/frequency'") as raised:
+            cluster.update_sequencer_config(2, 0, {"/awg/0/nco/frequency": 1.0})
+        assert raised.value.kind == "invalid_input"
+        with pytest.raises(RfqontrolError, match="not a dict of settings and their values"):
+            cluster.update_sequencer_config(2, 0, [1, 2])
+
+
+def test_channel_maps_are_set_and_read_back(address):
+    with Cluster.connect(address) as cluster:
+        cluster.set_channel_map(2, 0, ([0], [1]))
+        assert cluster.get_channel_map(2, 0) == ([0], [1])
+        # An empty map disconnects the sequencer.
+        cluster.set_channel_map(2, 0, [[], []])
+        assert cluster.get_channel_map(2, 0) == ([], [])
+
+        cluster.set_acquisition_channel_map(4, 0, ([1], [0]))
+        assert cluster.get_acquisition_channel_map(4, 0) == ([1], [0])
+
+        with pytest.raises(RfqontrolError, match="not two lists of channels") as raised:
+            cluster.set_channel_map(2, 0, [[0]])
+        assert raised.value.kind == "invalid_input"
+        # A module that only plays has no inputs to connect.
+        with pytest.raises(RfqontrolError) as raised:
+            cluster.get_acquisition_channel_map(2, 0)
+        assert raised.value.kind == "invalid_input"
+
+
+def test_a_module_parameter_is_set_and_read_back(address):
+    with Cluster.connect(address) as cluster:
+        cluster.set_module_parameter(2, "dac_offset", 1, 0.25)
+        assert cluster.get_module_parameter(2, "dac_offset", 1) == 0.25
+        cluster.set_module_parameter(4, "input_gain", 0, 6)
+        assert cluster.get_module_parameter(4, "input_gain", 0) == 6.0
+
+        with pytest.raises(RfqontrolError) as raised:
+            cluster.set_module_parameter(4, "input_gain", 0, 6.5)
+        assert raised.value.kind == "invalid_input"
+        with pytest.raises(RfqontrolError, match="a module has no parameter 'volume'") as raised:
+            cluster.get_module_parameter(2, "volume", 0)
+        assert raised.value.kind == "invalid_input"
+        with pytest.raises(RfqontrolError, match="-1 is not a number of an output"):
+            cluster.get_module_parameter(2, "dac_offset", -1)
+
+
+def test_a_scope_configuration_and_the_reference_source_are_set(address):
+    with Cluster.connect(address) as cluster:
+        config = cluster.get_scope_config(4)
+        assert isinstance(config, dict) and config
+        cluster.update_scope_config(4, {})
+        assert cluster.get_scope_config(4) == config
+        with pytest.raises(RfqontrolError) as raised:
+            cluster.get_scope_config(2)
+        assert raised.value.kind == "invalid_input"
+
+        cluster.set_reference_source(False)
+        cluster.set_reference_source(True)

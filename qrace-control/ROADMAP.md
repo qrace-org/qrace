@@ -23,7 +23,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - The rest of the Qblox compiler: pulses that overlap on one port and clock, ramps longer than 2 µs, real
   inputs, digital channels, real mode on real outputs, external local oscillators, and automatic mixer
   calibration.
-- Set module and sequencer parameters from Python, Go and C; only Rust has the calls.
 - Run on the lowest and the newest supported firmware.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.

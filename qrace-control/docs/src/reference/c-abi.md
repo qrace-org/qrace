@@ -66,6 +66,11 @@ int main(void) {
 | `rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, &json)` | The status once it is no longer running. |
 | `rfq_qblox_get_acquisitions(cluster, slot, sequencer, &json)` | Everything acquired, by name. |
 | `rfq_qblox_check_error_queue(cluster)` | Empties the cluster's error queue; fails if it held anything. |
+| `rfq_qblox_set_reference_source(cluster, is_internal)` | Picks the cluster's 10 MHz reference. |
+| `rfq_qblox_set_module_parameter(cluster, slot, parameter, index, value)`, `rfq_qblox_get_module_parameter(cluster, slot, parameter, index, &value)` | One number of a module. `parameter` is `"output_attenuation"`, `"input_attenuation"`, `"input_gain"`, `"dac_offset"`, `"output_amplifier_offset"`, `"input_offset"`, `"lo_frequency"` or `"lo_enabled"`; `index` is the output, input or oscillator. |
+| `rfq_qblox_get_sequencer_config(cluster, slot, sequencer, &json)`, `rfq_qblox_update_sequencer_config(cluster, slot, sequencer, changes_json)` | A sequencer's settings. `changes_json` is an object from JSON pointer to value, such as `{"/awg/0/nco/freq_hz": 50e6}`; the rest is kept. |
+| `rfq_qblox_get_channel_map`, `rfq_qblox_get_acquisition_channel_map` `(cluster, slot, sequencer, &json)`; `rfq_qblox_set_channel_map`, `rfq_qblox_set_acquisition_channel_map` `(cluster, slot, sequencer, map_json)` | Which outputs, or inputs, each of a sequencer's two paths is connected to: `[[0], [1]]`. |
+| `rfq_qblox_get_scope_config(cluster, slot, &json)`, `rfq_qblox_update_scope_config(cluster, slot, changes_json)` | What a readout module's scope records, and when. |
 | `rfq_compile(qasm, device_config, hardware_config, repetitions, &json)` | Compiles an [OpenQASM 3](./openqasm.md) program, to be run `repetitions` times. The configurations are JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
 | `rfq_qasm_parse(qasm, &json)` | Parses a program. `json` is the [syntax tree](./openqasm.md#the-syntax-tree). |
 | `rfq_convert_to_schedule(qasm, &json)` | Converts a program to a [schedule](./schedule.md) that is run once. |

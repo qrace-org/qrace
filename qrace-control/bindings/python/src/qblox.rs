@@ -20,10 +20,11 @@ use pyo3::types::{PyComplex, PyDict, PyList};
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
-    AcquisitionValues, Cluster as RustCluster, ClusterInstructions, HardwareConfig, Sequence,
-    compile as compile_schedule,
+    AcquisitionValues, ChannelMap, Cluster as RustCluster, ClusterInstructions, HardwareConfig,
+    ModuleParameter, Sequence, compile as compile_schedule,
 };
 use rfqontrol::schedule::TimedSchedule;
+use serde_json::{Map, Value};
 
 use crate::error::{get_invalid_input_err, to_py_err};
 use crate::text::get_json_text;
@@ -227,6 +228,178 @@ impl Cluster {
         }
         Ok(by_label)
     }
+
+    /// Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
+    fn set_reference_source(&self, py: Python<'_>, is_internal: bool) -> PyResult<()> {
+        self.run(py, |cluster| cluster.set_reference_source(is_internal))
+    }
+
+    /// Sets a setting of a module that is one number.
+    ///
+    /// `parameter` is 'output_attenuation' or 'input_attenuation' (decibels), 'input_gain'
+    /// (decibels), 'dac_offset' or 'input_offset' (volts), 'output_amplifier_offset'
+    /// (millivolts), 'lo_frequency' (hertz) or 'lo_enabled' (1 or 0). `index` says which
+    /// output, input or oscillator of the module.
+    fn set_module_parameter(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        parameter: &str,
+        index: i64,
+        value: f64,
+    ) -> PyResult<()> {
+        let slot = get_index("slot", slot)?;
+        let parameter = get_module_parameter(parameter, index)?;
+        self.run(py, |cluster| {
+            cluster.set_module_parameter(slot, parameter, value)
+        })
+    }
+
+    /// A setting of a module, as `set_module_parameter` sets it.
+    fn get_module_parameter(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        parameter: &str,
+        index: i64,
+    ) -> PyResult<f64> {
+        let slot = get_index("slot", slot)?;
+        let parameter = get_module_parameter(parameter, index)?;
+        self.run(py, |cluster| cluster.get_module_parameter(slot, parameter))
+    }
+
+    /// The whole configuration of a sequencer, as the cluster keeps it.
+    fn get_sequencer_config<'py>(
+        &self,
+        py: Python<'py>,
+        slot: i64,
+        sequencer: i64,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        let config = self.run(py, |cluster| cluster.get_sequencer_config(slot, sequencer))?;
+        Ok(pythonize(py, &config)?)
+    }
+
+    /// Sets some values of a sequencer's configuration and leaves the rest as it is.
+    ///
+    /// `changes` is a dict: each key is a JSON pointer into the configuration, such as
+    /// '/awg/0/nco/freq_hz', and its value is what to put there.
+    fn update_sequencer_config(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        sequencer: i64,
+        changes: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        let changes = get_changes(changes)?;
+        self.run(py, |cluster| {
+            let changes: Vec<(&str, Value)> = changes
+                .iter()
+                .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+                .collect();
+            cluster.update_sequencer_config(slot, sequencer, &changes)
+        })
+    }
+
+    /// The outputs a sequencer's paths are connected to: two lists, those of path 0 (I) and
+    /// those of path 1 (Q).
+    fn get_channel_map(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        sequencer: i64,
+    ) -> PyResult<(Vec<u32>, Vec<u32>)> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        let [path0, path1] = self.run(py, |cluster| cluster.get_channel_map(slot, sequencer))?;
+        Ok((path0, path1))
+    }
+
+    /// Connects a sequencer's paths to the module's outputs; `([], [])` disconnects it.
+    fn set_channel_map(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        sequencer: i64,
+        channel_map: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        let map = get_channel_map(channel_map)?;
+        self.run(py, |cluster| cluster.set_channel_map(slot, sequencer, &map))
+    }
+
+    /// The inputs a sequencer's acquisition paths are connected to. Readout modules only.
+    fn get_acquisition_channel_map(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        sequencer: i64,
+    ) -> PyResult<(Vec<u32>, Vec<u32>)> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        let [path0, path1] = self.run(py, |cluster| {
+            cluster.get_acquisition_channel_map(slot, sequencer)
+        })?;
+        Ok((path0, path1))
+    }
+
+    /// Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
+    fn set_acquisition_channel_map(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        sequencer: i64,
+        channel_map: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        let map = get_channel_map(channel_map)?;
+        self.run(py, |cluster| {
+            cluster.set_acquisition_channel_map(slot, sequencer, &map)
+        })
+    }
+
+    /// The configuration of a readout module's scope, which records raw input.
+    fn get_scope_config<'py>(&self, py: Python<'py>, slot: i64) -> PyResult<Bound<'py, PyAny>> {
+        let slot = get_index("slot", slot)?;
+        let config = self.run(py, |cluster| cluster.get_scope_config(slot))?;
+        Ok(pythonize(py, &config)?)
+    }
+
+    /// Sets some values of a scope's configuration, as `update_sequencer_config` does.
+    fn update_scope_config(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        changes: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        let slot = get_index("slot", slot)?;
+        let changes = get_changes(changes)?;
+        self.run(py, |cluster| {
+            let changes: Vec<(&str, Value)> = changes
+                .iter()
+                .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+                .collect();
+            cluster.update_scope_config(slot, &changes)
+        })
+    }
+}
+
+fn get_module_parameter(name: &str, index: i64) -> PyResult<ModuleParameter> {
+    let index = get_index("number of an output, an input or an oscillator", index)?;
+    ModuleParameter::from_name(name, index).map_err(|error| to_py_err(&error))
+}
+
+fn get_changes(changes: &Bound<'_, PyAny>) -> PyResult<Map<String, Value>> {
+    depythonize(changes).map_err(|error| {
+        get_invalid_input_err(&format!("not a dict of settings and their values: {error}"))
+    })
+}
+
+fn get_channel_map(channel_map: &Bound<'_, PyAny>) -> PyResult<ChannelMap> {
+    depythonize(channel_map).map_err(|error| {
+        get_invalid_input_err(&format!(
+            "not two lists of channels, such as ([0], [1]): {error}"
+        ))
+    })
 }
 
 /// Compiles a timed schedule for the Qblox clusters of a hardware configuration.

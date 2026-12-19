@@ -11,7 +11,19 @@
 # that they have been altered from the originals.
 
 from types import TracebackType
+from collections.abc import Sequence
 from typing import Any, Literal
+
+ModuleParameter = Literal[
+    "output_attenuation",
+    "input_attenuation",
+    "input_gain",
+    "dac_offset",
+    "output_amplifier_offset",
+    "input_offset",
+    "lo_frequency",
+    "lo_enabled",
+]
 
 class RfqontrolError(Exception):
     """Raised by every failing call."""
@@ -53,6 +65,27 @@ class Cluster:
     def start(self, instructions: dict[str, Any] | str) -> None: ...
     def wait_done(self, instructions: dict[str, Any] | str, timeout: float = 10.0) -> None: ...
     def get_results(self, instructions: dict[str, Any] | str) -> dict[str, dict[str, Any]]: ...
+    def set_reference_source(self, is_internal: bool) -> None: ...
+    def set_module_parameter(
+        self, slot: int, parameter: ModuleParameter, index: int, value: float
+    ) -> None: ...
+    def get_module_parameter(self, slot: int, parameter: ModuleParameter, index: int) -> float: ...
+    def get_sequencer_config(self, slot: int, sequencer: int) -> dict[str, Any]: ...
+    def update_sequencer_config(
+        self, slot: int, sequencer: int, changes: dict[str, Any]
+    ) -> None: ...
+    def get_channel_map(self, slot: int, sequencer: int) -> tuple[list[int], list[int]]: ...
+    def set_channel_map(
+        self, slot: int, sequencer: int, channel_map: Sequence[Sequence[int]]
+    ) -> None: ...
+    def get_acquisition_channel_map(
+        self, slot: int, sequencer: int
+    ) -> tuple[list[int], list[int]]: ...
+    def set_acquisition_channel_map(
+        self, slot: int, sequencer: int, channel_map: Sequence[Sequence[int]]
+    ) -> None: ...
+    def get_scope_config(self, slot: int) -> dict[str, Any]: ...
+    def update_scope_config(self, slot: int, changes: dict[str, Any]) -> None: ...
 
 def compile(
     schedule: dict[str, Any] | str, hardware_config: dict[str, Any] | str
