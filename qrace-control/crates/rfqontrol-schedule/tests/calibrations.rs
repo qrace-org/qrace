@@ -909,6 +909,14 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
             "line 1, column 25: the 'defcal' has 'a' twice",
         ),
         (
+            "defcal rx(float euler) $0 { }",
+            "line 1, column 17: 'euler' is a constant of the language, and nothing else is given its name",
+        ),
+        (
+            "defcal x pi { }",
+            "line 1, column 10: 'pi' is a constant of the language, and nothing else is given its name",
+        ),
+        (
             "defcal x q, q { }",
             "line 1, column 13: the 'defcal' has 'q' twice",
         ),

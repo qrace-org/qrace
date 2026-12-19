@@ -24,7 +24,7 @@ mod tracks;
 mod unitary;
 mod values;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
@@ -104,8 +104,8 @@ pub fn convert_to_schedule_with(
         subroutines: BTreeMap::new(),
         frames: Vec::new(),
         options,
-        used_inputs: Vec::new(),
-        include_depth: 0,
+        used_inputs: BTreeSet::new(),
+        included: Vec::new(),
     };
     converter.check_time_step()?;
     converter.variables.set_time_step(options.time_step);
@@ -148,9 +148,9 @@ struct Converter<'a> {
     /// What the program was given.
     options: &'a ConversionOptions,
     /// The names of the inputs the program declared so far.
-    used_inputs: Vec<String>,
+    used_inputs: BTreeSet<String>,
     /// How many files that include one another the statement that is converted is in.
-    include_depth: usize,
+    included: Vec<String>,
 }
 
 /// `gate name(angles) qubits { body }`
@@ -180,7 +180,11 @@ impl Call<'_> {
 impl Converter<'_> {
     fn add_statements(&mut self, statements: &[Statement]) -> Result<()> {
         for statement in statements {
-            if self.has_ended || self.jump.is_some() {
+            if self.has_ended {
+                self.add_input_after_end(statement)?;
+                continue;
+            }
+            if self.jump.is_some() {
                 break;
             }
             self.add_statement(statement)?;
@@ -494,6 +498,26 @@ impl Converter<'_> {
                 let name = get_gate_name(expression).unwrap_or_default();
                 let message = format!("the gate '{name}' is on no qubit");
                 Err(get_error(ErrorKind::InvalidInput, span, &message))
+            }
+            StatementKind::ExpressionStatement {
+                expression:
+                    Expression {
+                        kind: ExpressionKind::FunctionCall { name, .. },
+                        ..
+                    },
+            } if !values::is_function(&name.name) => {
+                let message = if self.definitions.contains_key(&name.name) {
+                    format!(
+                        "'{0}' is a gate, which is written with its qubits: '{0} q;'",
+                        name.name
+                    )
+                } else {
+                    format!(
+                        "there is no subroutine named '{}': one is defined before it is called",
+                        name.name
+                    )
+                };
+                Err(get_error(ErrorKind::InvalidInput, name.span, &message))
             }
             other => {
                 let message = format!("{} is not converted yet", get_statement_name(other));

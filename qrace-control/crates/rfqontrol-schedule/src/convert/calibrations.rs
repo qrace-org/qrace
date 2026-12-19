@@ -28,7 +28,7 @@ use rfqontrol_qasm::ast::{
 };
 
 use super::pulses::{Argument, Calibration, Frame, Target, Waveform, get_real};
-use super::values::Value;
+use super::values::{Value, Variables};
 use super::{
     BIT_PROTOCOL, Converter, expand, gates, get_angles, get_error, get_statement_name, tracks,
 };
@@ -100,6 +100,7 @@ impl Converter<'_> {
                 let message = format!("the 'defcal' has '{}' twice", identifier.name);
                 return Err(invalid(identifier.span, &message));
             }
+            Variables::check_name(identifier)?;
             names.push(identifier.name.clone());
             Ok(())
         };

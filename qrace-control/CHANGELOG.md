@@ -97,6 +97,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A `defcal` argument or qubit named after a constant of the language, such as `euler`, is refused. Its body
+  read the constant.
+- An `int` or a `uint` input takes a whole number written as a float, `2.0`, in every language, and one past
+  63 bits is said to be too large.
+- An input value that is not a number, true or false is refused by the name of the input.
+- `input` and `include` in a block on its own or in a `switch` are refused, as in a branch or a loop.
+- An `input` after the `end` of a program is still an input of it.
+- A file that includes itself is `InvalidInput`, said once. It was `Unsupported`, said 64 times.
+- A call of what is no subroutine says so. It was `Unsupported` as an expression on its own.
+- Checking 50,000 inputs took seconds.
 - A name of a constant of the language, such as `pi` or `tau`, is refused where a program declares it. It
   was accepted and never read.
 - A `<<` that goes past the bits of a whole number is refused. It wrapped around.

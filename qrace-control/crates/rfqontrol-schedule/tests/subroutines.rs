@@ -266,6 +266,22 @@ fn a_call_that_makes_no_sense_is_invalid_input_with_its_place() {
             "line 1, column 37: 'a' is given a register of 2 qubits, not one qubit",
         ),
         (
+            "g();",
+            "line 1, column 1: there is no subroutine named 'g': one is defined before it is called",
+        ),
+        (
+            "f();\ndef f() { x $0; }",
+            "line 1, column 1: there is no subroutine named 'f': one is defined before it is called",
+        ),
+        (
+            "int n = 1; n();",
+            "line 1, column 12: there is no subroutine named 'n': one is defined before it is called",
+        ),
+        (
+            "gate g a { x a; } g($0);",
+            "line 1, column 19: 'g' is a gate, which is written with its qubits: 'g q;'",
+        ),
+        (
             "def f(qubit a) { } bit c; f(c);",
             "line 1, column 29: 'a' is given qubits, not bits",
         ),
@@ -275,7 +291,7 @@ fn a_call_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "def f(qubit a) { } f(1);",
-            "line 1, column 22: an alias is of qubits or of bits",
+            "line 1, column 22: the argument 'a' of 'f' is a qubit or a register of qubits",
         ),
         (
             "def f() { return 1; } f();",

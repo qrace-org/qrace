@@ -19,7 +19,8 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    ClassicalType, ClassicalTypeKind, Expression, IOKeyword, Identifier, Span,
+    ClassicalType, ClassicalTypeKind, Expression, IOKeyword, Identifier, Span, Statement,
+    StatementKind,
 };
 use rfqontrol_qasm::parse;
 use serde::{Deserialize, Serialize};
@@ -59,6 +60,14 @@ impl ConversionOptions {
         if !value.is_object() {
             return Err(invalid("expected an object".to_owned()));
         }
+        if let Some(inputs) = value.get("inputs").and_then(serde_json::Value::as_object) {
+            let is_value = |value: &serde_json::Value| value.is_number() || value.is_boolean();
+            if let Some((name, _)) = inputs.iter().find(|(_, value)| !is_value(value)) {
+                let fault =
+                    format!("the value of the input '{name}' is not a number, true or false");
+                return Err(Error::new(ErrorKind::InvalidInput, fault));
+            }
+        }
         serde_json::from_value(value).map_err(|error| invalid(error.to_string()))
     }
 }
@@ -83,6 +92,9 @@ impl Converter<'_> {
         identifier: &Identifier,
     ) -> Result<()> {
         let name = &identifier.name;
+        if keyword == IOKeyword::Input {
+            self.check_is_at_top(span, "an 'input' declaration")?;
+        }
         self.check_is_new(identifier)?;
         if keyword == IOKeyword::Output {
             let ClassicalTypeKind::BitType { size } = &classical_type.kind else {
@@ -102,13 +114,14 @@ impl Converter<'_> {
                 &message,
             ));
         };
-        self.used_inputs.push(name.clone());
+        self.used_inputs.insert(name.clone());
         self.variables.add_input(classical_type, identifier, input)
     }
 
     /// Does the statements of a file the program includes, where it includes it.
     pub(super) fn add_include(&mut self, span: Span, filename: &str) -> Result<()> {
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        self.check_is_at_top(span, "'include'")?;
         let Some(text) = self.options.includes.get(filename) else {
             let message = format!(
                 "the file '{filename}' is included and was not given: the files of a program \
@@ -116,7 +129,11 @@ impl Converter<'_> {
             );
             return Err(invalid(&message));
         };
-        if self.include_depth >= MAX_DEPTH {
+        if self.included.iter().any(|open| open == filename) {
+            let message = format!("the file '{filename}' is included from inside itself");
+            return Err(invalid(&message));
+        }
+        if self.included.len() >= MAX_DEPTH {
             let message = format!("files that include one another more than {MAX_DEPTH} deep");
             return Err(get_error(ErrorKind::Unsupported, span, &message));
         }
@@ -129,10 +146,36 @@ impl Converter<'_> {
             get_error(error.kind, span, &message)
         };
         let tree = parse(text).map_err(wrap)?;
-        self.include_depth += 1;
+        self.included.push(filename.to_owned());
         let result = self.add_statements(&tree.statements);
-        self.include_depth -= 1;
+        self.included.pop();
         result.map_err(wrap)
+    }
+
+    /// Refuses a statement of the top of a program that is in a block. The parser refuses it
+    /// in a branch, a loop and a definition; a block on its own it reads as the reference
+    /// parser does.
+    fn check_is_at_top(&self, span: Span, what: &str) -> Result<()> {
+        if !self.registers.is_in_block() {
+            return Ok(());
+        }
+        let message =
+            format!("{what} belongs at the top of a program, outside every block and definition");
+        Err(get_error(ErrorKind::InvalidInput, span, &message))
+    }
+
+    /// Declares an input that is after the `end` of a program: what a program is given does
+    /// not depend on where it ends.
+    pub(super) fn add_input_after_end(&mut self, statement: &Statement) -> Result<()> {
+        if let StatementKind::IODeclaration {
+            io_identifier: IOKeyword::Input,
+            classical_type,
+            identifier,
+        } = &statement.kind
+        {
+            self.add_io(statement.span, IOKeyword::Input, classical_type, identifier)?;
+        }
+        Ok(())
     }
 
     /// Refuses a time step that is not a length of time.
@@ -191,7 +234,7 @@ impl Converter<'_> {
     /// Refuses a value that was given for an input the program does not have.
     pub(super) fn check_inputs(&self) -> Result<()> {
         let mut unused = self.options.inputs.keys();
-        match unused.find(|name| !self.used_inputs.contains(name)) {
+        match unused.find(|name| !self.used_inputs.contains(*name)) {
             Some(name) => {
                 let message = format!("the program has no input '{name}'");
                 Err(Error::new(ErrorKind::InvalidInput, message))

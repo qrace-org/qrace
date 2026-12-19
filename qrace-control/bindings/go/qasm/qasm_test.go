@@ -235,7 +235,7 @@ func TestWhatAProgramIsGivenWronglyIsRefused(t *testing.T) {
 		},
 		{
 			"wrong type", qasm.Options{Inputs: map[string]any{"theta": "1"}},
-			"the conversion options cannot be read", 0, 0,
+			"the value of the input 'theta' is not a number, true or false", 0, 0,
 		},
 		{
 			"not a value", qasm.Options{Inputs: map[string]any{"theta": math.NaN()}},

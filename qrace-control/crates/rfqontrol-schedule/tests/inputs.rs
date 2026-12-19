@@ -160,7 +160,7 @@ fn options_are_read_from_json() {
     for text in [
         "",
         "[]",
-        r#"{"inputs": {"a": "1"}}"#,
+        r#"{"inputs": []}"#,
         r#"{"input": {}}"#,
         r#"{"includes": {"a": 1}}"#,
     ] {
@@ -319,6 +319,72 @@ fn what_is_given_wrongly_is_invalid_input() {
             "in 'outer.inc', line 2, column 1: in 'inner.inc', line 1, column 3: 'r' is not a declared qubit",
         ),
         (
+            "include \"a.inc\";",
+            get_options(&[], &[("a.inc", "include \"a.inc\";")]),
+            Some((1, 1)),
+            "in 'a.inc', line 1, column 1: the file 'a.inc' is included from inside itself",
+        ),
+        (
+            "include \"a.inc\";",
+            get_options(
+                &[],
+                &[
+                    ("a.inc", "include \"b.inc\";"),
+                    ("b.inc", "\ninclude \"a.inc\";"),
+                ],
+            ),
+            Some((1, 1)),
+            "in 'a.inc', line 1, column 1: in 'b.inc', line 2, column 1: the file 'a.inc' is included from inside itself",
+        ),
+        (
+            "include \"a.inc\";\ninclude \"a.inc\";",
+            get_options(&[], &[("a.inc", "gate foo a { x a; }")]),
+            Some((2, 1)),
+            "in 'a.inc', line 1, column 6: 'foo' is declared twice",
+        ),
+        (
+            "qubit q; { include \"a.inc\"; }",
+            get_options(&[], &[("a.inc", "x q;")]),
+            Some((1, 12)),
+            "'include' belongs at the top of a program, outside every block and definition",
+        ),
+        (
+            "qubit q; { input float t; }",
+            get_options(&[("t", pi)], &[]),
+            Some((1, 12)),
+            "an 'input' declaration belongs at the top of a program, outside every block and definition",
+        ),
+        (
+            "int n = 1; switch (n) { case 1 { input float t; } }",
+            get_options(&[("t", pi)], &[]),
+            Some((1, 34)),
+            "an 'input' declaration belongs at the top of a program, outside every block and definition",
+        ),
+        (
+            "qubit q; end;\ninput float t;",
+            get_options(&[], &[]),
+            Some((2, 13)),
+            "the input 't' is given no value",
+        ),
+        (
+            "input int n;",
+            get_options(&[("n", Input::Float(9_223_372_036_854_775_808.0))], &[]),
+            Some((1, 11)),
+            "the value of the input 'n' is too large: a whole number is at most 2^63 - 1",
+        ),
+        (
+            "input uint n;",
+            get_options(&[("n", Input::Float(-1e30))], &[]),
+            Some((1, 12)),
+            "the value of the input 'n' is too large: a whole number is at most 2^63 - 1",
+        ),
+        (
+            "input uint[4] n;",
+            get_options(&[("n", Input::Float(16.0))], &[]),
+            Some((1, 15)),
+            "the value of the input 'n' is 16, which does not fit in uint[4]",
+        ),
+        (
             "qubit q; if (true) { include \"a.inc\"; }",
             get_options(&[], &[("a.inc", "x q;")]),
             None,
@@ -361,17 +427,86 @@ fn what_is_not_converted_yet_is_unsupported() {
             get_options(&[("b", Input::Integer(1))], &[]),
             "line 1, column 7: the input 'b' is not a float, an angle, an int, a uint, a bool or a duration",
         ),
-        (
-            "include \"a.inc\";",
-            get_options(&[], &[("a.inc", "include \"a.inc\";")]),
-            "files that include one another more than 64 deep",
-        ),
     ];
     for (program, options, message) in cases {
         let error = get_refusal(program, &options);
         assert_eq!(error.kind, ErrorKind::Unsupported, "{program}: {error}");
         assert!(error.to_string().contains(message), "{program}: {error}");
     }
+}
+
+#[test]
+fn a_whole_number_is_one_however_it_is_written() {
+    // JSON does not tell 2.0 from 2: some languages write the one, some the other.
+    let program = "input int n; input uint[8] m; qubit[4] q; x q[n]; delay[m * 1ns] q[0];";
+    let written = get_options(&[("n", Input::Integer(2)), ("m", Input::Integer(255))], &[]);
+    let floats = get_options(&[("n", Input::Float(2.0)), ("m", Input::Float(255.0))], &[]);
+    assert_eq!(
+        get_operations(program, &floats),
+        get_operations(program, &written)
+    );
+    let read = ConversionOptions::from_json(r#"{"inputs": {"n": 2.0, "m": 2.55e2}}"#).unwrap();
+    assert_eq!(
+        get_operations(program, &read),
+        get_operations(program, &written)
+    );
+    // A whole number past 63 bits is read as a float, and is said to be too large.
+    let large =
+        ConversionOptions::from_json(r#"{"inputs": {"n": 18446744073709551615, "m": 1}}"#).unwrap();
+    let error = get_refusal(program, &large);
+    assert_eq!(
+        error.message,
+        "the value of the input 'n' is too large: a whole number is at most 2^63 - 1"
+    );
+}
+
+#[test]
+fn a_value_that_is_no_number_names_its_input() {
+    for value in ["null", "\"1\"", "[1]", "{}"] {
+        let text = format!(r#"{{"inputs": {{"a": 1, "theta": {value}}}}}"#);
+        let error = ConversionOptions::from_json(&text).expect_err(&text);
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{text}");
+        assert_eq!(
+            error.message,
+            "the value of the input 'theta' is not a number, true or false"
+        );
+        assert_eq!(error.position, None);
+    }
+}
+
+#[test]
+fn an_input_after_the_end_of_a_program_is_still_an_input_of_it() {
+    let program = "qubit q; x q; end;\ninput float t; y q;";
+    let options = get_options(&[("t", Input::Float(1.0))], &[]);
+    assert_eq!(get_operations(program, &options), ["X q0"]);
+    // Also when the program ends in a file it includes, and when the input is in one.
+    let program = "qubit q;\ninclude \"a.inc\";\ninput float t;\ninclude \"b.inc\";";
+    let files = [("a.inc", "x q; end; input int n;"), ("b.inc", "y q;")];
+    let options = get_options(
+        &[("t", Input::Float(1.0)), ("n", Input::Integer(1))],
+        &files,
+    );
+    assert_eq!(get_operations(program, &options), ["X q0"]);
+    let error = get_refusal(program, &get_options(&[("t", Input::Float(1.0))], &files));
+    assert_eq!(
+        error.to_string(),
+        "invalid input: line 2, column 1: in 'a.inc', line 1, column 21: the input 'n' is given no value"
+    );
+}
+
+#[test]
+fn checking_many_inputs_takes_little_time() {
+    let count = 50_000;
+    let program: String = (0..count).map(|i| format!("input int n{i};\n")).collect();
+    let mut options = ConversionOptions::default();
+    options.inputs = (0..count)
+        .map(|i| (format!("n{i}"), Input::Integer(i)))
+        .collect();
+    let tree = parse(&program).unwrap();
+    let start = std::time::Instant::now();
+    convert_to_schedule_with(&tree, &options).unwrap();
+    // It took seconds when each input was looked for in a list of all of them.
+    assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
 }
 
 #[test]

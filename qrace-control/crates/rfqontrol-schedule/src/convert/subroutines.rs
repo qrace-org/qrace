@@ -384,6 +384,18 @@ impl Converter<'_> {
                         }
                     };
                     let name = &argument.name.name;
+                    let is_named = matches!(
+                        given.kind,
+                        ExpressionKind::Identifier { .. }
+                            | ExpressionKind::IndexExpression { .. }
+                            | ExpressionKind::Concatenation { .. }
+                    );
+                    if !is_named {
+                        let message = format!(
+                            "the argument '{name}' of '{called}' is a qubit or a register of qubits"
+                        );
+                        return Err(invalid(given.span, &message));
+                    }
                     let value = self
                         .registers
                         .get_argument(name, size, given, &self.variables)?;

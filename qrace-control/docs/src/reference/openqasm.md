@@ -389,8 +389,12 @@ let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &opti
 - An input is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`. A value is a
   whole number, a float, or true or false, and is checked as the value of a constant of that type
   is: `1.5` is not an `int`. A `duration` is a number of seconds.
+- JSON does not tell `2.0` from `2`, so an `int` or a `uint` takes either. A whole number is at
+  most 2^63 - 1.
+- An `input` is declared at the top of a program or of a file it includes, not in a block.
 - It is `InvalidInput` to give an input no value, and to give a value for an input the program
-  does not declare.
+  does not declare. An input that is declared after the `end` of a program is still one of its
+  inputs.
 - The schedule has the operations the values come to. A program is compiled again for other values.
 - `output` of bits declares them. Every bit that is measured into is in the results, whether or not
   it is an `output`; an `output` of another type is `Unsupported`.
@@ -405,8 +409,14 @@ included as.
 options.includes.insert("mygates.inc".to_owned(), std::fs::read_to_string("mygates.inc")?);
 ```
 
-- A file may include files, at most 64 deep, and may start with `OPENQASM 3;`.
+- A file may include files, at most 64 deep, and may start with `OPENQASM 3;`. One that includes
+  itself, directly or through another, is `InvalidInput`.
+- An `include` is at the top of a program or of a file, not in a block.
 - What a file declares is declared in the program: a gate, a constant, a subroutine, a calibration.
+  A file that is included twice declares everything twice, which is `InvalidInput`: there is no
+  include guard, so a file that two others need is included once, by the program, before them.
+- `stdgates.inc` and `qelib1.inc` are the gates the library knows: a text given under either name
+  is not read.
 - An error in a file is at the `include`, and says where in the file:
   `line 2, column 1: in 'mygates.inc', line 3, column 1: there is no gate named 'foo'`.
 - It is `InvalidInput` to include a file that is not given. One that is given and not included is

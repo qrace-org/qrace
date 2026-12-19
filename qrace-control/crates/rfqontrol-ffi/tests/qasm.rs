@@ -383,7 +383,7 @@ fn what_a_program_is_given_wrongly_fails_with_its_place() {
         ),
         (
             r#"{"inputs": {"theta": "1"}}"#,
-            "the conversion options cannot be read",
+            "the value of the input 'theta' is not a number, true or false",
             (0, 0),
         ),
         ("", "the conversion options cannot be read", (0, 0)),

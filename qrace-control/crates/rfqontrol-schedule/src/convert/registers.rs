@@ -156,6 +156,11 @@ impl Registers {
         members.collect()
     }
 
+    /// Whether a block is open.
+    pub(crate) fn is_in_block(&self) -> bool {
+        self.depth > 0
+    }
+
     pub(crate) fn open_block(&mut self) {
         self.depth += 1;
     }

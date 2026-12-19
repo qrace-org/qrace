@@ -201,7 +201,24 @@ impl Variables {
     ) -> Result<()> {
         let what = "input";
         let kind = self.get_declared_type(classical_type, identifier, what)?;
+        // JSON does not tell 2.0 from 2, so a whole number is one however it is written.
+        let is_whole = matches!(kind, Type::Int(_) | Type::Uint(_));
         let value = match (kind, input) {
+            (_, Input::Float(value)) if is_whole && value.is_finite() && value.fract() == 0.0 => {
+                if value.abs() >= MAX_WHOLE {
+                    let message = format!(
+                        "the value of the input '{}' is too large: a whole number is at most \
+                         2^63 - 1",
+                        identifier.name
+                    );
+                    return Err(get_error(
+                        ErrorKind::InvalidInput,
+                        identifier.span,
+                        &message,
+                    ));
+                }
+                Value::Integer(value as i64)
+            }
             (Type::Duration, Input::Integer(seconds)) => Value::Duration(seconds as f64),
             (Type::Duration, Input::Float(seconds)) => Value::Duration(seconds),
             (_, Input::Bool(value)) => Value::Bool(value),
@@ -981,6 +998,20 @@ fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result
             }))
         }
     }
+}
+
+/// 2^63: a whole number is below it.
+const MAX_WHOLE: f64 = 9_223_372_036_854_775_808.0;
+
+/// The functions of the language, of which some are not evaluated yet.
+const FUNCTIONS: &[&str] = &[
+    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "sqrt", "floor", "ceiling",
+    "mod", "popcount", "pow", "rotl", "rotr", "real", "imag",
+];
+
+/// Whether a name is a function of the language.
+pub(crate) fn is_function(name: &str) -> bool {
+    FUNCTIONS.contains(&name)
 }
 
 fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, Refusal> {
