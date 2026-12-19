@@ -14,7 +14,8 @@
 //!
 //! [`Rack`] is the rack itself: it takes the bytes a controller is sent and gives the bytes it
 //! answers. [`RackEmulator`] puts one behind a pseudo-terminal, which a client opens as it
-//! would a serial port. That half needs Unix.
+//! would a serial port. That half needs Unix. [`TcpRackEmulator`] puts one behind a local
+//! TCP port, which a client opens as `socket://127.0.0.1:<port>`, on any system.
 //!
 //! The DACs are LTC2758 chips, and follow the datasheet: a value that is written goes to an
 //! input register, and reaches the output when the DAC is updated.
@@ -23,12 +24,14 @@ mod chip;
 #[cfg(unix)]
 mod pty;
 mod rack;
+mod tcp;
 
 use std::collections::BTreeMap;
 
 #[cfg(unix)]
 pub use pty::RackEmulator;
 pub use rack::Rack;
+pub use tcp::TcpRackEmulator;
 
 /// What the emulated controller answers when asked for its firmware version.
 pub const DEFAULT_FIRMWARE_VERSION: &str = "v1.0";

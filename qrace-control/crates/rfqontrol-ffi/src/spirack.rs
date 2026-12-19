@@ -18,7 +18,7 @@ use std::panic::AssertUnwindSafe;
 use std::ptr;
 use std::time::Duration;
 
-use rfqontrol::spirack::{ModuleType, Ramp, Span, SpiRack};
+use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
 use rfqontrol::{Error, ErrorKind, Result};
 
 use crate::error::{RfqStatus, run};
@@ -27,6 +27,12 @@ use crate::text::{get_null_error, get_text, set_json, set_text};
 /// An open connection to an SPI rack. It is used by one thread at a time.
 pub struct RfqSpiRack {
     rack: SpiRack,
+}
+
+/// What stops the ramps of an SPI rack, and tells whether one is under way. It may be used
+/// from any thread, also while another uses the rack, and after the rack is closed.
+pub struct RfqRampControl {
+    control: RampControl,
 }
 
 /// Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and
@@ -348,7 +354,7 @@ pub unsafe extern "C" fn rfq_spi_rack_get_stepsize(
 
 /// Makes a DAC go to each new value in steps of at most `max_step`, in amperes or volts, at
 /// `rate`, in amperes or volts a second. Both are above 0. A rate that takes more than a day
-/// to cross the widest span of the module is refused, as a ramp cannot be stopped.
+/// to cross the widest span of the module is taken for a mistake, and refused.
 ///
 /// # Safety
 ///
@@ -427,6 +433,97 @@ pub unsafe extern "C" fn rfq_spi_rack_set_dacs_zero(rack: *mut RfqSpiRack) -> Rf
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.set_dacs_zero()
     }))
+}
+
+/// Writes a handle to what stops the ramps of a rack to `*control`. Free it with
+/// `rfq_ramp_control_free`; on failure it is null.
+///
+/// Ask for it before a ramp starts: the rack is used by one thread at a time, and a ramp
+/// holds it until it is done. The control is then used from another thread.
+///
+/// # Safety
+///
+/// `rack` must be an open handle. `control` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_spi_rack_get_ramp_control(
+    rack: *mut RfqSpiRack,
+    control: *mut *mut RfqRampControl,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        if control.is_null() {
+            return Err(get_null_error("control"));
+        }
+        // SAFETY: `control` is not null, and the caller guarantees it can be written to.
+        unsafe { *control = ptr::null_mut() };
+        // SAFETY: the caller guarantees `rack` is an open handle.
+        let ramp_control = unsafe { get_rack(rack) }?.get_ramp_control();
+        let handle = Box::new(RfqRampControl {
+            control: ramp_control,
+        });
+        // SAFETY: as above.
+        unsafe { *control = Box::into_raw(handle) };
+        Ok(())
+    }))
+}
+
+/// Stops the ramp that is under way on the rack, if one is: its DAC stays at the step it is
+/// on, and the call that ramps returns `RFQ_STOPPED`. `rfq_spi_rack_set_dacs_zero` is stopped
+/// as a whole. Does nothing if no ramp is under way.
+///
+/// # Safety
+///
+/// `control` must be a handle from `rfq_spi_rack_get_ramp_control` that was not freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_ramp_control_stop(control: *const RfqRampControl) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees a pointer that is not null is a handle that is not freed.
+        let handle = unsafe { control.as_ref() }.ok_or_else(|| get_null_error("control"))?;
+        handle.control.stop();
+        Ok(())
+    }))
+}
+
+/// Writes to `*is_ramping` whether a call that ramps is under way on the rack: a set of a DAC
+/// that has a ramp, or `rfq_spi_rack_set_dacs_zero`.
+///
+/// # Safety
+///
+/// `control` must be a handle from `rfq_spi_rack_get_ramp_control` that was not freed.
+/// `is_ramping` must point to memory a bool can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_ramp_control_is_ramping(
+    control: *const RfqRampControl,
+    is_ramping: *mut bool,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        if is_ramping.is_null() {
+            return Err(get_null_error("is_ramping"));
+        }
+        // SAFETY: the caller guarantees a pointer that is not null is a handle that is not freed.
+        let handle = unsafe { control.as_ref() }.ok_or_else(|| get_null_error("control"))?;
+        // SAFETY: `is_ramping` is not null, and the caller guarantees it can be written to.
+        unsafe { *is_ramping = handle.control.is_ramping() };
+        Ok(())
+    }))
+}
+
+/// Frees a handle from `rfq_spi_rack_get_ramp_control`. Passing null does nothing.
+///
+/// # Safety
+///
+/// `control` must be null or a handle from `rfq_spi_rack_get_ramp_control` that was not freed
+/// before, and that no other thread is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_ramp_control_free(control: *mut RfqRampControl) {
+    if control.is_null() {
+        return;
+    }
+    // SAFETY: the caller guarantees `control` came from `Box::into_raw` and is not in use.
+    let handle = unsafe { Box::from_raw(control) };
+    let _ = run(AssertUnwindSafe(move || {
+        drop(handle);
+        Ok(())
+    }));
 }
 
 /// # Safety

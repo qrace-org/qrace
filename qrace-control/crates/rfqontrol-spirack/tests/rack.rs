@@ -16,11 +16,12 @@ mod utils;
 
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use rfqontrol_emulator::spirack::{DacState, POWER_UP_CODE, RackConfig};
 use rfqontrol_error::ErrorKind;
-use rfqontrol_spirack::{ModuleType, Ramp, Span, SpiRack};
+use rfqontrol_spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
 use utils::{D5A, EMPTY, MemoryRack, S4G, assert_close};
 
 const MAX_CODE: u32 = (1 << 18) - 1;
@@ -461,6 +462,100 @@ fn a_ramp_that_could_take_more_than_a_day_is_refused() {
         .expect("a ramp");
     rack.set_ramp(D5A, 0, Some(get_ramp(1.9e-4)))
         .expect("a ramp");
+}
+
+/// Stops the ramp of a rack once one is under way, from another thread, and returns how long
+/// that took to come.
+fn stop_when_ramping(control: &RampControl) -> thread::JoinHandle<Duration> {
+    let control = control.clone();
+    thread::spawn(move || {
+        let begin = Instant::now();
+        while !control.is_ramping() && begin.elapsed() < Duration::from_secs(5) {
+            thread::sleep(Duration::from_millis(1));
+        }
+        // Into the ramp, so that it has taken steps.
+        thread::sleep(Duration::from_millis(60));
+        control.stop();
+        begin.elapsed()
+    })
+}
+
+#[test]
+fn a_ramp_is_stopped_from_another_thread_and_leaves_the_dac_where_it_is() {
+    let memory = MemoryRack::new();
+    let mut rack = memory.connect_with_modules();
+    // 40 mA at 20 mA a second: two seconds, in steps of 0.1 mA every 5 ms.
+    let ramp = Ramp {
+        rate: 20e-3,
+        max_step: 1e-4,
+    };
+    rack.set_ramp(S4G, 0, Some(ramp)).expect("a ramp");
+    let control = rack.get_ramp_control();
+    assert!(!control.is_ramping());
+    // A stop with no ramp under way does not stop the next one.
+    control.stop();
+    let stopper = stop_when_ramping(&control);
+
+    let begin = Instant::now();
+    let error = rack.set_current(S4G, 0, 40e-3).unwrap_err();
+
+    let elapsed = begin.elapsed();
+    stopper.join().expect("the thread that stops");
+    assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
+    assert!(
+        error
+            .message
+            .starts_with("the ramp of dac 0 of module 2 to 0.04 A was stopped; the DAC is at 0.00"),
+        "{error}"
+    );
+    // Stopped at once, not at the next step or at the end.
+    assert!(elapsed < Duration::from_millis(500), "{elapsed:?}");
+    assert!(!control.is_ramping());
+    let reached = rack.get_current(S4G, 0).expect("a current");
+    assert!(reached > 0.0 && reached < 10e-3, "{reached}");
+    assert!(error.message.contains(&format!("{reached} A")), "{error}");
+
+    // The rack is as usable as before: the next ramp is not stopped by the last stop.
+    rack.set_ramp(S4G, 0, Some(Ramp { rate: 1.0, ..ramp }))
+        .expect("a ramp");
+    rack.set_current(S4G, 0, 0.0).expect("a ramp to the end");
+    assert_eq!(rack.get_current(S4G, 0), Ok(0.0));
+}
+
+#[test]
+fn setting_every_dac_to_zero_is_stopped_as_a_whole() {
+    let memory = MemoryRack::new();
+    let mut rack = memory.connect_with_modules();
+    for dac in 0..4 {
+        rack.set_current(S4G, dac, 37.5e-3).expect("a current");
+    }
+    rack.set_voltage(D5A, 3, 1.0).expect("a voltage");
+    let before = rack.get_current(S4G, 2).expect("a current");
+    let ramp = Ramp {
+        rate: 20e-3,
+        max_step: 1e-4,
+    };
+    rack.set_ramp(S4G, 1, Some(ramp)).expect("a ramp");
+    let control = rack.get_ramp_control();
+    let stopper = stop_when_ramping(&control);
+
+    let error = rack.set_dacs_zero().unwrap_err();
+
+    stopper.join().expect("the thread that stops");
+    assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
+    assert!(!control.is_ramping());
+    // The DAC before the one that ramps is at zero, that one is part of the way, and those
+    // after it are as they were.
+    assert_eq!(rack.get_current(S4G, 0), Ok(0.0));
+    let reached = rack.get_current(S4G, 1).expect("a current");
+    assert!(reached > 30e-3 && reached < before, "{reached}");
+    assert_eq!(rack.get_current(S4G, 2), Ok(before));
+    assert_close(rack.get_voltage(D5A, 3).expect("a voltage"), 1.0);
+
+    rack.set_ramp(S4G, 1, None).expect("no ramp");
+    rack.set_dacs_zero().expect("zeros");
+    assert_eq!(rack.get_current(S4G, 2), Ok(0.0));
+    assert_eq!(rack.get_voltage(D5A, 3), Ok(0.0));
 }
 
 #[test]

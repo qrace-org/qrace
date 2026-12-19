@@ -50,6 +50,8 @@ pub enum ErrorKind {
     Unsupported,
     /// The caller passed a value that cannot be used.
     InvalidInput,
+    /// The caller stopped what was being done before it was done.
+    Stopped,
 }
 
 impl Error {
@@ -91,6 +93,7 @@ fn get_label(kind: ErrorKind) -> &'static str {
         ErrorKind::Instrument => "instrument error",
         ErrorKind::Unsupported => "unsupported",
         ErrorKind::InvalidInput => "invalid input",
+        ErrorKind::Stopped => "stopped",
     }
 }
 

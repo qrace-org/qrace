@@ -10,17 +10,15 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""A Qblox SPI rack, emulated on a pseudo-terminal."""
+"""A Qblox SPI rack, emulated on a pseudo-terminal and on a socket."""
 
-import sys
+import signal
 import threading
 import time
 
 import pytest
 from rfqontrol import RfqontrolError
 from rfqontrol.spirack import SpiRack
-
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the emulated rack needs Unix")
 
 S4G = 2
 D5A = 4
@@ -91,6 +89,75 @@ def test_a_ramp_takes_its_time_and_does_not_hold_the_interpreter(rack: SpiRack) 
     assert rack.get_ramp(D5A, 3) is None
     rack.clear_ramp(D5A, 2)
     assert rack.get_ramp(D5A, 2) is None
+
+
+def stop_when_ramping(rack: SpiRack, stop) -> threading.Thread:
+    """Calls `stop` from another thread, a little into the next ramp of the rack."""
+
+    def wait_and_stop() -> None:
+        deadline = time.monotonic() + 5.0
+        while not rack.is_ramping() and time.monotonic() < deadline:
+            time.sleep(0.001)
+        time.sleep(0.06)
+        stop()
+
+    thread = threading.Thread(target=wait_and_stop)
+    thread.start()
+    return thread
+
+
+def test_a_ramp_is_stopped_from_another_thread(rack: SpiRack) -> None:
+    # 40 mA at 20 mA a second: two seconds.
+    rack.set_ramp(S4G, 0, rate=20e-3, max_step=1e-4)
+    assert not rack.is_ramping()
+    rack.stop_ramp()  # with no ramp under way: the next one is not stopped by it
+    thread = stop_when_ramping(rack, rack.stop_ramp)
+
+    start = time.monotonic()
+    with pytest.raises(RfqontrolError) as raised:
+        rack.set_current(S4G, 0, 40e-3)
+    elapsed = time.monotonic() - start
+    thread.join()
+
+    assert raised.value.kind == "stopped"
+    assert str(raised.value).startswith("stopped: the ramp of dac 0 of module 2 to 0.04 A was stopped")
+    assert elapsed < 0.5
+    assert not rack.is_ramping()
+    assert 0.0 < rack.get_current(S4G, 0) < 10e-3
+    # The rack is as usable as before.
+    rack.clear_ramp(S4G, 0)
+    rack.set_current(S4G, 0, 0.0)
+    assert rack.get_current(S4G, 0) == 0.0
+
+
+def test_an_interrupt_stops_a_ramp_and_is_raised(rack: SpiRack) -> None:
+    rack.set_ramp(D5A, 1, rate=1.0, max_step=0.01)
+    # What Ctrl-C does: the signal reaches the main thread, which is in the ramp.
+    thread = stop_when_ramping(rack, lambda: signal.raise_signal(signal.SIGINT))
+
+    start = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        rack.set_voltage(D5A, 1, 3.0)
+    elapsed = time.monotonic() - start
+    thread.join()
+
+    assert elapsed < 1.0
+    assert not rack.is_ramping()
+    assert 0.0 < rack.get_voltage(D5A, 1) < 1.0
+    # Setting every DAC to zero is interrupted as a whole.
+    rack.clear_ramp(D5A, 1)
+    rack.set_voltage(D5A, 1, 3.0)
+    rack.set_ramp(D5A, 1, rate=1.0, max_step=0.01)
+    rack.set_voltage(D5A, 2, 1.0)
+    thread = stop_when_ramping(rack, lambda: signal.raise_signal(signal.SIGINT))
+    with pytest.raises(KeyboardInterrupt):
+        rack.set_dacs_zero()
+    thread.join()
+    assert 2.0 < rack.get_voltage(D5A, 1) < 3.0
+    assert rack.get_voltage(D5A, 2) == 1.0
+    rack.clear_ramp(D5A, 1)
+    rack.set_dacs_zero()
+    assert rack.get_voltage(D5A, 2) == 0.0
 
 
 def test_every_dac_goes_to_zero(rack: SpiRack) -> None:
@@ -189,14 +256,18 @@ def test_a_port_that_is_not_there_is_a_connection_error() -> None:
 
     assert raised.value.kind == "connection"
     assert "/dev/rfqontrol-no-such-port" in str(raised.value)
+    with pytest.raises(RfqontrolError, match="cannot connect to 'socket://127.0.0.1'") as raised:
+        SpiRack.connect("socket://127.0.0.1")
+    assert raised.value.kind == "connection"
 
 
 def test_a_rack_takes_one_connection_at_a_time(port: str) -> None:
     with SpiRack.connect(port):
-        with pytest.raises(RfqontrolError, match="is in use") as raised:
+        with pytest.raises(RfqontrolError, match="a rack takes one connection at a time") as raised:
             SpiRack.connect(port)
 
         assert raised.value.kind == "connection"
+        assert ("closed the connection" if port.startswith("socket://") else "is in use") in str(raised.value)
     SpiRack.connect(port).close()
 
 

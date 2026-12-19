@@ -14,6 +14,7 @@
 
 import os
 import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -24,6 +25,9 @@ EMULATOR_VARIABLE = "RFQONTROL_EMULATOR"
 REPOSITORY = Path(__file__).resolve().parents[3]
 LISTENING_PREFIX = "Emulated Qblox cluster listening on "
 SERIAL_PORT_PREFIX = "Emulated SPI rack on serial port "
+SOCKET_PREFIX = "Emulated SPI rack on "
+# A pseudo-terminal, which only Unix has, and a local TCP port.
+RACK_TRANSPORTS = ["socket"] if sys.platform == "win32" else ["serial", "socket"]
 
 
 @pytest.fixture
@@ -49,7 +53,10 @@ def start_emulator() -> Iterator[Callable[..., str]]:
 
 @pytest.fixture
 def start_rack() -> Iterator[Callable[..., str]]:
-    """Starts emulated SPI racks that stop when the test ends; each call returns a serial port."""
+    """Starts emulated SPI racks that stop when the test ends; each call returns a port.
+
+    With `--tcp-port 0` among the arguments the port is a socket, `socket://127.0.0.1:<port>`.
+    """
     processes: list[subprocess.Popen] = []
 
     def start(*arguments: str) -> str:
@@ -59,8 +66,9 @@ def start_rack() -> Iterator[Callable[..., str]]:
         )
         processes.append(process)
         line = process.stdout.readline()
-        assert line.startswith(SERIAL_PORT_PREFIX), f"the emulator said {line!r}"
-        return line.removeprefix(SERIAL_PORT_PREFIX).strip()
+        prefix = SOCKET_PREFIX if "--tcp-port" in arguments else SERIAL_PORT_PREFIX
+        assert line.startswith(prefix), f"the emulator said {line!r}"
+        return line.removeprefix(prefix).strip()
 
     yield start
     for process in processes:
@@ -68,10 +76,13 @@ def start_rack() -> Iterator[Callable[..., str]]:
         process.wait()
 
 
-@pytest.fixture
-def port(start_rack: Callable[..., str]) -> str:
-    """The serial port of an emulated SPI rack with an S4g at address 2 and a D5a at address 4."""
-    return start_rack()
+@pytest.fixture(params=RACK_TRANSPORTS)
+def port(request: pytest.FixtureRequest, start_rack: Callable[..., str]) -> str:
+    """The port of an emulated SPI rack with an S4g at address 2 and a D5a at address 4.
+
+    Each test that takes it runs on a serial port and on a socket.
+    """
+    return start_rack("--tcp-port", "0") if request.param == "socket" else start_rack()
 
 
 @pytest.fixture

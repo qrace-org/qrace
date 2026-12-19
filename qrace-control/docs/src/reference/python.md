@@ -135,8 +135,20 @@ Its methods are those of the Rust `SpiRack`, with a span as its name, such as `"
 `get_battery_voltages` returns a tuple, `get_modules` a dict from address to `"S4g"` or `"D5a"`, and
 `get_ramp` a dict with `rate` and `max_step`, or `None`; `clear_ramp` takes a ramp off. A call that
 waits, a ramp among them, does not hold the interpreter, but other calls on the same rack wait for
-it, and Ctrl-C does not stop a ramp: it is raised when the ramp is done. `examples/set_spi_rack.py`
-sets one DAC and reads it back.
+it. `examples/set_spi_rack.py` sets one DAC and reads it back.
+
+A ramp is [stopped](./spi-rack.md#stopping-a-ramp) by `rack.stop_ramp()` from another thread, and
+the call that ramps then raises an error of the kind `"stopped"`; `rack.is_ramping()` says whether
+one is under way. Ctrl-C stops a ramp too, and `KeyboardInterrupt` is raised from the call. Either
+way the DAC stays at the step it is on:
+
+```python
+try:
+    rack.set_current(2, 0, 10e-3)
+except KeyboardInterrupt:
+    print("stopped at", rack.get_current(2, 0))
+    raise
+```
 
 ## Compile a schedule
 
@@ -198,7 +210,8 @@ bins["avg_cnt"]               # ten ints
 ```
 
 Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is one of `"connection"`,
-`"timeout"`, `"protocol"`, `"instrument"`, `"unsupported"`, `"invalid_input"` and `"internal"`.
+`"timeout"`, `"protocol"`, `"instrument"`, `"unsupported"`, `"invalid_input"`, `"stopped"` and
+`"internal"`.
 Its `line` and `column` are where in the text of a program the failure is, from 1, or `None`.
 An argument of the wrong type raises `TypeError`, as in any Python call: so does a schedule or a
 configuration that is neither a dict nor text. `Cluster()` raises

@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- SPI rack: a ramp is stopped from another thread, by `SpiRack::get_ramp_control` in Rust,
+  `rfq_spi_rack_get_ramp_control` in C, `stop_ramp` in Python and `StopRamp` in Go, with `is_ramping` beside
+  each. The call that ramps fails with the new error kind `Stopped`, and the DAC stays at the step it is on.
+  In Python, Ctrl-C stops a ramp and raises `KeyboardInterrupt`.
+- SPI rack: a port that starts with `socket://` is a TCP socket, and `rfqontrol-emulator spirack --tcp-port`
+  serves the emulated rack on one. It is what the emulator is on where there is no pseudo-terminal, as on
+  Windows.
+
 - Loops that the instrument runs: a `LoopOperation` with the strategy `realtime` is one operation of
   the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - Real mode on a real output: a clock that is modulated, and a pulse or an offset on path Q, compile for one.

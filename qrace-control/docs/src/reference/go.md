@@ -159,6 +159,22 @@ current, err := rack.GetCurrent(2, 0)
 Its methods are those of the Rust `SpiRack`. A span is a `spirack.Span`, such as
 `spirack.RangeMaxBi`, and a ramp a `*spirack.Ramp`, nil for none. A `SpiRack` is safe for use by
 several goroutines, whose calls are made one at a time: a ramp makes the others wait.
+`rack.StopRamp()` [stops the ramp](./spi-rack.md#stopping-a-ramp) that is under way, and
+`rack.IsRamping()` says whether one is; neither waits. The call that ramps then fails with
+`rfqontrol.Stopped`, and the DAC stays at the step it is on:
+
+```go
+interrupt := make(chan os.Signal, 1)
+signal.Notify(interrupt, os.Interrupt)
+go func() {
+	<-interrupt
+	rack.StopRamp()
+}()
+err := rack.SetCurrent(2, 0, 10e-3)
+if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
+	// Stopped part of the way: read where with rack.GetCurrent(2, 0).
+}
+```
 `examples/set_spi_rack` sets one DAC and reads it back.
 
 ## Compile a schedule
@@ -241,5 +257,5 @@ if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Timeout}) {
 }
 ```
 
-The kinds are `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`
-and `Internal`. Goroutines may share a `Cluster`; their calls run one at a time.
+The kinds are `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`,
+`Internal` and `Stopped`. Goroutines may share a `Cluster`; their calls run one at a time.

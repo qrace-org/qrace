@@ -31,6 +31,8 @@ const listeningPrefix = "Emulated Qblox cluster listening on "
 
 const serialPortPrefix = "Emulated SPI rack on serial port "
 
+const socketPrefix = "Emulated SPI rack on "
+
 // StartQbloxEmulator runs an emulated cluster until the test ends, and returns its address.
 // Extra arguments go to "rfqontrol-emulator qblox".
 func StartQbloxEmulator(t *testing.T, arguments ...string) string {
@@ -39,14 +41,23 @@ func StartQbloxEmulator(t *testing.T, arguments ...string) string {
 	return startEmulator(t, listeningPrefix, arguments)
 }
 
-// StartSpiRackEmulator runs an emulated SPI rack until the test ends, and returns its serial
-// port. Extra arguments go to "rfqontrol-emulator spirack". It needs Unix.
+// StartSpiRackEmulator runs an emulated SPI rack until the test ends, and returns its port:
+// a serial port that is a pseudo-terminal, or on Windows, which has none, a socket. Extra
+// arguments go to "rfqontrol-emulator spirack".
 func StartSpiRackEmulator(t *testing.T, arguments ...string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("the emulated SPI rack needs a pseudo-terminal, which only Unix has")
+		return StartSpiRackEmulatorOnSocket(t, arguments...)
 	}
 	return startEmulator(t, serialPortPrefix, append([]string{"spirack"}, arguments...))
+}
+
+// StartSpiRackEmulatorOnSocket runs an emulated SPI rack on a local TCP port until the test
+// ends, and returns its port, "socket://127.0.0.1:<port>".
+func StartSpiRackEmulatorOnSocket(t *testing.T, arguments ...string) string {
+	t.Helper()
+	arguments = append([]string{"spirack", "--tcp-port", "0"}, arguments...)
+	return startEmulator(t, socketPrefix, arguments)
 }
 
 // startEmulator runs the emulator until the test ends, and returns what follows prefix in

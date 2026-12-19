@@ -7,11 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 17: the rest of the SPI rack
-
-- A ramp that can be stopped, from another thread and by Ctrl-C in Python, and `is_ramping`.
-- An SPI rack emulator on Windows, where there is no pseudo-terminal.
-
 ## Prototype 18: the rest of the language
 
 - A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
@@ -44,6 +39,7 @@ A module of its own kind: it has no waveforms, and its eight channels are each a
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
 - Run on the lowest and the newest supported firmware.
+- Run the tests on Windows: the emulated SPI rack is on a socket there, and was run on one on macOS only.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
 - External local oscillators: a schedule through an IQ mixer, with the oscillator set from `generic`.

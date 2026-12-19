@@ -17,16 +17,19 @@
 use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use rfqontrol_emulator::spirack::{DacState, ModuleType, RackConfig, RackEmulator};
 use rfqontrol_ffi::{
-    RfqSpiRack, RfqStatus, rfq_free_string, rfq_last_error_message, rfq_spi_rack_add_spi_module,
-    rfq_spi_rack_clear_ramp, rfq_spi_rack_close, rfq_spi_rack_connect,
+    RfqRampControl, RfqSpiRack, RfqStatus, rfq_free_string, rfq_last_error_message,
+    rfq_ramp_control_free, rfq_ramp_control_is_ramping, rfq_ramp_control_stop,
+    rfq_spi_rack_add_spi_module, rfq_spi_rack_clear_ramp, rfq_spi_rack_close, rfq_spi_rack_connect,
     rfq_spi_rack_get_battery_voltages, rfq_spi_rack_get_current, rfq_spi_rack_get_firmware_version,
-    rfq_spi_rack_get_modules, rfq_spi_rack_get_ramp, rfq_spi_rack_get_span,
-    rfq_spi_rack_get_stepsize, rfq_spi_rack_get_temperature, rfq_spi_rack_get_voltage,
-    rfq_spi_rack_set_current, rfq_spi_rack_set_dacs_zero, rfq_spi_rack_set_ramp,
-    rfq_spi_rack_set_span, rfq_spi_rack_set_voltage,
+    rfq_spi_rack_get_modules, rfq_spi_rack_get_ramp, rfq_spi_rack_get_ramp_control,
+    rfq_spi_rack_get_span, rfq_spi_rack_get_stepsize, rfq_spi_rack_get_temperature,
+    rfq_spi_rack_get_voltage, rfq_spi_rack_set_current, rfq_spi_rack_set_dacs_zero,
+    rfq_spi_rack_set_ramp, rfq_spi_rack_set_span, rfq_spi_rack_set_voltage,
 };
 
 const S4G: u8 = 2;
@@ -180,6 +183,83 @@ fn a_ramp_is_set_read_and_cleared_and_every_dac_goes_to_zero() {
     assert_eq!(current, 0.0);
     let middle = Some(1 << 17);
     assert_eq!(rack.emulator.get_dac(D5A, 0).map(|dac| dac.code), middle);
+}
+
+/// A control is used from another thread than the rack.
+struct Control(*mut RfqRampControl);
+
+// SAFETY: a ramp control may be used from any thread.
+unsafe impl Send for Control {}
+
+impl Control {
+    fn is_ramping(&self) -> bool {
+        let mut is_ramping = false;
+        // SAFETY: the control is not freed and the output can be written to.
+        let status = unsafe { rfq_ramp_control_is_ramping(self.0, &mut is_ramping) };
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        is_ramping
+    }
+}
+
+#[test]
+fn a_ramp_is_stopped_from_another_thread() {
+    let rack = TestRack::new();
+    let mut control = ptr::null_mut();
+    // SAFETY: the handle is open and the outputs can be written to.
+    let statuses = unsafe {
+        [
+            rfq_spi_rack_get_ramp_control(rack.handle, &mut control),
+            // 40 mA at 20 mA a second: two seconds.
+            rfq_spi_rack_set_ramp(rack.handle, S4G, 0, 20e-3, 1e-4),
+        ]
+    };
+    assert_eq!(statuses, [RfqStatus::RFQ_OK; 2], "{}", get_last_error());
+    let control = Control(control);
+    assert!(!control.is_ramping());
+    let stopper = thread::spawn(move || {
+        let begin = Instant::now();
+        while !control.is_ramping() && begin.elapsed() < Duration::from_secs(5) {
+            thread::sleep(Duration::from_millis(1));
+        }
+        thread::sleep(Duration::from_millis(60));
+        // SAFETY: the control is not freed.
+        let status = unsafe { rfq_ramp_control_stop(control.0) };
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        control
+    });
+
+    let begin = Instant::now();
+    // SAFETY: the handle is open, and only this thread uses it.
+    let status = unsafe { rfq_spi_rack_set_current(rack.handle, S4G, 0, 40e-3) };
+
+    let (elapsed, message) = (begin.elapsed(), get_last_error());
+    let control = stopper.join().expect("the thread that stops");
+    assert_eq!(status, RfqStatus::RFQ_STOPPED, "{message}");
+    assert!(
+        message.starts_with("stopped: the ramp of dac 0 of module 2 to 0.04 A was stopped"),
+        "{message}"
+    );
+    assert!(elapsed < Duration::from_millis(500), "{elapsed:?}");
+    assert!(!control.is_ramping());
+    let mut current = f64::NAN;
+    // SAFETY: the handle is open and the output can be written to.
+    let status = unsafe { rfq_spi_rack_get_current(rack.handle, S4G, 0, &mut current) };
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert!(current > 0.0 && current < 10e-3, "{current}");
+
+    // A control outlives its rack, and has nothing to stop then.
+    drop(rack);
+    assert!(!control.is_ramping());
+    // SAFETY: the control is not freed, and is freed exactly once; null is allowed.
+    unsafe {
+        assert_eq!(rfq_ramp_control_stop(control.0), RfqStatus::RFQ_OK);
+        rfq_ramp_control_free(control.0);
+        rfq_ramp_control_free(ptr::null_mut());
+        assert_eq!(
+            rfq_ramp_control_stop(ptr::null()),
+            RfqStatus::RFQ_INVALID_INPUT
+        );
+    }
 }
 
 #[test]

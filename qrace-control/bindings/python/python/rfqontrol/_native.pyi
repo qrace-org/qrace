@@ -29,7 +29,14 @@ class RfqontrolError(Exception):
     """Raised by every failing call."""
 
     kind: Literal[
-        "connection", "timeout", "protocol", "instrument", "unsupported", "invalid_input", "internal"
+        "connection",
+        "timeout",
+        "protocol",
+        "instrument",
+        "unsupported",
+        "invalid_input",
+        "stopped",
+        "internal",
     ]
     line: int | None
     """The line of the program text the failure is in, from 1, if it is in one."""
@@ -177,7 +184,9 @@ class SpiRack:
     def set_current(self, module: int, dac: int, current: float) -> None:
         """Sets the current of a DAC of an S4g, in amperes, within its span.
 
-        Returns when the DAC has read it back, after its ramp if it has one.
+        Returns when the DAC has read it back, after its ramp if it has one. A ramp that is
+        stopped with `stop_ramp` raises an error of the kind 'stopped'; Ctrl-C stops it and
+        raises KeyboardInterrupt. The DAC then stays at the step it is on.
         """
 
     def get_current(self, module: int, dac: int) -> float:
@@ -186,7 +195,8 @@ class SpiRack:
     def set_voltage(self, module: int, dac: int, voltage: float) -> None:
         """Sets the voltage of a DAC of a D5a, in volts, within its span.
 
-        Returns when the DAC has read it back, after its ramp if it has one.
+        Returns when the DAC has read it back, after its ramp if it has one, which is stopped
+        as that of `set_current` is.
         """
 
     def get_voltage(self, module: int, dac: int) -> float:
@@ -204,8 +214,8 @@ class SpiRack:
     def set_ramp(self, module: int, dac: int, rate: float, max_step: float) -> None:
         """Makes a DAC go to each new value in steps of at most `max_step`, at `rate` a second.
 
-        Both are in amperes or volts and above 0. A ramp cannot be stopped, so a rate that takes
-        more than a day to cross the widest span of the module is refused.
+        Both are in amperes or volts and above 0. A rate that takes more than a day to cross
+        the widest span of the module is taken for a mistake, and refused.
         """
 
     def clear_ramp(self, module: int, dac: int) -> None:
@@ -215,4 +225,17 @@ class SpiRack:
         """The `rate` and `max_step` of the ramp of a DAC; None if it has none."""
 
     def set_dacs_zero(self) -> None:
-        """Sets every DAC of every module that was added to 0, each by its ramp if it has one."""
+        """Sets every DAC of every module that was added to 0, each by its ramp if it has one.
+
+        It is stopped as a whole: the DACs it had not come to are as they were.
+        """
+
+    def stop_ramp(self) -> None:
+        """Stops the ramp that is under way, if one is, from another thread than the one that ramps.
+
+        The DAC stays at the step it is on, and the call that ramps raises an error of the kind
+        'stopped'. Does nothing if no ramp is under way.
+        """
+
+    def is_ramping(self) -> bool:
+        """Whether a call that ramps is under way: a set of a DAC with a ramp, or `set_dacs_zero`."""

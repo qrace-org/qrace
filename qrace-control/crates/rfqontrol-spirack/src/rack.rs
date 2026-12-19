@@ -13,19 +13,19 @@
 //! An SPI rack: its controller and the modules a program has said are in it.
 
 use std::collections::BTreeMap;
-use std::thread;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use crate::controller::{Controller, Stream};
+use crate::controller::{Controller, SOCKET_PREFIX, Stream};
 use crate::dac::{self, CODE_COUNT, DacLocation};
 use crate::module::{ModuleType, Span};
 
 const CONTROLLER_ADDRESS: u8 = 0;
 const MAX_ADDRESS: u8 = 15;
 /// The longest a ramp may take across the widest span of its module: a rate that needs
-/// longer is taken for a mistake, as a ramp cannot be stopped.
+/// longer is taken for a mistake, such as amperes given as milliamperes.
 const MAX_RAMP_DURATION: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How a DAC goes to a new value in steps rather than at once.
@@ -35,6 +35,82 @@ pub struct Ramp {
     pub rate: f64,
     /// The most the output changes in one step, in amperes or volts.
     pub max_step: f64,
+}
+
+#[derive(Default)]
+struct RampState {
+    /// How many calls that ramp are under way, one in another.
+    depth: u32,
+    is_stopping: bool,
+}
+
+/// Stops the ramps of a rack, and tells whether one is under way, from any thread: a ramp
+/// holds the rack itself until it is done. Clones are of the same rack.
+#[derive(Clone, Default)]
+pub struct RampControl {
+    state: Arc<(Mutex<RampState>, Condvar)>,
+}
+
+impl RampControl {
+    /// Stops the ramp that is under way, if one is: its DAC stays at the step it is on, and
+    /// the call that ramps fails with `Stopped`. `set_dacs_zero` is stopped as a whole, and
+    /// leaves the DACs it had not come to as they were.
+    ///
+    /// Does nothing if no ramp is under way: one that starts later is not stopped.
+    pub fn stop(&self) {
+        let mut state = self.lock();
+        if state.depth > 0 {
+            state.is_stopping = true;
+            self.state.1.notify_all();
+        }
+    }
+
+    /// Whether a call that ramps is under way: a set of a DAC that has a ramp, or
+    /// `set_dacs_zero`.
+    pub fn is_ramping(&self) -> bool {
+        self.lock().depth > 0
+    }
+
+    /// Marks a call that ramps as under way, until what this returns is dropped.
+    fn begin(&self) -> RampGuard<'_> {
+        self.lock().depth += 1;
+        RampGuard(self)
+    }
+
+    fn is_stopping(&self) -> bool {
+        self.lock().is_stopping
+    }
+
+    /// Waits until a moment, or until the ramp is stopped. Returns whether it was stopped.
+    fn wait_until(&self, moment: Instant) -> bool {
+        let mut state = self.lock();
+        loop {
+            let left = moment.saturating_duration_since(Instant::now());
+            if state.is_stopping || left.is_zero() {
+                return state.is_stopping;
+            }
+            let waited = self.state.1.wait_timeout(state, left);
+            state = waited.unwrap_or_else(PoisonError::into_inner).0;
+        }
+    }
+
+    /// The state is two flags: a thread that panicked while it held them left them usable.
+    fn lock(&self) -> MutexGuard<'_, RampState> {
+        self.state.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+struct RampGuard<'a>(&'a RampControl);
+
+impl Drop for RampGuard<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.lock();
+        state.depth = state.depth.saturating_sub(1);
+        if state.depth == 0 {
+            // A stop is of the ramps under way, not of the next one.
+            state.is_stopping = false;
+        }
+    }
 }
 
 struct Module {
@@ -50,12 +126,16 @@ struct Module {
 pub struct SpiRack {
     controller: Controller,
     modules: BTreeMap<u8, Module>,
+    ramp_control: RampControl,
 }
 
 impl SpiRack {
     /// Opens the serial port of a rack's controller, such as `/dev/ttyACM0` or `COM4`, and
     /// unlocks it. `timeout` is how long the rack has to answer anything asked of it, and is
     /// above 0.
+    ///
+    /// A port that starts with `socket://`, as in `socket://127.0.0.1:5026`, is a TCP socket:
+    /// what an emulated rack is on where there is no pseudo-terminal.
     ///
     /// A rack takes one connection at a time: this fails with `Connection` while another has
     /// the port.
@@ -70,6 +150,15 @@ impl SpiRack {
             ErrorKind::Timeout => Error::new(
                 ErrorKind::Timeout,
                 format!("nothing answered on '{port}' in time; is it an SPI rack?"),
+            ),
+            // A socket is closed from the other end to a second connection.
+            ErrorKind::Connection if port.starts_with(SOCKET_PREFIX) => Error::new(
+                ErrorKind::Connection,
+                format!(
+                    "'{port}' closed the connection before it answered: {}; a rack takes one \
+                     connection at a time",
+                    error.message
+                ),
             ),
             _ => error,
         })
@@ -87,6 +176,7 @@ impl SpiRack {
         Ok(Self {
             controller,
             modules: BTreeMap::new(),
+            ramp_control: RampControl::default(),
         })
     }
 
@@ -144,11 +234,17 @@ impl SpiRack {
             .collect()
     }
 
+    /// What stops the ramps of this rack, and tells whether one is under way, from another
+    /// thread.
+    pub fn get_ramp_control(&self) -> RampControl {
+        self.ramp_control.clone()
+    }
+
     /// Sets the current a DAC of an S4g outputs, in amperes.
     ///
     /// The current must be within the span of the DAC. It becomes the nearest step of the
     /// span towards the bottom of the span. If the DAC has a ramp, this returns when the ramp
-    /// is done.
+    /// is done, or fails with `Stopped` if it was [stopped](RampControl::stop).
     pub fn set_current(&mut self, module: u8, dac: u8, current: f64) -> Result<()> {
         self.set_value(module, dac, ModuleType::S4g, current)
     }
@@ -161,7 +257,8 @@ impl SpiRack {
     /// Sets the voltage a DAC of a D5a outputs, in volts.
     ///
     /// The voltage must be within the span of the DAC. It becomes the nearest step of the
-    /// span. If the DAC has a ramp, this returns when the ramp is done.
+    /// span. If the DAC has a ramp, this returns when the ramp is done, or fails with
+    /// `Stopped` if it was [stopped](RampControl::stop).
     pub fn set_voltage(&mut self, module: u8, dac: u8, voltage: f64) -> Result<()> {
         self.set_value(module, dac, ModuleType::D5a, voltage)
     }
@@ -220,8 +317,8 @@ impl SpiRack {
     /// Makes a DAC go to each new value in steps, or at once for `None`, which is how a DAC
     /// starts.
     ///
-    /// A ramp cannot be stopped, so a rate that would take more than a day to cross the
-    /// widest span of the module is refused.
+    /// A rate that would take more than a day to cross the widest span of the module is taken
+    /// for a mistake, and refused.
     pub fn set_ramp(&mut self, module: u8, dac: u8, ramp: Option<Ramp>) -> Result<()> {
         let module_type = self.get_module_type(module, dac)?;
         if let Some(ramp) = ramp {
@@ -240,7 +337,7 @@ impl SpiRack {
                     ErrorKind::InvalidInput,
                     format!(
                         "a ramp at a rate of {} {unit} a second takes more than a day to cross \
-                         the {widest} {unit} of {}; a ramp cannot be stopped",
+                         the {widest} {unit} of {}; is the rate in {unit} a second?",
                         ramp.rate,
                         get_name_with_article(module_type)
                     ),
@@ -263,9 +360,23 @@ impl SpiRack {
     }
 
     /// Sets every DAC of every module that was added to 0, each by its ramp if it has one.
+    ///
+    /// Fails with `Stopped` if it was [stopped](RampControl::stop): the DAC that was ramping
+    /// stays where it is, and those after it are as they were.
     pub fn set_dacs_zero(&mut self) -> Result<()> {
+        let control = self.ramp_control.clone();
+        let _under_way = control.begin();
         for (module, module_type) in self.get_modules() {
             for dac in 0..module_type.get_dac_count() {
+                if control.is_stopping() {
+                    return Err(Error::new(
+                        ErrorKind::Stopped,
+                        format!(
+                            "setting the DACs to zero was stopped before dac {dac} of module \
+                             {module}; it and those after it are as they were"
+                        ),
+                    ));
+                }
                 self.set_value(module, dac, module_type, 0.0)?;
             }
         }
@@ -293,7 +404,18 @@ impl SpiRack {
             .and_then(|module| module.ramps[usize::from(dac)]);
         if let Some(ramp) = ramp {
             // To the step the DAC ends on: one that is on it already has nowhere to go.
-            self.ramp(location, span, present, span.get_value(code), ramp)?;
+            let is_done = self.ramp(location, span, present, span.get_value(code), ramp)?;
+            if !is_done {
+                let (_, reached) = self.read_output(module_type, module, dac)?;
+                let unit = module_type.get_unit();
+                return Err(Error::new(
+                    ErrorKind::Stopped,
+                    format!(
+                        "the ramp of dac {dac} of module {module} to {value} {unit} was \
+                         stopped; the DAC is at {reached} {unit}"
+                    ),
+                ));
+            }
         }
         dac::write_code(&mut self.controller, location, code)?;
         self.check_output(location, module, dac, span, code)
@@ -326,7 +448,8 @@ impl SpiRack {
         ))
     }
 
-    /// Steps the output towards a value, to one step short of it.
+    /// Steps the output towards a value, to one step short of it. Returns whether it got
+    /// there: it did not if the ramp was stopped.
     fn ramp(
         &mut self,
         location: DacLocation,
@@ -334,14 +457,14 @@ impl SpiRack {
         start: f64,
         end: f64,
         ramp: Ramp,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let change = end - start;
         // More steps than the DAC has codes would repeat codes.
         let step_count = (change.abs() / ramp.max_step)
             .ceil()
             .min(f64::from(CODE_COUNT));
         if step_count < 1.0 {
-            return Ok(());
+            return Ok(true);
         }
         let duration = Duration::try_from_secs_f64(change.abs() / ramp.rate)
             .ok()
@@ -354,18 +477,21 @@ impl SpiRack {
             })?;
         let step_count = step_count as u32;
         // Each step has its moment, so that what a step takes does not add up.
+        let control = self.ramp_control.clone();
+        let _under_way = control.begin();
         let begin = Instant::now();
         for step in 1..=step_count {
             let part = f64::from(step) / f64::from(step_count);
-            let moment = begin + duration.mul_f64(part);
-            thread::sleep(moment.saturating_duration_since(Instant::now()));
+            if control.wait_until(begin + duration.mul_f64(part)) {
+                return Ok(false);
+            }
             if step < step_count
                 && let Some(code) = span.get_code(start + change * part)
             {
                 dac::write_code(&mut self.controller, location, code)?;
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     fn get_value(&mut self, module: u8, dac: u8, expected: ModuleType) -> Result<f64> {

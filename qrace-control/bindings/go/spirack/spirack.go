@@ -72,6 +72,9 @@ type Ramp struct {
 type SpiRack struct {
 	mutex  sync.Mutex
 	handle *ffi.SpiRack
+	// A ramp holds mutex until it is done, so what stops it has a lock of its own.
+	controlMutex sync.RWMutex
+	control      *ffi.RampControl
 }
 
 // Connect opens the serial port of a rack's controller, such as "/dev/ttyACM0" or "COM4", and
@@ -87,7 +90,12 @@ func Connect(port string, timeout time.Duration) (*SpiRack, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SpiRack{handle: handle}, nil
+	control, err := handle.GetRampControl()
+	if err != nil {
+		handle.Close()
+		return nil, err
+	}
+	return &SpiRack{handle: handle, control: control}, nil
 }
 
 // Close closes the connection. What the rack outputs stays as it is. Closing twice does
@@ -99,6 +107,37 @@ func (r *SpiRack) Close() {
 		r.handle.Close()
 		r.handle = nil
 	}
+	r.controlMutex.Lock()
+	defer r.controlMutex.Unlock()
+	if r.control != nil {
+		r.control.Free()
+		r.control = nil
+	}
+}
+
+// StopRamp stops the ramp that is under way, if one is, from another goroutine than the one
+// that ramps: the DAC stays at the step it is on, and the call that ramps fails with
+// rfqontrol.Stopped. SetDacsZero is stopped as a whole, and leaves the DACs it had not come
+// to as they were. It does nothing if no ramp is under way.
+func (r *SpiRack) StopRamp() {
+	r.controlMutex.RLock()
+	defer r.controlMutex.RUnlock()
+	if r.control != nil {
+		// It fails only without a handle.
+		_ = r.control.Stop()
+	}
+}
+
+// IsRamping reports whether a call that ramps is under way: a set of a DAC that has a ramp,
+// or SetDacsZero.
+func (r *SpiRack) IsRamping() bool {
+	r.controlMutex.RLock()
+	defer r.controlMutex.RUnlock()
+	if r.control == nil {
+		return false
+	}
+	isRamping, err := r.control.IsRamping()
+	return err == nil && isRamping
 }
 
 // GetFirmwareVersion returns the firmware version of the controller.

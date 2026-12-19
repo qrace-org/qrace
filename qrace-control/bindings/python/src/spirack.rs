@@ -13,22 +13,28 @@
 //! Qblox SPI racks, as the class `rfqontrol.spirack.SpiRack`.
 
 use std::collections::BTreeMap;
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
+use std::thread;
 use std::time::Duration;
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use rfqontrol::Result;
-use rfqontrol::spirack::{ModuleType, Ramp, Span, SpiRack as RustSpiRack};
+use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack as RustSpiRack};
 
 use crate::error::{get_invalid_input_err, to_py_err};
 
 const DEFAULT_TIMEOUT: f64 = 1.0;
+/// How often a call that ramps looks for Ctrl-C.
+const SIGNAL_INTERVAL: Duration = Duration::from_millis(50);
 
 /// An open connection to an SPI rack.
 #[pyclass(module = "rfqontrol.spirack")]
 pub(crate) struct SpiRack {
     rack: Mutex<Option<RustSpiRack>>,
+    /// Beside the rack: a ramp holds the rack until it is done.
+    ramp_control: RampControl,
 }
 
 #[pymethods]
@@ -45,6 +51,7 @@ impl SpiRack {
             .detach(|| RustSpiRack::connect(port, timeout))
             .map_err(|error| to_py_err(&error))?;
         Ok(Self {
+            ramp_control: rack.get_ramp_control(),
             rack: Mutex::new(Some(rack)),
         })
     }
@@ -92,7 +99,7 @@ impl SpiRack {
 
     fn set_current(&self, py: Python<'_>, module: i64, dac: i64, current: f64) -> PyResult<()> {
         let (module, dac) = get_dac_address(module, dac)?;
-        self.run(py, |rack| rack.set_current(module, dac, current))
+        self.run_ramp(py, |rack| rack.set_current(module, dac, current))
     }
 
     fn get_current(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
@@ -102,7 +109,7 @@ impl SpiRack {
 
     fn set_voltage(&self, py: Python<'_>, module: i64, dac: i64, voltage: f64) -> PyResult<()> {
         let (module, dac) = get_dac_address(module, dac)?;
-        self.run(py, |rack| rack.set_voltage(module, dac, voltage))
+        self.run_ramp(py, |rack| rack.set_voltage(module, dac, voltage))
     }
 
     fn get_voltage(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
@@ -161,7 +168,15 @@ impl SpiRack {
     }
 
     fn set_dacs_zero(&self, py: Python<'_>) -> PyResult<()> {
-        self.run(py, RustSpiRack::set_dacs_zero)
+        self.run_ramp(py, RustSpiRack::set_dacs_zero)
+    }
+
+    fn stop_ramp(&self) {
+        self.ramp_control.stop();
+    }
+
+    fn is_ramping(&self) -> bool {
+        self.ramp_control.is_ramping()
     }
 }
 
@@ -181,6 +196,55 @@ impl SpiRack {
             Some(error) => to_py_err(&error),
             None => get_invalid_input_err("the SPI rack is closed"),
         })
+    }
+
+    /// Runs a call that may ramp, and stops the ramp if Python is interrupted meanwhile, as by
+    /// Ctrl-C: the interrupt is then raised, and the DAC stays at the step it is on.
+    ///
+    /// Python handles signals on its main thread, between calls into it. So the call runs on
+    /// a thread of its own, and this one looks for signals until it is done.
+    fn run_ramp(
+        &self,
+        py: Python<'_>,
+        action: impl FnOnce(&mut RustSpiRack) -> Result<()> + Send,
+    ) -> PyResult<()> {
+        let outcome = py.detach(|| {
+            thread::scope(|scope| {
+                let (sender, receiver) = mpsc::channel();
+                scope.spawn(move || {
+                    let mut rack = self.lock();
+                    let result = match rack.as_mut() {
+                        Some(rack) => action(rack).map_err(Some),
+                        None => Err(None),
+                    };
+                    // The receiver waits until this is sent.
+                    let _ = sender.send(result);
+                });
+                let mut interrupt = None;
+                loop {
+                    match receiver.recv_timeout(SIGNAL_INTERVAL) {
+                        Ok(result) => return (result, interrupt),
+                        Err(RecvTimeoutError::Disconnected) => return (Ok(()), interrupt),
+                        Err(RecvTimeoutError::Timeout) => {}
+                    }
+                    if interrupt.is_none()
+                        && let Err(error) = Python::attach(|py| py.check_signals())
+                    {
+                        interrupt = Some(error);
+                    }
+                    if interrupt.is_some() {
+                        // Again each time: the ramp may not have started when the first came.
+                        self.ramp_control.stop();
+                    }
+                }
+            })
+        });
+        match outcome {
+            (_, Some(interrupt)) => Err(interrupt),
+            (Ok(()), None) => Ok(()),
+            (Err(Some(error)), None) => Err(to_py_err(&error)),
+            (Err(None), None) => Err(get_invalid_input_err("the SPI rack is closed")),
+        }
     }
 
     /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.

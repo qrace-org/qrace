@@ -13,6 +13,7 @@
 //! The controller of an SPI rack: the bytes that choose a chip and pass data to and from it.
 
 use std::io::{self, Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
@@ -22,6 +23,9 @@ use serial2::SerialPort;
 const BAUD_RATE: u32 = 9600;
 const CONTROLLER: u8 = 0;
 const MAX_VERSION_LENGTH: usize = 256;
+/// What the port of a rack on a TCP socket starts with, as in pyserial: the rest is
+/// `host:port`.
+pub(crate) const SOCKET_PREFIX: &str = "socket://";
 
 const ADC: Chip = Chip {
     module: CONTROLLER,
@@ -108,6 +112,9 @@ fn lock(_port: &SerialPort) -> io::Result<()> {
 
 impl Controller {
     pub(crate) fn open(port: &str, timeout: Duration) -> Result<Self> {
+        if let Some(address) = port.strip_prefix(SOCKET_PREFIX) {
+            return Self::open_socket(port, address, timeout);
+        }
         let to_error = |error: io::Error| {
             Error::new(
                 ErrorKind::Connection,
@@ -129,6 +136,33 @@ impl Controller {
         // What an earlier program left unread is not an answer to this one.
         serial_port.discard_buffers().map_err(to_error)?;
         Ok(Self::new(Box::new(Port(serial_port))))
+    }
+
+    /// Connects to a rack that is on a TCP socket, as an emulated one may be.
+    fn open_socket(port: &str, address: &str, timeout: Duration) -> Result<Self> {
+        let to_error = |error: io::Error| {
+            Error::new(
+                ErrorKind::Connection,
+                format!("cannot connect to '{port}': {error}"),
+            )
+        };
+        let mut last_error = io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "it names no address; a socket is 'socket://<host>:<port>'",
+        );
+        for address in address.to_socket_addrs().map_err(to_error)? {
+            match TcpStream::connect_timeout(&address, timeout) {
+                Ok(stream) => {
+                    stream.set_read_timeout(Some(timeout)).map_err(to_error)?;
+                    stream.set_write_timeout(Some(timeout)).map_err(to_error)?;
+                    // A command is sent as it is written, not held back for the next.
+                    stream.set_nodelay(true).map_err(to_error)?;
+                    return Ok(Self::new(Box::new(stream)));
+                }
+                Err(error) => last_error = error,
+            }
+        }
+        Err(to_error(last_error))
     }
 
     pub(crate) fn new(stream: Box<dyn Stream>) -> Self {
@@ -254,7 +288,7 @@ impl Controller {
                 }
                 io::ErrorKind::UnexpectedEof => Error::new(
                     ErrorKind::Connection,
-                    "the serial port of the SPI rack was closed",
+                    "the connection to the SPI rack was closed",
                 ),
                 _ => Error::new(
                     ErrorKind::Connection,

@@ -32,6 +32,10 @@ the like on Linux, `/dev/cu.usbmodem...` on macOS, `COM4` on Windows. It unlocks
 asks for its firmware version, so a port that is not a rack fails here, with `Timeout` if nothing
 answers. `timeout` is how long the rack has to answer anything asked of it, and is above 0.
 
+A port that starts with `socket://`, as in `socket://127.0.0.1:5026`, is a TCP socket. It is what
+[the emulator](#the-emulator) is on where there is no pseudo-terminal. A real rack is opened by its
+serial port: its controller takes each command as one USB packet, which a socket does not keep.
+
 A rack takes one connection at a time. A second `connect` to its port fails with `Connection`, from
 this program or another, until the first is closed: two that wrote at once would garble each other's
 bytes, and the rack would take what is left as values to set. Another program is refused only if it
@@ -114,10 +118,36 @@ outputs to the new value in equal steps of at most `max_step`, evenly spread ove
 gives: the change divided by the rate. `set_current`, `set_voltage` and `set_dacs_zero` return when
 the ramp is done. A set to the step the DAC is on already returns at once.
 
-A ramp cannot be stopped, and the rack does nothing else until it is done: any other call on the
-same rack waits, and `set_dacs_zero` ramps one DAC after another. So `set_ramp` refuses a rate that
-takes more than a day to cross the widest span of the module, which is below 1.16 µA/s on an S4g
-and below 185 µV/s on a D5a: a slip between amperes and milliamperes fails rather than hangs.
+The rack does nothing else until a ramp is done: any other call on the same rack waits, and
+`set_dacs_zero` ramps one DAC after another. `set_ramp` refuses a rate that takes more than a day
+to cross the widest span of the module, which is below 1.16 µA/s on an S4g and below 185 µV/s on a
+D5a: a slip between amperes and milliamperes fails rather than hangs.
+
+### Stopping a ramp
+
+A ramp is stopped from another thread, through what `get_ramp_control` gives:
+
+```rust
+let control = rack.get_ramp_control();    // before the ramp: it holds the rack until it is done
+let ramping = thread::spawn(move || rack.set_current(2, 0, 10e-3));
+// ...
+if control.is_ramping() {
+    control.stop();
+}
+let result = ramping.join();              // Err, of the kind Stopped
+```
+
+- `stop()` stops the ramp that is under way at once, not at its next step. The DAC stays at the
+  step it is on, and the call that ramps fails with `Stopped` and a message that says where the DAC
+  is. Read it with `get_current` or `get_voltage`, and set it again to go on.
+- `set_dacs_zero` is stopped as a whole: the DAC that was ramping stays where it is, and those
+  after it are as they were.
+- `stop()` with no ramp under way does nothing: a ramp that starts later is not stopped by it.
+- `is_ramping()` is true while a set of a DAC that has a ramp, or `set_dacs_zero`, is under way.
+- In Python, `rack.stop_ramp()` and `rack.is_ramping()` are called from another thread, and
+  Ctrl-C stops a ramp and raises `KeyboardInterrupt`. In Go, `rack.StopRamp()` and
+  `rack.IsRamping()` are called from another goroutine. In C, `rfq_spi_rack_get_ramp_control`
+  gives a handle of its own for `rfq_ramp_control_stop` and `rfq_ramp_control_is_ramping`.
 
 `set_dacs_zero()` sets every DAC of every module that was added to 0, each by its ramp if it has one.
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an
@@ -126,8 +156,9 @@ address reads back.
 ## Differences from qblox-instruments
 
 - **A ramp blocks.** `qblox-instruments` ramps in a thread and has `is_ramping`; here the call returns
-  when the ramp is done. Run it in a thread of your own to do something meanwhile. It cannot be
-  stopped yet; see the [roadmap](../ROADMAP.md).
+  when the ramp is done. Run it in a thread of your own to do something meanwhile.
+- **A ramp can be stopped.** `qblox-instruments` has no way to stop one but to set the DAC again,
+  which starts a second ramp beside the first.
 - **A set is read back.** The reference writes and does not look. A set here ends with one more read
   of the DAC, so it sends what the reference sends and then what a `get_` sends.
 - **A port is taken.** The reference opens the port for anyone to share, and so can still open one
@@ -148,12 +179,18 @@ These are checked against an emulated rack only. Running on a real rack is
 ## The emulator
 
 `rfqontrol-emulator spirack` is a rack on a pseudo-terminal, which a program opens as a serial port.
-It needs Unix.
+Only Unix has pseudo-terminals. With `--tcp-port` the rack is on a local TCP port, which a program
+opens as a [socket](#connecting); that is what it is on without the option on Windows.
 
 ```sh
 cargo run -p rfqontrol-emulator -- spirack --module 2=s4g --module 4=d5a
 # Emulated SPI rack on serial port /dev/ttys004
+cargo run -p rfqontrol-emulator -- spirack --tcp-port 5026
+# Emulated SPI rack on socket://127.0.0.1:5026
 ```
+
+`--tcp-port 0` takes a free port. On a socket too the rack takes one connection at a time: it
+closes a second one.
 
 It has the controller, with its lock, thermometer and battery monitor, and the DAC chips of the
 modules, which keep a written value in an input register until they are updated, as the LTC2758
@@ -165,7 +202,8 @@ ends a set and a chip it does not select twice.
 answers.
 
 A DAC powers up at 0 A or 0 V, in `range_max_bi` or `range_4V_bi`. An address with no module answers
-zeros. In Rust tests, `rfqontrol_emulator::spirack::RackEmulator::start` runs one, and
+zeros. In Rust tests, `rfqontrol_emulator::spirack::RackEmulator::start` runs one on a
+pseudo-terminal and `TcpRackEmulator::start` one on a socket, and
 `rfqontrol_emulator::spirack::Rack` is the same rack without a port, for `SpiRack::from_stream`.
 
 ## The protocol

@@ -26,7 +26,7 @@ create_exception!(
     RfqontrolError,
     PyException,
     "Raised by every failing call. `kind` is one of 'connection', 'timeout', 'protocol', \
-     'instrument', 'unsupported', 'invalid_input' and 'internal'. `line` and `column` are \
+     'instrument', 'unsupported', 'invalid_input', 'stopped' and 'internal'. `line` and `column` are \
      where in the text of a program the failure is, from 1, or None."
 );
 
@@ -65,6 +65,7 @@ fn get_kind_name(kind: ErrorKind) -> &'static str {
         ErrorKind::Instrument => "instrument",
         ErrorKind::Unsupported => "unsupported",
         ErrorKind::InvalidInput => "invalid_input",
+        ErrorKind::Stopped => "stopped",
         _ => "internal",
     }
 }

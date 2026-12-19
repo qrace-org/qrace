@@ -380,6 +380,40 @@ func (r *SpiRack) SetDacsZero() error {
 	return call(func() C.RfqStatus { return C.rfq_spi_rack_set_dacs_zero(r.handle) })
 }
 
+// GetRampControl is called while nothing else uses the rack.
+func (r *SpiRack) GetRampControl() (*RampControl, error) {
+	control := &RampControl{}
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_ramp_control(r.handle, &control.handle)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return control, nil
+}
+
+// RampControl stops the ramps of a rack. It is safe for use by several goroutines at once,
+// but for Free, which nothing else may run beside.
+type RampControl struct {
+	handle *C.RfqRampControl
+}
+
+func (c *RampControl) Stop() error {
+	return call(func() C.RfqStatus { return C.rfq_ramp_control_stop(c.handle) })
+}
+
+func (c *RampControl) IsRamping() (bool, error) {
+	var isRamping C.bool
+	err := call(func() C.RfqStatus { return C.rfq_ramp_control_is_ramping(c.handle, &isRamping) })
+	return bool(isRamping), err
+}
+
+// Free frees the handle. Freeing twice does nothing.
+func (c *RampControl) Free() {
+	C.rfq_ramp_control_free(c.handle)
+	c.handle = nil
+}
+
 // callForJSON runs a call that returns a string, and frees the library's copy of it.
 func callForJSON(action func(json **C.char) C.RfqStatus) (string, error) {
 	var json *C.char

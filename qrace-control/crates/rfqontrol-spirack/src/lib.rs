@@ -37,4 +37,4 @@ mod rack;
 
 pub use controller::Stream;
 pub use module::{ModuleType, Span};
-pub use rack::{Ramp, SpiRack};
+pub use rack::{Ramp, RampControl, SpiRack};

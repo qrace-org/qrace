@@ -96,6 +96,9 @@ int main(void) {
 | `rfq_spi_rack_set_ramp(rack, module, dac, rate, max_step)`, `rfq_spi_rack_clear_ramp(rack, module, dac)` | Makes a DAC go to a new value in steps, or at once. |
 | `rfq_spi_rack_get_ramp(rack, module, dac, &rate, &max_step)` | The ramp of a DAC; both 0 if it has none. |
 | `rfq_spi_rack_set_dacs_zero(rack)` | Sets every DAC of the modules that were added to 0. |
+| `rfq_spi_rack_get_ramp_control(rack, &control)` | A handle to what [stops the ramps](./spi-rack.md#stopping-a-ramp) of a rack. Ask for it before a ramp, and use it from another thread, which the rack handle does not allow. Free it with `rfq_ramp_control_free(control)`; it may outlive the rack. |
+| `rfq_ramp_control_stop(control)` | Stops the ramp that is under way, if one is: the call that ramps returns `RFQ_STOPPED`. |
+| `rfq_ramp_control_is_ramping(control, &is_ramping)` | Whether a call that ramps is under way. |
 | `rfq_last_error_message()` | The message of the calling thread's last failure. |
 | `rfq_last_error_line()`, `rfq_last_error_column()` | Where in a program that failure is, or 0. |
 | `rfq_free_string(text)` | Frees a string the library returned. |
@@ -110,3 +113,4 @@ int main(void) {
 | `RFQ_UNSUPPORTED` | 5 |
 | `RFQ_INVALID_INPUT` | 6 |
 | `RFQ_INTERNAL_ERROR` | 7 |
+| `RFQ_STOPPED` | 8 |

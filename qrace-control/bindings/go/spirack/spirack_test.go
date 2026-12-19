@@ -15,6 +15,7 @@ package spirack_test
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,6 +149,54 @@ func TestARampTakesItsTime(t *testing.T) {
 	}
 }
 
+func TestARampIsStoppedFromAnotherGoroutine(t *testing.T) {
+	rack := connect(t)
+	// 40 mA at 20 mA a second: two seconds.
+	check(t, rack.SetRamp(s4g, 0, &spirack.Ramp{Rate: 20e-3, MaxStep: 1e-4}))
+	if rack.IsRamping() {
+		t.Errorf("a ramp is under way before one was started")
+	}
+	rack.StopRamp() // with no ramp under way: the next one is not stopped by it
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		deadline := time.Now().Add(5 * time.Second)
+		for !rack.IsRamping() && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+		time.Sleep(60 * time.Millisecond)
+		rack.StopRamp()
+	}()
+
+	start := time.Now()
+	err := rack.SetCurrent(s4g, 0, 40e-3)
+	elapsed := time.Since(start)
+	<-stopped
+
+	if !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
+		t.Fatalf("the ramp ended with %v", err)
+	}
+	if !strings.HasPrefix(err.Error(), "stopped: the ramp of dac 0 of module 2 to 0.04 A was stopped") {
+		t.Errorf("the message is %q", err.Error())
+	}
+	if elapsed > 500*time.Millisecond || rack.IsRamping() {
+		t.Errorf("the ramp took %v, and is ramping: %v", elapsed, rack.IsRamping())
+	}
+	current, err := rack.GetCurrent(s4g, 0)
+	check(t, err)
+	if current <= 0 || current >= 10e-3 {
+		t.Errorf("the current is %v", current)
+	}
+	// The rack is as usable as before, and a closed one has nothing to stop.
+	check(t, rack.SetRamp(s4g, 0, nil))
+	check(t, rack.SetCurrent(s4g, 0, 0))
+	rack.Close()
+	rack.StopRamp()
+	if rack.IsRamping() {
+		t.Errorf("a closed rack is ramping")
+	}
+}
+
 func TestEveryDacGoesToZero(t *testing.T) {
 	rack := connect(t)
 	check(t, rack.SetCurrent(s4g, 3, -20e-3))
@@ -249,6 +298,41 @@ func TestARackTakesOneConnectionAtATime(t *testing.T) {
 		t.Errorf("got %v and %v", second, err)
 	}
 	first.Close()
+	third, err := spirack.Connect(port, timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	third.Close()
+}
+
+func TestARackOnASocketIsSetAndTakesOneConnectionAtATime(t *testing.T) {
+	port := testutils.StartSpiRackEmulatorOnSocket(t)
+	if !strings.HasPrefix(port, "socket://127.0.0.1:") {
+		t.Fatalf("the port is %q", port)
+	}
+	rack, err := spirack.Connect(port, timeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rack.Close()
+	check(t, rack.AddSpiModule(d5a, spirack.D5a))
+	check(t, rack.SetRamp(d5a, 2, &spirack.Ramp{Rate: 10, MaxStep: 0.1}))
+	check(t, rack.SetVoltage(d5a, 2, 1.0))
+
+	second, err := spirack.Connect(port, timeout)
+
+	if second != nil || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Connection}) {
+		t.Fatalf("got %v and %v", second, err)
+	}
+	if !strings.HasSuffix(err.Error(), "a rack takes one connection at a time") {
+		t.Errorf("the message is %q", err.Error())
+	}
+	voltage, err := rack.GetVoltage(d5a, 2)
+	check(t, err)
+	if voltage != 1.0 {
+		t.Errorf("the voltage is %v", voltage)
+	}
+	rack.Close()
 	third, err := spirack.Connect(port, timeout)
 	if err != nil {
 		t.Fatal(err)

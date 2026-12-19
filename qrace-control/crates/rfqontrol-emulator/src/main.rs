@@ -50,8 +50,14 @@ enum Instrument {
         #[arg(long, default_value = DEFAULT_IDN)]
         idn: String,
     },
-    /// A Qblox SPI rack, on a serial port that is a pseudo-terminal. Needs Unix.
+    /// A Qblox SPI rack, on a serial port that is a pseudo-terminal or, where there is none,
+    /// on a local TCP port.
     Spirack {
+        /// Serve on this local TCP port, 0 for a free one, to open as
+        /// `socket://127.0.0.1:PORT`. Without it the rack is on a pseudo-terminal on Unix,
+        /// and on a free TCP port elsewhere.
+        #[arg(long, value_name = "PORT")]
+        tcp_port: Option<u16>,
         /// A module as ADDRESS=TYPE, where TYPE is s4g or d5a. May be repeated.
         #[arg(long = "module", value_name = "ADDRESS=TYPE", value_parser = parse_spi_module,
               default_values = DEFAULT_SPI_MODULES)]
@@ -65,7 +71,11 @@ enum Instrument {
 fn main() -> ExitCode {
     match Arguments::parse().instrument {
         Instrument::Qblox { port, modules, idn } => run_cluster(port, modules, idn),
-        Instrument::Spirack { modules, firmware } => run_rack(modules, firmware),
+        Instrument::Spirack {
+            tcp_port,
+            modules,
+            firmware,
+        } => run_rack(tcp_port, modules, firmware),
     }
 }
 
@@ -92,8 +102,11 @@ fn run_cluster(port: u16, modules: Vec<(u32, ModuleType)>, idn: String) -> ExitC
     }
 }
 
-#[cfg(unix)]
-fn run_rack(modules: Vec<(u8, spirack::ModuleType)>, firmware_version: String) -> ExitCode {
+fn run_rack(
+    tcp_port: Option<u16>,
+    modules: Vec<(u8, spirack::ModuleType)>,
+    firmware_version: String,
+) -> ExitCode {
     let mut addresses = BTreeSet::new();
     if let Some((twice, _)) = modules
         .iter()
@@ -107,7 +120,30 @@ fn run_rack(modules: Vec<(u8, spirack::ModuleType)>, firmware_version: String) -
         firmware_version,
         ..RackConfig::default()
     };
-    match spirack::RackEmulator::start(&config) {
+    match tcp_port {
+        Some(port) => run_rack_on_socket(&config, port),
+        None => run_rack_on_terminal(&config),
+    }
+}
+
+fn run_rack_on_socket(config: &RackConfig, port: u16) -> ExitCode {
+    match spirack::TcpRackEmulator::start(config, port) {
+        Ok(emulator) => {
+            println!("Emulated SPI rack on {}", emulator.get_port());
+            loop {
+                thread::park();
+            }
+        }
+        Err(error) => {
+            eprintln!("could not listen on port {port}: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(unix)]
+fn run_rack_on_terminal(config: &RackConfig) -> ExitCode {
+    match spirack::RackEmulator::start(config) {
         Ok(emulator) => {
             println!("Emulated SPI rack on serial port {}", emulator.get_port());
             loop {
@@ -121,11 +157,10 @@ fn run_rack(modules: Vec<(u8, spirack::ModuleType)>, firmware_version: String) -
     }
 }
 
+/// Only Unix has pseudo-terminals.
 #[cfg(not(unix))]
-fn run_rack(_modules: Vec<(u8, spirack::ModuleType)>, _firmware_version: String) -> ExitCode {
-    let _ = RackConfig::default();
-    eprintln!("the emulated SPI rack needs a pseudo-terminal, which only Unix has");
-    ExitCode::FAILURE
+fn run_rack_on_terminal(config: &RackConfig) -> ExitCode {
+    run_rack_on_socket(config, 0)
 }
 
 fn parse_firmware(text: &str) -> Result<String, String> {

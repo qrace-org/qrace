@@ -44,6 +44,8 @@ pub enum RfqStatus {
     RFQ_INVALID_INPUT = 6,
     /// A fault in rfqontrol itself.
     RFQ_INTERNAL_ERROR = 7,
+    /// The caller stopped what was being done before it was done.
+    RFQ_STOPPED = 8,
 }
 
 /// The message of the last failure on the calling thread, or an empty string.
@@ -98,6 +100,7 @@ fn get_status(error: &Error) -> RfqStatus {
         ErrorKind::Instrument => RfqStatus::RFQ_INSTRUMENT_ERROR,
         ErrorKind::Unsupported => RfqStatus::RFQ_UNSUPPORTED,
         ErrorKind::InvalidInput => RfqStatus::RFQ_INVALID_INPUT,
+        ErrorKind::Stopped => RfqStatus::RFQ_STOPPED,
         _ => RfqStatus::RFQ_INTERNAL_ERROR,
     }
 }

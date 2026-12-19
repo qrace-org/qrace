@@ -37,6 +37,8 @@ const (
 	InvalidInput
 	// Internal: a fault in rfqontrol itself.
 	Internal
+	// Stopped: the caller stopped what was being done before it was done.
+	Stopped
 )
 
 // String names the kind, as in "invalid input".
@@ -56,6 +58,8 @@ func (k ErrorKind) String() string {
 		return "invalid input"
 	case Internal:
 		return "internal"
+	case Stopped:
+		return "stopped"
 	default:
 		return "unknown"
 	}

@@ -43,6 +43,8 @@ enum RfqStatus
   RFQ_INVALID_INPUT = 6,
   // A fault in rfqontrol itself.
   RFQ_INTERNAL_ERROR = 7,
+  // The caller stopped what was being done before it was done.
+  RFQ_STOPPED = 8,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L
@@ -54,6 +56,10 @@ typedef int32_t RfqStatus;
 
 // An open connection to a Qblox cluster. Use it from one thread at a time.
 typedef struct RfqQbloxCluster RfqQbloxCluster;
+
+// What stops the ramps of an SPI rack, and tells whether one is under way. It may be used
+// from any thread, also while another uses the rack, and after the rack is closed.
+typedef struct RfqRampControl RfqRampControl;
 
 // An open connection to an SPI rack. It is used by one thread at a time.
 typedef struct RfqSpiRack RfqSpiRack;
@@ -609,7 +615,7 @@ RfqStatus rfq_spi_rack_get_stepsize(struct RfqSpiRack *rack,
 
 // Makes a DAC go to each new value in steps of at most `max_step`, in amperes or volts, at
 // `rate`, in amperes or volts a second. Both are above 0. A rate that takes more than a day
-// to cross the widest span of the module is refused, as a ramp cannot be stopped.
+// to cross the widest span of the module is taken for a mistake, and refused.
 //
 // # Safety
 //
@@ -645,6 +651,43 @@ RfqStatus rfq_spi_rack_get_ramp(struct RfqSpiRack *rack,
 //
 // `rack` must be an open handle.
 RfqStatus rfq_spi_rack_set_dacs_zero(struct RfqSpiRack *rack);
+
+// Writes a handle to what stops the ramps of a rack to `*control`. Free it with
+// `rfq_ramp_control_free`; on failure it is null.
+//
+// Ask for it before a ramp starts: the rack is used by one thread at a time, and a ramp
+// holds it until it is done. The control is then used from another thread.
+//
+// # Safety
+//
+// `rack` must be an open handle. `control` must point to memory a pointer can be written to.
+RfqStatus rfq_spi_rack_get_ramp_control(struct RfqSpiRack *rack, struct RfqRampControl **control);
+
+// Stops the ramp that is under way on the rack, if one is: its DAC stays at the step it is
+// on, and the call that ramps returns `RFQ_STOPPED`. `rfq_spi_rack_set_dacs_zero` is stopped
+// as a whole. Does nothing if no ramp is under way.
+//
+// # Safety
+//
+// `control` must be a handle from `rfq_spi_rack_get_ramp_control` that was not freed.
+RfqStatus rfq_ramp_control_stop(const struct RfqRampControl *control);
+
+// Writes to `*is_ramping` whether a call that ramps is under way on the rack: a set of a DAC
+// that has a ramp, or `rfq_spi_rack_set_dacs_zero`.
+//
+// # Safety
+//
+// `control` must be a handle from `rfq_spi_rack_get_ramp_control` that was not freed.
+// `is_ramping` must point to memory a bool can be written to.
+RfqStatus rfq_ramp_control_is_ramping(const struct RfqRampControl *control, bool *is_ramping);
+
+// Frees a handle from `rfq_spi_rack_get_ramp_control`. Passing null does nothing.
+//
+// # Safety
+//
+// `control` must be null or a handle from `rfq_spi_rack_get_ramp_control` that was not freed
+// before, and that no other thread is using.
+void rfq_ramp_control_free(struct RfqRampControl *control);
 
 // Frees a string this library returned. Passing null does nothing.
 //
