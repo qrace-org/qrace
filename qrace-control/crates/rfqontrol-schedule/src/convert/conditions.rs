@@ -303,7 +303,9 @@ impl Converter<'_> {
         }
         let mut busy = tracks.get_touched();
         if let Some(busy) = &mut busy {
-            busy.extend(played.bits.iter().map(|bit| tracks::get_bit_name(bit)));
+            // A bit that was given another waits for the one that was measured into.
+            let measured = played.bits.iter().filter_map(|bit| self.measured.get(bit));
+            busy.extend(measured.map(|measured| tracks::get_bit_name(&measured.label)));
         }
         let conditional = ConditionalOperation::on(inner, &labels, played.operator);
         self.tracks
@@ -410,7 +412,11 @@ impl Converter<'_> {
             (true, true) => {
                 let (first, is_first_register) = self.get_measured_bits(lhs)?;
                 let (second, is_second_register) = self.get_measured_bits(rhs)?;
-                if is_first_register || is_second_register || first == second {
+                // Bits that were given one another are one result, which is the same as itself.
+                if !is_first_register && !is_second_register && first == second {
+                    return Ok(Condition::Known(true));
+                }
+                if is_first_register || is_second_register {
                     let message = "an 'if' that compares what is measured with what is \
                                    measured is converted when each side is one bit, and they \
                                    are two";
@@ -502,7 +508,27 @@ impl Converter<'_> {
             );
             return Err(get_error(ErrorKind::Unsupported, expression.span, &message));
         }
-        Ok((bits, self.registers.is_register(&operand)))
+        let is_register = self.registers.is_register(&operand);
+        let bits = bits.into_iter().map(|bit| self.get_holder(bit));
+        Ok((bits.collect(), is_register))
+    }
+
+    /// The bit that stands for all that hold the measurement a bit holds: bits that were
+    /// given one another are one result to a cluster. It is the bit that was measured into,
+    /// or the first that still holds the measurement if that one was given something else.
+    fn get_holder(&self, bit: String) -> String {
+        let Some(measured) = self.measured.get(&bit) else {
+            return bit;
+        };
+        let holds = |label: &str| {
+            let other = self.measured.get(label);
+            other.is_some_and(|other| other.number == measured.number)
+        };
+        if holds(&measured.label) {
+            return measured.label.clone();
+        }
+        let first = self.measured.keys().find(|label| holds(label));
+        first.cloned().unwrap_or(bit)
     }
 }
 

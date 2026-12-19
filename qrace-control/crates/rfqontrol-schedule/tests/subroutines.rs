@@ -136,6 +136,124 @@ bool odd = is_odd(3); if (odd) x q;"
 }
 
 #[test]
+fn a_subroutine_is_given_bits_as_it_is_given_any_value() {
+    let cases = [
+        // Bits that are known, and values that bits are given.
+        (
+            "def f(bit b, qubit a) { if (b) x a; else y a; } qubit q; bit c = 1; f(c, q); f(0, q); f(true, q);",
+            vec!["X q0", "Y q0", "X q0"],
+        ),
+        (
+            "def f(bit[2] b, qubit a) { if (b[1]) x a; if (b == 2) y a; } qubit q; bit[3] c = \"101\"; f(c[1:2], q); f(1, q); f(\"10\", q);",
+            vec!["X q0", "Y q0", "X q0", "Y q0"],
+        ),
+        // What the body gives its bit is not given to the one of the call.
+        (
+            "def f(bit b) { b = 0; } qubit q; bit c = 1; f(c); if (c) x q;",
+            vec!["X q0"],
+        ),
+        // A bit that was measured into is played on in the body.
+        (
+            "def f(bit b, qubit a) { if (b) x a; } qubit q; bit c = measure q; f(c, q);",
+            vec!["Measure q0 c", "ConditionalOperation"],
+        ),
+        (
+            "def f(bit[2] b, qubit a) { if (b[0] && b[1]) x a; } qubit[3] q; bit[2] c = measure q[0:1]; f(c, q[2]);",
+            vec!["Schedule", "ConditionalOperation"],
+        ),
+    ];
+    for (program, operations) in cases {
+        let converted = get_operations(program);
+        let converted: Vec<&str> = converted.iter().map(|name| name.trim()).collect();
+        assert_eq!(converted, operations, "{program}");
+    }
+}
+
+#[test]
+fn a_subroutine_returns_bits_that_are_not_a_measurement() {
+    let cases = [
+        (
+            "def f() -> bit { return 1; } qubit q; bit c = f(); if (c) x q; if (f()) y q; int n = f() + 1; rx(n * pi / 2) q;",
+            vec!["X q0", "Y q0", "Rxy q0 180"],
+        ),
+        (
+            "def f(bit b) -> bit { return !b; } qubit q; bit c; c = f(0); if (c && !f(c)) x q;",
+            vec!["X q0"],
+        ),
+        (
+            "def f(int n) -> bit[3] { return n; } qubit q; bit[3] c = f(5); if (c[2] && !c[1] && f(4) == 4) x q;",
+            vec!["X q0"],
+        ),
+        (
+            "def f() -> bit[2] { bit[2] d = \"10\"; return d; } qubit q; bit[4] c; c[2:3] = f(); if (c[3] && !c[2]) x q;",
+            vec!["X q0"],
+        ),
+        // A bit that was measured into is returned as what it is: the result is under the
+        // bit that the subroutine measured into.
+        (
+            "def f(qubit a) -> bit { bit d = measure a; return d; } qubit q; bit c = f(q); if (c) x q;",
+            vec!["Measure q0 d", "ConditionalOperation"],
+        ),
+        (
+            "def f(bit b) -> bit { return b; } qubit q; bit c = measure q; bit d = f(c); if (d) x q;",
+            vec!["Measure q0 c", "ConditionalOperation"],
+        ),
+    ];
+    for (program, operations) in cases {
+        let converted = get_operations(program);
+        let converted: Vec<&str> = converted.iter().map(|name| name.trim()).collect();
+        assert_eq!(converted, operations, "{program}");
+    }
+}
+
+#[test]
+fn bits_that_a_subroutine_is_not_given_or_does_not_return_are_invalid_input() {
+    let cases = [
+        (
+            "def f(bit[2] b) { } f(5);",
+            "line 1, column 23: the argument 'b' of 'f' is 5, which does not fit in 2 bits",
+        ),
+        (
+            "def f(bit[2] b) { } bit[3] c; f(c);",
+            "line 1, column 33: the argument 'b' of 'f' is 3 bits, not 2 bits",
+        ),
+        (
+            "def f(bit b) { } f(2.5);",
+            "line 1, column 20: the argument 'b' of 'f' is a number, not a bit",
+        ),
+        (
+            "def f(bit[0] b) { } f(1);",
+            "line 1, column 10: a size is between 1 and",
+        ),
+        (
+            "def f() -> bit[2] { return 1; } bit c = f();",
+            "line 1, column 41: 'f' returns 2 bits, and 1 bit is given them",
+        ),
+        (
+            "def f() -> bit { return 2; } bit c = f();",
+            "line 1, column 25: what 'f' returns is 2, and a bit is 0 or 1",
+        ),
+        (
+            "def f() -> bit[2] { return \"101\"; } bit[2] c = f();",
+            "line 1, column 28: what 'f' returns is a string of 3 bits, not 2 bits",
+        ),
+        (
+            "def f() -> bit { } bit c = f();",
+            "line 1, column 28: the subroutine 'f' ended without the bits it returns",
+        ),
+        (
+            "def f(bit b, qubit a) { if (b) x a; } qubit q; bit c; f(c, q);",
+            "line 1, column 29: an 'if' on 'b', which was given no value and nothing was measured into",
+        ),
+    ];
+    for (program, expected) in cases {
+        let (kind, message) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {message}");
+        assert!(message.contains(expected), "{program}: {message}");
+    }
+}
+
+#[test]
 fn a_return_leaves_the_subroutine_through_its_loops() {
     assert_eq!(
         get_operations(
@@ -400,12 +518,8 @@ fn a_call_that_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 40: a call of the subroutine 'f' is not converted yet here",
         ),
         (
-            "def f() -> bit { return 1; } bit c; c = f();",
-            "line 1, column 25: a subroutine that returns a bit that is not 'measure' of qubits is not converted yet",
-        ),
-        (
-            "def f(bit b) { } f(1);",
-            "line 1, column 7: the argument 'b' is not a float, an angle, an int, a uint, a bool or a duration",
+            "def f(qubit r) -> bit { bit d = measure r; return d; } qubit q; if (f(q)) { }",
+            "line 1, column 69: a value from the bits that 'f' returns is not converted yet when they are measured, or more than a whole number holds. Give them to bits first, as 'c = f(...);' does",
         ),
         (
             "def f() { f(); } f();",

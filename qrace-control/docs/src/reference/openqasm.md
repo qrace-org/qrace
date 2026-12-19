@@ -381,7 +381,12 @@ A bit is what it was last given or what was last measured into it. One that was 
 known while the program is converted, as a variable is; one that a qubit was measured into is not.
 
 - A bit takes 0, 1, `true`, `false` or another bit. A register takes a whole number that fits in its
-  bits, or a string of as many bits as it has; a number is for 63 bits at most.
+  bits, a string of as many bits as it has, or as many other bits; a number is for 63 bits at most.
+- A bit that is given another, `d = c;`, is what that one was, known or measured, and stays so when
+  the other is given something else. One that is given a bit that was measured into is
+  [played on](#an-if-on-what-is-measured) as that one is; the two are one result to a cluster, and
+  the results have it under the bit that was measured into. What is worked out of a measured bit,
+  `d = !c;`, is `Unsupported`.
 - A bit is read as `true` or `false` and as the number 0 or 1, and a register or a part of one as a
   whole number that is not negative. A string of bits is read as the number it writes. `bit(value)`
   and `bit[n](value)` cast to them.
@@ -471,9 +476,12 @@ c = parity(q[0], q[1]);
 A subroutine is done where it is called: the schedule has the operations of its body, on the qubits
 it is given, each time.
 
-- An argument is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, one qubit
-  (`qubit q`), or a register of a size (`qubit[2] r`), which takes a register, a part of one or an
-  alias of that size. A number is given as a copy: what the body does to it stays in the body.
+- An argument is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit or a
+  register of bits (`bit b`, `bit[2] r`), one qubit (`qubit q`), or a register of a size
+  (`qubit[2] r`), which takes a register, a part of one or an alias of that size. A number is given
+  as a copy: what the body does to it stays in the body.
+- Bits are given as copies too, of [what they are](#bits): a value that a bit takes, or bits, known
+  or measured. An `if` in the body on a bit that was given a measured one is played by the cluster.
 - A subroutine sees its arguments, what its body declares, the constants of the program, hardware
   qubits, and the gates and subroutines defined before the call. It does not see the variables,
   the qubits or the bits of the program.
@@ -485,15 +493,18 @@ it is given, each time.
   on the right of `&&` and `||` is not called when the left side decides.
 - `return measure q;` in a subroutine that returns a `bit` measures into the bits the call is
   assigned to, `c = parity(q[0], q[1]);`, or into none if the call is a statement of its own.
+- A subroutine that returns a `bit` or a `bit[n]` also returns a value that bits take, or bits:
+  `return 1;`, `return b;`. Bits that are known are a value in an expression, `if (flag(n))`. Bits
+  that were measured into are given to bits, `c = f(q);`, and the results have them under the bit
+  that the body measured into.
 - An error in the body of a subroutine, of a gate definition or of a calibration that is written in
   an [included file](#included-files) says where in the file, at the place that uses it:
   `line 5, column 4: in 'mygates.inc', line 3, column 25: division by zero`.
 - A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
   1,000,000 that the loops of a program have.
 
-These are `Unsupported`: a call in a gate definition or in the size of a
-register, of a type or of an array; an argument that is a bit; a `bit` that is returned and is not
-`measure` of qubits; a call that returns a `bit` as a value, `int n = parity(q[0], q[1]);`; and
+These are `Unsupported`: a call in a gate definition or in the size of a register, of a type or of
+an array; a call that returns what is measured as a value, `int n = parity(q[0], q[1]);`; and
 `extern`.
 
 ## Inputs

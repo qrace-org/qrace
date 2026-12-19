@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenQASM: an `if` on what is measured is played on a bit that is 0, on several bits (`c[0] && c[1]`,
   `c == 3`, `c[0] != c[1]`), with an `else`, in another `if`, and with a measurement in it. A `switch` on
   what is measured is an `if` for each case.
+- OpenQASM: a subroutine takes bits as arguments, `def f(bit b, bit[2] r)`, and returns bits that are not a
+  measurement, `return 1;`, `return b;`. A bit is given another bit that was measured into, `d = c;`, and
+  is played on as that one is.
 - Schedules: a `ConditionalOperation` has `other_feedback_trigger_labels` and a `feedback_trigger_operator`
   (`or`, `nor`, `and`, `nand`, `xor`, `xnor`), which the Qblox compiler writes into `set_cond`.
 - OpenQASM: a bit that is given a value is known while the program is converted, alone and in a register:

@@ -210,6 +210,8 @@ struct Measured {
     /// Which measurement of the program it is, counted from 1.
     number: u64,
     qubit: String,
+    /// The bit it was measured into, which a bit that is given this one is not.
+    label: String,
     /// Where its `Measure` is; none for one that a `defcal` does.
     place: Option<Place>,
     /// Whether it is done in an `if` on what is measured.
@@ -714,18 +716,40 @@ impl Converter<'_> {
         self.variables.assign(span, identifier, op, rvalue)
     }
 
-    /// `bits = name(arguments);`: a call of a subroutine that returns a measurement, which
-    /// is kept in the bits.
+    /// `bits = name(arguments);`: a call of a subroutine that returns bits. A measurement it
+    /// returns is kept in the bits, and bits it returns are given to them.
     fn add_measuring_call(&mut self, call: &Expression, target: &Operand) -> Result<()> {
         let Some((name, arguments)) = self.get_call(call) else {
             return Ok(());
         };
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, call.span, message);
         let bits = self.registers.get_bits(target, &self.variables)?;
-        let returned = self.call(call.span, name, arguments, Some(bits))?;
-        if !returned.has_measured && !self.has_ended {
-            let message = format!("the subroutine '{}' returns no measurement", name.name);
-            return Err(get_error(ErrorKind::InvalidInput, call.span, &message));
+        let returned = self.call(call.span, name, arguments, Some(bits.clone()))?;
+        if self.has_ended || returned.has_measured {
+            return Ok(());
         }
+        let Some(states) = returned.bits else {
+            let message = format!(
+                "the subroutine '{}' ended without the bits it returns",
+                name.name
+            );
+            return Err(invalid(&message));
+        };
+        if states.len() != bits.len() {
+            let message = format!(
+                "'{}' returns {}, and {} given them",
+                name.name,
+                get_count(states.len(), "bit", "bits"),
+                get_count(bits.len(), "bit is", "bits are")
+            );
+            return Err(invalid(&message));
+        }
+        let target = match target {
+            Operand::Identifier(identifier) => &identifier.name,
+            Operand::IndexedIdentifier(indexed) => &indexed.name.name,
+        };
+        self.check_is_unconditional(call.span, &format!("a value given to '{target}'"))?;
+        self.set_bit_states(&bits, states);
         Ok(())
     }
 
@@ -965,6 +989,7 @@ impl Converter<'_> {
             let measured = Measured {
                 number: self.measurements,
                 qubit: qubit.clone(),
+                label: bit.clone(),
                 place,
                 is_conditional: self.conditional_frames.is_some(),
             };

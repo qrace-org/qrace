@@ -11,7 +11,6 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 - An `if` on a bit that a `defcal` or a box with a duration measured into, on a bit measured in an `if`, and
   on bits of which some are known. An `if` in another whose conditions a cluster does not play on together.
-- A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
 - A call of a subroutine in a gate definition and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.
 - An `output` that is not of bits, and an array as an `input`.

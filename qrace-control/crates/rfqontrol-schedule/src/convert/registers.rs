@@ -379,12 +379,19 @@ impl Registers {
             self.bits.insert(name.clone(), size);
             return Ok(());
         }
+        self.add_bits_here(name, size);
+        Ok(())
+    }
+
+    /// Declares bits of a block or a subroutine, one or a register of that size, and returns
+    /// their labels.
+    pub(crate) fn add_bits_here(&mut self, name: &str, size: Option<u32>) -> Vec<String> {
         let is_same =
             |(_, declared, alias): &&(usize, String, Alias)| declared == name && alias.is_declared;
         let others = self.aliases.iter().filter(is_same).count();
         let others = others + usize::from(self.bits.contains_key(name));
         let label = match others {
-            0 => name.clone(),
+            0 => name.to_owned(),
             others => format!("{name}#{}", others + 1),
         };
         let members = match size {
@@ -394,13 +401,13 @@ impl Registers {
                 .collect(),
         };
         let alias = Alias {
-            members,
+            members: members.clone(),
             is_of_qubits: false,
             is_register: size.is_some(),
             is_declared: true,
         };
-        self.aliases.push((self.depth, name.clone(), alias));
-        Ok(())
+        self.aliases.push((self.depth, name.to_owned(), alias));
+        members
     }
 
     /// Whether the bits an operand names are several, or may be: a register, or a part of

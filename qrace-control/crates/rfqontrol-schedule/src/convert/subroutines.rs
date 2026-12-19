@@ -25,6 +25,7 @@ use rfqontrol_qasm::ast::{
     Statement, StatementKind, SubroutineArgument,
 };
 
+use super::bits::{BitState, get_flags_value};
 use super::flow::Jump;
 use super::registers::{MAX_SIZE, Registers};
 use super::values::{Value, Variables};
@@ -46,12 +47,16 @@ pub(super) struct Frame {
     /// The labels of the bits that a measurement the subroutine returns is kept in.
     bits: Option<Vec<String>>,
     value: Option<Value>,
+    /// The bits it returned that are not a measurement.
+    states: Option<Vec<BitState>>,
     has_measured: bool,
 }
 
 /// What a call of a subroutine came to.
 pub(super) struct Returned {
     pub(super) value: Option<Value>,
+    /// The bits it returned that are not a measurement: what each was.
+    pub(super) bits: Option<Vec<BitState>>,
     /// Whether it returned a measurement, which is in the bits the call was given.
     pub(super) has_measured: bool,
 }
@@ -149,21 +154,45 @@ impl Converter<'_> {
                     }
                     return self.prepare_all(arguments);
                 }
-                let returns_bits = self.subroutines[&name.name]
-                    .return_type
-                    .as_ref()
-                    .is_some_and(is_bit);
-                if returns_bits {
-                    let message = format!(
-                        "a value from what '{}' measures is not converted yet: what is \
-                         measured is not known before the program is run",
-                        name.name
-                    );
-                    return Err(get_error(ErrorKind::Unsupported, expression.span, &message));
-                }
+                let return_type = self.subroutines[&name.name].return_type.clone();
                 // A call does the calls among its own arguments.
                 let returned = self.call(expression.span, name, arguments, None)?;
                 if self.has_ended {
+                    return Ok(());
+                }
+                if let Some(ClassicalTypeKind::BitType { size }) =
+                    return_type.as_ref().map(|kind| &kind.kind)
+                {
+                    let flags = returned.bits.as_ref().and_then(|states| {
+                        let flags = states.iter().map(|state| match state {
+                            BitState::Known(flag) => Some(*flag),
+                            _ => None,
+                        });
+                        flags.collect::<Option<Vec<bool>>>()
+                    });
+                    let value = flags.and_then(|flags| get_flags_value(&flags, size.is_some()));
+                    let Some(value) = value else {
+                        if returned.has_measured {
+                            let message = format!(
+                                "a value from what '{}' measures is not converted yet: what \
+                                 is measured is not known before the program is run",
+                                name.name
+                            );
+                            return Err(get_error(
+                                ErrorKind::Unsupported,
+                                expression.span,
+                                &message,
+                            ));
+                        }
+                        let message = format!(
+                            "a value from the bits that '{called}' returns is not converted \
+                             yet when they are measured, or more than a whole number holds. \
+                             Give them to bits first, as 'c = {called}(...);' does",
+                            called = name.name
+                        );
+                        return Err(get_error(ErrorKind::Unsupported, expression.span, &message));
+                    };
+                    self.variables.set_result(expression.span, value);
                     return Ok(());
                 }
                 let Some(value) = returned.value else {
@@ -388,12 +417,24 @@ impl Converter<'_> {
             .variables
             .get_for_gate(BTreeMap::new(), !self.pulses.bodies.is_empty());
         let mut qubits = Vec::new();
+        let mut bits_given = Vec::new();
         // The arrays that the body may change, by their name there and where the call is.
         let mut changed = Vec::new();
         for (argument, given) in subroutine.arguments.iter().zip(arguments) {
             match argument {
                 SubroutineArgument::Classical(argument) => {
                     let name = &argument.name.name;
+                    if let ClassicalTypeKind::BitType { size } = &argument.classical_type.kind {
+                        let size = match size {
+                            None => None,
+                            Some(size) => Some(get_size(&inside, size)?),
+                        };
+                        let what = format!("the argument '{name}' of '{called}'");
+                        let count = size.map(|size| size as usize);
+                        let states = self.get_bit_states(&what, count, given, false)?;
+                        bits_given.push((name.clone(), size, states));
+                        continue;
+                    }
                     if let Some((array, outer)) =
                         self.variables.get_argument_array(argument, given)?
                     {
@@ -419,18 +460,7 @@ impl Converter<'_> {
                 SubroutineArgument::Quantum(argument) => {
                     let size = match &argument.size {
                         None => None,
-                        Some(size) => {
-                            let count = inside.get_integer(size)?;
-                            let count = u32::try_from(count).ok();
-                            Some(
-                                count
-                                    .filter(|count| (1..=MAX_SIZE).contains(count))
-                                    .ok_or_else(|| {
-                                        let message = format!("a size is between 1 and {MAX_SIZE}");
-                                        invalid(size.span, &message)
-                                    })?,
-                            )
-                        }
+                        Some(size) => Some(get_size(&inside, size)?),
                     };
                     let name = &argument.name.name;
                     let is_named = matches!(
@@ -465,11 +495,19 @@ impl Converter<'_> {
         for (name, value) in qubits {
             self.registers.add_argument(&name, value);
         }
+        // Bits are given as every other value is: the body has bits of its own, which are
+        // what those it was given were.
+        for (name, size, states) in bits_given {
+            let labels = self.registers.add_bits_here(&name, size);
+            self.variables.add_bits(&name);
+            self.set_bit_states(&labels, states);
+        }
         self.frames.push(Frame {
             name: called.to_owned(),
             return_type: subroutine.return_type.clone(),
             bits,
             value: None,
+            states: None,
             has_measured: false,
         });
         let result = self.add_from_file(Some(span), subroutine.file.as_ref(), |converter| {
@@ -484,8 +522,9 @@ impl Converter<'_> {
         self.jump = None;
         result?;
 
-        let (value, has_measured) =
-            frame.map_or((None, false), |frame| (frame.value, frame.has_measured));
+        let (value, states, has_measured) = frame.map_or((None, None, false), |frame| {
+            (frame.value, frame.states, frame.has_measured)
+        });
         let returns_value = subroutine
             .return_type
             .as_ref()
@@ -496,6 +535,7 @@ impl Converter<'_> {
         }
         Ok(Returned {
             value,
+            bits: states,
             has_measured,
         })
     }
@@ -530,10 +570,18 @@ impl Converter<'_> {
                 }
             }
             (Some(ast::Value::Expression(expression)), Some(kind)) => {
-                if is_bit(&kind) {
-                    let message = "a subroutine that returns a bit that is not 'measure' of \
-                                   qubits is not converted yet";
-                    return Err(get_error(ErrorKind::Unsupported, expression.span, message));
+                if let ClassicalTypeKind::BitType { size } = &kind.kind {
+                    let size = match size {
+                        None => None,
+                        Some(size) => Some(get_size(&self.variables, size)? as usize),
+                    };
+                    let what = format!("what '{name}' returns");
+                    let states = self.get_bit_states(&what, size, expression, false)?;
+                    if let Some(frame) = self.frames.last_mut() {
+                        frame.states = Some(states);
+                    }
+                    self.jump = Some(Jump::Return);
+                    return Ok(());
                 }
                 let value = self.get_given(expression)?;
                 let what = format!("what '{name}' returns");
@@ -548,6 +596,17 @@ impl Converter<'_> {
         self.jump = Some(Jump::Return);
         Ok(())
     }
+}
+
+/// How many qubits or bits an argument or what is returned has, by its size.
+fn get_size(variables: &Variables, size: &Expression) -> Result<u32> {
+    let count = u32::try_from(variables.get_integer(size)?).ok();
+    count
+        .filter(|count| (1..=MAX_SIZE).contains(count))
+        .ok_or_else(|| {
+            let message = format!("a size is between 1 and {MAX_SIZE}");
+            get_error(ErrorKind::InvalidInput, size.span, &message)
+        })
 }
 
 fn is_bit(classical_type: &ClassicalType) -> bool {

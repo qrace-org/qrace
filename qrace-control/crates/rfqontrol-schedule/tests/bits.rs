@@ -100,6 +100,37 @@ fn a_bit_is_what_it_was_last_given_or_measured_into() {
 }
 
 #[test]
+fn a_bit_that_is_given_another_is_what_that_one_was() {
+    // Known bits are given one by one, however many they are.
+    assert_eq!(
+        get_operations(
+            "qubit q; bit[70] big; big[69] = 1; big[0] = 0; bit[70] c = big; bit d = c[69];
+             if (d && !c[0]) x q; else y q;"
+        ),
+        ["X"]
+    );
+    // A bit that is given one that was measured into is played on as that one is: the result
+    // is under the bit that was measured into.
+    assert_eq!(
+        get_operations("qubit q; bit c = measure q; bit d = c; c = 0; if (d) x q;"),
+        ["Measure c", "ConditionalOperation"]
+    );
+    // It keeps what it was given when the other is given something else.
+    assert_eq!(
+        get_operations("qubit q; bit c = 1; bit d = c; c = 0; if (d && !c) x q;"),
+        ["X"]
+    );
+    // Bits that hold one measurement are one result: a condition on both is on one label.
+    let program = "qubit q; bit c = measure q; bit d = c; if (c && d) x q; if (c != d) y q;";
+    let tree = parse(program).unwrap();
+    let schedule = serde_json::to_value(convert_to_schedule(&tree).unwrap()).unwrap();
+    let operations = schedule["operations"].as_array().unwrap();
+    assert_eq!(operations.len(), 2);
+    assert_eq!(operations[1]["feedback_trigger_label"], "q0");
+    assert_eq!(operations[1].get("other_feedback_trigger_labels"), None);
+}
+
+#[test]
 fn bits_of_a_block_end_with_it_and_are_returned_under_their_name() {
     assert_eq!(
         get_operations("qubit q; for int i in [0:1] { bit b = measure q; }"),
@@ -161,7 +192,7 @@ fn a_value_that_is_no_bit_is_invalid_input_with_its_place() {
         ),
         (
             "bit[2] c = \"011\";",
-            "line 1, column 12: 2 bits are given a string of 3 bits",
+            "line 1, column 12: the value that 'c' is given is a string of 3 bits, not 2 bits",
         ),
         (
             "bit[2] c = 4;",
@@ -169,8 +200,12 @@ fn a_value_that_is_no_bit_is_invalid_input_with_its_place() {
         ),
         (
             "bit[2] c = true;",
-            "line 1, column 12: the value that the 2 bits of 'c' are given is true or false, \
-             not a whole number or a string of bits",
+            "line 1, column 12: the value that 'c' is given is true or false, not a whole \
+             number or a string of bits, which 2 bits are given",
+        ),
+        (
+            "bit[3] d = 1; bit[2] c = d;",
+            "line 1, column 26: the value that 'c' is given is 3 bits, not 2 bits",
         ),
         ("bit c; c ^= 1;", "line 1, column 8: 'c' has no value yet"),
         (
@@ -213,8 +248,8 @@ fn a_value_that_is_no_bit_is_invalid_input_with_its_place() {
 fn a_value_from_what_is_measured_is_unsupported_with_its_place() {
     let cases = [
         (
-            "qubit q; bit c; bit d; c = measure q; d = c;",
-            "line 1, column 43: a value from 'c' is not converted yet: what is measured is not \
+            "qubit q; bit c; bit d; c = measure q; d = !c;",
+            "line 1, column 44: a value from 'c' is not converted yet: what is measured is not \
              known before the program is run",
         ),
         (
@@ -230,7 +265,7 @@ fn a_value_from_what_is_measured_is_unsupported_with_its_place() {
         (
             "bit[70] c = 1;",
             "line 1, column 13: a whole number given to more than 63 bits is not converted \
-             yet: 'c' is given a string of bits",
+             yet: give a string of bits",
         ),
         (
             "int n = 1; n[0:1] = 1;",
