@@ -944,10 +944,6 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 16: a gate that is given a duration is not converted yet",
         ),
         (
-            "qubit q; x[20ns] q;",
-            "line 1, column 11: a gate that is given a duration is not converted yet",
-        ),
-        (
             "bit c = 1;",
             "line 1, column 9: a bit that is given a value is not converted yet",
         ),
@@ -968,12 +964,9 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 1: 'extern' is not converted yet",
         ),
         (
-            "qubit q; box[100ns] { x q; }",
-            "line 1, column 10: a 'box' with a duration is not converted yet",
-        ),
-        (
             "qubit q; delay[10dt] q;",
-            "line 1, column 15: the unit 'dt' has no length here; write ns, us, ms or s",
+            "line 1, column 15: the unit 'dt' has no length here: give the time step with the \
+             program, or write ns, us, ms or s",
         ),
         (
             "qubit q; rx(popcount(3)) q;",

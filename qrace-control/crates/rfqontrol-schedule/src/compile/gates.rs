@@ -126,6 +126,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
         });
     }
     Ok(Block {
+        duration: schedule.duration,
         name: schedule.name.clone(),
         items,
     })
@@ -188,6 +189,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 || get_hadamard(&get_target(name, &gate.target, &NO_OVERRIDES, device)?);
             let controlled_z = get_controlled_z(name, gate, device)?;
             Ok(Node::Block(Block {
+                duration: None,
                 name: name.to_owned(),
                 items: vec![
                     Item::new(get_hadamard()?),
@@ -276,6 +278,7 @@ fn get_on_each(
         item.ref_pt = ReferencePoint::Start;
     }
     Ok(Node::Block(Block {
+        duration: None,
         name: format!("{gate} on {}", qubits.join(", ")),
         items,
     }))
@@ -321,6 +324,7 @@ fn get_phase_shift(target: &Target, theta: f64) -> Result<Node> {
 /// A Hadamard is a Z and then a Y90; the Z takes no time.
 fn get_hadamard(target: &Target) -> Result<Node> {
     Ok(Node::Block(Block {
+        duration: None,
         name: "Hadamard".to_owned(),
         items: vec![
             Item::new(get_fixed_phase_shift(target, 180.0)?),
@@ -383,6 +387,7 @@ fn get_controlled_z(
         })
     };
     Ok(Node::Block(Block {
+        duration: None,
         name: "SquarePulse".to_owned(),
         items: vec![
             Item::new(Node::Operation(square)),
@@ -495,6 +500,7 @@ fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
         )?))
     });
     Ok(Node::Block(Block {
+        duration: None,
         name: "dispersive_measurement".to_owned(),
         items,
     }))

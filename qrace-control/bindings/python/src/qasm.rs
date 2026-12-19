@@ -36,12 +36,13 @@ pub(crate) fn parse<'py>(py: Python<'py>, program: &str) -> PyResult<Bound<'py, 
     Ok(pythonize(py, &tree)?)
 }
 
-/// What a program is given: the values of its inputs and the files it includes, either of
-/// which may be `None`.
+/// What a program is given: the values of its inputs, the files it includes and the time
+/// step, any of which may be `None`.
 fn get_options(
     py: Python<'_>,
     inputs: Option<&Bound<'_, PyDict>>,
     includes: Option<&Bound<'_, PyDict>>,
+    time_step: Option<f64>,
 ) -> PyResult<String> {
     let options = PyDict::new(py);
     if let Some(inputs) = inputs {
@@ -50,24 +51,28 @@ fn get_options(
     if let Some(includes) = includes {
         options.set_item("includes", includes)?;
     }
-    get_json_text(options.as_any(), "inputs and includes", false)
+    if let Some(time_step) = time_step {
+        options.set_item("time_step", time_step)?;
+    }
+    get_json_text(options.as_any(), "inputs, includes and time_step", false)
 }
 
 /// Converts an OpenQASM 3 program to a schedule of gates that is run once.
 ///
 /// `inputs` is the value of each `input` of the program, by name: a number, `True` or
 /// `False`, and a duration as a number of seconds. `includes` is the text of each file the
-/// program includes, by the name it is included as. Returns the schedule, for
-/// `compile_to_device`.
+/// program includes, by the name it is included as. `time_step` is how long `1dt` is, in
+/// seconds. Returns the schedule, for `compile_to_device`.
 #[pyfunction]
-#[pyo3(signature = (program, *, inputs=None, includes=None))]
+#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None))]
 pub(crate) fn convert_to_schedule<'py>(
     py: Python<'py>,
     program: &str,
     inputs: Option<&Bound<'py, PyDict>>,
     includes: Option<&Bound<'py, PyDict>>,
+    time_step: Option<f64>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let options = get_options(py, inputs, includes)?;
+    let options = get_options(py, inputs, includes, time_step)?;
     let schedule = py
         .detach(|| {
             let options = ConversionOptions::from_json(&options)?;
@@ -80,12 +85,14 @@ pub(crate) fn convert_to_schedule<'py>(
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 ///
 /// `device_config` and `hardware_config` are qblox-scheduler's configurations: each a dict,
-/// or the text of a JSON or YAML file. `inputs` and `includes` are as for
+/// or the text of a JSON or YAML file. `inputs`, `includes` and `time_step` are as for
 /// `convert_to_schedule`. Returns the instructions of each cluster, by its name.
 ///
 /// It is `rfqontrol.compile`; the timed schedule compiler of `rfqontrol.qblox` has the name here.
+// The arguments are those of the Python function, which takes the last three by name.
+#[expect(clippy::too_many_arguments)]
 #[pyfunction(name = "compile_program")]
-#[pyo3(signature = (program, device_config, hardware_config, repetitions=1, *, inputs=None, includes=None))]
+#[pyo3(signature = (program, device_config, hardware_config, repetitions=1, *, inputs=None, includes=None, time_step=None))]
 pub(crate) fn compile<'py>(
     py: Python<'py>,
     program: &str,
@@ -94,10 +101,11 @@ pub(crate) fn compile<'py>(
     repetitions: u32,
     inputs: Option<&Bound<'py, PyDict>>,
     includes: Option<&Bound<'py, PyDict>>,
+    time_step: Option<f64>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let device_config = get_json_text(device_config, "device_config", true)?;
     let hardware_config = get_json_text(hardware_config, "hardware_config", false)?;
-    let options = get_options(py, inputs, includes)?;
+    let options = get_options(py, inputs, includes, time_step)?;
     let compiled = py
         .detach(|| {
             let device = QuantumDevice::from_json_or_yaml(&device_config)?;

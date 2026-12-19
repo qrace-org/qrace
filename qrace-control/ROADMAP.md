@@ -7,11 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 12: durations
-
-- The duration of a `box` and of a gate, and `durationof`.
-- `stretch`, and the unit `dt`.
-
 ## Prototype 13: the rest of OpenPulse
 
 - The waveforms `sine`, `sech`, `gaussian_square`, `mix` and `sum`.
@@ -53,6 +48,8 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 - A call of a subroutine in a gate definition, in a calibration and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.
 - An `output` that is not of bits, and an array as an `input`.
+- `stretch` and `durationof`, which need how long a gate takes when the program is converted.
+- A gate with a duration in a gate definition, and a `box` and a gate with a duration in a calibration.
 
 ## Prototype 19: real hardware
 

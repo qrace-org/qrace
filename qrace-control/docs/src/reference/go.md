@@ -113,13 +113,15 @@ bits := results["c"].Thresholded // 0 or 1 for every repetition
 ```
 
 `qblox.CompileProgramWith` and `qasm.ConvertToScheduleWith` also take a `qasm.Options`: the values
-of the program's [inputs](./openqasm.md#inputs) and the text of the
-[files it includes](./openqasm.md#included-files).
+of the program's [inputs](./openqasm.md#inputs), the text of the
+[files it includes](./openqasm.md#included-files) and the length of
+[`dt`](./openqasm.md#the-unit-dt).
 
 ```go
 options := qasm.Options{
 	Inputs:   map[string]any{"theta": 0.5, "count": 3},
 	Includes: map[string]string{"mygates.inc": string(gates)},
+	TimeStep: 1e-9, // how long 1dt is, in seconds; 0 for none
 }
 compiled, err := qblox.CompileProgramWith(string(program), string(device), string(hardware), 1024, options)
 ```

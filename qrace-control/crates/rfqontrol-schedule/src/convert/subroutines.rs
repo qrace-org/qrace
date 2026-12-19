@@ -284,7 +284,11 @@ impl Converter<'_> {
                 self.prepare_operand(lvalue)?;
                 prepare_given(self, rvalue)
             }
-            StatementKind::AliasStatement { value, .. } => self.prepare(value),
+            StatementKind::AliasStatement { value, .. }
+            | StatementKind::Box {
+                duration: Some(value),
+                ..
+            } => self.prepare(value),
             _ => Ok(()),
         }
     }

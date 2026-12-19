@@ -13,6 +13,7 @@
 //! When each statement of a program starts: as soon as what it is on is free.
 
 use std::collections::BTreeMap;
+use std::ops::Not;
 
 use crate::schedule::{Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint};
 
@@ -26,6 +27,8 @@ pub(super) struct Tracks {
     others: Vec<usize>,
     /// For each operation of the schedule, the operations it starts after.
     before: Vec<Vec<usize>>,
+    /// Whether anything was on every qubit and bit.
+    is_on_all: bool,
 }
 
 /// How many operations back it is looked whether one already waits for another. Looking no
@@ -140,6 +143,14 @@ impl Tracks {
             .collect()
     }
 
+    /// The qubits and bits that anything was added on or that were made to wait; none if it
+    /// was every one of them.
+    pub(super) fn get_touched(&self) -> Option<Vec<String>> {
+        self.is_on_all
+            .not()
+            .then(|| self.last.keys().cloned().collect())
+    }
+
     fn set_last(&mut self, busy: Option<&[String]>, last: Vec<usize>) {
         match busy {
             Some(busy) => {
@@ -150,6 +161,7 @@ impl Tracks {
             None => {
                 self.last.clear();
                 self.others = last;
+                self.is_on_all = true;
             }
         }
     }

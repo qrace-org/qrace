@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM 3: a `box` and a gate with a duration, as a schedule of that length inside the schedule, and the
+  unit `dt`, whose length is given with the program as `time_step`.
+- Schedules: an inner schedule may be given a `duration`.
 - OpenQASM 3: arrays of up to seven dimensions, their elements, a `for` over an array or a part of one,
   `sizeof`, and `readonly` and `mutable` arrays as arguments of a subroutine.
 - OpenQASM 3: a call of a subroutine anywhere in an expression, as in `rx(f(1) * pi) q[g(0)];`, and `~`.

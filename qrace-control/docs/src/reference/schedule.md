@@ -160,7 +160,18 @@ Its clock has a frequency in the schedule's `clocks` or in the device configurat
 ```
 
 The inner schedule is placed as one operation, as long as its operations take together. Labels are its
-own. Only the outermost schedule is repeated: an inner one with `repetitions` other than 1 is
+own.
+
+An inner schedule may be given a `duration`, in seconds: it is then that long, and it is
+`InvalidInput` if its operations take longer. qblox-scheduler has no such field. A
+[`box` with a duration](./openqasm.md#boxes-and-gates-of-a-given-length) is converted to one.
+
+```json
+{"name": "Schedule", "schedule": {"name": "padded", "duration": 100e-9, "operations": [
+  {"name": "X", "qubit": "q0"}
+]}}
+```
+ Only the outermost schedule is repeated: an inner one with `repetitions` other than 1 is
 `Unsupported`. JSON is read to 128 levels, which is some forty schedules inside each other.
 
 ## Differences from qblox-scheduler

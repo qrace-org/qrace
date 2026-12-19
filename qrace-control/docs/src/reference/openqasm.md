@@ -190,6 +190,7 @@ has at most 64 modifiers.
 | `barrier q;` | No operation: what follows on its qubits waits for all of them. |
 | `nop`, `pragma`, annotations | Nothing. |
 | `{ ... }`, `box { ... }` | The statements inside. |
+| `box[100ns] { ... }`, `x[100ns] q;` | The statements inside, or the gate, as a schedule of that length. See [Boxes and gates of a given length](#boxes-and-gates-of-a-given-length). |
 | `end;` | Nothing after it is done. |
 | `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing: the gates are known. |
 | `include "mygates.inc";` | The statements of the file, which is given with the program. See [Included files](#included-files). |
@@ -429,6 +430,39 @@ The 0 or 1 is which side of `measure.acq_threshold` the measurement fell on, aft
 A bit that is measured into twice has two values for every repetition, in the order they were
 measured. The bits of a register are separate results; rfqontrol does not join them into a number.
 
+## Boxes and gates of a given length
+
+```qasm
+qubit[2] q;
+box[100ns] { x q[0]; delay[20ns] q[0]; x q[0]; }
+y[60ns] q[1];
+```
+
+A `box` with a duration is [a schedule inside the schedule](./schedule.md#a-schedule-inside-a-schedule)
+that lasts as long as the box says, named after where it is: `box at line 2, column 1`. It starts
+when every qubit it is on is free, its statements start at its start, and what follows on any of
+its qubits waits for all of its length. It is on the qubits of its gates, delays and barriers, so a
+`delay` or a `barrier` in it puts a qubit in it that has no gate there.
+
+A gate with a duration is a box of that length around the gate, named `gate at line 3, column 1`.
+The gate is not stretched: it is as long as the device configuration makes it, and the rest of the
+length is waited.
+
+How long the gates take is known when the schedule is compiled for a device. A box or a gate that
+is given less time than its operations take is `InvalidInput` there, and its message names the box:
+`the schedule 'box at line 2, column 1' is given 30 ns and its operations take 80 ns`.
+
+A box that is on no qubit is nothing. A gate with a duration in a gate definition, and a box or a
+gate with a duration in a calibration, are `Unsupported`.
+
+### The unit dt
+
+`dt` is the time step of the hardware, which a program does not say. It is given with the program,
+in seconds, as `time_step`: see [Python](./python.md), [Go](./go.md) and the
+[C ABI](./c-abi.md), and `ConversionOptions` in Rust. `delay[25dt] q;` with a time step of 4 ns
+is `delay[100ns] q;`. A program that uses `dt` and is given no time step is `Unsupported`, and a
+time step that is not above 0 is `InvalidInput`.
+
 ## Angles and durations
 
 The argument of a gate, the size of a register, an index, a duration and the value of a constant or
@@ -631,7 +665,10 @@ These are `Unsupported`:
   that is given a value, and bits declared in a block;
 - a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
   outside it;
-- a `box` or a gate with a duration, `stretch`, and the unit `dt`;
+- `stretch` and `durationof`: how long a gate takes is known when the schedule is compiled for a
+  device, which is after the program is converted;
+- a gate with a duration in a gate definition, and a `box` or a gate with a duration in a
+  calibration;
 - versions of OpenQASM other than 3.0 and 3.1.
 
 ## The syntax tree

@@ -303,6 +303,30 @@ fn convert_with(program: &str, options: &str) -> (RfqStatus, *mut c_char) {
 }
 
 #[test]
+fn dt_is_as_long_as_the_time_step_that_is_given() {
+    let program = "qubit q; box[50dt] { x q; } delay[25dt] q; x q;";
+
+    let (status, json) = convert_with(program, r#"{"time_step": 4e-9}"#);
+
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let written = "qubit q; box[200ns] { x q; } delay[100ns] q; x q;";
+    let (status, expected) = call(rfq_convert_to_schedule, written);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let schedule = take_json(json);
+    assert_eq!(schedule, take_json(expected));
+    assert_eq!(schedule["operations"][0]["schedule"]["duration"], 2e-7);
+
+    let (status, json) = call(rfq_convert_to_schedule, program);
+    assert_eq!(status, RfqStatus::RFQ_UNSUPPORTED);
+    assert!(json.is_null());
+    assert!(get_last_error().contains("the unit 'dt' has no length here"));
+    let (status, json) = convert_with(program, r#"{"time_step": 0}"#);
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(json.is_null());
+    assert!(get_last_error().contains("the time step is a number of seconds above 0"));
+}
+
+#[test]
 fn a_program_is_given_its_inputs_and_the_files_it_includes() {
     let program = "include \"mygates.inc\";\ninput angle theta; input int n; input bool flip;\n\
                    input duration wait;\nqubit[4] q;\nturn(theta) q[n];\nif (flip) x q[0];\n\

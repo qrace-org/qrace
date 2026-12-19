@@ -87,6 +87,8 @@ pub(crate) struct Variables {
     /// What the calls of subroutines in the expression that is worked out returned, by where
     /// each call is.
     results: Vec<(Span, Value)>,
+    /// How long `1dt` is, in seconds, if the program was given it.
+    time_step: Option<f64>,
 }
 
 impl Default for Variables {
@@ -99,6 +101,7 @@ impl Default for Variables {
             bits: Vec::new(),
             sees_only_constants: false,
             results: Vec::new(),
+            time_step: None,
         }
     }
 }
@@ -219,6 +222,11 @@ impl Variables {
             ));
         }
         self.add(kind, identifier, Some(value), what, true)
+    }
+
+    /// Sets how long `1dt` is, in seconds.
+    pub(crate) fn set_time_step(&mut self, time_step: Option<f64>) {
+        self.time_step = time_step;
     }
 
     /// Keeps what the call of a subroutine at `span` returned, for the expression it is in.
@@ -495,6 +503,7 @@ impl Variables {
             bits: Vec::new(),
             sees_only_constants: false,
             results: Vec::new(),
+            time_step: self.time_step,
         }
     }
 
@@ -535,8 +544,14 @@ impl Variables {
                     TimeUnit::Ms => 1e3,
                     TimeUnit::S => 1.0,
                     TimeUnit::Dt => {
-                        let message = "the unit 'dt' has no length here; write ns, us, ms or s";
-                        return Err(get_error(ErrorKind::Unsupported, span, message));
+                        let Some(time_step) = self.time_step else {
+                            let message = "the unit 'dt' has no length here: give the time \
+                                           step with the program, or write ns, us, ms or s";
+                            return Err(get_error(ErrorKind::Unsupported, span, message));
+                        };
+                        // To the attosecond: 40dt of 1 ns is then the number written 40e-9.
+                        let attoseconds = (value * time_step * 1e18).round();
+                        return Ok(Value::Duration(attoseconds / 1e18));
                     }
                 };
                 Value::Duration(value / per_second)
@@ -634,6 +649,11 @@ impl Variables {
                     let message = format!("the value that is cast {fault}");
                     invalid(&message)
                 })?
+            }
+            ExpressionKind::DurationOf { .. } => {
+                let message = "'durationof' is not converted yet: how long a gate takes is \
+                               known when the schedule is compiled for a device";
+                return Err(get_error(ErrorKind::Unsupported, span, message));
             }
             ExpressionKind::SizeOf { target, index } => {
                 self.get_size(span, target, index.as_deref())?

@@ -29,10 +29,10 @@ fn get_options(inputs: &[(&str, Input)], includes: &[(&str, &str)]) -> Conversio
     let includes = includes
         .iter()
         .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()));
-    ConversionOptions {
-        inputs: inputs.collect(),
-        includes: includes.collect(),
-    }
+    let mut options = ConversionOptions::default();
+    options.inputs = inputs.collect();
+    options.includes = includes.collect();
+    options
 }
 
 /// Each operation of a program as its name and what it is on or how long or large it is.

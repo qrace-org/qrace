@@ -105,12 +105,13 @@ def convert_to_schedule(
     *,
     inputs: dict[str, bool | int | float] | None = None,
     includes: dict[str, str] | None = None,
+    time_step: float | None = None,
 ) -> dict[str, Any]:
     """Converts an OpenQASM 3 program to a schedule of gates that is run once.
 
     `inputs` is the value of each `input` of the program, by name; a duration is a number of
     seconds. `includes` is the text of each file the program includes, by the name it is
-    included as.
+    included as. `time_step` is how long `1dt` is, in seconds.
     """
 
 def compile_program(
@@ -121,10 +122,11 @@ def compile_program(
     *,
     inputs: dict[str, bool | int | float] | None = None,
     includes: dict[str, str] | None = None,
+    time_step: float | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 
-    `inputs` and `includes` are as for `convert_to_schedule`.
+    `inputs`, `includes` and `time_step` are as for `convert_to_schedule`.
     """
 
 class SpiRack:

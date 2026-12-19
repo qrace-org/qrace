@@ -18,21 +18,32 @@
 use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{ClassicalType, ClassicalTypeKind, IOKeyword, Identifier, Span};
+use rfqontrol_qasm::ast::{
+    ClassicalType, ClassicalTypeKind, Expression, IOKeyword, Identifier, Span,
+};
 use rfqontrol_qasm::parse;
 use serde::{Deserialize, Serialize};
 
+use super::tracks::Tracks;
 use super::{Converter, MAX_DEPTH, get_error};
+use crate::pulse::PulseOperation;
+use crate::schedule::Schedule;
 
-/// What a program is given when it is converted.
+/// What a program is given when it is converted. It is made with `default()` and then given
+/// its fields, as more may be added.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ConversionOptions {
     /// The value of each `input` of the program, by its name.
     pub inputs: BTreeMap<String, Input>,
     /// The text of each file the program includes, by the name it is included as. The gate
     /// libraries `stdgates.inc` and `qelib1.inc` are known without being given.
     pub includes: BTreeMap<String, String>,
+    /// How long `1dt` is, in seconds: the time step of the hardware the program is for. A
+    /// program that uses `dt` is `Unsupported` without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_step: Option<f64>,
 }
 
 impl ConversionOptions {
@@ -122,6 +133,59 @@ impl Converter<'_> {
         let result = self.add_statements(&tree.statements);
         self.include_depth -= 1;
         result.map_err(wrap)
+    }
+
+    /// Refuses a time step that is not a length of time.
+    pub(super) fn check_time_step(&self) -> Result<()> {
+        match self.options.time_step {
+            Some(time_step) if !time_step.is_finite() || time_step <= 0.0 => Err(Error::new(
+                ErrorKind::InvalidInput,
+                "the time step is a number of seconds above 0",
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// Does `add`, which is given a duration, as a schedule of that length inside the
+    /// schedule: it starts when every qubit it is on is free, and what follows on any of them
+    /// waits for all of it. `what` is what it is called.
+    pub(super) fn add_timed(
+        &mut self,
+        span: Span,
+        what: &str,
+        duration: &Expression,
+        add: impl FnOnce(&mut Self) -> Result<()>,
+    ) -> Result<()> {
+        let seconds = self.variables.get_duration(duration)?;
+        let name = format!(
+            "{what} at line {}, column {}",
+            span.start_line,
+            span.start_column + 1
+        );
+        let mut inner = Schedule::new(&name, 1);
+        inner.duration = Some(seconds);
+        let mut tracks = Tracks::default();
+        // What holds the length: every operation of the body that starts it starts with this.
+        if seconds > 0.0 {
+            let idle = PulseOperation::IdlePulse { duration: seconds };
+            tracks.add(&mut inner, Some(&[]), idle);
+        }
+        let outer = std::mem::replace(&mut self.schedule, inner);
+        let outer_tracks = std::mem::replace(&mut self.tracks, tracks);
+        let result = add(self);
+        let mut inner = std::mem::replace(&mut self.schedule, outer);
+        let tracks = std::mem::replace(&mut self.tracks, outer_tracks);
+        result?;
+        self.schedule.clocks.append(&mut inner.clocks);
+        let touched = tracks.get_touched();
+        // One that is on no qubit holds nothing up.
+        let is_on_none = touched.as_ref().is_some_and(Vec::is_empty);
+        if is_on_none || inner.operations.is_empty() {
+            return Ok(());
+        }
+        self.tracks
+            .add(&mut self.schedule, touched.as_deref(), inner);
+        Ok(())
     }
 
     /// Refuses a value that was given for an input the program does not have.

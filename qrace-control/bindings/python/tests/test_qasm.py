@@ -86,6 +86,43 @@ def test_a_program_that_computes_is_converted_as_the_one_written_out():
     assert convert_to_schedule(computed) == convert_to_schedule(written)
 
 
+def test_a_box_and_a_gate_of_a_given_length_are_schedules_of_that_length():
+    schedule = convert_to_schedule("qubit q;\nbox[100ns] { x q; }\ny[60ns] q;")
+
+    box, gate = (operation["schedule"] for operation in schedule["operations"])
+    assert (box["name"], box["duration"]) == ("box at line 2, column 1", 100e-9)
+    assert (gate["name"], gate["duration"]) == ("gate at line 3, column 1", 60e-9)
+    timed = compile_to_device(schedule, DEVICE)
+    starts = [
+        round(operation["time"] * 1e9)
+        for operation in timed["operations"]
+        if operation["name"] == "DRAGPulse"
+    ]
+    assert starts == [0, 100]
+
+    with pytest.raises(RfqontrolError) as raised:
+        rfqontrol.compile("qubit q;\nbox[30ns] { x q; x q; }", DEVICE, HARDWARE, SHOTS)
+    assert raised.value.kind == "invalid_input"
+    assert "is given 30 ns and its operations take" in str(raised.value)
+
+
+def test_dt_is_as_long_as_the_time_step_that_is_given():
+    program = "qubit q; delay[25dt] q; x q;"
+
+    schedule = convert_to_schedule(program, time_step=4e-9)
+
+    assert schedule == convert_to_schedule("qubit q; delay[100ns] q; x q;")
+    compiled = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS, time_step=4e-9)
+    assert compiled == rfqontrol.compile("qubit q; delay[100ns] q; x q;", DEVICE, HARDWARE, SHOTS)
+    with pytest.raises(RfqontrolError) as raised:
+        convert_to_schedule(program)
+    assert (raised.value.kind, raised.value.line) == ("unsupported", 1)
+    assert "the unit 'dt' has no length here" in str(raised.value)
+    with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
+        convert_to_schedule(program, time_step=0.0)
+    assert raised.value.kind == "invalid_input"
+
+
 def test_a_program_is_given_its_inputs_and_the_files_it_includes():
     program = """
         include "mygates.inc";

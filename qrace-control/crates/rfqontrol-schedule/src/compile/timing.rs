@@ -20,6 +20,9 @@ use super::{Block, Node, Reference, get_schedule_name};
 use crate::pulse::get_duration;
 use crate::schedule::ReferencePoint;
 
+/// How much longer than the length it is given a block's operations may take, in seconds.
+const TOLERANCE: f64 = 1e-11;
+
 /// Sets the time of every item of the block and of the blocks inside it, and returns how long
 /// the block lasts.
 ///
@@ -72,7 +75,28 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
         }
     }
     let ends = block.items.iter().zip(&durations);
-    Ok(ends.fold(0.0, |end, (item, duration)| end.max(item.time + duration)))
+    let end = ends.fold(0.0_f64, |end, (item, duration)| {
+        end.max(item.time + duration)
+    });
+    let Some(given) = block.duration else {
+        return Ok(end);
+    };
+    if !given.is_finite() || given < 0.0 {
+        return Err(get_error(format!(
+            "the duration of {} is a number of seconds that is not negative",
+            get_schedule_name(&block.name)
+        )));
+    }
+    // Past a hundredth of a nanosecond, which no sum of durations is off by.
+    if end > given + TOLERANCE {
+        return Err(get_error(format!(
+            "{} is given {} ns and its operations take {} ns",
+            get_schedule_name(&block.name),
+            get_nanoseconds(given),
+            get_nanoseconds(end)
+        )));
+    }
+    Ok(given)
 }
 
 /// The arithmetic is qblox-scheduler's, term by term, so that the times are the same to the
@@ -177,6 +201,11 @@ fn get_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
         next += 1;
     }
     (order.len() == placements.len()).then_some(order)
+}
+
+/// A number of seconds as nanoseconds, to the thousandth.
+fn get_nanoseconds(seconds: f64) -> f64 {
+    (seconds * 1e12).round() / 1e3
 }
 
 fn get_least(times: impl Iterator<Item = f64>) -> f64 {

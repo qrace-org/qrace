@@ -38,6 +38,10 @@ pub struct Schedule {
     /// another frequency.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub clocks: BTreeMap<String, f64>,
+    /// How long the schedule lasts, in seconds, if it is given a length: its operations end
+    /// within it, and what follows it waits for all of it. qblox-scheduler has no such field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
     pub operations: Vec<Schedulable>,
 }
 
@@ -110,6 +114,7 @@ impl Schedule {
             name: name.to_owned(),
             repetitions,
             clocks: BTreeMap::new(),
+            duration: None,
             operations: Vec::new(),
         }
     }

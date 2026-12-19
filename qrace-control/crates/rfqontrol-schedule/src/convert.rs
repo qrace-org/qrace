@@ -107,6 +107,8 @@ pub fn convert_to_schedule_with(
         used_inputs: Vec::new(),
         include_depth: 0,
     };
+    converter.check_time_step()?;
+    converter.variables.set_time_step(options.time_step);
     converter.add_statements(&program.statements)?;
     converter.check_inputs()?;
     Ok(converter.schedule)
@@ -197,11 +199,16 @@ impl Converter<'_> {
     }
 
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
-        let span = statement.span;
         self.prepare_statement(statement)?;
         if self.has_ended {
             return Ok(());
         }
+        self.add_prepared(statement)
+    }
+
+    /// Adds a statement whose calls of subroutines are done.
+    fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
+        let span = statement.span;
         match &statement.kind {
             StatementKind::Pragma { .. } => Ok(()),
             StatementKind::Include { filename } => {
@@ -216,6 +223,34 @@ impl Converter<'_> {
                 duration: None,
                 body: statements,
             } => self.add_block(statements),
+            StatementKind::Box {
+                duration: Some(duration),
+                body,
+            } => self.add_timed(span, "box", duration, |converter| converter.add_block(body)),
+            // A gate that is given a duration is a box of that length with the gate in it.
+            StatementKind::QuantumGate {
+                modifiers,
+                name,
+                arguments,
+                qubits,
+                duration: Some(duration),
+            } => {
+                let kind = StatementKind::QuantumGate {
+                    modifiers: modifiers.clone(),
+                    name: name.clone(),
+                    arguments: arguments.clone(),
+                    qubits: qubits.clone(),
+                    duration: None,
+                };
+                let gate = Statement {
+                    span,
+                    annotations: Vec::new(),
+                    kind,
+                };
+                self.add_timed(span, "gate", duration, |converter| {
+                    converter.add_prepared(&gate)
+                })
+            }
             StatementKind::EndStatement => {
                 self.has_ended = true;
                 Ok(())
@@ -311,12 +346,8 @@ impl Converter<'_> {
                 name,
                 arguments,
                 qubits,
-                duration,
+                duration: _,
             } => {
-                if let Some(duration) = duration {
-                    let message = "a gate that is given a duration is not converted yet";
-                    return Err(get_error(ErrorKind::Unsupported, duration.span, message));
-                }
                 let gate = name.name.as_str();
                 if modifiers.is_empty()
                     && self.pulses.has_calibration(gate)

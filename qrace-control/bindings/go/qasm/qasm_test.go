@@ -126,6 +126,52 @@ func TestAProgramThatComputesIsConvertedAsTheOneWrittenOut(t *testing.T) {
 	}
 }
 
+func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
+	program := "qubit q; box[50dt] { x q; } delay[25dt] q; x q;"
+	got, err := qasm.ConvertToScheduleWith(program, qasm.Options{TimeStep: 4e-9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := qasm.ConvertToSchedule("qubit q; box[200ns] { x q; } delay[100ns] q; x q;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("the schedule is %s, not %s", got, want)
+	}
+	if !strings.Contains(got, `"duration":2e-7`) {
+		t.Errorf("the box has no length of 200 ns in %s", got)
+	}
+
+	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
+	compiled, err := qblox.CompileProgramWith(program, device, hardware, shots, qasm.Options{TimeStep: 4e-9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := qblox.CompileProgram("qubit q; box[200ns] { x q; } delay[100ns] q; x q;", device, hardware, shots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(compiled, written) {
+		t.Error("the program with dt compiles to other instructions than the one with ns")
+	}
+
+	_, err = qasm.ConvertToSchedule(program)
+	var failure *rfqontrol.Error
+	if !errors.As(err, &failure) || failure.Kind != rfqontrol.Unsupported || failure.Line != 1 {
+		t.Errorf("dt with no time step fails with %v", err)
+	}
+	_, err = qasm.ConvertToScheduleWith(program, qasm.Options{TimeStep: -1e-9})
+	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput {
+		t.Errorf("a negative time step fails with %v", err)
+	}
+	_, err = qblox.CompileProgram("qubit q; box[30ns] { x q; x q; }", device, hardware, shots)
+	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput ||
+		!strings.Contains(failure.Message, "is given 30 ns and its operations take") {
+		t.Errorf("a box that is too short fails with %v", err)
+	}
+}
+
 func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 	program := `
 		include "mygates.inc";

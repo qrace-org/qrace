@@ -28,6 +28,9 @@ type Options struct {
 	// Includes is the text of each file the program includes, by the name it is included
 	// as. The gate libraries stdgates.inc and qelib1.inc are known without being given.
 	Includes map[string]string `json:"includes,omitempty"`
+	// TimeStep is how long 1dt is, in seconds: the time step of the hardware the program
+	// is for. At 0, a program that uses dt is rfqontrol.Unsupported.
+	TimeStep float64 `json:"time_step,omitempty"`
 }
 
 // JSON is the options as the JSON text the library takes.

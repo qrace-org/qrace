@@ -29,6 +29,8 @@ const NANOSECONDS_PER_SECOND: f64 = 1e9;
 /// A schedule whose gates are pulse-level operations.
 struct Block {
     name: String,
+    /// How long the block lasts, if it is given a length.
+    duration: Option<f64>,
     items: Vec<Item>,
 }
 
