@@ -98,7 +98,12 @@ def test_gates_run_on_a_cluster(start_emulator):
             "invalid_input",
             "'amp'",
         ),
-        (GATES, DEVICE_YAML.replace("asap", "alap"), "unsupported", "alap"),
+        (
+            {"operations": [{"name": "Measure", "qubits": ["q0"], "acq_protocol": "LongTimeTrace"}]},
+            DEVICE_YAML,
+            "unsupported",
+            "LongTimeTrace",
+        ),
         (GATES, DEVICE_YAML.replace("amp180: 0.25", "amp180: .nan"), "invalid_input", "rxy.amp180"),
         (GATES, "elements: [", "invalid_input", "device configuration"),
         (GATES, DEVICE_YAML + "\0", "invalid_input", "'device_config' holds a zero byte"),

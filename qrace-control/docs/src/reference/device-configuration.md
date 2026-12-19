@@ -35,7 +35,7 @@ let device = QuantumDevice::from_json_or_yaml(&text)?;  // or from_json, from_ya
 | `name` | Free text. Optional. |
 | `elements` | The qubits, by name. Each has an `element_type`, which is `BasicTransmonElement`. |
 | `edges` | The couplings between two qubits, by name. Each has an `edge_type`, which is `CompositeSquareEdge`. See [Edges](#edges). |
-| `scheduling_strategy` | `asap` if left out. `alap` is `Unsupported`. |
+| `scheduling_strategy` | `asap`, as soon as possible, if left out; or `alap`, [as late as possible](./schedule.md#as-late-as-possible). |
 | `hardware_config` | A hardware configuration, when the file carries one. Kept as it is; pass a [hardware configuration](./qblox-compiler.md#hardware-configuration) to the Qblox compiler yourself. |
 | `cfg_sched_repetitions`, `keep_original_schedule` | Read so that a file that has them is not refused. A schedule has its own repetitions. |
 

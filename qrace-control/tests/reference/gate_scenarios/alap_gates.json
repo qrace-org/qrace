@@ -1,0 +1,51 @@
+{
+ "description": "As late as possible, with gates on one qubit and a schedule inside.",
+ "device": "one_qubit",
+ "scheduling_strategy": "alap",
+ "schedule": {
+  "name": "alap_gates",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Rz",
+    "qubit": "q0",
+    "theta": 90
+   },
+   {
+    "name": "Schedule",
+    "schedule": {
+     "name": "inner",
+     "operations": [
+      {
+       "name": "Y90",
+       "qubit": "q0",
+       "rel_time": -1e-08
+      },
+      {
+       "name": "X90",
+       "qubit": "q0"
+      },
+      {
+       "name": "SquarePulse",
+       "amplitude": 0.1,
+       "duration": 4e-08,
+       "port": "q0:mw",
+       "clock": "q0.01"
+      }
+     ]
+    },
+    "rel_time": -2e-08
+   },
+   {
+    "name": "Rxy",
+    "qubit": "q0",
+    "theta": 90,
+    "phi": 45
+   }
+  ]
+ }
+}

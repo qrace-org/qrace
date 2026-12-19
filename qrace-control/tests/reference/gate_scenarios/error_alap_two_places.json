@@ -1,0 +1,40 @@
+{
+ "description": "As late as possible, an operation is placed in one place.",
+ "device": "one_qubit",
+ "scheduling_strategy": "alap",
+ "schedule": {
+  "name": "error_alap_two_places",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.1,
+    "duration": 1e-07,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "label": "a"
+   },
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.1,
+    "duration": 2e-07,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "label": "b",
+    "timing_constraints": [
+     {
+      "ref_schedulable": "a",
+      "rel_time": 0
+     }
+    ]
+   },
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.1,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   }
+  ]
+ }
+}

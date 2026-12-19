@@ -186,6 +186,35 @@ schedule a `duration` is checked the same way, and nothing waits for the rest of
  Only the outermost schedule is repeated: an inner one with `repetitions` other than 1 is
 `Unsupported`. JSON is read to 128 levels, which is some forty schedules inside each other.
 
+## As late as possible
+
+With `scheduling_strategy: alap` in the [device configuration](./device-configuration.md), an
+operation ends when the one added after it starts, and the last one at the end of the schedule. What
+is left out of a place then means the other end:
+
+| Field | If left out |
+| --- | --- |
+| `ref_op` | The operation added after this one. |
+| `ref_pt` | `start`. |
+| `ref_pt_new` | `end`. |
+
+`rel_time` is still from the point of the other operation to the point of this one, so a gap before
+the next operation is a negative `rel_time`:
+
+```json
+{"name": "X", "qubit": "q0", "rel_time": -20e-9},
+{"name": "Measure", "qubits": ["q0"]}
+```
+
+- Operations that follow one another without a gap are where they are as soon as possible. The two
+  strategies differ where a schedule has operations on several qubits, or a given `duration`: its
+  operations then end with it.
+- An operation is placed in one place: `timing_constraints` is `Unsupported`.
+- An operation placed against one added before it, by `ref_op`, closes a circle unless the ones
+  between them are placed elsewhere, and is `InvalidInput`.
+- What a gate is made of, such as the pulse and the acquisition of a `Measure`, is placed as it
+  always is.
+
 ## Differences from qblox-scheduler
 
 Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except that:
@@ -199,4 +228,6 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
   `timing_constraints`.
 - A qubit named twice in one gate is refused.
+- As late as possible, a `Measure` and a gate on several qubits are compiled. `qblox-scheduler` 1.1.1
+  refuses them there, as a circular reference.
 - Loops and conditional playback are not implemented.

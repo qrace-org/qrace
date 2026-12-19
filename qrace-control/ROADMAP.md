@@ -9,7 +9,7 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 ## Prototype 15: the rest of the device compiler
 
-- Scheduling as late as possible, repeated inner schedules, loops, and several placements of one operation.
+- Repeated inner schedules and loops.
 - Conditional playback, and with it an `if` on what is measured.
 - The acquisition protocols that count triggers and tag times.
 

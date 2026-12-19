@@ -105,7 +105,7 @@ func TestWhatCannotBeCompiledSaysWhy(t *testing.T) {
 		{"unknown qubit", strings.ReplaceAll(gates, `"qubit": "q0"`, `"qubit": "q9"`), device, rfqontrol.InvalidInput, "'q9'"},
 		{"unknown operation", strings.ReplaceAll(gates, "X90", "X91"), device, rfqontrol.InvalidInput, "X91"},
 		{"value not set", gates, strings.ReplaceAll(device, "amp180: 0.25", "amp180: .nan"), rfqontrol.InvalidInput, "rxy.amp180"},
-		{"alap", gates, strings.ReplaceAll(device, "asap", "alap"), rfqontrol.Unsupported, "alap"},
+		{"protocol not done", strings.ReplaceAll(gates, `"acq_label"`, `"acq_protocol": "LongTimeTrace", "acq_label"`), device, rfqontrol.Unsupported, "LongTimeTrace"},
 		{"not a device", gates, "elements: [", rfqontrol.InvalidInput, "device configuration"},
 		{"zero byte in the schedule", gates + "\x00", device, rfqontrol.InvalidInput, "scheduleJSON"},
 		{"zero byte in the device", gates, device + "\x00", rfqontrol.InvalidInput, "deviceConfig"},

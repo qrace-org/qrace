@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use crate::device::{QuantumDevice, SchedulingStrategy};
+use crate::device::QuantumDevice;
 use crate::pulse::PulseOperation;
 use crate::schedule::{ReferencePoint, Schedule};
 use crate::timed::{TimedOperation, TimedSchedule, check_timed_schedule};
@@ -33,6 +33,9 @@ struct Block {
     name: String,
     /// How long the block lasts, if it is given a length.
     duration: Option<f64>,
+    /// Whether each item goes as late as what it is placed against allows. What a gate is
+    /// made of never does.
+    is_late: bool,
     items: Vec<Item>,
 }
 
@@ -60,8 +63,9 @@ struct Constraint {
 
 /// The item another is placed against.
 enum Reference {
-    /// The item before it; the start of the block for the first.
-    Previous,
+    /// The item before it, and the start of the block for the first; in a block that is late,
+    /// the item after it, and the end of the block for the last.
+    Neighbour,
     Label(String),
     Index(usize),
 }
@@ -76,7 +80,7 @@ impl Item {
     fn new(node: Node) -> Self {
         Self {
             label: None,
-            reference: Reference::Previous,
+            reference: Reference::Neighbour,
             ref_pt: ReferencePoint::End,
             ref_pt_new: ReferencePoint::Start,
             rel_time: 0.0,
@@ -93,12 +97,6 @@ impl Item {
 /// Fails with `InvalidInput` when the schedule or the device configuration cannot be used,
 /// and with `Unsupported` when either asks for something that is not implemented.
 pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<TimedSchedule> {
-    if device.scheduling_strategy != SchedulingStrategy::Asap {
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            "the device configuration's scheduling strategy is 'alap'; only 'asap' is supported",
-        ));
-    }
     if schedule.repetitions == 0 {
         return Err(Error::new(
             ErrorKind::InvalidInput,

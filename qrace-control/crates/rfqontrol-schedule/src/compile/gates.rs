@@ -19,6 +19,7 @@ use serde_json::Value;
 use super::{Block, Constraint, Item, Node, Reference, get_schedule_name};
 use crate::device::{
     BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge, QuantumDevice,
+    SchedulingStrategy,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
 use crate::pulse::{BASEBAND_CLOCK, PulseOperation};
@@ -82,6 +83,13 @@ struct Acquisition<'a> {
 }
 
 pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<Block> {
+    // As late as possible, an operation ends where the one after it starts.
+    let is_late = device.scheduling_strategy == SchedulingStrategy::Alap;
+    let (ref_pt, ref_pt_new) = if is_late {
+        (ReferencePoint::Start, ReferencePoint::End)
+    } else {
+        (ReferencePoint::End, ReferencePoint::Start)
+    };
     let mut items = Vec::with_capacity(schedule.operations.len());
     for schedulable in &schedule.operations {
         let node = match &schedulable.operation {
@@ -103,21 +111,31 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
         };
         let reference = match &schedulable.ref_op {
             Some(label) => Reference::Label(label.clone()),
-            None => Reference::Previous,
+            None => Reference::Neighbour,
         };
+        if is_late && !schedulable.timing_constraints.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "an operation of {} has 'timing_constraints': with the scheduling strategy \
+                     'alap' an operation is placed in one place",
+                    get_schedule_name(&schedule.name)
+                ),
+            ));
+        }
         items.push(Item {
             label: schedulable.label.clone(),
             reference,
-            ref_pt: schedulable.ref_pt.unwrap_or(ReferencePoint::End),
-            ref_pt_new: schedulable.ref_pt_new.unwrap_or(ReferencePoint::Start),
+            ref_pt: schedulable.ref_pt.unwrap_or(ref_pt),
+            ref_pt_new: schedulable.ref_pt_new.unwrap_or(ref_pt_new),
             rel_time: schedulable.rel_time,
             more: schedulable
                 .timing_constraints
                 .iter()
                 .map(|constraint| Constraint {
                     reference: constraint.ref_schedulable.clone(),
-                    ref_pt: constraint.ref_pt.unwrap_or(ReferencePoint::End),
-                    ref_pt_new: constraint.ref_pt_new.unwrap_or(ReferencePoint::Start),
+                    ref_pt: constraint.ref_pt.unwrap_or(ref_pt),
+                    ref_pt_new: constraint.ref_pt_new.unwrap_or(ref_pt_new),
                     rel_time: constraint.rel_time,
                 })
                 .collect(),
@@ -127,6 +145,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
     }
     Ok(Block {
         duration: schedule.duration,
+        is_late,
         name: schedule.name.clone(),
         items,
     })
@@ -190,6 +209,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             let controlled_z = get_controlled_z(name, gate, device)?;
             Ok(Node::Block(Block {
                 duration: None,
+                is_late: false,
                 name: name.to_owned(),
                 items: vec![
                     Item::new(get_hadamard()?),
@@ -279,6 +299,7 @@ fn get_on_each(
     }
     Ok(Node::Block(Block {
         duration: None,
+        is_late: false,
         name: format!("{gate} on {}", qubits.join(", ")),
         items,
     }))
@@ -325,6 +346,7 @@ fn get_phase_shift(target: &Target, theta: f64) -> Result<Node> {
 fn get_hadamard(target: &Target) -> Result<Node> {
     Ok(Node::Block(Block {
         duration: None,
+        is_late: false,
         name: "Hadamard".to_owned(),
         items: vec![
             Item::new(get_fixed_phase_shift(target, 180.0)?),
@@ -388,6 +410,7 @@ fn get_controlled_z(
     };
     Ok(Node::Block(Block {
         duration: None,
+        is_late: false,
         name: "SquarePulse".to_owned(),
         items: vec![
             Item::new(Node::Operation(square)),
@@ -501,6 +524,7 @@ fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
     });
     Ok(Node::Block(Block {
         duration: None,
+        is_late: false,
         name: "dispersive_measurement".to_owned(),
         items,
     }))

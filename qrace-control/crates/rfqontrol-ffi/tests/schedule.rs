@@ -92,10 +92,13 @@ fn what_cannot_be_compiled_fails_with_its_status_and_leaves_no_string() {
             "X91",
         ),
         (
-            GATES.to_owned(),
-            DEVICE.replace("asap", "alap"),
+            GATES.replace(
+                "\"acq_label\"",
+                "\"acq_protocol\": \"LongTimeTrace\", \"acq_label\"",
+            ),
+            DEVICE.to_owned(),
             RfqStatus::RFQ_UNSUPPORTED,
-            "alap",
+            "LongTimeTrace",
         ),
         (
             GATES.to_owned(),

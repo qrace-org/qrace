@@ -16,7 +16,8 @@
         tests/reference/device_compile_fixtures.py
 
 A scenario in `tests/reference/gate_scenarios/` is a schedule, as rfqontrol reads it, and the name
-of a device in `tests/reference/devices/`, with the values to change in it. The same schedule is
+of a device in `tests/reference/devices/`, with the values to change in it and its scheduling
+strategy if that is not `asap`. The same schedule is
 built with qblox-scheduler and taken through its device passes; the result goes to
 `crates/rfqontrol-schedule/tests/fixtures/<scenario>.json`, next to the inputs.
 
@@ -85,6 +86,8 @@ def main() -> None:
         for element, changes in scenario.get("device_changes", {}).items():
             for group, values in changes.items():
                 device["elements"][element][group].update(values)
+        if "scheduling_strategy" in scenario:
+            device["scheduling_strategy"] = scenario["scheduling_strategy"]
         for edge, changes in scenario.get("edge_changes", {}).items():
             for group, values in changes.items():
                 device["edges"][edge][group].update(values)

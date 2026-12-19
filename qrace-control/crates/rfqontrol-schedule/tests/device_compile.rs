@@ -372,16 +372,91 @@ fn a_clock_without_a_frequency_is_refused() {
     );
 }
 
-#[test]
-fn what_is_not_implemented_is_unsupported() {
-    let device = get_changed_device(
+fn get_late_device() -> QuantumDevice {
+    get_changed_device(
         "\"scheduling_strategy\": \"asap\"",
         "\"scheduling_strategy\": \"alap\"",
-    );
-    let error = compile_with(r#"[{"name": "X", "qubit": "q0"}]"#, &device).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
-    assert!(error.message.contains("alap"), "{error}");
+    )
+}
 
+fn get_times(schedule: &TimedSchedule) -> Vec<(i64, &'static str)> {
+    let get = |timed: &rfqontrol_schedule::TimedOperation| {
+        let name = match &timed.operation {
+            PulseOperation::DragPulse { .. } => "drag",
+            PulseOperation::SquarePulse { .. } => "square",
+            PulseOperation::IdlePulse { .. } => "idle",
+            PulseOperation::ResetClockPhase { .. } => "reset_phase",
+            PulseOperation::ShiftClockPhase { .. } => "shift_phase",
+            _ => "acquisition",
+        };
+        ((timed.time * 1e9).round() as i64, name)
+    };
+    schedule.operations.iter().map(get).collect()
+}
+
+#[test]
+fn as_late_as_possible_a_time_is_from_the_start_of_the_next_operation() {
+    let late = get_late_device();
+    let gates = r#"[{"name": "X", "qubit": "q0"}, {"name": "Measure", "qubits": ["q0"]},
+        {"name": "Y", "qubit": "q0"}]"#;
+
+    // Operations that follow one another without a gap are where they are as soon as possible,
+    // and what a gate is made of is too: the reference refuses a Measure here.
+    assert_eq!(
+        get_times(&compile_with(gates, &late).unwrap()),
+        get_times(&compile(gates).unwrap())
+    );
+
+    // The X ends 10 ns before the measurement starts, and the Y starts 20 ns before it ends.
+    let apart = r#"[{"name": "X", "qubit": "q0", "rel_time": -1e-8},
+        {"name": "Measure", "qubits": ["q0"], "rel_time": 2e-8}, {"name": "Y", "qubit": "q0"}]"#;
+    let timed = compile_with(apart, &late).unwrap();
+    assert_eq!(
+        get_times(&timed),
+        [
+            (0, "drag"),
+            (50, "reset_phase"),
+            (50, "square"),
+            (250, "acquisition"),
+            (2130, "drag")
+        ]
+    );
+}
+
+#[test]
+fn as_late_as_possible_a_schedule_of_a_given_length_ends_with_its_operations() {
+    let boxed = r#"[{"name": "Schedule", "schedule": {"name": "box", "duration": 1e-7,
+        "operations": [{"name": "X", "qubit": "q0"}]}}, {"name": "Y", "qubit": "q0"}]"#;
+
+    let soon = compile(boxed).unwrap();
+    let late = compile_with(boxed, &get_late_device()).unwrap();
+
+    assert_eq!(get_times(&soon), [(0, "drag"), (100, "drag")]);
+    assert_eq!(get_times(&late), [(60, "drag"), (100, "drag")]);
+}
+
+#[test]
+fn as_late_as_possible_an_operation_is_placed_in_one_place_and_not_against_one_before_it() {
+    let late = get_late_device();
+    let twice = r#"[{"name": "X", "qubit": "q0", "label": "a"}, {"name": "Y", "qubit": "q0",
+        "timing_constraints": [{"ref_schedulable": "a"}]}]"#;
+    let error = compile_with(twice, &late).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+    assert_eq!(
+        error.message,
+        "an operation of the schedule 'test' has 'timing_constraints': with the scheduling \
+         strategy 'alap' an operation is placed in one place"
+    );
+
+    // The first is placed against the second, which is placed against the first.
+    let before = r#"[{"name": "X", "qubit": "q0", "label": "a"},
+        {"name": "Y", "qubit": "q0", "ref_op": "a"}]"#;
+    assert_refused(compile_with(before, &late), &["in a circle"]);
+    assert!(compile(before).is_ok());
+}
+
+#[test]
+fn what_is_not_implemented_is_unsupported() {
     let nested = r#"[{"name": "Schedule", "schedule": {"name": "inner", "repetitions": 3,
         "operations": [{"name": "X", "qubit": "q0"}]}}]"#;
     let error = compile(nested).unwrap_err();

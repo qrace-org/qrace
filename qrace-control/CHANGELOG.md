@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The scheduling strategy `alap` of a device configuration: each operation as late as possible.
 - `join_bits` joins the bits of a register into one number for each repetition, from the results of a run:
   `rfq_qblox_join_bits` in C, `rfqontrol.qblox.join_bits` in Python and `qblox.JoinBits` in Go.
 - The gates that only `qelib1.inc` has: `u`, `u0`, `sxdg`, `cu1`, `cu3`, `csx`, `rxx`, `rzz`, `rccx`, `rc3x`,

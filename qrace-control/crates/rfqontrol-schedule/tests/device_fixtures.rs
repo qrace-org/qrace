@@ -23,8 +23,8 @@ use rfqontrol_error::ErrorKind;
 use rfqontrol_schedule::{QuantumDevice, Schedule, TimedSchedule, compile_to_device};
 use serde_json::Value;
 
-const FEWEST_COMPILED: usize = 24;
-const FEWEST_REFUSED: usize = 13;
+const FEWEST_COMPILED: usize = 27;
+const FEWEST_REFUSED: usize = 15;
 
 fn get_fixtures() -> Vec<(String, Value)> {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");

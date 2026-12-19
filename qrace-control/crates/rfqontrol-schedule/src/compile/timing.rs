@@ -26,8 +26,10 @@ const TOLERANCE: f64 = 1e-11;
 /// Sets the time of every item of the block and of the blocks inside it, and returns how long
 /// the block lasts.
 ///
-/// An item starts as soon as what it is placed against allows. If one would start before the
-/// start of its block, the whole block is moved so that it does not.
+/// An item starts as soon as what it is placed against allows, or as late as it allows in a
+/// block that is late. If one would start before the start of its block, the whole block is
+/// moved so that it does not; in a late block that is given a length, so that the last ends with
+/// the block.
 pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     if block.items.is_empty() {
         return Err(get_error(format!(
@@ -86,6 +88,12 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
             "{} is given a duration of {given} s; a duration is a number, zero or more",
             get_schedule_name(&block.name)
         )));
+    }
+    if block.is_late && end < given {
+        for item in &mut block.items {
+            item.time += given - end;
+        }
+        return Ok(given);
     }
     // Past a hundredth of a nanosecond, which no sum of durations is off by.
     if end > given + TOLERANCE {
@@ -154,7 +162,10 @@ fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
     let mut placements = Vec::with_capacity(block.items.len());
     for (index, item) in block.items.iter().enumerate() {
         let reference = match &item.reference {
-            Reference::Previous => index.checked_sub(1),
+            Reference::Neighbour if block.is_late => {
+                Some(index + 1).filter(|&next| next < block.items.len())
+            }
+            Reference::Neighbour => index.checked_sub(1),
             Reference::Index(reference) => Some(*reference),
             Reference::Label(label) => Some(get_index(label)?),
         };
