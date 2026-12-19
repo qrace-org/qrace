@@ -191,7 +191,8 @@ impl Feedback {
                 format!(
                     "the acquisitions on port '{port}' and clock '{clock}' have the \
                      'feedback_trigger_label' '{other}' and '{label}'; those on one port and \
-                     clock send their results under one"
+                     clock send their results under one label. Give them the same label: a \
+                     ConditionalOperation plays on the last result before it"
                 ),
             ));
         }
@@ -220,8 +221,9 @@ impl Feedback {
                 ErrorKind::InvalidInput,
                 format!(
                     "operation {index} is a ConditionalOperation on '{label}', and no \
-                     acquisition before it has that 'feedback_trigger_label': a Measure, or a \
-                     ThresholdedIQIntegration, that is given it sends its result"
+                     acquisition before it has that 'feedback_trigger_label'. Give it to the \
+                     Measure with the protocol 'ThresholdedIQIntegration', or to the \
+                     ThresholdedIQIntegration, whose result it is to play on"
                 ),
             ));
         };

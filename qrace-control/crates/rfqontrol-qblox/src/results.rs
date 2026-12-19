@@ -114,9 +114,9 @@ pub fn join_bits(
     for (index, label, result) in &bits {
         let AcquisitionValues::Thresholded(values) = &result.values else {
             return Err(get_error(format!(
-                "'{label}' is not a bit: it is measured with the protocol {:?}, not with \
+                "'{label}' is not a bit: it is measured with the protocol {}, not with \
                  ThresholdedIQIntegration",
-                result.protocol
+                result.protocol.get_name()
             )));
         };
         if result.bin_mode != BinMode::Append {
@@ -442,7 +442,7 @@ mod tests {
         );
         assert_eq!(
             get_message(&results, "c"),
-            "'c[2]' is not a bit: it is measured with the protocol SsbIntegrationComplex, not \
+            "'c[2]' is not a bit: it is measured with the protocol SSBIntegrationComplex, not \
              with ThresholdedIQIntegration"
         );
     }

@@ -86,7 +86,7 @@ func TestTheBitsOfARegisterAreOneNumberForEachRepetition(t *testing.T) {
 	}
 	for register, message := range map[string]string{
 		"d":      "invalid input: 'd' is NaN in repetition 1, not 0 or 1: was it acquired?",
-		"iq":     "invalid input: 'iq' is not a bit: it is measured with the protocol SsbIntegrationComplex, not with ThresholdedIQIntegration",
+		"iq":     "invalid input: 'iq' is not a bit: it is measured with the protocol SSBIntegrationComplex, not with ThresholdedIQIntegration",
 		"e":      "invalid input: the results have no bit of 'e': a bit is the result 'e' or 'e[0]', 'e[1]' and so on",
 		"c\x00d": "invalid input: 'register' holds a zero byte",
 	} {

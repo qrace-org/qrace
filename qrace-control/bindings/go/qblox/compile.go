@@ -46,7 +46,8 @@ func Compile(scheduleJSON, hardwareConfig string) (map[string]ClusterInstruction
 //
 // It fails with rfqontrol.InvalidInput if the program does not make sense or cannot be played
 // on the hardware, and with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
-// The error of a program names the line and the column.
+// An error of the conversion names the line and the column of the program. One of a later
+// stage has neither: it names an operation by its position in the timed schedule.
 func CompileProgram(
 	program, deviceConfig, hardwareConfig string, repetitions uint32,
 ) (map[string]ClusterInstructions, error) {

@@ -168,6 +168,18 @@ pub enum AcquisitionProtocol {
     Trace,
 }
 
+impl AcquisitionProtocol {
+    /// The name `qblox-scheduler` has for it.
+    pub fn get_name(self) -> &'static str {
+        match self {
+            Self::SsbIntegrationComplex => "SSBIntegrationComplex",
+            Self::NumericalSeparatedWeightedIntegration => "NumericalSeparatedWeightedIntegration",
+            Self::ThresholdedIqIntegration => "ThresholdedIQIntegration",
+            Self::Trace => "Trace",
+        }
+    }
+}
+
 /// What repeating the schedule does to an acquisition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

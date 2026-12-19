@@ -296,7 +296,8 @@ if (c[0]) { x q; }      // or: if (c[0] == 1)
   program is converted. A measurement, a value given to a variable declared outside a subroutine
   it calls, another `if` on a bit, and an `end`, a `break`, a `continue` or a `return` that leaves
   it are `Unsupported`.
-- A bit measured in a box, or by a `defcal`, is not played on yet.
+- A bit measured in a box or a gate with a duration that the `if` is not in, or by a `defcal`,
+  is not played on yet. One measured in a `box` without a duration is.
 - A `reset` in it is longer than [a cluster plays on a result](./qblox-compiler.md#conditional-playback).
 
 ## Variables

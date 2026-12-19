@@ -166,7 +166,7 @@ played by sequencers that count the triggers at that address:
 ```text
  set_latch_en 1,4                             count triggers
  ...
- latch_rst 4       # reset trigger count      4 ns after the acquisition starts
+ latch_rst 4       # reset trigger count      4 ns after the acquisition starts; with the wait after it
  ...
  set_cond 1,1,0,4  # start conditional playback
  play 0,1,20                                  played if a trigger was counted, else 4 ns
@@ -249,6 +249,7 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
 - Acquisitions on one sequencer are at least 300 ns apart, and share one integration length.
 - A trace is at most 16384 ns, and a module records one trace.
 - A sequencer's waveforms hold at most 16384 samples together.
+- A sequencer's program is at most 16384 instructions on a QCM and 12288 on a QRM.
 - A module has six sequencers: at most six port and clock pairs.
 - A modulation frequency is at most 500 MHz either way.
 
@@ -289,6 +290,10 @@ Some are looser, or differ:
   qubits cannot be read out and reset at once there.
 - A conditional that only shifts a phase is conditional. `qblox-scheduler` 1.1.1 shifts the phase
   whatever was measured.
+- Several conditionals play on one result, a conditional ends with a phase shift, and a qubit is
+  measured and played on twice under one `acq_label`, so also in a loop. `qblox-scheduler` 1.1.1
+  refuses each of the three.
+- A conditional that plays nothing, such as one with only an `IdlePulse`, is a wait.
 - A pulse keeps its `phase` when it is added to one that overlaps it. `qblox-scheduler` 1.1.1 adds
   it as if it had none.
 - A ramp longer than 2 µs has its `phase`. `qblox-scheduler` 1.1.1 fails on one that has a phase.

@@ -258,7 +258,7 @@ fn the_bits_of_a_register_are_joined_through_the_c_abi() {
         (
             RfqStatus::RFQ_INVALID_INPUT,
             "invalid input: 'iq' is not a bit: it is measured with the protocol \
-             SsbIntegrationComplex, not with ThresholdedIQIntegration"
+             SSBIntegrationComplex, not with ThresholdedIQIntegration"
                 .to_owned()
         )
     );

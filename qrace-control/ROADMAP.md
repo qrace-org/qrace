@@ -24,7 +24,7 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 - A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
 - An `if` on a bit that is 0, on several bits, with an `else`, in another, and on a bit that a `defcal` or a
-  box measured into. A `while` and a `switch` on what is measured.
+  box with a duration measured into. A `while` and a `switch` on what is measured.
 - A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
 - A call of a subroutine in a gate definition and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.

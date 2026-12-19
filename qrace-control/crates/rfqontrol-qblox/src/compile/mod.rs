@@ -868,11 +868,21 @@ mod tests {
         for (error, parts) in [
             (
                 &nothing_acquired,
-                &["operation 0", "'q0'", "no acquisition"][..],
+                &[
+                    "operation 0",
+                    "'q0'",
+                    "no acquisition",
+                    "Give it to the Measure",
+                ][..],
             ),
             (
                 &two_labels,
-                &["'q0:res'", "'q0'", "'other'", "under one"][..],
+                &[
+                    "'q0:res'",
+                    "'q0'",
+                    "'other'",
+                    "under one label. Give them the same",
+                ][..],
             ),
             (
                 &forgotten,

@@ -269,8 +269,12 @@ impl Program {
         }
     }
 
-    pub(crate) fn get_line_count(&self) -> usize {
-        self.lines.len()
+    /// How many instructions the program is, with the `nop`s it gets.
+    pub(crate) fn get_instruction_count(&self) -> usize {
+        insert_missing_nops(&merge_arithmetic(&self.lines))
+            .iter()
+            .filter(|line| !line.instruction.is_empty())
+            .count()
     }
 
     /// Takes the lowest free register, as `R<n>`'s `n`.
@@ -791,6 +795,25 @@ mod tests {
         assert_eq!(
             program.get_text(),
             " move 0,R3 \n move 1,R4 \n nop  \n   \n acquire_weighed 0,R0,R3,R4,4 \n"
+        );
+    }
+
+    #[test]
+    fn instructions_are_counted_without_labels_and_with_their_nops() {
+        let mut program = Program::new();
+        program.emit("wait_sync", &args(&["4"]), "");
+        program.assign(0, 5).unwrap();
+        program.begin_loop(2, 1).unwrap();
+        program.emit_blank_line();
+        program.emit_variable_offset(0, "").unwrap();
+        program.end_loop();
+
+        // wait_sync, three moves, the loop's asr, move, nop and set_awg_offs, an add, the loop.
+        assert_eq!(
+            program.get_instruction_count(),
+            10,
+            "{}",
+            program.get_text()
         );
     }
 

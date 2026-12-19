@@ -122,6 +122,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A sequencer's program is refused by its count of instructions, with the `nop`s it gets and without
+  labels and empty lines, which were counted and the `nop`s were not.
+- A message names a protocol as `qblox-scheduler` does: `SSBIntegrationComplex`, not `SsbIntegrationComplex`.
+- The messages for a `ConditionalOperation` with no result to play on, and for two
+  `feedback_trigger_label` on one port and clock, say what to do.
+- The documentation says what `qblox-scheduler` does as late as possible, that a bit measured in a `box`
+  without a duration is played on, and what a sequencer's program holds.
 - The principal power of a gate with a phase of half a turn is the same however the gate is written:
   `pow(0.5) @ p(-pi)` is `pow(0.5) @ z`, and the root of a gate that is minus one on every state is a phase,
   not a `Z`.

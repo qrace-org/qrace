@@ -208,7 +208,7 @@ def test_the_bits_of_a_register_are_one_number_for_each_repetition():
         (
             "iq",
             "invalid input: 'iq' is not a bit: it is measured with the protocol "
-            "SsbIntegrationComplex, not with ThresholdedIQIntegration",
+            "SSBIntegrationComplex, not with ThresholdedIQIntegration",
         ),
         (
             "e",
@@ -264,10 +264,18 @@ def test_instructions_survive_being_saved_as_json(address):
         (lambda schedule: schedule["operations"][0].update(amplitude=float("nan")), "invalid_input", "schedule"),
         (
             lambda schedule: schedule["operations"].append(
-                dict(schedule["operations"][0], time=1e-8)
+                {
+                    "time": 1e-5,
+                    "name": "NumericalPulse",
+                    "samples": [0, 0.5, 0],
+                    "t_samples": [0, 1e-8, 2e-8],
+                    "interpolation": "cubic",
+                    "port": "q0:mw",
+                    "clock": "q0.01",
+                }
             ),
             "unsupported",
-            "q0:mw",
+            "cubic",
         ),
     ],
 )

@@ -710,12 +710,12 @@ fn write_program(
     } else {
         MAX_INSTRUCTIONS_QCM
     };
-    if program.get_line_count() > max_instructions {
+    let instruction_count = program.get_instruction_count();
+    if instruction_count > max_instructions {
         return Err(get_error(
             sequencer,
             format!(
-                "its program has {} lines; a {} takes {max_instructions}",
-                program.get_line_count(),
+                "its program is {instruction_count} instructions; a {} holds {max_instructions}",
                 sequencer.module_type
             ),
         ));

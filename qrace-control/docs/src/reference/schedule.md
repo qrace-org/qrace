@@ -284,8 +284,10 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
   `timing_constraints`.
 - A qubit named twice in one gate is refused.
-- As late as possible, a `Measure` and a gate on several qubits are compiled. `qblox-scheduler` 1.1.1
-  refuses them there, as a circular reference.
+- As late as possible, operations on more than one port are compiled: gates on two qubits, or a
+  gate and a `Measure` of one. `qblox-scheduler` 1.1.1 refuses them there, as a circular reference,
+  so those times have no reference to compare with. It compiles a `Measure` on its own, with the
+  acquisition at the end of the pulse; here the acquisition is where it always is.
 - A loop has no `domain` and no `strategy`: it is always written out. An inner schedule with
   `repetitions` is a loop; in `qblox-scheduler` 1.1.1 it is played once and lasts as long as all of
   them.
