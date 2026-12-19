@@ -150,6 +150,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A ramp longer than 2 µs that leaves 1 to 3 ns for its last part is refused as that, and not as a pulse
+  the schedule does not have. Refusals of the Qblox compiler no longer point a timed schedule at a `strategy`
+  or a `Measure`, which it has none of, and a `pass_duration` under a nanosecond is refused as the
+  documentation says.
 - Python: Ctrl-C stops a ramp of the SPI rack when the main thread waits for it in another call on the
   rack, `close` among them, which waited for the ramp to end and held the interpreter in `close`.
 - A sequencer's program is refused by its count of instructions, with the `nop`s it gets and without

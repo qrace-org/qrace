@@ -339,8 +339,8 @@ impl Feedback {
                      'feedback_trigger_label' is acquired in a loop that the instrument runs \
                      and it is not in, or outside the one it is in: playing on a result of \
                      another loop, or of none, is not implemented. Acquire it in the loop of \
-                     the conditional, before it. A loop without the strategy 'realtime' is \
-                     written out, and has no such limit"
+                     the conditional, before it. A loop that is written out pass after pass, \
+                     as one of a schedule without the strategy 'realtime' is, has no such limit"
                 ),
             ));
         }
@@ -350,8 +350,8 @@ impl Feedback {
                 format!(
                     "{name} is a ConditionalOperation on '{label}', and no \
                      acquisition before it has that 'feedback_trigger_label'. Give it to the \
-                     Measure with the protocol 'ThresholdedIQIntegration', or to the \
-                     ThresholdedIQIntegration, whose result it is to play on"
+                     ThresholdedIQIntegration whose result it is to play on, or in a schedule \
+                     of gates to the Measure with that protocol"
                 ),
             ));
         };

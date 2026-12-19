@@ -135,9 +135,10 @@ through its mixer, and sets the corrections itself.
 - The settings are `out0_lo_freq_cal_type_default` and `out1_lo_freq_cal_type_default` of a module,
   and `auto_sideband_cal` of a sequencer.
 - `auto_lo_cal` with a `dc_offset_i` or `dc_offset_q`, `auto_sideband_cal` with an `amp_ratio` or
-  `phase_error`, either of them on a baseband module, and two values of `auto_lo_cal` on one
-  output are `InvalidInput`.
-- `cluster.calibrate_lo(slot, index)` and `cluster.calibrate_sidebands(slot, sequencer)` calibrate
+  `phase_error`, either of them on a baseband module, and two values of `auto_lo_cal` other than
+  `off` on one output are `InvalidInput`. `off`, and no value, beside another value on the same
+  output leave that value, as in `qblox-scheduler`.
+- In Rust, `cluster.calibrate_lo(slot, index)` and `cluster.calibrate_sidebands(slot, sequencer)` calibrate
   at once. The index is that of the output on a QCM_RF, and 1 on a QRM_RF.
 
 ### External local oscillators
@@ -221,7 +222,7 @@ line by line:
   a 4 ns waveform at its end, so it takes no waveform memory.
 - A ramp longer than 2 µs is played in parts of 2 µs by a loop: each part is a ramp from zero on
   an offset that a register steps up, and what is left after the last whole part is a ramp of its
-  own. So it takes the waveform memory of two parts at most, and a register for the rest of the
+  own, of 4 ns or more: a ramp that leaves 1 to 3 ns is `InvalidInput`. So it takes the waveform memory of two parts at most, and a register for the rest of the
   program.
 - A pulse's amplitude is a gain on a waveform scaled to full scale; equal shapes share one.
 - A sequencer on a real output is in real mode, `real_mode_enabled`, if something it plays is on
@@ -230,7 +231,8 @@ line by line:
   or a `VoltageOffset` on path Q. Samples of a `NumericalPulse` that have one do not count.
 - Waits longer than 65535 ns are split, and many of them become a loop.
 - A bin counter is stepped around each acquisition.
-- Pulses that overlap on one port and clock are added to one another: the time they take is cut
+- Pulses that overlap on one port and clock are added to one another, and what they add up to is
+  within full scale, as one pulse is: the time they take is cut
   where one of them starts or ends, and each piece is one pulse. A piece in which every pulse is
   square is a square pulse; any other is a waveform of its own, a `SimpleNumericalPulse` in the
   comments. Every pulse of that port and clock is then cut out so, also one that overlaps nothing.
@@ -407,6 +409,8 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
   apart.
 - Acquisitions on one sequencer are at least 300 ns apart, and share one integration length.
 - A trace is at most 16384 ns, and a module records one trace.
+- A module holds 3,000,000 bins: one for each acquisition of each pass of the loops it is in. The
+  compiled instructions name each bin, so a loop of many passes that acquires is as many entries.
 - A sequencer's waveforms hold at most 16384 samples together.
 - A sequencer's program is at most 16384 instructions on a QCM and 12288 on a QRM.
 - A module has six sequencers: at most six port and clock pairs.

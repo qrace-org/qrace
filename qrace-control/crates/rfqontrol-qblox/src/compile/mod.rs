@@ -360,7 +360,8 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
         };
         if !is_same_kind {
             return get_invalid(
-                "differ in kind, or in whether repetitions are averaged; a label names one kind",
+                "differ in kind, in whether repetitions are averaged, or in the threshold or the \
+                 condition of a count; a label names one kind",
             );
         }
     }
@@ -1328,7 +1329,7 @@ mod tests {
                     "operation 0",
                     "'q0'",
                     "no acquisition",
-                    "Give it to the Measure",
+                    "Give it to the ThresholdedIQIntegration",
                 ][..],
             ),
             (

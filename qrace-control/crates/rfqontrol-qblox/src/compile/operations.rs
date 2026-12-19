@@ -573,8 +573,8 @@ impl Blocks {
                 ErrorKind::InvalidInput,
                 "a LoopOperation",
                 "what a port and clock do during a loop that the instrument runs is in the \
-                 loop. A loop without the strategy 'realtime' is written out, and has no such \
-                 limit",
+                 loop. A loop that is written out pass after pass, as one of a schedule \
+                 without the strategy 'realtime' is, has no such limit",
             ),
         ];
         for (spans, kind, what, reason) in kinds {
@@ -902,6 +902,20 @@ fn convert(
                 Ok(get_long_square_pulse(amplitude, phase, start, duration))
             }
             Shape::Ramp { amplitude } if duration > RAMP_STITCHING_DURATION => {
+                // What is left after the last whole part is a pulse of its own.
+                let rest = duration % RAMP_STITCHING_DURATION;
+                if (1..MIN_TIME_BETWEEN_OPERATIONS).contains(&rest) {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "a ramp of {duration} ns is played in parts of \
+                             {RAMP_STITCHING_DURATION} ns, and {rest} ns would be left for \
+                             its last part; a part lasts {MIN_TIME_BETWEEN_OPERATIONS} ns or \
+                             more. Make the ramp {rest} ns shorter, or {} ns longer",
+                            MIN_TIME_BETWEEN_OPERATIONS - rest
+                        ),
+                    ));
+                }
                 Ok(get_long_ramp_pulse(amplitude, phase, start, duration))
             }
             shape => Ok(vec![at(start, get_pulse(name, shape, phase))]),
@@ -1754,6 +1768,31 @@ mod tests {
                 error.message
             );
         }
+    }
+
+    #[test]
+    fn a_long_ramp_that_leaves_less_than_a_part_can_be_is_invalid_input() {
+        let ramp = |duration: &str| {
+            format!(
+                r#"{{"time": 2e-8, "name": "RampPulse", "amplitude": 0.5, "duration": {duration},
+                    "port": "q0:mw", "clock": "q0.01"}}, {{"time": 1e-5, "name": "IdlePulse", "duration": 4e-9}}"#
+            )
+        };
+
+        let error = get_test_operations(&ramp("2.001e-6")).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        let message = error.to_string();
+        assert!(
+            message.contains(
+                "a ramp of 2001 ns is played in parts of 2000 ns, and 1 ns would be \
+                 left for its last part; a part lasts 4 ns or more. Make the ramp 1 ns shorter, \
+                 or 3 ns longer"
+            ),
+            "{message}"
+        );
+        assert!(get_test_operations(&ramp("2.004e-6")).is_ok());
+        assert!(get_test_operations(&ramp("4e-6")).is_ok());
     }
 
     #[test]

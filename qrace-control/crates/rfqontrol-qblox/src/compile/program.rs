@@ -571,7 +571,8 @@ fn get_acquisition_error(time: i64, last: i64, min_distance: i64) -> Error {
         ErrorKind::InvalidInput,
         format!(
             "an acquisition starts at {} ns and the one before it at {} ns; acquisitions start \
-             {min_distance} ns apart or more",
+             {min_distance} ns apart or more. In a loop that the instrument runs, the first of \
+             a pass follows the last of the pass before it",
             time - MIN_TIME_BETWEEN_OPERATIONS,
             last - MIN_TIME_BETWEEN_OPERATIONS
         ),

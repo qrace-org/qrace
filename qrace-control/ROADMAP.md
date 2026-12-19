@@ -71,6 +71,9 @@ Answers these prototypes wait on. None is a prototype.
 
 ## Later
 
-- Real-time control flow: branching on a measurement within a shot.
+- What the [Qblox compiler](docs/src/reference/qblox-compiler.md#not-supported-yet) lists as not supported
+  yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
+  `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
+  interpolations of a `NumericalPulse`.
 - Presto: ask IMP for the licence and the wire protocol before anything else.
 - Other controllers.

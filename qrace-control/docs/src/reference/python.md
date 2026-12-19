@@ -36,7 +36,9 @@ uv run python examples/run_sequence.py <address> <slot> <sequencer> <sequence fi
 
 ## The API
 
-`Cluster` has the methods of the [Rust API](./qblox-cluster.md#the-api), under the same names.
+`Cluster` has the methods of the [Rust API](./qblox-cluster.md#the-api), under the same names,
+but for `calibrate_lo` and `calibrate_sidebands`, which are of Rust alone: `prepare` calibrates the
+mixers that the [hardware configuration](./qblox-compiler.md#automatic-mixer-calibration) asks for.
 Timeouts are seconds, as floats, and default to 10.
 
 | Python | Returns |

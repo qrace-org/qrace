@@ -179,11 +179,12 @@ fn check_nested(
                     "{name} is a LoopOperation with no operations"
                 )));
             }
-            if *pass_duration < NANOSECOND / 2.0 {
+            if *pass_duration < NANOSECOND - TIME_TOLERANCE {
                 return Err(get_error(&format!(
                     "a pass of {name}, a LoopOperation, lasts {pass_duration} s; an instrument \
-                     runs a loop whose passes take time. A loop without the strategy \
-                     'realtime' is written out, and its passes may take none"
+                     runs a loop whose passes take a nanosecond or more. A loop that is \
+                     written out pass after pass, as one of a schedule without the strategy \
+                     'realtime' is, may have passes that take no time"
                 )));
             }
             let end = timed.time + pass_duration;

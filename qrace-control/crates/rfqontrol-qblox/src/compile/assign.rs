@@ -402,7 +402,8 @@ fn check_channels(
         Some(measure) if is_output(measure) == is_output(channel) => Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
-                "a port is wired to both '{}' and '{}'; it takes one output and one input at most",
+                "a port is wired to both '{}' and '{}', directly or through a mixer; it takes one \
+                 output and one input at most",
                 channel.name, measure.name
             ),
         )),

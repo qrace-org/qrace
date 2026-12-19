@@ -72,6 +72,8 @@ Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as m
 `SetReferenceSource`, `SetModuleParameter`, `GetModuleParameter`, `GetSequencerConfig`,
 `UpdateSequencerConfig`, `GetChannelMap`, `SetChannelMap`, `GetAcquisitionChannelMap`,
 `SetAcquisitionChannelMap`, `GetScopeConfig` and `UpdateScopeConfig`. `qblox.Compile` is a function.
+`calibrate_lo` and `calibrate_sidebands` are of Rust alone: `Prepare` calibrates the mixers that the
+[hardware configuration](./qblox-compiler.md#automatic-mixer-calibration) asks for.
 
 ```go
 err := cluster.SetModuleParameter(4, qblox.InputGain, 0, 6)
@@ -209,7 +211,7 @@ results, err := cluster.GetResults(instructions) // by acquisition label
 | --- | --- |
 | `ClusterInstructions` | `Repetitions`, `Settings.ReferenceSource`, `Modules` by slot |
 | `ModuleInstructions` | `InstrumentType`, `Settings`, `Sequencers` by index |
-| `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att` |
+| `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att`, `Out0LoFreqCalTypeDefault`, `Out1LoFreqCalTypeDefault` |
 | `SequencerInstructions` | `Settings`, `Sequence`, `AcqHardwareMapping` |
 | `SequencerSettings` | `Port`, `Clock`, `ChannelName`, `ModulationFreq`, `IntegrationLengthAcq` and the rest of [the settings](./qblox-compiler.md#compiled-instructions) |
 | `AcquisitionMapping` | `AcqLabel`, `Protocol`, `QbloxAcqIndex`, `BinMode`, `QbloxAcqBin`, `BinsPerRepetition`, `CountThreshold` |

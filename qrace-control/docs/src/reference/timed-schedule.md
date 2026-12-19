@@ -39,7 +39,8 @@ One repetition lasts until the end of its last operation.
 
 Times and durations are seconds, frequencies hertz, phases degrees. An amplitude is a fraction of
 the output's full scale, between -1 and 1. A complex number is written `[real, imaginary]`; a real
-number is accepted in its place. Each part of a complex amplitude is between -1 and 1.
+number is accepted in its place. Each part of a complex amplitude is between -1 and 1. The
+amplitudes marked complex below take one; any other amplitude is a real number.
 
 ## Operations
 

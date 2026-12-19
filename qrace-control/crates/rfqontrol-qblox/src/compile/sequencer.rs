@@ -270,7 +270,9 @@ fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> 
     let normalized = normalize(&samples).ok_or_else(|| {
         Error::new(
             ErrorKind::InvalidInput,
-            "its amplitude is beyond full scale; amplitudes are between -1 and 1".to_owned(),
+            "its amplitude is beyond full scale, alone or with what overlaps it added; \
+             amplitudes are between -1 and 1"
+                .to_owned(),
         )
     })?;
     Ok(Data::Pulse {
