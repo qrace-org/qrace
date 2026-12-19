@@ -32,7 +32,7 @@ mod arrays;
 pub(crate) use arrays::Array;
 
 /// The functions of OpenPulse that read what a frame is at.
-const FRAME_READS: &[&str] = &["get_phase", "get_frequency", "get_scale"];
+pub(crate) const FRAME_READS: &[&str] = &["get_phase", "get_frequency", "get_scale"];
 /// 2^63: a float below it, and not below its negative, is in the range of an i64.
 const WHOLE_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 /// The types a constant or a variable has.
@@ -65,6 +65,8 @@ struct Variable {
     /// None until the variable is given a value.
     value: Option<Value>,
     is_constant: bool,
+    /// Whether a `cal` declared it: a calibration sees it, where it sees no other variable.
+    is_of_calibration: bool,
 }
 
 /// The constants and variables a program has declared, by name. A block has its own, which
@@ -341,6 +343,7 @@ impl Variables {
             kind,
             value,
             is_constant,
+            is_of_calibration: self.sees_only_constants,
         };
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name.clone(), variable);
@@ -398,7 +401,7 @@ impl Variables {
     /// The variable of a name, which is not a constant.
     fn get_assignable(&self, identifier: &Identifier) -> Result<Variable> {
         let name = &identifier.name;
-        let Some(variable) = self.get(name) else {
+        let Some(variable) = self.get_seen(name) else {
             return Err(self.get_unknown(name, identifier.span));
         };
         if variable.is_constant {
@@ -495,8 +498,14 @@ impl Variables {
         let mut hidden = self.hidden.clone();
         for (index, scope) in self.scopes.iter().enumerate() {
             for (name, variable) in scope {
-                if index == 0 && variable.is_constant {
-                    program.insert(name.clone(), *variable);
+                // What a 'cal' declared is a constant here, of the value it has by now.
+                if index == 0 && (variable.is_constant || variable.is_of_calibration) {
+                    let constant = Variable {
+                        is_constant: true,
+                        is_of_calibration: false,
+                        ..*variable
+                    };
+                    program.insert(name.clone(), constant);
                 } else {
                     hidden.push(name.clone());
                 }
@@ -509,6 +518,7 @@ impl Variables {
                 kind: Type::Float,
                 value: Some(value),
                 is_constant: true,
+                is_of_calibration: false,
             };
             (name, variable)
         };
@@ -576,9 +586,7 @@ impl Variables {
             ExpressionKind::Identifier { name } => match get_built_in(name) {
                 Some(number) => Value::Float(number),
                 None => {
-                    let seen = self.get(name);
-                    let seen = seen.filter(|seen| seen.is_constant || !self.sees_only_constants);
-                    let Some(variable) = seen else {
+                    let Some(variable) = self.get_seen(name) else {
                         return Err(self.get_unknown(name, span));
                     };
                     variable
@@ -627,18 +635,23 @@ impl Variables {
                     .map_err(|(kind, message)| get_error(kind, span, &message))?
             }
             ExpressionKind::FunctionCall { name, .. } if FRAME_READS.contains(&&*name.name) => {
-                let message = format!(
-                    "'{}' is not converted yet: what a frame is at is not read",
-                    name.name
-                );
-                return Err(get_error(ErrorKind::Unsupported, span, &message));
+                let result = self.results.iter().find(|(called, _)| *called == span);
+                let Some((_, value)) = result else {
+                    let message = format!(
+                        "'{}' is not converted yet here: what a frame is at is read in a \
+                         statement of a 'cal' or of the body of a 'defcal'",
+                        name.name
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, span, &message));
+                };
+                *value
             }
             ExpressionKind::FunctionCall { name, .. } if self.subroutines.contains(&name.name) => {
                 let result = self.results.iter().find(|(called, _)| *called == span);
                 let Some((_, value)) = result else {
                     let message = format!(
                         "a call of the subroutine '{}' is not converted yet here: a gate \
-                         definition, a calibration and the size of a register call none",
+                         definition and the size of a register call none",
                         name.name
                     );
                     return Err(get_error(ErrorKind::Unsupported, span, &message));
@@ -721,6 +734,16 @@ impl Variables {
     }
 
     /// The error for a name that is no constant or variable here.
+    /// The constant or the variable of a name, if it is seen here: a `cal` sees constants
+    /// and what a `cal` declared.
+    fn get_seen(&self, name: &str) -> Option<Variable> {
+        self.get(name)
+            .filter(|seen| match self.sees_only_constants {
+                true => seen.is_constant || seen.is_of_calibration,
+                false => !seen.is_of_calibration,
+            })
+    }
+
     fn get_unknown(&self, name: &str, span: Span) -> Error {
         let is_hidden = self.hidden.iter().any(|hidden| hidden == name)
             || (self.sees_only_constants && self.has_array(name));
@@ -735,7 +758,10 @@ impl Variables {
             let message = format!("'{name}' is an array; an element of it is '{name}[0]'");
             return get_error(ErrorKind::InvalidInput, span, &message);
         }
-        let message = if is_hidden || self.get(name).is_some() {
+        let of_calibration = self.get(name).filter(|seen| seen.is_of_calibration);
+        let message = if of_calibration.is_some() && !self.sees_only_constants {
+            format!("'{name}' is declared in a 'cal', and is seen in a calibration alone")
+        } else if is_hidden || self.get(name).is_some() {
             format!(
                 "'{name}' is not seen here: a gate definition, a calibration and a subroutine \
                  see only the constants of the program"

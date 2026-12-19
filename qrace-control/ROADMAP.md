@@ -7,15 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 13: the rest of OpenPulse
-
-- The waveforms `sine`, `sech`, `gaussian_square`, `mix` and `sum`.
-- Gates, control flow, variables that change and subroutines in a calibration.
-- Arguments of a `defcal` that are not angles.
-- A `defcal` for a gate with a modifier or in the body of a `gate`.
-- The phase of a frame after a gate the device configuration does.
-- `set_scale` and `shift_scale`, and `get_phase`, `get_frequency` and `get_scale`.
-
 ## Prototype 14: fewer gates
 
 - The rest of the gate library.
@@ -45,11 +36,13 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 - A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
 - A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
-- A call of a subroutine in a gate definition, in a calibration and in the size of a register.
+- A call of a subroutine in a gate definition and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.
 - An `output` that is not of bits, and an array as an `input`.
 - `stretch` and `durationof`, which need how long a gate takes when the program is converted.
-- A gate with a duration in a gate definition, and a `box` and a gate with a duration in a calibration.
+- A gate with a duration in a gate definition.
+- `get_phase`, which needs the phase of a frame when the program is converted.
+- A bit and an array that are declared in a calibration.
 
 ## Prototype 19: real hardware
 

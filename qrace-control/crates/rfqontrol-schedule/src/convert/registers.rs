@@ -37,6 +37,8 @@ pub(crate) struct Registers {
     bits: BTreeMap<String, Option<u32>>,
     /// Each with how many blocks deep it was declared; one that hides another is after it.
     aliases: Vec<(usize, String, Alias)>,
+    /// Whether hardware qubits are named beside declared ones, as in a calibration.
+    allows_hardware: bool,
     /// How many blocks are open.
     depth: usize,
     /// In a subroutine, how many blocks deep its body is: it sees what is declared from
@@ -154,6 +156,21 @@ impl Registers {
     pub(crate) fn get_argument_qubits(arguments: &[Argument]) -> Vec<&String> {
         let members = arguments.iter().flat_map(|argument| &argument.0.members);
         members.collect()
+    }
+
+    /// One qubit under a name of its own, as the body of a `defcal` has its qubits.
+    pub(crate) fn get_qubit_argument(qubit: &str) -> Argument {
+        Argument(Alias {
+            members: vec![qubit.to_owned()],
+            is_of_qubits: true,
+            is_register: false,
+        })
+    }
+
+    /// Says whether hardware qubits may be named beside declared ones, and returns what was
+    /// said before: a calibration names them whatever the program declares.
+    pub(crate) fn set_allows_hardware(&mut self, allows_hardware: bool) -> bool {
+        std::mem::replace(&mut self.allows_hardware, allows_hardware)
     }
 
     /// Whether a block is open.
@@ -361,7 +378,7 @@ impl Registers {
         let (identifier, indices) = get_parts(operand);
         let name = &identifier.name;
         if let Some(number) = name.strip_prefix(HARDWARE_PREFIX) {
-            if !self.qubits.is_empty() {
+            if !self.qubits.is_empty() && !self.allows_hardware {
                 return Err(get_mixed_error(identifier.span));
             }
             if indices.is_some() || number.parse::<u32>().is_err() {
@@ -373,7 +390,8 @@ impl Registers {
                     &message,
                 ));
             }
-            self.has_hardware_qubits = true;
+            // A calibration names them whatever the program declares.
+            self.has_hardware_qubits |= !self.allows_hardware;
             return Ok(vec![format!("q{number}")]);
         }
         if let Some(alias) = self.get_alias(name).filter(|alias| alias.is_of_qubits) {

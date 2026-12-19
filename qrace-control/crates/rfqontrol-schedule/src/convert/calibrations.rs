@@ -27,10 +27,12 @@ use rfqontrol_qasm::ast::{
     Expression, ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
 };
 
-use super::pulses::{Argument, Calibration, Frame, Target, Waveform, get_real};
-use super::values::{Value, Variables};
+use super::flow::Jump;
+use super::pulses::{Argument, Body, Calibration, Frame, Target, Waveform, get_real};
+use super::registers::Registers;
+use super::values::{FRAME_READS, Value, Variables};
 use super::{
-    BIT_PROTOCOL, Converter, expand, gates, get_angles, get_error, get_statement_name, tracks,
+    BIT_PROTOCOL, Converter, MAX_DEPTH, expand, gates, get_error, get_statement_name, tracks,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
@@ -49,9 +51,6 @@ const SAMPLE_TIME: f64 = 1e-9;
 const ANNOTATIONS: &str = "rfqontrol";
 const PORT_ANNOTATION: &str = "rfqontrol.port";
 const CLOCK_ANNOTATION: &str = "rfqontrol.clock";
-/// What OpenPulse has and is not converted: the scale of a frame, and what a frame is at.
-const OTHER_CALLS: &[&str] = &["set_scale", "shift_scale"];
-
 /// What a capture integrates over.
 enum Filter {
     Duration(f64),
@@ -76,7 +75,7 @@ impl Converter<'_> {
         }
         // What a 'cal' declares stays, so the variables are hidden and not put aside.
         let before = self.variables.set_sees_only_constants(true);
-        let result = self.add_calibration_statements(body, None);
+        let result = self.add_calibration_statements(span, body, None);
         self.variables.set_sees_only_constants(before);
         result
     }
@@ -105,11 +104,14 @@ impl Converter<'_> {
             Ok(())
         };
         let mut values = Vec::new();
+        let mut types = BTreeMap::new();
         for argument in arguments {
             values.push(match argument {
                 CalibrationArgument::Classical(argument) => {
                     check_is_once(&argument.name)?;
-                    Argument::Name(argument.name.name.clone())
+                    let name = argument.name.name.clone();
+                    types.insert(name.clone(), argument.classical_type.clone());
+                    Argument::Name(name)
                 }
                 CalibrationArgument::Expression(value) => {
                     Argument::Value(self.variables.get_angle(value)?)
@@ -132,6 +134,7 @@ impl Converter<'_> {
             name: name.name.clone(),
             arguments: values,
             qubits: targets,
+            types,
             body: body.to_vec(),
             file: self.file.clone(),
         });
@@ -144,12 +147,17 @@ impl Converter<'_> {
     pub(super) fn add_calibrated_gate(
         &mut self,
         span: Span,
-        name: &Identifier,
-        arguments: &[Expression],
+        gate: &str,
+        values: &[Value],
         operands: &[Operand],
     ) -> Result<bool> {
-        let gate = name.name.as_str();
-        let angles = get_angles(arguments, &self.variables)?;
+        // An argument of a 'defcal' may be of any type; one that is no number is no angle.
+        let get_angle = |value: &Value| match value {
+            Value::Integer(number) => *number as f64,
+            Value::Float(number) => *number,
+            Value::Duration(_) | Value::Bool(_) => f64::NAN,
+        };
+        let angles: Vec<f64> = values.iter().map(get_angle).collect();
         let mut registers = Vec::new();
         for operand in operands {
             registers.push(self.registers.get_qubits(operand, &self.variables)?);
@@ -202,9 +210,19 @@ impl Converter<'_> {
             }
             match found {
                 Some(index) => {
-                    self.run_calibration(*index, &angles, qubits, None, None)?;
+                    self.run_calibration(span, *index, values, qubits, None, None)?;
                 }
-                None => self.add_uncalibrated_gate(span, gate, &angles, qubits)?,
+                None => {
+                    if angles.iter().any(|angle| !angle.to_degrees().is_finite()) {
+                        let message = format!(
+                            "'{gate}' has no 'defcal' for {}, and without one its arguments are \
+                             angles",
+                            get_list(qubits)
+                        );
+                        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+                    }
+                    self.add_uncalibrated_gate(span, gate, &angles, qubits)?;
+                }
             }
         }
         Ok(true)
@@ -267,7 +285,7 @@ impl Converter<'_> {
             let on_qubit = std::slice::from_ref(qubit);
             if let Some(found) = self.pulses.find_calibration(MEASURE, &[], on_qubit) {
                 let label = bit.unwrap_or(qubit).to_owned();
-                if !self.run_calibration(found, &[], on_qubit, Some(&label), bit)? {
+                if !self.run_calibration(span, found, &[], on_qubit, Some(&label), bit)? {
                     let message = format!(
                         "the 'defcal measure' that '{qubit}' is measured by returns no capture, \
                          so nothing is measured: it ends with 'return {BIT_CAPTURE}(...);'"
@@ -299,12 +317,12 @@ impl Converter<'_> {
 
     /// Resets each qubit by its `defcal reset`, or as it is reset without where it has none.
     /// The qubits of a register are one unit, as they are when they are measured.
-    pub(super) fn add_calibrated_reset(&mut self, qubits: &[String]) -> Result<()> {
+    pub(super) fn add_calibrated_reset(&mut self, span: Span, qubits: &[String]) -> Result<()> {
         self.tracks.align(Some(qubits));
         for qubit in qubits {
             let on_qubit = std::slice::from_ref(qubit);
             if let Some(found) = self.pulses.find_calibration(RESET, &[], on_qubit) {
-                self.run_calibration(found, &[], on_qubit, None, None)?;
+                self.run_calibration(span, found, &[], on_qubit, None, None)?;
                 continue;
             }
             let reset = GateOperation::Reset(QubitsGate {
@@ -322,17 +340,18 @@ impl Converter<'_> {
     /// measured into.
     fn run_calibration(
         &mut self,
+        span: Span,
         index: usize,
-        angles: &[f64],
+        given: &[Value],
         qubits: &[String],
         label: Option<&str>,
         bit: Option<&str>,
     ) -> Result<bool> {
         let calibration = self.pulses.calibrations[index].clone();
-        let mut values = BTreeMap::new();
-        for (argument, angle) in calibration.arguments.iter().zip(angles) {
+        let mut values = Vec::new();
+        for (argument, value) in calibration.arguments.iter().zip(given) {
             if let Argument::Name(name) = argument {
-                values.insert(name.clone(), Value::Float(*angle));
+                values.push((name.clone(), *value));
             }
         }
         let mut names = BTreeMap::new();
@@ -347,22 +366,34 @@ impl Converter<'_> {
         busy.extend(self.get_frames_of(&calibration.body));
         self.tracks.align(Some(&busy));
 
-        let inside = self.variables.get_for_gate(values);
+        let inside = self.variables.get_for_gate(BTreeMap::new());
         let outside = std::mem::replace(&mut self.variables, inside);
+        // The body has its qubits under the names the 'defcal' gives them.
+        self.registers.open_block();
+        for (name, qubit) in &names {
+            self.registers
+                .add_argument(name, Registers::get_qubit_argument(qubit));
+        }
         let outer_names = std::mem::replace(&mut self.pulses.qubits, names);
         let outer_used = std::mem::take(&mut self.pulses.used);
-        self.pulses.start = qubits.first().cloned();
+        let outer_start = std::mem::replace(&mut self.pulses.start, qubits.first().cloned());
         self.pulses.open_scope();
-        self.pulses.is_returned = false;
+        let outer_returned = std::mem::replace(&mut self.pulses.is_returned, false);
         let result = self.add_from_file(None, calibration.file.as_ref(), |converter| {
-            converter.add_calibration_statements(&calibration.body, label)
+            for (name, value) in values {
+                converter.add_calibration_argument(span, &calibration, &name, value)?;
+            }
+            converter.add_calibration_statements(span, &calibration.body, label)
         });
-        let is_returned = std::mem::take(&mut self.pulses.is_returned);
+        let is_returned = std::mem::replace(&mut self.pulses.is_returned, outer_returned);
         self.pulses.close_scope();
-        self.pulses.start = None;
+        self.pulses.start = outer_start;
+        self.registers.close_block();
         self.variables = outside;
         self.pulses.qubits = outer_names;
         let used = std::mem::replace(&mut self.pulses.used, outer_used);
+        // What the body used, what uses the body used too.
+        self.pulses.used.extend(used.iter().cloned());
         result?;
 
         // The qubits are free again when every frame of the body is.
@@ -373,11 +404,32 @@ impl Converter<'_> {
         Ok(is_returned)
     }
 
+    /// Declares an argument of a `defcal` as a constant of the value the gate has for it.
+    fn add_calibration_argument(
+        &mut self,
+        span: Span,
+        calibration: &Calibration,
+        name: &str,
+        value: Value,
+    ) -> Result<()> {
+        let Some(classical_type) = calibration.types.get(name) else {
+            return Ok(());
+        };
+        let identifier = Identifier {
+            span,
+            name: name.to_owned(),
+        };
+        self.variables
+            .add_given(classical_type, &identifier, value, "argument", true)
+    }
+
     /// The frames that every calibration sees and this body names, as what is busy.
     fn get_frames_of(&self, body: &[Statement]) -> Vec<String> {
         let mut names: Vec<&str> = Vec::new();
         let mut operands = Vec::new();
-        for statement in body {
+        let mut statements = Vec::new();
+        add_all_statements(body, &mut statements);
+        for statement in statements {
             match &statement.kind {
                 StatementKind::ExpressionStatement { expression }
                 | StatementKind::ReturnStatement {
@@ -400,30 +452,77 @@ impl Converter<'_> {
         frames.map(|frame| frame.track.clone()).collect()
     }
 
+    /// Does the statements of a `cal` or of the body of a `defcal`: those of a calibration,
+    /// and beside them what a program has everywhere. `span` is where the calibration is, or
+    /// what uses it. A capture that the body returns is kept under `label`.
     fn add_calibration_statements(
         &mut self,
+        span: Span,
         body: &[Statement],
         label: Option<&str>,
     ) -> Result<()> {
-        for statement in body {
-            if self.add_calibration_statement(statement, label)? {
-                break;
-            }
+        if self.pulses.bodies.len() >= MAX_DEPTH {
+            let message = format!("calibrations that use one another more than {MAX_DEPTH} deep");
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
         }
-        Ok(())
+        self.pulses.bodies.push(Body {
+            label: label.map(str::to_owned),
+            calls: self.frames.len(),
+        });
+        let allowed = self.registers.set_allows_hardware(true);
+        let result = self.add_statements(body);
+        self.registers.set_allows_hardware(allowed);
+        self.pulses.bodies.pop();
+        // A `return` of the body ends the body alone.
+        if self.jump == Some(Jump::Return) {
+            self.jump = None;
+        }
+        result
     }
 
-    /// Adds a statement of a calibration, and says whether the body ends with it.
-    fn add_calibration_statement(
-        &mut self,
-        statement: &Statement,
-        label: Option<&str>,
-    ) -> Result<bool> {
+    /// Adds a statement that only a calibration has, or that it has in its own way, and says
+    /// whether it did: one that it did not is added as it is anywhere in a program.
+    pub(super) fn add_in_calibration(&mut self, statement: &Statement) -> Result<bool> {
+        let Some(body) = self.pulses.bodies.last().cloned() else {
+            return Ok(false);
+        };
+        let label = body.label.as_deref();
         let span = statement.span;
         let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
         check_annotations(statement)?;
         match &statement.kind {
             StatementKind::Pragma { .. } => {}
+            StatementKind::ClassicalDeclaration {
+                classical_type,
+                identifier,
+                ..
+            }
+            | StatementKind::ConstantDeclaration {
+                classical_type,
+                identifier,
+                ..
+            } if !is_type_of_calibration(classical_type) => {
+                let what = match &classical_type.kind {
+                    ClassicalTypeKind::BitType { .. } => "a bit",
+                    ClassicalTypeKind::ArrayType { .. } => "an array",
+                    _ => {
+                        // A constant or a variable, which is not named as a port, a frame
+                        // or a waveform is.
+                        if self.pulses.has(&identifier.name) {
+                            let message = format!("'{}' is declared twice", identifier.name);
+                            return Err(get_error(
+                                ErrorKind::InvalidInput,
+                                identifier.span,
+                                &message,
+                            ));
+                        }
+                        return Ok(false);
+                    }
+                };
+                let message =
+                    format!("{what} that is declared in a calibration is not converted yet");
+                return Err(unsupported(&message));
+            }
             StatementKind::ClassicalDeclaration {
                 classical_type,
                 identifier,
@@ -452,8 +551,16 @@ impl Converter<'_> {
                         kind: ExpressionKind::FunctionCall { name, arguments },
                         ..
                     },
-            } => self.add_call(span, name, arguments)?,
-            StatementKind::ReturnStatement { expression: None } => return Ok(true),
+            } if !self.subroutines.contains_key(&name.name) => {
+                self.add_call(span, name, arguments)?
+            }
+            // A `return` in a subroutine that the calibration calls is the subroutine's.
+            StatementKind::ReturnStatement { .. } if self.frames.len() > body.calls => {
+                return Ok(false);
+            }
+            StatementKind::ReturnStatement { expression: None } => {
+                self.jump = Some(Jump::Return);
+            }
             StatementKind::ReturnStatement {
                 expression:
                     Some(ast::Value::Expression(Expression {
@@ -463,7 +570,7 @@ impl Converter<'_> {
             } if is_capture(&name.name) => {
                 self.add_capture(span, name, arguments, label, None)?;
                 self.pulses.is_returned = true;
-                return Ok(true);
+                self.jump = Some(Jump::Return);
             }
             StatementKind::ReturnStatement { .. } => {
                 let message = "a 'defcal' that returns what is not a capture is not converted yet";
@@ -497,15 +604,24 @@ impl Converter<'_> {
                 let busy = self.get_busy(qubits)?;
                 self.tracks.align(busy.as_deref());
             }
-            other => {
+            // What is declared once for a program, and not in a calibration.
+            other @ (StatementKind::QuantumGateDefinition { .. }
+            | StatementKind::SubroutineDefinition { .. }
+            | StatementKind::CalibrationStatement { .. }
+            | StatementKind::CalibrationDefinition { .. }
+            | StatementKind::CalibrationGrammarDeclaration { .. }
+            | StatementKind::QubitDeclaration { .. }
+            | StatementKind::IODeclaration { .. }
+            | StatementKind::Include { .. }) => {
                 let message = format!(
                     "{} in a calibration is not converted yet",
                     get_statement_name(other)
                 );
                 return Err(unsupported(&message));
             }
+            _ => return Ok(false),
         }
-        Ok(false)
+        Ok(true)
     }
 
     /// A port, a frame, a waveform or a constant of a calibration. `given` is what an
@@ -559,13 +675,7 @@ impl Converter<'_> {
             (ClassicalTypeKind::WaveformType, None) => {
                 Err(invalid("a waveform is declared with what it is"))
             }
-            (_, Some(value)) => self
-                .variables
-                .add_constant(classical_type, identifier, value),
-            (_, None) => {
-                let message = "a variable with no value in a calibration is not converted yet";
-                Err(get_error(ErrorKind::Unsupported, span, message))
-            }
+            _ => Err(invalid("expected a port, a frame or a waveform")),
         }
     }
 
@@ -606,7 +716,7 @@ impl Converter<'_> {
             );
             return Err(invalid(span, &message));
         }
-        if let Some(&(other, _)) = self.pulses.phases.get(&frame.clock) {
+        if let Some(&other) = self.pulses.phases.get(&frame.clock) {
             if other != phase {
                 let message = format!(
                     "the frame '{name}' is on the clock '{}', which another frame made with a \
@@ -623,7 +733,7 @@ impl Converter<'_> {
         }
         self.schedule.clocks.insert(frame.clock.clone(), hertz);
         self.pulses.frequencies.insert(frame.clock.clone(), hertz);
-        self.pulses.phases.insert(frame.clock.clone(), (phase, 0.0));
+        self.pulses.phases.insert(frame.clock.clone(), phase);
         // A frame of the body of a `defcal` starts with the gate, not with the schedule.
         if let Some(start) = &self.pulses.start {
             self.tracks.start_with(&frame.track, start);
@@ -640,15 +750,29 @@ impl Converter<'_> {
             // What it measures is kept nowhere, which is refused.
             return self.add_capture(span, name, arguments, None, None);
         }
-        if OTHER_CALLS.contains(&function) {
-            let message = format!("'{function}' is not converted yet: a frame has no scale");
-            return Err(get_error(ErrorKind::Unsupported, span, &message));
-        }
         match (function, arguments) {
             ("play", [frame, waveform]) => {
                 let frame = self.get_frame(frame)?;
-                let waveform = self.pulses.get_waveform(waveform, &self.variables)?;
+                let mut waveform = self.pulses.get_waveform(waveform, &self.variables)?;
+                if let Some(scale) = self.pulses.scales.get(&frame.track) {
+                    waveform = waveform.get_scaled(Complex64::new(*scale, 0.0));
+                }
                 self.add_on_frame(&frame, None, waveform.get_pulse(&frame));
+            }
+            ("set_scale" | "shift_scale", [frame, scale]) => {
+                let frame = self.get_frame(frame)?;
+                let mut factor = get_real(scale, &self.variables)?;
+                if function == "shift_scale" {
+                    factor += self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0);
+                }
+                if !factor.is_finite() {
+                    let message = "the scale of a frame is a finite number";
+                    return Err(get_error(ErrorKind::InvalidInput, scale.span, message));
+                }
+                self.pulses.scales.insert(frame.track.clone(), factor);
+            }
+            ("set_scale" | "shift_scale", _) => {
+                return Err(invalid(&format!("'{function}' takes a frame and a number")));
             }
             ("shift_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
@@ -658,14 +782,13 @@ impl Converter<'_> {
             ("set_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
                 let degrees = self.variables.get_angle(angle)?.to_degrees();
-                // The carrier runs on: the phase is set by a shift from what it is by now.
-                let (_, now) = self
-                    .pulses
-                    .phases
-                    .get(&frame.clock)
-                    .copied()
-                    .unwrap_or_default();
-                self.add_phase_shift(&frame, degrees - now);
+                // The carrier runs on: the phase is set by a shift from what it is by then,
+                // which is known when the gates before it are pulses.
+                let set = PulseOperation::SetClockPhase {
+                    phase: degrees,
+                    clock: frame.clock.clone(),
+                };
+                self.add_on_frame(&frame, None, set);
             }
             ("set_frequency" | "shift_frequency", [frame, frequency]) => {
                 let frame = self.get_frame(frame)?;
@@ -705,8 +828,8 @@ impl Converter<'_> {
             _ => {
                 let message = format!(
                     "there is no '{function}' in a calibration; there are play, shift_phase, \
-                     set_phase, set_frequency, shift_frequency, {IQ_CAPTURE}, {BIT_CAPTURE} and \
-                     {TRACE_CAPTURE}"
+                     set_phase, set_frequency, shift_frequency, set_scale, shift_scale, \
+                     {IQ_CAPTURE}, {BIT_CAPTURE} and {TRACE_CAPTURE}"
                 );
                 return Err(invalid(&message));
             }
@@ -714,13 +837,43 @@ impl Converter<'_> {
         Ok(())
     }
 
-    /// Shifts the phase of the clock of a frame, and keeps what it then is.
+    /// What a frame is at, if `name` is a function that reads it; none if it is another
+    /// function or no calibration is being converted.
+    pub(super) fn get_frame_read(
+        &mut self,
+        span: Span,
+        name: &str,
+        arguments: &[Expression],
+    ) -> Result<Option<Value>> {
+        if self.pulses.bodies.is_empty() || !FRAME_READS.contains(&name) {
+            return Ok(None);
+        }
+        if name == "get_phase" {
+            let message = "'get_phase' is not converted yet: the phase of a frame is known when \
+                           the schedule is compiled for a device, which does its gates";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        }
+        let [frame] = arguments else {
+            let message = format!("'{name}' takes a frame");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        };
+        let frame = self.get_frame(frame)?;
+        let read = match name {
+            "get_scale" => self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0),
+            _ => self
+                .pulses
+                .frequencies
+                .get(&frame.clock)
+                .copied()
+                .unwrap_or(0.0),
+        };
+        Ok(Some(Value::Float(read)))
+    }
+
+    /// Shifts the phase of the clock of a frame.
     fn add_phase_shift(&mut self, frame: &Frame, degrees: f64) {
         if degrees == 0.0 {
             return;
-        }
-        if let Some((_, now)) = self.pulses.phases.get_mut(&frame.clock) {
-            *now += degrees;
         }
         let shift = PulseOperation::ShiftClockPhase {
             phase_shift: degrees,
@@ -919,6 +1072,64 @@ impl Converter<'_> {
             }
         }
         Ok(Some(busy))
+    }
+}
+
+/// Whether a function is one that only a calibration calls: what plays on a frame, changes
+/// it, reads it or acquires on it.
+pub(super) fn is_of_calibration(function: &str) -> bool {
+    const CALLS: &[&str] = &[
+        "play",
+        "set_phase",
+        "shift_phase",
+        "set_frequency",
+        "shift_frequency",
+        "set_scale",
+        "shift_scale",
+        "newframe",
+    ];
+    CALLS.contains(&function) || FRAME_READS.contains(&function) || is_capture(function)
+}
+
+/// Whether a type is one that only a calibration has.
+fn is_type_of_calibration(classical_type: &ClassicalType) -> bool {
+    matches!(
+        classical_type.kind,
+        ClassicalTypeKind::PortType
+            | ClassicalTypeKind::FrameType
+            | ClassicalTypeKind::WaveformType
+    )
+}
+
+/// Adds the statements of a body and of every block in it, whether or not it is run.
+fn add_all_statements<'a>(body: &'a [Statement], all: &mut Vec<&'a Statement>) {
+    for statement in body {
+        all.push(statement);
+        match &statement.kind {
+            StatementKind::CompoundStatement { statements }
+            | StatementKind::Box {
+                body: statements, ..
+            }
+            | StatementKind::WhileLoop {
+                block: statements, ..
+            }
+            | StatementKind::ForInLoop {
+                block: statements, ..
+            } => add_all_statements(statements, all),
+            StatementKind::BranchingStatement {
+                if_block,
+                else_block,
+                ..
+            } => {
+                add_all_statements(if_block, all);
+                add_all_statements(else_block, all);
+            }
+            StatementKind::SwitchStatement { cases, default, .. } => {
+                let blocks = cases.iter().map(|(_, block)| block).chain(default);
+                blocks.for_each(|block| add_all_statements(&block.statements, all));
+            }
+            _ => {}
+        }
     }
 }
 

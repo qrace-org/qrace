@@ -17,6 +17,8 @@ mod clocks;
 mod gates;
 mod timing;
 
+use std::collections::BTreeMap;
+
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::device::{QuantumDevice, SchedulingStrategy};
@@ -113,6 +115,7 @@ pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<
     operations.sort_by(|first, second| {
         get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
     });
+    set_phases(&mut operations);
     let timed = TimedSchedule {
         name: schedule.name.clone(),
         repetitions: schedule.repetitions,
@@ -121,6 +124,35 @@ pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<
     };
     check_timed_schedule(&timed)?;
     Ok(timed)
+}
+
+/// Makes each `SetClockPhase` the shift from the phase its clock has by then: what the
+/// operations before it shifted it by since the schedule started, or since the phase was last
+/// reset. One that sets the phase the clock already has is left out.
+fn set_phases(operations: &mut Vec<TimedOperation>) {
+    let mut phases: BTreeMap<String, f64> = BTreeMap::new();
+    operations.retain_mut(|timed| {
+        match &timed.operation {
+            PulseOperation::ShiftClockPhase { phase_shift, clock } => {
+                *phases.entry(clock.clone()).or_default() += phase_shift;
+            }
+            PulseOperation::ResetClockPhase { clock } => {
+                phases.remove(clock);
+            }
+            PulseOperation::SetClockPhase { phase, clock } => {
+                let now = phases.insert(clock.clone(), *phase).unwrap_or(0.0);
+                if *phase == now {
+                    return false;
+                }
+                timed.operation = PulseOperation::ShiftClockPhase {
+                    phase_shift: phase - now,
+                    clock: clock.clone(),
+                };
+            }
+            _ => {}
+        }
+        true
+    });
 }
 
 fn add_operations(block: Block, start: f64, operations: &mut Vec<TimedOperation>) {

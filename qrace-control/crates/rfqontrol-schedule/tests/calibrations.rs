@@ -257,14 +257,17 @@ fn a_frame_keeps_its_phase_and_its_frequency() {
     let shift =
         |degrees: f64| json!({"name": "ShiftClockPhase", "phase_shift": degrees, "clock": "q0.01"});
     let set = |clock: &str, hertz: f64| json!({"name": "SetClockFrequency", "clock": clock, "frequency": hertz});
+    let set_phase =
+        |degrees: f64| json!({"name": "SetClockPhase", "phase": degrees, "clock": "q0.01"});
     assert_eq!(
         operations,
         [
             shift(90.0),
-            // A shift by nothing is left out. The carrier runs on when a phase is set: it
-            // is a shift from the phase the frame has by then.
-            shift(-270.0),
-            shift(180.0),
+            // A shift by nothing is left out. A phase that is set is a shift from the phase
+            // the frame has by then, which is known when the schedule is compiled.
+            set_phase(-180.0),
+            set_phase(-180.0),
+            set_phase(0.0),
             set("q0.01", 5.3e9),
             // A shift of the frequency is from what the frame has by then.
             set("q0.01", 5.2e9),
@@ -309,10 +312,11 @@ tone $0;",
 
     let shift =
         |degrees: f64| json!({"name": "ShiftClockPhase", "phase_shift": degrees, "clock": "out"});
+    let set = |degrees: f64| json!({"name": "SetClockPhase", "phase": degrees, "clock": "out"});
     // The clock is shifted to the phase its first frame is made with, and by no later frame.
     assert_eq!(
         operations,
-        [shift(90.0), shift(90.0), shift(-135.0), shift(-45.0)]
+        [shift(90.0), shift(90.0), set(45.0), set(0.0), set(0.0)]
     );
 }
 
@@ -816,7 +820,7 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "cal { waveform w = square(1, 4ns); }",
-            "line 1, column 20: there is no waveform named 'square'; there are constant, gaussian, drag, scale and phase_shift",
+            "line 1, column 20: there is no waveform named 'square'; there are constant, gaussian, drag, sine, sech, gaussian_square, mix, sum, scale and phase_shift",
         ),
         (
             "cal { waveform w = constant(1, 0ns); }",
@@ -872,7 +876,7 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "cal { wait(f); }",
-            "line 1, column 7: there is no 'wait' in a calibration; there are play, shift_phase, set_phase, set_frequency, shift_frequency, capture_v1, capture_v2 and capture_v3",
+            "line 1, column 7: there is no 'wait' in a calibration; there are play, shift_phase, set_phase, set_frequency, shift_frequency, set_scale, shift_scale, capture_v1, capture_v2 and capture_v3",
         ),
         (
             "cal { port p; frame f = newframe(p, 1e9, 0); capture_v2(f, 100ns); }",
@@ -1011,40 +1015,16 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
             "line 1, column 3: a 'cal' in a block is not converted yet",
         ),
         (
-            "cal { waveform w = sine(1, 4ns, 1e6, 0); }",
-            "line 1, column 20: the waveform 'sine' is not converted yet",
-        ),
-        (
-            "cal { waveform w = sum(a, b); }",
-            "line 1, column 20: the waveform 'sum' is not converted yet",
-        ),
-        (
             "cal { waveform w = constant(1im ** 2, 4ns); }",
             "line 1, column 29: only +, -, * and / of complex numbers are converted",
         ),
         (
-            "cal { float x; }",
-            "line 1, column 7: a variable with no value in a calibration is not converted yet",
-        ),
-        (
             "cal { bit b = measure $0; }",
-            "line 1, column 7: a measurement in a calibration is not converted yet",
+            "line 1, column 7: a bit that is declared in a calibration is not converted yet",
         ),
         (
-            "cal { x = 1; }",
-            "line 1, column 7: an assignment in a calibration is not converted yet",
-        ),
-        (
-            "cal { x $0; }",
-            "line 1, column 7: this statement in a calibration is not converted yet",
-        ),
-        (
-            "cal { for int i in [0:2] { } }",
-            "line 1, column 7: 'for' in a calibration is not converted yet",
-        ),
-        (
-            "cal { if (true) { } }",
-            "line 1, column 7: 'if' in a calibration is not converted yet",
+            "cal { array[int, 2] a; }",
+            "line 1, column 7: an array that is declared in a calibration is not converted yet",
         ),
         (
             "cal { def f() { } }",
@@ -1052,7 +1032,7 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
         ),
         (
             "cal { waveform(1); }",
-            "line 1, column 7: an expression on its own in a calibration is not converted yet",
+            "line 1, column 7: an expression on its own is not converted yet",
         ),
         (
             "defcal x $0 { return 1; }\nx $0;",
@@ -1082,26 +1062,18 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
             "defcal ccx $0, $1, $2 { }\nqubit[4] q;\nccx q[0], q[1], q[{2, 3}];",
             "line 3, column 1: 'ccx' has a 'defcal' for some of the qubits it is on here and not for 'q0', 'q1' and 'q3'; apply it to those in a statement of their own",
         ),
-        // What OpenPulse has and a cluster is not given.
-        (
-            "cal { port p; frame f = newframe(p, 1e9, 0); set_scale(f, 0.5); }",
-            "line 1, column 46: 'set_scale' is not converted yet",
-        ),
-        (
-            "cal { port p; frame f = newframe(p, 1e9, 0); shift_scale(f, 0.5); }",
-            "line 1, column 46: 'shift_scale' is not converted yet",
-        ),
+        // The phase of a frame is not known before the device does the gates.
         (
             "cal { port p; frame f = newframe(p, 1e9, 0); shift_phase(f, get_phase(f)); }",
             "line 1, column 61: 'get_phase' is not converted yet",
         ),
         (
-            "cal { port p; frame f = newframe(p, 1e9, 0); set_frequency(f, get_frequency(f) + 1); }",
-            "line 1, column 63: 'get_frequency' is not converted yet",
+            "cal { port p; frame f = newframe(p, 1e9, 0); }\nfloat s = get_scale(f);",
+            "line 2, column 11: 'get_scale' is not converted yet here",
         ),
         (
-            "cal { port p; frame f = newframe(p, 1e9, 0); float s = get_scale(f); }",
-            "line 1, column 56: 'get_scale' is not converted yet",
+            "defcal x $0 { x $0; }\nx $0;",
+            "line 1, column 15: calibrations that use one another more than 64 deep",
         ),
     ];
     for (program, message) in cases {

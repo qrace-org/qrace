@@ -117,6 +117,57 @@ fn a_program_that_computes_its_gates_compiles_as_the_one_written_out() {
 }
 
 #[test]
+fn a_calibration_that_computes_its_pulses_compiles_as_the_one_written_out() {
+    let frames = "defcalgrammar \"openpulse\";
+        cal { port q0_mw; frame q0_01 = newframe(q0_mw, 5.1e9, 0.0); }";
+    // A loop, a variable, a subroutine, the scale of the frame, a phase that is set after a
+    // gate of the device shifted it, and a gate with a modifier that is done by a 'defcal'.
+    let computed = format!(
+        "{frames}
+        def get_amplitude(int turn) -> float {{ return 0.1 * turn; }}
+        defcal x $0 {{ play(q0_01, sum(constant(0.1, 20ns), constant(0.1, 20ns))); }}
+        rz(pi / 2) $0;
+        cal {{
+            set_phase(q0_01, pi / 4);
+            set_scale(q0_01, 0.5);
+            for int turn in [1:2] {{ play(q0_01, constant(2 * get_amplitude(turn), 20ns)); }}
+        }}
+        gate twice a {{ x a; x a; }}
+        inv @ twice $0;"
+    );
+    // The device does rz(pi / 2) by a shift of the clock of -90 degrees.
+    let written = format!(
+        "{frames}
+        cal {{ waveform both = {{0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1,
+            0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1}}; }}
+        rz(pi / 2) $0;
+        cal {{
+            shift_phase(q0_01, 3 * pi / 4);
+            play(q0_01, constant(0.1, 20ns));
+            play(q0_01, constant(0.2, 20ns));
+            play(q0_01, both);
+            play(q0_01, both);
+        }}"
+    );
+    let (device, hardware) = (get_device(), get_hardware());
+
+    let computed = compile(&computed, SHOTS, &device, &hardware);
+    let computed = computed.unwrap_or_else(|error| panic!("{error}"));
+    let written = compile(&written, SHOTS, &device, &hardware);
+    let written = written.unwrap_or_else(|error| panic!("{error}"));
+
+    let get_sequence = |compiled: &CompiledInstructions| {
+        let module = &compiled.clusters["cluster0"].modules[&QCM_SLOT];
+        module.sequencers[&0].sequence.clone()
+    };
+    let (computed, written) = (get_sequence(&computed), get_sequence(&written));
+    assert_eq!(computed.program, written.program);
+    let lines = computed.program.lines().map(str::trim_start);
+    let plays = lines.filter(|line| line.starts_with("play ")).count();
+    assert_eq!(plays, 4, "{}", computed.program);
+}
+
+#[test]
 fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
     let (device, hardware) = (get_device(), get_hardware());
     let cases = [

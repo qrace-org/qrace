@@ -21,12 +21,13 @@
 //! the clock outright, which is also how two frames are on one port and clock.
 
 use std::collections::BTreeMap;
+use std::f64::consts::TAU;
 use std::rc::Rc;
 
 use num_complex::Complex64;
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    BinaryOperator, Expression, ExpressionKind, Span, Statement, UnaryOperator,
+    BinaryOperator, ClassicalType, Expression, ExpressionKind, Span, Statement, UnaryOperator,
 };
 
 use super::get_error;
@@ -35,8 +36,8 @@ use crate::pulse::{Interpolation, PulseOperation};
 
 /// How many samples of a waveform that is written as a list there are in a second.
 const SAMPLES_PER_SECOND: f64 = 1e9;
-/// What the standard waveform functions of OpenPulse are that are not converted yet.
-const OTHER_WAVEFORMS: &[&str] = &["sech", "gaussian_square", "sine", "mix", "sum"];
+/// How many samples a waveform that is worked out sample by sample has at most: 1 ms.
+const MAX_SAMPLES: f64 = 1e6;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Frame {
@@ -135,7 +136,40 @@ impl Waveform {
         }
     }
 
-    fn get_scaled(self, factor: Complex64) -> Self {
+    /// How long the waveform lasts, in seconds.
+    fn get_duration(&self) -> f64 {
+        match self {
+            Self::Constant { duration, .. }
+            | Self::Gaussian { duration, .. }
+            | Self::Drag { duration, .. } => *duration,
+            Self::Samples(samples) => samples.len() as f64 / SAMPLES_PER_SECOND,
+        }
+    }
+
+    /// The value of the waveform at each nanosecond, as a cluster plays it. `span` is where
+    /// it is written.
+    fn get_samples(&self, span: Span) -> Result<Vec<Complex64>> {
+        match self {
+            Self::Samples(samples) => Ok(samples.clone()),
+            Self::Constant {
+                amplitude,
+                duration,
+            } => Ok(vec![*amplitude; get_sample_count(*duration, span)?]),
+            Self::Gaussian {
+                amplitude,
+                duration,
+                sigma,
+            } => get_drag_samples(*amplitude, *duration, *sigma, 0.0, span),
+            Self::Drag {
+                amplitude,
+                duration,
+                sigma,
+                beta,
+            } => get_drag_samples(*amplitude, *duration, *sigma, *beta, span),
+        }
+    }
+
+    pub(super) fn get_scaled(self, factor: Complex64) -> Self {
         match self {
             Self::Constant {
                 amplitude,
@@ -171,6 +205,58 @@ impl Waveform {
     }
 }
 
+/// How many nanoseconds a waveform that is worked out sample by sample lasts.
+fn get_sample_count(duration: f64, span: Span) -> Result<usize> {
+    let count = duration * SAMPLES_PER_SECOND;
+    let whole = count.round();
+    let message = if (count - whole).abs() > 1e-6 || whole < 1.0 {
+        "a waveform that is worked out sample by sample lasts a whole number of nanoseconds"
+    } else if whole > MAX_SAMPLES {
+        "a waveform that is worked out sample by sample lasts at most 1 ms"
+    } else {
+        return Ok(whole as usize);
+    };
+    Err(get_error(ErrorKind::InvalidInput, span, message))
+}
+
+/// The time of each sample of a waveform, in seconds from its start.
+fn get_times(duration: f64, span: Span) -> Result<Vec<f64>> {
+    let count = get_sample_count(duration, span)?;
+    Ok((0..count)
+        .map(|index| index as f64 / SAMPLES_PER_SECOND)
+        .collect())
+}
+
+/// A Gaussian and, times `beta`, its derivative as the other quadrature, each moved so that
+/// its ends average to zero: what a cluster plays for a `GaussPulse` and a `DRAGPulse`.
+fn get_drag_samples(
+    amplitude: Complex64,
+    duration: f64,
+    sigma: f64,
+    beta: f64,
+    span: Span,
+) -> Result<Vec<Complex64>> {
+    let times = get_times(duration, span)?;
+    let center = duration / 2.0;
+    let mut gaussian: Vec<f64> = times
+        .iter()
+        .map(|time| (-0.5 * (time - center).powi(2) / sigma.powi(2)).exp())
+        .collect();
+    let mut derivative: Vec<f64> = times
+        .iter()
+        .zip(&gaussian)
+        .map(|(time, value)| -beta * (time - center) / sigma.powi(2) * value)
+        .collect();
+    for samples in [&mut gaussian, &mut derivative] {
+        let average = (samples[0] + samples[samples.len() - 1]) / 2.0;
+        samples.iter_mut().for_each(|sample| *sample -= average);
+    }
+    let samples = gaussian.iter().zip(&derivative);
+    Ok(samples
+        .map(|(in_phase, quadrature)| Complex64::new(*in_phase, *quadrature) * amplitude)
+        .collect())
+}
+
 /// A real amplitude as it is; a complex one as its size and its angle in degrees.
 fn get_amplitude_and_phase(amplitude: Complex64) -> (f64, f64) {
     match amplitude.im == 0.0 {
@@ -198,6 +284,8 @@ pub(super) struct Calibration {
     pub(super) name: String,
     pub(super) arguments: Vec<Argument>,
     pub(super) qubits: Vec<Target>,
+    /// The type each argument that is a name is declared with.
+    pub(super) types: BTreeMap<String, ClassicalType>,
     pub(super) body: Vec<Statement>,
     /// The file it is written in; none for the program itself.
     pub(super) file: Option<Rc<str>>,
@@ -249,6 +337,16 @@ struct Scope {
     waveforms: BTreeMap<String, Waveform>,
 }
 
+/// A calibration whose statements are being converted.
+#[derive(Debug, Clone)]
+pub(super) struct Body {
+    /// What a capture that the body returns is kept under.
+    pub(super) label: Option<String>,
+    /// How many calls of subroutines were being done when it started: a `return` in one
+    /// more is that subroutine's.
+    pub(super) calls: usize,
+}
+
 /// What the calibrations of a program have declared so far.
 #[derive(Debug)]
 pub(super) struct Pulses {
@@ -259,7 +357,7 @@ pub(super) struct Pulses {
     pub(super) frequencies: BTreeMap<String, f64>,
     /// For each clock, in degrees: the phase its frame was made with, and what the program
     /// has shifted it by since the schedule started.
-    pub(super) phases: BTreeMap<String, (f64, f64)>,
+    pub(super) phases: BTreeMap<String, f64>,
     /// The qubit each name of the `defcal` in use stands for.
     pub(super) qubits: BTreeMap<String, String>,
     /// The frames the calibration in hand has put an operation on.
@@ -268,6 +366,10 @@ pub(super) struct Pulses {
     pub(super) start: Option<String>,
     /// Whether the body of the `defcal` in use has returned a capture.
     pub(super) is_returned: bool,
+    /// The calibrations whose statements are being converted, the innermost last.
+    pub(super) bodies: Vec<Body>,
+    /// What the amplitude of what is played on each frame is multiplied by, if not by 1.
+    pub(super) scales: BTreeMap<String, f64>,
 }
 
 impl Default for Pulses {
@@ -281,6 +383,8 @@ impl Default for Pulses {
             used: Vec::new(),
             start: None,
             is_returned: false,
+            bodies: Vec::new(),
+            scales: BTreeMap::new(),
         }
     }
 }
@@ -303,6 +407,11 @@ impl Pulses {
                 || scope.frames.contains_key(name)
                 || scope.waveforms.contains_key(name)
         })
+    }
+
+    /// Whether the program has a `defcal` at all.
+    pub(super) fn has_calibrations(&self) -> bool {
+        !self.calibrations.is_empty()
     }
 
     pub(super) fn has_calibration(&self, name: &str) -> bool {
@@ -464,6 +573,70 @@ impl Pulses {
                 let angle = variables.get_angle(angle)?;
                 Ok(waveform.get_scaled(Complex64::from_polar(1.0, angle)))
             }
+            ("sine", [amplitude, duration, frequency, phase]) => {
+                let amplitude = get_complex(amplitude, variables)?;
+                let times = get_times(get_length(duration, "duration")?, span)?;
+                let frequency = get_real(frequency, variables)?;
+                let phase = variables.get_angle(phase)?;
+                let get_sample = |time: &f64| amplitude * (TAU * frequency * time + phase).sin();
+                Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+            }
+            ("sech", [amplitude, duration, sigma]) => {
+                let amplitude = get_complex(amplitude, variables)?;
+                let duration = get_length(duration, "duration")?;
+                let sigma = get_length(sigma, "sigma")?;
+                let times = get_times(duration, span)?;
+                let get_sample = |time: &f64| amplitude / ((time - duration / 2.0) / sigma).cosh();
+                Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+            }
+            ("gaussian_square", [amplitude, duration, width, sigma]) => {
+                let amplitude = get_complex(amplitude, variables)?;
+                let duration = get_length(duration, "duration")?;
+                let flat = variables.get_duration(width)?;
+                let sigma = get_length(sigma, "sigma")?;
+                if flat > duration {
+                    let message = "the flat part of a 'gaussian_square' is no longer than it";
+                    return Err(get_error(ErrorKind::InvalidInput, width.span, message));
+                }
+                // It rises as a Gaussian, is flat for the width, and falls as it rose.
+                let rise = (duration - flat) / 2.0;
+                let get_sample = |time: &f64| {
+                    let from_flat = (rise - time).max(time - rise - flat).max(0.0);
+                    amplitude * (-0.5 * from_flat.powi(2) / sigma.powi(2)).exp()
+                };
+                let times = get_times(duration, span)?;
+                Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+            }
+            ("mix" | "sum", [first, second]) => {
+                let get_sampled = |waveform: &Expression| -> Result<(f64, Vec<Complex64>)> {
+                    let found = self.get_waveform(waveform, variables)?;
+                    Ok((found.get_duration(), found.get_samples(waveform.span)?))
+                };
+                let (length, first) = get_sampled(first)?;
+                let (other_length, second) = get_sampled(second)?;
+                if first.len() != second.len() {
+                    let message = format!(
+                        "'{name}' takes two waveforms of one length: these are {} ns and {} ns",
+                        get_nanoseconds(length),
+                        get_nanoseconds(other_length)
+                    );
+                    return Err(invalid(&message));
+                }
+                let pairs = first.iter().zip(&second);
+                Ok(Waveform::Samples(match name {
+                    "mix" => pairs.map(|(first, second)| first * second).collect(),
+                    _ => pairs.map(|(first, second)| first + second).collect(),
+                }))
+            }
+            ("sine", _) => Err(invalid(
+                "'sine' takes an amplitude, a duration, a frequency and a phase",
+            )),
+            ("sech", _) => Err(invalid("'sech' takes an amplitude, a duration and a sigma")),
+            ("gaussian_square", _) => Err(invalid(
+                "'gaussian_square' takes an amplitude, a duration, the duration of its flat \
+                 part and a sigma",
+            )),
+            ("mix" | "sum", _) => Err(invalid(&format!("'{name}' takes two waveforms"))),
             ("constant", _) => Err(invalid("'constant' takes an amplitude and a duration")),
             ("gaussian", _) => Err(invalid(
                 "'gaussian' takes an amplitude, a duration and a sigma",
@@ -473,16 +646,17 @@ impl Pulses {
             )),
             ("scale", _) => Err(invalid("'scale' takes a waveform and a factor")),
             ("phase_shift", _) => Err(invalid("'phase_shift' takes a waveform and an angle")),
-            _ if OTHER_WAVEFORMS.contains(&name) => {
-                let message = format!("the waveform '{name}' is not converted yet");
-                Err(get_error(ErrorKind::Unsupported, span, &message))
-            }
             _ => Err(invalid(&format!(
-                "there is no waveform named '{name}'; there are constant, gaussian, drag, scale \
-                 and phase_shift"
+                "there is no waveform named '{name}'; there are constant, gaussian, drag, sine, \
+                 sech, gaussian_square, mix, sum, scale and phase_shift"
             ))),
         }
     }
+}
+
+/// A number of seconds as nanoseconds, to the thousandth.
+fn get_nanoseconds(seconds: f64) -> f64 {
+    (seconds * 1e12).round() / 1e3
 }
 
 /// `name` with its last `_` as `mark`: what a port or a clock is called in qblox-scheduler.

@@ -9,6 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenPulse: the waveforms `sine`, `sech`, `gaussian_square`, `sum` and `mix`, worked out sample by sample.
+- OpenPulse: gates, `measure`, `reset`, `box`, `if`, `for`, `while`, `switch`, `let`, variables and calls of
+  subroutines in a `cal` and in the body of a `defcal`. A `defcal` may be made of others.
+- OpenPulse: arguments of a `defcal` of any type of a number, a `bool` or a `duration`.
+- OpenPulse: `set_scale`, `shift_scale`, `get_scale` and `get_frequency`.
+- OpenPulse: a gate in the body of a `gate`, and a gate with a modifier that is another gate by name, such as
+  `ctrl @ x` or `pow(2) @ x`, is done by its `defcal`.
+- Schedules: `SetClockPhase` sets the phase of a clock; compiling for a device makes it the shift from the
+  phase the clock has by then.
 - OpenQASM 3: a `box` and a gate with a duration, as a schedule of that length inside the schedule, and the
   unit `dt`, whose length is given with the program as `time_step`.
 - Schedules: an inner schedule may be given a `duration`.
@@ -139,6 +148,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `set_phase` of a calibration is converted to `SetClockPhase`, and counts the shifts of the gates that the
+  device configuration does. It was a `ShiftClockPhase` from what the calibrations alone had shifted the clock
+  by.
+- A variable that a `cal` declares may be given another value in a `cal`. It was a constant.
 - In Rust, the `message` of an error no longer starts with its line and column; the error shown still does.
 - A gate on a register is the gate on each of its qubits, which no longer wait for each other.
 - Of several edges of a device configuration from one element to another, the one named

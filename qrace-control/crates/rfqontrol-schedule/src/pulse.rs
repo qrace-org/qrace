@@ -118,6 +118,13 @@ pub enum PulseOperation {
         phase_shift: f64,
         clock: String,
     },
+    /// Sets the phase of a clock, in degrees, whatever it was shifted by before. The carrier
+    /// runs on. Compiling for a device makes it the `ShiftClockPhase` that does so;
+    /// qblox-scheduler has no such operation.
+    SetClockPhase {
+        phase: f64,
+        clock: String,
+    },
     ResetClockPhase {
         clock: String,
     },
@@ -278,6 +285,7 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
         PulseOperation::ShiftClockPhase { phase_shift, .. } => {
             vec![("phase_shift", is_real(phase_shift))]
         }
+        PulseOperation::SetClockPhase { phase, .. } => vec![("phase", is_real(phase))],
         PulseOperation::ResetClockPhase { .. } => Vec::new(),
         PulseOperation::SetClockFrequency { frequency, .. } => {
             vec![("frequency", is_optional(frequency))]
@@ -337,6 +345,7 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
             .unwrap_or(0.0),
         PulseOperation::VoltageOffset { .. }
         | PulseOperation::ShiftClockPhase { .. }
+        | PulseOperation::SetClockPhase { .. }
         | PulseOperation::ResetClockPhase { .. }
         | PulseOperation::SetClockFrequency { .. } => 0.0,
     }
@@ -357,6 +366,7 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::Trace { port, .. } => Some(port),
         PulseOperation::IdlePulse { .. }
         | PulseOperation::ShiftClockPhase { .. }
+        | PulseOperation::SetClockPhase { .. }
         | PulseOperation::ResetClockPhase { .. }
         | PulseOperation::SetClockFrequency { .. } => None,
     }
@@ -373,6 +383,7 @@ pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::NumericalPulse { clock, .. }
         | PulseOperation::VoltageOffset { clock, .. }
         | PulseOperation::ShiftClockPhase { clock, .. }
+        | PulseOperation::SetClockPhase { clock, .. }
         | PulseOperation::ResetClockPhase { clock }
         | PulseOperation::SetClockFrequency { clock, .. }
         | PulseOperation::IqIntegration { clock, .. }

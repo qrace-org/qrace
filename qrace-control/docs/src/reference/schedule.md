@@ -149,6 +149,17 @@ its `time`:
 Its clock has a frequency in the schedule's `clocks` or in the device configuration. A pulse with no
 `clock` is on `cl0.baseband`, which has no frequency.
 
+A schedule has one operation more, which qblox-scheduler does not have:
+
+```json
+{"name": "SetClockPhase", "phase": 90, "clock": "q0.01"}
+```
+
+It sets the phase of a clock, in degrees, whatever the clock was shifted by before. Compiling for a
+device makes it the `ShiftClockPhase` from the phase the clock has by then: the sum of the shifts
+before it, those of gates too, since the schedule started or the phase was last reset. One that sets
+the phase the clock already has is left out. `set_phase` of a calibration is converted to it.
+
 ## A schedule inside a schedule
 
 ```json

@@ -122,12 +122,19 @@ impl Converter<'_> {
     /// Does the subroutines that an expression calls, in the order they are written, and
     /// keeps what each returns for when the expression is worked out.
     pub(super) fn prepare(&mut self, expression: &Expression) -> Result<()> {
-        if self.subroutines.is_empty() || self.has_ended {
+        let has_calls = !self.subroutines.is_empty() || !self.pulses.bodies.is_empty();
+        if !has_calls || self.has_ended {
             return Ok(());
         }
         match &expression.kind {
             ExpressionKind::FunctionCall { name, arguments } => {
                 if !self.subroutines.contains_key(&name.name) {
+                    // What a frame is at is read as a call is done: before the expression.
+                    let read = self.get_frame_read(expression.span, &name.name, arguments)?;
+                    if let Some(value) = read {
+                        self.variables.set_result(expression.span, value);
+                        return Ok(());
+                    }
                     return self.prepare_all(arguments);
                 }
                 let returns_bits = self.subroutines[&name.name]
@@ -237,9 +244,15 @@ impl Converter<'_> {
     /// body has them done when each of its expressions is worked out, which may be many
     /// times, and one that is a call or is given a call does it itself.
     pub(super) fn prepare_statement(&mut self, statement: &Statement) -> Result<()> {
-        if self.subroutines.is_empty() {
+        if self.subroutines.is_empty() && self.pulses.bodies.is_empty() {
             return Ok(());
         }
+        // A statement of a calibration, and not of a subroutine that it calls.
+        let is_of_calibration = self
+            .pulses
+            .bodies
+            .last()
+            .is_some_and(|body| body.calls == self.frames.len());
         let prepare_given = |converter: &mut Self, value: &Expression| {
             if converter.get_call(value).is_some() {
                 return Ok(());
@@ -304,6 +317,11 @@ impl Converter<'_> {
                 duration: Some(value),
                 ..
             } => self.prepare(value),
+            // 'play' and the like, and a capture that a 'defcal' returns.
+            StatementKind::ExpressionStatement { expression: value }
+            | StatementKind::ReturnStatement {
+                expression: Some(ast::Value::Expression(value)),
+            } if is_of_calibration => prepare_given(self, value),
             _ => Ok(()),
         }
     }

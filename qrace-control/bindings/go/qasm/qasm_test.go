@@ -325,6 +325,58 @@ func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 	}
 }
 
+func TestACalibrationThatComputesItsPulsesCompilesAsTheOneWrittenOut(t *testing.T) {
+	frames := `defcalgrammar "openpulse";
+		cal { port q0_mw; frame q0_01 = newframe(q0_mw, 5.1e9, 0.0); }
+		`
+	computed := frames + `
+		def get_amplitude(int turn) -> float { return 0.1 * turn; }
+		defcal x $0 { play(q0_01, constant(0.2, 20ns)); }
+		rz(pi / 2) $0;
+		cal {
+			set_phase(q0_01, pi / 4);
+			set_scale(q0_01, 0.5);
+			for int turn in [1:2] { play(q0_01, constant(2 * get_amplitude(turn), 20ns)); }
+		}
+		gate twice a { x a; x a; }
+		inv @ twice $0;`
+	// The device does rz(pi / 2) by a shift of the clock of -90 degrees. The scale of the frame
+	// stays: the gates after it are played at half too.
+	written := frames + `
+		rz(pi / 2) $0;
+		cal {
+			shift_phase(q0_01, 3 * pi / 4);
+			play(q0_01, constant(0.1, 20ns));
+			play(q0_01, constant(0.2, 20ns));
+			play(q0_01, constant(0.1, 20ns));
+			play(q0_01, constant(0.1, 20ns));
+		}`
+
+	schedule, err := qasm.ConvertToSchedule(computed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(schedule, `"name":"SetClockPhase","phase":45`) {
+		t.Errorf("the phase is not set to 45 degrees in %s", schedule)
+	}
+	if count := strings.Count(schedule, `"name":"SquarePulse"`); count != 4 {
+		t.Errorf("the schedule has %d pulses, not 4: %s", count, schedule)
+	}
+
+	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
+	compiled, err := qblox.CompileProgram(computed, device, hardware, shots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := qblox.CompileProgram(written, device, hardware, shots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(compiled, expected) {
+		t.Error("the calibration that computes compiles to other instructions than the one written out")
+	}
+}
+
 func TestAProgramIsCompiledInOneCall(t *testing.T) {
 	compiled, err := qblox.CompileProgram(
 		readFile(t, "program.qasm"), readFile(t, "device_config.yaml"),

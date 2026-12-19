@@ -1,0 +1,568 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A `defcal` for a gate that has a modifier, or that is in the body of a `gate`.
+//!
+//! A gate with a modifier is often another gate by name: `ctrl @ x` is `cx`, `inv @ s` is
+//! `sdg`, and `pow(3) @ x` is `x` three times. Where it is, that gate's `defcal` does it. A
+//! `gate` whose body comes to a gate with a `defcal` is done gate by gate, so that each is
+//! done by its `defcal`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_qasm::ast::{
+    Expression, ExpressionKind, GateModifierName, Identifier, Operand, QuantumGateModifier, Span,
+    StatementKind,
+};
+
+use super::registers::Registers;
+use super::values::{Number, Value};
+use super::{Converter, get_count, get_error};
+
+/// The most qubits one modifier has a gate with a `defcal` controlled by.
+const MAX_CONTROLS: usize = 8;
+
+/// The most times a gate with a `defcal` is done for one `pow`.
+const MAX_TIMES: u64 = 10_000;
+
+/// Gates that undo themselves.
+const OWN_INVERSES: &[&str] = &[
+    "id", "x", "y", "z", "h", "cx", "CX", "cy", "cz", "ch", "swap", "ccx", "cswap",
+];
+
+/// Gates that are undone by the same gate with the angle the other way.
+const ROTATIONS: &[&str] = &[
+    "rx", "ry", "rz", "p", "phase", "u1", "cp", "cphase", "crx", "cry", "crz",
+];
+
+/// Gates that undo one another.
+const INVERSES: &[(&str, &str)] = &[("s", "sdg"), ("t", "tdg")];
+
+/// What each gate is by name when one more qubit controls it.
+const CONTROLLED: &[(&str, &str)] = &[
+    ("x", "cx"),
+    ("y", "cy"),
+    ("z", "cz"),
+    ("h", "ch"),
+    ("p", "cp"),
+    ("phase", "cphase"),
+    ("rx", "crx"),
+    ("ry", "cry"),
+    ("rz", "crz"),
+    ("cx", "ccx"),
+    ("CX", "ccx"),
+    ("swap", "cswap"),
+];
+
+/// The modifiers of a gate that a `gate` defines, as each gate of its body has them.
+#[derive(Default)]
+struct Pushed {
+    /// `ctrl` and `negctrl`, in the order they are written, each with its count as a number.
+    controls: Vec<QuantumGateModifier>,
+    /// How many qubits control the gate: the first ones it is written on.
+    control_count: usize,
+    /// Whether the gate is undone: the gates of its body are, the last one first.
+    is_inverse: bool,
+    /// How many times the body is done.
+    times: u64,
+}
+
+/// What a modifier does to a gate, with its argument worked out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Change {
+    Inverse,
+    /// To a whole power.
+    Power(i64),
+    /// Done if that many more qubits are 1.
+    Control(usize),
+    /// Done if that many more qubits are 0.
+    Control0(usize),
+}
+
+/// The gate by name that a gate is with `changes`, the first of them done last, as a
+/// statement has its modifiers: its name, its arguments, and how many times it is done. None
+/// if it is no gate by name. The gate is one of `stdgates.inc`, or one that only a `defcal`
+/// defines.
+pub(super) fn get_named(
+    name: &str,
+    values: &[Value],
+    changes: &[Change],
+) -> Option<(String, Vec<Value>, u64)> {
+    let mut name = name.to_owned();
+    let mut values = values.to_vec();
+    let mut times: u64 = 1;
+    let invert = |name: &mut String, values: &mut Vec<Value>| -> Option<()> {
+        if OWN_INVERSES.contains(&name.as_str()) {
+            return Some(());
+        }
+        if ROTATIONS.contains(&name.as_str()) {
+            for value in values.iter_mut() {
+                *value = match *value {
+                    Value::Integer(angle) => Value::Integer(angle.checked_neg()?),
+                    Value::Float(angle) => Value::Float(-angle),
+                    Value::Duration(_) | Value::Bool(_) => return None,
+                };
+            }
+            return Some(());
+        }
+        let other = INVERSES.iter().find_map(|(gate, inverse)| {
+            if gate == name {
+                Some(inverse)
+            } else if inverse == name {
+                Some(gate)
+            } else {
+                None
+            }
+        })?;
+        *name = (*other).to_owned();
+        Some(())
+    };
+    for change in changes.iter().rev() {
+        match change {
+            Change::Inverse => invert(&mut name, &mut values)?,
+            Change::Power(exponent) => {
+                if *exponent < 0 {
+                    invert(&mut name, &mut values)?;
+                }
+                times = times.checked_mul(exponent.unsigned_abs())?;
+            }
+            Change::Control0(_) => return None,
+            Change::Control(count) => {
+                for _ in 0..*count {
+                    let (_, controlled) = CONTROLLED.iter().find(|(gate, _)| *gate == name)?;
+                    name = (*controlled).to_owned();
+                }
+            }
+        }
+    }
+    Some((name, values, times))
+}
+
+/// The modifiers of a gate that a `gate` defines, as each gate of its body has them: a
+/// gate is controlled if each of its gates is, undone if each of them is, the last first,
+/// and to a whole power if it is done that many times. `span` is where the gate is.
+fn get_pushed(span: Span, modifiers: &[QuantumGateModifier], changes: &[Change]) -> Pushed {
+    let mut pushed = Pushed {
+        times: 1,
+        ..Pushed::default()
+    };
+    for (modifier, change) in modifiers.iter().zip(changes) {
+        match change {
+            Change::Inverse => pushed.is_inverse = !pushed.is_inverse,
+            Change::Power(exponent) => {
+                pushed.is_inverse ^= *exponent < 0;
+                pushed.times = pushed.times.saturating_mul(exponent.unsigned_abs());
+            }
+            Change::Control(count) | Change::Control0(count) => {
+                // The count is a number here: the body does not see what it was written with.
+                let literal = Expression {
+                    span,
+                    kind: ExpressionKind::IntegerLiteral {
+                        value: *count as u64,
+                    },
+                };
+                pushed.controls.push(QuantumGateModifier {
+                    span: modifier.span,
+                    modifier: modifier.modifier,
+                    argument: Some(literal),
+                });
+                pushed.control_count += count;
+            }
+        }
+    }
+    pushed
+}
+
+/// The name the body of a gate has a qubit that controls the gate under: one that no
+/// program can write.
+fn get_control_name(index: usize) -> String {
+    format!("control {index}")
+}
+
+impl Converter<'_> {
+    /// Adds a gate by a `defcal`, and says whether it did: it did not if neither the gate,
+    /// nor the gate it is by name with its modifiers, nor a gate of its body has one for
+    /// these qubits.
+    pub(super) fn add_by_calibration(
+        &mut self,
+        span: Span,
+        modifiers: &[QuantumGateModifier],
+        name: &Identifier,
+        arguments: &[Expression],
+        operands: &[Operand],
+    ) -> Result<bool> {
+        if !self.pulses.has_calibrations() {
+            return Ok(false);
+        }
+        let gate = name.name.as_str();
+        if modifiers.is_empty() {
+            return self.add_plain_gate(span, gate, arguments, None, operands);
+        }
+        let Some(changes) = self.get_changes(modifiers)? else {
+            return Ok(false);
+        };
+        let get_too_many = |named: &str| {
+            let message = format!(
+                "'{named}' is done by a 'defcal', and at most {MAX_TIMES} times for one 'pow'"
+            );
+            get_error(ErrorKind::Unsupported, span, &message)
+        };
+        if self.definitions.contains_key(gate) {
+            // Each gate of the body has the modifiers, so that its `defcal` is looked for.
+            if !self.uses_calibration(gate) {
+                return Ok(false);
+            }
+            let pushed = get_pushed(span, modifiers, &changes);
+            if pushed.times > MAX_TIMES {
+                return Err(get_too_many(gate));
+            }
+            let values = self.get_values(arguments)?;
+            self.add_defined_gate(span, gate, &values, operands, &pushed)?;
+            return Ok(true);
+        }
+        // Only what may be done by a `defcal` has its arguments worked out here: what is
+        // wrong with the others is said where the gate is added without one.
+        let Some((named, _, _)) = get_named(gate, &[], &changes) else {
+            return Ok(false);
+        };
+        if !self.pulses.has_calibration(&named) {
+            return Ok(false);
+        }
+        let values = self.get_values(arguments)?;
+        let Some((named, values, times)) = get_named(gate, &values, &changes) else {
+            return Ok(false);
+        };
+        if times > MAX_TIMES {
+            return Err(get_too_many(&named));
+        }
+        for turn in 0..times {
+            let is_added = self.add_plain_gate(span, &named, arguments, Some(&values), operands)?;
+            if !is_added && turn == 0 {
+                return Ok(false);
+            }
+        }
+        if times == 0 {
+            // Nothing is done, on qubits that are qubits all the same.
+            for operand in operands {
+                self.registers.get_qubits(operand, &self.variables)?;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Adds a gate without modifiers by its `defcal`, or gate by gate if a gate of its body
+    /// has one, and says whether it did. `values` are its arguments where they are not the
+    /// ones written.
+    fn add_plain_gate(
+        &mut self,
+        span: Span,
+        gate: &str,
+        arguments: &[Expression],
+        values: Option<&[Value]>,
+        operands: &[Operand],
+    ) -> Result<bool> {
+        let is_calibrated = self.pulses.has_calibration(gate);
+        if !is_calibrated && !self.uses_calibration(gate) {
+            return Ok(false);
+        }
+        let values = match values {
+            Some(values) => values.to_vec(),
+            None => self.get_values(arguments)?,
+        };
+        if is_calibrated {
+            return self.add_calibrated_gate(span, gate, &values, operands);
+        }
+        let plain = Pushed {
+            times: 1,
+            ..Pushed::default()
+        };
+        self.add_defined_gate(span, gate, &values, operands, &plain)?;
+        Ok(true)
+    }
+
+    fn get_values(&self, arguments: &[Expression]) -> Result<Vec<Value>> {
+        let mut values = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            values.push(self.variables.get_value(argument)?);
+        }
+        Ok(values)
+    }
+
+    /// The modifiers of a gate with their arguments worked out, the first one first; none
+    /// if one of them makes a gate that is no gate by name.
+    fn get_changes(&self, modifiers: &[QuantumGateModifier]) -> Result<Option<Vec<Change>>> {
+        let mut changes = Vec::with_capacity(modifiers.len());
+        for modifier in modifiers {
+            let change = match (modifier.modifier, &modifier.argument) {
+                (GateModifierName::Inv, _) => Change::Inverse,
+                (GateModifierName::Pow, Some(argument)) => {
+                    match self.variables.get_number(argument)? {
+                        Number::Integer(exponent) => Change::Power(exponent),
+                        Number::Float(exponent)
+                            if exponent.fract() == 0.0 && exponent.abs() < 1e15 =>
+                        {
+                            Change::Power(exponent as i64)
+                        }
+                        Number::Float(_) => return Ok(None),
+                    }
+                }
+                (GateModifierName::Ctrl | GateModifierName::Negctrl, argument) => {
+                    let count = match argument {
+                        None => 1,
+                        Some(argument) => self.variables.get_integer(argument)?,
+                    };
+                    match usize::try_from(count) {
+                        Ok(count) if (1..=MAX_CONTROLS).contains(&count) => {
+                            match modifier.modifier {
+                                GateModifierName::Ctrl => Change::Control(count),
+                                _ => Change::Control0(count),
+                            }
+                        }
+                        _ => return Ok(None),
+                    }
+                }
+                (GateModifierName::Pow, None) => return Ok(None),
+            };
+            changes.push(change);
+        }
+        Ok(Some(changes))
+    }
+
+    /// Whether a gate is defined by a `gate` whose body comes to a gate with a `defcal`.
+    fn uses_calibration(&self, gate: &str) -> bool {
+        let mut seen = BTreeSet::new();
+        self.is_using_calibration(gate, &mut seen)
+    }
+
+    fn is_using_calibration<'a>(&'a self, gate: &'a str, seen: &mut BTreeSet<&'a str>) -> bool {
+        let Some(definition) = self.definitions.get(gate) else {
+            return false;
+        };
+        if !seen.insert(gate) {
+            return false;
+        }
+        definition.body.iter().any(|statement| {
+            let StatementKind::QuantumGate { name, .. } = &statement.kind else {
+                return false;
+            };
+            self.pulses.has_calibration(&name.name) || self.is_using_calibration(&name.name, seen)
+        })
+    }
+
+    /// Adds a gate that a `gate` defines, gate by gate of its body, so that each is done by
+    /// its `defcal` where it has one. On registers, on the qubits of each in turn.
+    fn add_defined_gate(
+        &mut self,
+        span: Span,
+        gate: &str,
+        values: &[Value],
+        operands: &[Operand],
+        pushed: &Pushed,
+    ) -> Result<()> {
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let Some(definition) = self.definitions.get(gate).cloned() else {
+            return Ok(());
+        };
+        if values.len() != definition.angles.len() {
+            let message = format!(
+                "'{gate}' takes {}, not {}",
+                get_count(definition.angles.len(), "angle", "angles"),
+                values.len()
+            );
+            return Err(invalid(span, &message));
+        }
+        let mut angles = BTreeMap::new();
+        for (name, value) in definition.angles.iter().zip(values) {
+            let angle = match value {
+                Value::Integer(angle) => *angle as f64,
+                Value::Float(angle) => *angle,
+                Value::Duration(_) | Value::Bool(_) => {
+                    let message = format!("the argument '{name}' of '{gate}' is an angle");
+                    return Err(invalid(span, &message));
+                }
+            };
+            angles.insert(name.clone(), Value::Float(angle));
+        }
+        let mut registers = Vec::with_capacity(operands.len());
+        for operand in operands {
+            registers.push(self.registers.get_qubits(operand, &self.variables)?);
+        }
+        let qubit_count = pushed.control_count + definition.qubits.len();
+        if registers.len() != qubit_count {
+            let message = format!(
+                "'{gate}' is on {}{}, not on {}",
+                get_count(qubit_count, "qubit", "qubits"),
+                match pushed.control_count {
+                    0 => "",
+                    _ => " with the ones that control it",
+                },
+                registers.len()
+            );
+            return Err(invalid(span, &message));
+        }
+        let count = registers.iter().map(Vec::len).max().unwrap_or(1);
+        if registers
+            .iter()
+            .any(|qubits| qubits.len() != count && qubits.len() != 1)
+        {
+            let sizes: Vec<String> = registers
+                .iter()
+                .map(|qubits| qubits.len().to_string())
+                .collect();
+            let message = format!(
+                "'{gate}' is on registers of {} qubits; they have as many, or one qubit",
+                sizes.join(" and ")
+            );
+            return Err(invalid(span, &message));
+        }
+        // The body names its own qubits, and no other. Each of its gates has the modifiers
+        // of the gate, and the qubits that control the gate before its own.
+        let controls = (0..pushed.control_count).map(|index| {
+            Operand::Identifier(Identifier {
+                span,
+                name: get_control_name(index),
+            })
+        });
+        let controls: Vec<Operand> = controls.collect();
+        let mut body = Vec::with_capacity(definition.body.len());
+        for statement in &definition.body {
+            let mut statement = statement.clone();
+            let (StatementKind::QuantumGate {
+                modifiers, qubits, ..
+            }
+            | StatementKind::QuantumPhase {
+                modifiers, qubits, ..
+            }) = &mut statement.kind
+            else {
+                continue;
+            };
+            for operand in qubits.iter() {
+                let Operand::Identifier(identifier) = operand else {
+                    let message = "a qubit of a gate definition is not indexed";
+                    return Err(invalid(statement.span, message));
+                };
+                if !definition.qubits.contains(&identifier.name) {
+                    let message =
+                        format!("'{}' is not a qubit of the gate '{gate}'", identifier.name);
+                    return Err(invalid(identifier.span, &message));
+                }
+            }
+            let mut all = pushed.controls.clone();
+            if pushed.is_inverse {
+                all.push(QuantumGateModifier {
+                    span: statement.span,
+                    modifier: GateModifierName::Inv,
+                    argument: None,
+                });
+            }
+            all.append(modifiers);
+            *modifiers = all;
+            qubits.splice(0..0, controls.iter().cloned());
+            body.push(statement);
+        }
+        if pushed.is_inverse {
+            body.reverse();
+        }
+        for turn in 0..count {
+            let qubits: Vec<&String> = registers
+                .iter()
+                .map(|qubits| &qubits[turn % qubits.len()])
+                .collect();
+            let is_twice = |(index, qubit): &(usize, &&String)| qubits[..*index].contains(qubit);
+            if let Some((_, twice)) = qubits.iter().enumerate().find(is_twice) {
+                let message = format!("'{gate}' is on one qubit twice: '{twice}'");
+                return Err(invalid(span, &message));
+            }
+            let inside = self.variables.get_for_gate(angles.clone());
+            let outside = std::mem::replace(&mut self.variables, inside);
+            self.registers.open_block();
+            let names = (0..pushed.control_count).map(get_control_name);
+            let names = names.chain(definition.qubits.iter().cloned());
+            for (name, qubit) in names.zip(&qubits) {
+                self.registers
+                    .add_argument(&name, Registers::get_qubit_argument(qubit));
+            }
+            let result = self.add_from_file(Some(span), definition.file.as_ref(), |converter| {
+                for _ in 0..pushed.times {
+                    for statement in &body {
+                        converter.add_statement(statement)?;
+                    }
+                }
+                Ok(())
+            });
+            self.registers.close_block();
+            self.variables = outside;
+            result?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A gate, its arguments and its modifiers, and the gate it is: its name, its first
+    /// angle and how many times it is done.
+    type Case = (
+        &'static str,
+        &'static [Value],
+        &'static [Change],
+        Option<(&'static str, f64, u64)>,
+    );
+
+    #[test]
+    fn a_gate_with_modifiers_is_another_gate_by_name() {
+        const ANGLE: &[Value] = &[Value::Float(0.5)];
+        let cases: &[Case] = &[
+            ("x", &[], &[Change::Inverse], Some(("x", 0.0, 1))),
+            ("s", &[], &[Change::Inverse], Some(("sdg", 0.0, 1))),
+            ("tdg", &[], &[Change::Inverse], Some(("t", 0.0, 1))),
+            ("sx", &[], &[Change::Inverse], None),
+            ("rz", ANGLE, &[Change::Inverse], Some(("rz", -0.5, 1))),
+            ("x", &[], &[Change::Control(1)], Some(("cx", 0.0, 1))),
+            ("x", &[], &[Change::Control(2)], Some(("ccx", 0.0, 1))),
+            ("x", &[], &[Change::Control(3)], None),
+            (
+                "rz",
+                ANGLE,
+                &[Change::Control(1), Change::Inverse],
+                Some(("crz", -0.5, 1)),
+            ),
+            ("x", &[], &[Change::Power(3)], Some(("x", 0.0, 3))),
+            ("s", &[], &[Change::Power(-2)], Some(("sdg", 0.0, 2))),
+            (
+                "x",
+                &[],
+                &[Change::Power(2), Change::Power(3)],
+                Some(("x", 0.0, 6)),
+            ),
+            ("x", &[], &[Change::Power(0)], Some(("x", 0.0, 0))),
+            ("sx", &[], &[Change::Power(-1)], None),
+            ("u3", &[], &[Change::Control(1)], None),
+            ("x", &[], &[Change::Control0(1)], None),
+        ];
+        for (gate, values, changes, expected) in cases {
+            let named = get_named(gate, values, changes);
+            let named = named.map(|(name, values, times)| {
+                let angle = match values.first() {
+                    Some(Value::Float(angle)) => *angle,
+                    _ => 0.0,
+                };
+                (name, angle, times)
+            });
+            let expected = expected.map(|(name, angle, times)| (name.to_owned(), angle, times));
+            assert_eq!(named, expected, "{gate} {changes:?}");
+        }
+    }
+}

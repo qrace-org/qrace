@@ -16,6 +16,7 @@ mod calibrations;
 mod expand;
 mod flow;
 mod gates;
+mod modified;
 mod options;
 mod pulses;
 mod registers;
@@ -157,6 +158,7 @@ struct Converter<'a> {
 }
 
 /// `gate name(angles) qubits { body }`
+#[derive(Clone)]
 struct Definition {
     angles: Vec<String>,
     qubits: Vec<String>,
@@ -202,11 +204,18 @@ impl Converter<'_> {
     fn open_block(&mut self) {
         self.variables.open_block();
         self.registers.open_block();
+        // A port, a frame or a waveform of a block of a calibration is of the block.
+        if !self.pulses.bodies.is_empty() {
+            self.pulses.open_scope();
+        }
     }
 
     fn close_block(&mut self) {
         self.variables.close_block();
         self.registers.close_block();
+        if !self.pulses.bodies.is_empty() {
+            self.pulses.close_scope();
+        }
     }
 
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
@@ -220,6 +229,9 @@ impl Converter<'_> {
     /// Adds a statement whose calls of subroutines are done.
     fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
         let span = statement.span;
+        if self.add_in_calibration(statement)? {
+            return Ok(());
+        }
         match &statement.kind {
             StatementKind::Pragma { .. } => Ok(()),
             StatementKind::Include { filename } => {
@@ -360,10 +372,7 @@ impl Converter<'_> {
                 duration: _,
             } => {
                 let gate = name.name.as_str();
-                if modifiers.is_empty()
-                    && self.pulses.has_calibration(gate)
-                    && self.add_calibrated_gate(span, name, arguments, qubits)?
-                {
+                if self.add_by_calibration(span, modifiers, name, arguments, qubits)? {
                     return Ok(());
                 }
                 let is_standard = gates::get_angle_count(gate).is_some()
@@ -422,7 +431,7 @@ impl Converter<'_> {
             StatementKind::QuantumReset { qubits } => {
                 let qubits = self.registers.get_qubits(qubits, &self.variables)?;
                 if self.has_calibrated_reset() {
-                    return self.add_calibrated_reset(&qubits);
+                    return self.add_calibrated_reset(span, &qubits);
                 }
                 let reset = GateOperation::Reset(QubitsGate {
                     qubits: qubits.clone(),
@@ -520,6 +529,12 @@ impl Converter<'_> {
                 let message = if self.definitions.contains_key(&name.name) {
                     format!(
                         "'{0}' is a gate, which is written with its qubits: '{0} q;'",
+                        name.name
+                    )
+                } else if calibrations::is_of_calibration(&name.name) {
+                    format!(
+                        "'{}' is of a calibration: it is written in a 'cal' or in the body of a \
+                         'defcal'",
                         name.name
                     )
                 } else {

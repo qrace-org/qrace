@@ -388,15 +388,11 @@ fn a_call_that_is_not_converted_yet_is_unsupported_with_its_place() {
         ),
         (
             "def f(int n) -> int { return n; } gate g a { rx(f(1)) a; } qubit q; g q;",
-            "line 1, column 49: a call of the subroutine 'f' is not converted yet here: a gate definition, a calibration and the size of a register call none",
+            "line 1, column 49: a call of the subroutine 'f' is not converted yet here: a gate definition and the size of a register call none",
         ),
         (
             "def f(int n) -> int { return n; } qubit[f(2)] q;",
             "line 1, column 40: a call of the subroutine 'f' is not converted yet here",
-        ),
-        (
-            "def f(int n) -> int { return n; } cal { port p; frame a = newframe(p, f(1), 0.0); }",
-            "line 1, column 71: a call of the subroutine 'f' is not converted yet here",
         ),
         (
             "def f() -> bit { return 1; } bit c; c = f();",

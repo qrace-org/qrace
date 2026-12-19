@@ -63,6 +63,8 @@ Fields in brackets may be left out.
 | `Trace` | `duration`, `port`, `clock`, `acq_label` | Records the raw input. |
 
 - A `clock` left out is `cl0.baseband`: a signal with no carrier.
+- A timed schedule has no `SetClockPhase`: compiling for a device makes each the `ShiftClockPhase`
+  it comes to.
 - `acq_label` names an acquisition's results. Acquisitions that share a label are numbered in the
   order they come.
 - `average_segment_repetitions` is true unless given: the repetitions are averaged into one

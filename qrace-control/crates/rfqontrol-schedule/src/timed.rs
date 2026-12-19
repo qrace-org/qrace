@@ -89,6 +89,12 @@ pub fn check_timed_schedule(schedule: &TimedSchedule) -> Result<()> {
                 "operation {index} lasts {duration} s; a duration is a number, zero or more"
             )));
         }
+        if matches!(timed.operation, PulseOperation::SetClockPhase { .. }) {
+            return Err(get_error(&format!(
+                "operation {index} is a SetClockPhase, which a schedule has before it is \
+                 compiled for a device: a timed schedule has the ShiftClockPhase it comes to"
+            )));
+        }
         if let Some(name) = get_number_not_finite(&timed.operation) {
             return Err(get_error(&format!(
                 "'{name}' of operation {index} is not a finite number"

@@ -370,7 +370,7 @@ it is given, each time.
 - A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
   1,000,000 that the loops of a program have.
 
-These are `Unsupported`: a call in a gate definition, in a calibration, or in the size of a
+These are `Unsupported`: a call in a gate definition or in the size of a
 register, of a type or of an array; an argument that is a bit; a `bit` that is returned and is not
 `measure` of qubits; a call that returns a `bit` as a value, `int n = parity(q[0], q[1]);`; and
 `extern`.
@@ -581,6 +581,11 @@ when they are on two frames.
 | `gaussian(amplitude, duration, sigma)` | `GaussPulse` |
 | `drag(amplitude, duration, sigma, beta)` | `DRAGPulse` |
 | `{0.1, 0.2, ...}` in a `waveform` declaration | `NumericalPulse`: a sample for each nanosecond. |
+| `sine(amplitude, duration, frequency, phase)` | `NumericalPulse` of `amplitude * sin(2π * frequency * t + phase)`. |
+| `sech(amplitude, duration, sigma)` | `NumericalPulse` of `amplitude / cosh((t - duration/2) / sigma)`. |
+| `gaussian_square(amplitude, duration, square_width, sigma)` | `NumericalPulse` that is flat for `square_width` in its middle, and rises before it and falls after it as a Gaussian of `sigma`. |
+| `sum(first, second)` | `NumericalPulse`: the two waveforms added, sample by sample. |
+| `mix(first, second)` | `NumericalPulse`: the two waveforms multiplied, sample by sample. |
 | `scale(waveform, factor)` | The waveform with its amplitude times the factor. |
 | `phase_shift(waveform, angle)` | The waveform turned by the angle. |
 
@@ -588,7 +593,10 @@ An amplitude is a part of full scale, between -1 and 1, and may be complex: `0.2
 in seconds, as in qblox-scheduler: the other quadrature is the derivative of the Gaussian times it.
 A Qblox cluster plays nothing shorter than 4 ns.
 
-`sine`, `sech`, `gaussian_square`, `mix` and `sum` are `Unsupported`.
+A waveform that is worked out sample by sample has a sample for each nanosecond, at `t` = 0 ns,
+1 ns and so on from its start. It lasts a whole number of nanoseconds, and at most 1 ms. The two
+waveforms of a `sum` or a `mix` are as long as each other. A `gaussian` or a `drag` in one is sampled
+as a cluster plays it: its ends are moved to zero.
 
 ### What is done on a frame
 
@@ -596,19 +604,52 @@ A Qblox cluster plays nothing shorter than 4 ns.
 | --- | --- |
 | `play(frame, waveform);` | The pulse of the waveform. |
 | `shift_phase(frame, angle);` | `ShiftClockPhase` |
-| `set_phase(frame, angle);` | `ShiftClockPhase` from the phase the clock has by then. The carrier runs on. |
+| `set_phase(frame, angle);` | `SetClockPhase`, which compiling for a device makes the `ShiftClockPhase` from the phase the clock has by then. The carrier runs on. |
 | `set_frequency(frame, hertz);` | `SetClockFrequency` |
 | `shift_frequency(frame, hertz);` | `SetClockFrequency` to what the clock has by then, plus the shift. |
+| `set_scale(frame, factor);` | What is played on the frame after it has its amplitude times the factor. |
+| `shift_scale(frame, change);` | The same, with the scale the frame has by then plus the change. |
+| `get_frequency(frame)` | The frequency the clock of the frame has by then, in hertz. |
+| `get_scale(frame)` | The scale the frame has by then: 1 until it is set. |
 | `delay[100ns] frame;` | `IdlePulse` that holds the frames it names. It may name qubits too. |
 | `barrier frame;` | What follows on the frames and qubits it names waits for all of them. |
 
-The phase a clock has by then counts what the calibrations of the program shifted it by, and not what
-a gate that the device configuration does, such as an `rz` with no `defcal`, shifted it by.
+The phase a clock has by then counts every shift before it: those of the calibrations, and those of
+the gates that the device configuration does by a shift, such as an `rz` with no `defcal` and the
+corrections of a `cz`. A phase that is set to what the clock already has is left out. `get_phase` is
+`Unsupported`: the phase is known when the schedule is compiled for a device, which is after the
+program is converted.
 
-A calibration may also declare a `const`, and a `waveform` to play later. A variable of a number or a
-duration that is given a value where it is declared, `int n = 5;`, is a constant too: nothing is
-assigned to it later. What a `cal` declares, every calibration after it sees; what the body of a
-`defcal` declares ends with the body.
+The scale of a frame is of the frame, not of its clock: two frames on one clock have a scale each.
+`get_frequency` and `get_scale` are read in a statement of a `cal` or of the body of a `defcal`.
+
+### What else a calibration has
+
+A `cal` and the body of a `defcal` have what a program has everywhere: gates, `measure`, `reset`,
+`delay`, `barrier`, `box`, `if`, `for`, `while`, `switch`, `let`, constants, variables, and calls of
+subroutines. A subroutine that a calibration calls plays on frames as the calibration does; called
+from anywhere else, `play` and the like are refused in it.
+
+```qasm
+cal {
+    int steps = 4;
+    for int step in [1:steps] {
+        play(q0_01, constant(0.1 * step, 20ns));
+    }
+}
+```
+
+- A gate in a calibration is done by its `defcal` where it has one, so a `defcal` may be made of
+  others. One that comes to itself is refused 64 deep.
+- A calibration names a hardware qubit, `$0`, whatever the program declares; the body of a `defcal`
+  also has its qubits under the names the `defcal` gives them.
+- What a `cal` declares, every calibration after it sees, and nothing else does: the program does
+  not. A later `cal` sees a variable as it is by then and may change it; the body of a `defcal` sees
+  it as a constant of the value it has where the gate is used.
+- A `cal` sees the constants of the program and not its variables, as a gate definition does. A
+  name is declared once in a program, in a `cal` or outside.
+- What the body of a `defcal` declares ends with the body, and is new each time the gate is used. A
+  port, a frame or a waveform that is declared in a block ends with the block.
 
 A cluster does one thing at a time on a port and clock, and the next 4 ns later or more:
 
@@ -644,8 +685,9 @@ qubits and its angles:
 
 - `$0` in a `defcal` is the element `q0`: the hardware qubit `$0` of a program, and the first qubit
   a program declares. A name, `defcal x q { ... }`, is any qubit.
-- An argument with a type, `defcal rz(angle theta) $0`, is any angle, and the body uses it as a
-  constant. An argument that is a value, `defcal rx(pi) $0`, is that angle only. Arguments are angles.
+- An argument with a type, `defcal rz(angle theta) $0`, is any value of that type, and the body uses
+  it as a constant. The type is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`:
+  `defcal wait(duration d) $0`. An argument that is a value, `defcal rx(pi) $0`, is that angle only.
 - Of several that fit, the one that names the most hardware qubits is used, then the one that names
   the most values, then the one written last.
 
@@ -659,17 +701,34 @@ statements in a `cal` hold each frame for what is on it alone. Its body is conve
 is used, so one that is never used is never refused. Nothing of a body is done after its `return`.
 
 A `defcal` is for the gates written after it: a gate before it is done as the device configuration
-says. A `defcal` is not looked for when a gate has a modifier, such as `inv @ x`, or is used in the
-body of a `gate`: those are done as the device configuration says too, and nothing says so.
+says.
+
+A gate in the body of a `gate` is done by its `defcal` too: a gate that a `gate` defines is done gate
+by gate of its body when one of them, or one of theirs, has a `defcal`.
+
+A gate with a modifier is done by a `defcal` where it is another gate by name:
+
+| Gate | Done by the `defcal` of |
+| --- | --- |
+| `inv @ g`, for `g` one of `id`, `x`, `y`, `z`, `h`, `cx`, `cy`, `cz`, `ch`, `swap`, `ccx`, `cswap` | `g` |
+| `inv @ g(θ)`, for `g` one of `rx`, `ry`, `rz`, `p`, `phase`, `u1`, `cp`, `cphase`, `crx`, `cry`, `crz` | `g(-θ)` |
+| `inv @ s`, `inv @ sdg`, `inv @ t`, `inv @ tdg` | `sdg`, `s`, `tdg`, `t` |
+| `ctrl @ g`, for `g` one of `x`, `y`, `z`, `h`, `p`, `phase`, `rx`, `ry`, `rz`, `cx`, `swap` | `cx`, `cy`, `cz`, `ch`, `cp`, `cphase`, `crx`, `cry`, `crz`, `ccx`, `cswap` |
+| `pow(k) @ g`, for a whole `k` | `g`, done `k` times; the gate `inv @ g` is, for a negative `k`. At most 10,000 times. |
+
+Modifiers are taken one after the other, so `ctrl @ inv @ rz(θ)` is done by the `defcal` of
+`crz(-θ)`. A gate that a `gate` defines has its modifiers on each gate of its body: `inv @ g` is the
+gates of the body undone, the last one first, `ctrl @ g` each of them controlled, and `pow(k) @ g`
+the body `k` times. Any other gate with a modifier, such as `inv @ sx`, `negctrl @ x` or
+`pow(0.5) @ x`, and one whose gate by name has no `defcal` for its qubits, is worked out as
+[without calibrations](#gate-modifiers) and done as the device configuration says: a `defcal x`
+says what `x` is, and not what `negctrl @ x` is.
 
 ### Not converted in a calibration
 
-These are `Unsupported`: gates, `measure` and `reset` in a `cal` or in the body of a `defcal`; `if`,
-`for`, `while`, `switch`, `let` and subroutines; a variable that is given no value, or is an array
-or a bit;
-assignments other than of a capture to a bit; `set_scale` and `shift_scale`; `get_phase`,
-`get_frequency` and `get_scale`; a `cal` in a block; and a `defcal` that returns what is not a
-capture.
+These are `Unsupported`: a bit or an array that is declared in a calibration; a subroutine, a `gate`,
+a `cal` or a `defcal` that is defined in one; `input` and `include`; `get_phase`; a `cal` in a
+block; and a `defcal` that returns what is not a capture.
 
 ## Not converted yet
 
@@ -687,8 +746,7 @@ These are `Unsupported`:
   outside it;
 - `stretch` and `durationof`: how long a gate takes is known when the schedule is compiled for a
   device, which is after the program is converted;
-- a gate with a duration in a gate definition, and a `box` or a gate with a duration in a
-  calibration;
+- a gate with a duration in a gate definition;
 - versions of OpenQASM other than 3.0 and 3.1.
 
 ## The syntax tree

@@ -203,6 +203,41 @@ def test_a_program_with_calibrations_is_converted_to_pulses():
     assert readout["acq_hardware_mapping"][0]["acq_label"] == "c"
 
 
+def test_a_calibration_that_computes_its_pulses_compiles_as_the_one_written_out():
+    frames = """defcalgrammar "openpulse";
+        cal { port q0_mw; frame q0_01 = newframe(q0_mw, 5.1e9, 0.0); }
+        """
+    computed = frames + """
+        def get_amplitude(int turn) -> float { return 0.1 * turn; }
+        defcal x $0 { play(q0_01, constant(0.2, 20ns)); }
+        rz(pi / 2) $0;
+        cal {
+            set_phase(q0_01, pi / 4);
+            set_scale(q0_01, 0.5);
+            for int turn in [1:2] { play(q0_01, constant(2 * get_amplitude(turn), 20ns)); }
+        }
+        gate twice a { x a; x a; }
+        inv @ twice $0;"""
+    # The device does rz(pi / 2) by a shift of the clock of -90 degrees. The scale of the frame
+    # stays: the gates after it are played at half too.
+    written = frames + """
+        rz(pi / 2) $0;
+        cal {
+            shift_phase(q0_01, 3 * pi / 4);
+            play(q0_01, constant(0.1, 20ns));
+            play(q0_01, constant(0.2, 20ns));
+            play(q0_01, constant(0.1, 20ns));
+            play(q0_01, constant(0.1, 20ns));
+        }"""
+
+    schedule = convert_to_schedule(computed)
+
+    names = [operation["name"] for operation in schedule["operations"]]
+    assert names == ["Rz", "SetClockPhase"] + ["SquarePulse"] * 4
+    compiled = rfqontrol.compile(computed, DEVICE, HARDWARE, SHOTS)
+    assert compiled == rfqontrol.compile(written, DEVICE, HARDWARE, SHOTS)
+
+
 def test_a_program_is_compiled_in_one_call_as_in_its_stages():
     schedule = convert_to_schedule(PROGRAM)
     schedule["repetitions"] = SHOTS
