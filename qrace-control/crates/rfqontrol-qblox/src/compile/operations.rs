@@ -169,7 +169,7 @@ pub(crate) fn get_operations(
 
     wrap_pulses_with_phase_shifts(&mut operations)?;
     let mut operations = combine_phase_shifts(operations);
-    check_time_between_nco_updates(&operations)?;
+    check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
 }
@@ -612,7 +612,7 @@ fn combine_phase_shifts(operations: Vec<Operation>) -> Vec<Operation> {
 }
 
 /// Checks that updates of the phase, and of the frequency, are far enough apart.
-fn check_time_between_nco_updates(operations: &[Operation]) -> Result<()> {
+fn check_time_between_nco_updates(operations: &[Operation], clock: &str) -> Result<()> {
     let mut last_frequency_update: Option<i64> = None;
     let mut last_phase_update: Option<i64> = None;
     for operation in operations {
@@ -629,8 +629,9 @@ fn check_time_between_nco_updates(operations: &[Operation]) -> Result<()> {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "the clock's {what} is updated at {} ns and again at {} ns; updates of the {what} \
-                     are at least {MIN_TIME_BETWEEN_NCO_OPERATIONS} ns apart",
+                    "the {what} of the clock '{clock}' is updated at {} ns and again at {} ns; \
+                     updates of the {what} are at least {MIN_TIME_BETWEEN_NCO_OPERATIONS} ns apart, \
+                     so there is a delay between them",
                     last - SCHEDULE_START,
                     operation.time - SCHEDULE_START
                 ),

@@ -23,8 +23,8 @@ use std::collections::BTreeMap;
 use num_complex::Complex64;
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    self, AssignmentOperator, CalibrationArgument, ClassicalType, ClassicalTypeKind, Expression,
-    ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
+    self, Annotation, AssignmentOperator, CalibrationArgument, ClassicalType, ClassicalTypeKind,
+    Expression, ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
 };
 
 use super::pulses::{Argument, Calibration, Frame, Target, Waveform, get_real};
@@ -46,8 +46,11 @@ const OTHER_CAPTURES: &[&str] = &["capture", "capture_v0", "capture_v4"];
 const HARDWARE_PREFIX: char = '$';
 const SAMPLE_TIME: f64 = 1e-9;
 /// The annotations that say what a port and the clock of a frame are called in qblox-scheduler.
+const ANNOTATIONS: &str = "rfqontrol";
 const PORT_ANNOTATION: &str = "rfqontrol.port";
 const CLOCK_ANNOTATION: &str = "rfqontrol.clock";
+/// What OpenPulse has and is not converted: the scale of a frame, and what a frame is at.
+const OTHER_CALLS: &[&str] = &["set_scale", "shift_scale"];
 
 /// What a capture integrates over.
 enum Filter {
@@ -192,7 +195,9 @@ impl Converter {
                 return Err(get_error(ErrorKind::InvalidInput, span, &message));
             }
             match found {
-                Some(index) => self.run_calibration(*index, &angles, qubits, None, None)?,
+                Some(index) => {
+                    self.run_calibration(*index, &angles, qubits, None, None)?;
+                }
                 None => self.add_uncalibrated_gate(span, gate, &angles, qubits)?,
             }
         }
@@ -235,17 +240,34 @@ impl Converter {
 
     /// Measures each qubit by its `defcal measure`, or as it is measured without where it
     /// has none. What is measured is kept under the bit's name, or the qubit's with no bit.
+    ///
+    /// The qubits of a register are one unit: they start together, and are held until the
+    /// last of them is done.
     pub(super) fn add_calibrated_measurement(
         &mut self,
+        span: Span,
         qubits: &[String],
         bits: Option<&[String]>,
     ) -> Result<()> {
+        let mut unit = qubits.to_vec();
+        unit.extend(
+            bits.into_iter()
+                .flatten()
+                .map(|bit| tracks::get_bit_name(bit)),
+        );
+        self.tracks.align(Some(&unit));
         for (index, qubit) in qubits.iter().enumerate() {
             let bit = bits.map(|bits| bits[index].as_str());
             let on_qubit = std::slice::from_ref(qubit);
             if let Some(found) = self.pulses.find_calibration(MEASURE, &[], on_qubit) {
                 let label = bit.unwrap_or(qubit).to_owned();
-                self.run_calibration(found, &[], on_qubit, Some(&label), bit)?;
+                if !self.run_calibration(found, &[], on_qubit, Some(&label), bit)? {
+                    let message = format!(
+                        "the 'defcal measure' that '{qubit}' is measured by returns no capture, \
+                         so nothing is measured: it ends with 'return {BIT_CAPTURE}(...);'"
+                    );
+                    return Err(get_error(ErrorKind::InvalidInput, span, &message));
+                }
                 continue;
             }
             let mut busy = vec![qubit.clone()];
@@ -260,6 +282,7 @@ impl Converter {
             self.tracks
                 .add(&mut self.schedule, Some(&busy), measurement);
         }
+        self.tracks.align(Some(&unit));
         Ok(())
     }
 
@@ -268,7 +291,10 @@ impl Converter {
         self.pulses.has_calibration(RESET)
     }
 
+    /// Resets each qubit by its `defcal reset`, or as it is reset without where it has none.
+    /// The qubits of a register are one unit, as they are when they are measured.
     pub(super) fn add_calibrated_reset(&mut self, qubits: &[String]) -> Result<()> {
+        self.tracks.align(Some(qubits));
         for qubit in qubits {
             let on_qubit = std::slice::from_ref(qubit);
             if let Some(found) = self.pulses.find_calibration(RESET, &[], on_qubit) {
@@ -281,11 +307,13 @@ impl Converter {
             });
             self.tracks.add(&mut self.schedule, Some(on_qubit), reset);
         }
+        self.tracks.align(Some(qubits));
         Ok(())
     }
 
-    /// Does the body of a `defcal` on these qubits. `label` is what an acquisition of the
-    /// body is kept under, and `bit` the bit it is measured into.
+    /// Does the body of a `defcal` on these qubits, and says whether it returned a capture.
+    /// `label` is what the capture it returns is kept under, and `bit` the bit it is
+    /// measured into.
     fn run_calibration(
         &mut self,
         index: usize,
@@ -293,7 +321,7 @@ impl Converter {
         qubits: &[String],
         label: Option<&str>,
         bit: Option<&str>,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let calibration = self.pulses.calibrations[index].clone();
         let mut values = BTreeMap::new();
         for (argument, angle) in calibration.arguments.iter().zip(angles) {
@@ -319,7 +347,9 @@ impl Converter {
         let outer_used = std::mem::take(&mut self.pulses.used);
         self.pulses.start = qubits.first().cloned();
         self.pulses.open_scope();
+        self.pulses.is_returned = false;
         let result = self.add_calibration_statements(&calibration.body, label);
+        let is_returned = std::mem::take(&mut self.pulses.is_returned);
         self.pulses.close_scope();
         self.pulses.start = None;
         self.constants = outside;
@@ -332,7 +362,7 @@ impl Converter {
         busy.sort();
         busy.dedup();
         self.tracks.align(Some(&busy));
-        Ok(())
+        Ok(is_returned)
     }
 
     /// The frames that every calibration sees and this body names, as what is busy.
@@ -383,6 +413,7 @@ impl Converter {
     ) -> Result<bool> {
         let span = statement.span;
         let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
+        check_annotations(statement)?;
         match &statement.kind {
             StatementKind::Pragma { .. } => {}
             StatementKind::ClassicalDeclaration {
@@ -413,7 +444,7 @@ impl Converter {
                         kind: ExpressionKind::FunctionCall { name, arguments },
                         ..
                     },
-            } => self.add_call(span, name, arguments, label)?,
+            } => self.add_call(span, name, arguments)?,
             StatementKind::ReturnStatement { expression: None } => return Ok(true),
             StatementKind::ReturnStatement {
                 expression:
@@ -423,6 +454,7 @@ impl Converter {
                     })),
             } if is_capture(&name.name) => {
                 self.add_capture(span, name, arguments, label, None)?;
+                self.pulses.is_returned = true;
                 return Ok(true);
             }
             StatementKind::ReturnStatement { .. } => {
@@ -591,18 +623,16 @@ impl Converter {
     }
 
     /// A call that is a statement: one that plays on a frame or changes it.
-    fn add_call(
-        &mut self,
-        span: Span,
-        name: &Identifier,
-        arguments: &[Expression],
-        label: Option<&str>,
-    ) -> Result<()> {
+    fn add_call(&mut self, span: Span, name: &Identifier, arguments: &[Expression]) -> Result<()> {
         let function = name.name.as_str();
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         if is_capture(function) {
-            // In a `defcal measure`, what a capture measures is the measurement.
-            return self.add_capture(span, name, arguments, label, None);
+            // What it measures is kept nowhere, which is refused.
+            return self.add_capture(span, name, arguments, None, None);
+        }
+        if OTHER_CALLS.contains(&function) {
+            let message = format!("'{function}' is not converted yet: a frame has no scale");
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
         }
         match (function, arguments) {
             ("play", [frame, waveform]) => {
@@ -744,7 +774,12 @@ impl Converter {
             },
             (BIT_CAPTURE, Filter::Duration(duration), [] | [_] | [_, _]) => {
                 let rotation = match others.first() {
-                    Some(rotation) => self.constants.get_angle(rotation)?.to_degrees(),
+                    // A cluster takes a rotation of 0 to 360 degrees.
+                    Some(rotation) => self
+                        .constants
+                        .get_angle(rotation)?
+                        .to_degrees()
+                        .rem_euclid(360.0),
                     None => 0.0,
                 };
                 let threshold = match others.get(1) {
@@ -893,22 +928,23 @@ fn get_given_name<'a>(
     statement: &'a Statement,
     classical_type: &ClassicalType,
 ) -> Result<Option<&'a str>> {
-    let keyword = match classical_type.kind {
-        ClassicalTypeKind::PortType => PORT_ANNOTATION,
-        ClassicalTypeKind::FrameType => CLOCK_ANNOTATION,
+    let (keyword, example) = match classical_type.kind {
+        ClassicalTypeKind::PortType => (PORT_ANNOTATION, "q0:res"),
+        ClassicalTypeKind::FrameType => (CLOCK_ANNOTATION, "q0.ro"),
         _ => return Ok(None),
     };
-    let Some(annotation) = statement
+    let ours = statement
         .annotations
         .iter()
         .rev()
-        .find(|annotation| annotation.keyword == keyword)
+        .filter_map(get_annotation);
+    let Some((annotation, _, name)) = ours.into_iter().find(|(_, found, _)| found == keyword)
     else {
         return Ok(None);
     };
-    let name = annotation.command.as_deref().unwrap_or_default().trim();
     if name.is_empty() || name.contains(char::is_whitespace) {
-        let message = format!("'@{keyword}' is followed by one name, such as '@{keyword} q0.ro'");
+        let message =
+            format!("'@{keyword}' is followed by one name, such as '@{keyword} {example}'");
         return Err(get_error(
             ErrorKind::InvalidInput,
             annotation.span,
@@ -916,6 +952,57 @@ fn get_given_name<'a>(
         ));
     }
     Ok(Some(name))
+}
+
+/// An annotation of this library: itself, its keyword in full, and what follows the keyword.
+///
+/// In a calibration the keyword of an annotation ends at its first dot, so that
+/// `@rfqontrol.port q0:res` has the keyword `rfqontrol` and the command `.port q0:res`.
+fn get_annotation(annotation: &Annotation) -> Option<(&Annotation, String, &str)> {
+    let command = annotation.command.as_deref().unwrap_or_default();
+    if annotation.keyword == ANNOTATIONS && command.starts_with('.') {
+        let (rest, name) = match command.split_once(char::is_whitespace) {
+            Some((rest, name)) => (rest, name.trim()),
+            None => (command, ""),
+        };
+        return Some((annotation, format!("{ANNOTATIONS}{rest}"), name));
+    }
+    let is_ours = annotation
+        .keyword
+        .strip_prefix(ANNOTATIONS)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
+    is_ours.then(|| (annotation, annotation.keyword.clone(), command.trim()))
+}
+
+/// Refuses an annotation of this library where it says nothing: `@rfqontrol.port` is on the
+/// declaration of a port, and `@rfqontrol.clock` on that of a frame.
+fn check_annotations(statement: &Statement) -> Result<()> {
+    let declared = match &statement.kind {
+        StatementKind::ClassicalDeclaration { classical_type, .. } => Some(&classical_type.kind),
+        _ => None,
+    };
+    for (annotation, keyword, _) in statement.annotations.iter().filter_map(get_annotation) {
+        let message = match (keyword.as_str(), declared) {
+            (PORT_ANNOTATION, Some(ClassicalTypeKind::PortType))
+            | (CLOCK_ANNOTATION, Some(ClassicalTypeKind::FrameType)) => continue,
+            (PORT_ANNOTATION, _) => {
+                format!("'@{PORT_ANNOTATION}' is before the declaration of a port")
+            }
+            (CLOCK_ANNOTATION, _) => {
+                format!("'@{CLOCK_ANNOTATION}' is before the declaration of a frame")
+            }
+            _ => format!(
+                "there is no '@{keyword}'; there are '@{PORT_ANNOTATION}', before the \
+                 declaration of a port, and '@{CLOCK_ANNOTATION}', before that of a frame"
+            ),
+        };
+        return Err(get_error(
+            ErrorKind::InvalidInput,
+            annotation.span,
+            &message,
+        ));
+    }
+    Ok(())
 }
 
 fn is_capture(name: &str) -> bool {

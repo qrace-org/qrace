@@ -263,6 +263,8 @@ pub(super) struct Pulses {
     pub(super) used: Vec<String>,
     /// The first qubit of the `defcal` in use: a frame its body makes starts when it does.
     pub(super) start: Option<String>,
+    /// Whether the body of the `defcal` in use has returned a capture.
+    pub(super) is_returned: bool,
 }
 
 impl Default for Pulses {
@@ -275,6 +277,7 @@ impl Default for Pulses {
             qubits: BTreeMap::new(),
             used: Vec::new(),
             start: None,
+            is_returned: false,
         }
     }
 }

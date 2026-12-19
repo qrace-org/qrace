@@ -85,12 +85,13 @@ cz q[0], q[1];    // when both are done
 A gate on a register is the gate on each of its qubits, and a gate on two registers the gate on each
 pair: they do not wait for each other. A `reset` or a `measure` of a register is one unit: it starts
 when all its qubits are free, is done on all at the same time, and holds them all until the last is
-done. A measurement into a bit also waits for what was last measured into that bit, so that the
-values of a bit stay in the order they are written.
+done. A qubit that a [`defcal`](#which-defcal-a-gate-is-done-by) resets or measures waits for the
+frames of that `defcal` as well. A measurement into a bit also waits for what was last measured into
+that bit, so that the values of a bit stay in the order they are written.
 
 `barrier q;` makes its qubits wait for each other: what follows on any of them starts when all are
 free. `barrier;` is on every qubit of the program. `delay[100ns] q;` holds its qubits that long, and
-`delay[100ns];` every qubit.
+`delay[100ns];` every qubit. With no operand both are on every frame too.
 
 In the schedule, a `reset` and a `measure` that no bit keeps name all their qubits in one operation;
 a `measure` of a register into bits is a schedule of its own, named after its line and column. An operation that others are placed against has its position in the program as its `label`,
@@ -138,7 +139,7 @@ time. Every two qubits that a `CZ` or a `CNOT` is on need an
 | Modifier | Is |
 | --- | --- |
 | `inv @ g` | The gate that undoes `g`. Where that has a name it is that gate: `inv @ s` is `sdg`, `inv @ rx(θ)` is `rx(-θ)`. |
-| `pow(k) @ g` | `g` done `k` times for a whole `k`, its inverse for a negative one. For any other `k`, the principal power, of a gate that is on one qubit, with or without controls: `pow(0.5) @ x` is `sx`, `pow(0.5) @ cx` a controlled `sx`. |
+| `pow(k) @ g` | `g` done `k` times for a whole `k`, `3` or `3.0`, its inverse for a negative one. For any other `k`, the principal power, of a gate that is on one qubit, with or without controls: `pow(0.5) @ x` is `sx`, `pow(0.5) @ cx` a controlled `sx`. |
 | `ctrl @ g`, `ctrl(n) @ g` | `g` done if the control qubits are 1. They come first among the qubits. |
 | `negctrl @ g`, `negctrl(n) @ g` | `g` done if the control qubits are 0. |
 
@@ -147,9 +148,12 @@ Modifiers are read from the right, and the controls of the first are the first q
 
 `ctrl @ x` is a `CNOT` and `ctrl @ z` a `CZ`. Any other gate on one qubit with one control is two
 `CNOT`, rotations of the target and a `Rz` of the control. Each control more makes it some three
-times as long. Under a control the phase of a gate counts, and is what `stdgates.inc` gives it:
-`ctrl @ rz(λ)` is not `ctrl @ p(λ)`, and `U(θ, φ, λ)` has the phase `θ/2` more than the `u3` of
-OpenQASM 2. `ctrl @ gphase(λ) a;` is `p(λ) a;`.
+times as long, and a statement of more than 100,000 gates is `Unsupported`: that is a gate with
+some ten controls. Under a control the phase of a gate counts, and is what `stdgates.inc` gives it:
+`ctrl @ rz(λ)` is not `ctrl @ p(λ)`, and `U(θ, φ, λ)` is as the specification of OpenQASM 3
+defines it, with the phase `(θ + φ + λ)/2` more than the `u3` of OpenQASM 2. Some other importers
+of OpenQASM 3 give `U` the phase of `u3`, and differ under a control. `ctrl @ gphase(λ) a;` is
+`p(λ) a;`.
 
 ## Gate definitions
 
@@ -300,11 +304,14 @@ they are, as for any schedule. Their names come from the names in the program:
 | `@rfqontrol.clock q0.ro`, then `frame f = ...` | Clock `q0.ro` | The annotation gives the name. |
 
 A name with no `_` inside it is used as it is. An `extern port` is refused, as the reference parser
-refuses it: a port is declared `port name;`.
+refuses it: a port is declared `port name;`. `@rfqontrol.port` is before the declaration of a port
+and `@rfqontrol.clock` before that of a frame; either anywhere else in a calibration, and any other
+annotation that starts with `@rfqontrol`, is refused.
 
 `newframe(port, frequency, phase)` gives the clock its frequency, in hertz, and shifts it to the
 phase. Frames may share a clock, as one that plays a readout tone and one that acquires it do; they
-are then made with one frequency and one phase, and a shift of either is a shift of both.
+are then made with one frequency and one phase, and a shift of either is a shift of both. Without
+the annotation the two are two clocks, and a cluster gives each a sequencer of its own.
 
 A frame is busy as a qubit is: what is on one frame is done one after the other, and two frames do
 not wait for each other, also when they share a port and a clock. So a pulse and a capture overlap
@@ -342,8 +349,19 @@ A Qblox cluster plays nothing shorter than 4 ns.
 The phase a clock has by then counts what the calibrations of the program shifted it by, and not what
 a gate that the device configuration does, such as an `rz` with no `defcal`, shifted it by.
 
-A calibration may also declare a `const`, and a `waveform` to play later. What a `cal` declares, every
-calibration after it sees; what the body of a `defcal` declares ends with the body.
+A calibration may also declare a `const`, and a `waveform` to play later. A variable of a number or a
+duration that is given a value where it is declared, `int n = 5;`, is a constant too: nothing is
+assigned to it later. What a `cal` declares, every calibration after it sees; what the body of a
+`defcal` declares ends with the body.
+
+A cluster does one thing at a time on a port and clock, and the next 4 ns later or more:
+
+- a pulse or a capture shorter than 4 ns has a delay after it, up to 4 ns from where it starts;
+- the frequency of a frame is set at most once in 4 ns, so `set_frequency` and `shift_frequency` have
+  a delay between them. Shifts of the phase at one instant are added up.
+
+What a cluster cannot do is refused when the program is compiled for it, with the port and the clock
+and no line.
 
 ### Captures
 
@@ -352,12 +370,14 @@ calibration after it sees; what the body of a `defcal` declares ends with the bo
 | `capture_v1(frame, duration)` | `IQIntegration` over the duration. |
 | `capture_v1(frame, waveform)` | `IQIntegration` with the waveform as the weights of both quadratures. The waveform is real and a `constant` or a list of samples. |
 | `capture_v2(frame, duration)` | `ThresholdedIQIntegration`: a 0 or a 1. |
-| `capture_v2(frame, duration, rotation, threshold)` | The same, turned by the rotation, in radians, and compared with the threshold. |
+| `capture_v2(frame, duration, rotation, threshold)` | The same, turned by the rotation, in radians, and compared with the threshold. The rotation is kept as 0° to 360°. |
 | `capture_v3(frame, duration)` | `Trace` |
 
 What a capture acquires is kept under a label, as [a bit](#bits) is: the bit it is assigned to,
 `c = capture_v2(...);`, or the bit of the measurement when a `defcal measure` returns it. A `measure`
-with no bit keeps it under the name of the qubit, `q0`. A capture that is kept nowhere is refused.
+with no bit keeps it under the name of the qubit, `q0`. A capture that is kept nowhere is refused, in
+a `defcal measure` too: what is measured is what the body returns, and a `defcal measure` whose body
+returns no capture is refused where a qubit is measured by it.
 
 `capture`, `capture_v0` and `capture_v4` are `Unsupported`.
 
@@ -377,19 +397,22 @@ A gate on a register is done qubit by qubit: by a `defcal` where one fits, and a
 configuration says where none does. A gate that only a `defcal` gives a meaning, such as one named
 `bump`, is refused on qubits no `defcal` of it is for.
 
-A `defcal` starts when its qubits and the frames its body names are free, and its qubits are free
-again when those frames are. Its body is converted where the gate is used, so one that is never used
-is never refused. Nothing of a body is done after its `return`.
+A `defcal` is one unit, as a gate is: it starts when its qubits and the frames its body names are
+free, and holds them all, the frames it plays little on too, until the last of them is done. The same
+statements in a `cal` hold each frame for what is on it alone. Its body is converted where the gate
+is used, so one that is never used is never refused. Nothing of a body is done after its `return`.
 
-A `defcal` is not looked for when a gate has a modifier, such as `inv @ x`, or is used in the body of
-a `gate`: those are done as the device configuration says.
+A `defcal` is for the gates written after it: a gate before it is done as the device configuration
+says. A `defcal` is not looked for when a gate has a modifier, such as `inv @ x`, or is used in the
+body of a `gate`: those are done as the device configuration says too, and nothing says so.
 
 ### Not converted in a calibration
 
 These are `Unsupported`: gates, `measure` and `reset` in a `cal` or in the body of a `defcal`; `if`,
-`for`, `while` and subroutines; variables other than `const`, `port`, `frame` and `waveform`;
-assignments other than of a capture to a bit; a `cal` in a block; and a `defcal` that returns what is
-not a capture.
+`for`, `while` and subroutines; a variable that is given no value, or is an array or a bit;
+assignments other than of a capture to a bit; `set_scale` and `shift_scale`; `get_phase`,
+`get_frequency` and `get_scale`; a `cal` in a block; and a `defcal` that returns what is not a
+capture.
 
 ## Not converted yet
 
@@ -423,6 +446,10 @@ In a span, lines count from 1 and columns from 0, as in the reference. A span en
 character of its node; the reference ends it at the first character of the node's last token, so the
 two agree on where a node starts and not always on where it ends. The parser reads all of OpenQASM 3,
 also what is not converted yet.
+
+In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
+`@rfqontrol.clock q0.ro` is the keyword `rfqontrol` and the command `.clock q0.ro` there, and the
+keyword `rfqontrol.clock` and the command `q0.ro` anywhere else.
 
 - A whole number is at most 2^64 - 1, and a float is 64 bits.
 - Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as

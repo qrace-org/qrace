@@ -425,6 +425,15 @@ fn an_inverse_undoes_its_gate() {
 
 #[test]
 fn a_power_is_as_many_of_its_gate() {
+    // A float that is a whole number is one, however large.
+    let x: Gate = (&[], 0, X);
+    assert_does("qubit q;\npow(3.0) @ x q;", 1, &[x, x, x]);
+    assert_does("qubit q;\npow(-2.0) @ x q; x q; x q;", 1, &[]);
+    for exponent in ["1e16", "1e15 + 1", "1e300", "-1e300"] {
+        let (kind, message) = get_refusal(&format!("qubit q;\npow({exponent}) @ x q;"));
+        assert_eq!(kind, ErrorKind::Unsupported, "{message}");
+        assert!(message.ends_with("is more than 100000 gates"), "{message}");
+    }
     for (gate, matrix) in get_one_qubit_gates() {
         let matrix_only: Gate = (&[], 0, matrix);
         assert_does(
@@ -710,7 +719,7 @@ fn a_gate_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "gate mine(theta) a { rx(theta) a; }\nqubit q;\nmine q;",
-            "line 3, column 1: 'mine' takes 1 angles, not 0",
+            "line 3, column 1: 'mine' takes 1 angle, not 0",
         ),
         (
             "gate mine a, b { cx a, b; }\nqubit[3] q;\nmine q[0], q[1], q[2];",
@@ -767,7 +776,7 @@ fn a_gate_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "qubit[2] q;\ncp q[0], q[1];",
-            "line 2, column 1: 'cp' takes 1 angles, not 0",
+            "line 2, column 1: 'cp' takes 1 angle, not 0",
         ),
     ];
     for (program, message) in cases {
@@ -817,4 +826,31 @@ fn what_grows_without_end_is_unsupported() {
 
     let (kind, message) = get_refusal("qubit[9] q;\npow(100) @ ctrl(8) @ rx(1) q;");
     assert_eq!(kind, ErrorKind::InvalidInput, "{message}");
+}
+
+#[test]
+fn a_gate_with_many_controls_is_refused_before_it_is_worked_out() {
+    let get_qubits = |count: usize| {
+        let qubits: Vec<String> = (0..count).map(|index| format!("q[{index}]")).collect();
+        qubits.join(", ")
+    };
+    let stacked = "ctrl @ ".repeat(64);
+    let programs = [
+        format!("qubit[17] q;\nctrl(16) @ x {};", get_qubits(17)),
+        format!("qubit[33] q;\nnegctrl(32) @ h {};", get_qubits(33)),
+        format!("qubit[65] q;\n{stacked}x {};", get_qubits(65)),
+    ];
+    for program in programs {
+        let start = std::time::Instant::now();
+
+        let (kind, message) = get_refusal(&program);
+
+        assert_eq!(kind, ErrorKind::Unsupported, "{message}");
+        assert!(
+            message.ends_with("the statement is more than 100000 gates"),
+            "{message}"
+        );
+        // It is not expanded first: that takes minutes, and more memory than there is.
+        assert!(start.elapsed().as_secs() < 10, "{program}");
+    }
 }

@@ -441,9 +441,15 @@ impl Lexer {
     }
 
     /// Reads `@keyword`; a keyword can have dots in it. A command may follow on its line.
+    ///
+    /// In a calibration the keyword ends at its first dot, and what follows is the command:
+    /// the reference parser of OpenPulse reads it so.
     fn read_annotation_keyword(&mut self) {
         let mut length = 1 + self.count_while(1, is_identifier_character);
-        while self.peek(length) == Some('.') && self.is_identifier_start_at(length + 1) {
+        while !self.is_pulse
+            && self.peek(length) == Some('.')
+            && self.is_identifier_start_at(length + 1)
+        {
             length += 1;
             length += self.count_while(length, is_identifier_character);
         }

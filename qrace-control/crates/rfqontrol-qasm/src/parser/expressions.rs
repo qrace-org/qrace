@@ -90,6 +90,10 @@ impl Parser {
         self.enter()?;
         let start = self.index;
         self.expect(TokenKind::LBrace, "'{'")?;
+        if self.is_pulse && self.kind() == TokenKind::RBrace {
+            // The reference parser of OpenPulse takes no empty list.
+            return Err(self.get_unexpected("a value of the list"));
+        }
         let mut values = Vec::new();
         while self.kind() != TokenKind::RBrace {
             values.push(match self.kind() {

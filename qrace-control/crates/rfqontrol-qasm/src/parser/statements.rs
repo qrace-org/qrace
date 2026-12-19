@@ -271,6 +271,7 @@ impl Parser {
                 contexts: vec![Context::new(base)],
                 depth: self.depth,
                 end: "the end of the calibration",
+                is_pulse: true,
             };
             while body.kind() != TokenKind::Eof {
                 if body.kind() == TokenKind::LBrace {

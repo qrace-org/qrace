@@ -384,7 +384,8 @@ impl Converter {
         };
         if arguments.len() != angle_count {
             let message = format!(
-                "'{gate}' takes {angle_count} angles, not {}",
+                "'{gate}' takes {}, not {}",
+                get_count(angle_count, "angle", "angles"),
                 arguments.len()
             );
             return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
@@ -484,7 +485,7 @@ impl Converter {
         let qubits = self.registers.get_qubits(&measure.qubit, &self.constants)?;
         let Some(target) = target else {
             if self.has_calibrated_measurement() {
-                return self.add_calibrated_measurement(&qubits, None);
+                return self.add_calibrated_measurement(span, &qubits, None);
             }
             let measurement = GateOperation::Measure {
                 qubits: qubits.clone(),
@@ -507,7 +508,7 @@ impl Converter {
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
         if self.has_calibrated_measurement() {
-            return self.add_calibrated_measurement(&qubits, Some(&bits));
+            return self.add_calibrated_measurement(span, &qubits, Some(&bits));
         }
         // A bit is busy as a qubit is, so that what is measured into it comes in order.
         let mut busy = qubits.clone();
@@ -644,8 +645,10 @@ impl Converter {
                 .map(|qubits| qubits[turn % qubits.len()].clone())
                 .collect();
             for gate in self.expand(call, &qubits, &self.constants)? {
-                expand::add_gates(&gate, &mut placed);
-                check_gate_count(placed.len(), call.span)?;
+                if !expand::add_gates(&gate, &mut placed, MAX_GATES) {
+                    // More than the limit, however many more there would be.
+                    check_gate_count(MAX_GATES + 1, call.span)?;
+                }
             }
         }
         for (gate, qubits) in placed {
@@ -679,7 +682,14 @@ impl Converter {
                     return Err(invalid(modifier.span, "'pow' takes an exponent"));
                 };
                 let gates = self.expand(&inner, qubits, constants)?;
-                match constants.get_number(argument)? {
+                // A float that is a whole number is one: the gates are done that many times.
+                let exponent = match constants.get_number(argument)? {
+                    Value::Float(exponent) if exponent.fract() == 0.0 => {
+                        Value::Integer(exponent as i64)
+                    }
+                    exponent => exponent,
+                };
+                match exponent {
                     Value::Integer(exponent) => {
                         let gates = if exponent < 0 {
                             expand::get_inverse(&gates)
@@ -777,7 +787,8 @@ impl Converter {
         };
         if call.arguments.len() != angle_count {
             let message = format!(
-                "'{gate}' takes {angle_count} angles, not {}",
+                "'{gate}' takes {}, not {}",
+                get_count(angle_count, "angle", "angles"),
                 call.arguments.len()
             );
             return Err(invalid(name.span, &message));

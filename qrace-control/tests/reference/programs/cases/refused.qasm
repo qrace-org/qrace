@@ -328,3 +328,7 @@ cal {
     // a comment with a } brace
     port p;
 }
+//// an_empty_list_in_a_cal
+cal { waveform w = {}; }
+//// an_empty_list_in_a_list_in_a_defcal
+defcal x $0 { waveform w = {{}}; }

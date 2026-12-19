@@ -648,6 +648,9 @@ fn write_program(
                 .auto_wait(wait, true, None)
                 .map_err(|error| get_error(sequencer, error.message))?;
         } else if wait < 0 && operation.kind != OperationKind::Idle {
+            if let Some(message) = get_short_fault(operations, operation.time) {
+                return Err(get_error(sequencer, message));
+            }
             let what = if is_parameter(&operation.kind) {
                 "a parameter is set"
             } else {
@@ -912,6 +915,32 @@ fn to_integer(value: f64) -> i64 {
     #[allow(clippy::cast_possible_truncation)] // Callers pass values checked to be small.
     let integer = value.round_ties_even() as i64;
     integer
+}
+
+/// What is wrong if a pulse or an acquisition shorter than the least time between operations
+/// is why something at `time` comes too soon. A name for what comes too soon says less: it
+/// can be the end of the schedule.
+fn get_short_fault(operations: &[Operation], time: i64) -> Option<String> {
+    operations.iter().find_map(|operation| {
+        let (what, duration) = match &operation.kind {
+            OperationKind::Pulse(pulse) => ("a pulse", pulse.duration),
+            OperationKind::Acquisition(acquisition) => ("an acquisition", acquisition.duration),
+            _ => return None,
+        };
+        let is_cause = duration < MIN_TIME_BETWEEN_OPERATIONS
+            && operation.time < time
+            && time - operation.time < MIN_TIME_BETWEEN_OPERATIONS;
+        is_cause.then(|| {
+            format!(
+                "{what} that starts at {} ns lasts {duration} ns, and what is after it starts \
+                 {} ns after it does; operations on one port and clock start \
+                 {MIN_TIME_BETWEEN_OPERATIONS} ns apart or more, so {what} shorter than that has \
+                 a delay after it",
+                operation.time - MIN_TIME_BETWEEN_OPERATIONS,
+                time - operation.time
+            )
+        })
+    })
 }
 
 fn get_error(sequencer: &Sequencer, message: String) -> Error {

@@ -40,6 +40,7 @@ pub fn parse(text: &str) -> Result<Program> {
         contexts: vec![Context::new(Base::Program)],
         depth: 0,
         end: "the end of the program",
+        is_pulse: false,
     };
     parser.parse_program()
 }
@@ -53,6 +54,8 @@ struct Parser {
     depth: usize,
     /// What the last token is the end of, for an error that meets it.
     end: &'static str,
+    /// Whether this is the body of a calibration, which is in OpenPulse.
+    is_pulse: bool,
 }
 
 /// What some statements are only allowed in, or out of.

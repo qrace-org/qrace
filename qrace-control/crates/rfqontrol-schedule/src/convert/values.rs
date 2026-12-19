@@ -25,6 +25,8 @@ use super::get_error;
 
 /// The most bits a whole number has.
 const MAX_WIDTH: u32 = 64;
+/// The functions of OpenPulse that read what a frame is at.
+const FRAME_READS: &[&str] = &["get_phase", "get_frequency", "get_scale"];
 /// 2^63: a float below it, and not below its negative, is in the range of an i64.
 const WHOLE_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 
@@ -327,6 +329,13 @@ impl Constants {
                 let (lhs, rhs) = (self.get_value(lhs)?, self.get_value(rhs)?);
                 get_binary(*op, lhs, rhs)
                     .map_err(|(kind, message)| get_error(kind, span, &message))?
+            }
+            ExpressionKind::FunctionCall { name, .. } if FRAME_READS.contains(&&*name.name) => {
+                let message = format!(
+                    "'{}' is not converted yet: what a frame is at is not read",
+                    name.name
+                );
+                return Err(get_error(ErrorKind::Unsupported, span, &message));
             }
             ExpressionKind::FunctionCall { name, arguments } => {
                 let arguments = arguments

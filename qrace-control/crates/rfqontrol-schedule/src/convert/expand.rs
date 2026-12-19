@@ -274,7 +274,13 @@ pub(crate) fn get_flips(qubits: &[String]) -> Vec<Applied> {
 pub(crate) type Placed = (GateOperation, Vec<String>);
 
 /// Adds the gates of a schedule that a gate is, in the order they are done, to `placed`.
-pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>) {
+///
+/// Stops, and returns false, once `placed` has more than `limit` gates: a gate with many
+/// controls is more gates than can be kept, and is refused long before it is worked out.
+pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usize) -> bool {
+    if placed.len() > limit {
+        return false;
+    }
     let (basic, controls, target) = match applied {
         // A phase that depends on qubits is the gate `p` on any one of them, if the rest are
         // 1. One that depends on none changes nothing that is measured.
@@ -285,9 +291,9 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>) {
                     controls: rest.to_vec(),
                     target: target.clone(),
                 };
-                add_gates(&gate, placed);
+                return add_gates(&gate, placed, limit);
             }
-            return;
+            return true;
         }
         Applied::Gate {
             basic,
@@ -316,13 +322,17 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>) {
                 target: last.clone(),
             };
             let by_last = std::slice::from_ref(last);
-            add_gates(&get_gate(root, by_last), placed);
-            add_gates(&flip, placed);
-            add_gates(&get_gate(unitary::get_inverse(&root), by_last), placed);
-            add_gates(&flip, placed);
-            add_gates(&get_gate(root, rest), placed);
+            let steps = [
+                get_gate(root, by_last),
+                flip.clone(),
+                get_gate(unitary::get_inverse(&root), by_last),
+                flip,
+                get_gate(root, rest),
+            ];
+            return steps.iter().all(|step| add_gates(step, placed, limit));
         }
     }
+    placed.len() <= limit
 }
 
 /// A gate on one qubit.

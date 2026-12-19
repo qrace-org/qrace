@@ -575,17 +575,21 @@ c[1] = measure q[0];";
         .filter(|(_, name)| name.starts_with("Thresholded") && !name.contains("q1"))
         .map(|(start, _)| *start)
         .collect();
+    // The register is one unit: its first qubit is held until the second, which is measured
+    // as the device configuration says, is done.
+    assert_eq!(starts[0], 40);
+    assert!(starts[1] > 1000, "{starts:?}");
     // A measurement into a bit waits for the last one into it, on whichever qubit.
-    assert_eq!(starts[..2], [40, 140]);
-    assert!(starts[2] > 240, "{starts:?}");
+    assert!(starts[2] >= starts[1] + 100, "{starts:?}");
 }
 
 #[test]
 fn a_reset_is_done_by_its_defcal() {
     let body = "defcal reset $0 { delay[300ns] q0_01; delay[4ns] $0; }
 qubit[2] q;
-reset q;
-x q;";
+reset q[0];
+x q[0];
+reset q[1];";
 
     let operations = get_operations(body);
 
@@ -597,11 +601,72 @@ x q;";
         operations[1],
         json!({"name": "IdlePulse", "duration": 4e-9})
     );
-    assert_eq!(operations[2], json!({"name": "Reset", "qubits": ["q1"]}));
+    // The qubit with no `defcal` is reset as the device configuration says.
+    assert_eq!(operations[3], json!({"name": "Reset", "qubits": ["q1"]}));
     let starts = get_starts(body);
     // In a body a qubit is busy apart from the frames; what follows waits for all of them.
     assert_eq!(starts[..2], [at(0, "IdlePulse"), at(0, "IdlePulse")]);
     assert!(starts.contains(&at(300, "DRAGPulse q0:mw")), "{starts:?}");
+}
+
+#[test]
+fn a_register_is_reset_and_measured_as_one_unit() {
+    let resets = "defcal reset $0 { play(q0_01, constant(0.1, 200ns)); }
+defcal reset $1 { play(q1_01, constant(0.1, 100ns)); }
+qubit[2] q;
+x q[0];
+reset q;
+x q;";
+
+    let starts = get_starts(resets);
+
+    // Both start when the first qubit is free, and what follows waits for the longer one.
+    assert_eq!(
+        starts,
+        [
+            at(0, "DRAGPulse q0:mw"),
+            at(40, "SquarePulse q0:mw"),
+            at(40, "SquarePulse q1:mw"),
+            at(240, "DRAGPulse q0:mw"),
+            at(240, "DRAGPulse q1:mw"),
+        ]
+    );
+
+    let measurements = "defcal measure $0 -> bit {
+    play(q0_ro, constant(0.2, 300ns));
+    return capture_v2(q0_acquire, 300ns);
+}
+defcal measure $1 -> bit {
+    play(q1_01, constant(0.2, 100ns));
+    return capture_v2(q0_acquire, 100ns);
+}
+qubit[2] q;
+bit[2] c;
+c = measure q;
+x q;";
+
+    let starts = get_starts(measurements);
+
+    let after: Vec<&(i64, String)> = starts
+        .iter()
+        .filter(|(_, name)| name.starts_with("DRAGPulse"))
+        .collect();
+    // The second measurement waits for the frame the first acquires on.
+    assert_eq!(
+        after,
+        [&at(400, "DRAGPulse q0:mw"), &at(400, "DRAGPulse q1:mw")]
+    );
+}
+
+#[test]
+fn the_rotation_of_a_capture_is_between_0_and_360_degrees() {
+    let operations = get_operations(
+        "bit c;
+cal { c = capture_v2(q0_ro, 100ns, -pi / 2, 0.0); }",
+    );
+
+    let rotation = operations[0]["acq_rotation"].as_f64().unwrap();
+    assert!((rotation - 270.0).abs() < 1e-9, "{rotation}");
 }
 
 #[test]
@@ -693,7 +758,7 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "cal { @rfqontrol.port\nport p; }",
-            "line 1, column 7: '@rfqontrol.port' is followed by one name, such as '@rfqontrol.port q0.ro'",
+            "line 1, column 7: '@rfqontrol.port' is followed by one name, such as '@rfqontrol.port q0:res'",
         ),
         (
             "cal { port p; frame a = newframe(p, 1e9, 0);\n@rfqontrol.clock a\nframe c = newframe(p, 1e9, pi); }",
@@ -727,10 +792,8 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
             "cal { waveform w = other; }",
             "line 1, column 20: 'other' is not a waveform",
         ),
-        (
-            "cal { waveform w = {}; }",
-            "line 1, column 20: a waveform has at least one sample",
-        ),
+        // The parser refuses a list with nothing in it, as the reference does.
+        ("cal { waveform w = {}; }", ""),
         (
             "cal { waveform w = constant(1); }",
             "line 1, column 20: 'constant' takes an amplitude and a duration",
@@ -874,6 +937,44 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
             "defcal x $0 { play(f, w); }\nx $0;",
             "line 1, column 20: 'f' is not a frame",
         ),
+        // What is measured is what a `defcal measure` returns.
+        (
+            "defcal measure $0 -> bit { delay[100ns] $0; }\nqubit q; bit c;\nc = measure q;",
+            "line 3, column 1: the 'defcal measure' that 'q0' is measured by returns no capture",
+        ),
+        (
+            "defcal measure $0 -> bit { delay[100ns] $0; }\nqubit q;\nmeasure q;",
+            "line 3, column 1: the 'defcal measure' that 'q0' is measured by returns no capture",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); }\ndefcal measure $0 -> bit { capture_v2(f, 100ns); }\nmeasure $0;",
+            "line 2, column 28: what 'capture_v2' measures is kept nowhere",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); }\ndefcal reset $0 { return capture_v2(f, 100ns); }\nreset $0;",
+            "line 2, column 19: what 'capture_v2' measures is kept nowhere",
+        ),
+        // An annotation of this library says something where it stands.
+        (
+            "cal { @rfqontrol.clock a\nport p; }",
+            "line 1, column 7: '@rfqontrol.clock' is before the declaration of a frame",
+        ),
+        (
+            "cal { port p;\n@rfqontrol.port a\nframe f = newframe(p, 1e9, 0); }",
+            "line 2, column 1: '@rfqontrol.port' is before the declaration of a port",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0);\n@rfqontrol.clock a\nplay(f, constant(0.1, 20ns)); }",
+            "line 2, column 1: '@rfqontrol.clock' is before the declaration of a frame",
+        ),
+        (
+            "cal { @rfqontrol.frame a\nport p; }",
+            "line 1, column 7: there is no '@rfqontrol.frame'; there are '@rfqontrol.port'",
+        ),
+        (
+            "cal { @rfqontrol\nport p; }",
+            "line 1, column 7: there is no '@rfqontrol'; there are '@rfqontrol.port'",
+        ),
     ];
     for (program, message) in cases {
         let Ok(tree) = parse(program) else {
@@ -972,6 +1073,27 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
         (
             "defcal ccx $0, $1, $2 { }\nqubit[4] q;\nccx q[0], q[1], q[{2, 3}];",
             "line 3, column 1: 'ccx' has a 'defcal' for some of the qubits it is on here and not for 'q0', 'q1' and 'q3'; apply it to those in a statement of their own",
+        ),
+        // What OpenPulse has and a cluster is not given.
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); set_scale(f, 0.5); }",
+            "line 1, column 46: 'set_scale' is not converted yet",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); shift_scale(f, 0.5); }",
+            "line 1, column 46: 'shift_scale' is not converted yet",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); shift_phase(f, get_phase(f)); }",
+            "line 1, column 61: 'get_phase' is not converted yet",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); set_frequency(f, get_frequency(f) + 1); }",
+            "line 1, column 63: 'get_frequency' is not converted yet",
+        ),
+        (
+            "cal { port p; frame f = newframe(p, 1e9, 0); float s = get_scale(f); }",
+            "line 1, column 56: 'get_scale' is not converted yet",
         ),
     ];
     for (program, message) in cases {

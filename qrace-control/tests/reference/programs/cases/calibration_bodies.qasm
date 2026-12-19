@@ -66,3 +66,13 @@ int frame = 1; float port; waveform = 2; port(frame); nop;
 cal { } cal {} cal {
 } defcal x $0 { /* only a comment */ } cal { // a comment
 }
+//// an_annotation_with_dots_in_a_body
+cal { @rfqontrol.port zz
+ port p; @a.b.c d e
+ port q; @k.
+ port r; @k .x
+ port s; }
+defcal x $0 { @rfqontrol.clock q0.ro
+ frame f = newframe(p, 1, 0); }
+@a.b.c d e
+qubit q;

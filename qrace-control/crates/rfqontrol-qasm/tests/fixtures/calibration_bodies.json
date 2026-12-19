@@ -4119,6 +4119,363 @@
     ],
     "version": null
    }
+  },
+  {
+   "name": "an_annotation_with_dots_in_a_body",
+   "program": "cal { @rfqontrol.port zz\n port p; @a.b.c d e\n port q; @k.\n port r; @k .x\n port s; }\ndefcal x $0 { @rfqontrol.clock q0.ro\n frame f = newframe(p, 1, 0); }\n@a.b.c d e\nqubit q;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 9,
+     "end_column": 7
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 5,
+       "end_column": 9
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 2,
+         "end_column": 7
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 1,
+           "start_column": 6,
+           "end_line": 1,
+           "end_column": 16
+          },
+          "keyword": "rfqontrol",
+          "command": ".port zz"
+         }
+        ],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 2,
+          "start_column": 1,
+          "end_line": 2,
+          "end_column": 1
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 2,
+          "start_column": 6,
+          "end_line": 2,
+          "end_column": 6
+         },
+         "name": "p"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 2,
+         "start_column": 9,
+         "end_line": 3,
+         "end_column": 7
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 2,
+           "start_column": 9,
+           "end_line": 2,
+           "end_column": 11
+          },
+          "keyword": "a",
+          "command": ".b.c d e"
+         }
+        ],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 3,
+          "start_column": 1,
+          "end_line": 3,
+          "end_column": 1
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 3,
+          "start_column": 6,
+          "end_line": 3,
+          "end_column": 6
+         },
+         "name": "q"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 3,
+         "start_column": 9,
+         "end_line": 4,
+         "end_column": 7
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 3,
+           "start_column": 9,
+           "end_line": 3,
+           "end_column": 11
+          },
+          "keyword": "k",
+          "command": "."
+         }
+        ],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 4,
+          "start_column": 1,
+          "end_line": 4,
+          "end_column": 1
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 4,
+          "start_column": 6,
+          "end_line": 4,
+          "end_column": 6
+         },
+         "name": "r"
+        },
+        "init_expression": null
+       },
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 4,
+         "start_column": 9,
+         "end_line": 5,
+         "end_column": 7
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 4,
+           "start_column": 9,
+           "end_line": 4,
+           "end_column": 12
+          },
+          "keyword": "k",
+          "command": ".x"
+         }
+        ],
+        "type": {
+         "node": "PortType",
+         "span": {
+          "start_line": 5,
+          "start_column": 1,
+          "end_line": 5,
+          "end_column": 1
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 5,
+          "start_column": 6,
+          "end_line": 5,
+          "end_column": 6
+         },
+         "name": "s"
+        },
+        "init_expression": null
+       }
+      ]
+     },
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 6,
+       "start_column": 0,
+       "end_line": 7,
+       "end_column": 30
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 6,
+        "start_column": 7,
+        "end_line": 6,
+        "end_column": 7
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 6,
+         "start_column": 9,
+         "end_line": 6,
+         "end_column": 9
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": [
+       {
+        "node": "ClassicalDeclaration",
+        "span": {
+         "start_line": 6,
+         "start_column": 14,
+         "end_line": 7,
+         "end_column": 28
+        },
+        "annotations": [
+         {
+          "node": "Annotation",
+          "span": {
+           "start_line": 6,
+           "start_column": 14,
+           "end_line": 6,
+           "end_column": 24
+          },
+          "keyword": "rfqontrol",
+          "command": ".clock q0.ro"
+         }
+        ],
+        "type": {
+         "node": "FrameType",
+         "span": {
+          "start_line": 7,
+          "start_column": 1,
+          "end_line": 7,
+          "end_column": 1
+         }
+        },
+        "identifier": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 7,
+          "start_column": 7,
+          "end_line": 7,
+          "end_column": 7
+         },
+         "name": "f"
+        },
+        "init_expression": {
+         "node": "FunctionCall",
+         "span": {
+          "start_line": 7,
+          "start_column": 11,
+          "end_line": 7,
+          "end_column": 27
+         },
+         "name": {
+          "node": "Identifier",
+          "span": {
+           "start_line": 7,
+           "start_column": 11,
+           "end_line": 7,
+           "end_column": 18
+          },
+          "name": "newframe"
+         },
+         "arguments": [
+          {
+           "node": "Identifier",
+           "span": {
+            "start_line": 7,
+            "start_column": 20,
+            "end_line": 7,
+            "end_column": 20
+           },
+           "name": "p"
+          },
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 7,
+            "start_column": 23,
+            "end_line": 7,
+            "end_column": 23
+           },
+           "value": 1
+          },
+          {
+           "node": "IntegerLiteral",
+           "span": {
+            "start_line": 7,
+            "start_column": 26,
+            "end_line": 7,
+            "end_column": 26
+           },
+           "value": 0
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "node": "QubitDeclaration",
+      "span": {
+       "start_line": 8,
+       "start_column": 0,
+       "end_line": 9,
+       "end_column": 7
+      },
+      "annotations": [
+       {
+        "node": "Annotation",
+        "span": {
+         "start_line": 8,
+         "start_column": 0,
+         "end_line": 8,
+         "end_column": 7
+        },
+        "keyword": "a.b.c",
+        "command": "d e"
+       }
+      ],
+      "qubit": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 9,
+        "start_column": 6,
+        "end_line": 9,
+        "end_column": 6
+       },
+       "name": "q"
+      },
+      "size": null
+     }
+    ],
+    "version": null
+   }
   }
  ]
 }

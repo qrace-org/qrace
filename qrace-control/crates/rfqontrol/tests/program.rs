@@ -118,6 +118,17 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             ErrorKind::InvalidInput,
             "nothing to run",
         ),
+        // The compilation to hardware: what a cluster cannot play.
+        (
+            "defcalgrammar \"openpulse\";\ncal { port q0_mw; frame q0_01 = newframe(q0_mw, 5.1e9, 0);\nplay(q0_01, constant(0.1, 3ns)); }",
+            ErrorKind::InvalidInput,
+            "port 'q0:mw', clock 'q0.01': a pulse that starts at 0 ns lasts 3 ns",
+        ),
+        (
+            "defcalgrammar \"openpulse\";\ncal { port q0_mw; frame q0_01 = newframe(q0_mw, 5.1e9, 0);\nset_frequency(q0_01, 5e9); shift_frequency(q0_01, 1e6); play(q0_01, constant(0.1, 20ns)); }",
+            ErrorKind::InvalidInput,
+            "the frequency of the clock 'q0.01' is updated at 0 ns and again at 0 ns",
+        ),
         // A program that only waits.
         (
             "qubit q; delay[100ns] q;",

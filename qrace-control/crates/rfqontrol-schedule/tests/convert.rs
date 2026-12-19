@@ -709,7 +709,7 @@ fn a_program_that_makes_no_sense_is_invalid_input_with_its_place() {
         ("qubit[1.5] q;", "line 1, column 6: expected a whole number"),
         (
             "qubit q; rx q;",
-            "line 1, column 10: 'rx' takes 1 angles, not 0",
+            "line 1, column 10: 'rx' takes 1 angle, not 0",
         ),
         (
             "qubit q; x(1) q;",

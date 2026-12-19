@@ -79,6 +79,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Cluster::get_results`, `rfq_qblox_get_results`, `Cluster.get_results` and `Cluster.GetResults`: what a run
   measured, by acquisition label, as IQ points or thresholded values.
 
+### Fixed
+
+- OpenQASM 3: a gate with many controls is refused at once as more than 100,000 gates; it was worked out
+  first, which took minutes and gigabytes.
+- OpenQASM 3: `pow` with a float that is a whole number, `pow(3.0)`, is the gate that many times; a large
+  one gave a wrong gate.
+- OpenPulse: a `defcal measure` that returns no capture is refused where a qubit is measured by it; the
+  measurement kept nothing and said nothing.
+- OpenPulse: a capture that is kept nowhere is refused in a `defcal measure` too.
+- OpenPulse: a `reset` or a `measure` of a register is one unit when a `defcal` does some of its qubits.
+- OpenPulse: `set_scale`, `shift_scale`, `get_scale`, `get_phase` and `get_frequency` are `Unsupported`,
+  not `InvalidInput`.
+- OpenPulse: `@rfqontrol.port` and `@rfqontrol.clock` are refused where they say nothing, as is any other
+  annotation that starts with `@rfqontrol`.
+- OpenPulse: the rotation of `capture_v2` is kept as 0° to 360°; a negative one was refused by the cluster.
+- The parser gives an annotation in a calibration the keyword up to its first dot, and refuses an empty
+  list there, as the reference does.
+- Qblox: a pulse or an acquisition shorter than 4 ns with nothing after it, and two updates of a frequency
+  less than 4 ns apart, are refused with what is wrong and what to do.
+
 ### Changed
 
 - In Rust, the `message` of an error no longer starts with its line and column; the error shown still does.

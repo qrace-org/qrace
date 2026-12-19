@@ -790,6 +790,16 @@
    "name": "a_closing_brace_in_a_comment_of_a_cal",
    "program": "cal {\n    // a comment with a } brace\n    port p;\n}\n",
    "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_empty_list_in_a_cal",
+   "program": "cal { waveform w = {}; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '}' at line 1, column 15."
+  },
+  {
+   "name": "an_empty_list_in_a_list_in_a_defcal",
+   "program": "defcal x $0 { waveform w = {{}}; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '}' at line 1, column 16."
   }
  ]
 }
