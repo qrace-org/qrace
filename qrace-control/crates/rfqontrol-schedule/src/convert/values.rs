@@ -212,47 +212,11 @@ impl Variables {
         &mut self,
         classical_type: &ClassicalType,
         identifier: &Identifier,
-        input: Input,
+        input: &Input,
     ) -> Result<()> {
         let what = "input";
         let kind = self.get_declared_type(classical_type, identifier, what)?;
-        // JSON does not tell 2.0 from 2, so a whole number is one however it is written.
-        let is_whole = matches!(kind, Type::Int(_) | Type::Uint(_));
-        let value = match (kind, input) {
-            (_, Input::Float(value)) if is_whole && value.is_finite() && value.fract() == 0.0 => {
-                if value.abs() >= MAX_WHOLE {
-                    let message = format!(
-                        "the value of the input '{}' is too large: a whole number is at most \
-                         2^63 - 1",
-                        identifier.name
-                    );
-                    return Err(get_error(
-                        ErrorKind::InvalidInput,
-                        identifier.span,
-                        &message,
-                    ));
-                }
-                Value::Integer(value as i64)
-            }
-            (Type::Duration, Input::Integer(seconds)) => Value::Duration(seconds as f64),
-            (Type::Duration, Input::Float(seconds)) => Value::Duration(seconds),
-            (_, Input::Bool(value)) => Value::Bool(value),
-            (_, Input::Integer(value)) => Value::Integer(value),
-            (_, Input::Float(value)) => Value::Float(value),
-        };
-        if let Value::Float(number) | Value::Duration(number) = value
-            && !number.is_finite()
-        {
-            let message = format!(
-                "the value of the input '{}' is not a finite number",
-                identifier.name
-            );
-            return Err(get_error(
-                ErrorKind::InvalidInput,
-                identifier.span,
-                &message,
-            ));
-        }
+        let value = get_input_value(kind, identifier, input)?;
         self.add(kind, identifier, Some(value), what, true)
     }
 
@@ -1329,4 +1293,43 @@ fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, R
         },
         _ => Err(get_invalid(&format!("'{name}' takes one number"))),
     }
+}
+
+/// What an `input` of a type, or an element of one that is an array, is given.
+fn get_input_value(kind: Type, identifier: &Identifier, input: &Input) -> Result<Value> {
+    let name = &identifier.name;
+    let invalid = |message: &str| get_error(ErrorKind::InvalidInput, identifier.span, message);
+    // JSON does not tell 2.0 from 2, so a whole number is one however it is written.
+    let is_whole = matches!(kind, Type::Int(_) | Type::Uint(_));
+    let value = match (kind, input) {
+        (_, Input::Float(value)) if is_whole && value.is_finite() && value.fract() == 0.0 => {
+            if value.abs() >= MAX_WHOLE {
+                let message = format!(
+                    "the value of the input '{name}' is too large: a whole number is at most \
+                     2^63 - 1"
+                );
+                return Err(invalid(&message));
+            }
+            Value::Integer(*value as i64)
+        }
+        (Type::Duration, Input::Integer(seconds)) => Value::Duration(*seconds as f64),
+        (Type::Duration, Input::Float(seconds)) => Value::Duration(*seconds),
+        (_, Input::Bool(value)) => Value::Bool(*value),
+        (_, Input::Integer(value)) => Value::Integer(*value),
+        (_, Input::Float(value)) => Value::Float(*value),
+        (_, Input::Array(_)) => {
+            let message = format!(
+                "the value of the input '{name}' is a list where it is one value: a list is \
+                 for an array, with a list in it for each dimension after the first"
+            );
+            return Err(invalid(&message));
+        }
+    };
+    if let Value::Float(number) | Value::Duration(number) = value
+        && !number.is_finite()
+    {
+        let message = format!("the value of the input '{name}' is not a finite number");
+        return Err(invalid(&message));
+    }
+    Ok(value)
 }

@@ -113,13 +113,14 @@ def parse(program: str) -> dict[str, Any]:
 def convert_to_schedule(
     program: str,
     *,
-    inputs: dict[str, bool | int | float] | None = None,
+    inputs: dict[str, bool | int | float | list[Any]] | None = None,
     includes: dict[str, str] | None = None,
     time_step: float | None = None,
 ) -> dict[str, Any]:
     """Converts an OpenQASM 3 program to a schedule of gates that is run once.
 
-    `inputs` is the value of each `input` of the program, by name; a duration is a number of
+    `inputs` is the value of each `input` of the program, by name; an array is a list, with a
+    list in it for each dimension after the first, and a duration is a number of
     seconds. `includes` is the text of each file the program includes, by the name it is
     included as. `time_step` is how long `1dt` is, in seconds.
     """
@@ -130,7 +131,7 @@ def compile_program(
     hardware_config: dict[str, Any] | str,
     repetitions: int = 1,
     *,
-    inputs: dict[str, bool | int | float] | None = None,
+    inputs: dict[str, bool | int | float | list[Any]] | None = None,
     includes: dict[str, str] | None = None,
     time_step: float | None = None,
 ) -> dict[str, dict[str, Any]]:

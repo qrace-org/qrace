@@ -442,7 +442,7 @@ the program is converted.
   subroutine sees those it is given.
 - A subroutine is given the name of an array, and not a part of one.
 
-These are `Unsupported`: an array of `complex` or of bits, and an array as an `input`.
+An array of `complex` or of bits is `Unsupported`.
 
 ## Aliases
 
@@ -537,6 +537,9 @@ let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &opti
 - An input is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`. A value is a
   whole number, a float, or true or false, and is checked as the value of a constant of that type
   is: `1.5` is not an `int`. A `duration` is a number of seconds.
+- An input that is an array, `input array[int, 3] places;`, is given a list of its elements, with a
+  list in it for each dimension after the first: `Input::Array`, `[3, 1, 2]` in JSON. Each element
+  is checked as an input of the type is. It is [an array](#arrays) that is read and not changed.
 - JSON does not tell `2.0` from `2`, so an `int` or a `uint` takes either. A whole number is at
   most 2^63 - 1.
 - An `input` is declared at the top of a program or of a file it includes, not in a block: one in
@@ -546,7 +549,8 @@ let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &opti
   inputs, also in a file that is included after it.
 - The schedule has the operations the values come to. A program is compiled again for other values.
 - `output` of bits declares them. Every bit that is measured into is in the results, whether or not
-  it is an `output`; an `output` of another type is `Unsupported`.
+  it is an `output`. An `output` of another type is `Unsupported`: the results hold what a cluster
+  measures, and have no place for a value that the program works out.
 
 ## Included files
 

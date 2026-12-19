@@ -22,7 +22,8 @@ use rfqontrol_qasm::ast::{
 };
 
 use super::super::get_error;
-use super::{TYPES, Type, Value, Variables, get_binary, get_operator, get_typed};
+use super::super::options::Input;
+use super::{TYPES, Type, Value, Variables, get_binary, get_input_value, get_operator, get_typed};
 
 /// The most dimensions an array has.
 const MAX_DIMENSIONS: usize = 7;
@@ -125,6 +126,52 @@ impl Variables {
         value: Option<&Expression>,
     ) -> Result<()> {
         let name = &identifier.name;
+        let mut array = self.get_new_array(base_type, dimensions, identifier)?;
+        if let Some(value) = value {
+            array.values = self.get_elements(name, &array, value)?;
+        }
+        if let Some(arrays) = self.arrays.last_mut() {
+            arrays.insert(name.clone(), array);
+        }
+        Ok(())
+    }
+
+    /// Declares `input array[<type>, <dimensions>] <identifier>;` with the elements it was
+    /// given: a list of them, with a list in it for each dimension after the first. It is
+    /// read and not changed.
+    pub(crate) fn add_input_array(
+        &mut self,
+        base_type: &ClassicalType,
+        dimensions: &[Expression],
+        identifier: &Identifier,
+        input: &Input,
+    ) -> Result<()> {
+        let name = &identifier.name;
+        let mut array = self.get_new_array(base_type, dimensions, identifier)?;
+        let mut values = Vec::with_capacity(array.values.len());
+        add_input_elements(
+            array.kind,
+            &array.dimensions,
+            identifier,
+            input,
+            &mut values,
+        )?;
+        array.values = values;
+        array.is_readonly = true;
+        if let Some(arrays) = self.arrays.last_mut() {
+            arrays.insert(name.clone(), array);
+        }
+        Ok(())
+    }
+
+    /// An array of that type and those dimensions, whose elements have no value yet.
+    fn get_new_array(
+        &self,
+        base_type: &ClassicalType,
+        dimensions: &[Expression],
+        identifier: &Identifier,
+    ) -> Result<Array> {
+        let name = &identifier.name;
         Self::check_name(identifier)?;
         let Some(kind) = self.get_type(base_type)? else {
             let message = format!("the elements of the array '{name}' are not {TYPES}");
@@ -148,19 +195,12 @@ impl Variables {
             let message = format!("an array has at most {MAX_ELEMENTS} elements, not {count}");
             return Err(invalid(identifier.span, &message));
         }
-        let mut array = Array {
+        Ok(Array {
             kind,
             dimensions: sizes,
             values: vec![None; count],
             is_readonly: false,
-        };
-        if let Some(value) = value {
-            array.values = self.get_elements(name, &array, value)?;
-        }
-        if let Some(arrays) = self.arrays.last_mut() {
-            arrays.insert(name.clone(), array);
-        }
-        Ok(())
+        })
     }
 
     /// The elements that an array of the shape and type of `array`, named `name`, is given.
@@ -665,4 +705,42 @@ impl Variables {
             array.values = changed.values;
         }
     }
+}
+
+/// Adds the elements of one list that an `input` array is given, which has a list in it for
+/// each dimension after the first.
+fn add_input_elements(
+    kind: Type,
+    dimensions: &[usize],
+    identifier: &Identifier,
+    input: &Input,
+    values: &mut Vec<Option<Value>>,
+) -> Result<()> {
+    let name = &identifier.name;
+    let Some((size, rest)) = dimensions.split_first() else {
+        let element = get_input_value(kind, identifier, input)?;
+        let element = get_typed(kind, element, false).map_err(|fault| {
+            let message = format!("an element that the input '{name}' is given {fault}");
+            invalid(identifier.span, &message)
+        })?;
+        values.push(Some(element));
+        return Ok(());
+    };
+    let Input::Array(elements) = input else {
+        let message = format!(
+            "the input '{name}' is an array, and is given one value where it has a list of \
+             {size}: a list has a list in it for each dimension after the first"
+        );
+        return Err(invalid(identifier.span, &message));
+    };
+    if elements.len() != *size {
+        let message = format!(
+            "the input '{name}' has {size} here, and is given {}",
+            elements.len()
+        );
+        return Err(invalid(identifier.span, &message));
+    }
+    elements
+        .iter()
+        .try_for_each(|element| add_input_elements(kind, rest, identifier, element, values))
 }

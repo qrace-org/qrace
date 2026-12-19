@@ -70,8 +70,8 @@ pub unsafe extern "C" fn rfq_convert_to_schedule(
 /// the files it includes.
 ///
 /// `options` is JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc": "gate ..."},
-/// "time_step": 1e-9}`, any of which may be left out. An input is a number, `true` or `false`;
-/// a duration is a number of seconds. `time_step` is how long `1dt` is, in seconds. `*json` becomes the schedule, as with `rfq_convert_to_schedule`. Free it with
+/// "time_step": 1e-9}`, any of which may be left out. An input is a number, `true` or `false`,
+/// or a list of these for an array; a duration is a number of seconds. `time_step` is how long `1dt` is, in seconds. `*json` becomes the schedule, as with `rfq_convert_to_schedule`. Free it with
 /// `rfq_free_string`.
 ///
 /// # Safety

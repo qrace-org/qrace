@@ -72,7 +72,7 @@ fn get_options(
 /// Converts an OpenQASM 3 program to a schedule of gates that is run once.
 ///
 /// `inputs` is the value of each `input` of the program, by name: a number, `True` or
-/// `False`, and a duration as a number of seconds. `includes` is the text of each file the
+/// `False`, a duration as a number of seconds, and a list of these for an array. `includes` is the text of each file the
 /// program includes, by the name it is included as. `time_step` is how long `1dt` is, in
 /// seconds. Returns the schedule, for `compile_to_device`.
 #[pyfunction]

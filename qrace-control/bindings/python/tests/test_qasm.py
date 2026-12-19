@@ -397,3 +397,14 @@ def test_arguments_of_the_wrong_type_are_type_errors():
         rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=-1)
     with pytest.raises(RfqontrolError, match="repetitions"):
         rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)
+
+
+def test_an_input_that_is_an_array_is_given_a_list():
+    program = "input array[int, 2, 2] places; qubit[4] q; x q[places[1, 0]];"
+
+    schedule = convert_to_schedule(program, inputs={"places": [[0, 1], [3, 2]]})
+
+    assert schedule["operations"] == [{"name": "X", "qubit": "q3"}]
+    with pytest.raises(RfqontrolError, match="the input 'places' has 2 here, and is given 1") as raised:
+        convert_to_schedule(program, inputs={"places": [[0, 1]]})
+    assert raised.value.kind == "invalid_input"

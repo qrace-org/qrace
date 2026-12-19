@@ -222,6 +222,16 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 	}
 
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
+	// An array is given as a slice, with a slice in it for each dimension after the first.
+	places := qasm.Options{Inputs: map[string]any{"places": [][]int{{0, 1}, {3, 2}}}}
+	indexed, err := qasm.ConvertToScheduleWith(
+		"input array[int, 2, 2] places; qubit[4] q; x q[places[1, 0]];", places)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ReplaceAll(indexed, " ", ""), `"qubit":"q3"`) {
+		t.Errorf("the schedule is %s", indexed)
+	}
 	oneQubit := "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
 	given := qasm.Options{Inputs: map[string]any{"theta": math.Pi}}
 	compiled, err := qblox.CompileProgramWith(oneQubit, device, hardware, shots, given)

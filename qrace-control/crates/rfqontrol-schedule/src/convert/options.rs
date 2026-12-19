@@ -61,25 +61,36 @@ impl ConversionOptions {
         if !value.is_object() {
             return Err(invalid("expected an object".to_owned()));
         }
-        if let Some(inputs) = value.get("inputs").and_then(serde_json::Value::as_object) {
-            let is_value = |value: &serde_json::Value| value.is_number() || value.is_boolean();
-            if let Some((name, _)) = inputs.iter().find(|(_, value)| !is_value(value)) {
-                let fault =
-                    format!("the value of the input '{name}' is not a number, true or false");
-                return Err(Error::new(ErrorKind::InvalidInput, fault));
-            }
+        if let Some(inputs) = value.get("inputs").and_then(serde_json::Value::as_object)
+            && let Some((name, _)) = inputs.iter().find(|(_, value)| !is_input(value))
+        {
+            let fault = format!(
+                "the value of the input '{name}' is not a number, true or false, or a list of \
+                 these for an array"
+            );
+            return Err(Error::new(ErrorKind::InvalidInput, fault));
         }
         serde_json::from_value(value).map_err(|error| invalid(error.to_string()))
     }
 }
 
-/// The value of an `input` of a program. A duration is a number of seconds.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// The value of an `input` of a program. A duration is a number of seconds, and an array is
+/// a list of its elements, with a list in it for each dimension after the first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Input {
     Bool(bool),
     Integer(i64),
     Float(f64),
+    Array(Vec<Input>),
+}
+
+/// Whether JSON is the value of an input: a number, true or false, or a list of these.
+fn is_input(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Array(elements) => elements.iter().all(is_input),
+        value => value.is_number() || value.is_boolean(),
+    }
 }
 
 /// An error of a file, at the place the file is used from, that says where in the file.
@@ -187,7 +198,7 @@ impl Converter<'_> {
             self.variables.add_bits(name);
             return Ok(());
         }
-        let Some(input) = self.options.inputs.get(name).copied() else {
+        let Some(input) = self.options.inputs.get(name) else {
             let message = format!("the input '{name}' is given no value");
             return Err(get_error(
                 ErrorKind::InvalidInput,
@@ -196,6 +207,15 @@ impl Converter<'_> {
             ));
         };
         self.used_inputs.insert(name.clone());
+        if let ClassicalTypeKind::ArrayType {
+            base_type,
+            dimensions,
+        } = &classical_type.kind
+        {
+            return self
+                .variables
+                .add_input_array(base_type, dimensions, identifier, input);
+        }
         self.variables.add_input(classical_type, identifier, input)
     }
 

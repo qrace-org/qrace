@@ -11,7 +11,6 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 - An `if` on a bit that a `defcal` or a box with a duration measured into, on a bit measured in an `if`, and
   on bits of which some are known. An `if` in another whose conditions a cluster does not play on together.
-- An `output` that is not of bits, and an array as an `input`.
 - `stretch` and `durationof`, which need how long a gate takes when the program is converted.
 - `get_phase`, which needs the phase of a frame when the program is converted.
 - A bit and an array that are declared in a calibration.
@@ -71,5 +70,7 @@ Answers these prototypes wait on. None is a prototype.
   yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
   `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
   interpolations of a `NumericalPulse`.
+- An `output` that is not of bits: the results hold what a cluster measures, and have no place yet for a
+  value that a program works out.
 - Presto: ask IMP for the licence and the wire protocol before anything else.
 - Other controllers.

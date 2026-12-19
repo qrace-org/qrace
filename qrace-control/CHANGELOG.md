@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   array, and a gate in a gate definition is given a duration, `gate slow a { x[50ns] a; }`.
 - OpenQASM: a part of an array is given to an array of its shape, `array[int, 3] row = grid[1];`,
   `grid[:, 0] = row[0:1];`, and an array is indexed with a set, `a[{0, 2}]`.
+- OpenQASM: an `input` is an array, given as a list with a list in it for each dimension after the first:
+  `Input::Array` in Rust, a list in JSON, in Python and in Go.
 - Schedules: a `ConditionalOperation` has `other_feedback_trigger_labels` and a `feedback_trigger_operator`
   (`or`, `nor`, `and`, `nand`, `xor`, `xnor`), which the Qblox compiler writes into `set_cond`.
 - OpenQASM: a bit that is given a value is known while the program is converted, alone and in a register:
@@ -243,6 +245,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Rust: `Input` has an `Array` variant, and is no longer `Copy`.
 - Go: `qblox.Compile`, `CompileProgram` and `CompileProgramWith` return a `CompiledInstructions`, with the
   clusters in `Clusters` and the settings of external local oscillators in `Generic`, not a map of clusters.
 - `CompiledInstructions` has a `generic` field, and is no longer only its clusters when read or written.

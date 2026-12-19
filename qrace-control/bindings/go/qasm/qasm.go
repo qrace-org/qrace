@@ -23,7 +23,8 @@ import (
 // Options is what a program is given when it is converted.
 type Options struct {
 	// Inputs is the value of each input of the program, by its name: a whole number, a
-	// float or a bool. A duration is a number of seconds.
+	// float or a bool, or a slice of these for an array, with a slice in it for each
+	// dimension after the first. A duration is a number of seconds.
 	Inputs map[string]any `json:"inputs,omitempty"`
 	// Includes is the text of each file the program includes, by the name it is included
 	// as. The gate libraries stdgates.inc and qelib1.inc are known without being given.

@@ -25,7 +25,7 @@ use serde_json::Value;
 fn get_options(inputs: &[(&str, Input)], includes: &[(&str, &str)]) -> ConversionOptions {
     let inputs = inputs
         .iter()
-        .map(|(name, value)| ((*name).to_owned(), *value));
+        .map(|(name, value)| ((*name).to_owned(), value.clone()));
     let includes = includes
         .iter()
         .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()));
@@ -104,6 +104,107 @@ delay[wait] q[0];";
         ("wait", Input::Integer(0)),
     ];
     assert!(get_operations(program, &get_options(&inputs, &[])).is_empty());
+}
+
+#[test]
+fn an_input_that_is_an_array_is_given_a_list_for_each_dimension() {
+    let program = "input array[int, 3] places; input array[float, 2, 2] turns;
+input array[duration, 1] waits; input array[bool, 2] flips;
+qubit[4] q;
+for int place in places { x q[place]; }
+rx(turns[1, 0] * pi) q[places[-1]];
+delay[waits[0]] q[0];
+if (flips[1] && !flips[0]) y q[sizeof(turns)];
+array[int, 2] part = places[{2, 0}]; z q[part[0]];";
+    let text = r#"{"inputs": {"places": [3, 1.0, 2], "turns": [[0, 0.25], [0.5, 1]],
+        "waits": [4e-8], "flips": [false, true]}}"#;
+    let options = ConversionOptions::from_json(text).unwrap();
+
+    assert_eq!(
+        get_operations(program, &options),
+        [
+            "X q3",
+            "X q1",
+            "X q2",
+            "Rxy q2 90",
+            "IdlePulse 0.00000004",
+            "Y q2",
+            "Z q2"
+        ]
+    );
+    // It is built in code as it is read.
+    let list =
+        |values: &[i64]| Input::Array(values.iter().map(|value| Input::Integer(*value)).collect());
+    let built = get_options(&[("a", list(&[1, 0]))], &[]);
+    assert_eq!(
+        get_operations("input array[int, 2] a; qubit[2] q; x q[a[0]];", &built),
+        ["X q1"]
+    );
+    assert_eq!(
+        serde_json::to_value(&built).unwrap()["inputs"]["a"],
+        serde_json::json!([1, 0])
+    );
+}
+
+#[test]
+fn an_input_that_is_an_array_is_checked_as_one() {
+    let list =
+        |values: &[f64]| Input::Array(values.iter().map(|value| Input::Float(*value)).collect());
+    let cases = [
+        (
+            "input array[int, 3] a;",
+            list(&[1.0, 2.0]),
+            "line 1, column 21: the input 'a' has 3 here, and is given 2",
+        ),
+        (
+            "input array[int, 2] a;",
+            Input::Integer(1),
+            "line 1, column 21: the input 'a' is an array, and is given one value where it has a list of 2",
+        ),
+        (
+            "input array[int, 2, 2] a;",
+            list(&[1.0, 2.0]),
+            "line 1, column 24: the input 'a' is an array, and is given one value where it has a list of 2",
+        ),
+        (
+            "input array[int, 2] a;",
+            list(&[1.0, 2.5]),
+            "line 1, column 21: an element that the input 'a' is given is not a whole number",
+        ),
+        (
+            "input array[uint[2], 2] a;",
+            list(&[1.0, 4.0]),
+            "line 1, column 25: an element that the input 'a' is given is 4, which does not fit in uint[2]",
+        ),
+        (
+            "input array[int, 1] a;",
+            Input::Array(vec![Input::Array(vec![Input::Integer(1)])]),
+            "line 1, column 21: the value of the input 'a' is a list where it is one value",
+        ),
+        (
+            "input int n;",
+            list(&[1.0]),
+            "line 1, column 11: the value of the input 'n' is a list where it is one value: a list is for an array",
+        ),
+        (
+            "input array[int, 2] a; a[0] = 1;",
+            list(&[1.0, 2.0]),
+            "line 1, column 24: 'a' is readonly, and is not changed",
+        ),
+        (
+            "input array[int, 2] a; array[int, 2] b = {0, 0}; a = b;",
+            list(&[1.0, 2.0]),
+            "line 1, column 50: 'a' is readonly, and is not changed",
+        ),
+    ];
+    for (program, input, message) in cases {
+        let error = get_refusal(
+            program,
+            &get_options(&[("a", input.clone()), ("n", input)], &[]),
+        );
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}: {error}");
+        assert!(error.to_string().contains(message), "{program}: {error}");
+    }
 }
 
 #[test]
@@ -304,7 +405,7 @@ fn what_is_given_wrongly_is_invalid_input() {
         ),
         (
             "qubit q; x q;",
-            get_options(&[("theta", pi)], &[]),
+            get_options(&[("theta", pi.clone())], &[]),
             None,
             "the program has no input 'theta'",
         ),
@@ -346,19 +447,19 @@ fn what_is_given_wrongly_is_invalid_input() {
         ),
         (
             "input float t; t = 1.0;",
-            get_options(&[("t", pi)], &[]),
+            get_options(&[("t", pi.clone())], &[]),
             Some((1, 16)),
             "'t' is a constant, and is given no other value",
         ),
         (
             "input float t; input float t;",
-            get_options(&[("t", pi)], &[]),
+            get_options(&[("t", pi.clone())], &[]),
             Some((1, 28)),
             "'t' is declared twice",
         ),
         (
             "if (true) { input float t; }",
-            get_options(&[("t", pi)], &[]),
+            get_options(&[("t", pi.clone())], &[]),
             None,
             "",
         ),
@@ -424,13 +525,13 @@ fn what_is_given_wrongly_is_invalid_input() {
         ),
         (
             "qubit q; { input float t; }",
-            get_options(&[("t", pi)], &[]),
+            get_options(&[("t", pi.clone())], &[]),
             Some((1, 12)),
             "an 'input' declaration belongs at the top of a program, outside every block and definition",
         ),
         (
             "int n = 1; switch (n) { case 1 { input float t; } }",
-            get_options(&[("t", pi)], &[]),
+            get_options(&[("t", pi.clone())], &[]),
             Some((1, 34)),
             "an 'input' declaration belongs at the top of a program, outside every block and definition",
         ),
@@ -536,13 +637,14 @@ fn a_whole_number_is_one_however_it_is_written() {
 
 #[test]
 fn a_value_that_is_no_number_names_its_input() {
-    for value in ["null", "\"1\"", "[1]", "{}"] {
+    for value in ["null", "\"1\"", "[1, \"2\"]", "[[1], {}]", "{}"] {
         let text = format!(r#"{{"inputs": {{"a": 1, "theta": {value}}}}}"#);
         let error = ConversionOptions::from_json(&text).expect_err(&text);
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{text}");
         assert_eq!(
             error.message,
-            "the value of the input 'theta' is not a number, true or false"
+            "the value of the input 'theta' is not a number, true or false, or a list of these \
+             for an array"
         );
         assert_eq!(error.position, None);
     }
