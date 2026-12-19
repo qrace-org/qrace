@@ -102,7 +102,8 @@ the caller did not name.
   named once in the Qblox crate.
 - **Qblox SPI rack.** Serial bytes to the controller module. It holds static settings, the bias currents (S4g) and
   voltages (D5a). The caller sets and reads them through their own functions; they are not part of a schedule,
-  and qblox-scheduler has no configuration for them to follow.
+  and qblox-scheduler has no configuration for them to follow. A value is read from the rack each time, never
+  remembered, and a ramp blocks until it is done. The serial port is opened with `serial2`.
 
 **A range of cluster firmware is supported**, as Qblox's own driver does since 1.1.0: from the lowest that
 `qblox-scheduler` 1.x supports, upwards. rfqontrol sends only commands the lowest version has, and refuses an
@@ -176,8 +177,11 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 
 ## Testing
 
-- **Emulators speak the real wire protocols**: a cluster over a socket, an SPI rack over a serial port. The
-  vendors' own dummies run inside Python, so a native library cannot connect to them.
+- **Emulators speak the real wire protocols**: a cluster over a socket, an SPI rack over a serial port, which is
+  a pseudo-terminal and so needs Unix. The vendors' own dummies run inside Python, so a native library cannot
+  connect to them.
+- **The SPI rack emulator is driven by the vendor's driver too**: `spirack` under `qblox-instruments` sets and
+  reads it, and the bytes they sent are a fixture that rfqontrol's own are compared with.
 - **The transport is checked against the vendor's dummy too**: `tests/reference/` puts the dummy cluster of
   `qblox-instruments` behind a socket, and the same cluster tests run against it.
 - **Each stage is compared with its Python reference** on the same input: syntax trees with `openqasm3` and

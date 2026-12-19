@@ -73,6 +73,19 @@ int main(void) {
 | `rfq_qblox_start(cluster, instructions_json)` | Starts the instructions' sequencers together. |
 | `rfq_qblox_wait_done(cluster, instructions_json, timeout_ms)` | Waits until every one of them has stopped. |
 | `rfq_qblox_get_results(cluster, instructions_json, &json)` | What was measured, by acquisition label: see [Results](./qblox-compiler.md#results). |
+| `rfq_spi_rack_connect(port, timeout_ms, &rack)` | Opens the serial port of an [SPI rack](./spi-rack.md) and unlocks it. |
+| `rfq_spi_rack_close(rack)` | Closes the connection and frees the handle. The rack outputs what it did. |
+| `rfq_spi_rack_get_firmware_version(rack, &text)` | The controller's firmware version, as plain text. |
+| `rfq_spi_rack_get_temperature(rack, &temperature)` | The controller's temperature, in degrees Celsius. |
+| `rfq_spi_rack_get_battery_voltages(rack, &positive, &negative)` | The battery voltages, in volts. |
+| `rfq_spi_rack_add_spi_module(rack, address, module_type)` | Says that the module at an address is an `S4g` or a `D5a`. |
+| `rfq_spi_rack_get_modules(rack, &json)` | The modules that were added: an object from address to type. |
+| `rfq_spi_rack_set_current`, `_set_voltage` `(rack, module, dac, value)` | Sets what a DAC outputs, in amperes or volts. |
+| `rfq_spi_rack_get_current`, `_get_voltage`, `_get_stepsize` `(rack, module, dac, &value)` | Reads what a DAC outputs, or its step. |
+| `rfq_spi_rack_set_span(rack, module, dac, span)`, `rfq_spi_rack_get_span(rack, module, dac, &text)` | Changes or reads the span of a DAC, by name. |
+| `rfq_spi_rack_set_ramp(rack, module, dac, rate, max_step)`, `rfq_spi_rack_clear_ramp(rack, module, dac)` | Makes a DAC go to a new value in steps, or at once. |
+| `rfq_spi_rack_get_ramp(rack, module, dac, &rate, &max_step)` | The ramp of a DAC; both 0 if it has none. |
+| `rfq_spi_rack_set_dacs_zero(rack)` | Sets every DAC of the modules that were added to 0. |
 | `rfq_last_error_message()` | The message of the calling thread's last failure. |
 | `rfq_free_string(text)` | Frees a string the library returned. |
 

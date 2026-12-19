@@ -19,6 +19,9 @@
 //! Each stage is a function of its own: [`qasm::parse`], [`schedule::convert_to_schedule`],
 //! [`schedule::compile_to_device`] and [`qblox::compile`]. A caller that builds schedules
 //! itself starts at the third.
+//!
+//! A [`spirack::SpiRack`] sets what does not change while a program runs: the currents and
+//! voltages of a Qblox SPI rack.
 
 pub use rfqontrol_error::{Error, ErrorKind, Result};
 
@@ -39,6 +42,11 @@ pub mod qblox {
     pub use rfqontrol_qblox::config::*;
     pub use rfqontrol_qblox::results::*;
     pub use rfqontrol_qblox::transport::*;
+}
+
+/// Qblox SPI racks: currents on S4g modules and voltages on D5a modules.
+pub mod spirack {
+    pub use rfqontrol_spirack::*;
 }
 
 /// Compiles an OpenQASM 3 program to instructions for the instruments of a hardware

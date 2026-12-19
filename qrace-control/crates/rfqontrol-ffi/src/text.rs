@@ -72,6 +72,22 @@ pub(crate) unsafe fn set_json(
     Ok(())
 }
 
+/// Writes text, as it is, to `*output`. It is freed with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `output` must be null or point to memory a pointer can be written to.
+pub(crate) unsafe fn set_text(output: *mut *mut c_char, name: &str, text: &str) -> Result<()> {
+    if output.is_null() {
+        return Err(get_null_error(name));
+    }
+    let text = CString::new(text)
+        .map_err(|_| Error::new(ErrorKind::Protocol, "the result holds a zero byte"))?;
+    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+    unsafe { *output = text.into_raw() };
+    Ok(())
+}
+
 pub(crate) fn get_null_error(name: &str) -> Error {
     Error::new(ErrorKind::InvalidInput, format!("'{name}' is null"))
 }

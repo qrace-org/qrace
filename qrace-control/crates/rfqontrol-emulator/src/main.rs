@@ -18,9 +18,11 @@ use std::thread;
 
 use clap::{Parser, Subcommand};
 use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
+use rfqontrol_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 
 const DEFAULT_QBLOX_PORT: u16 = 5025;
 const DEFAULT_MODULES: [&str; 2] = ["2=qcm", "4=qrm"];
+const DEFAULT_SPI_MODULES: [&str; 2] = ["2=s4g", "4=d5a"];
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -44,10 +46,26 @@ enum Instrument {
         #[arg(long, default_value = DEFAULT_IDN)]
         idn: String,
     },
+    /// A Qblox SPI rack, on a serial port that is a pseudo-terminal. Needs Unix.
+    Spirack {
+        /// A module as ADDRESS=TYPE, where TYPE is s4g or d5a. May be repeated.
+        #[arg(long = "module", value_name = "ADDRESS=TYPE", value_parser = parse_spi_module,
+              default_values = DEFAULT_SPI_MODULES)]
+        modules: Vec<(u8, spirack::ModuleType)>,
+        /// The firmware version the controller answers with.
+        #[arg(long, default_value = DEFAULT_FIRMWARE_VERSION)]
+        firmware: String,
+    },
 }
 
 fn main() -> ExitCode {
-    let Instrument::Qblox { port, modules, idn } = Arguments::parse().instrument;
+    match Arguments::parse().instrument {
+        Instrument::Qblox { port, modules, idn } => run_cluster(port, modules, idn),
+        Instrument::Spirack { modules, firmware } => run_rack(modules, firmware),
+    }
+}
+
+fn run_cluster(port: u16, modules: Vec<(u32, ModuleType)>, idn: String) -> ExitCode {
     let config = ClusterConfig {
         port,
         idn,
@@ -70,6 +88,34 @@ fn main() -> ExitCode {
     }
 }
 
+#[cfg(unix)]
+fn run_rack(modules: Vec<(u8, spirack::ModuleType)>, firmware_version: String) -> ExitCode {
+    let config = RackConfig {
+        modules: BTreeMap::from_iter(modules),
+        firmware_version,
+        ..RackConfig::default()
+    };
+    match spirack::RackEmulator::start(&config) {
+        Ok(emulator) => {
+            println!("Emulated SPI rack on serial port {}", emulator.get_port());
+            loop {
+                thread::park();
+            }
+        }
+        Err(error) => {
+            eprintln!("could not open a pseudo-terminal: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn run_rack(_modules: Vec<(u8, spirack::ModuleType)>, _firmware_version: String) -> ExitCode {
+    let _ = RackConfig::default();
+    eprintln!("the emulated SPI rack needs a pseudo-terminal, which only Unix has");
+    ExitCode::FAILURE
+}
+
 fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
     let (slot, module_type) = text
         .split_once('=')
@@ -85,4 +131,19 @@ fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
         other => return Err(format!("'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf")),
     };
     Ok((slot, module_type))
+}
+
+fn parse_spi_module(text: &str) -> Result<(u8, spirack::ModuleType), String> {
+    let (address, module_type) = text
+        .split_once('=')
+        .ok_or_else(|| format!("'{text}' is not ADDRESS=TYPE"))?;
+    let address = address
+        .parse()
+        .map_err(|_| format!("'{address}' is not an address"))?;
+    let module_type = match module_type.to_ascii_lowercase().as_str() {
+        "s4g" => spirack::ModuleType::S4g,
+        "d5a" => spirack::ModuleType::D5a,
+        other => return Err(format!("'{other}' is not one of s4g, d5a")),
+    };
+    Ok((address, module_type))
 }

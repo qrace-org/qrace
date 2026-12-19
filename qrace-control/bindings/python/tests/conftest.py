@@ -23,6 +23,7 @@ import pytest
 EMULATOR_VARIABLE = "RFQONTROL_EMULATOR"
 REPOSITORY = Path(__file__).resolve().parents[3]
 LISTENING_PREFIX = "Emulated Qblox cluster listening on "
+SERIAL_PORT_PREFIX = "Emulated SPI rack on serial port "
 
 
 @pytest.fixture
@@ -44,6 +45,33 @@ def start_emulator() -> Iterator[Callable[..., str]]:
     for process in processes:
         process.kill()
         process.wait()
+
+
+@pytest.fixture
+def start_rack() -> Iterator[Callable[..., str]]:
+    """Starts emulated SPI racks that stop when the test ends; each call returns a serial port."""
+    processes: list[subprocess.Popen] = []
+
+    def start(*arguments: str) -> str:
+        path = os.environ.get(EMULATOR_VARIABLE) or REPOSITORY / "target/release/rfqontrol-emulator"
+        process = subprocess.Popen(
+            [str(path), "spirack", *arguments], stdout=subprocess.PIPE, text=True
+        )
+        processes.append(process)
+        line = process.stdout.readline()
+        assert line.startswith(SERIAL_PORT_PREFIX), f"the emulator said {line!r}"
+        return line.removeprefix(SERIAL_PORT_PREFIX).strip()
+
+    yield start
+    for process in processes:
+        process.kill()
+        process.wait()
+
+
+@pytest.fixture
+def port(start_rack: Callable[..., str]) -> str:
+    """The serial port of an emulated SPI rack with an S4g at address 2 and a D5a at address 4."""
+    return start_rack()
 
 
 @pytest.fixture

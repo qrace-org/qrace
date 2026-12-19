@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rfqontrol-spirack`: set and read the currents of S4g modules and the voltages of D5a modules of a Qblox SPI
+  rack, with spans and ramps, in the bytes `spirack` and `qblox-instruments` send.
+- `rfq_spi_rack_*` in the C ABI, `rfqontrol.spirack.SpiRack` in the Python wrapper and the `spirack` package in
+  the Go wrapper.
+- `rfqontrol-emulator spirack`: an emulated SPI rack on a pseudo-terminal.
+- `set_spi_rack` example in Rust, Python and Go.
 - `rfqontrol-schedule`: the schedule, with gates, pulse-level operations and schedules inside it, each placed
   against another.
 - `rfqontrol-schedule`: `QuantumDevice`, the device configuration with its transmon elements, read from the

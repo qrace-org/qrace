@@ -29,11 +29,30 @@ const EmulatorVariable = "RFQONTROL_EMULATOR"
 
 const listeningPrefix = "Emulated Qblox cluster listening on "
 
+const serialPortPrefix = "Emulated SPI rack on serial port "
+
 // StartQbloxEmulator runs an emulated cluster until the test ends, and returns its address.
 // Extra arguments go to "rfqontrol-emulator qblox".
 func StartQbloxEmulator(t *testing.T, arguments ...string) string {
 	t.Helper()
 	arguments = append([]string{"qblox", "--port", "0"}, arguments...)
+	return startEmulator(t, listeningPrefix, arguments)
+}
+
+// StartSpiRackEmulator runs an emulated SPI rack until the test ends, and returns its serial
+// port. Extra arguments go to "rfqontrol-emulator spirack". It needs Unix.
+func StartSpiRackEmulator(t *testing.T, arguments ...string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the emulated SPI rack needs a pseudo-terminal, which only Unix has")
+	}
+	return startEmulator(t, serialPortPrefix, append([]string{"spirack"}, arguments...))
+}
+
+// startEmulator runs the emulator until the test ends, and returns what follows prefix in
+// the line it prints first.
+func startEmulator(t *testing.T, prefix string, arguments []string) string {
+	t.Helper()
 	command := exec.Command(emulatorPath(), arguments...)
 	output, err := command.StdoutPipe()
 	if err != nil {
@@ -48,10 +67,10 @@ func StartQbloxEmulator(t *testing.T, arguments ...string) string {
 	})
 
 	line, err := bufio.NewReader(output).ReadString('\n')
-	if err != nil || !strings.HasPrefix(line, listeningPrefix) {
-		t.Fatalf("the emulator did not say where it listens: %q, %v", line, err)
+	if err != nil || !strings.HasPrefix(line, prefix) {
+		t.Fatalf("the emulator did not say where it is: %q, %v", line, err)
 	}
-	return strings.TrimSpace(strings.TrimPrefix(line, listeningPrefix))
+	return strings.TrimSpace(strings.TrimPrefix(line, prefix))
 }
 
 func emulatorPath() string {

@@ -16,3 +16,4 @@
 //! bytes it exchanges, though nothing is played or measured.
 
 pub mod qblox;
+pub mod spirack;

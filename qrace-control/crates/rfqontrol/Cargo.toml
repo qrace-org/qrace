@@ -10,6 +10,7 @@ rfqontrol-error.workspace = true
 rfqontrol-qasm.workspace = true
 rfqontrol-qblox.workspace = true
 rfqontrol-schedule.workspace = true
+rfqontrol-spirack.workspace = true
 
 [dev-dependencies]
 rfqontrol-emulator.workspace = true

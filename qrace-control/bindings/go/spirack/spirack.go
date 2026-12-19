@@ -1,0 +1,267 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+// Package spirack sets and reads the currents and voltages of a Qblox SPI rack: what does
+// not change while a schedule runs, such as the current that biases a qubit's flux.
+package spirack
+
+import (
+	"encoding/json"
+	"sync"
+	"time"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+)
+
+// ModuleType is the kind of a module in a rack.
+type ModuleType string
+
+const (
+	// S4g has four current sources.
+	S4g ModuleType = "S4g"
+	// D5a has sixteen voltage sources.
+	D5a ModuleType = "D5a"
+)
+
+// Span is the range of a DAC. Its 18 bits are spread over the span, so a narrower span has
+// finer steps. The names are those of qblox-instruments.
+type Span string
+
+const (
+	// RangeMaxUni is 0 to 50 mA, on an S4g.
+	RangeMaxUni Span = "range_max_uni"
+	// RangeMaxBi is -50 to 50 mA, on an S4g.
+	RangeMaxBi Span = "range_max_bi"
+	// RangeMinBi is -25 to 25 mA, on an S4g.
+	RangeMinBi Span = "range_min_bi"
+	// Range4VUni is 0 to 4 V, on a D5a.
+	Range4VUni Span = "range_4V_uni"
+	// Range4VBi is -4 to 4 V, on a D5a.
+	Range4VBi Span = "range_4V_bi"
+	// Range8VUni is 0 to 8 V, on a D5a.
+	Range8VUni Span = "range_8V_uni"
+	// Range8VBi is -8 to 8 V, on a D5a.
+	Range8VBi Span = "range_8V_bi"
+	// Range2VBi is -2 to 2 V, on a D5a.
+	Range2VBi Span = "range_2V_bi"
+)
+
+// Ramp is how a DAC goes to a new value in steps rather than at once.
+type Ramp struct {
+	// Rate is how fast the output changes, in amperes or volts a second.
+	Rate float64
+	// MaxStep is the most the output changes in one step, in amperes or volts.
+	MaxStep float64
+}
+
+// SpiRack is an open connection to an SPI rack. It is safe for use by several goroutines:
+// their calls are made one at a time.
+//
+// A rack does not know what modules it holds: name each with AddSpiModule before using it. A
+// DAC is named by the address of its module and its number in it.
+type SpiRack struct {
+	mutex  sync.Mutex
+	handle *ffi.SpiRack
+}
+
+// Connect opens the serial port of a rack's controller, such as "/dev/ttyACM0" or "COM4", and
+// unlocks the rack. timeout is how long the rack has to answer anything asked of it.
+//
+// It fails with rfqontrol.Connection if the port cannot be opened, and with rfqontrol.Timeout
+// if nothing answers as a rack does.
+func Connect(port string, timeout time.Duration) (*SpiRack, error) {
+	if err := ffi.CheckTexts("port", port); err != nil {
+		return nil, err
+	}
+	handle, err := ffi.SpiRackConnect(port, toMilliseconds(timeout))
+	if err != nil {
+		return nil, err
+	}
+	return &SpiRack{handle: handle}, nil
+}
+
+// Close closes the connection. What the rack outputs stays as it is. Closing twice does
+// nothing.
+func (r *SpiRack) Close() {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if r.handle != nil {
+		r.handle.Close()
+		r.handle = nil
+	}
+}
+
+// GetFirmwareVersion returns the firmware version of the controller.
+func (r *SpiRack) GetFirmwareVersion() (string, error) {
+	return query(r, func(handle *ffi.SpiRack) (string, error) { return handle.GetFirmwareVersion() })
+}
+
+// GetTemperature returns the temperature of the controller, in degrees Celsius.
+func (r *SpiRack) GetTemperature() (float64, error) {
+	return query(r, func(handle *ffi.SpiRack) (float64, error) { return handle.GetTemperature() })
+}
+
+// GetBatteryVoltages returns the positive and the negative battery voltage, in volts.
+func (r *SpiRack) GetBatteryVoltages() (positive, negative float64, err error) {
+	err = r.run(func(handle *ffi.SpiRack) error {
+		positive, negative, err = handle.GetBatteryVoltages()
+		return err
+	})
+	return positive, negative, err
+}
+
+// AddSpiModule says that the module at an address, 1 to 15, is of a type, and reads its DACs.
+// Nothing they output changes.
+//
+// The address is set by switches on the module. A rack cannot tell what is at an address, or
+// whether anything is: this fails only if what answers is not what a module of the type could
+// answer.
+func (r *SpiRack) AddSpiModule(address uint8, moduleType ModuleType) error {
+	if err := ffi.CheckTexts("moduleType", string(moduleType)); err != nil {
+		return err
+	}
+	return r.run(func(handle *ffi.SpiRack) error {
+		return handle.AddSpiModule(address, string(moduleType))
+	})
+}
+
+// GetModules returns the modules that were added, by address.
+func (r *SpiRack) GetModules() (map[uint8]ModuleType, error) {
+	text, err := query(r, func(handle *ffi.SpiRack) (string, error) { return handle.GetModules() })
+	if err != nil {
+		return nil, err
+	}
+	var modules map[uint8]ModuleType
+	if err := json.Unmarshal([]byte(text), &modules); err != nil {
+		return nil, &rfqontrol.Error{
+			Kind:    rfqontrol.Internal,
+			Message: "internal error: the library returned JSON that cannot be read: " + err.Error(),
+		}
+	}
+	return modules, nil
+}
+
+// SetCurrent sets the current a DAC of an S4g outputs, in amperes.
+//
+// The current must be within the span of the DAC. It becomes the nearest step of the span
+// towards the bottom of the span. If the DAC has a ramp, this returns when the ramp is done.
+func (r *SpiRack) SetCurrent(module, dac uint8, current float64) error {
+	return r.run(func(handle *ffi.SpiRack) error { return handle.SetCurrent(module, dac, current) })
+}
+
+// GetCurrent reads the current a DAC of an S4g outputs, in amperes.
+func (r *SpiRack) GetCurrent(module, dac uint8) (float64, error) {
+	return query(r, func(handle *ffi.SpiRack) (float64, error) { return handle.GetCurrent(module, dac) })
+}
+
+// SetVoltage sets the voltage a DAC of a D5a outputs, in volts.
+//
+// The voltage must be within the span of the DAC. It becomes the nearest step of the span. If
+// the DAC has a ramp, this returns when the ramp is done.
+func (r *SpiRack) SetVoltage(module, dac uint8, voltage float64) error {
+	return r.run(func(handle *ffi.SpiRack) error { return handle.SetVoltage(module, dac, voltage) })
+}
+
+// GetVoltage reads the voltage a DAC of a D5a outputs, in volts.
+func (r *SpiRack) GetVoltage(module, dac uint8) (float64, error) {
+	return query(r, func(handle *ffi.SpiRack) (float64, error) { return handle.GetVoltage(module, dac) })
+}
+
+// SetSpan changes the span of a DAC, keeping what it outputs: the span and the value change
+// at the same moment, and the value moves by at most half a step of the new span.
+//
+// It fails if the new span does not hold what the DAC outputs.
+func (r *SpiRack) SetSpan(module, dac uint8, span Span) error {
+	if err := ffi.CheckTexts("span", string(span)); err != nil {
+		return err
+	}
+	return r.run(func(handle *ffi.SpiRack) error { return handle.SetSpan(module, dac, string(span)) })
+}
+
+// GetSpan reads the span of a DAC.
+func (r *SpiRack) GetSpan(module, dac uint8) (Span, error) {
+	span, err := query(r, func(handle *ffi.SpiRack) (string, error) { return handle.GetSpan(module, dac) })
+	return Span(span), err
+}
+
+// GetStepsize returns the smallest change a DAC makes in its span, in amperes or volts.
+func (r *SpiRack) GetStepsize(module, dac uint8) (float64, error) {
+	return query(r, func(handle *ffi.SpiRack) (float64, error) { return handle.GetStepsize(module, dac) })
+}
+
+// SetRamp makes a DAC go to each new value in steps, or at once for nil, which is how a DAC
+// starts. The rate and the step of a ramp are above 0.
+func (r *SpiRack) SetRamp(module, dac uint8, ramp *Ramp) error {
+	return r.run(func(handle *ffi.SpiRack) error {
+		if ramp == nil {
+			return handle.ClearRamp(module, dac)
+		}
+		return handle.SetRamp(module, dac, ramp.Rate, ramp.MaxStep)
+	})
+}
+
+// GetRamp returns the ramp of a DAC; nil if it goes to a new value at once.
+func (r *SpiRack) GetRamp(module, dac uint8) (*Ramp, error) {
+	var ramp *Ramp
+	err := r.run(func(handle *ffi.SpiRack) error {
+		rate, maxStep, err := handle.GetRamp(module, dac)
+		// The rate of a ramp is above 0, so 0 is no ramp.
+		if err == nil && rate != 0 {
+			ramp = &Ramp{Rate: rate, MaxStep: maxStep}
+		}
+		return err
+	})
+	return ramp, err
+}
+
+// SetDacsZero sets every DAC of every module that was added to 0, each by its ramp if it has
+// one.
+func (r *SpiRack) SetDacsZero() error {
+	return r.run(func(handle *ffi.SpiRack) error { return handle.SetDacsZero() })
+}
+
+func (r *SpiRack) run(action func(handle *ffi.SpiRack) error) error {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if r.handle == nil {
+		return &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the SPI rack is closed",
+		}
+	}
+	return action(r.handle)
+}
+
+// query runs a call that returns a value.
+func query[T any](r *SpiRack, action func(handle *ffi.SpiRack) (T, error)) (T, error) {
+	var result T
+	err := r.run(func(handle *ffi.SpiRack) error {
+		var err error
+		result, err = action(handle)
+		return err
+	})
+	return result, err
+}
+
+// toMilliseconds clamps a duration to what the C ABI takes: 0 to 2^32-1 ms.
+func toMilliseconds(duration time.Duration) uint32 {
+	const maxMilliseconds = int64(^uint32(0))
+	milliseconds := duration.Milliseconds()
+	if milliseconds < 0 {
+		return 0
+	}
+	if milliseconds > maxMilliseconds {
+		return uint32(maxMilliseconds)
+	}
+	return uint32(milliseconds)
+}

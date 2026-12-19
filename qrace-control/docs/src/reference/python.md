@@ -87,6 +87,29 @@ with Cluster.connect("192.168.0.2") as cluster:
 set its `"repetitions"` before compiling it. `examples/run_program.py` runs a program file and counts
 what each bit measured.
 
+## Set an SPI rack
+
+`rfqontrol.spirack.SpiRack` sets and reads the currents and voltages of a
+[Qblox SPI rack](./spi-rack.md).
+
+```python
+from rfqontrol.spirack import SpiRack
+
+with SpiRack.connect("/dev/ttyACM0", timeout=1.0) as rack:
+    rack.add_spi_module(2, "S4g")            # the module at address 2 is an S4g
+    rack.set_current(2, 0, 1.5e-3)           # module 2, dac 0, in amperes
+    print(rack.get_current(2, 0), rack.get_span(2, 0))
+
+    rack.set_ramp(2, 0, rate=1e-3, max_step=0.5e-3)
+    rack.set_current(2, 0, 0.0)              # returns when the ramp is done
+```
+
+Its methods are those of the Rust `SpiRack`, with a span as its name, such as `"range_max_bi"`.
+`get_battery_voltages` returns a tuple, `get_modules` a dict from address to `"S4g"` or `"D5a"`, and
+`get_ramp` a dict with `rate` and `max_step`, or `None`; `clear_ramp` takes a ramp off. A call that
+waits, a ramp among them, does not hold the interpreter. `examples/set_spi_rack.py` sets one DAC and
+reads it back.
+
 ## Compile a schedule
 
 `rfqontrol.qblox.compile(schedule, hardware_config)` compiles a

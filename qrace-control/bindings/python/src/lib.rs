@@ -16,6 +16,7 @@ mod error;
 mod qasm;
 mod qblox;
 mod schedule;
+mod spirack;
 mod text;
 
 use pyo3::prelude::*;
@@ -27,6 +28,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.py().get_type::<error::RfqontrolError>(),
     )?;
     module.add_class::<qblox::Cluster>()?;
+    module.add_class::<spirack::SpiRack>()?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::parse, module)?)?;

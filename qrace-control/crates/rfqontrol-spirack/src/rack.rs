@@ -1,0 +1,391 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! An SPI rack: its controller and the modules a program has said are in it.
+
+use std::collections::BTreeMap;
+use std::thread;
+use std::time::Duration;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+
+use crate::controller::{Controller, Stream};
+use crate::dac::{self, CODE_COUNT, DacLocation};
+use crate::module::{ModuleType, Span};
+
+const CONTROLLER_ADDRESS: u8 = 0;
+const MAX_ADDRESS: u8 = 15;
+
+/// How a DAC goes to a new value in steps rather than at once.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ramp {
+    /// How fast the output changes, in amperes or volts a second.
+    pub rate: f64,
+    /// The most the output changes in one step, in amperes or volts.
+    pub max_step: f64,
+}
+
+struct Module {
+    module_type: ModuleType,
+    /// By DAC; `None` for one that goes to a new value at once.
+    ramps: Vec<Option<Ramp>>,
+}
+
+/// An open connection to an SPI rack.
+///
+/// A rack does not know what modules it holds: name each with [`SpiRack::add_spi_module`]
+/// before using it. A DAC is named by the address of its module and its number in it.
+pub struct SpiRack {
+    controller: Controller,
+    modules: BTreeMap<u8, Module>,
+}
+
+impl SpiRack {
+    /// Opens the serial port of a rack's controller, such as `/dev/ttyACM0` or `COM4`, and
+    /// unlocks it. `timeout` is how long the rack has to answer anything asked of it.
+    pub fn connect(port: &str, timeout: Duration) -> Result<Self> {
+        Self::start(Controller::open(port, timeout)?).map_err(|error| match error.kind {
+            ErrorKind::Timeout => Error::new(
+                ErrorKind::Timeout,
+                format!("nothing answered on '{port}' in time; is it an SPI rack?"),
+            ),
+            _ => error,
+        })
+    }
+
+    /// Speaks to a rack over a stream that is already open.
+    pub fn from_stream(stream: Box<dyn Stream>) -> Result<Self> {
+        Self::start(Controller::new(stream))
+    }
+
+    fn start(mut controller: Controller) -> Result<Self> {
+        controller.unlock()?;
+        // Whatever is at the other end has to answer as a rack does.
+        controller.get_firmware_version()?;
+        Ok(Self {
+            controller,
+            modules: BTreeMap::new(),
+        })
+    }
+
+    pub fn get_firmware_version(&mut self) -> Result<String> {
+        self.controller.get_firmware_version()
+    }
+
+    /// The temperature of the controller, in degrees Celsius.
+    pub fn get_temperature(&mut self) -> Result<f64> {
+        self.controller.get_temperature()
+    }
+
+    /// The positive and the negative battery voltage, in volts.
+    pub fn get_battery_voltages(&mut self) -> Result<[f64; 2]> {
+        self.controller.get_battery_voltages()
+    }
+
+    /// Says that the module at an address, 1 to 15, is of a type, and reads its DACs. Nothing
+    /// they output changes.
+    ///
+    /// The address is set by switches on the module. A rack cannot tell what is at an
+    /// address, or whether anything is: this fails only if what answers is not what a module
+    /// of the type could answer.
+    pub fn add_spi_module(&mut self, address: u8, module_type: ModuleType) -> Result<()> {
+        if address == CONTROLLER_ADDRESS || address > MAX_ADDRESS {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("a module is at address 1 to {MAX_ADDRESS}, not {address}"),
+            ));
+        }
+        if let Some(module) = self.modules.get(&address) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "module {address} was already added, as {}",
+                    get_name_with_article(module.module_type)
+                ),
+            ));
+        }
+        for dac in 0..module_type.get_dac_count() {
+            self.read_output(module_type, address, dac)?;
+        }
+        let ramps = vec![None; usize::from(module_type.get_dac_count())];
+        self.modules.insert(address, Module { module_type, ramps });
+        Ok(())
+    }
+
+    /// The modules that were added, by address.
+    pub fn get_modules(&self) -> BTreeMap<u8, ModuleType> {
+        self.modules
+            .iter()
+            .map(|(&address, module)| (address, module.module_type))
+            .collect()
+    }
+
+    /// Sets the current a DAC of an S4g outputs, in amperes.
+    ///
+    /// The current must be within the span of the DAC. It becomes the nearest step of the
+    /// span towards the bottom of the span. If the DAC has a ramp, this returns when the ramp
+    /// is done.
+    pub fn set_current(&mut self, module: u8, dac: u8, current: f64) -> Result<()> {
+        self.set_value(module, dac, ModuleType::S4g, current)
+    }
+
+    /// Reads the current a DAC of an S4g outputs, in amperes.
+    pub fn get_current(&mut self, module: u8, dac: u8) -> Result<f64> {
+        self.get_value(module, dac, ModuleType::S4g)
+    }
+
+    /// Sets the voltage a DAC of a D5a outputs, in volts.
+    ///
+    /// The voltage must be within the span of the DAC. It becomes the nearest step of the
+    /// span. If the DAC has a ramp, this returns when the ramp is done.
+    pub fn set_voltage(&mut self, module: u8, dac: u8, voltage: f64) -> Result<()> {
+        self.set_value(module, dac, ModuleType::D5a, voltage)
+    }
+
+    /// Reads the voltage a DAC of a D5a outputs, in volts.
+    pub fn get_voltage(&mut self, module: u8, dac: u8) -> Result<f64> {
+        self.get_value(module, dac, ModuleType::D5a)
+    }
+
+    /// Changes the span of a DAC, keeping what it outputs: the span and the value change at
+    /// the same moment, and the value moves by at most half a step of the new span.
+    ///
+    /// Fails if the new span does not hold what the DAC outputs.
+    pub fn set_span(&mut self, module: u8, dac: u8, span: Span) -> Result<()> {
+        let module_type = self.get_module_type(module, dac)?;
+        if span.get_module_type() != module_type {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "'{}' is a span of {}; module {module} is {}, which has {}",
+                    span.get_name(),
+                    get_name_with_article(span.get_module_type()),
+                    get_name_with_article(module_type),
+                    get_span_names(module_type)
+                ),
+            ));
+        }
+        let (_, value) = self.read_output(module_type, module, dac)?;
+        let Some(code) = span.get_nearest_code(value) else {
+            let (unit, (min, max)) = (module_type.get_unit(), span.get_range());
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "dac {dac} of module {module} is at {value} {unit}, outside '{}', which is \
+                     {min} {unit} to {max} {unit}; set it to a value in that range first",
+                    span.get_name()
+                ),
+            ));
+        };
+        let location = module_type.get_location(module, dac);
+        dac::write_span_and_code(&mut self.controller, location, span.get_number(), code)
+    }
+
+    /// Reads the span of a DAC.
+    pub fn get_span(&mut self, module: u8, dac: u8) -> Result<Span> {
+        let module_type = self.get_module_type(module, dac)?;
+        Ok(self.read_output(module_type, module, dac)?.0)
+    }
+
+    /// The smallest change a DAC makes in its span, in amperes or volts.
+    pub fn get_stepsize(&mut self, module: u8, dac: u8) -> Result<f64> {
+        Ok(self.get_span(module, dac)?.get_stepsize())
+    }
+
+    /// Makes a DAC go to each new value in steps, or at once for `None`, which is how a DAC
+    /// starts.
+    pub fn set_ramp(&mut self, module: u8, dac: u8, ramp: Option<Ramp>) -> Result<()> {
+        self.get_module_type(module, dac)?;
+        if let Some(ramp) = ramp {
+            for (name, number) in [("rate", ramp.rate), ("max_step", ramp.max_step)] {
+                if !(number.is_finite() && number > 0.0) {
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        format!("the '{name}' of a ramp is above 0, not {number}"),
+                    ));
+                }
+            }
+        }
+        if let Some(module) = self.modules.get_mut(&module) {
+            module.ramps[usize::from(dac)] = ramp;
+        }
+        Ok(())
+    }
+
+    /// The ramp of a DAC; `None` if it goes to a new value at once.
+    pub fn get_ramp(&self, module: u8, dac: u8) -> Result<Option<Ramp>> {
+        self.get_module_type(module, dac)?;
+        Ok(self
+            .modules
+            .get(&module)
+            .and_then(|module| module.ramps[usize::from(dac)]))
+    }
+
+    /// Sets every DAC of every module that was added to 0, each by its ramp if it has one.
+    pub fn set_dacs_zero(&mut self) -> Result<()> {
+        for (module, module_type) in self.get_modules() {
+            for dac in 0..module_type.get_dac_count() {
+                self.set_value(module, dac, module_type, 0.0)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn set_value(&mut self, module: u8, dac: u8, expected: ModuleType, value: f64) -> Result<()> {
+        let module_type = self.get_module_type_as(module, dac, expected)?;
+        let (span, present) = self.read_output(module_type, module, dac)?;
+        let Some(code) = span.get_code(value) else {
+            let (unit, (min, max)) = (module_type.get_unit(), span.get_range());
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "{value} {unit} is outside the span of dac {dac} of module {module}, '{}', \
+                     which is {min} {unit} to {max} {unit}",
+                    span.get_name()
+                ),
+            ));
+        };
+        let location = module_type.get_location(module, dac);
+        let ramp = self
+            .modules
+            .get(&module)
+            .and_then(|module| module.ramps[usize::from(dac)]);
+        if let Some(ramp) = ramp {
+            self.ramp(location, span, present, value, ramp)?;
+        }
+        dac::write_code(&mut self.controller, location, code)
+    }
+
+    /// Steps the output towards a value, to one step short of it.
+    fn ramp(
+        &mut self,
+        location: DacLocation,
+        span: Span,
+        start: f64,
+        end: f64,
+        ramp: Ramp,
+    ) -> Result<()> {
+        let change = end - start;
+        // More steps than the DAC has codes would repeat codes.
+        let step_count = (change.abs() / ramp.max_step)
+            .ceil()
+            .min(f64::from(CODE_COUNT));
+        if step_count < 1.0 {
+            return Ok(());
+        }
+        let pause =
+            Duration::try_from_secs_f64(change.abs() / ramp.rate / step_count).map_err(|_| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("a ramp at a rate of {} takes too long", ramp.rate),
+                )
+            })?;
+        let step_count = step_count as u32;
+        for step in 1..step_count {
+            thread::sleep(pause);
+            let value = start + change * f64::from(step) / f64::from(step_count);
+            if let Some(code) = span.get_code(value) {
+                dac::write_code(&mut self.controller, location, code)?;
+            }
+        }
+        thread::sleep(pause);
+        Ok(())
+    }
+
+    fn get_value(&mut self, module: u8, dac: u8, expected: ModuleType) -> Result<f64> {
+        let module_type = self.get_module_type_as(module, dac, expected)?;
+        Ok(self.read_output(module_type, module, dac)?.1)
+    }
+
+    /// The span and the value a DAC outputs.
+    fn read_output(&mut self, module_type: ModuleType, module: u8, dac: u8) -> Result<(Span, f64)> {
+        let location = module_type.get_location(module, dac);
+        let (number, code) = dac::read_output(&mut self.controller, location)?;
+        let span = Span::from_number(module_type, number).ok_or_else(|| {
+            let name = get_name_with_article(module_type);
+            Error::new(
+                ErrorKind::Protocol,
+                format!(
+                    "dac {dac} of module {module} answers that its span is number {number}, \
+                     which {name} does not have; is the module at address {module} {name}?"
+                ),
+            )
+        })?;
+        Ok((span, span.get_value(code)))
+    }
+
+    /// The type of a module that was added, having checked that it has the DAC.
+    fn get_module_type(&self, module: u8, dac: u8) -> Result<ModuleType> {
+        let module_type = self
+            .modules
+            .get(&module)
+            .map(|module| module.module_type)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "no module was added at address {module}; add it with 'add_spi_module'"
+                    ),
+                )
+            })?;
+        if dac >= module_type.get_dac_count() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "{} has dacs 0 to {}, not {dac}",
+                    get_name_with_article(module_type),
+                    module_type.get_dac_count() - 1
+                ),
+            ));
+        }
+        Ok(module_type)
+    }
+
+    fn get_module_type_as(&self, module: u8, dac: u8, expected: ModuleType) -> Result<ModuleType> {
+        let module_type = self.get_module_type(module, dac)?;
+        if module_type != expected {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "module {module} is {}, which outputs {}, not {}",
+                    get_name_with_article(module_type),
+                    get_quantity(module_type),
+                    get_quantity(expected)
+                ),
+            ));
+        }
+        Ok(module_type)
+    }
+}
+
+fn get_name_with_article(module_type: ModuleType) -> &'static str {
+    match module_type {
+        ModuleType::S4g => "an S4g",
+        ModuleType::D5a => "a D5a",
+    }
+}
+
+fn get_quantity(module_type: ModuleType) -> &'static str {
+    match module_type {
+        ModuleType::S4g => "currents",
+        ModuleType::D5a => "voltages",
+    }
+}
+
+fn get_span_names(module_type: ModuleType) -> String {
+    let names: Vec<&str> = module_type
+        .get_spans()
+        .iter()
+        .map(|span| span.get_name())
+        .collect();
+    names.join(", ")
+}

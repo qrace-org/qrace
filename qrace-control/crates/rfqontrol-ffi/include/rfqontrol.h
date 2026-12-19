@@ -55,6 +55,9 @@ typedef int32_t RfqStatus;
 // An open connection to a Qblox cluster. Use it from one thread at a time.
 typedef struct RfqQbloxCluster RfqQbloxCluster;
 
+// An open connection to an SPI rack. It is used by one thread at a time.
+typedef struct RfqSpiRack RfqSpiRack;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -288,6 +291,180 @@ RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
 // `schedule_json` and `device_config` must be zero-terminated strings. `json` must point to
 // memory a pointer can be written to.
 RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
+
+// Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and
+// unlocks the rack.
+//
+// `timeout_ms` is how long the rack has to answer anything asked of it. On success `*rack` is a
+// handle to close with `rfq_spi_rack_close`; on failure it is null.
+//
+// # Safety
+//
+// `port` must be a zero-terminated string. `rack` must point to memory a pointer can be written
+// to.
+RfqStatus rfq_spi_rack_connect(const char *port, uint32_t timeout_ms, struct RfqSpiRack **rack);
+
+// Closes a connection and frees its handle. What the rack outputs stays as it is. Passing
+// null does nothing.
+//
+// # Safety
+//
+// `rack` must be null or a handle from `rfq_spi_rack_connect` that was not closed before.
+void rfq_spi_rack_close(struct RfqSpiRack *rack);
+
+// Writes the firmware version of the controller to `*text`, as plain text. Free it with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `text` must point to memory a pointer can be written to.
+RfqStatus rfq_spi_rack_get_firmware_version(struct RfqSpiRack *rack, char **text);
+
+// Writes the temperature of the controller, in degrees Celsius, to `*temperature`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `temperature` must point to memory a double can be written to.
+RfqStatus rfq_spi_rack_get_temperature(struct RfqSpiRack *rack, double *temperature);
+
+// Writes the positive and the negative battery voltage, in volts, to `*positive` and
+// `*negative`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `positive` and `negative` must each point to memory a double
+// can be written to.
+RfqStatus rfq_spi_rack_get_battery_voltages(struct RfqSpiRack *rack,
+                                            double *positive,
+                                            double *negative);
+
+// Says that the module at `address`, 1 to 15, is of `module_type`, `S4g` or `D5a`, and reads
+// its DACs. Nothing they output changes. A module is added before its DACs are used.
+//
+// # Safety
+//
+// `rack` must be an open handle. `module_type` must be a zero-terminated string.
+RfqStatus rfq_spi_rack_add_spi_module(struct RfqSpiRack *rack,
+                                      uint8_t address,
+                                      const char *module_type);
+
+// Writes the modules that were added to `*json`: an object from address to `S4g` or `D5a`.
+// Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `json` must point to memory a pointer can be written to.
+RfqStatus rfq_spi_rack_get_modules(struct RfqSpiRack *rack, char **json);
+
+// Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It
+// must be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is
+// done.
+//
+// # Safety
+//
+// `rack` must be an open handle.
+RfqStatus rfq_spi_rack_set_current(struct RfqSpiRack *rack,
+                                   uint8_t module,
+                                   uint8_t dac,
+                                   double current);
+
+// Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `current` must point to memory a double can be written to.
+RfqStatus rfq_spi_rack_get_current(struct RfqSpiRack *rack,
+                                   uint8_t module,
+                                   uint8_t dac,
+                                   double *current);
+
+// Sets the voltage, in volts, that DAC `dac` of the D5a at address `module` outputs. It must
+// be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is done.
+//
+// # Safety
+//
+// `rack` must be an open handle.
+RfqStatus rfq_spi_rack_set_voltage(struct RfqSpiRack *rack,
+                                   uint8_t module,
+                                   uint8_t dac,
+                                   double voltage);
+
+// Writes the voltage, in volts, that a DAC of a D5a outputs to `*voltage`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `voltage` must point to memory a double can be written to.
+RfqStatus rfq_spi_rack_get_voltage(struct RfqSpiRack *rack,
+                                   uint8_t module,
+                                   uint8_t dac,
+                                   double *voltage);
+
+// Changes the span of a DAC to `span`, such as `range_max_bi` or `range_4V_bi`, keeping what
+// it outputs. Fails if the span does not hold that.
+//
+// # Safety
+//
+// `rack` must be an open handle. `span` must be a zero-terminated string.
+RfqStatus rfq_spi_rack_set_span(struct RfqSpiRack *rack,
+                                uint8_t module,
+                                uint8_t dac,
+                                const char *span);
+
+// Writes the name of the span of a DAC to `*text`, as plain text. Free it with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `text` must point to memory a pointer can be written to.
+RfqStatus rfq_spi_rack_get_span(struct RfqSpiRack *rack, uint8_t module, uint8_t dac, char **text);
+
+// Writes the smallest change a DAC makes in its span, in amperes or volts, to `*stepsize`.
+//
+// # Safety
+//
+// `rack` must be an open handle. `stepsize` must point to memory a double can be written to.
+RfqStatus rfq_spi_rack_get_stepsize(struct RfqSpiRack *rack,
+                                    uint8_t module,
+                                    uint8_t dac,
+                                    double *stepsize);
+
+// Makes a DAC go to each new value in steps of at most `max_step`, in amperes or volts, at
+// `rate`, in amperes or volts a second. Both are above 0.
+//
+// # Safety
+//
+// `rack` must be an open handle.
+RfqStatus rfq_spi_rack_set_ramp(struct RfqSpiRack *rack,
+                                uint8_t module,
+                                uint8_t dac,
+                                double rate,
+                                double max_step);
+
+// Makes a DAC go to each new value at once, which is how a DAC starts.
+//
+// # Safety
+//
+// `rack` must be an open handle.
+RfqStatus rfq_spi_rack_clear_ramp(struct RfqSpiRack *rack, uint8_t module, uint8_t dac);
+
+// Writes the ramp of a DAC to `*rate` and `*max_step`; both are 0 for a DAC with no ramp.
+//
+// # Safety
+//
+// `rack` must be an open handle. `rate` and `max_step` must each point to memory a double can
+// be written to.
+RfqStatus rfq_spi_rack_get_ramp(struct RfqSpiRack *rack,
+                                uint8_t module,
+                                uint8_t dac,
+                                double *rate,
+                                double *max_step);
+
+// Sets every DAC of every module that was added to 0, each by its ramp if it has one.
+//
+// # Safety
+//
+// `rack` must be an open handle.
+RfqStatus rfq_spi_rack_set_dacs_zero(struct RfqSpiRack *rack);
 
 // Frees a string this library returned. Passing null does nothing.
 //

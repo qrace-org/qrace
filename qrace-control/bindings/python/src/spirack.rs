@@ -1,0 +1,206 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Qblox SPI racks, as the class `rfqontrol.spirack.SpiRack`.
+
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
+use rfqontrol::Result;
+use rfqontrol::spirack::{ModuleType, Ramp, Span, SpiRack as RustSpiRack};
+
+use crate::error::{get_invalid_input_err, to_py_err};
+
+const DEFAULT_TIMEOUT: f64 = 1.0;
+
+/// An open connection to an SPI rack.
+#[pyclass(module = "rfqontrol.spirack")]
+pub(crate) struct SpiRack {
+    rack: Mutex<Option<RustSpiRack>>,
+}
+
+#[pymethods]
+impl SpiRack {
+    #[staticmethod]
+    #[pyo3(signature = (port, timeout=DEFAULT_TIMEOUT))]
+    fn connect(py: Python<'_>, port: &str, timeout: f64) -> PyResult<Self> {
+        let timeout = Duration::try_from_secs_f64(timeout).map_err(|_| {
+            get_invalid_input_err(&format!(
+                "{timeout} is not a timeout: it is a number of seconds, zero or more"
+            ))
+        })?;
+        let rack = py
+            .detach(|| RustSpiRack::connect(port, timeout))
+            .map_err(|error| to_py_err(&error))?;
+        Ok(Self {
+            rack: Mutex::new(Some(rack)),
+        })
+    }
+
+    fn close(&self, py: Python<'_>) {
+        let rack = self.lock().take();
+        py.detach(|| drop(rack));
+    }
+
+    fn __enter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
+        slf
+    }
+
+    #[pyo3(signature = (*_arguments))]
+    fn __exit__(&self, py: Python<'_>, _arguments: &Bound<'_, PyAny>) {
+        self.close(py);
+    }
+
+    fn get_firmware_version(&self, py: Python<'_>) -> PyResult<String> {
+        self.run(py, RustSpiRack::get_firmware_version)
+    }
+
+    fn get_temperature(&self, py: Python<'_>) -> PyResult<f64> {
+        self.run(py, RustSpiRack::get_temperature)
+    }
+
+    fn get_battery_voltages(&self, py: Python<'_>) -> PyResult<(f64, f64)> {
+        let [positive, negative] = self.run(py, RustSpiRack::get_battery_voltages)?;
+        Ok((positive, negative))
+    }
+
+    fn add_spi_module(&self, py: Python<'_>, address: i64, module_type: &str) -> PyResult<()> {
+        let address = get_number("module address", address)?;
+        let module_type = ModuleType::from_name(module_type).map_err(|error| to_py_err(&error))?;
+        self.run(py, |rack| rack.add_spi_module(address, module_type))
+    }
+
+    fn get_modules(&self, py: Python<'_>) -> PyResult<BTreeMap<u8, &'static str>> {
+        let modules = self.run(py, |rack| Ok(rack.get_modules()))?;
+        Ok(modules
+            .into_iter()
+            .map(|(address, module_type)| (address, module_type.get_name()))
+            .collect())
+    }
+
+    fn set_current(&self, py: Python<'_>, module: i64, dac: i64, current: f64) -> PyResult<()> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| rack.set_current(module, dac, current))
+    }
+
+    fn get_current(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| rack.get_current(module, dac))
+    }
+
+    fn set_voltage(&self, py: Python<'_>, module: i64, dac: i64, voltage: f64) -> PyResult<()> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| rack.set_voltage(module, dac, voltage))
+    }
+
+    fn get_voltage(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| rack.get_voltage(module, dac))
+    }
+
+    fn set_span(&self, py: Python<'_>, module: i64, dac: i64, span: &str) -> PyResult<()> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        let span = Span::from_name(span).map_err(|error| to_py_err(&error))?;
+        self.run(py, |rack| rack.set_span(module, dac, span))
+    }
+
+    fn get_span(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<&'static str> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| Ok(rack.get_span(module, dac)?.get_name()))
+    }
+
+    fn get_stepsize(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| rack.get_stepsize(module, dac))
+    }
+
+    fn set_ramp(
+        &self,
+        py: Python<'_>,
+        module: i64,
+        dac: i64,
+        rate: f64,
+        max_step: f64,
+    ) -> PyResult<()> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        let ramp = Some(Ramp { rate, max_step });
+        self.run(py, |rack| rack.set_ramp(module, dac, ramp))
+    }
+
+    fn clear_ramp(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<()> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        self.run(py, |rack| rack.set_ramp(module, dac, None))
+    }
+
+    fn get_ramp<'py>(
+        &self,
+        py: Python<'py>,
+        module: i64,
+        dac: i64,
+    ) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let (module, dac) = get_dac_address(module, dac)?;
+        let Some(ramp) = self.run(py, |rack| rack.get_ramp(module, dac))? else {
+            return Ok(None);
+        };
+        let fields = PyDict::new(py);
+        fields.set_item("rate", ramp.rate)?;
+        fields.set_item("max_step", ramp.max_step)?;
+        Ok(Some(fields))
+    }
+
+    fn set_dacs_zero(&self, py: Python<'_>) -> PyResult<()> {
+        self.run(py, RustSpiRack::set_dacs_zero)
+    }
+}
+
+impl SpiRack {
+    /// Runs a call on the rack without holding the interpreter: a ramp can take minutes.
+    fn run<T: Send>(
+        &self,
+        py: Python<'_>,
+        action: impl FnOnce(&mut RustSpiRack) -> Result<T> + Send,
+    ) -> PyResult<T> {
+        py.detach(|| {
+            let mut rack = self.lock();
+            let rack = rack.as_mut().ok_or(None)?;
+            action(rack).map_err(Some)
+        })
+        .map_err(|error| match error {
+            Some(error) => to_py_err(&error),
+            None => get_invalid_input_err("the SPI rack is closed"),
+        })
+    }
+
+    /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<RustSpiRack>> {
+        self.rack.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn get_dac_address(module: i64, dac: i64) -> PyResult<(u8, u8)> {
+    Ok((
+        get_number("module address", module)?,
+        get_number("dac", dac)?,
+    ))
+}
+
+/// Python integers have no bounds; an address and a DAC are small numbers, zero or more.
+fn get_number(name: &str, value: i64) -> PyResult<u8> {
+    u8::try_from(value).map_err(|_| {
+        get_invalid_input_err(&format!(
+            "{value} is not a {name}: it is a whole number from 0 to 255"
+        ))
+    })
+}

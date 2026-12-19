@@ -12,6 +12,7 @@ rfqontrol-error = { path = "crates/rfqontrol-error", version = "2026.12.0" }
 rfqontrol-qasm = { path = "crates/rfqontrol-qasm", version = "2026.12.0" }
 rfqontrol-schedule = { path = "crates/rfqontrol-schedule", version = "2026.12.0" }
 rfqontrol-qblox = { path = "crates/rfqontrol-qblox", version = "2026.12.0" }
+rfqontrol-spirack = { path = "crates/rfqontrol-spirack", version = "2026.12.0" }
 rfqontrol-emulator = { path = "crates/rfqontrol-emulator", version = "2026.12.0" }
 rfqontrol = { path = "crates/rfqontrol", version = "2026.12.0" }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
@@ -20,6 +21,8 @@ pythonize = "0.30"
 cbindgen = { version = "0.29", default-features = false }
 clap = { version = "4", features = ["derive"] }
 num-complex = "0.4"
+rustix = { version = "1", features = ["pty", "termios"] }
+serial2 = "0.2"
 serde = { version = "1", features = ["derive"] }
 # Numbers are read back exactly as written: waveforms cross the C ABI as JSON.
 serde_json = { version = "1", features = ["float_roundtrip"] }

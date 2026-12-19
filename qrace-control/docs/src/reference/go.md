@@ -107,6 +107,31 @@ returns the [syntax tree](./openqasm.md#the-syntax-tree) and `qasm.ConvertToSche
 [schedule](./schedule.md) the program is, to be run once, each as JSON text.
 `examples/run_program` runs a program file and counts what each bit measured.
 
+## Set an SPI rack
+
+The package `github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack` sets and reads the currents
+and voltages of a [Qblox SPI rack](./spi-rack.md).
+
+```go
+rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
+if err != nil {
+	return err
+}
+defer rack.Close()
+if err := rack.AddSpiModule(2, spirack.S4g); err != nil { // the module at address 2 is an S4g
+	return err
+}
+if err := rack.SetCurrent(2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
+	return err
+}
+current, err := rack.GetCurrent(2, 0)
+```
+
+Its methods are those of the Rust `SpiRack`. A span is a `spirack.Span`, such as
+`spirack.RangeMaxBi`, and a ramp a `*spirack.Ramp`, nil for none. A `SpiRack` is safe for use by
+several goroutines, whose calls are made one at a time. `examples/set_spi_rack` sets one DAC and
+reads it back.
+
 ## Compile a schedule
 
 `qblox.Compile(scheduleJSON, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md)

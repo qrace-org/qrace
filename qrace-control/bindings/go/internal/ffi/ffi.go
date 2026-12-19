@@ -208,6 +208,140 @@ func (c *QbloxCluster) GetResults(instructionsJSON string) (string, error) {
 	})
 }
 
+// SpiRack is an open handle. It is not safe for use by several goroutines at once.
+type SpiRack struct {
+	handle *C.RfqSpiRack
+}
+
+func SpiRackConnect(port string, timeoutMs uint32) (*SpiRack, error) {
+	cPort := C.CString(port)
+	defer C.free(unsafe.Pointer(cPort))
+	rack := &SpiRack{}
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_connect(cPort, C.uint32_t(timeoutMs), &rack.handle)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return rack, nil
+}
+
+// Close frees the handle. Closing twice does nothing.
+func (r *SpiRack) Close() {
+	C.rfq_spi_rack_close(r.handle)
+	r.handle = nil
+}
+
+func (r *SpiRack) GetFirmwareVersion() (string, error) {
+	return callForJSON(func(text **C.char) C.RfqStatus {
+		return C.rfq_spi_rack_get_firmware_version(r.handle, text)
+	})
+}
+
+func (r *SpiRack) GetTemperature() (float64, error) {
+	var temperature C.double
+	err := call(func() C.RfqStatus { return C.rfq_spi_rack_get_temperature(r.handle, &temperature) })
+	return float64(temperature), err
+}
+
+func (r *SpiRack) GetBatteryVoltages() (float64, float64, error) {
+	var positive, negative C.double
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_battery_voltages(r.handle, &positive, &negative)
+	})
+	return float64(positive), float64(negative), err
+}
+
+func (r *SpiRack) AddSpiModule(address uint8, moduleType string) error {
+	cType := C.CString(moduleType)
+	defer C.free(unsafe.Pointer(cType))
+	return call(func() C.RfqStatus {
+		return C.rfq_spi_rack_add_spi_module(r.handle, C.uint8_t(address), cType)
+	})
+}
+
+func (r *SpiRack) GetModules() (string, error) {
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_spi_rack_get_modules(r.handle, json)
+	})
+}
+
+func (r *SpiRack) SetCurrent(module, dac uint8, current float64) error {
+	return call(func() C.RfqStatus {
+		return C.rfq_spi_rack_set_current(r.handle, C.uint8_t(module), C.uint8_t(dac), C.double(current))
+	})
+}
+
+func (r *SpiRack) GetCurrent(module, dac uint8) (float64, error) {
+	var current C.double
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_current(r.handle, C.uint8_t(module), C.uint8_t(dac), &current)
+	})
+	return float64(current), err
+}
+
+func (r *SpiRack) SetVoltage(module, dac uint8, voltage float64) error {
+	return call(func() C.RfqStatus {
+		return C.rfq_spi_rack_set_voltage(r.handle, C.uint8_t(module), C.uint8_t(dac), C.double(voltage))
+	})
+}
+
+func (r *SpiRack) GetVoltage(module, dac uint8) (float64, error) {
+	var voltage C.double
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_voltage(r.handle, C.uint8_t(module), C.uint8_t(dac), &voltage)
+	})
+	return float64(voltage), err
+}
+
+func (r *SpiRack) SetSpan(module, dac uint8, span string) error {
+	cSpan := C.CString(span)
+	defer C.free(unsafe.Pointer(cSpan))
+	return call(func() C.RfqStatus {
+		return C.rfq_spi_rack_set_span(r.handle, C.uint8_t(module), C.uint8_t(dac), cSpan)
+	})
+}
+
+func (r *SpiRack) GetSpan(module, dac uint8) (string, error) {
+	return callForJSON(func(text **C.char) C.RfqStatus {
+		return C.rfq_spi_rack_get_span(r.handle, C.uint8_t(module), C.uint8_t(dac), text)
+	})
+}
+
+func (r *SpiRack) GetStepsize(module, dac uint8) (float64, error) {
+	var stepsize C.double
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_stepsize(r.handle, C.uint8_t(module), C.uint8_t(dac), &stepsize)
+	})
+	return float64(stepsize), err
+}
+
+func (r *SpiRack) SetRamp(module, dac uint8, rate, maxStep float64) error {
+	return call(func() C.RfqStatus {
+		return C.rfq_spi_rack_set_ramp(
+			r.handle, C.uint8_t(module), C.uint8_t(dac), C.double(rate), C.double(maxStep),
+		)
+	})
+}
+
+func (r *SpiRack) ClearRamp(module, dac uint8) error {
+	return call(func() C.RfqStatus {
+		return C.rfq_spi_rack_clear_ramp(r.handle, C.uint8_t(module), C.uint8_t(dac))
+	})
+}
+
+func (r *SpiRack) GetRamp(module, dac uint8) (float64, float64, error) {
+	var rate, maxStep C.double
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_ramp(r.handle, C.uint8_t(module), C.uint8_t(dac), &rate, &maxStep)
+	})
+	return float64(rate), float64(maxStep), err
+}
+
+func (r *SpiRack) SetDacsZero() error {
+	return call(func() C.RfqStatus { return C.rfq_spi_rack_set_dacs_zero(r.handle) })
+}
+
 // callForJSON runs a call that returns a string, and frees the library's copy of it.
 func callForJSON(action func(json **C.char) C.RfqStatus) (string, error) {
 	var json *C.char

@@ -1,0 +1,237 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The controller of an SPI rack: the bytes that choose a chip and pass data to and from it.
+
+use std::io::{self, Read, Write};
+use std::time::Duration;
+
+use rfqontrol_error::{Error, ErrorKind, Result};
+use serial2::SerialPort;
+
+/// The controller is a USB device, which has no baud rate; this is what the reference asks for.
+const BAUD_RATE: u32 = 9600;
+const CONTROLLER: u8 = 0;
+const MAX_VERSION_LENGTH: usize = 256;
+
+const ADC: Chip = Chip {
+    module: CONTROLLER,
+    chip: 0,
+    mode: 0,
+    speed: 84,
+};
+const THERMOMETER: Chip = Chip {
+    module: CONTROLLER,
+    chip: 1,
+    mode: 0,
+    speed: 84,
+};
+const ADC_STEPS: f64 = 4096.0;
+const ADC_REFERENCE: f64 = 3.3;
+const POSITIVE_BATTERY_SCALE: f64 = 2.171;
+const NEGATIVE_BATTERY_SCALE: f64 = -2.148;
+const THERMOMETER_STEPS_PER_DEGREE: f64 = 32.0;
+const THERMOMETER_SIGN: u16 = 0x2000;
+const THERMOMETER_RANGE: f64 = 16384.0;
+
+/// What a rack is spoken to over: a serial port, or anything else that passes bytes both ways.
+pub trait Stream: Read + Write + Send {}
+
+impl<T: Read + Write + Send> Stream for T {}
+
+/// A serial port as a stream.
+struct Port(SerialPort);
+
+impl Read for Port {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buffer)
+    }
+}
+
+impl Write for Port {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.write(bytes)
+    }
+
+    /// A write goes to the port at once. Waiting until it has left the computer would have no
+    /// end if nothing takes it, and the timeout is for that.
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A chip in the rack, and how the controller clocks data to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Chip {
+    pub(crate) module: u8,
+    pub(crate) chip: u8,
+    /// The SPI mode, 0 to 3.
+    pub(crate) mode: u8,
+    /// The divider of the SPI clock.
+    pub(crate) speed: u8,
+}
+
+pub(crate) struct Controller {
+    stream: Box<dyn Stream>,
+    /// The chip that data now goes to, if this has chosen one.
+    active: Option<Chip>,
+}
+
+impl Controller {
+    pub(crate) fn open(port: &str, timeout: Duration) -> Result<Self> {
+        let to_error = |error: io::Error| {
+            Error::new(
+                ErrorKind::Connection,
+                format!("cannot open the serial port '{port}': {error}"),
+            )
+        };
+        let mut serial_port = SerialPort::open(port, BAUD_RATE).map_err(to_error)?;
+        serial_port.set_read_timeout(timeout).map_err(to_error)?;
+        serial_port.set_write_timeout(timeout).map_err(to_error)?;
+        // What an earlier program left unread is not an answer to this one.
+        serial_port.discard_buffers().map_err(to_error)?;
+        Ok(Self::new(Box::new(Port(serial_port))))
+    }
+
+    pub(crate) fn new(stream: Box<dyn Stream>) -> Self {
+        Self {
+            stream,
+            active: None,
+        }
+    }
+
+    /// A controller ignores data until it is unlocked.
+    pub(crate) fn unlock(&mut self) -> Result<()> {
+        self.send(b"u")
+    }
+
+    pub(crate) fn get_firmware_version(&mut self) -> Result<String> {
+        self.send(b"v")?;
+        let mut line = Vec::new();
+        loop {
+            let byte = self.receive(1)?[0];
+            if byte == b'\n' {
+                break;
+            }
+            line.push(byte);
+            if line.len() > MAX_VERSION_LENGTH {
+                return Err(Error::new(
+                    ErrorKind::Protocol,
+                    format!(
+                        "the firmware version is longer than {MAX_VERSION_LENGTH} bytes; is this \
+                         an SPI rack?"
+                    ),
+                ));
+            }
+        }
+        match String::from_utf8(line) {
+            Ok(version) => Ok(version.trim_end().to_owned()),
+            Err(error) => Err(Error::new(
+                ErrorKind::Protocol,
+                format!(
+                    "the firmware version is not text: {:?}; is this an SPI rack?",
+                    String::from_utf8_lossy(error.as_bytes())
+                ),
+            )),
+        }
+    }
+
+    /// In degrees Celsius.
+    pub(crate) fn get_temperature(&mut self) -> Result<f64> {
+        let answer = self.read_data(THERMOMETER, &[0, 0])?;
+        let steps = u16::from_be_bytes([answer[0], answer[1]]);
+        let steps = if steps & THERMOMETER_SIGN == 0 {
+            f64::from(steps)
+        } else {
+            f64::from(steps) - THERMOMETER_RANGE
+        };
+        Ok(steps / THERMOMETER_STEPS_PER_DEGREE)
+    }
+
+    /// The positive and the negative battery voltage, in volts.
+    pub(crate) fn get_battery_voltages(&mut self) -> Result<[f64; 2]> {
+        let positive = self.read_adc(1)?;
+        let negative = self.read_adc(0)?;
+        Ok([
+            POSITIVE_BATTERY_SCALE * ADC_REFERENCE * positive / ADC_STEPS,
+            NEGATIVE_BATTERY_SCALE * ADC_REFERENCE * negative / ADC_STEPS,
+        ])
+    }
+
+    fn read_adc(&mut self, channel: u8) -> Result<f64> {
+        let answer = self.read_data(ADC, &[1, 160 | channel << 6, 0])?;
+        Ok(f64::from(u16::from_be_bytes([answer[1] & 0x0f, answer[2]])))
+    }
+
+    pub(crate) fn write_data(&mut self, chip: Chip, data: &[u8]) -> Result<()> {
+        self.select(chip)?;
+        self.send(&[b"w", data].concat())
+    }
+
+    /// Sends data and returns what the chip sent back meanwhile: as many bytes.
+    pub(crate) fn read_data(&mut self, chip: Chip, data: &[u8]) -> Result<Vec<u8>> {
+        self.select(chip)?;
+        self.send(&[b"r", data].concat())?;
+        self.receive(data.len())
+    }
+
+    fn select(&mut self, chip: Chip) -> Result<()> {
+        // As qblox-instruments does before every transfer: a controller that lost power
+        // meanwhile is locked again.
+        self.unlock()?;
+        let is_active = self.active.is_some_and(|active| {
+            (active.module, active.chip, active.speed) == (chip.module, chip.chip, chip.speed)
+        });
+        if !is_active {
+            self.send(&[b'c', chip.chip << 4 | chip.module, chip.mode, chip.speed])?;
+            self.active = Some(chip);
+        }
+        Ok(())
+    }
+
+    /// One write for each command: the controller takes a command as one USB packet.
+    fn send(&mut self, bytes: &[u8]) -> Result<()> {
+        self.stream
+            .write_all(bytes)
+            .and_then(|()| self.stream.flush())
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => Error::new(
+                    ErrorKind::Timeout,
+                    "the SPI rack did not take what was sent in time",
+                ),
+                _ => Error::new(
+                    ErrorKind::Connection,
+                    format!("cannot write to the SPI rack: {error}"),
+                ),
+            })
+    }
+
+    fn receive(&mut self, length: usize) -> Result<Vec<u8>> {
+        let mut bytes = vec![0; length];
+        self.stream
+            .read_exact(&mut bytes)
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => {
+                    Error::new(ErrorKind::Timeout, "the SPI rack did not answer in time")
+                }
+                io::ErrorKind::UnexpectedEof => Error::new(
+                    ErrorKind::Connection,
+                    "the serial port of the SPI rack was closed",
+                ),
+                _ => Error::new(
+                    ErrorKind::Connection,
+                    format!("cannot read from the SPI rack: {error}"),
+                ),
+            })?;
+        Ok(bytes)
+    }
+}
