@@ -28,8 +28,6 @@ use serde_json::Value;
 
 /// How far a sample may be from the reference's: both are sums of a few rounded terms.
 const SAMPLE_TOLERANCE: f64 = 1e-12;
-/// Fixtures of what qblox-scheduler compiles and rfqontrol refuses as not implemented.
-const UNSUPPORTED_FIXTURES: &[&str] = &["real_output_modulated", "real_output_complex_pulse"];
 /// The settings of a sequencer that are compared, by qblox-scheduler's names.
 const SEQUENCER_SETTINGS: &[&str] = &[
     "sync_en",
@@ -42,6 +40,7 @@ const SEQUENCER_SETTINGS: &[&str] = &[
     "init_offset_awg_path_Q",
     "init_gain_awg_path_I",
     "init_gain_awg_path_Q",
+    "real_mode_enabled",
     "mixer_corr_phase_offset_degree",
     "mixer_corr_gain_ratio",
     "integration_length_acq",
@@ -344,9 +343,6 @@ fn schedules_compile_to_what_qblox_scheduler_compiles_them_to() {
         let Some(reference) = fixture.get("compiled_instructions") else {
             continue;
         };
-        if UNSUPPORTED_FIXTURES.contains(&name.as_str()) {
-            continue;
-        }
         compared += 1;
         match compile_fixture(&fixture) {
             Ok(compiled) => {
@@ -385,19 +381,4 @@ fn schedules_qblox_scheduler_refuses_are_invalid_input() {
         refused >= 6,
         "only {refused} fixtures of refusals were found"
     );
-}
-
-#[test]
-fn schedules_that_need_what_is_not_implemented_are_unsupported() {
-    let fixtures = get_fixtures();
-    for name in UNSUPPORTED_FIXTURES {
-        let (_, fixture) = fixtures
-            .iter()
-            .find(|(fixture_name, _)| fixture_name == name)
-            .unwrap();
-
-        let error = compile_fixture(fixture).unwrap_err();
-
-        assert_eq!(error.kind, ErrorKind::Unsupported, "{name}: {error}");
-    }
 }

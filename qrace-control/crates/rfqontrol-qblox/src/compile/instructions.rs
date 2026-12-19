@@ -108,6 +108,10 @@ pub struct SequencerSettings {
     pub init_gain_awg_path_i: f64,
     #[serde(rename = "init_gain_awg_path_Q")]
     pub init_gain_awg_path_q: f64,
+    /// Whether a sequencer on a real output is in real mode: it then puts out the real part
+    /// of what it modulates, of both its paths.
+    #[serde(default)]
+    pub real_mode_enabled: bool,
     /// Degrees.
     pub mixer_corr_phase_offset_degree: Option<f64>,
     pub mixer_corr_gain_ratio: Option<f64>,

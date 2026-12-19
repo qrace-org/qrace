@@ -293,7 +293,7 @@ fn get_sequencer_config_changes(
         ("/awg/0/gain_path/1", json!(settings.init_gain_awg_path_q)),
     ]);
     if !is_rf(module_type) {
-        changes.push(("/awg/0/real_mode_en", json!(false)));
+        changes.push(("/awg/0/real_mode_en", json!(settings.real_mode_enabled)));
     }
     changes.push((SYNC_ENABLED, json!(settings.sync_en)));
     if let Some(length) = settings.integration_length_acq {
@@ -412,6 +412,7 @@ mod tests {
             init_offset_awg_path_q: 0.0,
             init_gain_awg_path_i: 1.0,
             init_gain_awg_path_q: 0.5,
+            real_mode_enabled: false,
             mixer_corr_phase_offset_degree: None,
             mixer_corr_gain_ratio: Some(1.01),
             integration_length_acq: Some(300),
@@ -509,6 +510,18 @@ mod tests {
             .as_f64()
             .unwrap();
         assert!((sine + 1.0).abs() < 1e-12, "{sine}");
+    }
+
+    #[test]
+    fn a_sequencer_of_a_baseband_module_is_in_real_mode_if_its_settings_say_so() {
+        let mut settings = get_settings();
+
+        let off = get_sequencer_config_changes(ModuleType::Qcm, &settings);
+        settings.real_mode_enabled = true;
+        let on = get_sequencer_config_changes(ModuleType::Qcm, &settings);
+
+        assert_eq!(get_change(&off, "/awg/0/real_mode_en"), Some(json!(false)));
+        assert_eq!(get_change(&on, "/awg/0/real_mode_en"), Some(json!(true)));
     }
 
     #[test]

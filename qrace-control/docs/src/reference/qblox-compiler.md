@@ -150,6 +150,10 @@ line by line:
   own. So it takes the waveform memory of two parts at most, and a register for the rest of the
   program.
 - A pulse's amplitude is a gain on a waveform scaled to full scale; equal shapes share one.
+- A sequencer on a real output is in real mode, `real_mode_enabled`, if something it plays is on
+  path Q as `qblox-scheduler` tells it: a `GaussPulse` or a `DRAGPulse` with an amplitude that is
+  not zero, a `SquarePulse` or a `NumericalPulse` with an `amplitude` that has an imaginary part,
+  or a `VoltageOffset` on path Q. Samples of a `NumericalPulse` that have one do not count.
 - Waits longer than 65535 ns are split, and many of them become a loop.
 - A bin counter is stepped around each acquisition.
 - Pulses that overlap on one port and clock are added to one another: the time they take is cut
@@ -281,8 +285,6 @@ These fail with `Unsupported`:
 - Real inputs and digital channels, and with them `TriggerCount`, `TriggerCountDistribution` and
   `ThresholdedTriggerCount`.
 - The QTM, and with it `Timetag` and `TimetagTrace`.
-- On a real output, a clock that is modulated and a pulse with a part on path Q, such as a DRAG
-  pulse: `qblox-scheduler` plays these in real mode, which is not set yet.
 - External local oscillators and IQ mixers.
 - QRC, QTM and QSM modules.
 - Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.

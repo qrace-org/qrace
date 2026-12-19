@@ -33,8 +33,8 @@ use super::operations::{
 use super::program::{LoopKind, MIN_TIME_BETWEEN_OPERATIONS, Program};
 use super::settings::{MAX_NCO_FREQUENCY, Modulation};
 use super::waveforms::{
-    MAX_SAMPLE_SIZE_WAVEFORMS, WaveformStore, check_is_interpolable, get_samples, interpolate,
-    normalize,
+    MAX_SAMPLE_SIZE_WAVEFORMS, Shape, WaveformStore, check_is_interpolable, get_samples,
+    interpolate, normalize,
 };
 use crate::config::{ChannelKind, HardwareOptions, ModuleType};
 use crate::transport::{AcquisitionSpec, Sequence};
@@ -143,9 +143,8 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             _ => Data::None,
         });
     }
-    if sequencer.channel.kind == ChannelKind::RealOutput {
-        check_real_output(input, &operations, &data)?;
-    }
+    let real_mode_enabled =
+        sequencer.channel.kind == ChannelKind::RealOutput && has_path_q_output(&operations);
     for (store, what) in [(&waveforms, "waveforms"), (&weights, "weights")] {
         if store.get_sample_count() > MAX_SAMPLE_SIZE_WAVEFORMS {
             return Err(get_error(
@@ -184,6 +183,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
     };
 
     let mut settings = get_settings(input)?;
+    settings.real_mode_enabled = real_mode_enabled;
     set_acquisition_settings(&mut settings, &acquisitions)
         .map_err(|error| get_error(sequencer, error.message))?;
 
@@ -252,46 +252,21 @@ fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> 
     })
 }
 
-/// Refuses what a real output plays only in real mode, where the sequencer outputs the real
-/// part of what it modulates: anything on its second path. qblox-scheduler turns real mode on
-/// for these; rfqontrol does not set it yet.
-fn check_real_output(
-    input: &SequencerInput,
-    operations: &[Operation],
-    data: &[Data],
-) -> Result<()> {
-    let sequencer = input.sequencer;
-    let get_unsupported = |what: String| {
-        Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "port '{}', clock '{}': {what}, which '{}' plays only in real mode; real mode is \
-                 not supported yet",
-                sequencer.port, sequencer.clock, sequencer.channel.name
-            ),
-        )
-    };
-    if let Some(frequency) = input.modulation.modulation_freq
-        && frequency != 0.0
-    {
-        return Err(get_unsupported(format!(
-            "it is modulated at {frequency} Hz"
-        )));
-    }
-    for (operation, data) in operations.iter().zip(data) {
-        let name = match (&operation.kind, data) {
-            (OperationKind::Pulse(pulse), Data::Pulse { gain_q, .. }) if *gain_q != 0.0 => {
-                pulse.name
-            }
-            (OperationKind::Offset { path_q, .. }, _) if *path_q != 0.0 => "VoltageOffset",
-            _ => continue,
-        };
-        return Err(get_unsupported(format!(
-            "{name} at {} ns has a part on path Q",
-            operation.time - 4
-        )));
-    }
-    Ok(())
+/// Whether anything is played on path Q, as qblox-scheduler tells: by the amplitude a pulse is
+/// given, not by its samples. It turns real mode on for a real output that plays such a thing.
+///
+/// A Gaussian and a DRAG pulse always count, and a square or numerical pulse only with an
+/// amplitude that has an imaginary part, so not one with samples that have one.
+fn has_path_q_output(operations: &[Operation]) -> bool {
+    operations.iter().any(|operation| match &operation.kind {
+        OperationKind::Pulse(pulse) => match &pulse.shape {
+            Shape::Square { amplitude } | Shape::Numerical { amplitude, .. } => amplitude.im != 0.0,
+            Shape::Drag { amplitude, .. } => *amplitude != 0.0,
+            Shape::Ramp { .. } | Shape::SoftSquare { .. } => false,
+        },
+        OperationKind::Offset { path_q, .. } => *path_q != 0.0,
+        _ => false,
+    })
 }
 
 /// Stores an acquisition's weights and counts it in its group.
@@ -478,6 +453,7 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
             1.0,
             "init_gain_awg_path_Q",
         )?,
+        real_mode_enabled: false,
         mixer_corr_phase_offset_degree: phase_error,
         mixer_corr_gain_ratio: amp_ratio,
         integration_length_acq: None,

@@ -148,11 +148,13 @@ type SequencerSettings struct {
 	DefaultMarkers         uint32   `json:"default_markers"`
 	NcoEn                  bool     `json:"nco_en"`
 	// ModulationFreq is in hertz.
-	ModulationFreq             *float64 `json:"modulation_freq"`
-	InitOffsetAwgPathI         float64  `json:"init_offset_awg_path_I"`
-	InitOffsetAwgPathQ         float64  `json:"init_offset_awg_path_Q"`
-	InitGainAwgPathI           float64  `json:"init_gain_awg_path_I"`
-	InitGainAwgPathQ           float64  `json:"init_gain_awg_path_Q"`
+	ModulationFreq     *float64 `json:"modulation_freq"`
+	InitOffsetAwgPathI float64  `json:"init_offset_awg_path_I"`
+	InitOffsetAwgPathQ float64  `json:"init_offset_awg_path_Q"`
+	InitGainAwgPathI   float64  `json:"init_gain_awg_path_I"`
+	InitGainAwgPathQ   float64  `json:"init_gain_awg_path_Q"`
+	// RealModeEnabled is whether a sequencer on a real output is in real mode.
+	RealModeEnabled            bool     `json:"real_mode_enabled"`
 	MixerCorrPhaseOffsetDegree *float64 `json:"mixer_corr_phase_offset_degree"`
 	MixerCorrGainRatio         *float64 `json:"mixer_corr_gain_ratio"`
 	// IntegrationLengthAcq is in nanoseconds.
