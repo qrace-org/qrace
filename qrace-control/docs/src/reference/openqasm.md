@@ -272,34 +272,64 @@ for int i in [0:3] {
   million gates are about 1 GB when the schedule is compiled for a device, and a million boxes
   some four times that.
 
-What is measured is not known before the program is run. A `while` or a `switch` on a bit that a
-qubit was measured into, and a value worked out of one, are `Unsupported`. An `if` on one such bit is
-[played by the cluster](#an-if-on-a-bit). A bit that was [given a value](#bits) is known, and is
-worked out as a variable is.
+What is measured is not known before the program is run. An `if` or a `switch` on bits that
+qubits were measured into is [played by the cluster](#an-if-on-what-is-measured). A `while` on
+them, and a value worked out of them, are `Unsupported`: a cluster does not loop on a result, so
+write each pass out, in an `if` on what the pass before it measured. A bit that was
+[given a value](#bits) is known, and is worked out as a variable is.
 
-### An if on a bit
+### An if on what is measured
 
-An `if` on a bit that was measured into is a
+An `if` on bits that were measured into is a
 [`ConditionalOperation`](./schedule.md#conditional-playback): the cluster plays its statements only
-if the bit came to 1.
+if the condition holds.
 
 ```qasm
-c[0] = measure q;
-if (c[0]) { x q; }      // or: if (c[0] == 1)
+c = measure q;                              // q is two qubits, c two bits
+if (c[0]) { x q[0]; } else { y q[0]; }
+if (c[0] && c[1]) { z q[0]; }
 ```
 
-- The condition is one bit, alone or compared with 1 or `true`. A bit that is 0 (`!c[0]`,
-  `c[0] == 0`), several bits, and an `else` are `Unsupported`.
-- The measurement sends its result under the name of the qubit, and the `if` starts 364 ns after
-  what it waits for: the measurement, and the last operation on each qubit its statements are on.
-- The `if` is on the last measurement of the qubit. If the qubit was measured again since the bit was
+A cluster plays on one of six things that its results make:
+
+| The condition holds if | Written as | Operator |
+| --- | --- | --- |
+| any bit is 1 | `c[0]`, `c[0] == 1`, `c[0] \|\| c[1]`, `c`, `c != 0` | `or` |
+| every bit is 0 | `!c[0]`, `c[0] == 0`, `!c[0] && !c[1]`, `c == 0` | `nor` |
+| every bit is 1 | `c[0] && c[1]`, `c == 3` | `and` |
+| any bit is 0 | `!c[0] \|\| !c[1]`, `c != 3` | `nand` |
+| two bits differ | `c[0] != c[1]`, `c[0] ^ c[1]` | `xor` |
+| two bits are the same | `c[0] == c[1]` | `xnor` |
+
+- The condition is written with `!`, `~`, `&&`, `||`, `&`, `|`, `^`, `==` and `!=`, on bits, on a
+  register or a part of one, and on either cast to `bool`, `int`, `uint` or `bit`. What is known in
+  it is worked out first: `c[0] && n == 0` is `c[0]` or never holds. A condition that holds
+  whatever is measured is no conditional: its statements are done, or left out.
+- A condition that is none of the six, as `c[0] && !c[1]` and `c == 1` of two bits are, is
+  `Unsupported`.
+- An `else` is a second conditional, on the operator that holds when the first does not. It is
+  played after the statements of the `if` would have been, not instead of them.
+- An `if` in another is played on both conditions, when both hold if every bit is 1 or if every
+  bit is 0: `if (c[0]) { x q[0]; if (c[1]) { y q[0]; } z q[0]; }` is three conditionals, on `c[0]`,
+  on `c[0] && c[1]` and on `c[0]`. Another pair, an `else` of the inner one among them, is
+  `Unsupported`; so is an inner one in a box or a gate with a duration.
+- A `switch` is an `if` for each case, and one for its `default` on none of the cases.
+- A measurement sends its result under the name of the qubit, and a conditional starts 364 ns after
+  what it waits for: the measurements, and the last operation on each qubit its statements are on.
+- The `if` is on the last measurement of each qubit. If a qubit was measured again since the bit was
   measured into, it is `Unsupported`.
-- Its statements are gates, delays, barriers, and loops and branches that are worked out while the
-  program is converted. A measurement, a value given to a variable declared outside a subroutine
-  it calls, another `if` on a bit, and an `end`, a `break`, a `continue` or a `return` that leaves
-  it are `Unsupported`.
+- The bits of a condition on several are measured at once, as `c = measure q;` does. The Qblox
+  compiler refuses one on results acquired one after another: a sequencer forgets what it counted
+  when the next acquisition it plays on starts.
+- Its statements are gates, delays, barriers, measurements, and loops and branches that are worked
+  out while the program is converted. A value given to a variable declared outside a subroutine it
+  calls, and an `end`, a `break`, a `continue` or a `return` that leaves it are `Unsupported`.
+- A bit that is measured into in an `if` on what is measured is in the results, with NaN for a
+  repetition that did not acquire it. An `if` on such a bit is `Unsupported`.
 - A bit measured in a box or a gate with a duration that the `if` is not in, or by a `defcal`,
   is not played on yet. One measured in a `box` without a duration is.
+- Bits of which some were given a value and others were measured into are not tested together yet:
+  test them apart.
 - A `reset` in it is longer than [a cluster plays on a result](./qblox-compiler.md#conditional-playback).
 
 ## Variables
@@ -855,8 +885,8 @@ These are `Unsupported`:
 
 - `pow` with an exponent that is not a whole number, of gates on more than 5 qubits;
 - `for`, `while` and `if` in a gate definition;
-- a `while` or a `switch` on what is measured, a `for` over bits, and an `if` on what is measured
-  that is not [on one bit that is 1](#an-if-on-a-bit), or has an `else`;
+- a `while` on what is measured, a `for` over bits, and an `if` or a `switch` on what is measured
+  that [a cluster does not play on](#an-if-on-what-is-measured);
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
 - an `output` that is not of bits, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`;

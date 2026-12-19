@@ -368,49 +368,247 @@ fn an_if_on_a_measured_bit_is_converted_in_a_loop_and_with_what_is_worked_out_in
     );
 }
 
+/// The conditionals of a program, each as its operator, the labels it is on and the names of
+/// what it plays.
+fn get_conditionals(program: &str) -> Vec<(String, Vec<String>, Vec<String>)> {
+    let operations = get_schedule(program);
+    let conditionals = operations
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|operation| operation["name"] == "ConditionalOperation");
+    let get_text = |value: &Value| value.as_str().unwrap().to_owned();
+    conditionals
+        .map(|conditional| {
+            let operator = conditional.get("feedback_trigger_operator");
+            let operator = operator.map_or_else(|| "or".to_owned(), get_text);
+            let mut labels = vec![get_text(&conditional["feedback_trigger_label"])];
+            if let Some(others) = conditional.get("other_feedback_trigger_labels") {
+                labels.extend(others.as_array().unwrap().iter().map(get_text));
+            }
+            let body = conditional["body"]["schedule"]["operations"].as_array();
+            let played = body.unwrap().iter().map(|played| get_text(&played["name"]));
+            (operator, labels, played.collect())
+        })
+        .collect()
+}
+
+fn played(operator: &str, labels: &[&str], names: &[&str]) -> (String, Vec<String>, Vec<String>) {
+    let owned = |texts: &[&str]| texts.iter().map(|text| (*text).to_owned()).collect();
+    (operator.to_owned(), owned(labels), owned(names))
+}
+
 #[test]
-fn an_if_on_what_is_measured_that_is_not_one_bit_that_is_1_is_unsupported_with_its_place() {
-    let start = "qubit[2] q; bit[2] c; int n = 0; c[0] = measure q[0];";
+fn an_if_on_a_bit_that_is_0_is_played_if_no_result_came() {
+    let start = "qubit q; bit c; c = measure q;";
+    for condition in ["!c", "c == 0", "c != 1", "~c", "false == c", "!(c == 1)"] {
+        let program = format!("{start} if ({condition}) x q;");
+        assert_eq!(
+            get_conditionals(&program),
+            [played("nor", &["q0"], &["X"])],
+            "{program}"
+        );
+    }
+}
+
+#[test]
+fn an_else_is_played_after_the_if_on_what_is_left() {
+    assert_eq!(
+        get_conditionals("qubit q; bit c; c = measure q; if (c) { x q; } else { y q; z q; }"),
+        [
+            played("or", &["q0"], &["X"]),
+            played("nor", &["q0"], &["Y", "Z"])
+        ]
+    );
+    // The second waits for the first, and for the result again.
+    let operations = get_schedule("qubit q; bit c; c = measure q; if (c) x q; else y q;");
+    assert_eq!(operations[2]["ref_op"], operations[1]["label"]);
+    assert_eq!(operations[2]["rel_time"], 364e-9);
+}
+
+#[test]
+fn an_if_on_several_bits_is_played_on_what_a_cluster_makes_of_them() {
+    let start = "qubit[3] q; bit[3] c; c[0:1] = measure q[0:1];";
     let cases = [
+        ("c[0] && c[1]", "and"),
+        ("c[0:1] == 3", "and"),
+        ("c[0] & c[1]", "and"),
+        ("c[0] == 1 && int(c[1]) == 1", "and"),
+        ("c[0] || c[1]", "or"),
+        ("c[0:1]", "or"),
+        ("c[0:1] != 0", "or"),
+        ("!c[0] && !c[1]", "nor"),
+        ("c[0:1] == 0", "nor"),
+        ("!(c[0] || c[1])", "nor"),
+        ("!c[0] || !c[1]", "nand"),
+        ("c[0:1] != 3", "nand"),
+        ("c[0] != c[1]", "xor"),
+        ("c[0] ^ c[1]", "xor"),
+        ("c[0] == c[1]", "xnor"),
+    ];
+    for (condition, operator) in cases {
+        let program = format!("{start} if ({condition}) x q[2];");
+        assert_eq!(
+            get_conditionals(&program),
+            [played(operator, &["q0", "q1"], &["X"])],
+            "{program}"
+        );
+    }
+    // Each of the measurements sends its result.
+    let operations = get_schedule(&format!("{start} if (c[0] && c[1]) x q[2];"));
+    let together = &operations[0]["schedule"]["operations"];
+    assert_eq!(together[0]["feedback_trigger_label"], "q0");
+    assert_eq!(together[1]["feedback_trigger_label"], "q1");
+}
+
+#[test]
+fn what_is_known_in_a_condition_on_what_is_measured_is_worked_out() {
+    let start = "qubit[2] q; bit[2] c; c = measure q; bool yes = true; bit[2] d = 2;";
+    let conditional = |condition: &str| {
+        get_conditionals(&format!("{start} if ({condition}) x q[0]; else y q[0];"))
+    };
+    let both = [
+        played("or", &["q0"], &["X"]),
+        played("nor", &["q0"], &["Y"]),
+    ];
+    assert_eq!(conditional("c[0] && yes"), both);
+    assert_eq!(conditional("c[0] && d[1]"), both);
+    assert_eq!(conditional("c[0] || d[0]"), both);
+    assert_eq!(conditional("c[0] == d[1]"), both);
+    // A condition that is known whatever is measured is no conditional.
+    assert_eq!(conditional("c[0] && !yes"), []);
+    assert_eq!(conditional("c[0] || yes"), []);
+    assert_eq!(conditional("c == 7"), []);
+    assert_eq!(
+        get_operations(&format!("{start} if (c[0] && !yes) x q[0]; else y q[0];"))[1].trim(),
+        "Y q0"
+    );
+}
+
+#[test]
+fn an_if_in_another_is_played_on_both_between_what_is_around_it() {
+    let start = "qubit[3] q; bit[2] c; c = measure q[0:1];";
+    assert_eq!(
+        get_conditionals(&format!(
+            "{start} if (c[0]) {{ x q[2]; if (c[1]) {{ y q[2]; }} z q[2]; h q[2]; }}"
+        )),
+        [
+            played("or", &["q0"], &["X"]),
+            played("and", &["q0", "q1"], &["Y"]),
+            played("or", &["q0"], &["Z", "H"]),
+        ]
+    );
+    assert_eq!(
+        get_conditionals(&format!(
+            "{start} if (!c[0]) {{ if (!c[1]) {{ y q[2]; }} }} else {{ if (c[1]) x q[2]; }}"
+        )),
+        [
+            played("nor", &["q0", "q1"], &["Y"]),
+            played("and", &["q0", "q1"], &["X"]),
+        ]
+    );
+    // One in a loop of the other is played in each pass, and one that the other rules out
+    // is not played.
+    assert_eq!(
+        get_conditionals(&format!(
+            "{start} if (c[0]) {{ for int i in [0:1] {{ if (c[1]) x q[2]; y q[2]; }} if (!c[0]) z q[2]; }}"
+        )),
+        [
+            played("and", &["q0", "q1"], &["X"]),
+            played("or", &["q0"], &["Y"]),
+            played("and", &["q0", "q1"], &["X"]),
+            played("or", &["q0"], &["Y"]),
+        ]
+    );
+}
+
+#[test]
+fn a_switch_on_what_is_measured_is_an_if_for_each_case() {
+    assert_eq!(
+        get_conditionals(
+            "qubit q; bit c; c = measure q; switch (c) { case 0 { x q; } case 1 { y q; } default { z q; } }"
+        ),
+        [
+            played("nor", &["q0"], &["X"]),
+            played("or", &["q0"], &["Y"])
+        ]
+    );
+    assert_eq!(
+        get_conditionals(
+            "qubit q; bit c; c = measure q; switch (int(c)) { case 1 { x q; } default { y q; } }"
+        ),
+        [
+            played("or", &["q0"], &["X"]),
+            played("nor", &["q0"], &["Y"])
+        ]
+    );
+    assert_eq!(
+        get_conditionals(
+            "qubit[3] q; bit[2] c; c = measure q[0:1]; switch (c) { case 0 { x q[2]; } case 3, 5 { y q[2]; } }"
+        ),
+        [
+            played("nor", &["q0", "q1"], &["X"]),
+            played("and", &["q0", "q1"], &["Y"])
+        ]
+    );
+}
+
+#[test]
+fn a_measurement_in_an_if_on_what_is_measured_is_played_on_it() {
+    let operations = get_schedule(
+        "qubit[2] q; bit[2] c; c[0] = measure q[0]; if (c[0]) { c[1] = measure q[1]; measure q[0]; }",
+    );
+
+    let body = &operations[1]["body"]["schedule"]["operations"];
+    assert_eq!(body[0]["name"], "Measure");
+    assert_eq!(body[0]["acq_label"], "c[1]");
+    assert_eq!(body[1]["name"], "Measure");
+    assert_eq!(body[1].get("acq_label"), None);
+}
+
+#[test]
+fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_its_place() {
+    let start = "qubit[2] q; bit[2] c; int n = 0; c[0] = measure q[0];";
+    let none = "an 'if' on what is measured is converted when a cluster plays on it: when it \
+                holds if all its bits are 1, if all are 0, if any is 1, if any is 0, or if two \
+                bits differ or are the same. This one is none of these";
+    let cases = [
+        ("c[1] = measure q[1]; if (c[0] && !c[1]) x q[0];", none),
+        ("c[1] = measure q[1]; if (c[0] + c[1] == 2) x q[0];", none),
+        ("c[1] = measure q[1]; if (c[0] < c[1]) x q[0];", none),
         (
-            "if (!c[0]) x q[0];",
-            "an 'if' on a bit that is 0 is not converted yet",
+            "c[1] = measure q[1]; if (c == 1) x q[0];",
+            "an 'if' on 2 bits that are 1 is not converted yet: a cluster plays on bits that \
+             are all 1, which is 3, or all 0",
         ),
         (
-            "if (c[0] == 0) x q[0];",
-            "an 'if' on a bit that is 0 is not converted yet",
+            "c[1] = measure q[1]; if (c == c) x q[0];",
+            "an 'if' that compares what is measured with what is measured is converted when \
+             each side is one bit, and they are two",
         ),
         (
-            "if (c[0] != 1) x q[0];",
-            "an 'if' on a bit that is 0 is not converted yet",
+            "c[1] = measure q[1]; switch (c) { case 0 { x q[0]; } case 3 { y q[0]; } default { z q[0]; } }",
+            none,
         ),
         (
-            "if (c[0]) x q[0]; else y q[0];",
-            "the 'else' of an 'if' on what is measured is not converted yet",
+            "c[1] = 1; if (c == 3) x q[0];",
+            "an 'if' on bits of which 'c[1]' was given a value and others were measured into \
+             is not converted yet: test the bits apart",
         ),
         (
-            "if (c == 1) x q[0];",
-            "an 'if' on 2 bits is not converted yet",
+            "c[1] = measure q[1]; if (c[0]) { if (c[1]) y q[0]; else x q[0]; }",
+            "an 'if' on what is measured in another is converted when both hold if all their \
+             bits are 1, or if all are 0: this one, with the one it is in, is neither",
         ),
         (
-            "if (c[0] == c[1]) x q[0];",
-            "an 'if' on two measured bits is not converted yet",
+            "c[1] = measure q[1]; if (c[0]) { box[100ns] { if (c[1]) x q[0]; } }",
+            "an 'if' on what is measured in a box with a duration, or in a gate with one, that \
+             is in another 'if' on what is measured is not converted yet",
         ),
         (
-            "if (c[0] && n == 0) x q[0];",
-            "an 'if' on what is measured is converted when it is on one bit",
-        ),
-        (
-            "if (int(c) == 1) x q[0];",
-            "an 'if' on what is measured is converted when it is on one bit",
-        ),
-        (
-            "if (c[0]) { c[1] = measure q[1]; }",
-            "a measurement in an 'if' on what is measured is not converted yet",
-        ),
-        (
-            "if (c[0]) { measure q[1]; }",
-            "a measurement in an 'if' on what is measured is not converted yet",
+            "if (c[0]) { c[1] = measure q[1]; } if (c[1]) x q[0];",
+            "an 'if' on 'c[1]', which was measured into in an 'if' on what is measured, is not \
+             converted yet",
         ),
         (
             "if (c[0]) { n = 1; }",
@@ -419,10 +617,6 @@ fn an_if_on_what_is_measured_that_is_not_one_bit_that_is_1_is_unsupported_with_i
         (
             "if (c[0]) { n += 1; }",
             "a value given to 'n' in an 'if' on what is measured is not converted yet",
-        ),
-        (
-            "if (c[0]) { if (c[0]) x q[0]; }",
-            "an 'if' on what is measured in an 'if' on what is measured is not converted yet",
         ),
         (
             "if (c[0]) { end; }",
@@ -467,7 +661,7 @@ fn an_if_on_a_bit_that_was_not_measured_or_is_never_the_value_is_invalid_input()
         ),
         (
             "qubit q; bit c; c = measure q; if (c == 2) x q;",
-            "line 1, column 41: a bit is 0 or 1, and never 2",
+            "line 1, column 36: what a bit is compared with is 2, and a bit is 0 or 1",
         ),
         (
             "qubit q; bit[2] c; c[0] = measure q; if (c[2]) x q;",
@@ -486,7 +680,7 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
     let cases = [
         (
             "qubit q; bit c; c = measure q; while (c) x q;",
-            "line 1, column 39: a 'while' on 'c' is not converted yet: what is measured is not known before the program is run",
+            "line 1, column 39: a 'while' on 'c' is not converted: what is measured is not known before the program is run, and a cluster does not loop on a result",
         ),
         (
             "qubit q; bit[2] c; for bit b in c x q;",

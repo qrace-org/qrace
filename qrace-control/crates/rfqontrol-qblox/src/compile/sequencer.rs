@@ -999,7 +999,9 @@ fn write_operation(
             program.emit("set_awg_offs", &args, "setting offset for VoltageOffset");
         }
         (OperationKind::Idle, _) => {}
-        (OperationKind::ConditionalBegin { mask }, _) => program.begin_conditional(*mask)?,
+        (OperationKind::ConditionalBegin { mask, operator }, _) => {
+            program.begin_conditional(*mask, *operator)?;
+        }
         (OperationKind::ConditionalEnd, _) => program.end_conditional()?,
         (OperationKind::LatchReset, _) => {
             program.emit(

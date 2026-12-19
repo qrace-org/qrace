@@ -180,8 +180,18 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
                         .to_owned(),
                 ));
             }
+            let others = &operation.other_feedback_trigger_labels;
+            if others.iter().any(String::is_empty) {
+                return Err(get_error(
+                    "a ConditionalOperation has an empty label among its \
+                     'other_feedback_trigger_labels'"
+                        .to_owned(),
+                ));
+            }
             Node::Conditional {
                 label: operation.feedback_trigger_label.clone(),
+                others: others.clone(),
+                operator: operation.feedback_trigger_operator,
                 body: Box::new(get_node(&operation.body, device)?),
                 duration: 0.0,
             }
@@ -311,6 +321,8 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                         rel_time: crate::TRIGGER_DELAY,
                         ..Item::new(Node::Conditional {
                             label: qubit.clone(),
+                            others: Vec::new(),
+                            operator: crate::TriggerOperator::Or,
                             body: Box::new(flip),
                             duration: 0.0,
                         })

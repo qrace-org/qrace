@@ -21,7 +21,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::gate::{GATE_NAMES, GateOperation};
-use crate::pulse::PulseOperation;
+use crate::pulse::{PulseOperation, TriggerOperator};
 
 const NESTED_SCHEDULE: &str = "Schedule";
 const LOOP: &str = "LoopOperation";
@@ -124,6 +124,12 @@ pub enum Operation {
 pub struct ConditionalOperation {
     pub body: Box<Operation>,
     pub feedback_trigger_label: String,
+    /// The labels of more measurements that it is done on, with the first.
+    #[serde(default)]
+    pub other_feedback_trigger_labels: Vec<String>,
+    /// Which of the measurements came to 1 for it to be done: any of them, if not given.
+    #[serde(default)]
+    pub feedback_trigger_operator: TriggerOperator,
 }
 
 impl ConditionalOperation {
@@ -131,6 +137,23 @@ impl ConditionalOperation {
         Self {
             body: Box::new(body.into()),
             feedback_trigger_label: feedback_trigger_label.to_owned(),
+            other_feedback_trigger_labels: Vec::new(),
+            feedback_trigger_operator: TriggerOperator::Or,
+        }
+    }
+
+    /// An operation done on several measurements: `labels` are theirs, one at least, and the
+    /// operator says which of them came to 1 for it to be done.
+    pub fn on(body: impl Into<Operation>, labels: &[String], operator: TriggerOperator) -> Self {
+        let (first, others) = match labels.split_first() {
+            Some((first, others)) => (first.clone(), others.to_vec()),
+            None => (String::new(), Vec::new()),
+        };
+        Self {
+            body: Box::new(body.into()),
+            feedback_trigger_label: first,
+            other_feedback_trigger_labels: others,
+            feedback_trigger_operator: operator,
         }
     }
 }
@@ -273,11 +296,19 @@ impl Serialize for Operation {
                 map.end()
             }
             Self::Conditional(operation) => {
-                let mut map = serializer.serialize_map(Some(3))?;
+                let mut map = serializer.serialize_map(None)?;
                 map.serialize_entry("name", CONDITIONAL)?;
                 map.serialize_entry("body", &operation.body)?;
                 let label = &operation.feedback_trigger_label;
                 map.serialize_entry("feedback_trigger_label", label)?;
+                let others = &operation.other_feedback_trigger_labels;
+                if !others.is_empty() {
+                    map.serialize_entry("other_feedback_trigger_labels", others)?;
+                }
+                let operator = &operation.feedback_trigger_operator;
+                if !operator.is_or() {
+                    map.serialize_entry("feedback_trigger_operator", operator)?;
+                }
                 map.end()
             }
         }

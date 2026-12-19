@@ -229,6 +229,12 @@ pub enum PulseOperation {
     /// [`ConditionalOperation`](crate::ConditionalOperation), which has a body.
     ConditionalOperation {
         feedback_trigger_label: String,
+        /// The labels of more results that it is played on, with the first.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        other_feedback_trigger_labels: Vec<String>,
+        /// Which of the results came to 1 for it to be played.
+        #[serde(default, skip_serializing_if = "TriggerOperator::is_or")]
+        feedback_trigger_operator: TriggerOperator,
         /// Seconds, the [`HARDWARE_BUFFER_TIME`] at its end included.
         duration: f64,
         /// What is played, at times from the start of the schedule.
@@ -294,6 +300,44 @@ pub enum PulseOperation {
         #[serde(default, skip_serializing_if = "is_zero")]
         fine_end_delay: f64,
     },
+}
+
+/// Which of the results a `ConditionalOperation` is on came to 1 for it to be played, as the
+/// `set_cond` of a cluster has them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TriggerOperator {
+    /// Any of them.
+    #[default]
+    Or,
+    /// None of them.
+    Nor,
+    /// All of them.
+    And,
+    /// Not all of them.
+    Nand,
+    /// One of two, and not the other.
+    Xor,
+    /// Both of two, or neither.
+    Xnor,
+}
+
+impl TriggerOperator {
+    /// The operator that holds when this one does not.
+    pub fn get_complement(self) -> Self {
+        match self {
+            Self::Or => Self::Nor,
+            Self::Nor => Self::Or,
+            Self::And => Self::Nand,
+            Self::Nand => Self::And,
+            Self::Xor => Self::Xnor,
+            Self::Xnor => Self::Xor,
+        }
+    }
+
+    pub fn is_or(&self) -> bool {
+        *self == Self::Or
+    }
 }
 
 /// The count of triggers that a thresholded count is 1 for.

@@ -68,7 +68,7 @@ Fields in brackets may be left out.
 | `ThresholdedTriggerCount` | `port`, `clock`, `duration`, `threshold`, `acq_label`, [`feedback_trigger_condition`], [`feedback_trigger_label`], [`average_segment_repetitions`] | Counts the triggers and compares the count with `threshold`: 1 if it is `greater_than_equal_to` it, or `less_than` it if the condition says so. |
 | `Timetag` | `duration`, `port`, `acq_label`, [`clock`], [`time_source`], [`time_ref`], [`time_ref_port`], [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Records the time of one trigger: the `first`, `second` or `last` of the window. |
 | `TimetagTrace` | `duration`, `port`, `acq_label`, [`clock`], [`time_ref`], [`time_ref_port`], [`fine_start_delay`], [`fine_end_delay`] | Records the times of all the triggers of the window. |
-| `ConditionalOperation` | `feedback_trigger_label`, `duration`, `operations` | Plays its `operations` only if the last acquisition with its `feedback_trigger_label` came to 1. |
+| `ConditionalOperation` | `feedback_trigger_label`, `duration`, `operations`, [`other_feedback_trigger_labels`], [`feedback_trigger_operator`] | Plays its `operations` only if the last acquisition with its `feedback_trigger_label` came to 1, or on what its operator makes of the last with each of its labels. |
 | `LoopOperation` | `repetitions`, `pass_duration`, `operations` | Does its `operations` `repetitions` times, one pass every `pass_duration`. |
 
 - A `clock` left out is `cl0.baseband`: a signal with no carrier.
@@ -105,6 +105,9 @@ schedule, as every other has:
 - An acquisition with a `feedback_trigger_label` sends its result under that name.
 - It has a label and at least one operation, or it is `InvalidInput`. A conditional in a conditional
   is `Unsupported`.
+- Its `other_feedback_trigger_labels` and `feedback_trigger_operator` are those of
+  [a schedule](./schedule.md#conditional-playback). A label that is there twice or is empty, and
+  `xor` or `xnor` on other than two labels, are `InvalidInput`.
 - In a [schedule](./schedule.md#conditional-playback), which has no times, it has a `body` instead.
 
 ### Loops

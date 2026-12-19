@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    PulseOperation, TimedOperation, TimedSchedule, TriggerCondition, get_clock,
+    PulseOperation, TimedOperation, TimedSchedule, TriggerCondition, TriggerOperator, get_clock,
     get_feedback_trigger_label, get_port, is_acquisition,
 };
 
@@ -56,11 +56,12 @@ pub(crate) struct Feedback {
 }
 
 impl Feedback {
-    /// The bit of a label's address in the mask of a `set_cond`.
-    pub(crate) fn get_mask(&self, label: &str) -> u32 {
-        self.addresses
-            .get(label)
-            .map_or(0, |address| 1 << (address - 1))
+    /// The bits of the addresses of labels in the mask of a `set_cond`.
+    pub(crate) fn get_mask<'a>(&self, labels: impl IntoIterator<Item = &'a String>) -> u32 {
+        let addresses = labels
+            .into_iter()
+            .filter_map(|label| self.addresses.get(label));
+        addresses.fold(0, |mask, address| mask | 1 << (address - 1))
     }
 
     /// The address the sequencer of a port and clock sends its results to, if it sends any.
@@ -116,7 +117,8 @@ impl Feedback {
 }
 
 /// A `ConditionalOperation` of a schedule: what it is called, the loop it is in, when it
-/// starts, the label it plays on, and the ports and clocks that play it.
+/// starts, a label it plays on, and the ports and clocks that play it. One on several labels
+/// is one of these for each.
 struct Conditional {
     name: String,
     scope: String,
@@ -179,12 +181,17 @@ impl Feedback {
             }
             let PulseOperation::ConditionalOperation {
                 feedback_trigger_label,
+                other_feedback_trigger_labels,
+                feedback_trigger_operator,
                 duration,
                 operations,
             } = &timed.operation
             else {
                 continue;
             };
+            let labels = std::iter::once(feedback_trigger_label);
+            let labels: Vec<&String> = labels.chain(other_feedback_trigger_labels).collect();
+            check_operator(&name, *feedback_trigger_operator, labels.len())?;
             let duration = to_grid_time(*duration, &format!("the duration of {name}"))?;
             if duration > IMMEDIATE_MAX_WAIT_TIME {
                 return Err(Error::new(
@@ -207,18 +214,20 @@ impl Feedback {
                     self.all_acquisitions.push((name.clone(), inner_time, key));
                 }
             }
-            self.add_address(feedback_trigger_label)?;
-            self.readers
-                .entry(feedback_trigger_label.clone())
-                .or_default()
-                .extend(readers.iter().cloned());
-            conditionals.push(Conditional {
-                name,
-                scope: scope.to_owned(),
-                time,
-                label: feedback_trigger_label.clone(),
-                readers,
-            });
+            for label in labels {
+                self.add_address(label)?;
+                self.readers
+                    .entry(label.clone())
+                    .or_default()
+                    .extend(readers.iter().cloned());
+                conditionals.push(Conditional {
+                    name: name.clone(),
+                    scope: scope.to_owned(),
+                    time,
+                    label: label.clone(),
+                    readers: readers.clone(),
+                });
+            }
         }
         Ok(())
     }
@@ -391,6 +400,33 @@ impl Feedback {
             }
         }
         Ok(())
+    }
+}
+
+/// Refuses an operator on a count of labels that it is not for.
+fn check_operator(name: &str, operator: TriggerOperator, count: usize) -> Result<()> {
+    let is_of_two = matches!(operator, TriggerOperator::Xor | TriggerOperator::Xnor);
+    if !is_of_two || count == 2 {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::InvalidInput,
+        format!(
+            "{name} is a ConditionalOperation with the operator 'xor' or 'xnor' on {count} \
+             labels; either is on two"
+        ),
+    ))
+}
+
+/// The number of an operator in a `set_cond`.
+pub(crate) fn get_operator_code(operator: TriggerOperator) -> u32 {
+    match operator {
+        TriggerOperator::Or => 0,
+        TriggerOperator::Nor => 1,
+        TriggerOperator::And => 2,
+        TriggerOperator::Nand => 3,
+        TriggerOperator::Xor => 4,
+        TriggerOperator::Xnor => 5,
     }
 }
 

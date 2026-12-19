@@ -14,6 +14,7 @@
 
 mod bits;
 mod calibrations;
+mod conditions;
 mod expand;
 mod flow;
 mod gates;
@@ -41,6 +42,7 @@ use rfqontrol_qasm::ast::{
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
 use crate::schedule::{Operation, ReferencePoint, Schedule};
+use conditions::{Played, Segment};
 use expand::Applied;
 use flow::Jump;
 pub use options::{ConversionOptions, Input};
@@ -118,6 +120,8 @@ pub fn convert_to_schedule_with(
         last_measurements: BTreeMap::new(),
         measurements: 0,
         conditional_frames: None,
+        conditions: Vec::new(),
+        segment: None,
         options,
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
@@ -185,6 +189,11 @@ struct Converter<'a> {
     /// How many calls of subroutines were open when the `if` on what is measured began whose
     /// statements are converted; none outside one.
     conditional_frames: Option<usize>,
+    /// What each `if` on what is measured that is open plays on, with those around it: the
+    /// innermost last.
+    conditions: Vec<Played>,
+    /// The schedule that the statements of such an `if` are added to, until it is closed.
+    segment: Option<Segment>,
     /// What the program was given.
     options: &'a ConversionOptions,
     /// The names of the inputs the program declared so far.
@@ -203,6 +212,8 @@ struct Measured {
     qubit: String,
     /// Where its `Measure` is; none for one that a `defcal` does.
     place: Option<Place>,
+    /// Whether it is done in an `if` on what is measured.
+    is_conditional: bool,
 }
 
 /// Where a `Measure` is: in the schedule of that number, at that position, and, when the
@@ -885,7 +896,6 @@ impl Converter<'_> {
         qubits: Vec<String>,
         bits: Option<Vec<String>>,
     ) -> Result<()> {
-        self.check_is_unconditional(span, "a measurement")?;
         let Some(bits) = bits else {
             self.set_measured(&qubits, &[], false);
             if self.has_calibrated_measurement() {
@@ -956,6 +966,7 @@ impl Converter<'_> {
                 number: self.measurements,
                 qubit: qubit.clone(),
                 place,
+                is_conditional: self.conditional_frames.is_some(),
             };
             self.bit_values.remove(bit);
             self.measured.insert(bit.clone(), measured);

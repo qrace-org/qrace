@@ -238,6 +238,16 @@ is as long a program as one of two.
 A `ConditionalOperation` is its `body`, any operation, played only if the last measurement with its
 `feedback_trigger_label` came to 1. If it came to 0, nothing is played for as long.
 
+It may play on more results, and on something else that they make:
+
+| Field | Meaning |
+| --- | --- |
+| `other_feedback_trigger_labels` | More labels to play on, each once. None by default. |
+| `feedback_trigger_operator` | `or` by default: any of the results is 1. `nor`: none is. `and`: all are. `nand`: not all are. `xor`: the two differ. `xnor`: the two are the same. |
+
+`xor` and `xnor` are on two labels. Neither field is in `qblox-scheduler`, which plays on one result
+that is 1.
+
 ```json
 {"name": "Measure", "qubits": ["q0"], "acq_protocol": "ThresholdedIQIntegration",
  "feedback_trigger_label": "q0"},
@@ -255,7 +265,8 @@ A `ConditionalOperation` is its `body`, any operation, played only if the last m
 - A `ShiftClockPhase` in a body, and so an `Rz`, shifts the phase only if the body is played. After
   such a conditional the phase of that clock is not known, so a `SetClockPhase` of it is
   `InvalidInput` until a `ResetClockPhase`. A `SetClockPhase` in a body is `Unsupported`.
-- A conditional in a conditional is `Unsupported`.
+- A conditional in a conditional is `Unsupported`. [A program](./openqasm.md#an-if-on-what-is-measured)
+  with an `if` in another is converted to conditionals one after another.
 - [What a cluster can play on a result](./qblox-compiler.md#conditional-playback) has limits of its
   own.
 
@@ -317,5 +328,7 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
   one that is written out. `qblox-scheduler` 1.1.1 averages the passes into one.
 - A `ConditionalOperation` has no `hardware_buffer_time`: it is always 4 ns. One in another is
   refused here; in `qblox-scheduler` it is its Qblox compiler that refuses it.
+- A `ConditionalOperation` has `other_feedback_trigger_labels` and a `feedback_trigger_operator`,
+  which `qblox-scheduler` does not.
 - A `SetClockPhase` in a conditional, and one after a conditional that shifts the phase of its
   clock, are refused. `qblox-scheduler` has no `SetClockPhase`.

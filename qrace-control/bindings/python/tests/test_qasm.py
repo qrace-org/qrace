@@ -327,6 +327,26 @@ def test_a_program_plays_on_what_it_measured(start_emulator):
     assert len(results["c[1]"]["values"]) == SHOTS
 
 
+def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
+    program = "qubit q; bit c; c = measure q; if (!c) { x q; } else { y q; }"
+
+    schedule = convert_to_schedule(program)
+    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS)["cluster0"]
+
+    conditionals = schedule["operations"][1:]
+    assert [op["name"] for op in conditionals] == ["ConditionalOperation"] * 2
+    assert conditionals[0]["feedback_trigger_operator"] == "nor"
+    assert "feedback_trigger_operator" not in conditionals[1]
+    drive = instructions["modules"][2]["sequencers"][0]["sequence"]["program"]
+    lines = [line.split("#")[0].strip() for line in drive.splitlines()]
+    assert [line for line in lines if line.startswith("set_cond 1,")] == [
+        "set_cond 1,1,1,4",
+        "set_cond 1,1,0,4",
+        "set_cond 1,1,0,4",
+        "set_cond 1,1,1,4",
+    ]
+
+
 @pytest.mark.parametrize(
     ("program", "kind", "text", "place"),
     [

@@ -454,10 +454,21 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 		t.Errorf("the drive sends, or the readout reads: %+v, %+v", drive.Settings, readout.Settings)
 	}
 
-	_, err = qasm.ConvertToSchedule("qubit q; bit c; c = measure q; if (!c) x q;")
+	// A bit that is 0 is played on, and an 'else' on what is left.
+	inverted, err := qasm.ConvertToSchedule("qubit q; bit c; c = measure q; if (!c) x q; else y q;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, operator := range []string{`"feedback_trigger_operator":"nor"`, `"name":"Y"`} {
+		if !strings.Contains(strings.ReplaceAll(inverted, " ", ""), operator) {
+			t.Errorf("the schedule has no %s: %s", operator, inverted)
+		}
+	}
+
+	_, err = qasm.ConvertToSchedule("qubit q; bit c; c = measure q; while (c) x q;")
 	var rfqError *rfqontrol.Error
 	if !errors.As(err, &rfqError) || rfqError.Kind.String() != "unsupported" ||
-		!strings.Contains(rfqError.Message, "an 'if' on a bit that is 0 is not converted yet") {
+		!strings.Contains(rfqError.Message, "a cluster does not loop on a result") {
 		t.Errorf("the error is %v", err)
 	}
 }

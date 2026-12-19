@@ -139,6 +139,55 @@ fn a_program_plays_on_what_it_measured() {
 }
 
 #[test]
+fn a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if() {
+    let program = "OPENQASM 3; qubit q; bit[3] c; c[0] = measure q;
+        switch (c[0]) { case 0 { z q; } default { x q; } }
+        if (!c[0]) { x q; } else { y q; c[1] = measure q; }";
+
+    let compiled = compile(program, SHOTS, &get_device(), &get_hardware()).unwrap();
+
+    let instructions = &compiled.clusters["cluster0"];
+    let get_conditions = |slot: u32| -> Vec<String> {
+        let program = &instructions.modules[&slot].sequencers[&0].sequence.program;
+        let lines = program.lines().map(str::trim);
+        lines
+            .filter(|line| line.starts_with("set_cond 1,"))
+            .map(|line| line.split('#').next().unwrap_or_default().trim().to_owned())
+            .collect()
+    };
+    // Each is played on its operator and waited out on the other: none, any, none, any.
+    assert_eq!(
+        get_conditions(QCM_SLOT),
+        [
+            "set_cond 1,1,1,4",
+            "set_cond 1,1,0,4",
+            "set_cond 1,1,0,4",
+            "set_cond 1,1,1,4",
+            "set_cond 1,1,1,4",
+            "set_cond 1,1,0,4",
+            "set_cond 1,1,0,4",
+            "set_cond 1,1,1,4",
+        ]
+    );
+    // The readout of the 'else' is acquired on the condition.
+    assert_eq!(
+        get_conditions(QRM_SLOT),
+        ["set_cond 1,1,0,4", "set_cond 1,1,1,4"]
+    );
+
+    let emulator = start_emulator(&ClusterConfig {
+        modules: BTreeMap::from([(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)]),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+    assert_eq!(results.keys().collect::<Vec<_>>(), ["c[0]", "c[1]"]);
+}
+
+#[test]
 fn a_program_that_computes_its_gates_compiles_as_the_one_written_out() {
     let computed = "
         qubit q; bit c;

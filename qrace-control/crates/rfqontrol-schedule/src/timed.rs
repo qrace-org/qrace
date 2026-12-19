@@ -18,8 +18,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::pulse::{
-    BASEBAND_CLOCK, DIGITAL_CLOCK, HARDWARE_BUFFER_TIME, PulseOperation, get_clock, get_duration,
-    get_number_not_finite, get_window_fault,
+    BASEBAND_CLOCK, DIGITAL_CLOCK, HARDWARE_BUFFER_TIME, PulseOperation, TriggerOperator,
+    get_clock, get_duration, get_number_not_finite, get_window_fault,
 };
 
 /// What to play and acquire, and when. It names no instrument.
@@ -119,6 +119,8 @@ fn check_nested(
     match &timed.operation {
         PulseOperation::ConditionalOperation {
             feedback_trigger_label,
+            other_feedback_trigger_labels,
+            feedback_trigger_operator,
             duration,
             operations,
         } => {
@@ -133,6 +135,37 @@ fn check_nested(
             if feedback_trigger_label.is_empty() {
                 return Err(get_error(&format!(
                     "{name} is a ConditionalOperation with no 'feedback_trigger_label'"
+                )));
+            }
+            let labels = std::iter::once(feedback_trigger_label);
+            let labels: Vec<&String> = labels.chain(other_feedback_trigger_labels).collect();
+            if labels.iter().any(|label| label.is_empty()) {
+                return Err(get_error(&format!(
+                    "{name} is a ConditionalOperation with an empty label among its \
+                     'other_feedback_trigger_labels'"
+                )));
+            }
+            let repeated = labels
+                .iter()
+                .enumerate()
+                .find(|(index, label)| labels[..*index].contains(label));
+            if let Some((_, label)) = repeated {
+                return Err(get_error(&format!(
+                    "{name} is a ConditionalOperation with the label '{label}' twice"
+                )));
+            }
+            let is_of_two = matches!(
+                feedback_trigger_operator,
+                TriggerOperator::Xor | TriggerOperator::Xnor
+            );
+            if is_of_two && labels.len() != 2 {
+                return Err(get_error(&format!(
+                    "{name} is a ConditionalOperation with the operator 'xor' or 'xnor' and {} \
+                     in all; either is on two labels",
+                    match labels.len() {
+                        1 => "one label".to_owned(),
+                        count => format!("{count} labels"),
+                    }
                 )));
             }
             if operations.is_empty() {

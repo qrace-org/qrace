@@ -20,7 +20,7 @@
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
     BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, Interpolation, PulseOperation, TimedOperation,
-    TimedSchedule, get_duration,
+    TimedSchedule, TriggerOperator, get_duration,
 };
 
 use super::feedback::Feedback;
@@ -73,10 +73,11 @@ pub(crate) enum OperationKind {
     Acquisition(Acquisition),
     /// Plays nothing, but the program waits until it starts.
     Idle,
-    /// What follows, up to the end, is played only if a trigger was counted at one of the
-    /// addresses of the mask.
+    /// What follows, up to the end, is played only if the operator holds of the addresses of
+    /// the mask, each of which is 1 if a trigger was counted at it.
     ConditionalBegin {
         mask: u32,
+        operator: TriggerOperator,
     },
     ConditionalEnd,
     /// Sets the count of triggers at every address back to none.
@@ -349,12 +350,15 @@ fn get_conditional(
 ) -> Result<Option<(i64, i64, Vec<Operation>)>> {
     let PulseOperation::ConditionalOperation {
         feedback_trigger_label,
+        other_feedback_trigger_labels,
+        feedback_trigger_operator,
         operations: inner_operations,
         ..
     } = &timed.operation
     else {
         return Ok(None);
     };
+    let labels = std::iter::once(feedback_trigger_label).chain(other_feedback_trigger_labels);
     let inside: Vec<(usize, String, &TimedOperation)> = inner_operations
         .iter()
         .enumerate()
@@ -396,7 +400,8 @@ fn get_conditional(
     operations.push(Operation {
         time: start,
         kind: OperationKind::ConditionalBegin {
-            mask: feedback.get_mask(feedback_trigger_label),
+            mask: feedback.get_mask(labels),
+            operator: *feedback_trigger_operator,
         },
     });
     operations.extend(body);
@@ -1549,7 +1554,7 @@ mod tests {
                         format!("acquire {}", acquisition.label)
                     }
                     OperationKind::Idle => "idle".to_owned(),
-                    OperationKind::ConditionalBegin { mask } => format!("if {mask}"),
+                    OperationKind::ConditionalBegin { mask, .. } => format!("if {mask}"),
                     OperationKind::ConditionalEnd => "end if".to_owned(),
                     OperationKind::LatchReset => "latch reset".to_owned(),
                     OperationKind::Assign { value, .. } => format!("assign {value}"),

@@ -320,6 +320,10 @@ played by sequencers that count the triggers at that address:
  set_cond 0,0,0,0  # stop conditional playback
 ```
 
+- `set_cond` has what to play on: the addresses, as a mask with bit *n* − 1 for address *n*, and
+  the operator, 0 to 5 for `or`, `nor`, `and`, `nand`, `xor` and `xnor`. The `set_cond` before the
+  wait has the operator that holds when the first does not. A conditional on `q0` and `q1` with
+  `and` is `set_cond 1,3,2,4`, and `set_cond 1,3,3,4` for its wait.
 - Each label has an address, 1 to 15, in the order the schedule has them. The sequencer that
   acquires has `thresholded_acq_trigger_write_en` and `thresholded_acq_trigger_write_address`;
   each that plays has `thresholded_acq_trigger_read_settings` for the address.
@@ -329,6 +333,8 @@ played by sequencers that count the triggers at that address:
   sequencer that plays it forgets its count when an acquisition it plays on starts, so a conditional
   on an earlier result than the last one its sequencers play on is `InvalidInput`. Several
   conditionals may play on one result.
+- A conditional on several labels needs each of them so. Its results are acquired at once: a
+  sequencer has forgotten the first of two that are acquired one after the other.
 - A sequencer that sends results sends that of every acquisition it does: its acquisitions have one
   label, and another acquisition on its port and clock between a result and a conditional on it is
   `InvalidInput`.
@@ -459,6 +465,8 @@ Some are looser, or differ:
 
 - An `input_gain` of one number is that of the real input its port is wired to. `qblox-scheduler`
   1.1.1 gives it to the input with the number of the port's output, if it has one.
+- A `ConditionalOperation` plays on several results and on what an operator makes of them.
+  `qblox-scheduler` plays on one result that is 1.
 - A `ConditionalOperation` needs its result on the sequencers that play it only. `qblox-scheduler`
   refuses an acquisition with a label while a result with another label was not played on, so two
   qubits cannot be read out and reset at once there.

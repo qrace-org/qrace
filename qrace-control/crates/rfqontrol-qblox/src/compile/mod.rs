@@ -1244,6 +1244,88 @@ mod tests {
     }
 
     #[test]
+    fn a_conditional_plays_on_what_its_operator_makes_of_its_labels() {
+        let on = |time: u32, fields: &str| {
+            let pulse = PULSE.replace(r#""time": 0"#, &format!(r#""time": {time}e-9"#));
+            format!(
+                r#"{{"time": {time}e-9, "name": "ConditionalOperation", "duration": 24e-9,
+                    "feedback_trigger_label": "first", {fields} "operations": [{pulse}]}}"#
+            )
+        };
+        let operations = [
+            get_feedback_readout(0, "first", "q0.ro"),
+            get_feedback_readout(0, "second", "cl0.baseband"),
+            on(700, r#""feedback_trigger_operator": "nor","#),
+            on(
+                800,
+                r#""other_feedback_trigger_labels": ["second"], "feedback_trigger_operator": "and","#,
+            ),
+            on(
+                900,
+                r#""other_feedback_trigger_labels": ["second"], "feedback_trigger_operator": "xnor","#,
+            ),
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        // Each ends with what holds when its operator does not, to wait as long.
+        let body = get_loop_body(&compiled, 2);
+        let conditions: Vec<&String> = body
+            .iter()
+            .filter(|line| line.starts_with("set_cond 1,"))
+            .collect();
+        assert_eq!(
+            conditions,
+            [
+                "set_cond 1,1,1,4",
+                "set_cond 1,1,0,4",
+                "set_cond 1,3,2,4",
+                "set_cond 1,3,3,4",
+                "set_cond 1,3,5,4",
+                "set_cond 1,3,4,4",
+            ]
+        );
+        // The sequencer that plays reads both addresses.
+        let settings = &compiled.clusters["cluster0"].modules[&2].sequencers[&0].settings;
+        assert_eq!(settings.thresholded_acq_trigger_read_settings.len(), 2);
+    }
+
+    #[test]
+    fn an_operator_on_labels_it_is_not_for_is_invalid_input() {
+        let conditional = |fields: &str| {
+            format!(
+                r#"{}, {{"time": 700e-9, "name": "ConditionalOperation", "duration": 24e-9,
+                    "feedback_trigger_label": "first", {fields} "operations": [{}]}}"#,
+                get_feedback_readout(0, "first", "q0.ro"),
+                PULSE.replace(r#""time": 0"#, r#""time": 700e-9"#)
+            )
+        };
+        let cases = [
+            (
+                r#""feedback_trigger_operator": "xor","#,
+                "the operator 'xor' or 'xnor' and one label in all; either is on two labels",
+            ),
+            (
+                r#""other_feedback_trigger_labels": ["first"],"#,
+                "with the label 'first' twice",
+            ),
+            (
+                r#""other_feedback_trigger_labels": ["second"], "feedback_trigger_operator": "and","#,
+                "is a ConditionalOperation on 'second', and no acquisition before it has that",
+            ),
+            (
+                r#""feedback_trigger_operator": "not","#,
+                "unknown variant `not`",
+            ),
+        ];
+        for (fields, message) in cases {
+            let error = compile_test(&conditional(fields), "{}").unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{fields}");
+            assert!(error.to_string().contains(message), "{fields}: {error}");
+        }
+    }
+
+    #[test]
     fn two_labels_have_an_address_each_and_a_sequencer_reads_those_it_plays_on() {
         let pulse = |time: u32| PULSE.replace(r#""time": 0"#, &format!(r#""time": {time}e-9"#));
         let operations = [

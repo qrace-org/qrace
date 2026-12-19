@@ -513,11 +513,7 @@ fn a_value_that_is_not_worked_out_while_converting_is_unsupported_with_its_place
         ),
         (
             "qubit q; bit c; while (c == 0) { c = measure q; }",
-            "line 1, column 24: a 'while' on 'c' is not converted yet: what is measured is not known before the program is run",
-        ),
-        (
-            "qubit q; bit[2] c; let b = c[0]; switch (int(b)) { default { x q; } }",
-            "line 1, column 46: a 'switch' on 'b' is not converted yet: what is measured is not known before the program is run",
+            "line 1, column 24: a 'while' on 'c' is not converted: what is measured is not known before the program is run, and a cluster does not loop on a result. Write each pass out, in an 'if' on what the pass before it measured",
         ),
         (
             "complex z = 1.0;",

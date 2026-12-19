@@ -17,7 +17,7 @@ use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_schedule::{
     ConditionalOperation, GateOperation, HARDWARE_BUFFER_TIME, LoopOperation, PulseOperation,
     QuantumDevice, QubitGate, QubitsGate, ReferencePoint, Schedule, TRIGGER_DELAY, TimedSchedule,
-    compile_to_device,
+    TriggerOperator, compile_to_device,
 };
 
 const DEVICE: &str = include_str!("../../../tests/reference/devices/one_qubit.json");
@@ -973,6 +973,68 @@ fn a_conditional_survives_a_round_trip_through_json() {
             .contains(r#""name":"ConditionalOperation","feedback_trigger_label":"q0","duration":"#),
         "{timed_json}"
     );
+}
+
+#[test]
+fn a_conditional_on_several_labels_keeps_them_and_its_operator() {
+    let both = ConditionalOperation::on(
+        GateOperation::X(QubitGate::new("q0")),
+        &["q0".to_owned(), "q1".to_owned()],
+        TriggerOperator::And,
+    );
+    let mut schedule = Schedule::new("test", 1);
+    schedule.add(GateOperation::ConditionalReset {
+        qubit: "q0".to_owned(),
+        acq_label: None,
+        average_segment_repetitions: false,
+    });
+    schedule.add(both);
+
+    let json = serde_json::to_string(&schedule).unwrap();
+    let timed = compile_to_device(&schedule, &get_device()).unwrap();
+    let timed_json = serde_json::to_string(&timed).unwrap();
+
+    assert_eq!(Schedule::from_json(&json).unwrap(), schedule);
+    let fields = r#""feedback_trigger_label":"q0","other_feedback_trigger_labels":["q1"],"feedback_trigger_operator":"and""#;
+    assert!(json.contains(fields), "{json}");
+    assert_eq!(TimedSchedule::from_json(&timed_json).unwrap(), timed);
+    assert!(timed_json.contains(fields), "{timed_json}");
+    // One on a single label that is 1 is written as qblox-scheduler writes it.
+    assert_eq!(json.matches("feedback_trigger_operator").count(), 1);
+    assert_eq!(timed_json.matches("feedback_trigger_operator").count(), 1);
+}
+
+#[test]
+fn a_conditional_on_labels_its_operator_is_not_for_is_refused() {
+    let conditional = |fields: &str| {
+        format!(
+            r#"[{FEEDBACK_MEASURE}, {{"name": "ConditionalOperation", "feedback_trigger_label": "q0",
+                "body": {{"name": "X", "qubit": "q0"}}, {fields}}}]"#
+        )
+    };
+    let cases = [
+        (
+            r#""other_feedback_trigger_labels": ["q1", "q0"]"#,
+            "the label 'q0' twice",
+        ),
+        (
+            r#""other_feedback_trigger_labels": ["q1", ""]"#,
+            "an empty label among its 'other_feedback_trigger_labels'",
+        ),
+        (
+            r#""feedback_trigger_operator": "xor""#,
+            "the operator 'xor' or 'xnor' and one label in all; either is on two labels",
+        ),
+        (
+            r#""feedback_trigger_operator": "xnor", "other_feedback_trigger_labels": ["q1", "q2"]"#,
+            "the operator 'xor' or 'xnor' and 3 labels in all",
+        ),
+    ];
+    for (fields, part) in cases {
+        assert_refused(compile(&conditional(fields)), &[part]);
+    }
+    let unknown = compile(&conditional(r#""feedback_trigger_operator": "nxor""#)).unwrap_err();
+    assert_eq!(unknown.kind, ErrorKind::InvalidInput, "{unknown}");
 }
 
 #[test]

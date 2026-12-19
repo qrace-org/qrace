@@ -34,8 +34,9 @@ pub use gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate, TwoQubitGa
 pub use num_complex::Complex64;
 pub use pulse::{
     BASEBAND_CLOCK, DIGITAL_CLOCK, HARDWARE_BUFFER_TIME, Interpolation, PulseOperation,
-    TRIGGER_DELAY, TimeRef, TimeSource, TriggerCondition, get_acq_label, get_clock, get_duration,
-    get_feedback_trigger_label, get_port, get_trigger_protocol, is_acquisition,
+    TRIGGER_DELAY, TimeRef, TimeSource, TriggerCondition, TriggerOperator, get_acq_label,
+    get_clock, get_duration, get_feedback_trigger_label, get_port, get_trigger_protocol,
+    is_acquisition,
 };
 pub use schedule::{
     ConditionalOperation, LoopOperation, LoopStrategy, Operation, ReferencePoint, Schedulable,

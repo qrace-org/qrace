@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::device::QuantumDevice;
-use crate::pulse::PulseOperation;
+use crate::pulse::{PulseOperation, TriggerOperator};
 use crate::schedule::{ReferencePoint, Schedule};
 use crate::timed::{TimedOperation, TimedSchedule, check_timed_schedule};
 
@@ -84,6 +84,9 @@ enum Node {
     /// What is done only if the last measurement with the label came to 1.
     Conditional {
         label: String,
+        /// The labels of more measurements, and which of them all came to 1.
+        others: Vec<String>,
+        operator: TriggerOperator,
         body: Box<Node>,
         /// Seconds, the time the hardware needs at its end included; set by the timing pass.
         duration: f64,
@@ -377,6 +380,8 @@ fn add_node_operations(node: &Node, time: f64, operations: &mut Vec<TimedOperati
         Node::Block(inner) => add_operations(inner, time, operations),
         Node::Conditional {
             label,
+            others,
+            operator,
             body,
             duration,
         } => {
@@ -389,6 +394,8 @@ fn add_node_operations(node: &Node, time: f64, operations: &mut Vec<TimedOperati
                 time,
                 operation: PulseOperation::ConditionalOperation {
                     feedback_trigger_label: label.clone(),
+                    other_feedback_trigger_labels: others.clone(),
+                    feedback_trigger_operator: *operator,
                     duration: *duration,
                     operations: inner,
                 },

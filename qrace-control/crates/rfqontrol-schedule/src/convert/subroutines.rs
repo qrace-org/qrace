@@ -186,8 +186,10 @@ impl Converter<'_> {
                     BinaryOperator::Or => Some(true),
                     _ => None,
                 };
+                // What is measured decides nothing here.
                 if let Some(decides) = decides
                     && !self.has_ended
+                    && self.get_measured(lhs).is_none()
                     && self.variables.get_value(lhs)?.get_flag() == Some(decides)
                 {
                     return Ok(());
