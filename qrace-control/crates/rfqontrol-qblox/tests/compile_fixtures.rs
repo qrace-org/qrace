@@ -49,6 +49,9 @@ const SEQUENCER_SETTINGS: &[&str] = &[
     "thresholded_acq_trigger_write_address",
     "thresholded_acq_trigger_write_invert",
     "nco_prop_delay_comp",
+    "ttl_acq_input_select",
+    "ttl_acq_threshold",
+    "ttl_acq_auto_bin_incr_en",
 ];
 /// The settings of a module that are compared. qblox-scheduler leaves out those a module
 /// type does not have.

@@ -308,6 +308,15 @@ fn get_sequencer_config_changes(
     if let Some(threshold) = settings.thresholded_acq_threshold {
         changes.push(("/acq/0/th_acq/discr_threshold", json!(threshold)));
     }
+    if let Some(is_distribution) = settings.ttl_acq_auto_bin_incr_en {
+        changes.push(("/acq/0/ttl/auto_bin_incr_en", json!(is_distribution)));
+    }
+    if let Some(threshold) = settings.ttl_acq_threshold {
+        changes.push(("/acq/0/ttl/threshold", json!(threshold)));
+    }
+    if let Some(input) = settings.ttl_acq_input_select {
+        changes.push(("/acq/0/ttl/in", json!(input)));
+    }
     if is_rf(module_type) {
         // The markers that switch the output on are the program's, not an override.
         changes.push(("/awg/0/marker_ovr/en", json!(false)));
@@ -426,6 +435,9 @@ mod tests {
             init_gain_awg_path_i: 1.0,
             init_gain_awg_path_q: 0.5,
             real_mode_enabled: false,
+            ttl_acq_input_select: None,
+            ttl_acq_threshold: None,
+            ttl_acq_auto_bin_incr_en: None,
             mixer_corr_phase_offset_degree: None,
             mixer_corr_gain_ratio: Some(1.01),
             integration_length_acq: Some(300),

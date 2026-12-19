@@ -20,8 +20,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rfqontrol::ErrorKind;
-use rfqontrol::qblox::{AcquisitionValues, Cluster, ModuleParameter};
+use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig, ModuleParameter, compile};
+use rfqontrol::schedule::TimedSchedule;
 use rfqontrol_emulator::qblox::{ClusterConfig, DEFAULT_IDN, ModuleType, RawBin};
+use serde_json::json;
 use utils::{
     QCM_SLOT, QRM_SLOT, READOUT, SEQUENCER, TIMEOUT, compile_for, get_acquiring_sequence,
     get_cluster_config, start_emulator,
@@ -264,6 +266,73 @@ fn a_result_is_the_integration_averaged_over_its_length() {
     };
     assert!((points[0].re - 0.5).abs() < 1e-12, "{points:?}");
     assert!((points[0].im + 0.25).abs() < 1e-12, "{points:?}");
+}
+
+#[test]
+fn triggers_are_counted_on_a_real_input_and_come_back_as_counts() {
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    let schedule = TimedSchedule::from_json(
+        r#"{"name": "counts", "repetitions": 8, "clocks": {"q0.ro": 3e7}, "operations": [
+            {"time": 0, "name": "TriggerCount", "duration": 1e-6, "acq_label": "all", "port": "q0:opt", "clock": "q0.ro"},
+            {"time": 2e-6, "name": "ThresholdedTriggerCount", "duration": 1e-6, "acq_label": "many", "threshold": 20,
+             "port": "q0:opt", "clock": "q0.ro"},
+            {"time": 0, "name": "TriggerCountDistribution", "duration": 1e-6, "acq_label": "spread", "port": "q1:opt",
+             "clock": "digital"}
+        ]}"#,
+    )
+    .unwrap();
+    let config = HardwareConfig::from_json(&format!(
+        r#"{{
+            "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                "{QRM_SLOT}": {{"instrument_type": "QRM"}}
+            }}}}}},
+            "hardware_options": {{"sequencer_options": {{"q0:opt-q0.ro": {{"ttl_acq_threshold": 0.4}}}}}},
+            "connectivity": {{"graph": [
+                ["cluster0.module{QRM_SLOT}.real_input_1", "q0:opt"],
+                ["cluster0.module{QRM_SLOT}.real_input_0", "q1:opt"]
+            ]}}
+        }}"#
+    ))
+    .unwrap();
+    let instructions = &compile(&schedule, &config).unwrap().clusters["cluster0"];
+    cluster.prepare(instructions).unwrap();
+    // A QRM keeps a count where an integration has how many times it was averaged.
+    let get_bin = |avg_cnt| RawBin {
+        is_valid: true,
+        path0: 0,
+        path1: 0,
+        threshold: 0,
+        avg_cnt,
+    };
+    emulator.set_next_bins(QRM_SLOT, 0, "0", vec![get_bin(17), get_bin(31)]);
+    // Of 8 repetitions, 5 counted one trigger and 3 counted two.
+    emulator.set_next_bins(QRM_SLOT, 1, "0", vec![get_bin(8), get_bin(3)]);
+
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    let counting = cluster.get_sequencer_config(QRM_SLOT, 0).unwrap();
+    assert_eq!(
+        counting["acq"][0]["ttl"],
+        json!({"auto_bin_incr_en": false, "in": 1, "threshold": 0.4})
+    );
+    let spreading = cluster.get_sequencer_config(QRM_SLOT, 1).unwrap();
+    assert_eq!(spreading["acq"][0]["ttl"]["auto_bin_incr_en"], json!(true));
+    assert_eq!(spreading["acq"][0]["ttl"]["in"], json!(0));
+    assert_eq!(results["all"].values, AcquisitionValues::Counts(vec![17.0]));
+    assert_eq!(
+        results["many"].values,
+        AcquisitionValues::Thresholded(vec![1.0])
+    );
+    assert_eq!(
+        results["spread"].values,
+        AcquisitionValues::Distribution {
+            counts: vec![1, 2],
+            occurrences: vec![5, 3],
+        }
+    );
 }
 
 #[test]

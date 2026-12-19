@@ -9,7 +9,7 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 ## Prototype 16: the rest of the Qblox compiler
 
-- Digital channels, and counting triggers on a real input.
+- Digital channels.
 - An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
 - A `ConditionalOperation`, and a result to play on, in a loop that the instrument runs.
 - The QTM: time tags, and counting triggers on a digital input.

@@ -15,6 +15,7 @@
 
 use std::collections::BTreeMap;
 
+use rfqontrol_schedule::TriggerCondition;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{ModuleType, ReferenceSource};
@@ -135,6 +136,16 @@ pub struct SequencerSettings {
     pub thresholded_acq_trigger_read_settings: BTreeMap<u32, TriggerReadSettings>,
     /// Nanoseconds.
     pub nco_prop_delay_comp: Option<i64>,
+    /// The real input whose triggers are counted, 0 or 1.
+    #[serde(default)]
+    pub ttl_acq_input_select: Option<u32>,
+    /// What the input rises above to be a trigger, a fraction of its full scale.
+    #[serde(default)]
+    pub ttl_acq_threshold: Option<f64>,
+    /// Whether a count of triggers is kept as a distribution: the bin of every count that
+    /// was reached is stepped up, and not one bin set.
+    #[serde(default)]
+    pub ttl_acq_auto_bin_incr_en: Option<bool>,
 }
 
 /// When a sequencer takes an address of the trigger network to have triggered.
@@ -159,6 +170,17 @@ pub struct AcquisitionMapping {
     pub qblox_acq_bin: u32,
     /// With [`BinMode::Append`], how far apart the bins of successive repetitions are.
     pub bins_per_repetition: u32,
+    /// Of a `ThresholdedTriggerCount`: what count is a 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count_threshold: Option<CountThreshold>,
+}
+
+/// The count of triggers that a thresholded count is 1 for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CountThreshold {
+    pub threshold: u32,
+    /// Whether 1 is that many triggers or more, or fewer.
+    pub condition: TriggerCondition,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,6 +192,10 @@ pub enum AcquisitionProtocol {
     #[serde(rename = "ThresholdedIQIntegration")]
     ThresholdedIqIntegration,
     Trace,
+    /// The triggers on a real input, counted.
+    TriggerCount,
+    /// The triggers on a real input, counted and compared with a threshold.
+    ThresholdedTriggerCount,
 }
 
 impl AcquisitionProtocol {
@@ -180,6 +206,8 @@ impl AcquisitionProtocol {
             Self::NumericalSeparatedWeightedIntegration => "NumericalSeparatedWeightedIntegration",
             Self::ThresholdedIqIntegration => "ThresholdedIQIntegration",
             Self::Trace => "Trace",
+            Self::TriggerCount => "TriggerCount",
+            Self::ThresholdedTriggerCount => "ThresholdedTriggerCount",
         }
     }
 }
@@ -192,4 +220,6 @@ pub enum BinMode {
     Average,
     /// Each repetition has a bin of its own.
     Append,
+    /// A count of triggers: one bin for each count, holding how many times it was reached.
+    Distribution,
 }

@@ -18,8 +18,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::TimedSchedule;
 
 use super::assign::{
-    Sequencer, get_connected_input_indices, get_connected_output_indices, get_port_clock,
-    has_acquisitions, is_rf,
+    Sequencer, get_connected_input_indices, get_connected_output_indices, get_input,
+    get_port_clock, has_acquisitions, is_rf,
 };
 use super::feedback::Feedback;
 use super::instructions::{
@@ -36,7 +36,7 @@ use super::waveforms::{
     MAX_SAMPLE_SIZE_WAVEFORMS, Shape, WaveformStore, check_is_interpolable, get_samples,
     interpolate, normalize,
 };
-use crate::config::{ChannelKind, HardwareOptions, ModuleType};
+use crate::config::{ChannelKind, HardwareOptions, ModuleType, SequencerOptions};
 use crate::transport::{AcquisitionSpec, Sequence};
 
 const MIN_TIME_BETWEEN_ACQUISITIONS: i64 = 300;
@@ -45,6 +45,10 @@ const MAX_INSTRUCTIONS_QCM: usize = 16384;
 const MAX_INSTRUCTIONS_QRM: usize = 12288;
 /// The acquisition every integration of a sequencer is binned in.
 const BINNED_ACQUISITION_INDEX: u32 = 0;
+/// The bins of a distribution of counts: one for each count up to this.
+const DISTRIBUTION_BIN_COUNT: u32 = 4096;
+/// The shortest a count of triggers lasts: 4 ns to open its window and 4 ns to close it.
+const MIN_COUNT_DURATION: i64 = 2 * MIN_TIME_BETWEEN_OPERATIONS;
 /// The most samples a trace holds.
 const MAX_TRACE_LENGTH: i64 = 16384;
 /// The largest integrated value a threshold is compared with.
@@ -79,8 +83,10 @@ enum Data {
     Acquisition {
         /// The indices of the weights of a weighted integration.
         weights: Option<(u32, u32)>,
-        /// The position of its group, or `None` for a trace.
+        /// The position of its group, or `None` for a trace and for a distribution of counts.
         group: Option<usize>,
+        /// The acquisition of the sequencer it is stored in.
+        index: u32,
     },
 }
 
@@ -116,6 +122,15 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
         ));
     }
 
+    check_counts(sequencer, &acquisitions)?;
+
+    // Those with a bin for each time they are done share the first acquisition; a trace and
+    // each label of a distribution have one of their own after it, in the order they come.
+    let has_binned = acquisitions
+        .iter()
+        .any(|acquisition| acquisition.is_binned());
+    let mut next_index = BINNED_ACQUISITION_INDEX + u32::from(has_binned);
+    let mut own_indices: Vec<(&str, u32)> = Vec::new();
     let mut waveforms = WaveformStore::default();
     let mut weights = WaveformStore::default();
     let mut groups: Vec<Group> = Vec::new();
@@ -137,7 +152,19 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
                 })?
             }
             OperationKind::Acquisition(acquisition) => {
-                get_acquisition_data(acquisition, *passes, &mut weights, &mut groups)
+                let index = if acquisition.is_binned() {
+                    BINNED_ACQUISITION_INDEX
+                } else if let Some((_, index)) = own_indices
+                    .iter()
+                    .find(|(label, _)| *label == acquisition.label)
+                {
+                    *index
+                } else {
+                    own_indices.push((&acquisition.label, next_index));
+                    next_index += 1;
+                    next_index - 1
+                };
+                get_acquisition_data(acquisition, *passes, index, &mut weights, &mut groups)
                     .map_err(|error| get_error(sequencer, error.message))?
             }
             _ => Data::None,
@@ -176,18 +203,12 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
                 )
             })?;
     }
-    let trace_index = if groups.is_empty() {
-        0
-    } else {
-        BINNED_ACQUISITION_INDEX + 1
-    };
-
     let mut settings = get_settings(input)?;
     settings.real_mode_enabled = real_mode_enabled;
     set_acquisition_settings(&mut settings, &acquisitions)
         .map_err(|error| get_error(sequencer, error.message))?;
 
-    let program = write_program(input, &operations, &data, &mut groups, trace_index)?;
+    let program = write_program(input, &operations, &data, &mut groups)?;
 
     let mut acquisition_specs = BTreeMap::new();
     if !groups.is_empty() {
@@ -199,15 +220,25 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             },
         );
     }
-    let has_trace = acquisitions
-        .iter()
-        .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
-    if has_trace {
+    for (operation, data) in operations.iter().zip(&data) {
+        let (OperationKind::Acquisition(acquisition), Data::Acquisition { index, .. }) =
+            (&operation.kind, data)
+        else {
+            continue;
+        };
+        if acquisition.is_binned() {
+            continue;
+        }
+        let num_bins = if acquisition.is_distribution {
+            DISTRIBUTION_BIN_COUNT
+        } else {
+            1
+        };
         acquisition_specs.insert(
-            trace_index.to_string(),
+            index.to_string(),
             AcquisitionSpec {
-                num_bins: 1,
-                index: Some(trace_index),
+                num_bins,
+                index: Some(*index),
             },
         );
     }
@@ -220,7 +251,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             weights: weights.get_waveforms(),
             acquisitions: acquisition_specs,
         },
-        acq_hardware_mapping: get_acquisition_mapping(&operations, &data, &groups, trace_index),
+        acq_hardware_mapping: get_acquisition_mapping(&operations, &data, &groups),
     })
 }
 
@@ -269,10 +300,51 @@ fn has_path_q_output(operations: &[Operation]) -> bool {
     })
 }
 
+/// Checks that triggers are counted where a sequencer can: on one real input, and either as a
+/// distribution or not.
+fn check_counts(sequencer: &Sequencer, acquisitions: &[&Acquisition]) -> Result<()> {
+    let counts: Vec<&&Acquisition> = acquisitions
+        .iter()
+        .filter(|acquisition| acquisition.is_count())
+        .collect();
+    let Some(first) = counts.first() else {
+        return Ok(());
+    };
+    let input = get_input(sequencer);
+    if input.is_none_or(|input| input.kind != ChannelKind::RealInput) {
+        let wired = input.map_or_else(
+            || "no input".to_owned(),
+            |input| format!("'{}'", input.name),
+        );
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' counts triggers, which a QRM does on one real input; the port is wired to \
+                 {wired}",
+                first.label
+            ),
+        ));
+    }
+    if let Some(distribution) = counts.iter().find(|count| count.is_distribution)
+        && let Some(other) = counts.iter().find(|count| !count.is_distribution)
+    {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' is a TriggerCountDistribution and '{}' another count of triggers; a port \
+                 and clock counts in one of the two ways",
+                distribution.label, other.label
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Stores an acquisition's weights and counts it in its group.
 fn get_acquisition_data(
     acquisition: &Acquisition,
     passes: u32,
+    index: u32,
     weights: &mut WaveformStore,
     groups: &mut Vec<Group>,
 ) -> Result<Data> {
@@ -283,6 +355,15 @@ fn get_acquisition_data(
             format!(
                 "{what} lasts {} ns; an acquisition lasts {MIN_TIME_BETWEEN_OPERATIONS} ns or \
                  longer, and one without weights needs its duration given",
+                acquisition.duration
+            ),
+        ));
+    }
+    if acquisition.is_count() && acquisition.duration < MIN_COUNT_DURATION {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{what} lasts {} ns; a count of triggers lasts {MIN_COUNT_DURATION} ns or longer",
                 acquisition.duration
             ),
         ));
@@ -341,6 +422,14 @@ fn get_acquisition_data(
         return Ok(Data::Acquisition {
             weights: None,
             group: None,
+            index,
+        });
+    }
+    if acquisition.is_distribution {
+        return Ok(Data::Acquisition {
+            weights: None,
+            group: None,
+            index,
         });
     }
     let position = groups
@@ -364,6 +453,7 @@ fn get_acquisition_data(
     Ok(Data::Acquisition {
         weights: weight_indices,
         group: Some(position),
+        index,
     })
 }
 
@@ -454,6 +544,9 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
             "init_gain_awg_path_Q",
         )?,
         real_mode_enabled: false,
+        ttl_acq_input_select: None,
+        ttl_acq_threshold: get_ttl_threshold(sequencer, sequencer_options)?,
+        ttl_acq_auto_bin_incr_en: None,
         mixer_corr_phase_offset_degree: phase_error,
         mixer_corr_gain_ratio: amp_ratio,
         integration_length_acq: None,
@@ -488,6 +581,32 @@ fn get_default_markers(sequencer: &Sequencer, is_rf_output_on: bool) -> u32 {
     }
 }
 
+/// What an input rises above to be a trigger, if the options give it.
+fn get_ttl_threshold(
+    sequencer: &Sequencer,
+    options: Option<&SequencerOptions>,
+) -> Result<Option<f64>> {
+    let Some(threshold) = options.and_then(|options| options.ttl_acq_threshold) else {
+        return Ok(None);
+    };
+    if sequencer.module_type != ModuleType::Qrm {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'ttl_acq_threshold' is for a port on a QRM, which counts triggers; this is a {}",
+                sequencer.module_type
+            ),
+        ));
+    }
+    if !is_within(threshold, 1.0) {
+        return Err(get_error(
+            sequencer,
+            format!("'ttl_acq_threshold' is {threshold}; it is between -1 and 1"),
+        ));
+    }
+    Ok(Some(threshold))
+}
+
 /// Sets the integration length, and the threshold and rotation, all acquisitions share.
 fn set_acquisition_settings(
     settings: &mut SequencerSettings,
@@ -495,6 +614,14 @@ fn set_acquisition_settings(
 ) -> Result<()> {
     let mut trace_count = 0;
     for acquisition in acquisitions {
+        if acquisition.is_count() {
+            // A count has a window of its own length, and is of the one input that is wired.
+            let is_distribution = settings.ttl_acq_auto_bin_incr_en == Some(true);
+            settings.ttl_acq_auto_bin_incr_en =
+                Some(is_distribution || acquisition.is_distribution);
+            settings.ttl_acq_input_select = settings.connected_input_indices.first().copied();
+            continue;
+        }
         let length = u32::try_from(acquisition.duration).map_err(|_| {
             Error::new(
                 ErrorKind::InvalidInput,
@@ -584,26 +711,30 @@ fn get_acquisition_mapping(
     operations: &[Operation],
     data: &[Data],
     groups: &[Group],
-    trace_index: u32,
 ) -> Vec<AcquisitionMapping> {
     let mut positions = vec![0; groups.len()];
     get_acquisition_order(operations)
         .into_iter()
         .filter_map(|index| match (&operations[index].kind, &data[index]) {
-            (OperationKind::Acquisition(acquisition), Data::Acquisition { group, .. }) => {
-                Some((acquisition, *group))
+            (OperationKind::Acquisition(acquisition), Data::Acquisition { group, index, .. }) => {
+                Some((acquisition, *group, *index))
             }
             _ => None,
         })
-        .map(|(acquisition, group)| {
+        .map(|(acquisition, group, index)| {
             let Some(group) = group else {
                 return AcquisitionMapping {
                     acq_label: acquisition.label.clone(),
                     protocol: acquisition.protocol,
-                    qblox_acq_index: trace_index,
-                    bin_mode: BinMode::Average,
+                    qblox_acq_index: index,
+                    bin_mode: if acquisition.is_distribution {
+                        BinMode::Distribution
+                    } else {
+                        BinMode::Average
+                    },
                     qblox_acq_bin: 0,
                     bins_per_repetition: 0,
+                    count_threshold: None,
                 };
             };
             let position = positions[group];
@@ -612,7 +743,7 @@ fn get_acquisition_mapping(
             AcquisitionMapping {
                 acq_label: acquisition.label.clone(),
                 protocol: acquisition.protocol,
-                qblox_acq_index: BINNED_ACQUISITION_INDEX,
+                qblox_acq_index: index,
                 bin_mode: if is_appended {
                     BinMode::Append
                 } else {
@@ -620,6 +751,7 @@ fn get_acquisition_mapping(
                 },
                 qblox_acq_bin: groups[group].bin_offset + position,
                 bins_per_repetition: if is_appended { groups[group].count } else { 0 },
+                count_threshold: acquisition.count_threshold,
             }
         })
         .collect()
@@ -681,7 +813,6 @@ fn write_program(
     operations: &[Operation],
     data: &[Data],
     groups: &mut [Group],
-    trace_index: u32,
 ) -> Result<String> {
     let sequencer = input.sequencer;
     let mut program = Program::new();
@@ -744,7 +875,7 @@ fn write_program(
                 ),
             ));
         }
-        write_operation(&mut program, input, operation, data, groups, trace_index)
+        write_operation(&mut program, input, operation, data, groups)
             .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
     }
     program.emit("stop", &[], "");
@@ -773,7 +904,6 @@ fn write_operation(
     operation: &Operation,
     data: &Data,
     groups: &[Group],
-    trace_index: u32,
 ) -> Result<()> {
     let elapsed_time = program.get_elapsed_time();
     match (&operation.kind, data) {
@@ -912,15 +1042,21 @@ fn write_operation(
             }
             program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
         }
-        (OperationKind::Acquisition(acquisition), Data::Acquisition { weights, group }) => {
+        (
+            OperationKind::Acquisition(acquisition),
+            Data::Acquisition {
+                weights,
+                group,
+                index,
+            },
+        ) => {
             program.set_acquisition_time(elapsed_time, MIN_TIME_BETWEEN_ACQUISITIONS)?;
-            write_acquisition(
-                program,
-                acquisition,
-                *weights,
-                group.map(|group| &groups[group]),
-                trace_index,
-            )?;
+            let group = group.map(|group| &groups[group]);
+            if acquisition.is_count() {
+                write_count(program, acquisition, group, *index);
+            } else {
+                write_acquisition(program, acquisition, *weights, group, *index)?;
+            }
         }
         (OperationKind::Pulse(_) | OperationKind::Acquisition(_), _) => {
             // Data is generated for every pulse and acquisition before the program is written.
@@ -935,21 +1071,17 @@ fn write_acquisition(
     acquisition: &Acquisition,
     weights: Option<(u32, u32)>,
     group: Option<&Group>,
-    trace_index: u32,
+    index: u32,
 ) -> Result<()> {
     let duration = MIN_TIME_BETWEEN_OPERATIONS.to_string();
+    let index = index.to_string();
     let Some(group) = group else {
         // A trace has one bin.
-        program.emit(
-            "acquire",
-            &[trace_index.to_string(), "0".to_owned(), duration],
-            "",
-        );
+        program.emit("acquire", &[index, "0".to_owned(), duration], "");
         program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
         return Ok(());
     };
     let bin_register = format!("R{}", group.register);
-    let index = BINNED_ACQUISITION_INDEX.to_string();
     let increment = [bin_register.clone(), "1".to_owned(), bin_register.clone()];
     let label = &acquisition.label;
     match weights {
@@ -997,6 +1129,46 @@ fn write_acquisition(
     }
     program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
     Ok(())
+}
+
+/// Counts the triggers on the input for as long as the acquisition lasts: its window is opened,
+/// and closed over the last 4 ns. A distribution has no group: the sequencer steps the bin of
+/// each count that is reached.
+fn write_count(
+    program: &mut Program,
+    acquisition: &Acquisition,
+    group: Option<&Group>,
+    index: u32,
+) {
+    let label = &acquisition.label;
+    let (bin, stored) = match group {
+        Some(group) => {
+            let register = format!("R{}", group.register);
+            (register.clone(), format!("store in bin:{register}"))
+        }
+        None => ("0".to_owned(), "bin_mode:distribution".to_owned()),
+    };
+    let open_time = acquisition.duration - MIN_TIME_BETWEEN_OPERATIONS;
+    for (what, is_open, duration) in [
+        ("Enable", "1", open_time),
+        ("Disable", "0", MIN_TIME_BETWEEN_OPERATIONS),
+    ] {
+        program.emit(
+            "acquire_ttl",
+            &[
+                index.to_string(),
+                bin.clone(),
+                is_open.to_owned(),
+                duration.to_string(),
+            ],
+            &format!("{what} TTL acquisition of acq_label:{label}, {stored}"),
+        );
+    }
+    if let Some(group) = group {
+        program.emit("add", &[bin.clone(), "1".to_owned(), bin], "");
+        program.count_bin(group.register);
+    }
+    program.add_elapsed_time(acquisition.duration);
 }
 
 /// A gain or offset, a fraction of full scale, as the 16 bits an instruction takes.

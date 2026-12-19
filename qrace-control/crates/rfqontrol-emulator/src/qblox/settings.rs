@@ -159,7 +159,7 @@ fn get_default_config() -> Value {
             },
             "th_acq_mrk_map": {"addr": 0, "en": false, "inv": false},
             "th_acq_trg_map": {"addr": 0, "en": false, "inv": false},
-            "ttl": {"auto_bin_incr_en": false, "in": false, "threshold": 0.0},
+            "ttl": {"auto_bin_incr_en": false, "in": 0, "threshold": 0.0},
         }],
         "awg": [{
             "cont_mode": {"en_path": [false, false], "wave_idx_path": [0, 0]},

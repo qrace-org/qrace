@@ -176,6 +176,95 @@ def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
     assert all(isinstance(value, float) and math.isnan(value) for value in result["values"])
 
 
+COUNT_SCHEDULE = {
+    "name": "counts",
+    "repetitions": 4,
+    "clocks": {"q0.ro": 3e7},
+    "operations": [
+        {"time": 0, "name": "TriggerCount", "duration": 1e-6, "acq_label": "all", "port": "q0:opt", "clock": "q0.ro"},
+        {
+            "time": 2e-6,
+            "name": "ThresholdedTriggerCount",
+            "duration": 1e-6,
+            "acq_label": "few",
+            "threshold": 3,
+            "feedback_trigger_condition": "less_than",
+            "average_segment_repetitions": False,
+            "port": "q0:opt",
+            "clock": "q0.ro",
+        },
+        {
+            "time": 0,
+            "name": "TriggerCountDistribution",
+            "duration": 1e-6,
+            "acq_label": "spread",
+            "port": "q1:opt",
+            "clock": "digital",
+        },
+    ],
+}
+COUNT_CONFIG = {
+    "hardware_description": {
+        "cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {"4": {"instrument_type": "QRM"}}}
+    },
+    "hardware_options": {"sequencer_options": {"q0:opt-q0.ro": {"ttl_acq_threshold": 0.4}}},
+    "connectivity": {
+        "graph": [["cluster0.module4.real_input_1", "q0:opt"], ["cluster0.module4.real_input_0", "q1:opt"]]
+    },
+}
+
+
+def test_counts_of_triggers_are_compiled_for_the_real_input_of_their_port():
+    sequencers = compile(COUNT_SCHEDULE, COUNT_CONFIG)["cluster0"]["modules"][QRM_SLOT]["sequencers"]
+
+    counting, spreading = sequencers[0], sequencers[1]
+    settings = counting["settings"]
+    assert settings["ttl_acq_input_select"] == 1
+    assert settings["ttl_acq_threshold"] == 0.4
+    assert settings["ttl_acq_auto_bin_incr_en"] is False
+    assert settings["integration_length_acq"] is None
+    lines = [line.strip() for line in counting["sequence"]["program"].splitlines()]
+    assert "acquire_ttl 0,R0,1,996 # Enable TTL acquisition of acq_label:all, store in bin:R0" in lines
+    assert "acquire_ttl 0,R0,0,4 # Disable TTL acquisition of acq_label:all, store in bin:R0" in lines
+    all_, few = counting["acq_hardware_mapping"]
+    assert (all_["protocol"], all_["bin_mode"]) == ("TriggerCount", "average")
+    assert "count_threshold" not in all_
+    assert (few["protocol"], few["bin_mode"]) == ("ThresholdedTriggerCount", "append")
+    assert few["count_threshold"] == {"threshold": 3, "condition": "less_than"}
+    assert spreading["settings"]["ttl_acq_auto_bin_incr_en"] is True
+    assert spreading["settings"]["ttl_acq_input_select"] == 0
+    assert spreading["sequence"]["acquisitions"] == {"0": {"num_bins": 4096, "index": 0}}
+    (spread,) = spreading["acq_hardware_mapping"]
+    assert (spread["protocol"], spread["bin_mode"]) == ("TriggerCount", "distribution")
+
+
+def test_counts_come_back_as_numbers_and_a_distribution_as_counts_and_occurrences(address):
+    instructions = compile(COUNT_SCHEDULE, COUNT_CONFIG)["cluster0"]
+
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, timeout=TIMEOUT)
+        results = cluster.get_results(instructions)
+        ttl = cluster.get_sequencer_config(QRM_SLOT, SEQUENCER)["acq"][0]["ttl"]
+
+    assert ttl == {"auto_bin_incr_en": False, "in": 1, "threshold": 0.4}
+    assert sorted(results) == ["all", "few", "spread"]
+    # The emulator counts no triggers.
+    assert results["all"]["protocol"] == "TriggerCount"
+    assert results["all"]["values"] == [0.0]
+    # Fewer than 3 in each of 4 repetitions.
+    assert results["few"]["repetitions"] == 4
+    assert results["few"]["values"] == [1.0, 1.0, 1.0, 1.0]
+    assert results["spread"]["bin_mode"] == "distribution"
+    assert results["spread"]["values"] == {"counts": [], "occurrences": []}
+    # Only bits are joined, but results of every kind are read.
+    with pytest.raises(RfqontrolError, match="'all' is not a bit"):
+        join_bits(results, "all")
+    with pytest.raises(RfqontrolError, match="'spread' is not a bit"):
+        join_bits(results, "spread")
+
+
 def get_bit(values, repetitions):
     return {
         "protocol": "ThresholdedIQIntegration",

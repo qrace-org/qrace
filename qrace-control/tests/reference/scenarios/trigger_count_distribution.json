@@ -1,0 +1,92 @@
+{
+ "description": "A distribution of the counts of triggers on a real input of a QRM, for two labels, among an integration and a trace.",
+ "timed_schedule": {
+  "name": "trigger_count_distribution",
+  "repetitions": 4,
+  "clocks": {
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "TriggerCountDistribution",
+    "duration": 1e-06,
+    "acq_label": "c0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 1.5e-06,
+    "name": "IQIntegration",
+    "duration": 1e-06,
+    "acq_label": "m0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 3e-06,
+    "name": "Trace",
+    "duration": 1e-06,
+    "acq_label": "t0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 4.5e-06,
+    "name": "TriggerCountDistribution",
+    "duration": 1e-06,
+    "acq_label": "c1",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 6e-06,
+    "name": "TriggerCountDistribution",
+    "duration": 2e-07,
+    "acq_label": "c0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 8e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:opt-q0.ro": {
+     "interm_freq": 30000000.0
+    }
+   },
+   "sequencer_options": {
+    "q0:opt-q0.ro": {
+     "ttl_acq_threshold": 0.3
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module4.real_input_1",
+     "q0:opt"
+    ]
+   ]
+  }
+ }
+}

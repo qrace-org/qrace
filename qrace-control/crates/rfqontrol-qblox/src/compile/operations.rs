@@ -24,14 +24,14 @@ use rfqontrol_schedule::{
 };
 
 use super::feedback::Feedback;
-use super::instructions::AcquisitionProtocol;
+use super::instructions::{AcquisitionProtocol, CountThreshold};
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::stack::{SourcePulse, stack_pulses};
 use super::time::to_grid_time;
 use super::waveforms::Shape;
 
 /// The clock of digital channels, which has no phase to reset.
-const DIGITAL_CLOCK: &str = "digital";
+pub(crate) const DIGITAL_CLOCK: &str = "digital";
 /// Nanoseconds the loop idles before the schedule starts.
 const SCHEDULE_START: i64 = 4;
 /// A square pulse this long, in nanoseconds, or longer is played as an offset.
@@ -131,6 +131,25 @@ pub(crate) struct Acquisition {
     pub(crate) threshold: f64,
     /// Whether every repetition is kept, rather than averaged with the others.
     pub(crate) is_appended: bool,
+    /// Whether a count of triggers is kept as a distribution.
+    pub(crate) is_distribution: bool,
+    /// What count a thresholded count of triggers is 1 for.
+    pub(crate) count_threshold: Option<CountThreshold>,
+}
+
+impl Acquisition {
+    /// Whether it counts triggers, which a sequencer does on one real input.
+    pub(crate) fn is_count(&self) -> bool {
+        matches!(
+            self.protocol,
+            AcquisitionProtocol::TriggerCount | AcquisitionProtocol::ThresholdedTriggerCount
+        )
+    }
+
+    /// Whether it has a bin for each time it is done: all but a trace and a distribution.
+    pub(crate) fn is_binned(&self) -> bool {
+        self.protocol != AcquisitionProtocol::Trace && !self.is_distribution
+    }
 }
 
 /// Nanoseconds one repetition of the schedule lasts, the idling before it included.
@@ -876,6 +895,8 @@ fn convert(
                     rotation: 0.0,
                     threshold: 0.0,
                     is_appended: !average_segment_repetitions,
+                    is_distribution: false,
+                    count_threshold: None,
                 }),
             )]
         }
@@ -899,6 +920,8 @@ fn convert(
                     rotation: *acq_rotation,
                     threshold: *acq_threshold,
                     is_appended: !average_segment_repetitions,
+                    is_distribution: false,
+                    count_threshold: None,
                 }),
             )]
         }
@@ -919,12 +942,123 @@ fn convert(
                     rotation: 0.0,
                     threshold: 0.0,
                     is_appended: false,
+                    is_distribution: false,
+                    count_threshold: None,
                 }),
+            )]
+        }
+        PulseOperation::TriggerCount {
+            port,
+            clock,
+            acq_label,
+            average_segment_repetitions,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } if is_here(port, clock) => {
+            check_no_fine_delay("TriggerCount", *fine_start_delay, *fine_end_delay)?;
+            let is_appended = !average_segment_repetitions;
+            vec![at(
+                start,
+                get_count(
+                    acq_label,
+                    duration,
+                    duration_seconds,
+                    is_appended,
+                    false,
+                    None,
+                ),
+            )]
+        }
+        PulseOperation::TriggerCountDistribution {
+            port,
+            clock,
+            acq_label,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } if is_here(port, clock) => {
+            check_no_fine_delay(
+                "TriggerCountDistribution",
+                *fine_start_delay,
+                *fine_end_delay,
+            )?;
+            vec![at(
+                start,
+                get_count(acq_label, duration, duration_seconds, false, true, None),
+            )]
+        }
+        PulseOperation::ThresholdedTriggerCount {
+            port,
+            clock,
+            acq_label,
+            threshold,
+            feedback_trigger_condition,
+            average_segment_repetitions,
+            ..
+        } if is_here(port, clock) => {
+            let count_threshold = CountThreshold {
+                threshold: *threshold,
+                condition: *feedback_trigger_condition,
+            };
+            vec![at(
+                start,
+                get_count(
+                    acq_label,
+                    duration,
+                    duration_seconds,
+                    !average_segment_repetitions,
+                    false,
+                    Some(count_threshold),
+                ),
             )]
         }
         _ => Vec::new(),
     };
     Ok(operations)
+}
+
+/// A count of the triggers on an input.
+fn get_count(
+    label: &str,
+    duration: i64,
+    duration_seconds: f64,
+    is_appended: bool,
+    is_distribution: bool,
+    count_threshold: Option<CountThreshold>,
+) -> OperationKind {
+    let protocol = if count_threshold.is_some() {
+        AcquisitionProtocol::ThresholdedTriggerCount
+    } else {
+        AcquisitionProtocol::TriggerCount
+    };
+    OperationKind::Acquisition(Acquisition {
+        label: label.to_owned(),
+        protocol,
+        duration,
+        duration_seconds,
+        weights: None,
+        rotation: 0.0,
+        threshold: 0.0,
+        is_appended,
+        is_distribution,
+        count_threshold,
+    })
+}
+
+/// A QRM opens and closes the window of a count on its nanosecond grid; a QTM, which is not
+/// compiled for yet, can do so finer.
+fn check_no_fine_delay(name: &str, fine_start_delay: f64, fine_end_delay: f64) -> Result<()> {
+    if fine_start_delay == 0.0 && fine_end_delay == 0.0 {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::Unsupported,
+        format!(
+            "a {name} with a 'fine_start_delay' or a 'fine_end_delay' needs a QTM, which is not \
+             compiled for yet"
+        ),
+    ))
 }
 
 /// A long square pulse as an offset that is held, and a pulse over its last 4 ns.

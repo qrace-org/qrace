@@ -126,6 +126,115 @@ func TestAResultIsReadFromTheLibrarysJSON(t *testing.T) {
 	}
 }
 
+const countSchedule = `{"name": "counts", "repetitions": 4, "clocks": {"q0.ro": 3e7}, "operations": [
+    {"time": 0, "name": "TriggerCount", "duration": 1e-6, "acq_label": "all", "port": "q0:opt", "clock": "q0.ro"},
+    {"time": 2e-6, "name": "ThresholdedTriggerCount", "duration": 1e-6, "acq_label": "few", "threshold": 3,
+     "feedback_trigger_condition": "less_than", "average_segment_repetitions": false, "port": "q0:opt", "clock": "q0.ro"},
+    {"time": 0, "name": "TriggerCountDistribution", "duration": 1e-6, "acq_label": "spread", "port": "q1:opt",
+     "clock": "digital"}
+]}`
+
+const countConfig = `{
+    "hardware_description": {"cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {
+        "4": {"instrument_type": "QRM"}}}},
+    "hardware_options": {"sequencer_options": {"q0:opt-q0.ro": {"ttl_acq_threshold": 0.4}}},
+    "connectivity": {"graph": [
+        ["cluster0.module4.real_input_1", "q0:opt"], ["cluster0.module4.real_input_0", "q1:opt"]]}
+}`
+
+func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
+	cluster := connect(t)
+	compiled, err := qblox.Compile(countSchedule, countConfig)
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	instructions := compiled[clusterName]
+	counting := instructions.Modules[qrmSlot].Sequencers[0]
+	settings := counting.Settings
+	if settings.TtlAcqInputSelect == nil || *settings.TtlAcqInputSelect != 1 ||
+		settings.TtlAcqThreshold == nil || *settings.TtlAcqThreshold != 0.4 ||
+		settings.TtlAcqAutoBinIncrEn == nil || *settings.TtlAcqAutoBinIncrEn {
+		t.Errorf("settings %+v", settings)
+	}
+	if !strings.Contains(counting.Sequence.Program, " acquire_ttl 0,R0,1,996 ") {
+		t.Errorf("program:\n%s", counting.Sequence.Program)
+	}
+	few := counting.AcqHardwareMapping[1]
+	wanted := qblox.CountThreshold{Threshold: 3, Condition: "less_than"}
+	if few.Protocol != qblox.ThresholdedTriggerCount || few.CountThreshold == nil || *few.CountThreshold != wanted {
+		t.Errorf("mapping %+v", few)
+	}
+	if all := counting.AcqHardwareMapping[0]; all.Protocol != qblox.TriggerCount || all.CountThreshold != nil {
+		t.Errorf("mapping %+v", all)
+	}
+	if err := cluster.Prepare(instructions); err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	if err := cluster.Start(instructions); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := cluster.WaitDone(instructions, timeout); err != nil {
+		t.Fatalf("WaitDone: %v", err)
+	}
+
+	results, err := cluster.GetResults(instructions)
+
+	if err != nil {
+		t.Fatalf("GetResults: %v", err)
+	}
+	// The emulator counts no triggers.
+	all := results["all"]
+	if all.Protocol != qblox.TriggerCount || !reflect.DeepEqual(all.Counts, []float64{0}) || all.Thresholded != nil {
+		t.Errorf("all: %+v", all)
+	}
+	// Fewer than 3 in each of 4 repetitions.
+	if few := results["few"]; !reflect.DeepEqual(few.Thresholded, []float64{1, 1, 1, 1}) || few.Counts != nil {
+		t.Errorf("few: %+v", few)
+	}
+	spread := results["spread"]
+	if spread.BinMode != qblox.BinModeDistribution || spread.Distribution == nil ||
+		len(spread.Distribution.Counts) != 0 || len(spread.Distribution.Occurrences) != 0 {
+		t.Errorf("spread: %+v", spread)
+	}
+}
+
+func TestCountsAndDistributionsSurviveARoundTripThroughJSON(t *testing.T) {
+	text := `{
+        "all": {"protocol": "TriggerCount", "bin_mode": "average", "repetitions": 1, "values": [12, null]},
+        "few": {"protocol": "ThresholdedTriggerCount", "bin_mode": "append", "repetitions": 2, "values": [1, 0]},
+        "spread": {"protocol": "TriggerCount", "bin_mode": "distribution", "repetitions": 1,
+                   "values": {"counts": [1, 3], "occurrences": [6, 2]}}
+    }`
+	var results map[string]qblox.AcquisitionResult
+
+	if err := json.Unmarshal([]byte(text), &results); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	written, err := json.Marshal(results)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var again map[string]qblox.AcquisitionResult
+	if err := json.Unmarshal(written, &again); err != nil {
+		t.Fatalf("Unmarshal of %s: %v", written, err)
+	}
+
+	all := results["all"]
+	if len(all.Counts) != 2 || all.Counts[0] != 12 || !math.IsNaN(all.Counts[1]) || all.Thresholded != nil {
+		t.Errorf("all: %+v", all)
+	}
+	if few := results["few"]; !reflect.DeepEqual(few.Thresholded, []float64{1, 0}) || few.Counts != nil {
+		t.Errorf("few: %+v", few)
+	}
+	wanted := qblox.CountDistribution{Counts: []uint32{1, 3}, Occurrences: []uint32{6, 2}}
+	if spread := results["spread"]; spread.Distribution == nil || !reflect.DeepEqual(*spread.Distribution, wanted) {
+		t.Errorf("spread: %+v", spread)
+	}
+	if !reflect.DeepEqual(again["spread"], results["spread"]) || !reflect.DeepEqual(again["few"], results["few"]) {
+		t.Errorf("read back as %+v", again)
+	}
+}
+
 func TestResultsThatAreNotResultsAreRefused(t *testing.T) {
 	var result qblox.AcquisitionResult
 

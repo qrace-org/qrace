@@ -59,7 +59,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `set_channel_map(slot, sequencer, channel_map)`, `set_acquisition_channel_map(slot, sequencer, channel_map)` | Nothing. `channel_map` is two lists, `([0], [1])`. |
 | `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is one cluster's entry of what `compile` returned. |
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
-| `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`, a list of `complex`, or of `float` for a thresholded acquisition. See [Results](./qblox-compiler.md#results). |
+| `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`: a list of `complex`, of `float` for a thresholded acquisition or a count of triggers, or a dict of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
 
 ## Run a program
 

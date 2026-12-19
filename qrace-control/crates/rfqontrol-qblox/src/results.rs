@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::Complex64;
+use rfqontrol_schedule::TriggerCondition;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::compile::{
@@ -28,7 +29,7 @@ use crate::transport::{Acquisition, Cluster};
 pub const MAX_REGISTER_BITS: u32 = 64;
 
 /// What the acquisitions of one label measured.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AcquisitionResult {
     pub protocol: AcquisitionProtocol,
     pub bin_mode: BinMode,
@@ -45,31 +46,74 @@ pub struct AcquisitionResult {
 pub enum AcquisitionValues {
     /// Points in the IQ plane. In JSON each is `[I, Q]`.
     Iq(#[serde(serialize_with = "serialize_points")] Vec<Complex64>),
-    /// 0 or 1 per acquisition; averaged over repetitions, the fraction that were 1.
+    /// 0 or 1 per acquisition; averaged over repetitions, the fraction that were 1. Of a
+    /// thresholded count of triggers that is averaged, 0 or 1 for what all repetitions
+    /// counted together.
     Thresholded(Vec<f64>),
+    /// The triggers each acquisition counted; averaged over repetitions, what all of them
+    /// counted together. In JSON a list of numbers, as `Thresholded` is: the protocol of the
+    /// result says which.
+    Counts(Vec<f64>),
+    /// How many repetitions counted each number of triggers. A count that none had is left
+    /// out, and so is a count of no triggers.
+    Distribution {
+        counts: Vec<u32>,
+        occurrences: Vec<u32>,
+    },
 }
 
 /// What `AcquisitionValues` is in JSON, where a NaN is `null`.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum JsonValues {
-    Thresholded(Vec<Option<f64>>),
+    Distribution {
+        counts: Vec<u32>,
+        occurrences: Vec<u32>,
+    },
+    Numbers(Vec<Option<f64>>),
     Iq(Vec<[Option<f64>; 2]>),
 }
 
-impl<'de> Deserialize<'de> for AcquisitionValues {
+#[derive(Deserialize)]
+struct JsonResult {
+    protocol: AcquisitionProtocol,
+    bin_mode: BinMode,
+    repetitions: u32,
+    values: JsonValues,
+}
+
+impl<'de> Deserialize<'de> for AcquisitionResult {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let result = JsonResult::deserialize(deserializer)?;
         let get = |value: Option<f64>| value.unwrap_or(f64::NAN);
-        Ok(match JsonValues::deserialize(deserializer)? {
-            JsonValues::Thresholded(values) => {
-                Self::Thresholded(values.into_iter().map(get).collect())
+        let values = match result.values {
+            JsonValues::Distribution {
+                counts,
+                occurrences,
+            } => AcquisitionValues::Distribution {
+                counts,
+                occurrences,
+            },
+            JsonValues::Numbers(values) => {
+                let values = values.into_iter().map(get).collect();
+                if result.protocol == AcquisitionProtocol::TriggerCount {
+                    AcquisitionValues::Counts(values)
+                } else {
+                    AcquisitionValues::Thresholded(values)
+                }
             }
-            JsonValues::Iq(points) => Self::Iq(
+            JsonValues::Iq(points) => AcquisitionValues::Iq(
                 points
                     .into_iter()
                     .map(|[real, imaginary]| Complex64::new(get(real), get(imaginary)))
                     .collect(),
             ),
+        };
+        Ok(Self {
+            protocol: result.protocol,
+            bin_mode: result.bin_mode,
+            repetitions: result.repetitions,
+            values,
         })
     }
 }
@@ -213,12 +257,16 @@ fn add_results(
         let first = mappings[0];
         let stored_repetitions = match first.bin_mode {
             BinMode::Append => repetitions,
-            BinMode::Average => 1,
+            BinMode::Average | BinMode::Distribution => 1,
         };
-        let values = if first.protocol == AcquisitionProtocol::Trace {
-            get_trace(get_acquisition(acquired, first)?, length)
-        } else {
-            get_binned_values(acquired, &mappings, stored_repetitions, length)?
+        let values = match (first.protocol, first.bin_mode) {
+            (AcquisitionProtocol::Trace, _) => get_trace(get_acquisition(acquired, first)?, length),
+            (_, BinMode::Distribution) => get_distribution(get_acquisition(acquired, first)?),
+            (
+                AcquisitionProtocol::TriggerCount | AcquisitionProtocol::ThresholdedTriggerCount,
+                _,
+            ) => get_counts(acquired, &mappings, stored_repetitions)?,
+            _ => get_binned_values(acquired, &mappings, stored_repetitions, length)?,
         };
         results.insert(
             label.to_owned(),
@@ -268,6 +316,60 @@ fn get_binned_values(
     } else {
         AcquisitionValues::Iq(points)
     })
+}
+
+/// The triggers each acquisition counted, which a QRM keeps where an integration has how many
+/// times it was averaged. A thresholded count is 1 if the count is on the side of its
+/// threshold that its condition names.
+fn get_counts(
+    acquired: &BTreeMap<String, Acquisition>,
+    mappings: &[&AcquisitionMapping],
+    repetitions: u32,
+) -> Result<AcquisitionValues> {
+    let mut values = Vec::new();
+    for repetition in 0..repetitions {
+        for mapping in mappings {
+            let bins = &get_acquisition(acquired, mapping)?.acquisition.bins;
+            let bin = (mapping.qblox_acq_bin + repetition * mapping.bins_per_repetition) as usize;
+            let count = bins.avg_cnt.get(bin).copied();
+            values.push(match (count, mapping.count_threshold) {
+                (None, _) => f64::NAN,
+                (Some(count), None) => f64::from(count),
+                (Some(count), Some(threshold)) => {
+                    let is_reached = count >= threshold.threshold;
+                    let is_one = match threshold.condition {
+                        TriggerCondition::GreaterThanEqualTo => is_reached,
+                        TriggerCondition::LessThan => !is_reached,
+                    };
+                    f64::from(u8::from(is_one))
+                }
+            });
+        }
+    }
+    Ok(if mappings[0].count_threshold.is_some() {
+        AcquisitionValues::Thresholded(values)
+    } else {
+        AcquisitionValues::Counts(values)
+    })
+}
+
+/// How many repetitions counted each number of triggers. Bin `k` of the sequencer holds how
+/// many counted more than `k`.
+fn get_distribution(acquisition: &Acquisition) -> AcquisitionValues {
+    let reached = &acquisition.acquisition.bins.avg_cnt;
+    let mut counts = Vec::new();
+    let mut occurrences = Vec::new();
+    for (bin, at_least) in (1_u32..).zip(reached) {
+        let more = reached.get(bin as usize).copied().unwrap_or(0);
+        if *at_least > more {
+            counts.push(bin);
+            occurrences.push(at_least - more);
+        }
+    }
+    AcquisitionValues::Distribution {
+        counts,
+        occurrences,
+    }
 }
 
 /// The first `length` samples of the scope, one per nanosecond.
@@ -542,6 +644,174 @@ mod tests {
             ("0".to_owned(), get_acquisition(0)),
             ("1".to_owned(), get_acquisition(1)),
         ])
+    }
+
+    /// Compiles counts of triggers on a real input, and returns the sequencer's instructions.
+    fn compile_counts(operations: &str, repetitions: u32) -> SequencerInstructions {
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"repetitions": {repetitions}, "clocks": {{"q0.ro": 3e7}}, "operations": [{operations}]}}"#
+        ))
+        .unwrap();
+        let config = HardwareConfig::from_json(&format!(
+            r#"{{
+                "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal",
+                    "modules": {{"{SLOT}": {{"instrument_type": "QRM"}}}}}}}},
+                "hardware_options": {{}},
+                "connectivity": {{"graph": [["cluster0.module{SLOT}.real_input_0", "q0:res"]]}}
+            }}"#
+        ))
+        .unwrap();
+        let mut compiled = compile(&schedule, &config).unwrap();
+        let cluster = compiled.clusters.remove("cluster0").unwrap();
+        cluster.modules[&SLOT].sequencers[&0].clone()
+    }
+
+    fn get_count(name: &str, label: &str, time: f64, extra: &str) -> String {
+        format!(
+            r#"{{"time": {time}, "name": "{name}", "duration": 1e-6, "acq_label": "{label}",
+                "port": "q0:res", "clock": "q0.ro"{extra}}}"#
+        )
+    }
+
+    /// What a sequencer acquired into acquisition `index` if its bins counted `counts`.
+    fn get_counted(index: u32, counts: &[u32]) -> BTreeMap<String, Acquisition> {
+        let mut acquired = get_acquired(counts.len() as u32);
+        let mut acquisition = acquired.remove("0").unwrap();
+        acquisition.index = index;
+        acquisition.acquisition.bins.avg_cnt = counts.to_vec();
+        BTreeMap::from([(index.to_string(), acquisition)])
+    }
+
+    #[test]
+    fn a_count_of_triggers_is_what_its_bin_counted() {
+        let shots = r#", "average_segment_repetitions": false"#;
+        let operations = [
+            get_count("TriggerCount", "mean", 0.0, ""),
+            get_count("TriggerCount", "shots", 2e-6, shots),
+            get_count("TriggerCount", "mean", 4e-6, ""),
+        ]
+        .join(",");
+        let sequencer = compile_counts(&operations, 3);
+
+        // Two averaged bins, then one for each of three repetitions.
+        let results = get_results(&sequencer, &get_counted(0, &[12, 0, 5, 6, 7]), 3);
+
+        assert_eq!(
+            results["mean"],
+            AcquisitionResult {
+                protocol: AcquisitionProtocol::TriggerCount,
+                bin_mode: BinMode::Average,
+                repetitions: 1,
+                values: AcquisitionValues::Counts(vec![12.0, 0.0]),
+            }
+        );
+        assert_eq!(results["shots"].repetitions, 3);
+        assert_eq!(
+            results["shots"].values,
+            AcquisitionValues::Counts(vec![5.0, 6.0, 7.0])
+        );
+    }
+
+    #[test]
+    fn a_thresholded_count_is_1_on_the_side_of_its_threshold_its_condition_names() {
+        let shots = r#", "threshold": 3, "average_segment_repetitions": false"#;
+        let fewer = format!(r#"{shots}, "feedback_trigger_condition": "less_than""#);
+        let operations = [
+            get_count("ThresholdedTriggerCount", "many", 0.0, shots),
+            get_count("ThresholdedTriggerCount", "few", 2e-6, &fewer),
+        ]
+        .join(",");
+        let sequencer = compile_counts(&operations, 3);
+
+        // In each repetition, "many" then "few".
+        let results = get_results(&sequencer, &get_counted(0, &[2, 2, 3, 3, 9, 0]), 3);
+
+        assert_eq!(
+            results["many"],
+            AcquisitionResult {
+                protocol: AcquisitionProtocol::ThresholdedTriggerCount,
+                bin_mode: BinMode::Append,
+                repetitions: 3,
+                values: AcquisitionValues::Thresholded(vec![0.0, 1.0, 1.0]),
+            }
+        );
+        assert_eq!(
+            results["few"].values,
+            AcquisitionValues::Thresholded(vec![1.0, 0.0, 1.0])
+        );
+    }
+
+    #[test]
+    fn a_distribution_is_how_many_repetitions_counted_each_number_of_triggers() {
+        let sequencer = compile_counts(&get_count("TriggerCountDistribution", "d", 0.0, ""), 10);
+        // Bin k has how many repetitions counted more than k triggers: of 10 that counted
+        // any, 3 stopped at one, 5 at three and 2 at four.
+        let mut counted = vec![10, 7, 7, 2];
+        counted.resize(4096, 0);
+
+        let results = get_results(&sequencer, &get_counted(0, &counted), 10);
+
+        assert_eq!(
+            results["d"],
+            AcquisitionResult {
+                protocol: AcquisitionProtocol::TriggerCount,
+                bin_mode: BinMode::Distribution,
+                repetitions: 1,
+                values: AcquisitionValues::Distribution {
+                    counts: vec![1, 3, 4],
+                    occurrences: vec![3, 5, 2],
+                },
+            }
+        );
+    }
+
+    #[test]
+    fn counts_and_distributions_are_read_back_from_their_json() {
+        let get = |protocol, bin_mode, values| AcquisitionResult {
+            protocol,
+            bin_mode,
+            repetitions: 1,
+            values,
+        };
+        let results = BTreeMap::from([
+            (
+                "count",
+                get(
+                    AcquisitionProtocol::TriggerCount,
+                    BinMode::Average,
+                    AcquisitionValues::Counts(vec![4.0, 0.0]),
+                ),
+            ),
+            (
+                "distribution",
+                get(
+                    AcquisitionProtocol::TriggerCount,
+                    BinMode::Distribution,
+                    AcquisitionValues::Distribution {
+                        counts: vec![1, 3],
+                        occurrences: vec![6, 2],
+                    },
+                ),
+            ),
+            (
+                "thresholded",
+                get(
+                    AcquisitionProtocol::ThresholdedTriggerCount,
+                    BinMode::Average,
+                    AcquisitionValues::Thresholded(vec![1.0]),
+                ),
+            ),
+        ]);
+
+        let json = serde_json::to_string(&results).unwrap();
+        let read: BTreeMap<&str, AcquisitionResult> = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(read, results);
+        assert!(json.contains(r#""values":[4.0,0.0]"#), "{json}");
+        assert!(
+            json.contains(r#""values":{"counts":[1,3],"occurrences":[6,2]}"#),
+            "{json}"
+        );
     }
 
     fn get_results(

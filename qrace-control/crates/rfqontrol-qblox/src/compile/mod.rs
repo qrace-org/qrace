@@ -37,10 +37,11 @@ use rfqontrol_schedule::{
 
 pub use instructions::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, ClusterInstructions, ClusterSettings,
-    CompiledInstructions, ModuleInstructions, ModuleSettings, SequencerInstructions,
-    SequencerSettings, TriggerReadSettings,
+    CompiledInstructions, CountThreshold, ModuleInstructions, ModuleSettings,
+    SequencerInstructions, SequencerSettings, TriggerReadSettings,
 };
 
+use self::operations::DIGITAL_CLOCK;
 use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription};
 use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock};
 use feedback::{Feedback, get_feedback};
@@ -115,8 +116,9 @@ fn compile_module(
     let mut bin_count: u64 = 0;
     let mut trace_count = 0;
     for sequencer in sequencers {
-        // The baseband clock is at zero hertz without being listed.
-        let clock_frequency = if sequencer.clock == BASEBAND_CLOCK {
+        // The baseband clock and the digital one are at zero hertz without being listed.
+        let clock_frequency = if [BASEBAND_CLOCK, DIGITAL_CLOCK].contains(&sequencer.clock.as_str())
+        {
             Some(0.0)
         } else {
             schedule.clocks.get(&sequencer.clock).copied()
@@ -251,6 +253,38 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
                     ..
                 },
             ) => first_average == average_segment_repetitions,
+            (
+                PulseOperation::TriggerCount {
+                    average_segment_repetitions: first_average,
+                    ..
+                },
+                PulseOperation::TriggerCount {
+                    average_segment_repetitions,
+                    ..
+                },
+            ) => first_average == average_segment_repetitions,
+            (
+                PulseOperation::TriggerCountDistribution { .. },
+                PulseOperation::TriggerCountDistribution { .. },
+            ) => true,
+            (
+                PulseOperation::ThresholdedTriggerCount {
+                    average_segment_repetitions: first_average,
+                    threshold: first_threshold,
+                    feedback_trigger_condition: first_condition,
+                    ..
+                },
+                PulseOperation::ThresholdedTriggerCount {
+                    average_segment_repetitions,
+                    threshold,
+                    feedback_trigger_condition,
+                    ..
+                },
+            ) => {
+                first_average == average_segment_repetitions
+                    && first_threshold == threshold
+                    && first_condition == feedback_trigger_condition
+            }
             (PulseOperation::Trace { .. }, PulseOperation::Trace { .. }) => {
                 return get_invalid("are more than one trace; a trace has a label of its own");
             }
@@ -265,8 +299,8 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
     Ok(())
 }
 
-/// Refuses the acquisitions that count triggers or record their times: they are of a real
-/// input of a QRM, or of a QTM, neither of which is compiled for yet.
+/// Refuses the acquisitions that record the times of triggers, which are of a QTM, and a count
+/// of triggers that is played on: neither is compiled for yet.
 fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
     // One in a conditional is refused as an acquisition there.
     fn check(operations: &[TimedOperation], parent: &str) -> Result<()> {
@@ -278,13 +312,22 @@ fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
             let Some(protocol) = get_trigger_protocol(&timed.operation) else {
                 continue;
             };
-            let needs = match &timed.operation {
-                PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => "a QTM",
-                _ => "a real input of a QRM, or a QTM",
+            let reason = match &timed.operation {
+                PulseOperation::Timetag { .. } | PulseOperation::TimetagTrace { .. } => {
+                    "which needs a QTM: that is not compiled for yet"
+                }
+                PulseOperation::ThresholdedTriggerCount {
+                    feedback_trigger_label: Some(_),
+                    ..
+                } => {
+                    "with a 'feedback_trigger_label': a count of triggers to play on is not \
+                     compiled for yet"
+                }
+                _ => continue,
             };
             return Err(Error::new(
                 ErrorKind::Unsupported,
-                format!("{name} is a {protocol}, which needs {needs}: neither is compiled for yet"),
+                format!("{name} is a {protocol}, {reason}"),
             ));
         }
         Ok(())
@@ -402,9 +445,6 @@ fn check_config(config: &HardwareConfig) -> Result<()> {
         }
     }
     for (key, sequencer_options) in &options.sequencer_options {
-        if sequencer_options.ttl_acq_threshold.is_some() {
-            return get_unsupported(&format!("'ttl_acq_threshold' for '{key}'"));
-        }
         if sequencer_options.qasm_hook_func.is_some() {
             return get_unsupported(&format!("'qasm_hook_func' for '{key}'"));
         }
@@ -520,6 +560,7 @@ mod tests {
                     bin_mode: BinMode::Average,
                     qblox_acq_bin: 0,
                     bins_per_repetition: 0,
+                    count_threshold: None,
                 },
                 AcquisitionMapping {
                     acq_label: "shots".to_owned(),
@@ -528,6 +569,7 @@ mod tests {
                     bin_mode: BinMode::Append,
                     qblox_acq_bin: 1,
                     bins_per_repetition: 1,
+                    count_threshold: None,
                 },
             ]
         );
@@ -676,7 +718,7 @@ mod tests {
             0,
             2,
             1000,
-            r#"{"time": 0, "name": "TriggerCount", "duration": 1e-7, "acq_label": "t", "port": "q0:res", "clock": "digital"}"#,
+            r#"{"time": 0, "name": "TimetagTrace", "duration": 1e-7, "acq_label": "t", "port": "q0:res"}"#,
         )]);
 
         for (error, kind, parts) in [
@@ -718,7 +760,7 @@ mod tests {
             (
                 &trigger,
                 ErrorKind::Unsupported,
-                &["operation 0 of operation 0 is a TriggerCount"][..],
+                &["operation 0 of operation 0 is a TimetagTrace"][..],
             ),
         ] {
             assert_eq!(error.kind, kind, "{}", error.message);
@@ -1301,27 +1343,263 @@ mod tests {
         println!("{}", short.message);
     }
 
+    /// `CONFIG` with the readout port on a real input of the QRM, and nothing else.
+    fn compile_counts(operations: &str, options: &str) -> Result<CompiledInstructions> {
+        let config = CONFIG
+            .replace(r#"["cluster0.module4.complex_output_0", "q0:res"],"#, "")
+            .replace("module4.complex_input_0", "module4.real_input_1")
+            .replace("OPTIONS", options);
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "repetitions": 3, "clocks": {{"q0.ro": 3e7}}, "operations": [{operations}]}}"#
+        ))?;
+        compile(&schedule, &HardwareConfig::from_json(&config)?)
+    }
+
+    fn get_count(name: &str, time: u32, label: &str, extra: &str) -> String {
+        format!(
+            r#"{{"time": {time}e-9, "name": "{name}", "duration": 1e-6, "acq_label": "{label}", "port": "q0:res",
+                "clock": "q0.ro"{extra}}}"#
+        )
+    }
+
     #[test]
-    fn an_acquisition_of_triggers_is_not_compiled_yet() {
-        for (operation, needs) in [
+    fn triggers_are_counted_on_the_real_input_a_port_is_wired_to() {
+        let shots = r#", "average_segment_repetitions": false"#;
+        let operations = [
+            get_count("TriggerCount", 0, "mean", ""),
+            get_count("TriggerCount", 2000, "shots", shots),
+            get_count(
+                "ThresholdedTriggerCount",
+                4000,
+                "few",
+                r#", "threshold": 3, "feedback_trigger_condition": "less_than""#,
+            ),
+            get_acquisition("iq", "q0:res", "").replace(": 0,", ": 6e-6,"),
+        ]
+        .join(",");
+        let options = r#"{"sequencer_options": {"q0:res-q0.ro": {"ttl_acq_threshold": 0.25}}}"#;
+
+        let compiled = compile_counts(&operations, options).unwrap();
+
+        let sequencer = &compiled.clusters["cluster0"].modules[&4].sequencers[&0];
+        let settings = &sequencer.settings;
+        assert_eq!(settings.ttl_acq_input_select, Some(1));
+        assert_eq!(settings.ttl_acq_threshold, Some(0.25));
+        assert_eq!(settings.ttl_acq_auto_bin_incr_en, Some(false));
+        // A count has a window of its own length: only the integration sets the length.
+        assert_eq!(settings.integration_length_acq, Some(300));
+        let program = &sequencer.sequence.program;
+        for lines in [
+            " acquire_ttl 0,R0,1,996 # Enable TTL acquisition of acq_label:mean, store in bin:R0\n \
+             acquire_ttl 0,R0,0,4 # Disable TTL acquisition of acq_label:mean, store in bin:R0\n \
+             add R0,1,R0 \n",
+            " acquire_ttl 0,R1,1,996 # Enable TTL acquisition of acq_label:shots, store in bin:R1\n",
+            " acquire_ttl 0,R0,0,4 # Disable TTL acquisition of acq_label:few, store in bin:R0\n",
+        ] {
+            assert!(program.contains(lines), "no {lines:?} in:\n{program}");
+        }
+        // Counts are binned with the integrations: three averaged, and one for each repetition.
+        assert_eq!(sequencer.sequence.acquisitions["0"].num_bins, 6);
+        let mapping: Vec<_> = sequencer
+            .acq_hardware_mapping
+            .iter()
+            .map(|mapping| {
+                (
+                    mapping.acq_label.as_str(),
+                    mapping.protocol,
+                    mapping.bin_mode,
+                    mapping.qblox_acq_bin,
+                    mapping.count_threshold,
+                )
+            })
+            .collect();
+        let few = CountThreshold {
+            threshold: 3,
+            condition: rfqontrol_schedule::TriggerCondition::LessThan,
+        };
+        assert_eq!(
+            mapping,
+            [
+                (
+                    "mean",
+                    AcquisitionProtocol::TriggerCount,
+                    BinMode::Average,
+                    0,
+                    None
+                ),
+                (
+                    "shots",
+                    AcquisitionProtocol::TriggerCount,
+                    BinMode::Append,
+                    3,
+                    None
+                ),
+                (
+                    "few",
+                    AcquisitionProtocol::ThresholdedTriggerCount,
+                    BinMode::Average,
+                    1,
+                    Some(few)
+                ),
+                (
+                    "iq",
+                    AcquisitionProtocol::SsbIntegrationComplex,
+                    BinMode::Average,
+                    2,
+                    None
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_distribution_of_counts_has_an_acquisition_for_each_label() {
+        let operations = [
+            get_count("TriggerCountDistribution", 0, "c0", ""),
+            get_acquisition("iq", "q0:res", "").replace(": 0,", ": 2e-6,"),
+            get_count("TriggerCountDistribution", 4000, "c1", ""),
+            get_count("TriggerCountDistribution", 6000, "c0", ""),
+            r#"{"time": 8e-6, "name": "IdlePulse", "duration": 4e-9}"#.to_owned(),
+        ]
+        .join(",");
+
+        let compiled = compile_counts(&operations, "{}").unwrap();
+
+        let sequencer = &compiled.clusters["cluster0"].modules[&4].sequencers[&0];
+        assert_eq!(sequencer.settings.ttl_acq_auto_bin_incr_en, Some(true));
+        assert_eq!(sequencer.settings.ttl_acq_threshold, None);
+        let program = &sequencer.sequence.program;
+        for lines in [
+            // The sequencer steps the bins itself: none is named, and no register counts them.
+            " acquire_ttl 1,0,1,996 # Enable TTL acquisition of acq_label:c0, bin_mode:distribution\n \
+             acquire_ttl 1,0,0,1004 # Disable TTL acquisition of acq_label:c0, bin_mode:distribution\n",
+            " acquire_ttl 2,0,1,996 # Enable TTL acquisition of acq_label:c1, bin_mode:distribution\n",
+        ] {
+            assert!(program.contains(lines), "no {lines:?} in:\n{program}");
+        }
+        assert_eq!(program.matches(" acquire_ttl 1,0,1,996 ").count(), 2);
+        let bins: Vec<_> = sequencer
+            .sequence
+            .acquisitions
+            .iter()
+            .map(|(name, acquisition)| (name.as_str(), acquisition.num_bins))
+            .collect();
+        assert_eq!(bins, [("0", 1), ("1", 4096), ("2", 4096)]);
+        let mapping: Vec<_> = sequencer
+            .acq_hardware_mapping
+            .iter()
+            .map(|mapping| {
+                (
+                    mapping.acq_label.as_str(),
+                    mapping.qblox_acq_index,
+                    mapping.bin_mode,
+                )
+            })
+            .collect();
+        assert_eq!(
+            mapping,
+            [
+                ("c0", 1, BinMode::Distribution),
+                ("iq", 0, BinMode::Average),
+                ("c1", 2, BinMode::Distribution),
+                ("c0", 1, BinMode::Distribution),
+            ]
+        );
+    }
+
+    #[test]
+    fn each_pass_of_a_loop_counts_into_a_bin_of_its_own() {
+        let count = get_count("TriggerCount", 0, "c", "");
+
+        let compiled = compile_counts(&get_loop(0, 4, 2000, &count), "{}").unwrap();
+
+        let sequencer = &compiled.clusters["cluster0"].modules[&4].sequencers[&0];
+        assert_eq!(sequencer.sequence.acquisitions["0"].num_bins, 4);
+        assert_eq!(sequencer.acq_hardware_mapping.len(), 4);
+        assert_eq!(sequencer.sequence.program.matches("acquire_ttl").count(), 2);
+    }
+
+    #[test]
+    fn a_count_of_triggers_that_cannot_be_is_refused() {
+        let count = get_count("TriggerCount", 0, "c", "");
+        let short = count.replace("1e-6", "4e-9");
+        let mixed = [
+            get_count("TriggerCountDistribution", 0, "d", ""),
+            get_count("TriggerCount", 2000, "c", ""),
+        ]
+        .join(",");
+        let threshold = |port_clock: &str, value: &str| {
+            format!(
+                r#"{{"sequencer_options": {{"{port_clock}": {{"ttl_acq_threshold": {value}}}}}}}"#
+            )
+        };
+        let on_qcm = count.replace("q0:res", "q0:mw").replace("q0.ro", "q0.01");
+        let no_input = CONFIG
+            .replace(r#"["cluster0.module4.complex_input_0", "q0:res"],"#, "")
+            .replace("OPTIONS", "{}");
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "clocks": {{"q0.ro": 3e7}}, "operations": [{count}]}}"#
+        ))
+        .unwrap();
+        let on_output = compile(&schedule, &HardwareConfig::from_json(&no_input).unwrap());
+
+        for (error, part) in [
             (
-                r#""name": "TriggerCount", "port": "q0:res", "clock": "q0.ro""#,
-                "a real input of a QRM",
+                compile_test(&count, "{}"),
+                "'c' counts triggers, which a QRM does on one real input; the port is wired to \
+                 'complex_input_0'",
+            ),
+            (compile_test(&on_qcm, "{}"), "a QCM has no inputs"),
+            (on_output, "the port is wired to no input"),
+            (
+                compile_counts(&short, "{}"),
+                "'c' lasts 4 ns; a count of triggers lasts 8 ns or longer",
             ),
             (
-                r#""name": "ThresholdedTriggerCount", "port": "q0:res", "clock": "q0.ro", "threshold": 2"#,
-                "a real input of a QRM",
+                compile_counts(&mixed, "{}"),
+                "'d' is a TriggerCountDistribution and 'c' another count of triggers",
             ),
-            (r#""name": "TimetagTrace", "port": "q0:res""#, "a QTM"),
+            (
+                compile_counts(&count, &threshold("q0:res-q0.ro", "1.5")),
+                "'ttl_acq_threshold' is 1.5; it is between -1 and 1",
+            ),
+            (
+                compile_test(PULSE, &threshold("q0:mw-q0.01", "0.5")),
+                "'ttl_acq_threshold' is for a port on a QRM",
+            ),
+        ] {
+            let error = error.unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{}", error.message);
+            assert!(error.message.contains(part), "{}", error.message);
+        }
+    }
+
+    #[test]
+    fn what_of_triggers_is_not_compiled_yet_is_unsupported() {
+        for (operation, parts) in [
+            (
+                r#""name": "TimetagTrace", "port": "q0:res""#,
+                &["operation 0 is a TimetagTrace", "a QTM"][..],
+            ),
+            (
+                r#""name": "ThresholdedTriggerCount", "port": "q0:res", "clock": "q0.ro", "threshold": 2,
+                   "feedback_trigger_label": "q0""#,
+                &["operation 0 is a ThresholdedTriggerCount", "to play on"][..],
+            ),
+            (
+                r#""name": "TriggerCount", "port": "q0:res", "clock": "q0.ro", "fine_end_delay": 1e-10"#,
+                &["a TriggerCount with a 'fine_start_delay'", "a QTM"][..],
+            ),
         ] {
             let timed =
                 format!(r#"{{"time": 0, "duration": 1e-6, "acq_label": "m", {operation}}}"#);
 
-            let error = compile_test(&timed, "{}").unwrap_err();
+            let error = compile_counts(&timed, "{}").unwrap_err();
 
             assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
-            assert!(error.message.contains("operation 0"), "{error}");
-            assert!(error.message.contains(needs), "{error}");
+            for part in parts {
+                assert!(error.message.contains(part), "{error}");
+            }
         }
     }
 

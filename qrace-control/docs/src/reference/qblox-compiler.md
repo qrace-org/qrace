@@ -106,7 +106,7 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 | `latency_corrections` | seconds | Delays one port and clock against the others. Rounded to a whole nanosecond. |
 | `input_gain` | `gain_I`, `gain_Q`, or one number | Decibels, baseband readout modules: the two of a complex input, or the one of a real input. |
 | `output_att`, `input_att` | decibels | RF modules. |
-| `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q` | The sequencer's offsets and gains before the program changes them. |
+| `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q`, `ttl_acq_threshold` | The sequencer's offsets and gains before the program changes them. On a QRM, what a real input rises above to be a trigger that is [counted](#counting-triggers), between -1 and 1 of its full scale. |
 | `nco_prop_delay_comp` | nanoseconds | Compensates the delay between output and input. |
 
 ## Compiled instructions
@@ -135,11 +135,12 @@ another language.
 | Field | Meaning |
 | --- | --- |
 | `acq_label` | The label in the schedule. |
-| `protocol` | `SSBIntegrationComplex`, `NumericalSeparatedWeightedIntegration`, `ThresholdedIQIntegration` or `Trace`. |
+| `protocol` | `SSBIntegrationComplex`, `NumericalSeparatedWeightedIntegration`, `ThresholdedIQIntegration`, `Trace`, `TriggerCount` or `ThresholdedTriggerCount`. |
 | `qblox_acq_index` | The acquisition on the sequencer. As text, it is the key in what `get_acquisitions` returns. |
-| `bin_mode` | `average`: one bin per acquisition, averaged over the repetitions. `append`: one bin per acquisition per repetition. |
+| `bin_mode` | `average`: one bin per acquisition, averaged over the repetitions. `append`: one bin per acquisition per repetition. `distribution`, of a `TriggerCountDistribution`: one bin per count of triggers. |
 | `qblox_acq_bin` | The bin of the first repetition. |
 | `bins_per_repetition` | With `append`, how far apart the bins of successive repetitions are. |
+| `count_threshold` | Of a `ThresholdedTriggerCount` only: its `threshold`, and the `condition` a count is 1 on, `greater_than_equal_to` or `less_than`. |
 
 ## The program
 
@@ -180,6 +181,31 @@ that does nothing in it waits for as long.
   after it in the pass, or it is `InvalidInput`.
 - Acquisitions are 300 ns apart or more, also from the last of a pass to the first of the next.
 - A `Trace` in a loop is `InvalidInput`: a module records one trace.
+
+### Counting triggers
+
+A QRM counts the triggers on a real input: the times the input rises above `ttl_acq_threshold`.
+`TriggerCount`, `TriggerCountDistribution` and `ThresholdedTriggerCount` compile for a port that
+is wired to one real input, on a clock of the schedule or on `digital`, which is not modulated:
+
+```text
+acquire_ttl 0,R0,1,996 # Enable TTL acquisition of acq_label:c0, store in bin:R0
+acquire_ttl 0,R0,0,4 # Disable TTL acquisition of acq_label:c0, store in bin:R0
+add R0,1,R0
+```
+
+- The window is open for the count's duration, which is 8 ns or more: its last 4 ns close it.
+- The sequencer's settings say which input is counted, `ttl_acq_input_select`, above what,
+  `ttl_acq_threshold`, and whether as a distribution, `ttl_acq_auto_bin_incr_en`.
+- A `TriggerCount` and a `ThresholdedTriggerCount` have a bin as an integration has, among those
+  of the integrations of their port and clock. A count has a window of its own length, and does
+  not set the integration length.
+- A `TriggerCountDistribution` has an acquisition of 4096 bins for each label, and the sequencer
+  steps the bin of every count that is reached. A port and clock counts as a distribution or not:
+  both is `InvalidInput`.
+- A `ThresholdedTriggerCount` is compared with its threshold when the [results](#results) are
+  read. One with a `feedback_trigger_label` is `Unsupported`.
+- A count on a port that is not wired to one real input is `InvalidInput`.
 
 ## Conditional playback
 
@@ -224,7 +250,7 @@ played by sequencers that count the triggers at that address:
 | Field | Meaning |
 | --- | --- |
 | `protocol` | As in `acq_hardware_mapping`. |
-| `bin_mode` | `average` or `append`. |
+| `bin_mode` | `average`, `append` or, of a `TriggerCountDistribution`, `distribution`. |
 | `repetitions` | How many repetitions `values` holds: 1 with `average`. |
 | `values` | Repetition by repetition; within one, the label's acquisitions in the order they come in the schedule. |
 
@@ -234,10 +260,19 @@ played by sequencers that count the triggers at that address:
 | `NumericalSeparatedWeightedIntegration` | A point in the IQ plane: the input integrated against the weights, not divided. |
 | `ThresholdedIQIntegration` | 0 or 1. With `average`, the fraction of repetitions that were 1. |
 | `Trace` | A point per nanosecond: the raw input, averaged over the repetitions. |
+| `TriggerCount` | The triggers that were counted. With `average`, those of all repetitions together. With `distribution`, see below. |
+| `ThresholdedTriggerCount` | 0 or 1: whether the count is on the side of its threshold that its condition names. With `average`, of the count of all repetitions together. |
 
-In Rust, `values` is `AcquisitionValues::Iq(Vec<Complex64>)` or `::Thresholded(Vec<f64>)`; in JSON,
-a point is `[I, Q]`. A value nothing was acquired for is NaN, `null` in JSON. `qblox-scheduler`
-returns -1 for a thresholded value that is missing; rfqontrol returns NaN there too.
+In Rust, `values` is `AcquisitionValues::Iq(Vec<Complex64>)`, `::Thresholded(Vec<f64>)`,
+`::Counts(Vec<f64>)` or `::Distribution { counts, occurrences }`; in JSON, a point is `[I, Q]`. A
+value nothing was acquired for is NaN, `null` in JSON. `qblox-scheduler` returns -1 for a
+thresholded value that is missing; rfqontrol returns NaN there too. A count that was not acquired
+is 0, as the cluster has it.
+
+The values of a distribution are how many repetitions counted each number of triggers:
+`{"counts": [1, 3], "occurrences": [6, 2]}` is 6 repetitions that counted one trigger and 2 that
+counted three. A count that no repetition had is left out, and so are the repetitions that
+counted none.
 
 ### The bits of a register
 
@@ -285,15 +320,16 @@ These fail with `Unsupported`:
 - A ramp longer than 2 µs in a `ConditionalOperation`, or with anything else on its port and
   clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
   is not played in parts.
-- Digital channels, and `TriggerCount`, `TriggerCountDistribution` and `ThresholdedTriggerCount`,
-  which count on a real input or a digital one.
-- The QTM, and with it `Timetag` and `TimetagTrace`.
+- Digital channels.
+- The QTM, and with it `Timetag` and `TimetagTrace`, counts of triggers on a digital input, and a
+  `fine_start_delay` or `fine_end_delay` of a count.
 - External local oscillators and IQ mixers.
 - QRC, QTM and QSM modules.
 - Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
-- An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
+- An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers: a
+  `ThresholdedTriggerCount` with a `feedback_trigger_label`.
 - An acquisition with a `feedback_trigger_label` in a `LoopOperation`: a result to play on is
   acquired in a loop that is written out.
 
@@ -304,8 +340,11 @@ Some rules are stricter than `qblox-scheduler`'s:
   none comes between a result and a conditional on it. `qblox-scheduler` compiles both, and the
   cluster then counts results it was not meant to.
 - Integration weights are between -1 and 1.
-- `output_att` is for a port on an output of an RF module, and `mixer_corrections` for one on a
-  complex output. On another port they are refused, not left unused.
+- `output_att` is for a port on an output of an RF module, `mixer_corrections` for one on a
+  complex output, and `ttl_acq_threshold` for one on a QRM. On another port they are refused, not
+  left unused.
+- A `fine_start_delay` or `fine_end_delay` of a count of triggers is refused on a QRM, which
+  cannot do it. `qblox-scheduler` leaves it out without saying so.
 
 Some are looser, or differ:
 

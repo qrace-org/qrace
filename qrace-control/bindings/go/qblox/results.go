@@ -27,13 +27,19 @@ const (
 	NumericalSeparatedWeightedIntegration = "NumericalSeparatedWeightedIntegration"
 	ThresholdedIQIntegration              = "ThresholdedIQIntegration"
 	Trace                                 = "Trace"
+	TriggerCount                          = "TriggerCount"
+	ThresholdedTriggerCount               = "ThresholdedTriggerCount"
 )
+
+// BinModeDistribution is the BinMode of a distribution of counts of triggers.
+const BinModeDistribution = "distribution"
 
 // AcquisitionResult is what the acquisitions of one label measured. A value nothing was
 // acquired for is NaN.
 type AcquisitionResult struct {
 	Protocol string
-	// BinMode is "average" or "append".
+	// BinMode is "average", "append" or, for a distribution of counts of triggers,
+	// "distribution".
 	BinMode string
 	// Repetitions is how many repetitions the values hold: 1 if they were averaged into one.
 	Repetitions uint32
@@ -42,13 +48,39 @@ type AcquisitionResult struct {
 	// nanosecond. It is nil for a thresholded acquisition.
 	IQ []complex128
 	// Thresholded holds 0 or 1 per acquisition, in the order of IQ; averaged over
-	// repetitions, the fraction that were 1. It is nil unless the protocol is
-	// ThresholdedIQIntegration.
+	// repetitions, the fraction that were 1. Of a ThresholdedTriggerCount that is averaged
+	// it is 0 or 1 for what all repetitions counted together. It is nil unless the protocol
+	// is ThresholdedIQIntegration or ThresholdedTriggerCount.
 	Thresholded []float64
+	// Counts holds the triggers each acquisition counted, in the order of IQ; averaged over
+	// repetitions, what all of them counted together. It is nil unless the protocol is
+	// TriggerCount and the bin mode is not BinModeDistribution.
+	Counts []float64
+	// Distribution holds how many repetitions counted each number of triggers. It is nil
+	// unless the bin mode is BinModeDistribution.
+	Distribution *CountDistribution
+}
+
+// CountDistribution is how many repetitions counted each number of triggers: Occurrences[i]
+// of them counted Counts[i]. A count that none had is left out, and so is a count of no
+// triggers.
+type CountDistribution struct {
+	Counts      []uint32 `json:"counts"`
+	Occurrences []uint32 `json:"occurrences"`
+}
+
+// hasNumbers tells whether the values are one number per acquisition, not a point.
+func (r *AcquisitionResult) hasNumbers() bool {
+	switch r.Protocol {
+	case ThresholdedIQIntegration, TriggerCount, ThresholdedTriggerCount:
+		return true
+	}
+	return false
 }
 
 // UnmarshalJSON reads the layout the library writes: values are [I, Q] pairs, or numbers for
-// a thresholded acquisition, with null for NaN.
+// a thresholded acquisition and a count of triggers, with null for NaN; those of a
+// distribution of counts are an object.
 func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 	var fields struct {
 		Protocol    string          `json:"protocol"`
@@ -60,12 +92,24 @@ func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*r = AcquisitionResult{Protocol: fields.Protocol, BinMode: fields.BinMode, Repetitions: fields.Repetitions}
-	if fields.Protocol == ThresholdedIQIntegration {
+	if fields.BinMode == BinModeDistribution {
+		var distribution CountDistribution
+		if err := json.Unmarshal(fields.Values, &distribution); err != nil {
+			return err
+		}
+		r.Distribution = &distribution
+		return nil
+	}
+	if r.hasNumbers() {
 		var values Samples
 		if err := json.Unmarshal(fields.Values, &values); err != nil {
 			return err
 		}
-		r.Thresholded = values
+		if fields.Protocol == TriggerCount {
+			r.Counts = values
+		} else {
+			r.Thresholded = values
+		}
 		return nil
 	}
 	var points [][2]*float64
@@ -82,9 +126,19 @@ func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 // MarshalJSON writes the layout the library reads: the one UnmarshalJSON reads.
 func (r AcquisitionResult) MarshalJSON() ([]byte, error) {
 	var values any
-	if r.Protocol == ThresholdedIQIntegration {
-		numbers := make([]*float64, len(r.Thresholded))
-		for i, number := range r.Thresholded {
+	if r.BinMode == BinModeDistribution {
+		distribution := CountDistribution{Counts: []uint32{}, Occurrences: []uint32{}}
+		if r.Distribution != nil {
+			distribution = *r.Distribution
+		}
+		values = distribution
+	} else if r.hasNumbers() {
+		source := r.Thresholded
+		if r.Protocol == TriggerCount {
+			source = r.Counts
+		}
+		numbers := make([]*float64, len(source))
+		for i, number := range source {
 			numbers[i] = getPointer(number)
 		}
 		values = numbers

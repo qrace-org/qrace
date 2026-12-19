@@ -1,0 +1,125 @@
+{
+ "description": "Triggers counted on the real inputs of a QRM: averaged, kept for every repetition and thresholded, among an integration and a trace, and on the digital clock.",
+ "timed_schedule": {
+  "name": "trigger_counts",
+  "repetitions": 3,
+  "clocks": {
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "acq_label": "c0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 2e-07,
+    "acq_label": "d0",
+    "port": "q1:opt",
+    "clock": "digital"
+   },
+   {
+    "time": 1.5e-06,
+    "name": "IQIntegration",
+    "duration": 1e-06,
+    "acq_label": "m0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 3e-06,
+    "name": "ThresholdedTriggerCount",
+    "duration": 1e-06,
+    "acq_label": "c1",
+    "port": "q0:opt",
+    "clock": "q0.ro",
+    "threshold": 5
+   },
+   {
+    "time": 4.5e-06,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "acq_label": "c2",
+    "port": "q0:opt",
+    "clock": "q0.ro",
+    "average_segment_repetitions": false
+   },
+   {
+    "time": 6e-06,
+    "name": "Trace",
+    "duration": 1e-06,
+    "acq_label": "t0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 7.5e-06,
+    "name": "TriggerCount",
+    "duration": 8e-09,
+    "acq_label": "c0",
+    "port": "q0:opt",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 9e-06,
+    "name": "ThresholdedTriggerCount",
+    "duration": 1e-06,
+    "acq_label": "c3",
+    "port": "q0:opt",
+    "clock": "q0.ro",
+    "threshold": 2,
+    "feedback_trigger_condition": "less_than",
+    "average_segment_repetitions": false
+   },
+   {
+    "time": 1.1e-05,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:opt-q0.ro": {
+     "interm_freq": 30000000.0
+    }
+   },
+   "sequencer_options": {
+    "q0:opt-q0.ro": {
+     "ttl_acq_threshold": 0.3
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module4.real_input_0",
+     "q0:opt"
+    ],
+    [
+     "cluster0.module4.real_input_1",
+     "q1:opt"
+    ]
+   ]
+  }
+ }
+}

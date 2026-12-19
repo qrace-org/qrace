@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the timed schedule and a loop in the programs of the cluster, with the results of the loop written out.
 - Real mode on a real output: a clock that is modulated, and a pulse or an offset on path Q, compile for one.
 - Real inputs of a QRM: `real_input_0` and `real_input_1` in the connectivity, and an `input_gain` of one number.
+- Counting triggers on a real input of a QRM: `TriggerCount`, `TriggerCountDistribution` and
+  `ThresholdedTriggerCount` compile and run, with the hardware option `ttl_acq_threshold`. Results are counts,
+  0 or 1 for a thresholded count, and `counts` with their `occurrences` for a distribution.
 - The Qblox compiler adds pulses that overlap on one port and clock to one another.
 - The Qblox compiler plays a ramp longer than 2 µs in parts, by a loop in the program.
 - Conditional playback: `ConditionalOperation` plays its body only if the last measurement with its
@@ -20,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   state. The Qblox compiler sends results over the cluster's trigger network.
 - OpenQASM 3: an `if` on one measured bit, as in `if (c[0]) { x q; }`, is played by the cluster.
 - The acquisitions `TriggerCount`, `TriggerCountDistribution`, `ThresholdedTriggerCount`, `Timetag` and
-  `TimetagTrace` in schedules and timed schedules. The Qblox compiler does not compile them yet.
+  `TimetagTrace` in schedules and timed schedules. The Qblox compiler does not compile the time tags yet.
 - `LoopOperation`, and `repetitions` of a schedule inside a schedule: the body pass after pass, written out
   in the timed schedule.
 - The scheduling strategy `alap` of a device configuration: each operation as late as possible.

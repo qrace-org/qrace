@@ -22,8 +22,8 @@ use pyo3::types::{PyComplex, PyDict, PyList};
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
-    AcquisitionResult, AcquisitionValues, ChannelMap, Cluster as RustCluster, ClusterInstructions,
-    HardwareConfig, ModuleParameter, Sequence, compile as compile_schedule,
+    AcquisitionProtocol, AcquisitionResult, AcquisitionValues, ChannelMap, Cluster as RustCluster,
+    ClusterInstructions, HardwareConfig, ModuleParameter, Sequence, compile as compile_schedule,
     join_bits as join_register_bits,
 };
 use rfqontrol::schedule::{Complex64, TimedSchedule};
@@ -203,8 +203,9 @@ impl Cluster {
 
     /// What a run of the instructions measured, by acquisition label. Each is a dict of
     /// `protocol`, `bin_mode`, `repetitions` and `values`: complex numbers, or floats for a
-    /// thresholded acquisition. A value nothing was acquired for is NaN. Call it after
-    /// `wait_done`.
+    /// thresholded acquisition and for a count of triggers. A value nothing was acquired for
+    /// is NaN. The values of a distribution of counts are a dict of `counts` and
+    /// `occurrences`, two lists of ints. Call it after `wait_done`.
     fn get_results<'py>(
         &self,
         py: Python<'py>,
@@ -225,7 +226,18 @@ impl Cluster {
                         .map(|point| PyComplex::from_doubles(py, point.re, point.im));
                     entry.set_item("values", PyList::new(py, points)?)?;
                 }
-                AcquisitionValues::Thresholded(values) => entry.set_item("values", values)?,
+                AcquisitionValues::Thresholded(values) | AcquisitionValues::Counts(values) => {
+                    entry.set_item("values", values)?;
+                }
+                AcquisitionValues::Distribution {
+                    counts,
+                    occurrences,
+                } => {
+                    let distribution = PyDict::new(py);
+                    distribution.set_item("counts", counts)?;
+                    distribution.set_item("occurrences", occurrences)?;
+                    entry.set_item("values", distribution)?;
+                }
             }
             by_label.set_item(label, entry)?;
         }
@@ -460,20 +472,39 @@ pub(crate) fn join_bits(results: &Bound<'_, PyAny>, register: &str) -> PyResult<
                 .ok_or_else(|| get_error(&format!("'{label}' has no '{name}'")))
         };
         let get_wrong = |name: &str| get_error(&format!("the '{name}' of '{label}' is wrong"));
+        let protocol: AcquisitionProtocol =
+            depythonize(&get("protocol")?).map_err(|_| get_wrong("protocol"))?;
         let values = get("values")?;
-        let values = match values.extract::<Vec<f64>>() {
-            Ok(values) => AcquisitionValues::Thresholded(values),
-            Err(_) => AcquisitionValues::Iq(
+        let values = if let Ok(distribution) = values.cast::<PyDict>() {
+            let get_list = |name: &str| -> PyResult<Vec<u32>> {
+                distribution
+                    .get_item(name)?
+                    .ok_or_else(|| get_wrong("values"))?
+                    .extract()
+                    .map_err(|_| get_wrong("values"))
+            };
+            AcquisitionValues::Distribution {
+                counts: get_list("counts")?,
+                occurrences: get_list("occurrences")?,
+            }
+        } else if let Ok(numbers) = values.extract::<Vec<f64>>() {
+            if protocol == AcquisitionProtocol::TriggerCount {
+                AcquisitionValues::Counts(numbers)
+            } else {
+                AcquisitionValues::Thresholded(numbers)
+            }
+        } else {
+            AcquisitionValues::Iq(
                 values
                     .extract::<Vec<Bound<'_, PyComplex>>>()
                     .map_err(|_| get_wrong("values"))?
                     .iter()
                     .map(|point| Complex64::new(point.real(), point.imag()))
                     .collect(),
-            ),
+            )
         };
         let result = AcquisitionResult {
-            protocol: depythonize(&get("protocol")?).map_err(|_| get_wrong("protocol"))?,
+            protocol,
             bin_mode: depythonize(&get("bin_mode")?).map_err(|_| get_wrong("bin_mode"))?,
             repetitions: get("repetitions")?
                 .extract()

@@ -174,6 +174,13 @@ type SequencerSettings struct {
 	ThresholdedAcqTriggerReadSettings map[uint32]TriggerReadSettings `json:"thresholded_acq_trigger_read_settings"`
 	// NcoPropDelayComp is in nanoseconds.
 	NcoPropDelayComp *int64 `json:"nco_prop_delay_comp"`
+	// TtlAcqInputSelect is the real input whose triggers are counted, 0 or 1.
+	TtlAcqInputSelect *uint32 `json:"ttl_acq_input_select"`
+	// TtlAcqThreshold is what the input rises above to be a trigger, a fraction of its full
+	// scale.
+	TtlAcqThreshold *float64 `json:"ttl_acq_threshold"`
+	// TtlAcqAutoBinIncrEn says whether a count of triggers is kept as a distribution.
+	TtlAcqAutoBinIncrEn *bool `json:"ttl_acq_auto_bin_incr_en"`
 }
 
 // TriggerReadSettings says when a sequencer takes an address of the trigger network to have
@@ -190,15 +197,26 @@ type TriggerReadSettings struct {
 type AcquisitionMapping struct {
 	AcqLabel string `json:"acq_label"`
 	// Protocol is "SSBIntegrationComplex", "NumericalSeparatedWeightedIntegration",
-	// "ThresholdedIQIntegration" or "Trace".
+	// "ThresholdedIQIntegration", "Trace", "TriggerCount" or "ThresholdedTriggerCount".
 	Protocol string `json:"protocol"`
 	// QbloxAcqIndex is the acquisition's index on the sequencer, and its name there as text.
 	QbloxAcqIndex uint32 `json:"qblox_acq_index"`
-	// BinMode is "average" or "append".
+	// BinMode is "average", "append" or, for a distribution of counts of triggers,
+	// "distribution".
 	BinMode string `json:"bin_mode"`
 	// QbloxAcqBin is the bin of the first repetition; a trace has no bins.
 	QbloxAcqBin uint32 `json:"qblox_acq_bin"`
 	// BinsPerRepetition is, in "append" mode, how far apart the bins of successive
 	// repetitions are. It is 0 otherwise.
 	BinsPerRepetition uint32 `json:"bins_per_repetition"`
+	// CountThreshold is, of a ThresholdedTriggerCount, what count is a 1. It is nil otherwise.
+	CountThreshold *CountThreshold `json:"count_threshold,omitempty"`
+}
+
+// CountThreshold is the count of triggers that a thresholded count is 1 for.
+type CountThreshold struct {
+	Threshold uint32 `json:"threshold"`
+	// Condition is "greater_than_equal_to" if 1 is that many triggers or more, and
+	// "less_than" if it is fewer.
+	Condition string `json:"condition"`
 }
