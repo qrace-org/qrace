@@ -32,7 +32,8 @@ use super::pulses::{Argument, Body, Calibration, Frame, Target, Waveform, get_re
 use super::registers::Registers;
 use super::values::{FRAME_READS, Value, Variables};
 use super::{
-    BIT_PROTOCOL, Converter, MAX_DEPTH, expand, gates, get_error, get_statement_name, tracks,
+    BIT_PROTOCOL, Converter, MAX_DEPTH, Measured, Place, expand, gates, get_error,
+    get_statement_name, tracks,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
@@ -315,6 +316,15 @@ impl Converter<'_> {
             };
             self.tracks
                 .add(&mut self.schedule, Some(&busy), measurement);
+            // A qubit with no 'defcal measure' is measured by the device, and played on.
+            let place = Place {
+                schedule_id: self.schedule_id,
+                position: self.schedule.operations.len().saturating_sub(1),
+                inner: None,
+            };
+            if let Some(measured) = bit.and_then(|bit| self.measured.get_mut(bit)) {
+                measured.place = Some(place);
+            }
         }
         self.tracks.align(Some(&unit));
         Ok(())
@@ -461,6 +471,15 @@ impl Converter<'_> {
                 } => names.extend(get_first_argument_name(expression)),
                 StatementKind::DelayInstruction { qubits, .. }
                 | StatementKind::QuantumBarrier { qubits } => operands.extend(qubits),
+                // A frame that the body gives another name is one it may be on.
+                StatementKind::AliasStatement {
+                    value:
+                        Expression {
+                            kind: ExpressionKind::Identifier { name },
+                            ..
+                        },
+                    ..
+                } => names.push(name),
                 _ => {}
             }
         }
@@ -523,26 +542,17 @@ impl Converter<'_> {
                 identifier,
                 ..
             } if !is_type_of_calibration(classical_type) => {
-                let what = match &classical_type.kind {
-                    ClassicalTypeKind::BitType { .. } => "a bit",
-                    ClassicalTypeKind::ArrayType { .. } => "an array",
-                    _ => {
-                        // A constant or a variable, which is not named as a port, a frame
-                        // or a waveform is.
-                        if self.pulses.has(&identifier.name) {
-                            let message = format!("'{}' is declared twice", identifier.name);
-                            return Err(get_error(
-                                ErrorKind::InvalidInput,
-                                identifier.span,
-                                &message,
-                            ));
-                        }
-                        return Ok(false);
-                    }
-                };
-                let message =
-                    format!("{what} that is declared in a calibration is not converted yet");
-                return Err(unsupported(&message));
+                // A constant, a variable, an array or bits, which are not named as a port,
+                // a frame or a waveform is.
+                if self.pulses.has(&identifier.name) {
+                    let message = format!("'{}' is declared twice", identifier.name);
+                    return Err(get_error(
+                        ErrorKind::InvalidInput,
+                        identifier.span,
+                        &message,
+                    ));
+                }
+                return Ok(false);
             }
             StatementKind::ClassicalDeclaration {
                 classical_type,
@@ -1006,8 +1016,43 @@ impl Converter<'_> {
                 return Err(invalid(&message));
             }
         };
+        // A capture that is a 0 or a 1 is what a cluster plays on.
+        let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
+        let sender = format!("{}-{}", frame.port, frame.clock);
         self.add_on_frame(&frame, bit, acquisition);
+        self.set_captured(label, &sender, is_played_on);
         Ok(())
+    }
+
+    /// Notes what a capture measured into: the bit of that label, if it is one, holds it,
+    /// and an `if` on the bit is played on what `sender`, the port and clock of the capture,
+    /// sends. The capture is what was last added to the schedule.
+    fn set_captured(&mut self, label: &str, sender: &str, is_played_on: bool) {
+        let place = is_played_on.then_some(Place {
+            schedule_id: self.schedule_id,
+            position: self.schedule.operations.len().saturating_sub(1),
+            inner: None,
+        });
+        // The bit of a measurement that a 'defcal' does has its qubit and its number.
+        if let Some(measured) = self.measured.get_mut(label) {
+            measured.place = place;
+            return;
+        }
+        if !self.registers.has_bit_label(label) {
+            return;
+        }
+        self.measurements += 1;
+        self.last_measurements
+            .insert(sender.to_owned(), self.measurements);
+        let measured = Measured {
+            number: self.measurements,
+            qubit: sender.to_owned(),
+            label: label.to_owned(),
+            place,
+            is_conditional: self.conditional_frames.is_some(),
+        };
+        self.bit_values.remove(label);
+        self.measured.insert(label.to_owned(), measured);
     }
 
     /// What a capture integrates over: a duration, or a waveform of real weights.

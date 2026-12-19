@@ -7,17 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 18: the rest of the language
-
-- An `if` on a bit that a `defcal` or a box with a duration measured into, on a bit measured in an `if`, and
-  on bits of which some are known. An `if` in another whose conditions a cluster does not play on together.
-- `stretch` and `durationof`, which need how long a gate takes when the program is converted.
-- `get_phase`, which needs the phase of a frame when the program is converted.
-- A bit and an array that are declared in a calibration.
-- `let` of a frame, a port or a waveform.
-- The fewest gates for a matrix on two qubits, which is three `CNOT`: a power that is not a whole number of a
-  gate on several qubits is built from gates with controls, which is correct and long.
-
 ## Prototype 19: the QTM
 
 A module of its own kind: it has no waveforms, and its eight channels are each an input or an output.
@@ -70,6 +59,15 @@ Answers these prototypes wait on. None is a prototype.
   yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
   `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
   interpolations of a `NumericalPulse`.
+- An `if` on a bit that was measured into in an `if` on what is measured: a cluster plays on the last result
+  that was sent, which is an older one when the outer `if` did not hold. An `if` in a box on a bit that was
+  measured outside it, and an `if` in another whose conditions are not one operator on bits: a cluster takes
+  one of six operators on a set of results.
+- `stretch`, `durationof` and `get_phase`: how long a gate takes and what phase a frame has are known when
+  the schedule is compiled for a device, which is after the program is converted. They need durations and
+  phases that are worked out there, which a schedule has no place for yet.
+- The fewest gates for a matrix on two qubits, which is three `CNOT`: a power that is not a whole number of a
+  gate on several qubits is built from gates with controls, which is correct and long.
 - An `output` that is not of bits: the results hold what a cluster measures, and have no place yet for a
   value that a program works out.
 - Presto: ask IMP for the licence and the wire protocol before anything else.

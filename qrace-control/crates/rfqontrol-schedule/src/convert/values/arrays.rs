@@ -14,6 +14,8 @@
 
 //! Arrays: variables of several elements of one type, in up to seven dimensions.
 
+use std::collections::BTreeMap;
+
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     AccessControl, ArrayReferenceDimensions, AssignmentOperator, ClassicalArgument, ClassicalType,
@@ -40,6 +42,8 @@ pub(crate) struct Array {
     values: Vec<Option<Value>>,
     /// Whether it is an argument of a subroutine that may only be read.
     is_readonly: bool,
+    /// Whether a `cal` declared it: calibrations see it, and the program does not.
+    is_of_calibration: bool,
 }
 
 /// The elements of an array that indexes pick.
@@ -87,6 +91,39 @@ type Named<'a> = (&'a str, Span);
 impl Variables {
     /// The innermost array of a name, if no constant or variable of a block inside hides it.
     pub(super) fn get_array(&self, name: &str) -> Option<&Array> {
+        let array = self.get_any_array(name)?;
+        (array.is_of_calibration == self.sees_only_constants).then_some(array)
+    }
+
+    /// Whether the name is of an array that is not seen here: one of the program in a
+    /// `cal`, or one of a `cal` in the program.
+    pub(super) fn is_array_hidden(&self, name: &str) -> bool {
+        self.get_any_array(name).is_some() && self.get_array(name).is_none()
+    }
+
+    /// Whether the name is of an array that a `cal` declared and the program does not see.
+    pub(super) fn is_array_of_calibration(&self, name: &str) -> bool {
+        let array = self.get_any_array(name);
+        array.is_some_and(|array| array.is_of_calibration) && !self.sees_only_constants
+    }
+
+    /// The arrays that a `cal` declared, as a calibration or what it uses sees them: to be
+    /// read and not changed.
+    pub(super) fn get_arrays_of_calibration(&self) -> BTreeMap<String, Array> {
+        let arrays = self.arrays.first().into_iter().flatten();
+        let seen = arrays.filter(|(_, array)| array.is_of_calibration);
+        seen.map(|(name, array)| {
+            let array = Array {
+                is_readonly: true,
+                is_of_calibration: false,
+                ..array.clone()
+            };
+            (name.clone(), array)
+        })
+        .collect()
+    }
+
+    fn get_any_array(&self, name: &str) -> Option<&Array> {
         let scopes = self.scopes.iter().zip(&self.arrays).rev();
         for (scope, arrays) in scopes {
             if scope.contains_key(name) {
@@ -100,13 +137,14 @@ impl Variables {
     }
 
     fn get_array_mut(&mut self, name: &str) -> Option<&mut Array> {
+        let sees_only_constants = self.sees_only_constants;
         let scopes = self.scopes.iter().zip(&mut self.arrays).rev();
         for (scope, arrays) in scopes {
             if scope.contains_key(name) {
                 return None;
             }
             if let Some(array) = arrays.get_mut(name) {
-                return Some(array);
+                return (array.is_of_calibration == sees_only_constants).then_some(array);
             }
         }
         None
@@ -127,6 +165,7 @@ impl Variables {
     ) -> Result<()> {
         let name = &identifier.name;
         let mut array = self.get_new_array(base_type, dimensions, identifier)?;
+        array.is_of_calibration = self.sees_only_constants;
         if let Some(value) = value {
             array.values = self.get_elements(name, &array, value)?;
         }
@@ -200,6 +239,7 @@ impl Variables {
             dimensions: sizes,
             values: vec![None; count],
             is_readonly: false,
+            is_of_calibration: false,
         })
     }
 
@@ -415,13 +455,13 @@ impl Variables {
         let Some((identifier, indexes)) = get_indexed(expression) else {
             return Ok(None);
         };
+        // An array of the program is a variable, which a 'cal' does not see.
+        if self.is_array_hidden(identifier.0) {
+            return Err(self.get_unknown(identifier.0, identifier.1));
+        }
         let Some(array) = self.get_array(identifier.0) else {
             return Ok(None);
         };
-        // An array is a variable, which a 'cal' does not see.
-        if self.sees_only_constants {
-            return Err(self.get_unknown(identifier.0, identifier.1));
-        }
         let selection = self.select(identifier, array, &indexes)?;
         if selection.free > 0 {
             let message = format!(
@@ -595,8 +635,8 @@ impl Variables {
         let array = match &target.kind {
             ExpressionKind::Identifier { name } => {
                 // An array is a variable, which a gate definition and a calibration do not see.
-                let is_hidden = self.hidden.iter().any(|hidden| hidden == name)
-                    || (self.sees_only_constants && self.has_array(name));
+                let is_hidden =
+                    self.hidden.iter().any(|hidden| hidden == name) || self.is_array_hidden(name);
                 if is_hidden {
                     return Err(self.get_unknown(name, target.span));
                 }

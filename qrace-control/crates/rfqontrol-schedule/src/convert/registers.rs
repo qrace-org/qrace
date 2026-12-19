@@ -12,7 +12,7 @@
 
 //! The qubits and bits of a program: which device element and which label each stands for.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
@@ -35,6 +35,8 @@ const HARDWARE_PREFIX: char = '$';
 pub(crate) struct Registers {
     qubits: BTreeMap<String, Register>,
     bits: BTreeMap<String, Option<u32>>,
+    /// The bits that a `cal` declared: calibrations see them, and the program does not.
+    bits_of_calibration: BTreeSet<String>,
     /// Each with how many blocks deep it was declared; one that hides another is after it.
     aliases: Vec<(usize, String, Alias)>,
     /// Whether hardware qubits are named beside declared ones, as in a calibration.
@@ -221,9 +223,19 @@ impl Registers {
             .next()
     }
 
-    /// The error for qubits or bits of the program that are named in a subroutine.
+    /// The error for qubits or bits of the program that are named in a subroutine, and for
+    /// bits of a `cal` that are named outside a calibration.
     fn get_unseen(&self, identifier: &Identifier) -> Option<rfqontrol_error::Error> {
         let name = &identifier.name;
+        if self.bits_of_calibration.contains(name) && !self.allows_hardware {
+            let message =
+                format!("'{name}' is declared in a 'cal', and is seen in a calibration alone");
+            return Some(get_error(
+                ErrorKind::InvalidInput,
+                identifier.span,
+                &message,
+            ));
+        }
         let is_unseen = self.frame.is_some()
             && self.get_alias(name).is_none()
             && (self.qubits.contains_key(name) || self.bits.contains_key(name));
@@ -377,6 +389,10 @@ impl Registers {
         let name = &identifier.name;
         if self.depth == 0 {
             self.bits.insert(name.clone(), size);
+            // Hardware qubits are allowed in a calibration alone.
+            if self.allows_hardware {
+                self.bits_of_calibration.insert(name.clone());
+            }
             return Ok(());
         }
         self.add_bits_here(name, size);
@@ -408,6 +424,16 @@ impl Registers {
         };
         self.aliases.push((self.depth, name.to_owned(), alias));
         members
+    }
+
+    /// Whether a label is of a bit that is declared: of the program, or of a block that is
+    /// open.
+    pub(crate) fn has_bit_label(&self, label: &str) -> bool {
+        let name = label.split_once('[').map_or(label, |(name, _)| name);
+        let is_of_block = |(_, _, alias): &(usize, String, Alias)| {
+            alias.is_declared && alias.members.iter().any(|member| member == label)
+        };
+        self.bits.contains_key(name) || self.aliases.iter().any(is_of_block)
     }
 
     /// Whether the bits an operand names are several, or may be: a register, or a part of

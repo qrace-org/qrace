@@ -37,6 +37,22 @@ enum Condition {
     Played(Played),
 }
 
+/// What a bit of a condition holds: what is measured under a label, or a value it was given.
+#[derive(Clone, PartialEq)]
+enum Held {
+    Measured(String),
+    Known(bool),
+}
+
+/// The labels of the bits that are measured.
+fn get_labels(bits: Vec<Held>) -> Vec<String> {
+    let labels = bits.into_iter().filter_map(|bit| match bit {
+        Held::Measured(label) => Some(label),
+        Held::Known(_) => None,
+    });
+    labels.collect()
+}
+
 /// A condition that a cluster plays on: an operator on the bits of those labels, each of them
 /// once.
 #[derive(Debug, Clone, PartialEq)]
@@ -338,14 +354,16 @@ impl Converter<'_> {
             }
             let Some(place) = measured.place else {
                 let message = format!(
-                    "an 'if' on '{bit}', which a 'defcal' measured into, is not converted yet"
+                    "an 'if' on '{bit}', which a calibration measured into, is converted when \
+                     it was captured as a 0 or a 1, by 'capture_v2': a cluster plays on no \
+                     other capture"
                 );
                 return Err(unsupported(&message));
             };
-            if place.schedule_id != self.schedule_id {
+            if self.get_path(place).is_none() {
                 let message = format!(
-                    "an 'if' on '{bit}', which was measured in a box or in a gate with a \
-                     duration that the 'if' is not in, is not converted yet"
+                    "an 'if' on '{bit}' in a box or in a gate with a duration that '{bit}' was \
+                     not measured in is not converted yet"
                 );
                 return Err(unsupported(&message));
             }
@@ -395,12 +413,15 @@ impl Converter<'_> {
             },
             _ => {
                 let (bits, is_register) = self.get_measured_bits(condition)?;
-                // Bits as a condition hold if any of them is 1.
+                // Bits as a condition hold if any of them is 1: one that is known to be.
+                if bits.iter().any(|bit| matches!(bit, Held::Known(true))) {
+                    return Ok(Condition::Known(true));
+                }
                 let operator = match is_register {
                     true => TriggerOperator::Or,
                     false => TriggerOperator::And,
                 };
-                Ok(Condition::Played(Played::new(operator, bits)))
+                Ok(Condition::Played(Played::new(operator, get_labels(bits))))
             }
         }
     }
@@ -422,7 +443,7 @@ impl Converter<'_> {
                                    are two";
                     return Err(get_error(ErrorKind::Unsupported, span, message));
                 }
-                let bits = [first, second].concat();
+                let bits = [get_labels(first), get_labels(second)].concat();
                 Ok(Condition::Played(Played::new(TriggerOperator::Xnor, bits)))
             }
             (true, false) => self.get_compared(span, lhs, self.variables.get_value(rhs)?),
@@ -444,7 +465,7 @@ impl Converter<'_> {
                 true => TriggerOperator::And,
                 false => TriggerOperator::Nor,
             };
-            return Ok(Condition::Played(Played::new(operator, bits)));
+            return Ok(Condition::Played(Played::new(operator, get_labels(bits))));
         }
         let Value::Integer(number) = value else {
             let message = format!(
@@ -459,12 +480,34 @@ impl Converter<'_> {
             Some(size) => (1_i64 << size) - 1,
             None => i64::MAX,
         };
-        let operator = match number {
-            0 => TriggerOperator::Nor,
-            number if number == ones && size < 63 => TriggerOperator::And,
-            // Bits are never a number that they cannot hold.
-            number if number < 0 || number > ones => return Ok(Condition::Known(false)),
-            _ => {
+        // Bits are never a number that they cannot hold.
+        if number < 0 || number > ones {
+            return Ok(Condition::Known(false));
+        }
+        // The first bit is the lowest of the number. A bit that is known is the bit of the
+        // number at its place, or the bits are not the number, whatever is measured.
+        let mut wanted = Vec::new();
+        for (index, bit) in bits.into_iter().enumerate() {
+            let flag = index < 63 && (number >> index) & 1 == 1;
+            match bit {
+                Held::Known(known) if known != flag => return Ok(Condition::Known(false)),
+                Held::Known(_) => {}
+                Held::Measured(label) => wanted.push((label, flag)),
+            }
+        }
+        let is_known = wanted.len() < size;
+        let operator = match wanted.iter().all(|(_, flag)| *flag) {
+            true => TriggerOperator::And,
+            false if wanted.iter().all(|(_, flag)| !*flag) => TriggerOperator::Nor,
+            false if is_known => {
+                let message = format!(
+                    "an 'if' on {size} bits that are {number} is not converted yet: a cluster \
+                     plays on bits that are all 1 or all 0, and those of them that are \
+                     measured are neither"
+                );
+                return Err(get_error(ErrorKind::Unsupported, span, &message));
+            }
+            false => {
                 let message = format!(
                     "an 'if' on {size} bits that are {number} is not converted yet: a cluster \
                      plays on bits that are all 1, which is {ones}, or all 0"
@@ -472,12 +515,14 @@ impl Converter<'_> {
                 return Err(get_error(ErrorKind::Unsupported, span, &message));
             }
         };
-        Ok(Condition::Played(Played::new(operator, bits)))
+        let labels = wanted.into_iter().map(|(label, _)| label).collect();
+        Ok(Condition::Played(Played::new(operator, labels)))
     }
 
-    /// The labels of the bits that an expression names, with whether they are a register:
-    /// the expression is bits, or bits cast to true or false or to a whole number.
-    fn get_measured_bits(&self, expression: &Expression) -> Result<(Vec<String>, bool)> {
+    /// The bits that an expression names, each as the label it is measured under or the
+    /// value it was given, with whether they are a register: the expression is bits, or bits
+    /// cast to true or false or to a whole number.
+    fn get_measured_bits(&self, expression: &Expression) -> Result<(Vec<Held>, bool)> {
         let mut named = expression;
         while let ExpressionKind::Cast {
             classical_type,
@@ -500,16 +545,12 @@ impl Converter<'_> {
             return Err(get_unplayed(expression.span));
         };
         let bits = self.registers.get_bits(&operand, &self.variables)?;
-        // An `if` is on bits that are measured: one that is known beside them is not played.
-        if let Some(known) = bits.iter().find(|bit| self.bit_values.contains_key(*bit)) {
-            let message = format!(
-                "an 'if' on bits of which '{known}' was given a value and others were measured \
-                 into is not converted yet: test the bits apart"
-            );
-            return Err(get_error(ErrorKind::Unsupported, expression.span, &message));
-        }
         let is_register = self.registers.is_register(&operand);
-        let bits = bits.into_iter().map(|bit| self.get_holder(bit));
+        // A bit that was given a value beside those that are measured is known, not played.
+        let bits = bits.into_iter().map(|bit| match self.bit_values.get(&bit) {
+            Some(known) => Held::Known(*known),
+            None => Held::Measured(self.get_holder(bit)),
+        });
         Ok((bits.collect(), is_register))
     }
 

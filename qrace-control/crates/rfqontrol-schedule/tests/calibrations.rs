@@ -1019,14 +1019,6 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
             "line 1, column 29: only +, -, * and / of complex numbers are converted",
         ),
         (
-            "cal { bit b = measure $0; }",
-            "line 1, column 7: a bit that is declared in a calibration is not converted yet",
-        ),
-        (
-            "cal { array[int, 2] a; }",
-            "line 1, column 7: an array that is declared in a calibration is not converted yet",
-        ),
-        (
             "cal { def f() { } }",
             "line 1, column 7: a subroutine in a calibration is not converted yet",
         ),
@@ -1116,4 +1108,165 @@ fn a_cal_sees_the_constants_of_the_program_and_not_its_variables() {
     let tree = parse(program).unwrap();
     let schedule = serde_json::to_value(convert_to_schedule(&tree).unwrap()).unwrap();
     assert_eq!(schedule["operations"][0]["duration"], 40e-9);
+}
+
+#[test]
+fn a_bit_and_an_array_of_a_cal_are_seen_in_calibrations() {
+    let operations = get_operations(
+        "cal {
+    array[float, 2] amplitudes = {0.1, 0.2};
+    bit[2] flags = \"01\";
+    amplitudes[1] = 0.3;
+}
+defcal x $0 {
+    bit twice = 1;
+    array[int, 1] lengths = {20};
+    if (flags[0] && twice) play(q0_01, constant(amplitudes[0], lengths[0] * 1ns));
+    if (flags[1]) play(q0_01, constant(0.9, 20ns));
+}
+cal { for float amplitude in amplitudes play(q0_01, constant(amplitude, 20ns)); }
+x $0;",
+    );
+
+    let amplitudes: Vec<f64> = operations
+        .iter()
+        .map(|operation| {
+            let amplitude = &operation["amplitude"];
+            amplitude
+                .as_f64()
+                .or_else(|| amplitude[0].as_f64())
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(amplitudes, [0.1, 0.3, 0.1]);
+}
+
+#[test]
+fn a_bit_and_an_array_of_a_cal_are_not_seen_or_changed_elsewhere() {
+    let cases = [
+        (
+            "cal { array[int, 2] a = {0, 1}; }\nint n = a[0];",
+            "line 2, column 9: 'a' is declared in a 'cal', and is seen in a calibration alone",
+        ),
+        (
+            "cal { bit b = 1; }\nqubit q;\nif (b) x q;",
+            "line 3, column 5: 'b' is declared in a 'cal', and is seen in a calibration alone",
+        ),
+        (
+            "cal { bit b = 1; }\nbit b;",
+            "line 2, column 5: 'b' is declared twice",
+        ),
+        (
+            "cal { array[int, 2] a = {0, 1}; }\ndefcal x $0 { a[0] = 1; }\nx $0;",
+            "line 2, column 15: 'a' is readonly, and is not changed",
+        ),
+        (
+            "array[int, 2] a = {0, 1};\ncal { int n = a[0]; }",
+            "line 2, column 15: 'a' is not seen here: a gate definition, a calibration and a \
+             subroutine see only the constants of the program",
+        ),
+    ];
+    for (program, message) in cases {
+        let (kind, text) = get_refusal(&format!("defcalgrammar \"openpulse\";\n{program}"));
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
+        let (line, rest) = message.split_once(", ").unwrap();
+        let line: u32 = line.trim_start_matches("line ").parse().unwrap();
+        assert_eq!(text, format!("line {}, {rest}", line + 1), "{program}");
+    }
+}
+
+#[test]
+fn a_port_a_frame_and_a_waveform_are_given_another_name() {
+    let starts = get_starts(
+        "cal {
+    waveform tone = constant(0.1, 20ns);
+    let drive = q0_01;
+    let same = tone;
+    let line = q0_mw;
+    @rfqontrol.clock q0.12
+    frame second = newframe(line, 4.9e9, 0);
+    play(drive, same);
+    play(q0_01, tone);
+    play(second, tone);
+}",
+    );
+
+    // A frame under two names is one frame, and what is on it is done one after the other.
+    assert_eq!(
+        starts,
+        [
+            at(0, "SquarePulse q0:mw"),
+            at(0, "SquarePulse q0:mw"),
+            at(20, "SquarePulse q0:mw")
+        ]
+    );
+    let cases = [
+        (
+            "let other = q0_01;",
+            "line 10, column 13: 'q0_01' is of a calibration: an alias of it is written in a \
+             'cal' or in the body of a 'defcal'",
+        ),
+        (
+            "cal { let q0_01 = q0_ro; }",
+            "line 10, column 11: 'q0_01' is declared twice",
+        ),
+        (
+            "defcal x $0 { let drive = q0_01; }\nx $0;\ncal { play(drive, constant(0.1, 20ns)); }",
+            "line 12, column 12: 'drive' is not a frame; one is made with 'frame drive = \
+             newframe(port, frequency, phase);'",
+        ),
+    ];
+    for (body, message) in cases {
+        let (kind, text) = get_refusal(&format!("{FRAMES}{body}"));
+        assert_eq!(kind, ErrorKind::InvalidInput, "{body}: {text}");
+        assert_eq!(text, message, "{body}");
+    }
+}
+
+#[test]
+fn an_if_on_a_bit_that_was_captured_is_played_on_the_capture() {
+    let returned = get_operations(
+        "defcal measure $0 -> bit { return capture_v2(q0_acquire, 60ns); }
+qubit[2] q;
+bit[2] c;
+c = measure q;
+if (c == 3) x q[1];",
+    );
+
+    // The qubit with a 'defcal measure' sends what is captured, and the other its 'Measure'.
+    assert_eq!(returned[0]["name"], "ThresholdedIQIntegration");
+    assert_eq!(returned[0]["feedback_trigger_label"], "q0");
+    assert_eq!(returned[1]["name"], "Measure");
+    assert_eq!(returned[1]["feedback_trigger_label"], "q1");
+    assert_eq!(returned[2]["feedback_trigger_label"], "q0");
+    assert_eq!(returned[2]["other_feedback_trigger_labels"], json!(["q1"]));
+
+    let assigned = get_operations(
+        "qubit q;
+bit c;
+cal { c = capture_v2(q0_acquire, 60ns); }
+if (!c) x q;",
+    );
+    // A capture that is assigned to a bit sends it under its port and clock.
+    assert_eq!(assigned[0]["feedback_trigger_label"], "q0:res-q0.ro");
+    assert_eq!(assigned[1]["feedback_trigger_label"], "q0:res-q0.ro");
+    assert_eq!(assigned[1]["feedback_trigger_operator"], "nor");
+
+    let cases = [
+        (
+            "qubit q;\nbit c;\ncal { c = capture_v1(q0_acquire, 60ns); }\nif (c) x q;",
+            "an 'if' on 'c', which a calibration measured into, is converted when it was \
+             captured as a 0 or a 1, by 'capture_v2': a cluster plays on no other capture",
+        ),
+        (
+            "qubit q;\nbit[2] c;\ncal { c[0] = capture_v2(q0_acquire, 60ns); c[1] = capture_v2(q0_acquire, 60ns); }\nif (c[0]) x q;",
+            "an 'if' on 'c[0]', which 'q0:res-q0.ro' was measured into, after 'q0:res-q0.ro' \
+             was measured again is not converted yet",
+        ),
+    ];
+    for (body, message) in cases {
+        let (kind, text) = get_refusal(&format!("{FRAMES}{body}"));
+        assert_eq!(kind, ErrorKind::Unsupported, "{body}: {text}");
+        assert!(text.contains(message), "{body}: {text}");
+    }
 }

@@ -326,10 +326,15 @@ A cluster plays on one of six things that its results make:
   calls, and an `end`, a `break`, a `continue` or a `return` that leaves it are `Unsupported`.
 - A bit that is measured into in an `if` on what is measured is in the results, with NaN for a
   repetition that did not acquire it. An `if` on such a bit is `Unsupported`.
-- A bit measured in a box or a gate with a duration that the `if` is not in, or by a `defcal`,
-  is not played on yet. One measured in a `box` without a duration is.
-- Bits of which some were given a value and others were measured into are not tested together yet:
-  test them apart.
+- A bit that was measured in a box or in a gate with a duration is played on after it:
+  `box[2us] { c = measure q; } if (c) x q;`. An `if` in a box or a gate with a duration, on a bit
+  that was measured outside it or in another, is `Unsupported`.
+- A bit that a calibration measured into is played on when it was captured as a 0 or a 1, by
+  `capture_v2`: one that a `defcal measure` returns, under the name of the qubit, and one that is
+  assigned to a bit, `c = capture_v2(frame, 300ns);`, under the port and the clock of its frame.
+  Another capture is `Unsupported` in an `if`.
+- Bits of which some were given a value are played on those that were measured into. With
+  `c[1] = 1;`, `c == 3` is `c[0]`, `c == 2` is `!c[0]`, `c == 1` never holds, and `c` always does.
 - A `reset` in it is longer than [a cluster plays on a result](./qblox-compiler.md#conditional-playback).
 
 ## Variables
@@ -821,6 +826,14 @@ cal {
   constant of the value it has by then. Used from the program, it does not.
 - What the body of a `defcal` declares ends with the body, and is new each time the gate is used. A
   port, a frame or a waveform that is declared in a block ends with the block.
+- An array that a `cal` declares is seen as its variables are: a later `cal` reads and changes it,
+  and the body of a `defcal`, and a subroutine or a gate definition that a calibration uses, read it
+  as it is where the gate is used and do not change it.
+- Bits that a `cal` declares are seen in every calibration after it, which may give them a value
+  and measure into them, and not by the program. A bit that is measured into is in the results.
+- `let` gives a port, a frame or a waveform another name, until the block or the body it is in
+  ends: `let drive = q0_01;`. A frame under two names is one frame: what is played on one waits for
+  what is on the other, and they have one scale. Outside a calibration it is `InvalidInput`.
 
 A cluster does one thing at a time on a port and clock, and the next 4 ns later or more. Nothing
 is put in for this: the program writes the `delay`, and one that does not is refused when it is
@@ -898,9 +911,8 @@ says what `x` is, and not what `negctrl @ x` is.
 
 ### Not converted in a calibration
 
-These are `Unsupported`: a bit or an array that is declared in a calibration; a subroutine that is
-defined in one; `let` of a frame, a port or a waveform; `input` and `include`; `get_phase`; a `cal`
-in a block; and a `defcal` that returns what is not a capture.
+These are `Unsupported`: a subroutine that is defined in a calibration; `input` and `include`;
+`get_phase`; a `cal` in a block; and a `defcal` that returns what is not a capture.
 
 ## Not converted yet
 

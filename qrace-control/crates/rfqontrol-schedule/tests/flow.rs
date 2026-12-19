@@ -554,6 +554,66 @@ fn a_switch_on_what_is_measured_is_an_if_for_each_case() {
 }
 
 #[test]
+fn an_if_on_bits_of_which_some_are_known_is_played_on_those_that_are_measured() {
+    let start = "qubit[3] q; bit[3] c; c[0] = measure q[0]; c[2] = measure q[2];";
+    let on = |operator: &str, labels: &[&str]| vec![played(operator, labels, &["X"])];
+    let cases = [
+        // The bit that is known is the bit of the number, and the others are played on.
+        ("c[1] = 1; if (c == 7) x q[1];", on("and", &["q0", "q2"])),
+        ("c[1] = 1; if (c == 2) x q[1];", on("nor", &["q0", "q2"])),
+        ("c[1] = 0; if (c == 5) x q[1];", on("and", &["q0", "q2"])),
+        ("c[1] = 0; if (c) x q[1];", on("or", &["q0", "q2"])),
+        ("c[1] = 0; if (c[0:1] == 1) x q[1];", on("or", &["q0"])),
+        // It is not the bit of the number, or it is a 1 among bits of which any is tested.
+        ("c[1] = 1; if (c == 5) x q[1];", vec![]),
+        ("c[1] = 1; if (c) x q[1];", vec![]),
+    ];
+    for (rest, conditionals) in cases {
+        let program = format!("{start} {rest}");
+        assert_eq!(get_conditionals(&program), conditionals, "{program}");
+    }
+    let names = |rest: &str| -> Vec<String> {
+        let operations = get_schedule(&format!("{start} {rest}"));
+        let names = operations.as_array().unwrap().iter();
+        names
+            .map(|operation| operation["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        names("c[1] = 1; if (c == 5) x q[1];"),
+        ["Measure", "Measure"]
+    );
+    assert_eq!(
+        names("c[1] = 1; if (c) x q[1];"),
+        ["Measure", "Measure", "X"]
+    );
+}
+
+#[test]
+fn an_if_on_a_bit_that_was_measured_in_a_box_is_played_after_the_box() {
+    let operations = get_schedule(
+        "qubit[2] q; bit c; box[4us] { box[2us] { c = measure q[1]; } x q[0]; } if (c) x q[0];",
+    );
+
+    let outer = &operations[0]["schedule"]["operations"];
+    let inner = outer
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|operation| operation["name"] == "Schedule")
+        .unwrap();
+    let measurement = inner["schedule"]["operations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|operation| operation["name"] == "Measure")
+        .unwrap();
+    assert_eq!(measurement["feedback_trigger_label"], "q1");
+    assert_eq!(operations[1]["name"], "ConditionalOperation");
+    assert_eq!(operations[1]["feedback_trigger_label"], "q1");
+}
+
+#[test]
 fn a_measurement_in_an_if_on_what_is_measured_is_played_on_it() {
     let operations = get_schedule(
         "qubit[2] q; bit[2] c; c[0] = measure q[0]; if (c[0]) { c[1] = measure q[1]; measure q[0]; }",
@@ -591,9 +651,9 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
             none,
         ),
         (
-            "c[1] = 1; if (c == 3) x q[0];",
-            "an 'if' on bits of which 'c[1]' was given a value and others were measured into \
-             is not converted yet: test the bits apart",
+            "bit[3] d; d[0] = c[0]; d[1] = 1; d[2] = measure q[1]; if (d == 3) x q[0];",
+            "an 'if' on 3 bits that are 3 is not converted yet: a cluster plays on bits that \
+             are all 1 or all 0, and those of them that are measured are neither",
         ),
         (
             "c[1] = measure q[1]; if (c[0]) { if (c[1]) y q[0]; else x q[0]; }",
@@ -635,12 +695,12 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
             "after 'q0' was measured again",
         ),
         (
-            "box[2us] { c[1] = measure q[1]; } if (c[1]) x q[0];",
-            "an 'if' on 'c[1]', which was measured in a box or in a gate with a duration that the 'if' is not in",
+            "box[2us] { if (c[0]) x q[0]; }",
+            "an 'if' on 'c[0]' in a box or in a gate with a duration that 'c[0]' was not measured in",
         ),
         (
-            "box[2us] { if (c[0]) x q[0]; }",
-            "an 'if' on 'c[0]', which was measured in a box or in a gate with a duration that the 'if' is not in",
+            "box[2us] { c[1] = measure q[1]; } box[2us] { if (c[1]) x q[0]; }",
+            "an 'if' on 'c[1]' in a box or in a gate with a duration that 'c[1]' was not measured in",
         ),
     ];
     for (rest, message) in cases {

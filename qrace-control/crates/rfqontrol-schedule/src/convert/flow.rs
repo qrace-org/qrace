@@ -22,6 +22,7 @@ use rfqontrol_qasm::ast::{
 use super::values::Value;
 use super::{Converter, Place, get_error};
 use crate::gate::GateOperation;
+use crate::pulse::PulseOperation;
 use crate::schedule::Operation;
 
 /// The most times the bodies of the loops of a program are run, all loops together.
@@ -128,9 +129,34 @@ impl Converter<'_> {
         self.add_block(block)
     }
 
+    /// The way to a place from the schedule that is added to: the place, then where the
+    /// schedule it is in is in the one around it, and so on out. None if the place is not in
+    /// the schedule that is added to, or in one that was added inside it.
+    pub(super) fn get_path(&self, place: Place) -> Option<Vec<Place>> {
+        let mut path = vec![place];
+        let mut schedule_id = place.schedule_id;
+        while schedule_id != self.schedule_id {
+            let parent = *self.parents.get(&schedule_id)?;
+            path.push(parent);
+            schedule_id = parent.schedule_id;
+        }
+        Some(path)
+    }
+
     /// Makes the `Measure` at a place send its result under a label.
     pub(super) fn set_feedback_trigger_label(&mut self, place: Place, label: &str) {
-        let Some(schedulable) = self.schedule.operations.get_mut(place.position) else {
+        let Some(path) = self.get_path(place) else {
+            return;
+        };
+        let mut schedule = &mut self.schedule;
+        for step in path.iter().skip(1).rev() {
+            let inner = schedule.operations.get_mut(step.position);
+            let Some(Operation::Schedule(inner)) = inner.map(|inner| &mut inner.operation) else {
+                return;
+            };
+            schedule = &mut **inner;
+        }
+        let Some(schedulable) = schedule.operations.get_mut(place.position) else {
             return;
         };
         let operation = match (&mut schedulable.operation, place.inner) {
@@ -140,10 +166,16 @@ impl Converter<'_> {
                 .map(|schedulable| &mut schedulable.operation),
             (operation, _) => Some(operation),
         };
-        if let Some(Operation::Gate(GateOperation::Measure {
-            feedback_trigger_label,
-            ..
-        })) = operation
+        if let Some(
+            Operation::Gate(GateOperation::Measure {
+                feedback_trigger_label,
+                ..
+            })
+            | Operation::Pulse(PulseOperation::ThresholdedIqIntegration {
+                feedback_trigger_label,
+                ..
+            }),
+        ) = operation
         {
             *feedback_trigger_label = Some(label.to_owned());
         }

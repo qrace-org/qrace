@@ -408,3 +408,36 @@ def test_an_input_that_is_an_array_is_given_a_list():
     with pytest.raises(RfqontrolError, match="the input 'places' has 2 here, and is given 1") as raised:
         convert_to_schedule(program, inputs={"places": [[0, 1]]})
     assert raised.value.kind == "invalid_input"
+
+
+def test_a_calibration_declares_bits_and_names_a_frame_again():
+    program = """defcalgrammar "openpulse";
+cal {
+    port q0_mw;
+    frame q0_01 = newframe(q0_mw, 5.1e9, 0);
+    let drive = q0_01;
+    bit[2] flags = "01";
+    if (flags[0]) play(drive, constant(0.1, 20ns));
+    if (flags[1]) play(drive, constant(0.9, 20ns));
+}
+"""
+
+    schedule = convert_to_schedule(program)
+
+    assert [op["name"] for op in schedule["operations"]] == ["SquarePulse"]
+    assert schedule["operations"][0]["port"] == "q0:mw"
+    with pytest.raises(RfqontrolError, match="'flags' is declared in a 'cal'") as raised:
+        convert_to_schedule(program + "qubit q; if (flags[0]) x q;")
+    assert raised.value.kind == "invalid_input"
+
+
+def test_a_program_plays_on_a_bit_that_was_measured_in_a_box():
+    program = "qubit q; bit[2] c; c[1] = 1; box[2us] { c[0] = measure q; } if (c == 3) x q;"
+
+    conditional = convert_to_schedule(program)["operations"][1]
+    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS)["cluster0"]
+
+    assert conditional["name"] == "ConditionalOperation"
+    assert conditional["feedback_trigger_label"] == "q0"
+    drive = instructions["modules"][2]["sequencers"][0]["sequence"]["program"]
+    assert "set_cond 1,1,0,4" in drive

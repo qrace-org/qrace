@@ -188,6 +188,37 @@ fn a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if() {
 }
 
 #[test]
+fn a_program_plays_on_what_a_calibration_captured_and_on_what_a_box_measured() {
+    let get_conditions = |program: &str| -> Vec<String> {
+        let compiled = compile(program, SHOTS, &get_device(), &get_hardware()).unwrap();
+        let instructions = &compiled.clusters["cluster0"];
+        let program = &instructions.modules[&QCM_SLOT].sequencers[&0]
+            .sequence
+            .program;
+        let lines = program.lines().map(str::trim);
+        lines
+            .filter(|line| line.starts_with("set_cond 1,"))
+            .map(|line| line.split('#').next().unwrap_or_default().trim().to_owned())
+            .collect()
+    };
+
+    // The capture that the 'defcal measure' of the example returns is what the drive plays on.
+    let captured = format!("{CALIBRATED}\nif (c) x q;");
+    assert_eq!(
+        get_conditions(&captured),
+        ["set_cond 1,1,0,4", "set_cond 1,1,1,4"]
+    );
+    // A bit that is 1 beside the one that is measured leaves an 'if' on the measured one.
+    let boxed = "OPENQASM 3; qubit q; bit[2] c; c[1] = 1;
+        box[4us] { box[2us] { c[0] = measure q; } }
+        if (c == 2) x q;";
+    assert_eq!(
+        get_conditions(boxed),
+        ["set_cond 1,1,1,4", "set_cond 1,1,0,4"]
+    );
+}
+
+#[test]
 fn a_program_that_computes_its_gates_compiles_as_the_one_written_out() {
     let computed = "
         qubit q; bit c;

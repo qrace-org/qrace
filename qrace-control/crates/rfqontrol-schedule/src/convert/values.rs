@@ -651,7 +651,11 @@ impl Variables {
             }
         }
         hidden.extend(self.arrays.iter().flat_map(|arrays| arrays.keys().cloned()));
-        hidden.retain(|name| !program.contains_key(name));
+        let arrays = match sees_calibrations {
+            true => self.get_arrays_of_calibration(),
+            false => BTreeMap::new(),
+        };
+        hidden.retain(|name| !program.contains_key(name) && !arrays.contains_key(name));
         let get_angle = |(name, value): (String, Value)| {
             let variable = Variable {
                 kind: Type::Float,
@@ -663,7 +667,7 @@ impl Variables {
         };
         Self {
             scopes: vec![program, angles.into_iter().map(get_angle).collect()],
-            arrays: vec![BTreeMap::new(), BTreeMap::new()],
+            arrays: vec![arrays, BTreeMap::new()],
             hidden,
             subroutines: self.subroutines.clone(),
             bits: Vec::new(),
@@ -908,8 +912,8 @@ impl Variables {
     }
 
     fn get_unknown(&self, name: &str, span: Span) -> Error {
-        let is_hidden = self.hidden.iter().any(|hidden| hidden == name)
-            || (self.sees_only_constants && self.has_array(name));
+        let is_hidden =
+            self.hidden.iter().any(|hidden| hidden == name) || self.is_array_hidden(name);
         if !is_hidden && self.get(name).is_none() && self.bits.iter().any(|bits| bits == name) {
             let message = format!(
                 "a value from '{name}' is not converted yet: what is measured is not known \
@@ -922,7 +926,9 @@ impl Variables {
             return get_error(ErrorKind::InvalidInput, span, &message);
         }
         let of_calibration = self.get(name).filter(|seen| seen.is_of_calibration);
-        let message = if of_calibration.is_some() && !self.sees_only_constants {
+        let is_of_calibration = (of_calibration.is_some() && !self.sees_only_constants)
+            || self.is_array_of_calibration(name);
+        let message = if is_of_calibration {
             format!("'{name}' is declared in a 'cal', and is seen in a calibration alone")
         } else if is_hidden || self.get(name).is_some() {
             format!(

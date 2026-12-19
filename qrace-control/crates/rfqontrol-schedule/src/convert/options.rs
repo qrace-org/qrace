@@ -27,7 +27,7 @@ use rfqontrol_qasm::parse;
 use serde::{Deserialize, Serialize};
 
 use super::tracks::Tracks;
-use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, get_error};
+use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, Place, get_error};
 use crate::pulse::PulseOperation;
 use crate::schedule::Schedule;
 
@@ -343,7 +343,7 @@ impl Converter<'_> {
         self.timed_depth += 1;
         let outer_id = self.enter_schedule();
         let result = add(self);
-        self.schedule_id = outer_id;
+        let inner_id = std::mem::replace(&mut self.schedule_id, outer_id);
         self.timed_depth -= 1;
         let mut inner = std::mem::replace(&mut self.schedule, outer);
         let tracks = std::mem::replace(&mut self.tracks, outer_tracks);
@@ -357,6 +357,13 @@ impl Converter<'_> {
         }
         self.tracks
             .add(&mut self.schedule, touched.as_deref(), inner);
+        // What is measured in it is played on after it, from where it is.
+        let place = Place {
+            schedule_id: outer_id,
+            position: self.schedule.operations.len().saturating_sub(1),
+            inner: None,
+        };
+        self.parents.insert(inner_id, place);
         Ok(())
     }
 

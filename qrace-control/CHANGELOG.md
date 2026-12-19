@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   array, and a gate in a gate definition is given a duration, `gate slow a { x[50ns] a; }`.
 - OpenQASM: a part of an array is given to an array of its shape, `array[int, 3] row = grid[1];`,
   `grid[:, 0] = row[0:1];`, and an array is indexed with a set, `a[{0, 2}]`.
+- OpenQASM: an `if` on a bit that was measured in a box or in a gate with a duration, after it; on a bit
+  that a calibration captured with `capture_v2`, returned from a `defcal measure` or assigned to a bit; and on
+  bits of which some were given a value, played on those that were measured into.
+- OpenPulse: a `cal` and the body of a `defcal` declare bits and arrays, and `let` gives a port, a frame or a
+  waveform another name.
 - OpenQASM: an `input` is an array, given as a list with a list in it for each dimension after the first:
   `Input::Array` in Rust, a list in JSON, in Python and in Go.
 - Schedules: a `ConditionalOperation` has `other_feedback_trigger_labels` and a `feedback_trigger_operator`

@@ -701,20 +701,10 @@ defcal sdg $0 { play(f, constant(0.3, 4ns)); }
 
 #[test]
 fn what_is_declared_once_for_a_program_is_not_declared_in_a_calibration() {
-    let cases: &[(&str, &str)] = &[
-        (
-            "cal { bit b; }",
-            "line 7, column 7: a bit that is declared in a calibration is not converted yet",
-        ),
-        (
-            "cal { array[int, 2] a; }",
-            "line 7, column 7: an array that is declared in a calibration is not converted yet",
-        ),
-        (
-            "cal { def d() { } }",
-            "line 7, column 7: a subroutine in a calibration is not converted yet",
-        ),
-    ];
+    let cases: &[(&str, &str)] = &[(
+        "cal { def d() { } }",
+        "line 7, column 7: a subroutine in a calibration is not converted yet",
+    )];
     for (body, message) in cases {
         let (kind, error) = get_refusal(body);
         assert_eq!(kind, ErrorKind::Unsupported, "{body}: {error}");
@@ -822,12 +812,6 @@ fn what_a_calibration_is_given_wrongly_says_what_it_takes() {
             "defcal g(int n) $0 { }\ng(2.5) $0;".to_owned(),
             ErrorKind::InvalidInput,
             "the value of the argument 'n' is not a whole number",
-        ),
-        (
-            "cal { let other = f; }".to_owned(),
-            ErrorKind::Unsupported,
-            "'let' is of qubits and bits: an alias of 'f', which is of a calibration, is not \
-             converted yet",
         ),
     ];
     for (program, kind, expected) in cases {

@@ -416,6 +416,31 @@ impl Pulses {
         })
     }
 
+    /// Whether a port, a frame or a waveform of this name is seen here.
+    pub(super) fn has_any(&self, name: &str) -> bool {
+        self.get_port(name).is_some()
+            || self.get_frame(name).is_some()
+            || self.get_stored_waveform(name).is_some()
+    }
+
+    /// `let name = of;`: the port, the frame or the waveform of a name under another, until
+    /// the scope ends. A frame under two names is one frame: what is on one is on the other.
+    pub(super) fn add_alias(&mut self, name: &str, of: &str) {
+        let port = self.get_port(of).cloned();
+        let frame = self.get_frame(of).cloned();
+        let waveform = self.get_stored_waveform(of).cloned();
+        let Some(scope) = self.scopes.last_mut() else {
+            return;
+        };
+        if let Some(port) = port {
+            scope.ports.insert(name.to_owned(), port);
+        } else if let Some(frame) = frame {
+            scope.frames.insert(name.to_owned(), frame);
+        } else if let Some(waveform) = waveform {
+            scope.waveforms.insert(name.to_owned(), waveform);
+        }
+    }
+
     /// Whether the program has a `defcal` at all.
     pub(super) fn has_calibrations(&self) -> bool {
         !self.calibrations.is_empty()

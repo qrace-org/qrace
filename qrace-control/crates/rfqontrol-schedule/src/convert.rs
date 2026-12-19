@@ -118,6 +118,7 @@ pub fn convert_to_schedule_with(
         bit_values: BTreeMap::new(),
         has_bit_values: false,
         last_measurements: BTreeMap::new(),
+        parents: BTreeMap::new(),
         measurements: 0,
         conditional_frames: None,
         conditions: Vec::new(),
@@ -184,6 +185,8 @@ struct Converter<'a> {
     has_bit_values: bool,
     /// The number of the last measurement of each qubit.
     last_measurements: BTreeMap<String, u64>,
+    /// Where each schedule that was added inside another is in that one, by its number.
+    parents: BTreeMap<u64, Place>,
     /// How many measurements were added.
     measurements: u64,
     /// How many calls of subroutines were open when the `if` on what is measured began whose
@@ -573,16 +576,23 @@ impl Converter<'_> {
             }
             StatementKind::AliasStatement { target, value } => {
                 self.check_is_new(target)?;
+                // A port, a frame or a waveform under another name, in a calibration.
                 if let ExpressionKind::Identifier { name } = &value.kind
-                    && (self.pulses.get_frame(name).is_some()
-                        || self.pulses.get_port(name).is_some()
-                        || self.pulses.is_waveform(value))
+                    && self.pulses.has_any(name)
                 {
-                    let message = format!(
-                        "'let' is of qubits and bits: an alias of '{name}', which is of a \
-                         calibration, is not converted yet"
-                    );
-                    return Err(get_error(ErrorKind::Unsupported, value.span, &message));
+                    if self.pulses.bodies.is_empty() {
+                        let message = format!(
+                            "'{name}' is of a calibration: an alias of it is written in a \
+                             'cal' or in the body of a 'defcal'"
+                        );
+                        return Err(get_error(ErrorKind::InvalidInput, value.span, &message));
+                    }
+                    if self.pulses.has(&target.name) {
+                        let message = format!("'{}' is declared twice", target.name);
+                        return Err(get_error(ErrorKind::InvalidInput, target.span, &message));
+                    }
+                    self.pulses.add_alias(&target.name, name);
+                    return Ok(());
                 }
                 self.registers.add_alias(target, value, &self.variables)
             }
