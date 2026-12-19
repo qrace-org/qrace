@@ -114,6 +114,15 @@ impl Converter<'_> {
                     Argument::Name(name)
                 }
                 CalibrationArgument::Expression(value) => {
+                    if let ExpressionKind::Identifier { name } = &value.kind
+                        && matches!(name.as_str(), "true" | "false")
+                    {
+                        let message = format!(
+                            "a value among the arguments of a 'defcal' is a number, and \
+                             '{name}' is none; 'bool <name>' takes either"
+                        );
+                        return Err(invalid(value.span, &message));
+                    }
                     Argument::Value(self.variables.get_angle(value)?)
                 }
                 CalibrationArgument::Quantum(argument) => {
@@ -366,7 +375,7 @@ impl Converter<'_> {
         busy.extend(self.get_frames_of(&calibration.body));
         self.tracks.align(Some(&busy));
 
-        let inside = self.variables.get_for_gate(BTreeMap::new());
+        let inside = self.variables.get_for_gate(BTreeMap::new(), true);
         let outside = std::mem::replace(&mut self.variables, inside);
         // The body has its qubits under the names the 'defcal' gives them.
         self.registers.open_block();
@@ -418,6 +427,17 @@ impl Converter<'_> {
         let identifier = Identifier {
             span,
             name: name.to_owned(),
+        };
+        // A whole number is one however the gate writes it: `g(2.0)` is `g(2)`.
+        let is_whole = matches!(
+            classical_type.kind,
+            ClassicalTypeKind::IntType { .. } | ClassicalTypeKind::UintType { .. }
+        );
+        let value = match value {
+            Value::Float(number) if is_whole && number.fract() == 0.0 && number.abs() < 9e15 => {
+                Value::Integer(number as i64)
+            }
+            value => value,
         };
         self.variables
             .add_given(classical_type, &identifier, value, "argument", true)
@@ -935,7 +955,7 @@ impl Converter<'_> {
                 weights_b: Some(weights),
                 average_segment_repetitions: false,
             },
-            (BIT_CAPTURE, Filter::Duration(duration), [] | [_] | [_, _]) => {
+            (BIT_CAPTURE, Filter::Duration(duration), [] | [_, _]) => {
                 let rotation = match others.first() {
                     // A cluster takes a rotation of 0 to 360 degrees.
                     Some(rotation) => self
@@ -974,8 +994,8 @@ impl Converter<'_> {
             }
             (BIT_CAPTURE, _, _) => {
                 let message = format!(
-                    "'{BIT_CAPTURE}' takes a frame, a duration or a filter, and then a rotation \
-                     and a threshold if they are not 0"
+                    "'{BIT_CAPTURE}' takes a frame and a duration, or those and both a rotation \
+                     and a threshold"
                 );
                 return Err(invalid(&message));
             }

@@ -493,13 +493,24 @@ impl Variables {
 
     /// What a gate definition, a calibration or a subroutine sees: the constants of the
     /// program, and its own angles by name.
-    pub(crate) fn get_for_gate(&self, angles: BTreeMap<String, Value>) -> Self {
+    ///
+    /// What a `cal` declared is seen if `sees_calibrations`, as a constant of the value it has
+    /// by now: by a calibration, and by what a calibration uses.
+    pub(crate) fn get_for_gate(
+        &self,
+        angles: BTreeMap<String, Value>,
+        sees_calibrations: bool,
+    ) -> Self {
         let mut program = BTreeMap::new();
         let mut hidden = self.hidden.clone();
         for (index, scope) in self.scopes.iter().enumerate() {
             for (name, variable) in scope {
-                // What a 'cal' declared is a constant here, of the value it has by now.
-                if index == 0 && (variable.is_constant || variable.is_of_calibration) {
+                let is_seen = if variable.is_of_calibration {
+                    sees_calibrations
+                } else {
+                    variable.is_constant
+                };
+                if index == 0 && is_seen {
                     let constant = Variable {
                         is_constant: true,
                         is_of_calibration: false,

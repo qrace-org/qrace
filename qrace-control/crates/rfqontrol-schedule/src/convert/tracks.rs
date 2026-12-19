@@ -87,7 +87,7 @@ impl Tracks {
     /// Makes what comes next on `name` wait for what `other` is busy with, too.
     pub(super) fn start_with(&mut self, name: &str, other: &str) {
         let names = [name.to_owned(), other.to_owned()];
-        let last = self.get_last(Some(&names));
+        let last = self.get_needed(self.get_last(Some(&names)));
         self.last.insert(name.to_owned(), last);
     }
 
@@ -95,15 +95,18 @@ impl Tracks {
     /// that is nothing, such as `id`, is still on its qubit.
     pub(super) fn touch(&mut self, names: &[String]) {
         for name in names {
-            let last = self.get_last(Some(std::slice::from_ref(name)));
+            let last = self.get_needed(self.get_last(Some(std::slice::from_ref(name))));
             self.last.insert(name.clone(), last);
         }
     }
 
     /// Makes what comes next on any of `qubits` wait for all of them, as a barrier does. With
     /// no `qubits`, it is every qubit and bit.
+    ///
+    /// What a later operation of them already waits for is left out, so that what is waited
+    /// for stays as short as the operations that are still the last on something.
     pub(super) fn align(&mut self, qubits: Option<&[String]>) {
-        let last = self.get_last(qubits);
+        let last = self.get_needed(self.get_last(qubits));
         self.set_last(qubits, last);
     }
 

@@ -20,6 +20,7 @@
 //! clock `q0.01` on the port `q0:mw`. An annotation before the declaration names the port or
 //! the clock outright, which is also how two frames are on one port and clock.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 use std::rc::Rc;
@@ -38,6 +39,9 @@ use crate::pulse::{Interpolation, PulseOperation};
 const SAMPLES_PER_SECOND: f64 = 1e9;
 /// How many samples a waveform that is worked out sample by sample has at most: 1 ms.
 const MAX_SAMPLES: f64 = 1e6;
+/// The most samples all the waveforms of a program that are worked out sample by sample
+/// have: every one is kept, and a schedule of more is more than is compiled for anything.
+const MAX_ALL_SAMPLES: usize = 16_000_000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Frame {
@@ -370,6 +374,8 @@ pub(super) struct Pulses {
     pub(super) bodies: Vec<Body>,
     /// What the amplitude of what is played on each frame is multiplied by, if not by 1.
     pub(super) scales: BTreeMap<String, f64>,
+    /// How many samples the waveforms that were worked out sample by sample have, in all.
+    samples: Cell<usize>,
 }
 
 impl Default for Pulses {
@@ -385,6 +391,7 @@ impl Default for Pulses {
             is_returned: false,
             bodies: Vec::new(),
             scales: BTreeMap::new(),
+            samples: Cell::new(0),
         }
     }
 }
@@ -504,6 +511,24 @@ impl Pulses {
         expression: &Expression,
         variables: &Variables,
     ) -> Result<Waveform> {
+        let span = expression.span;
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let waveform = self.get_any_waveform(expression, variables)?;
+        if let Waveform::Samples(samples) = &waveform {
+            let count = self.samples.get().saturating_add(samples.len());
+            self.samples.set(count);
+            if count > MAX_ALL_SAMPLES {
+                let message = format!(
+                    "the waveforms of the program that are worked out sample by sample have \
+                     more than {MAX_ALL_SAMPLES} samples in all"
+                );
+                return Err(invalid(&message));
+            }
+        }
+        Ok(waveform)
+    }
+
+    fn get_any_waveform(&self, expression: &Expression, variables: &Variables) -> Result<Waveform> {
         let span = expression.span;
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         match &expression.kind {

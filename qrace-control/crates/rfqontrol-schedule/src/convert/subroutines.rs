@@ -370,7 +370,9 @@ impl Converter<'_> {
         self.count_run(span)?;
 
         // The arguments are worked out where the call is, and seen where the body is.
-        let mut inside = self.variables.get_for_gate(BTreeMap::new());
+        let mut inside = self
+            .variables
+            .get_for_gate(BTreeMap::new(), !self.pulses.bodies.is_empty());
         let mut qubits = Vec::new();
         // The arrays that the body may change, by their name there and where the call is.
         let mut changed = Vec::new();

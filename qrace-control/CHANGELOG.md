@@ -106,6 +106,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Many uses of a gate that has a `defcal` take as long as as many gates. Each waited for every use before it:
+  10,000 took 20 s and 10 GB.
+- All the waveforms of a program that are worked out sample by sample have at most 16,000,000 samples. A long
+  one in a loop took gigabytes.
+- A gate definition or a subroutine that the program uses does not see what a `cal` declared.
+- `capture_v2` with a rotation and no threshold is `InvalidInput`.
+- An `int` argument of a `defcal` takes a whole number written as a float, `g(2.0)`.
+- `set_phase` to a whole turn from the phase a clock has is left out, and a shift is the shorter way round.
+- `defcal g(true)` and `let` of a frame say what they take.
 - A gate that is nothing, such as `id` or `rx(0)`, holds its qubit for the duration it is given, and puts its
   qubit in the box it is in: `id[100ns] q;` is a wait. The time was dropped.
 - An `input` of a file that is included after the `end` of a program is one of its inputs.

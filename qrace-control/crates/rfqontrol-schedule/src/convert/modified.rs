@@ -483,7 +483,9 @@ impl Converter<'_> {
                 let message = format!("'{gate}' is on one qubit twice: '{twice}'");
                 return Err(invalid(span, &message));
             }
-            let inside = self.variables.get_for_gate(angles.clone());
+            let inside = self
+                .variables
+                .get_for_gate(angles.clone(), !self.pulses.bodies.is_empty());
             let outside = std::mem::replace(&mut self.variables, inside);
             self.registers.open_block();
             let names = (0..pushed.control_count).map(get_control_name);

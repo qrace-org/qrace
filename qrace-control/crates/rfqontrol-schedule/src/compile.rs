@@ -141,11 +141,18 @@ fn set_phases(operations: &mut Vec<TimedOperation>) {
             }
             PulseOperation::SetClockPhase { phase, clock } => {
                 let now = phases.insert(clock.clone(), *phase).unwrap_or(0.0);
-                if *phase == now {
+                // A whole turn more or less is the same phase.
+                let mut phase_shift = (phase - now) % 360.0;
+                if phase_shift > 180.0 {
+                    phase_shift -= 360.0;
+                } else if phase_shift <= -180.0 {
+                    phase_shift += 360.0;
+                }
+                if phase_shift.abs() < 1e-9 {
                     return false;
                 }
                 timed.operation = PulseOperation::ShiftClockPhase {
-                    phase_shift: phase - now,
+                    phase_shift,
                     clock: clock.clone(),
                 };
             }

@@ -506,6 +506,17 @@ impl Converter<'_> {
             }
             StatementKind::AliasStatement { target, value } => {
                 self.check_is_new(target)?;
+                if let ExpressionKind::Identifier { name } = &value.kind
+                    && (self.pulses.get_frame(name).is_some()
+                        || self.pulses.get_port(name).is_some()
+                        || self.pulses.is_waveform(value))
+                {
+                    let message = format!(
+                        "'let' is of qubits and bits: an alias of '{name}', which is of a \
+                         calibration, is not converted yet"
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, value.span, &message));
+                }
                 self.registers.add_alias(target, value, &self.variables)
             }
             StatementKind::ClassicalAssignment { lvalue, op, rvalue } => {
@@ -1139,7 +1150,7 @@ impl Converter<'_> {
             .iter()
             .cloned()
             .zip(angles.into_iter().map(Value::Float));
-        let inside = variables.get_for_gate(values.collect());
+        let inside = variables.get_for_gate(values.collect(), !self.pulses.bodies.is_empty());
         // An error of a body that is in another file than what uses it says where in the file.
         let file = definition.file.as_deref();
         self.expand_body(gate, definition, call, qubits, &inside)

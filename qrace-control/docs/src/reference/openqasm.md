@@ -607,6 +607,16 @@ A waveform that is worked out sample by sample has a sample for each nanosecond,
 waveforms of a `sum` or a `mix` are as long as each other. A `gaussian` or a `drag` in one is sampled
 as a cluster plays it: its ends are moved to zero.
 
+- The `NumericalPulse` of the schedule has its last sample twice, at the start and at the end of the
+  last nanosecond, so that the sample is held for all of it. A cluster is given one sample for each
+  nanosecond.
+- A sample each nanosecond is 1 GS/s: a `sine` above 500 MHz is the samples of a lower frequency.
+- All such waveforms of a program have at most 16,000,000 samples together, each one counted every
+  time it is worked out: more is `InvalidInput`. A sequencer of a cluster stores 16,384 samples, so a
+  long waveform that converts is refused when the program is compiled for a cluster.
+- An amplitude beyond full scale, of a waveform or of what a scale makes of it, is refused when the
+  program is compiled for a cluster too.
+
 ### What is done on a frame
 
 | OpenPulse | Schedule |
@@ -625,19 +635,25 @@ as a cluster plays it: its ends are moved to zero.
 
 The phase a clock has by then counts every shift before it: those of the calibrations, and those of
 the gates that the device configuration does by a shift, such as an `rz` with no `defcal` and the
-corrections of a `cz`. A phase that is set to what the clock already has is left out. `get_phase` is
-`Unsupported`: the phase is known when the schedule is compiled for a device, which is after the
-program is converted.
+corrections of a `cz`. "Before it" is by when each is done, not by where it is written: a
+`set_phase` at the start of a schedule counts no gate that is done later, wherever the gate is in
+the program. A phase that is set to what the clock already has, or to a whole turn from it, is left
+out, and a shift is the shorter way round. `get_phase` is `Unsupported`: the phase is known when the
+schedule is compiled for a device, which is after the program is converted.
 
 The scale of a frame is of the frame, not of its clock: two frames on one clock have a scale each.
+A scale stays until it is set again: one that the body of a `defcal` sets is there after the gate,
+in later gates and calibrations. It is of what is played, not of the weights of a capture.
 `get_frequency` and `get_scale` are read in a statement of a `cal` or of the body of a `defcal`.
 
 ### What else a calibration has
 
 A `cal` and the body of a `defcal` have what a program has everywhere: gates, `measure`, `reset`,
-`delay`, `barrier`, `box`, `if`, `for`, `while`, `switch`, `let`, constants, variables, and calls of
-subroutines. A subroutine that a calibration calls plays on frames as the calibration does; called
-from anywhere else, `play` and the like are refused in it.
+`delay`, `barrier`, `box`, `if`, `for`, `while`, `switch`, `let` of qubits, constants, variables, and
+calls of subroutines. A subroutine that a calibration calls plays on frames as the calibration does;
+called from anywhere else, `play` and the like are refused in it. A block on its own, `{ ... }`, is
+not a statement of a calibration in the grammar of OpenPulse, and neither is a `gate`, a `cal` or a
+`defcal`: the parser refuses them as `InvalidInput`.
 
 ```qasm
 cal {
@@ -657,17 +673,19 @@ cal {
   it as a constant of the value it has where the gate is used.
 - A `cal` sees the constants of the program and not its variables, as a gate definition does. A
   name is declared once in a program, in a `cal` or outside.
+- A subroutine or a gate definition that a calibration uses sees what a `cal` declared, as a
+  constant of the value it has by then. Used from the program, it does not.
 - What the body of a `defcal` declares ends with the body, and is new each time the gate is used. A
   port, a frame or a waveform that is declared in a block ends with the block.
 
-A cluster does one thing at a time on a port and clock, and the next 4 ns later or more:
+A cluster does one thing at a time on a port and clock, and the next 4 ns later or more. Nothing
+is put in for this: the program writes the `delay`, and one that does not is refused when it is
+compiled for a cluster, with the port and the clock and no line.
 
-- a pulse or a capture shorter than 4 ns has a delay after it, up to 4 ns from where it starts;
-- the frequency of a frame is set at most once in 4 ns, so `set_frequency` and `shift_frequency` have
-  a delay between them. Shifts of the phase at one instant are added up.
-
-What a cluster cannot do is refused when the program is compiled for it, with the port and the clock
-and no line.
+- After a pulse or a capture shorter than 4 ns, the program has a `delay` up to 4 ns from where it
+  starts: `play(q0_01, constant(0.1, 3ns)); delay[1ns] q0_01;`.
+- The frequency of a frame is set at most once in 4 ns, so there is a `delay[4ns]` or more between
+  two of `set_frequency` and `shift_frequency`. Shifts of the phase at one instant are added up.
 
 ### Captures
 
@@ -696,7 +714,9 @@ qubits and its angles:
   a program declares. A name, `defcal x q { ... }`, is any qubit.
 - An argument with a type, `defcal rz(angle theta) $0`, is any value of that type, and the body uses
   it as a constant. The type is a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`:
-  `defcal wait(duration d) $0`. An argument that is a value, `defcal rx(pi) $0`, is that angle only.
+  `defcal wait(duration d) $0`. A whole number is one however the gate writes it: `g(2.0)` fits
+  `int n`. An argument that is a value, `defcal rx(pi) $0`, is that angle only: a number, not `true`
+  or a duration, and `rx(-pi)` is another angle, which that `defcal` is not for.
 - Of several that fit, the one that names the most hardware qubits is used, then the one that names
   the most values, then the one written last.
 
@@ -735,9 +755,9 @@ says what `x` is, and not what `negctrl @ x` is.
 
 ### Not converted in a calibration
 
-These are `Unsupported`: a bit or an array that is declared in a calibration; a subroutine, a `gate`,
-a `cal` or a `defcal` that is defined in one; `input` and `include`; `get_phase`; a `cal` in a
-block; and a `defcal` that returns what is not a capture.
+These are `Unsupported`: a bit or an array that is declared in a calibration; a subroutine that is
+defined in one; `let` of a frame, a port or a waveform; `input` and `include`; `get_phase`; a `cal`
+in a block; and a `defcal` that returns what is not a capture.
 
 ## Not converted yet
 

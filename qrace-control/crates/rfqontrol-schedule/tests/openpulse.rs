@@ -557,9 +557,17 @@ fn a_phase_that_is_set_is_a_shift_from_what_the_device_has_shifted_it_by() {
             "ShiftClockPhase q0.01 90",
             // The phase it already has is not set again.
             "ShiftClockPhase q0.01 45",
-            "ShiftClockPhase q0.01 -225",
+            // The shorter way round: -225 degrees is 135.
+            "ShiftClockPhase q0.01 135",
         ]
     );
+
+    // A whole turn more or less is the phase the clock already has.
+    let timed = get_timed(&format!(
+        "{frames}cal {{ set_phase(drive, 2 * pi); shift_phase(drive, pi / 2);
+    set_phase(drive, -3 * pi / 2); set_phase(drive, 5 * pi / 2); }}"
+    ));
+    assert_eq!(timed, ["ShiftClockPhase q0.01 90"]);
 
     // A gate that the device does by a shift of the clock is counted.
     let timed = get_timed(&format!(
@@ -712,4 +720,127 @@ fn what_is_declared_once_for_a_program_is_not_declared_in_a_calibration() {
         assert_eq!(kind, ErrorKind::Unsupported, "{body}: {error}");
         assert_eq!(error, *message, "{body}");
     }
+}
+
+#[test]
+fn many_uses_of_a_defcal_take_as_long_as_as_many_gates() {
+    let program = "defcal x $0 { play(f, constant(0.1, 20ns)); }
+defcal measure $0 -> bit { play(f, constant(0.1, 20ns)); return capture_v2(f, 20ns); }
+bit b;
+for int i in [1:20000] { x $0; }
+pow(10000) @ x $0;
+for int i in [1:1000] { x $0; b = measure $0; }";
+    let start = std::time::Instant::now();
+
+    let schedule = serde_json::to_value(convert(program)).unwrap();
+
+    // It took minutes, and a constraint for every use before it, when a use waited for all
+    // the uses before it.
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    let operations = schedule["operations"].as_array().unwrap();
+    assert_eq!(operations.len(), 33_000);
+    let constraints = |operation: &Value| match operation.get("timing_constraints") {
+        Some(Value::Array(constraints)) => constraints.len(),
+        _ => 0,
+    };
+    assert!(operations.iter().map(constraints).sum::<usize>() < 4000);
+}
+
+#[test]
+fn the_samples_of_all_the_waveforms_of_a_program_are_limited() {
+    // A millisecond is a million samples, and every pass has its own.
+    let (kind, message) = get_refusal(
+        "cal {\n  for int i in [1:100] {\n    play(f, sine(0.5, 1ms, 5e6, 0));\n  }\n}",
+    );
+    assert_eq!(kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        message,
+        "line 9, column 13: the waveforms of the program that are worked out sample by sample \
+         have more than 16000000 samples in all"
+    );
+    assert_eq!(
+        get_operations("cal { for int i in [1:3] { play(f, sine(0.5, 100us, 5e6, 0)); } }").len(),
+        3
+    );
+}
+
+#[test]
+fn what_a_cal_declares_is_not_seen_by_a_gate_or_a_subroutine_of_the_program() {
+    let unseen = "'k' is not seen here: a gate definition, a calibration and a subroutine see \
+                  only the constants of the program";
+    let cases = [
+        (
+            "cal { int k = 2; }\ngate h2 a { rx(k) a; }\nh2 $0;",
+            "line 8, column 16",
+        ),
+        (
+            "cal { int k = 2; }\ndef half() -> float { return 0.5 * k; }\nrx(half()) $0;",
+            "line 8, column 36",
+        ),
+        (
+            "cal { const int k = 2; }\ngate h2 a { rx(k) a; }\nh2 $0;",
+            "line 8, column 16",
+        ),
+    ];
+    for (program, place) in cases {
+        let (kind, message) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}");
+        assert_eq!(message, format!("{place}: {unseen}"), "{program}");
+    }
+    // In a calibration they see it, as a constant of the value it has by then.
+    let seen = "cal { float k = 0.1; }
+def twice() -> float { return 2 * k; }
+gate both a { rx(k) a; }
+defcal rx(angle t) $0 { play(f, constant(t, 20ns)); }
+cal { k = 0.2; play(f, constant(twice(), 20ns)); both $0; }";
+    assert_eq!(
+        get_operations(seen),
+        ["SquarePulse f 0.4 20ns", "SquarePulse f 0.2 20ns"]
+    );
+}
+
+#[test]
+fn what_a_calibration_is_given_wrongly_says_what_it_takes() {
+    let measure = |capture: &str| {
+        format!("defcal measure $0 -> bit {{ return {capture}; }}\nbit b;\nb = measure $0;")
+    };
+    let cases: Vec<(String, ErrorKind, &str)> = vec![
+        // A rotation with no threshold.
+        (
+            measure("capture_v2(f, 100ns, 1.0)"),
+            ErrorKind::InvalidInput,
+            "'capture_v2' takes a frame and a duration, or those and both a rotation and a \
+             threshold",
+        ),
+        (
+            "defcal g(true) $0 { }".to_owned(),
+            ErrorKind::InvalidInput,
+            "a value among the arguments of a 'defcal' is a number, and 'true' is none; \
+             'bool <name>' takes either",
+        ),
+        (
+            "defcal g(int n) $0 { }\ng(2.5) $0;".to_owned(),
+            ErrorKind::InvalidInput,
+            "the value of the argument 'n' is not a whole number",
+        ),
+        (
+            "cal { let other = f; }".to_owned(),
+            ErrorKind::Unsupported,
+            "'let' is of qubits and bits: an alias of 'f', which is of a calibration, is not \
+             converted yet",
+        ),
+    ];
+    for (program, kind, expected) in cases {
+        let (actual, message) = get_refusal(&program);
+        assert_eq!(actual, kind, "{program}");
+        let (_, text) = message.split_once(": ").unwrap();
+        assert_eq!(text, expected, "{program}");
+    }
+    // A whole number is one however the gate writes it.
+    let whole = "defcal g(int n) $0 { play(f, constant(0.1 * n, 20ns)); }\ng(2.0) $0;";
+    assert_eq!(get_operations(whole), ["SquarePulse f 0.2 20ns"]);
+    assert_eq!(
+        get_operations(&measure("capture_v2(f, 100ns, pi, 0.5)")).len(),
+        1
+    );
 }

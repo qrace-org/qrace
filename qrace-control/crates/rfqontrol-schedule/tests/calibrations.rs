@@ -888,7 +888,7 @@ fn a_calibration_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "bit c; cal { port p; frame f = newframe(p, 1e9, 0); c = capture_v2(f, 4ns, 1, 2, 3); }",
-            "line 1, column 53: 'capture_v2' takes a frame, a duration or a filter, and then a rotation and a threshold if they are not 0",
+            "line 1, column 53: 'capture_v2' takes a frame and a duration, or those and both a rotation and a threshold",
         ),
         (
             "bit c; cal { port p; frame f = newframe(p, 1e9, 0); c = capture_v1(f, 4ns, 1); }",
