@@ -944,16 +944,8 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 16: a gate that is given a duration is not converted yet",
         ),
         (
-            "bit c = 1;",
-            "line 1, column 9: a bit that is given a value is not converted yet",
-        ),
-        (
             "qubit q; bit c; c = measure q; if (!c) x q;",
             "line 1, column 36: an 'if' on a bit that is 0 is not converted yet: it is on a bit that is 1, as 'if (c[0])' is",
-        ),
-        (
-            "bit c; c = 1;",
-            "line 1, column 8: a bit that is given a value is not converted yet",
         ),
         (
             "output float theta;",
@@ -973,10 +965,6 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 13: the function 'popcount' is not evaluated",
         ),
         (
-            "qubit q; { bit c; }",
-            "line 1, column 12: a bit that is declared in a block is not converted yet",
-        ),
-        (
             "qubit q; { const int q = 1; }",
             "line 1, column 22: 'q' hides a qubit, a bit or an alias, which is not converted yet",
         ),
@@ -987,14 +975,6 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
         (
             "array[complex[float], 2] a;",
             "line 1, column 7: the elements of the array 'a' are not a float, an angle, an int, a uint, a bool or a duration",
-        ),
-        (
-            "int n = 1; n[0] = 1;",
-            "line 1, column 12: an assignment to a bit of a variable is not converted yet",
-        ),
-        (
-            "qubit q; rx(\"01\") q;",
-            "line 1, column 13: only numbers, durations, true and false, constants, variables and what is worked out of them are evaluated",
         ),
     ];
     let mut differences = Vec::new();

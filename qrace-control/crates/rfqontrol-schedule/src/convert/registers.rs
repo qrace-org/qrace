@@ -67,6 +67,8 @@ struct Alias {
     is_of_qubits: bool,
     /// Whether it takes an index: an alias of one qubit or bit does not.
     is_register: bool,
+    /// Whether it is bits that a block or a subroutine declared, and not another name for some.
+    is_declared: bool,
 }
 
 impl Registers {
@@ -164,6 +166,7 @@ impl Registers {
             members: vec![qubit.to_owned()],
             is_of_qubits: true,
             is_register: false,
+            is_declared: false,
         })
     }
 
@@ -266,6 +269,7 @@ impl Registers {
                     members: numbers.iter().map(get_member).collect(),
                     is_of_qubits: inner.is_of_qubits,
                     is_register: !is_one_member(index),
+                    is_declared: false,
                 })
             }
             ExpressionKind::Concatenation { lhs, rhs } => {
@@ -327,6 +331,7 @@ impl Registers {
             members,
             is_of_qubits,
             is_register,
+            is_declared: false,
         })
     }
 
@@ -358,6 +363,10 @@ impl Registers {
         Ok(())
     }
 
+    /// Declares a bit, or a register of bits. One that a block or a subroutine declares ends
+    /// with it, and is returned under its name as one of the program is; if bits of that name
+    /// are in use where it is declared, as in a subroutine that calls itself, it is returned
+    /// under the name and a number: `c#2`.
     pub(crate) fn add_bits(
         &mut self,
         identifier: &Identifier,
@@ -365,8 +374,46 @@ impl Registers {
         variables: &Variables,
     ) -> Result<()> {
         let size = get_size(size, variables)?;
-        self.bits.insert(identifier.name.clone(), size);
+        let name = &identifier.name;
+        if self.depth == 0 {
+            self.bits.insert(name.clone(), size);
+            return Ok(());
+        }
+        let is_same =
+            |(_, declared, alias): &&(usize, String, Alias)| declared == name && alias.is_declared;
+        let others = self.aliases.iter().filter(is_same).count();
+        let others = others + usize::from(self.bits.contains_key(name));
+        let label = match others {
+            0 => name.clone(),
+            others => format!("{name}#{}", others + 1),
+        };
+        let members = match size {
+            None => vec![label],
+            Some(size) => (0..size)
+                .map(|number| format!("{label}[{number}]"))
+                .collect(),
+        };
+        let alias = Alias {
+            members,
+            is_of_qubits: false,
+            is_register: size.is_some(),
+            is_declared: true,
+        };
+        self.aliases.push((self.depth, name.clone(), alias));
         Ok(())
+    }
+
+    /// Whether the bits an operand names are several, or may be: a register, or a part of
+    /// one that is not one bit of it.
+    pub(crate) fn is_register(&self, operand: &Operand) -> bool {
+        let (identifier, indexed) = get_parts(operand);
+        if let Some(indexed) = indexed {
+            return !indexed.indices.last().is_some_and(is_one_member);
+        }
+        match self.get_alias(&identifier.name) {
+            Some(alias) => alias.is_register,
+            None => self.bits.get(&identifier.name).is_some_and(Option::is_some),
+        }
     }
 
     /// The device elements an operand stands for.

@@ -112,6 +112,15 @@ impl Converter<'_> {
         }
     }
 
+    /// Whether an expression is a call of a subroutine that returns a bit, and nothing more.
+    pub(super) fn is_measuring_call(&self, expression: &Expression) -> bool {
+        let Some((name, _)) = self.get_call(expression) else {
+            return false;
+        };
+        let return_type = self.subroutines[&name.name].return_type.as_ref();
+        return_type.is_some_and(is_bit)
+    }
+
     /// What an expression comes to, after the subroutines it calls are done.
     pub(super) fn get_given(&mut self, expression: &Expression) -> Result<Value> {
         self.prepare(expression)?;
@@ -123,7 +132,10 @@ impl Converter<'_> {
     /// keeps what each returns for when the expression is worked out.
     pub(super) fn prepare(&mut self, expression: &Expression) -> Result<()> {
         let has_calls = !self.subroutines.is_empty() || !self.pulses.bodies.is_empty();
-        if !has_calls || self.has_ended {
+        if (!has_calls && !self.has_bit_values) || self.has_ended {
+            return Ok(());
+        }
+        if self.prepare_bits(expression)? {
             return Ok(());
         }
         match &expression.kind {
@@ -176,7 +188,7 @@ impl Converter<'_> {
                 };
                 if let Some(decides) = decides
                     && !self.has_ended
-                    && self.variables.get_value(lhs)? == Value::Bool(decides)
+                    && self.variables.get_value(lhs)?.get_flag() == Some(decides)
                 {
                     return Ok(());
                 }
@@ -224,7 +236,7 @@ impl Converter<'_> {
             .try_for_each(|part| self.prepare(part))
     }
 
-    fn prepare_operand(&mut self, operand: &Operand) -> Result<()> {
+    pub(super) fn prepare_operand(&mut self, operand: &Operand) -> Result<()> {
         match operand {
             Operand::Identifier(_) => Ok(()),
             Operand::IndexedIdentifier(indexed) => indexed
@@ -244,7 +256,7 @@ impl Converter<'_> {
     /// body has them done when each of its expressions is worked out, which may be many
     /// times, and one that is a call or is given a call does it itself.
     pub(super) fn prepare_statement(&mut self, statement: &Statement) -> Result<()> {
-        if self.subroutines.is_empty() && self.pulses.bodies.is_empty() {
+        if self.subroutines.is_empty() && self.pulses.bodies.is_empty() && !self.has_bit_values {
             return Ok(());
         }
         // A statement of a calibration, and not of a subroutine that it calls.

@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM: a bit that is given a value is known while the program is converted, alone and in a register:
+  `bit[4] c = "0101";`, `c[1] = 1;`, `if (c == 7)`. Bits are declared in a block and in a subroutine, and a
+  bit of an `int` or a `uint` is read and given a value, `n[0] = 1;`. `bit(value)` casts to a bit.
 - SPI rack: a ramp is stopped from another thread, by `SpiRack::get_ramp_control` in Rust,
   `rfq_spi_rack_get_ramp_control` in C, `stop_ramp` in Python and `StopRamp` in Go, with `is_ramping` beside
   each. The call that ramps fails with the new error kind `Stopped`, and the DAC stays at the step it is on.

@@ -19,7 +19,8 @@ use std::f64::consts::{E, PI, TAU};
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
-    ExpressionKind, Identifier, Span, TimeUnit, UnaryOperator,
+    ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier, Span, TimeUnit,
+    UnaryOperator,
 };
 
 use super::get_error;
@@ -46,6 +47,18 @@ pub(crate) enum Value {
     /// In seconds.
     Duration(f64),
     Bool(bool),
+    /// A bit, which is read as true or false and as the number 0 or 1.
+    Bit(bool),
+}
+
+impl Value {
+    /// What a condition on the value comes to: a bit that is 1 holds, as `true` does.
+    pub(crate) fn get_flag(self) -> Option<bool> {
+        match self {
+            Self::Bool(flag) | Self::Bit(flag) => Some(flag),
+            _ => None,
+        }
+    }
 }
 
 /// The type a constant or a variable is declared with. A whole number has its width in bits,
@@ -254,6 +267,17 @@ impl Variables {
         self.results.push((span, value));
     }
 
+    /// Forgets what was kept for the expression at `span`.
+    pub(crate) fn clear_result(&mut self, span: Span) {
+        self.results.retain(|(called, _)| *called != span);
+    }
+
+    /// What was kept for the expression at `span`: what a call returned, or what bits are.
+    fn get_result(&self, span: Span) -> Option<Value> {
+        let result = self.results.iter().find(|(called, _)| *called == span);
+        result.map(|(_, value)| *value)
+    }
+
     /// Notes the name of bits, for the error of a value that is worked out of them.
     pub(crate) fn add_bits(&mut self, name: &str) {
         self.bits.push(name.to_owned());
@@ -417,13 +441,10 @@ impl Variables {
 
     /// Whether a condition holds.
     pub(crate) fn get_condition(&self, expression: &Expression) -> Result<bool> {
-        match self.get_value(expression)? {
-            Value::Bool(value) => Ok(value),
-            _ => {
-                let message = "a condition is true or false; a number is compared, as in 'n != 0'";
-                Err(get_error(ErrorKind::InvalidInput, expression.span, message))
-            }
-        }
+        self.get_value(expression)?.get_flag().ok_or_else(|| {
+            let message = "a condition is true or false; a number is compared, as in 'n != 0'";
+            get_error(ErrorKind::InvalidInput, expression.span, message)
+        })
     }
 
     /// The type a declaration or a cast names; none for one that is not evaluated.
@@ -461,6 +482,149 @@ impl Variables {
             let message = format!("expected an angle, found {}", get_kind_name(value));
             get_error(ErrorKind::InvalidInput, expression.span, &message)
         })
+    }
+
+    /// A value as `bit`, or as `bit[size]`, which is a whole number of that many bits.
+    fn get_as_bits(&self, span: Span, size: Option<&Expression>, value: Value) -> Result<Value> {
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let Some(size) = size else {
+            return match value {
+                Value::Bool(flag) | Value::Bit(flag) => Ok(Value::Bit(flag)),
+                Value::Integer(number @ 0..=1) => Ok(Value::Bit(number == 1)),
+                Value::Integer(number) => {
+                    Err(invalid(&format!("a bit is 0 or 1, and never {number}")))
+                }
+                _ => {
+                    let message = format!(
+                        "the value that is cast is {}, not a bit",
+                        get_kind_name(value)
+                    );
+                    Err(invalid(&message))
+                }
+            };
+        };
+        let width = self.get_width(Some(size))?;
+        get_typed(Type::Uint(width), value, true).map_err(|fault| {
+            let message = format!("the value that is cast {fault}");
+            invalid(&message)
+        })
+    }
+
+    /// The variable that is a whole number that `name[index]` is a bit of, with the number
+    /// of the bit, if the expression is one.
+    fn get_bit_place(
+        &self,
+        name: &str,
+        span: Span,
+        indexes: &[&IndexElement],
+    ) -> Result<Option<(Variable, u32)>> {
+        let Some(variable) = self.get_seen(name) else {
+            return Ok(None);
+        };
+        let width = match variable.kind {
+            Type::Int(width) | Type::Uint(width) => width.unwrap_or(MAX_WIDTH),
+            _ => return Ok(None),
+        };
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let [IndexElement::Items(items)] = indexes else {
+            let message = format!("a bit of '{name}' has one index, as '{name}[0]' has");
+            return Err(invalid(&message));
+        };
+        let [IndexItem::Expression(index)] = items.as_slice() else {
+            let message = format!(
+                "several bits of '{name}' at once are not converted yet: a bit of it is \
+                 '{name}[0]'"
+            );
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
+        };
+        let number = self.get_integer(index)?;
+        // A negative index counts from the end.
+        let place = if number < 0 {
+            number + i64::from(width)
+        } else {
+            number
+        };
+        match u32::try_from(place).ok().filter(|place| *place < width) {
+            Some(place) => Ok(Some((variable, place))),
+            None => {
+                let message = format!("'{name}' has {width} bits, and no bit {number}");
+                Err(get_error(ErrorKind::InvalidInput, index.span, &message))
+            }
+        }
+    }
+
+    /// The value of `name[index]`, if the name is of a whole number: bit 0 is the lowest.
+    fn get_bit_of_variable(&self, expression: &Expression) -> Result<Option<Value>> {
+        let Some(((name, _), indexes)) = arrays::get_indexed(expression) else {
+            return Ok(None);
+        };
+        let Some((variable, place)) = self.get_bit_place(name, expression.span, &indexes)? else {
+            return Ok(None);
+        };
+        let Some(Value::Integer(number)) = variable.value else {
+            let message = format!("'{name}' has no value yet");
+            return Err(get_error(
+                ErrorKind::InvalidInput,
+                expression.span,
+                &message,
+            ));
+        };
+        Ok(Some(Value::Bit((number >> place) & 1 == 1)))
+    }
+
+    /// Gives a bit of a variable that is a whole number a value: `name[index] = value;`, or
+    /// with an operator.
+    pub(crate) fn assign_bit(
+        &mut self,
+        span: Span,
+        target: &IndexedIdentifier,
+        op: AssignmentOperator,
+        value: Value,
+    ) -> Result<()> {
+        let identifier = &target.name;
+        let name = &identifier.name;
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let assignable = self.get_assignable(identifier)?;
+        let indexes: Vec<&IndexElement> = target.indices.iter().collect();
+        let Some((variable, place)) = self.get_bit_place(name, target.span, &indexes)? else {
+            let message = format!(
+                "'{name}' is {}, which has no bits to index",
+                get_type_name(assignable.kind)
+            );
+            return Err(invalid(&message));
+        };
+        let Some(Value::Integer(number)) = variable.value else {
+            return Err(invalid(&format!("'{name}' has no value yet")));
+        };
+        let current = Value::Bit((number >> place) & 1 == 1);
+        let value = match get_operator(op) {
+            None => value,
+            Some(operator) => get_binary(operator, current, value)
+                .map_err(|(kind, message)| get_error(kind, span, &message))?,
+        };
+        let flag = get_bit(value).map_err(|fault| {
+            let message = format!("the value that a bit of '{name}' is given {fault}");
+            invalid(&message)
+        })?;
+        let mut bits = number.cast_unsigned() & !(1u64 << place);
+        bits |= u64::from(flag) << place;
+        // The highest bit of an int is its sign.
+        if let Type::Int(Some(width)) = variable.kind
+            && width < MAX_WIDTH
+            && bits >> (width - 1) & 1 == 1
+        {
+            bits |= u64::MAX << width;
+        }
+        let number = Value::Integer(bits.cast_signed());
+        let number = get_typed(variable.kind, number, false).map_err(|fault| {
+            let message = format!("the value that '{name}' is given {fault}");
+            invalid(&message)
+        })?;
+        let scopes = self.scopes.iter_mut().rev();
+        if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
+            variable.value = Some(number);
+        }
+        Ok(())
     }
 
     pub(crate) fn get_integer(&self, expression: &Expression) -> Result<i64> {
@@ -574,6 +738,13 @@ impl Variables {
             }
             ExpressionKind::FloatLiteral { value } => Value::Float(*value),
             ExpressionKind::BooleanLiteral { value } => Value::Bool(*value),
+            // The bit on the right is bit 0.
+            ExpressionKind::BitstringLiteral { value, .. } => {
+                Value::Integer(i64::try_from(*value).map_err(|_| {
+                    let message = "a string of bits as a number has 63 bits at most";
+                    invalid(message)
+                })?)
+            }
             ExpressionKind::DurationLiteral { value, unit } => {
                 // Divided, not multiplied by 1e-9: 200 ns is then the number written 200e-9.
                 let per_second = match unit {
@@ -601,7 +772,10 @@ impl Variables {
                 Some(number) => Value::Float(number),
                 None => {
                     let Some(variable) = self.get_seen(name) else {
-                        return Err(self.get_unknown(name, span));
+                        // Bits that were given a value, which is kept as that of a call is.
+                        return self
+                            .get_result(span)
+                            .ok_or_else(|| self.get_unknown(name, span));
                     };
                     variable
                         .value
@@ -617,12 +791,15 @@ impl Variables {
                     ),
                     (UnaryOperator::Negate, Value::Float(value)) => Value::Float(-value),
                     (UnaryOperator::Negate, Value::Duration(value)) => Value::Duration(-value),
-                    (UnaryOperator::Negate, Value::Bool(_)) => {
+                    (UnaryOperator::Negate, Value::Bool(_) | Value::Bit(_)) => {
                         return Err(invalid("'-' takes a number or a duration"));
                     }
-                    (UnaryOperator::Not, Value::Bool(value)) => Value::Bool(!value),
+                    (UnaryOperator::Not, Value::Bool(value) | Value::Bit(value)) => {
+                        Value::Bool(!value)
+                    }
                     (UnaryOperator::Not, _) => return Err(invalid("'!' takes true or false")),
                     (UnaryOperator::BitNot, Value::Integer(value)) => Value::Integer(!value),
+                    (UnaryOperator::BitNot, Value::Bit(value)) => Value::Bit(!value),
                     (UnaryOperator::BitNot, _) => {
                         return Err(invalid("'~' takes a whole number"));
                     }
@@ -633,12 +810,11 @@ impl Variables {
             {
                 // As in C: the right side is not looked at when the left one decides.
                 let is_and = *op == BinaryOperator::And;
-                let get_side = |side: &Expression| match self.get_value(side)? {
-                    Value::Bool(value) => Ok(value),
-                    _ => {
+                let get_side = |side: &Expression| {
+                    self.get_value(side)?.get_flag().ok_or_else(|| {
                         let message = "'&&' and '||' take true or false";
-                        Err(get_error(ErrorKind::InvalidInput, side.span, message))
-                    }
+                        get_error(ErrorKind::InvalidInput, side.span, message)
+                    })
                 };
                 let decided = get_side(lhs)? != is_and;
                 Value::Bool(if decided { !is_and } else { get_side(rhs)? })
@@ -649,8 +825,7 @@ impl Variables {
                     .map_err(|(kind, message)| get_error(kind, span, &message))?
             }
             ExpressionKind::FunctionCall { name, .. } if FRAME_READS.contains(&&*name.name) => {
-                let result = self.results.iter().find(|(called, _)| *called == span);
-                let Some((_, value)) = result else {
+                let Some(value) = self.get_result(span) else {
                     let message = format!(
                         "'{}' is not converted yet here: what a frame is at is read in a \
                          statement of a 'cal' or of the body of a 'defcal'",
@@ -658,11 +833,10 @@ impl Variables {
                     );
                     return Err(get_error(ErrorKind::Unsupported, span, &message));
                 };
-                *value
+                value
             }
             ExpressionKind::FunctionCall { name, .. } if self.subroutines.contains(&name.name) => {
-                let result = self.results.iter().find(|(called, _)| *called == span);
-                let Some((_, value)) = result else {
+                let Some(value) = self.get_result(span) else {
                     let message = format!(
                         "a call of the subroutine '{}' is not converted yet here: a gate \
                          definition and the size of a register call none",
@@ -670,7 +844,7 @@ impl Variables {
                     );
                     return Err(get_error(ErrorKind::Unsupported, span, &message));
                 };
-                *value
+                value
             }
             ExpressionKind::FunctionCall { name, arguments } => {
                 let arguments = arguments
@@ -684,11 +858,15 @@ impl Variables {
                 classical_type,
                 argument,
             } => {
+                let value = self.get_value(argument)?;
+                if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
+                    return self.get_as_bits(span, size.as_deref(), value);
+                }
                 let Some(kind) = self.get_type(classical_type)? else {
-                    let message = "only a cast to float, angle, int, uint or bool is evaluated";
+                    let message =
+                        "only a cast to float, angle, int, uint, bool or bit is evaluated";
                     return Err(get_error(ErrorKind::Unsupported, span, message));
                 };
-                let value = self.get_value(argument)?;
                 get_typed(kind, value, true).map_err(|fault| {
                     let message = format!("the value that is cast {fault}");
                     invalid(&message)
@@ -705,6 +883,12 @@ impl Variables {
             _ => {
                 if let Some(element) = self.get_element(expression)? {
                     return Ok(element);
+                }
+                if let Some(bits) = self.get_result(span) {
+                    return Ok(bits);
+                }
+                if let Some(bit) = self.get_bit_of_variable(expression)? {
+                    return Ok(bit);
                 }
                 // A part of bits, such as `c[0]`, is a value that is measured, and a part of
                 // an array may be of one that is not seen here.
@@ -832,6 +1016,7 @@ fn get_typed(kind: Type, value: Value, is_cast: bool) -> std::result::Result<Val
             };
         }
         (Type::Duration, Value::Duration(_)) | (Type::Bool, Value::Bool(_)) => return Ok(value),
+        (Type::Bool, Value::Bit(flag)) => return Ok(Value::Bool(flag)),
         (Type::Duration, _) => return Err("is not a duration".to_owned()),
         (Type::Bool, Value::Integer(number)) if is_cast => return Ok(Value::Bool(number != 0)),
         (Type::Bool, Value::Float(number)) if is_cast => return Ok(Value::Bool(number != 0.0)),
@@ -843,6 +1028,7 @@ fn get_typed(kind: Type, value: Value, is_cast: bool) -> std::result::Result<Val
     };
     let number = match value {
         Value::Integer(number) => number,
+        Value::Bit(flag) => i64::from(flag),
         Value::Bool(flag) if is_cast => i64::from(flag),
         Value::Float(number) if is_cast => {
             let whole = number.trunc();
@@ -880,20 +1066,41 @@ fn get_typed(kind: Type, value: Value, is_cast: bool) -> std::result::Result<Val
     }
 }
 
+/// A value as a bit: a bit, true or false, or the number 0 or 1.
+pub(crate) fn get_bit(value: Value) -> std::result::Result<bool, String> {
+    match value {
+        Value::Bool(flag) | Value::Bit(flag) => Ok(flag),
+        Value::Integer(number @ 0..=1) => Ok(number == 1),
+        Value::Integer(number) => Err(format!("is {number}, and a bit is 0 or 1")),
+        _ => Err(format!("is {}, not a bit", get_kind_name(value))),
+    }
+}
+
+fn get_type_name(kind: Type) -> &'static str {
+    match kind {
+        Type::Int(_) => "an int",
+        Type::Uint(_) => "a uint",
+        Type::Float => "a float",
+        Type::Duration => "a duration",
+        Type::Bool => "a bool",
+    }
+}
+
 fn get_real(value: Value) -> Option<f64> {
     match value {
         Value::Integer(value) => Some(value as f64),
         Value::Float(value) => Some(value),
-        Value::Duration(_) | Value::Bool(_) => None,
+        Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => None,
     }
 }
 
 /// What a value is, in an error.
-fn get_kind_name(value: Value) -> &'static str {
+pub(super) fn get_kind_name(value: Value) -> &'static str {
     match value {
         Value::Integer(_) | Value::Float(_) => "a number",
         Value::Duration(_) => "a duration",
         Value::Bool(_) => "true or false",
+        Value::Bit(_) => "a bit",
     }
 }
 
@@ -902,7 +1109,7 @@ fn get_invalid(message: &str) -> Refusal {
 }
 
 /// The operator that `+=` and the like do before they assign; none for `=`.
-fn get_operator(op: AssignmentOperator) -> Option<BinaryOperator> {
+pub(super) fn get_operator(op: AssignmentOperator) -> Option<BinaryOperator> {
     Some(match op {
         AssignmentOperator::Assign => return None,
         AssignmentOperator::Add => BinaryOperator::Add,
@@ -919,13 +1126,34 @@ fn get_operator(op: AssignmentOperator) -> Option<BinaryOperator> {
     })
 }
 
-fn get_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<Value, Refusal> {
+pub(super) fn get_binary(
+    op: BinaryOperator,
+    lhs: Value,
+    rhs: Value,
+) -> std::result::Result<Value, Refusal> {
     use BinaryOperator::{
         Add, And, BitAnd, BitOr, BitXor, Divide, Equal, Greater, GreaterEqual, Less, LessEqual,
         Modulo, Multiply, NotEqual, Or, Power, ShiftLeft, ShiftRight, Subtract,
     };
-    use Value::{Bool, Duration, Float, Integer};
+    use Value::{Bit, Bool, Duration, Float, Integer};
 
+    // A bit is true or false beside one, and beside another bit; beside a number, it is 0 or 1.
+    let (lhs, rhs) = match (lhs, rhs) {
+        (Bit(lhs), Bit(rhs)) => {
+            return match op {
+                BitAnd => Ok(Bit(lhs && rhs)),
+                BitOr => Ok(Bit(lhs || rhs)),
+                BitXor => Ok(Bit(lhs != rhs)),
+                Equal | NotEqual | And | Or => get_binary(op, Bool(lhs), Bool(rhs)),
+                _ => get_binary(op, Integer(i64::from(lhs)), Integer(i64::from(rhs))),
+            };
+        }
+        (Bit(lhs), Bool(_)) => (Bool(lhs), rhs),
+        (Bool(_), Bit(rhs)) => (lhs, Bool(rhs)),
+        (Bit(lhs), _) => (Integer(i64::from(lhs)), rhs),
+        (_, Bit(rhs)) => (lhs, Integer(i64::from(rhs))),
+        sides => sides,
+    };
     if let (Bool(lhs), Bool(rhs)) = (lhs, rhs) {
         return match op {
             Equal => Ok(Bool(lhs == rhs)),

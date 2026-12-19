@@ -144,7 +144,9 @@ impl Converter<'_> {
         }
         self.check_is_unconditional(span, "an 'if' on what is measured")?;
         let Some(measured) = self.measured.get(&bit).cloned() else {
-            let message = format!("an 'if' on '{bit}', which nothing was measured into");
+            let message = format!(
+                "an 'if' on '{bit}', which was given no value and nothing was measured into"
+            );
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         };
         let qubit = &measured.qubit;
@@ -275,7 +277,10 @@ impl Converter<'_> {
         let number = match value.map(|value| &value.kind) {
             None => 1,
             Some(ExpressionKind::BooleanLiteral { value }) => i64::from(*value),
-            Some(_) => self.variables.get_integer(value.unwrap_or(condition))?,
+            Some(_) => match self.variables.get_value(value.unwrap_or(condition))? {
+                Value::Bit(flag) => i64::from(flag),
+                _ => self.variables.get_integer(value.unwrap_or(condition))?,
+            },
         };
         if !(0..=1).contains(&number) {
             let message = format!("a bit is 0 or 1, and never {number}");
@@ -474,7 +479,13 @@ impl Converter<'_> {
         let both = |lhs: &'a Expression, rhs: &'a Expression| {
             self.get_measured(lhs).or_else(|| self.get_measured(rhs))
         };
+        // Bits that were given a value are known; what indexes them may not be.
+        let is_known = self.get_bits_operand(expression).is_some_and(|operand| {
+            let known = self.get_known_bits(&operand);
+            known.is_ok_and(|known| known.is_some())
+        });
         match &expression.kind {
+            ExpressionKind::Identifier { .. } if is_known => None,
             ExpressionKind::Identifier { name } => self
                 .registers
                 .has_bits(name)
@@ -492,7 +503,10 @@ impl Converter<'_> {
                         IndexItem::RangeDefinition(_) => None,
                     }),
                 };
-                self.get_measured(collection).or_else(in_index)
+                match is_known {
+                    true => in_index(),
+                    false => self.get_measured(collection).or_else(in_index),
+                }
             }
             ExpressionKind::Cast { argument, .. } => self.get_measured(argument),
             ExpressionKind::FunctionCall { arguments, .. } => arguments

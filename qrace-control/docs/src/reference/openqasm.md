@@ -272,8 +272,10 @@ for int i in [0:3] {
   million gates are about 1 GB when the schedule is compiled for a device, and a million boxes
   some four times that.
 
-What is measured is not known before the program is run. A `while` or a `switch` on a bit, and a
-value worked out of one, are `Unsupported`. An `if` on one bit is [played by the cluster](#an-if-on-a-bit).
+What is measured is not known before the program is run. A `while` or a `switch` on a bit that a
+qubit was measured into, and a value worked out of one, are `Unsupported`. An `if` on one such bit is
+[played by the cluster](#an-if-on-a-bit). A bit that was [given a value](#bits) is known, and is
+worked out as a variable is.
 
 ### An if on a bit
 
@@ -329,8 +331,36 @@ an index that names a variable takes the value it has by then.
 - A gate definition, a calibration and a subroutine see the constants of the program and not its
   variables.
 
-Variables of other types, such as `complex` and `stretch`, a bit that is given a value, and an
-assignment to a bit of a variable, `n[0] = 1;`, are `Unsupported`.
+- A bit of an `int` or a `uint` is read and given a value by its index: `n[0]` is the lowest bit,
+  and `n[-1]` the highest, which is the sign of an `int`. Several bits at once, `n[0:1]`, are
+  `Unsupported`.
+
+Variables of other types, such as `complex` and `stretch`, are `Unsupported`.
+
+### Bits
+
+```qasm
+bit[4] c = "0101";      // c[0] is 1: the bit on the right is bit 0
+bit flag = 1;
+c[1] = flag;
+if (c == 7) { x q; }    // worked out while the program is converted
+c[0] = measure q;       // from here, c[0] is what is measured
+```
+
+A bit is what it was last given or what was last measured into it. One that was given a value is
+known while the program is converted, as a variable is; one that a qubit was measured into is not.
+
+- A bit takes 0, 1, `true`, `false` or another bit. A register takes a whole number that fits in its
+  bits, or a string of as many bits as it has; a number is for 63 bits at most.
+- A bit is read as `true` or `false` and as the number 0 or 1, and a register or a part of one as a
+  whole number that is not negative. A string of bits is read as the number it writes. `bit(value)`
+  and `bit[n](value)` cast to them.
+- Results hold what was measured into a bit. A bit that was only given a value is not in them, and
+  a value given to a bit after a measurement into it does not change them.
+- Bits that a block or a subroutine declares end with it, and are returned under their name, as bits
+  of the program are: those of a block that is done again, under one name. Bits declared while
+  others of their name are in use, as in a subroutine that calls itself, are returned under the name
+  and a number, `c#2`.
 
 ## Arrays
 
@@ -829,8 +859,7 @@ These are `Unsupported`:
   that is not [on one bit that is 1](#an-if-on-a-bit), or has an `else`;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
 - an `output` that is not of bits, and [some of what subroutines do](#subroutines);
-- variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit
-  that is given a value, and bits declared in a block;
+- variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`;
 - a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
   outside it;
 - `stretch` and `durationof`: how long a gate takes is known when the schedule is compiled for a

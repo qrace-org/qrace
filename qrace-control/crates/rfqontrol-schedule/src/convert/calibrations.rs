@@ -164,7 +164,7 @@ impl Converter<'_> {
         let get_angle = |value: &Value| match value {
             Value::Integer(number) => *number as f64,
             Value::Float(number) => *number,
-            Value::Duration(_) | Value::Bool(_) => f64::NAN,
+            Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => f64::NAN,
         };
         let angles: Vec<f64> = values.iter().map(get_angle).collect();
         let mut registers = Vec::new();

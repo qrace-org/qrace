@@ -414,10 +414,6 @@ fn what_of_an_array_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 43: a set of indexes of an array is not converted yet",
         ),
         (
-            "int n = 5; n[0] = 1;",
-            "line 1, column 12: an assignment to a bit of a variable is not converted yet",
-        ),
-        (
             "qubit q; bit[2] c; c[0] = measure q; for bit b in c { }",
             "line 1, column 51: a 'for' over 'c' is not converted yet: what is measured is not known before the program is run",
         ),

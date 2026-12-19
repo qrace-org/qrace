@@ -115,7 +115,7 @@ pub(super) fn get_named(
                 *value = match *value {
                     Value::Integer(angle) => Value::Integer(angle.checked_neg()?),
                     Value::Float(angle) => Value::Float(-angle),
-                    Value::Duration(_) | Value::Bool(_) => return None,
+                    Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => return None,
                 };
             }
             return Some(());
@@ -391,7 +391,7 @@ impl Converter<'_> {
             let angle = match value {
                 Value::Integer(angle) => *angle as f64,
                 Value::Float(angle) => *angle,
-                Value::Duration(_) | Value::Bool(_) => {
+                Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => {
                     let message = format!("the argument '{name}' of '{gate}' is an angle");
                     return Err(invalid(span, &message));
                 }

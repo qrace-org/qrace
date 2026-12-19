@@ -463,7 +463,7 @@ fn an_if_on_a_bit_that_was_not_measured_or_is_never_the_value_is_invalid_input()
     let cases = [
         (
             "qubit q; bit[2] c; if (c[0] == 1) x q;",
-            "line 1, column 24: an 'if' on 'c[0]', which nothing was measured into",
+            "line 1, column 24: an 'if' on 'c[0]', which was given no value and nothing was measured into",
         ),
         (
             "qubit q; bit c; c = measure q; if (c == 2) x q;",
@@ -495,10 +495,6 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
         (
             "qubit q; for int q in [0:1] { }",
             "line 1, column 18: 'q' hides a qubit, a bit or an alias, which is not converted yet",
-        ),
-        (
-            "qubit q; for int i in [0:1] { bit b; }",
-            "line 1, column 31: a bit that is declared in a block is not converted yet",
         ),
     ];
     for (program, message) in cases {

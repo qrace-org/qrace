@@ -323,10 +323,6 @@ fn a_call_that_makes_no_sense_is_invalid_input_with_its_place() {
             "line 1, column 21: the subroutine 'f' returns no value",
         ),
         (
-            "def f() -> int { return 1; } bit c; c = f();",
-            "line 1, column 41: the subroutine 'f' returns no measurement",
-        ),
-        (
             "def f(qubit q) -> int { return measure q; } qubit q; f(q);",
             "line 1, column 25: a measurement is returned as a bit",
         ),

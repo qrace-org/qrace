@@ -520,10 +520,6 @@ fn a_value_that_is_not_worked_out_while_converting_is_unsupported_with_its_place
             "line 1, column 46: a 'switch' on 'b' is not converted yet: what is measured is not known before the program is run",
         ),
         (
-            "bit c; c = 1;",
-            "line 1, column 8: a bit that is given a value is not converted yet",
-        ),
-        (
             "complex z = 1.0;",
             "line 1, column 1: the variable 'z' is not a float, an angle, an int, a uint, a bool or a duration",
         ),

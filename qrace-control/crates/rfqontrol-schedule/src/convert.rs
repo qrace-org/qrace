@@ -12,6 +12,7 @@
 
 //! From an OpenQASM 3 syntax tree to a schedule.
 
+mod bits;
 mod calibrations;
 mod expand;
 mod flow;
@@ -112,6 +113,8 @@ pub fn convert_to_schedule_with(
         schedule_id: 0,
         schedules: 0,
         measured: BTreeMap::new(),
+        bit_values: BTreeMap::new(),
+        has_bit_values: false,
         last_measurements: BTreeMap::new(),
         measurements: 0,
         conditional_frames: None,
@@ -170,6 +173,11 @@ struct Converter<'a> {
     schedules: u64,
     /// The measurement that each bit was last measured by, by the label of the bit.
     measured: BTreeMap<String, Measured>,
+    /// What each bit that was given a value is, by the label of the bit, until a qubit is
+    /// measured into it.
+    bit_values: BTreeMap<String, bool>,
+    /// Whether a bit was given a value so far.
+    has_bit_values: bool,
     /// The number of the last measurement of each qubit.
     last_measurements: BTreeMap<String, u64>,
     /// How many measurements were added.
@@ -390,27 +398,24 @@ impl Converter<'_> {
                         .variables
                         .add_variable(classical_type, identifier, value);
                 };
-                if self.variables.is_in_block() {
-                    let message = "a bit that is declared in a block is not converted yet";
-                    return Err(get_error(ErrorKind::Unsupported, span, message));
-                }
                 self.check_is_new(identifier)?;
                 self.registers
                     .add_bits(identifier, size.as_deref(), &self.variables)?;
                 self.variables.add_bits(&identifier.name);
+                let target = Operand::Identifier(identifier.clone());
+                // Bits of a block that is done again are new ones.
+                let labels = self.registers.get_bits(&target, &self.variables)?;
+                self.clear_bits(&labels);
                 match init_expression {
                     None => Ok(()),
                     Some(ast::Value::Measurement(measure)) => {
-                        let target = Operand::Identifier(identifier.clone());
                         self.add_measurement(span, measure, Some(&target))
                     }
-                    Some(ast::Value::Expression(value)) if self.get_call(value).is_some() => {
-                        let target = Operand::Identifier(identifier.clone());
+                    Some(ast::Value::Expression(value)) if self.is_measuring_call(value) => {
                         self.add_measuring_call(value, &target)
                     }
                     Some(ast::Value::Expression(value)) => {
-                        let message = "a bit that is given a value is not converted yet";
-                        Err(get_error(ErrorKind::Unsupported, value.span, message))
+                        self.add_bits_value(span, &target, AssignmentOperator::Assign, value)
                     }
                 }
             }
@@ -641,9 +646,9 @@ impl Converter<'_> {
         op: AssignmentOperator,
         rvalue: &Expression,
     ) -> Result<()> {
-        let (identifier, is_indexed) = match lvalue {
-            Operand::Identifier(identifier) => (identifier, false),
-            Operand::IndexedIdentifier(indexed) => (&indexed.name, true),
+        let identifier = match lvalue {
+            Operand::Identifier(identifier) => identifier,
+            Operand::IndexedIdentifier(indexed) => &indexed.name,
         };
         let name = &identifier.name;
         // In a subroutine that the `if` calls, a variable is of the call.
@@ -654,12 +659,11 @@ impl Converter<'_> {
             self.check_is_unconditional(span, &format!("a value given to '{name}'"))?;
         }
         let is_call = self.get_call(rvalue).is_some();
-        if self.registers.has_bits(name) && is_call && op == AssignmentOperator::Assign {
-            return self.add_measuring_call(rvalue, lvalue);
-        }
         if self.registers.has_bits(name) {
-            let message = "a bit that is given a value is not converted yet";
-            return Err(get_error(ErrorKind::Unsupported, span, message));
+            if self.is_measuring_call(rvalue) && op == AssignmentOperator::Assign {
+                return self.add_measuring_call(rvalue, lvalue);
+            }
+            return self.add_bits_value(span, lvalue, op, rvalue);
         }
         if self.registers.has(name) {
             let message = format!("'{name}' is a qubit, and is given no value");
@@ -680,9 +684,16 @@ impl Converter<'_> {
                 }
             };
         }
-        if is_indexed && self.variables.has(name) {
-            let message = "an assignment to a bit of a variable is not converted yet";
-            return Err(get_error(ErrorKind::Unsupported, span, message));
+        if let Operand::IndexedIdentifier(indexed) = lvalue
+            && self.variables.has(name)
+        {
+            let given = if is_call {
+                self.get_given(rvalue)?
+            } else {
+                self.check_is_known(rvalue, "a value from")?;
+                self.variables.get_value(rvalue)?
+            };
+            return self.variables.assign_bit(span, indexed, op, given);
         }
         if is_call {
             let given = self.get_given(rvalue)?;
@@ -946,6 +957,7 @@ impl Converter<'_> {
                 qubit: qubit.clone(),
                 place,
             };
+            self.bit_values.remove(bit);
             self.measured.insert(bit.clone(), measured);
         }
     }

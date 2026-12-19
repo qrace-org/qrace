@@ -9,7 +9,6 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 ## Prototype 18: the rest of the language
 
-- A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
 - An `if` on a bit that is 0, on several bits, with an `else`, in another, and on a bit that a `defcal` or a
   box with a duration measured into. A measurement in an `if`. A `while` and a `switch` on what is measured.
 - A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
