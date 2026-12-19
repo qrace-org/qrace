@@ -12,18 +12,21 @@
 
 //! Qblox clusters from Python.
 
+use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyComplex, PyDict, PyList};
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
-    AcquisitionValues, ChannelMap, Cluster as RustCluster, ClusterInstructions, HardwareConfig,
-    ModuleParameter, Sequence, compile as compile_schedule,
+    AcquisitionResult, AcquisitionValues, ChannelMap, Cluster as RustCluster, ClusterInstructions,
+    HardwareConfig, ModuleParameter, Sequence, compile as compile_schedule,
+    join_bits as join_register_bits,
 };
-use rfqontrol::schedule::TimedSchedule;
+use rfqontrol::schedule::{Complex64, TimedSchedule};
 use serde_json::{Map, Value};
 
 use crate::error::{get_invalid_input_err, to_py_err};
@@ -423,6 +426,63 @@ pub(crate) fn compile<'py>(
         })
         .map_err(|error| to_py_err(&error))?;
     Ok(pythonize(py, &compiled)?)
+}
+
+/// Joins the bits of a register into one number for each repetition: bit `k` of the number is
+/// what `register[k]` was measured as. A bit that was not measured into is 0.
+///
+/// `results` is what `Cluster.get_results` returned. `register` is the name of a register of
+/// bits, or of one bit. Returns a list of ints, one for each repetition.
+#[pyfunction]
+pub(crate) fn join_bits(results: &Bound<'_, PyAny>, register: &str) -> PyResult<Vec<u64>> {
+    let Ok(results) = results.cast::<PyDict>() else {
+        return Err(PyTypeError::new_err(format!(
+            "'results' must be a dict, not {}",
+            results.get_type().name()?
+        )));
+    };
+    let mut by_label = BTreeMap::new();
+    for (label, entry) in results.iter() {
+        let get_error = |name: &str| {
+            get_invalid_input_err(&format!(
+                "'results' is not what 'Cluster.get_results' returns: {name}"
+            ))
+        };
+        let label: String = label
+            .extract()
+            .map_err(|_| get_error("a label is not a str"))?;
+        let entry = entry
+            .cast::<PyDict>()
+            .map_err(|_| get_error(&format!("'{label}' is not a dict")))?;
+        let get = |name: &str| {
+            entry
+                .get_item(name)?
+                .ok_or_else(|| get_error(&format!("'{label}' has no '{name}'")))
+        };
+        let get_wrong = |name: &str| get_error(&format!("the '{name}' of '{label}' is wrong"));
+        let values = get("values")?;
+        let values = match values.extract::<Vec<f64>>() {
+            Ok(values) => AcquisitionValues::Thresholded(values),
+            Err(_) => AcquisitionValues::Iq(
+                values
+                    .extract::<Vec<Bound<'_, PyComplex>>>()
+                    .map_err(|_| get_wrong("values"))?
+                    .iter()
+                    .map(|point| Complex64::new(point.real(), point.imag()))
+                    .collect(),
+            ),
+        };
+        let result = AcquisitionResult {
+            protocol: depythonize(&get("protocol")?).map_err(|_| get_wrong("protocol"))?,
+            bin_mode: depythonize(&get("bin_mode")?).map_err(|_| get_wrong("bin_mode"))?,
+            repetitions: get("repetitions")?
+                .extract()
+                .map_err(|_| get_wrong("repetitions"))?,
+            values,
+        };
+        by_label.insert(label, result);
+    }
+    join_register_bits(&by_label, register).map_err(|error| to_py_err(&error))
 }
 
 /// One cluster's instructions, from the dict `compile` returned or from its JSON text.

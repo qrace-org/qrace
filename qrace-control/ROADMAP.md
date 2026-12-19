@@ -12,7 +12,6 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 - Scheduling as late as possible, repeated inner schedules, loops, and several placements of one operation.
 - Conditional playback, and with it an `if` on what is measured.
 - The acquisition protocols that count triggers and tag times.
-- The bits of a register joined into one number in the results.
 
 ## Prototype 16: the rest of the Qblox compiler
 

@@ -12,6 +12,6 @@
 
 """Qblox clusters: compile schedules, run them, fetch what they acquired."""
 
-from rfqontrol._native import Cluster, compile
+from rfqontrol._native import Cluster, compile, join_bits
 
-__all__ = ["Cluster", "compile"]
+__all__ = ["Cluster", "compile", "join_bits"]

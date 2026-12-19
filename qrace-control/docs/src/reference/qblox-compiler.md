@@ -171,6 +171,31 @@ In Rust, `values` is `AcquisitionValues::Iq(Vec<Complex64>)` or `::Thresholded(V
 a point is `[I, Q]`. A value nothing was acquired for is NaN, `null` in JSON. `qblox-scheduler`
 returns -1 for a thresholded value that is missing; rfqontrol returns NaN there too.
 
+### The bits of a register
+
+`join_bits(&results, "c")` joins the bits of a register of an
+[OpenQASM program](./openqasm.md#bits) into one number for each repetition: bit `k` of the number
+is what `c[k]` was measured as, so `c[0]` is the lowest bit.
+
+```rust
+let results = cluster.get_results(instructions)?;
+// bit[2] c; c[0] = measure q[0]; c[1] = measure q[1];
+for number in join_bits(&results, "c")? {
+    println!("{number:02b}"); // 00, 01, 10 or 11: c[1] then c[0]
+}
+```
+
+- A bit that is not measured into is 0. One that is measured into several times in a repetition
+  has what it was last measured as.
+- A bit that is declared alone, `bit c;`, is a register of one bit.
+- A register has at most 64 bits that are joined.
+- It is `InvalidInput` if the results have no bit of the register, if a bit is not 0 or 1 in
+  every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
+  name is not a bit: it is averaged, or measured with another protocol.
+
+It is `rfq_qblox_join_bits(results_json, register, &json)` in C, `rfqontrol.qblox.join_bits` in
+Python and `qblox.JoinBits` in Go. All take what `get_results` returned.
+
 ## Limits
 
 The compiler refuses what a cluster cannot do, with `InvalidInput`:

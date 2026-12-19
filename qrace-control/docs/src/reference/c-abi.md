@@ -82,6 +82,7 @@ int main(void) {
 | `rfq_qblox_start(cluster, instructions_json)` | Starts the instructions' sequencers together. |
 | `rfq_qblox_wait_done(cluster, instructions_json, timeout_ms)` | Waits until every one of them has stopped. |
 | `rfq_qblox_get_results(cluster, instructions_json, &json)` | What was measured, by acquisition label: see [Results](./qblox-compiler.md#results). |
+| `rfq_qblox_join_bits(results_json, register, &json)` | [The bits of a register](./qblox-compiler.md#the-bits-of-a-register) of those results as an array of whole numbers, one for each repetition. Needs no cluster. |
 | `rfq_spi_rack_connect(port, timeout_ms, &rack)` | Opens the serial port of an [SPI rack](./spi-rack.md) and unlocks it. |
 | `rfq_spi_rack_close(rack)` | Closes the connection and frees the handle. The rack outputs what it did. |
 | `rfq_spi_rack_get_firmware_version(rack, &text)` | The controller's firmware version, as plain text. |

@@ -15,6 +15,9 @@ package qblox
 import (
 	"encoding/json"
 	"math"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
 
 // The acquisition protocols, as AcquisitionMapping.Protocol and AcquisitionResult.Protocol
@@ -74,6 +77,62 @@ func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 		r.IQ[i] = complex(getNumber(point[0]), getNumber(point[1]))
 	}
 	return nil
+}
+
+// MarshalJSON writes the layout the library reads: the one UnmarshalJSON reads.
+func (r AcquisitionResult) MarshalJSON() ([]byte, error) {
+	var values any
+	if r.Protocol == ThresholdedIQIntegration {
+		numbers := make([]*float64, len(r.Thresholded))
+		for i, number := range r.Thresholded {
+			numbers[i] = getPointer(number)
+		}
+		values = numbers
+	} else {
+		points := make([][2]*float64, len(r.IQ))
+		for i, point := range r.IQ {
+			points[i] = [2]*float64{getPointer(real(point)), getPointer(imag(point))}
+		}
+		values = points
+	}
+	return json.Marshal(struct {
+		Protocol    string `json:"protocol"`
+		BinMode     string `json:"bin_mode"`
+		Repetitions uint32 `json:"repetitions"`
+		Values      any    `json:"values"`
+	}{r.Protocol, r.BinMode, r.Repetitions, values})
+}
+
+// JoinBits joins the bits of a register into one number for each repetition: bit k of the
+// number is what register[k] was measured as. A bit that was not measured into is 0, and one
+// that was measured into several times in a repetition has what it was last measured as.
+//
+// results is what GetResults returned. register is the name of a register of bits, or of one
+// bit.
+func JoinBits(results map[string]AcquisitionResult, register string) ([]uint64, error) {
+	if err := ffi.CheckTexts("register", register); err != nil {
+		return nil, err
+	}
+	resultsJSON, err := json.Marshal(results)
+	if err != nil {
+		return nil, &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the results cannot be written as JSON: " + err.Error(),
+		}
+	}
+	text, err := ffi.QbloxJoinBits(string(resultsJSON), register)
+	if err != nil {
+		return nil, err
+	}
+	return readJSON[[]uint64](text)
+}
+
+// A number that is not finite is null in JSON.
+func getPointer(value float64) *float64 {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return nil
+	}
+	return &value
 }
 
 func getNumber(value *float64) float64 {

@@ -17,15 +17,18 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::Complex64;
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::compile::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, ClusterInstructions, SequencerInstructions,
 };
 use crate::transport::{Acquisition, Cluster};
 
+/// The most bits of a register that are joined into one number.
+pub const MAX_REGISTER_BITS: u32 = 64;
+
 /// What the acquisitions of one label measured.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AcquisitionResult {
     pub protocol: AcquisitionProtocol,
     pub bin_mode: BinMode,
@@ -44,6 +47,125 @@ pub enum AcquisitionValues {
     Iq(#[serde(serialize_with = "serialize_points")] Vec<Complex64>),
     /// 0 or 1 per acquisition; averaged over repetitions, the fraction that were 1.
     Thresholded(Vec<f64>),
+}
+
+/// What `AcquisitionValues` is in JSON, where a NaN is `null`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum JsonValues {
+    Thresholded(Vec<Option<f64>>),
+    Iq(Vec<[Option<f64>; 2]>),
+}
+
+impl<'de> Deserialize<'de> for AcquisitionValues {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let get = |value: Option<f64>| value.unwrap_or(f64::NAN);
+        Ok(match JsonValues::deserialize(deserializer)? {
+            JsonValues::Thresholded(values) => {
+                Self::Thresholded(values.into_iter().map(get).collect())
+            }
+            JsonValues::Iq(points) => Self::Iq(
+                points
+                    .into_iter()
+                    .map(|[real, imaginary]| Complex64::new(get(real), get(imaginary)))
+                    .collect(),
+            ),
+        })
+    }
+}
+
+/// Joins the bits of a register into one number for each repetition: bit `k` of the number is
+/// what `register[k]` was measured as. A bit that was not measured into is 0, and one that was
+/// measured into several times in a repetition has what it was last measured as.
+///
+/// `results` is what [`Cluster::get_results`] returns. A register of one bit, `bit c;`, is the
+/// result `c` itself.
+///
+/// Fails with `InvalidInput` if no result is a bit of the register, if one is not a 0 or a 1
+/// for every repetition, if two have different numbers of repetitions, or if the register has
+/// a bit past the 64th.
+pub fn join_bits(
+    results: &BTreeMap<String, AcquisitionResult>,
+    register: &str,
+) -> Result<Vec<u64>> {
+    let get_error = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    let mut bits = Vec::new();
+    for (label, result) in results {
+        let Some(index) = get_bit_index(label, register) else {
+            continue;
+        };
+        if index >= MAX_REGISTER_BITS {
+            return Err(get_error(format!(
+                "'{label}' is past bit {} of '{register}': at most {MAX_REGISTER_BITS} bits are \
+                 joined into one number",
+                MAX_REGISTER_BITS - 1
+            )));
+        }
+        bits.push((index, label, result));
+    }
+    let Some((_, first_label, first)) = bits.first() else {
+        return Err(get_error(format!(
+            "the results have no bit of '{register}': a bit is the result '{register}' or \
+             '{register}[0]', '{register}[1]' and so on"
+        )));
+    };
+    let repetitions = first.repetitions as usize;
+    let mut numbers = vec![0_u64; repetitions];
+    for (index, label, result) in &bits {
+        let AcquisitionValues::Thresholded(values) = &result.values else {
+            return Err(get_error(format!(
+                "'{label}' is not a bit: it is measured with the protocol {:?}, not with \
+                 ThresholdedIQIntegration",
+                result.protocol
+            )));
+        };
+        if result.bin_mode != BinMode::Append {
+            return Err(get_error(format!(
+                "'{label}' is averaged over the repetitions: a bit is kept for every repetition"
+            )));
+        }
+        if result.repetitions as usize != repetitions {
+            return Err(get_error(format!(
+                "'{label}' has {} repetitions and '{first_label}' has {repetitions}",
+                result.repetitions
+            )));
+        }
+        // As many values for each repetition; the last of them is what the bit ends as.
+        if values.is_empty() || repetitions == 0 || values.len() % repetitions != 0 {
+            return Err(get_error(format!(
+                "'{label}' has {} values for {repetitions} repetitions",
+                values.len()
+            )));
+        }
+        let per_repetition = values.len() / repetitions;
+        for (repetition, number) in numbers.iter_mut().enumerate() {
+            let value = values[(repetition + 1) * per_repetition - 1];
+            if value == 1.0 {
+                *number |= 1 << index;
+            } else if value != 0.0 {
+                return Err(get_error(format!(
+                    "'{label}' is {value} in repetition {repetition}, not 0 or 1: was it \
+                     acquired?"
+                )));
+            }
+        }
+    }
+    Ok(numbers)
+}
+
+/// Which bit of the register a label is: 0 for the register's own name.
+fn get_bit_index(label: &str, register: &str) -> Option<u32> {
+    let rest = label.strip_prefix(register)?;
+    if rest.is_empty() {
+        return Some(0);
+    }
+    let digits = rest.strip_prefix('[')?.strip_suffix(']')?;
+    let is_canonical = digits == "0" || !digits.starts_with('0');
+    if digits.is_empty() || !is_canonical || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    // A number too long to read is a bit past the last one that is joined.
+    Some(digits.parse().unwrap_or(u32::MAX))
 }
 
 impl Cluster {
@@ -190,6 +312,167 @@ fn serialize_points<S: Serializer>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn get_bit(values: &[f64], repetitions: u32) -> AcquisitionResult {
+        AcquisitionResult {
+            protocol: AcquisitionProtocol::ThresholdedIqIntegration,
+            bin_mode: BinMode::Append,
+            repetitions,
+            values: AcquisitionValues::Thresholded(values.to_vec()),
+        }
+    }
+
+    fn get_bits(bits: &[(&str, &[f64])], repetitions: u32) -> BTreeMap<String, AcquisitionResult> {
+        let get =
+            |(label, values): &(&str, &[f64])| ((*label).to_owned(), get_bit(values, repetitions));
+        bits.iter().map(get).collect()
+    }
+
+    #[test]
+    fn the_bits_of_a_register_are_one_number_for_each_repetition() {
+        let results = get_bits(
+            &[
+                ("c[0]", &[1.0, 0.0, 1.0, 0.0]),
+                ("c[1]", &[0.0, 1.0, 1.0, 0.0]),
+                // Bit 2 is not measured into, and bit 10 comes after bit 3 by name.
+                ("c[3]", &[0.0, 0.0, 1.0, 0.0]),
+                ("c[10]", &[1.0, 0.0, 0.0, 0.0]),
+                // Of other registers.
+                ("cc[0]", &[1.0, 1.0, 1.0, 1.0]),
+                ("d", &[0.0, 1.0, 1.0, 1.0]),
+            ],
+            4,
+        );
+
+        assert_eq!(join_bits(&results, "c").unwrap(), [1025, 2, 11, 0]);
+        assert_eq!(join_bits(&results, "cc").unwrap(), [1, 1, 1, 1]);
+    }
+
+    #[test]
+    fn a_bit_alone_is_a_register_of_one_bit() {
+        let results = get_bits(&[("flag", &[0.0, 1.0, 1.0])], 3);
+
+        assert_eq!(join_bits(&results, "flag").unwrap(), [0, 1, 1]);
+    }
+
+    #[test]
+    fn a_bit_that_is_measured_into_twice_is_what_it_was_last_measured_as() {
+        let results = get_bits(
+            &[
+                ("c[0]", &[1.0, 0.0, 0.0, 1.0, 1.0, 1.0]),
+                ("c[1]", &[1.0, 0.0, 1.0]),
+            ],
+            3,
+        );
+
+        assert_eq!(join_bits(&results, "c").unwrap(), [2, 1, 3]);
+    }
+
+    #[test]
+    fn the_last_bit_that_is_joined_is_the_64th() {
+        let results = get_bits(&[("c[63]", &[1.0]), ("c[0]", &[1.0])], 1);
+        assert_eq!(join_bits(&results, "c").unwrap(), [(1 << 63) + 1]);
+
+        for label in ["c[64]", "c[99999999999999999999]"] {
+            let results = get_bits(&[(label, &[1.0])], 1);
+            let error = join_bits(&results, "c").unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput);
+            assert_eq!(
+                error.message,
+                format!(
+                    "'{label}' is past bit 63 of 'c': at most 64 bits are joined into one number"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_not_the_bits_of_a_register_is_not_joined() {
+        let mut results = get_bits(&[("c[0]", &[1.0, 0.0]), ("c[1]", &[0.0, 1.0])], 2);
+        let get_message = |results: &BTreeMap<String, AcquisitionResult>, register: &str| {
+            let error = join_bits(results, register).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput);
+            error.message.clone()
+        };
+
+        // Labels that are not a bit of the register by name: no leading zero, sign or space.
+        for register in ["d", "c[0", "", "c[", "C"] {
+            assert!(
+                get_message(&results, register)
+                    .starts_with(&format!("the results have no bit of '{register}'")),
+                "{register}"
+            );
+        }
+        for label in ["c[01]", "c[+1]", "c[ 1]", "c[]", "c[1]x", "c[1][2]", "c.1"] {
+            let mut results = results.clone();
+            results.insert(label.to_owned(), get_bit(&[1.0, 1.0], 2));
+            assert_eq!(join_bits(&results, "c").unwrap(), [1, 2], "{label}");
+        }
+
+        results.insert("c[2]".to_owned(), get_bit(&[1.0, f64::NAN], 2));
+        assert_eq!(
+            get_message(&results, "c"),
+            "'c[2]' is NaN in repetition 1, not 0 or 1: was it acquired?"
+        );
+        results.insert("c[2]".to_owned(), get_bit(&[1.0, 0.0, 1.0], 3));
+        assert_eq!(
+            get_message(&results, "c"),
+            "'c[2]' has 3 repetitions and 'c[0]' has 2"
+        );
+        results.insert("c[2]".to_owned(), get_bit(&[1.0, 0.0, 1.0], 2));
+        assert_eq!(
+            get_message(&results, "c"),
+            "'c[2]' has 3 values for 2 repetitions"
+        );
+        let mut averaged = get_bit(&[0.5], 1);
+        averaged.bin_mode = BinMode::Average;
+        results.insert("c[2]".to_owned(), averaged);
+        assert_eq!(
+            get_message(&results, "c"),
+            "'c[2]' is averaged over the repetitions: a bit is kept for every repetition"
+        );
+        results.insert(
+            "c[2]".to_owned(),
+            AcquisitionResult {
+                protocol: AcquisitionProtocol::SsbIntegrationComplex,
+                bin_mode: BinMode::Append,
+                repetitions: 2,
+                values: AcquisitionValues::Iq(vec![Complex64::new(1.0, 0.0); 2]),
+            },
+        );
+        assert_eq!(
+            get_message(&results, "c"),
+            "'c[2]' is not a bit: it is measured with the protocol SsbIntegrationComplex, not \
+             with ThresholdedIQIntegration"
+        );
+    }
+
+    #[test]
+    fn results_are_read_back_from_their_json() {
+        let mut results = get_bits(&[("c[0]", &[1.0, f64::NAN]), ("c[1]", &[])], 2);
+        results.insert(
+            "iq".to_owned(),
+            AcquisitionResult {
+                protocol: AcquisitionProtocol::Trace,
+                bin_mode: BinMode::Average,
+                repetitions: 1,
+                values: AcquisitionValues::Iq(vec![
+                    Complex64::new(0.25, -0.5),
+                    Complex64::new(f64::NAN, 1.0),
+                ]),
+            },
+        );
+
+        let json = serde_json::to_string(&results).unwrap();
+        let read: BTreeMap<String, AcquisitionResult> = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(serde_json::to_string(&read).unwrap(), json);
+        assert!(json.contains(r#""values":[1.0,null]"#), "{json}");
+        assert!(
+            json.contains(r#""values":[[0.25,-0.5],[null,1.0]]"#),
+            "{json}"
+        );
+    }
     use crate::compile::compile;
     use crate::config::HardwareConfig;
     use crate::transport::{AcquisitionData, Bins, Integration, Scope, ScopePath};

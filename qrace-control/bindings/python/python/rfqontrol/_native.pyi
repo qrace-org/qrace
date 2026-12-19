@@ -92,6 +92,9 @@ def compile(
 ) -> dict[str, dict[str, Any]]:
     """Compiles a timed schedule for the Qblox clusters of a hardware configuration."""
 
+def join_bits(results: dict[str, dict[str, Any]], register: str) -> list[int]:
+    """Joins the bits of a register into one number for each repetition."""
+
 def compile_to_device(
     schedule: dict[str, Any] | str, device_config: dict[str, Any] | str
 ) -> dict[str, Any]:

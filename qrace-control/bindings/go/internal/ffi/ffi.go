@@ -236,6 +236,16 @@ func (c *QbloxCluster) GetResults(instructionsJSON string) (string, error) {
 	})
 }
 
+func QbloxJoinBits(resultsJSON, register string) (string, error) {
+	cResults := C.CString(resultsJSON)
+	defer C.free(unsafe.Pointer(cResults))
+	cRegister := C.CString(register)
+	defer C.free(unsafe.Pointer(cRegister))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qblox_join_bits(cResults, cRegister, json)
+	})
+}
+
 // SpiRack is an open handle. It is not safe for use by several goroutines at once.
 type SpiRack struct {
 	handle *C.RfqSpiRack

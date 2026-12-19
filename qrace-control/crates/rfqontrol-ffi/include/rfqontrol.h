@@ -321,6 +321,19 @@ RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
                                 const char *instructions_json,
                                 char **json);
 
+// Joins the bits of a register into one number for each repetition: bit `k` of the number is
+// what `register[k]` was measured as.
+//
+// `results_json` is what `rfq_qblox_get_results` returned. `register` is the name of a
+// register of bits, or of one bit. `*json` becomes an array of whole numbers, one for each
+// repetition. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `results_json` and `register` must be zero-terminated strings. `json` must point to memory
+// a pointer can be written to.
+RfqStatus rfq_qblox_join_bits(const char *results_json, const char *register_, char **json);
+
 // Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
 //
 // # Safety

@@ -21,9 +21,9 @@ use rfqontrol_ffi::{
     RfqQbloxCluster, RfqStatus, rfq_free_string, rfq_last_error_message, rfq_qblox_arm_sequencer,
     rfq_qblox_check_error_queue, rfq_qblox_close, rfq_qblox_compile, rfq_qblox_connect,
     rfq_qblox_get_acquisitions, rfq_qblox_get_identity, rfq_qblox_get_modules,
-    rfq_qblox_get_results, rfq_qblox_get_sequencer_status, rfq_qblox_prepare, rfq_qblox_start,
-    rfq_qblox_start_sequencer, rfq_qblox_stop_sequencer, rfq_qblox_upload_sequence,
-    rfq_qblox_wait_done, rfq_qblox_wait_for_sequencer,
+    rfq_qblox_get_results, rfq_qblox_get_sequencer_status, rfq_qblox_join_bits, rfq_qblox_prepare,
+    rfq_qblox_start, rfq_qblox_start_sequencer, rfq_qblox_stop_sequencer,
+    rfq_qblox_upload_sequence, rfq_qblox_wait_done, rfq_qblox_wait_for_sequencer,
 };
 use serde_json::Value;
 
@@ -209,6 +209,90 @@ fn a_schedule_is_compiled_and_run_through_the_c_abi() {
         // The emulator measures nothing: one point, without a value.
         assert_eq!(results["m0"]["values"], serde_json::json!([[null, null]]));
         rfq_qblox_close(cluster);
+    }
+}
+
+#[test]
+fn the_bits_of_a_register_are_joined_through_the_c_abi() {
+    let get_bit = |values: &str| {
+        format!(
+            r#"{{"protocol": "ThresholdedIQIntegration", "bin_mode": "append", "repetitions": 3,
+                "values": {values}}}"#
+        )
+    };
+    let results = format!(
+        r#"{{"c[0]": {}, "c[2]": {}, "c[63]": {}, "d": {},
+            "iq": {{"protocol": "SSBIntegrationComplex", "bin_mode": "average", "repetitions": 1,
+                    "values": [[0.5, null]]}}}}"#,
+        get_bit("[1, 0, 1]"),
+        get_bit("[0.0, 1.0, 1.0]"),
+        get_bit("[0, 0, 1]"),
+        get_bit("[1, null, 1]"),
+    );
+    let results = CString::new(results).unwrap();
+    let join = |register: &str| {
+        let register = CString::new(register).unwrap();
+        let mut json = ptr::null_mut();
+        // SAFETY: both are zero-terminated strings, and `json` is a pointer that can be
+        // written to.
+        let status = unsafe { rfq_qblox_join_bits(results.as_ptr(), register.as_ptr(), &mut json) };
+        if status == RfqStatus::RFQ_OK {
+            Ok(take_json(json).to_string())
+        } else {
+            assert!(json.is_null());
+            Err((status, get_last_error()))
+        }
+    };
+
+    // Bit 63 is past what a float holds: the number is written whole.
+    assert_eq!(join("c").unwrap(), "[1,4,9223372036854775813]");
+    assert_eq!(
+        join("d").unwrap_err(),
+        (
+            RfqStatus::RFQ_INVALID_INPUT,
+            "invalid input: 'd' is NaN in repetition 1, not 0 or 1: was it acquired?".to_owned()
+        )
+    );
+    assert_eq!(
+        join("iq").unwrap_err(),
+        (
+            RfqStatus::RFQ_INVALID_INPUT,
+            "invalid input: 'iq' is not a bit: it is measured with the protocol \
+             SsbIntegrationComplex, not with ThresholdedIQIntegration"
+                .to_owned()
+        )
+    );
+    let (status, message) = join("e").unwrap_err();
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(
+        message.starts_with("invalid input: the results have no bit of 'e'"),
+        "{message}"
+    );
+
+    let not_results = CString::new(r#"{"c": 1}"#).unwrap();
+    let register = CString::new("c").unwrap();
+    let mut json = ptr::null_mut();
+    // SAFETY: as above; null pointers are refused, not read.
+    unsafe {
+        let status = rfq_qblox_join_bits(not_results.as_ptr(), register.as_ptr(), &mut json);
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        assert!(
+            get_last_error().starts_with(
+                "invalid input: 'results_json' is not what 'rfq_qblox_get_results' returns: "
+            ),
+            "{}",
+            get_last_error()
+        );
+        for (results, register, json) in [
+            (ptr::null(), register.as_ptr(), &raw mut json),
+            (results.as_ptr(), ptr::null(), &raw mut json),
+            (results.as_ptr(), register.as_ptr(), ptr::null_mut()),
+        ] {
+            assert_eq!(
+                rfq_qblox_join_bits(results, register, json),
+                RfqStatus::RFQ_INVALID_INPUT
+            );
+        }
     }
 }
 

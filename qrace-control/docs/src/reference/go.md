@@ -112,6 +112,10 @@ results, err := cluster.GetResults(instructions)
 bits := results["c"].Thresholded // 0 or 1 for every repetition
 ```
 
+For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and `qblox.JoinBits(results, "c")`
+is one `uint64` for each repetition, with `c[0]` as its lowest bit: see
+[the bits of a register](./qblox-compiler.md#the-bits-of-a-register).
+
 `qblox.CompileProgramWith` and `qasm.ConvertToScheduleWith` also take a `qasm.Options`: the values
 of the program's [inputs](./openqasm.md#inputs), the text of the
 [files it includes](./openqasm.md#included-files) and the length of

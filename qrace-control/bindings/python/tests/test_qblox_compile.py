@@ -17,7 +17,7 @@ import math
 import pytest
 
 from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster, compile
+from rfqontrol.qblox import Cluster, compile, join_bits
 
 TIMEOUT = 5.0
 QCM_SLOT = 2
@@ -174,6 +174,74 @@ def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
     assert result["repetitions"] == schedule["repetitions"]
     assert len(result["values"]) == schedule["repetitions"]
     assert all(isinstance(value, float) and math.isnan(value) for value in result["values"])
+
+
+def get_bit(values, repetitions):
+    return {
+        "protocol": "ThresholdedIQIntegration",
+        "bin_mode": "append",
+        "repetitions": repetitions,
+        "values": values,
+    }
+
+
+def test_the_bits_of_a_register_are_one_number_for_each_repetition():
+    results = {
+        "c[0]": get_bit([1.0, 0.0, 1.0], 3),
+        "c[2]": get_bit([0.0, 1.0, 1.0], 3),
+        "c[63]": get_bit([0.0, 0.0, 1.0], 3),
+        # Measured into twice in each repetition: the last is what the bit ends as.
+        "twice": get_bit([0.0, 1.0, 1.0, 0.0, 1.0, 1.0], 3),
+        "d": get_bit([1.0, math.nan, 1.0], 3),
+        "iq": {
+            "protocol": "SSBIntegrationComplex",
+            "bin_mode": "average",
+            "repetitions": 1,
+            "values": [0.5 + 0.25j],
+        },
+    }
+
+    assert join_bits(results, "c") == [1, 4, 2**63 + 5]
+    assert join_bits(results, "twice") == [1, 0, 1]
+    for register, message in [
+        ("d", "invalid input: 'd' is nan in repetition 1, not 0 or 1: was it acquired?"),
+        (
+            "iq",
+            "invalid input: 'iq' is not a bit: it is measured with the protocol "
+            "SsbIntegrationComplex, not with ThresholdedIQIntegration",
+        ),
+        (
+            "e",
+            "invalid input: the results have no bit of 'e': a bit is the result 'e' or "
+            "'e[0]', 'e[1]' and so on",
+        ),
+    ]:
+        with pytest.raises(RfqontrolError) as raised:
+            join_bits(results, register)
+        assert raised.value.kind == "invalid_input"
+        assert str(raised.value).lower() == message.lower()
+
+
+def test_what_is_not_results_is_not_joined():
+    with pytest.raises(TypeError, match="'results' must be a dict, not list"):
+        join_bits([], "c")
+    with pytest.raises(TypeError):
+        join_bits({}, 1)
+    for results, what in [
+        ({1: get_bit([1.0], 1)}, "a label is not a str"),
+        ({"c": 1}, "'c' is not a dict"),
+        ({"c": {"protocol": "ThresholdedIQIntegration"}}, "'c' has no 'values'"),
+        ({"c": get_bit("10", 1)}, "the 'values' of 'c' is wrong"),
+        ({"c": get_bit([1.0], -1)}, "the 'repetitions' of 'c' is wrong"),
+        ({"c": get_bit([1.0], 1) | {"bin_mode": "sum"}}, "the 'bin_mode' of 'c' is wrong"),
+        ({"c": get_bit([1.0], 1) | {"protocol": 3}}, "the 'protocol' of 'c' is wrong"),
+    ]:
+        with pytest.raises(RfqontrolError) as raised:
+            join_bits(results, "c")
+        assert raised.value.kind == "invalid_input"
+        assert str(raised.value) == (
+            f"invalid input: 'results' is not what 'Cluster.get_results' returns: {what}"
+        )
 
 
 def test_instructions_survive_being_saved_as_json(address):

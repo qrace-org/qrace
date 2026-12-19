@@ -481,7 +481,9 @@ The 0 or 1 is which side of `measure.acq_threshold` the measurement fell on, aft
 `measure.acq_rotation`: both are in the device configuration.
 
 A bit that is measured into twice has two values for every repetition, in the order they were
-measured. The bits of a register are separate results; rfqontrol does not join them into a number.
+measured. The bits of a register are separate results;
+[`join_bits`](./qblox-compiler.md#the-bits-of-a-register) joins them into one number for each
+repetition.
 
 ## Boxes and gates of a given length
 

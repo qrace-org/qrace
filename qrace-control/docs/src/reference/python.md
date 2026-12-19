@@ -85,8 +85,13 @@ with Cluster.connect("192.168.0.2") as cluster:
     cluster.prepare(instructions)
     cluster.start(instructions)
     cluster.wait_done(instructions)
-    bits = cluster.get_results(instructions)["c"]["values"]  # 0.0 or 1.0 for every repetition
+    results = cluster.get_results(instructions)
+bits = results["c"]["values"]  # 0.0 or 1.0 for every repetition
 ```
+
+For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and
+`rfqontrol.qblox.join_bits(results, "c")` is a list of one `int` for each repetition, with `c[0]` as
+its lowest bit: see [the bits of a register](./qblox-compiler.md#the-bits-of-a-register).
 
 The values of the program's [inputs](./openqasm.md#inputs) and the text of the
 [files it includes](./openqasm.md#included-files) are keyword arguments of `compile` and of

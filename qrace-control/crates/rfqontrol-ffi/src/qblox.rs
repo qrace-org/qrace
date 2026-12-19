@@ -12,13 +12,15 @@
 
 //! Qblox clusters over the C ABI.
 
+use std::collections::BTreeMap;
 use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 use std::time::Duration;
 
 use rfqontrol::qblox::{
-    ChannelMap, Cluster, ClusterInstructions, HardwareConfig, ModuleParameter, Sequence, compile,
+    AcquisitionResult, ChannelMap, Cluster, ClusterInstructions, HardwareConfig, ModuleParameter,
+    Sequence, compile, join_bits,
 };
 use rfqontrol::schedule::TimedSchedule;
 use rfqontrol::{Error, ErrorKind, Result};
@@ -396,6 +398,44 @@ pub unsafe extern "C" fn rfq_qblox_get_results(
         // SAFETY: the caller guarantees `json` can be written to.
         unsafe { set_json(json, "json", &results) }
     }))
+}
+
+/// Joins the bits of a register into one number for each repetition: bit `k` of the number is
+/// what `register[k]` was measured as.
+///
+/// `results_json` is what `rfq_qblox_get_results` returned. `register` is the name of a
+/// register of bits, or of one bit. `*json` becomes an array of whole numbers, one for each
+/// repetition. Free it with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `results_json` and `register` must be zero-terminated strings. `json` must point to memory
+/// a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_join_bits(
+    results_json: *const c_char,
+    register: *const c_char,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(|| {
+        // SAFETY: the caller guarantees both are zero-terminated strings.
+        let (results, register) = unsafe {
+            (
+                get_text(results_json, "results_json")?,
+                get_text(register, "register")?,
+            )
+        };
+        let results: BTreeMap<String, AcquisitionResult> =
+            serde_json::from_str(results).map_err(|error| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("'results_json' is not what 'rfq_qblox_get_results' returns: {error}"),
+                )
+            })?;
+        let numbers = join_bits(&results, register)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &numbers) }
+    })
 }
 
 /// Takes the 10 MHz reference from the cluster's own clock, or from its reference input.

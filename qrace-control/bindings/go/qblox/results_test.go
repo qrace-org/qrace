@@ -14,10 +14,14 @@ package qblox_test
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"math/cmplx"
+	"reflect"
 	"strings"
 	"testing"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
 )
@@ -50,6 +54,47 @@ func TestResultsComeBackByAcquisitionLabel(t *testing.T) {
 	// The emulator measures nothing: one point, without a value.
 	if len(result.IQ) != 1 || !cmplx.IsNaN(result.IQ[0]) || result.Thresholded != nil {
 		t.Errorf("values %v, thresholded %v", result.IQ, result.Thresholded)
+	}
+}
+
+func TestTheBitsOfARegisterAreOneNumberForEachRepetition(t *testing.T) {
+	getBit := func(values ...float64) qblox.AcquisitionResult {
+		return qblox.AcquisitionResult{
+			Protocol: qblox.ThresholdedIQIntegration, BinMode: "append", Repetitions: 3, Thresholded: values,
+		}
+	}
+	results := map[string]qblox.AcquisitionResult{
+		"c[0]":  getBit(1, 0, 1),
+		"c[2]":  getBit(0, 1, 1),
+		"c[63]": getBit(0, 0, 1),
+		// Measured into twice in each repetition: the last is what the bit ends as.
+		"twice": getBit(0, 1, 1, 0, 1, 1),
+		"d":     getBit(1, math.NaN(), 1),
+		"iq": {
+			Protocol: qblox.SSBIntegrationComplex, BinMode: "average", Repetitions: 1,
+			IQ: []complex128{complex(0.5, math.NaN())},
+		},
+	}
+
+	numbers, err := qblox.JoinBits(results, "c")
+	if err != nil || !reflect.DeepEqual(numbers, []uint64{1, 4, 1<<63 + 5}) {
+		t.Errorf("c is %v, %v", numbers, err)
+	}
+	numbers, err = qblox.JoinBits(results, "twice")
+	if err != nil || !reflect.DeepEqual(numbers, []uint64{1, 0, 1}) {
+		t.Errorf("twice is %v, %v", numbers, err)
+	}
+	for register, message := range map[string]string{
+		"d":      "invalid input: 'd' is NaN in repetition 1, not 0 or 1: was it acquired?",
+		"iq":     "invalid input: 'iq' is not a bit: it is measured with the protocol SsbIntegrationComplex, not with ThresholdedIQIntegration",
+		"e":      "invalid input: the results have no bit of 'e': a bit is the result 'e' or 'e[0]', 'e[1]' and so on",
+		"c\x00d": "invalid input: 'register' holds a zero byte",
+	} {
+		_, err := qblox.JoinBits(results, register)
+		var rfqError *rfqontrol.Error
+		if !errors.As(err, &rfqError) || rfqError.Kind != rfqontrol.InvalidInput || rfqError.Message != message {
+			t.Errorf("%q: %v", register, err)
+		}
 	}
 }
 
