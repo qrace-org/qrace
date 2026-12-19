@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use super::{Block, Node, Reference, get_schedule_name};
-use crate::pulse::get_duration;
+use crate::pulse::{HARDWARE_BUFFER_TIME, get_duration};
 use crate::schedule::ReferencePoint;
 
 /// How much longer than the length it is given a block's operations may take, in seconds.
@@ -36,6 +36,18 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     Ok((0..block.repetitions).fold(0.0, |duration, _| duration + block.pass_duration))
 }
 
+/// Sets the times of what a node is made of, and returns how long the node lasts.
+fn set_node_times(node: &mut Node) -> Result<f64> {
+    Ok(match node {
+        Node::Operation(operation) => get_duration(operation),
+        Node::Block(inner) => set_times(inner)?,
+        Node::Conditional { body, duration, .. } => {
+            *duration = set_node_times(body)? + HARDWARE_BUFFER_TIME;
+            *duration
+        }
+    })
+}
+
 /// Sets the time of every item in one pass of the block, and returns how long the pass lasts.
 fn set_pass_times(block: &mut Block) -> Result<f64> {
     if block.items.is_empty() {
@@ -46,10 +58,7 @@ fn set_pass_times(block: &mut Block) -> Result<f64> {
     }
     let mut durations = Vec::with_capacity(block.items.len());
     for item in &mut block.items {
-        durations.push(match &mut item.node {
-            Node::Operation(operation) => get_duration(operation),
-            Node::Block(inner) => set_times(inner)?,
-        });
+        durations.push(set_node_times(&mut item.node)?);
     }
     let placements = get_placements(block)?;
     let order = get_order(&placements).ok_or_else(|| {

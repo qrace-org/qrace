@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Conditional playback: `ConditionalOperation` plays its body only if the last measurement with its
+  `feedback_trigger_label` came to 1, and `ConditionalReset` reads a qubit out and puts it in its ground
+  state. The Qblox compiler sends results over the cluster's trigger network.
+- OpenQASM 3: an `if` on one measured bit, as in `if (c[0]) { x q; }`, is played by the cluster.
 - The acquisitions `TriggerCount`, `TriggerCountDistribution`, `ThresholdedTriggerCount`, `Timetag` and
   `TimetagTrace` in schedules and timed schedules. The Qblox compiler does not compile them yet.
 - `LoopOperation`, and `repetitions` of a schedule inside a schedule: the body pass after pass, written out

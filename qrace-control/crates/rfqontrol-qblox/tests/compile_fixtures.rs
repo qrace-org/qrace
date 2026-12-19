@@ -51,6 +51,8 @@ const SEQUENCER_SETTINGS: &[&str] = &[
     "integration_length_acq",
     "thresholded_acq_threshold",
     "thresholded_acq_rotation",
+    "thresholded_acq_trigger_write_address",
+    "thresholded_acq_trigger_write_invert",
     "nco_prop_delay_comp",
 ];
 /// The settings of a module that are compared. qblox-scheduler leaves out those a module
@@ -243,6 +245,27 @@ fn compare_sequencers(
                 "{place}: {name} is {our_setting}, reference {reference_setting}"
             ));
         }
+    }
+    // qblox-scheduler leaves unset what rfqontrol sets to what the cluster starts with: that
+    // nothing is sent, and that one trigger is a result of 1.
+    let name = "thresholded_acq_trigger_write_en";
+    let is_sent = reference[name].as_bool().unwrap_or(false);
+    if ours["settings"][name] != is_sent {
+        differences.push(format!("{place}: {name} is not {is_sent}"));
+    }
+    let name = "thresholded_acq_trigger_read_settings";
+    let get_addresses = |settings: &Value| -> Vec<String> {
+        let addresses = settings.as_object().unwrap();
+        addresses.keys().cloned().collect()
+    };
+    let (our_addresses, reference_addresses) = (
+        get_addresses(&ours["settings"][name]),
+        get_addresses(&reference[name]),
+    );
+    if our_addresses != reference_addresses {
+        differences.push(format!(
+            "{place}: {name} are for {our_addresses:?}, reference {reference_addresses:?}"
+        ));
     }
     // qblox-scheduler lists the inputs a sequencer measures on; there is one at most here.
     let reference_measure = reference["channel_name_measure"]

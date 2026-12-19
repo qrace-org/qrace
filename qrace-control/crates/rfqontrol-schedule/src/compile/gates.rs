@@ -56,6 +56,9 @@ const CONTROLLED_Z_OVERRIDES: &[&str] = &[
 static NO_OVERRIDES: DeviceOverrides = DeviceOverrides::new();
 const SUPPORTED_PULSE_TYPE: &str = "SquarePulse";
 const DEFAULT_PROTOCOL: &str = "IQIntegration";
+const THRESHOLDED_PROTOCOL: &str = "ThresholdedIQIntegration";
+/// Seconds from the end of an acquisition to when a sequencer can play on its result: what
+/// qblox-scheduler puts between the two in a `ConditionalReset`.
 /// Protocols of qblox-scheduler that a `Measure` cannot ask for here.
 const UNSUPPORTED_PROTOCOLS: &[&str] = &[
     "IQIntegrationMixed",
@@ -85,6 +88,7 @@ struct Acquisition<'a> {
     label: Option<&'a str>,
     protocol: &'a str,
     is_averaged: bool,
+    feedback_trigger_label: Option<&'a str>,
 }
 
 pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<Block> {
@@ -153,6 +157,27 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
         Ok(repetitions)
     };
     Ok(match operation {
+        Operation::Pulse(PulseOperation::ConditionalOperation { .. }) => {
+            return Err(get_error(
+                "a ConditionalOperation with 'operations' is of a timed schedule: in a schedule \
+                 it has a 'body'"
+                    .to_owned(),
+            ));
+        }
+        Operation::Conditional(operation) => {
+            if operation.feedback_trigger_label.is_empty() {
+                return Err(get_error(
+                    "a ConditionalOperation has no 'feedback_trigger_label': it is the one of \
+                     the measurement it is done after"
+                        .to_owned(),
+                ));
+            }
+            Node::Conditional {
+                label: operation.feedback_trigger_label.clone(),
+                body: Box::new(get_node(&operation.body, device)?),
+                duration: 0.0,
+            }
+        }
         Operation::Pulse(pulse) => Node::Operation(pulse.clone()),
         Operation::Gate(gate) => get_gate_node(gate, device)?,
         Operation::Schedule(inner) => {
@@ -248,18 +273,61 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 target.get_number("duration", target.element.reset.duration, "reset.duration")?;
             Ok(Node::Operation(PulseOperation::IdlePulse { duration }))
         }),
+        GateOperation::ConditionalReset {
+            qubit,
+            acq_label,
+            average_segment_repetitions,
+        } => {
+            let overrides = DeviceOverrides::new();
+            let acquisition = Acquisition {
+                label: acq_label.as_deref(),
+                protocol: THRESHOLDED_PROTOCOL,
+                is_averaged: *average_segment_repetitions,
+                feedback_trigger_label: Some(qubit),
+            };
+            let measurement =
+                get_measurement(&get_target(name, qubit, &overrides, device)?, &acquisition)?;
+            let flip = get_fixed_rotation(&QubitGate::new(qubit), 180.0, 0.0)?;
+            Ok(Node::Block(Block {
+                duration: None,
+                is_late: false,
+                repetitions: 1,
+                pass_duration: 0.0,
+                name: "conditional_reset".to_owned(),
+                items: vec![
+                    Item::new(measurement),
+                    Item {
+                        rel_time: crate::TRIGGER_DELAY,
+                        ..Item::new(Node::Conditional {
+                            label: qubit.clone(),
+                            body: Box::new(flip),
+                            duration: 0.0,
+                        })
+                    },
+                ],
+            }))
+        }
         GateOperation::Measure {
             qubits,
             acq_label,
             acq_protocol,
             average_segment_repetitions,
+            feedback_trigger_label,
             device_overrides,
         } => {
             let acquisition = Acquisition {
                 label: acq_label.as_deref(),
                 protocol: acq_protocol.as_deref().unwrap_or(DEFAULT_PROTOCOL),
                 is_averaged: *average_segment_repetitions,
+                feedback_trigger_label: feedback_trigger_label.as_deref(),
             };
+            if feedback_trigger_label.is_some() && acquisition.protocol != THRESHOLDED_PROTOCOL {
+                return Err(get_error(format!(
+                    "Measure has a 'feedback_trigger_label' and the protocol '{}': only a \
+                     result of '{THRESHOLDED_PROTOCOL}' is sent to a ConditionalOperation",
+                    acquisition.protocol
+                )));
+            }
             get_on_each(name, qubits, |qubit| {
                 let target = get_target(name, qubit, device_overrides, device)?;
                 target.check_overrides(MEASURE_OVERRIDES)?;
@@ -603,7 +671,7 @@ fn get_acquisition(
                 average_segment_repetitions,
             })
         }
-        "ThresholdedIQIntegration" => Ok(PulseOperation::ThresholdedIqIntegration {
+        THRESHOLDED_PROTOCOL => Ok(PulseOperation::ThresholdedIqIntegration {
             port,
             clock,
             duration,
@@ -619,6 +687,7 @@ fn get_acquisition(
                 "",
             )?,
             average_segment_repetitions,
+            feedback_trigger_label: acquisition.feedback_trigger_label.map(str::to_owned),
         }),
         "Trace" => Ok(PulseOperation::Trace {
             duration,

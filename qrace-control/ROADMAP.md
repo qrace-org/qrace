@@ -7,15 +7,12 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 15: the rest of the device compiler
-
-- Conditional playback, and with it an `if` on what is measured.
-
 ## Prototype 16: the rest of the Qblox compiler
 
 - Pulses that overlap on one port and clock, and ramps longer than 2 µs.
 - Loops that the sequencer runs: a loop is now written out, pass after pass.
 - Real inputs, digital channels, and real mode on real outputs. Counting triggers on a real input.
+- An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
 - The QTM: time tags, and counting triggers on a digital input.
 - External local oscillators, and automatic mixer calibration.
 
@@ -27,6 +24,8 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 ## Prototype 18: the rest of the language
 
 - A bit that is given a value, bits declared in a block, and an assignment to a bit of a variable.
+- An `if` on a bit that is 0, on several bits, with an `else`, in another, and on a bit that a `defcal` or a
+  box measured into. A `while` and a `switch` on what is measured.
 - A bit as the argument of a subroutine, and a `bit` it returns that is not a measurement.
 - A call of a subroutine in a gate definition and in the size of a register.
 - A part of an array as a value, and a set of indexes of an array.
@@ -46,6 +45,9 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - Run on the lowest and the newest supported firmware.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
+- Conditional playback: that 364 ns after an acquisition is when its result is counted, that a phase shift
+  in a conditional is skipped with it, and that a result sent before a count is set back is never counted
+  after it.
 - Calibrate a `CZ` on a real pair of qubits: the flux pulse here is one square pulse, with no compensation for
   the distortion of the flux line.
 

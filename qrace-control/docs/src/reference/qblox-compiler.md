@@ -149,6 +149,42 @@ line by line:
 - Waits longer than 65535 ns are split, and many of them become a loop.
 - A bin counter is stepped around each acquisition.
 
+## Conditional playback
+
+An acquisition with a `feedback_trigger_label` sends its result to an address of the cluster's
+trigger network, and a [`ConditionalOperation`](./timed-schedule.md#operations) with that label is
+played by sequencers that count the triggers at that address:
+
+```text
+ set_latch_en 1,4                             count triggers
+ ...
+ latch_rst 4       # reset trigger count      4 ns after the acquisition starts
+ ...
+ set_cond 1,1,0,4  # start conditional playback
+ play 0,1,20                                  played if a trigger was counted, else 4 ns
+ set_cond 1,1,1,4  # else wait
+ upd_param 20                                 so that it lasts as long if none was
+ set_cond 0,0,0,0  # stop conditional playback
+```
+
+- Each label has an address, 1 to 15, in the order the schedule has them. The sequencer that
+  acquires has `thresholded_acq_trigger_write_en` and `thresholded_acq_trigger_write_address`;
+  each that plays has `thresholded_acq_trigger_read_settings` for the address.
+- A conditional is played by the sequencer of every port and clock it has a pulse on, and of every
+  port of a clock whose phase or frequency it changes.
+- A conditional needs an acquisition with its label before it, and plays on the last one. Each
+  sequencer that plays it forgets its count when an acquisition it plays on starts, so a conditional
+  on an earlier result than the last one its sequencers play on is `InvalidInput`. Several
+  conditionals may play on one result.
+- A sequencer that sends results sends that of every acquisition it does: its acquisitions have one
+  label, and another acquisition on its port and clock between a result and a conditional on it is
+  `InvalidInput`.
+- While a conditional lasts, nothing else is on its ports and clocks.
+- A conditional lasts at most 65535 ns.
+- What a conditional sets last, such as a phase at its very end, takes effect right after it, or at
+  the start of the next repetition if it ends the schedule.
+- An acquisition in a conditional is `Unsupported`.
+
 ## Results
 
 `get_results` returns an `AcquisitionResult` per acquisition label:
@@ -224,13 +260,27 @@ These fail with `Unsupported`:
 - Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
+- An acquisition in a `ConditionalOperation`, and a conditional on a count of triggers.
 
 Some rules are stricter than `qblox-scheduler`'s:
 
 - An acquisition label is used on one port and clock.
+- The acquisitions of one port and clock send their results under one `feedback_trigger_label`, and
+  none comes between a result and a conditional on it. `qblox-scheduler` compiles both, and the
+  cluster then counts results it was not meant to.
 - Integration weights are between -1 and 1.
 - `output_att` is for a port on an output of an RF module, and `mixer_corrections` for one on a
   complex output. On another port they are refused, not left unused.
+
+Some are looser, or differ:
+
+- A `ConditionalOperation` needs its result on the sequencers that play it only. `qblox-scheduler`
+  refuses an acquisition with a label while a result with another label was not played on, so two
+  qubits cannot be read out and reset at once there.
+- A conditional that only shifts a phase is conditional. `qblox-scheduler` 1.1.1 shifts the phase
+  whatever was measured.
+- A sequencer that plays on an address is set to count one trigger as a result of 1.
+  `qblox-scheduler` leaves that to what the cluster starts with, which is the same.
 
 A `lo_freq` for a port of a baseband module is not used: such a module has no local oscillator.
 

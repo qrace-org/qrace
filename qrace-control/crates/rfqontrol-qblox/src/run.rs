@@ -244,7 +244,13 @@ fn configure_sequencer(
     sequencer: &SequencerInstructions,
 ) -> Result<()> {
     let settings = &sequencer.settings;
-    let changes = get_sequencer_config_changes(module_type, settings);
+    let trigger_changes = get_trigger_config_changes(module_type, settings);
+    let mut changes = get_sequencer_config_changes(module_type, settings);
+    changes.extend(
+        trigger_changes
+            .iter()
+            .map(|(pointer, value)| (pointer.as_str(), value.clone())),
+    );
     cluster.update_sequencer_config(slot, index, &changes)?;
     cluster.set_channel_map(
         slot,
@@ -315,6 +321,43 @@ fn get_sequencer_config_changes(
     changes
 }
 
+/// What a sequencer sends to the trigger network and how it counts what it reads from it, as
+/// changes to its configuration, by JSON pointer.
+fn get_trigger_config_changes(
+    module_type: ModuleType,
+    settings: &SequencerSettings,
+) -> Vec<(String, Value)> {
+    let mut changes = Vec::new();
+    if acquires(module_type) {
+        // Set also when it sends nothing, so that what an earlier run sent is not sent again.
+        let map = "/acq/0/th_acq_trg_map";
+        changes.push((
+            format!("{map}/en"),
+            json!(settings.thresholded_acq_trigger_write_en),
+        ));
+        if let Some(address) = settings.thresholded_acq_trigger_write_address {
+            changes.push((format!("{map}/addr"), json!(address)));
+            changes.push((
+                format!("{map}/inv"),
+                json!(settings.thresholded_acq_trigger_write_invert),
+            ));
+        }
+    }
+    for (address, read) in &settings.thresholded_acq_trigger_read_settings {
+        // The first address is 1.
+        let trigger = format!("/seq_proc/trg/{}", address.saturating_sub(1));
+        changes.push((
+            format!("{trigger}/count_threshold"),
+            json!(read.thresholded_acq_trigger_count),
+        ));
+        changes.push((
+            format!("{trigger}/threshold_invert"),
+            json!(read.thresholded_acq_trigger_invert),
+        ));
+    }
+    changes
+}
+
 /// Which outputs, or inputs, each path of a sequencer is connected to: the first of a
 /// pair to path 0, the second to path 1; the one of a real output to path 0.
 fn get_channel_map(connected_indices: &[u32]) -> ChannelMap {
@@ -348,7 +391,10 @@ fn acquires(module_type: ModuleType) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
+    use crate::compile::TriggerReadSettings;
 
     fn get_settings() -> SequencerSettings {
         SequencerSettings {
@@ -371,8 +417,54 @@ mod tests {
             integration_length_acq: Some(300),
             thresholded_acq_threshold: Some(9.6),
             thresholded_acq_rotation: Some(90.0),
+            thresholded_acq_trigger_write_en: false,
+            thresholded_acq_trigger_write_address: None,
+            thresholded_acq_trigger_write_invert: false,
+            thresholded_acq_trigger_read_settings: BTreeMap::new(),
             nco_prop_delay_comp: None,
         }
+    }
+
+    #[test]
+    fn what_is_sent_to_and_read_from_the_trigger_network_becomes_configuration_changes() {
+        let mut settings = get_settings();
+        let get = |changes: &[(String, Value)], pointer: &str| {
+            let change = changes.iter().find(|(changed, _)| changed == pointer);
+            change.map(|(_, value)| value.clone())
+        };
+
+        let silent = get_trigger_config_changes(ModuleType::Qrm, &settings);
+        settings.thresholded_acq_trigger_write_en = true;
+        settings.thresholded_acq_trigger_write_address = Some(3);
+        settings.thresholded_acq_trigger_read_settings.insert(
+            15,
+            TriggerReadSettings {
+                thresholded_acq_trigger_invert: false,
+                thresholded_acq_trigger_count: 1,
+            },
+        );
+        let sending = get_trigger_config_changes(ModuleType::Qrm, &settings);
+        let control = get_trigger_config_changes(ModuleType::Qcm, &settings);
+
+        assert_eq!(
+            silent,
+            [("/acq/0/th_acq_trg_map/en".to_owned(), json!(false))]
+        );
+        assert_eq!(get(&sending, "/acq/0/th_acq_trg_map/en"), Some(json!(true)));
+        assert_eq!(get(&sending, "/acq/0/th_acq_trg_map/addr"), Some(json!(3)));
+        assert_eq!(
+            get(&sending, "/acq/0/th_acq_trg_map/inv"),
+            Some(json!(false))
+        );
+        assert_eq!(
+            get(&sending, "/seq_proc/trg/14/count_threshold"),
+            Some(json!(1))
+        );
+        assert_eq!(get(&control, "/acq/0/th_acq_trg_map/en"), None);
+        assert_eq!(
+            get(&control, "/seq_proc/trg/14/threshold_invert"),
+            Some(json!(false))
+        );
     }
 
     fn get_change(changes: &[(&str, Value)], pointer: &str) -> Option<Value> {

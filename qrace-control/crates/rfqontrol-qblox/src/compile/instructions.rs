@@ -117,8 +117,30 @@ pub struct SequencerSettings {
     pub thresholded_acq_threshold: Option<f64>,
     /// Degrees.
     pub thresholded_acq_rotation: Option<f64>,
+    /// Whether the result of every thresholded acquisition is sent to the trigger network.
+    #[serde(default)]
+    pub thresholded_acq_trigger_write_en: bool,
+    /// The address of the trigger network it is sent to, 1 to 15.
+    #[serde(default)]
+    pub thresholded_acq_trigger_write_address: Option<u32>,
+    /// Whether a trigger is sent for a result of 0 instead of 1.
+    #[serde(default)]
+    pub thresholded_acq_trigger_write_invert: bool,
+    /// How the sequencer reads each address of the trigger network that it plays on.
+    #[serde(default)]
+    pub thresholded_acq_trigger_read_settings: BTreeMap<u32, TriggerReadSettings>,
     /// Nanoseconds.
     pub nco_prop_delay_comp: Option<i64>,
+}
+
+/// When a sequencer takes an address of the trigger network to have triggered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TriggerReadSettings {
+    /// Whether it has triggered when fewer triggers were counted than the count, not when
+    /// as many or more were.
+    pub thresholded_acq_trigger_invert: bool,
+    /// How many triggers are counted before it has triggered.
+    pub thresholded_acq_trigger_count: u32,
 }
 
 /// Where one acquisition's result is, in what a sequencer acquired.

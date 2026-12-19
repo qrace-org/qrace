@@ -417,6 +417,51 @@ func TestAProgramIsCompiledInOneCall(t *testing.T) {
 	}
 }
 
+func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
+	program := readFile(t, "feedback.qasm")
+	text, err := qasm.ConvertToSchedule(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, `"name":"ConditionalOperation"`) ||
+		strings.Count(text, `"feedback_trigger_label":"q0"`) != 2 {
+		t.Errorf("the schedule is %s", text)
+	}
+
+	compiled, err := qblox.CompileProgram(
+		program, readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json"), shots,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	drive := compiled["cluster0"].Modules[2].Sequencers[0]
+	readout := compiled["cluster0"].Modules[4].Sequencers[0]
+	for _, line := range []string{"set_latch_en 1,4", "latch_rst", "set_cond 1,1,0,4", "set_cond 1,1,1,4", "set_cond 0,0,0,0"} {
+		if strings.Count(drive.Sequence.Program, line) != 1 {
+			t.Errorf("the program has not one %q:\n%s", line, drive.Sequence.Program)
+		}
+	}
+	read := drive.Settings.ThresholdedAcqTriggerReadSettings
+	if len(read) != 1 || read[1].ThresholdedAcqTriggerCount != 1 || read[1].ThresholdedAcqTriggerInvert {
+		t.Errorf("the drive reads %+v", read)
+	}
+	address := readout.Settings.ThresholdedAcqTriggerWriteAddress
+	if !readout.Settings.ThresholdedAcqTriggerWriteEn || address == nil || *address != 1 {
+		t.Errorf("the readout sends to %v", address)
+	}
+	if drive.Settings.ThresholdedAcqTriggerWriteEn || len(readout.Settings.ThresholdedAcqTriggerReadSettings) != 0 {
+		t.Errorf("the drive sends, or the readout reads: %+v, %+v", drive.Settings, readout.Settings)
+	}
+
+	_, err = qasm.ConvertToSchedule("qubit q; bit c; c = measure q; if (!c) x q;")
+	var rfqError *rfqontrol.Error
+	if !errors.As(err, &rfqError) || rfqError.Kind.String() != "unsupported" ||
+		!strings.Contains(rfqError.Message, "an 'if' on a bit that is 0 is not converted yet") {
+		t.Errorf("the error is %v", err)
+	}
+}
+
 func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
 	cases := []struct {

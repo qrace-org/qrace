@@ -948,8 +948,8 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 9: a bit that is given a value is not converted yet",
         ),
         (
-            "qubit q; bit c; c = measure q; if (c) x q;",
-            "line 1, column 36: an 'if' on 'c' is not converted yet: what is measured is not known before the program is run",
+            "qubit q; bit c; c = measure q; if (!c) x q;",
+            "line 1, column 36: an 'if' on a bit that is 0 is not converted yet: it is on a bit that is 1, as 'if (c[0])' is",
         ),
         (
             "bit c; c = 1;",

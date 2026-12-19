@@ -40,8 +40,12 @@ fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) 
     for schedulable in &schedule.operations {
         // The schedule an operation is, or the one a loop is of, however many loops deep.
         let mut operation = &schedulable.operation;
-        while let Operation::Loop(inner) = operation {
-            operation = &inner.body;
+        loop {
+            operation = match operation {
+                Operation::Loop(inner) => &inner.body,
+                Operation::Conditional(inner) => &inner.body,
+                _ => break,
+            };
         }
         if let Operation::Schedule(inner) = operation {
             add_schedule_clocks(inner, clocks)?;
@@ -94,12 +98,18 @@ fn add_device_clocks(
     clocks: &mut BTreeMap<String, f64>,
 ) -> Result<()> {
     for item in &block.items {
-        let operation = match &item.node {
+        // What a conditional is of, however it is wrapped.
+        let mut node = &item.node;
+        while let Node::Conditional { body, .. } = node {
+            node = body;
+        }
+        let operation = match node {
             Node::Block(inner) => {
                 add_device_clocks(inner, device_clocks, clocks)?;
                 continue;
             }
             Node::Operation(operation) => operation,
+            Node::Conditional { .. } => unreachable!("unwrapped above"),
         };
         let Some(clock) = get_clock(operation) else {
             continue;

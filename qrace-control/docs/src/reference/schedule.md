@@ -95,7 +95,8 @@ Angles are degrees.
 | `Z`, `Z90`, `S`, `SDagger`, `T`, `TDagger` | `qubit` | A rotation about z by 180, 90, 90, -90, 45 and -45 degrees. |
 | `H` | `qubits` | A Hadamard on each qubit. |
 | `Reset` | `qubits` | Waits for each qubit to relax. |
-| `Measure` | `qubits`, [`acq_label`], [`acq_protocol`], [`average_segment_repetitions`] | Reads each qubit out. |
+| `Measure` | `qubits`, [`acq_label`], [`acq_protocol`], [`average_segment_repetitions`], [`feedback_trigger_label`] | Reads each qubit out. |
+| `ConditionalReset` | `qubit`, [`acq_label`], [`average_segment_repetitions`] | Reads the qubit out and puts it in its ground state: an `X` [if it came to 1](#conditional-playback). |
 | `CZ` | `qC`, `qT` | A controlled Z on the control `qC` and the target `qT`, which have an [edge](./device-configuration.md#edges). |
 | `CNOT` | `qC`, `qT` | A controlled X: `H` on `qT`, `CZ`, `H` on `qT`. |
 
@@ -113,6 +114,7 @@ eight decimals, as `qblox-scheduler` does: an angle within 5e-9 of the open end 
 | `acq_label` | The label the result is returned under: text, or a whole number, which is read as text. The device configuration's `measure.acq_label` if left out. |
 | `acq_protocol` | `IQIntegration` if left out. Also `SSBIntegrationComplex`, which is the same; `NumericalSeparatedWeightedIntegration`, which integrates against the device configuration's weights; `ThresholdedIQIntegration`; and `Trace`. |
 | `average_segment_repetitions` | Whether the repetitions of the schedule are averaged into one value. `true` if left out; if `false`, every repetition is kept. |
+| `feedback_trigger_label` | The name the result is sent under, for a [`ConditionalOperation`](#conditional-playback) to play on. With `ThresholdedIQIntegration` only. |
 
 Several `Measure` under one label give one value each, in order of time.
 
@@ -209,6 +211,32 @@ A `LoopOperation` is its `body`, any operation, done `repetitions` times, one pa
   [instructions](./qblox-compiler.md#limits).
 - `repetitions` of 0 is `InvalidInput`.
 
+## Conditional playback
+
+A `ConditionalOperation` is its `body`, any operation, played only if the last measurement with its
+`feedback_trigger_label` came to 1. If it came to 0, nothing is played for as long.
+
+```json
+{"name": "Measure", "qubits": ["q0"], "acq_protocol": "ThresholdedIQIntegration",
+ "feedback_trigger_label": "q0"},
+{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+ "body": {"name": "X", "qubit": "q0"}}
+```
+
+- It lasts 4 ns longer than its body: the sequencer needs them to end the condition. The constant
+  is `HARDWARE_BUFFER_TIME`.
+- A cluster takes 364 ns from the end of an acquisition to send its result to every module, so
+  place a conditional that long after its measurement, as the `rel_time` above does. The constant
+  is `TRIGGER_DELAY`. Nothing checks it: a conditional that starts sooner plays on no result.
+- `ConditionalReset` is the two operations above, with the `acq_label` it is given. The label it
+  sends its result under is the name of the qubit.
+- A `ShiftClockPhase` in a body, and so an `Rz`, shifts the phase only if the body is played. After
+  such a conditional the phase of that clock is not known, so a `SetClockPhase` of it is
+  `InvalidInput` until a `ResetClockPhase`. A `SetClockPhase` in a body is `Unsupported`.
+- A conditional in a conditional is `Unsupported`.
+- [What a cluster can play on a result](./qblox-compiler.md#conditional-playback) has limits of its
+  own.
+
 ## As late as possible
 
 With `scheduling_strategy: alap` in the [device configuration](./device-configuration.md), an
@@ -244,7 +272,9 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 
 - `T` is a rotation by 45 degrees. `qblox-scheduler` 1.1.1 compiles it as `Z`.
 - A `device_overrides` value the gate does not have is refused. `qblox-scheduler` ignores it.
-- `Measure` has no `coords` and no `feedback_trigger_label`, and its `device_overrides` cannot give weights.
+- `Measure` has no `coords`, and its `device_overrides` cannot give weights. A
+  `feedback_trigger_label` with a protocol other than `ThresholdedIQIntegration` is refused;
+  `qblox-scheduler` ignores it.
 - The protocols `IQIntegrationMixed`, `ThresholdedIQIntegrationMixed` and `LongTimeTrace` of a
   `Measure` are `Unsupported`. As in `qblox-scheduler`, a `Measure` is not done with a protocol that
   counts triggers or records their times: those are
@@ -259,4 +289,7 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - A loop has no `domain` and no `strategy`: it is always written out. An inner schedule with
   `repetitions` is a loop; in `qblox-scheduler` 1.1.1 it is played once and lasts as long as all of
   them.
-- Conditional playback is not implemented.
+- A `ConditionalOperation` has no `hardware_buffer_time`: it is always 4 ns. One in another is
+  refused here; in `qblox-scheduler` it is its Qblox compiler that refuses it.
+- A `SetClockPhase` in a conditional, and one after a conditional that shifts the phase of its
+  clock, are refused. `qblox-scheduler` has no `SetClockPhase`.

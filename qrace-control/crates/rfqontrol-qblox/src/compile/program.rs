@@ -44,6 +44,9 @@ const REAL_TIME_INSTRUCTIONS: &[&str] = &[
     "upd_thres",
     "play_netzero",
 ];
+/// The operators of `set_cond`: a trigger at any address of the mask, and at none of them.
+const OPERATOR_OR: u32 = 0;
+const OPERATOR_NOR: u32 = 1;
 /// Instructions that write a register, which the next instruction cannot read yet.
 const REGISTER_WRITING_INSTRUCTIONS: &[&str] = &[
     "move", "not", "add", "sub", "and", "or", "xor", "asl", "asr", "lsl", "lsr", "muls32h",
@@ -84,6 +87,15 @@ pub(crate) struct Program {
     /// When the last pulse and the last acquisition started, if there was one.
     pub(crate) time_last_pulse: Option<i64>,
     pub(crate) time_last_acquisition: Option<i64>,
+    /// The conditional that is open, if one is.
+    conditional: Option<OpenConditional>,
+}
+
+struct OpenConditional {
+    mask: u32,
+    /// The position of the line that opens it, and the time elapsed by then.
+    line: usize,
+    start: i64,
 }
 
 impl Program {
@@ -96,7 +108,79 @@ impl Program {
             open_loops: Vec::new(),
             time_last_pulse: None,
             time_last_acquisition: None,
+            conditional: None,
         }
+    }
+
+    /// From here to [`Program::end_conditional`], instructions that take time are done only
+    /// if a trigger was counted at one of the addresses of `mask`. If none was, each takes
+    /// [`MIN_TIME_BETWEEN_OPERATIONS`] instead.
+    pub(crate) fn begin_conditional(&mut self, mask: u32) -> Result<()> {
+        if self.conditional.is_some() {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                "a conditional starts before the one ahead of it is over",
+            ));
+        }
+        self.emit(
+            "set_cond",
+            &[
+                "1".to_owned(),
+                mask.to_string(),
+                OPERATOR_OR.to_string(),
+                MIN_TIME_BETWEEN_OPERATIONS.to_string(),
+            ],
+            "start conditional playback",
+        );
+        self.conditional = Some(OpenConditional {
+            mask,
+            line: self.lines.len(),
+            start: self.get_elapsed_time(),
+        });
+        Ok(())
+    }
+
+    /// Ends a conditional, so that it lasts as long whether or not it was played: if it was
+    /// not, an update waits out what its instructions did not take. Either way it takes
+    /// [`MIN_TIME_BETWEEN_OPERATIONS`] more.
+    pub(crate) fn end_conditional(&mut self) -> Result<()> {
+        let Some(conditional) = self.conditional.take() else {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "a conditional ends that did not start",
+            ));
+        };
+        let skipped = self.lines[conditional.line..]
+            .iter()
+            .filter(|line| REAL_TIME_INSTRUCTIONS.contains(&line.instruction.as_str()))
+            .count() as i64;
+        let duration = self.get_elapsed_time() - conditional.start;
+        let wait = duration - MIN_TIME_BETWEEN_OPERATIONS * skipped + MIN_TIME_BETWEEN_OPERATIONS;
+        if !(MIN_TIME_BETWEEN_OPERATIONS..=IMMEDIATE_MAX_WAIT_TIME).contains(&wait) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "a conditional of {duration} ns and {skipped} instructions would wait \
+                     {wait} ns when it is not played; it waits {MIN_TIME_BETWEEN_OPERATIONS} ns \
+                     to {IMMEDIATE_MAX_WAIT_TIME} ns"
+                ),
+            ));
+        }
+        self.emit(
+            "set_cond",
+            &[
+                "1".to_owned(),
+                conditional.mask.to_string(),
+                OPERATOR_NOR.to_string(),
+                MIN_TIME_BETWEEN_OPERATIONS.to_string(),
+            ],
+            "else wait",
+        );
+        self.emit("upd_param", &[wait.to_string()], "");
+        let off = vec!["0".to_owned(); 4];
+        self.emit("set_cond", &off, "stop conditional playback");
+        self.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        Ok(())
     }
 
     pub(crate) fn emit(&mut self, instruction: &str, args: &[String], comment: &str) {

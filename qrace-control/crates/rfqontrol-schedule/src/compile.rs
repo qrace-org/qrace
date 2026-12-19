@@ -17,7 +17,7 @@ mod clocks;
 mod gates;
 mod timing;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
@@ -79,6 +79,13 @@ enum Reference {
 enum Node {
     Operation(PulseOperation),
     Block(Block),
+    /// What is done only if the last measurement with the label came to 1.
+    Conditional {
+        label: String,
+        body: Box<Node>,
+        /// Seconds, the time the hardware needs at its end included; set by the timing pass.
+        duration: f64,
+    },
 }
 
 impl Item {
@@ -130,7 +137,7 @@ pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<
     operations.sort_by(|first, second| {
         get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
     });
-    set_phases(&mut operations);
+    set_phases(&mut operations)?;
     let timed = TimedSchedule {
         name: schedule.name.clone(),
         repetitions: schedule.repetitions,
@@ -144,8 +151,14 @@ pub fn compile_to_device(schedule: &Schedule, device: &QuantumDevice) -> Result<
 /// Makes each `SetClockPhase` the shift from the phase its clock has by then: what the
 /// operations before it shifted it by since the schedule started, or since the phase was last
 /// reset. One that sets the phase the clock already has is left out.
-fn set_phases(operations: &mut Vec<TimedOperation>) {
+///
+/// What a `ConditionalOperation` shifts a clock by is not known until it is measured: a
+/// `SetClockPhase` of that clock after it is `InvalidInput`, until the phase is reset.
+fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
     let mut phases: BTreeMap<String, f64> = BTreeMap::new();
+    // The clocks whose phase depends on what is measured.
+    let mut unknown: BTreeSet<String> = BTreeSet::new();
+    let mut fault = None;
     operations.retain_mut(|timed| {
         match &timed.operation {
             PulseOperation::ShiftClockPhase { phase_shift, clock } => {
@@ -153,6 +166,43 @@ fn set_phases(operations: &mut Vec<TimedOperation>) {
             }
             PulseOperation::ResetClockPhase { clock } => {
                 phases.remove(clock);
+                unknown.remove(clock);
+            }
+            PulseOperation::ConditionalOperation { operations, .. } => {
+                for inner in operations {
+                    match &inner.operation {
+                        PulseOperation::ShiftClockPhase { clock, .. }
+                        | PulseOperation::ResetClockPhase { clock } => {
+                            unknown.insert(clock.clone());
+                        }
+                        PulseOperation::SetClockPhase { clock, .. } => {
+                            fault.get_or_insert_with(|| {
+                                Error::new(
+                                    ErrorKind::Unsupported,
+                                    format!(
+                                        "a SetClockPhase of the clock '{clock}' in a \
+                                         ConditionalOperation is not implemented; a \
+                                         ShiftClockPhase is"
+                                    ),
+                                )
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            PulseOperation::SetClockPhase { clock, .. } if unknown.contains(clock) => {
+                fault.get_or_insert_with(|| {
+                    Error::new(
+                        ErrorKind::InvalidInput,
+                        format!(
+                            "a SetClockPhase of the clock '{clock}' follows a \
+                             ConditionalOperation that shifts its phase: the phase it has by \
+                             then depends on what is measured. Reset the phase of the clock \
+                             first"
+                        ),
+                    )
+                });
             }
             PulseOperation::SetClockPhase { phase, clock } => {
                 let now = phases.insert(clock.clone(), *phase).unwrap_or(0.0);
@@ -175,19 +225,23 @@ fn set_phases(operations: &mut Vec<TimedOperation>) {
         }
         true
     });
+    fault.map_or(Ok(()), Err)
 }
 
 /// How many operations a block is with its loops written out; no more than fits a number.
 fn count_operations(block: &Block) -> u64 {
-    let get_count = |item: &Item| match &item.node {
+    let pass = block.items.iter().fold(0_u64, |count, item| {
+        count.saturating_add(count_node_operations(&item.node))
+    });
+    pass.saturating_mul(u64::from(block.repetitions))
+}
+
+fn count_node_operations(node: &Node) -> u64 {
+    match node {
         Node::Operation(_) => 1,
         Node::Block(inner) => count_operations(inner),
-    };
-    let pass = block
-        .items
-        .iter()
-        .fold(0_u64, |count, item| count.saturating_add(get_count(item)));
-    pass.saturating_mul(u64::from(block.repetitions))
+        Node::Conditional { body, .. } => count_node_operations(body).saturating_add(1),
+    }
 }
 
 /// Adds the operations of a block, pass after pass.
@@ -199,14 +253,37 @@ fn add_operations(block: &Block, start: f64, operations: &mut Vec<TimedOperation
         let start = start + offset;
         offset += block.pass_duration;
         for item in &block.items {
-            let time = start + item.time;
-            match &item.node {
-                Node::Operation(operation) => operations.push(TimedOperation {
-                    time,
-                    operation: operation.clone(),
-                }),
-                Node::Block(inner) => add_operations(inner, time, operations),
-            }
+            add_node_operations(&item.node, start + item.time, operations);
+        }
+    }
+}
+
+/// Adds the operations of a node that starts at `time`.
+fn add_node_operations(node: &Node, time: f64, operations: &mut Vec<TimedOperation>) {
+    match node {
+        Node::Operation(operation) => operations.push(TimedOperation {
+            time,
+            operation: operation.clone(),
+        }),
+        Node::Block(inner) => add_operations(inner, time, operations),
+        Node::Conditional {
+            label,
+            body,
+            duration,
+        } => {
+            let mut inner = Vec::new();
+            add_node_operations(body, time, &mut inner);
+            inner.sort_by(|first, second| {
+                get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
+            });
+            operations.push(TimedOperation {
+                time,
+                operation: PulseOperation::ConditionalOperation {
+                    feedback_trigger_label: label.clone(),
+                    duration: *duration,
+                    operations: inner,
+                },
+            });
         }
     }
 }

@@ -274,20 +274,219 @@ fn a_loop_or_a_branch_that_makes_no_sense_is_invalid_input_with_its_place() {
     }
 }
 
+/// The program's operations as JSON.
+fn get_schedule(program: &str) -> Value {
+    let tree = parse(program).unwrap_or_else(|error| panic!("{program}: {error}"));
+    let schedule = convert_to_schedule(&tree).unwrap_or_else(|error| panic!("{program}: {error}"));
+    serde_json::to_value(schedule).unwrap()["operations"].clone()
+}
+
+#[test]
+fn an_if_on_a_measured_bit_is_a_conditional_on_the_qubit_that_was_measured() {
+    let written = get_schedule("qubit q; bit c; c = measure q; if (c) { x q; h q; }");
+    let compared =
+        get_schedule("qubit q; bit[2] c; c[1] = measure q; if (1 == c[1]) { x q; h q; }");
+    let unequal = get_schedule("qubit q; bit c; c = measure q; if (c != false) { x q; h q; }");
+
+    assert_eq!(
+        written,
+        serde_json::json!([
+            {
+                "name": "Measure", "qubits": ["q0"], "acq_label": "c",
+                "acq_protocol": "ThresholdedIQIntegration",
+                "average_segment_repetitions": false, "feedback_trigger_label": "q0",
+            },
+            {
+                "name": "ConditionalOperation", "feedback_trigger_label": "q0",
+                // What the cluster takes to send the result to every module.
+                "rel_time": 364e-9,
+                "body": {"name": "Schedule", "schedule": {
+                    "name": "if at line 1, column 36", "repetitions": 1,
+                    "operations": [
+                        {"name": "X", "qubit": "q0"},
+                        {"name": "H", "qubits": ["q0"]},
+                    ],
+                }},
+            },
+        ])
+    );
+    assert_eq!(
+        compared[1]["body"]["schedule"]["operations"],
+        written[1]["body"]["schedule"]["operations"]
+    );
+    assert_eq!(compared[0]["feedback_trigger_label"], "q0");
+    assert_eq!(unequal[1]["feedback_trigger_label"], "q0");
+}
+
+#[test]
+fn an_if_on_a_measured_bit_waits_for_the_bit_and_for_the_qubits_it_is_on() {
+    let operations = get_schedule(
+        "qubit[3] q; bit[2] c; c = measure q[0:1]; x q[2]; y q[2]; if (c[1]) { x q[2]; x q[0]; } x q[1]; z q[2];",
+    );
+
+    // The two that are measured together are one schedule: only the one tested sends its result.
+    let together = &operations[0]["schedule"]["operations"];
+    assert_eq!(together[0].get("feedback_trigger_label"), None);
+    assert_eq!(together[1]["feedback_trigger_label"], "q1");
+    let conditional = &operations[3];
+    assert_eq!(conditional["name"], "ConditionalOperation");
+    assert_eq!(conditional["feedback_trigger_label"], "q1");
+    // It starts after the measurement and after the Y, the last on a qubit it is on.
+    assert_eq!(conditional["ref_op"], operations[0]["label"]);
+    assert_eq!(conditional["rel_time"], 364e-9);
+    let constraints = conditional["timing_constraints"].as_array().unwrap();
+    assert_eq!(constraints.len(), 1);
+    assert_eq!(constraints[0]["ref_schedulable"], operations[2]["label"]);
+    assert_eq!(constraints[0]["rel_time"], 364e-9);
+    // Its statements are placed as those of a program are: both start it.
+    let body = &conditional["body"]["schedule"]["operations"];
+    assert_eq!(body[1]["ref_pt"], "start");
+    // What is not in it waits for it only on the qubits it is on.
+    assert_eq!(operations[4]["name"], "X");
+    assert_eq!(operations[4]["ref_op"], operations[0]["label"]);
+    assert_eq!(operations[5]["name"], "Z");
+    assert_eq!(operations[5]["ref_op"], conditional["label"]);
+}
+
+#[test]
+fn an_if_on_a_measured_bit_is_converted_in_a_loop_and_with_what_is_worked_out_in_it() {
+    let operations = get_operations(
+        "qubit q; bit[2] c; for int i in [0:1] { c[i] = measure q; if (c[i]) { for int j in [1:2] { rx(j * pi) q; } } }
+         if (c[1]) { } if (c[1]) { id q; }",
+    );
+    let names: Vec<&str> = operations.iter().map(|name| name.trim()).collect();
+
+    // An 'if' with nothing to play is no operation.
+    assert_eq!(
+        names,
+        [
+            "Measure q0 c[0]",
+            "ConditionalOperation",
+            "Measure q0 c[1]",
+            "ConditionalOperation"
+        ]
+    );
+}
+
+#[test]
+fn an_if_on_what_is_measured_that_is_not_one_bit_that_is_1_is_unsupported_with_its_place() {
+    let start = "qubit[2] q; bit[2] c; int n = 0; c[0] = measure q[0];";
+    let cases = [
+        (
+            "if (!c[0]) x q[0];",
+            "an 'if' on a bit that is 0 is not converted yet",
+        ),
+        (
+            "if (c[0] == 0) x q[0];",
+            "an 'if' on a bit that is 0 is not converted yet",
+        ),
+        (
+            "if (c[0] != 1) x q[0];",
+            "an 'if' on a bit that is 0 is not converted yet",
+        ),
+        (
+            "if (c[0]) x q[0]; else y q[0];",
+            "the 'else' of an 'if' on what is measured is not converted yet",
+        ),
+        (
+            "if (c == 1) x q[0];",
+            "an 'if' on 2 bits is not converted yet",
+        ),
+        (
+            "if (c[0] == c[1]) x q[0];",
+            "an 'if' on two measured bits is not converted yet",
+        ),
+        (
+            "if (c[0] && n == 0) x q[0];",
+            "an 'if' on what is measured is converted when it is on one bit",
+        ),
+        (
+            "if (int(c) == 1) x q[0];",
+            "an 'if' on what is measured is converted when it is on one bit",
+        ),
+        (
+            "if (c[0]) { c[1] = measure q[1]; }",
+            "a measurement in an 'if' on what is measured is not converted yet",
+        ),
+        (
+            "if (c[0]) { measure q[1]; }",
+            "a measurement in an 'if' on what is measured is not converted yet",
+        ),
+        (
+            "if (c[0]) { n = 1; }",
+            "a value given to 'n' in an 'if' on what is measured is not converted yet",
+        ),
+        (
+            "if (c[0]) { n += 1; }",
+            "a value given to 'n' in an 'if' on what is measured is not converted yet",
+        ),
+        (
+            "if (c[0]) { if (c[0]) x q[0]; }",
+            "an 'if' on what is measured in an 'if' on what is measured is not converted yet",
+        ),
+        (
+            "if (c[0]) { end; }",
+            "an 'end', a 'break', a 'continue' or a 'return' that leaves an 'if' on what is measured",
+        ),
+        (
+            "for int i in [0:1] { if (c[0]) { break; } }",
+            "an 'end', a 'break', a 'continue' or a 'return' that leaves an 'if'",
+        ),
+        (
+            "c[1] = measure q[0]; if (c[0]) x q[0];",
+            "an 'if' on 'c[0]', which 'q0' was measured into, after 'q0' was measured again",
+        ),
+        (
+            "measure q[0]; if (c[0]) x q[0];",
+            "after 'q0' was measured again",
+        ),
+        (
+            "box[2us] { c[1] = measure q[1]; } if (c[1]) x q[0];",
+            "an 'if' on 'c[1]', which was measured in a box or in a gate with a duration that the 'if' is not in",
+        ),
+        (
+            "box[2us] { if (c[0]) x q[0]; }",
+            "an 'if' on 'c[0]', which was measured in a box or in a gate with a duration that the 'if' is not in",
+        ),
+    ];
+    for (rest, message) in cases {
+        let program = format!("{start} {rest}");
+        let (kind, text) = get_refusal(&program);
+        assert_eq!(kind, ErrorKind::Unsupported, "{program}: {text}");
+        assert!(text.contains(message), "{program}: {text}");
+        assert!(text.starts_with("line 1, column "), "{program}: {text}");
+    }
+}
+
+#[test]
+fn an_if_on_a_bit_that_was_not_measured_or_is_never_the_value_is_invalid_input() {
+    let cases = [
+        (
+            "qubit q; bit[2] c; if (c[0] == 1) x q;",
+            "line 1, column 24: an 'if' on 'c[0]', which nothing was measured into",
+        ),
+        (
+            "qubit q; bit c; c = measure q; if (c == 2) x q;",
+            "line 1, column 41: a bit is 0 or 1, and never 2",
+        ),
+        (
+            "qubit q; bit[2] c; c[0] = measure q; if (c[2]) x q;",
+            "line 1, column 44: 'c' has 2 members; there is no 2",
+        ),
+    ];
+    for (program, message) in cases {
+        let (kind, text) = get_refusal(program);
+        assert_eq!(kind, ErrorKind::InvalidInput, "{program}: {text}");
+        assert!(text.contains(message), "{program}: {text}");
+    }
+}
+
 #[test]
 fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
     let cases = [
         (
-            "qubit q; bit c; c = measure q; if (c) x q;",
-            "line 1, column 36: an 'if' on 'c' is not converted yet: what is measured is not known before the program is run",
-        ),
-        (
-            "qubit q; bit[2] c; if (c[0] == 1) x q;",
-            "line 1, column 24: an 'if' on 'c' is not converted yet",
-        ),
-        (
-            "qubit q; bit[2] c; if (int(c) == 1) x q;",
-            "line 1, column 28: an 'if' on 'c' is not converted yet",
+            "qubit q; bit c; c = measure q; while (c) x q;",
+            "line 1, column 39: a 'while' on 'c' is not converted yet: what is measured is not known before the program is run",
         ),
         (
             "qubit q; bit[2] c; for bit b in c x q;",

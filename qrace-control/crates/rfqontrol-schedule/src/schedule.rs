@@ -25,6 +25,7 @@ use crate::pulse::PulseOperation;
 
 const NESTED_SCHEDULE: &str = "Schedule";
 const LOOP: &str = "LoopOperation";
+const CONDITIONAL: &str = "ConditionalOperation";
 
 /// What to do, without the times: qblox-scheduler's `TimeableSchedule`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -111,6 +112,27 @@ pub enum Operation {
     /// the other.
     Schedule(Box<Schedule>),
     Loop(LoopOperation),
+    Conditional(ConditionalOperation),
+}
+
+/// An operation that is done only if the last measurement with the same
+/// `feedback_trigger_label` came to 1. If it came to 0, nothing is played for as long.
+///
+/// It lasts [`HARDWARE_BUFFER_TIME`](crate::HARDWARE_BUFFER_TIME) longer than its body.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConditionalOperation {
+    pub body: Box<Operation>,
+    pub feedback_trigger_label: String,
+}
+
+impl ConditionalOperation {
+    pub fn new(body: impl Into<Operation>, feedback_trigger_label: &str) -> Self {
+        Self {
+            body: Box::new(body.into()),
+            feedback_trigger_label: feedback_trigger_label.to_owned(),
+        }
+    }
 }
 
 /// An operation done `repetitions` times, one after the other.
@@ -203,6 +225,12 @@ impl From<LoopOperation> for Operation {
     }
 }
 
+impl From<ConditionalOperation> for Operation {
+    fn from(operation: ConditionalOperation) -> Self {
+        Self::Conditional(operation)
+    }
+}
+
 impl Serialize for Operation {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         match self {
@@ -219,6 +247,14 @@ impl Serialize for Operation {
                 map.serialize_entry("name", LOOP)?;
                 map.serialize_entry("body", &operation.body)?;
                 map.serialize_entry("repetitions", &operation.repetitions)?;
+                map.end()
+            }
+            Self::Conditional(operation) => {
+                let mut map = serializer.serialize_map(Some(3))?;
+                map.serialize_entry("name", CONDITIONAL)?;
+                map.serialize_entry("body", &operation.body)?;
+                let label = &operation.feedback_trigger_label;
+                map.serialize_entry("feedback_trigger_label", label)?;
                 map.end()
             }
         }
@@ -254,6 +290,19 @@ impl<'de> Deserialize<'de> for Operation {
             return serde_json::from_value(Value::Object(fields))
                 .map(Self::Loop)
                 .map_err(get_error);
+        }
+        if name == CONDITIONAL {
+            fields.remove("name");
+            // With times, it is the operation of a timed schedule.
+            let hint = if fields.contains_key("operations") {
+                "; in a schedule that is not timed, it has a 'body' and no 'operations' or \
+                 'duration'"
+            } else {
+                ""
+            };
+            return serde_json::from_value(Value::Object(fields))
+                .map(Self::Conditional)
+                .map_err(|error| D::Error::custom(format!("{name}: {error}{hint}")));
         }
         serde_json::from_value(Value::Object(fields))
             .map(Self::Pulse)

@@ -18,8 +18,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::pulse::{
-    BASEBAND_CLOCK, DIGITAL_CLOCK, PulseOperation, get_clock, get_duration, get_number_not_finite,
-    get_window_fault,
+    BASEBAND_CLOCK, DIGITAL_CLOCK, HARDWARE_BUFFER_TIME, PulseOperation, get_clock, get_duration,
+    get_number_not_finite, get_window_fault,
 };
 
 /// What to play and acquire, and when. It names no instrument.
@@ -45,7 +45,25 @@ pub struct TimedOperation {
     pub operation: PulseOperation,
 }
 
+/// Seconds two times may differ by and be the same: far less than the nanosecond of a grid.
+const TIME_TOLERANCE: f64 = 1e-12;
+
 impl TimedSchedule {
+    /// Every operation that is not made of others: those of a `ConditionalOperation` in
+    /// its place, in the order the schedule has them.
+    pub fn get_leaf_operations(&self) -> Vec<&TimedOperation> {
+        let mut leaves = Vec::with_capacity(self.operations.len());
+        for timed in &self.operations {
+            match &timed.operation {
+                PulseOperation::ConditionalOperation { operations, .. } => {
+                    leaves.extend(operations);
+                }
+                _ => leaves.push(timed),
+            }
+        }
+        leaves
+    }
+
     /// Reads a schedule and checks that it can be compiled: see [`check_timed_schedule`].
     pub fn from_json(text: &str) -> Result<Self> {
         let schedule: Self = serde_json::from_str(text).map_err(|error| {
@@ -76,41 +94,90 @@ pub fn check_timed_schedule(schedule: &TimedSchedule) -> Result<()> {
         ));
     }
     for (index, timed) in schedule.operations.iter().enumerate() {
-        let duration = get_duration(&timed.operation);
-        if !timed.time.is_finite() || timed.time < 0.0 {
+        let name = format!("operation {index}");
+        check_operation(schedule, timed, &name)?;
+        let PulseOperation::ConditionalOperation {
+            feedback_trigger_label,
+            duration,
+            operations,
+        } = &timed.operation
+        else {
+            continue;
+        };
+        if feedback_trigger_label.is_empty() {
             return Err(get_error(&format!(
-                "operation {index} is at {} s; a time is a number, zero or more",
-                timed.time
+                "{name} is a ConditionalOperation with no 'feedback_trigger_label'"
             )));
         }
-        if !duration.is_finite() || duration < 0.0 {
+        if operations.is_empty() {
             return Err(get_error(&format!(
-                "operation {index} lasts {duration} s; a duration is a number, zero or more"
+                "{name} is a ConditionalOperation with no operations"
             )));
         }
-        if matches!(timed.operation, PulseOperation::SetClockPhase { .. }) {
-            return Err(get_error(&format!(
-                "operation {index} is a SetClockPhase, which a schedule has before it is \
-                 compiled for a device: a timed schedule has the ShiftClockPhase it comes to"
-            )));
+        // What is played ends before the time the hardware needs.
+        let end = timed.time + duration - HARDWARE_BUFFER_TIME;
+        for (inner_index, inner) in operations.iter().enumerate() {
+            let inner_name = format!("operation {inner_index} of {name}");
+            if matches!(inner.operation, PulseOperation::ConditionalOperation { .. }) {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "{inner_name} is a ConditionalOperation in a ConditionalOperation, \
+                         which is not implemented"
+                    ),
+                ));
+            }
+            check_operation(schedule, inner, &inner_name)?;
+            let inner_end = inner.time + get_duration(&inner.operation);
+            if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
+                return Err(get_error(&format!(
+                    "{inner_name} is from {} s to {inner_end} s, and what a ConditionalOperation \
+                     plays is within it but for its last {HARDWARE_BUFFER_TIME} s: from {} s to \
+                     {end} s",
+                    inner.time, timed.time
+                )));
+            }
         }
-        if let Some(name) = get_number_not_finite(&timed.operation) {
-            return Err(get_error(&format!(
-                "'{name}' of operation {index} is not a finite number"
-            )));
-        }
-        if let Some(fault) = get_window_fault(&timed.operation) {
-            return Err(get_error(&format!("operation {index} {fault}")));
-        }
-        if let Some(clock) = get_clock(&timed.operation)
-            && clock != BASEBAND_CLOCK
-            && clock != DIGITAL_CLOCK
-            && !schedule.clocks.contains_key(clock)
-        {
-            return Err(get_error(&format!(
-                "operation {index} is on the clock '{clock}', which has no frequency in 'clocks'"
-            )));
-        }
+    }
+    Ok(())
+}
+
+/// Checks one operation, whatever it is in.
+fn check_operation(schedule: &TimedSchedule, timed: &TimedOperation, name: &str) -> Result<()> {
+    let duration = get_duration(&timed.operation);
+    if !timed.time.is_finite() || timed.time < 0.0 {
+        return Err(get_error(&format!(
+            "{name} is at {} s; a time is a number, zero or more",
+            timed.time
+        )));
+    }
+    if !duration.is_finite() || duration < 0.0 {
+        return Err(get_error(&format!(
+            "{name} lasts {duration} s; a duration is a number, zero or more"
+        )));
+    }
+    if matches!(timed.operation, PulseOperation::SetClockPhase { .. }) {
+        return Err(get_error(&format!(
+            "{name} is a SetClockPhase, which a schedule has before it is compiled for a \
+             device: a timed schedule has the ShiftClockPhase it comes to"
+        )));
+    }
+    if let Some(field) = get_number_not_finite(&timed.operation) {
+        return Err(get_error(&format!(
+            "'{field}' of {name} is not a finite number"
+        )));
+    }
+    if let Some(fault) = get_window_fault(&timed.operation) {
+        return Err(get_error(&format!("{name} {fault}")));
+    }
+    if let Some(clock) = get_clock(&timed.operation)
+        && clock != BASEBAND_CLOCK
+        && clock != DIGITAL_CLOCK
+        && !schedule.clocks.contains_key(clock)
+    {
+        return Err(get_error(&format!(
+            "{name} is on the clock '{clock}', which has no frequency in 'clocks'"
+        )));
     }
     Ok(())
 }
@@ -149,6 +216,105 @@ mod tests {
              "duration": 300e-9, "acq_label": "m0"}
         ]
     }"#;
+
+    /// A schedule with a conditional that has these fields.
+    fn get_conditional_schedule(fields: &str) -> Result<TimedSchedule> {
+        TimedSchedule::from_json(&format!(
+            r#"{{"name": "feedback", "repetitions": 1, "clocks": {{"q0.01": 5.1e9, "q0.ro": 7.2e9}},
+                "operations": [
+                    {{"time": 0, "name": "ThresholdedIQIntegration", "port": "q0:res", "clock": "q0.ro",
+                      "duration": 300e-9, "acq_label": "m0", "feedback_trigger_label": "q0"}},
+                    {{"time": 700e-9, "name": "ConditionalOperation", {fields}}}]}}"#
+        ))
+    }
+
+    const PLAYED: &str = r#"{"time": 700e-9, "name": "SquarePulse", "amplitude": 0.25,
+        "duration": 20e-9, "port": "q0:mw", "clock": "q0.01"}"#;
+
+    #[test]
+    fn a_conditional_has_what_it_plays_at_times_from_the_start_of_the_schedule() {
+        let fields = format!(
+            r#""feedback_trigger_label": "q0", "duration": 24e-9, "operations": [{PLAYED}]"#
+        );
+
+        let schedule = get_conditional_schedule(&fields).unwrap();
+
+        let leaves = schedule.get_leaf_operations();
+        assert_eq!(leaves.len(), 2);
+        assert_eq!(leaves[1].time, 700e-9);
+        assert_eq!(
+            crate::get_feedback_trigger_label(&leaves[0].operation),
+            Some("q0")
+        );
+        let json = serde_json::to_string(&schedule).unwrap();
+        assert_eq!(TimedSchedule::from_json(&json).unwrap(), schedule);
+    }
+
+    #[test]
+    fn a_conditional_that_cannot_be_is_refused() {
+        let late = PLAYED.replace("700e-9", "704e-9");
+        let early = PLAYED.replace("700e-9", "696e-9");
+        let unknown = PLAYED.replace("q0.01", "q0.12");
+        let nested = format!(
+            r#"{{"time": 700e-9, "name": "ConditionalOperation", "feedback_trigger_label": "q0",
+                "duration": 24e-9, "operations": [{PLAYED}]}}"#
+        );
+        let cases = [
+            (
+                format!(
+                    r#""feedback_trigger_label": "", "duration": 24e-9, "operations": [{PLAYED}]"#
+                ),
+                ErrorKind::InvalidInput,
+                "operation 1 is a ConditionalOperation with no 'feedback_trigger_label'",
+            ),
+            (
+                r#""feedback_trigger_label": "q0", "duration": 24e-9, "operations": []"#.to_owned(),
+                ErrorKind::InvalidInput,
+                "operation 1 is a ConditionalOperation with no operations",
+            ),
+            // The last 4 ns are the hardware's.
+            (
+                format!(
+                    r#""feedback_trigger_label": "q0", "duration": 24e-9, "operations": [{late}]"#
+                ),
+                ErrorKind::InvalidInput,
+                "operation 0 of operation 1 is from",
+            ),
+            (
+                format!(
+                    r#""feedback_trigger_label": "q0", "duration": 24e-9, "operations": [{early}]"#
+                ),
+                ErrorKind::InvalidInput,
+                "operation 0 of operation 1 is from",
+            ),
+            (
+                format!(
+                    r#""feedback_trigger_label": "q0", "duration": 24e-9, "operations": [{unknown}]"#
+                ),
+                ErrorKind::InvalidInput,
+                "operation 0 of operation 1 is on the clock 'q0.12'",
+            ),
+            (
+                format!(
+                    r#""feedback_trigger_label": "q0", "duration": -1, "operations": [{PLAYED}]"#
+                ),
+                ErrorKind::InvalidInput,
+                "operation 1 lasts",
+            ),
+            (
+                format!(
+                    r#""feedback_trigger_label": "q0", "duration": 28e-9, "operations": [{nested}]"#
+                ),
+                ErrorKind::Unsupported,
+                "operation 0 of operation 1 is a ConditionalOperation in a ConditionalOperation",
+            ),
+        ];
+        for (fields, kind, part) in cases {
+            let error = get_conditional_schedule(&fields).unwrap_err();
+            assert_eq!(error.kind, kind, "{error}");
+            assert!(error.message.contains(part), "no '{part}' in: {error}");
+        }
+    }
 
     #[test]
     fn a_schedule_is_read_from_json() {

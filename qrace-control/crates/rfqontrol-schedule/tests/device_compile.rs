@@ -15,8 +15,9 @@
 
 use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_schedule::{
-    GateOperation, LoopOperation, PulseOperation, QuantumDevice, QubitGate, QubitsGate,
-    ReferencePoint, Schedule, TimedSchedule, compile_to_device,
+    ConditionalOperation, GateOperation, HARDWARE_BUFFER_TIME, LoopOperation, PulseOperation,
+    QuantumDevice, QubitGate, QubitsGate, ReferencePoint, Schedule, TRIGGER_DELAY, TimedSchedule,
+    compile_to_device,
 };
 
 const DEVICE: &str = include_str!("../../../tests/reference/devices/one_qubit.json");
@@ -65,6 +66,7 @@ fn a_schedule_built_in_code_compiles_as_the_one_read_from_json() {
         acq_label: Some("m".to_owned()),
         acq_protocol: None,
         average_segment_repetitions: true,
+        feedback_trigger_label: None,
         device_overrides: Default::default(),
     });
     let json = r#"{"name": "test", "repetitions": 3, "operations": [
@@ -658,6 +660,224 @@ fn a_loop_survives_a_round_trip_through_json() {
             .operations
             .len(),
         24
+    );
+}
+
+const FEEDBACK_MEASURE: &str = r#"{"name": "Measure", "qubits": ["q0"], "feedback_trigger_label": "q0",
+    "acq_protocol": "ThresholdedIQIntegration"}"#;
+
+/// The conditionals of a timed schedule: when each starts and how long it lasts, in
+/// nanoseconds, and the times and names of what it plays.
+#[allow(clippy::type_complexity)]
+fn get_conditionals(schedule: &TimedSchedule) -> Vec<(i64, i64, Vec<(i64, &'static str)>)> {
+    let conditionals = schedule.operations.iter().filter_map(|timed| {
+        let PulseOperation::ConditionalOperation {
+            duration,
+            operations,
+            ..
+        } = &timed.operation
+        else {
+            return None;
+        };
+        let body = TimedSchedule {
+            operations: operations.clone(),
+            ..schedule.clone()
+        };
+        let as_nanoseconds = |seconds: f64| (seconds * 1e9).round() as i64;
+        Some((
+            as_nanoseconds(timed.time),
+            as_nanoseconds(*duration),
+            get_times(&body),
+        ))
+    });
+    conditionals.collect()
+}
+
+#[test]
+fn a_conditional_lasts_its_body_and_the_time_the_hardware_needs() {
+    let operations = format!(
+        r#"[{FEEDBACK_MEASURE},
+            {{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+              "body": {{"name": "Schedule", "schedule": {{"operations": [
+                  {{"name": "X", "qubit": "q0"}},
+                  {{"name": "IdlePulse", "duration": 12e-9}},
+                  {{"name": "Rz", "qubit": "q0", "theta": 90}},
+                  {{"name": "Y90", "qubit": "q0"}}]}}}}}},
+            {{"name": "X", "qubit": "q0"}}]"#
+    );
+
+    let schedule = compile(&operations).unwrap();
+
+    // The measurement is 2100 ns, each pulse 40 ns, and the conditional 4 ns more than its body.
+    assert_eq!(
+        get_conditionals(&schedule),
+        [(
+            2464,
+            96,
+            vec![
+                (2464, "drag"),
+                (2504, "idle"),
+                (2516, "shift_phase"),
+                (2516, "drag")
+            ]
+        )]
+    );
+    let times = get_times(&schedule);
+    assert_eq!(times.last(), Some(&(2560, "drag")));
+    let label = rfqontrol_schedule::get_feedback_trigger_label(&schedule.operations[2].operation);
+    assert_eq!(label, Some("q0"));
+    assert_eq!((HARDWARE_BUFFER_TIME, TRIGGER_DELAY), (4e-9, 364e-9));
+}
+
+#[test]
+fn a_conditional_reset_is_a_measurement_and_an_x_on_what_it_came_to() {
+    let reset = r#"[{"name": "ConditionalReset", "qubit": "q0", "acq_label": "herald"}]"#;
+    let written = format!(
+        r#"[{{"name": "Measure", "qubits": ["q0"], "feedback_trigger_label": "q0",
+              "acq_protocol": "ThresholdedIQIntegration", "acq_label": "herald"}},
+            {{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": {TRIGGER_DELAY},
+              "body": {{"name": "X", "qubit": "q0"}}}}]"#
+    );
+
+    let schedule = compile(reset).unwrap();
+
+    assert_eq!(schedule.operations, compile(&written).unwrap().operations);
+    assert_eq!(
+        get_conditionals(&schedule),
+        [(2464, 44, vec![(2464, "drag")])]
+    );
+    let in_loop = r#"[{"name": "LoopOperation", "repetitions": 3,
+        "body": {"name": "ConditionalReset", "qubit": "q0"}}]"#;
+    let starts: Vec<i64> = get_conditionals(&compile(in_loop).unwrap())
+        .iter()
+        .map(|(start, ..)| *start)
+        .collect();
+    assert_eq!(starts, [2464, 4972, 7480]);
+}
+
+#[test]
+fn a_conditional_survives_a_round_trip_through_json() {
+    let mut body = Schedule::new("body", 1);
+    body.add(GateOperation::X(QubitGate::new("q0")));
+    let mut schedule = Schedule::new("test", 1);
+    schedule.add(GateOperation::ConditionalReset {
+        qubit: "q0".to_owned(),
+        acq_label: None,
+        average_segment_repetitions: false,
+    });
+    schedule.add(ConditionalOperation::new(body, "q0")).rel_time = 1e-8;
+
+    let json = serde_json::to_string(&schedule).unwrap();
+    let timed = compile_to_device(&schedule, &get_device()).unwrap();
+    let timed_json = serde_json::to_string(&timed).unwrap();
+
+    assert_eq!(Schedule::from_json(&json).unwrap(), schedule);
+    assert!(
+        json.contains(r#"{"rel_time":1e-8,"name":"ConditionalOperation","body":{"name":"Schedule","schedule":{"name":"body","#),
+        "{json}"
+    );
+    assert!(json.contains(r#""feedback_trigger_label":"q0"}"#), "{json}");
+    assert_eq!(TimedSchedule::from_json(&timed_json).unwrap(), timed);
+    assert!(
+        timed_json
+            .contains(r#""name":"ConditionalOperation","feedback_trigger_label":"q0","duration":"#),
+        "{timed_json}"
+    );
+}
+
+#[test]
+fn a_conditional_that_cannot_be_is_refused() {
+    let conditional = |fields: &str| {
+        format!(r#"[{FEEDBACK_MEASURE}, {{"name": "ConditionalOperation", {fields}}}]"#)
+    };
+    let x = r#"{"name": "X", "qubit": "q0"}"#;
+    let cases = [
+        (
+            conditional(&format!(r#""body": {x}"#)),
+            &["ConditionalOperation", "`feedback_trigger_label`"][..],
+        ),
+        (
+            conditional(&format!(r#""body": {x}, "feedback_trigger_label": """#)),
+            &["ConditionalOperation has no 'feedback_trigger_label'"][..],
+        ),
+        (
+            conditional(r#""feedback_trigger_label": "q0""#),
+            &["ConditionalOperation", "`body`"][..],
+        ),
+        (
+            conditional(&format!(
+                r#""feedback_trigger_label": "q0", "duration": 2e-8, "operations": [{x}]"#
+            )),
+            &["'operations'", "not timed", "'body'"][..],
+        ),
+        (
+            r#"[{"name": "Measure", "qubits": ["q0"], "feedback_trigger_label": "q0"}]"#.to_owned(),
+            &[
+                "Measure",
+                "'feedback_trigger_label'",
+                "ThresholdedIQIntegration",
+            ][..],
+        ),
+        (
+            conditional(&format!(
+                r#""feedback_trigger_label": "q0", "body": {{"name": "Schedule", "schedule":
+                   {{"operations": [{x}, {{"name": "ShiftClockPhase", "clock": "q0.01", "phase_shift": 90}}]}}}}}},
+                   {{"name": "SetClockPhase", "clock": "q0.01", "phase": 0"#
+            )),
+            &[
+                "SetClockPhase of the clock 'q0.01' follows a ConditionalOperation",
+                "Reset the phase",
+            ][..],
+        ),
+    ];
+    for (operations, parts) in &cases {
+        assert_refused(compile(operations), parts);
+    }
+
+    let unsupported = [
+        (
+            conditional(&format!(
+                r#""feedback_trigger_label": "q0", "body": {{"name": "ConditionalOperation",
+                   "feedback_trigger_label": "q0", "body": {x}}}"#
+            )),
+            "ConditionalOperation in a ConditionalOperation",
+        ),
+        (
+            conditional(
+                r#""feedback_trigger_label": "q0", "body":
+                   {"name": "SetClockPhase", "clock": "q0.01", "phase": 0}"#,
+            ),
+            "SetClockPhase of the clock 'q0.01' in a ConditionalOperation",
+        ),
+    ];
+    for (operations, part) in &unsupported {
+        let error = compile(operations).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+        assert!(error.message.contains(part), "no '{part}' in: {error}");
+    }
+}
+
+#[test]
+fn the_phase_of_a_clock_is_set_after_a_conditional_once_it_is_reset() {
+    let operations = format!(
+        r#"[{FEEDBACK_MEASURE},
+            {{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+              "body": {{"name": "ShiftClockPhase", "clock": "q0.01", "phase_shift": 90}}}},
+            {{"name": "ResetClockPhase", "clock": "q0.01"}},
+            {{"name": "SetClockPhase", "clock": "q0.01", "phase": 30}}]"#
+    );
+
+    let schedule = compile(&operations).unwrap();
+
+    let last = &schedule.operations.last().unwrap().operation;
+    let PulseOperation::ShiftClockPhase { phase_shift, .. } = last else {
+        panic!("{last:?}");
+    };
+    assert_eq!(*phase_shift, 30.0);
+    // One that only sets a phase lasts the time the hardware needs.
+    assert_eq!(
+        get_conditionals(&schedule),
+        [(2464, 4, vec![(2464, "shift_phase")])]
     );
 }
 

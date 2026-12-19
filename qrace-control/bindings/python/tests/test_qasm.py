@@ -22,6 +22,7 @@ TIMEOUT = 5.0
 DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
 PROGRAM = (DATA / "program.qasm").read_text()
 CALIBRATED = (DATA / "calibrated.qasm").read_text()
+FEEDBACK = (DATA / "feedback.qasm").read_text()
 DEVICE = (DATA / "device_config.yaml").read_text()
 HARDWARE = (DATA / "hardware_config.json").read_text()
 SHOTS = 16
@@ -288,6 +289,42 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
     assert results["c"]["protocol"] == "ThresholdedIQIntegration"
     assert results["c"]["bin_mode"] == "append"
     assert len(results["c"]["values"]) == SHOTS
+
+
+def test_a_program_plays_on_what_it_measured(start_emulator):
+    address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
+    schedule = convert_to_schedule(FEEDBACK)
+
+    instructions = rfqontrol.compile(FEEDBACK, DEVICE, HARDWARE, SHOTS)["cluster0"]
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, TIMEOUT)
+        results = cluster.get_results(instructions)
+        sent = cluster.get_sequencer_config(4, 0)
+        counted = cluster.get_sequencer_config(2, 0)
+
+    names = [operation["name"] for operation in schedule["operations"]]
+    assert names == ["Reset", "H", "Measure", "ConditionalOperation", "Measure"]
+    conditional = schedule["operations"][3]
+    assert conditional["feedback_trigger_label"] == "q0"
+    assert conditional["rel_time"] == 364e-9
+    assert [op["name"] for op in conditional["body"]["schedule"]["operations"]] == ["X"]
+    assert schedule["operations"][2]["feedback_trigger_label"] == "q0"
+    assert "feedback_trigger_label" not in schedule["operations"][4]
+    drive = instructions["modules"][2]["sequencers"][0]
+    readout = instructions["modules"][4]["sequencers"][0]
+    program = drive["sequence"]["program"]
+    for line in ("set_latch_en 1,4", "latch_rst", "set_cond 1,1,0,4", "set_cond 0,0,0,0"):
+        assert program.count(line) == 1, program
+    assert drive["settings"]["thresholded_acq_trigger_read_settings"] == {
+        1: {"thresholded_acq_trigger_invert": False, "thresholded_acq_trigger_count": 1}
+    }
+    assert readout["settings"]["thresholded_acq_trigger_write_address"] == 1
+    assert sent["acq"][0]["th_acq_trg_map"] == {"en": True, "addr": 1, "inv": False}
+    assert counted["seq_proc"]["trg"][0]["count_threshold"] == 1
+    assert list(results) == ["c[0]", "c[1]"]
+    assert len(results["c[1]"]["values"]) == SHOTS
 
 
 @pytest.mark.parametrize(

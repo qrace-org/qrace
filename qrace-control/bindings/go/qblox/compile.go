@@ -159,8 +159,28 @@ type SequencerSettings struct {
 	ThresholdedAcqThreshold *float64 `json:"thresholded_acq_threshold"`
 	// ThresholdedAcqRotation is in degrees.
 	ThresholdedAcqRotation *float64 `json:"thresholded_acq_rotation"`
+	// ThresholdedAcqTriggerWriteEn says whether the result of every acquisition is sent to
+	// the trigger network, for a ConditionalOperation to play on.
+	ThresholdedAcqTriggerWriteEn bool `json:"thresholded_acq_trigger_write_en"`
+	// ThresholdedAcqTriggerWriteAddress is the address it is sent to, 1 to 15.
+	ThresholdedAcqTriggerWriteAddress *uint32 `json:"thresholded_acq_trigger_write_address"`
+	// ThresholdedAcqTriggerWriteInvert says whether a trigger is sent for a result of 0.
+	ThresholdedAcqTriggerWriteInvert bool `json:"thresholded_acq_trigger_write_invert"`
+	// ThresholdedAcqTriggerReadSettings is how the sequencer reads each address of the
+	// trigger network that it plays on.
+	ThresholdedAcqTriggerReadSettings map[uint32]TriggerReadSettings `json:"thresholded_acq_trigger_read_settings"`
 	// NcoPropDelayComp is in nanoseconds.
 	NcoPropDelayComp *int64 `json:"nco_prop_delay_comp"`
+}
+
+// TriggerReadSettings says when a sequencer takes an address of the trigger network to have
+// triggered.
+type TriggerReadSettings struct {
+	// ThresholdedAcqTriggerInvert says whether it has triggered when fewer triggers were
+	// counted than the count, and not when as many or more were.
+	ThresholdedAcqTriggerInvert bool `json:"thresholded_acq_trigger_invert"`
+	// ThresholdedAcqTriggerCount is how many triggers are counted before it has triggered.
+	ThresholdedAcqTriggerCount uint32 `json:"thresholded_acq_trigger_count"`
 }
 
 // AcquisitionMapping says where an acquisition of the schedule is on its sequencer.

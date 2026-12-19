@@ -29,8 +29,24 @@ pub type DeviceOverrides = BTreeMap<String, serde_json::Value>;
 
 /// The names of the gates, as they are written in a schedule.
 pub const GATE_NAMES: &[&str] = &[
-    "Rxy", "Rz", "X", "Y", "X90", "Y90", "Z", "Z90", "S", "SDagger", "T", "TDagger", "H", "CZ",
-    "CNOT", "Reset", "Measure",
+    "Rxy",
+    "Rz",
+    "X",
+    "Y",
+    "X90",
+    "Y90",
+    "Z",
+    "Z90",
+    "S",
+    "SDagger",
+    "T",
+    "TDagger",
+    "H",
+    "CZ",
+    "CNOT",
+    "Reset",
+    "Measure",
+    "ConditionalReset",
 ];
 
 /// A gate of qblox-scheduler's gate library. Angles are in degrees.
@@ -87,8 +103,25 @@ pub enum GateOperation {
         /// Whether the repetitions of the schedule are averaged; if not, each is kept.
         #[serde(default = "get_true")]
         average_segment_repetitions: bool,
+        /// The name the result is sent under to the `ConditionalOperation` that follows. Only
+        /// with the protocol `ThresholdedIQIntegration`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        feedback_trigger_label: Option<String>,
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         device_overrides: DeviceOverrides,
+    },
+    /// Measures a qubit and, if it is found in 1, turns it to 0 with an `X`.
+    ConditionalReset {
+        qubit: String,
+        /// The label the result is returned under; the device's when there is none.
+        #[serde(
+            default,
+            deserialize_with = "label::option::deserialize",
+            skip_serializing_if = "Option::is_none"
+        )]
+        acq_label: Option<String>,
+        #[serde(default = "get_true")]
+        average_segment_repetitions: bool,
     },
 }
 
@@ -172,6 +205,7 @@ impl GateOperation {
             Self::Cnot(_) => "CNOT",
             Self::Reset(_) => "Reset",
             Self::Measure { .. } => "Measure",
+            Self::ConditionalReset { .. } => "ConditionalReset",
         }
     }
 }

@@ -18,11 +18,18 @@ use num_complex::Complex64;
 use serde::{Deserialize, Serialize};
 
 use crate::complex;
+use crate::timed::TimedOperation;
 
 /// The clock of a signal with no carrier.
 pub const BASEBAND_CLOCK: &str = "cl0.baseband";
 /// The clock of what is not modulated and not analog: the triggers on a digital input.
 pub const DIGITAL_CLOCK: &str = "digital";
+/// Seconds at the end of a `ConditionalOperation` in which nothing of it plays: the hardware
+/// needs them to end the condition. qblox-scheduler's default `hardware_buffer_time`.
+pub const HARDWARE_BUFFER_TIME: f64 = 4e-9;
+/// Seconds from the end of an acquisition until every module of a cluster has its result: a
+/// `ConditionalOperation` on it starts no sooner. qblox-scheduler's `TRIGGER_DELAY`.
+pub const TRIGGER_DELAY: f64 = 364e-9;
 
 /// One pulse-level operation, with the fields of qblox-scheduler's operation of the same name.
 ///
@@ -165,6 +172,9 @@ pub enum PulseOperation {
         acq_threshold: f64,
         #[serde(default = "get_true")]
         average_segment_repetitions: bool,
+        /// The name the result is sent under to the `ConditionalOperation` that follows.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        feedback_trigger_label: Option<String>,
     },
     /// Records the raw input.
     Trace {
@@ -210,6 +220,19 @@ pub enum PulseOperation {
         acq_label: String,
         #[serde(default = "get_true")]
         average_segment_repetitions: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        feedback_trigger_label: Option<String>,
+    },
+    /// Operations that are played only if the last acquisition with the same
+    /// `feedback_trigger_label` came to 1. If it came to 0, nothing is played for as long.
+    /// This is the operation of a timed schedule: in a schedule it is a
+    /// [`ConditionalOperation`](crate::ConditionalOperation), which has a body.
+    ConditionalOperation {
+        feedback_trigger_label: String,
+        /// Seconds, the [`HARDWARE_BUFFER_TIME`] at its end included.
+        duration: f64,
+        /// What is played, at times from the start of the schedule.
+        operations: Vec<TimedOperation>,
     },
     /// Records the time of one trigger on an input.
     Timetag {
@@ -324,7 +347,8 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
     let numbers: Vec<(&'static str, bool)> = match operation {
         PulseOperation::IdlePulse { duration }
         | PulseOperation::Trace { duration, .. }
-        | PulseOperation::ThresholdedTriggerCount { duration, .. } => {
+        | PulseOperation::ThresholdedTriggerCount { duration, .. }
+        | PulseOperation::ConditionalOperation { duration, .. } => {
             vec![("duration", is_real(duration))]
         }
         PulseOperation::TriggerCount {
@@ -475,7 +499,8 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
         | PulseOperation::TriggerCountDistribution { duration, .. }
         | PulseOperation::ThresholdedTriggerCount { duration, .. }
         | PulseOperation::Timetag { duration, .. }
-        | PulseOperation::TimetagTrace { duration, .. } => *duration,
+        | PulseOperation::TimetagTrace { duration, .. }
+        | PulseOperation::ConditionalOperation { duration, .. } => *duration,
         PulseOperation::NumericalPulse { t_samples, .. } => {
             match (t_samples.first(), t_samples.last()) {
                 (Some(first), Some(last)) => last - first,
@@ -523,7 +548,8 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::ShiftClockPhase { .. }
         | PulseOperation::SetClockPhase { .. }
         | PulseOperation::ResetClockPhase { .. }
-        | PulseOperation::SetClockFrequency { .. } => None,
+        | PulseOperation::SetClockFrequency { .. }
+        | PulseOperation::ConditionalOperation { .. } => None,
     }
 }
 
@@ -549,7 +575,7 @@ pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::ThresholdedTriggerCount { clock, .. }
         | PulseOperation::Timetag { clock, .. }
         | PulseOperation::TimetagTrace { clock, .. } => Some(clock),
-        PulseOperation::IdlePulse { .. } => None,
+        PulseOperation::IdlePulse { .. } | PulseOperation::ConditionalOperation { .. } => None,
     }
 }
 
@@ -570,6 +596,21 @@ pub fn get_acq_label(operation: &PulseOperation) -> Option<&str> {
 
 pub fn is_acquisition(operation: &PulseOperation) -> bool {
     get_acq_label(operation).is_some()
+}
+
+/// The name an acquisition sends its result under to a `ConditionalOperation`, if it does.
+pub fn get_feedback_trigger_label(operation: &PulseOperation) -> Option<&str> {
+    match operation {
+        PulseOperation::ThresholdedIqIntegration {
+            feedback_trigger_label,
+            ..
+        }
+        | PulseOperation::ThresholdedTriggerCount {
+            feedback_trigger_label,
+            ..
+        } => feedback_trigger_label.as_deref(),
+        _ => None,
+    }
 }
 
 fn get_baseband_clock() -> String {

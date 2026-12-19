@@ -24,6 +24,7 @@ use utils::{TIMEOUT, start_emulator};
 
 const PROGRAM: &str = include_str!("../examples/data/program.qasm");
 const CALIBRATED: &str = include_str!("../examples/data/calibrated.qasm");
+const FEEDBACK: &str = include_str!("../examples/data/feedback.qasm");
 const DEVICE: &str = include_str!("../examples/data/device_config.yaml");
 const HARDWARE: &str = include_str!("../examples/data/hardware_config.json");
 const QCM_SLOT: u32 = 2;
@@ -80,6 +81,61 @@ fn a_program_runs_and_its_bit_comes_back_for_every_shot() {
         results["c"].values,
         AcquisitionValues::Thresholded(shots.map(f64::from).to_vec())
     );
+}
+
+#[test]
+fn a_program_plays_on_what_it_measured() {
+    let compiled = compile(FEEDBACK, SHOTS, &get_device(), &get_hardware()).unwrap();
+
+    let instructions = &compiled.clusters["cluster0"];
+    let drive = &instructions.modules[&QCM_SLOT].sequencers[&0];
+    let readout = &instructions.modules[&QRM_SLOT].sequencers[&0];
+    let get_lines = |instruction: &str| -> Vec<&str> {
+        let lines = drive.sequence.program.lines().map(str::trim);
+        lines
+            .filter(|line| line.starts_with(instruction))
+            .map(|line| line.split('#').next().unwrap_or_default().trim())
+            .collect()
+    };
+    // The X is played if a trigger was counted at address 1, and waited out if none was.
+    assert_eq!(get_lines("set_latch_en"), ["set_latch_en 1,4"]);
+    assert_eq!(get_lines("latch_rst").len(), 1);
+    assert_eq!(
+        get_lines("set_cond"),
+        ["set_cond 1,1,0,4", "set_cond 1,1,1,4", "set_cond 0,0,0,0"]
+    );
+    assert_eq!(get_lines("play").len(), 2);
+    assert!(readout.settings.thresholded_acq_trigger_write_en);
+    assert_eq!(
+        readout.settings.thresholded_acq_trigger_write_address,
+        Some(1)
+    );
+    let read: Vec<&u32> = drive
+        .settings
+        .thresholded_acq_trigger_read_settings
+        .keys()
+        .collect();
+    assert_eq!(read, [&1]);
+
+    let emulator = start_emulator(&ClusterConfig {
+        modules: BTreeMap::from([(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)]),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    // The cluster was told who sends a result to the trigger network and who counts it.
+    let sent = cluster.get_sequencer_config(QRM_SLOT, 0).unwrap();
+    assert_eq!(sent["acq"][0]["th_acq_trg_map"]["en"], true);
+    assert_eq!(sent["acq"][0]["th_acq_trg_map"]["addr"], 1);
+    let counted = cluster.get_sequencer_config(QCM_SLOT, 0).unwrap();
+    assert_eq!(counted["seq_proc"]["trg"][0]["count_threshold"], 1);
+    assert_eq!(counted["seq_proc"]["trg"][0]["threshold_invert"], false);
+    assert_eq!(results.keys().collect::<Vec<_>>(), ["c[0]", "c[1]"]);
+    assert_eq!(results["c[0]"].repetitions, SHOTS);
 }
 
 #[test]

@@ -59,13 +59,14 @@ Fields in brackets may be left out.
 | `ResetClockPhase` | `clock` | Sets the phase of a clock to zero. |
 | `SetClockFrequency` | `clock`, [`frequency`] | Changes the frequency of a clock; `null`, or none, returns it to its own. |
 | `IQIntegration` | `port`, `clock`, `acq_label`, [`duration`], [`weights_a`], [`weights_b`], [`average_segment_repetitions`] | Integrates the input, against weights if given. It needs a `duration`, or weights. |
-| `ThresholdedIQIntegration` | `port`, `clock`, `duration`, `acq_label`, [`acq_rotation`], [`acq_threshold`], [`average_segment_repetitions`] | Integrates the input, rotates the result and compares it with a threshold. |
+| `ThresholdedIQIntegration` | `port`, `clock`, `duration`, `acq_label`, [`acq_rotation`], [`acq_threshold`], [`average_segment_repetitions`], [`feedback_trigger_label`] | Integrates the input, rotates the result and compares it with a threshold. |
 | `Trace` | `duration`, `port`, `clock`, `acq_label` | Records the raw input. |
 | `TriggerCount` | `port`, `clock`, `duration`, `acq_label`, [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Counts the triggers on an input. |
 | `TriggerCountDistribution` | `port`, `clock`, `duration`, `acq_label`, [`fine_start_delay`], [`fine_end_delay`] | Counts the triggers on an input, and keeps how many repetitions had each count. |
-| `ThresholdedTriggerCount` | `port`, `clock`, `duration`, `threshold`, `acq_label`, [`feedback_trigger_condition`], [`average_segment_repetitions`] | Counts the triggers and compares the count with `threshold`: 1 if it is `greater_than_equal_to` it, or `less_than` it if the condition says so. |
+| `ThresholdedTriggerCount` | `port`, `clock`, `duration`, `threshold`, `acq_label`, [`feedback_trigger_condition`], [`feedback_trigger_label`], [`average_segment_repetitions`] | Counts the triggers and compares the count with `threshold`: 1 if it is `greater_than_equal_to` it, or `less_than` it if the condition says so. |
 | `Timetag` | `duration`, `port`, `acq_label`, [`clock`], [`time_source`], [`time_ref`], [`time_ref_port`], [`average_segment_repetitions`], [`fine_start_delay`], [`fine_end_delay`] | Records the time of one trigger: the `first`, `second` or `last` of the window. |
 | `TimetagTrace` | `duration`, `port`, `acq_label`, [`clock`], [`time_ref`], [`time_ref_port`], [`fine_start_delay`], [`fine_end_delay`] | Records the times of all the triggers of the window. |
+| `ConditionalOperation` | `feedback_trigger_label`, `duration`, `operations` | Plays its `operations` only if the last acquisition with its `feedback_trigger_label` came to 1. |
 
 - A `clock` left out is `cl0.baseband`: a signal with no carrier.
 - A timed schedule has no `SetClockPhase`: compiling for a device makes each the `ShiftClockPhase`
@@ -84,6 +85,24 @@ Fields in brackets may be left out.
   needed and otherwise refused.
 - `fine_start_delay` and `fine_end_delay` move the start and the end of the window by seconds finer
   than a nanosecond. They are zero or more.
+
+A `ConditionalOperation` holds the operations it plays, each with its `time` from the start of the
+schedule, as every other has:
+
+```json
+{"time": 1.464e-6, "name": "ConditionalOperation", "feedback_trigger_label": "q0", "duration": 24e-9,
+ "operations": [
+   {"time": 1.464e-6, "name": "DRAGPulse", "amplitude": 0.2, "beta": 1e-10, "duration": 20e-9,
+    "port": "q0:mw", "clock": "q0.01"}
+ ]}
+```
+
+- Its `duration` has the 4 ns the sequencer needs at its end: what it plays is within it but for
+  those.
+- An acquisition with a `feedback_trigger_label` sends its result under that name.
+- It has a label and at least one operation, or it is `InvalidInput`. A conditional in a conditional
+  is `Unsupported`.
+- In a [schedule](./schedule.md#conditional-playback), which has no times, it has a `body` instead.
 
 The five acquisitions that count triggers and record their times are compiled for a device, which
 leaves them as they are, and [not yet for a cluster](./qblox-compiler.md#not-supported-yet).

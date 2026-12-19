@@ -1,0 +1,339 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "description": "Operations done only if a measurement came to 1, and a conditional reset.",
+ "device": {
+  "name": "one_qubit",
+  "elements": {
+   "q0": {
+    "name": "q0",
+    "element_type": "BasicTransmonElement",
+    "reset": {
+     "name": "reset",
+     "duration": 0.0002
+    },
+    "rxy": {
+     "name": "rxy",
+     "amp180": 0.1,
+     "beta": 1.25e-10,
+     "duration": 4e-08
+    },
+    "measure": {
+     "name": "measure",
+     "pulse_type": "SquarePulse",
+     "pulse_amp": 0.05,
+     "pulse_duration": 2e-06,
+     "acq_label": 0,
+     "acq_delay": 2e-07,
+     "integration_time": 1.9e-06,
+     "reset_clock_phase": true,
+     "acq_weights_a": {
+      "data": "",
+      "shape": [
+       0
+      ],
+      "dtype": "float64"
+     },
+     "acq_weights_b": {
+      "data": "",
+      "shape": [
+       0
+      ],
+      "dtype": "float64"
+     },
+     "acq_weight_type": "SSB",
+     "acq_rotation": 0.0,
+     "acq_threshold": 0.0
+    },
+    "ports": {
+     "name": "ports",
+     "microwave": "q0:mw",
+     "flux": "q0:fl",
+     "readout": "q0:res"
+    },
+    "clock_freqs": {
+     "name": "clock_freqs",
+     "f01": 5100000000.0,
+     "f12": null,
+     "readout": 7600000000.0
+    }
+   }
+  },
+  "edges": {},
+  "cfg_sched_repetitions": 1024,
+  "keep_original_schedule": true,
+  "hardware_config": null,
+  "scheduling_strategy": "asap"
+ },
+ "schedule": {
+  "name": "conditional",
+  "repetitions": 16,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration",
+    "feedback_trigger_label": "q0",
+    "acq_label": "first",
+    "average_segment_repetitions": false
+   },
+   {
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "body": {
+     "name": "X",
+     "qubit": "q0"
+    },
+    "rel_time": 3.64e-07
+   },
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "ConditionalReset",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration",
+    "feedback_trigger_label": "again",
+    "acq_label": "second"
+   },
+   {
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "again",
+    "rel_time": 4e-07,
+    "body": {
+     "name": "Schedule",
+     "schedule": {
+      "name": "body",
+      "operations": [
+       {
+        "name": "Y90",
+        "qubit": "q0"
+       },
+       {
+        "name": "IdlePulse",
+        "duration": 2e-08
+       },
+       {
+        "name": "Rz",
+        "theta": 30,
+        "qubit": "q0"
+       },
+       {
+        "name": "SquarePulse",
+        "amplitude": 0.1,
+        "duration": 4e-08,
+        "port": "q0:fl",
+        "ref_pt": "start"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_label": "last"
+   }
+  ]
+ },
+ "timed_schedule": {
+  "name": "conditional",
+  "repetitions": 16,
+  "clocks": {
+   "q0.01": 5100000000.0,
+   "q0.ro": 7600000000.0
+  },
+  "operations": [
+   {
+    "time": 0.0,
+    "name": "ResetClockPhase",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 0.0,
+    "name": "SquarePulse",
+    "duration": 2e-06,
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "amplitude": 0.05
+   },
+   {
+    "time": 2e-07,
+    "name": "ThresholdedIQIntegration",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "duration": 1.9e-06,
+    "acq_label": "first",
+    "average_segment_repetitions": false,
+    "acq_rotation": 0.0,
+    "acq_threshold": 0.0,
+    "feedback_trigger_label": "q0"
+   },
+   {
+    "time": 2.464e-06,
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "duration": 4.4000000000000004e-08,
+    "operations": [
+     {
+      "time": 2.464e-06,
+      "name": "DRAGPulse",
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01",
+      "phase": 0.0,
+      "amplitude": 0.1,
+      "beta": 1.25e-10
+     }
+    ]
+   },
+   {
+    "time": 2.508e-06,
+    "name": "DRAGPulse",
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "phase": 0.0,
+    "amplitude": 0.05,
+    "beta": 1.25e-10
+   },
+   {
+    "time": 2.548e-06,
+    "name": "ResetClockPhase",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 2.548e-06,
+    "name": "SquarePulse",
+    "duration": 2e-06,
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "amplitude": 0.05
+   },
+   {
+    "time": 2.7479999999999998e-06,
+    "name": "ThresholdedIQIntegration",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "duration": 1.9e-06,
+    "acq_label": "0",
+    "average_segment_repetitions": true,
+    "acq_rotation": 0.0,
+    "acq_threshold": 0.0,
+    "feedback_trigger_label": "q0"
+   },
+   {
+    "time": 5.0120000000000005e-06,
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "duration": 4.4000000000000004e-08,
+    "operations": [
+     {
+      "time": 5.0120000000000005e-06,
+      "name": "DRAGPulse",
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01",
+      "phase": 0.0,
+      "amplitude": 0.1,
+      "beta": 1.25e-10
+     }
+    ]
+   },
+   {
+    "time": 5.056e-06,
+    "name": "ResetClockPhase",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 5.056e-06,
+    "name": "SquarePulse",
+    "duration": 2e-06,
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "amplitude": 0.05
+   },
+   {
+    "time": 5.256e-06,
+    "name": "ThresholdedIQIntegration",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "duration": 1.9e-06,
+    "acq_label": "second",
+    "average_segment_repetitions": true,
+    "acq_rotation": 0.0,
+    "acq_threshold": 0.0,
+    "feedback_trigger_label": "again"
+   },
+   {
+    "time": 7.556e-06,
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "again",
+    "duration": 1.04e-07,
+    "operations": [
+     {
+      "time": 7.556e-06,
+      "name": "DRAGPulse",
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01",
+      "phase": 90.0,
+      "amplitude": 0.05,
+      "beta": 1.25e-10
+     },
+     {
+      "time": 7.596e-06,
+      "name": "IdlePulse",
+      "duration": 2e-08
+     },
+     {
+      "time": 7.6160000000000004e-06,
+      "name": "ShiftClockPhase",
+      "phase_shift": -30.0,
+      "clock": "q0.01"
+     },
+     {
+      "time": 7.6160000000000004e-06,
+      "name": "SquarePulse",
+      "duration": 4e-08,
+      "port": "q0:fl",
+      "clock": "cl0.baseband",
+      "amplitude": 0.1
+     }
+    ]
+   },
+   {
+    "time": 7.66e-06,
+    "name": "ResetClockPhase",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 7.66e-06,
+    "name": "SquarePulse",
+    "duration": 2e-06,
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "amplitude": 0.05
+   },
+   {
+    "time": 7.86e-06,
+    "name": "IQIntegration",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "duration": 1.9e-06,
+    "acq_label": "last",
+    "average_segment_repetitions": true
+   }
+  ]
+ }
+}

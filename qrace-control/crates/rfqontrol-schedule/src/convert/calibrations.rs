@@ -310,6 +310,7 @@ impl Converter<'_> {
                 acq_label: bit.map(str::to_owned),
                 acq_protocol: bit.map(|_| BIT_PROTOCOL.to_owned()),
                 average_segment_repetitions: bit.is_none(),
+                feedback_trigger_label: None,
                 device_overrides: DeviceOverrides::new(),
             };
             self.tracks
@@ -977,6 +978,7 @@ impl Converter<'_> {
                     acq_rotation: rotation,
                     acq_threshold: threshold,
                     average_segment_repetitions: false,
+                    feedback_trigger_label: None,
                 }
             }
             (TRACE_CAPTURE, Filter::Duration(duration), []) => PulseOperation::Trace {

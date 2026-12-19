@@ -91,19 +91,38 @@ def compile_schedule(timed_schedule: dict, hardware_config: dict):
     for clock, frequency in timed_schedule.get("clocks", {}).items():
         schedule.add_resource(ClockResource(clock, frequency))
 
-    anchor = None
-    for timed in timed_schedule["operations"]:
-        fields = {key: value for key, value in timed.items() if key not in ("time", "name")}
-        operation = getattr(operations, timed["name"])(**to_arguments(fields))
-        if anchor is None:
-            assert timed["time"] == 0, "the first operation of a scenario is at time 0"
-            anchor = schedule.add(operation)
-        else:
-            schedule.add(operation, ref_op=anchor, ref_pt="start", rel_time=timed["time"])
+    add_operations(schedule, timed_schedule["operations"], 0)
 
     device = QuantumDevice("device")
     device.hardware_config = hardware_config
     return SerialCompiler("compiler").compile(schedule, device.generate_compilation_config())
+
+
+def add_operations(schedule: TimeableSchedule, timed_operations: list, start: float) -> None:
+    """Adds timed operations at their times, which are counted from the start of the outermost
+    schedule; `schedule` starts at `start`."""
+    anchor = None
+    for timed in timed_operations:
+        operation = get_operation(timed)
+        if anchor is None:
+            assert timed["time"] == start, "the first operation is at the start of its schedule"
+            anchor = schedule.add(operation)
+        else:
+            rel_time = timed["time"] - start
+            schedule.add(operation, ref_op=anchor, ref_pt="start", rel_time=rel_time)
+
+
+def get_operation(timed: dict):
+    fields = {key: value for key, value in timed.items() if key not in ("time", "name")}
+    if timed["name"] != "ConditionalOperation":
+        return getattr(operations, timed["name"])(**to_arguments(fields))
+    # The body lasts as long as the conditional says, whatever is in it, but for the 4 ns
+    # qblox-scheduler adds for the hardware.
+    body = TimeableSchedule("body")
+    duration = round(timed["duration"] * 1e9 - 4) * 1e-9
+    idle = {"time": timed["time"], "name": "IdlePulse", "duration": duration}
+    add_operations(body, [idle, *timed["operations"]], timed["time"])
+    return operations.ConditionalOperation(body, fields["feedback_trigger_label"])
 
 
 def compile_gates(schedule: dict, device: dict, hardware_config: dict):

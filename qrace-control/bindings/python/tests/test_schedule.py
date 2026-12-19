@@ -117,6 +117,46 @@ def test_gates_run_on_a_cluster(start_emulator):
     assert len(results["q0"]["values"]) == 1
 
 
+def test_a_qubit_is_reset_on_what_is_measured(start_emulator):
+    address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
+    schedule = {
+        "repetitions": 4,
+        "operations": [
+            {"name": "X90", "qubit": "q0"},
+            {"name": "ConditionalReset", "qubit": "q0", "acq_label": "herald",
+             "average_segment_repetitions": False},
+            {"name": "Measure", "qubits": ["q0"], "acq_protocol": "ThresholdedIQIntegration",
+             "feedback_trigger_label": "q0", "average_segment_repetitions": False},
+            {"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+             "body": {"name": "Schedule", "schedule": {"operations": [
+                 {"name": "Y", "qubit": "q0"}, {"name": "Z", "qubit": "q0"}]}}},
+        ],
+    }
+
+    timed = compile_to_device(schedule, DEVICE_YAML)
+    instructions = compile(timed, HARDWARE)["cluster0"]
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, TIMEOUT)
+        results = cluster.get_results(instructions)
+
+    conditionals = [op for op in timed["operations"] if op["name"] == "ConditionalOperation"]
+    assert [op["feedback_trigger_label"] for op in conditionals] == ["q0", "q0"]
+    # The X of the reset, and 4 ns for the sequencer.
+    assert round(conditionals[0]["duration"] * 1e9) == 24
+    assert [op["name"] for op in conditionals[1]["operations"]] == ["DRAGPulse", "ShiftClockPhase"]
+    control = instructions["modules"][2]["sequencers"][0]
+    readout = instructions["modules"][4]["sequencers"][0]
+    program = control["sequence"]["program"]
+    assert program.count("set_cond 1,1,0,4") == 2 and program.count("set_cond 0,0,0,0") == 2
+    assert program.count("latch_rst") == 2 and "set_latch_en 1,4" in program
+    assert list(control["settings"]["thresholded_acq_trigger_read_settings"]) == [1]
+    assert readout["settings"]["thresholded_acq_trigger_write_address"] == 1
+    assert list(results) == ["0", "herald"]
+    assert len(results["herald"]["values"]) == 4
+
+
 @pytest.mark.parametrize(
     ("schedule", "device", "kind", "text"),
     [

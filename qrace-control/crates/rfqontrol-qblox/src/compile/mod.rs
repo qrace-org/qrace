@@ -17,6 +17,7 @@
 //! package, which is under the BSD 3-Clause licence; see `NOTICE`.
 
 mod assign;
+mod feedback;
 mod instructions;
 mod operations;
 mod program;
@@ -36,11 +37,12 @@ use rfqontrol_schedule::{
 pub use instructions::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, ClusterInstructions, ClusterSettings,
     CompiledInstructions, ModuleInstructions, ModuleSettings, SequencerInstructions,
-    SequencerSettings,
+    SequencerSettings, TriggerReadSettings,
 };
 
 use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription};
 use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock};
+use feedback::{Feedback, get_feedback};
 use sequencer::{SequencerInput, compile_sequencer};
 use settings::{assign_frequencies, get_module_settings};
 
@@ -63,6 +65,7 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     check_trigger_protocols(schedule)?;
     let port_clocks = get_port_clocks(schedule)?;
     check_acquisition_labels(schedule)?;
+    let feedback = get_feedback(schedule, &port_clocks)?;
     let sequencers = assign_sequencers(&port_clocks, config)?;
     let latencies = get_latency_corrections(&port_clocks, &config.hardware_options)?;
 
@@ -73,7 +76,7 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     {
         let first = &module_sequencers[0];
         let cluster = get_cluster(config, &first.cluster)?;
-        let module = compile_module(schedule, config, module_sequencers, &latencies)?;
+        let module = compile_module(schedule, config, module_sequencers, &latencies, &feedback)?;
         clusters
             .entry(first.cluster.clone())
             .or_insert_with(|| ClusterInstructions {
@@ -94,6 +97,7 @@ fn compile_module(
     config: &HardwareConfig,
     sequencers: &[Sequencer],
     latencies: &BTreeMap<String, i64>,
+    feedback: &Feedback,
 ) -> Result<ModuleInstructions> {
     let first = &sequencers[0];
     let options = &config.hardware_options;
@@ -125,6 +129,7 @@ fn compile_module(
             modulation,
             latency: latencies.get(&key).copied().unwrap_or_default(),
             is_rf_output_on,
+            feedback,
         })?;
         bin_count += instructions
             .sequence
@@ -173,7 +178,7 @@ fn is_within(value: f64, limit: f64) -> bool {
 /// Each port and clock that an operation plays or acquires on, in the order of first use.
 fn get_port_clocks(schedule: &TimedSchedule) -> Result<Vec<(String, String)>> {
     let mut port_clocks: Vec<(String, String)> = Vec::new();
-    for timed in &schedule.operations {
+    for timed in schedule.get_leaf_operations() {
         let (Some(port), Some(clock)) = (get_port(&timed.operation), get_clock(&timed.operation))
         else {
             continue;
@@ -201,7 +206,7 @@ fn get_port_clocks(schedule: &TimedSchedule) -> Result<Vec<(String, String)>> {
 /// results can be told apart.
 fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
     let mut labels: BTreeMap<&str, &PulseOperation> = BTreeMap::new();
-    for timed in &schedule.operations {
+    for timed in schedule.get_leaf_operations() {
         let operation = &timed.operation;
         let Some(label) = get_acq_label(operation) else {
             continue;
@@ -262,6 +267,7 @@ fn check_acquisition_labels(schedule: &TimedSchedule) -> Result<()> {
 /// Refuses the acquisitions that count triggers or record their times: they are of a real
 /// input of a QRM, or of a QTM, neither of which is compiled for yet.
 fn check_trigger_protocols(schedule: &TimedSchedule) -> Result<()> {
+    // One in a conditional is refused as an acquisition there.
     for (index, timed) in schedule.operations.iter().enumerate() {
         let Some(protocol) = get_trigger_protocol(&timed.operation) else {
             continue;
@@ -681,6 +687,221 @@ mod tests {
         assert_eq!(module.settings.lo0_freq, Some(5e9));
         assert_eq!(module.sequencers[&1].settings.modulation_freq, Some(2e8));
         assert_eq!(conflict.unwrap_err().kind, ErrorKind::InvalidInput);
+    }
+
+    /// A readout that sends its result under a label, from `time` nanoseconds on.
+    fn get_feedback_readout(time: u32, label: &str, clock: &str) -> String {
+        format!(
+            r#"{{"time": {time}e-9, "name": "ThresholdedIQIntegration", "duration": 3e-7,
+                "acq_label": "m {label}", "port": "q0:res", "clock": "{clock}",
+                "feedback_trigger_label": "{label}"}}"#
+        )
+    }
+
+    fn get_conditional(time: u32, duration: u32, label: &str, operations: &str) -> String {
+        format!(
+            r#"{{"time": {time}e-9, "name": "ConditionalOperation", "duration": {duration}e-9,
+                "feedback_trigger_label": "{label}", "operations": [{operations}]}}"#
+        )
+    }
+
+    /// The instructions of one repetition, without their comments.
+    fn get_loop_body(compiled: &CompiledInstructions, slot: u32) -> Vec<String> {
+        let program = &compiled.clusters["cluster0"].modules[&slot].sequencers[&0]
+            .sequence
+            .program;
+        let get_instruction = |line: &str| {
+            let instruction = line.split('#').next().unwrap_or_default();
+            instruction.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        let lines = program.lines().map(get_instruction);
+        let body = lines.skip_while(|line| !line.starts_with("loop"));
+        body.skip(1).filter(|line| !line.is_empty()).collect()
+    }
+
+    const SHIFT: &str =
+        r#"{"time": 800e-9, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "q0.01"}"#;
+
+    #[test]
+    fn a_conditional_that_only_shifts_a_phase_shifts_it_on_the_condition_and_right_after() {
+        let later = PULSE.replace(r#""time": 0"#, r#""time": 900e-9"#);
+        let operations = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(800, 4, "q0", SHIFT),
+            later,
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        // The clock is that of the pulse's port, which so plays the conditional. What it sets
+        // takes effect with the update after it.
+        assert_eq!(
+            get_loop_body(&compiled, 2),
+            [
+                "reset_ph",
+                "upd_param 8",
+                "latch_rst 796",
+                "set_cond 1,1,0,4",
+                "set_ph_delta 250000000",
+                "set_cond 1,1,1,4",
+                "upd_param 4",
+                "set_cond 0,0,0,0",
+                "upd_param 96",
+                "set_awg_gain 16369,0",
+                "play 0,0,20",
+                "loop R0,@loop4",
+                "stop",
+            ]
+        );
+        let settings = &compiled.clusters["cluster0"].modules[&4].sequencers[&0].settings;
+        assert!(settings.thresholded_acq_trigger_write_en);
+        assert_eq!(settings.thresholded_acq_trigger_write_address, Some(1));
+        let settings = &compiled.clusters["cluster0"].modules[&2].sequencers[&0].settings;
+        assert!(!settings.thresholded_acq_trigger_write_en);
+        let addresses: Vec<&u32> = settings
+            .thresholded_acq_trigger_read_settings
+            .keys()
+            .collect();
+        assert_eq!(addresses, [&1]);
+    }
+
+    #[test]
+    fn what_a_conditional_sets_last_takes_effect_at_the_start_of_the_next_repetition() {
+        let pulse = PULSE.replace(r#""time": 0"#, r#""time": 780e-9"#);
+        let operations = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(780, 24, "q0", &format!("{pulse}, {SHIFT}")),
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        let body = get_loop_body(&compiled, 2);
+        let position = |instruction: &str| body.iter().position(|line| line == instruction);
+        assert_eq!(body[..2], ["reset_ph", "upd_param 8"]);
+        assert_eq!(
+            body[position("set_cond 1,1,0,4").unwrap()..position("set_cond 0,0,0,0").unwrap()],
+            [
+                "set_cond 1,1,0,4",
+                "set_awg_gain 16369,0",
+                "play 0,0,20",
+                "set_ph_delta 250000000",
+                "set_cond 1,1,1,4",
+                "upd_param 20",
+            ]
+        );
+    }
+
+    #[test]
+    fn two_labels_have_an_address_each_and_a_sequencer_reads_those_it_plays_on() {
+        let pulse = |time: u32| PULSE.replace(r#""time": 0"#, &format!(r#""time": {time}e-9"#));
+        let operations = [
+            get_feedback_readout(0, "first", "q0.ro"),
+            get_feedback_readout(0, "second", "cl0.baseband"),
+            get_conditional(700, 24, "second", &pulse(700)),
+            get_conditional(800, 24, "first", &pulse(800)),
+        ];
+
+        let compiled = compile_test(&operations.join(","), "{}").unwrap();
+
+        let body = get_loop_body(&compiled, 2);
+        assert!(body.contains(&"set_cond 1,2,0,4".to_owned()), "{body:?}");
+        assert!(body.contains(&"set_cond 1,1,0,4".to_owned()), "{body:?}");
+        // The two results are acquired at once: the count is set back once.
+        let resets = body.iter().filter(|line| line.starts_with("latch_rst"));
+        assert_eq!(resets.count(), 1);
+        let sequencers = &compiled.clusters["cluster0"].modules[&4].sequencers;
+        let addresses: BTreeMap<&str, Option<u32>> = sequencers
+            .values()
+            .map(|sequencer| {
+                let settings = &sequencer.settings;
+                (
+                    settings.clock.as_str(),
+                    settings.thresholded_acq_trigger_write_address,
+                )
+            })
+            .collect();
+        assert_eq!(addresses["q0.ro"], Some(1));
+        assert_eq!(addresses["cl0.baseband"], Some(2));
+    }
+
+    #[test]
+    fn a_conditional_that_cannot_be_played_is_refused() {
+        let pulse = |time: u32| PULSE.replace(r#""time": 0"#, &format!(r#""time": {time}e-9"#));
+        let readout = get_feedback_readout(0, "q0", "q0.ro");
+        let get_error =
+            |operations: &[String]| compile_test(&operations.join(","), "{}").unwrap_err();
+
+        let nothing_acquired = get_error(&[get_conditional(800, 24, "q0", &pulse(800))]);
+        let two_labels = get_error(&[readout.clone(), get_feedback_readout(400, "other", "q0.ro")]);
+        let forgotten = get_error(&[
+            readout.clone(),
+            get_feedback_readout(400, "other", "cl0.baseband"),
+            get_conditional(800, 24, "q0", &pulse(800)),
+            get_conditional(900, 24, "other", &pulse(900)),
+        ]);
+        let not_alone = get_error(&[
+            readout.clone(),
+            get_conditional(800, 104, "q0", &pulse(800)),
+            pulse(850),
+        ]);
+        let counted_twice = get_error(&[
+            readout.clone(),
+            get_acquisition("again", "q0:res", "").replace(r#""time": 0"#, r#""time": 400e-9"#),
+            get_conditional(800, 24, "q0", &pulse(800)),
+        ]);
+        let too_long = get_error(&[
+            readout.clone(),
+            get_conditional(800, 70000, "q0", &pulse(800)),
+        ]);
+        let acquires = get_error(&[
+            readout.clone(),
+            get_conditional(
+                800,
+                304,
+                "q0",
+                &get_acquisition("again", "q0:res", "")
+                    .replace(r#""time": 0"#, r#""time": 800e-9"#),
+            ),
+        ]);
+
+        for (error, parts) in [
+            (
+                &nothing_acquired,
+                &["operation 0", "'q0'", "no acquisition"][..],
+            ),
+            (
+                &two_labels,
+                &["'q0:res'", "'q0'", "'other'", "under one"][..],
+            ),
+            (
+                &forgotten,
+                &["operation 2", "'q0'", "400 ns", "forgotten"][..],
+            ),
+            (
+                &not_alone,
+                &[
+                    "operation 2 is",
+                    "850 ns",
+                    "operation 1",
+                    "800 ns to 904 ns",
+                ][..],
+            ),
+            (&too_long, &["operation 1", "70000 ns", "65535 ns"][..]),
+            (
+                &counted_twice,
+                &["operation 2", "operation 1 acquires", "400 ns"][..],
+            ),
+        ] {
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+            for part in parts {
+                assert!(error.message.contains(part), "no '{part}' in: {error}");
+            }
+        }
+        assert_eq!(acquires.kind, ErrorKind::Unsupported, "{acquires}");
+        assert!(
+            acquires.message.contains("operation 0 of operation 1"),
+            "{acquires}"
+        );
     }
 
     #[test]

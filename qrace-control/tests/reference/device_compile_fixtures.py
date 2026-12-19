@@ -47,7 +47,12 @@ from qblox_scheduler.operations import (
     pulse_factories,
     pulse_library,
 )
-from qblox_scheduler.operations.control_flow_library import LoopOperation, LoopStrategy
+from qblox_scheduler.operations.conditional_reset import ConditionalReset
+from qblox_scheduler.operations.control_flow_library import (
+    ConditionalOperation,
+    LoopOperation,
+    LoopStrategy,
+)
 from qblox_scheduler.resources import ClockResource
 from qblox_scheduler.schedules.schedule import TimeableSchedule, TimeableScheduleBase
 
@@ -271,6 +276,14 @@ def get_operation(name: str, fields: dict):
             repetitions=fields["repetitions"],
             strategy=LoopStrategy.UNROLLED,
         )
+    if name == "ConditionalOperation":
+        body = dict(fields["body"])
+        return ConditionalOperation(
+            body=get_operation(body.pop("name"), body),
+            feedback_trigger_label=fields["feedback_trigger_label"],
+        )
+    if name == "ConditionalReset":
+        return ConditionalReset(fields.pop("qubit"), **fields)
     if name in GATES_OF_SEVERAL_QUBITS:
         return getattr(operations, name)(*fields.pop("qubits"), **fields, **overrides)
     if name in GATES_OF_TWO_QUBITS:
@@ -291,7 +304,22 @@ def get_timed_schedule(compiled) -> dict:
         "name": schedule["name"],
         "repetitions": repetitions,
         "clocks": dict(sorted(get_clocks(compiled).items())),
-        "operations": [{"time": time, **get_fields(operation)} for time, operation in leaves],
+        "operations": [get_timed_operation(time, operation) for time, operation in leaves],
+    }
+
+
+def get_timed_operation(time: float, operation) -> dict:
+    if not isinstance(operation, ConditionalOperation):
+        return {"time": time, **get_fields(operation)}
+    # What it plays, at times from the start of the schedule.
+    leaves = get_leaves(operation.body, time)
+    leaves.sort(key=lambda leaf: round(leaf[0] * 1e9))
+    return {
+        "time": time,
+        "name": "ConditionalOperation",
+        "feedback_trigger_label": operation.data["control_flow_info"]["feedback_trigger_label"],
+        "duration": operation.duration,
+        "operations": [get_timed_operation(inner, leaf) for inner, leaf in leaves],
     }
 
 
@@ -327,7 +355,7 @@ def get_clocks(operation) -> dict[str, float]:
                 clocks[name] = resource["freq"]
         for inner in operation.operations.values():
             clocks.update(get_clocks(inner))
-    elif isinstance(operation, LoopOperation):
+    elif isinstance(operation, (LoopOperation, ConditionalOperation)):
         clocks.update(get_clocks(operation.body))
     return clocks
 
@@ -373,6 +401,8 @@ def get_acquisition_fields(info: dict) -> dict:
     assert protocol == "ThresholdedIQIntegration", protocol
     fields["acq_rotation"] = info["acq_rotation"]
     fields["acq_threshold"] = info["acq_threshold"]
+    if info.get("feedback_trigger_label") is not None:
+        fields["feedback_trigger_label"] = info["feedback_trigger_label"]
     return {"name": "ThresholdedIQIntegration", **fields}
 
 

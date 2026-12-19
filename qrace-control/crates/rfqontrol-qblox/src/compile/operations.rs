@@ -19,9 +19,11 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, Complex64, Interpolation, PulseOperation, TimedSchedule, get_duration,
+    BASEBAND_CLOCK, Complex64, Interpolation, PulseOperation, TimedOperation, TimedSchedule,
+    get_duration,
 };
 
+use super::feedback::Feedback;
 use super::instructions::AcquisitionProtocol;
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::time::to_grid_time;
@@ -66,6 +68,14 @@ pub(crate) enum OperationKind {
     Acquisition(Acquisition),
     /// Plays nothing, but the program waits until it starts.
     Idle,
+    /// What follows, up to the end, is played only if a trigger was counted at one of the
+    /// addresses of the mask.
+    ConditionalBegin {
+        mask: u32,
+    },
+    ConditionalEnd,
+    /// Sets the count of triggers at every address back to none.
+    LatchReset,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -115,6 +125,7 @@ pub(crate) fn get_operations(
     schedule: &TimedSchedule,
     port: &str,
     clock: &str,
+    feedback: &Feedback,
 ) -> Result<Vec<Operation>> {
     let mut operations = vec![Operation {
         time: 0,
@@ -134,32 +145,70 @@ pub(crate) fn get_operations(
         });
     }
     let mut pulse_spans = Vec::new();
+    // When each conditional starts and is over, and when what is not in one starts and ends.
+    let mut conditional_spans = Vec::new();
+    let mut other_spans = Vec::new();
+    for reset in feedback.get_latch_resets(port, clock) {
+        let time = SCHEDULE_START + reset;
+        other_spans.push((time, time + MIN_TIME_BETWEEN_OPERATIONS, None));
+        operations.push(Operation {
+            time,
+            kind: OperationKind::LatchReset,
+        });
+    }
     for (index, timed) in schedule.operations.iter().enumerate() {
-        let start =
-            SCHEDULE_START + to_grid_time(timed.time, &format!("the time of operation {index}"))?;
-        let duration_seconds = get_duration(&timed.operation);
-        let duration = to_grid_time(
-            duration_seconds,
-            &format!("the duration of operation {index}"),
-        )?;
-        let converted = convert(
-            &timed.operation,
-            port,
-            clock,
-            start,
-            duration,
-            duration_seconds,
-        )
-        .map_err(|error| Error::new(error.kind, format!("operation {index}: {}", error.message)))?;
-        if converted
-            .iter()
-            .any(|operation| matches!(operation.kind, OperationKind::Pulse(_)))
-        {
-            pulse_spans.push((start, start + duration, index));
+        let name = format!("operation {index}");
+        let PulseOperation::ConditionalOperation {
+            feedback_trigger_label,
+            operations: inner_operations,
+            ..
+        } = &timed.operation
+        else {
+            let (start, duration, converted) = convert_timed(timed, &name, port, clock)?;
+            if has_pulse(&converted) {
+                pulse_spans.push((start, start + duration, index));
+            }
+            if !converted.is_empty() {
+                other_spans.push((start, start + duration, Some(index)));
+            }
+            operations.extend(converted);
+            continue;
+        };
+        let mut body = Vec::new();
+        for (inner_index, inner) in inner_operations.iter().enumerate() {
+            let inner_name = format!("operation {inner_index} of {name}");
+            let (start, duration, converted) = convert_timed(inner, &inner_name, port, clock)?;
+            if has_pulse(&converted) {
+                pulse_spans.push((start, start + duration, index));
+            }
+            body.extend(converted);
         }
-        operations.extend(converted);
+        if body.is_empty() {
+            // Another port and clock play it.
+            continue;
+        }
+        let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+        let duration = to_grid_time(
+            get_duration(&timed.operation),
+            &format!("the duration of {name}"),
+        )?;
+        // The last nanoseconds are those the sequencer ends the condition in.
+        let end = start + duration - MIN_TIME_BETWEEN_OPERATIONS;
+        conditional_spans.push((start, start + duration, index));
+        operations.push(Operation {
+            time: start,
+            kind: OperationKind::ConditionalBegin {
+                mask: feedback.get_mask(feedback_trigger_label),
+            },
+        });
+        operations.extend(body);
+        operations.push(Operation {
+            time: end,
+            kind: OperationKind::ConditionalEnd,
+        });
     }
     check_pulses_do_not_overlap(&mut pulse_spans, port, clock)?;
+    check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock)?;
     operations.push(Operation {
         time: get_repetition_duration(schedule)?,
         kind: OperationKind::LoopEnd,
@@ -172,6 +221,75 @@ pub(crate) fn get_operations(
     check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
+}
+
+fn has_pulse(operations: &[Operation]) -> bool {
+    operations
+        .iter()
+        .any(|operation| matches!(operation.kind, OperationKind::Pulse(_)))
+}
+
+/// One operation of the schedule as the sequencer's, with when it starts and how long it
+/// lasts, in nanoseconds.
+fn convert_timed(
+    timed: &TimedOperation,
+    name: &str,
+    port: &str,
+    clock: &str,
+) -> Result<(i64, i64, Vec<Operation>)> {
+    let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+    let duration_seconds = get_duration(&timed.operation);
+    let duration = to_grid_time(duration_seconds, &format!("the duration of {name}"))?;
+    let converted = convert(
+        &timed.operation,
+        port,
+        clock,
+        start,
+        duration,
+        duration_seconds,
+    )
+    .map_err(|error| Error::new(error.kind, format!("{name}: {}", error.message)))?;
+    Ok((start, duration, converted))
+}
+
+/// Checks that nothing else happens on the port and clock while a conditional is played: the
+/// sequencer would play that on the condition too.
+fn check_conditionals_are_alone(
+    conditionals: &[(i64, i64, usize)],
+    others: &[(i64, i64, Option<usize>)],
+    port: &str,
+    clock: &str,
+) -> Result<()> {
+    for &(start, end, index) in conditionals {
+        for &(other_start, other_end, other) in others {
+            // What is set at the instant a conditional starts, and is before it in the
+            // schedule, is set before it.
+            let is_listed_first = other.is_none_or(|other| other < index);
+            let is_instant_at_start = other_start == start && other_end == start;
+            let is_before = other_end <= start && (!is_instant_at_start || is_listed_first);
+            let is_apart = is_before || other_start >= end;
+            if is_apart {
+                continue;
+            }
+            let what = other.map_or_else(
+                || "the count of triggers is set back for an acquisition".to_owned(),
+                |other| format!("operation {other} is"),
+            );
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "{what} on port '{port}' and clock '{clock}' from {} ns to {} ns, while \
+                     operation {index}, a ConditionalOperation, has them from {} ns to {} ns; \
+                     what a port and clock do during a conditional is in it",
+                    other_start - SCHEDULE_START,
+                    other_end - SCHEDULE_START,
+                    start - SCHEDULE_START,
+                    end - SCHEDULE_START
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Whether the operation plays or acquires, which makes parameters set before it take effect.
@@ -644,13 +762,26 @@ fn check_time_between_nco_updates(operations: &[Operation], clock: &str) -> Resu
 
 /// Adds an update after each parameter that nothing playing or acquiring at the same time
 /// makes take effect.
+///
+/// What a conditional sets at its very end has no time left in it: it takes effect right
+/// after the conditional.
 fn insert_parameter_updates(operations: &mut Vec<Operation>) -> Result<()> {
     let end_time = operations.last().map_or(0, |operation| operation.time);
     let mut index = 0;
     while index < operations.len() {
         if is_parameter(&operations[index].kind) {
             let time = operations[index].time;
-            if time == end_time {
+            if let Some(end) = get_conditional_end(operations, index) {
+                let after = time + MIN_TIME_BETWEEN_OPERATIONS;
+                if after == end_time {
+                    insert_parameter_update(operations, 0, 0)?;
+                    while !is_parameter(&operations[index].kind) || operations[index].time != time {
+                        index += 1;
+                    }
+                } else {
+                    insert_parameter_update(operations, end + 1, after)?;
+                }
+            } else if time == end_time {
                 // It takes effect at the start of the next repetition.
                 insert_parameter_update(operations, 0, 0)?;
                 // What was inserted is before this operation.
@@ -664,6 +795,21 @@ fn insert_parameter_updates(operations: &mut Vec<Operation>) -> Result<()> {
         index += 1;
     }
     Ok(())
+}
+
+/// The position of the end of the conditional that the parameter at `index` is the last thing
+/// of, if it is: nothing after it in the conditional makes it take effect.
+fn get_conditional_end(operations: &[Operation], index: usize) -> Option<usize> {
+    let time = operations[index].time;
+    for (position, operation) in operations.iter().enumerate().skip(index + 1) {
+        if operation.time != time || is_real_time(&operation.kind) {
+            return None;
+        }
+        if matches!(operation.kind, OperationKind::ConditionalEnd) {
+            return Some(position);
+        }
+    }
+    None
 }
 
 /// Adds an update at `time` after the operations at that time, from `index` on, unless one of
@@ -704,6 +850,7 @@ fn insert_parameter_update(operations: &mut Vec<Operation>, index: usize, time: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compile::feedback::get_feedback;
 
     const PORT: &str = "q0:mw";
     const CLOCK: &str = "q0.01";
@@ -713,7 +860,8 @@ mod tests {
         let schedule = TimedSchedule::from_json(&format!(
             r#"{{"name": "test", "repetitions": 3, "clocks": {{"q0.01": 5e7, "q0.12": 6e7}}, "operations": [{operations}]}}"#
         ))?;
-        get_operations(&schedule, PORT, CLOCK)
+        let feedback = get_feedback(&schedule, &[(PORT.to_owned(), CLOCK.to_owned())])?;
+        get_operations(&schedule, PORT, CLOCK, &feedback)
     }
 
     /// Each operation's time, and a word for its kind.
@@ -734,6 +882,9 @@ mod tests {
                         format!("acquire {}", acquisition.label)
                     }
                     OperationKind::Idle => "idle".to_owned(),
+                    OperationKind::ConditionalBegin { mask } => format!("if {mask}"),
+                    OperationKind::ConditionalEnd => "end if".to_owned(),
+                    OperationKind::LatchReset => "latch reset".to_owned(),
                 };
                 (operation.time, kind)
             })
@@ -873,7 +1024,8 @@ mod tests {
         )
         .unwrap();
 
-        let operations = get_operations(&schedule, "q0:fl", BASEBAND_CLOCK).unwrap();
+        let operations =
+            get_operations(&schedule, "q0:fl", BASEBAND_CLOCK, &Feedback::default()).unwrap();
 
         assert_eq!(
             summarize(&operations),

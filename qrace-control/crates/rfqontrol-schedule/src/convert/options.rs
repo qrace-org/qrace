@@ -321,7 +321,9 @@ impl Converter<'_> {
         let outer = std::mem::replace(&mut self.schedule, inner);
         let outer_tracks = std::mem::replace(&mut self.tracks, tracks);
         self.timed_depth += 1;
+        let outer_id = self.enter_schedule();
         let result = add(self);
+        self.schedule_id = outer_id;
         self.timed_depth -= 1;
         let mut inner = std::mem::replace(&mut self.schedule, outer);
         let tracks = std::mem::replace(&mut self.tracks, outer_tracks);

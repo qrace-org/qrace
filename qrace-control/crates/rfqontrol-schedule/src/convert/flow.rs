@@ -15,12 +15,17 @@
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    ClassicalType, CompoundStatement, Expression, ExpressionKind, Identifier, IndexElement,
-    IndexItem, RangeDefinition, SetDeclaration, Span, Statement,
+    BinaryOperator, ClassicalType, CompoundStatement, Expression, ExpressionKind, Identifier,
+    IndexElement, IndexItem, IndexedIdentifier, Operand, RangeDefinition, SetDeclaration, Span,
+    Statement, UnaryOperator,
 };
 
+use super::tracks::{self, Tracks};
 use super::values::Value;
-use super::{Converter, get_error};
+use super::{Converter, Place, get_error};
+use crate::gate::GateOperation;
+use crate::pulse::TRIGGER_DELAY;
+use crate::schedule::{ConditionalOperation, Operation, Schedule};
 
 /// The most times the bodies of the loops of a program are run, all loops together.
 const MAX_RUNS: u64 = 1_000_000;
@@ -108,13 +113,220 @@ impl Converter<'_> {
         if self.has_ended {
             return Ok(());
         }
-        self.check_is_known(condition, "an 'if' on")?;
+        if self.get_measured(condition).is_some() {
+            return self.add_conditional(condition, if_block, else_block);
+        }
         let block = if self.variables.get_condition(condition)? {
             if_block
         } else {
             else_block
         };
         self.add_block(block)
+    }
+
+    /// Does the statements of an `if` on a measured bit as a `ConditionalOperation`: the
+    /// cluster plays them only if the bit came to 1.
+    ///
+    /// The result is sent under the name of the qubit that was measured, and what is played on
+    /// it starts [`TRIGGER_DELAY`] after everything it waits for, the measurement among it.
+    fn add_conditional(
+        &mut self,
+        condition: &Expression,
+        if_block: &[Statement],
+        else_block: &[Statement],
+    ) -> Result<()> {
+        let span = condition.span;
+        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
+        let bit = self.get_tested_bit(condition)?;
+        if !else_block.is_empty() {
+            let message = "the 'else' of an 'if' on what is measured is not converted yet";
+            return Err(unsupported(message));
+        }
+        self.check_is_unconditional(span, "an 'if' on what is measured")?;
+        let Some(measured) = self.measured.get(&bit).cloned() else {
+            let message = format!("an 'if' on '{bit}', which nothing was measured into");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        };
+        let qubit = &measured.qubit;
+        let Some(place) = measured.place else {
+            let message =
+                format!("an 'if' on '{bit}', which a 'defcal' measured into, is not converted yet");
+            return Err(unsupported(&message));
+        };
+        if place.schedule_id != self.schedule_id {
+            let message = format!(
+                "an 'if' on '{bit}', which was measured in a box or in a gate with a duration \
+                 that the 'if' is not in, is not converted yet"
+            );
+            return Err(unsupported(&message));
+        }
+        if self.last_measurements.get(qubit) != Some(&measured.number) {
+            let message = format!(
+                "an 'if' on '{bit}', which '{qubit}' was measured into, after '{qubit}' was \
+                 measured again is not converted yet: the cluster plays on the last result of \
+                 a qubit"
+            );
+            return Err(unsupported(&message));
+        }
+
+        let name = format!(
+            "if at line {}, column {}",
+            span.start_line,
+            span.start_column + 1
+        );
+        let inner = Schedule::new(&name, 1);
+        let outer = std::mem::replace(&mut self.schedule, inner);
+        let outer_tracks = std::mem::take(&mut self.tracks);
+        let outer_id = self.enter_schedule();
+        self.conditional_frames = Some(self.frames.len());
+        let result = self.add_block(if_block);
+        self.conditional_frames = None;
+        self.schedule_id = outer_id;
+        let mut inner = std::mem::replace(&mut self.schedule, outer);
+        let tracks: Tracks = std::mem::replace(&mut self.tracks, outer_tracks);
+        result?;
+        if self.has_ended || self.jump.is_some() {
+            let message = "an 'end', a 'break', a 'continue' or a 'return' that leaves an 'if' \
+                           on what is measured is not converted yet: whether it is done is not \
+                           known before the program is run";
+            return Err(unsupported(message));
+        }
+        self.schedule.clocks.append(&mut inner.clocks);
+        if inner.operations.is_empty() {
+            return Ok(());
+        }
+
+        self.set_feedback_trigger_label(place, qubit);
+        let mut busy = tracks.get_touched();
+        if let Some(busy) = &mut busy {
+            busy.push(tracks::get_bit_name(&bit));
+        }
+        let conditional = ConditionalOperation::new(inner, qubit);
+        self.tracks
+            .add(&mut self.schedule, busy.as_deref(), conditional);
+        if let Some(added) = self.schedule.operations.last_mut() {
+            added.rel_time = TRIGGER_DELAY;
+            for constraint in &mut added.timing_constraints {
+                constraint.rel_time = TRIGGER_DELAY;
+            }
+        }
+        Ok(())
+    }
+
+    /// The label of the bit that the condition of an `if` is on, when the condition is that
+    /// one measured bit is 1.
+    fn get_tested_bit(&self, condition: &Expression) -> Result<String> {
+        let span = condition.span;
+        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
+        // What is tested, the value it is tested against, and whether it is to differ from it.
+        let (tested, value, differs) = match &condition.kind {
+            ExpressionKind::BinaryExpression { op, lhs, rhs }
+                if matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual) =>
+            {
+                let (tested, value) = match self.get_measured(lhs) {
+                    Some(_) => (lhs, rhs),
+                    None => (rhs, lhs),
+                };
+                if self.get_measured(value).is_some() {
+                    let message = "an 'if' on two measured bits is not converted yet";
+                    return Err(unsupported(message));
+                }
+                (&**tested, Some(&**value), *op == BinaryOperator::NotEqual)
+            }
+            ExpressionKind::UnaryExpression {
+                op: UnaryOperator::Not,
+                expression,
+            } => (&**expression, None, true),
+            _ => (condition, None, false),
+        };
+        let operand = match &tested.kind {
+            ExpressionKind::Identifier { name } => Some(Operand::Identifier(Identifier {
+                span: tested.span,
+                name: name.clone(),
+            })),
+            ExpressionKind::IndexExpression { collection, index } => match &collection.kind {
+                ExpressionKind::Identifier { name } => {
+                    Some(Operand::IndexedIdentifier(IndexedIdentifier {
+                        span: tested.span,
+                        name: Identifier {
+                            span: collection.span,
+                            name: name.clone(),
+                        },
+                        indices: vec![index.clone()],
+                    }))
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(operand) = operand else {
+            let message = "an 'if' on what is measured is converted when it is on one bit, as \
+                           'if (c[0])' and 'if (c[0] == 1)' are: any other is not converted yet";
+            return Err(unsupported(message));
+        };
+        let mut bits = self.registers.get_bits(&operand, &self.variables)?;
+        if bits.len() != 1 {
+            let message = format!(
+                "an 'if' on {} bits is not converted yet: it is on one bit, as 'if (c[0])' is",
+                bits.len()
+            );
+            return Err(unsupported(&message));
+        }
+        let number = match value.map(|value| &value.kind) {
+            None => 1,
+            Some(ExpressionKind::BooleanLiteral { value }) => i64::from(*value),
+            Some(_) => self.variables.get_integer(value.unwrap_or(condition))?,
+        };
+        if !(0..=1).contains(&number) {
+            let message = format!("a bit is 0 or 1, and never {number}");
+            let span = value.map_or(span, |value| value.span);
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        let is_one = (number == 1) != differs;
+        if !is_one {
+            let message = "an 'if' on a bit that is 0 is not converted yet: it is on a bit \
+                           that is 1, as 'if (c[0])' is";
+            return Err(unsupported(message));
+        }
+        Ok(bits.remove(0))
+    }
+
+    /// Makes the `Measure` at a place send its result under a label.
+    fn set_feedback_trigger_label(&mut self, place: Place, label: &str) {
+        let Some(schedulable) = self.schedule.operations.get_mut(place.position) else {
+            return;
+        };
+        let operation = match (&mut schedulable.operation, place.inner) {
+            (Operation::Schedule(together), Some(inner)) => together
+                .operations
+                .get_mut(inner)
+                .map(|schedulable| &mut schedulable.operation),
+            (operation, _) => Some(operation),
+        };
+        if let Some(Operation::Gate(GateOperation::Measure {
+            feedback_trigger_label,
+            ..
+        })) = operation
+        {
+            *feedback_trigger_label = Some(label.to_owned());
+        }
+    }
+
+    /// Begins a schedule inside the one that is added to, and gives the number of that one,
+    /// to go back to it with.
+    pub(super) fn enter_schedule(&mut self) -> u64 {
+        self.schedules += 1;
+        std::mem::replace(&mut self.schedule_id, self.schedules)
+    }
+
+    /// Refuses `what` among the statements of an `if` on what is measured: it would be done
+    /// whatever was measured.
+    pub(super) fn check_is_unconditional(&self, span: Span, what: &str) -> Result<()> {
+        if self.conditional_frames.is_none() {
+            return Ok(());
+        }
+        let message = format!("{what} in an 'if' on what is measured is not converted yet");
+        Err(get_error(ErrorKind::Unsupported, span, &message))
     }
 
     /// Does the statements of the case of a `switch` that has the value of its target, or

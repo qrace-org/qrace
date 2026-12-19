@@ -272,8 +272,32 @@ for int i in [0:3] {
   million gates are about 1 GB when the schedule is compiled for a device, and a million boxes
   some four times that.
 
-What is measured is not known before the program is run. An `if`, a `while` or a `switch` on a bit,
-and a value worked out of one, are `Unsupported`.
+What is measured is not known before the program is run. A `while` or a `switch` on a bit, and a
+value worked out of one, are `Unsupported`. An `if` on one bit is [played by the cluster](#an-if-on-a-bit).
+
+### An if on a bit
+
+An `if` on a bit that was measured into is a
+[`ConditionalOperation`](./schedule.md#conditional-playback): the cluster plays its statements only
+if the bit came to 1.
+
+```qasm
+c[0] = measure q;
+if (c[0]) { x q; }      // or: if (c[0] == 1)
+```
+
+- The condition is one bit, alone or compared with 1 or `true`. A bit that is 0 (`!c[0]`,
+  `c[0] == 0`), several bits, and an `else` are `Unsupported`.
+- The measurement sends its result under the name of the qubit, and the `if` starts 364 ns after
+  what it waits for: the measurement, and the last operation on each qubit its statements are on.
+- The `if` is on the last measurement of the qubit. If the qubit was measured again since the bit was
+  measured into, it is `Unsupported`.
+- Its statements are gates, delays, barriers, and loops and branches that are worked out while the
+  program is converted. A measurement, a value given to a variable declared outside a subroutine
+  it calls, another `if` on a bit, and an `end`, a `break`, a `continue` or a `return` that leaves
+  it are `Unsupported`.
+- A bit measured in a box, or by a `defcal`, is not played on yet.
+- A `reset` in it is longer than [a cluster plays on a result](./qblox-compiler.md#conditional-playback).
 
 ## Variables
 
@@ -800,7 +824,8 @@ These are `Unsupported`:
 
 - `pow` with an exponent that is not a whole number, of gates on more than 5 qubits;
 - `for`, `while` and `if` in a gate definition;
-- an `if`, a `while` or a `switch` on what is measured, and a `for` over bits;
+- a `while` or a `switch` on what is measured, a `for` over bits, and an `if` on what is measured
+  that is not [on one bit that is 1](#an-if-on-a-bit), or has an `else`;
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
 - an `output` that is not of bits, and [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`, a bit

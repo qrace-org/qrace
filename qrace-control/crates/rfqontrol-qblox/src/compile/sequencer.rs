@@ -21,8 +21,10 @@ use super::assign::{
     Sequencer, get_connected_input_indices, get_connected_output_indices, get_port_clock,
     has_acquisitions, is_rf,
 };
+use super::feedback::Feedback;
 use super::instructions::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, SequencerInstructions, SequencerSettings,
+    TriggerReadSettings,
 };
 use super::is_within;
 use super::operations::{
@@ -62,6 +64,7 @@ pub(crate) struct SequencerInput<'a> {
     pub(crate) latency: i64,
     /// Whether an RF module's outputs are switched on.
     pub(crate) is_rf_output_on: bool,
+    pub(crate) feedback: &'a Feedback,
 }
 
 /// What generating an operation's data gives, for writing its instructions.
@@ -93,7 +96,12 @@ struct Group {
 
 pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstructions> {
     let sequencer = input.sequencer;
-    let operations = get_operations(input.schedule, &sequencer.port, &sequencer.clock)?;
+    let operations = get_operations(
+        input.schedule,
+        &sequencer.port,
+        &sequencer.clock,
+        input.feedback,
+    )?;
     let acquisitions: Vec<&Acquisition> = operations
         .iter()
         .filter_map(|operation| match &operation.kind {
@@ -412,6 +420,14 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
         ));
     }
 
+    let write_address = input
+        .feedback
+        .get_write_address(&sequencer.port, &sequencer.clock);
+    // The result of an integration is one trigger or none.
+    let read_settings = TriggerReadSettings {
+        thresholded_acq_trigger_invert: false,
+        thresholded_acq_trigger_count: 1,
+    };
     Ok(SequencerSettings {
         port: sequencer.port.clone(),
         clock: sequencer.clock.clone(),
@@ -451,6 +467,15 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
         integration_length_acq: None,
         thresholded_acq_threshold: None,
         thresholded_acq_rotation: None,
+        thresholded_acq_trigger_write_en: write_address.is_some(),
+        thresholded_acq_trigger_write_address: write_address,
+        thresholded_acq_trigger_write_invert: false,
+        thresholded_acq_trigger_read_settings: input
+            .feedback
+            .get_read_addresses(&sequencer.port, &sequencer.clock)
+            .into_iter()
+            .map(|address| (address, read_settings))
+            .collect(),
         nco_prop_delay_comp,
     })
 }
@@ -622,6 +647,14 @@ fn write_program(
         &[markers.to_string()],
         &format!("set markers to {markers} (init)"),
     );
+    let has_conditional = operations
+        .iter()
+        .any(|operation| matches!(operation.kind, OperationKind::ConditionalBegin { .. }));
+    if has_conditional {
+        // Count the triggers of the trigger network.
+        let args = ["1".to_owned(), MIN_TIME_BETWEEN_OPERATIONS.to_string()];
+        program.emit("set_latch_en", &args, "");
+    }
     program.emit("wait_sync", &[MIN_TIME_BETWEEN_OPERATIONS.to_string()], "");
     program.emit("upd_param", &[MIN_TIME_BETWEEN_OPERATIONS.to_string()], "");
     for group in groups.iter_mut() {
@@ -703,6 +736,16 @@ fn write_operation(
         (OperationKind::LoopBegin { repetitions }, _) => program.begin_loop(*repetitions)?,
         (OperationKind::LoopEnd, _) => program.end_loop(),
         (OperationKind::Idle, _) => {}
+        (OperationKind::ConditionalBegin { mask }, _) => program.begin_conditional(*mask)?,
+        (OperationKind::ConditionalEnd, _) => program.end_conditional()?,
+        (OperationKind::LatchReset, _) => {
+            program.emit(
+                "latch_rst",
+                &[MIN_TIME_BETWEEN_OPERATIONS.to_string()],
+                "reset trigger count",
+            );
+            program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        }
         (OperationKind::ResetPhase, _) => program.emit("reset_ph", &[], ""),
         (OperationKind::ShiftPhase { degrees }, _) => {
             if *degrees != 0.0 {

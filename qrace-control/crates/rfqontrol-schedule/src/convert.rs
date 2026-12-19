@@ -109,6 +109,12 @@ pub fn convert_to_schedule_with(
         subroutines: BTreeMap::new(),
         frames: Vec::new(),
         timed_depth: 0,
+        schedule_id: 0,
+        schedules: 0,
+        measured: BTreeMap::new(),
+        last_measurements: BTreeMap::new(),
+        measurements: 0,
+        conditional_frames: None,
         options,
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
@@ -157,6 +163,20 @@ struct Converter<'a> {
     frames: Vec<Frame>,
     /// How many boxes and gates with a duration are open.
     timed_depth: usize,
+    /// Which schedule is added to: 0 is the program's, and every box, gate with a duration and
+    /// `if` on what is measured has one of its own, numbered as they come.
+    schedule_id: u64,
+    /// How many schedules were begun inside the program's.
+    schedules: u64,
+    /// The measurement that each bit was last measured by, by the label of the bit.
+    measured: BTreeMap<String, Measured>,
+    /// The number of the last measurement of each qubit.
+    last_measurements: BTreeMap<String, u64>,
+    /// How many measurements were added.
+    measurements: u64,
+    /// How many calls of subroutines were open when the `if` on what is measured began whose
+    /// statements are converted; none outside one.
+    conditional_frames: Option<usize>,
     /// What the program was given.
     options: &'a ConversionOptions,
     /// The names of the inputs the program declared so far.
@@ -165,6 +185,25 @@ struct Converter<'a> {
     included: Vec<String>,
     /// The file that what is converted is written in; none for the program itself.
     file: Option<Rc<str>>,
+}
+
+/// A measurement of a qubit into a bit.
+#[derive(Clone)]
+struct Measured {
+    /// Which measurement of the program it is, counted from 1.
+    number: u64,
+    qubit: String,
+    /// Where its `Measure` is; none for one that a `defcal` does.
+    place: Option<Place>,
+}
+
+/// Where a `Measure` is: in the schedule of that number, at that position, and, when the
+/// operation there is a schedule of several that are done together, at that position in it.
+#[derive(Clone, Copy)]
+struct Place {
+    schedule_id: u64,
+    position: usize,
+    inner: Option<usize>,
 }
 
 /// `gate name(angles) qubits { body }`
@@ -607,6 +646,13 @@ impl Converter<'_> {
             Operand::IndexedIdentifier(indexed) => (&indexed.name, true),
         };
         let name = &identifier.name;
+        // In a subroutine that the `if` calls, a variable is of the call.
+        if let Some(frames) = self.conditional_frames
+            && !self.registers.has_bits(name)
+            && (self.frames.len() <= frames || self.variables.has_array(name))
+        {
+            self.check_is_unconditional(span, &format!("a value given to '{name}'"))?;
+        }
         let is_call = self.get_call(rvalue).is_some();
         if self.registers.has_bits(name) && is_call && op == AssignmentOperator::Assign {
             return self.add_measuring_call(rvalue, lvalue);
@@ -828,7 +874,9 @@ impl Converter<'_> {
         qubits: Vec<String>,
         bits: Option<Vec<String>>,
     ) -> Result<()> {
+        self.check_is_unconditional(span, "a measurement")?;
         let Some(bits) = bits else {
+            self.set_measured(&qubits, &[], false);
             if self.has_calibrated_measurement() {
                 return self.add_calibrated_measurement(span, &qubits, None);
             }
@@ -837,6 +885,7 @@ impl Converter<'_> {
                 acq_label: None,
                 acq_protocol: None,
                 average_segment_repetitions: true,
+                feedback_trigger_label: None,
                 device_overrides: DeviceOverrides::new(),
             };
             self.tracks
@@ -852,8 +901,10 @@ impl Converter<'_> {
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
         if self.has_calibrated_measurement() {
+            self.set_measured(&qubits, &bits, false);
             return self.add_calibrated_measurement(span, &qubits, Some(&bits));
         }
+        let (measured_qubits, measured_bits) = (qubits.clone(), bits.clone());
         // A bit is busy as a qubit is, so that what is measured into it comes in order.
         let mut busy = qubits.clone();
         busy.extend(bits.iter().map(|bit| tracks::get_bit_name(bit)));
@@ -866,10 +917,37 @@ impl Converter<'_> {
                     acq_label: Some(bit),
                     acq_protocol: Some(BIT_PROTOCOL.to_owned()),
                     average_segment_repetitions: false,
+                    feedback_trigger_label: None,
                     device_overrides: DeviceOverrides::new(),
                 });
         self.add_together(span, &busy, measurements.collect());
+        self.set_measured(&measured_qubits, &measured_bits, true);
         Ok(())
+    }
+
+    /// Notes that qubits were measured into bits, each into the one at its place; `has_place`
+    /// says that their `Measure` operations are what was last added to the schedule.
+    fn set_measured(&mut self, qubits: &[String], bits: &[String], has_place: bool) {
+        let position = self.schedule.operations.len().saturating_sub(1);
+        for (index, qubit) in qubits.iter().enumerate() {
+            self.measurements += 1;
+            self.last_measurements
+                .insert(qubit.clone(), self.measurements);
+            let Some(bit) = bits.get(index) else {
+                continue;
+            };
+            let place = has_place.then_some(Place {
+                schedule_id: self.schedule_id,
+                position,
+                inner: (qubits.len() > 1).then_some(index),
+            });
+            let measured = Measured {
+                number: self.measurements,
+                qubit: qubit.clone(),
+                place,
+            };
+            self.measured.insert(bit.clone(), measured);
+        }
     }
 
     /// Defines `gate name(angles) qubits { body }`.

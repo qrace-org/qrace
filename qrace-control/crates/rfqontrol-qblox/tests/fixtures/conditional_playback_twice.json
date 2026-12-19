@@ -1,0 +1,769 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "conditional_playback_twice",
+  "repetitions": 8,
+  "clocks": {
+   "q0.01": 50000000.0,
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 1e-06,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 1e-07,
+    "name": "ThresholdedIQIntegration",
+    "duration": 8e-07,
+    "acq_label": "m0",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "feedback_trigger_label": "q0"
+   },
+   {
+    "time": 1.3e-06,
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "duration": 3.04e-07,
+    "operations": [
+     {
+      "time": 1.3e-06,
+      "name": "DRAGPulse",
+      "amplitude": 0.4,
+      "beta": 1e-10,
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01"
+     },
+     {
+      "time": 1.32e-06,
+      "name": "SquarePulse",
+      "amplitude": 0.1,
+      "duration": 1e-07,
+      "port": "q0:fl"
+     },
+     {
+      "time": 1.4e-06,
+      "name": "ShiftClockPhase",
+      "phase_shift": 90,
+      "clock": "q0.01"
+     },
+     {
+      "time": 1.5e-06,
+      "name": "DRAGPulse",
+      "amplitude": 0.4,
+      "beta": 1e-10,
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01"
+     }
+    ]
+   },
+   {
+    "time": 1.7e-06,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 1e-06,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 1.8e-06,
+    "name": "ThresholdedIQIntegration",
+    "duration": 8e-07,
+    "acq_label": "m0",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "feedback_trigger_label": "q0"
+   },
+   {
+    "time": 3.1e-06,
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "duration": 4.4000000000000004e-08,
+    "operations": [
+     {
+      "time": 3.1e-06,
+      "name": "DRAGPulse",
+      "amplitude": 0.4,
+      "beta": 1e-10,
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01"
+     }
+    ]
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module2.complex_output_1",
+     "q0:fl"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module2": {
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "complex_output_1",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       2,
+       3
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n set_latch_en 1,4 \n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 8,R0 # iterator for loop with label loop4\nloop4:   \n wait 108 # auto generated wait (108 ns)\n latch_rst 1196 # reset trigger count\n set_cond 1,1,0,4 # start conditional playback\n wait 20 # auto generated wait (20 ns)\n set_awg_offs 3277,0 # setting offset for VoltageOffset\n upd_param 96 \n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 3277,0 # setting gain for SquarePulse\n play 0,0,184 # play SquarePulse (4 ns)\n set_cond 1,1,1,4 # else wait\n upd_param 292 \n set_cond 0,0,0,0 # stop conditional playback\n wait 200 # auto generated wait (200 ns)\n latch_rst 1340 # reset trigger count\n add R1,1,R1 \n loop R0,@loop4 \n stop  \n",
+       "waveforms": {
+        "0": {
+         "data": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ],
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {
+       "1": {
+        "thresholded_acq_trigger_invert": null,
+        "thresholded_acq_trigger_count": null
+       }
+      },
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": null,
+      "thresholded_acq_threshold": null,
+      "thresholded_acq_rotation": null,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     },
+     "seq1": {
+      "sync_en": true,
+      "channel_name": "complex_output_0",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       0,
+       1
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n set_latch_en 1,4 \n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 8,R0 # iterator for loop with label loop4\nloop4:   \n reset_ph  \n upd_param 108 \n latch_rst 1196 # reset trigger count\n set_cond 1,1,0,4 # start conditional playback\n set_awg_gain 13100,159 # setting gain for DRAGPulse\n play 0,1,100 # play DRAGPulse (40 ns)\n set_ph_delta 250000000 # increment nco phase\n upd_param 100 \n set_awg_gain 13100,159 # setting gain for DRAGPulse\n play 0,1,100 # play DRAGPulse (40 ns)\n set_cond 1,1,1,4 # else wait\n upd_param 292 \n set_cond 0,0,0,0 # stop conditional playback\n wait 200 # auto generated wait (200 ns)\n latch_rst 1296 # reset trigger count\n set_cond 1,1,0,4 # start conditional playback\n set_awg_gain 13100,159 # setting gain for DRAGPulse\n play 0,1,40 # play DRAGPulse (40 ns)\n set_cond 1,1,1,4 # else wait\n upd_param 40 \n set_cond 0,0,0,0 # stop conditional playback\n add R1,1,R1 \n loop R0,@loop4 \n stop  \n",
+       "waveforms": {
+        "0": {
+         "data": [
+          -0.00019827570185208766,
+          0.0001982757018520857,
+          0.0010007121684926326,
+          0.002556447088155848,
+          0.005445296158744254,
+          0.010581010386123184,
+          0.01931777081176339,
+          0.03353171582533737,
+          0.05563081672384893,
+          0.08843517682255925,
+          0.1348736236653567,
+          0.1974704432111291,
+          0.2776518319775251,
+          0.3749775665530631,
+          0.4864782240388489,
+          0.6063205795701019,
+          0.7260028232688698,
+          0.8351822593044049,
+          0.9230752968631896,
+          0.9801881010331165,
+          1.0,
+          0.9801881010331165,
+          0.9230752968631899,
+          0.8351822593044049,
+          0.7260028232688698,
+          0.6063205795701023,
+          0.4864782240388489,
+          0.3749775665530631,
+          0.27765183197752524,
+          0.1974704432111291,
+          0.1348736236653569,
+          0.08843517682255929,
+          0.05563081672384886,
+          0.03353171582533742,
+          0.01931777081176339,
+          0.010581010386123184,
+          0.00544529615874427,
+          0.002556447088155848,
+          0.0010007121684926302,
+          0.0001982757018520876
+         ],
+         "index": 0
+        },
+        "1": {
+         "data": [
+          0.0033945645315162872,
+          0.00576426120212821,
+          0.010277836395089838,
+          0.018478598252782096,
+          0.032676438710269325,
+          0.05606666123876631,
+          0.09267114019713385,
+          0.1469623026352819,
+          0.22304305420566253,
+          0.32333800958902253,
+          0.4469164178345488,
+          0.5877926129280714,
+          0.7337654398646408,
+          0.8664551666035283,
+          0.9630663702160988,
+          1.0,
+          0.9578239220329986,
+          0.8264824944134339,
+          0.60924815313653,
+          0.3240167681608505,
+          0.0011848483353059667,
+          -0.3216470714902386,
+          -0.6068784564659172,
+          -0.8241127977428219,
+          -0.9554542253623864,
+          -0.9976303033293877,
+          -0.9606966735454867,
+          -0.8640854699329161,
+          -0.7313957431940291,
+          -0.5854229162574595,
+          -0.4445467211639373,
+          -0.3209683129184107,
+          -0.22067335753505035,
+          -0.14459260596467016,
+          -0.09030144352652192,
+          -0.053696964568154384,
+          -0.03030674203965746,
+          -0.016108901582170165,
+          -0.007908139724477894,
+          -0.0033945645315162872
+         ],
+         "index": 1
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {
+       "1": {
+        "thresholded_acq_trigger_invert": null,
+        "thresholded_acq_trigger_count": null
+       }
+      },
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 50000000.0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": null,
+      "thresholded_acq_threshold": null,
+      "thresholded_acq_rotation": null,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     }
+    },
+    "settings": {
+     "offset_ch0_path_I": null,
+     "offset_ch0_path_Q": null,
+     "offset_ch1_path_I": null,
+     "offset_ch1_path_Q": null,
+     "out0_lo_freq_cal_type_default": "off",
+     "out1_lo_freq_cal_type_default": "off",
+     "in0_gain": null,
+     "in1_gain": null,
+     "distortion_corrections": [
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      }
+     ],
+     "net_zero_pulse_settings": {}
+    },
+    "repetitions": 1
+   },
+   "cluster0_module4": {
+    "acq_hardware_mapping": {
+     "seq0": {
+      "non_binned": {},
+      "binned": [
+       {
+        "qblox_acq_index": 0,
+        "qblox_acq_bin_offset": 0,
+        "tree": {
+         "parent": null,
+         "children": [
+          {
+           "parent": null,
+           "children": [
+            {
+             "acq_label": "m0",
+             "acq_index": {
+              "acq_index": [
+               0
+              ],
+              "loop_bin_modes": [
+               "average"
+              ]
+             },
+             "thresholded_trigger_count_metadata": null
+            },
+            {
+             "acq_label": "m0",
+             "acq_index": {
+              "acq_index": [
+               1
+              ],
+              "loop_bin_modes": [
+               "average"
+              ]
+             },
+             "thresholded_trigger_count_metadata": null
+            }
+           ],
+           "repetitions": 8,
+           "bin_mode": "average"
+          }
+         ],
+         "repetitions": null,
+         "bin_mode": null
+        }
+       }
+      ],
+      "timetagtrace": null
+     }
+    },
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "complex_output_0",
+      "channel_name_measure": [
+       "complex_input_0"
+      ],
+      "connected_output_indices": [
+       0,
+       1
+      ],
+      "connected_input_indices": [
+       0,
+       1
+      ],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 8,R1 # iterator for loop with label loop5\nloop5:   \n reset_ph  \n upd_param 4 \n set_awg_offs 6554,0 # setting offset for VoltageOffset\n upd_param 100 \n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 892 # auto generated wait (892 ns)\n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,704 # play SquarePulse (4 ns)\n set_awg_offs 6554,0 # setting offset for VoltageOffset\n upd_param 100 \n   \n acquire 0,R0,4 \n add R0,1,R0 \n   \n wait 892 # auto generated wait (892 ns)\n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,448 # play SquarePulse (4 ns)\n sub R0,2,R0 \n add R2,1,R2 \n loop R1,@loop5 \n add R0,2,R0 \n stop  \n",
+       "waveforms": {
+        "0": {
+         "data": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ],
+         "index": 0
+        }
+       },
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 2,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": true,
+      "thresholded_acq_trigger_write_address": 1,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 30000000.0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": 800,
+      "thresholded_acq_threshold": 0.0,
+      "thresholded_acq_rotation": 0,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     }
+    },
+    "settings": {
+     "offset_ch0_path_I": null,
+     "offset_ch0_path_Q": null,
+     "offset_ch1_path_I": null,
+     "offset_ch1_path_Q": null,
+     "out0_lo_freq_cal_type_default": "off",
+     "out1_lo_freq_cal_type_default": "off",
+     "in0_gain": null,
+     "in1_gain": null,
+     "distortion_corrections": [
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      }
+     ],
+     "net_zero_pulse_settings": {},
+     "lo0_freq": null,
+     "lo1_freq": null,
+     "lo2_freq": null,
+     "lo3_freq": null,
+     "lo4_freq": null,
+     "lo5_freq": null,
+     "out0_att": null,
+     "out1_att": null,
+     "out2_att": null,
+     "out3_att": null,
+     "out4_att": null,
+     "out5_att": null,
+     "in0_att": null,
+     "in1_att": null
+    },
+    "repetitions": 1
+   },
+   "acq_labels_data": {
+    "m0": {
+     "protocol": "ThresholdedIQIntegration",
+     "bin_mode": "average_append",
+     "coords": {
+      "0": {},
+      "1": {}
+     }
+    }
+   },
+   "repetitions": 1
+  }
+ }
+}
