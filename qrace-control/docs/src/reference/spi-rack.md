@@ -22,7 +22,8 @@ The same calls are in [Python](./python.md#set-an-spi-rack), [Go](./go.md#set-an
 [C ABI](./c-abi.md). `examples/set_spi_rack` in each language sets one DAC and reads it back.
 
 A rack is not part of a schedule or of a hardware configuration: a program sets it before it runs
-what it compiled for a cluster.
+what it compiled for a cluster. `examples/run_two_qubits` in each language does both: it ramps the
+flux bias of each qubit to its current, then runs a program with a `cx` on a cluster.
 
 ## Connecting
 

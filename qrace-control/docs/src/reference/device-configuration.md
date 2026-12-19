@@ -34,7 +34,7 @@ let device = QuantumDevice::from_json_or_yaml(&text)?;  // or from_json, from_ya
 | --- | --- |
 | `name` | Free text. Optional. |
 | `elements` | The qubits, by name. Each has an `element_type`, which is `BasicTransmonElement`. |
-| `edges` | The couplings between two qubits. Read; no gate uses them yet. |
+| `edges` | The couplings between two qubits, by name. Each has an `edge_type`, which is `CompositeSquareEdge`. See [Edges](#edges). |
 | `scheduling_strategy` | `asap` if left out. `alap` is `Unsupported`. |
 | `hardware_config` | A hardware configuration, when the file carries one. Kept as it is; pass a [hardware configuration](./qblox-compiler.md#hardware-configuration) to the Qblox compiler yourself. |
 | `cfg_sched_repetitions`, `keep_original_schedule` | Read so that a file that has them is not refused. A schedule has its own repetitions. |
@@ -103,6 +103,43 @@ A `Measure` lasts until the later of the end of its pulse and the end of its acq
 acquisition is an `IQIntegration`, with the device's weights for the protocol
 `NumericalSeparatedWeightedIntegration`; a `ThresholdedIQIntegration` with `measure.acq_rotation` and
 `measure.acq_threshold`; or a `Trace`.
+
+## Edges
+
+An edge joins a parent and a child element, and is what `CZ` and `CNOT` on the two are compiled with,
+whichever of them is the control.
+
+```json
+"edges": {
+  "q0_q1": {
+    "edge_type": "CompositeSquareEdge",
+    "name": "q0_q1",
+    "parent_element_name": "q0",
+    "child_element_name": "q1",
+    "cz": {"square_amp": 0.1, "square_duration": 40e-9,
+           "parent_phase_correction": 10, "child_phase_correction": 11}
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The key of the edge. |
+| `parent_element_name`, `child_element_name` | Two elements of the device, not the same one. The flux pulse is on the parent's. |
+| `cz.square_amp`, `cz.square_duration` | The amplitude and the length, in seconds, of the flux pulse. Needed by a `CZ`. |
+| `cz.parent_phase_correction`, `cz.child_phase_correction` | Degrees each qubit's clock is shifted by. 0 if left out. |
+
+| Gate | Operations of the [timed schedule](./timed-schedule.md#operations) |
+| --- | --- |
+| `CZ` | A `SquarePulse` on the parent's `ports.flux`, or `<parent>:fl` if it has none, and the clock `cl0.baseband`, of `cz.square_amp` and `cz.square_duration`; and at its start a `ShiftClockPhase` of `<parent>.01` by `cz.parent_phase_correction` and of `<child>.01` by `cz.child_phase_correction`. |
+| `CNOT` | `H` on the target, the `CZ`, `H` on the target. |
+
+`device_overrides` of a `CZ` or a `CNOT` may give `square_amp`, `square_duration`, `square_port`,
+`square_clock`, `virt_z_parent_qubit_phase`, `virt_z_parent_qubit_clock`, `virt_z_child_qubit_phase`
+and `virt_z_child_qubit_clock`.
+
+A flux line is wired as a [real output](./qblox-compiler.md#hardware-configuration) of a baseband
+module, and its bias is set on an [SPI rack](./spi-rack.md).
 
 ## Clocks
 

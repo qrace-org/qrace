@@ -7,14 +7,6 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-## Prototype 7: two qubits
-
-A two-qubit OpenQASM 3 program with `CZ` is run, with the flux bias set on an SPI rack.
-
-- Edges in the device configuration, `CZ` and `CNOT`, and the flux port.
-- Several modules in one cluster, started together.
-- Statements on different qubits at the same time: a program's statements are now done one after the other.
-
 ## Prototype 8: pulses in the program
 
 An OpenQASM 3 program that has `cal` and `defcal` blocks and gate definitions is run.
@@ -44,6 +36,10 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
 - An SPI rack emulator on Windows, where there is no pseudo-terminal.
+- Calibrate a `CZ` on a real pair of qubits: the flux pulse here is one square pulse, with no compensation for
+  the distortion of the flux line.
+- The other gates on several qubits of `stdgates.inc`: `swap`, `cy`, `cp`, `crz`, `ch`, `ccx` and the like, from
+  `CZ` and the gates on one qubit.
 - A ramp on an SPI rack that can be stopped, from another thread and by Ctrl-C in Python, and `is_ramping`.
 
 ## Open questions
@@ -56,8 +52,8 @@ Answers these prototypes wait on. None is a prototype.
 - Whether `qblox-applications`, which is not published, reads the transmon element as rfqontrol does. Its
   fields here are those of `qblox-scheduler`'s shipped example, and its gates those of `quantify-scheduler`'s
   transmon. Needed by prototype 9.
-- Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. Needed by
-  prototype 7.
+- Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
+  sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 9.
 - The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote
   exists.
 - How the wrappers are packaged: wheels for Python, and a prebuilt library for Go, which today links the one in

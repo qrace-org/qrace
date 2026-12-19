@@ -105,7 +105,8 @@ bits := results["c"].Thresholded // 0 or 1 for every repetition
 In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree) and `qasm.ConvertToSchedule(program)` the
 [schedule](./schedule.md) the program is, to be run once, each as JSON text.
-`examples/run_program` runs a program file and counts what each bit measured.
+`examples/run_program` runs a program file and counts what each bit measured, and
+`examples/run_two_qubits` first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
 

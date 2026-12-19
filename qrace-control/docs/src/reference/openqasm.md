@@ -66,11 +66,27 @@ the middle) or a set (`a[{0, 2}]`).
 
 ## What is done when
 
-Statements are done one after the other, in the order they are written, also when they are on
-different qubits. A statement on several qubits is done on all of them at the same time, and the next
-one starts when all are done. In the schedule, `h`, `reset` and a `measure` that no bit keeps name all
-their qubits in one operation; any other such statement is a schedule of its own, named after its line
-and column.
+A statement starts as soon as every qubit and bit it is on is free, so statements on different qubits
+are done at the same time:
+
+```text
+x q[0]; x q[0];   // one after the other
+x q[1];           // at the start, with the first x on q[0]
+cz q[0], q[1];    // when both are done
+```
+
+A statement on several qubits is one unit: it starts when all of them are free, is done on all at the
+same time, and holds them all until its last qubit is done. A measurement into a bit also waits for
+what was last measured into that bit, so that the values of a bit stay in the order they are written.
+
+`barrier q;` makes its qubits wait for each other: what follows on any of them starts when all are
+free. `barrier;` is on every qubit of the program. `delay[100ns] q;` holds its qubits that long, and
+`delay[100ns];` every qubit.
+
+In the schedule, `h`, `reset` and a `measure` that no bit keeps name all their qubits in one
+operation; any other statement on several qubits is a schedule of its own, named after its line and
+column. An operation that others are placed against has its position in the program as its `label`,
+and is placed with `ref_op` and [`timing_constraints`](./schedule.md#placing-an-operation).
 
 ## Gates
 
@@ -92,15 +108,28 @@ program and degrees in a schedule.
 A gate is what OpenQASM says it is but for a global phase, which nothing measures. A rotation by a
 whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does nothing.
 
+Two gates are on two qubits, the control first:
+
+| OpenQASM | Schedule |
+| --- | --- |
+| `cz a, b;` | `CZ` with `qC` `a` and `qT` `b` |
+| `cx a, b;`, `CX a, b;` | `CNOT` with `qC` `a` and `qT` `b` |
+
+Each operand is one qubit, or several of a register. Two registers of as many qubits are taken pair by
+pair, and one qubit goes with each qubit of a register: `cx a, b;` with `qubit a; qubit[2] b;` is
+`cx a, b[0]; cx a, b[1];`. Pairs that share no qubit are done at the same time. The two qubits need
+an [edge](./device-configuration.md#edges) in the device configuration.
+
 ## Other statements
 
 | OpenQASM | Schedule |
 | --- | --- |
 | `reset q;` | `Reset` |
-| `delay[100ns] q;` | An `IdlePulse` of that length. The units are `ns`, `us` or `µs` (the micro sign, U+00B5), `ms` and `s`. Since statements are done one after the other, it delays everything after it. A Qblox cluster takes whole nanoseconds; the compiler for the hardware checks that, and its error names the operation, not the line. |
+| `delay[100ns] q;` | An `IdlePulse` of that length, which holds the qubits it names, or every qubit if it names none. The units are `ns`, `us` or `µs` (the micro sign, U+00B5), `ms` and `s`. A Qblox cluster takes whole nanoseconds; the compiler for the hardware checks that, and its error names the operation, not the line. |
 | `c = measure q;`, `measure q -> c;`, `bit c = measure q;` | `Measure`, kept under the name of the bit. |
 | `measure q;` | `Measure` that no bit keeps: averaged, under the label of the device configuration. |
-| `barrier`, `nop`, `pragma`, annotations | Nothing. |
+| `barrier q;` | No operation: what follows on its qubits waits for all of them. |
+| `nop`, `pragma`, annotations | Nothing. |
 | `{ ... }`, `box { ... }` | The statements inside. |
 | `end;` | Nothing after it is done. |
 | `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing. No other file is read. |
@@ -147,7 +176,7 @@ The widths of `float` and `angle` are not applied: both are 64-bit floats.
 
 These are `Unsupported`:
 
-- gates on two or more qubits (`cx`, `cz`, `swap`, ...);
+- gates on several qubits other than `cx` and `cz` (`swap`, `ccx`, `cp`, ...);
 - `gate` definitions, and the modifiers `inv`, `pow`, `ctrl` and `negctrl`;
 - `cal`, `defcal`, `defcalgrammar` and `extern`;
 - `if`, `for`, `while`, `switch`, subroutines, `input`, `output`, assignments, `let`, variables

@@ -66,6 +66,17 @@ These fields, on any operation, place it elsewhere:
 {"name": "Measure", "qubits": ["q0"], "ref_op": "pi", "ref_pt": "center", "rel_time": 100e-9}
 ```
 
+An operation that waits for several others has `timing_constraints`: a list of more places, each
+with `ref_schedulable`, `ref_pt`, `ref_pt_new` and `rel_time`, read as `ref_op` and the fields above
+are. It starts at the latest of all its places. One without `ref_schedulable` is against the start of
+the schedule.
+
+```json
+{"name": "X", "qubit": "q0", "label": "a"},
+{"name": "X", "qubit": "q1", "label": "b", "ref_op": "a", "ref_pt": "start"},
+{"name": "CZ", "qC": "q0", "qT": "q1", "ref_op": "a", "timing_constraints": [{"ref_schedulable": "b"}]}
+```
+
 An operation may refer to one added after it. Operations that refer to each other in a circle are
 refused. If an operation would start before the schedule does, the whole schedule moves so that it starts
 at zero. Times are not rounded to the instrument's grid here: the
@@ -85,6 +96,8 @@ Angles are degrees.
 | `H` | `qubits` | A Hadamard on each qubit. |
 | `Reset` | `qubits` | Waits for each qubit to relax. |
 | `Measure` | `qubits`, [`acq_label`], [`acq_protocol`], [`average_segment_repetitions`] | Reads each qubit out. |
+| `CZ` | `qC`, `qT` | A controlled Z on the control `qC` and the target `qT`, which have an [edge](./device-configuration.md#edges). |
+| `CNOT` | `qC`, `qT` | A controlled X: `H` on `qT`, `CZ`, `H` on `qT`. |
 
 `H`, `Reset` and `Measure` take a list and act on all its qubits at the same time. Two gates added one
 after the other run one after the other, also when they are on different qubits.
@@ -159,6 +172,8 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - `Measure` has no `coords` and no `feedback_trigger_label`, and its `device_overrides` cannot give weights.
 - The protocols `IQIntegrationMixed`, `ThresholdedIQIntegrationMixed`, `LongTimeTrace`, `Timetag`,
   `TimetagTrace`, `TriggerCount` and `ThresholdedTriggerCount` are `Unsupported`.
-- An operation has one placement; `qblox-scheduler` lets one be given several.
+- `CNOT` is compiled, as `H`, `CZ`, `H`. The edge of `qblox-scheduler` has no `CNOT` and refuses it.
+- The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
+  `timing_constraints`.
 - A qubit named twice in one gate is refused.
 - Two-qubit gates, loops and conditional playback are not implemented.

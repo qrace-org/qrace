@@ -85,7 +85,7 @@ with Cluster.connect("192.168.0.2") as cluster:
 `rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree) and
 `rfqontrol.convert_to_schedule(program)` the [schedule](./schedule.md) the program is, to be run once:
 set its `"repetitions"` before compiling it. `examples/run_program.py` runs a program file and counts
-what each bit measured.
+what each bit measured, and `examples/run_two_qubits.py` first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
 
@@ -108,8 +108,8 @@ Its methods are those of the Rust `SpiRack`, with a span as its name, such as `"
 `get_battery_voltages` returns a tuple, `get_modules` a dict from address to `"S4g"` or `"D5a"`, and
 `get_ramp` a dict with `rate` and `max_step`, or `None`; `clear_ramp` takes a ramp off. A call that
 waits, a ramp among them, does not hold the interpreter, but other calls on the same rack wait for
-it, and Ctrl-C does not stop a ramp: it is raised when the ramp is done. `examples/set_spi_rack.py` sets one DAC and
-reads it back.
+it, and Ctrl-C does not stop a ramp: it is raised when the ramp is done. `examples/set_spi_rack.py`
+sets one DAC and reads it back.
 
 ## Compile a schedule
 
