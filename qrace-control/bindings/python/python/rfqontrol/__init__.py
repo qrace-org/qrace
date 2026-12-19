@@ -12,7 +12,7 @@
 
 """Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them.
 
-`compile` takes a program on single qubits, a device configuration and a hardware configuration
+`compile` takes a program, a device configuration and a hardware configuration
 to instructions for a Qblox cluster, which a `rfqontrol.qblox.Cluster` runs. Each stage is a
 function of its own: `parse`, `convert_to_schedule`, `compile_to_device` and
 `rfqontrol.qblox.compile`.

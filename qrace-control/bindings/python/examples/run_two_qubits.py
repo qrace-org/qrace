@@ -73,15 +73,11 @@ def run(arguments: list[str]) -> None:
         raise ValueError("this example runs a program that uses exactly one cluster")
     ((name, instructions),) = compiled.items()
 
-    with SpiRack.connect(port) as rack:
-        rack.add_spi_module(module, "S4g")
-        for dac, current in enumerate(currents):
-            rack.set_ramp(module, dac, rate=RAMP_RATE, max_step=RAMP_MAX_STEP)
-            rack.set_current(module, dac, current)
-            print(f"flux bias {dac}: {rack.get_current(module, dac)} A")
-
-    print(f"{SHOTS} shots on {name}")
+    # Reach the cluster next: one that is not there changes no bias either.
     with Cluster.connect(address, CLUSTER_TIMEOUT) as cluster:
+        set_biases(port, module, currents)
+
+        print(f"{SHOTS} shots on {name}")
         cluster.prepare(instructions)
         cluster.start(instructions)
         cluster.wait_done(instructions, CLUSTER_TIMEOUT)
@@ -94,6 +90,27 @@ def run(arguments: list[str]) -> None:
             zeros, ones = values.count(0.0), values.count(1.0)
             missing = len(values) - zeros - ones
             print(f"{label}: {zeros} zeros, {ones} ones, {missing} not measured")
+
+
+def set_biases(port: str, module: int, currents: list[float]) -> None:
+    """Ramps each DAC of an S4g to its current and prints what it reads back.
+
+    If one cannot be set, those before it are ramped back to what they were.
+    """
+    with SpiRack.connect(port) as rack:
+        rack.add_spi_module(module, "S4g")
+        previous = []
+        for dac, current in enumerate(currents):
+            rack.set_ramp(module, dac, rate=RAMP_RATE, max_step=RAMP_MAX_STEP)
+            previous.append(rack.get_current(module, dac))
+            try:
+                rack.set_current(module, dac, current)
+            except rfqontrol.RfqontrolError:
+                for earlier, bias in enumerate(previous):
+                    rack.set_current(module, earlier, bias)
+                raise
+        for dac in range(len(currents)):
+            print(f"flux bias {dac}: {rack.get_current(module, dac)} A")
 
 
 if __name__ == "__main__":

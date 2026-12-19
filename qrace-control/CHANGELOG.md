@@ -70,6 +70,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A gate on a register is the gate on each of its qubits, which no longer wait for each other.
+- Of several edges of a device configuration from one element to another, the one named
+  `<parent>_<child>` is used, as in `qblox-scheduler`; if none is, the gate is refused.
+- `compile` refuses a program that plays no pulse and measures nothing, such as one of delays only.
+- The `run_two_qubits` examples reach the cluster before they set a flux bias, and put back the
+  biases they set if a later one is refused.
 - SPI rack: a rack takes one connection at a time; a second `connect` to its port fails with `Connection`.
 - SPI rack: a set reads the DAC back and fails with `Protocol` if it did not take the value, as a set to an
   address with no module does.

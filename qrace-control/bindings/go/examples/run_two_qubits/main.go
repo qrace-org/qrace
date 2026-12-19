@@ -92,16 +92,17 @@ func run(arguments []string) error {
 	name := slices.Collect(maps.Keys(compiled))[0]
 	instructions := compiled[name]
 
-	if err := setBiases(port, uint8(module), currents); err != nil {
-		return err
-	}
-
-	fmt.Printf("%d shots on %s\n", shots, name)
+	// Reach the cluster next: one that is not there changes no bias either.
 	cluster, err := qblox.Connect(address, clusterTimeout)
 	if err != nil {
 		return err
 	}
 	defer cluster.Close()
+	if err := setBiases(port, uint8(module), currents); err != nil {
+		return err
+	}
+
+	fmt.Printf("%d shots on %s\n", shots, name)
 	if err := cluster.Prepare(instructions); err != nil {
 		return err
 	}
@@ -137,7 +138,8 @@ func run(arguments []string) error {
 	return nil
 }
 
-// setBiases ramps each DAC of an S4g to its current and prints what it reads back.
+// setBiases ramps each DAC of an S4g to its current and prints what it reads back. If one
+// cannot be set, those before it are ramped back to what they were.
 func setBiases(port string, module uint8, currents []float64) error {
 	rack, err := spirack.Connect(port, rackTimeout)
 	if err != nil {
@@ -147,19 +149,32 @@ func setBiases(port string, module uint8, currents []float64) error {
 	if err := rack.AddSpiModule(module, spirack.S4g); err != nil {
 		return err
 	}
+	previous := make([]float64, 0, len(currents))
 	for index, current := range currents {
 		dac := uint8(index)
 		if err := rack.SetRamp(module, dac, &ramp); err != nil {
-			return err
-		}
-		if err := rack.SetCurrent(module, dac, current); err != nil {
 			return err
 		}
 		bias, err := rack.GetCurrent(module, dac)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("flux bias %d: %v A\n", dac, bias)
+		previous = append(previous, bias)
+		if err := rack.SetCurrent(module, dac, current); err != nil {
+			for earlier, bias := range previous {
+				if err := rack.SetCurrent(module, uint8(earlier), bias); err != nil {
+					return err
+				}
+			}
+			return err
+		}
+	}
+	for index := range currents {
+		bias, err := rack.GetCurrent(module, uint8(index))
+		if err != nil {
+			return err
+		}
+		fmt.Printf("flux bias %d: %v A\n", index, bias)
 	}
 	return nil
 }

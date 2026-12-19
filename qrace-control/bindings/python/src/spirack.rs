@@ -38,7 +38,7 @@ impl SpiRack {
     fn connect(py: Python<'_>, port: &str, timeout: f64) -> PyResult<Self> {
         let timeout = Duration::try_from_secs_f64(timeout).map_err(|_| {
             get_invalid_input_err(&format!(
-                "{timeout} is not a timeout: it is a number of seconds, zero or more"
+                "{timeout} is not a timeout: it is a number of seconds, above 0"
             ))
         })?;
         let rack = py

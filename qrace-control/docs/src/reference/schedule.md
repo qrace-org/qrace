@@ -176,4 +176,4 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
   `timing_constraints`.
 - A qubit named twice in one gate is refused.
-- Two-qubit gates, loops and conditional playback are not implemented.
+- Loops and conditional playback are not implemented.

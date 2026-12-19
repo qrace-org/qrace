@@ -94,17 +94,11 @@ fn run(arguments: &[String]) -> Result<()> {
         ));
     };
 
-    let mut rack = SpiRack::connect(port, RACK_TIMEOUT)?;
-    rack.add_spi_module(module, ModuleType::S4g)?;
-    for (dac, current) in (0..).zip(&currents) {
-        rack.set_ramp(module, dac, Some(RAMP))?;
-        rack.set_current(module, dac, *current)?;
-        let bias = rack.get_current(module, dac)?;
-        println!("flux bias {dac}: {bias} A");
-    }
+    // Reach the cluster next: one that is not there changes no bias either.
+    let mut cluster = Cluster::connect(address, CLUSTER_TIMEOUT)?;
+    set_biases(port, module, &currents)?;
 
     println!("{SHOTS} shots on {name}");
-    let mut cluster = Cluster::connect(address, CLUSTER_TIMEOUT)?;
     cluster.prepare(&instructions)?;
     cluster.start(&instructions)?;
     cluster.wait_done(&instructions, CLUSTER_TIMEOUT)?;
@@ -118,6 +112,29 @@ fn run(arguments: &[String]) -> Result<()> {
         let (zeros, ones) = (count(0.0), count(1.0));
         let missing = values.len() - zeros - ones;
         println!("{label}: {zeros} zeros, {ones} ones, {missing} not measured");
+    }
+    Ok(())
+}
+
+/// Ramps each DAC of an S4g to its current and prints what it reads back. If one cannot be
+/// set, those before it are ramped back to what they were.
+fn set_biases(port: &str, module: u8, currents: &[f64]) -> Result<()> {
+    let mut rack = SpiRack::connect(port, RACK_TIMEOUT)?;
+    rack.add_spi_module(module, ModuleType::S4g)?;
+    let mut previous = Vec::new();
+    for (dac, current) in (0..).zip(currents) {
+        rack.set_ramp(module, dac, Some(RAMP))?;
+        previous.push(rack.get_current(module, dac)?);
+        if let Err(error) = rack.set_current(module, dac, *current) {
+            for (dac, current) in (0..).zip(&previous) {
+                rack.set_current(module, dac, *current)?;
+            }
+            return Err(error);
+        }
+    }
+    for dac in (0..).take(currents.len()) {
+        let bias = rack.get_current(module, dac)?;
+        println!("flux bias {dac}: {bias} A");
     }
     Ok(())
 }

@@ -38,7 +38,8 @@ The same calls are in [Python](./python.md), [Go](./go.md) and the [C ABI](./c-a
 `examples/run_program` in each language compiles a program, runs it on a cluster and counts what each
 bit measured.
 
-An error in a program names its line and its column, both counted from 1:
+An error found while a program is parsed or converted names its line and its column, both counted
+from 1. One found later, such as a qubit the device configuration does not have, names the qubit:
 
 ```text
 invalid input: line 9, column 1: there is no gate named 'hh'
@@ -75,17 +76,18 @@ x q[1];           // at the start, with the first x on q[0]
 cz q[0], q[1];    // when both are done
 ```
 
-A statement on several qubits is one unit: it starts when all of them are free, is done on all at the
-same time, and holds them all until its last qubit is done. A measurement into a bit also waits for
-what was last measured into that bit, so that the values of a bit stay in the order they are written.
+A gate on a register is the gate on each of its qubits, and a gate on two registers the gate on each
+pair: they do not wait for each other. A `reset` or a `measure` of a register is one unit: it starts
+when all its qubits are free, is done on all at the same time, and holds them all until the last is
+done. A measurement into a bit also waits for what was last measured into that bit, so that the
+values of a bit stay in the order they are written.
 
 `barrier q;` makes its qubits wait for each other: what follows on any of them starts when all are
 free. `barrier;` is on every qubit of the program. `delay[100ns] q;` holds its qubits that long, and
 `delay[100ns];` every qubit.
 
-In the schedule, `h`, `reset` and a `measure` that no bit keeps name all their qubits in one
-operation; any other statement on several qubits is a schedule of its own, named after its line and
-column. An operation that others are placed against has its position in the program as its `label`,
+In the schedule, a `reset` and a `measure` that no bit keeps name all their qubits in one operation;
+a `measure` of a register into bits is a schedule of its own, named after its line and column. An operation that others are placed against has its position in the program as its `label`,
 and is placed with `ref_op` and [`timing_constraints`](./schedule.md#placing-an-operation).
 
 ## Gates

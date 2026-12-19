@@ -13,7 +13,7 @@
 // Package rfqontrol turns OpenQASM 3 programs into instructions for radio frequency
 // controllers, and runs them. It wraps the rfqontrol library through its C ABI.
 //
-// The qblox package compiles a program on single qubits for a Qblox cluster, with
+// The qblox package compiles a program for a Qblox cluster, with
 // CompileProgram, and runs it. Each stage is a function of its own: Parse and
 // ConvertToSchedule in the qasm package, CompileToDevice in the schedule package and Compile
 // in the qblox package.

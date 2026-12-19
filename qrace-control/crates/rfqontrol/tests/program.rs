@@ -117,6 +117,12 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
             ErrorKind::InvalidInput,
             "nothing to run",
         ),
+        // A program that only waits.
+        (
+            "qubit q; delay[100ns] q;",
+            ErrorKind::InvalidInput,
+            "nothing to run: it plays no pulse",
+        ),
     ];
     for (program, kind, text) in cases {
         let result = compile(program, SHOTS, &device, &hardware);

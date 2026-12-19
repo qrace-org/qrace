@@ -280,69 +280,80 @@ fn a_hardware_qubit_is_the_element_of_its_number() {
 }
 
 #[test]
-fn a_statement_on_several_qubits_is_done_on_all_of_them_at_once() {
+fn a_gate_on_a_register_is_the_gate_on_each_of_its_qubits() {
     let schedule = convert(
         "qubit[3] q; bit[3] c;\nh q;\nreset q[0:1];\n  x q;\nU(1, 2, 3) q[{2, 0}];\nc = measure q;",
     );
 
     let operations = &schedule.operations;
-    assert_eq!(operations.len(), 7);
-    let together = |index: usize| {
-        let Operation::Schedule(inner) = &operations[index].operation else {
-            panic!("{:?}", operations[index]);
-        };
-        let first = &inner.operations[0];
-        assert_eq!(first.label.as_deref(), Some("0"));
-        assert_eq!((first.ref_op.as_deref(), first.ref_pt), (None, None));
-        for other in &inner.operations[1..] {
-            assert_eq!(other.label, None);
-            assert_eq!(other.ref_op.as_deref(), Some("0"));
-            assert_eq!(other.ref_pt, Some(ReferencePoint::Start));
-            assert_eq!((other.ref_pt_new, other.rel_time), (None, 0.0));
-        }
-        let gates: Vec<Value> = inner
-            .operations
-            .iter()
-            .map(|schedulable| match &schedulable.operation {
-                Operation::Gate(gate) => serde_json::to_value(gate).unwrap(),
-                other => panic!("{other:?}"),
-            })
-            .collect();
-        (inner.name.clone(), inner.repetitions, gates)
-    };
     let as_json = |index: usize| serde_json::to_value(&operations[index]).unwrap();
-    assert_eq!(
-        as_json(0),
-        json!({"name": "H", "qubits": ["q0", "q1", "q2"]})
-    );
-    assert_eq!(as_json(1), json!({"name": "Reset", "qubits": ["q0", "q1"]}));
+    // What each is placed against is another test's.
+    let gates: Vec<Value> = (0..operations.len() - 1)
+        .map(|index| {
+            let mut gate = as_json(index);
+            for key in ["label", "ref_op", "ref_pt", "timing_constraints"] {
+                gate.as_object_mut().unwrap().remove(key);
+            }
+            gate
+        })
+        .collect();
+    let h = |qubit: &str| json!({"name": "H", "qubits": [qubit]});
     let x = |qubit: &str| json!({"name": "X", "qubit": qubit});
-    assert_eq!(
-        together(2),
-        (
-            "line 4, column 3".to_owned(),
-            1,
-            vec![x("q0"), x("q1"), x("q2")]
-        )
-    );
-    // The three rotations U is, each on both qubits, in the order the qubits are named.
     let rz = |theta: f64, qubit: &str| json!({"name": "Rz", "theta": theta.to_degrees(), "qubit": qubit});
-    assert_eq!(together(3).2, [rz(3.0, "q2"), rz(3.0, "q0")]);
     let ry = |qubit: &str| json!({"name": "Rxy", "theta": 1.0_f64.to_degrees(), "phi": 90.0, "qubit": qubit});
-    assert_eq!(together(4).2, [ry("q2"), ry("q0")]);
-    assert_eq!(together(5).2, [rz(2.0, "q2"), rz(2.0, "q0")]);
-    let (name, _, measurements) = together(6);
-    assert_eq!(name, "line 6, column 1");
-    let labels: Vec<(&str, &str)> = measurements
+    assert_eq!(
+        gates,
+        [
+            h("q0"),
+            h("q1"),
+            h("q2"),
+            json!({"name": "Reset", "qubits": ["q0", "q1"]}),
+            x("q0"),
+            x("q1"),
+            x("q2"),
+            // The three rotations U is, on each qubit in the order the qubits are named.
+            rz(3.0, "q2"),
+            ry("q2"),
+            rz(2.0, "q2"),
+            rz(3.0, "q0"),
+            ry("q0"),
+            rz(2.0, "q0"),
+        ]
+    );
+
+    // A measurement of a register is one unit: all of it starts at the same time.
+    let Operation::Schedule(inner) = &operations[13].operation else {
+        panic!("{:?}", operations[13]);
+    };
+    assert_eq!(
+        (inner.name.as_str(), inner.repetitions),
+        ("line 6, column 1", 1)
+    );
+    let first = &inner.operations[0];
+    assert_eq!(first.label.as_deref(), Some("0"));
+    assert_eq!((first.ref_op.as_deref(), first.ref_pt), (None, None));
+    for other in &inner.operations[1..] {
+        assert_eq!(other.label, None);
+        assert_eq!(other.ref_op.as_deref(), Some("0"));
+        assert_eq!(other.ref_pt, Some(ReferencePoint::Start));
+        assert_eq!((other.ref_pt_new, other.rel_time), (None, 0.0));
+    }
+    let labels: Vec<(String, String)> = inner
+        .operations
         .iter()
-        .map(|gate| {
+        .map(|schedulable| {
+            let gate = serde_json::to_value(&schedulable.operation).unwrap();
             (
-                gate["qubits"][0].as_str().unwrap(),
-                gate["acq_label"].as_str().unwrap(),
+                gate["qubits"][0].as_str().unwrap().to_owned(),
+                gate["acq_label"].as_str().unwrap().to_owned(),
             )
         })
         .collect();
-    assert_eq!(labels, [("q0", "c[0]"), ("q1", "c[1]"), ("q2", "c[2]")]);
+    let expected = [("q0", "c[0]"), ("q1", "c[1]"), ("q2", "c[2]")];
+    assert_eq!(
+        labels,
+        expected.map(|(qubit, label)| (qubit.to_owned(), label.to_owned()))
+    );
 }
 
 #[test]
@@ -1285,18 +1296,32 @@ fn measurements_into_one_bit_are_done_in_the_order_they_are_written() {
 }
 
 #[test]
-fn a_statement_on_a_register_holds_all_its_qubits() {
-    // `x q;` is one statement: it starts when all of q is free, and what follows on any
-    // qubit of q waits for all of it.
+fn a_gate_on_a_register_does_not_make_its_qubits_wait_for_each_other() {
     assert_eq!(
         get_starts("qubit[2] q;\nx q[0]; x q; x q[1];"),
+        // An X is 40 ns on q0 and 20 ns on q1.
         [
             (0, "DRAGPulse q0:mw".to_owned()),
+            (0, "DRAGPulse q1:mw".to_owned()),
+            (20, "DRAGPulse q1:mw".to_owned()),
             (40, "DRAGPulse q0:mw".to_owned()),
-            (40, "DRAGPulse q1:mw".to_owned()),
-            (80, "DRAGPulse q1:mw".to_owned()),
         ]
     );
+    // The pairs of a gate on two registers do not wait for each other either: the second
+    // starts with the schedule, not after the X that the first waits for.
+    let operations = get_operations("qubit[4] q;\nx q[0];\ncz q[{0, 2}], q[{1, 3}];");
+    assert_eq!(
+        operations[2],
+        json!({"name": "CZ", "qC": "q2", "qT": "q3", "ref_op": "0", "ref_pt": "start"})
+    );
+}
+
+#[test]
+fn a_reset_or_a_measurement_of_a_register_holds_all_its_qubits() {
+    let starts = get_starts("qubit[2] q;\nx q[0]; reset q; x q[1];");
+    let last = starts.last().unwrap();
+    assert_eq!(last.1, "DRAGPulse q1:mw");
+    assert!(last.0 > 20, "{starts:?}");
 }
 
 #[test]

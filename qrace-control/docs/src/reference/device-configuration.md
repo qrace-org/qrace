@@ -72,7 +72,7 @@ convert it with `qblox-scheduler migrate-configs`.
 | `measure.acq_threshold` | | thresholded `Measure` | 0 if left out. |
 | `measure.acq_weight_type` | | | Read; not used. |
 | `ports.microwave` | | rotations about x and y, `H` | `<element>:mw` if left out. |
-| `ports.flux` | | | `<element>:fl` if left out. No gate uses it yet. |
+| `ports.flux` | | `CZ`, `CNOT` | `<element>:fl` if left out. |
 | `ports.readout` | | `Measure` | `<element>:res` if left out. |
 | `clock_freqs.f01` | Hz | every gate but `Reset` and `Measure` | The frequency of the clock `<element>.01`. |
 | `clock_freqs.f12` | Hz | | The frequency of the clock `<element>.12`. |
@@ -107,7 +107,9 @@ acquisition is an `IQIntegration`, with the device's weights for the protocol
 ## Edges
 
 An edge joins a parent and a child element, and is what `CZ` and `CNOT` on the two are compiled with,
-whichever of them is the control.
+whichever of them is the control. An edge from the control to the target is used before one from the
+target to the control. Of several edges from the same parent to the same child, the one named
+`<parent>_<child>` is used, as in `qblox-scheduler`; if none has that name, the gate is refused.
 
 ```json
 "edges": {

@@ -92,8 +92,9 @@ pub(crate) struct Controller {
 fn lock(port: &SerialPort) -> io::Result<()> {
     use rustix::fs::{FlockOperation, flock};
 
-    // A lock stops another connection of this library, as any user; the terminal's own
-    // exclusive mode stops any other program that opens the port after this.
+    // A lock stops another connection of this library and any program that asks for one. The
+    // terminal's own exclusive mode stops others where the system keeps to it, which a
+    // pseudo-terminal on macOS does not.
     flock(port, FlockOperation::NonBlockingLockExclusive)?;
     rustix::termios::ioctl_tiocexcl(port)?;
     Ok(())

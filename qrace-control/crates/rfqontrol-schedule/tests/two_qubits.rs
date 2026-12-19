@@ -125,6 +125,56 @@ fn a_cz_uses_the_edge_whichever_way_it_is_written() {
     assert_eq!(operations[2]["phase_shift"], 11.0);
 }
 
+/// The device with edges of these names, parents, children and amplitudes in place of its own.
+fn get_device_with_edges(edges: &[(&str, &str, &str, f64)]) -> QuantumDevice {
+    // The file has numbers that are not JSON, so it is changed as text.
+    let start = DEVICE.find(r#""edges": {"#).unwrap();
+    let end = DEVICE.find(r#""cfg_sched_repetitions""#).unwrap();
+    let edges: Vec<String> = edges
+        .iter()
+        .map(|(name, parent, child, amplitude)| {
+            format!(
+                r#""{name}": {{"parent_element_name": "{parent}", "child_element_name": "{child}",
+                "cz": {{"square_amp": {amplitude}, "square_duration": 4e-08, "name": "cz"}},
+                "edge_type": "CompositeSquareEdge", "name": "{name}"}}"#
+            )
+        })
+        .collect();
+    let device = format!(
+        r#"{}"edges": {{{}}}, {}"#,
+        &DEVICE[..start],
+        edges.join(", "),
+        &DEVICE[end..]
+    );
+    QuantumDevice::from_json(&device).unwrap()
+}
+
+#[test]
+fn of_several_edges_on_a_pair_the_one_named_after_it_is_used() {
+    let cz = r#"[{"name": "CZ", "qC": "q0", "qT": "q1"}]"#;
+    let get_amplitude = |device: &QuantumDevice, operations: &str| {
+        let timed = compile_with(operations, device).unwrap();
+        serde_json::to_value(&timed.operations).unwrap()[0]["amplitude"].clone()
+    };
+
+    // qblox-scheduler finds the edge of a gate by the name `<parent>_<child>`.
+    let device = get_device_with_edges(&[("a", "q0", "q1", 0.5), ("q0_q1", "q0", "q1", 0.1)]);
+    assert_eq!(get_amplitude(&device, cz), 0.1);
+
+    // An edge from the control to the target is used before one the other way round.
+    let device = get_device_with_edges(&[("q0_q1", "q0", "q1", 0.1), ("q1_q0", "q1", "q0", 0.3)]);
+    assert_eq!(get_amplitude(&device, cz), 0.1);
+    let reversed = r#"[{"name": "CZ", "qC": "q1", "qT": "q0"}]"#;
+    assert_eq!(get_amplitude(&device, reversed), 0.3);
+
+    // With no edge of that name, which of them is meant cannot be told.
+    let device = get_device_with_edges(&[("a", "q0", "q1", 0.5), ("b", "q0", "q1", 0.1)]);
+    assert_refused(
+        compile_with(cz, &device),
+        &["CZ is on 'q0' and 'q1'", "the edges a, b join", "'q0_q1'"],
+    );
+}
+
 #[test]
 fn a_phase_correction_the_edge_does_not_set_is_zero() {
     let device = get_changed_device(r#""parent_phase_correction": 10,"#, "").unwrap();

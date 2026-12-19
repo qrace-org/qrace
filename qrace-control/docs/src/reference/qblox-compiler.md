@@ -198,8 +198,14 @@ These fail with `Unsupported`:
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
 
-Two rules are stricter than `qblox-scheduler`'s: an acquisition label is used on one port and
-clock, and integration weights are between -1 and 1.
+Some rules are stricter than `qblox-scheduler`'s:
+
+- An acquisition label is used on one port and clock.
+- Integration weights are between -1 and 1.
+- `output_att` is for a port on an output of an RF module, and `mixer_corrections` for one on a
+  complex output. On another port they are refused, not left unused.
+
+A `lo_freq` for a port of a baseband module is not used: such a module has no local oscillator.
 
 ## How it is checked
 

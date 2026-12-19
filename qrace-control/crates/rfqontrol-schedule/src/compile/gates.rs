@@ -403,23 +403,43 @@ fn get_edge<'a>(
     target: &str,
     device: &'a QuantumDevice,
 ) -> Result<(&'a str, &'a CompositeSquareEdge)> {
-    let find = |parent: &str, child: &str| {
-        device.edges.iter().find_map(|(name, edge)| {
+    // The edges from a parent to a child. qblox-scheduler names the edge of a gate
+    // `<parent>_<child>`, so of several that one is it.
+    let find = |parent: &str, child: &str| -> Result<Option<(&'a str, &'a CompositeSquareEdge)>> {
+        let joining = device.edges.iter().filter_map(|(name, edge)| {
             let Edge::CompositeSquareEdge(edge) = edge;
             (edge.parent_element_name == parent && edge.child_element_name == child)
                 .then_some((name.as_str(), edge))
-        })
+        });
+        let joining: Vec<_> = joining.collect();
+        let usual = format!("{parent}_{child}");
+        match joining.as_slice() {
+            [] => Ok(None),
+            [only] => Ok(Some(*only)),
+            several => match several.iter().find(|(name, _)| *name == usual) {
+                Some(named) => Ok(Some(*named)),
+                None => {
+                    let names: Vec<&str> = several.iter().map(|(name, _)| *name).collect();
+                    Err(get_error(format!(
+                        "{gate} is on '{control}' and '{target}', which the edges {} join; \
+                         name the one to use '{usual}'",
+                        get_list(&names)
+                    )))
+                }
+            },
+        }
     };
-    find(control, target)
-        .or_else(|| find(target, control))
-        .ok_or_else(|| {
-            let edges: Vec<&str> = device.edges.keys().map(String::as_str).collect();
-            get_error(format!(
-                "{gate} is on '{control}' and '{target}', which no edge of the device \
-                 configuration joins; it has {}",
-                get_list(&edges)
-            ))
-        })
+    if let Some(edge) = find(control, target)? {
+        return Ok(edge);
+    }
+    find(target, control)?.ok_or_else(|| {
+        let edges: Vec<&str> = device.edges.keys().map(String::as_str).collect();
+        get_error(format!(
+            "{gate} is on '{control}' and '{target}', which no edge of the device configuration \
+             joins; it has {}",
+            get_list(&edges)
+        ))
+    })
 }
 
 /// A readout pulse, and an acquisition that starts `acq_delay` after the pulse does.

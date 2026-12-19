@@ -34,8 +34,9 @@ answers. `timeout` is how long the rack has to answer anything asked of it, and 
 
 A rack takes one connection at a time. A second `connect` to its port fails with `Connection`, from
 this program or another, until the first is closed: two that wrote at once would garble each other's
-bytes, and the rack would take what is left as values to set. On Unix the port is also closed to
-other programs that open it afterwards, `spirack` among them.
+bytes, and the rack would take what is left as values to set. Another program is refused only if it
+asks for the port to itself, as rfqontrol does. `spirack` does not ask: do not run it on a rack that
+rfqontrol has open.
 
 Closing the connection changes nothing the rack outputs.
 
@@ -119,6 +120,8 @@ takes more than a day to cross the widest span of the module, which is below 1.1
 and below 185 µV/s on a D5a: a slip between amperes and milliamperes fails rather than hangs.
 
 `set_dacs_zero()` sets every DAC of every module that was added to 0, each by its ramp if it has one.
+It cannot tell a module that was added at an address with nothing at it: zeros are what such an
+address reads back.
 
 ## Differences from qblox-instruments
 
@@ -127,7 +130,8 @@ and below 185 µV/s on a D5a: a slip between amperes and milliamperes fails rath
   stopped yet; see the [roadmap](../ROADMAP.md).
 - **A set is read back.** The reference writes and does not look. A set here ends with one more read
   of the DAC, so it sends what the reference sends and then what a `get_` sends.
-- **A port is taken.** The reference opens the port for anyone to share.
+- **A port is taken.** The reference opens the port for anyone to share, and so can still open one
+  that rfqontrol has.
 - **A ramp reaches its value.** The reference's steps start at the present value, so its last step is
   taken one interval late and a ramp of one step never moves.
 - **A value outside the span is refused.** The reference sets the end of the span and prints a warning.

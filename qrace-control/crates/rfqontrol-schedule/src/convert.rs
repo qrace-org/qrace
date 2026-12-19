@@ -55,10 +55,11 @@ const MAX_DEPTH: usize = 64;
 /// Converts the syntax tree of an OpenQASM 3 program to a schedule that is run once.
 ///
 /// Qubits are numbered in the order they are declared, and qubit `n` is the device element
-/// `q<n>`, as the hardware qubit `$n` is. A statement starts as soon as every qubit and bit it
-/// is on is free, so statements on different qubits are done at the same time; a statement on
-/// several qubits is done on all of them at once. A measurement into a bit is kept for each
-/// repetition, under the bit's name: `c`, or `c[0]` in a register.
+/// `q<n>`, as the hardware qubit `$n` is. A gate starts as soon as every qubit it is on is
+/// free, so gates on different qubits are done at the same time; a gate on a register is the
+/// gate on each of its qubits. A `reset` or a `measure` of several qubits is done on all of
+/// them at once. A measurement into a bit is kept for each repetition, under the bit's name:
+/// `c`, or `c[0]` in a register.
 ///
 /// Fails with `InvalidInput` if the program does not make sense, and with `Unsupported` if it
 /// has what is not converted yet. Either names the line and the column.
@@ -221,7 +222,7 @@ impl Converter {
                     || gates::is_on_two_qubits(gate)
                     || expand::get_counts(gate).is_none();
                 if modifiers.is_empty() && is_standard && !self.definitions.contains_key(gate) {
-                    return self.add_gate(span, name, arguments, qubits);
+                    return self.add_gate(name, arguments, qubits);
                 }
                 let call = Call {
                     span,
@@ -327,7 +328,6 @@ impl Converter {
 
     fn add_gate(
         &mut self,
-        span: Span,
         name: &Identifier,
         arguments: &[Expression],
         operands: &[Operand],
@@ -356,23 +356,22 @@ impl Converter {
         };
         let angles = get_angles(arguments, &self.constants)?;
         let qubits = self.registers.get_qubits(operand, &self.constants)?;
-        if gate == HADAMARD {
-            let hadamard = GateOperation::H(QubitsGate {
-                qubits: qubits.clone(),
-                device_overrides: DeviceOverrides::new(),
-            });
-            self.tracks.add(&mut self.schedule, Some(&qubits), hadamard);
-            return Ok(());
-        }
-        // Each qubit gets the same gates, with the same angles, so the lists are as long.
-        let gates_of_qubits: Vec<Vec<GateOperation>> = qubits
-            .iter()
-            .map(|qubit| gates::get_gates(gate, &angles, qubit))
-            .collect();
-        let step_count = gates_of_qubits.first().map_or(0, Vec::len);
-        for step in 0..step_count {
-            let together = gates_of_qubits.iter().map(|gates| gates[step].clone());
-            self.add_together(span, &qubits, together.collect());
+        // A gate on a register is the gate on each of its qubits, which do not wait for one
+        // another.
+        for qubit in &qubits {
+            let on_qubit = std::slice::from_ref(qubit);
+            let operations = if gate == HADAMARD {
+                vec![GateOperation::H(QubitsGate {
+                    qubits: on_qubit.to_vec(),
+                    device_overrides: DeviceOverrides::new(),
+                })]
+            } else {
+                gates::get_gates(gate, &angles, qubit)
+            };
+            for operation in operations {
+                self.tracks
+                    .add(&mut self.schedule, Some(on_qubit), operation);
+            }
         }
         Ok(())
     }

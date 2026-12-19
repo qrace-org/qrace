@@ -12,7 +12,7 @@
 
 //! Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them.
 //!
-//! [`compile`] takes a program on single qubits, a device configuration and a hardware
+//! [`compile`] takes a program, a device configuration and a hardware
 //! configuration to instructions for a Qblox cluster, which a [`qblox::Cluster`] runs with its
 //! `prepare`, `start`, `wait_done` and `get_results`.
 //!
@@ -70,5 +70,12 @@ pub fn compile(
     }
     schedule.repetitions = repetitions;
     let timed = schedule::compile_to_device(&schedule, device)?;
-    qblox::compile(&timed, hardware)
+    let compiled = qblox::compile(&timed, hardware)?;
+    if compiled.clusters.is_empty() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "the program has nothing to run: it plays no pulse and measures nothing",
+        ));
+    }
+    Ok(compiled)
 }
