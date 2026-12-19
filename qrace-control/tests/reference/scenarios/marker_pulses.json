@@ -1,0 +1,115 @@
+{
+ "description": "Marker pulses on digital outputs of a QCM and a QRM: one after the other, with 4 ns between, in a loop the instrument runs, on a clock of the schedule, and until the schedule ends, beside a pulse on a complex output.",
+ "timed_schedule": {
+  "name": "marker_pulses",
+  "repetitions": 3,
+  "clocks": {
+   "q0.01": 50000000.0,
+   "q1.sw": 10000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "MarkerPulse",
+    "duration": 1e-06,
+    "port": "q0:sw"
+   },
+   {
+    "time": 1e-06,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "q0:sw"
+   },
+   {
+    "time": 1.024e-06,
+    "name": "MarkerPulse",
+    "duration": 4e-09,
+    "port": "q0:sw"
+   },
+   {
+    "time": 1e-07,
+    "name": "MarkerPulse",
+    "duration": 1e-06,
+    "port": "q1:sw",
+    "clock": "q1.sw"
+   },
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 2e-06,
+    "name": "LoopOperation",
+    "repetitions": 3,
+    "pass_duration": 1e-06,
+    "operations": [
+     {
+      "time": 2e-06,
+      "name": "MarkerPulse",
+      "duration": 4e-07,
+      "port": "q2:sw"
+     }
+    ]
+   },
+   {
+    "time": 4e-06,
+    "name": "MarkerPulse",
+    "duration": 2e-06,
+    "port": "q3:sw"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.digital_output_0",
+     "q0:sw"
+    ],
+    [
+     "cluster0.module2.digital_output_3",
+     "q1:sw"
+    ],
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.digital_output_1",
+     "q2:sw"
+    ],
+    [
+     "cluster0.module4.digital_output_2",
+     "q3:sw"
+    ]
+   ]
+  }
+ }
+}

@@ -71,6 +71,36 @@ func compile(t *testing.T) qblox.ClusterInstructions {
 	return instructions
 }
 
+func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
+	markers := `{"name": "markers", "repetitions": 2, "operations": [
+        {"time": 0, "name": "MarkerPulse", "duration": 1e-6, "port": "q0:switch"}]}`
+	config := `{
+        "hardware_description": {"cluster0": {"instrument_type": "Cluster", "ref": "internal", "modules": {
+            "2": {"instrument_type": "QCM"}}}},
+        "hardware_options": {},
+        "connectivity": {"graph": [["cluster0.module2.CHANNEL", "q0:switch"]]}
+    }`
+
+	compiled, err := qblox.Compile(markers, strings.Replace(config, "CHANNEL", "digital_output_1", 1))
+
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	sequencer := compiled[clusterName].Modules[qcmSlot].Sequencers[0]
+	if sequencer.Settings.ChannelName != "digital_output_1" || sequencer.Settings.NcoEn {
+		t.Errorf("settings %+v", sequencer.Settings)
+	}
+	wanted := " set_mrk 2 # set markers to 2 (marker pulse)\n upd_param 1000 \n set_mrk 0 # set markers to 0 (default, marker pulse)\n"
+	if !strings.Contains(sequencer.Sequence.Program, wanted) {
+		t.Errorf("program:\n%s", sequencer.Sequence.Program)
+	}
+	_, err = qblox.Compile(markers, strings.Replace(config, "CHANNEL", "complex_output_0", 1))
+	requireKind(t, err, rfqontrol.InvalidInput)
+	if !strings.Contains(err.Error(), "a MarkerPulse is for a port on a digital output") {
+		t.Errorf("error %v", err)
+	}
+}
+
 func TestAScheduleCompilesToInstructionsBySlotAndSequencer(t *testing.T) {
 	instructions := compile(t)
 

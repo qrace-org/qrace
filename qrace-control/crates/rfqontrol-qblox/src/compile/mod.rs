@@ -31,8 +31,8 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, PulseOperation, TimedOperation, TimedSchedule, check_timed_schedule,
-    get_acq_label, get_clock, get_port, get_trigger_protocol,
+    BASEBAND_CLOCK, DIGITAL_CLOCK, PulseOperation, TimedOperation, TimedSchedule,
+    check_timed_schedule, get_acq_label, get_clock, get_port, get_trigger_protocol,
 };
 
 pub use instructions::{
@@ -41,12 +41,11 @@ pub use instructions::{
     SequencerInstructions, SequencerSettings, TriggerReadSettings,
 };
 
-use self::operations::DIGITAL_CLOCK;
 use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription};
-use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock};
+use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock, is_digital};
 use feedback::{Feedback, get_feedback};
 use sequencer::{SequencerInput, compile_sequencer};
-use settings::{assign_frequencies, get_module_settings};
+use settings::{Modulation, assign_frequencies, get_module_settings};
 
 /// The instruction set programs are written in.
 const QASM_ISA_VERSION: (u32, u32) = (1, 0);
@@ -123,7 +122,15 @@ fn compile_module(
         } else {
             schedule.clocks.get(&sequencer.clock).copied()
         };
-        let modulation = assign_frequencies(sequencer, options, clock_frequency, &mut settings)?;
+        let modulation = if is_digital(sequencer) {
+            // A marker is not modulated.
+            Modulation {
+                nco_en: false,
+                modulation_freq: None,
+            }
+        } else {
+            assign_frequencies(sequencer, options, clock_frequency, &mut settings)?
+        };
         let key = get_port_clock(&sequencer.port, &sequencer.clock);
         let instructions = compile_sequencer(&SequencerInput {
             schedule,
@@ -1600,6 +1607,186 @@ mod tests {
             for part in parts {
                 assert!(error.message.contains(part), "{error}");
             }
+        }
+    }
+
+    /// Compiles for the QCM, QRM and QCM_RF of `CONFIG`, wired as the graph says.
+    fn compile_markers(operations: &str, graph: &str) -> Result<CompiledInstructions> {
+        let start = CONFIG.find(r#""connectivity""#).unwrap();
+        let config = format!(
+            r#"{}"connectivity": {{"graph": {graph}}}}}"#,
+            CONFIG[..start].replace("OPTIONS", "{}")
+        );
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "repetitions": 2, "clocks": {{"q0.01": 5e7, "q0.ro": 3e7}}, "operations": [{operations}]}}"#
+        ))?;
+        compile(&schedule, &HardwareConfig::from_json(&config)?)
+    }
+
+    fn get_marker(time: u32, duration: u32, port: &str) -> String {
+        format!(
+            r#"{{"time": {time}e-9, "name": "MarkerPulse", "duration": {duration}e-9, "port": "{port}"}}"#
+        )
+    }
+
+    fn get_marker_lines(compiled: &CompiledInstructions, slot: u32, sequencer: u32) -> Vec<String> {
+        compiled.clusters["cluster0"].modules[&slot].sequencers[&sequencer]
+            .sequence
+            .program
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("set_mrk") || line.starts_with("upd_param"))
+            .map(|line| line.split(" #").next().unwrap_or(line).to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_marker_pulse_holds_the_marker_of_its_digital_output_high() {
+        // The second pulse is listed before the first, which it follows at once.
+        let operations = [
+            get_marker(1000, 200, "q0:sw"),
+            get_marker(0, 1000, "q0:sw"),
+            get_marker(0, 100, "q1:sw"),
+            r#"{"time": 2e-6, "name": "IdlePulse", "duration": 4e-9}"#.to_owned(),
+        ]
+        .join(",");
+        let graph = r#"[["cluster0.module2.digital_output_2", "q0:sw"], ["cluster0.module6.digital_output_0", "q1:sw"]]"#;
+
+        let compiled = compile_markers(&operations, graph).unwrap();
+
+        let settings = &compiled.clusters["cluster0"].modules[&2].sequencers[&0].settings;
+        assert_eq!(settings.channel_name, "digital_output_2");
+        assert_eq!(settings.connected_output_indices, [2]);
+        // A marker is not modulated, whatever its clock.
+        assert_eq!((settings.nco_en, settings.modulation_freq), (false, None));
+        assert_eq!(
+            get_marker_lines(&compiled, 2, 0),
+            [
+                "set_mrk 0",
+                "upd_param 8",
+                "set_mrk 4",
+                "upd_param 1000",
+                "set_mrk 0",
+                "set_mrk 4",
+                "upd_param 200",
+                "set_mrk 0",
+                "upd_param 804",
+            ]
+        );
+        // The markers that switch the outputs of an RF module on stay as they are.
+        assert_eq!(
+            get_marker_lines(&compiled, 6, 0),
+            [
+                "set_mrk 3",
+                "upd_param 8",
+                "set_mrk 11",
+                "upd_param 100",
+                "set_mrk 3",
+                "upd_param 1904",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_marker_pulse_in_a_loop_and_in_a_conditional_is_set_there() {
+        let looped = get_loop(0, 5, 400, &get_marker(0, 100, "q0:sw"));
+        let conditional = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(800, 204, "q0", &get_marker(800, 100, "q0:sw")),
+        ]
+        .join(",");
+        let graph = r#"[["cluster0.module2.digital_output_0", "q0:sw"],
+            ["cluster0.module4.complex_output_0", "q0:res"], ["cluster0.module4.complex_input_0", "q0:res"]]"#;
+
+        let looped = compile_markers(&looped, graph).unwrap();
+        let conditional = compile_markers(&conditional, graph).unwrap();
+
+        let get_program = |compiled: &CompiledInstructions| {
+            compiled.clusters["cluster0"].modules[&2].sequencers[&0]
+                .sequence
+                .program
+                .clone()
+        };
+        let program = get_program(&looped);
+        let body = " set_mrk 1 # set markers to 1 (marker pulse)\n upd_param 100 \n set_mrk 0 # set \
+                    markers to 0 (default, marker pulse)\n upd_param 300 \n loop R";
+        assert!(program.contains(body), "{program}");
+        let program = get_program(&conditional);
+        let lines: Vec<&str> = program.lines().map(str::trim).collect();
+        let start = lines
+            .iter()
+            .position(|line| line.starts_with("set_cond 1,"))
+            .unwrap();
+        assert!(lines[start + 1].starts_with("set_mrk 1 "), "{program}");
+        assert!(lines[start + 2].starts_with("upd_param 100"), "{program}");
+        assert!(lines[start + 3].starts_with("set_mrk 0 "), "{program}");
+    }
+
+    #[test]
+    fn a_marker_pulse_that_cannot_be_played_is_refused() {
+        let pulse = get_marker(0, 1000, "q0:sw");
+        let digital = r#"[["cluster0.module2.digital_output_0", "q0:sw"]]"#;
+        let get_graph = |channel: &str| format!(r#"[["cluster0.{channel}", "q0:sw"]]"#);
+        let square = r#"{"time": 0, "name": "SquarePulse", "amplitude": 0.2, "duration": 1e-7, "port": "q0:sw", "clock": "digital"}"#;
+        let overlapping = [pulse.clone(), get_marker(500, 1000, "q0:sw")].join(",");
+        let both = r#"[["cluster0.module4.digital_output_0", "q0:sw"], ["cluster0.module4.real_input_0", "q0:sw"]]"#;
+
+        for (error, kind, part) in [
+            (
+                compile_markers(&pulse, &get_graph("module2.complex_output_0")),
+                ErrorKind::InvalidInput,
+                "a MarkerPulse is for a port on a digital output; the port is wired to \
+                 'complex_output_0'",
+            ),
+            (
+                compile_markers(square, digital),
+                ErrorKind::InvalidInput,
+                "the port is wired to 'digital_output_0', a digital output, which a MarkerPulse \
+                 holds high; pulses, offsets and acquisitions are for a complex or a real channel",
+            ),
+            (
+                compile_markers(&overlapping, digital),
+                ErrorKind::InvalidInput,
+                "port 'q0:sw': a MarkerPulse starts at 500 ns, while the one from 0 ns lasts",
+            ),
+            (
+                compile_markers(&get_marker(0, 2, "q0:sw"), digital),
+                ErrorKind::InvalidInput,
+                "operation 0: a MarkerPulse lasts 2 ns; it lasts 4 ns or longer",
+            ),
+            (
+                compile_markers(&pulse, &get_graph("module2.digital_output_4")),
+                ErrorKind::InvalidInput,
+                "is a QCM, which has no channel 'digital_output_4'",
+            ),
+            (
+                compile_markers(&pulse, &get_graph("module6.digital_output_2")),
+                ErrorKind::InvalidInput,
+                "is a QCM_RF, which has no channel 'digital_output_2'",
+            ),
+            (
+                compile_markers(&pulse, both),
+                ErrorKind::InvalidInput,
+                "a port on 'digital_output_0' is wired to nothing else",
+            ),
+            (
+                compile_markers(&pulse, &get_graph("module4.digital_input_0")),
+                ErrorKind::Unsupported,
+                "'digital_input_0' is a digital input, which a QTM has",
+            ),
+            (
+                compile_markers(
+                    &pulse.replace('}', r#", "fine_start_delay": 1e-10}"#),
+                    digital,
+                ),
+                ErrorKind::Unsupported,
+                "operation 0: a MarkerPulse with a 'fine_start_delay' or a 'fine_end_delay' needs \
+                 a QTM",
+            ),
+        ] {
+            let error = error.unwrap_err();
+            assert_eq!(error.kind, kind, "{}", error.message);
+            assert!(error.message.contains(part), "{}", error.message);
         }
     }
 

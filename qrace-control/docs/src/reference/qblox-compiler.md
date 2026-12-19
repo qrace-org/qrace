@@ -95,6 +95,9 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
   `real_input_<n>`, one output or input on its own: outputs 0 to 3 on a QCM, and outputs and
   inputs 0 and 1 on a QRM. A flux line is wired to a real output and played with the clock
   `cl0.baseband`.
+- `digital_output_<n>` is a marker of the module, which a [`MarkerPulse`](#marker-pulses) holds
+  high: 0 to 3 on a QCM and a QRM, 0 and 1 on a QCM_RF and a QRM_RF. Its port is wired to nothing
+  else.
 - Real input 0 is acquired on path I and real input 1 on path Q, as `qblox-scheduler` connects
   them.
 - `hardware_options` are by `"<port>-<clock>"`:
@@ -181,6 +184,26 @@ that does nothing in it waits for as long.
   after it in the pass, or it is `InvalidInput`.
 - Acquisitions are 300 ns apart or more, also from the last of a pass to the first of the next.
 - A `Trace` in a loop is `InvalidInput`: a module records one trace.
+
+### Marker pulses
+
+A `MarkerPulse` on a port that is wired to a digital output sets the marker for as long as it
+lasts, 4 ns or more:
+
+```text
+set_mrk 4 # set markers to 4 (marker pulse)
+upd_param 1000
+set_mrk 0 # set markers to 0 (default, marker pulse)
+```
+
+- The port and clock have a sequencer that sets markers and plays nothing: no output of the
+  module is connected to it, and it is not modulated, whatever its clock. A pulse, an offset or
+  an acquisition on such a port is `InvalidInput`, and so is a `MarkerPulse` on any other.
+- On an RF module the markers that switch its outputs on stay as they are.
+- The marker pulses of a port are one after the other: one that starts while another lasts is
+  `InvalidInput`. One may follow another at once, or 4 ns or more later.
+- A marker that goes low as the schedule ends does so as the next repetition starts, and stays
+  high after the last.
 
 ### Counting triggers
 
@@ -320,9 +343,8 @@ These fail with `Unsupported`:
 - A ramp longer than 2 µs in a `ConditionalOperation`, or with anything else on its port and
   clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
   is not played in parts.
-- Digital channels.
-- The QTM, and with it `Timetag` and `TimetagTrace`, counts of triggers on a digital input, and a
-  `fine_start_delay` or `fine_end_delay` of a count.
+- The QTM, and with it digital inputs, `Timetag` and `TimetagTrace`, counts of triggers on a
+  digital input, and a `fine_start_delay` or `fine_end_delay` of a count or a `MarkerPulse`.
 - External local oscillators and IQ mixers.
 - QRC, QTM and QSM modules.
 - Automatic mixer calibration, `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
@@ -343,8 +365,12 @@ Some rules are stricter than `qblox-scheduler`'s:
 - `output_att` is for a port on an output of an RF module, `mixer_corrections` for one on a
   complex output, and `ttl_acq_threshold` for one on a QRM. On another port they are refused, not
   left unused.
-- A `fine_start_delay` or `fine_end_delay` of a count of triggers is refused on a QRM, which
-  cannot do it. `qblox-scheduler` leaves it out without saying so.
+- A `fine_start_delay` or `fine_end_delay` of a count of triggers or of a `MarkerPulse` is
+  refused on a QCM and a QRM, which cannot do it. `qblox-scheduler` leaves it out without saying
+  so.
+- A digital output takes marker pulses only, and they do not overlap. `qblox-scheduler` plays a
+  pulse on one as on a real output, and sets the marker low when the first of two marker pulses
+  that overlap ends.
 
 Some are looser, or differ:
 

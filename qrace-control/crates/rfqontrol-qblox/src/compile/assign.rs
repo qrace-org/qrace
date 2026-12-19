@@ -99,13 +99,18 @@ pub(crate) fn get_port_clock(port: &str, clock: &str) -> String {
 }
 
 /// The outputs of the module a sequencer plays on: two for a complex output, one for a real
-/// one.
+/// one, and the marker of a digital one.
 pub(crate) fn get_connected_output_indices(sequencer: &Sequencer) -> Vec<u32> {
     match sequencer.channel.kind {
         ChannelKind::ComplexOutput => get_pair(sequencer.channel.index),
-        ChannelKind::RealOutput => vec![sequencer.channel.index],
+        ChannelKind::RealOutput | ChannelKind::DigitalOutput => vec![sequencer.channel.index],
         _ => Vec::new(),
     }
+}
+
+/// Whether the sequencer's port is wired to a digital output, whose marker it sets.
+pub(crate) fn is_digital(sequencer: &Sequencer) -> bool {
+    sequencer.channel.kind == ChannelKind::DigitalOutput
 }
 
 /// The inputs of the module a sequencer acquires from.
@@ -239,7 +244,8 @@ fn check_channels(
     channel_measure: Option<&Channel>,
 ) -> Result<()> {
     // A baseband module's outputs and inputs are also real ones, one each; an RF module has
-    // none.
+    // none. A baseband module has four markers, and an RF module two that are not its
+    // switches.
     let (output_count, real_output_count, input_count, real_input_count) = match module_type {
         ModuleType::Qcm => (2, 4, 0, 0),
         ModuleType::QcmRf => (2, 0, 0, 0),
@@ -262,11 +268,14 @@ fn check_channels(
             ChannelKind::RealOutput => real_output_count,
             ChannelKind::ComplexInput => input_count,
             ChannelKind::RealInput => real_input_count,
-            ChannelKind::DigitalOutput | ChannelKind::DigitalInput => {
+            ChannelKind::DigitalOutput if is_rf(module_type) => 2,
+            ChannelKind::DigitalOutput => 4,
+            ChannelKind::DigitalInput => {
                 return Err(Error::new(
                     ErrorKind::Unsupported,
                     format!(
-                        "'{}' is a digital channel; only complex and real channels are supported",
+                        "'{}' is a digital input, which a QTM has; only complex and real inputs \
+                         are supported",
                         channel.name
                     ),
                 ));
@@ -281,6 +290,19 @@ fn check_channels(
                 ),
             ));
         }
+    }
+    if let Some(measure) = channel_measure
+        && let Some(digital) = [channel, measure]
+            .into_iter()
+            .find(|channel| channel.kind == ChannelKind::DigitalOutput)
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a port is wired to both '{}' and '{}'; a port on '{}' is wired to nothing else",
+                channel.name, measure.name, digital.name
+            ),
+        ));
     }
     match channel_measure {
         Some(measure) if is_output(measure) == is_output(channel) => Err(Error::new(
@@ -475,7 +497,6 @@ mod tests {
     #[test]
     fn wiring_that_is_not_implemented_is_unsupported() {
         let graphs = [
-            r#"[["cluster0.module2.digital_output_0", "q0:mw"]]"#,
             r#"[["cluster0.module4.digital_input_0", "q0:mw"]]"#,
             r#"[["cluster0.module9.complex_output_0", "q0:mw"]]"#,
             r#"[["lo0.output", "q0:mw"]]"#,

@@ -19,7 +19,7 @@ use rfqontrol_schedule::TimedSchedule;
 
 use super::assign::{
     Sequencer, get_connected_input_indices, get_connected_output_indices, get_input,
-    get_port_clock, has_acquisitions, is_rf,
+    get_port_clock, has_acquisitions, is_digital, is_rf,
 };
 use super::feedback::Feedback;
 use super::instructions::{
@@ -123,6 +123,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
     }
 
     check_counts(sequencer, &acquisitions)?;
+    check_markers(sequencer, &operations)?;
 
     // Those with a bin for each time they are done share the first acquisition; a trace and
     // each label of a distribution have one of their own after it, in the order they come.
@@ -298,6 +299,54 @@ fn has_path_q_output(operations: &[Operation]) -> bool {
         OperationKind::Offset { path_q, .. } => *path_q != 0.0,
         _ => false,
     })
+}
+
+/// Checks that a digital output holds its marker high and does nothing else, and that no
+/// other channel is asked to.
+fn check_markers(sequencer: &Sequencer, operations: &[Operation]) -> Result<()> {
+    let channel = &sequencer.channel.name;
+    for operation in operations {
+        match &operation.kind {
+            OperationKind::Markers { .. } if is_digital(sequencer) => continue,
+            OperationKind::Markers { .. } => {
+                return Err(get_error(
+                    sequencer,
+                    format!(
+                        "a MarkerPulse is for a port on a digital output; the port is wired to \
+                         '{channel}'"
+                    ),
+                ));
+            }
+            OperationKind::Pulse(_)
+            | OperationKind::Offset { .. }
+            | OperationKind::VariableOffset { .. }
+            | OperationKind::Acquisition(_) => {}
+            _ => continue,
+        }
+        if is_digital(sequencer) {
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "the port is wired to '{channel}', a digital output, which a MarkerPulse \
+                     holds high; pulses, offsets and acquisitions are for a complex or a real \
+                     channel"
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The bit of the markers that a digital output is.
+fn get_marker(sequencer: &Sequencer) -> u32 {
+    let index = sequencer.channel.index;
+    match sequencer.module_type {
+        // Bits 0 and 1 switch the outputs on; bit 3 is digital output 0, and bit 2 output 1.
+        ModuleType::QcmRf => 0b1000 >> index,
+        // Bit 1 switches the output on.
+        ModuleType::QrmRf => 0b0100 << index,
+        _ => 1 << index,
+    }
 }
 
 /// Checks that triggers are counted where a sequencer can: on one real input, and either as a
@@ -575,6 +624,9 @@ fn get_default_markers(sequencer: &Sequencer, is_rf_output_on: bool) -> u32 {
         sequencer.channel.kind,
         sequencer.channel.index,
     ) {
+        // A marker is set with both outputs of a QCM_RF switched on, and that of a QRM_RF.
+        (ModuleType::QcmRf, ChannelKind::DigitalOutput, _) => 0b0011,
+        (ModuleType::QrmRf, ChannelKind::DigitalOutput, _) => 0b0010,
         (ModuleType::QcmRf, ChannelKind::ComplexOutput, 0) => 0b0001,
         (ModuleType::QcmRf, ChannelKind::ComplexOutput, 1) | (ModuleType::QrmRf, _, 0) => 0b0010,
         _ => 0,
@@ -989,6 +1041,19 @@ fn write_operation(
         (OperationKind::Offset { path_i, path_q }, _) => {
             let args = [get_steps(*path_i, "offset")?, get_steps(*path_q, "offset")?];
             program.emit("set_awg_offs", &args, "setting offset for VoltageOffset");
+        }
+        (OperationKind::Markers { is_on }, _) => {
+            let default = get_default_markers(input.sequencer, input.is_rf_output_on);
+            let (markers, what) = if *is_on {
+                (default | get_marker(input.sequencer), "marker pulse")
+            } else {
+                (default, "default, marker pulse")
+            };
+            program.emit(
+                "set_mrk",
+                &[markers.to_string()],
+                &format!("set markers to {markers} ({what})"),
+            );
         }
         (OperationKind::UpdateParameters, _) => {
             program.emit("upd_param", &[MIN_TIME_BETWEEN_OPERATIONS.to_string()], "");

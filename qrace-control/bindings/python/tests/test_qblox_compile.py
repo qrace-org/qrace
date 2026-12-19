@@ -265,6 +265,47 @@ def test_counts_come_back_as_numbers_and_a_distribution_as_counts_and_occurrence
         join_bits(results, "spread")
 
 
+def test_a_marker_pulse_sets_the_marker_of_its_digital_output(address):
+    schedule = {
+        "name": "markers",
+        "repetitions": 2,
+        "operations": [
+            {"time": 0, "name": "MarkerPulse", "duration": 1e-6, "port": "q0:switch"},
+            {"time": 1e-6, "name": "MarkerPulse", "duration": 2e-8, "port": "q0:switch"},
+        ],
+    }
+    config = copy.deepcopy(HARDWARE_CONFIG)
+    config["connectivity"]["graph"] = [["cluster0.module2.digital_output_1", "q0:switch"]]
+    instructions = compile(schedule, config)["cluster0"]
+
+    sequencer = instructions["modules"][QCM_SLOT]["sequencers"][SEQUENCER]
+    assert sequencer["settings"]["channel_name"] == "digital_output_1"
+    assert sequencer["settings"]["nco_en"] is False
+    lines = [line.split("#")[0].strip() for line in sequencer["sequence"]["program"].splitlines()]
+    markers = [line for line in lines if line.startswith(("set_mrk", "upd_param"))]
+    # The marker goes low as the schedule ends, which the start of the next repetition does.
+    assert markers[2:] == [
+        "upd_param 4",
+        "set_mrk 2",
+        "upd_param 1000",
+        "set_mrk 0",
+        "set_mrk 2",
+        "upd_param 20",
+        "set_mrk 0",
+    ]
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, timeout=TIMEOUT)
+        # The marker is the program's: no output plays the sequencer.
+        assert cluster.get_channel_map(QCM_SLOT, SEQUENCER) == ([], [])
+
+    config["connectivity"]["graph"] = [["cluster0.module2.complex_output_0", "q0:switch"]]
+    with pytest.raises(RfqontrolError, match="a MarkerPulse is for a port on a digital output") as raised:
+        compile(schedule, config)
+    assert raised.value.kind == "invalid_input"
+
+
 def get_bit(values, repetitions):
     return {
         "protocol": "ThresholdedIQIntegration",

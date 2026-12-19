@@ -343,6 +343,31 @@ fn an_acquisition_of_triggers_is_placed_as_it_is() {
 }
 
 #[test]
+fn a_marker_pulse_is_placed_as_it_is_on_the_digital_clock() {
+    let timed = compile(
+        r#"[
+            {"name": "X", "qubit": "q0"},
+            {"name": "MarkerPulse", "port": "q0:switch", "duration": 1e-6, "ref_pt": "start"},
+            {"name": "MarkerPulse", "port": "q0:switch", "clock": "q0.01", "duration": 4e-9}
+        ]"#,
+    )
+    .unwrap();
+
+    assert_eq!(get_times(&timed)[1..], [(0, "marker"), (1000, "marker")]);
+    let json = serde_json::to_value(&timed.operations[1].operation).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"name": "MarkerPulse", "duration": 1e-6, "port": "q0:switch", "clock": "digital"})
+    );
+    assert_refused(
+        compile(
+            r#"[{"name": "MarkerPulse", "port": "q0:switch", "duration": 1e-6, "fine_end_delay": -1e-9}]"#,
+        ),
+        &["'fine_end_delay'", "zero or more"],
+    );
+}
+
+#[test]
 fn an_acquisition_of_triggers_with_a_window_that_cannot_be_is_refused() {
     let get_tag = |fields: &str| {
         format!(
@@ -445,6 +470,7 @@ fn get_times(schedule: &TimedSchedule) -> Vec<(i64, &'static str)> {
             PulseOperation::ResetClockPhase { .. } => "reset_phase",
             PulseOperation::ShiftClockPhase { .. } => "shift_phase",
             PulseOperation::LoopOperation { .. } => "loop",
+            PulseOperation::MarkerPulse { .. } => "marker",
             _ => "acquisition",
         };
         ((timed.time * 1e9).round() as i64, name)

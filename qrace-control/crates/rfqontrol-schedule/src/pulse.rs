@@ -267,6 +267,17 @@ pub enum PulseOperation {
         #[serde(default, skip_serializing_if = "is_zero")]
         fine_end_delay: f64,
     },
+    /// Holds a digital output high for a while.
+    MarkerPulse {
+        duration: f64,
+        port: String,
+        #[serde(default = "get_digital_clock")]
+        clock: String,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_start_delay: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        fine_end_delay: f64,
+    },
     /// Records the times of all the triggers on an input.
     TimetagTrace {
         duration: f64,
@@ -383,6 +394,12 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
             ..
         }
         | PulseOperation::TimetagTrace {
+            duration,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::MarkerPulse {
             duration,
             fine_start_delay,
             fine_end_delay,
@@ -513,6 +530,7 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
         | PulseOperation::ThresholdedTriggerCount { duration, .. }
         | PulseOperation::Timetag { duration, .. }
         | PulseOperation::TimetagTrace { duration, .. }
+        | PulseOperation::MarkerPulse { duration, .. }
         | PulseOperation::ConditionalOperation { duration, .. } => *duration,
         PulseOperation::LoopOperation {
             repetitions,
@@ -561,7 +579,8 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::TriggerCountDistribution { port, .. }
         | PulseOperation::ThresholdedTriggerCount { port, .. }
         | PulseOperation::Timetag { port, .. }
-        | PulseOperation::TimetagTrace { port, .. } => Some(port),
+        | PulseOperation::TimetagTrace { port, .. }
+        | PulseOperation::MarkerPulse { port, .. } => Some(port),
         PulseOperation::IdlePulse { .. }
         | PulseOperation::ShiftClockPhase { .. }
         | PulseOperation::SetClockPhase { .. }
@@ -593,7 +612,8 @@ pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
         | PulseOperation::TriggerCountDistribution { clock, .. }
         | PulseOperation::ThresholdedTriggerCount { clock, .. }
         | PulseOperation::Timetag { clock, .. }
-        | PulseOperation::TimetagTrace { clock, .. } => Some(clock),
+        | PulseOperation::TimetagTrace { clock, .. }
+        | PulseOperation::MarkerPulse { clock, .. } => Some(clock),
         PulseOperation::IdlePulse { .. }
         | PulseOperation::ConditionalOperation { .. }
         | PulseOperation::LoopOperation { .. } => None,
@@ -658,8 +678,8 @@ fn is_zero(value: &f64) -> bool {
     *value == 0.0
 }
 
-/// What is wrong with the window of an operation that counts triggers or records their times,
-/// if anything is.
+/// What is wrong with the window of an operation that counts triggers, records their times or
+/// holds a marker high, if anything is.
 pub(crate) fn get_window_fault(operation: &PulseOperation) -> Option<String> {
     let (start, end) = match operation {
         PulseOperation::TriggerCount {
@@ -678,6 +698,11 @@ pub(crate) fn get_window_fault(operation: &PulseOperation) -> Option<String> {
             ..
         }
         | PulseOperation::TimetagTrace {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::MarkerPulse {
             fine_start_delay,
             fine_end_delay,
             ..

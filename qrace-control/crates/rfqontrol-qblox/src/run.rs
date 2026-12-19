@@ -30,6 +30,8 @@ use crate::transport::{
 
 /// A module has this many sequencers.
 const SEQUENCER_COUNT: u32 = 6;
+/// What the name of a digital channel starts with.
+const DIGITAL_CHANNEL_PREFIX: &str = "digital_";
 const SYNC_ENABLED: &str = "/seq_proc/sync_en";
 /// What a module's scope records and when, for traces.
 const SCOPE_TRIGGER_MODES: &str = "/trig/mode_path";
@@ -252,11 +254,13 @@ fn configure_sequencer(
             .map(|(pointer, value)| (pointer.as_str(), value.clone())),
     );
     cluster.update_sequencer_config(slot, index, &changes)?;
-    cluster.set_channel_map(
-        slot,
-        index,
-        &get_channel_map(&settings.connected_output_indices),
-    )?;
+    // A digital output is a marker, which the program sets: no output plays its sequencer.
+    let outputs: &[u32] = if settings.channel_name.starts_with(DIGITAL_CHANNEL_PREFIX) {
+        &[]
+    } else {
+        &settings.connected_output_indices
+    };
+    cluster.set_channel_map(slot, index, &get_channel_map(outputs))?;
     if acquires(module_type) {
         cluster.set_acquisition_channel_map(
             slot,

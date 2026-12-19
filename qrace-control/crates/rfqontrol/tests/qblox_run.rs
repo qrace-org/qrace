@@ -183,6 +183,63 @@ fn a_port_on_real_channels_is_played_in_real_mode_and_acquired_on_its_input() {
 }
 
 #[test]
+fn a_marker_pulse_is_run_by_a_sequencer_that_no_output_plays() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let schedule = TimedSchedule::from_json(
+        r#"{"name": "markers", "repetitions": 4, "clocks": {"q0.01": 5e7}, "operations": [
+            {"time": 0, "name": "MarkerPulse", "duration": 1e-6, "port": "q0:switch"},
+            {"time": 2e-7, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8, "port": "q0:mw", "clock": "q0.01"}
+        ]}"#,
+    )
+    .unwrap();
+    let config = HardwareConfig::from_json(&format!(
+        r#"{{
+            "hardware_description": {{"cluster0": {{"instrument_type": "Cluster", "ref": "internal", "modules": {{
+                "{QCM_SLOT}": {{"instrument_type": "QCM"}}
+            }}}}}},
+            "hardware_options": {{}},
+            "connectivity": {{"graph": [
+                ["cluster0.module{QCM_SLOT}.digital_output_3", "q0:switch"],
+                ["cluster0.module{QCM_SLOT}.complex_output_1", "q0:mw"]
+            ]}}
+        }}"#
+    ))
+    .unwrap();
+    let instructions = &compile(&schedule, &config).unwrap().clusters["cluster0"];
+    let sequencers = &instructions.modules[&QCM_SLOT].sequencers;
+    let marker = sequencers
+        .iter()
+        .find(|(_, sequencer)| sequencer.settings.channel_name == "digital_output_3")
+        .map(|(index, _)| *index)
+        .unwrap();
+    let pulse = 1 - marker;
+
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+
+    let program = &sequencers[&marker].sequence.program;
+    assert!(
+        program.contains(" set_mrk 8 # set markers to 8 (marker pulse)\n upd_param 1000 \n"),
+        "{program}"
+    );
+    // The marker is the program's: the sequencer is on none of the module's outputs.
+    assert_eq!(
+        cluster.get_channel_map(QCM_SLOT, marker).unwrap(),
+        [Vec::<u32>::new(), vec![]]
+    );
+    assert_eq!(
+        cluster.get_channel_map(QCM_SLOT, pulse).unwrap(),
+        [vec![2], vec![3]]
+    );
+    for sequencer in [marker, pulse] {
+        let status = cluster.get_sequencer_status(QCM_SLOT, sequencer).unwrap();
+        assert_eq!(status.state, SequencerStates::Stopped, "{status:?}");
+    }
+}
+
+#[test]
 fn sequencers_that_were_not_compiled_for_do_not_start_with_the_others() {
     let test_cluster = start_cluster();
     let mut cluster = connect(&test_cluster);

@@ -19,8 +19,8 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, Complex64, Interpolation, PulseOperation, TimedOperation, TimedSchedule,
-    get_duration,
+    BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, Interpolation, PulseOperation, TimedOperation,
+    TimedSchedule, get_duration,
 };
 
 use super::feedback::Feedback;
@@ -30,8 +30,6 @@ use super::stack::{SourcePulse, stack_pulses};
 use super::time::to_grid_time;
 use super::waveforms::Shape;
 
-/// The clock of digital channels, which has no phase to reset.
-pub(crate) const DIGITAL_CLOCK: &str = "digital";
 /// Nanoseconds the loop idles before the schedule starts.
 const SCHEDULE_START: i64 = 4;
 /// A square pulse this long, in nanoseconds, or longer is played as an offset.
@@ -65,6 +63,10 @@ pub(crate) enum OperationKind {
     Offset {
         path_i: f64,
         path_q: f64,
+    },
+    /// Sets the marker of the sequencer's digital output high, or back to low.
+    Markers {
+        is_on: bool,
     },
     UpdateParameters,
     Pulse(Pulse),
@@ -321,12 +323,37 @@ pub(crate) fn get_operations(
         kind: OperationKind::LoopEnd,
     });
     let mut operations = sort_operations(operations);
+    check_markers_are_apart(&operations, port)?;
 
     wrap_pulses_with_phase_shifts(&mut operations)?;
     let mut operations = combine_phase_shifts(operations);
     check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
+}
+
+/// Checks that a marker is not set high while it is: a sequencer has one marker for a port,
+/// which the end of the first of two pulses would set low.
+fn check_markers_are_apart(operations: &[Operation], port: &str) -> Result<()> {
+    let mut high_since = None;
+    for operation in operations {
+        let OperationKind::Markers { is_on } = operation.kind else {
+            continue;
+        };
+        if let (true, Some(since)) = (is_on, high_since) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "port '{port}': a MarkerPulse starts at {} ns, while the one from {} ns lasts; \
+                     the marker pulses of a port are one after the other",
+                    operation.time - SCHEDULE_START,
+                    since - SCHEDULE_START
+                ),
+            ));
+        }
+        high_since = is_on.then_some(operation.time);
+    }
+    Ok(())
 }
 
 /// Sorts operations by when they start. Those at the same time stay in the order the
@@ -353,7 +380,12 @@ fn sort_operations(operations: Vec<Operation>) -> Vec<Operation> {
         }
         keyed.push((key, operation));
     }
-    keyed.sort_by_key(|(key, _)| *key);
+    // A marker goes low before what else is at that time, so one that follows it at once
+    // goes high after.
+    keyed.sort_by_key(|(key, operation)| {
+        let is_marker_end = matches!(operation.kind, OperationKind::Markers { is_on: false });
+        (*key, !is_marker_end || operation.time != *key)
+    });
     keyed.into_iter().map(|(_, operation)| operation).collect()
 }
 
@@ -619,6 +651,7 @@ pub(crate) fn is_parameter(kind: &OperationKind) -> bool {
             | OperationKind::ShiftPhase { .. }
             | OperationKind::SetFrequency { .. }
             | OperationKind::Offset { .. }
+            | OperationKind::Markers { .. }
     )
 }
 
@@ -947,6 +980,28 @@ fn convert(
                 }),
             )]
         }
+        PulseOperation::MarkerPulse {
+            port,
+            clock,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } if is_here(port, clock) => {
+            check_no_fine_delay("MarkerPulse", *fine_start_delay, *fine_end_delay)?;
+            if duration < MIN_TIME_BETWEEN_OPERATIONS {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "a MarkerPulse lasts {duration} ns; it lasts \
+                         {MIN_TIME_BETWEEN_OPERATIONS} ns or longer"
+                    ),
+                ));
+            }
+            vec![
+                at(start, OperationKind::Markers { is_on: true }),
+                at(start + duration, OperationKind::Markers { is_on: false }),
+            ]
+        }
         PulseOperation::TriggerCount {
             port,
             clock,
@@ -1046,8 +1101,8 @@ fn get_count(
     })
 }
 
-/// A QRM opens and closes the window of a count on its nanosecond grid; a QTM, which is not
-/// compiled for yet, can do so finer.
+/// A QCM and a QRM open and close the window of a count, and set a marker, on their nanosecond
+/// grid; a QTM, which is not compiled for yet, can do so finer.
 fn check_no_fine_delay(name: &str, fine_start_delay: f64, fine_end_delay: f64) -> Result<()> {
     if fine_start_delay == 0.0 && fine_end_delay == 0.0 {
         return Ok(());
@@ -1415,6 +1470,7 @@ mod tests {
                     OperationKind::ShiftPhase { degrees } => format!("shift {degrees}"),
                     OperationKind::SetFrequency { .. } => "frequency".to_owned(),
                     OperationKind::Offset { path_i, path_q } => format!("offset {path_i} {path_q}"),
+                    OperationKind::Markers { is_on } => format!("markers {is_on}"),
                     OperationKind::UpdateParameters => "update".to_owned(),
                     OperationKind::Pulse(pulse) => format!("pulse {}", pulse.duration),
                     OperationKind::Acquisition(acquisition) => {

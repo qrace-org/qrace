@@ -55,6 +55,7 @@ Fields in brackets may be left out.
 | `SoftSquarePulse` | `amplitude`, `duration`, `port`, [`clock`], [`phase`] | A square with Hann-shaped edges. |
 | `NumericalPulse` | `samples` (complex list), `t_samples`, `port`, [`clock`], [`amplitude`], [`interpolation`], [`phase`] | Samples of your own, at the times `t_samples`, interpolated onto the instrument's time grid. |
 | `VoltageOffset` | `offset_path_I`, `offset_path_Q`, `port`, [`clock`] | Sets a constant level, which holds until it is set again. |
+| `MarkerPulse` | `duration`, `port`, [`clock`], [`fine_start_delay`], [`fine_end_delay`] | Holds a digital output high. |
 | `ShiftClockPhase` | `phase_shift`, `clock` | Shifts the phase of a clock. |
 | `ResetClockPhase` | `clock` | Sets the phase of a clock to zero. |
 | `SetClockFrequency` | `clock`, [`frequency`] | Changes the frequency of a clock; `null`, or none, returns it to its own. |
@@ -79,13 +80,13 @@ Fields in brackets may be left out.
 - `weights_a` and `weights_b` are real numbers between -1 and 1 for the two paths, spread evenly
   over the duration: one per nanosecond if there is no duration. Give both or neither.
 - `interpolation` is `linear` unless given.
-- The `clock` of a `Timetag` and of a `TimetagTrace` is `digital` unless given: an input that is
-  not modulated. It needs no frequency.
+- The `clock` of a `MarkerPulse`, a `Timetag` and a `TimetagTrace` is `digital` unless given: a
+  channel that is not modulated. It needs no frequency.
 - `time_ref` is what a time is counted from: `start` unless given, `end`, `first` (the first trigger
   of the window), `timestamp`, or `port`, the first trigger on `time_ref_port`, which is then
   needed and otherwise refused.
-- `fine_start_delay` and `fine_end_delay` move the start and the end of the window by seconds finer
-  than a nanosecond. They are zero or more.
+- `fine_start_delay` and `fine_end_delay` move the start and the end of the window, or of a
+  `MarkerPulse`, by seconds finer than a nanosecond. They are zero or more.
 
 A `ConditionalOperation` holds the operations it plays, each with its `time` from the start of the
 schedule, as every other has:
