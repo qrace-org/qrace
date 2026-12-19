@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is played on as that one is.
 - OpenQASM: a subroutine is called in a gate definition and in the size of a register, of a type or of an
   array, and a gate in a gate definition is given a duration, `gate slow a { x[50ns] a; }`.
+- OpenQASM: a part of an array is given to an array of its shape, `array[int, 3] row = grid[1];`,
+  `grid[:, 0] = row[0:1];`, and an array is indexed with a set, `a[{0, 2}]`.
 - Schedules: a `ConditionalOperation` has `other_feedback_trigger_labels` and a `feedback_trigger_operator`
   (`or`, `nor`, `and`, `nand`, `xor`, `xnor`), which the Qblox compiler writes into `set_cond`.
 - OpenQASM: a bit that is given a value is known while the program is converted, alone and in a register:

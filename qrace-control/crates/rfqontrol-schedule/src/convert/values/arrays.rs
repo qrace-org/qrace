@@ -17,8 +17,8 @@
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     AccessControl, ArrayReferenceDimensions, AssignmentOperator, ClassicalArgument, ClassicalType,
-    ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement, IndexItem,
-    IndexedIdentifier, RangeDefinition, Span,
+    ClassicalTypeKind, DiscreteSet, Expression, ExpressionKind, Identifier, IndexElement,
+    IndexItem, IndexedIdentifier, RangeDefinition, Span,
 };
 
 use super::super::get_error;
@@ -47,6 +47,8 @@ struct Selection {
     places: Vec<usize>,
     /// How many of the dimensions no single index was given for.
     free: usize,
+    /// How many elements each of those dimensions has in the selection.
+    shape: Vec<usize>,
     /// The indexes as they are written in an error: `[1, 0]`.
     text: String,
 }
@@ -174,15 +176,9 @@ impl Variables {
                 invalid(span, &message)
             })
         };
-        if let ExpressionKind::Identifier { name: other } = &value.kind
-            && let Some(other) = self.get_array(other)
-        {
-            if other.dimensions != array.dimensions {
-                let message = format!("'{name}' is given an array of another shape");
-                return Err(invalid(value.span, &message));
-            }
-            let values = other.values.iter();
-            return values
+        if let Some(given) = self.get_part(value, &array.dimensions, name)? {
+            return given
+                .into_iter()
                 .map(|element| {
                     element
                         .map(|element| typed(element, value.span))
@@ -193,6 +189,41 @@ impl Variables {
         let mut values = Vec::with_capacity(array.values.len());
         self.add_elements(name, &array.dimensions, value, &typed, &mut values)?;
         Ok(values)
+    }
+
+    /// The elements of the array, or of the part of one, that an expression names, if it
+    /// names one: `other`, `other[1:2]`, `other[0]` of an array of two dimensions. They are
+    /// for `name`, which takes that `shape`.
+    fn get_part(
+        &self,
+        value: &Expression,
+        shape: &[usize],
+        name: &str,
+    ) -> Result<Option<Vec<Option<Value>>>> {
+        let Some((identifier, indexes)) = get_indexed(value) else {
+            return Ok(None);
+        };
+        let Some(other) = self.get_array(identifier.0) else {
+            return Ok(None);
+        };
+        let selection = self.select(identifier, other, &indexes)?;
+        if selection.shape != shape {
+            let get_text = |shape: &[usize]| match shape {
+                [] => "one element".to_owned(),
+                shape => {
+                    let sizes: Vec<String> = shape.iter().map(usize::to_string).collect();
+                    format!("{} elements", sizes.join(" by "))
+                }
+            };
+            let message = format!(
+                "'{name}' is given an array of another shape: {}, not {}",
+                get_text(&selection.shape),
+                get_text(shape)
+            );
+            return Err(invalid(value.span, &message));
+        }
+        let values = selection.places.iter().map(|place| other.values[*place]);
+        Ok(Some(values.collect()))
     }
 
     /// Adds the elements of one list of an array literal, which has a list in it for each
@@ -232,14 +263,16 @@ impl Variables {
         array: &Array,
         indexes: &[&IndexElement],
     ) -> Result<Selection> {
+        // One index for a dimension: a place, a range, or a set of places in braces.
+        enum Picked<'a> {
+            Item(&'a IndexItem),
+            Set(&'a DiscreteSet),
+        }
         let mut items = Vec::new();
         for index in indexes {
             match index {
-                IndexElement::Items(listed) => items.extend(listed),
-                IndexElement::DiscreteSet(set) => {
-                    let message = "a set of indexes of an array is not converted yet";
-                    return Err(unsupported(set.span, message));
-                }
+                IndexElement::Items(listed) => items.extend(listed.iter().map(Picked::Item)),
+                IndexElement::DiscreteSet(set) => items.push(Picked::Set(set)),
             }
         }
         let count = array.dimensions.len();
@@ -252,21 +285,29 @@ impl Variables {
             return Err(invalid(span, &message));
         }
         let mut places = vec![0_usize];
-        let mut free = 0;
+        let mut shape = Vec::new();
         let mut text = Vec::new();
         for (dimension, size) in array.dimensions.iter().enumerate() {
             let chosen = match items.get(dimension) {
-                Some(IndexItem::Expression(index)) => {
+                Some(Picked::Item(IndexItem::Expression(index))) => {
                     let place = self.get_place(name, index, *size)?;
                     text.push(place.to_string());
                     vec![place]
                 }
-                Some(IndexItem::RangeDefinition(range)) => {
-                    free += 1;
-                    self.get_range(name, range, *size)?
+                Some(Picked::Item(IndexItem::RangeDefinition(range))) => {
+                    let chosen = self.get_range(name, range, *size)?;
+                    shape.push(chosen.len());
+                    chosen
+                }
+                Some(Picked::Set(set)) => {
+                    let chosen = set.values.iter();
+                    let chosen = chosen.map(|index| self.get_place(name, index, *size));
+                    let chosen = chosen.collect::<Result<Vec<usize>>>()?;
+                    shape.push(chosen.len());
+                    chosen
                 }
                 None => {
-                    free += 1;
+                    shape.push(*size);
                     (0..*size).collect()
                 }
             };
@@ -277,7 +318,8 @@ impl Variables {
         }
         Ok(Selection {
             places,
-            free,
+            free: shape.len(),
+            shape,
             text: format!("{name}[{}]", text.join(", ")),
         })
     }
@@ -342,9 +384,12 @@ impl Variables {
         }
         let selection = self.select(identifier, array, &indexes)?;
         if selection.free > 0 {
-            let message = "a part of an array as a value is not converted yet; an element has \
-                           an index for each dimension";
-            return Err(unsupported(expression.span, message));
+            let message = format!(
+                "a part of '{}' is no value here: an element has an index for each dimension. \
+                 A part is given to an array of its shape, or run over by a 'for'",
+                identifier.0
+            );
+            return Err(invalid(expression.span, &message));
         }
         let value = selection
             .places
@@ -374,10 +419,11 @@ impl Variables {
         }
         let indexes: Vec<&IndexElement> = indexed.indices.iter().collect();
         let selection = self.select(identifier, array, &indexes)?;
-        let (false, Some(place)) = (selection.free > 0, selection.places.first().copied()) else {
-            let message = "an assignment to a part of an array is not converted yet; an \
-                           element has an index for each dimension";
-            return Err(unsupported(indexed.span, message));
+        if selection.free > 0 {
+            return self.assign_part(span, indexed, op, value, selection);
+        }
+        let Some(place) = selection.places.first().copied() else {
+            return Ok(());
         };
         let given = self.get_value(value)?;
         let given = match get_operator(op) {
@@ -397,6 +443,51 @@ impl Variables {
         })?;
         if let Some(array) = self.get_array_mut(identifier.0) {
             array.values[place] = Some(given);
+        }
+        Ok(())
+    }
+
+    /// Gives a part of an array the elements of an array, or of a part of one, of its shape:
+    /// `name[0] = other;`, `name[1:2] = other[{0, 3}];`.
+    fn assign_part(
+        &mut self,
+        span: Span,
+        indexed: &IndexedIdentifier,
+        op: AssignmentOperator,
+        value: &Expression,
+        selection: Selection,
+    ) -> Result<()> {
+        let name = indexed.name.name.as_str();
+        if get_operator(op).is_some() {
+            let message = "a part of an array is given its elements with '=', or one at a time";
+            return Err(invalid(span, message));
+        }
+        let Some(array) = self.get_array(name) else {
+            return Ok(());
+        };
+        let kind = array.kind;
+        let Some(given) = self.get_part(value, &selection.shape, name)? else {
+            let message = format!(
+                "a part of '{name}' is given an array, or a part of one, of its shape; an \
+                 element has an index for each dimension"
+            );
+            return Err(invalid(value.span, &message));
+        };
+        let mut typed = Vec::with_capacity(given.len());
+        for element in given {
+            let element = element
+                .map(|element| get_typed(kind, element, false))
+                .transpose()
+                .map_err(|fault| {
+                    let message = format!("an element that '{name}' is given {fault}");
+                    invalid(value.span, &message)
+                })?;
+            typed.push(element);
+        }
+        if let Some(array) = self.get_array_mut(name) {
+            for (place, element) in selection.places.iter().zip(typed) {
+                array.values[*place] = element;
+            }
         }
         Ok(())
     }

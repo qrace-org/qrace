@@ -421,6 +421,11 @@ the program is converted.
   if it is negative: `amplitudes[-1]`. It is read and given a value as a variable is, with `=` and
   with an operator and `=`.
 - `a = b;` gives an array all the elements of another of its shape.
+- A part of an array is a range of a dimension, `amplitudes[1:3]`, a set of indexes of one,
+  `amplitudes[{0, 4}]`, or what is left when other dimensions have an index, `grid[1]` or
+  `grid[:, 0]`. An array is declared with a part of its shape, `array[int, 3] row = grid[1];`, and
+  an array or a part is given one: `row = grid[0];`, `grid[1] = row;`, `grid[:, 0] = grid[:, 2];`.
+  A part is no value on its own: `int n = grid[0];` is `InvalidInput`.
 - A `for` runs over an array of one dimension, or over a part that has one: a range of it,
   `amplitudes[1:3]` or `amplitudes[0:2:4]`, or what is left when the other dimensions have an
   index, `grid[1]` or `grid[:, 0]`. It runs over the values the array has when it starts.
@@ -435,11 +440,9 @@ the program is converted.
   block.
 - A gate definition and a calibration do not see arrays, and neither does `sizeof` in them. A
   subroutine sees those it is given.
-- The size of an array is not a call of a subroutine.
+- A subroutine is given the name of an array, and not a part of one.
 
-These are `Unsupported`: a part of an array as a value, `int row = grid[0];`, or as what is given
-a value; a set of indexes, `a[{0, 2}]`; an array of `complex` or of bits; and an array as an
-`input`.
+These are `Unsupported`: an array of `complex` or of bits, and an array as an `input`.
 
 ## Aliases
 

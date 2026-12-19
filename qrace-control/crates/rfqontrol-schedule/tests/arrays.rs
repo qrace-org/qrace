@@ -149,6 +149,48 @@ array[float, 2] turns = {pi, pi / 2};";
 }
 
 #[test]
+fn a_part_of_an_array_is_given_to_an_array_of_its_shape() {
+    let cases = [
+        // A range, a set of indexes, and what is left when a dimension has an index.
+        (
+            "qubit[6] q; array[int, 4] a = {0, 1, 2, 3}; array[int, 2] b = a[1:2]; x q[b[0]]; x q[b[1]];",
+            vec!["X q1", "X q2"],
+        ),
+        (
+            "qubit[6] q; array[int, 4] a = {0, 1, 2, 3}; array[int, 3] b = a[{3, 0, 3}]; x q[b[0]]; x q[b[1]]; x q[b[2]];",
+            vec!["X q3", "X q0", "X q3"],
+        ),
+        (
+            "qubit[6] q; array[int, 2, 3] m = {{0, 1, 2}, {3, 4, 5}}; array[int, 3] row = m[1]; array[int, 2] column; column = m[:, 2]; x q[row[0]]; x q[column[0]]; x q[column[1]];",
+            vec!["X q3", "X q2", "X q5"],
+        ),
+        (
+            "qubit[6] q; array[int, 2, 3] m = {{0, 1, 2}, {3, 4, 5}}; array[int, 2, 2] part = m[:][{0, 2}]; x q[part[1, 0]]; x q[part[1, 1]];",
+            vec!["X q3", "X q5"],
+        ),
+        // A part is given a part, and keeps what it is not given.
+        (
+            "qubit[6] q; array[int, 2, 3] m = {{0, 1, 2}, {3, 4, 5}}; array[int, 3] row = {5, 5, 5}; m[0] = row; m[1, 0:1] = m[0, 1:2]; x q[m[0, 0]]; x q[m[1, 0]]; x q[m[1, 2]];",
+            vec!["X q5", "X q5", "X q5"],
+        ),
+        (
+            "qubit[6] q; array[int, 4] a = {0, 1, 2, 3}; a[{0, 3}] = a[1:2]; x q[a[0]]; x q[a[3]]; x q[a[1]];",
+            vec!["X q1", "X q2", "X q1"],
+        ),
+        // A 'for' runs over a set of indexes too.
+        (
+            "qubit[6] q; array[int, 4] a = {0, 1, 2, 3}; for int i in a[{3, 0}] x q[i];",
+            vec!["X q3", "X q0"],
+        ),
+    ];
+    for (program, operations) in cases {
+        let converted = get_operations(program);
+        let converted: Vec<&str> = converted.iter().map(|name| name.trim()).collect();
+        assert_eq!(converted, operations, "{program}");
+    }
+}
+
+#[test]
 fn sizeof_is_how_many_elements_a_dimension_has() {
     assert_eq!(
         get_operations(
@@ -237,7 +279,35 @@ fn an_array_that_makes_no_sense_is_invalid_input_with_its_place() {
         ),
         (
             "array[int, 2] a; array[int, 3] b = a;",
-            "line 1, column 36: 'b' is given an array of another shape",
+            "line 1, column 36: 'b' is given an array of another shape: 2 elements, not 3 elements",
+        ),
+        (
+            "array[int, 2, 3] m; array[int, 2] b = m[:, 0:1];",
+            "line 1, column 39: 'b' is given an array of another shape: 2 by 2 elements, not 2 elements",
+        ),
+        (
+            "array[int, 2, 2] m = {{1, 2}, {3, 4}}; int n = m[0];",
+            "line 1, column 48: a part of 'm' is no value here: an element has an index for each dimension. A part is given to an array of its shape, or run over by a 'for'",
+        ),
+        (
+            "array[int, 4] a = {1, 2, 3, 4}; int n = a[{0, 1}];",
+            "line 1, column 41: a part of 'a' is no value here",
+        ),
+        (
+            "array[int, 4] a; a[0:1] = 1;",
+            "line 1, column 27: a part of 'a' is given an array, or a part of one, of its shape; an element has an index for each dimension",
+        ),
+        (
+            "array[int, 4] a = {1, 2, 3, 4}; a[0:1] += a[2:3];",
+            "line 1, column 33: a part of an array is given its elements with '=', or one at a time",
+        ),
+        (
+            "array[int, 4] a = {1, 2, 3, 4}; array[int, 2] b = a[{1, 4}];",
+            "line 1, column 57: the index 4 is not one of the 4 of 'a', which are 0 to 3 or -4 to -1",
+        ),
+        (
+            "array[int[4], 2] a; array[int, 2] b = {1, 8}; a = b[{0, 1}];",
+            "line 1, column 51: an element that 'a' is given is 8, which does not fit in int[4]",
         ),
         (
             "array[int, 2] a = {1, 2}; int n = a[2];",
@@ -396,22 +466,6 @@ fn what_of_an_array_is_not_converted_yet_is_unsupported_with_its_place() {
         (
             "array[complex[float], 2] a;",
             "line 1, column 7: the elements of the array 'a' are not a float, an angle, an int, a uint, a bool or a duration",
-        ),
-        (
-            "array[int, 2, 2] m = {{1, 2}, {3, 4}}; int n = m[0];",
-            "line 1, column 48: a part of an array as a value is not converted yet",
-        ),
-        (
-            "array[int, 4] a = {1, 2, 3, 4}; int n = a[0:1];",
-            "line 1, column 41: a part of an array as a value is not converted yet",
-        ),
-        (
-            "array[int, 4] a; a[0:1] = 1;",
-            "line 1, column 18: an assignment to a part of an array is not converted yet",
-        ),
-        (
-            "array[int, 4] a = {1, 2, 3, 4}; int n = a[{0, 1}];",
-            "line 1, column 43: a set of indexes of an array is not converted yet",
         ),
         (
             "qubit q; bit[2] c; c[0] = measure q; for bit b in c { }",
