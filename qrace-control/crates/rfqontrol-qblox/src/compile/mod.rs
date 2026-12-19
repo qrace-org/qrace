@@ -682,6 +682,80 @@ mod tests {
     }
 
     #[test]
+    fn a_result_is_acquired_and_played_on_in_each_pass_of_a_loop() {
+        let shots = r#", "average_segment_repetitions": false"#;
+        let pass = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(
+                800,
+                404,
+                "q0",
+                &[
+                    at(PULSE, 800),
+                    at(&get_acquisition("then", "q0:res", shots), 840),
+                ]
+                .join(","),
+            ),
+        ]
+        .join(",");
+
+        let compiled = compile_test(&get_loop(0, 3, 2000, &pass), "{}").unwrap();
+
+        // The count of triggers is set back as each pass acquires.
+        let drive = get_loop_body(&compiled, 2);
+        assert_eq!(
+            drive,
+            [
+                "reset_ph",
+                "upd_param 4",
+                "move 3,R2",
+                "loop9:",
+                "wait 4",
+                "latch_rst 796",
+                "set_cond 1,1,0,4",
+                "set_awg_gain 16369,0",
+                "play 0,0,400",
+                "set_cond 1,1,1,4",
+                "upd_param 400",
+                "set_cond 0,0,0,0",
+                "wait 796",
+                "loop R2,@loop9",
+                "loop R0,@loop4",
+                "stop",
+            ]
+        );
+        let readout = get_loop_body(&compiled, 4);
+        assert_eq!(
+            readout[2..],
+            [
+                "move 3,R4",
+                "loop12:",
+                "acquire 0,R0,4",
+                "add R0,1,R0",
+                "latch_rst 796",
+                "set_cond 1,1,0,4",
+                "wait 40",
+                "acquire 0,R1,4",
+                "add R1,1,R1",
+                "wait 356",
+                "set_cond 1,1,1,4",
+                "upd_param 392",
+                "set_cond 0,0,0,0",
+                "wait 796",
+                "loop R4,@loop12",
+                // The three results of the passes are averaged over the repetitions.
+                "sub R0,3,R0",
+                "loop R2,@loop7",
+                "add R0,3,R0",
+                "stop",
+            ]
+        );
+        let sequencer = &compiled.clusters["cluster0"].modules[&4].sequencers[&0];
+        assert!(sequencer.settings.thresholded_acq_trigger_write_en);
+        assert_eq!(sequencer.sequence.acquisitions["0"].num_bins, 6);
+    }
+
+    #[test]
     fn a_loop_that_cannot_be_run_is_refused() {
         let get_error =
             |operations: &[String]| compile_test(&operations.join(","), "{}").unwrap_err();
@@ -708,11 +782,20 @@ mod tests {
             1000,
             r#"{"time": 0, "name": "Trace", "duration": 1e-7, "acq_label": "t", "port": "q0:res", "clock": "q0.ro"}"#,
         )]);
-        let result = get_error(&[get_loop(
+        let conditional = |time: u32| get_conditional(time, 24, "q0", &at(PULSE, time));
+        let result_of_no_loop = get_error(&[
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_loop(800, 2, 1000, &conditional(800)),
+        ]);
+        let result_of_a_loop = get_error(&[
+            get_loop(0, 2, 1000, &get_feedback_readout(0, "q0", "q0.ro")),
+            conditional(2400),
+        ]);
+        let result_of_the_pass_before = get_error(&[get_loop(
             0,
             2,
-            1000,
-            &get_feedback_readout(0, "q0", "q0.ro"),
+            2000,
+            &[conditional(0), get_feedback_readout(1000, "q0", "q0.ro")].join(","),
         )]);
         let trigger = get_error(&[get_loop(
             0,
@@ -749,12 +832,25 @@ mod tests {
                 &["'t' is a trace in a loop"][..],
             ),
             (
-                &result,
+                &result_of_no_loop,
                 ErrorKind::Unsupported,
                 &[
-                    "operation 0 is a LoopOperation",
-                    "'feedback_trigger_label'",
+                    "operation 0 of operation 1 is a ConditionalOperation on 'q0'",
+                    "Acquire it in the loop of the conditional",
                     "written out",
+                ][..],
+            ),
+            (
+                &result_of_a_loop,
+                ErrorKind::Unsupported,
+                &["operation 1 is a ConditionalOperation on 'q0'"][..],
+            ),
+            (
+                &result_of_the_pass_before,
+                ErrorKind::InvalidInput,
+                &[
+                    "operation 0 of operation 0 is a ConditionalOperation on 'q0'",
+                    "no acquisition before it",
                 ][..],
             ),
             (

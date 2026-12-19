@@ -22,6 +22,10 @@ goes to `crates/rfqontrol-qblox/tests/fixtures/<scenario>.json`, next to the inp
 A scenario may have a schedule of gates and the name of a device in `tests/reference/devices/`
 instead of a timed schedule. qblox-scheduler then compiles the gates too: see
 `device_compile_fixtures.py`.
+
+A scenario with `"each_pass_has_a_bin": true` acquires in a loop that the instrument runs. rfqontrol
+keeps the result of every pass and qblox-scheduler averages them, so the program and the bins of
+its sequencers that acquire are not compared.
 """
 
 import argparse
@@ -70,6 +74,9 @@ def main() -> None:
             "hardware_config": scenario["hardware_config"],
             **compile_scenario(scenario),
         }
+        if scenario.get("each_pass_has_a_bin"):
+            # rfqontrol keeps the result of every pass of a loop that the instrument runs.
+            fixture["each_pass_has_a_bin"] = True
         text = json.dumps(fixture, indent=1, allow_nan=False)
         (FIXTURES / f"{name}.json").write_text(text + "\n")
         print(f"wrote {name}")

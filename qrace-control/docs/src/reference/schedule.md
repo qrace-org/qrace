@@ -227,8 +227,10 @@ is as long a program as one of two.
 - `"strategy": "unrolled"` is the loop written out, as is no strategy.
 - A loop of one pass is written out. One in a loop that is written out is a loop in each pass of
   that one.
-- A `ConditionalOperation` in such a loop, such a loop in a `ConditionalOperation`, and a
-  `SetClockPhase` in one are `Unsupported`. A pass that takes no time is `InvalidInput`.
+- Such a loop in a `ConditionalOperation`, and a `SetClockPhase` in one, are `Unsupported`. A
+  pass that takes no time is `InvalidInput`.
+- A `ConditionalOperation` in such a loop plays on a measurement of the same pass: the Qblox
+  compiler refuses one on a measurement outside the loop.
 - The Qblox compiler has [limits of its own](./qblox-compiler.md#loops) on what is in one.
 
 ## Conditional playback

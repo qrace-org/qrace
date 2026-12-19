@@ -171,26 +171,8 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
                 unknown.remove(clock);
             }
             PulseOperation::ConditionalOperation { operations, .. } => {
-                for inner in operations {
-                    match &inner.operation {
-                        PulseOperation::ShiftClockPhase { clock, .. }
-                        | PulseOperation::ResetClockPhase { clock } => {
-                            unknown.insert(clock.clone());
-                        }
-                        PulseOperation::SetClockPhase { clock, .. } => {
-                            fault.get_or_insert_with(|| {
-                                Error::new(
-                                    ErrorKind::Unsupported,
-                                    format!(
-                                        "a SetClockPhase of the clock '{clock}' in a \
-                                         ConditionalOperation is not implemented; a \
-                                         ShiftClockPhase is"
-                                    ),
-                                )
-                            });
-                        }
-                        _ => {}
-                    }
+                if let Err(error) = add_conditional_phases(operations, &mut unknown) {
+                    fault.get_or_insert(error);
                 }
             }
             PulseOperation::LoopOperation {
@@ -198,7 +180,7 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
                 operations,
                 ..
             } => match get_loop_phases(operations) {
-                Ok(shifts) => {
+                Ok((shifts, loop_unknown)) => {
                     for (clock, (is_reset, phase_shift)) in shifts {
                         if is_reset {
                             unknown.remove(&clock);
@@ -208,6 +190,7 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
                                 phase_shift * f64::from(*repetitions);
                         }
                     }
+                    unknown.extend(loop_unknown);
                 }
                 Err(error) => {
                     fault.get_or_insert(error);
@@ -250,19 +233,56 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
     fault.map_or(Ok(()), Err)
 }
 
+/// Notes the clocks whose phase a `ConditionalOperation` shifts or resets: what their phase
+/// is after it depends on what is measured.
+fn add_conditional_phases(
+    operations: &[TimedOperation],
+    unknown: &mut BTreeSet<String>,
+) -> Result<()> {
+    for inner in operations {
+        match &inner.operation {
+            PulseOperation::ShiftClockPhase { clock, .. }
+            | PulseOperation::ResetClockPhase { clock } => {
+                unknown.insert(clock.clone());
+            }
+            PulseOperation::SetClockPhase { clock, .. } => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "a SetClockPhase of the clock '{clock}' in a ConditionalOperation is \
+                         not implemented; a ShiftClockPhase is"
+                    ),
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// The shift of each clock, and whether it is since a reset.
+type PhaseShifts = BTreeMap<String, (bool, f64)>;
+
 /// What one pass of a loop does to the phase of each clock it shifts: whether it resets it,
-/// and the shift since that, or over the whole pass.
+/// and the shift since that, or over the whole pass. With them, the clocks whose phase after
+/// a pass depends on what is measured: those a `ConditionalOperation` in it shifts or resets,
+/// until they are reset.
 ///
 /// A `SetClockPhase` in the loop is `Unsupported`: the shift it is differs from pass to pass.
-fn get_loop_phases(operations: &[TimedOperation]) -> Result<BTreeMap<String, (bool, f64)>> {
-    let mut shifts: BTreeMap<String, (bool, f64)> = BTreeMap::new();
+fn get_loop_phases(operations: &[TimedOperation]) -> Result<(PhaseShifts, BTreeSet<String>)> {
+    let mut shifts = PhaseShifts::new();
+    let mut unknown = BTreeSet::new();
     for timed in operations {
         match &timed.operation {
             PulseOperation::ShiftClockPhase { phase_shift, clock } => {
                 shifts.entry(clock.clone()).or_default().1 += phase_shift;
             }
             PulseOperation::ResetClockPhase { clock } => {
+                unknown.remove(clock);
                 shifts.insert(clock.clone(), (true, 0.0));
+            }
+            PulseOperation::ConditionalOperation { operations, .. } => {
+                add_conditional_phases(operations, &mut unknown)?;
             }
             PulseOperation::SetClockPhase { clock, .. } => {
                 return Err(Error::new(
@@ -279,18 +299,21 @@ fn get_loop_phases(operations: &[TimedOperation]) -> Result<BTreeMap<String, (bo
                 operations,
                 ..
             } => {
-                for (clock, (is_reset, phase_shift)) in get_loop_phases(operations)? {
+                let (inner_shifts, inner_unknown) = get_loop_phases(operations)?;
+                for (clock, (is_reset, phase_shift)) in inner_shifts {
                     if is_reset {
+                        unknown.remove(&clock);
                         shifts.insert(clock, (true, phase_shift));
                     } else {
                         shifts.entry(clock).or_default().1 += phase_shift * f64::from(*repetitions);
                     }
                 }
+                unknown.extend(inner_unknown);
             }
             _ => {}
         }
     }
-    Ok(shifts)
+    Ok((shifts, unknown))
 }
 
 /// How many operations a block is with its loops written out; no more than fits a number.

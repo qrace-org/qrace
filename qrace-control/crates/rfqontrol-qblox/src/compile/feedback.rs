@@ -47,10 +47,12 @@ pub(crate) struct Feedback {
     writers: BTreeMap<(String, String), String>,
     /// How many triggers each label's result is, and whether fewer is the result to play on.
     triggers: BTreeMap<String, TriggerReadSettings>,
-    /// When each acquisition that sends a result starts, in nanoseconds, and its label.
-    acquisitions: Vec<(i64, String)>,
-    /// Every acquisition: its position in the schedule, when it starts, its port and clock.
-    all_acquisitions: Vec<(usize, i64, (String, String))>,
+    /// When each acquisition that sends a result starts, in nanoseconds, its label, and the
+    /// loop that the instrument runs it is in: what that `LoopOperation` is called, or nothing.
+    acquisitions: Vec<(i64, String, String)>,
+    /// Every acquisition: the operation it is, or the conditional it is in, when it starts,
+    /// and its port and clock.
+    all_acquisitions: Vec<(String, i64, (String, String))>,
 }
 
 impl Feedback {
@@ -87,21 +89,40 @@ impl Feedback {
 
     /// When the sequencer of a port and clock sets its count of triggers back to none, in
     /// nanoseconds from the start of the schedule: right after each acquisition that it will
-    /// play on starts, so that it counts the result of that one alone.
-    pub(crate) fn get_latch_resets(&self, port: &str, clock: &str) -> Vec<i64> {
+    /// play on starts, so that it counts the result of that one alone. `scope` is the loop
+    /// that the instrument runs whose acquisitions these are, or nothing for those in none;
+    /// the times in a loop are those of its first pass.
+    pub(crate) fn get_latch_resets(&self, port: &str, clock: &str, scope: &str) -> Vec<i64> {
+        self.get_resets(port, clock, Some(scope))
+    }
+
+    /// The same, of the acquisitions in `scope`, or of all of them.
+    fn get_resets(&self, port: &str, clock: &str, scope: Option<&str>) -> Vec<i64> {
         let key = (port.to_owned(), clock.to_owned());
         let resets: BTreeSet<i64> = self
             .acquisitions
             .iter()
-            .filter(|(_, label)| {
-                self.readers
-                    .get(label)
-                    .is_some_and(|port_clocks| port_clocks.contains(&key))
+            .filter(|(_, label, other)| {
+                scope.is_none_or(|scope| scope == other)
+                    && self
+                        .readers
+                        .get(label)
+                        .is_some_and(|port_clocks| port_clocks.contains(&key))
             })
-            .map(|(time, _)| time + MIN_TIME_BETWEEN_OPERATIONS)
+            .map(|(time, _, _)| time + MIN_TIME_BETWEEN_OPERATIONS)
             .collect();
         resets.into_iter().collect()
     }
+}
+
+/// A `ConditionalOperation` of a schedule: what it is called, the loop it is in, when it
+/// starts, the label it plays on, and the ports and clocks that play it.
+struct Conditional {
+    name: String,
+    scope: String,
+    time: i64,
+    label: String,
+    readers: BTreeSet<(String, String)>,
 }
 
 /// Finds who sends and who plays on each label, and checks that every `ConditionalOperation`
@@ -112,95 +133,92 @@ pub(crate) fn get_feedback(
 ) -> Result<Feedback> {
     let mut feedback = Feedback::default();
     let mut conditionals = Vec::new();
-    for (index, timed) in schedule.operations.iter().enumerate() {
-        let time = to_grid_time(timed.time, &format!("the time of operation {index}"))?;
-        if let Some(label) = get_feedback_trigger_label(&timed.operation) {
-            feedback.add_writer(index, timed, time, label)?;
-        }
-        if let (true, Some(port), Some(clock)) = (
-            is_acquisition(&timed.operation),
-            get_port(&timed.operation),
-            get_clock(&timed.operation),
-        ) {
-            let key = (port.to_owned(), clock.to_owned());
-            feedback.all_acquisitions.push((index, time, key));
-        }
-        if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
-            feedback.add_loop(index, operations)?;
-        }
-        let PulseOperation::ConditionalOperation {
-            feedback_trigger_label,
-            duration,
-            operations,
-        } = &timed.operation
-        else {
-            continue;
-        };
-        let duration = to_grid_time(*duration, &format!("the duration of operation {index}"))?;
-        if duration > IMMEDIATE_MAX_WAIT_TIME {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "operation {index} is a ConditionalOperation of {duration} ns; one lasts at \
-                     most {IMMEDIATE_MAX_WAIT_TIME} ns"
-                ),
-            ));
-        }
-        let readers = get_readers(index, operations, port_clocks)?;
-        for inner in operations {
-            if let (true, Some(port), Some(clock)) = (
-                is_acquisition(&inner.operation),
-                get_port(&inner.operation),
-                get_clock(&inner.operation),
-            ) {
-                let inner_time = to_grid_time(inner.time, &format!("a time in operation {index}"))?;
-                let key = (port.to_owned(), clock.to_owned());
-                feedback.all_acquisitions.push((index, inner_time, key));
-            }
-        }
-        feedback.add_address(feedback_trigger_label)?;
-        feedback
-            .readers
-            .entry(feedback_trigger_label.clone())
-            .or_default()
-            .extend(readers.iter().cloned());
-        conditionals.push((index, time, feedback_trigger_label.as_str(), readers));
-    }
-    for (index, time, label, readers) in conditionals {
-        feedback.check_conditional(index, time, label, &readers)?;
+    feedback.add_operations(&schedule.operations, "", port_clocks, &mut conditionals)?;
+    for conditional in &conditionals {
+        feedback.check_conditional(conditional)?;
     }
     Ok(feedback)
 }
 
+/// What an operation is called: by its place, and by what it is in, if it is in a loop.
+fn get_name(index: usize, parent: &str) -> String {
+    if parent.is_empty() {
+        format!("operation {index}")
+    } else {
+        format!("operation {index} of {parent}")
+    }
+}
+
 impl Feedback {
-    /// Notes what a loop that the instrument runs acquires, in its first pass. It sends no
-    /// result to play on: that is not implemented.
-    fn add_loop(&mut self, index: usize, operations: &[TimedOperation]) -> Result<()> {
-        for timed in operations {
-            if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
-                self.add_loop(index, operations)?;
-                continue;
-            }
-            if get_feedback_trigger_label(&timed.operation).is_some() {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!(
-                        "operation {index} is a LoopOperation with an acquisition that has a \
-                         'feedback_trigger_label': a result to play on is not acquired in a \
-                         loop that the instrument runs yet. A loop without the strategy \
-                         'realtime' is written out, and can acquire one"
-                    ),
-                ));
+    /// Notes what the operations of a schedule, or of a pass of the loop called `scope`,
+    /// acquire and play on. The times in a loop are those of its first pass.
+    fn add_operations(
+        &mut self,
+        operations: &[TimedOperation],
+        scope: &str,
+        port_clocks: &[(String, String)],
+        conditionals: &mut Vec<Conditional>,
+    ) -> Result<()> {
+        for (index, timed) in operations.iter().enumerate() {
+            let name = get_name(index, scope);
+            let time = to_grid_time(timed.time, &format!("the time of {name}"))?;
+            if let Some(label) = get_feedback_trigger_label(&timed.operation) {
+                self.add_writer(&name, timed, time, label, scope)?;
             }
             if let (true, Some(port), Some(clock)) = (
                 is_acquisition(&timed.operation),
                 get_port(&timed.operation),
                 get_clock(&timed.operation),
             ) {
-                let time = to_grid_time(timed.time, &format!("a time in operation {index}"))?;
                 let key = (port.to_owned(), clock.to_owned());
-                self.all_acquisitions.push((index, time, key));
+                self.all_acquisitions.push((name.clone(), time, key));
             }
+            if let PulseOperation::LoopOperation { operations, .. } = &timed.operation {
+                self.add_operations(operations, &name, port_clocks, conditionals)?;
+                continue;
+            }
+            let PulseOperation::ConditionalOperation {
+                feedback_trigger_label,
+                duration,
+                operations,
+            } = &timed.operation
+            else {
+                continue;
+            };
+            let duration = to_grid_time(*duration, &format!("the duration of {name}"))?;
+            if duration > IMMEDIATE_MAX_WAIT_TIME {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "{name} is a ConditionalOperation of {duration} ns; one lasts at most \
+                         {IMMEDIATE_MAX_WAIT_TIME} ns"
+                    ),
+                ));
+            }
+            let readers = get_readers(&name, operations, port_clocks)?;
+            for inner in operations {
+                if let (true, Some(port), Some(clock)) = (
+                    is_acquisition(&inner.operation),
+                    get_port(&inner.operation),
+                    get_clock(&inner.operation),
+                ) {
+                    let inner_time = to_grid_time(inner.time, &format!("a time in {name}"))?;
+                    let key = (port.to_owned(), clock.to_owned());
+                    self.all_acquisitions.push((name.clone(), inner_time, key));
+                }
+            }
+            self.add_address(feedback_trigger_label)?;
+            self.readers
+                .entry(feedback_trigger_label.clone())
+                .or_default()
+                .extend(readers.iter().cloned());
+            conditionals.push(Conditional {
+                name,
+                scope: scope.to_owned(),
+                time,
+                label: feedback_trigger_label.clone(),
+                readers,
+            });
         }
         Ok(())
     }
@@ -225,15 +243,16 @@ impl Feedback {
 
     fn add_writer(
         &mut self,
-        index: usize,
+        name: &str,
         timed: &TimedOperation,
         time: i64,
         label: &str,
+        scope: &str,
     ) -> Result<()> {
         if label.is_empty() {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
-                format!("the 'feedback_trigger_label' of operation {index} is empty"),
+                format!("the 'feedback_trigger_label' of {name} is empty"),
             ));
         }
         self.add_address(label)?;
@@ -275,7 +294,7 @@ impl Feedback {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "operation {index} sends its result under the 'feedback_trigger_label' \
+                    "{name} sends its result under the 'feedback_trigger_label' \
                      '{label}', as an acquisition before it does that is another kind of \
                      result, or a count with another 'threshold' or \
                      'feedback_trigger_condition'; what plays on a label takes one of them"
@@ -284,30 +303,52 @@ impl Feedback {
         }
         self.triggers.insert(label.to_owned(), triggers);
         self.writers.insert(key, label.to_owned());
-        self.acquisitions.push((time, label.to_owned()));
+        self.acquisitions
+            .push((time, label.to_owned(), scope.to_owned()));
         Ok(())
     }
 
     /// Checks that a result was acquired for a conditional to play on, and that none of the
     /// sequencers that play it has set its count back since.
-    fn check_conditional(
-        &self,
-        index: usize,
-        time: i64,
-        label: &str,
-        readers: &BTreeSet<(String, String)>,
-    ) -> Result<()> {
+    fn check_conditional(&self, conditional: &Conditional) -> Result<()> {
+        let Conditional {
+            name,
+            scope,
+            time,
+            label,
+            readers,
+        } = conditional;
+        let time = *time;
         let acquired = self
             .acquisitions
             .iter()
-            .filter(|(acquired, other)| other == label && *acquired <= time)
-            .map(|(acquired, _)| *acquired)
+            .filter(|(acquired, other, loop_name)| {
+                other == label && loop_name == scope && *acquired <= time
+            })
+            .map(|(acquired, _, _)| *acquired)
             .max();
+        let is_acquired_elsewhere = self
+            .acquisitions
+            .iter()
+            .any(|(_, other, loop_name)| other == label && loop_name != scope);
+        if acquired.is_none() && is_acquired_elsewhere {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "{name} is a ConditionalOperation on '{label}', and what has that \
+                     'feedback_trigger_label' is acquired in a loop that the instrument runs \
+                     and it is not in, or outside the one it is in: playing on a result of \
+                     another loop, or of none, is not implemented. Acquire it in the loop of \
+                     the conditional, before it. A loop without the strategy 'realtime' is \
+                     written out, and has no such limit"
+                ),
+            ));
+        }
         let Some(acquired) = acquired else {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "operation {index} is a ConditionalOperation on '{label}', and no \
+                    "{name} is a ConditionalOperation on '{label}', and no \
                      acquisition before it has that 'feedback_trigger_label'. Give it to the \
                      Measure with the protocol 'ThresholdedIQIntegration', or to the \
                      ThresholdedIQIntegration, whose result it is to play on"
@@ -318,14 +359,14 @@ impl Feedback {
         // the conditional itself come after it has started, on what was counted by then.
         let other = self.all_acquisitions.iter().find(|(other, start, key)| {
             let sends = self.writers.get(key).is_some_and(|other| other == label);
-            sends && *other != index && *start > acquired && *start <= time
+            sends && other != name && *start > acquired && *start <= time
         });
         if let Some((other, start, (port, clock))) = other {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "operation {index} is a ConditionalOperation on '{label}', acquired at \
-                     {acquired} ns, and operation {other} acquires on port '{port}' and clock \
+                    "{name} is a ConditionalOperation on '{label}', acquired at \
+                     {acquired} ns, and {other} acquires on port '{port}' and clock \
                      '{clock}' at {start} ns: its result is sent as well, and counted with the \
                      first. Play on a result before the next acquisition of its port and clock"
                 ),
@@ -333,14 +374,14 @@ impl Feedback {
         }
         for (port, clock) in readers {
             let reset = self
-                .get_latch_resets(port, clock)
+                .get_resets(port, clock, None)
                 .into_iter()
                 .find(|reset| *reset > acquired + MIN_TIME_BETWEEN_OPERATIONS && *reset <= time);
             if let Some(reset) = reset {
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
                     format!(
-                        "operation {index} is a ConditionalOperation on '{label}', acquired at \
+                        "{name} is a ConditionalOperation on '{label}', acquired at \
                          {acquired} ns, and port '{port}' and clock '{clock}' also play on a \
                          result acquired at {} ns: by then they have forgotten the first. Play \
                          on a result before the next one is acquired",
@@ -356,7 +397,7 @@ impl Feedback {
 /// The ports and clocks that play what a conditional has: those of its pulses, and every
 /// port of a clock that it shifts or sets.
 fn get_readers(
-    index: usize,
+    name: &str,
     operations: &[TimedOperation],
     port_clocks: &[(String, String)],
 ) -> Result<BTreeSet<(String, String)>> {
@@ -366,7 +407,7 @@ fn get_readers(
             return Err(Error::new(
                 ErrorKind::Unsupported,
                 format!(
-                    "operation {inner_index} of operation {index} is an acquisition with a \
+                    "operation {inner_index} of {name} is an acquisition with a \
                      'feedback_trigger_label' in a ConditionalOperation: a result to play on is \
                      not acquired in a conditional yet"
                 ),

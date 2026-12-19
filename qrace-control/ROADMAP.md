@@ -9,8 +9,8 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 ## Prototype 16: the rest of the Qblox compiler
 
-- A `ConditionalOperation`, and a result to play on, in a loop that the instrument runs or in another
-  conditional.
+- A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
+  result to play on that is acquired in a conditional, and a loop in a conditional.
 - The QTM: time tags, and counting triggers on a digital input.
 - External local oscillators, and automatic mixer calibration.
 

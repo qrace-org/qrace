@@ -184,6 +184,9 @@ that does nothing in it waits for as long.
   after it in the pass, or it is `InvalidInput`.
 - Acquisitions are 300 ns apart or more, also from the last of a pass to the first of the next.
 - A `Trace` in a loop is `InvalidInput`: a module records one trace.
+- A [`ConditionalOperation`](#conditional-playback) in a loop plays on a result acquired before
+  it in the same pass of that loop, as active reset in every pass does. One on a result acquired
+  outside its loop, or in a loop it is not in, is `Unsupported`.
 
 ### Marker pulses
 
@@ -358,8 +361,8 @@ These fail with `Unsupported`:
 - `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
   supported.
 - An acquisition with a `feedback_trigger_label` in a `ConditionalOperation`.
-- An acquisition with a `feedback_trigger_label` in a `LoopOperation`: a result to play on is
-  acquired in a loop that is written out.
+- A `ConditionalOperation` on a result acquired in another `LoopOperation` than it is in, or in
+  none: it plays on a result of its own loop, or of a loop that is written out.
 
 Some rules are stricter than `qblox-scheduler`'s:
 
@@ -388,8 +391,8 @@ Some are looser, or differ:
 - A conditional that only shifts a phase is conditional. `qblox-scheduler` 1.1.1 shifts the phase
   whatever was measured.
 - Several conditionals play on one result, a conditional ends with a phase shift, and a qubit is
-  measured and played on twice under one `acq_label`, so also in a loop. `qblox-scheduler` 1.1.1
-  refuses each of the three.
+  measured and played on twice under one `acq_label`, so also in a loop that is written out.
+  `qblox-scheduler` 1.1.1 refuses each of the three.
 - A conditional that plays nothing, such as one with only an `IdlePulse`, is a wait.
 - Every pass of an acquisition in a `LoopOperation` has a bin of its own. `qblox-scheduler` 1.1.1
   averages the passes into one bin. The programs are the same but for that: a loop with no

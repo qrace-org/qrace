@@ -197,7 +197,7 @@ pub(crate) fn get_operations(
     let mut conditional_spans = Vec::new();
     let mut blocks = Blocks::default();
     let mut other_spans = Vec::new();
-    for reset in feedback.get_latch_resets(port, clock) {
+    for reset in feedback.get_latch_resets(port, clock, "") {
         let time = SCHEDULE_START + reset;
         other_spans.push((time, time + MIN_TIME_BETWEEN_OPERATIONS, None));
         operations.push(Operation {
@@ -228,7 +228,7 @@ pub(crate) fn get_operations(
     for (index, timed) in schedule.operations.iter().enumerate() {
         let name = format!("operation {index}");
         if matches!(timed.operation, PulseOperation::LoopOperation { .. }) {
-            let (start, end, converted) = get_loop(timed, &name, port, clock)?;
+            let (start, end, converted) = get_loop(timed, &name, port, clock, feedback)?;
             if !converted.is_empty() {
                 other_spans.push((start, end, Some(index)));
                 blocks.others.push((start, end, Some(index)));
@@ -237,86 +237,34 @@ pub(crate) fn get_operations(
             }
             continue;
         }
-        let PulseOperation::ConditionalOperation {
-            feedback_trigger_label,
-            operations: inner_operations,
-            ..
-        } = &timed.operation
-        else {
-            if is_stacked && get_pulse_shape(&timed.operation, port, clock)?.is_some() {
-                continue;
+        if matches!(timed.operation, PulseOperation::ConditionalOperation { .. }) {
+            let conditional = get_conditional(timed, index, &name, port, clock, feedback)?;
+            if let Some((start, end, converted)) = conditional {
+                conditional_spans.push((start, end, index));
+                operations.extend(converted);
             }
-            let (start, duration, converted) = convert_timed(timed, &name, port, clock)?;
-            if !converted.is_empty() {
-                other_spans.push((start, start + duration, Some(index)));
-            }
-            blocks.add(index, start, start + duration, &converted);
-            operations.extend(converted);
-            continue;
-        };
-        let inside: Vec<(usize, String, &TimedOperation)> = inner_operations
-            .iter()
-            .enumerate()
-            .map(|(inner_index, inner)| {
-                (index, format!("operation {inner_index} of {name}"), inner)
-            })
-            .collect();
-        let stacked = get_stacked_pulses(&inside, port, clock)?;
-        let mut body = Vec::new();
-        for (_, inner_name, inner) in &inside {
-            if stacked.is_some() && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
-                continue;
-            }
-            let (_, _, converted) = convert_timed(inner, inner_name, port, clock)?;
-            if has_repeat(&converted) {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!(
-                        "{inner_name}: a ramp longer than {RAMP_STITCHING_DURATION} ns in a \
-                         ConditionalOperation; it is played in parts by a loop, which a \
-                         conditional does not hold yet"
-                    ),
-                ));
-            }
-            body.extend(converted);
-        }
-        for (_, _, _, converted) in stacked.into_iter().flatten() {
-            body.extend(converted);
-        }
-        if body.is_empty() {
-            // Another port and clock play it.
             continue;
         }
-        let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
-        let duration = to_grid_time(
-            get_duration(&timed.operation),
-            &format!("the duration of {name}"),
-        )?;
-        // The last nanoseconds are those the sequencer ends the condition in.
-        let end = start + duration - MIN_TIME_BETWEEN_OPERATIONS;
-        conditional_spans.push((start, start + duration, index));
-        operations.push(Operation {
-            time: start,
-            kind: OperationKind::ConditionalBegin {
-                mask: feedback.get_mask(feedback_trigger_label),
-            },
-        });
-        operations.extend(body);
-        operations.push(Operation {
-            time: end,
-            kind: OperationKind::ConditionalEnd,
-        });
+        if is_stacked && get_pulse_shape(&timed.operation, port, clock)?.is_some() {
+            continue;
+        }
+        let (start, duration, converted) = convert_timed(timed, &name, port, clock)?;
+        if !converted.is_empty() {
+            other_spans.push((start, start + duration, Some(index)));
+        }
+        blocks.add(index, start, start + duration, &converted);
+        operations.extend(converted);
     }
     for &(start, end, index) in &conditional_spans {
         blocks.others.push((start, end, Some(index)));
     }
-    for reset in feedback.get_latch_resets(port, clock) {
+    for reset in feedback.get_latch_resets(port, clock, "") {
         let time = SCHEDULE_START + reset;
         blocks
             .others
             .push((time, time + MIN_TIME_BETWEEN_OPERATIONS, None));
     }
-    check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock)?;
+    check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, "")?;
     blocks.check_are_alone(port, clock, "")?;
     operations.push(Operation {
         time: get_repetition_duration(schedule)?,
@@ -389,6 +337,77 @@ fn sort_operations(operations: Vec<Operation>) -> Vec<Operation> {
     keyed.into_iter().map(|(_, operation)| operation).collect()
 }
 
+/// A `ConditionalOperation` as the sequencer's operations, with when it starts and when it is
+/// over. Nothing if its port and clock play none of it. `index` is its place in what it is in.
+fn get_conditional(
+    timed: &TimedOperation,
+    index: usize,
+    name: &str,
+    port: &str,
+    clock: &str,
+    feedback: &Feedback,
+) -> Result<Option<(i64, i64, Vec<Operation>)>> {
+    let PulseOperation::ConditionalOperation {
+        feedback_trigger_label,
+        operations: inner_operations,
+        ..
+    } = &timed.operation
+    else {
+        return Ok(None);
+    };
+    let inside: Vec<(usize, String, &TimedOperation)> = inner_operations
+        .iter()
+        .enumerate()
+        .map(|(inner_index, inner)| (index, format!("operation {inner_index} of {name}"), inner))
+        .collect();
+    // The pulses of a conditional that overlap are added to one another.
+    let stacked = get_stacked_pulses(&inside, port, clock)?;
+    let mut body = Vec::new();
+    for (_, inner_name, inner) in &inside {
+        if stacked.is_some() && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
+            continue;
+        }
+        let (_, _, converted) = convert_timed(inner, inner_name, port, clock)?;
+        if has_repeat(&converted) {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "{inner_name}: a ramp longer than {RAMP_STITCHING_DURATION} ns in a \
+                     ConditionalOperation; it is played in parts by a loop, which a \
+                     conditional does not hold yet"
+                ),
+            ));
+        }
+        body.extend(converted);
+    }
+    for (_, _, _, converted) in stacked.into_iter().flatten() {
+        body.extend(converted);
+    }
+    if body.is_empty() {
+        // Another port and clock play it.
+        return Ok(None);
+    }
+    let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+    let duration = to_grid_time(
+        get_duration(&timed.operation),
+        &format!("the duration of {name}"),
+    )?;
+    let mut operations = Vec::with_capacity(body.len() + 2);
+    operations.push(Operation {
+        time: start,
+        kind: OperationKind::ConditionalBegin {
+            mask: feedback.get_mask(feedback_trigger_label),
+        },
+    });
+    operations.extend(body);
+    // The last nanoseconds are those the sequencer ends the condition in.
+    operations.push(Operation {
+        time: start + duration - MIN_TIME_BETWEEN_OPERATIONS,
+        kind: OperationKind::ConditionalEnd,
+    });
+    Ok(Some((start, start + duration, operations)))
+}
+
 /// A `LoopOperation` as the sequencer's operations: a loop around what its first pass does on
 /// the port and clock, with when the loop starts and when its last pass ends. Nothing if the
 /// port and clock do nothing in it: they then wait for as long.
@@ -397,6 +416,7 @@ fn get_loop(
     name: &str,
     port: &str,
     clock: &str,
+    feedback: &Feedback,
 ) -> Result<(i64, i64, Vec<Operation>)> {
     let PulseOperation::LoopOperation {
         repetitions,
@@ -421,14 +441,34 @@ fn get_loop(
     let leaves: Vec<(usize, String, &TimedOperation)> = inner_operations
         .iter()
         .enumerate()
-        .filter(|(_, inner)| !matches!(inner.operation, PulseOperation::LoopOperation { .. }))
+        .filter(|(_, inner)| {
+            !matches!(
+                inner.operation,
+                PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
+            )
+        })
         .map(|(index, inner)| (index, format!("operation {index} of {name}"), inner))
         .collect();
     let stacked = get_stacked_pulses(&leaves, port, clock)?;
     let is_stacked = stacked.is_some();
+    let parent = format!(" of {name}");
     let mut blocks = Blocks::default();
+    // When each conditional of a pass starts and is over, and what is not in one.
+    let mut conditional_spans = Vec::new();
+    let mut other_spans = Vec::new();
     let mut body = Vec::new();
+    for reset in feedback.get_latch_resets(port, clock, name) {
+        let time = SCHEDULE_START + reset;
+        let span = (time, time + MIN_TIME_BETWEEN_OPERATIONS, None);
+        other_spans.push(span);
+        blocks.others.push(span);
+        body.push(Operation {
+            time,
+            kind: OperationKind::LatchReset,
+        });
+    }
     for (stacked_start, stacked_end, index, converted) in stacked.into_iter().flatten() {
+        other_spans.push((stacked_start, stacked_end, Some(index)));
         blocks
             .others
             .push((stacked_start, stacked_end, Some(index)));
@@ -437,10 +477,21 @@ fn get_loop(
     for (index, inner) in inner_operations.iter().enumerate() {
         let inner_name = format!("operation {index} of {name}");
         if matches!(inner.operation, PulseOperation::LoopOperation { .. }) {
-            let (inner_start, inner_end, converted) = get_loop(inner, &inner_name, port, clock)?;
+            let (inner_start, inner_end, converted) =
+                get_loop(inner, &inner_name, port, clock, feedback)?;
             if !converted.is_empty() {
+                other_spans.push((inner_start, inner_end, Some(index)));
                 blocks.others.push((inner_start, inner_end, Some(index)));
                 blocks.loops.push((inner_start, inner_end, index));
+                body.extend(converted);
+            }
+            continue;
+        }
+        if matches!(inner.operation, PulseOperation::ConditionalOperation { .. }) {
+            let conditional = get_conditional(inner, index, &inner_name, port, clock, feedback)?;
+            if let Some((inner_start, inner_end, converted)) = conditional {
+                conditional_spans.push((inner_start, inner_end, index));
+                blocks.others.push((inner_start, inner_end, Some(index)));
                 body.extend(converted);
             }
             continue;
@@ -449,10 +500,14 @@ fn get_loop(
             continue;
         }
         let (inner_start, duration, converted) = convert_timed(inner, &inner_name, port, clock)?;
+        if !converted.is_empty() {
+            other_spans.push((inner_start, inner_start + duration, Some(index)));
+        }
         blocks.add(index, inner_start, inner_start + duration, &converted);
         body.extend(converted);
     }
-    blocks.check_are_alone(port, clock, &format!(" of {name}"))?;
+    check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, &parent)?;
+    blocks.check_are_alone(port, clock, &parent)?;
     if body
         .iter()
         .all(|operation| matches!(operation.kind, OperationKind::Idle))
@@ -595,12 +650,14 @@ fn convert_timed(
 }
 
 /// Checks that nothing else happens on the port and clock while a conditional is played: the
-/// sequencer would play that on the condition too.
+/// sequencer would play that on the condition too. `parent` is what an operation is of, if it
+/// is in another.
 fn check_conditionals_are_alone(
     conditionals: &[(i64, i64, usize)],
     others: &[(i64, i64, Option<usize>)],
     port: &str,
     clock: &str,
+    parent: &str,
 ) -> Result<()> {
     for &(start, end, index) in conditionals {
         for &(other_start, other_end, other) in others {
@@ -615,13 +672,14 @@ fn check_conditionals_are_alone(
             }
             let what = other.map_or_else(
                 || "the count of triggers is set back for an acquisition".to_owned(),
-                |other| format!("operation {other} is"),
+                |other| format!("operation {other}{parent} is"),
             );
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
                     "{what} on port '{port}' and clock '{clock}' from {} ns to {} ns, while \
-                     operation {index}, a ConditionalOperation, has them from {} ns to {} ns; \
+                     operation {index}{parent}, a ConditionalOperation, has them from {} ns to \
+                     {} ns; \
                      what a port and clock do during a conditional is in it",
                     other_start - SCHEDULE_START,
                     other_end - SCHEDULE_START,

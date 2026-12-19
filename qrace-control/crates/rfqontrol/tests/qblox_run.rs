@@ -263,6 +263,46 @@ fn a_count_of_triggers_is_played_on_and_a_conditional_acquires() {
 }
 
 #[test]
+fn a_loop_that_measures_and_plays_on_the_result_is_run() {
+    let test_cluster = start_cluster();
+    let mut cluster = connect(&test_cluster);
+    let instructions = compile_for(
+        r#"{"time": 0, "name": "LoopOperation", "repetitions": 3, "pass_duration": 2e-6, "operations": [
+            {"time": 0, "name": "ThresholdedIQIntegration", "duration": 3e-7, "acq_label": "q0", "port": "q0:res",
+             "clock": "q0.ro", "feedback_trigger_label": "q0", "average_segment_repetitions": false},
+            {"time": 8e-7, "name": "ConditionalOperation", "feedback_trigger_label": "q0", "duration": 2.4e-8,
+             "operations": [{"time": 8e-7, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8,
+                             "port": "q0:mw", "clock": "q0.01"}]}
+        ]}"#,
+        QCM_SLOT,
+        "{}",
+    );
+
+    cluster.prepare(&instructions).unwrap();
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(&instructions).unwrap();
+
+    // The cluster assembles a count that is set back and played on in a loop.
+    let program = &instructions.modules[&QCM_SLOT].sequencers[&0]
+        .sequence
+        .program;
+    let latched = program.find(" latch_rst ").unwrap();
+    assert!(program[..latched].contains("\nloop"), "{program}");
+    assert!(
+        program[latched..].contains(" set_cond 1,1,0,4 "),
+        "{program}"
+    );
+    let playing = cluster.get_sequencer_config(QCM_SLOT, 0).unwrap();
+    assert_eq!(playing["seq_proc"]["trg"][0]["count_threshold"], 1);
+    // A value for each pass of each of the 8 repetitions.
+    let AcquisitionValues::Thresholded(values) = &results["q0"].values else {
+        panic!("{:?}", results["q0"]);
+    };
+    assert_eq!(values.len(), 24);
+}
+
+#[test]
 fn a_marker_pulse_is_run_by_a_sequencer_that_no_output_plays() {
     let test_cluster = start_cluster();
     let mut cluster = connect(&test_cluster);

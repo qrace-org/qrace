@@ -98,7 +98,7 @@ pub fn check_timed_schedule(schedule: &TimedSchedule) -> Result<()> {
         ));
     }
     for (index, timed) in schedule.operations.iter().enumerate() {
-        check_nested(schedule, timed, &format!("operation {index}"), false, false)?;
+        check_nested(schedule, timed, &format!("operation {index}"), false)?;
     }
     Ok(())
 }
@@ -109,7 +109,6 @@ fn check_nested(
     timed: &TimedOperation,
     name: &str,
     is_in_conditional: bool,
-    is_in_loop: bool,
 ) -> Result<()> {
     let get_unsupported = |what: &str, within: &str, hint: &str| {
         Error::new(
@@ -130,13 +129,6 @@ fn check_nested(
                     "",
                 ));
             }
-            if is_in_loop {
-                return Err(get_unsupported(
-                    "ConditionalOperation",
-                    "LoopOperation",
-                    "; a loop that is written out can have one",
-                ));
-            }
             check_operation(schedule, timed, name)?;
             if feedback_trigger_label.is_empty() {
                 return Err(get_error(&format!(
@@ -152,7 +144,7 @@ fn check_nested(
             let end = timed.time + duration - HARDWARE_BUFFER_TIME;
             for (inner_index, inner) in operations.iter().enumerate() {
                 let inner_name = format!("operation {inner_index} of {name}");
-                check_nested(schedule, inner, &inner_name, true, is_in_loop)?;
+                check_nested(schedule, inner, &inner_name, true)?;
                 let inner_end = inner.time + get_duration(&inner.operation);
                 if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
                     return Err(get_error(&format!(
@@ -197,7 +189,7 @@ fn check_nested(
             let end = timed.time + pass_duration;
             for (inner_index, inner) in operations.iter().enumerate() {
                 let inner_name = format!("operation {inner_index} of {name}");
-                check_nested(schedule, inner, &inner_name, is_in_conditional, true)?;
+                check_nested(schedule, inner, &inner_name, is_in_conditional)?;
                 let inner_end = inner.time + get_duration(&inner.operation);
                 if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
                     return Err(get_error(&format!(
@@ -350,6 +342,21 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_may_have_a_conditional() {
+        let fields = format!(
+            r#""repetitions": 3, "pass_duration": 100e-9, "operations": [
+                {{"time": 700e-9, "name": "ConditionalOperation", "feedback_trigger_label": "q0",
+                  "duration": 24e-9, "operations": [{PLAYED}]}}]"#
+        );
+
+        let schedule = get_loop_schedule(&fields).unwrap();
+
+        let leaves = schedule.get_leaf_operations();
+        assert_eq!(leaves.len(), 1);
+        assert_eq!(leaves[0].time, 700e-9);
+    }
+
+    #[test]
     fn a_loop_that_cannot_be_is_refused() {
         let get_fields = |repetitions: u32, pass: &str, operations: &str| {
             format!(
@@ -359,6 +366,10 @@ mod tests {
         let conditional = format!(
             r#"{{"time": 700e-9, "name": "ConditionalOperation", "feedback_trigger_label": "q0",
                 "duration": 24e-9, "operations": [{PLAYED}]}}"#
+        );
+        let looped = format!(
+            r#"{{"time": 700e-9, "name": "LoopOperation", {}}}"#,
+            get_fields(2, "10e-9", PLAYED)
         );
         let cases = [
             (get_fields(0, "100e-9", PLAYED), "done 0 times"),
@@ -381,9 +392,9 @@ mod tests {
                 "within its first pass",
             ),
             (
-                get_fields(2, "100e-9", &conditional),
-                "operation 0 of operation 0 is a ConditionalOperation in a LoopOperation, \
-                 which is not implemented",
+                get_fields(2, "100e-9", &conditional.replace(PLAYED, &looped)),
+                "operation 0 of operation 0 of operation 0 is a LoopOperation in a \
+                 ConditionalOperation, which is not implemented",
             ),
             (
                 r#""repetitions": 2, "operations": []"#.to_owned(),

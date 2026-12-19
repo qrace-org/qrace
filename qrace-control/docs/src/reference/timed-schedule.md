@@ -124,8 +124,8 @@ each with its `time` from the start of the schedule, and is done `repetitions` t
   later.
 - What it holds starts and ends within its first pass, or it is `InvalidInput`, as are no
   repetitions, no operations and a `pass_duration` shorter than a nanosecond.
-- A loop may hold loops. A `ConditionalOperation` in a loop, and a loop in a
-  `ConditionalOperation`, are `Unsupported`.
+- A loop may hold loops and `ConditionalOperation`s. A loop in a `ConditionalOperation` is
+  `Unsupported`.
 - An acquisition in it has a value for every pass, in the order they are done.
 - A loop of a [schedule](./schedule.md#loops) has a `body` instead, and is this operation only with
   the strategy `realtime`: any other is written out as the operations of its passes.

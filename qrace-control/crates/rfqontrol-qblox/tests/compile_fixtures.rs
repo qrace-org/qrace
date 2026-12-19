@@ -147,9 +147,22 @@ fn get_instructions(program: &str) -> String {
     instructions.join("\n")
 }
 
-/// Lists how what was compiled differs from the reference. Comments of a program are compared
-/// unless `has_gates`.
-fn get_differences(ours: &CompiledInstructions, reference: &Value, has_gates: bool) -> Vec<String> {
+/// What of a fixture is not compared with the reference.
+#[derive(Clone, Copy)]
+struct Exceptions {
+    /// The comments of a program: those of gates name the gates.
+    has_gates: bool,
+    /// The program and the bins of a sequencer that acquires: each pass of a loop that the
+    /// instrument runs has a bin of its own here, and one bin for all of them in the reference.
+    each_pass_has_a_bin: bool,
+}
+
+/// Lists how what was compiled differs from the reference, but for the `exceptions`.
+fn get_differences(
+    ours: &CompiledInstructions,
+    reference: &Value,
+    exceptions: Exceptions,
+) -> Vec<String> {
     let mut differences = Vec::new();
     let ours = serde_json::to_value(ours).unwrap();
     let reference_clusters: Vec<&String> = reference.as_object().unwrap().keys().collect();
@@ -220,7 +233,7 @@ fn get_differences(ours: &CompiledInstructions, reference: &Value, has_gates: bo
                     &place,
                     our_sequencer,
                     reference_sequencer,
-                    has_gates,
+                    exceptions,
                     &mut differences,
                 );
             }
@@ -233,7 +246,7 @@ fn compare_sequencers(
     place: &str,
     ours: &Value,
     reference: &Value,
-    has_gates: bool,
+    exceptions: Exceptions,
     differences: &mut Vec<String>,
 ) {
     for name in SEQUENCER_SETTINGS {
@@ -294,11 +307,12 @@ fn compare_sequencers(
     let (our_sequence, reference_sequence) = (&ours["sequence"], &reference["sequence"]);
     let mut our_program = our_sequence["program"].as_str().unwrap().to_owned();
     let mut reference_program = reference_sequence["program"].as_str().unwrap().to_owned();
-    if has_gates {
+    if exceptions.has_gates {
         our_program = get_instructions(&our_program);
         reference_program = get_instructions(&reference_program);
     }
-    if our_program != reference_program {
+    let is_excepted = exceptions.each_pass_has_a_bin && reference_program.contains(" acquire");
+    if our_program != reference_program && !is_excepted {
         let mut lines = vec![format!("{place}: the program differs (ours | reference)")];
         let (our_lines, reference_lines): (Vec<&str>, Vec<&str>) = (
             our_program.lines().collect(),
@@ -346,7 +360,7 @@ fn compare_sequencers(
         Value::Null => &empty,
         acquisitions => acquisitions,
     };
-    if &our_sequence["acquisitions"] != reference_acquisitions {
+    if &our_sequence["acquisitions"] != reference_acquisitions && !is_excepted {
         differences.push(format!(
             "{place}: acquisitions are {}, reference {reference_acquisitions}",
             our_sequence["acquisitions"]
@@ -365,8 +379,11 @@ fn schedules_compile_to_what_qblox_scheduler_compiles_them_to() {
         compared += 1;
         match compile_fixture(&fixture) {
             Ok(compiled) => {
-                let has_gates = fixture.get("schedule").is_some();
-                let differences = get_differences(&compiled, reference, has_gates);
+                let exceptions = Exceptions {
+                    has_gates: fixture.get("schedule").is_some(),
+                    each_pass_has_a_bin: fixture["each_pass_has_a_bin"] == true,
+                };
+                let differences = get_differences(&compiled, reference, exceptions);
                 if !differences.is_empty() {
                     failures.push(format!("== {name}\n{}", differences.join("\n")));
                 }

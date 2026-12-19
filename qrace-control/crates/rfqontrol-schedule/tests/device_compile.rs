@@ -644,6 +644,53 @@ fn a_loop_the_instrument_runs_is_one_operation_with_its_first_pass() {
 }
 
 #[test]
+fn a_loop_the_instrument_runs_may_measure_and_play_on_the_result() {
+    let get_loop = |shift: &str| {
+        format!(
+            r#"[{{"name": "LoopOperation", "repetitions": 3, "strategy": "realtime",
+                "body": {{"name": "Schedule", "schedule": {{"name": "pass", "operations": [
+                    {FEEDBACK_MEASURE},
+                    {{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+                      "body": {{"name": "{shift}", "qubit": "q0"}}}},
+                    {{"name": "IdlePulse", "duration": 100e-9}}]}}}}}},
+               {{"name": "SetClockPhase", "clock": "q0.01", "phase": 0}}]"#
+        )
+    };
+
+    let timed = compile(&get_loop("X")).unwrap();
+    // What the phase is after a conditional that shifts it depends on what is measured.
+    let shifted = compile(&get_loop("Z")).unwrap_err();
+
+    let PulseOperation::LoopOperation { operations, .. } = &timed.operations[0].operation else {
+        panic!("{:?}", timed.operations[0]);
+    };
+    let pass = TimedSchedule {
+        operations: operations.clone(),
+        ..timed.clone()
+    };
+    let conditionals = get_conditionals(&pass);
+    assert_eq!(conditionals.len(), 1, "{pass:?}");
+    let (start, duration, played) = &conditionals[0];
+    assert_eq!(
+        (*duration, played.as_slice()),
+        (44, &[(*start, "drag")][..])
+    );
+    let measured: Vec<bool> = operations
+        .iter()
+        .map(|inner| rfqontrol_schedule::get_feedback_trigger_label(&inner.operation).is_some())
+        .collect();
+    assert!(measured.contains(&true), "{pass:?}");
+    assert_eq!(shifted.kind, ErrorKind::InvalidInput, "{shifted}");
+    assert!(
+        shifted.message.contains(
+            "a SetClockPhase of the clock 'q0.01' follows a ConditionalOperation that shifts \
+             its phase"
+        ),
+        "{shifted}"
+    );
+}
+
+#[test]
 fn a_loop_the_instrument_cannot_run_is_refused() {
     let get_loop = |body: &str| {
         format!(
@@ -652,15 +699,7 @@ fn a_loop_the_instrument_cannot_run_is_refused() {
                   "body": {body}}}]"#
         )
     };
-    let conditional = r#"{"name": "ConditionalOperation", "feedback_trigger_label": "q0",
-        "body": {"name": "X", "qubit": "q0"}}"#;
     let cases = [
-        (
-            get_loop(conditional),
-            ErrorKind::Unsupported,
-            "operation 0 of operation 3 is a ConditionalOperation in a LoopOperation, which is \
-             not implemented; a loop that is written out can have one",
-        ),
         (
             get_loop(r#"{"name": "SetClockPhase", "clock": "q0.01", "phase": 30}"#),
             ErrorKind::Unsupported,
