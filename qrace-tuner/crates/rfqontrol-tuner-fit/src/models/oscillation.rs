@@ -16,6 +16,7 @@ use std::f64::consts::TAU;
 
 use num_complex::Complex64;
 
+use super::check;
 use crate::Error;
 use crate::least_squares::{self, Fitted, Parameter};
 
@@ -113,31 +114,4 @@ fn guess_frequency(x: &[f64], y: &[f64]) -> (f64, f64) {
         frequency += step;
     }
     (best.0, best.1)
-}
-
-fn check(x: &[f64], y: &[f64], parameters: usize) -> Result<(), Error> {
-    if x.len() != y.len() {
-        return Err(Error::invalid_input(format!(
-            "{} points for {} values",
-            x.len(),
-            y.len()
-        )));
-    }
-    if x.len() <= parameters {
-        return Err(Error::invalid_input(format!(
-            "{} points are too few to fit {parameters} parameters",
-            x.len()
-        )));
-    }
-    if !x.iter().chain(y).all(|value| value.is_finite()) {
-        return Err(Error::invalid_input(
-            "the data hold values that are not finite",
-        ));
-    }
-    if !x.windows(2).all(|pair| pair[1] > pair[0]) {
-        return Err(Error::invalid_input(
-            "the points do not rise: each must be above the one before",
-        ));
-    }
-    Ok(())
 }

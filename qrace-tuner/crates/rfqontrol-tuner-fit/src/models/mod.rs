@@ -13,5 +13,36 @@
 //! The models of tergite-tuner's analyses: each a function, its parameters' first guess from the data, and
 //! its fit.
 
+pub mod decay;
 pub mod oscillation;
 pub mod resonator;
+
+use crate::Error;
+
+/// Checks that `x` and `y` are as many finite values, more than the parameters, and that `x` rises.
+pub(crate) fn check(x: &[f64], y: &[f64], parameters: usize) -> Result<(), Error> {
+    if x.len() != y.len() {
+        return Err(Error::invalid_input(format!(
+            "{} points for {} values",
+            x.len(),
+            y.len()
+        )));
+    }
+    if x.len() <= parameters {
+        return Err(Error::invalid_input(format!(
+            "{} points are too few to fit {parameters} parameters",
+            x.len()
+        )));
+    }
+    if !x.iter().chain(y).all(|value| value.is_finite()) {
+        return Err(Error::invalid_input(
+            "the data hold values that are not finite",
+        ));
+    }
+    if !x.windows(2).all(|pair| pair[1] > pair[0]) {
+        return Err(Error::invalid_input(
+            "the points do not rise: each must be above the one before",
+        ));
+    }
+    Ok(())
+}

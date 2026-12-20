@@ -233,3 +233,75 @@ fn ramsey_fringes_over_no_delays_are_invalid_input() {
 
     assert_eq!(error.kind, ErrorKind::InvalidInput);
 }
+
+/// tergite-tuner's T1 delays, from 8 ns to 360 µs.
+fn get_t1(t1: f64, noise: f64) -> Dataset {
+    let delays: Vec<f64> = [
+        0.0, 1.0, 2.0, 4.0, 8.0, 15.0, 25.0, 40.0, 60.0, 90.0, 140.0, 200.0, 280.0, 360.0,
+    ]
+    .iter()
+    .map(|microseconds| 8e-9 + microseconds * 1e-6)
+    .collect();
+    let values = delays
+        .iter()
+        .map(|delay| get_readout((-delay / t1).exp()))
+        .collect();
+    get_dataset(&[("delays", delays)], values, noise)
+}
+
+#[test]
+fn t1_finds_the_decay_time_in_microseconds() {
+    let fits = nodes::t1::analyse(&get_t1(40e-6, 2e-4), "q0").unwrap();
+
+    let time = fits["time"];
+    assert!(
+        (time.value - 40.0).abs() < 4.0 * time.error.unwrap(),
+        "{time:?}"
+    );
+}
+
+#[test]
+fn t1_beyond_the_sweep_or_in_noise_fails() {
+    for (t1, noise) in [(3e-3, 2e-4), (40e-6, 0.05)] {
+        let error = nodes::t1::analyse(&get_t1(t1, noise), "q0").unwrap_err();
+
+        assert_eq!(
+            error.kind,
+            ErrorKind::AnalysisFailed,
+            "{t1} {noise}: {error}"
+        );
+    }
+}
+
+#[test]
+fn delays_off_the_nanosecond_grid_or_too_few_are_invalid_input() {
+    let device = rfqontrol_tuner::DeviceConfig::default();
+    for (node, delays) in [
+        (&nodes::t1::NODE, vec![1.5e-9; 1]),
+        (
+            &nodes::t2_echo::NODE,
+            (1..=20)
+                .map(|index| f64::from(index) * 1e-6 + 1e-9)
+                .collect(),
+        ),
+        (
+            &nodes::t1::NODE,
+            (1..=20)
+                .map(|index| f64::from(index) * 1e-6 + 0.5e-9)
+                .collect(),
+        ),
+    ] {
+        let record =
+            serde_json::json!({"t1_time": 40.0, "clock_freqs": {"f01": 4e9}, "delays": delays});
+        let record = record.as_object().unwrap().clone().into_iter().collect();
+
+        let error = (node.get_points)("q0", &record, &device).unwrap_err();
+
+        assert_eq!(
+            error.kind,
+            ErrorKind::InvalidInput,
+            "{}: {error}",
+            node.name
+        );
+    }
+}

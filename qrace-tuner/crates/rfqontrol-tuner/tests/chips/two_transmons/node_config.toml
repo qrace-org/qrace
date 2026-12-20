@@ -9,3 +9,12 @@ all = { repetitions = 100 }
 
 [ramsey_correction]
 all = { repetitions = 100 }
+
+[t1]
+all = { repetitions = 200 }
+
+[t2]
+all = { repetitions = 200 }
+
+[t2_echo]
+all = { repetitions = 200 }

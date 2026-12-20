@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that decays, and the gates of a qubit's drive in the device file.
 - `Session::tune`: a node and the nodes it depends on, for each qubit not yet calibrated for them.
 - Three test chips of the twin, one of them as tergite-tuner's configurations describe its chip.
+- `t1`, `t2` and `t2_echo`, and the model of an exponential decay. `t2` drives off the qubit, so that its
+  fringes oscillate, and it and `t2_echo` sweep from the T1 found and run one qubit at a time.
 - The C ABI, `rfqontrol-tuner-ffi`: a session opened from JSON, a tune that reports each node as it starts and
   ends and that another thread can stop, one node's run, the analysis of a recorded dataset, the results,
   and the device file, which a program includes to run the calibrated gates through rfqontrol.

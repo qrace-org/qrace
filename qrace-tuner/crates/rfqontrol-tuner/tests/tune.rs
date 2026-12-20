@@ -145,6 +145,39 @@ fn check_tuning(name: &str, qubits: &[&str]) {
             "{name} {qubit}: amp180 {found} against {amp180}"
         );
     }
+    check_coherence(name, &chip, &mut session, qubits);
+}
+
+/// Measures each qubit's coherence, and checks each time against the chip's: the twin's dephasing is
+/// Markovian, so an echo undoes none of it, and T2 echo is T2.
+fn check_coherence(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+    let runs = session.tune("t2_echo").unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(ran, ["t1", "t2", "t2_echo"]);
+    for (node, field, truth) in [
+        ("t1", "t1_time", "t1"),
+        ("t2", "t2_time", "t2"),
+        ("t2_echo", "t2_echo_time", "t2"),
+    ] {
+        for qubit in qubits {
+            let state = session.get_state();
+            assert_eq!(
+                state.cs[*qubit][node],
+                Status::Calibrated,
+                "{name} {qubit} {node}: {:?}",
+                get_failure(&runs, node, qubit)
+            );
+            let record = &state.transmons[*qubit];
+            let found = get_number(record, qubit, field).unwrap();
+            let error = get_number(record, qubit, &format!("{field}_error")).unwrap();
+            let truth = chip.get_true_value(&format!("transmons.{qubit}.{truth}")) * 1e6;
+            assert!(
+                (found - truth).abs() < 4.0 * error && error < 0.2 * truth,
+                "{name} {qubit} {node}: {found} ± {error} us against {truth}"
+            );
+        }
+    }
 }
 
 /// The amplitude of a DRAG pulse that turns the qubit half a turn, by its area as rfqontrol samples it.

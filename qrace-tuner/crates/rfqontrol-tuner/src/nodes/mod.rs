@@ -12,12 +12,16 @@
 
 //! The calibration nodes, each a folder: its program, its sweep and its analysis.
 
+mod coherence;
 pub(crate) mod common;
 pub use common::get_projection;
 pub mod qubit_01_spectroscopy;
 pub mod rabi_oscillations;
 pub mod ramsey_correction;
 pub mod resonator_spectroscopy;
+pub mod t1;
+pub mod t2;
+pub mod t2_echo;
 
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
@@ -63,11 +67,14 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 4] = [
+pub const NODES: [&Node; 7] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
     &ramsey_correction::NODE,
+    &t1::NODE,
+    &t2::NODE,
+    &t2_echo::NODE,
 ];
 
 pub fn get_node(name: &str) -> Result<&'static Node, Error> {

@@ -43,6 +43,9 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `qubit_01_spectroscopy` | `resonator_spectroscopy` |
 | `rabi_oscillations` | `qubit_01_spectroscopy` |
 | `ramsey_correction` | `rabi_oscillations` |
+| `t1` | `ramsey_correction` |
+| `t2` | `t1` |
+| `t2_echo` | `t2` |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
