@@ -221,6 +221,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Twin: the benchmark's filter takes a name in any case, and one that matches nothing says so.
+
 - Cluster: a waveform, weight or acquisition name with a control character is refused; a newline
   broke the connection. Go: text with a zero byte is refused, where C cut it short. Arming a sequencer
   is no longer said to clear its acquisitions, which it keeps.

@@ -89,16 +89,28 @@ fn main() {
             ),
         ),
     ];
-    // `cargo bench -p rfqontrol-twin -- NAME` runs the measurements whose names hold NAME.
-    let filter = std::env::args().skip(1).find(|arg| !arg.starts_with("--"));
+    // `cargo bench -p rfqontrol-twin -- NAME` runs the measurements whose names hold NAME, in any
+    // case.
+    let filter = std::env::args()
+        .skip(1)
+        .find(|arg| !arg.starts_with("--"))
+        .map(|filter| filter.to_lowercase());
+    let chosen: Vec<_> = measurements
+        .iter()
+        .filter(|(name, _)| {
+            filter
+                .as_ref()
+                .is_none_or(|filter| name.to_lowercase().contains(filter.as_str()))
+        })
+        .collect();
+    if chosen.is_empty() {
+        let names: Vec<_> = measurements.iter().map(|(name, _)| *name).collect();
+        let filter = filter.unwrap_or_default();
+        eprintln!("no measurement's name holds {filter:?}; the names are {names:?}");
+        std::process::exit(1);
+    }
     let mut total = 0.0;
-    for (name, program) in &measurements {
-        if filter
-            .as_ref()
-            .is_some_and(|filter| !name.contains(filter.as_str()))
-        {
-            continue;
-        }
+    for (name, program) in chosen {
         let started = Instant::now();
         let readings = run(&emulators, program, SHOTS);
         let seconds = started.elapsed().as_secs_f64();
