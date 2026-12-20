@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: `Chip::parse` and `Wiring::parse` read text of a `Format`; `Wiring::get_modules` gives the
+  modules the binary infers. Emulator: a `ModuleType` is parsed from its name.
 - C ABI, Python and Go: `start_all_sequencers`, `stop_all_sequencers`, `delete_acquisition_data` and
   `store_scope_acquisition`, which only Rust had.
 - Emulator: `Link::get_noise` and `Link::draw_normal`. A link gives the noise at an input as a level,

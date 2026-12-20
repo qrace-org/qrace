@@ -49,6 +49,24 @@ pub enum ModuleType {
     Qtm,
 }
 
+impl std::str::FromStr for ModuleType {
+    type Err = String;
+
+    /// A module type from its name: `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`, in any case.
+    fn from_str(text: &str) -> Result<Self, String> {
+        match text.to_ascii_lowercase().as_str() {
+            "qcm" => Ok(Self::Qcm),
+            "qcm-rf" => Ok(Self::QcmRf),
+            "qrm" => Ok(Self::Qrm),
+            "qrm-rf" => Ok(Self::QrmRf),
+            "qtm" => Ok(Self::Qtm),
+            other => Err(format!(
+                "'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf, qtm"
+            )),
+        }
+    }
+}
+
 /// One bin as a cluster sends it, before any averaging or scaling.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RawBin {

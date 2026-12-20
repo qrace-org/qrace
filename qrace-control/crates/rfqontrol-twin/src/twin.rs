@@ -191,7 +191,7 @@ impl Twin {
                 ..RackConfig::default()
             };
             let emulator = Arc::new(TcpRackEmulator::start(&rack_config, 0).map_err(|error| {
-                Error::new(format!("the SPI rack {name} cannot listen: {error}"))
+                Error::listening(format!("the SPI rack {name} cannot listen: {error}"))
             })?);
             let dacs: Arc<dyn Dacs> = emulator.clone();
             racks.insert(name.clone(), SpiRack { modules, dacs });
@@ -199,7 +199,7 @@ impl Twin {
         }
         let twin = Self::new(chip, wiring, cluster, config, racks)?;
         let emulator = ClusterEmulator::start(config)
-            .map_err(|error| Error::new(format!("the cluster cannot listen: {error}")))?;
+            .map_err(|error| Error::listening(format!("the cluster cannot listen: {error}")))?;
         emulator.set_link(Box::new(twin));
         Ok(Emulators {
             cluster: emulator,

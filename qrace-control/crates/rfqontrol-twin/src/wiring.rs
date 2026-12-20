@@ -26,7 +26,7 @@ use rfqontrol_emulator::qblox::{ModuleType, Port};
 use rfqontrol_emulator::spirack::ModuleType as RackModuleType;
 use serde::Deserialize;
 
-use crate::config::{Chip, read_file};
+use crate::config::{Chip, Format, parse_text, read_file};
 use crate::{Error, Result};
 
 const DECIBELS_PER_DECADE: f64 = 20.0;
@@ -129,6 +129,39 @@ impl Wiring {
     /// The file cannot be read, or is not of the wiring's form.
     pub fn read(path: &Path) -> Result<Self> {
         read_file(path)
+    }
+
+    /// Reads the wiring from text of a format.
+    ///
+    /// # Errors
+    ///
+    /// The text is not of the wiring's form.
+    pub fn parse(text: &str, format: Format) -> Result<Self> {
+        parse_text(text, format)
+    }
+
+    /// The modules given, and in each other slot it names the RF module it needs: a QRM-RF
+    /// where a feedline is, a QCM-RF for a drive or a flux line with a mixer, and a QCM for
+    /// another flux line.
+    pub fn get_modules(&self, given: &BTreeMap<u32, ModuleType>) -> BTreeMap<u32, ModuleType> {
+        let mut modules = BTreeMap::new();
+        for line in &self.feedlines {
+            modules.insert(line.source.slot, ModuleType::QrmRf);
+            modules.insert(line.sink.slot, ModuleType::QrmRf);
+        }
+        for drive in self.drives.values() {
+            modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
+        }
+        for line in self.fluxes.values() {
+            let module_type = if line.mixer_frequency.is_some() {
+                ModuleType::QcmRf
+            } else {
+                ModuleType::Qcm
+            };
+            modules.entry(line.port.slot).or_insert(module_type);
+        }
+        modules.extend(given);
+        modules
     }
 
     /// Requires what the wiring names to be there: the transmons on the chip, and the
@@ -384,6 +417,49 @@ mod tests {
         assert_eq!(wiring.feedlines[0].delay, 100);
         assert!((wiring.feedlines[0].source.get_amplitude_gain() - 0.1).abs() < 1e-12);
         check(WIRING).unwrap();
+    }
+
+    #[test]
+    fn a_wiring_is_read_from_text_of_each_format() {
+        let wiring = Wiring::parse(WIRING, Format::Toml).unwrap();
+        let json = serde_json::json!({
+            "drives": {"q0": {"component": "cluster", "slot": 2, "index": 1}},
+            "feedlines": [],
+        });
+        let read = Wiring::parse(&json.to_string(), Format::Json).unwrap();
+        assert_eq!(read.drives["q0"].slot, 2);
+        let yaml = "drives: {q0: {component: cluster, slot: 2, index: 1}}\nfeedlines: []\n";
+        assert_eq!(
+            Wiring::parse(yaml, Format::Yaml).unwrap().drives,
+            read.drives
+        );
+        assert_eq!(wiring.drives["q0"].slot, 2);
+        assert!(Wiring::parse(WIRING, Format::Json).is_err());
+        assert!(
+            "ini"
+                .parse::<Format>()
+                .unwrap_err()
+                .to_string()
+                .contains("none of json")
+        );
+    }
+
+    #[test]
+    fn each_slot_is_the_rf_module_it_needs_unless_given() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/wiring.toml");
+        let wiring = Wiring::read(Path::new(path)).unwrap();
+
+        let modules = wiring.get_modules(&BTreeMap::from([(6, ModuleType::Qcm)]));
+        assert_eq!(
+            modules,
+            BTreeMap::from([
+                (2, ModuleType::QcmRf),
+                (4, ModuleType::QrmRf),
+                (6, ModuleType::Qcm)
+            ])
+        );
+        let given = wiring.get_modules(&BTreeMap::from([(2, ModuleType::QrmRf)]));
+        assert_eq!(given[&2], ModuleType::QrmRf);
     }
 
     #[test]

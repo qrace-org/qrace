@@ -130,6 +130,17 @@ impl Chip {
         Ok(chip)
     }
 
+    /// Reads a chip from text of a format.
+    ///
+    /// # Errors
+    ///
+    /// The text is not of the chip's form, or [`Chip::check`] refuses it.
+    pub fn parse(text: &str, format: Format) -> Result<Self> {
+        let chip: Self = parse_text(text, format)?;
+        chip.check()?;
+        Ok(chip)
+    }
+
     /// Requires each value in its range, a resonator for each transmon and a transmon for each
     /// resonator, and each coupler between two of its transmons.
     ///
@@ -257,20 +268,50 @@ fn check_positive(owner: &str, values: &[(&str, f64)]) -> Result<()> {
     Ok(())
 }
 
+/// How the text of a chip or a wiring is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Json,
+    Yaml,
+    Toml,
+}
+
+impl std::str::FromStr for Format {
+    type Err = Error;
+
+    /// A format from its name or a file's extension: `json`, `yaml`, `yml` or `toml`.
+    fn from_str(name: &str) -> Result<Self> {
+        match name {
+            "json" => Ok(Self::Json),
+            "yaml" | "yml" => Ok(Self::Yaml),
+            "toml" => Ok(Self::Toml),
+            other => Err(Error::new(format!(
+                "{other:?} is none of json, yaml, yml and toml"
+            ))),
+        }
+    }
+}
+
 /// Reads a file of JSON, YAML or TOML into a value, by its extension.
 pub(crate) fn read_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| Error::new(format!("{}: {error}", path.display())))?;
+    let at = |error: &dyn std::fmt::Display| Error::new(format!("{}: {error}", path.display()));
+    let text = std::fs::read_to_string(path).map_err(|error| at(&error))?;
     let extension = path.extension().and_then(|extension| extension.to_str());
-    let parsed = match extension.unwrap_or_default() {
-        "json" => serde_json::from_str(&text).map_err(|error| error.to_string()),
-        "yaml" | "yml" => yaml_serde::from_str(&text).map_err(|error| error.to_string()),
-        "toml" => toml::from_str(&text).map_err(|error| error.to_string()),
-        other => Err(format!(
-            "the extension {other:?} is none of json, yaml, yml and toml"
-        )),
-    };
-    parsed.map_err(|message| Error::new(format!("{}: {message}", path.display())))
+    let format: Format = extension
+        .unwrap_or_default()
+        .parse()
+        .map_err(|error| at(&error))?;
+    parse_text(&text, format).map_err(|error| at(&error))
+}
+
+/// Reads text of a format into a value.
+pub(crate) fn parse_text<T: for<'de> Deserialize<'de>>(text: &str, format: Format) -> Result<T> {
+    match format {
+        Format::Json => serde_json::from_str(text).map_err(|error| error.to_string()),
+        Format::Yaml => yaml_serde::from_str(text).map_err(|error| error.to_string()),
+        Format::Toml => toml::from_str(text).map_err(|error| error.to_string()),
+    }
+    .map_err(Error::new)
 }
 
 #[cfg(test)]

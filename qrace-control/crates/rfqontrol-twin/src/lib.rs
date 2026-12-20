@@ -25,7 +25,7 @@ mod resonator;
 mod twin;
 pub mod wiring;
 
-pub use config::{Chip, Coupler, PhaseDirection, Resonator, Transmon};
+pub use config::{Chip, Coupler, Format, PhaseDirection, Resonator, Transmon};
 pub use twin::{Dacs, Emulators, SpiRack, Twin};
 pub use wiring::{BiasLine, Connector, Feedline, FluxLine, Wiring};
 
@@ -33,13 +33,28 @@ pub use wiring::{BiasLine, Connector, Feedline, FluxLine, Wiring};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     message: String,
+    is_listening: bool,
 }
 
 impl Error {
     pub(crate) fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            is_listening: false,
         }
+    }
+
+    /// An instrument of the twin could not listen on a port.
+    pub(crate) fn listening(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            is_listening: true,
+        }
+    }
+
+    /// Whether an instrument could not listen, rather than the twin being refused.
+    pub fn is_listening(&self) -> bool {
+        self.is_listening
     }
 }
 

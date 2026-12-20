@@ -72,7 +72,7 @@ fn main() -> ExitCode {
     let config = ClusterConfig {
         port: arguments.port,
         idn: arguments.idn,
-        modules: get_modules(&wiring, arguments.modules),
+        modules: wiring.get_modules(&arguments.modules.into_iter().collect()),
     };
     let ports: BTreeMap<String, u16> = arguments.racks.into_iter().collect();
     let mut racks = BTreeMap::new();
@@ -125,28 +125,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// The modules given, and for each other slot the wiring names the RF module it needs.
-fn get_modules(wiring: &Wiring, given: Vec<(u32, ModuleType)>) -> BTreeMap<u32, ModuleType> {
-    let mut modules = BTreeMap::new();
-    for line in &wiring.feedlines {
-        modules.insert(line.source.slot, ModuleType::QrmRf);
-        modules.insert(line.sink.slot, ModuleType::QrmRf);
-    }
-    for drive in wiring.drives.values() {
-        modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
-    }
-    for line in wiring.fluxes.values() {
-        let module_type = if line.mixer_frequency.is_some() {
-            ModuleType::QcmRf
-        } else {
-            ModuleType::Qcm
-        };
-        modules.entry(line.port.slot).or_insert(module_type);
-    }
-    modules.extend(given);
-    modules
-}
-
 fn parse_rack(text: &str) -> Result<(String, u16), String> {
     let (name, port) = text
         .split_once('=')
@@ -164,40 +142,5 @@ fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
     let slot = slot
         .parse()
         .map_err(|_| format!("'{slot}' is not a slot number"))?;
-    let module_type = match module_type.to_ascii_lowercase().as_str() {
-        "qcm" => ModuleType::Qcm,
-        "qcm-rf" => ModuleType::QcmRf,
-        "qrm" => ModuleType::Qrm,
-        "qrm-rf" => ModuleType::QrmRf,
-        "qtm" => ModuleType::Qtm,
-        other => {
-            return Err(format!(
-                "'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf, qtm"
-            ));
-        }
-    };
-    Ok((slot, module_type))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_slot_of_the_wiring_is_the_rf_module_it_needs_unless_given() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/wiring.toml");
-        let wiring = Wiring::read(std::path::Path::new(path)).unwrap();
-
-        let modules = get_modules(&wiring, vec![(6, ModuleType::Qcm)]);
-        assert_eq!(
-            modules,
-            BTreeMap::from([
-                (2, ModuleType::QcmRf),
-                (4, ModuleType::QrmRf),
-                (6, ModuleType::Qcm)
-            ])
-        );
-        let given = get_modules(&wiring, vec![(2, ModuleType::QrmRf)]);
-        assert_eq!(given[&2], ModuleType::QrmRf);
-    }
+    Ok((slot, module_type.parse()?))
 }

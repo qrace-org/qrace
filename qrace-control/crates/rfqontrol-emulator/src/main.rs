@@ -322,16 +322,7 @@ fn parse_port(text: &str) -> Result<Port, String> {
 }
 
 fn parse_module_type(text: &str) -> Result<ModuleType, String> {
-    match text.to_ascii_lowercase().as_str() {
-        "qcm" => Ok(ModuleType::Qcm),
-        "qcm-rf" => Ok(ModuleType::QcmRf),
-        "qrm" => Ok(ModuleType::Qrm),
-        "qrm-rf" => Ok(ModuleType::QrmRf),
-        "qtm" => Ok(ModuleType::Qtm),
-        other => Err(format!(
-            "'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf, qtm"
-        )),
-    }
+    text.parse()
 }
 
 fn parse_spi_module(text: &str) -> Result<(u8, spirack::ModuleType), String> {
