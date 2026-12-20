@@ -10,7 +10,7 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Planned, not started. The design and the roadmap are written; no code is.
+Prototype 1: it reads a dataset and fits a resonator's dip, as tergite-tuner does. It measures nothing yet.
 
 ## Documentation
 

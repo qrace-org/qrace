@@ -1,0 +1,314 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A dataset: values over named axes, kept on disk as a `.npy` file for each axis and each variable, with a
+//! `dataset.json` that names them.
+//!
+//! ```text
+//! dataset/
+//!   dataset.json         {"attributes": {...}, "axes": {"frequency": {...}}, "variables": {"q0": {"axes": ["frequency"], ...}}}
+//!   frequency.npy        float64, one dimension
+//!   q0.npy               complex128 or float64, one dimension per axis it is over, in C order
+//! ```
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use npyz::{DType, NpyFile, Order, WriterBuilder};
+use num_complex::Complex64;
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, ErrorKind};
+
+const DESCRIPTION_FILE: &str = "dataset.json";
+const REAL_TYPE: &str = "<f8";
+const COMPLEX_TYPE: &str = "<c16";
+
+/// Values a dataset, an axis or a variable is described by, such as the node that measured it.
+pub type Attributes = BTreeMap<String, serde_json::Value>;
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Dataset {
+    pub attributes: Attributes,
+    pub axes: BTreeMap<String, Axis>,
+    pub variables: BTreeMap<String, Variable>,
+}
+
+/// What a sweep steps through.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Axis {
+    pub values: Vec<f64>,
+    pub attributes: Attributes,
+}
+
+/// What was measured, over the axes it names: its values are in C order, the last axis varying fastest.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Variable {
+    pub axes: Vec<String>,
+    pub values: Values,
+    pub attributes: Attributes,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Values {
+    Real(Vec<f64>),
+    Complex(Vec<Complex64>),
+}
+
+impl Values {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Real(values) => values.len(),
+            Self::Complex(values) => values.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Description {
+    #[serde(default)]
+    attributes: Attributes,
+    axes: BTreeMap<String, AxisDescription>,
+    variables: BTreeMap<String, VariableDescription>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AxisDescription {
+    #[serde(default)]
+    attributes: Attributes,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VariableDescription {
+    axes: Vec<String>,
+    #[serde(default)]
+    attributes: Attributes,
+}
+
+/// Reads the dataset in `folder`.
+pub fn read(folder: &Path) -> Result<Dataset, Error> {
+    let description = read_description(folder)?;
+    let mut dataset = Dataset {
+        attributes: description.attributes,
+        ..Dataset::default()
+    };
+    for (name, axis) in description.axes {
+        check_name(&name)?;
+        let values = match read_array(folder, &name)? {
+            (_, Values::Real(values)) => values,
+            (_, Values::Complex(_)) => {
+                return Err(Error::invalid_input(format!("axis {name} is complex")));
+            }
+        };
+        let attributes = axis.attributes;
+        dataset.axes.insert(name, Axis { values, attributes });
+    }
+    for (name, variable) in description.variables {
+        check_name(&name)?;
+        let (shape, values) = read_array(folder, &name)?;
+        let expected = get_shape(&dataset, &name, &variable.axes)?;
+        if shape != expected {
+            return Err(Error::invalid_input(format!(
+                "{name}.npy has the shape {shape:?}, but its axes {:?} have {expected:?}",
+                variable.axes
+            )));
+        }
+        let (axes, attributes) = (variable.axes, variable.attributes);
+        let variable = Variable {
+            axes,
+            values,
+            attributes,
+        };
+        dataset.variables.insert(name, variable);
+    }
+    check(&dataset)?;
+    Ok(dataset)
+}
+
+/// Writes `dataset` into `folder`, which is made if it does not exist. Files of the same names are replaced.
+pub fn write(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
+    check(dataset)?;
+    fs::create_dir_all(folder).map_err(|error| get_io_error(folder, error))?;
+    for (name, axis) in &dataset.axes {
+        write_array(
+            folder,
+            name,
+            &[axis.values.len()],
+            &Values::Real(axis.values.clone()),
+        )?;
+    }
+    for (name, variable) in &dataset.variables {
+        let shape = get_shape(dataset, name, &variable.axes)?;
+        write_array(folder, name, &shape, &variable.values)?;
+    }
+    write_description(dataset, folder)
+}
+
+/// Checks that each name is a plain file name used once, and that each variable has as many values as its
+/// axes have points.
+pub fn check(dataset: &Dataset) -> Result<(), Error> {
+    for name in dataset.axes.keys().chain(dataset.variables.keys()) {
+        check_name(name)?;
+    }
+    if let Some(name) = dataset
+        .variables
+        .keys()
+        .find(|name| dataset.axes.contains_key(*name))
+    {
+        return Err(Error::invalid_input(format!(
+            "{name} names both an axis and a variable"
+        )));
+    }
+    for (name, variable) in &dataset.variables {
+        let shape = get_shape(dataset, name, &variable.axes)?;
+        let count: usize = shape.iter().product();
+        if variable.values.len() != count {
+            return Err(Error::invalid_input(format!(
+                "{name} has {} values, but its axes {:?} have {count} points",
+                variable.values.len(),
+                variable.axes
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The values of the axis a variable is over, when it is over one.
+pub fn get_axis<'a>(dataset: &'a Dataset, variable: &Variable) -> Result<&'a [f64], Error> {
+    match variable.axes.as_slice() {
+        [axis] => Ok(&dataset.axes[axis].values),
+        axes => Err(Error::invalid_input(format!(
+            "a variable over one axis was expected, not over {axes:?}"
+        ))),
+    }
+}
+
+fn read_description(folder: &Path) -> Result<Description, Error> {
+    let path = folder.join(DESCRIPTION_FILE);
+    let text = fs::read_to_string(&path).map_err(|error| get_io_error(&path, error))?;
+    serde_json::from_str(&text)
+        .map_err(|error| Error::invalid_input(format!("{}: {error}", path.display())))
+}
+
+/// A name is a file name: letters, digits, `_`, `-` and `.`, not first.
+fn check_name(name: &str) -> Result<(), Error> {
+    let is_plain = name
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || "_-.".contains(character));
+    if name.is_empty() || name.starts_with('.') || !is_plain {
+        return Err(Error::invalid_input(format!(
+            "{name:?} is not a name of an axis or a variable: use letters, digits, '_', '-' and '.', not first"
+        )));
+    }
+    Ok(())
+}
+
+fn read_array(folder: &Path, name: &str) -> Result<(Vec<usize>, Values), Error> {
+    let path = folder.join(format!("{name}.npy"));
+    let bytes = fs::read(&path).map_err(|error| get_io_error(&path, error))?;
+    let invalid = |message: String| Error::invalid_input(format!("{}: {message}", path.display()));
+    let file = NpyFile::new(bytes.as_slice()).map_err(|error| invalid(error.to_string()))?;
+    if file.order() != Order::C {
+        return Err(invalid("is in Fortran order; C order is read".into()));
+    }
+    let shape = file.shape().iter().map(|&length| length as usize).collect();
+    let type_name = match file.dtype() {
+        DType::Plain(type_name) => type_name.to_string(),
+        other => return Err(invalid(format!("holds {other:?}, not numbers"))),
+    };
+    let values = match type_name.as_str() {
+        REAL_TYPE => file.into_vec::<f64>().map(Values::Real),
+        COMPLEX_TYPE => file.into_vec::<Complex64>().map(Values::Complex),
+        other => {
+            return Err(invalid(format!(
+                "holds {other}; {REAL_TYPE} and {COMPLEX_TYPE} are read"
+            )));
+        }
+    };
+    Ok((shape, values.map_err(|error| invalid(error.to_string()))?))
+}
+
+fn get_shape(dataset: &Dataset, name: &str, axes: &[String]) -> Result<Vec<usize>, Error> {
+    axes.iter()
+        .map(|axis| {
+            dataset
+                .axes
+                .get(axis)
+                .map(|axis| axis.values.len())
+                .ok_or_else(|| {
+                    Error::invalid_input(format!("{name} is over {axis}, which is not an axis"))
+                })
+        })
+        .collect()
+}
+
+fn write_array(folder: &Path, name: &str, shape: &[usize], values: &Values) -> Result<(), Error> {
+    let path = folder.join(format!("{name}.npy"));
+    let shape: Vec<u64> = shape.iter().map(|&length| length as u64).collect();
+    let mut bytes = Vec::new();
+    let result = match values {
+        Values::Real(values) => write_values(&mut bytes, &shape, values),
+        Values::Complex(values) => write_values(&mut bytes, &shape, values),
+    };
+    result
+        .and_then(|()| fs::write(&path, bytes))
+        .map_err(|error| get_io_error(&path, error))
+}
+
+fn write_values<T: npyz::AutoSerialize>(
+    bytes: &mut Vec<u8>,
+    shape: &[u64],
+    values: &[T],
+) -> io::Result<()> {
+    let mut writer = npyz::WriteOptions::new()
+        .default_dtype()
+        .shape(shape)
+        .writer(bytes)
+        .begin_nd()?;
+    writer.extend(values)?;
+    writer.finish()
+}
+
+fn write_description(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
+    let description = Description {
+        attributes: dataset.attributes.clone(),
+        axes: (dataset.axes.iter())
+            .map(|(name, axis)| {
+                let attributes = axis.attributes.clone();
+                (name.clone(), AxisDescription { attributes })
+            })
+            .collect(),
+        variables: (dataset.variables.iter())
+            .map(|(name, variable)| {
+                let (axes, attributes) = (variable.axes.clone(), variable.attributes.clone());
+                (name.clone(), VariableDescription { axes, attributes })
+            })
+            .collect(),
+    };
+    let text = serde_json::to_string_pretty(&description)
+        .map_err(|error| Error::new(ErrorKind::Io, error.to_string()))?;
+    let path = folder.join(DESCRIPTION_FILE);
+    fs::write(&path, text + "\n").map_err(|error| get_io_error(&path, error))
+}
+
+fn get_io_error(path: &Path, error: io::Error) -> Error {
+    Error::new(ErrorKind::Io, format!("{}: {error}", path.display()))
+}

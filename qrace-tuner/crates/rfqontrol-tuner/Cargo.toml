@@ -1,0 +1,19 @@
+[package]
+name = "rfqontrol-tuner"
+description = "Tunes up a chip of transmons and tunable couplers through rfqontrol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rfqontrol-tuner-fit.workspace = true
+num-complex.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+rand.workspace = true
+rand_distr.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

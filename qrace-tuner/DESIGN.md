@@ -11,8 +11,8 @@ what it measures is analysed in Rust.
 It replaces `tergite-tuner`, which does the same in Python on `qblox-scheduler`, and starts from its nodes,
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.
 
-What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). Nothing is built yet: this is the
-design the prototypes grow into.
+What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). This is the design the prototypes
+grow into: the datasets and the fitting layer are built, and the analysis of `resonator_spectroscopy`.
 
 ## Scope
 
@@ -181,7 +181,8 @@ an element that is already calibrated for a node.
   calibrated: it never stores a number it does not trust.
 - **The fitting layer** is one crate, usable alone: a model (a function, its parameters, their first guess
   from the data and their bounds), least squares by Levenberg-Marquardt, and each parameter's error from the
-  covariance. This is the part of `lmfit` the nodes use. The models are tergite-tuner's: a resonator's dip, a
+  covariance. This is the part of `lmfit` the nodes use. Unlike lmfit, a fit is restarted where it stopped
+  until its chi-square stops falling, since MINPACK stops short of the minimum in a flat valley. The models are tergite-tuner's: a resonator's dip, a
   Lorentzian, a cosine, a decaying cosine, an exponential decay, a benchmarking decay.
 - **Discrimination** of two and of three states is linear discriminant analysis, which gives the rotation and
   the threshold a thresholded acquisition takes.
@@ -289,7 +290,8 @@ rfqontrol-tuner is Apache-2.0.
   analyses and the configuration files. Code ported from them keeps its notices and says which file it was
   modified from.
 - **rfqontrol** (Apache-2.0): everything from a program to its results.
-- **A least squares crate and a linear algebra crate**, chosen in the prototype that first needs each.
+- **`levenberg-marquardt`**, MINPACK's least squares, on **`nalgebra`** for linear algebra; **`npyz`** for
+  `.npy` files.
 
 ## Risks
 

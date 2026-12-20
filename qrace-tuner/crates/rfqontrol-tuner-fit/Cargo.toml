@@ -1,0 +1,22 @@
+[package]
+name = "rfqontrol-tuner-fit"
+description = "Datasets, models and least squares for calibrating a quantum chip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+levenberg-marquardt.workspace = true
+nalgebra.workspace = true
+npyz.workspace = true
+num-complex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+rand.workspace = true
+rand_distr.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

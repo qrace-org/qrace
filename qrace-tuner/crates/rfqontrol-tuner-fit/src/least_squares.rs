@@ -1,0 +1,357 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Least squares as lmfit's `leastsq` does it: Levenberg-Marquardt (MINPACK's) over each varying parameter,
+//! with bounds kept by lmfit's change of variables, and each parameter's error from the covariance scaled by
+//! the reduced chi-square.
+//!
+//! Unlike lmfit, a fit that converges is started again from where it stopped, until its chi-square stops
+//! falling: in a flat valley, such as a resonator's with the amplitude's slope free, MINPACK stops short of
+//! the minimum.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use levenberg_marquardt::{LeastSquaresProblem, LevenbergMarquardt};
+use nalgebra::{DMatrix, DVector, Dyn, Owned};
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, ErrorKind};
+
+/// lmfit's `xtol`, `ftol` and `gtol` for `leastsq`.
+const TOLERANCE: f64 = 1e-7;
+/// lmfit's `leastsq` evaluates the residuals at most 2000 times for each varying parameter, and once more.
+const EVALUATIONS_PER_PARAMETER: usize = 2000;
+/// A bound on the restarts, which on the recorded resonators take at most a few.
+const MAX_RESTARTS: usize = 20;
+
+/// A parameter of a model: its first guess, its bounds, and whether the fit varies it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Parameter {
+    pub name: String,
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
+    pub vary: bool,
+}
+
+impl Parameter {
+    /// A parameter the fit varies, with no bounds.
+    pub fn new(name: &str, value: f64) -> Self {
+        Self::bounded(name, value, f64::NEG_INFINITY, f64::INFINITY)
+    }
+
+    /// A parameter the fit varies, between `min` and `max`; either may be infinite.
+    pub fn bounded(name: &str, value: f64, min: f64, max: f64) -> Self {
+        let name = name.to_string();
+        let vary = true;
+        Self {
+            name,
+            value,
+            min,
+            max,
+            vary,
+        }
+    }
+}
+
+/// A fitted value and its standard error, which is `None` where it could not be worked out.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Fit {
+    pub value: f64,
+    pub error: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fitted {
+    /// Each parameter's fit, a fixed one with no error.
+    pub parameters: BTreeMap<String, Fit>,
+    /// The sum of the squared residuals.
+    pub chi_square: f64,
+    /// `chi_square` over the number of residuals less the number of varying parameters.
+    pub reduced_chi_square: f64,
+    /// How many times the residuals were evaluated, not counting those of a finite difference.
+    pub evaluations: usize,
+}
+
+/// The parameters that minimise the sum of the squares of `residuals`, which is given every parameter's
+/// value in the order of `parameters`.
+pub fn fit(
+    parameters: &[Parameter],
+    residuals: impl Fn(&[f64]) -> Vec<f64>,
+) -> Result<Fitted, Error> {
+    check_parameters(parameters)?;
+    let start = Problem::new(parameters, &residuals);
+    let count = start.get_residuals().len();
+    let varying = start.internal.len();
+    if count <= varying {
+        return Err(Error::invalid_input(format!(
+            "{count} residuals cannot fit {varying} parameters"
+        )));
+    }
+    let minimizer = LevenbergMarquardt::new()
+        .with_xtol(TOLERANCE)
+        .with_ftol(TOLERANCE)
+        .with_gtol(TOLERANCE)
+        .with_patience(EVALUATIONS_PER_PARAMETER);
+    let (mut problem, mut report) = minimizer.minimize(start);
+    let mut evaluations = report.number_of_evaluations;
+    for _ in 0..MAX_RESTARTS {
+        if !report.termination.was_successful() {
+            break;
+        }
+        let objective = report.objective_function;
+        (problem, report) = minimizer.minimize(problem);
+        evaluations += report.number_of_evaluations;
+        if report.objective_function >= objective * (1.0 - TOLERANCE) {
+            break;
+        }
+    }
+    if !report.termination.was_successful() {
+        return Err(Error::new(
+            ErrorKind::NotConverged,
+            format!("the fit did not converge: {:?}", report.termination),
+        ));
+    }
+    get_fitted(&problem, evaluations)
+}
+
+fn check_parameters(parameters: &[Parameter]) -> Result<(), Error> {
+    let mut names = BTreeSet::new();
+    for parameter in parameters {
+        let Parameter {
+            name,
+            value,
+            min,
+            max,
+            ..
+        } = parameter;
+        if !names.insert(name) {
+            return Err(Error::invalid_input(format!(
+                "two parameters are named {name}"
+            )));
+        }
+        if !value.is_finite() || min.is_nan() || max.is_nan() || min > max {
+            return Err(Error::invalid_input(format!(
+                "parameter {name} starts at {value} between {min} and {max}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The fit seen from inside: the varying parameters as lmfit's change of variables gives them, unbounded.
+struct Problem<'a, F> {
+    parameters: &'a [Parameter],
+    residuals: &'a F,
+    /// The indices of the varying parameters.
+    varying: Vec<usize>,
+    internal: DVector<f64>,
+}
+
+impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
+    fn new(parameters: &'a [Parameter], residuals: &'a F) -> Self {
+        let varying: Vec<usize> = (0..parameters.len())
+            .filter(|&index| is_varying(&parameters[index]))
+            .collect();
+        let internal = varying
+            .iter()
+            .map(|&index| to_internal(&parameters[index]))
+            .collect::<Vec<_>>();
+        Self {
+            parameters,
+            residuals,
+            varying,
+            internal: DVector::from_vec(internal),
+        }
+    }
+
+    fn get_values(&self, internal: &DVector<f64>) -> Vec<f64> {
+        let mut values: Vec<f64> = (self.parameters.iter())
+            .map(|parameter| parameter.value.clamp(parameter.min, parameter.max))
+            .collect();
+        for (position, &index) in self.varying.iter().enumerate() {
+            values[index] = from_internal(&self.parameters[index], internal[position]);
+        }
+        values
+    }
+
+    fn get_residuals_at(&self, internal: &DVector<f64>) -> DVector<f64> {
+        DVector::from_vec((self.residuals)(&self.get_values(internal)))
+    }
+
+    fn get_residuals(&self) -> DVector<f64> {
+        self.get_residuals_at(&self.internal)
+    }
+
+    /// The Jacobian by forward differences, as MINPACK's `lmdif`.
+    fn get_jacobian(&self) -> DMatrix<f64> {
+        let step = f64::EPSILON.sqrt();
+        let residuals = self.get_residuals();
+        let mut jacobian = DMatrix::zeros(residuals.len(), self.internal.len());
+        for column in 0..self.internal.len() {
+            let mut internal = self.internal.clone();
+            let delta = match step * internal[column].abs() {
+                0.0 => step,
+                delta => delta,
+            };
+            internal[column] += delta;
+            let shifted = self.get_residuals_at(&internal);
+            jacobian.set_column(column, &((shifted - &residuals) / delta));
+        }
+        jacobian
+    }
+}
+
+impl<F: Fn(&[f64]) -> Vec<f64>> LeastSquaresProblem<f64, Dyn, Dyn> for Problem<'_, F> {
+    type ResidualStorage = Owned<f64, Dyn>;
+    type JacobianStorage = Owned<f64, Dyn, Dyn>;
+    type ParameterStorage = Owned<f64, Dyn>;
+
+    fn set_params(&mut self, internal: &DVector<f64>) {
+        self.internal.copy_from(internal);
+    }
+
+    fn params(&self) -> DVector<f64> {
+        self.internal.clone()
+    }
+
+    fn residuals(&self) -> Option<DVector<f64>> {
+        Some(self.get_residuals()).filter(|residuals| residuals.iter().all(|r| r.is_finite()))
+    }
+
+    fn jacobian(&self) -> Option<DMatrix<f64>> {
+        Some(self.get_jacobian()).filter(|jacobian| jacobian.iter().all(|d| d.is_finite()))
+    }
+}
+
+fn is_varying(parameter: &Parameter) -> bool {
+    parameter.vary && parameter.min < parameter.max
+}
+
+/// lmfit's change of variables (MINUIT's): a bounded parameter is a sine of an unbounded one, a parameter
+/// bounded on one side a hyperbola.
+fn to_internal(parameter: &Parameter) -> f64 {
+    let Parameter { min, max, .. } = *parameter;
+    let value = parameter.value.clamp(min, max);
+    match (min.is_finite(), max.is_finite()) {
+        (true, true) => (2.0 * (value - min) / (max - min) - 1.0).asin(),
+        (true, false) => ((value - min + 1.0).powi(2) - 1.0).sqrt(),
+        (false, true) => ((max - value + 1.0).powi(2) - 1.0).sqrt(),
+        (false, false) => value,
+    }
+}
+
+fn from_internal(parameter: &Parameter, internal: f64) -> f64 {
+    let Parameter { min, max, .. } = *parameter;
+    match (min.is_finite(), max.is_finite()) {
+        (true, true) => min + (internal.sin() + 1.0) * (max - min) / 2.0,
+        (true, false) => min - 1.0 + (internal * internal + 1.0).sqrt(),
+        (false, true) => max + 1.0 - (internal * internal + 1.0).sqrt(),
+        (false, false) => internal,
+    }
+}
+
+/// The derivative of `from_internal`, which carries the covariance out of the internal variables.
+fn get_gradient(parameter: &Parameter, internal: f64) -> f64 {
+    let Parameter { min, max, .. } = *parameter;
+    match (min.is_finite(), max.is_finite()) {
+        (true, true) => internal.cos() * (max - min) / 2.0,
+        (true, false) => internal / (internal * internal + 1.0).sqrt(),
+        (false, true) => -internal / (internal * internal + 1.0).sqrt(),
+        (false, false) => 1.0,
+    }
+}
+
+fn get_fitted<F: Fn(&[f64]) -> Vec<f64>>(
+    problem: &Problem<'_, F>,
+    evaluations: usize,
+) -> Result<Fitted, Error> {
+    let values = problem.get_values(&problem.internal);
+    let residuals = problem.get_residuals();
+    if values
+        .iter()
+        .chain(residuals.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err(Error::new(
+            ErrorKind::NotConverged,
+            "the fit found values that are not finite",
+        ));
+    }
+    let chi_square = residuals.norm_squared();
+    let degrees_of_freedom = residuals.len().saturating_sub(problem.varying.len()).max(1);
+    let reduced_chi_square = chi_square / degrees_of_freedom as f64;
+    let errors = get_errors(problem, reduced_chi_square);
+    let parameters = (problem.parameters.iter().enumerate())
+        .map(|(index, parameter)| {
+            let error = (problem.varying.iter().position(|&varying| varying == index))
+                .and_then(|position| errors.as_ref().map(|errors| errors[position]));
+            let value = values[index];
+            (parameter.name.clone(), Fit { value, error })
+        })
+        .collect();
+    Ok(Fitted {
+        parameters,
+        chi_square,
+        reduced_chi_square,
+        evaluations,
+    })
+}
+
+/// Each varying parameter's standard error, or `None` where the covariance is singular.
+fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
+    problem: &Problem<'_, F>,
+    reduced_chi_square: f64,
+) -> Option<Vec<f64>> {
+    let jacobian = problem.get_jacobian();
+    let covariance = (jacobian.transpose() * &jacobian).try_inverse()?;
+    let errors: Vec<f64> = (problem.varying.iter().enumerate())
+        .map(|(position, &index)| {
+            let gradient = get_gradient(&problem.parameters[index], problem.internal[position]);
+            (covariance[(position, position)] * reduced_chi_square).sqrt() * gradient.abs()
+        })
+        .collect();
+    errors
+        .iter()
+        .all(|error| error.is_finite())
+        .then_some(errors)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bounded_value_survives_the_change_of_variables() {
+        for (min, max) in [(-2.0, 3.0), (-2.0, f64::INFINITY), (f64::NEG_INFINITY, 3.0)] {
+            for value in [-2.0, -1.5, 0.0, 2.5, 3.0] {
+                let parameter = Parameter::bounded("p", value, min, max);
+                let value = value.clamp(min, max);
+                let back = from_internal(&parameter, to_internal(&parameter));
+                assert!((back - value).abs() < 1e-12, "{min} {max} {value} {back}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_gradient_is_the_derivative_of_the_change_of_variables() {
+        for (min, max) in [(-2.0, 3.0), (-2.0, f64::INFINITY), (f64::NEG_INFINITY, 3.0)] {
+            let parameter = Parameter::bounded("p", 0.7, min, max);
+            let internal = to_internal(&parameter);
+            let step = 1e-6;
+            let difference = (from_internal(&parameter, internal + step)
+                - from_internal(&parameter, internal - step))
+                / (2.0 * step);
+            assert!((get_gradient(&parameter, internal) - difference).abs() < 1e-8);
+        }
+    }
+}

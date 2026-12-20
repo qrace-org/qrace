@@ -34,8 +34,20 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The tests that compare an analysis or a node's pulses with tergite-tuner need Python; nothing else does. The
-prototype that adds a check, a fixture script or a generated file says here how to run it.
+The documentation must build with no warning:
+
+```shell
+mdbook build docs
+```
+
+No check needs Python. The datasets tergite-tuner recorded, and its fits of them, are fixtures in
+`crates/rfqontrol-tuner/tests/data/<node>/`, written by a script that runs with tergite-tuner's Python and
+loads its fitting models from their file. A node whose analysis is ported adds its datasets to the script's
+`DATASETS`, and runs it from the root of this repository:
+
+```shell
+<tergite-tuner>/.venv/bin/python scripts/convert_tergite_datasets.py <tergite-tuner>
+```
 
 ### Nodes
 

@@ -1,8 +1,7 @@
 # Roadmap
 
-What is left to do, which today is everything. Development is a series of prototypes, each more capable than
-the last. A prototype is working software: it runs end to end, has automated tests, is shown working, and is
-tagged.
+What is left to do. Development is a series of prototypes, each more capable than the last. A prototype is
+working software: it runs end to end, has automated tests, is shown working, and is tagged.
 
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
@@ -11,7 +10,6 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 1 | Nothing. |
 | 2 | What it has today: its emulator, with a test saying what is acquired. |
 | 3 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
@@ -20,21 +18,6 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 From prototype 3 on, a node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 1: analyse a recorded resonator spectroscopy
-
-A dataset that tergite-tuner recorded is read and fitted, and the fits are tergite-tuner's.
-
-- The Cargo workspace, and the checks every commit passes.
-- A documentation site as rfqontrol's: an mdBook in `docs/`, published per version.
-- The dataset: named axes, complex or real values, written and read as `.npy` files with a `dataset.json`.
-- The fitting layer: a model with its first guess and bounds, least squares, and each parameter's error.
-  Choose the least squares and linear algebra crates here.
-- The resonator's dip as a model, and the analysis of `resonator_spectroscopy`: its fits, or a failure.
-- A script that turns tergite-tuner's recorded datasets into this library's files, and a test that compares
-  the fits with tergite-tuner's on each.
-- The analysis on made-up dips of other widths, depths and noise than the recorded ones, since the recorded
-  data are one chip's.
 
 ## Prototype 2: measure a resonator
 
@@ -151,8 +134,8 @@ Answers these prototypes wait on. None is a prototype.
   by prototype 2.
 - Whether `results.json` keeps tergite-tuner's shape, so tergite-backend reads either, and who writes the
   seed file tergite-backend takes: this library, or its caller from the results. Needed by prototype 2.
-- Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. `.npy` files are
-  assumed. Needed by prototype 1.
+- Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
+  `.npy` files, which need no C library.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates
   through rfqontrol's own transmon element. Needed by prototype 4.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.

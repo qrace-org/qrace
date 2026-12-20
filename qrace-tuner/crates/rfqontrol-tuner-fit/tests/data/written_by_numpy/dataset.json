@@ -1,0 +1,29 @@
+{
+  "attributes": {
+    "name": "punchout"
+  },
+  "axes": {
+    "amplitude": {},
+    "frequency": {
+      "attributes": {
+        "units": "Hz"
+      }
+    }
+  },
+  "variables": {
+    "q0": {
+      "axes": [
+        "amplitude",
+        "frequency"
+      ]
+    },
+    "q1": {
+      "axes": [
+        "amplitude"
+      ],
+      "attributes": {
+        "qubit": "q1"
+      }
+    }
+  }
+}
