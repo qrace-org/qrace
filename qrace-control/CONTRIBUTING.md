@@ -13,6 +13,9 @@ What the software is and how its parts fit is in [DESIGN.md](./DESIGN.md).
 
 - **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
   [ROADMAP.md](./ROADMAP.md). A prototype runs end to end and is shown working before the next one starts.
+- **A prototype is reviewed before the next.** Its automated tests pass, then someone who did not write it
+  follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
+  working notes, kept out of the repository. `main` is then pushed to GitLab.
 - **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
 - **Document as you go.** A change and the documentation it affects go in the same commit.
 - **Two remotes.** Development happens on CNL's internal GitLab. GitHub is the public repository: releases are

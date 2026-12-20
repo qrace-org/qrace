@@ -11,6 +11,13 @@ This opens quantum control to languages other than Python. Libraries that work a
 abstractions (Qiskit and the like) reach it through the OpenQASM 3 they already export, so none needs its own
 adapter. Applications such as tergite-backend sit a level above and call it; rfqontrol knows nothing of them.
 
+Two things are built on it:
+
+- **A digital twin**, in this repository: a chip behind emulated instruments, for tests. See
+  [The twin](#the-twin).
+- **`rfqontrol-tuner`**, a repository of its own: a calibration toolkit, a level above. See
+  [rfqontrol-tuner](#rfqontrol-tuner).
+
 What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md).
 
 ## Scope
@@ -25,8 +32,9 @@ version covers:
 
 It leaves out:
 
-- **Real-time control flow**: branching on a measurement within a shot.
-- **Calibration itself.** rfqontrol reads a device configuration; producing one is the caller's work.
+- **A loop on a measurement.** A cluster plays an `if` on a result within a shot; it does not loop on one.
+- **Calibration itself.** rfqontrol reads a device configuration; producing one is the caller's work, which
+  `rfqontrol-tuner` does.
 - **Presto.** Its licence and wire protocol are not published, and it has no sequencer assembly, so it is a
   different model.
 
@@ -122,7 +130,13 @@ One Cargo workspace. A crate depends only on those listed above it.
 | `rfqontrol-spirack` | The SPI rack's serial protocol | Schedules, other instruments |
 | `rfqontrol` | The public Rust API: the pipeline's functions | The C ABI |
 | `rfqontrol-ffi` | The C ABI and its generated header | |
-| `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules |
+| `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
+| `rfqontrol-twin` | A chip and its wiring behind the emulated instruments; planned | Schedules, every crate above the emulator |
+| `rfqontrol-twin-ffi` | The twin's C ABI and its generated header; planned | |
+
+The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
+code with the library they check, so a mistake in one is not repeated in the other. The library's crates use
+them in tests only.
 
 Inside `rfqontrol-qblox`, compilation and transport are separate modules: compilation does no input or output,
 and the transport knows nothing of schedules.
@@ -189,6 +203,90 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
   only.
 - **Real hardware** is the last check before a release.
 
+## The twin
+
+Today the emulators answer commands and keep settings, and play nothing: a started sequencer stops at once,
+and a test says what an acquisition returns. The twin makes them play, with a chip behind them, so that what a
+program measures is what the physics gives. It is for tests, of rfqontrol and of what is built on it, and is
+not part of the library. It is planned; [ROADMAP.md](./ROADMAP.md) has its prototypes.
+
+It is two layers.
+
+**The emulated cluster plays programs**, in `rfqontrol-emulator`. This is what the instrument does, whatever
+is wired to it:
+
+- It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.
+- When sequencers are started, every started sequencer of every module runs from one common start, each to a
+  timeline: what it played, set and acquired, and when.
+- It makes each output from its timeline: waveforms, gains, offsets, the NCO, the mixer and the local
+  oscillator.
+- It acquires what arrives at each input: delayed, demodulated, integrated or weighted, thresholded and
+  binned, or recorded by the scope. A result goes to the sequencers that play on it.
+
+**The chip and its wiring**, in `rfqontrol-twin`: the true parameters of the transmons, resonators and
+couplers, and which output drives which line. It takes what the outputs play and the currents of the emulated
+SPI rack, and gives what comes back to each input.
+
+What joins the two is one trait of the emulator: given what every output played in a run, what arrives at each
+input. The emulator has two of its own: nothing, where an input hears silence, and a cable from an output to
+an input. The twin is the third.
+
+- **Time is not real.** A run is played when it is started, and is done when it is played. Nothing waits a
+  repetition time.
+- **Signals are pulses on a carrier, each with its time**, not a stream of samples. One is sampled only
+  where an acquisition integrates it or a chip needs it.
+- **Shots that repeat are played once.** A run of many repetitions is folded where its shots are the same, as
+  tergite-twin folds one. What a run measures does not depend on whether it was folded.
+- **Noise comes from a seed** the caller gives, so a test measures the same each time.
+- **The wiring is written apart from the hardware configuration**, which the twin never reads: a mistake in
+  the hardware configuration then shows, as a tone on the wrong line.
+- **A transmon turns the way its `phase_direction` says.** tergite-twin found that Qblox documents one sign
+  for a phase offset and a chip may show the other, by where the local oscillator sits. The emulator keeps an
+  offset apart from the phase its NCO accumulates, and the chip adds or subtracts it.
+
+The chip is tergite-twin's, ported by hand:
+
+- **A transmon** has three levels, in a frame turning at its frequency. Drives turn it, and the time between
+  them relaxes and dephases it (Lindblad). It is never reset: too short a repetition leaves it excited.
+- **A resonator** is a hanger on a feedline. Its dip moves with its transmon's level. A reading draws the
+  level from the populations and clears the coherences.
+- **A coupler** is a transmon tuned by flux, from the current of an SPI rack and the pulses of a flux line. One
+  whose line plays joins its two transmons into one cell; a parked one shifts their frequencies.
+
+Its files are tergite-twin's models, read as JSON or YAML: the chip (`transmons`, `resonators`, `couplers`)
+and the wiring (`drives`, `feedlines`, `fluxes`, `biases`).
+
+It is started three ways, each giving the addresses of its clusters and racks, which a program then connects
+to as to real ones:
+
+- in Rust, by a function of `rfqontrol-twin`;
+- from a shell, by the `rfqontrol-twin` binary;
+- from any other language, by the C ABI of `rfqontrol-twin-ffi`, which follows [the rules](#c-abi) of
+  `rfqontrol-ffi`. It is a library of its own, so `rfqontrol-ffi` carries no physics.
+
+It is checked three ways:
+
+- **The assembler** against the one `qblox-instruments` ships: both take or refuse the same programs.
+- **The played cluster** by what a cable gives, which is known in closed form: a square pulse at full scale
+  is 1 in the IQ plane.
+- **The chip** against tergite-twin, on the same chip and the same programs, and by measuring back the
+  parameters it was given.
+
+None of these is real hardware: the twin is written from the same sources as rfqontrol, so the two can share
+a misreading.
+
+## rfqontrol-tuner
+
+A repository of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
+programs with OpenPulse calibrations, run through rfqontrol, and its analysis is in Rust. Its design and its
+roadmap are in that repository.
+
+- **It depends on rfqontrol, never the reverse.** Nothing here names it in code.
+- **It uses the public API only**: what any caller of the `rfqontrol` crate has. A thing it needs is added
+  here as a feature for every caller, with its tests and documentation, and never as a back door.
+- **It is tested on the twin**, which it depends on for tests only.
+- **It pins one version** of rfqontrol, so a change here does not break it unseen.
+
 ## What it is built from
 
 rfqontrol is Apache-2.0.
@@ -204,6 +302,9 @@ rfqontrol is Apache-2.0.
   fields from qblox-scheduler's shipped example and makes its gates as quantify-scheduler's transmon did, with
   qblox-scheduler's pulse and measurement factories.
 - **`qblox-instruments`** (BSD 4-Clause) and **`spirack`** (MIT): the commands and bytes each operation sends.
+- **`tergite-twin`** (Apache-2.0): the twin's chip, its wiring, and how a sequencer's program becomes a
+  timeline, an output and an acquisition. It runs inside the Python driver of `qblox-instruments`, so it is
+  ported, not called.
 
 Code derived from any of them keeps its notices. BSD 4-Clause carries an advertising clause, so the Qblox
 transport is written from the protocol the driver speaks, not translated from the driver's code.
@@ -215,3 +316,8 @@ transport is written from the protocol the driver speaks, not translated from th
 - **Firmware tracking**: a Qblox firmware release may change commands or Q1ASM, and rfqontrol must follow.
 - **Drift from `qblox-scheduler`**: Qblox keeps improving its compiler, and its documentation calls it a public
   beta, so names and file formats may still move. The comparison tests show where rfqontrol falls behind.
+- **A twin that agrees with a wrong library**: the twin and the library are written from the same reading of
+  Qblox's documentation and source. Comparing with tergite-twin and with the vendor's assembler narrows this;
+  only hardware closes it.
+- **The assembler**: tergite-twin uses the one `qblox-instruments` ships. The twin here has its own, and its
+  limits and messages must be the cluster's.
