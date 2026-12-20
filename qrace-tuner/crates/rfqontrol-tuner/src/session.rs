@@ -13,6 +13,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use num_complex::Complex64;
 use rfqontrol::qblox::{AcquisitionResult, AcquisitionValues, Cluster, CompiledInstructions};
@@ -50,6 +52,28 @@ pub struct Session {
     config: SessionConfig,
     state: DeviceState,
     clusters: BTreeMap<String, Cluster>,
+    stopped: Arc<AtomicBool>,
+}
+
+/// Stops a session's tune before its next node. It may be cloned and sent to another thread.
+#[derive(Debug, Clone)]
+pub struct Stopper {
+    stopped: Arc<AtomicBool>,
+}
+
+impl Stopper {
+    /// Asks the tune in hand to stop before its next node; one asked before a tune starts stops it before
+    /// its first.
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+    }
+}
+
+/// How a tune goes, as each node starts and ends.
+#[derive(Debug)]
+pub enum Progress<'a> {
+    Started { node: &'a str, qubits: &'a [String] },
+    Finished { node: &'a str, run: &'a NodeRun },
 }
 
 /// What a node found.
@@ -81,6 +105,7 @@ impl Session {
             config,
             state,
             clusters,
+            stopped: Arc::default(),
         })
     }
 
@@ -101,6 +126,17 @@ impl Session {
     /// A qubit is run for a node once it is calibrated for each node the node depends on: one that fails a
     /// node is not run for the nodes after it. Returns each node that ran, in order, with what it found.
     pub fn tune(&mut self, target: &str) -> Result<Vec<(String, NodeRun)>, Error> {
+        self.tune_with(target, |_| {})
+    }
+
+    /// As `tune`, telling `on_progress` as each node starts and ends. A stop asked for by a [`Stopper`]
+    /// ends it before the next node, with an error of kind `Stopped`; what the nodes before it stored is
+    /// kept.
+    pub fn tune_with(
+        &mut self,
+        target: &str,
+        mut on_progress: impl FnMut(Progress<'_>),
+    ) -> Result<Vec<(String, NodeRun)>, Error> {
         let mut runs = Vec::new();
         for node in nodes::get_ancestors(target)? {
             let qubits: Vec<String> = (self.config.qubits.iter())
@@ -117,9 +153,37 @@ impl Session {
             if qubits.is_empty() {
                 continue;
             }
-            runs.push((node.name.to_string(), self.run_node_on(node, &qubits)?));
+            if self.stopped.swap(false, Ordering::SeqCst) {
+                return Err(Error::new(
+                    ErrorKind::Stopped,
+                    format!("the tune was stopped before {}", node.name),
+                ));
+            }
+            on_progress(Progress::Started {
+                node: node.name,
+                qubits: &qubits,
+            });
+            let run = self.run_node_on(node, &qubits)?;
+            on_progress(Progress::Finished {
+                node: node.name,
+                run: &run,
+            });
+            runs.push((node.name.to_string(), run));
         }
         Ok(runs)
+    }
+
+    /// What stops a tune from another thread.
+    pub fn get_stopper(&self) -> Stopper {
+        Stopper {
+            stopped: Arc::clone(&self.stopped),
+        }
+    }
+
+    /// The device file of the device as calibrated: OpenPulse that a program of the caller's includes, as a
+    /// node's does, to run the calibrated gates through rfqontrol.
+    pub fn get_device_file(&self) -> Result<String, Error> {
+        get_device_file(&get_records(&self.config.qubits, &self.state))
     }
 
     /// Runs `node` for `qubits`; an error names the node.
@@ -278,14 +342,18 @@ impl Session {
         write_file(&node_folder.join(device_file::FILE_NAME), device_file)?;
         // The device as calibrated so far, for programs of the caller's. A qubit without the values of a
         // measurement yet has none.
-        let records: Vec<(String, Record)> = (self.config.qubits.iter())
-            .filter_map(|qubit| Some((qubit.clone(), state.transmons.get(qubit)?.clone())))
-            .collect();
-        if let Ok(text) = get_device_file(&records) {
+        if let Ok(text) = get_device_file(&get_records(&self.config.qubits, state)) {
             write_file(&folder.join(device_file::FILE_NAME), &text)?;
         }
         write_file(&folder.join(RESULTS_FILE), &state.to_json())
     }
+}
+
+/// Each qubit's record in `state`, of those it has.
+fn get_records(qubits: &[String], state: &DeviceState) -> Vec<(String, Record)> {
+    (qubits.iter())
+        .filter_map(|qubit| Some((qubit.clone(), state.transmons.get(qubit)?.clone())))
+        .collect()
 }
 
 /// Stores each qubit's fits, or marks it not calibrated. A qubit that fails keeps what it had.

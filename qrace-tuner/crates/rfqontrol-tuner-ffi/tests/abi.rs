@@ -1,0 +1,388 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The C ABI, called as C calls it, on rfqontrol's twin.
+
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::ptr;
+use std::sync::mpsc;
+use std::thread;
+
+use rfqontrol_tuner_ffi::*;
+use rfqontrol_twin::{Emulators, Options, Twin};
+use serde_json::{Value, json};
+
+const CLUSTER: &str = "cluster0";
+
+fn get_chip_folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../rfqontrol-tuner/tests/chips/two_transmons")
+}
+
+/// The twin of the two-transmon test chip, and a session's JSON for its qubits.
+fn start_chip(qubits: &[&str]) -> (Emulators, String) {
+    let folder = get_chip_folder();
+    let read = |file: &str| fs::read_to_string(folder.join(file)).unwrap();
+    let options = Options {
+        cluster: CLUSTER.into(),
+        ..Options::default()
+    };
+    let twin = Twin::start_from_text(&read("chip.toml"), &read("wiring.toml"), &options).unwrap();
+    let (address, _) = twin.get_addresses();
+    let hardware: Value = serde_json::from_str(&read("hardware.json")).unwrap();
+    let session = json!({
+        "qubits": qubits,
+        "device_config": read("device_config.toml"),
+        "node_config": read("node_config.toml"),
+        "hardware_config": hardware,
+        "clusters": {CLUSTER: address},
+    });
+    (twin, session.to_string())
+}
+
+fn get_message() -> String {
+    // SAFETY: the library returns a zero-terminated string it owns, valid until this thread calls it again.
+    unsafe { CStr::from_ptr(rfq_tuner_last_error_message()) }
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Takes a string the library returned, and frees it.
+fn take(text: *mut c_char) -> String {
+    // SAFETY: `text` is a string the library returned and has not freed.
+    let owned = unsafe { CStr::from_ptr(text) }
+        .to_string_lossy()
+        .into_owned();
+    // SAFETY: `text` is the library's, and is freed once.
+    unsafe { rfq_tuner_free_string(text) };
+    owned
+}
+
+fn open(session_json: &str) -> *mut RfqTunerSession {
+    let text = CString::new(session_json).unwrap();
+    let mut session = ptr::null_mut();
+    // SAFETY: `text` is a zero-terminated string, and `session` can be written to.
+    let status = unsafe { rfq_tuner_open(text.as_ptr(), &mut session) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    session
+}
+
+unsafe extern "C" fn record(event: *const c_char, context: *mut c_void) {
+    // SAFETY: `context` is the `Vec<Value>` the test passed, and `event` a zero-terminated string.
+    let (events, event) = unsafe { (&mut *(context as *mut Vec<Value>), CStr::from_ptr(event)) };
+    events.push(serde_json::from_str(event.to_str().unwrap()).unwrap());
+}
+
+#[test]
+fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_results_and_the_device_file() {
+    let (_twin, session_json) = start_chip(&["q06", "q07"]);
+    let session = open(&session_json);
+    let target = CString::new("rabi_oscillations").unwrap();
+    let mut events: Vec<Value> = Vec::new();
+
+    // SAFETY: the session is open, `target` a string, and `events` outlives the call.
+    let status = unsafe {
+        rfq_tuner_tune(
+            session,
+            target.as_ptr(),
+            Some(record),
+            &mut events as *mut Vec<Value> as *mut c_void,
+        )
+    };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let names: Vec<(&str, &str)> = (events.iter())
+        .map(|event| {
+            (
+                event["event"].as_str().unwrap(),
+                event["node"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("started", "resonator_spectroscopy"),
+            ("finished", "resonator_spectroscopy"),
+            ("started", "qubit_01_spectroscopy"),
+            ("finished", "qubit_01_spectroscopy"),
+            ("started", "rabi_oscillations"),
+            ("finished", "rabi_oscillations"),
+        ]
+    );
+    assert_eq!(events[0]["qubits"], json!(["q06", "q07"]));
+    assert!(
+        events[5]["fits"]["q07"]["fits"]["amp180"]["value"].is_number(),
+        "{}",
+        events[5]
+    );
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open, and `text` can be written to.
+    let status = unsafe { rfq_tuner_get_results(session, &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
+    let results: Value = serde_json::from_str(&take(text)).unwrap();
+    assert_eq!(
+        results["cs"]["q06"]["rabi_oscillations"],
+        json!("calibrated")
+    );
+    // SAFETY: as above.
+    let status = unsafe { rfq_tuner_get_device_file(session, &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
+    assert!(take(text).contains("defcal x $1"));
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn a_stop_ends_a_tune_before_its_next_node() {
+    let (_twin, session_json) = start_chip(&["q06"]);
+    let session = open(&session_json);
+    let target = CString::new("rabi_oscillations").unwrap();
+
+    // SAFETY: the session is open; a stop may be asked for at any time.
+    unsafe { rfq_tuner_stop(session) };
+    // SAFETY: the session is open, `target` a string, and no progress is asked for.
+    let status = unsafe { rfq_tuner_tune(session, target.as_ptr(), None, ptr::null_mut()) };
+
+    assert_eq!(
+        status,
+        RfqTunerStatus::RFQ_TUNER_STOPPED,
+        "{}",
+        get_message()
+    );
+    assert!(
+        get_message().contains("resonator_spectroscopy"),
+        "{}",
+        get_message()
+    );
+    // SAFETY: as above; the stop was spent on the tune it ended.
+    let status = unsafe { rfq_tuner_tune(session, target.as_ptr(), None, ptr::null_mut()) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
+/// What a tune's progress and another thread tell each other.
+struct Handshake {
+    started: mpsc::Sender<()>,
+    stopped: mpsc::Receiver<()>,
+}
+
+/// Tells the other thread the first node started, and waits until it has asked for a stop.
+unsafe extern "C" fn wait_for_stop(event: *const c_char, context: *mut c_void) {
+    // SAFETY: `context` is the `Handshake` the test passed, and `event` a zero-terminated string.
+    let (handshake, event) = unsafe { (&*(context as *const Handshake), CStr::from_ptr(event)) };
+    if event.to_str().unwrap().contains("\"started\"") {
+        handshake.started.send(()).unwrap();
+        handshake.stopped.recv().unwrap();
+    }
+}
+
+#[test]
+fn a_stop_from_another_thread_ends_a_tune_after_the_node_in_hand() {
+    let (_twin, session_json) = start_chip(&["q06"]);
+    // A pointer is not `Send`; its address is.
+    let session = open(&session_json) as usize;
+    let (started, on_started) = mpsc::channel();
+    let (stop, stopped) = mpsc::channel();
+
+    let tune = thread::spawn(move || {
+        let handshake = Handshake { started, stopped };
+        let target = CString::new("rabi_oscillations").unwrap();
+        let context = &handshake as *const Handshake as *mut c_void;
+        // SAFETY: the session is open, and `handshake` outlives the call.
+        let status = unsafe {
+            rfq_tuner_tune(
+                session as *const RfqTunerSession,
+                target.as_ptr(),
+                Some(wait_for_stop),
+                context,
+            )
+        };
+        (status, get_message())
+    });
+    on_started.recv().unwrap();
+    // SAFETY: the session is open; a stop may be asked for from any thread while a tune runs.
+    unsafe { rfq_tuner_stop(session as *const RfqTunerSession) };
+    stop.send(()).unwrap();
+    let (status, message) = tune.join().unwrap();
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_STOPPED, "{message}");
+    assert!(
+        message.contains("before qubit_01_spectroscopy"),
+        "{message}"
+    );
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open, and `text` can be written to.
+    let status = unsafe { rfq_tuner_get_results(session as *const RfqTunerSession, &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
+    let results: Value = serde_json::from_str(&take(text)).unwrap();
+    assert_eq!(
+        results["cs"]["q06"],
+        json!({"resonator_spectroscopy": "calibrated"})
+    );
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session as *mut RfqTunerSession) };
+}
+
+#[test]
+fn a_run_node_gives_each_qubits_fits_or_its_failure() {
+    let (_twin, session_json) = start_chip(&["q06", "q07"]);
+    let mut session_value: Value = serde_json::from_str(&session_json).unwrap();
+    let device = session_value["device_config"].as_str().unwrap().replace(
+        "q06 = { VNA_frequency = 6.5006e9 }",
+        "q06 = { VNA_frequency = 6.52e9 }",
+    );
+    session_value["device_config"] = json!(device);
+    let session = open(&session_value.to_string());
+    let node = CString::new("resonator_spectroscopy").unwrap();
+    let mut text = ptr::null_mut();
+
+    // SAFETY: the session is open, `node` a string, and `text` can be written to.
+    let status = unsafe { rfq_tuner_run_node(session, node.as_ptr(), &mut text) };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let fits: Value = serde_json::from_str(&take(text)).unwrap();
+    assert_eq!(
+        fits["q06"]["error"]["kind"],
+        json!("AnalysisFailed"),
+        "{fits}"
+    );
+    assert!(
+        fits["q07"]["fits"]["frequency"]["value"].is_number(),
+        "{fits}"
+    );
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn a_recorded_dataset_is_analysed_with_no_instrument() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../rfqontrol-tuner/tests/data/resonator_spectroscopy/20240904-151511-375");
+    let [node, path, element] = ["resonator_spectroscopy", folder.to_str().unwrap(), "q06"]
+        .map(|text| CString::new(text).unwrap());
+    let mut text = ptr::null_mut();
+
+    // SAFETY: each is a zero-terminated string, and `text` can be written to.
+    let status =
+        unsafe { rfq_tuner_analyse(node.as_ptr(), path.as_ptr(), element.as_ptr(), &mut text) };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let fits: Value = serde_json::from_str(&take(text)).unwrap();
+    assert!(fits["frequency"]["value"].as_f64().unwrap() > 6e9, "{fits}");
+}
+
+#[test]
+fn null_and_text_that_cannot_be_used_are_invalid_input() {
+    let mut session = ptr::null_mut();
+    let bad = CString::new("{\"qubits\": []}").unwrap();
+    // SAFETY: null and zero-terminated strings are what the functions take.
+    let statuses = unsafe {
+        [
+            rfq_tuner_open(ptr::null(), &mut session),
+            rfq_tuner_open(bad.as_ptr(), ptr::null_mut()),
+            rfq_tuner_open(bad.as_ptr(), &mut session),
+            rfq_tuner_tune(ptr::null(), bad.as_ptr(), None, ptr::null_mut()),
+            rfq_tuner_get_results(ptr::null(), ptr::null_mut()),
+        ]
+    };
+
+    for status in statuses {
+        assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+    }
+    assert!(session.is_null());
+    // SAFETY: null is ignored.
+    unsafe {
+        rfq_tuner_close(ptr::null_mut());
+        rfq_tuner_stop(ptr::null());
+        rfq_tuner_free_string(ptr::null_mut());
+    }
+}
+
+/// The shared library cargo built for this test: the newest of those it put in a folder the test's
+/// executable is in, or in that folder's `build/rfqontrol-tuner-ffi/*/out`, where cargo builds a
+/// package's libraries without copying them out.
+fn get_library() -> PathBuf {
+    let name = format!(
+        "{}rfqontrol_tuner_ffi{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    );
+    let executable = std::env::current_exe().unwrap();
+    let mut candidates = Vec::new();
+    for folder in executable.ancestors().skip(1) {
+        candidates.push(folder.join(&name));
+        if let Ok(builds) = fs::read_dir(folder.join("build/rfqontrol-tuner-ffi")) {
+            candidates.extend(
+                builds
+                    .flatten()
+                    .map(|build| build.path().join("out").join(&name)),
+            );
+        }
+    }
+    (candidates.into_iter())
+        .filter_map(|path| Some((fs::metadata(&path).ok()?.modified().ok()?, path)))
+        .max()
+        .map(|(_, path)| path)
+        .expect("cargo builds the shared library for the tests")
+}
+
+#[test]
+fn a_c_program_tunes_a_qubit_on_the_twin() {
+    let (_twin, session_json) = start_chip(&["q06"]);
+    let scratch = tempfile::tempdir().unwrap();
+    let session_path = scratch.path().join("session.json");
+    fs::write(&session_path, session_json).unwrap();
+    let library = get_library();
+    let libraries = library.parent().unwrap();
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let program = scratch.path().join("tune");
+
+    let compiled = Command::new("cc")
+        .arg(crate_dir.join("examples/tune.c"))
+        .arg("-I")
+        .arg(crate_dir.join("include"))
+        .arg("-L")
+        .arg(libraries)
+        .arg("-lrfqontrol_tuner_ffi")
+        .arg(format!("-Wl,-rpath,{}", libraries.display()))
+        .arg("-o")
+        .arg(&program)
+        .output()
+        .unwrap();
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+    let ran = Command::new(&program)
+        .arg(&session_path)
+        .arg("rabi_oscillations")
+        .output()
+        .unwrap();
+
+    let stdout = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        ran.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert!(stdout.contains("events 6"), "{stdout}");
+    assert!(
+        stdout.contains("\"rabi_oscillations\": \"calibrated\""),
+        "{stdout}"
+    );
+    assert!(stdout.contains("defcal x $0"), "{stdout}");
+}

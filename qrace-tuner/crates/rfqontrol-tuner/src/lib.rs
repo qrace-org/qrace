@@ -30,7 +30,7 @@ pub use config::{DeviceConfig, NodeConfig, SessionConfig};
 pub use error::{Error, ErrorKind};
 pub use rfqontrol_tuner_fit as fit;
 pub use rfqontrol_tuner_fit::Fit;
-pub use session::{NodeRun, Session};
+pub use session::{NodeRun, Progress, Session, Stopper};
 pub use state::{DeviceState, Status};
 
 /// What an analysis found of one element, by name: tergite-tuner's names.

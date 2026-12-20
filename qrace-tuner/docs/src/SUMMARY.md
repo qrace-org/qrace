@@ -6,6 +6,7 @@
 - [Roadmap](ROADMAP.md)
 - [Reference]()
   - [Session](reference/session.md)
+  - [C ABI](reference/c-abi.md)
   - [Datasets](reference/datasets.md)
   - [Fitting](reference/fitting.md)
 - [Nodes]()

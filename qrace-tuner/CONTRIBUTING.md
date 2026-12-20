@@ -34,6 +34,15 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+`crates/rfqontrol-tuner-ffi/include/rfqontrol_tuner.h` is generated from the Rust source, and a test fails
+when it is out of date. After changing the C ABI, write it again:
+
+```shell
+RFQONTROL_TUNER_UPDATE_HEADER=1 cargo test -p rfqontrol-tuner-ffi --test header
+```
+
+The C ABI's tests build `examples/tune.c` with `cc`.
+
 rfqontrol is a git dependency on one commit of CNL's GitLab, fetched over SSH with your own keys
 (`.cargo/config.toml` has Cargo use the `git` command). The tests that run nodes start rfqontrol's twin
 in the test process, on free local ports.

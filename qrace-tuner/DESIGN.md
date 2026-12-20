@@ -14,7 +14,7 @@ its graph, its analyses and its files. Applications such as tergite-backend call
 What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). This is the design the prototypes
 grow into: the datasets, the fitting layer, the session and its graph, the device state and file, and the
 nodes up to a pi pulse, `resonator_spectroscopy`, `qubit_01_spectroscopy`, `rabi_oscillations` and
-`ramsey_correction`, are built.
+`ramsey_correction`, and the C ABI, are built.
 
 ## Scope
 
@@ -244,24 +244,24 @@ the library frees what it allocates; no panic crosses.
 
 ```c
 RfqTunerStatus rfq_tuner_open(const char *session_json, RfqTunerSession **session);
-RfqTunerStatus rfq_tuner_tune(RfqTunerSession *session, const char *target_node,
+RfqTunerStatus rfq_tuner_tune(const RfqTunerSession *session, const char *target,
                               RfqTunerProgress on_progress, void *context);
-RfqTunerStatus rfq_tuner_run_node(RfqTunerSession *session, const char *node, char **fits_json);
-RfqTunerStatus rfq_tuner_analyse(const char *node, const char *dataset_path, const char *session_json,
+RfqTunerStatus rfq_tuner_run_node(const RfqTunerSession *session, const char *node, char **fits_json);
+RfqTunerStatus rfq_tuner_analyse(const char *node, const char *dataset_path, const char *element,
                                  char **fits_json);
-RfqTunerStatus rfq_tuner_get_results(RfqTunerSession *session, char **json);
-RfqTunerStatus rfq_tuner_get_device_file(RfqTunerSession *session, char **openpulse);
-void rfq_tuner_stop(RfqTunerSession *session);
+RfqTunerStatus rfq_tuner_get_results(const RfqTunerSession *session, char **json);
+RfqTunerStatus rfq_tuner_get_device_file(const RfqTunerSession *session, char **openpulse);
+void rfq_tuner_stop(const RfqTunerSession *session);
 void rfq_tuner_close(RfqTunerSession *session);
 ```
 
 - **A tune-up takes minutes to hours**, so it reports each node as it starts and ends through a callback, and
   `rfq_tuner_stop`, which may be called from another thread, ends it after the run in hand, with every
-  external setting put back.
+  external setting put back. A session takes one call at a time, but a stop.
 - **The session opens its own instruments**, from their addresses. An rfqontrol connection that a C caller
   holds cannot be lent across the two libraries, since each is built with its own copy of rfqontrol. In Rust
   one can be.
-- **`librfqontrol_tuner` is its own library**, beside `librfqontrol`. A caller that needs both loads both.
+- **`librfqontrol_tuner_ffi` is its own library**, beside `librfqontrol_ffi`. A caller that needs both loads both.
 
 Wrappers follow rfqontrol's: Python with PyO3, Go with cgo, adding their language's idioms and no behaviour.
 

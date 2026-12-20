@@ -225,3 +225,67 @@ fn the_run_folder_holds_the_device_file_of_the_device_as_calibrated() {
     );
     assert!(text.contains("defcal x $0"), "{text}");
 }
+
+/// A program of the caller's: the qubit measured after nothing, after `x`, and after two `x90`.
+const GATES_PROGRAM: &str = r#"OPENQASM 3;
+defcalgrammar "openpulse";
+include "device.inc";
+
+qubit[1] q;
+bit[3] measured;
+
+reset q[0];
+measured[0] = measure q[0];
+reset q[0];
+x q[0];
+measured[1] = measure q[0];
+reset q[0];
+x90 q[0];
+x90 q[0];
+measured[2] = measure q[0];
+"#;
+
+#[test]
+fn a_program_that_includes_the_device_file_runs_the_calibrated_gates() {
+    let chip = start_chip("two_transmons");
+    let config = chip.get_session_config(&["q06"]);
+    let (hardware, timeout) = (config.hardware.clone(), config.timeout);
+    let mut session = Session::open(config).unwrap();
+    let runs = session.tune("rabi_oscillations").unwrap();
+    let rabi = runs[2].1.fits["q06"].as_ref().unwrap();
+    let rabi_swing = 2.0 * rabi["amplitude"].value.abs();
+    let device_file = session.get_device_file().unwrap();
+    drop(session);
+
+    let mut options = rfqontrol::schedule::ConversionOptions::default();
+    options.includes.insert("device.inc".into(), device_file);
+    let device = rfqontrol::schedule::QuantumDevice::from_json(r#"{"elements": {}}"#).unwrap();
+    let compiled =
+        rfqontrol::compile_with(GATES_PROGRAM, 400, &device, &hardware, &options).unwrap();
+    let (name, instructions) = compiled.clusters.iter().next().unwrap();
+    let (address, _) = chip.twin.get_addresses();
+    assert_eq!(name, "cluster0");
+    let mut cluster = rfqontrol::qblox::Cluster::connect(&address, timeout).unwrap();
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, timeout).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    let get_mean = |bit: usize| match &results[&format!("measured[{bit}]")].values {
+        rfqontrol::qblox::AcquisitionValues::Iq(values) => {
+            values.iter().sum::<num_complex::Complex64>() / values.len() as f64
+        }
+        other => panic!("{other:?}"),
+    };
+    let [ground, flipped, twice_half] = [0, 1, 2].map(get_mean);
+    // The Rabi fit's swing, ground to excited, is what a pi pulse moves the measurement by.
+    let swing = (flipped - ground).norm();
+    assert!(
+        (swing / rabi_swing - 1.0).abs() < 0.05,
+        "x moves the measurement {swing}, a pi pulse {rabi_swing}"
+    );
+    assert!(
+        (twice_half - flipped).norm() < 0.05 * swing,
+        "x90 twice is x: {twice_half} beside {flipped}, from {ground}"
+    );
+}

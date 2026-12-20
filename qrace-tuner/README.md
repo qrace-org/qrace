@@ -10,9 +10,10 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Prototype 3: it tunes each qubit to a pi pulse through rfqontrol, from rough values: its resonator, its
+Prototype 4: it tunes each qubit to a pi pulse through rfqontrol, from rough values: its resonator, its
 frequency and the amplitude of its pi pulse, by `resonator_spectroscopy`, `qubit_01_spectroscopy`,
-`rabi_oscillations` and `ramsey_correction`. It is tested on three chips of rfqontrol's twin.
+`rabi_oscillations` and `ramsey_correction`. It is tested on three chips of rfqontrol's twin. A C program
+can tune a chip, and the device file it gives runs the calibrated gates through rfqontrol.
 
 ## Documentation
 

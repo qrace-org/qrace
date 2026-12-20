@@ -1,0 +1,26 @@
+[package]
+name = "rfqontrol-tuner-ffi"
+description = "The C ABI of rfqontrol-tuner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+rfqontrol-tuner.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+cbindgen.workspace = true
+rfqontrol.workspace = true
+rfqontrol-twin.workspace = true
+tempfile.workspace = true
+
+# Not the workspace's lints: a C ABI is unsafe code, each block of it documented.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

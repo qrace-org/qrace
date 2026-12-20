@@ -11,22 +11,13 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 4 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
+| 5 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 4: the C ABI
-
-A C program tunes a qubit on the twin and prints its results.
-
-- `rfqontrol-tuner-ffi`, its generated header, and the rules rfqontrol's ABI keeps.
-- Progress by callback, and `stop` from another thread, with every external setting put back.
-- The device file as a result: an OpenQASM 3 program that includes it runs calibrated gates through
-  rfqontrol.
 
 ## Prototype 5: the rest of one qubit
 
@@ -71,7 +62,8 @@ A single-qubit gate fidelity is measured.
 
 A coupler's crossing is found by its current.
 
-- The SPI configuration, and a current as an external sweep: ramped through rfqontrol, and put back.
+- The SPI configuration, and a current as an external sweep: ramped through rfqontrol, and put back, on a
+  stop too.
 - Nodes whose element is a coupler, each with its control and its target qubit.
 - Couplers in the chips of the tests, with their true parameters differing from chip to chip, and a chip
   whose qubits and couplers are joined in another way.

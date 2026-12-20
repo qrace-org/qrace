@@ -52,6 +52,21 @@ not calibrated, as in tergite-tuner. `run_node` runs one node for every qubit, c
 An error, such as a hardware configuration that does not wire a qubit's drive, ends `tune` with the node's
 name before its message. What the nodes before it stored is kept: `get_state()` and `results.json` hold it.
 
+`tune_with` is `tune` telling a closure as each node starts and ends. A `Stopper`, from `get_stopper()`, may
+be sent to another thread: its `stop()` ends the tune before its next node, with an error of kind `Stopped`.
+
+```rust
+let stopper = session.get_stopper();
+// On another thread: stopper.stop();
+session.tune_with("ramsey_correction", |progress| match progress {
+    Progress::Started { node, qubits } => println!("{node}: {qubits:?}"),
+    Progress::Finished { node, run } => println!("{node}: {:?}", run.fits.keys()),
+})?;
+let device_file = session.get_device_file()?;
+```
+
+`SessionConfig::from_json` reads a session's configuration from the JSON of [the C ABI](c-abi.md).
+
 ## What it is given
 
 | Field | Is |

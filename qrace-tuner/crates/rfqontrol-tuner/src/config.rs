@@ -62,6 +62,51 @@ pub struct SessionConfig {
     pub timeout: Duration,
 }
 
+/// How long a cluster may take to answer, and to run a program, when a session's JSON does not say.
+const DEFAULT_TIMEOUT_MS: u64 = 60_000;
+
+/// A session's configuration as JSON, for a caller in another language.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SessionConfigJson {
+    qubits: Vec<String>,
+    device_config: String,
+    #[serde(default)]
+    node_config: String,
+    hardware_config: Value,
+    clusters: BTreeMap<String, String>,
+    #[serde(default)]
+    start: Option<Value>,
+    #[serde(default)]
+    output: Option<PathBuf>,
+    #[serde(default)]
+    timeout_ms: Option<u64>,
+}
+
+impl SessionConfig {
+    /// A session from JSON: `qubits`, `device_config` and `node_config` as the text of tergite-tuner's TOML
+    /// files, `hardware_config` as qblox-scheduler's, `clusters` by name, and optionally `start`, an earlier
+    /// `results.json`, `output`, a folder, and `timeout_ms`, 60,000 if left out.
+    pub fn from_json(text: &str) -> Result<Self, Error> {
+        let json: SessionConfigJson = serde_json::from_str(text)
+            .map_err(|error| Error::invalid_input(format!("the session: {error}")))?;
+        let start = match json.start {
+            Some(start) => Some(DeviceState::from_json(&start.to_string())?),
+            None => None,
+        };
+        Ok(Self {
+            qubits: json.qubits,
+            device: DeviceConfig::from_toml(&json.device_config)?,
+            nodes: NodeConfig::from_toml(&json.node_config)?,
+            hardware: HardwareConfig::from_json(&json.hardware_config.to_string())?,
+            clusters: json.clusters,
+            start,
+            output: json.output,
+            timeout: Duration::from_millis(json.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),
+        })
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeviceConfigFile {
@@ -204,5 +249,49 @@ mod tests {
         let q0 = config.get_overrides("resonator_spectroscopy", "q0");
         assert_eq!(q0["frequency_span"], json!(4e6));
         assert!(config.get_overrides("punchout", "q0").is_empty());
+    }
+
+    fn get_session_json() -> serde_json::Value {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/chips/two_transmons/");
+        let read = |file: &str| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
+        json!({
+            "qubits": ["q06"],
+            "device_config": read("device_config.toml"),
+            "hardware_config": serde_json::from_str::<Value>(&read("hardware.json")).unwrap(),
+            "clusters": {"cluster0": "127.0.0.1:5025"},
+        })
+    }
+
+    #[test]
+    fn a_session_from_json_reads_each_file_as_its_text_and_takes_defaults() {
+        let mut json = get_session_json();
+        let config = SessionConfig::from_json(&json.to_string()).unwrap();
+        assert_eq!(config.qubits, ["q06"]);
+        assert!(config.device.qubits.contains_key("q06"));
+        assert!(config.nodes.nodes.is_empty());
+        assert_eq!(config.timeout, Duration::from_millis(DEFAULT_TIMEOUT_MS));
+        assert!(config.start.is_none() && config.output.is_none());
+
+        json["start"] = json!({"transmons": {"q06": {"rxy": {"amp180": 0.5}}}, "cs": {}});
+        json["output"] = json!("run");
+        json["timeout_ms"] = json!(5);
+        let config = SessionConfig::from_json(&json.to_string()).unwrap();
+        let start = config.start.unwrap();
+        assert_eq!(start.transmons["q06"]["rxy"]["amp180"], json!(0.5));
+        assert_eq!(config.output, Some(PathBuf::from("run")));
+        assert_eq!(config.timeout, Duration::from_millis(5));
+    }
+
+    #[test]
+    fn a_session_from_json_refuses_a_field_it_does_not_know_or_lacks_one_it_needs() {
+        let mut json = get_session_json();
+        json["timeout"] = json!(5);
+        let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
+        assert!(error.message.contains("timeout"), "{error}");
+        let mut json = get_session_json();
+        json.as_object_mut().unwrap().remove("clusters");
+        let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
+        assert_eq!(error.kind, crate::ErrorKind::InvalidInput);
+        assert!(error.message.contains("clusters"), "{error}");
     }
 }
