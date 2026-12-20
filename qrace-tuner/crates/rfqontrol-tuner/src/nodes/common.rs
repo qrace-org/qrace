@@ -163,3 +163,12 @@ pub fn get_median(values: &[f64]) -> f64 {
         (sorted[middle - 1] + sorted[middle]) / 2.0
     }
 }
+
+/// The top, or the bottom, of the parabola through three points.
+pub fn get_vertex(x: &[f64], y: &[f64]) -> f64 {
+    let denominator = y[0] - 2.0 * y[1] + y[2];
+    if denominator == 0.0 {
+        return x[1];
+    }
+    x[1] + (x[2] - x[0]) / 4.0 * (y[0] - y[2]) / denominator
+}

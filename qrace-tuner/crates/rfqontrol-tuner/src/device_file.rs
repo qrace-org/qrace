@@ -182,6 +182,30 @@ fn write_drive(text: &mut String, index: usize, qubit: &str, record: &Record) ->
             "defcal x90 ${index} {{ {} }}",
             drag(&format!("{:?}", amplitude / 2.0))
         );
+        // A turn about an axis at `phi` from x: the pulse played in a frame turned by `phi`, as
+        // qblox-scheduler's Rxy, its amplitude the pi pulse's times `theta / pi`.
+        let turned = |amplitude: &str, phi: &str, beta: &str| {
+            format!(
+                "shift_phase(q{index}_01, {phi}); \
+                 play(q{index}_01, drag({amplitude}, {duration}, {sigma:?}ns, {beta})); \
+                 shift_phase(q{index}_01, -{phi});"
+            )
+        };
+        let (pi, half) = (format!("{amplitude:?}"), format!("{:?}", amplitude / 2.0));
+        let scaled = format!("{amplitude:?} * theta / pi");
+        let beta = format!("{beta:?}");
+        let gates = [
+            ("y", turned(&pi, "pi / 2", &beta)),
+            ("y90", turned(&half, "pi / 2", &beta)),
+            ("rxy(float theta, float phi)", turned(&scaled, "phi", &beta)),
+            (
+                "rxy_motzoi(float theta, float phi, float motzoi)",
+                turned(&scaled, "phi", &format!("motzoi * {sigma:?}e-9")),
+            ),
+        ];
+        for (gate, body) in gates {
+            let _ = writeln!(text, "defcal {gate} ${index} {{ {body} }}");
+        }
     }
     Ok(())
 }
@@ -315,6 +339,17 @@ mod tests {
         );
         assert!(
             text.contains("defcal x90 $0 { play(q0_01, drag(0.25, 28ns, 3.5ns, 0.0)); }"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "defcal y $0 { shift_phase(q0_01, pi / 2); play(q0_01, drag(0.5, 28ns, 3.5ns, 0.0)); \
+                 shift_phase(q0_01, -pi / 2); }"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("defcal rxy_motzoi(float theta, float phi, float motzoi) $0 { shift_phase(q0_01, phi); play(q0_01, drag(0.5 * theta / pi, 28ns, 3.5ns, motzoi * 3.5e-9));"),
             "{text}"
         );
         assert!(

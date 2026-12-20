@@ -30,6 +30,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The C ABI, `rfqontrol-tuner-ffi`: a session opened from JSON, a tune that reports each node as it starts and
   ends and that another thread can stop, one node's run, the analysis of a recorded dataset, the results,
   and the device file, which a program includes to run the calibrated gates through rfqontrol.
+- `motzoi_parameter`, `n_rabi_oscillations` and `all_xy`, and the device file's `y`, `y90`, `rxy` and
+  `rxy_motzoi` gates. The first two measure the readouts against the ground state, which a row of no pulses
+  gives, where tergite-tuner takes the least magnitude.
 
 ### Fixed
 

@@ -316,3 +316,204 @@ fn ramsey_fringes_that_do_not_decay_over_the_delays_give_the_frequency() {
     let fit = fits["frequency"];
     assert!((fit.value - 4.80142e9).abs() < 5e3, "{fit:?}");
 }
+
+/// Repeated groups of pulses about a right value, `best`: each group turns the qubit by `rate` times the
+/// swept value's distance from it, so that `n` groups leave the excited state's population at
+/// `sin²(n rate (x - best) / 2)`. Row 0, no groups, is the ground state.
+fn get_repeated(sweep: &str, best: f64, rate: f64, first: f64, last: f64) -> Dataset {
+    let repetitions = vec![0.0, 1.0, 7.0, 13.0];
+    let points: Vec<f64> = (0..40)
+        .map(|index| first + (last - first) * f64::from(index) / 39.0)
+        .collect();
+    let values = (repetitions.iter())
+        .flat_map(|count| {
+            points
+                .iter()
+                .map(move |point| get_readout((count * rate * (point - best) / 2.0).sin().powi(2)))
+        })
+        .collect();
+    get_dataset(
+        &[("X_repetitions", repetitions), (sweep, points)],
+        values,
+        5e-5,
+    )
+}
+
+#[test]
+fn motzoi_and_n_rabi_find_where_repeated_pulses_leave_the_ground_state() {
+    for best in [-0.21, -0.05, 0.04] {
+        let dataset = get_repeated("mw_motzois", best, 2.0, -0.4, 0.1);
+        let fits = nodes::analyse("motzoi_parameter", &dataset, "q0").unwrap();
+        let found = fits["motzoi"].value;
+        assert!((found - best).abs() < 0.01, "{best}: {found}");
+    }
+    // A pi pulse's amplitude off by δ turns the qubit 2π δ / 0.52 further each pair.
+    let dataset = get_repeated("mw_amplitudes", 0.52, 24.0, 0.49, 0.55);
+    let fits = nodes::analyse("n_rabi_oscillations", &dataset, "q0").unwrap();
+    let found = fits["amp180"].value;
+    assert!((found - 0.52).abs() < 0.002, "{found}");
+}
+
+#[test]
+fn readouts_that_agree_away_from_the_ground_state_are_not_taken() {
+    // 13 groups turn the qubit 2π further than 1 and 7 at -0.05 + 2π/6: all three agree there, excited.
+    let dataset = get_repeated("mw_motzois", -0.05, 15.0, -0.4, 0.1);
+    let fits = nodes::analyse("motzoi_parameter", &dataset, "q0").unwrap();
+    let found = fits["motzoi"].value;
+    assert!((found + 0.05).abs() < 0.005, "{found}");
+}
+
+#[test]
+fn a_sweep_that_does_not_reach_the_value_or_changes_nothing_fails() {
+    let beyond = get_repeated("mw_motzois", 0.3, 1.0, -0.4, 0.1);
+    let flat = get_repeated("mw_motzois", -0.05, 0.0, -0.4, 0.1);
+    for dataset in [beyond, flat] {
+        let error = nodes::analyse("motzoi_parameter", &dataset, "q0").unwrap_err();
+        assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    }
+    let mut no_ground = get_repeated("mw_motzois", -0.05, 2.0, -0.4, 0.1);
+    no_ground.axes.get_mut("X_repetitionsq0").unwrap().values[0] = 1.0;
+    let error = nodes::analyse("motzoi_parameter", &no_ground, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+}
+
+/// The 21 pairs of all_xy and its two calibration points, with every pulse's turn `1 + error` times
+/// what it should be, from the populations its pairs give.
+fn get_all_xy(error: f64) -> Dataset {
+    // The pairs as (theta, phi) in degrees, as tergite-tuner's.
+    let pairs: [[(f64, f64); 2]; 21] = [
+        [(0.0, 0.0), (0.0, 0.0)],
+        [(180.0, 0.0), (180.0, 0.0)],
+        [(180.0, 90.0), (180.0, 90.0)],
+        [(180.0, 0.0), (180.0, 90.0)],
+        [(180.0, 90.0), (180.0, 0.0)],
+        [(90.0, 0.0), (0.0, 0.0)],
+        [(90.0, 90.0), (0.0, 0.0)],
+        [(90.0, 0.0), (90.0, 90.0)],
+        [(90.0, 90.0), (90.0, 0.0)],
+        [(90.0, 0.0), (180.0, 90.0)],
+        [(90.0, 90.0), (180.0, 0.0)],
+        [(180.0, 0.0), (90.0, 90.0)],
+        [(180.0, 90.0), (90.0, 0.0)],
+        [(90.0, 0.0), (180.0, 0.0)],
+        [(180.0, 0.0), (90.0, 0.0)],
+        [(90.0, 90.0), (180.0, 90.0)],
+        [(180.0, 90.0), (90.0, 90.0)],
+        [(180.0, 0.0), (0.0, 0.0)],
+        [(180.0, 90.0), (0.0, 0.0)],
+        [(90.0, 0.0), (90.0, 0.0)],
+        [(90.0, 90.0), (90.0, 90.0)],
+    ];
+    // The Bloch vector, turned by each pulse about its axis in the equator.
+    let turn = |vector: [f64; 3], (theta, phi): (f64, f64)| {
+        let (theta, phi) = (theta.to_radians() * (1.0 + error), phi.to_radians());
+        let axis = [phi.cos(), phi.sin(), 0.0];
+        let dot: f64 = (0..3).map(|i| axis[i] * vector[i]).sum();
+        let cross = [
+            axis[1] * vector[2] - axis[2] * vector[1],
+            axis[2] * vector[0] - axis[0] * vector[2],
+            axis[0] * vector[1] - axis[1] * vector[0],
+        ];
+        let (cos, sin) = (theta.cos(), theta.sin());
+        [0, 1, 2].map(|i| vector[i] * cos + cross[i] * sin + axis[i] * dot * (1.0 - cos))
+    };
+    let mut values: Vec<Complex64> = (pairs.iter())
+        .map(|pair| {
+            let vector = pair
+                .iter()
+                .fold([0.0, 0.0, 1.0], |vector, &pulse| turn(vector, pulse));
+            get_readout((1.0 - vector[2]) / 2.0)
+        })
+        .collect();
+    values.extend([get_readout(0.0), get_readout(1.0)]);
+    get_dataset(
+        &[("XY_pairs", (0..23).map(f64::from).collect())],
+        values,
+        2e-5,
+    )
+}
+
+#[test]
+fn all_xy_measures_how_far_the_gates_are_from_right() {
+    let right = nodes::analyse("all_xy", &get_all_xy(0.0), "q0").unwrap();
+    let off = nodes::analyse("all_xy", &get_all_xy(0.1), "q0").unwrap();
+
+    let (right, off) = (right["all_xy_error"], off["all_xy_error"]);
+    assert!(right.value < 0.01, "{right:?}");
+    assert!(off.value > 5.0 * right.value && off.value > 0.03, "{off:?}");
+    assert!(right.error.is_some());
+
+    let mut short = get_all_xy(0.0);
+    short.axes.get_mut("XY_pairsq0").unwrap().values.pop();
+    let error = nodes::analyse("all_xy", &short, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+}
+
+#[test]
+fn repeated_pulse_nodes_measure_the_ground_state_first_and_refuse_bad_settings() {
+    let device = rfqontrol_tuner::DeviceConfig::default();
+    let get_record = |settings: serde_json::Value| {
+        let mut record = serde_json::json!({"rxy": {"amp180": 0.5}});
+        for (key, value) in settings.as_object().unwrap() {
+            record[key] = value.clone();
+        }
+        record.as_object().unwrap().clone().into_iter().collect()
+    };
+
+    let points = (nodes::motzoi_parameter::NODE.get_points)(
+        "q0",
+        &get_record(serde_json::json!({})),
+        &device,
+    )
+    .unwrap();
+    assert_eq!(points[0], [0.0, 1.0, 7.0, 13.0]);
+    assert_eq!(points[1].len(), 40);
+    assert!((points[1][0] + 0.4).abs() < 1e-12 && (points[1][39] - 0.1).abs() < 1e-12);
+    let points = (nodes::n_rabi_oscillations::NODE.get_points)(
+        "q0",
+        &get_record(serde_json::json!({})),
+        &device,
+    )
+    .unwrap();
+    assert_eq!(points[0], [0.0, 1.0, 7.0, 13.0, 19.0]);
+    assert!((points[1][0] - 0.47).abs() < 1e-12 && (points[1][29] - 0.53).abs() < 1e-12);
+
+    for (node, settings) in [
+        (
+            &nodes::motzoi_parameter::NODE,
+            serde_json::json!({"x_repetitions": [7, 1]}),
+        ),
+        (
+            &nodes::motzoi_parameter::NODE,
+            serde_json::json!({"x_repetitions": [1]}),
+        ),
+        (
+            &nodes::motzoi_parameter::NODE,
+            serde_json::json!({"x_repetitions": [1, 2.5]}),
+        ),
+        (
+            &nodes::motzoi_parameter::NODE,
+            serde_json::json!({"x_repetitions": [1, 51]}),
+        ),
+        (
+            &nodes::motzoi_parameter::NODE,
+            serde_json::json!({"motzoi_min": 0.1, "motzoi_max": -0.4}),
+        ),
+        (
+            &nodes::n_rabi_oscillations::NODE,
+            serde_json::json!({"amplitude_span": 0.0}),
+        ),
+        (
+            &nodes::n_rabi_oscillations::NODE,
+            serde_json::json!({"amplitude_span": 0.5, "rxy": {"amp180": 0.9}}),
+        ),
+    ] {
+        let error = (node.get_points)("q0", &get_record(settings.clone()), &device).unwrap_err();
+        assert_eq!(
+            error.kind,
+            ErrorKind::InvalidInput,
+            "{} {settings}: {error}",
+            node.name
+        );
+    }
+}

@@ -46,6 +46,9 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `t1` | `ramsey_correction` |
 | `t2` | `t1` |
 | `t2_echo` | `t2` |
+| `motzoi_parameter` | `ramsey_correction` |
+| `n_rabi_oscillations` | `motzoi_parameter` |
+| `all_xy` | `n_rabi_oscillations` |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
@@ -190,13 +193,23 @@ defcal spectroscopy(float amplitude) $0 { play(q0_01, constant(amplitude, 3000ns
 defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 3.5ns, 0.0)); }
 defcal x $0 { play(q0_01, drag(0.6, 28ns, 3.5ns, 0.0)); }
 defcal x90 $0 { play(q0_01, drag(0.3, 28ns, 3.5ns, 0.0)); }
+defcal y $0 { shift_phase(q0_01, pi / 2); play(q0_01, drag(0.6, 28ns, 3.5ns, 0.0)); shift_phase(q0_01, -pi / 2); }
+defcal y90 $0 { ... }
+defcal rxy(float theta, float phi) $0 { ... }
+defcal rxy_motzoi(float theta, float phi, float motzoi) $0 { ... }
 ```
 
 | Gate | Needs |
 | --- | --- |
 | `spectroscopy` | `spec:spec_duration` |
 | `drive` | `rxy:duration`, and `rxy:motzoi`, 0 if it has none |
-| `x`, `x90` | those of `drive`, and `rxy:amp180` |
+| `x`, `x90`, `y`, `y90` | those of `drive`, and `rxy:amp180` |
+| `rxy(theta, phi)` | those of `x`: a turn by `theta` about the axis `phi` from x, as qblox-scheduler's `Rxy` |
+| `rxy_motzoi(theta, phi, motzoi)` | those of `x`: `rxy` with the DRAG coefficient `motzoi` |
+
+A DRAG pulse's sigma is an eighth of its length and its beta is `rxy:motzoi` times sigma, in seconds, as
+qblox-scheduler's and tergite-tuner's. A turn about another axis is the pulse played in a frame turned by
+`phi`, and its amplitude is `rxy:amp180` times `theta / pi`.
 
 Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro` and `<qubit>.01`.
 A node names the values its gates need, and a qubit without one is `InvalidInput` before anything runs.

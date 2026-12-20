@@ -145,7 +145,47 @@ fn check_tuning(name: &str, qubits: &[&str]) {
             "{name} {qubit}: amp180 {found} against {amp180}"
         );
     }
+    check_drag(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
+}
+
+/// Calibrates each qubit's DRAG pulse further, and checks it against the chip's: the coefficient that
+/// keeps a pulse's phase in a transmon is `1 / (4π α σ)` of its sigma, for an anharmonicity α in Hz.
+fn check_drag(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+    let runs = session.tune("all_xy").unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(ran, ["motzoi_parameter", "n_rabi_oscillations", "all_xy"]);
+    let state = session.get_state();
+    for qubit in qubits {
+        for node in &ran {
+            assert_eq!(
+                state.cs[*qubit][*node],
+                Status::Calibrated,
+                "{name} {qubit} {node}: {:?}",
+                get_failure(&runs, node, qubit)
+            );
+        }
+        let record = &state.transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let anharmonicity = chip.get_true_value(&format!("transmons.{qubit}.anharmonicity"));
+        let sigma = value("rxy:duration") / 8.0;
+        let motzoi = 1.0 / (4.0 * std::f64::consts::PI * anharmonicity * sigma);
+        let found = value("rxy:motzoi");
+        assert!(
+            (found / motzoi - 1.0).abs() < 0.1,
+            "{name} {qubit}: motzoi {found} against {motzoi}"
+        );
+        let amp180 = get_pi_amplitude(chip, qubit, value("rxy:duration"));
+        let found = value("rxy:amp180");
+        assert!(
+            (found / amp180 - 1.0).abs() < 0.03,
+            "{name} {qubit}: amp180 {found} against {amp180}"
+        );
+        // Every pair leaves the excited state's population within a few percent of what it should.
+        let error = value("all_xy_error");
+        assert!(error < 0.06, "{name} {qubit}: all_xy error {error}");
+    }
 }
 
 /// Measures each qubit's coherence, and checks each time against the chip's: the twin's dephasing is
@@ -265,7 +305,7 @@ defcalgrammar "openpulse";
 include "device.inc";
 
 qubit[1] q;
-bit[3] measured;
+bit[6] measured;
 
 reset q[0];
 measured[0] = measure q[0];
@@ -276,6 +316,17 @@ reset q[0];
 x90 q[0];
 x90 q[0];
 measured[2] = measure q[0];
+reset q[0];
+y q[0];
+measured[3] = measure q[0];
+reset q[0];
+rxy(pi / 2, pi / 2) q[0];
+rxy(pi / 2, pi / 2) q[0];
+measured[4] = measure q[0];
+reset q[0];
+x q[0];
+y q[0];
+measured[5] = measure q[0];
 "#;
 
 #[test]
@@ -310,7 +361,7 @@ fn a_program_that_includes_the_device_file_runs_the_calibrated_gates() {
         }
         other => panic!("{other:?}"),
     };
-    let [ground, flipped, twice_half] = [0, 1, 2].map(get_mean);
+    let [ground, flipped, twice_half, y, twice_half_y, x_then_y] = [0, 1, 2, 3, 4, 5].map(get_mean);
     // The Rabi fit's swing, ground to excited, is what a pi pulse moves the measurement by.
     let swing = (flipped - ground).norm();
     assert!(
@@ -321,4 +372,14 @@ fn a_program_that_includes_the_device_file_runs_the_calibrated_gates() {
         (twice_half - flipped).norm() < 0.05 * swing,
         "x90 twice is x: {twice_half} beside {flipped}, from {ground}"
     );
+    for (name, found, expected) in [
+        ("y", y, flipped),
+        ("rxy(pi / 2, pi / 2) twice", twice_half_y, flipped),
+        ("x then y", x_then_y, ground),
+    ] {
+        assert!(
+            (found - expected).norm() < 0.05 * swing,
+            "{name}: {found}, where {expected} is expected"
+        );
+    }
 }

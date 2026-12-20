@@ -15,7 +15,9 @@
 use num_complex::Complex64;
 
 use super::Node;
-use super::common::{get_linspace, get_median, get_numbers_or, get_points, get_variable};
+use super::common::{
+    get_linspace, get_median, get_numbers_or, get_points, get_variable, get_vertex,
+};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -152,13 +154,4 @@ fn get_peak(row: &[Complex64]) -> (usize, f64) {
         .max_by(|(_, a), (_, b)| a.total_cmp(b))
         .unwrap_or((0, 0.0));
     (index, (peak - median) / noise)
-}
-
-/// The top of the parabola through three points.
-fn get_vertex(x: &[f64], y: &[f64]) -> f64 {
-    let denominator = y[0] - 2.0 * y[1] + y[2];
-    if denominator == 0.0 {
-        return x[1];
-    }
-    x[1] + (x[2] - x[0]) / 4.0 * (y[0] - y[2]) / denominator
 }

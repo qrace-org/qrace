@@ -12,12 +12,16 @@
 
 //! The calibration nodes, each a folder: its program, its sweep and its analysis.
 
+pub mod all_xy;
 mod coherence;
 pub(crate) mod common;
 pub use common::get_projection;
+pub mod motzoi_parameter;
+pub mod n_rabi_oscillations;
 pub mod qubit_01_spectroscopy;
 pub mod rabi_oscillations;
 pub mod ramsey_correction;
+mod repetitions;
 pub mod resonator_spectroscopy;
 pub mod t1;
 pub mod t2;
@@ -67,11 +71,14 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 7] = [
+pub const NODES: [&Node; 10] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
     &ramsey_correction::NODE,
+    &motzoi_parameter::NODE,
+    &n_rabi_oscillations::NODE,
+    &all_xy::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,

@@ -26,3 +26,12 @@ repetitions = 200
 
 [t2_echo.all]
 repetitions = 200
+
+[motzoi_parameter.all]
+repetitions = 200
+
+[n_rabi_oscillations.all]
+repetitions = 200
+
+[all_xy.all]
+repetitions = 200
