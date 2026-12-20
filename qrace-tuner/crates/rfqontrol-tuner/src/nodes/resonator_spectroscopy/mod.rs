@@ -47,7 +47,7 @@ pub const NODE: Node = Node {
 /// `frequency_points` frequencies over `frequency_span` around the qubit's readout frequency: its
 /// resonator's `VNA_frequency` until a run finds the dip. The span is one chip's: the node configuration
 /// gives it.
-fn get_points(
+pub(super) fn get_points(
     qubit: &str,
     record: &Record,
     _device: &DeviceConfig,

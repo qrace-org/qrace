@@ -26,7 +26,7 @@ A qubit is tuned through its DRAG coefficient and characterised.
 - `punchout`: tergite-tuner's sweeps the readout pulse's amplitude in its schedule, not an attenuation.
 - Outer sweeps: a program compiled and run once for each point, as `qubit_bring_up_spectroscopy`'s
   amplitudes.
-- `qubit_bring_up_spectroscopy` and `resonator_spectroscopy_1`.
+- `qubit_bring_up_spectroscopy`.
 - A caller's own node, and a caller's change to the graph.
 - Each node's pulses compared with tergite-tuner's, as timed schedules: its schedules made in Python and
   rfqontrol's of the same program, as fixtures.

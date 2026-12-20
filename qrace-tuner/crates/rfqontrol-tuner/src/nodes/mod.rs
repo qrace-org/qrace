@@ -23,6 +23,7 @@ pub mod rabi_oscillations;
 pub mod ramsey_correction;
 mod repetitions;
 pub mod resonator_spectroscopy;
+pub mod resonator_spectroscopy_1;
 pub mod t1;
 pub mod t2;
 pub mod t2_echo;
@@ -71,7 +72,7 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 10] = [
+pub const NODES: [&Node; 11] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -79,6 +80,7 @@ pub const NODES: [&Node; 10] = [
     &motzoi_parameter::NODE,
     &n_rabi_oscillations::NODE,
     &all_xy::NODE,
+    &resonator_spectroscopy_1::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,

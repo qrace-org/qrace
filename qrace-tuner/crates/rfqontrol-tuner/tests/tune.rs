@@ -146,6 +146,7 @@ fn check_tuning(name: &str, qubits: &[&str]) {
         );
     }
     check_drag(name, &chip, &mut session, qubits);
+    check_excited_readout(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
 }
 
@@ -185,6 +186,34 @@ fn check_drag(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str
         // Every pair leaves the excited state's population within a few percent of what it should.
         let error = value("all_xy_error");
         assert!(error < 0.06, "{name} {qubit}: all_xy error {error}");
+    }
+}
+
+/// Finds each resonator's frequency with its qubit excited, and checks it against the chip's: the twin's
+/// dispersive shift is the distance between the two.
+fn check_excited_readout(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+    let runs = session.tune("resonator_spectroscopy_1").unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(ran, ["resonator_spectroscopy_1"]);
+    let state = session.get_state();
+    for qubit in qubits {
+        assert_eq!(
+            state.cs[*qubit]["resonator_spectroscopy_1"],
+            Status::Calibrated,
+            "{name} {qubit}: {:?}",
+            get_failure(&runs, "resonator_spectroscopy_1", qubit)
+        );
+        let record = &state.transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let truth = |path: &str| chip.get_true_value(&path.replace("{q}", qubit));
+        let excited = truth("resonators.{q}.frequency") + truth("resonators.{q}.dispersive_shift");
+        let found = value("extended_clock_freqs:readout_1");
+        let linewidth = found / value("Ql_1");
+        assert!(
+            (found - excited).abs() < 0.05 * linewidth,
+            "{name} {qubit}: readout_1 {found} against {excited}"
+        );
     }
 }
 

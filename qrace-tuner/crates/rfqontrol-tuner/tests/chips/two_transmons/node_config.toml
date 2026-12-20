@@ -27,3 +27,6 @@ all = { repetitions = 200 }
 
 [all_xy]
 all = { repetitions = 200 }
+
+[resonator_spectroscopy_1]
+all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.duration = 240e-6 }

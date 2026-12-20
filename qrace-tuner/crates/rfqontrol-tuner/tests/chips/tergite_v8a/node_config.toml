@@ -35,3 +35,9 @@ repetitions = 200
 
 [all_xy.all]
 repetitions = 200
+
+# tergite-tuner's reset, long enough for the excited state to decay before the next shot.
+[resonator_spectroscopy_1.all]
+reset.duration = 240e-6
+frequency_span = 4e6
+repetitions = 200

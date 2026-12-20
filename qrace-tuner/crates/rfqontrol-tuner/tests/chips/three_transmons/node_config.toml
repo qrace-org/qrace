@@ -33,3 +33,8 @@ repetitions = 200
 
 [all_xy.all]
 repetitions = 200
+
+[resonator_spectroscopy_1.all]
+reset.duration = 240e-6
+frequency_span = 6e6
+repetitions = 200
