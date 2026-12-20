@@ -37,6 +37,8 @@ use crate::resonator::{DressedResonator, get_transmission};
 use crate::wiring::{Connector, Feedline, Wiring};
 use crate::{Error, Result};
 
+/// The slots of a cluster.
+const SLOTS: std::ops::RangeInclusive<u32> = 1..=20;
 /// The integration over which the noise of a feedline is given, in ns.
 const NOISE_INTEGRATION: f64 = 1000.0;
 /// The bins of a turn within which stretches between readings take their tones' phases as
@@ -118,6 +120,8 @@ pub struct Twin {
     resonators: BTreeMap<String, DressedResonator>,
     run: Run,
     random: SmallRng,
+    /// What each run starts its random numbers from, so that it reads as the last did.
+    seed: Option<u64>,
 }
 
 impl Twin {
@@ -134,6 +138,11 @@ impl Twin {
         config: &ClusterConfig,
         racks: BTreeMap<String, SpiRack>,
     ) -> Result<Self> {
+        if let Some(slot) = config.modules.keys().find(|slot| !SLOTS.contains(*slot)) {
+            return Err(Error::new(format!(
+                "the cluster has a module in slot {slot}; a cluster's slots are 1 to 20"
+            )));
+        }
         chip.check()?;
         wiring.check(&chip, cluster, &config.modules)?;
         let modules = racks
@@ -141,7 +150,8 @@ impl Twin {
             .map(|(name, rack)| (name.clone(), rack.modules.clone()))
             .collect();
         wiring.check_biases(&modules)?;
-        let random = match chip.noise_seed {
+        let seed = chip.noise_seed;
+        let random = match seed {
             Some(seed) => SmallRng::seed_from_u64(seed),
             None => SmallRng::from_os_rng(),
         };
@@ -152,6 +162,7 @@ impl Twin {
             resonators: BTreeMap::new(),
             run: Run::default(),
             random,
+            seed,
         };
         twin.dress_resonators()?;
         Ok(twin)
@@ -532,6 +543,9 @@ impl Twin {
 impl Link for Twin {
     fn start_run(&mut self) {
         self.run = Run::default();
+        if let Some(seed) = self.seed {
+            self.random = SmallRng::seed_from_u64(seed);
+        }
         if let Err(error) = self.take_currents() {
             eprintln!("rfqontrol-twin: {error}");
         }

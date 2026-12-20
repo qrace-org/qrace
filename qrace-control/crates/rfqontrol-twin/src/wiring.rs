@@ -150,7 +150,7 @@ impl Wiring {
             if line.transmons.is_empty() {
                 return Err(Error::new("a feedline has at least one transmon"));
             }
-            if line.noise < 0.0 || line.delay < 0 {
+            if !(line.noise >= 0.0 && line.noise.is_finite()) || line.delay < 0 {
                 return Err(Error::new(format!(
                     "the feedline of {:?} has a noise or a delay below 0",
                     line.transmons
@@ -197,8 +197,23 @@ impl Wiring {
             connectors.push((name.clone(), &line.source, false));
             connectors.push((name, &line.sink, true));
         }
-        for (line, connector, is_input) in connectors {
-            check_connector(&line, connector, is_input, cluster, modules)?;
+        for (coupler, line) in &self.fluxes {
+            connectors.push((format!("the flux line of {coupler}"), &line.port, false));
+        }
+        let mut outputs = BTreeMap::new();
+        for (line, connector, is_input) in &connectors {
+            if !line.starts_with("the flux line") {
+                check_connector(line, connector, *is_input, cluster, modules)?;
+            }
+            if !*is_input {
+                let output = (connector.slot, connector.index);
+                if let Some(other) = outputs.insert(output, line) {
+                    return Err(Error::new(format!(
+                        "{other} and {line} are on one output, {} of slot {}; a line has an output of its own",
+                        connector.index, connector.slot
+                    )));
+                }
+            }
         }
         Ok(())
     }
@@ -314,6 +329,12 @@ fn check_connector(
             connector.component
         )));
     }
+    if !connector.gain.is_finite() {
+        return Err(Error::new(format!(
+            "the gain of {line} is {}, and must be a number",
+            connector.gain
+        )));
+    }
     let count = match (modules.get(&connector.slot), is_input) {
         (Some(ModuleType::QcmRf), false) => 2,
         (Some(ModuleType::QrmRf), _) => 1,
@@ -374,5 +395,18 @@ mod tests {
         assert!(message(WIRING.replace("slot = 2", "slot = 3")).contains("slot 3"));
         assert!(message(WIRING.replace("[drives.q0]", "[drives.q1]")).contains("transmon q1"));
         assert!(message(WIRING.replacen("\"cluster\"", "\"other\"", 1)).contains("one cluster"));
+    }
+
+    #[test]
+    fn a_line_on_another_line_s_output_or_a_value_that_is_not_a_number_is_refused() {
+        let message = |text: String| check(&text).unwrap_err().to_string();
+        let shared = WIRING.replacen(
+            "slot = 2\n        index = 1",
+            "slot = 4\n        index = 0",
+            1,
+        );
+        assert!(message(shared).contains("one output, 0 of slot 4"));
+        assert!(message(WIRING.replace("noise = 1e-3", "noise = nan")).contains("noise"));
+        assert!(message(WIRING.replace("gain = -20", "gain = nan")).contains("gain"));
     }
 }

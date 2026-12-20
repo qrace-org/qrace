@@ -211,6 +211,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Twin: a chip with a noise seed reads each run the same, where only a new twin did. A chip or wiring
+  with a value that is not a number, a transmon with an anharmonicity of 0 or above, two lines on one
+  output, or a module outside slots 1 to 20 is refused.
 - Qblox: all eight channels of a QTM are used in one schedule; more than six ports were refused. A `Trace` on
   a port of a QTM with another acquisition on that port is `InvalidInput`: two traces were compiled, and
   both read the same scope. A `ThresholdedTriggerCount` on a QTM that nothing plays on keeps its threshold

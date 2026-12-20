@@ -310,3 +310,15 @@ fn a_relaxation_finds_t1() {
     let found = -1.0 / slope;
     assert!((found - 60e-6).abs() < 6e-6, "T1 is {found}");
 }
+
+#[test]
+fn a_twin_with_a_seed_reads_each_run_the_same() {
+    let emulator = start(get_chip());
+    let step = format!("play(q0_01, constant(0.025 * i, {PULSE_DURATION}ns));");
+    let program = get_program(4, 4.8e9, READOUT_FREQUENCY, &step);
+
+    let first = run(&emulator, &program);
+    let second = run(&emulator, &program);
+
+    assert_eq!(first, second);
+}

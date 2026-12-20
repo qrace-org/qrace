@@ -145,6 +145,12 @@ impl Chip {
                 ("t2", transmon.t2),
             ];
             check_positive(&format!("transmon {name}"), &positive)?;
+            if !(transmon.anharmonicity < 0.0 && transmon.anharmonicity.is_finite()) {
+                return Err(Error::new(format!(
+                    "the anharmonicity of transmon {name} is {}, and must be below 0",
+                    transmon.anharmonicity
+                )));
+            }
             if transmon.t2 > 2.0 * transmon.t1 {
                 return Err(Error::new(format!(
                     "the t2 of transmon {name}, {}, is longer than twice its t1, {}",
@@ -161,6 +167,12 @@ impl Chip {
                 ("coupling_quality", resonator.coupling_quality),
             ];
             check_positive(&format!("resonator {name}"), &positive)?;
+            if !resonator.dispersive_shift.is_finite() {
+                return Err(Error::new(format!(
+                    "the dispersive_shift of resonator {name} is {}, and must be a number",
+                    resonator.dispersive_shift
+                )));
+            }
         }
         let transmons: Vec<&String> = self.transmons.keys().collect();
         let resonators: Vec<&String> = self.resonators.keys().collect();
@@ -307,5 +319,9 @@ pub(crate) mod tests {
         assert!(message(CHIP.replace("t1 = 60e-6", "t1 = 0")).contains("t1 of transmon q0"));
         assert!(message(CHIP.replace("[resonators.q0]", "[resonators.q1]")).contains("same names"));
         assert!(message(CHIP.replace("t1 =", "tone =")).contains("unknown field"));
+        let positive = CHIP.replace("anharmonicity = -230e6", "anharmonicity = 230e6");
+        assert!(message(positive).contains("anharmonicity of transmon q0"));
+        let shift = CHIP.replace("dispersive_shift = -1e6", "dispersive_shift = nan");
+        assert!(message(shift).contains("dispersive_shift"));
     }
 }

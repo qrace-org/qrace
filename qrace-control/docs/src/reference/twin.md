@@ -146,8 +146,9 @@ its voltage over that.
 The wiring is written apart from the hardware configuration of the compiler, which the twin never reads: a
 hardware configuration that names the wrong output then drives the wrong line, as in the lab. It is checked
 against the chip and the instruments: every transmon and coupler it names is on the chip, every
-connector is an output or input of a module in its slot that can play it, every bias an output of a
-module of its rack, a transmon hangs on one feedline at most, and an input takes one.
+connector is an output or input of a module in its slot, from 1 to 20, that can play it, every line has
+an output of its own, every bias is an output of a module of its rack, a transmon hangs on one feedline
+at most, an input takes one, and every value is a number.
 
 ## A run
 
@@ -193,6 +194,8 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 - Shots that repeat are each played: a run of many shots takes as long to play as its shots, though a
   stretch between two readings that repeats is worked out once.
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
+- A reading does not collapse a transmon to the level it found: a second reading in a shot draws again
+  from the same populations, so feedback on a reading, such as an active reset, does not work.
 - A chip the twin cannot play, such as a cell of more than five modes, is reported on the standard
   error, and its feedline's input hears nothing.
 
