@@ -38,9 +38,9 @@ pub(crate) const LEVELS: usize = 3;
 pub(crate) const SAMPLE: f64 = 1e-9;
 /// How many superoperators of a kind a cell keeps before it forgets them all.
 const MAX_KEPT: usize = 50_000;
-/// A cell of more modes than this keeps to fewer excitations, and one of more than the largest
-/// is refused.
-const MAX_MODES_AT_THREE: usize = 3;
+/// The excitations a cell keeps in all, so the transmons it may hold: each can be excited at
+/// once, and a pair swap to the second level of one.
+const MAX_EXCITATIONS: usize = 3;
 const MAX_MODES: usize = 5;
 const FIT_ITERATIONS: usize = 20;
 /// A cell of more states than this plays a drive tone a nanosecond at a time, its loss between
@@ -136,13 +136,8 @@ impl Cell {
             .map(|(name, _)| name.clone())
             .chain(couplers.iter().map(|(name, _, _)| name.clone()))
             .collect();
-        check_modes(&modes, couplers)?;
-        let excitations = if modes.len() <= MAX_MODES_AT_THREE {
-            3
-        } else {
-            2
-        };
-        let basis = get_basis(modes.len(), excitations);
+        check_modes(&modes, transmons.len(), couplers)?;
+        let basis = get_basis(modes.len(), MAX_EXCITATIONS);
         let totals: Vec<usize> = basis.iter().map(|state| state.iter().sum()).collect();
         let lowerings: Vec<DMatrix<f64>> = (0..modes.len())
             .map(|mode| get_lowering(&basis, mode))
@@ -740,10 +735,20 @@ pub(crate) fn get_static_energies(parked: &[[f64; LEVELS]; LEVELS]) -> [[f64; LE
     table
 }
 
-fn check_modes(modes: &[String], couplers: &[(String, Coupler, f64)]) -> Result<()> {
+fn check_modes(
+    modes: &[String],
+    transmon_count: usize,
+    couplers: &[(String, Coupler, f64)],
+) -> Result<()> {
     if modes.len() > MAX_MODES {
         return Err(Error::new(format!(
             "the twin plays at most {MAX_MODES} coupled transmons and couplers at once, not {modes:?}"
+        )));
+    }
+    if transmon_count > MAX_EXCITATIONS {
+        return Err(Error::new(format!(
+            "the twin plays at most {MAX_EXCITATIONS} coupled transmons at once, not those of \
+             {modes:?}; a chip with static_zz = false plays driven transmons apart"
         )));
     }
     for (name, coupler, _) in couplers {
@@ -1202,6 +1207,63 @@ mod tests {
         let stepped = cell.play_stepped(&ground, &[pulse], 0, 20);
         let (exact, stepped) = (cell.get_populations(&exact), cell.get_populations(&stepped));
         assert!((&exact - &stepped).abs().max() < 1e-5, "{exact} {stepped}");
+    }
+
+    fn get_coupler(transmons: [&str; 2]) -> Coupler {
+        Coupler {
+            transmons: transmons.map(str::to_owned),
+            max_frequency: 8e9,
+            asymmetry: 0.0,
+            anharmonicity: -100e6,
+            couplings: [50e6, 50e6],
+            t1: None,
+            t2: None,
+            flux_offset: 0.0,
+            flux_per_current: 0.0,
+            flux_per_amplitude: 1.0,
+        }
+    }
+
+    #[test]
+    fn three_coupled_transmons_are_each_excited_at_once() {
+        let frequencies = [4.8e9, 5.0e9, 5.2e9];
+        let transmons: Vec<(String, Transmon)> = frequencies
+            .iter()
+            .enumerate()
+            .map(|(index, frequency)| (format!("q{index}"), get_transmon(*frequency, 1.0, 2.0)))
+            .collect();
+        let couplers = [("c01".to_owned(), get_coupler(["q0", "q1"]), 0.0)];
+        let mut cell = Cell::new(&transmons, &couplers, &[]).unwrap();
+        let envelope = get_pi_pulse();
+        let mut states = cell.get_ground_state();
+        for (mode, frequency) in frequencies.into_iter().enumerate() {
+            let pulse = Pulse {
+                mode,
+                ..get_pulse(&envelope, frequency, 0.0)
+            };
+            states = cell.play_tone(&states, &pulse);
+        }
+
+        let populations = get_column(&cell.get_populations(&states));
+        let excited = cell
+            .get_basis()
+            .iter()
+            .position(|state| state == &[1, 1, 1, 0]);
+        assert!(populations[excited.unwrap()] > 0.9, "{populations:?}");
+    }
+
+    #[test]
+    fn a_cell_of_four_transmons_is_refused() {
+        let transmons: Vec<(String, Transmon)> = (0..4)
+            .map(|index| {
+                (
+                    format!("q{index}"),
+                    get_transmon(4.8e9 + f64::from(index) * 1e8, 1.0, 2.0),
+                )
+            })
+            .collect();
+        let error = Cell::new(&transmons, &[], &[]).err().unwrap();
+        assert!(error.to_string().contains("static_zz = false"), "{error}");
     }
 
     #[test]

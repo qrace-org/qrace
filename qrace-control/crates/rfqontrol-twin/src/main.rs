@@ -75,6 +75,22 @@ fn main() -> ExitCode {
         modules: wiring.get_modules(&arguments.modules.into_iter().collect()),
     };
     let ports: BTreeMap<String, u16> = arguments.racks.into_iter().collect();
+    let checked = wiring
+        .check(&chip, &arguments.cluster, &config.modules)
+        .map_err(|error| error.to_string())
+        .and_then(|()| {
+            let racks = wiring.get_racks();
+            match ports.keys().find(|name| !racks.contains_key(*name)) {
+                Some(name) => Err(format!(
+                    "--rack names {name}, which no bias of the wiring is on"
+                )),
+                None => Ok(()),
+            }
+        });
+    if let Err(message) = checked {
+        eprintln!("error: {message}");
+        return ExitCode::from(USAGE_ERROR);
+    }
     let mut racks = BTreeMap::new();
     let mut emulators = Vec::new();
     for (name, modules) in wiring.get_racks() {

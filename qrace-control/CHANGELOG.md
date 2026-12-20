@@ -218,6 +218,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Twin: a cell keeps three excitations, so three coupled transmons excited at once read so, where a
+  cell of four or five modes kept two; one of more than three transmons is refused.
+- Twin: what a run cannot play is in the cluster's error queue, once, where it was printed for each
+  reading. Emulator: `Link::take_errors`.
+- Twin: a bias at a rack address outside 1 to 15, two biases on one output, a D5a resistance that is
+  not finite, two couplers on one pair of transmons, a coupler of more than two transmons or
+  couplings, and a `--rack` the wiring does not name are refused, before any instrument starts.
+
 - Emulator and twin: a run plays about ten times faster. An offset made all of a stretch it was set in
   play, where only its pulse did; the scope received each acquisition anew; and every sample drew its
   own noise and turned its own carrier. A recalibration of a coupled pair takes 22 s where it took 242 s.

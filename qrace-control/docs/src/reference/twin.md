@@ -23,7 +23,7 @@ cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--cluster NAME` | The name the wiring gives the cluster; `cluster` if left out. |
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
 | `--module SLOT=TYPE` | A module, as for `rfqontrol-emulator`. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
-| `--rack NAME=PORT` | The local port of an SPI rack the wiring names; a free one if not given. May be repeated. |
+| `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated. |
 
 Each SPI rack the wiring biases a coupler from is emulated on a TCP socket, with an S4g, or a D5a
 for a bias through a resistance, at each address its biases name. A program connects to it as
@@ -60,6 +60,8 @@ internal_quality = 1e6
 coupling_quality = 2e4
 ```
 
+A chip of two transmons, q0 as above and q1 like it, has a coupler between them:
+
 ```toml
 [couplers.c01]
 transmons = ["q0", "q1"]
@@ -89,7 +91,7 @@ missing value is refused, and so is a value out of its range.
 | `bare_frequency`, `critical_amplitude` | Where the dip goes at a strong readout, and the amplitude at the chip that takes it half way. |
 | `internal_quality`, `coupling_quality` | Its quality factors. |
 | `noise_seed` | Decides which level each reading finds and the noise on it. Without one, each twin draws differently. |
-| `static_zz` | Whether two driven transmons are played together with the parked coupler between them, which gives them its static ZZ; `true` if left out. Turn it off for a chip of more than five transmons driven at once in a chain. |
+| `static_zz` | Whether two driven transmons are played together with the parked coupler between them, which gives them its static ZZ; `true` if left out. Turn it off for a chip of more than three transmons driven at once in a chain. |
 
 A coupler is a transmon of a SQUID: its frequency from \|0⟩ to \|1⟩ is
 `(max_frequency - anharmonicity) * (cos²(πΦ) + asymmetry² sin²(πΦ))^¼ + anharmonicity` at a flux Φ in
@@ -147,13 +149,15 @@ The wiring is written apart from the hardware configuration of the compiler, whi
 hardware configuration that names the wrong output then drives the wrong line, as in the lab. It is checked
 against the chip and the instruments: every transmon and coupler it names is on the chip, every
 connector is an output or input of a module in its slot, from 1 to 20, that can play it, every line has
-an output of its own, every bias is an output of a module of its rack, a transmon hangs on one feedline
-at most, an input takes one, and every value is a number.
+an output of its own, every bias is an output of its own of a module of its rack, at an address from 1
+to 15, a transmon hangs on one feedline at most, an input takes one, and every value is a number. A
+pair of transmons has one coupler, and a coupler's `transmons` and `couplings` are two each.
 
 ## A run
 
 Each run starts the chip in its ground state, its couplers at the currents their biases have as the
-run starts.
+run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
+as their status.
 
 - **A reading.** Each acquisition on a feedline's input reads its transmons, the earliest first across
   the cluster. What their lines carried since their last reading is played on them, and a level is
@@ -162,7 +166,7 @@ run starts.
 - **A cell** is what is played together: a transmon alone, or transmons that a coupler joins. A
   coupler whose flux line plays in the run joins its transmons, and is a mode of their cell; a parked
   coupler between two transmons that are both driven in the run joins them too, by its static ZZ. A
-  cell has at most five modes. What a run joins is known as far as the run has been played; a run of
+  cell has at most five modes and three transmons: it keeps three excitations in all. What a run joins is known as far as the run has been played; a run of
   conditionals that joins more later plays its cells again from its start.
 - **A transmon** has three levels, in a frame that turns at its frequency. A drive turns it, at the
   amplitude that reaches the chip, by the Lindblad equation with its relaxation and dephasing; so does
@@ -179,8 +183,8 @@ run starts.
 - **A feedline** gives back what its source sent, `delay` later, times each of its resonators'
   transmission at the level drawn, plus its noise. A resonator's transmission is a hanger's: a dip at its
   frequency, moved by `dispersive_shift` for each level of its transmon and pulled towards its bare
-  frequency by a strong tone. A bias that moves its transmon moves its dip, and a parked coupler that
-  crosses it splits it.
+  frequency by a strong tone. A bias that moves its transmon moves its dip, and so does a parked coupler
+  near it.
 
 ### The direction of a phase
 
@@ -198,8 +202,10 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
 - A reading does not collapse a transmon to the level it found: a second reading in a shot draws again
   from the same populations, so feedback on a reading, such as an active reset, does not work.
-- A chip the twin cannot play, such as a cell of more than five modes, is reported on the standard
-  error, and its feedline's input hears nothing.
+- A chip the twin cannot play, such as a cell of more than three transmons, is an error of the run in
+  the cluster's error queue, so that waiting for the run fails, and its feedline's input hears nothing.
+- A cell keeps three excitations: three of its transmons excited at once leak to none of their second
+  levels.
 
 ## How it is checked
 

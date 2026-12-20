@@ -73,6 +73,7 @@ pub struct Resonator {
 #[serde(deny_unknown_fields)]
 pub struct Coupler {
     /// The transmons it couples.
+    #[serde(deserialize_with = "deserialize_pair")]
     pub transmons: [String; 2],
     /// Of its transition from |0> to |1> at zero flux, in Hz.
     pub max_frequency: f64,
@@ -83,6 +84,7 @@ pub struct Coupler {
     /// In Hz; negative for a transmon.
     pub anharmonicity: f64,
     /// Its exchange coupling to each of its transmons, in their order, in Hz.
+    #[serde(deserialize_with = "deserialize_pair")]
     pub couplings: [f64; 2],
     /// Its relaxation time, in seconds; none if it does not decay.
     #[serde(default)]
@@ -192,8 +194,16 @@ impl Chip {
                 "the transmons {transmons:?} and the resonators {resonators:?} must be the same names"
             )));
         }
+        let mut pairs = BTreeMap::new();
         for (name, coupler) in &self.couplers {
             self.check_coupler(name, coupler)?;
+            let mut pair = coupler.transmons.clone();
+            pair.sort();
+            if let Some(other) = pairs.insert(pair, name) {
+                return Err(Error::new(format!(
+                    "couplers {other} and {name} couple the same transmons; a pair has one coupler"
+                )));
+            }
         }
         Ok(())
     }
@@ -266,6 +276,18 @@ fn check_positive(owner: &str, values: &[(&str, f64)]) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Two values, refusing a list of more, which an array would take the first two of.
+fn deserialize_pair<'de, D, T>(deserializer: D) -> std::result::Result<[T; 2], D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let values: Vec<T> = Vec::deserialize(deserializer)?;
+    let count = values.len();
+    <[T; 2]>::try_from(values)
+        .map_err(|_| serde::de::Error::custom(format!("a list of 2 values, not {count}")))
 }
 
 /// How the text of a chip or a wiring is written.
@@ -364,5 +386,23 @@ pub(crate) mod tests {
         assert!(message(positive).contains("anharmonicity of transmon q0"));
         let shift = CHIP.replace("dispersive_shift = -1e6", "dispersive_shift = nan");
         assert!(message(shift).contains("dispersive_shift"));
+    }
+
+    #[test]
+    fn a_coupler_of_more_than_two_or_a_second_on_a_pair_is_refused() {
+        let pair = include_str!("../tests/data/pair_chip.toml");
+        let message = |text: String| get_chip(&text).unwrap_err().to_string();
+        get_chip(pair).unwrap();
+        let three = pair.replace(
+            "transmons = [\"q0\", \"q1\"]",
+            "transmons = [\"q0\", \"q1\", \"q0\"]",
+        );
+        assert!(message(three).contains("a list of 2 values, not 3"));
+        let couplings = pair.replace("couplings = [80e6, 80e6]", "couplings = [80e6, 80e6, 1]");
+        assert!(message(couplings).contains("a list of 2 values, not 3"));
+        let start = pair.find("[couplers.c01]").unwrap();
+        let second = pair[start..].replace("[couplers.c01]", "[couplers.c10]");
+        let second = second.replace("[\"q0\", \"q1\"]", "[\"q1\", \"q0\"]");
+        assert!(message(format!("{pair}\n{second}")).contains("couple the same transmons"));
     }
 }

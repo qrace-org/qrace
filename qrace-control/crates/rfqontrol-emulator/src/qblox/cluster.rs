@@ -221,6 +221,7 @@ impl State {
             return;
         }
         let mut results = run::run(&setups, self.link.as_mut());
+        self.errors.extend(self.link.take_errors());
         for (slot, module) in &mut self.modules {
             if let Some(result) = results.remove(slot) {
                 module.finish_run(result);

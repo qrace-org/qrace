@@ -71,6 +71,12 @@ pub trait Link: Send {
     /// Called as a run starts, before anything reaches an input.
     fn start_run(&mut self) {}
 
+    /// What the link could not do in the run that was played, each said once. The cluster puts
+    /// them in its error queue.
+    fn take_errors(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The tones that reach an input from `start` until `stop`, in ns from the start of the
     /// run, with the amplitudes they arrive with.
     fn get_arriving(

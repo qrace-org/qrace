@@ -109,6 +109,47 @@ fn a_played_pulse_is_acquired_through_a_cable() {
     assert!(bins.integration.path0[1].is_nan());
 }
 
+/// A link that cannot play what reaches its inputs.
+struct Failing;
+
+impl rfqontrol_emulator::qblox::Link for Failing {
+    fn get_arriving(
+        &mut self,
+        _outputs: &dyn rfqontrol_emulator::qblox::Outputs,
+        _input: Port,
+        _start: i64,
+        _stop: i64,
+    ) -> Vec<rfqontrol_emulator::qblox::Tone> {
+        Vec::new()
+    }
+
+    fn take_errors(&mut self) -> Vec<String> {
+        vec!["the link cannot play this".to_owned()]
+    }
+}
+
+#[test]
+fn what_a_link_cannot_play_is_in_the_error_queue() {
+    let emulator = start_emulator(&get_cluster_config());
+    emulator.set_link(Box::new(Failing));
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+
+    let sequence = get_sequence("acquire 0,0,180\nstop\n");
+    cluster
+        .upload_sequence(QRM_SLOT, SEQUENCER, &sequence)
+        .unwrap();
+    cluster.arm_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+    cluster.start_sequencer(QRM_SLOT, SEQUENCER).unwrap();
+
+    let waited = cluster.wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT);
+    let error = waited.unwrap_err();
+    assert!(
+        error.to_string().contains("the link cannot play this"),
+        "{error}"
+    );
+    cluster.check_error_queue().unwrap();
+}
+
 #[test]
 fn sequencers_started_one_by_one_are_played_from_one_start() {
     let emulator = start_emulator(&get_cluster_config());

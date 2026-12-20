@@ -29,6 +29,9 @@ use serde::Deserialize;
 use crate::config::{Chip, Format, parse_text, read_file};
 use crate::{Error, Result};
 
+/// The last address of a module in an SPI rack; 0 is its controller.
+const MAX_RACK_ADDRESS: u8 = 15;
+
 const DECIBELS_PER_DECADE: f64 = 20.0;
 
 /// An RF output or input of a module of a cluster, and the gain of the cable on it.
@@ -213,6 +216,22 @@ impl Wiring {
         for (coupler, line) in &self.fluxes {
             check_flux_line(coupler, line, cluster, modules)?;
         }
+        let mut dacs = BTreeMap::new();
+        for (coupler, line) in &self.biases {
+            if !(1..=MAX_RACK_ADDRESS).contains(&line.module) {
+                return Err(Error::new(format!(
+                    "the bias of {coupler} is on module {} of {}; a rack's modules are at 1 to {MAX_RACK_ADDRESS}",
+                    line.module, line.component
+                )));
+            }
+            let dac = (&line.component, line.module, line.dac);
+            if let Some(other) = dacs.insert(dac, coupler) {
+                return Err(Error::new(format!(
+                    "the biases of {other} and {coupler} are on one output, {} of module {} of {}",
+                    line.dac, line.module, line.component
+                )));
+            }
+        }
         let transmons = self.drives.keys().chain(hung);
         for transmon in transmons {
             if !chip.transmons.contains_key(transmon) {
@@ -289,7 +308,11 @@ impl Wiring {
                 .and_then(|modules| modules.get(&line.module));
             let count = match (module_type, line.resistance) {
                 (Some(RackModuleType::S4g), None) => 4,
-                (Some(RackModuleType::D5a), Some(resistance)) if resistance > 0.0 => 16,
+                (Some(RackModuleType::D5a), Some(resistance))
+                    if resistance > 0.0 && resistance.is_finite() =>
+                {
+                    16
+                }
                 (Some(RackModuleType::S4g), Some(_)) => {
                     return Err(Error::new(format!(
                         "the wiring takes {place}, an S4g, which drives a current: it takes no resistance"
@@ -297,7 +320,7 @@ impl Wiring {
                 }
                 (Some(RackModuleType::D5a), _) => {
                     return Err(Error::new(format!(
-                        "the wiring takes {place}, a D5a, which needs a resistance above 0 to drive a current"
+                        "the wiring takes {place}, a D5a, which needs a finite resistance above 0 to drive a current"
                     )));
                 }
                 (None, _) => 0,
@@ -460,6 +483,35 @@ mod tests {
         );
         let given = wiring.get_modules(&BTreeMap::from([(2, ModuleType::QrmRf)]));
         assert_eq!(given[&2], ModuleType::QrmRf);
+    }
+
+    #[test]
+    fn a_bias_off_a_rack_s_modules_or_on_another_s_output_is_refused() {
+        let mut chip: Chip = toml::from_str(include_str!("../tests/data/pair_chip.toml")).unwrap();
+        let transmon = chip.transmons["q1"];
+        chip.transmons.insert("q2".into(), transmon);
+        let mut coupler = chip.couplers["c01"].clone();
+        coupler.transmons = ["q1".into(), "q2".into()];
+        chip.couplers.insert("c12".into(), coupler);
+        let pair = include_str!("../tests/data/pair_wiring.toml");
+        let modules = BTreeMap::from([
+            (2, ModuleType::QcmRf),
+            (4, ModuleType::QrmRf),
+            (6, ModuleType::Qcm),
+        ]);
+        let check = |text: &str| {
+            let wiring: Wiring = toml::from_str(text).unwrap();
+            wiring.check(&chip, "cluster", &modules)?;
+            wiring.check_biases(&wiring.get_racks())
+        };
+        check(pair).unwrap();
+        let message = |text: String| check(&text).unwrap_err().to_string();
+        assert!(message(pair.replace("module = 1", "module = 0")).contains("at 1 to 15"));
+        let bias = &pair[pair.find("[biases.c01]").unwrap()..];
+        let shared = format!("{pair}\n{}", bias.replace("c01", "c12"));
+        assert!(message(shared).contains("biases of c01 and c12 are on one output"));
+        let infinite = pair.replace("dac = 0", "dac = 0\nresistance = inf");
+        assert!(message(infinite).contains("finite resistance"));
     }
 
     #[test]

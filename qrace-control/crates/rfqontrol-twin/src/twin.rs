@@ -105,6 +105,17 @@ struct Run {
     readings: BTreeMap<String, BTreeMap<i64, usize>>,
     /// The inputs of feedlines whose chip the twin could not play, which hear nothing.
     silenced: BTreeSet<Port>,
+    /// Why, and anything else the run could not do, each once.
+    errors: Vec<String>,
+}
+
+impl Run {
+    fn add_error(&mut self, error: &Error) {
+        let message = format!("rfqontrol-twin: {error}");
+        if !self.errors.contains(&message) {
+            self.errors.push(message);
+        }
+    }
 }
 
 /// A chip wired to an emulated cluster, and to SPI racks.
@@ -183,6 +194,8 @@ impl Twin {
         cluster: &str,
         config: &ClusterConfig,
     ) -> Result<Emulators> {
+        chip.check()?;
+        wiring.check(&chip, cluster, &config.modules)?;
         let mut racks = BTreeMap::new();
         let mut emulators = BTreeMap::new();
         for (name, modules) in wiring.get_racks() {
@@ -536,8 +549,12 @@ impl Link for Twin {
             self.random = SmallRng::seed_from_u64(seed);
         }
         if let Err(error) = self.take_currents() {
-            eprintln!("rfqontrol-twin: {error}");
+            self.run.add_error(&error);
         }
+    }
+
+    fn take_errors(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.run.errors)
     }
 
     fn get_arriving(
@@ -547,6 +564,9 @@ impl Link for Twin {
         start: i64,
         stop: i64,
     ) -> Vec<Tone> {
+        if self.run.silenced.contains(&input) {
+            return Vec::new();
+        }
         let lines: Vec<Feedline> = self
             .wiring
             .feedlines
@@ -567,7 +587,7 @@ impl Link for Twin {
                 }
                 // The input hears nothing of a chip the twin cannot play.
                 Err(error) => {
-                    eprintln!("rfqontrol-twin: {error}");
+                    self.run.add_error(&error);
                     self.run.silenced.insert(input);
                 }
             }
