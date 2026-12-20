@@ -1,0 +1,41 @@
+# Fitting
+
+`rfqontrol-tuner-fit` is the part of lmfit the nodes use, and knows nothing of nodes or instruments.
+
+```rust
+use rfqontrol_tuner::fit::least_squares::{self, Parameter};
+
+let parameters = [
+    Parameter::new("amplitude", 0.5),
+    Parameter::bounded("tau", 30e-6, 0.0, f64::INFINITY),
+    Parameter::new("offset", 0.0),
+];
+let fitted = least_squares::fit(&parameters, |p| {
+    times.iter().zip(&values).map(|(t, value)| p[0] * (-t / p[1]).exp() + p[2] - value).collect()
+})?;
+let tau = fitted.parameters["tau"]; // a Fit: its value, and its standard error if one was worked out
+```
+
+`fit` minimises the sum of the squares of the residuals, as lmfit's `leastsq` does:
+
+- **Levenberg-Marquardt**, MINPACK's, from the `levenberg-marquardt` crate, with lmfit's tolerances of
+  `1e-7` and its limit of 2000 evaluations for each varying parameter.
+- **Bounds** by lmfit's change of variables: a parameter bounded on both sides is the sine of a free one, and
+  one bounded on a side a hyperbola. A start outside its bounds is moved to the nearest.
+- **Errors** from the covariance at the minimum, carried out of the change of variables and scaled by the
+  reduced chi-square. A parameter's error is `None` where the covariance is singular, and for a parameter
+  that does not vary.
+- **Restarts**, which lmfit does not do: a fit that converges is started again from where it stopped,
+  until its chi-square stops falling. In a flat valley MINPACK stops short of the minimum, and the restarts
+  find a lower one.
+
+A fit that does not converge, or that reaches a value that is not finite, is an error of kind
+`NotConverged`.
+
+## Models
+
+| Model | Module | From |
+| --- | --- | --- |
+| A hanger resonator's S21 | `models::resonator` | quantify-core's `ResonatorModel`, via tergite-tuner |
+
+Each model has its function, a first `guess` of its parameters from the data, and a `fit` of both.
