@@ -311,14 +311,18 @@ fn a_relaxation_finds_t1() {
     assert!((found - 60e-6).abs() < 6e-6, "T1 is {found}");
 }
 
+/// A seeded twin repeats a series of runs, and each run of the series draws its own noise.
 #[test]
-fn a_twin_with_a_seed_reads_each_run_the_same() {
-    let emulator = start(get_chip());
+fn twins_of_one_seed_read_the_same_runs_the_same_and_each_run_anew() {
     let step = format!("play(q0_01, constant(0.025 * i, {PULSE_DURATION}ns));");
     let program = get_program(4, 4.8e9, READOUT_FREQUENCY, &step);
+    let read_twice = || {
+        let emulator = start(get_chip());
+        [run(&emulator, &program), run(&emulator, &program)]
+    };
 
-    let first = run(&emulator, &program);
-    let second = run(&emulator, &program);
+    let [first, second] = read_twice();
 
-    assert_eq!(first, second);
+    assert_eq!([first.clone(), second.clone()], read_twice());
+    assert_ne!(first, second);
 }

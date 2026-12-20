@@ -118,7 +118,7 @@ missing value is refused, and so is a value out of its range.
 | `dispersive_shift` | How far the dip moves with the transmon in \|1⟩; twice that in \|2⟩. |
 | `bare_frequency`, `critical_amplitude` | Where the dip goes at a strong readout, and the amplitude at the chip that takes it half way. |
 | `internal_quality`, `coupling_quality` | Its quality factors. |
-| `noise_seed` | Decides which level each reading finds and the noise on it. Without one, each twin draws differently. |
+| `noise_seed` | Decides which level each reading finds and the noise on it: twins of one seed read the same runs the same, and each run draws anew, as on a chip. Without one, each twin draws differently. |
 | `static_zz` | Whether two driven transmons are played together with the parked coupler between them, which gives them its static ZZ; `true` if left out. Turn it off for a chip of more than three transmons driven at once in a chain. |
 
 A coupler is a transmon of a SQUID: its frequency from \|0⟩ to \|1⟩ is
@@ -187,10 +187,12 @@ Each run starts the chip in its ground state, its couplers at the currents their
 run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
 as their status.
 
-- **A reading.** Each acquisition on a feedline's input reads its transmons, the earliest first across
-  the cluster. What their lines carried since their last reading is played on them, and a level is
-  drawn for each from its populations. A reading leaves the transmon in the mixture of its levels'
-  populations, as a measurement leaves the ensemble.
+- **A reading.** Each acquisition on a feedline's input reads the transmons on it that its tones probe,
+  the earliest first across the cluster. A tone probes a transmon when its resonator passes the tone
+  differently, by more than 10⁻³ of the tone, in some two of its levels: a tone far from its dips
+  leaves it unmeasured and played on. What their lines carried since their last reading is played on
+  the transmons read, and a level is drawn for each from its populations. A reading leaves the
+  transmon in the mixture of its levels' populations, as a measurement leaves the ensemble.
 - **A cell** is what is played together: a transmon alone, or transmons that a coupler joins. A
   coupler whose flux line plays in the run joins its transmons, and is a mode of their cell; a parked
   coupler between two transmons that are both driven in the run joins them too, by its static ZZ. A

@@ -221,6 +221,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Twin: an acquisition reads only the transmons on its feedline whose resonators its tones tell
+  apart in their levels. A readout of one transmon no longer measures the others on its feedline.
 - Twin: the benchmark's filter takes a name in any case, and one that matches nothing says so.
 
 - Cluster: a waveform, weight or acquisition name with a control character is refused; a newline
@@ -241,8 +243,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Emulator and twin: a run plays about ten times faster. An offset made all of a stretch it was set in
   play, where only its pulse did; the scope received each acquisition anew; and every sample drew its
   own noise and turned its own carrier. A recalibration of a coupled pair takes 22 s where it took 242 s.
-- Twin: a chip with a noise seed reads each run the same, where only a new twin did. A chip or wiring
-  with a value that is not a number, a transmon with an anharmonicity of 0 or above, two lines on one
+- Twin: a chip or wiring with a value that is not a number, a transmon with an anharmonicity of 0 or above, two lines on one
   output, or a module outside slots 1 to 20 is refused.
 - Qblox: all eight channels of a QTM are used in one schedule; more than six ports were refused. A `Trace` on
   a port of a QTM with another acquisition on that port is `InvalidInput`: two traces were compiled, and

@@ -30,7 +30,7 @@ use rfqontrol_emulator::spirack::{
     DacState, ModuleType as RackModuleType, RackConfig, TcpRackEmulator,
 };
 
-use crate::cell::{Cell, Populations, Pulse, get_bits};
+use crate::cell::{Cell, LEVELS, Populations, Pulse, get_bits};
 use crate::chip::{KeptCell, StretchKey, TwinChip};
 use crate::config::{Chip, PhaseDirection};
 use crate::resonator::{DressedResonator, get_transmission};
@@ -41,6 +41,9 @@ use crate::{Error, Result};
 const SLOTS: std::ops::RangeInclusive<u32> = 1..=20;
 /// The integration over which the noise of a feedline is given, in ns.
 const NOISE_INTEGRATION: f64 = 1000.0;
+/// The least difference in what a resonator passes between two levels of its transmon at which a
+/// tone reads that transmon: a tone far from its dips leaves it unmeasured.
+const LEAST_CONTRAST: f64 = 1e-3;
 /// The bins of a turn within which stretches between readings take their tones' phases as
 /// alike.
 const STRETCH_PHASE_BINS: f64 = 1_048_576.0;
@@ -121,9 +124,9 @@ impl Run {
 /// A chip wired to an emulated cluster, and to SPI racks.
 ///
 /// A run starts the chip in its ground state, its couplers at the currents of their biases.
-/// Each acquisition on a feedline's input reads the transmons on it: they are played up to its
-/// start, a level is drawn for each from their populations, and the readout comes back through
-/// their resonators as those levels leave them. A reading clears the coherences, as a
+/// Each acquisition on a feedline's input reads the transmons on it that its tones probe: they
+/// are played up to its start, a level is drawn for each from their populations, and the readout
+/// comes back through their resonators as those levels leave them. A reading clears the coherences, as a
 /// measurement does to the ensemble. Transmons that a coupler joins are played together: by a
 /// coupler whose flux line plays in the run, and by a parked coupler between two driven ones.
 pub struct Twin {
@@ -132,9 +135,8 @@ pub struct Twin {
     racks: BTreeMap<String, SpiRack>,
     resonators: BTreeMap<String, DressedResonator>,
     run: Run,
+    /// Drawn on from run to run, so that runs draw apart as on a chip.
     random: SmallRng,
-    /// What each run starts its random numbers from, so that it reads as the last did.
-    seed: Option<u64>,
 }
 
 impl Twin {
@@ -163,8 +165,7 @@ impl Twin {
             .map(|(name, rack)| (name.clone(), rack.modules.clone()))
             .collect();
         wiring.check_biases(&modules)?;
-        let seed = chip.noise_seed;
-        let random = match seed {
+        let random = match chip.noise_seed {
             Some(seed) => SmallRng::seed_from_u64(seed),
             None => SmallRng::from_os_rng(),
         };
@@ -175,7 +176,6 @@ impl Twin {
             resonators: BTreeMap::new(),
             run: Run::default(),
             random,
-            seed,
         };
         twin.dress_resonators()?;
         Ok(twin)
@@ -477,6 +477,54 @@ impl Twin {
         populations.nrows() - 1
     }
 
+    /// Whether what a feedline's output sends from `start` until `stop` tells the levels of each
+    /// of its transmons apart: a transmon whose resonator passes it alike in every level is not
+    /// read by it.
+    fn get_probed(
+        &self,
+        outputs: &dyn Outputs,
+        line: &Feedline,
+        start: i64,
+        stop: i64,
+    ) -> Vec<bool> {
+        let sent = outputs.get_tones(
+            line.source.get_port(),
+            start - line.delay,
+            stop - line.delay,
+        );
+        let source = line.source.get_amplitude_gain();
+        line.transmons
+            .iter()
+            .map(|name| {
+                let resonator = &self.resonators[name];
+                sent.iter().any(|tone| {
+                    let amplitude = tone
+                        .envelope
+                        .iter()
+                        .map(|sample| sample.norm() * source)
+                        .fold(0.0, f64::max);
+                    if amplitude == 0.0 {
+                        return false;
+                    }
+                    let ground = get_transmission(resonator, tone.frequency, 0, amplitude);
+                    (1..LEVELS).any(|level| {
+                        let passed = get_transmission(resonator, tone.frequency, level, amplitude);
+                        (passed - ground).norm() > LEAST_CONTRAST
+                    })
+                })
+            })
+            .collect()
+    }
+
+    /// The level a transmon was last read in before a time: its ground state if it was not.
+    fn get_last_level(&self, name: &str, time: i64) -> usize {
+        self.run
+            .readings
+            .get(name)
+            .and_then(|levels| levels.range(..=time).next_back())
+            .map_or(0, |(_, level)| *level)
+    }
+
     /// What comes back to a feedline's input of what its output sent, from `start` until
     /// `stop`, its transmons in their levels.
     fn get_passed(
@@ -546,9 +594,6 @@ impl Twin {
 impl Link for Twin {
     fn start_run(&mut self) {
         self.run = Run::default();
-        if let Some(seed) = self.seed {
-            self.random = SmallRng::seed_from_u64(seed);
-        }
         if let Err(error) = self.take_currents() {
             self.run.add_error(&error);
         }
@@ -577,10 +622,18 @@ impl Link for Twin {
             .collect();
         let mut arriving = Vec::new();
         for line in lines {
+            let probed = self.get_probed(outputs, &line, start, stop);
             let levels: Result<Vec<usize>> = line
                 .transmons
                 .iter()
-                .map(|name| self.read(outputs, name, start))
+                .zip(probed)
+                .map(|(name, is_probed)| {
+                    if is_probed {
+                        self.read(outputs, name, start)
+                    } else {
+                        Ok(self.get_last_level(name, start))
+                    }
+                })
                 .collect();
             match levels {
                 Ok(levels) => {
