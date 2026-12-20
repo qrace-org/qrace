@@ -249,6 +249,79 @@ func TestAConfigurationThatCannotBeUsedIsInvalidInput(t *testing.T) {
 	}
 }
 
+func TestACallFromTheProgressCallbackWhileAnotherGoroutineClosesIsRefused(t *testing.T) {
+	session := open(t, config(t))
+	var refused error
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+		_, _ = session.Tune("resonator_spectroscopy", func(event tuner.Progress) {
+			if event.Event != "finished" {
+				return
+			}
+			go session.Close()
+			time.Sleep(200 * time.Millisecond)
+			_, refused = session.Results()
+		})
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(60 * time.Second):
+		t.Fatal("the tune did not return")
+	}
+	if !errors.Is(refused, &tuner.Error{Kind: tuner.InvalidInput}) {
+		t.Errorf("the call gave %v", refused)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		_, err := session.DeviceFile()
+		if err != nil && strings.Contains(err.Error(), "closed") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the session is not closed: %v", err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestACloseFromTheProgressCallbackClosesTheSessionAsTheTuneReturns(t *testing.T) {
+	session := open(t, config(t))
+
+	_, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
+		if event.Event == "finished" {
+			session.Stop()
+			session.Close()
+		}
+	})
+
+	if !errors.Is(err, &tuner.Error{Kind: tuner.Stopped}) {
+		t.Errorf("Tune: %v", err)
+	}
+	if _, err := session.Results(); err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Errorf("Results: %v", err)
+	}
+}
+
+func TestANilSessionIsClosed(t *testing.T) {
+	var session *tuner.Session
+	session.Stop()
+	session.Close()
+	for name, call := range map[string]func() error{
+		"RunNode":     func() error { _, err := session.RunNode("t1"); return err },
+		"Tune":        func() error { _, err := session.Tune("t1", nil); return err },
+		"Results":     func() error { _, err := session.Results(); return err },
+		"ResultsJSON": func() error { _, err := session.ResultsJSON(); return err },
+		"DeviceFile":  func() error { _, err := session.DeviceFile(); return err },
+	} {
+		if err := call(); !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestAClosedSessionRefusesCalls(t *testing.T) {
 	session := open(t, config(t))
 	session.Close()

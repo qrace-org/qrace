@@ -387,6 +387,47 @@ fn a_recorded_dataset_is_read_as_json() {
     }
 }
 
+#[test]
+fn a_number_that_is_not_finite_crosses_as_a_string() {
+    use rfqontrol_tuner::fit::{Axis, Dataset, Values, Variable, dataset};
+    let folder = tempfile::tempdir().unwrap();
+    let values = vec![f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1.5];
+    let recorded = Dataset {
+        axes: [(
+            "points".to_string(),
+            Axis {
+                values: vec![0.0, 1.0, 2.0, 3.0],
+                ..Axis::default()
+            },
+        )]
+        .into(),
+        variables: [(
+            "yq06".to_string(),
+            Variable {
+                axes: vec!["points".into()],
+                values: Values::Real(values),
+                attributes: Default::default(),
+            },
+        )]
+        .into(),
+        ..Dataset::default()
+    };
+    dataset::write(&recorded, folder.path()).unwrap();
+    let path = CString::new(folder.path().to_str().unwrap()).unwrap();
+    let mut text = ptr::null_mut();
+
+    // SAFETY: `path` is a zero-terminated string, and `text` can be written to.
+    let status = unsafe { rfq_tuner_read_dataset(path.as_ptr(), &mut text) };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let dataset: Value = serde_json::from_str(&take(text)).unwrap();
+    assert_eq!(
+        dataset["variables"]["yq06"]["real"],
+        json!(["NaN", "Infinity", "-Infinity", 1.5])
+    );
+    assert!(dataset["variables"]["yq06"].get("imag").is_none());
+}
+
 #[cfg(feature = "twin")]
 #[test]
 fn a_twin_started_through_the_abi_is_tuned() {

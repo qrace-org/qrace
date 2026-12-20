@@ -94,6 +94,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The review of prototype 11:
+  - Go: a session call from a progress callback while another goroutine closed the session hung. A call
+    from the callback is now refused at once, `Close` from it closes the session as the tune returns, and
+    a run's dataset is read before another call can come between. A nil `*Session` or `*Twin` is closed.
+  - Python: the exception a tune raises has `runs`, those of the nodes that ended before it. An interrupt
+    stops a coupler's node before its next current, in `run_node` too. A value `Session.open` or
+    `Twin.start` cannot use is a `TunerError`.
+  - NaN and the infinities in datasets and fits are kept: Python's arrays cross as their bytes, and the C
+    ABI's JSON gives them as strings, which Go reads. A Go dataset read whole was 0 there.
+  - A session's output folder that cannot be written is refused when the session opens, not after its
+    first node. An empty output and a `start` that is not an object are invalid input.
+  - The shared library is named `@rpath/librfqontrol_tuner_ffi.dylib` on macOS, so a Go program finds it
+    by its run path, not by the folder Cargo linked it in.
+
 - `cz_rb` takes `seeds` and `number_of_cliffords` from its coupler's settings, as the other CZ nodes take
   theirs; it took its qubits', so that a coupler's ran tergite-tuner's 7 seeds and lengths up to 64.
 - A calibrated `cz` sets its frame's frequency, which a pulse before it could leave elsewhere, and plays on

@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from rfqontrol_tuner import _native
+from rfqontrol_tuner._native import TunerError
 
 if TYPE_CHECKING:
     from typing_extensions import Self
@@ -49,11 +50,27 @@ class Twin:
         `seed` what the noise starts from, in place of the chip's `noise_seed`; `modules` a module type
         ("qcm", "qcm-rf", "qrm", "qrm-rf" or "qtm") by slot; `idn` the answer to `*IDN?`.
         """
-        options: dict[str, Any] = {"format": format, "cluster": cluster, "port": port}
+        for name, text in {
+            "chip": chip,
+            "wiring": wiring,
+            "format": format,
+            "cluster": cluster,
+        }.items():
+            if not isinstance(text, str):
+                raise _get_invalid_input(f"{name} is {text!r}, not text")
+        options: dict[str, Any] = {
+            "format": format,
+            "cluster": cluster,
+            "port": _get_whole(port, "port"),
+        }
         if seed is not None:
-            options["seed"] = seed
+            options["seed"] = _get_whole(seed, "seed")
         if modules is not None:
-            options["modules"] = {str(slot): kind for slot, kind in modules.items()}
+            if not isinstance(modules, Mapping):
+                raise _get_invalid_input(f"modules is {modules!r}, not a mapping")
+            options["modules"] = {
+                str(_get_whole(slot, "a slot")): kind for slot, kind in modules.items()
+            }
         if idn is not None:
             options["idn"] = idn
         return cls(_native.Twin.start(chip, wiring, json.dumps(options)))
@@ -77,3 +94,15 @@ class Twin:
 
     def __exit__(self, *_arguments: object) -> None:
         self.stop()
+
+
+def _get_whole(value: Any, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise _get_invalid_input(f"{name} is {value!r}, not a whole number from 0")
+    return value
+
+
+def _get_invalid_input(message: str) -> TunerError:
+    error = TunerError(f"invalid input: {message}")
+    error.kind = "invalid_input"
+    return error

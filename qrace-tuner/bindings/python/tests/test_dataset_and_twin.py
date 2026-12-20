@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 from conftest import CLUSTER, DATA, read
@@ -31,6 +33,22 @@ def test_a_recorded_dataset_is_read_as_arrays() -> None:
             len(dataset.axes[axis].values) for axis in variable.axes
         )
         assert np.all(np.isfinite(variable.values))
+
+
+def test_numbers_that_are_not_finite_are_kept(tmp_path) -> None:
+    np.save(tmp_path / "points.npy", np.array([0.0, 1.0, 2.0]))
+    np.save(tmp_path / "yq06.npy", np.array([complex(np.nan, np.inf), -np.inf, 1.5 - 2j]))
+    description = {
+        "axes": {"points": {}},
+        "variables": {"yq06": {"axes": ["points"]}},
+    }
+    (tmp_path / "dataset.json").write_text(json.dumps(description))
+
+    values = read_dataset(tmp_path)["yq06"].values
+
+    assert np.isnan(values[0].real) and values[0].imag == np.inf
+    assert values[1] == -np.inf and values[2] == 1.5 - 2j
+    assert not values.flags.writeable
 
 
 def test_a_recorded_dataset_is_analysed_with_no_instrument() -> None:
@@ -57,7 +75,20 @@ def test_a_twin_gives_its_addresses_until_it_stops() -> None:
         twin.cluster_address  # noqa: B018
 
 
-def test_a_twin_of_a_chip_that_cannot_be_used_is_invalid_input() -> None:
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"chip": "not a chip"},
+        {"chip": None},
+        {"port": -1},
+        {"port": "1"},
+        {"seed": True},
+        {"modules": {"a": "qcm"}},
+    ],
+)
+def test_a_twin_that_cannot_be_started_is_invalid_input(arguments: dict) -> None:
+    given = {"chip": read("chip.toml"), "wiring": read("wiring.toml"), **arguments}
+
     with pytest.raises(TunerError) as raised:
-        Twin.start("not a chip", read("wiring.toml"))
-    assert raised.value.kind == "invalid_input"
+        Twin.start(given.pop("chip"), given.pop("wiring"), **given)
+    assert raised.value.kind == "invalid_input", raised.value

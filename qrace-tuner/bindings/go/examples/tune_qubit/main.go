@@ -88,7 +88,12 @@ func report(event tuner.Progress) {
 		fmt.Printf("%s: %v\n", event.Node, event.Elements)
 		return
 	}
-	for element, fits := range event.Run.Fits {
+	for _, element := range event.Elements {
+		fits, ok := event.Run.Fits[element]
+		if !ok {
+			fmt.Printf("  %s: not calibrated, %v\n", element, event.Run.Failures[element])
+			continue
+		}
 		names := make([]string, 0, len(fits))
 		for name := range fits {
 			names = append(names, name)
@@ -99,9 +104,6 @@ func report(event tuner.Progress) {
 			fmt.Printf(" %s = %.6g", name, fits[name].Value)
 		}
 		fmt.Println()
-	}
-	for element, failure := range event.Run.Failures {
-		fmt.Printf("  %s: not calibrated, %v\n", element, failure)
 	}
 }
 

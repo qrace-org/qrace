@@ -161,6 +161,13 @@ impl Session {
         }
         let state = get_start_state(&config);
         check_roles(&config, &state)?;
+        // A folder that cannot be written is found before anything is measured.
+        if let Some(folder) = &config.output {
+            fs::create_dir_all(folder).map_err(|error| {
+                Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
+            })?;
+            write_file(&folder.join(RESULTS_FILE), &state.to_json())?;
+        }
         let clusters = (config.clusters.iter())
             .map(|(name, address)| Ok((name.clone(), Cluster::connect(address, config.timeout)?)))
             .collect::<Result<_, Error>>()?;

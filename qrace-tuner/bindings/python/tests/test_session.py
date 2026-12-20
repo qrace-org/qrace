@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import signal
 import threading
 from collections.abc import Callable
 
@@ -95,6 +96,39 @@ def test_an_exception_of_the_progress_callback_stops_the_tune_and_is_raised(
     assert nodes == ["resonator_spectroscopy"]
 
 
+def test_a_stopped_tune_s_error_has_the_runs_of_the_nodes_that_ended(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+
+    with pytest.raises(TunerError) as raised:
+        session.tune("rabi_oscillations", lambda event: session.stop())
+
+    assert raised.value.kind == "stopped"
+    assert list(raised.value.runs) == ["resonator_spectroscopy"]
+    assert raised.value.runs["resonator_spectroscopy"].dataset["yq06"].values.size > 1
+
+
+def test_an_interrupt_stops_a_tune_and_a_node_runs_to_its_end(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+    timer = threading.Timer(0.2, signal.raise_signal, (signal.SIGINT,))
+
+    timer.start()
+    with pytest.raises(KeyboardInterrupt) as raised:
+        session.tune("rabi_oscillations")
+    timer.join()
+
+    assert list(raised.value.runs) == ["resonator_spectroscopy"]
+    timer = threading.Timer(0.1, signal.raise_signal, (signal.SIGINT,))
+    timer.start()
+    with pytest.raises(KeyboardInterrupt):
+        session.run_node("qubit_01_spectroscopy")
+    timer.join()
+    assert session.results["cs"]["q06"]["qubit_01_spectroscopy"] == "calibrated"
+
+
 def test_a_stop_from_the_progress_callback_ends_the_tune_after_its_node(
     open_session: Callable[..., Session],
 ) -> None:
@@ -143,15 +177,50 @@ def test_a_stop_from_another_thread_ends_a_tune(open_session: Callable[..., Sess
     assert raised.value.kind == "stopped"
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"qubits": ["q99"]},
+        {"qubits": "q06"},
+        {"qubits": None},
+        {"qubits": [6]},
+        {"couplers": None},
+        {"clusters": None},
+        {"device_config": None},
+        {"hardware_config": "{bad json"},
+        {"hardware_config": ""},
+        {"hardware_config": 5},
+        {"start": "{bad"},
+        {"start": "[]"},
+        {"output": ""},
+        {"output": 5},
+        {"timeout": 0},
+        {"timeout": -1},
+        {"timeout": float("nan")},
+        {"timeout": float("inf")},
+        {"timeout": 1e300},
+        {"timeout": True},
+        {"timeout": "1"},
+        {"depends_on": 5},
+        {"depends_on": {"t1": "rabi_oscillations"}},
+    ],
+)
 def test_a_configuration_that_cannot_be_used_is_invalid_input(
-    open_session: Callable[..., Session],
+    open_session: Callable[..., Session], arguments: dict
 ) -> None:
     with pytest.raises(TunerError) as raised:
-        open_session(qubits=["q99"])
-    assert raised.value.kind == "invalid_input"
+        open_session(**arguments)
+    assert raised.value.kind == "invalid_input", raised.value
+
+
+def test_an_output_that_cannot_be_written_is_refused_when_the_session_opens(
+    open_session: Callable[..., Session], tmp_path
+) -> None:
+    (tmp_path / "file").write_text("")
+
     with pytest.raises(TunerError) as raised:
-        open_session(timeout=0)
-    assert raised.value.kind == "invalid_input"
+        open_session(output=tmp_path / "file" / "run")
+    assert raised.value.kind == "io"
 
 
 def test_a_closed_session_refuses_calls(open_session: Callable[..., Session]) -> None:

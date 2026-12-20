@@ -15,6 +15,7 @@ package tuner
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../crates/rfqontrol-tuner-ffi/include
 #cgo LDFLAGS: -L${SRCDIR}/../../target/release -lrfqontrol_tuner_ffi -Wl,-rpath,${SRCDIR}/../../target/release
+#include <pthread.h>
 #include <stdlib.h>
 #include "rfqontrol_tuner.h"
 
@@ -105,7 +106,7 @@ type Results struct {
 	Transmons map[string]map[string]any `json:"transmons"`
 	// Couplers are each coupler's values.
 	Couplers map[string]map[string]any `json:"couplers"`
-	// Statuses are each element's status, "calibrated" or "not_calibrated", by node.
+	// Statuses are each element's statuses by node: "calibrated" or "not_calibrated".
 	Statuses map[string]map[string]string `json:"cs"`
 }
 
@@ -113,11 +114,18 @@ type Results struct {
 // at a time; a call from another goroutine waits for the one in hand. Stop may be called at any
 // time, from any goroutine.
 type Session struct {
-	// mutex is held to read by each call, and to write by Close.
-	mutex sync.RWMutex
-	// stopping is held by Stop, and by Close as it frees the handle, which a tune does not hold.
-	stopping sync.Mutex
-	handle   *C.RfqTunerSession
+	// serial is held by a call across its calls into the library, so that no other call comes
+	// between them.
+	serial sync.Mutex
+	// mutex guards the fields below. It is not held while the library runs.
+	mutex  sync.Mutex
+	handle *C.RfqTunerSession
+	// holder is the thread of the call in hand, if holding: a call from it is its progress
+	// callback's, which cannot wait for the call that called it back.
+	holder  C.pthread_t
+	holding bool
+	// closing is set by Close from a progress callback: the call in hand closes the session.
+	closing bool
 }
 
 // Open checks the configurations, connects to each cluster, and opens a session.
@@ -161,11 +169,11 @@ func Open(config Config) (*Session, error) {
 
 // RunNode runs one node for every qubit, or every coupler, calibrated or not.
 func (s *Session) RunNode(node string) (*Run, error) {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
-	if err := s.check(); err != nil {
+	end, err := s.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer end()
 	name, err := toCString(node, "the node")
 	if err != nil {
 		return nil, err
@@ -190,11 +198,11 @@ func (s *Session) RunNode(node string) (*Run, error) {
 // onProgress, if not nil, is called as each node starts and ends, on the calling goroutine; a
 // panic in it stops the tune, and goes on once the tune has stopped.
 func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error) {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
-	if err := s.check(); err != nil {
+	end, err := s.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer end()
 	name, err := toCString(target, "the target")
 	if err != nil {
 		return nil, err
@@ -212,7 +220,7 @@ func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error)
 	if state.panicked != nil {
 		panic(state.panicked)
 	}
-	if state.err != nil && err == nil {
+	if state.err != nil {
 		err = state.err
 	}
 	for _, run := range state.runs {
@@ -232,8 +240,8 @@ func (s *Session) Stop() {
 	if s == nil {
 		return
 	}
-	s.stopping.Lock()
-	defer s.stopping.Unlock()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	if s.handle != nil {
 		C.rfq_tuner_stop(s.handle)
 	}
@@ -264,20 +272,28 @@ func (s *Session) DeviceFile() (string, error) {
 	return s.getText(func(text **C.char) C.RfqTunerStatus { return C.rfq_tuner_get_device_file(s.handle, text) })
 }
 
-// Close closes the session and its connections, once a call in hand returns. Closing twice, or
-// a nil session, does nothing. A session that is not closed is closed once nothing refers to it.
+// Close closes the session and its connections, once a call in hand returns: Stop ends a tune
+// sooner. From a progress callback, it returns at once, and the tune closes the session as it
+// returns. Closing twice, or a nil session, does nothing. A session that is not closed is closed
+// once nothing refers to it.
 func (s *Session) Close() {
 	if s == nil {
 		return
 	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s.mutex.Lock()
+	if s.isHolder() {
+		s.closing = true
+		s.mutex.Unlock()
+		return
+	}
+	s.mutex.Unlock()
+	s.serial.Lock()
+	defer s.serial.Unlock()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.stopping.Lock()
-	defer s.stopping.Unlock()
-	if s.handle != nil {
-		C.rfq_tuner_close(s.handle)
-		s.handle = nil
-	}
+	s.free()
 }
 
 // Analyse analyses a recorded dataset, the folder at datasetPath, for one element, with no
@@ -413,11 +429,11 @@ func (s *Session) getDataset(node string) (*Dataset, error) {
 }
 
 func (s *Session) getText(action func(**C.char) C.RfqTunerStatus) (string, error) {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
-	if err := s.check(); err != nil {
+	end, err := s.begin()
+	if err != nil {
 		return "", err
 	}
+	defer end()
 	var text *C.char
 	if err := call(func() C.RfqTunerStatus { return action(&text) }); err != nil {
 		return "", err
@@ -425,11 +441,60 @@ func (s *Session) getText(action func(**C.char) C.RfqTunerStatus) (string, error
 	return takeString(text), nil
 }
 
-func (s *Session) check() error {
-	if s == nil || s.handle == nil {
-		return &Error{Kind: InvalidInput, Message: "invalid input: the session is closed"}
+// begin starts a call: it waits for the call in hand, and refuses one from that call's progress
+// callback, and one on a closed session. end, which the caller defers, ends it.
+func (s *Session) begin() (end func(), err error) {
+	closed := &Error{Kind: InvalidInput, Message: "invalid input: the session is closed"}
+	if s == nil {
+		return nil, closed
 	}
-	return nil
+	// The thread is the call's: its progress callback runs on it, as does each call into the
+	// library, whose last error is kept per thread.
+	runtime.LockOSThread()
+	s.mutex.Lock()
+	nested := s.isHolder()
+	s.mutex.Unlock()
+	if nested {
+		runtime.UnlockOSThread()
+		return nil, &Error{
+			Kind: InvalidInput,
+			Message: "invalid input: the session is in a call on this thread, such as a tune whose " +
+				"progress called back: call it after the call returns",
+		}
+	}
+	s.serial.Lock()
+	s.mutex.Lock()
+	if s.handle == nil {
+		s.mutex.Unlock()
+		s.serial.Unlock()
+		runtime.UnlockOSThread()
+		return nil, closed
+	}
+	s.holder, s.holding = C.pthread_self(), true
+	s.mutex.Unlock()
+	return func() {
+		s.mutex.Lock()
+		s.holding = false
+		if s.closing {
+			s.free()
+		}
+		s.mutex.Unlock()
+		s.serial.Unlock()
+		runtime.UnlockOSThread()
+	}, nil
+}
+
+// isHolder reports whether the calling thread is in a call on the session. s.mutex is held.
+func (s *Session) isHolder() bool {
+	return s.holding && C.pthread_equal(s.holder, C.pthread_self()) != 0
+}
+
+// free closes the handle. s.mutex is held.
+func (s *Session) free() {
+	if s.handle != nil {
+		C.rfq_tuner_close(s.handle)
+		s.handle = nil
+	}
 }
 
 // call runs a function of the C ABI and turns its failure into an *Error.

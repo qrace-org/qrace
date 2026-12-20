@@ -296,6 +296,18 @@ fn a_run_into_a_folder_replaces_what_an_earlier_one_wrote() {
 }
 
 #[test]
+fn an_output_that_cannot_be_written_is_refused_when_the_session_opens() {
+    let chip = start_chip(CHIP);
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let mut config = chip.get_session_config(&["q06"]);
+    config.output = Some(file.path().join("run"));
+
+    let error = Session::open(config).err().unwrap();
+
+    assert_eq!(error.kind, ErrorKind::Io, "{error}");
+}
+
+#[test]
 fn a_folder_of_the_nodes_name_that_a_run_did_not_write_is_not_replaced() {
     let chip = start_chip(CHIP);
     let folder = tempfile::tempdir().unwrap();

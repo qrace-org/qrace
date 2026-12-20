@@ -11,15 +11,14 @@
 // that they have been altered from the originals.
 
 // Package twin starts rfqontrol's twin: a chip behind an emulated cluster and SPI racks, which a
-// tuner session connects to as to real instruments. It links the shared library of
-// rfqontrol-tuner's C ABI, built with its twin feature:
+// tuner session connects to as to real instruments. It uses the shared library that the tuner
+// package links, built with its twin feature:
 //
 //	cargo build --release -p rfqontrol-tuner-ffi --features twin
 package twin
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../../crates/rfqontrol-tuner-ffi/include -DRFQ_TUNER_TWIN
-#cgo LDFLAGS: -L${SRCDIR}/../../../target/release -lrfqontrol_tuner_ffi -Wl,-rpath,${SRCDIR}/../../../target/release
 #include <stdlib.h>
 #include "rfqontrol_tuner.h"
 */
@@ -102,6 +101,9 @@ func Start(chip, wiring string, options Options) (*Twin, error) {
 
 // Addresses returns where its instruments listen.
 func (t *Twin) Addresses() (Addresses, error) {
+	if t == nil {
+		return Addresses{}, &tuner.Error{Kind: tuner.InvalidInput, Message: "invalid input: the twin is nil"}
+	}
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	var addresses Addresses

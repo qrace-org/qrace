@@ -7,8 +7,9 @@ what it found is a value and its standard error.
 
 ## Python
 
-`bindings/python` is the package `rfqontrol_tuner`, which needs Python 3.10 and numpy. uv builds it with
-maturin:
+`bindings/python` is the package `rfqontrol_tuner`, which needs Python 3.10 and numpy, and always includes
+rfqontrol's twin. uv builds it with maturin; building it from source fetches rfqontrol from CNL's GitLab
+over SSH:
 
 ```shell
 cd bindings/python
@@ -53,17 +54,19 @@ with (
 | `Session.run_node(node)` | Runs one node for every element: its `NodeRun`. |
 | `Session.stop()` | Ends a tune before its next node; from any thread, or from `on_progress`. |
 | `Session.results`, `Session.device_file` | The device state as `results.json`'s value, and the device file. |
-| `Session.close()` | Closes it; so does the end of a `with` block. |
+| `Session.close()` | Closes it once a call in hand returns; so does the end of a `with` block. |
 | `NodeRun` | `node`, `dataset`, `fits` of each calibrated element, by name, and `failures`, a `TunerError` for each other one. |
-| `Progress` | `event`, "started" or "finished", `node`, `elements`, and the `run` once finished. |
-| `Dataset` | `axes` and `variables` by name, and `attributes`. An `Axis` has float64 `values`; a `Variable` has its `axes` and `values` of one dimension per axis, float64 or complex128. |
+| `Progress` | `event`, "started" or "finished", `node`, `elements`, and the `run`, with its dataset, once finished. |
+| `Dataset` | `axes` and `variables` by name, and `attributes`. An `Axis` has float64 `values`; a `Variable` has its `axes` and `values` of one dimension per axis, float64 or complex128. Arrays are read-only. |
 | `read_dataset(path)`, `analyse(node, path, element)` | A recorded dataset, and one element's fits of it, with no instrument. |
 | `Twin.start(chip, wiring, *, cluster="cluster", seed=None, ...)` | Starts rfqontrol's twin: `cluster_address`, `rack_addresses`, `stop()`. |
 | `TunerError` | Raised by every failing call. Its `kind` is `connection`, `timeout`, `protocol`, `instrument`, `unsupported`, `invalid_input`, `stopped`, `io`, `analysis_failed` or `internal`. |
 
-A call releases the GIL while it runs. An exception raised in `on_progress`, or an interrupt, stops the tune
-after the node in hand, and is raised from `tune`. A call to the session from `on_progress` raises a
-`TunerError` of kind `invalid_input`.
+A call releases the GIL while it runs. An exception raised in `on_progress`, or an interrupt, stops a tune
+after the node in hand, and a coupler's node before its next current; a qubit's node runs to its end. The
+exception `tune` raises has `runs`, the `NodeRun` of each node that ended before it, by name. A call to the
+session from `on_progress` raises a `TunerError` of kind `invalid_input`; so does a value `Session.open` or
+`Twin.start` cannot use. Datasets cross as the bytes of their arrays, so NaN and the infinities are kept.
 
 ## Go
 
@@ -119,7 +122,7 @@ fmt.Println(rabi.Dataset.Variables["yq06"].Complex) // in C order over Shape
 | `(*Session).Results()`, `ResultsJSON()`, `DeviceFile()` | The device state, as a `*Results` or as `results.json`'s text, and the device file. |
 | `(*Session).Close()` | Closes it, once a call in hand returns. |
 | `Run` | `Node`, `Dataset`, `Fits` of each calibrated element, and `Failures`, an `*Error` for each other one. |
-| `Progress` | `Event`, "started" or "finished", `Node`, `Elements`, and the `Run` once finished, with no dataset yet. |
+| `Progress` | `Event`, "started" or "finished", `Node`, `Elements`, and the `Run` once finished, with no dataset yet: `Tune` reads each once it returns. |
 | `Dataset` | `Axes` and `Variables` by name, and `Attributes`. A `Variable` has its `Axes`, their `Shape`, and its values in C order: `Real`, or `Complex` for I and Q. |
 | `ReadDataset(path)`, `Analyse(node, path, element)` | A recorded dataset, and one element's fits of it. |
 | `twin.Start(chip, wiring, twin.Options)` | Starts rfqontrol's twin: `Addresses()`, `Stop()`. |
@@ -127,4 +130,20 @@ fmt.Println(rabi.Dataset.Variables["yq06"].Complex) // in C order over Shape
 
 A session's calls run one at a time; `onProgress` runs on the goroutine that called `Tune`. A panic in it
 stops the tune after the node in hand, and goes on once `Tune` has stopped. A call to the session from
-`onProgress` returns an `*Error` of kind `InvalidInput`.
+`onProgress` returns an `*Error` of kind `InvalidInput`; `Close` from it closes the session as `Tune`
+returns. A nil `*Session` is closed. Datasets and fits cross as the C ABI's JSON, NaN and the infinities
+included, which is slow for a dataset of millions of points.
+
+### The shared library
+
+The packages link `librfqontrol_tuner_ffi` in `target/release`, with that folder as the program's run path,
+so a program built in the repository finds it there. Rebuild it after changing the Rust code: `go build`
+does not. A program run elsewhere needs the library beside it and a run path to it, given when building:
+
+```shell
+CGO_LDFLAGS="-Wl,-rpath,@executable_path" go build ./...   # macOS; $ORIGIN on Linux
+```
+
+or a library path when running (`DYLD_LIBRARY_PATH` on macOS, `LD_LIBRARY_PATH` on Linux). The module
+reaches the header and the library by their paths in this repository, so another module uses it with a
+`replace` directive to a checkout, not with `go get`, until it is published.

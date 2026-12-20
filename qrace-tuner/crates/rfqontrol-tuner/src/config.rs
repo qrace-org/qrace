@@ -223,9 +223,23 @@ impl SessionConfig {
         let json: SessionConfigJson = serde_json::from_str(text)
             .map_err(|error| Error::invalid_input(format!("the session: {error}")))?;
         let start = match json.start {
-            Some(start) => Some(DeviceState::from_json(&start.to_string())?),
-            None => None,
+            Some(start @ Value::Object(_)) => Some(DeviceState::from_json(&start.to_string())?),
+            Some(Value::Null) | None => None,
+            Some(other) => {
+                return Err(Error::invalid_input(format!(
+                    "the session's start is {other}, not the object of a results.json"
+                )));
+            }
         };
+        if json
+            .output
+            .as_ref()
+            .is_some_and(|folder| folder.as_os_str().is_empty())
+        {
+            return Err(Error::invalid_input(
+                "the session's output is empty: give a folder, or leave it out",
+            ));
+        }
         let spi = match (json.spi_config, json.spi_port) {
             (Some(text), Some(port)) => Some(SpiConfig::from_toml(&text, &port)?),
             (None, None) => None,
@@ -335,6 +349,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ErrorKind;
 
     #[test]
     fn a_device_configuration_gives_each_element_its_all_section_under_its_own() {
@@ -427,6 +442,28 @@ mod tests {
         assert_eq!(start.transmons["q06"]["rxy"]["amp180"], json!(0.5));
         assert_eq!(config.output, Some(PathBuf::from("run")));
         assert_eq!(config.timeout, Duration::from_millis(5));
+    }
+
+    #[test]
+    fn a_session_s_start_is_an_object_and_its_output_a_folder() {
+        let mut json = get_session_json();
+        json["start"] = json!(null);
+        assert!(
+            SessionConfig::from_json(&json.to_string())
+                .unwrap()
+                .start
+                .is_none()
+        );
+        for start in [json!([]), json!("{}"), json!(5)] {
+            json["start"] = start;
+            let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput);
+            assert!(error.message.contains("results.json"), "{error}");
+        }
+        json["start"] = json!(null);
+        json["output"] = json!("");
+        let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
+        assert!(error.message.contains("output is empty"), "{error}");
     }
 
     #[test]

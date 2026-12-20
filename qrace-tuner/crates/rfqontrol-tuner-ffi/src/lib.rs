@@ -180,7 +180,7 @@ pub unsafe extern "C" fn rfq_tuner_tune(
                     json!({"event": "started", "node": node, "elements": elements})
                 }
                 Progress::Finished { node, run } => {
-                    json!({"event": "finished", "node": node, "fits": get_fits_json(run)})
+                    json!({"event": "finished", "node": node, "fits": get_run_json(run)})
                 }
             };
             if let Ok(event) = CString::new(event.to_string()) {
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn rfq_tuner_run_node(
         let run = lock(handle)?.run_node(node)?;
         keep_dataset(handle, node, &run.dataset);
         // SAFETY: the caller guarantees `fits_json` is null or can be written to.
-        unsafe { set_text(fits_json, "fits_json", &get_fits_json(&run).to_string()) }
+        unsafe { set_text(fits_json, "fits_json", &get_run_json(&run).to_string()) }
     })
 }
 
@@ -247,21 +247,16 @@ pub unsafe extern "C" fn rfq_tuner_analyse(
         };
         let fits = nodes::analyse(node, &dataset::read(Path::new(path))?, element)?;
         // SAFETY: the caller guarantees `fits_json` is null or can be written to.
-        unsafe {
-            set_text(
-                fits_json,
-                "fits_json",
-                &serde_json::to_string(&fits).unwrap_or_default(),
-            )
-        }
+        unsafe { set_text(fits_json, "fits_json", &get_fits_json(&fits).to_string()) }
     })
 }
 
 /// The dataset of `node`'s last run in the session, by `rfq_tuner_run_node` or `rfq_tuner_tune`, as JSON:
 /// `{"attributes": {...}, "axes": {"frequencies": {"values": [...], "attributes": {...}}}, "variables":
 /// {"yq06": {"axes": ["frequencies"], "real": [...], "imag": [...], "attributes": {...}}}}`. A variable's
-/// values are in C order, the last axis varying fastest; a real variable has no `imag`. The text is the
-/// caller's, to free with `rfq_tuner_free_string`.
+/// values are in C order, the last axis varying fastest; a real variable has no `imag`. A number that is not
+/// finite is the string `"NaN"`, `"Infinity"` or `"-Infinity"`. The text is the caller's, to free with
+/// `rfq_tuner_free_string`.
 ///
 /// # Safety
 ///
@@ -509,9 +504,9 @@ impl Drop for Held<'_> {
     }
 }
 
-fn get_fits_json(run: &NodeRun) -> Value {
+fn get_run_json(run: &NodeRun) -> Value {
     let get = |fits: &Result<Fits, Error>| match fits {
-        Ok(fits) => json!({"fits": fits}),
+        Ok(fits) => json!({"fits": get_fits_json(fits)}),
         Err(error) => {
             json!({"error": {"kind": format!("{:?}", error.kind), "message": error.message}})
         }
@@ -532,7 +527,7 @@ fn keep_dataset(handle: &RfqTunerSession, node: &str, dataset: &Dataset) {
 fn get_dataset_json(dataset: &Dataset) -> Value {
     let axes: serde_json::Map<String, Value> = (dataset.axes.iter())
         .map(|(name, axis)| {
-            let axis = json!({"values": axis.values, "attributes": axis.attributes});
+            let axis = json!({"values": get_numbers(&axis.values), "attributes": axis.attributes});
             (name.clone(), axis)
         })
         .collect();
@@ -540,14 +535,45 @@ fn get_dataset_json(dataset: &Dataset) -> Value {
         .map(|(name, variable)| {
             let mut entry = json!({"axes": variable.axes, "attributes": variable.attributes});
             match &variable.values {
-                Values::Real(values) => entry["real"] = json!(values),
+                Values::Real(values) => entry["real"] = get_numbers(values),
                 Values::Complex(values) => {
-                    entry["real"] = json!(values.iter().map(|value| value.re).collect::<Vec<_>>());
-                    entry["imag"] = json!(values.iter().map(|value| value.im).collect::<Vec<_>>());
+                    let real: Vec<f64> = values.iter().map(|value| value.re).collect();
+                    let imag: Vec<f64> = values.iter().map(|value| value.im).collect();
+                    entry["real"] = get_numbers(&real);
+                    entry["imag"] = get_numbers(&imag);
                 }
             }
             (name.clone(), entry)
         })
         .collect();
     json!({"attributes": dataset.attributes, "axes": axes, "variables": variables})
+}
+
+/// A fit's value and error, `{"value": 6.5e9, "error": null}`, each a number as `get_number` gives it.
+fn get_fits_json(fits: &Fits) -> Value {
+    let fits: serde_json::Map<String, Value> = (fits.iter())
+        .map(|(name, fit)| {
+            let error = fit.error.map_or(Value::Null, get_number);
+            (
+                name.clone(),
+                json!({"value": get_number(fit.value), "error": error}),
+            )
+        })
+        .collect();
+    Value::Object(fits)
+}
+
+fn get_numbers(values: &[f64]) -> Value {
+    Value::Array(values.iter().copied().map(get_number).collect())
+}
+
+/// A number as JSON, which has none that is not finite: those are the strings `"NaN"`, `"Infinity"` and
+/// `"-Infinity"`.
+fn get_number(value: f64) -> Value {
+    match value {
+        value if value.is_nan() => json!("NaN"),
+        f64::INFINITY => json!("Infinity"),
+        f64::NEG_INFINITY => json!("-Infinity"),
+        value => json!(value),
+    }
 }

@@ -140,8 +140,9 @@ RfqTunerStatus rfq_tuner_analyse(const char *node,
 // The dataset of `node`'s last run in the session, by `rfq_tuner_run_node` or `rfq_tuner_tune`, as JSON:
 // `{"attributes": {...}, "axes": {"frequencies": {"values": [...], "attributes": {...}}}, "variables":
 // {"yq06": {"axes": ["frequencies"], "real": [...], "imag": [...], "attributes": {...}}}}`. A variable's
-// values are in C order, the last axis varying fastest; a real variable has no `imag`. The text is the
-// caller's, to free with `rfq_tuner_free_string`.
+// values are in C order, the last axis varying fastest; a real variable has no `imag`. A number that is not
+// finite is the string `"NaN"`, `"Infinity"` or `"-Infinity"`. The text is the caller's, to free with
+// `rfq_tuner_free_string`.
 //
 // # Safety
 //

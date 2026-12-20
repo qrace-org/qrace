@@ -63,3 +63,11 @@ func TestATwinOfAChipThatCannotBeUsedIsInvalidInput(t *testing.T) {
 		t.Errorf("Start: %v", err)
 	}
 }
+
+func TestANilTwinIsStopped(t *testing.T) {
+	var started *twin.Twin
+	started.Stop()
+	if _, err := started.Addresses(); !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
+		t.Errorf("Addresses: %v", err)
+	}
+}

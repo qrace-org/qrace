@@ -10,9 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The native module of rfqontrol-tuner's Python wrapper. Structured values cross as JSON text, which
-//! the package's Python turns into its own values and numpy arrays.
+//! The native module of rfqontrol-tuner's Python wrapper. A run crosses as Python tuples, dictionaries and
+//! the bytes of its arrays, which the package's Python turns into its own values and numpy arrays.
 
+use std::collections::BTreeMap;
+use std::panic::resume_unwind;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, ThreadId};
@@ -20,13 +22,14 @@ use std::thread::{self, ThreadId};
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
-use rfqontrol_tuner::fit::dataset::{self, Dataset, Values};
+use pyo3::types::PyBytes;
+use rfqontrol_tuner::fit::dataset::{self, Attributes, Dataset, Values};
 use rfqontrol_tuner::{
     Error, ErrorKind, Fits, NodeRun, Progress, Session as RustSession, SessionConfig, Stopper,
     nodes,
 };
 use rfqontrol_twin::{Emulators, Options, Twin as RustTwin};
-use serde_json::{Value, json};
+use serde_json::json;
 
 create_exception!(
     rfqontrol_tuner,
@@ -35,6 +38,9 @@ create_exception!(
     "Raised by every failing call. `kind` is one of 'connection', 'timeout', 'protocol', 'instrument', \
      'unsupported', 'invalid_input', 'stopped', 'io', 'analysis_failed' and 'internal'."
 );
+
+/// The attribute of an exception a tune raises that holds the runs of the nodes that ended before it.
+const RUNS_ATTRIBUTE: &str = "_runs";
 
 /// A calibration session: the device state, and the clusters it opened.
 #[pyclass(frozen, module = "rfqontrol_tuner._native")]
@@ -60,49 +66,57 @@ impl Session {
         })
     }
 
-    /// `{"fits": ..., "dataset": ...}` of one node's run, the fits as the C ABI gives them.
-    fn run_node(&self, py: Python<'_>, node: &str) -> PyResult<String> {
-        let run = py
-            .detach(|| self.with_session(|session| session.run_node(node)))
-            .map_err(|error| to_py_err(&error))?;
-        Ok(get_run_json(&run).to_string())
+    /// `(fits, dataset)` of one node's run.
+    fn run_node(&self, py: Python<'_>, node: &str) -> PyResult<Py<PyAny>> {
+        let (run, interrupted) = run_interruptibly(py, &self.stopper, || {
+            self.with_session(|session| session.run_node(node))
+        });
+        if let Some(interrupted) = interrupted {
+            return Err(interrupted);
+        }
+        let run = run.map_err(|error| to_py_err(&error))?;
+        to_py_run(py, &run)
     }
 
-    /// Each node's run, `[{"node": ..., "fits": ..., "dataset": ...}]`. `on_progress` is called with each
-    /// event's JSON, as the C ABI's; an exception it raises, or an interrupt, stops the tune and is raised.
+    /// Each node's run, `[(node, fits, dataset)]`. `on_progress` is called with `("started", node,
+    /// elements)` and `("finished", node, fits, dataset)`. An exception it raises, or an interrupt, stops
+    /// the tune; the exception raised holds the runs of the nodes that ended before it.
     #[pyo3(signature = (target, on_progress=None))]
     fn tune(
         &self,
         py: Python<'_>,
         target: &str,
         on_progress: Option<Py<PyAny>>,
-    ) -> PyResult<String> {
+    ) -> PyResult<Py<PyAny>> {
         let mut raised: Option<PyErr> = None;
-        let runs = py.detach(|| {
+        let mut runs: Vec<(String, NodeRun)> = Vec::new();
+        let (result, interrupted) = run_interruptibly(py, &self.stopper, || {
             self.with_session(|session| {
                 session.tune_with(target, |progress| {
+                    if let Progress::Finished { node, run } = &progress {
+                        runs.push((node.to_string(), (*run).clone()));
+                    }
+                    let Some(on_progress) = &on_progress else {
+                        return;
+                    };
                     if raised.is_some() {
                         return;
                     }
-                    let event = match progress {
-                        Progress::Started { node, elements } => {
-                            json!({"event": "started", "node": node, "elements": elements})
-                        }
-                        Progress::Finished { node, run } => {
-                            let mut event = get_run_json(run);
-                            event["event"] = json!("finished");
-                            event["node"] = json!(node);
-                            event
-                        }
-                    };
                     let result = Python::attach(|py| {
-                        py.check_signals()?;
-                        match &on_progress {
-                            Some(on_progress) => {
-                                on_progress.call1(py, (event.to_string(),)).map(drop)
+                        let event = match progress {
+                            Progress::Started { node, elements } => {
+                                ("started", node, elements.to_vec())
+                                    .into_pyobject(py)?
+                                    .into_any()
                             }
-                            None => Ok(()),
-                        }
+                            Progress::Finished { node, run } => {
+                                let (fits, dataset) = to_py_parts(py, run)?;
+                                ("finished", node, fits, dataset)
+                                    .into_pyobject(py)?
+                                    .into_any()
+                            }
+                        };
+                        on_progress.call1(py, (event,)).map(drop)
                     });
                     if let Err(error) = result {
                         raised = Some(error);
@@ -111,18 +125,16 @@ impl Session {
                 })
             })
         });
-        if let Some(error) = raised {
-            return Err(error);
-        }
-        let runs = runs.map_err(|error| to_py_err(&error))?;
-        let runs: Vec<Value> = (runs.iter())
-            .map(|(node, run)| {
-                let mut entry = get_run_json(run);
-                entry["node"] = json!(node);
-                entry
-            })
-            .collect();
-        Ok(Value::Array(runs).to_string())
+        let error = match (interrupted, raised, result) {
+            (None, None, Ok(_)) => return to_py_runs(py, &runs),
+            (Some(error), _, _) | (None, Some(error), _) => error,
+            (None, None, Err(error)) => to_py_err(&error),
+        };
+        // An exception that takes no attribute is raised without the runs.
+        let _ = error
+            .value(py)
+            .setattr(RUNS_ATTRIBUTE, to_py_runs(py, &runs)?);
+        Err(error)
     }
 
     /// Asks a tune to stop before its next node, and a coupler node before its next current. It may be
@@ -143,7 +155,8 @@ impl Session {
             .map_err(|error| to_py_err(&error))
     }
 
-    /// Closes the session and its connections. A closed session refuses every call.
+    /// Closes the session and its connections, once a call in hand returns. A closed session refuses
+    /// every call.
     fn close(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| {
             self.with_slot(|slot| {
@@ -180,12 +193,64 @@ impl Session {
             ));
         }
         let mut session = lock(&self.session);
-        *lock(&self.holder) = Some(thread);
-        let result = action(&mut session);
-        *lock(&self.holder) = None;
-        result
+        let _held = Held::new(&self.holder, thread);
+        action(&mut session)
     }
 }
+
+/// The thread in a call, cleared when the call ends however it ends.
+struct Held<'a> {
+    holder: &'a Mutex<Option<ThreadId>>,
+}
+
+impl<'a> Held<'a> {
+    fn new(holder: &'a Mutex<Option<ThreadId>>, thread: ThreadId) -> Self {
+        *lock(holder) = Some(thread);
+        Self { holder }
+    }
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        *lock(self.holder) = None;
+    }
+}
+
+/// Runs `action` on a thread of its own while this one waits for it with the GIL released, checking for
+/// signals: an interrupt stops the session, before its next node or a coupler's next current, and is given
+/// back with what `action` gave once it returns.
+fn run_interruptibly<T: Send>(
+    py: Python<'_>,
+    stopper: &Stopper,
+    action: impl FnOnce() -> T + Send,
+) -> (T, Option<PyErr>) {
+    let waiting = thread::current();
+    let mut interrupted = None;
+    let result = thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            let result = action();
+            waiting.unpark();
+            result
+        });
+        while !worker.is_finished() {
+            py.detach(|| thread::park_timeout(SIGNAL_CHECK_PERIOD));
+            if interrupted.is_none()
+                && let Err(error) = py.check_signals()
+            {
+                stopper.stop();
+                interrupted = Some(error);
+            }
+        }
+        worker.join()
+    });
+    match result {
+        Ok(result) => (result, interrupted),
+        Err(panic) => resume_unwind(panic),
+    }
+}
+
+/// How often a thread waiting on a call checks for signals.
+const SIGNAL_CHECK_PERIOD: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// rfqontrol's twin: a chip behind an emulated cluster and SPI racks, which a session connects to as to
 /// real instruments.
@@ -243,21 +308,22 @@ impl Twin {
     }
 }
 
-/// The fits of one element of a recorded dataset, as JSON.
+/// The fits of one element of a recorded dataset, `{name: (value, error)}`.
 #[pyfunction]
-fn analyse(py: Python<'_>, node: &str, dataset_path: &str, element: &str) -> PyResult<String> {
-    py.detach(|| {
-        let fits = nodes::analyse(node, &dataset::read(Path::new(dataset_path))?, element)?;
-        Ok(serde_json::to_string(&fits).unwrap_or_default())
-    })
-    .map_err(|error: Error| to_py_err(&error))
+fn analyse(py: Python<'_>, node: &str, dataset_path: &str, element: &str) -> PyResult<Py<PyAny>> {
+    let fits = py
+        .detach(|| nodes::analyse(node, &dataset::read(Path::new(dataset_path))?, element))
+        .map_err(|error: Error| to_py_err(&error))?;
+    Ok(to_py_fits(&fits).into_pyobject(py)?.into_any().unbind())
 }
 
-/// The dataset recorded in a folder, as JSON.
+/// The dataset recorded in a folder.
 #[pyfunction]
-fn read_dataset(py: Python<'_>, dataset_path: &str) -> PyResult<String> {
-    py.detach(|| Ok(get_dataset_json(&dataset::read(Path::new(dataset_path))?).to_string()))
-        .map_err(|error: Error| to_py_err(&error))
+fn read_dataset(py: Python<'_>, dataset_path: &str) -> PyResult<Py<PyAny>> {
+    let dataset = py
+        .detach(|| Ok(dataset::read(Path::new(dataset_path))?))
+        .map_err(|error: Error| to_py_err(&error))?;
+    to_py_dataset(py, &dataset)
 }
 
 #[pymodule]
@@ -299,38 +365,78 @@ fn get_kind_name(kind: ErrorKind) -> &'static str {
     }
 }
 
-fn get_run_json(run: &NodeRun) -> Value {
-    let get = |fits: &Result<Fits, Error>| match fits {
-        Ok(fits) => json!({"fits": fits}),
-        Err(error) => {
-            json!({"error": {"kind": get_kind_name(error.kind), "message": error.to_string()}})
-        }
-    };
-    let fits: serde_json::Map<String, Value> = (run.fits.iter())
-        .map(|(element, fits)| (element.clone(), get(fits)))
-        .collect();
-    json!({"fits": fits, "dataset": get_dataset_json(&run.dataset)})
+fn to_py_fits(fits: &Fits) -> BTreeMap<String, (f64, Option<f64>)> {
+    (fits.iter())
+        .map(|(name, fit)| (name.clone(), (fit.value, fit.error)))
+        .collect()
 }
 
-fn get_dataset_json(dataset: &Dataset) -> Value {
-    let axes: serde_json::Map<String, Value> = (dataset.axes.iter())
+/// `[(node, fits, dataset)]`.
+fn to_py_runs(py: Python<'_>, runs: &[(String, NodeRun)]) -> PyResult<Py<PyAny>> {
+    let runs = (runs.iter())
+        .map(|(node, run)| {
+            let (fits, dataset) = to_py_parts(py, run)?;
+            Ok((node, fits, dataset).into_pyobject(py)?.into_any().unbind())
+        })
+        .collect::<PyResult<Vec<_>>>()?;
+    Ok(runs.into_pyobject(py)?.into_any().unbind())
+}
+
+/// `(fits, dataset)`.
+fn to_py_run(py: Python<'_>, run: &NodeRun) -> PyResult<Py<PyAny>> {
+    Ok(to_py_parts(py, run)?.into_pyobject(py)?.into_any().unbind())
+}
+
+/// A run's fits, `{element: ("fits", {name: (value, error)})}` or `{element: ("error", kind, message)}`,
+/// and its dataset.
+fn to_py_parts(py: Python<'_>, run: &NodeRun) -> PyResult<(Py<PyAny>, Py<PyAny>)> {
+    let mut fits = BTreeMap::new();
+    for (element, result) in &run.fits {
+        let entry = match result {
+            Ok(found) => ("fits", to_py_fits(found)).into_pyobject(py)?.into_any(),
+            Err(error) => ("error", get_kind_name(error.kind), error.to_string())
+                .into_pyobject(py)?
+                .into_any(),
+        };
+        fits.insert(element.clone(), entry);
+    }
+    let fits = fits.into_pyobject(py)?.into_any().unbind();
+    Ok((fits, to_py_dataset(py, &run.dataset)?))
+}
+
+/// `(attributes, {axis: (values, attributes)}, {variable: (axes, values, is_complex, attributes)})`: each
+/// attributes as JSON, and each values as the bytes of little-endian float64s, complex ones as pairs.
+fn to_py_dataset(py: Python<'_>, dataset: &Dataset) -> PyResult<Py<PyAny>> {
+    let get_bytes = |values: &mut dyn Iterator<Item = f64>| {
+        let bytes: Vec<u8> = values.flat_map(f64::to_le_bytes).collect();
+        PyBytes::new(py, &bytes).unbind()
+    };
+    let axes: BTreeMap<&String, _> = (dataset.axes.iter())
         .map(|(name, axis)| {
-            let axis = json!({"values": axis.values, "attributes": axis.attributes});
-            (name.clone(), axis)
+            let values = get_bytes(&mut axis.values.iter().copied());
+            (name, (values, get_attributes(&axis.attributes)))
         })
         .collect();
-    let variables: serde_json::Map<String, Value> = (dataset.variables.iter())
+    let variables: BTreeMap<&String, _> = (dataset.variables.iter())
         .map(|(name, variable)| {
-            let mut entry = json!({"axes": variable.axes, "attributes": variable.attributes});
-            match &variable.values {
-                Values::Real(values) => entry["real"] = json!(values),
+            let (values, is_complex) = match &variable.values {
+                Values::Real(values) => (get_bytes(&mut values.iter().copied()), false),
                 Values::Complex(values) => {
-                    entry["real"] = json!(values.iter().map(|value| value.re).collect::<Vec<_>>());
-                    entry["imag"] = json!(values.iter().map(|value| value.im).collect::<Vec<_>>());
+                    let parts = values.iter().flat_map(|value| [value.re, value.im]);
+                    (get_bytes(&mut parts.into_iter()), true)
                 }
-            }
-            (name.clone(), entry)
+            };
+            let attributes = get_attributes(&variable.attributes);
+            (
+                name,
+                (variable.axes.clone(), values, is_complex, attributes),
+            )
         })
         .collect();
-    json!({"attributes": dataset.attributes, "axes": axes, "variables": variables})
+    let dataset = (get_attributes(&dataset.attributes), axes, variables);
+    Ok(dataset.into_pyobject(py)?.into_any().unbind())
+}
+
+fn get_attributes(attributes: &Attributes) -> String {
+    serde_json::to_string(attributes).unwrap_or_default()
 }

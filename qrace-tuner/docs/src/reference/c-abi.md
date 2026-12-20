@@ -8,6 +8,9 @@ own library, beside rfqontrol's: a caller that needs both loads both.
 cargo build --release -p rfqontrol-tuner-ffi   # target/release/librfqontrol_tuner_ffi.{a,so,dylib}
 ```
 
+On macOS the shared library is named `@rpath/librfqontrol_tuner_ffi.dylib`: a program finds it through its
+run path, as on Linux.
+
 ```c
 #include <stdio.h>
 #include "rfqontrol_tuner.h"
@@ -109,7 +112,7 @@ node starts and ends:
 
 The event's text is valid during the call. `rfq_tuner_run_node` gives the same `fits` object;
 `rfq_tuner_analyse` gives one element's `fits` alone. A fit's `error` is its standard error, `null` where it
-could not be worked out. A list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit
+could not be worked out; a number that is not finite is a string, as in [datasets](#datasets). A list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit
 `name[i]` of each item: `"control_qubit_crossing_points[]"`, `"control_qubit_crossing_points[0]"`.
 
 ### Datasets
@@ -125,8 +128,10 @@ dataset a session with an `output` recorded. Both are JSON:
                         "attributes": {"qubit": "q06"}}}}
 ```
 
-A variable's values are in C order over its axes, the last varying fastest. One of I and Q has `imag`; a
-real one does not.
+A variable's values are in C order over its axes, the last varying fastest. A complex variable, of I and Q,
+has `imag`; a real one does not. JSON has no number that is not finite, so NaN and the infinities are the
+strings `"NaN"`, `"Infinity"` and `"-Infinity"`, here and in fits. JSON is slow for large datasets: a
+million complex points take about a second to cross.
 
 ### The twin
 

@@ -6,9 +6,9 @@ struct, `rfqontrol_tuner::fit::Dataset`, and on disk a folder any language reads
 
 ```text
 dataset/
-  dataset.json    the attributes, and each axis and variable by name
-  frequency.npy   an axis: float64, one dimension
-  yq06.npy        a variable: complex128 or float64, one dimension per axis it is over, in C order
+  dataset.json           the attributes, and each axis and variable by name
+  ro_frequenciesq06.npy  an axis: float64, one dimension
+  yq06.npy               a variable: complex128 or float64, one dimension per axis it is over, in C order
 ```
 
 `dataset.json`:

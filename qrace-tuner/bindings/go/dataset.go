@@ -15,12 +15,69 @@ package tuner
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 )
 
 // Fit is a value a node found, with its standard error if the fit gives one.
 type Fit struct {
-	Value float64  `json:"value"`
-	Error *float64 `json:"error"`
+	Value float64
+	Error *float64
+}
+
+// UnmarshalJSON reads a fit as the C ABI gives it, a number that is not finite as a string.
+func (f *Fit) UnmarshalJSON(text []byte) error {
+	var fit struct {
+		Value number  `json:"value"`
+		Error *number `json:"error"`
+	}
+	if err := json.Unmarshal(text, &fit); err != nil {
+		return err
+	}
+	f.Value = float64(fit.Value)
+	f.Error = nil
+	if fit.Error != nil {
+		value := float64(*fit.Error)
+		f.Error = &value
+	}
+	return nil
+}
+
+// number is a number of the C ABI's JSON, which has no number that is not finite: those are the
+// strings "NaN", "Infinity" and "-Infinity".
+type number float64
+
+func (n *number) UnmarshalJSON(text []byte) error {
+	var name string
+	if json.Unmarshal(text, &name) == nil {
+		switch name {
+		case "NaN":
+			*n = number(math.NaN())
+		case "Infinity":
+			*n = number(math.Inf(1))
+		case "-Infinity":
+			*n = number(math.Inf(-1))
+		default:
+			return fmt.Errorf("%q is not a number", name)
+		}
+		return nil
+	}
+	var value float64
+	if err := json.Unmarshal(text, &value); err != nil {
+		return err
+	}
+	*n = number(value)
+	return nil
+}
+
+func toFloats(numbers []number) []float64 {
+	if numbers == nil {
+		return nil
+	}
+	values := make([]float64, len(numbers))
+	for i, value := range numbers {
+		values[i] = float64(value)
+	}
+	return values
 }
 
 // Fits are an element's fits, by name.
@@ -58,13 +115,13 @@ type Dataset struct {
 type datasetJSON struct {
 	Attributes map[string]any `json:"attributes"`
 	Axes       map[string]struct {
-		Values     []float64      `json:"values"`
+		Values     []number       `json:"values"`
 		Attributes map[string]any `json:"attributes"`
 	} `json:"axes"`
 	Variables map[string]struct {
 		Axes       []string       `json:"axes"`
-		Real       []float64      `json:"real"`
-		Imag       []float64      `json:"imag"`
+		Real       []number       `json:"real"`
+		Imag       []number       `json:"imag"`
 		Attributes map[string]any `json:"attributes"`
 	} `json:"variables"`
 }
@@ -80,7 +137,7 @@ func toDataset(text string) (*Dataset, error) {
 		Attributes: data.Attributes,
 	}
 	for name, axis := range data.Axes {
-		dataset.Axes[name] = Axis{Values: axis.Values, Attributes: axis.Attributes}
+		dataset.Axes[name] = Axis{Values: toFloats(axis.Values), Attributes: axis.Attributes}
 	}
 	for name, variable := range data.Variables {
 		shape := make([]int, len(variable.Axes))
@@ -89,11 +146,14 @@ func toDataset(text string) (*Dataset, error) {
 		}
 		entry := Variable{Axes: variable.Axes, Shape: shape, Attributes: variable.Attributes}
 		if variable.Imag == nil {
-			entry.Real = variable.Real
+			entry.Real = toFloats(variable.Real)
 		} else {
+			if len(variable.Imag) != len(variable.Real) {
+				return nil, &Error{Kind: Internal, Message: fmt.Sprintf("internal error: %s has %d real and %d imaginary parts", name, len(variable.Real), len(variable.Imag))}
+			}
 			entry.Complex = make([]complex128, len(variable.Real))
 			for i := range variable.Real {
-				entry.Complex[i] = complex(variable.Real[i], variable.Imag[i])
+				entry.Complex[i] = complex(float64(variable.Real[i]), float64(variable.Imag[i]))
 			}
 		}
 		dataset.Variables[name] = entry
