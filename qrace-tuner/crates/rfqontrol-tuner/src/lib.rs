@@ -17,6 +17,7 @@
 //! node's program with its sweep as an `input`, runs it, analyses what it measured, and stores the fits. The
 //! fitting layer, which knows nothing of nodes, is [`fit`].
 
+pub mod clifford;
 pub mod config;
 pub mod device_file;
 mod error;

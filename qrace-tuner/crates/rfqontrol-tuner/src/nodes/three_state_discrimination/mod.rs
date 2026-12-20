@@ -52,6 +52,8 @@ pub const NODE: Node = Node {
     ],
     repetitions: SHOTS,
     keeps_shots: true,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &[],
     get_points: get_sweeps,
     analyse,

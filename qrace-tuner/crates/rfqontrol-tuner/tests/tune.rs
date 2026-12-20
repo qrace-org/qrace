@@ -154,8 +154,9 @@ fn check_tuning(name: &str, qubits: &[&str]) {
     check_excited_readout(name, &chip, &mut session, qubits);
     check_two_state_readout(name, &chip, &mut session, qubits);
     check_second_excited_state(name, &chip, &mut session, qubits);
-    check_three_state_readout(name, &chip, &mut session, qubits);
+    let readout_fidelities = check_three_state_readout(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
+    check_benchmarking(name, &chip, &mut session, qubits, &readout_fidelities);
 }
 
 /// Calibrates each qubit's DRAG pulse further, and checks it against the chip's: the coefficient that
@@ -347,7 +348,13 @@ fn check_second_excited_state(name: &str, chip: &TestChip, session: &mut Session
 
 /// Finds the readout that tells each qubit's states 0, 1 and 2 apart best, and checks it: its frequency
 /// between the resonator's in 0 and in 2, and its shots told apart nearly always.
-fn check_three_state_readout(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+/// Tunes the three-state readout, and gives each qubit's fidelity of it.
+fn check_three_state_readout(
+    name: &str,
+    chip: &TestChip,
+    session: &mut Session,
+    qubits: &[&str],
+) -> Vec<f64> {
     let runs = session.tune("three_state_discrimination").unwrap();
 
     let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
@@ -360,6 +367,7 @@ fn check_three_state_readout(name: &str, chip: &TestChip, session: &mut Session,
         ]
     );
     let state = session.get_state();
+    let mut fidelities = Vec::new();
     for qubit in qubits {
         for node in ran.iter() {
             assert_eq!(
@@ -387,6 +395,7 @@ fn check_three_state_readout(name: &str, chip: &TestChip, session: &mut Session,
         // three_transmons' q1 reaches 0.82: tergite-tuner's weighing of the states reads it out at its dip in
         // 2, where 0 and 1 read alike.
         assert!(fidelity > 0.8, "{name} {qubit}: fidelity {fidelity}");
+        fidelities.push(fidelity);
         for omega in ["omega_01", "omega_12", "omega_20"] {
             assert!(
                 (0.0..360.0).contains(&value(omega)),
@@ -395,6 +404,70 @@ fn check_three_state_readout(name: &str, chip: &TestChip, session: &mut Session,
         }
         assert!(value("centroid_I").is_finite() && value("centroid_Q").is_finite());
         assert!(value("measure_3state_opt:pulse_amp") > 0.0);
+    }
+    fidelities
+}
+
+/// Benchmarks each qubit's Cliffords, and checks them against the twin's coherence, its only error once the
+/// qubit is tuned: a turn of `t` loses `t / (6 T1) + t / (3 T2)` of its average fidelity, `p` of randomized
+/// benchmarking is `1 - 2` of that a Clifford, 1.875 turns on average, and the unitarity of incoherent error
+/// is `p²`. A qubit whose pulses leak has that error too. Leakage is checked where the three-state readout is
+/// faithful: tergite-tuner's leakage is the
+/// rise of the share read as 2, and a readout that reads 1 as 2 makes it rise as the qubit depolarizes.
+fn check_benchmarking(
+    name: &str,
+    chip: &TestChip,
+    session: &mut Session,
+    qubits: &[&str],
+    readout_fidelities: &[f64],
+) {
+    let runs = session.tune("randomized_benchmarking").unwrap();
+    let rb = &runs.last().unwrap().1;
+    let runs = session.tune("purity_benchmarking").unwrap();
+    let purity = &runs.last().unwrap().1;
+
+    for (qubit, readout_fidelity) in qubits.iter().zip(readout_fidelities) {
+        let record = &session.get_state().transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let truth = |path: &str| chip.get_true_value(&format!("transmons.{qubit}.{path}"));
+        let duration = value("rxy:duration");
+        let turn_error = duration * (1.0 / (6.0 * truth("t1")) + 1.0 / (3.0 * truth("t2")));
+        let expected_p = 1.0 - 2.0 * 1.875 * turn_error;
+        let fits = rb.fits[*qubit].as_ref().unwrap();
+        let p = fits["p"].value;
+        eprintln!(
+            "{name} {qubit}: p {p} of {expected_p}, y90 {} of {}, leakage {:?}, unitarity {} of {}",
+            value("fidelity"),
+            1.0 - turn_error,
+            fits.get("leakage").map(|fit| fit.value),
+            value("purity_fidelity"),
+            expected_p * expected_p
+        );
+        // A pulse short against the anharmonicity leaks, as tergite_v8a's q06's: an error besides the
+        // coherence, of a Clifford at most its leakage, and of y90, of a Clifford's 1.875 turns, its share.
+        let leakage = fits
+            .get("leakage")
+            .filter(|_| *readout_fidelity > 0.95)
+            .map_or(0.0, |fit| fit.value);
+        assert!(leakage < 0.01, "{name} {qubit}: leakage {leakage}");
+        let excess = (1.0 - p) - (1.0 - expected_p);
+        assert!(
+            excess.abs() < 0.3 * (1.0 - expected_p) || (excess > 0.0 && excess < leakage),
+            "{name} {qubit}: p {p} against {expected_p}, leakage {leakage}"
+        );
+        let fidelity = value("fidelity");
+        assert!(
+            (fidelity - (1.0 - turn_error)).abs() < turn_error.max(3e-4) + leakage / 1.875,
+            "{name} {qubit}: the fidelity of y90 {fidelity} against {}",
+            1.0 - turn_error
+        );
+        let unitarity = value("purity_fidelity");
+        let expected = expected_p * expected_p;
+        assert!(
+            ((1.0 - unitarity) / (1.0 - expected) - 1.0).abs() < 0.4,
+            "{name} {qubit}: unitarity {unitarity} against {expected}"
+        );
+        assert!(purity.fits[*qubit].is_ok());
     }
 }
 

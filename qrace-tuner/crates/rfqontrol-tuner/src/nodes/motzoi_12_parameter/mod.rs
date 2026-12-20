@@ -42,6 +42,8 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["motzoi_min", "motzoi_max", "motzoi_points", "x_repetitions"],
     get_points: get_sweeps,
     analyse: motzoi_parameter::analyse,

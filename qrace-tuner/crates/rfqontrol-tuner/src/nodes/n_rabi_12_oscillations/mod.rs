@@ -42,6 +42,8 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["amplitude_span", "amplitude_points", "x_repetitions"],
     get_points: get_sweeps,
     analyse: n_rabi_oscillations::analyse,

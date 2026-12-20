@@ -819,3 +819,101 @@ fn the_three_state_readout_frequency_weighs_the_states_1_and_2_twice() {
     let error = nodes::analyse("ro_frequency_two_state_optimization", &dataset, "q0").unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
 }
+
+/// Shots at the points of states 0, 1 and 2, as many of each as `shares` gives of `count`, and the sectors
+/// that read them: 0 at (-1, 0), 1 at (1, 0) and 2 at (0, 1.5).
+fn get_state_shots(shares: [f64; 2], count: usize) -> Vec<Complex64> {
+    let zeros = (shares[0] * count as f64).round() as usize;
+    let twos = (shares[1] * count as f64).round() as usize;
+    (0..count)
+        .map(|shot| match shot {
+            shot if shot < zeros => Complex64::new(-1.0, 0.0),
+            shot if shot < zeros + twos => Complex64::new(0.0, 1.5),
+            _ => Complex64::new(1.0, 0.0),
+        })
+        .collect()
+}
+
+#[test]
+fn randomized_benchmarking_finds_the_decay_of_each_clifford_and_of_the_gate_interleaved() {
+    let lengths = [0.0, 50.0, 100.0, 200.0, 400.0, 800.0];
+    let (p, interleaved_p, leaking) = (0.995_f64, 0.993_f64, 0.998_f64);
+    let count = 20_000;
+    let mut values = Vec::new();
+    for _seed in 0..2 {
+        for decay in [p, interleaved_p] {
+            for m in lengths {
+                let two = 0.03 - 0.03 * leaking.powf(m);
+                values.extend(get_state_shots([0.48 * decay.powf(m) + 0.5, two], count));
+            }
+        }
+    }
+    let axes = [
+        ("seeds", vec![0.0, 1.0]),
+        ("interleaved_cliffords", vec![-1.0, 21.0]),
+        ("number_of_cliffords", lengths.to_vec()),
+        ("shots", (0..count).map(|shot| shot as f64).collect()),
+    ];
+    let mut dataset = get_dataset(&axes, values, 1e-3);
+    let without = dataset.clone();
+    let attributes = &mut dataset.variables.get_mut("yq0").unwrap().attributes;
+    for (field, value) in [
+        ("centroid_I", 0.0),
+        ("centroid_Q", 0.5),
+        ("omega_01", 270.0),
+        ("omega_12", 45.0),
+        ("omega_20", 135.0),
+    ] {
+        attributes.insert(field.into(), value.into());
+    }
+
+    let fits = nodes::analyse("randomized_benchmarking", &dataset, "q0").unwrap();
+
+    let value = |name: &str| fits[name].value;
+    assert!((value("p") - p).abs() < 1e-4, "{fits:?}");
+    assert!(
+        (value("interleaved_p") - interleaved_p).abs() < 1e-4,
+        "{fits:?}"
+    );
+    let fidelity = 1.0 - 0.5 * (1.0 - interleaved_p / p);
+    assert!((value("fidelity") - fidelity).abs() < 1e-4, "{fits:?}");
+    assert!(
+        (value("leakage") - (1.0 - leaking)).abs() < 3e-4,
+        "{fits:?}"
+    );
+    // Its shots are read with the boundaries the dataset keeps.
+    let error = nodes::analyse("randomized_benchmarking", &without, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+}
+
+#[test]
+fn purity_benchmarking_finds_the_decay_of_the_purity() {
+    let lengths = [0.0, 20.0, 50.0, 100.0, 200.0, 400.0];
+    let unitarity = 0.99_f64;
+    let (ground, excited) = (Complex64::new(0.1, 0.2), Complex64::new(0.4, -0.3));
+    let mut values = Vec::new();
+    for basis in 0..5 {
+        for m in lengths {
+            // A Bloch vector along (1, 1, 1) whose purity, its length squared, decays from 0.95 to 0.05.
+            let component = ((0.9 * unitarity.powf(m) + 0.05) / 3.0).sqrt();
+            let share = (1.0 + component) / 2.0;
+            let share = [share, share, share, 0.0, 1.0][basis];
+            values.push(ground + share * (excited - ground));
+        }
+    }
+    let axes = [
+        ("seeds", vec![0.0]),
+        ("bases", vec![0.0, 1.0, 2.0, 3.0, 4.0]),
+        ("number_of_cliffords", lengths.to_vec()),
+    ];
+
+    let fits = nodes::analyse(
+        "purity_benchmarking",
+        &get_dataset(&axes, values, 1e-12),
+        "q0",
+    )
+    .unwrap();
+
+    let found = fits["purity_fidelity"].value;
+    assert!((found - unitarity).abs() < 1e-6, "{found}");
+}

@@ -51,9 +51,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ro_frequency_three_state_optimization`, `ro_amplitude_three_state_optimization` and
   `three_state_discrimination`, and `discriminant::fit_three`, scikit-learn's discriminant of three states,
   with its boundaries as tergite-tuner stores them.
+- `randomized_benchmarking`, standard and interleaved, and `purity_benchmarking`, over the Clifford group
+  on one qubit, `clifford`. A node may give its program inputs of its own for each run, `get_inputs`, and
+  keep values of the device state in its dataset, `keeps_fields`.
+- A decay per step, `A p^m + B`, fitted from several first guesses of `p`: `fit_power_decay_from`.
 
 ### Fixed
 
+- rfqontrol at f58a7bf, whose twin reads out only the transmons a tone probes, where a readout of one qubit
+  dephased the others on its feedline, and draws each run anew, where every run of a seeded twin drew the
+  same noise.
 - The three-state readout fails where its shots are told apart half the time or less, and refuses fewer than
   10 shots of each state; it stores `inv_cm_opt`, 0, as tergite-tuner's.
 - `get_sectors` works for shots of any magnitude, and reads a shot that is not finite as 0.

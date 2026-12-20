@@ -39,6 +39,8 @@ pub const NODE: Node = Node {
     needs: &[],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["frequency_span", "frequency_points", "ro_amplitudes"],
     get_points: get_sweeps,
     analyse,

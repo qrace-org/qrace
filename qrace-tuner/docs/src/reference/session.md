@@ -107,6 +107,8 @@ const MY_NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &[],
     get_points,
     analyse,
@@ -327,8 +329,14 @@ operation's values: `outer_fields` pairs it with a field the device file reads, 
 is written with the sweep's point in it. `punchout` reads out at each of its amplitudes so. A node's
 `reads_from` has its device file read a field from another: the nodes of the transition from 1 to 2 read
 out at `extended_clock_freqs:readout_1`, as tergite-tuner's. Each field is read once, from a field that
-no entry sets. The run's folder
-keeps the first run's device file.
+no entry sets. The run's folder keeps the first run's device file.
+
+A node's `get_inputs` gives its program inputs besides its sweeps, for each run: each an array of each
+qubit's numbers, given as `array[float, elements, n]`, padded with 0 to the longest qubit's, and its length
+as `<name>_points`. The benchmarking nodes give each run's Clifford sequences so. A node's `keeps_fields`
+are values of the device state its analysis reads, which the dataset keeps in each qubit's variable's
+attributes, so that a dataset is analysed again on its own: `randomized_benchmarking` keeps the boundaries
+of the three-state readout it reads its shots with.
 
 ## Errors
 

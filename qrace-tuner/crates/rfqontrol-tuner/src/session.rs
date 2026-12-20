@@ -273,7 +273,16 @@ impl Session {
         let compiled = (outer.iter().zip(&device_files))
             .map(|(point, device_file)| {
                 let run_sweeps = get_run_sweeps(node, &sweeps, point);
-                compile(node, &run_sweeps, device_file, repetitions, &self.config)
+                let run_records = get_run_records(node, &records, &sweeps, point);
+                let inputs = get_inputs(node, &run_records, &run_sweeps)?;
+                compile(
+                    node,
+                    &run_sweeps,
+                    &inputs,
+                    device_file,
+                    repetitions,
+                    &self.config,
+                )
             })
             .collect::<Result<Vec<_>, Error>>()?;
         // The run's folder keeps the device file of the first run.
@@ -293,7 +302,7 @@ impl Session {
                 }
             }
         }
-        let dataset = get_dataset(node, &sweeps, values);
+        let dataset = get_dataset(node, &records, &sweeps, values);
         let fits = (sweeps.iter())
             .map(|(qubit, _)| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
             .collect();
@@ -642,9 +651,50 @@ fn get_point_count(sweeps: &[Sweeps]) -> usize {
     sweeps[0].1.iter().map(Vec::len).product()
 }
 
+/// A run's inputs besides its sweeps: each an array over the elements, padded with 0 to the longest.
+fn get_inputs(
+    node: &Node,
+    records: &[(String, Record)],
+    sweeps: &[Sweeps],
+) -> Result<Vec<(String, Value)>, Error> {
+    let Some(get) = node.get_inputs else {
+        return Ok(Vec::new());
+    };
+    let mut names: Vec<&'static str> = Vec::new();
+    let mut arrays: Vec<Vec<Vec<f64>>> = Vec::new();
+    for (element, ((qubit, record), (_, points))) in records.iter().zip(sweeps).enumerate() {
+        let inputs = get(qubit, record, points)?;
+        let these: Vec<&str> = inputs.iter().map(|(name, _)| *name).collect();
+        if element == 0 {
+            names = these.clone();
+            arrays = vec![Vec::new(); names.len()];
+        }
+        if these != names {
+            return Err(Error::invalid_input(format!(
+                "{qubit}'s inputs are {these:?}, where the first element's are {names:?}"
+            )));
+        }
+        for (array, (_, values)) in arrays.iter_mut().zip(inputs) {
+            array.push(values);
+        }
+    }
+    let mut inputs = Vec::new();
+    for (name, mut array) in names.into_iter().zip(arrays) {
+        // An array of OpenQASM has at least one element in each dimension.
+        let length = array.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        for values in &mut array {
+            values.resize(length, 0.0);
+        }
+        inputs.push((name.to_string(), json!(array)));
+        inputs.push((format!("{name}_points"), json!(length)));
+    }
+    Ok(inputs)
+}
+
 fn compile(
     node: &Node,
     sweeps: &[Sweeps],
+    extra: &[(String, Value)],
     device_file: &str,
     repetitions: u32,
     config: &SessionConfig,
@@ -664,6 +714,7 @@ fn compile(
             inputs.push((format!("{name}_points"), json!(values[0].len())));
         }
     }
+    inputs.extend_from_slice(extra);
     for (name, value) in inputs {
         let input: Input = serde_json::from_value(value)
             .map_err(|error| Error::invalid_input(format!("the input {name}: {error}")))?;
@@ -681,13 +732,24 @@ fn compile(
 }
 
 /// What was measured at each point, averaged over the repetitions: an axis and a variable for each qubit.
-fn get_dataset(node: &Node, sweeps: &[Sweeps], values: Vec<Vec<Complex64>>) -> Dataset {
+fn get_dataset(
+    node: &Node,
+    records: &[(String, Record)],
+    sweeps: &[Sweeps],
+    values: Vec<Vec<Complex64>>,
+) -> Dataset {
     let mut dataset = Dataset::default();
     dataset.attributes.insert("name".into(), json!(node.name));
     let qubits: Vec<&String> = sweeps.iter().map(|(qubit, _)| qubit).collect();
     dataset.attributes.insert("elements".into(), json!(qubits));
-    for ((qubit, points), values) in sweeps.iter().zip(values) {
+    for (((qubit, points), values), (_, record)) in sweeps.iter().zip(values).zip(records) {
         let attributes: BTreeMap<String, Value> = [("qubit".to_string(), json!(qubit))].into();
+        let mut kept = attributes.clone();
+        for field in node.keeps_fields {
+            if let Some(value) = get_value(record, field) {
+                kept.insert(field.to_string(), value.clone());
+            }
+        }
         let mut axes = Vec::new();
         for (name, points) in node.sweeps.iter().zip(points) {
             let axis = format!("{name}{qubit}");
@@ -711,7 +773,7 @@ fn get_dataset(node: &Node, sweeps: &[Sweeps], values: Vec<Vec<Complex64>>) -> D
         let variable = Variable {
             axes,
             values: Values::Complex(values),
-            attributes,
+            attributes: kept,
         };
         dataset
             .variables

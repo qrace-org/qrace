@@ -1,0 +1,137 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! `purity_benchmarking`: how much of a qubit's Cliffords' error is incoherent, from how fast random
+//! sequences of them lose the purity of its state.
+
+use num_complex::Complex64;
+
+use super::Node;
+use super::common::get_variable;
+use super::randomized_benchmarking::{get_lengths, get_seeds, get_sequence_inputs};
+use crate::config::DeviceConfig;
+use crate::fit::models::decay;
+use crate::fit::{Dataset, Fit};
+use crate::state::Record;
+use crate::{Error, Fits};
+
+/// tergite-tuner's seeds, lengths and repetitions.
+const DEFAULT_SEEDS: f64 = 4.0;
+const DEFAULT_LENGTHS: [f64; 8] = [0.0, 2.0, 4.0, 8.0, 16.0, 128.0, 256.0, 512.0];
+const REPETITIONS: u32 = 500;
+/// The sequence measured along x, y and z, and the qubit in 0 and in 1.
+const BASES: [f64; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
+
+pub const NODE: Node = Node {
+    name: "purity_benchmarking",
+    program: include_str!("program.qasm"),
+    sweeps: &["seeds", "bases", "number_of_cliffords"],
+    outer_sweeps: 2,
+    outer_fields: &[],
+    reads_from: &[],
+    depends_on: &["t2_echo"],
+    needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
+    repetitions: REPETITIONS,
+    keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: Some(get_inputs),
+    settings: &["seeds", "number_of_cliffords"],
+    get_points: get_sweeps,
+    analyse,
+    stored: &[("purity_fidelity", "purity_fidelity")],
+};
+
+/// `seeds` seeds from 0, tergite-tuner's 4 unless given; the bases; and the lengths `number_of_cliffords`.
+fn get_sweeps(
+    qubit: &str,
+    record: &Record,
+    _device: &DeviceConfig,
+) -> Result<Vec<Vec<f64>>, Error> {
+    Ok(vec![
+        get_seeds(qubit, record, DEFAULT_SEEDS)?,
+        BASES.to_vec(),
+        get_lengths(qubit, record, &DEFAULT_LENGTHS)?,
+    ])
+}
+
+/// The turns of a run's sequences, with no element that inverts them: one of each length, drawn one after
+/// another from the run's seed, as tergite-tuner's.
+fn get_inputs(
+    _qubit: &str,
+    _record: &Record,
+    points: &[Vec<f64>],
+) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
+    Ok(get_sequence_inputs(points[0][0], None, false, &points[2]))
+}
+
+/// The purity of the qubit's state after each length, `x² + y² + z²` of its Bloch vector, averaged over the
+/// seeds; then `A p^m + B` fitted to it over the lengths `m`, as tergite-tuner's. `purity_fidelity` is `p`,
+/// the unitarity of a Clifford: 1 for an error that is wholly coherent.
+///
+/// Each seed's S21 is turned into the share in 1 by where the qubit in 0 and in 1 reads, averaged over the
+/// lengths: tergite-tuner measures each once a run.
+pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
+    let (values, axes) = get_variable(dataset, qubit)?;
+    let [seeds, bases, lengths] = axes.as_slice() else {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} is not over seeds, bases and lengths"
+        )));
+    };
+    if *bases != BASES {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} is over bases {bases:?}: give {BASES:?}"
+        )));
+    }
+    if (values.iter()).any(|value| !value.re.is_finite() || !value.im.is_finite()) {
+        return Err(Error::analysis_failed(format!(
+            "y{qubit} has a value that is not finite"
+        )));
+    }
+    let mut purities = vec![0.0; lengths.len()];
+    for seed in values.chunks(lengths.len() * BASES.len()) {
+        let get_basis = |basis: usize| &seed[basis * lengths.len()..(basis + 1) * lengths.len()];
+        let get_mean =
+            |basis: usize| get_basis(basis).iter().sum::<Complex64>() / lengths.len() as f64;
+        let (ground, excited) = (get_mean(3), get_mean(4));
+        let contrast = excited - ground;
+        if contrast.norm() == 0.0 {
+            return Err(Error::analysis_failed(
+                "the qubit in 0 and in 1 reads the same, so no share in 1 is known",
+            ));
+        }
+        let get_share =
+            |value: Complex64| ((value - ground) * contrast.conj()).re / contrast.norm_sqr();
+        for (index, purity) in purities.iter_mut().enumerate() {
+            *purity += (0..3)
+                .map(|basis| (2.0 * get_share(get_basis(basis)[index]) - 1.0).powi(2))
+                .sum::<f64>()
+                / seeds.len() as f64;
+        }
+    }
+    let fitted = decay::fit_power_decay_from(
+        lengths,
+        &purities,
+        purities[0],
+        0.95,
+        Some(purities[purities.len() - 4]),
+    )
+    .map_err(|error| Error::analysis_failed(error.message))?;
+    let p = fitted.parameters["p"];
+    Ok([(
+        "purity_fidelity".to_string(),
+        Fit {
+            value: p.value,
+            error: p.error,
+        },
+    )]
+    .into())
+}

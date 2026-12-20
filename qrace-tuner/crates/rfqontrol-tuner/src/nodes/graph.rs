@@ -174,6 +174,13 @@ pub(super) fn check_node(node: &Node) -> Result<(), Error> {
             )));
         }
     }
+    for field in node.keeps_fields {
+        if !node.needs.contains(field) {
+            return Err(Error::invalid_input(format!(
+                "{name} keeps {field} in its dataset: give a value the node needs"
+            )));
+        }
+    }
     for (sweep, field) in node.outer_fields {
         if !node.sweeps[..node.outer_sweeps].contains(sweep) || !FIELDS.contains(field) {
             return Err(Error::invalid_input(format!(

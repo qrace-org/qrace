@@ -58,6 +58,8 @@ for int row in [0:offsets_points - 1] {
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 200,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &[],
     get_points: get_drive_sums,
     analyse: get_swing,
@@ -211,6 +213,13 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
             "{reads_from:?}: {error}"
         );
     }
+    let node = Box::leak(Box::new(Node {
+        name: "badly_kept",
+        keeps_fields: &["clock_freqs:readout"],
+        ..DRIVE_SUM
+    }));
+    let error = graph.add_node(node).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     for sweeps in [&["points"][..], &["a b"], &["offsets_points"], &[""]] {
         let node = Box::leak(Box::new(Node {
             name: "badly_swept",

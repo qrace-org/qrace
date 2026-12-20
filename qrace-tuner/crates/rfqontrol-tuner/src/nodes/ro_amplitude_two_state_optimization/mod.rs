@@ -48,6 +48,8 @@ pub const NODE: Node = Node {
     ],
     repetitions: SHOTS,
     keeps_shots: true,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["amplitude_lowest", "amplitude_highest", "amplitude_points"],
     get_points: get_sweeps,
     analyse,

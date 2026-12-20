@@ -22,8 +22,9 @@ repetitions = 200
 [t2.all]
 repetitions = 200
 
+# Twice the shots: q2's echo, of the longest T2, is measured to within a fifth of it.
 [t2_echo.all]
-repetitions = 200
+repetitions = 400
 
 [motzoi_parameter.all]
 repetitions = 200
@@ -78,3 +79,12 @@ all = { amplitude_highest = 3.0, amplitude_points = 12, repetitions = 500 }
 
 [three_state_discrimination]
 all = { repetitions = 1000 }
+
+# Sequences long enough for the share in 0 to near where it ends, about 2 / (1 - p): the offset of the fit
+# is free, as tergite-tuner's, and is not known from shorter ones.
+[randomized_benchmarking]
+all = { seeds = 6, number_of_cliffords = [0, 16, 64, 256, 512], repetitions = 200 }
+
+# Many seeds: relaxation leaves some sequences purer than others.
+[purity_benchmarking]
+all = { seeds = 10, number_of_cliffords = [0, 4, 16, 64, 256], repetitions = 100 }

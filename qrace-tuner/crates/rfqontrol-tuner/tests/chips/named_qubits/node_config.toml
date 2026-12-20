@@ -69,3 +69,12 @@ all = { amplitude_points = 8, repetitions = 500 }
 
 [three_state_discrimination]
 all = { repetitions = 1000 }
+
+# Sequences long enough for the share in 0 to near where it ends, about 2 / (1 - p): the offset of the fit
+# is free, as tergite-tuner's, and is not known from shorter ones.
+[randomized_benchmarking]
+all = { seeds = 6, number_of_cliffords = [0, 32, 128, 512, 1024], repetitions = 200 }
+
+# Many seeds: relaxation leaves some sequences purer than others.
+[purity_benchmarking]
+all = { seeds = 10, number_of_cliffords = [0, 8, 32, 128, 512], repetitions = 100 }

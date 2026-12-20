@@ -43,6 +43,8 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["amplitude_points", "amplitude_max"],
     get_points: get_sweeps,
     analyse,

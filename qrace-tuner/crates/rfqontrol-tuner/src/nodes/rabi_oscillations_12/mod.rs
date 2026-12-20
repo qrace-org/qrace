@@ -41,6 +41,8 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["amplitude_points", "amplitude_max"],
     get_points: get_sweeps,
     analyse: rabi_oscillations::analyse,

@@ -37,6 +37,8 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,
     keeps_shots: false,
+    keeps_fields: &[],
+    get_inputs: None,
     settings: &["frequency_span", "frequency_points", "spec_amplitudes"],
     get_points: get_sweeps,
     analyse: qubit_01_spectroscopy::analyse,

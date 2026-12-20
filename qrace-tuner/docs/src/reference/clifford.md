@@ -1,0 +1,25 @@
+# Cliffords
+
+`rfqontrol_tuner::clifford` is the Clifford group on one qubit as tergite-tuner's: 24 elements, element 0
+the identity, each played as one to three turns about an axis in the xy plane, by 90° or 180°, 1.875 turns
+on average. Its products and inverses are tergite-tuner's, element for element.
+
+```rust
+use rfqontrol_tuner::clifford::{self, Random};
+
+let element = clifford::get_product(16, 21); // y90, then x90
+let inverse = clifford::get_inverse(element);
+let turns: Vec<(f64, f64)> = clifford::get_turns(element).collect(); // (theta, phi) in radians
+
+let mut random = Random::new(0);
+// 8 random elements, each followed by y90 (21), then the element that undoes them all.
+let sequence = clifford::get_sequence(8, Some(21), true, &mut random);
+```
+
+`GATES` names the elements that are one gate of the device file: `x`, `y`, `x90` and `y90`, which
+tergite-tuner calls `X`, `Y`, `X90` and `Y90`.
+
+A sequence draws its elements from `Random`, SplitMix64, which gives the same numbers from a seed on every
+machine. It is not numpy's generator, so a seed gives other sequences than tergite-tuner's. As there,
+sequences of several lengths are drawn one after another from one generator, so that none is the start of
+another.

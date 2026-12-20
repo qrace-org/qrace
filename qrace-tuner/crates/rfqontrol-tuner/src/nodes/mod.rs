@@ -23,6 +23,7 @@ pub mod motzoi_parameter;
 pub mod n_rabi_12_oscillations;
 pub mod n_rabi_oscillations;
 pub mod punchout;
+pub mod purity_benchmarking;
 pub mod qubit_01_spectroscopy;
 pub mod qubit_12_spectroscopy;
 pub mod qubit_bring_up_spectroscopy;
@@ -30,6 +31,7 @@ pub mod rabi_oscillations;
 pub mod rabi_oscillations_12;
 pub mod ramsey_correction;
 pub mod ramsey_correction_12;
+pub mod randomized_benchmarking;
 mod repetitions;
 pub mod resonator_spectroscopy;
 pub mod resonator_spectroscopy_1;
@@ -82,6 +84,13 @@ pub struct Node {
     /// Whether the dataset keeps each repetition, a shot, over an axis `shots<element>` after the sweeps', in
     /// place of their mean.
     pub keeps_shots: bool,
+    /// Values of the device state the analysis reads, each a number the node needs: the dataset keeps each
+    /// element's in its variable's attributes, so that the dataset is analysed again on its own.
+    pub keeps_fields: &'static [&'static str],
+    /// The program's inputs besides its sweeps, for one run: each an array of the element's numbers, from its
+    /// record and the run's points of each sweep. The program is given each as an array over the elements, as
+    /// long as the longest element's and padded with 0, and its length as `<name>_points`.
+    pub get_inputs: Option<GetInputs>,
     /// The node's own settings, which the node configuration may give. Any other value it gives must be one
     /// of the element's.
     pub settings: &'static [&'static str],
@@ -97,11 +106,18 @@ pub struct Node {
 /// An element's points of each sweep of a node, the outermost first.
 pub type Points = Vec<Vec<f64>>;
 
+/// A node's inputs for one element and run, by name.
+pub type GetInputs = fn(
+    element: &str,
+    record: &Record,
+    points: &[Vec<f64>],
+) -> Result<Vec<(&'static str, Vec<f64>)>, Error>;
+
 /// The most points a node sweeps for an element.
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 24] = [
+pub const NODES: [&Node; 26] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -123,9 +139,11 @@ pub const NODES: [&Node; 24] = [
     &ro_frequency_three_state_optimization::NODE,
     &ro_amplitude_three_state_optimization::NODE,
     &three_state_discrimination::NODE,
+    &randomized_benchmarking::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,
+    &purity_benchmarking::NODE,
 ];
 
 /// One of this library's nodes.
