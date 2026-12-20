@@ -34,6 +34,7 @@ pub const NODE: Node = Node {
     name: "qubit_01_spectroscopy",
     program: include_str!("program.qasm"),
     sweeps: &["spec_amplitudes", "spec_frequencies"],
+    outer_sweeps: 0,
     depends_on: &["resonator_spectroscopy"],
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,

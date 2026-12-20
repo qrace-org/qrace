@@ -31,6 +31,7 @@ pub const NODE: Node = Node {
     name: "resonator_spectroscopy",
     program: include_str!("program.qasm"),
     sweeps: &["ro_frequencies"],
+    outer_sweeps: 0,
     depends_on: &[],
     needs: &[],
     repetitions: 1024,

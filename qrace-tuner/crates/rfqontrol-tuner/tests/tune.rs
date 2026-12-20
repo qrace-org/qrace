@@ -412,3 +412,50 @@ fn a_program_that_includes_the_device_file_runs_the_calibrated_gates() {
         );
     }
 }
+
+/// A qubit whose frequency is known only to within a hundred MHz is found by the bring-up spectroscopy's
+/// wide sweep, one run for each of its amplitudes: to within 2 MHz, which `qubit_01_spectroscopy`'s span
+/// holds. Its steps are 0.7 MHz, and its strong drive broadens the peak.
+#[test]
+fn a_qubit_known_only_roughly_is_found_by_its_bring_up_spectroscopy() {
+    for name in ["two_transmons", "three_transmons"] {
+        let chip = start_chip(name);
+        let qubits: Vec<&str> = if name == "two_transmons" {
+            vec!["q06", "q07"]
+        } else {
+            vec!["q1", "q2", "q3"]
+        };
+        let mut config = chip.get_session_config(&qubits);
+        for (index, qubit) in qubits.iter().enumerate() {
+            let record = config.device.qubits.get_mut(*qubit).unwrap();
+            let guess = record["VNA_f01_frequency"].as_f64().unwrap();
+            let offset = [80e6, -120e6, 40e6][index];
+            record.insert("VNA_f01_frequency".into(), json!(guess + offset));
+        }
+        let mut session = Session::open(config).unwrap();
+
+        let runs = session.tune("qubit_bring_up_spectroscopy").unwrap();
+
+        let (node, run) = runs.last().unwrap();
+        assert_eq!(node, "qubit_bring_up_spectroscopy");
+        assert_eq!(
+            run.dataset.axes[&format!("spec_amplitudes{}", qubits[0])].values,
+            [0.008, 0.08]
+        );
+        for qubit in &qubits {
+            let state = session.get_state();
+            assert_eq!(
+                state.cs[*qubit]["qubit_bring_up_spectroscopy"],
+                Status::Calibrated,
+                "{name} {qubit}: {:?}",
+                get_failure(&runs, "qubit_bring_up_spectroscopy", qubit)
+            );
+            let found = get_number(&state.transmons[*qubit], qubit, "clock_freqs:f01").unwrap();
+            let truth = chip.get_true_value(&format!("transmons.{qubit}.frequency"));
+            assert!(
+                (found - truth).abs() < 2e6,
+                "{name} {qubit}: f01 {found} against {truth}"
+            );
+        }
+    }
+}

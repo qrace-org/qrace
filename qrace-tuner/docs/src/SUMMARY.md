@@ -12,6 +12,7 @@
 - [Nodes]()
   - [resonator_spectroscopy](nodes/resonator-spectroscopy.md)
   - [qubit_01_spectroscopy](nodes/qubit-01-spectroscopy.md)
+  - [qubit_bring_up_spectroscopy](nodes/qubit-bring-up-spectroscopy.md)
   - [rabi_oscillations](nodes/rabi-oscillations.md)
   - [ramsey_correction](nodes/ramsey-correction.md)
   - [t1](nodes/t1.md)

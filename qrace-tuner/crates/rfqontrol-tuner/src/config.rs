@@ -60,6 +60,8 @@ pub struct SessionConfig {
     pub output: Option<PathBuf>,
     /// How long a cluster may take to answer, and to run a program.
     pub timeout: Duration,
+    /// The nodes each named node runs after, in place of those it runs after in the graph.
+    pub depends_on: BTreeMap<String, Vec<String>>,
 }
 
 /// How long a cluster may take to answer, and to run a program, when a session's JSON does not say.
@@ -81,12 +83,15 @@ struct SessionConfigJson {
     output: Option<PathBuf>,
     #[serde(default)]
     timeout_ms: Option<u64>,
+    #[serde(default)]
+    depends_on: BTreeMap<String, Vec<String>>,
 }
 
 impl SessionConfig {
     /// A session from JSON: `qubits`, `device_config` and `node_config` as the text of tergite-tuner's TOML
     /// files, `hardware_config` as qblox-scheduler's, `clusters` by name, and optionally `start`, an earlier
-    /// `results.json`, `output`, a folder, and `timeout_ms`, 60,000 if left out.
+    /// `results.json`, `output`, a folder, `timeout_ms`, 60,000 if left out, and `depends_on`, the nodes each
+    /// named node runs after.
     pub fn from_json(text: &str) -> Result<Self, Error> {
         let json: SessionConfigJson = serde_json::from_str(text)
             .map_err(|error| Error::invalid_input(format!("the session: {error}")))?;
@@ -103,6 +108,7 @@ impl SessionConfig {
             start,
             output: json.output,
             timeout: Duration::from_millis(json.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),
+            depends_on: json.depends_on,
         })
     }
 }
@@ -271,11 +277,14 @@ mod tests {
         assert!(config.nodes.nodes.is_empty());
         assert_eq!(config.timeout, Duration::from_millis(DEFAULT_TIMEOUT_MS));
         assert!(config.start.is_none() && config.output.is_none());
+        assert!(config.depends_on.is_empty());
 
         json["start"] = json!({"transmons": {"q06": {"rxy": {"amp180": 0.5}}}, "cs": {}});
         json["output"] = json!("run");
         json["timeout_ms"] = json!(5);
+        json["depends_on"] = json!({"t1": ["rabi_oscillations"]});
         let config = SessionConfig::from_json(&json.to_string()).unwrap();
+        assert_eq!(config.depends_on["t1"], ["rabi_oscillations"]);
         let start = config.start.unwrap();
         assert_eq!(start.transmons["q06"]["rxy"]["amp180"], json!(0.5));
         assert_eq!(config.output, Some(PathBuf::from("run")));

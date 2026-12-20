@@ -32,6 +32,7 @@ pub const NODE: Node = Node {
     name: "t1",
     program: include_str!("program.qasm"),
     sweeps: &["delays"],
+    outer_sweeps: 0,
     depends_on: &["ramsey_correction"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,

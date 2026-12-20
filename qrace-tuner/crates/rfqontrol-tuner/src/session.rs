@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use crate::config::SessionConfig;
 use crate::device_file::{self, get_device_file};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
-use crate::nodes::{self, Node};
+use crate::nodes::{Graph, Node};
 use crate::state::{
     DeviceState, ERROR_SUFFIX, Record, Status, get_number, get_value, merge, set_value,
 };
@@ -53,6 +53,7 @@ pub struct Session {
     config: SessionConfig,
     state: DeviceState,
     clusters: BTreeMap<String, Cluster>,
+    graph: Graph,
     tuning: Arc<Mutex<Tuning>>,
 }
 
@@ -96,12 +97,22 @@ pub struct NodeRun {
 
 impl Session {
     /// Starts the device state from the device configuration, with the earlier results over it, and connects
-    /// to each cluster.
+    /// to each cluster. The session runs this library's nodes.
     pub fn open(config: SessionConfig) -> Result<Self, Error> {
+        Self::open_with(config, Graph::default())
+    }
+
+    /// As `open`, with the nodes of `graph`: this library's with the caller's own, or with what they run
+    /// after changed. The configuration's `depends_on` is laid over it.
+    pub fn open_with(config: SessionConfig, mut graph: Graph) -> Result<Self, Error> {
         check_qubits(&config)?;
         check_clusters(&config)?;
+        for (node, depends_on) in &config.depends_on {
+            let depends_on: Vec<&str> = depends_on.iter().map(String::as_str).collect();
+            graph.set_depends_on(node, &depends_on)?;
+        }
         for name in config.nodes.nodes.keys() {
-            nodes::get_node(name).map_err(|_| {
+            graph.get_node(name).map_err(|_| {
                 Error::invalid_input(format!(
                     "the node configuration has a section {name}, which is not a node"
                 ))
@@ -115,6 +126,7 @@ impl Session {
             config,
             state,
             clusters,
+            graph,
             tuning: Arc::default(),
         })
     }
@@ -127,7 +139,7 @@ impl Session {
     /// or marks it not calibrated. An element that fails is in the run's `fits`; an error is returned only
     /// when nothing could be measured.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
-        let node = nodes::get_node(name)?;
+        let node = self.graph.get_node(name)?;
         let qubits = self.config.qubits.clone();
         self.run_node_on(node, &qubits)
     }
@@ -162,15 +174,15 @@ impl Session {
         mut on_progress: impl FnMut(Progress<'_>),
     ) -> Result<Vec<(String, NodeRun)>, Error> {
         let mut runs = Vec::new();
-        for node in nodes::get_ancestors(target)? {
+        for node in self.graph.get_ancestors(target)? {
+            let depends_on = self.graph.get_depends_on(node.name)?;
             let qubits: Vec<String> = (self.config.qubits.iter())
                 .filter(|qubit| {
                     let is_calibrated = |name: &str| {
                         (self.state.cs.get(*qubit)).and_then(|statuses| statuses.get(name))
                             == Some(&Status::Calibrated)
                     };
-                    !is_calibrated(node.name)
-                        && node.depends_on.iter().all(|name| is_calibrated(name))
+                    !is_calibrated(node.name) && depends_on.iter().all(|name| is_calibrated(name))
                 })
                 .cloned()
                 .collect();
@@ -232,16 +244,34 @@ impl Session {
         let sweeps = get_sweeps(node, &records, &self.config)?;
         let device_file = get_device_file(&records)?;
         let repetitions = self.get_repetitions(node, qubits)?;
-        let bins = sweeps.len() as u64 * get_point_count(&sweeps) as u64 * u64::from(repetitions);
+        let outer = get_outer_points(node, &sweeps);
+        let inner: Vec<Sweeps> = get_run_sweeps(node, &sweeps, &outer[0]);
+        let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(repetitions);
         if bins > MAX_BINS {
             return Err(Error::invalid_input(format!(
                 "{name} would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
                  sweep fewer points or repeat fewer times"
             )));
         }
-        let compiled = compile(node, &sweeps, &device_file, repetitions, &self.config)?;
-        let results = self.run(&compiled)?;
-        let dataset = get_dataset(node, &sweeps, &results)?;
+        // Each outer point is compiled before any runs, so that a program that does not compile runs
+        // nothing.
+        let compiled = (outer.iter())
+            .map(|point| {
+                let run_sweeps = get_run_sweeps(node, &sweeps, point);
+                compile(node, &run_sweeps, &device_file, repetitions, &self.config)
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        let mut values = vec![Vec::new(); sweeps.len()];
+        for compiled in &compiled {
+            let results = self.run(compiled)?;
+            let count = get_point_count(&inner);
+            for (element, values) in values.iter_mut().enumerate() {
+                for point in 0..count {
+                    values.push(get_mean(&results, element * count + point)?);
+                }
+            }
+        }
+        let dataset = get_dataset(node, &sweeps, values);
         let fits = (sweeps.iter())
             .map(|(qubit, _)| (qubit.clone(), (node.analyse)(&dataset, qubit)))
             .collect();
@@ -512,6 +542,42 @@ fn get_sweeps(
     Ok(sweeps)
 }
 
+/// The index of each outer point, the first sweep slowest; one of none where the node has no outer sweeps.
+fn get_outer_points(node: &Node, sweeps: &[Sweeps]) -> Vec<Vec<usize>> {
+    let counts: Vec<usize> = sweeps[0].1[..node.outer_sweeps]
+        .iter()
+        .map(Vec::len)
+        .collect();
+    let mut points = vec![Vec::new()];
+    for count in counts {
+        points = (points.into_iter())
+            .flat_map(|point| {
+                (0..count).map(move |index| {
+                    let mut point = point.clone();
+                    point.push(index);
+                    point
+                })
+            })
+            .collect();
+    }
+    points
+}
+
+/// The sweeps of one run: each outer sweep cut to its point at `outer`, the inner ones whole.
+fn get_run_sweeps(node: &Node, sweeps: &[Sweeps], outer: &[usize]) -> Vec<Sweeps> {
+    (sweeps.iter())
+        .map(|(qubit, points)| {
+            let points = (points.iter().enumerate())
+                .map(|(index, values)| match outer.get(index) {
+                    Some(&point) if index < node.outer_sweeps => vec![values[point]],
+                    _ => values.clone(),
+                })
+                .collect();
+            (qubit.clone(), points)
+        })
+        .collect()
+}
+
 /// How many points a qubit has: the product of its sweeps'.
 fn get_point_count(sweeps: &[Sweeps]) -> usize {
     sweeps[0].1.iter().map(Vec::len).product()
@@ -556,20 +622,12 @@ fn compile(
 }
 
 /// What was measured at each point, averaged over the repetitions: an axis and a variable for each qubit.
-fn get_dataset(
-    node: &Node,
-    sweeps: &[Sweeps],
-    results: &BTreeMap<String, AcquisitionResult>,
-) -> Result<Dataset, Error> {
-    let count = get_point_count(sweeps);
+fn get_dataset(node: &Node, sweeps: &[Sweeps], values: Vec<Vec<Complex64>>) -> Dataset {
     let mut dataset = Dataset::default();
     dataset.attributes.insert("name".into(), json!(node.name));
     let qubits: Vec<&String> = sweeps.iter().map(|(qubit, _)| qubit).collect();
     dataset.attributes.insert("elements".into(), json!(qubits));
-    for (element, (qubit, points)) in sweeps.iter().enumerate() {
-        let values = (0..count)
-            .map(|point| get_mean(results, element * count + point))
-            .collect::<Result<Vec<_>, Error>>()?;
+    for ((qubit, points), values) in sweeps.iter().zip(values) {
         let attributes: BTreeMap<String, Value> = [("qubit".to_string(), json!(qubit))].into();
         let mut axes = Vec::new();
         for (name, points) in node.sweeps.iter().zip(points) {
@@ -590,7 +648,7 @@ fn get_dataset(
             .variables
             .insert(format!("{VARIABLE_PREFIX}{qubit}"), variable);
     }
-    Ok(dataset)
+    dataset
 }
 
 fn get_mean(results: &BTreeMap<String, AcquisitionResult>, bit: usize) -> Result<Complex64, Error> {

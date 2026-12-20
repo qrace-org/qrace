@@ -35,6 +35,7 @@ pub const NODE: Node = Node {
     name: "all_xy",
     program: include_str!("program.qasm"),
     sweeps: &["XY_pairs"],
+    outer_sweeps: 0,
     depends_on: &["n_rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,

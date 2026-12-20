@@ -1,0 +1,138 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The nodes a session runs, and what each runs after: this library's, or a caller's.
+
+use std::collections::BTreeMap;
+
+use super::{NODES, Node};
+use crate::Error;
+
+/// The nodes a session runs, and the nodes each runs after, for an element.
+#[derive(Debug, Clone)]
+pub struct Graph {
+    nodes: Vec<&'static Node>,
+    depends_on: BTreeMap<&'static str, Vec<&'static str>>,
+}
+
+impl Default for Graph {
+    /// This library's nodes, each after the nodes its `depends_on` names, as tergite-tuner's graph.
+    fn default() -> Self {
+        Self {
+            nodes: NODES.to_vec(),
+            depends_on: (NODES.iter())
+                .map(|node| (node.name, node.depends_on.to_vec()))
+                .collect(),
+        }
+    }
+}
+
+impl Graph {
+    /// Adds a node of the caller's, after the nodes its `depends_on` names. Its name must be new, and each
+    /// node it depends on in the graph.
+    pub fn add_node(&mut self, node: &'static Node) -> Result<(), Error> {
+        if self.nodes.iter().any(|known| known.name == node.name) {
+            return Err(Error::invalid_input(format!(
+                "there is a node {:?} already",
+                node.name
+            )));
+        }
+        check_name(node.name)?;
+        self.nodes.push(node);
+        self.depends_on.insert(node.name, Vec::new());
+        self.set_depends_on(node.name, node.depends_on)
+            .inspect_err(|_| {
+                self.nodes.pop();
+                self.depends_on.remove(node.name);
+            })
+    }
+
+    /// Makes `node` run after `depends_on` in place of the nodes it ran after: each must be in the graph,
+    /// and none may depend on `node`.
+    pub fn set_depends_on(&mut self, node: &str, depends_on: &[&str]) -> Result<(), Error> {
+        let name = self.get_node(node)?.name;
+        let depends_on = (depends_on.iter())
+            .map(|other| Ok(self.get_node(other)?.name))
+            .collect::<Result<Vec<_>, Error>>()?;
+        let earlier = self.depends_on.insert(name, depends_on);
+        if let Err(error) = self.get_ancestors(name) {
+            self.depends_on.insert(name, earlier.unwrap_or_default());
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// The nodes `node` runs after.
+    pub fn get_depends_on(&self, node: &str) -> Result<&[&'static str], Error> {
+        let name = self.get_node(node)?.name;
+        Ok(&self.depends_on[name])
+    }
+
+    pub fn get_node(&self, name: &str) -> Result<&'static Node, Error> {
+        (self.nodes.iter().copied())
+            .find(|node| node.name == name)
+            .ok_or_else(|| {
+                let names: Vec<&str> = self.nodes.iter().map(|node| node.name).collect();
+                Error::invalid_input(format!(
+                    "there is no node {name:?}; the nodes are {names:?}"
+                ))
+            })
+    }
+
+    /// The graph's nodes, this library's first.
+    pub fn get_nodes(&self) -> &[&'static Node] {
+        &self.nodes
+    }
+
+    /// `target` and the nodes it depends on, each after those it depends on.
+    pub fn get_ancestors(&self, target: &str) -> Result<Vec<&'static Node>, Error> {
+        let mut order = Vec::new();
+        self.visit(self.get_node(target)?, &mut order, &mut Vec::new())?;
+        Ok(order)
+    }
+
+    fn visit(
+        &self,
+        node: &'static Node,
+        order: &mut Vec<&'static Node>,
+        path: &mut Vec<&'static str>,
+    ) -> Result<(), Error> {
+        if order.iter().any(|done| done.name == node.name) {
+            return Ok(());
+        }
+        if path.contains(&node.name) {
+            path.push(node.name);
+            return Err(Error::invalid_input(format!(
+                "the nodes depend on each other in a circle: {}",
+                path.join(" -> ")
+            )));
+        }
+        path.push(node.name);
+        for name in &self.depends_on[node.name] {
+            self.visit(self.get_node(name)?, order, path)?;
+        }
+        path.pop();
+        order.push(node);
+        Ok(())
+    }
+}
+
+/// A node's name is a folder of a run's and an attribute of its dataset: letters, digits and `_`.
+fn check_name(name: &str) -> Result<(), Error> {
+    let is_plain = |character: char| character.is_ascii_alphanumeric() || character == '_';
+    if name.is_empty() || !name.chars().all(is_plain) {
+        return Err(Error::invalid_input(format!(
+            "a node's name is letters, digits and _, not {name:?}"
+        )));
+    }
+    Ok(())
+}

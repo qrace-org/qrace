@@ -62,6 +62,7 @@ impl TestChip {
             start: None,
             output: None,
             timeout: TIMEOUT,
+            depends_on: BTreeMap::new(),
         }
     }
 

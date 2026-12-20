@@ -70,6 +70,7 @@ They are rfqontrol's.
 | `start` | An earlier run's `results.json`, as JSON. Optional. |
 | `output` | The run's folder. Optional: nothing is written without one. |
 | `timeout_ms` | How long a cluster may take to answer, and to run a program. 60,000 if left out. |
+| `depends_on` | The nodes each named node runs after, in place of its own, such as `{"t1": ["rabi_oscillations"]}`. None if left out. |
 
 A field it does not know is `RFQ_TUNER_INVALID_INPUT`; so are a qubit that the device configuration lacks, a
 cluster of the hardware configuration with no address, and a timeout of 0. In Rust the same is `SessionConfig::from_json`.

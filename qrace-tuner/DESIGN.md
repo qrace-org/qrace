@@ -144,7 +144,8 @@ A sweep is one of three kinds:
 - **In the program**: an `input` array, and a loop over it; a node of more than one nests their loops. rfqontrol writes the loop out, so every point is
   an acquisition of its own. Each repetition of it is kept, and the session averages them.
 - **Outer**: for a program too long for a sequencer, which holds 16,384 instructions, or 12,288 where it
-  reads out. The program is compiled and run once for each point, with the point as an `input`.
+  reads out. The program is compiled and run once for each point, with the point as an `input`: a sweep
+  of one point, so that the same program serves a sweep in it or outer.
 - **External**: what no program says, such as the attenuation of an output or the current of a coupler. It is
   set through rfqontrol before each run and put back after the last, however the node ends.
 

@@ -36,6 +36,7 @@ pub const NODE: Node = Node {
     name: "ramsey_correction",
     program: include_str!("program.qasm"),
     sweeps: &["ramsey_frequencies", "ramsey_delays"],
+    outer_sweeps: 0,
     depends_on: &["rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,

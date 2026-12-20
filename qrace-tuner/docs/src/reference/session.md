@@ -50,6 +50,7 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `n_rabi_oscillations` | `motzoi_parameter` |
 | `all_xy` | `n_rabi_oscillations` |
 | `resonator_spectroscopy_1` | `n_rabi_oscillations` |
+| `qubit_bring_up_spectroscopy` | `resonator_spectroscopy` |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
@@ -74,6 +75,39 @@ let device_file = session.get_device_file()?;
 ```
 
 `SessionConfig::from_json` reads a session's configuration from the JSON of [the C ABI](c-abi.md).
+
+## A caller's own nodes
+
+A `Graph` holds the nodes a session runs and what each runs after; `Graph::default()` is the table above.
+A caller adds a node of its own, a `Node` with its program and analysis, and changes what a node runs after.
+`Session::open_with` runs the graph; the configuration's `depends_on` is laid over it:
+
+```rust
+const MY_NODE: Node = Node {
+    name: "my_node",
+    program: include_str!("my_node.qasm"),
+    sweeps: &["amplitudes"],
+    outer_sweeps: 0,
+    depends_on: &["rabi_oscillations"],
+    needs: &["clock_freqs:f01", "rxy:duration"],
+    repetitions: 1024,
+    settings: &[],
+    get_points,
+    analyse,
+    stored: &[("rate", "my_rate")],
+};
+
+let mut graph = Graph::default();
+graph.add_node(&MY_NODE)?;
+graph.set_depends_on("t1", &["rabi_oscillations"])?;
+config.depends_on.insert("all_xy".into(), vec!["ramsey_correction".into()]);
+let mut session = Session::open_with(config, graph)?;
+session.tune("my_node")?;
+```
+
+A node's name is new, and letters, digits and `_`; the nodes it runs after are in the graph, and none runs
+after it. A graph in a circle is `InvalidInput`, and a refused change leaves the graph as it was. The node
+configuration may have a section for a caller's node.
 
 ## What it is given
 
@@ -244,6 +278,11 @@ A program includes `device.inc` and is given these inputs:
 
 It measures each qubit's point into `measured[element * points + point]`, the outermost sweep's index
 slowest. Each repetition is kept, and the dataset holds their mean.
+
+A node's first `outer_sweeps` sweeps are outer: the program is compiled and run once for each of their
+points, given as a sweep of that one point, and `points` counts the inner sweeps' only. The same program
+serves either: `qubit_bring_up_spectroscopy` runs `qubit_01_spectroscopy`'s with its amplitudes outer. Each
+point is compiled before any runs, and the dataset holds every point, as if it were measured in one run.
 
 ## Errors
 

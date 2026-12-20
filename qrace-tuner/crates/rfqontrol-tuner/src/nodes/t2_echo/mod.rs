@@ -24,6 +24,7 @@ pub const NODE: Node = Node {
     name: "t2_echo",
     program: include_str!("program.qasm"),
     sweeps: &["delays"],
+    outer_sweeps: 0,
     depends_on: &["t2"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180", "t1_time"],
     repetitions: 1024,

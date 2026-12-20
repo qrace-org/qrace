@@ -34,6 +34,7 @@ pub const NODE: Node = Node {
     name: "n_rabi_oscillations",
     program: include_str!("program.qasm"),
     sweeps: &["X_repetitions", "mw_amplitudes"],
+    outer_sweeps: 0,
     depends_on: &["motzoi_parameter"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,

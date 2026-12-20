@@ -15,10 +15,13 @@
 pub mod all_xy;
 mod coherence;
 pub(crate) mod common;
+mod graph;
 pub use common::get_projection;
+pub use graph::Graph;
 pub mod motzoi_parameter;
 pub mod n_rabi_oscillations;
 pub mod qubit_01_spectroscopy;
+pub mod qubit_bring_up_spectroscopy;
 pub mod rabi_oscillations;
 pub mod ramsey_correction;
 mod repetitions;
@@ -46,6 +49,9 @@ pub struct Node {
     /// The names of the sweeps, the outermost first: each is an input of the program, and the start of an
     /// axis of each element in the dataset.
     pub sweeps: &'static [&'static str],
+    /// How many of the first sweeps are outer: the program is compiled and run once for each of their
+    /// points, given as a sweep of that one point, so that a run's points are only the inner sweeps'.
+    pub outer_sweeps: usize,
     /// The nodes it runs after, for an element.
     pub depends_on: &'static [&'static str],
     /// The values of the device state its program's gates need, which each element must have.
@@ -72,7 +78,7 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 11] = [
+pub const NODES: [&Node; 12] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -81,49 +87,20 @@ pub const NODES: [&Node; 11] = [
     &n_rabi_oscillations::NODE,
     &all_xy::NODE,
     &resonator_spectroscopy_1::NODE,
+    &qubit_bring_up_spectroscopy::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,
 ];
 
+/// One of this library's nodes.
 pub fn get_node(name: &str) -> Result<&'static Node, Error> {
-    NODES
-        .into_iter()
-        .find(|node| node.name == name)
-        .ok_or_else(|| {
-            let names: Vec<&str> = NODES.iter().map(|node| node.name).collect();
-            Error::invalid_input(format!(
-                "there is no node {name:?}; the nodes are {names:?}"
-            ))
-        })
+    Graph::default().get_node(name)
 }
 
-/// `target` and the nodes it depends on, each after those it depends on.
+/// `target` and the nodes it depends on in this library's graph, each after those it depends on.
 pub fn get_ancestors(target: &str) -> Result<Vec<&'static Node>, Error> {
-    fn visit(
-        node: &'static Node,
-        order: &mut Vec<&'static Node>,
-        path: &mut Vec<&'static str>,
-    ) -> Result<(), Error> {
-        if order.iter().any(|done| done.name == node.name) {
-            return Ok(());
-        }
-        if path.contains(&node.name) {
-            return Err(Error::invalid_input(format!(
-                "the nodes depend on each other in a circle: {path:?}"
-            )));
-        }
-        path.push(node.name);
-        for name in node.depends_on {
-            visit(get_node(name)?, order, path)?;
-        }
-        path.pop();
-        order.push(node);
-        Ok(())
-    }
-    let mut order = Vec::new();
-    visit(get_node(target)?, &mut order, &mut Vec::new())?;
-    Ok(order)
+    Graph::default().get_ancestors(target)
 }
 
 /// What `node` finds of `element` in `dataset`, such as one it measured or one recorded by tergite-tuner.
