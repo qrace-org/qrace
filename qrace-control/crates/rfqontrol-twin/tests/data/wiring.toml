@@ -1,0 +1,13 @@
+# Which output and input of the cluster reaches which line of the chip.
+
+[drives.q0]
+component = "cluster"
+slot = 2
+index = 0
+
+[[feedlines]]
+transmons = ["q0"]
+source = { component = "cluster", slot = 4, index = 0 }
+sink = { component = "cluster", slot = 4, index = 0 }
+delay = 100
+noise = 1e-3

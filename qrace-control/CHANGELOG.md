@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: `rfqontrol-twin` puts a chip of transmons and their resonators behind an emulated cluster. Drives
+  turn a transmon of three levels, which relaxes and dephases between them; each acquisition on a
+  feedline reads its transmons, and the readout comes back through their resonators with the cable's gain,
+  delay and seeded noise. A transmon's `phase_direction` says which way a phase shift turns its drive.
+  The chip and the wiring are TOML, JSON or YAML; `rfqontrol-twin --chip --wiring` runs one.
 - Emulator: the trigger network. A sequencer sends its thresholded results, or the triggers it counts
   with `acquire_ttl`, to an address; others count them with `set_latch_en` and `latch_rst`, and play on
   them with `set_cond`. A compiled `ConditionalOperation` is played on what was measured.

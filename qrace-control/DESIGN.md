@@ -131,7 +131,7 @@ One Cargo workspace. A crate depends only on those listed above it.
 | `rfqontrol` | The public Rust API: the pipeline's functions | The C ABI |
 | `rfqontrol-ffi` | The C ABI and its generated header | |
 | `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
-| `rfqontrol-twin` | A chip and its wiring behind the emulated instruments; planned | Schedules, every crate above the emulator |
+| `rfqontrol-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
 | `rfqontrol-twin-ffi` | The twin's C ABI and its generated header; planned | |
 
 The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
@@ -208,8 +208,8 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
 back to it. The twin puts a
 chip behind it, so that what a program measures is what the physics gives. It is for tests, of rfqontrol and of
-what is built on it, and is not part of the library. The chip is planned; [ROADMAP.md](./ROADMAP.md) has its
-prototypes.
+what is built on it, and is not part of the library. Its transmons and resonators are in; couplers, and
+the rest, are in [ROADMAP.md](./ROADMAP.md). How to use it is in [the reference](docs/src/reference/twin.md).
 
 It is two layers.
 
@@ -254,8 +254,13 @@ The chip is tergite-twin's, ported by hand:
 - **A coupler** is a transmon tuned by flux, from the current of an SPI rack and the pulses of a flux line. One
   whose line plays joins its two transmons into one cell; a parked one shifts their frequencies.
 
-Its files are tergite-twin's models, read as JSON or YAML: the chip (`transmons`, `resonators`, `couplers`)
-and the wiring (`drives`, `feedlines`, `fluxes`, `biases`).
+Its files are tergite-twin's models, read as TOML, JSON or YAML: the chip (`transmons`, `resonators`,
+`couplers`) and the wiring (`drives`, `feedlines`, `fluxes`, `biases`).
+
+The twin is a `Link`: it is asked what reaches an input over a stretch. An acquisition on a feedline's input
+is a reading, and the emulator asks for them the earliest first across the cluster, so the chip is played
+forward from one reading to the next. Its linear algebra is nalgebra's: a 9 by 9 superoperator and its
+exponential, kept for each duration of idling and each drive tone.
 
 It is started three ways, each giving the addresses of its clusters and racks, which a program then connects
 to as to real ones:

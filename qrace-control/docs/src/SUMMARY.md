@@ -13,6 +13,7 @@
   - [Qblox cluster](reference/qblox-cluster.md)
   - [Q1 assembler](reference/q1asm.md)
   - [Qblox SPI rack](reference/spi-rack.md)
+  - [Twin](reference/twin.md)
   - [Python](reference/python.md)
   - [Go](reference/go.md)
   - [C ABI](reference/c-abi.md)

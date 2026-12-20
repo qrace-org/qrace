@@ -1,0 +1,212 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Modified from tergite_twin/chip/config.py of tergite-twin,
+// (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
+
+//! The true parameters of a chip, which its calibration does not see.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use crate::{Error, Result};
+
+/// Where a drive's carrier goes by a positive phase shift.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PhaseDirection {
+    /// Ahead, as Qblox documents.
+    Ahead,
+    /// Behind, as the `Rz` of `qblox-scheduler` needs.
+    #[default]
+    Behind,
+}
+
+/// A fixed-frequency transmon, as it is, not as its calibration finds it.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Transmon {
+    /// Of the transition from |0> to |1>, in Hz.
+    pub frequency: f64,
+    /// The frequency of |1> to |2> less that of |0> to |1>, in Hz; negative for a transmon.
+    pub anharmonicity: f64,
+    /// The Rabi frequency, in Hz, of a resonant drive of amplitude 1 at the chip.
+    pub rabi_frequency: f64,
+    /// The relaxation time, in seconds.
+    pub t1: f64,
+    /// The dephasing time, in seconds: at most twice `t1`.
+    pub t2: f64,
+    #[serde(default)]
+    pub phase_direction: PhaseDirection,
+}
+
+/// A transmon's readout resonator, a hanger on its feedline. Its dip moves with its transmon's
+/// level, and towards its bare frequency as the readout grows stronger.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resonator {
+    /// Of its dip with its transmon in |0>, at a weak readout, in Hz.
+    pub frequency: f64,
+    /// The shift of its dip, in Hz, with its transmon in |1>; twice that in |2>.
+    pub dispersive_shift: f64,
+    /// Of its dip at a readout too strong for the transmon to shift it, in Hz.
+    pub bare_frequency: f64,
+    /// The amplitude at the chip at which its dip is half way to its bare frequency.
+    pub critical_amplitude: f64,
+    pub internal_quality: f64,
+    pub coupling_quality: f64,
+}
+
+/// A chip: its transmons and their resonators, by transmon name.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chip {
+    pub transmons: BTreeMap<String, Transmon>,
+    pub resonators: BTreeMap<String, Resonator>,
+    /// Seeds which level each reading finds and the noise on it, so that a run reads the same
+    /// each time; fresh for each twin if none.
+    #[serde(default)]
+    pub noise_seed: Option<u64>,
+}
+
+impl Chip {
+    /// Reads a chip from a file of JSON, YAML or TOML, by its extension.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, is not of the chip's form, or [`Chip::check`] refuses it.
+    pub fn read(path: &Path) -> Result<Self> {
+        let chip: Self = read_file(path)?;
+        chip.check()?;
+        Ok(chip)
+    }
+
+    /// Requires each value in its range, and a resonator for each transmon and a transmon for
+    /// each resonator.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range, or the names do not match.
+    pub fn check(&self) -> Result<()> {
+        for (name, transmon) in &self.transmons {
+            let positive = [
+                ("frequency", transmon.frequency),
+                ("rabi_frequency", transmon.rabi_frequency),
+                ("t1", transmon.t1),
+                ("t2", transmon.t2),
+            ];
+            check_positive(&format!("transmon {name}"), &positive)?;
+            if transmon.t2 > 2.0 * transmon.t1 {
+                return Err(Error::new(format!(
+                    "the t2 of transmon {name}, {}, is longer than twice its t1, {}",
+                    transmon.t2, transmon.t1
+                )));
+            }
+        }
+        for (name, resonator) in &self.resonators {
+            let positive = [
+                ("frequency", resonator.frequency),
+                ("bare_frequency", resonator.bare_frequency),
+                ("critical_amplitude", resonator.critical_amplitude),
+                ("internal_quality", resonator.internal_quality),
+                ("coupling_quality", resonator.coupling_quality),
+            ];
+            check_positive(&format!("resonator {name}"), &positive)?;
+        }
+        let transmons: Vec<&String> = self.transmons.keys().collect();
+        let resonators: Vec<&String> = self.resonators.keys().collect();
+        if transmons != resonators {
+            return Err(Error::new(format!(
+                "the transmons {transmons:?} and the resonators {resonators:?} must be the same names"
+            )));
+        }
+        Ok(())
+    }
+}
+
+fn check_positive(owner: &str, values: &[(&str, f64)]) -> Result<()> {
+    for (name, value) in values {
+        if !(*value > 0.0 && value.is_finite()) {
+            return Err(Error::new(format!(
+                "the {name} of {owner} is {value}, and must be above 0"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Reads a file of JSON, YAML or TOML into a value, by its extension.
+pub(crate) fn read_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| Error::new(format!("{}: {error}", path.display())))?;
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    let parsed = match extension.unwrap_or_default() {
+        "json" => serde_json::from_str(&text).map_err(|error| error.to_string()),
+        "yaml" | "yml" => yaml_serde::from_str(&text).map_err(|error| error.to_string()),
+        "toml" => toml::from_str(&text).map_err(|error| error.to_string()),
+        other => Err(format!(
+            "the extension {other:?} is none of json, yaml, yml and toml"
+        )),
+    };
+    parsed.map_err(|message| Error::new(format!("{}: {message}", path.display())))
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    pub(crate) const CHIP: &str = r#"
+        noise_seed = 0
+
+        [transmons.q0]
+        frequency = 4.8e9
+        anharmonicity = -230e6
+        rabi_frequency = 25e6
+        t1 = 60e-6
+        t2 = 50e-6
+
+        [resonators.q0]
+        frequency = 6.5e9
+        dispersive_shift = -1e6
+        bare_frequency = 6.502e9
+        critical_amplitude = 0.5
+        internal_quality = 1e6
+        coupling_quality = 2e4
+    "#;
+
+    fn get_chip(text: &str) -> Result<Chip> {
+        let chip: Chip = toml::from_str(text).map_err(|error| Error::new(error.to_string()))?;
+        chip.check()?;
+        Ok(chip)
+    }
+
+    #[test]
+    fn a_chip_is_read_with_its_values_and_defaults() {
+        let chip = get_chip(CHIP).unwrap();
+        let transmon = chip.transmons["q0"];
+        assert_eq!(transmon.frequency, 4.8e9);
+        assert_eq!(transmon.phase_direction, PhaseDirection::Behind);
+        assert_eq!(chip.resonators["q0"].coupling_quality, 2e4);
+        assert_eq!(chip.noise_seed, Some(0));
+    }
+
+    #[test]
+    fn a_chip_with_a_wrong_value_or_name_is_refused() {
+        let message = |text: String| get_chip(&text).unwrap_err().to_string();
+        assert!(message(CHIP.replace("t2 = 50e-6", "t2 = 150e-6")).contains("twice its t1"));
+        assert!(message(CHIP.replace("t1 = 60e-6", "t1 = 0")).contains("t1 of transmon q0"));
+        assert!(message(CHIP.replace("[resonators.q0]", "[resonators.q1]")).contains("same names"));
+        assert!(message(CHIP.replace("t1 =", "tone =")).contains("unknown field"));
+    }
+}

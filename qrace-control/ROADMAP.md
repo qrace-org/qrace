@@ -7,9 +7,9 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototypes 24 to 27, [the twin](./DESIGN.md#the-twin),
-wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, needs prototype 24 for
-its tests.
+Prototype 20 waits for a real cluster and SPI rack. Prototypes 25 to 27, [the twin](./DESIGN.md#the-twin),
+wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, can test on the twin
+from now on.
 
 ## Prototype 20: real hardware
 
@@ -40,22 +40,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
 
-## Prototype 24: a transmon and its resonator
-
-`rfqontrol-twin`: resonator spectroscopy, qubit spectroscopy, a Rabi oscillation, a Ramsey fringe and a T1
-decay, each written as an OpenQASM 3 program and run through rfqontrol, measure back the chip's parameters.
-
-- The chip's and the wiring's files, and the check of one against the other and against the emulated
-  instruments.
-- A feedline: its resonators' transmission, each dip moved by its transmon's level and pulled to its bare
-  frequency by a strong tone; cable gains, noise from a seed, and time of flight.
-- A transmon of three levels: drives, relaxation and dephasing through a whole run, and a reading that draws
-  its level.
-- `phase_direction`, with a virtual Z shown turning the right way under each.
-- Choose the linear algebra crate here, by the matrix exponential and the speed of a 9 by 9 superoperator.
-- The `rfqontrol-twin` binary, beside `rfqontrol-emulator`'s.
-- Compare each of the five measurements with tergite-twin on the same chip.
-
 ## Prototype 25: couplers
 
 A coupler spectroscopy and a CZ chevron are measured on two transmons and their coupler.
@@ -66,6 +50,7 @@ A coupler spectroscopy and a CZ chevron are measured on two transmons and their 
 - Two tones that overlap on one line, and a flux pulse while a transmon of its cell is driven: tergite-twin
   refuses both.
 - Compare the chevron with tergite-twin's.
+- Two tones that overlap on one drive line, which the twin now plays one after the other.
 
 ## Prototype 26: fold the shots
 
@@ -107,6 +92,11 @@ Answers these prototypes wait on. None is a prototype.
 
 ## Later
 
+- Run the twin's measurements through tergite-twin's own cluster as well, program for program. Its chip is
+  compared sample for sample, but its instruments need `qblox-instruments` older than 1.4, which the
+  references here are not.
+- An input that counts triggers on a feedline's input: the twin reads its transmons there as at an
+  acquisition.
 - What the [Qblox compiler](docs/src/reference/qblox-compiler.md#not-supported-yet) lists as not supported
   yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
   `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other

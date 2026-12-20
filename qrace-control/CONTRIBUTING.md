@@ -99,6 +99,13 @@ tergite-twin:
 uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1_timelines.py ../tergite-twin
 ```
 
+The twin's chip is compared with tergite-twin's on `tests/reference/twin_chip.py` the same way:
+
+```shell
+uv run --python 3.12 --with qblox-instruments==1.4.2 --with scipy --with pydantic --with threadpoolctl \
+    tests/reference/twin_chip.py ../tergite-twin
+```
+
 ### Code structure
 
 The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the

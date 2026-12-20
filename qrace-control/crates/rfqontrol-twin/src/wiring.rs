@@ -1,0 +1,235 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Modified from tergite_twin/wiring.py of tergite-twin,
+// (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
+
+//! The cables between the instruments and the chip, as they are laid.
+//!
+//! The wiring is written apart from the hardware configuration of the compiler, on purpose: a
+//! hardware configuration that names the wrong output then drives the wrong line, as it would
+//! in the lab.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use rfqontrol_emulator::qblox::{ModuleType, Port};
+use serde::Deserialize;
+
+use crate::config::{Chip, read_file};
+use crate::{Error, Result};
+
+const DECIBELS_PER_DECADE: f64 = 20.0;
+
+/// An RF output or input of a module of a cluster, and the gain of the cable on it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Connector {
+    /// The name of the cluster.
+    pub component: String,
+    pub slot: u32,
+    pub index: u32,
+    /// The gain of the cable in dB, attenuators and amplifiers together.
+    #[serde(default)]
+    pub gain: f64,
+}
+
+impl Connector {
+    /// The factor by which the cable scales an amplitude.
+    pub fn get_amplitude_gain(&self) -> f64 {
+        10.0_f64.powf(self.gain / DECIBELS_PER_DECADE)
+    }
+
+    pub(crate) fn get_port(&self) -> Port {
+        Port {
+            slot: self.slot,
+            index: self.index,
+        }
+    }
+}
+
+/// A readout feedline: the resonators hanging on it, and where it meets the cluster.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Feedline {
+    /// The transmons whose resonators hang on it.
+    pub transmons: Vec<String>,
+    /// The output that drives it, with its gain to the chip.
+    pub source: Connector,
+    /// The input it reaches, with its gain from the chip.
+    pub sink: Connector,
+    /// The standard deviation of the I, and of the Q, that the input averages over a
+    /// microsecond, in full-scale units, before the module's attenuation.
+    #[serde(default)]
+    pub noise: f64,
+    /// The time of flight from its output to its input, in ns.
+    #[serde(default)]
+    pub delay: i64,
+}
+
+/// How the cluster is wired to its chip.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wiring {
+    /// The output that drives each transmon's drive line, by transmon name.
+    pub drives: BTreeMap<String, Connector>,
+    pub feedlines: Vec<Feedline>,
+}
+
+impl Wiring {
+    /// Reads the wiring from a file of JSON, YAML or TOML, by its extension.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or is not of the wiring's form.
+    pub fn read(path: &Path) -> Result<Self> {
+        read_file(path)
+    }
+
+    /// Requires what the wiring names to be there: the transmons on the chip, and the
+    /// outputs and inputs on RF modules of the cluster of that name. A transmon hangs on one
+    /// feedline at most, and an input takes one.
+    ///
+    /// # Errors
+    ///
+    /// The wiring and the chip or the cluster do not match.
+    pub fn check(
+        &self,
+        chip: &Chip,
+        cluster: &str,
+        modules: &BTreeMap<u32, ModuleType>,
+    ) -> Result<()> {
+        let mut hung = BTreeSet::new();
+        let mut inputs = BTreeSet::new();
+        for line in &self.feedlines {
+            if line.transmons.is_empty() {
+                return Err(Error::new("a feedline has at least one transmon"));
+            }
+            if line.noise < 0.0 || line.delay < 0 {
+                return Err(Error::new(format!(
+                    "the feedline of {:?} has a noise or a delay below 0",
+                    line.transmons
+                )));
+            }
+            for transmon in &line.transmons {
+                if !hung.insert(transmon) {
+                    return Err(Error::new(format!(
+                        "transmon {transmon} hangs on more than one feedline"
+                    )));
+                }
+            }
+            if !inputs.insert((line.sink.slot, line.sink.index)) {
+                return Err(Error::new(format!(
+                    "two feedlines reach input {} of slot {}",
+                    line.sink.index, line.sink.slot
+                )));
+            }
+        }
+        let transmons = self.drives.keys().chain(hung);
+        for transmon in transmons {
+            if !chip.transmons.contains_key(transmon) {
+                return Err(Error::new(format!(
+                    "the wiring names transmon {transmon}, which the chip lacks"
+                )));
+            }
+        }
+        let mut connectors = Vec::new();
+        for (transmon, drive) in &self.drives {
+            connectors.push((format!("the drive line of {transmon}"), drive, false));
+        }
+        for line in &self.feedlines {
+            let name = format!("the feedline of {}", line.transmons.join(", "));
+            connectors.push((name.clone(), &line.source, false));
+            connectors.push((name, &line.sink, true));
+        }
+        for (line, connector, is_input) in connectors {
+            check_connector(&line, connector, is_input, cluster, modules)?;
+        }
+        Ok(())
+    }
+}
+
+fn check_connector(
+    line: &str,
+    connector: &Connector,
+    is_input: bool,
+    cluster: &str,
+    modules: &BTreeMap<u32, ModuleType>,
+) -> Result<()> {
+    if connector.component != cluster {
+        return Err(Error::new(format!(
+            "the wiring takes {line} to {}, and the twin has one cluster, {cluster}",
+            connector.component
+        )));
+    }
+    let count = match (modules.get(&connector.slot), is_input) {
+        (Some(ModuleType::QcmRf), false) => 2,
+        (Some(ModuleType::QrmRf), _) => 1,
+        _ => 0,
+    };
+    let kind = if is_input { "input" } else { "output" };
+    if connector.index >= count {
+        return Err(Error::new(format!(
+            "the wiring takes {line} to RF {kind} {} of slot {}, which the cluster does not have",
+            connector.index, connector.slot
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WIRING: &str = r#"
+        [drives.q0]
+        component = "cluster"
+        slot = 2
+        index = 1
+
+        [[feedlines]]
+        transmons = ["q0"]
+        source = { component = "cluster", slot = 4, index = 0, gain = -20 }
+        sink = { component = "cluster", slot = 4, index = 0 }
+        delay = 100
+        noise = 1e-3
+    "#;
+
+    fn get_modules() -> BTreeMap<u32, ModuleType> {
+        BTreeMap::from([(2, ModuleType::QcmRf), (4, ModuleType::QrmRf)])
+    }
+
+    fn check(text: &str) -> Result<()> {
+        let wiring: Wiring = toml::from_str(text).unwrap();
+        let chip: Chip = toml::from_str(crate::config::tests::CHIP).unwrap();
+        wiring.check(&chip, "cluster", &get_modules())
+    }
+
+    #[test]
+    fn a_wiring_is_read_and_checked() {
+        let wiring: Wiring = toml::from_str(WIRING).unwrap();
+        assert_eq!(wiring.feedlines[0].delay, 100);
+        assert!((wiring.feedlines[0].source.get_amplitude_gain() - 0.1).abs() < 1e-12);
+        check(WIRING).unwrap();
+    }
+
+    #[test]
+    fn a_wiring_that_names_what_is_not_there_is_refused() {
+        let message = |text: String| check(&text).unwrap_err().to_string();
+        assert!(
+            message(WIRING.replace("index = 1", "index = 2")).contains("RF output 2 of slot 2")
+        );
+        assert!(message(WIRING.replace("slot = 2", "slot = 3")).contains("slot 3"));
+        assert!(message(WIRING.replace("[drives.q0]", "[drives.q1]")).contains("transmon q1"));
+        assert!(message(WIRING.replacen("\"cluster\"", "\"other\"", 1)).contains("one cluster"));
+    }
+}
