@@ -15,9 +15,7 @@
 use num_complex::Complex64;
 
 use super::Node;
-use super::common::{
-    get_linspace, get_median, get_numbers_or, get_points, get_variable, get_vertex,
-};
+use super::common::{get_linspace, get_median, get_numbers, get_points, get_variable, get_vertex};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -64,12 +62,7 @@ fn get_sweeps(
             "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
         )));
     }
-    if crate::state::get_value(record, "spec_amplitudes").is_none() {
-        return Err(Error::invalid_input(format!(
-            "{qubit} has no spec_amplitudes: give it in the node configuration"
-        )));
-    }
-    let amplitudes = get_numbers_or(record, qubit, "spec_amplitudes", &[])?;
+    let amplitudes = get_numbers(record, qubit, "spec_amplitudes")?;
     if let Some(amplitude) = amplitudes
         .iter()
         .find(|amplitude| !(-1.0..=1.0).contains(*amplitude))

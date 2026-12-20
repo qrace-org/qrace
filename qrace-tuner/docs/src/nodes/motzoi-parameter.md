@@ -55,4 +55,4 @@ the ground state than half their furthest, or are nearest it at an end of the sw
 
 ## On the twin
 
-On each test chip, every qubit's coefficient is within 10% of `1 / (4π α σ)`; they are within 4%.
+On each test chip, every qubit's coefficient is within 10% of `1 / (4π α σ)`; they are within 5%.

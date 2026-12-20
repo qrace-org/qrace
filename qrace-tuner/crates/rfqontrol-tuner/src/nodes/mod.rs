@@ -38,6 +38,7 @@ use crate::config::DeviceConfig;
 use crate::fit::Dataset;
 use crate::state::Record;
 use crate::{Error, Fits};
+use common::VARIABLE_PREFIX;
 
 /// A node, as data.
 ///
@@ -117,5 +118,35 @@ pub fn get_ancestors(target: &str) -> Result<Vec<&'static Node>, Error> {
 
 /// What `node` finds of `element` in `dataset`, such as one it measured or one recorded by tergite-tuner.
 pub fn analyse(node: &str, dataset: &Dataset, element: &str) -> Result<Fits, Error> {
-    (get_node(node)?.analyse)(dataset, element)
+    get_node(node)?.analyse_dataset(dataset, element)
+}
+
+impl Node {
+    /// The node's analysis of `element` in `dataset`, once its variable is over the node's sweeps in their
+    /// order; a fit whose value is not finite fails it.
+    pub fn analyse_dataset(&self, dataset: &Dataset, element: &str) -> Result<Fits, Error> {
+        let name = format!("{VARIABLE_PREFIX}{element}");
+        if let Some(variable) = dataset.variables.get(&name) {
+            let mut expected: Vec<String> = (self.sweeps.iter())
+                .map(|sweep| format!("{sweep}{element}"))
+                .collect();
+            if self.keeps_shots {
+                expected.push(format!("shots{element}"));
+            }
+            if variable.axes != expected {
+                return Err(Error::invalid_input(format!(
+                    "{name} is over {:?}, where {} analyses one over {expected:?}",
+                    variable.axes, self.name
+                )));
+            }
+        }
+        let fits = (self.analyse)(dataset, element)?;
+        if let Some((fit, value)) = fits.iter().find(|(_, fit)| !fit.value.is_finite()) {
+            return Err(Error::analysis_failed(format!(
+                "{} found {fit} {} for {element}: the data are not finite or say nothing of it",
+                self.name, value.value
+            )));
+        }
+        Ok(fits)
+    }
 }

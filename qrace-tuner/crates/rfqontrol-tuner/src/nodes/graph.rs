@@ -138,6 +138,17 @@ pub(super) fn check_node(node: &Node) -> Result<(), Error> {
             "a node's name is letters, digits and _, not {name:?}"
         )));
     }
+    // A sweep is an input of the program, beside the ones every program has.
+    for sweep in node.sweeps {
+        let is_taken =
+            ["elements", "points", "measured", "q"].contains(sweep) || sweep.ends_with("_points");
+        if sweep.is_empty() || !sweep.chars().all(is_plain) || is_taken {
+            return Err(Error::invalid_input(format!(
+                "{name} sweeps {sweep:?}: a sweep's name is letters, digits and _, and none of \
+                 elements, points, measured, q or a name ending in _points"
+            )));
+        }
+    }
     if node.outer_sweeps > node.sweeps.len() {
         return Err(Error::invalid_input(format!(
             "{name} has {} outer sweeps of {} sweeps",

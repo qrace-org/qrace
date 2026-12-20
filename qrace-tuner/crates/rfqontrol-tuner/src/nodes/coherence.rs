@@ -91,6 +91,14 @@ pub fn get_delays_from_t1(record: &Record, qubit: &str, step: f64) -> Result<Vec
         .into_iter()
         .map(|delay| (delay / DELAY_GRID).round() * DELAY_GRID)
         .collect();
+    if default.windows(2).any(|pair| pair[1] <= pair[0]) {
+        return Err(Error::invalid_input(format!(
+            "{qubit} t1_time is {} µs, too short for {DELAYS} delays on a {} ns grid: give delays, or a \
+             longer t1_time",
+            t1 / MICROSECOND,
+            DELAY_GRID / NANOSECOND
+        )));
+    }
     get_delays(record, qubit, &default, step)
 }
 

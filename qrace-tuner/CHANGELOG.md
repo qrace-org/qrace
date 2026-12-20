@@ -47,6 +47,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A caller's node whose sweep has no points is `InvalidInput`, not a panic, and one whose sweeps are named as
+  a program's other inputs is refused when it is added.
+- A dataset whose axes are not the node's sweeps in their order is `InvalidInput`, and an analysis that finds
+  a value that is not finite fails.
+- `punchout`'s and `qubit_bring_up_spectroscopy`'s amplitudes are one chip's, so the node configuration gives
+  them.
 - The device file's DRAG pulse is qblox-scheduler's: its sigma an eighth of its length, not a quarter, and
   its beta `rxy:motzoi` times sigma, in seconds, as tergite-tuner's, not `rxy:motzoi` itself.
 - `ramsey_correction` fits a cosine to fringes that do not decay over its delays, where a decaying cosine

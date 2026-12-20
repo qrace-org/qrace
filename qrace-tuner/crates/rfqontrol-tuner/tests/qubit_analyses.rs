@@ -670,3 +670,20 @@ fn shots_of_one_state_alone_are_not_told_apart() {
 
     assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
 }
+
+#[test]
+fn a_dataset_over_the_sweeps_in_another_order_or_of_readouts_not_finite_is_refused() {
+    let mut dataset = get_all_xy(0.0);
+    let Values::Complex(values) = &mut dataset.variables.get_mut("yq0").unwrap().values else {
+        unreachable!()
+    };
+    values[3] = Complex64::new(f64::NAN, 0.0);
+    let error = nodes::analyse("all_xy", &dataset, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+
+    let mut dataset = get_spectroscopy(4.8e9, 1e-5);
+    dataset.variables.get_mut("yq0").unwrap().axes.reverse();
+    let error = nodes::analyse("qubit_01_spectroscopy", &dataset, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    assert!(error.message.contains("spec_amplitudesq0"), "{error}");
+}

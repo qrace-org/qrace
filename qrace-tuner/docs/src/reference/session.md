@@ -16,6 +16,7 @@ let config = SessionConfig {
     hardware: HardwareConfig::from_json(&std::fs::read_to_string("hardware.json")?)?,
     clusters: BTreeMap::from([("cluster0".into(), "192.168.0.2".into())]),
     start: None,
+    depends_on: BTreeMap::new(),
     output: Some("runs/today".into()),
     timeout: Duration::from_secs(60),
 };
@@ -124,6 +125,7 @@ configuration may have a section for a caller's node.
 | `hardware` | qblox-scheduler's hardware configuration, which rfqontrol compiles for. |
 | `clusters` | The address of each cluster of the hardware configuration, by its name. |
 | `start` | An earlier run's results, laid over the device configuration. |
+| `depends_on` | Changes to what a node runs after, by its name: see [A caller's own nodes](#a-callers-own-nodes). |
 | `output` | The run's folder. Nothing is written without one. |
 | `timeout` | How long a cluster may take to answer, and a program to run. |
 

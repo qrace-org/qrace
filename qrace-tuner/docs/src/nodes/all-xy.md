@@ -23,6 +23,10 @@ measured[element * points + point] = measure q[element];
 Five pairs leave the qubit in its ground state, twelve on the equator and four in its excited state. A
 wrong amplitude, DRAG coefficient or frequency moves a different set of them.
 
+tergite-tuner plays a turn by 0, an identity, as a pulse of no amplitude; here it is left out, so a pair
+with one is a pulse shorter. A pulse of no amplitude turns nothing, and the delay it adds is a few
+nanoseconds of decay.
+
 ## Its settings
 
 | Setting | Is | Default |

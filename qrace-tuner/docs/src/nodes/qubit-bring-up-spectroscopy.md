@@ -14,8 +14,8 @@ program is compiled and run once for each amplitude, so that each run measures i
 | Setting | Is | Default |
 | --- | --- | --- |
 | `frequency_span` | The span of the sweep, in Hz, around `clock_freqs:f01`. | 500 MHz, tergite-tuner's. |
-| `frequency_points` | How many frequencies, from 3 to 1000. | 701, tergite-tuner's. |
-| `spec_amplitudes` | The amplitudes, each within full scale. | 0.008 and 0.08, tergite-tuner's. |
+| `frequency_points` | How many frequencies, from 3 to 1000, as many as the instrument's program holds. | 701, tergite-tuner's. |
+| `spec_amplitudes` | The amplitudes, each within full scale. They are one chip's, since its lines' attenuation sets them. | None: the node configuration gives them. tergite-tuner's are 0.008 and 0.08. |
 | `repetitions` | How many times each run, in the `all` section. | 1024 |
 
 `spec:spec_duration` is the spectroscopy pulse's length, as for `qubit_01_spectroscopy`.

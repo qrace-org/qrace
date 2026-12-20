@@ -52,6 +52,16 @@ pub fn get_points(
     Ok(points as usize)
 }
 
+/// The record's list of numbers at `path`, which is one chip's, so the node configuration gives it.
+pub fn get_numbers(record: &Record, element: &str, path: &str) -> Result<Vec<f64>, Error> {
+    if get_value(record, path).is_none() {
+        return Err(Error::invalid_input(format!(
+            "{element} has no {path}: give it in the node configuration"
+        )));
+    }
+    get_numbers_or(record, element, path, &[])
+}
+
 /// A list of numbers of the record, or `default`.
 pub fn get_numbers_or(
     record: &Record,

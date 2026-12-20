@@ -253,7 +253,7 @@ impl Session {
         let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(repetitions);
         if bins > MAX_BINS {
             return Err(Error::invalid_input(format!(
-                "{name} would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
+                "it would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
                  sweep fewer points or repeat fewer times"
             )));
         }
@@ -292,7 +292,7 @@ impl Session {
         }
         let dataset = get_dataset(node, &sweeps, values);
         let fits = (sweeps.iter())
-            .map(|(qubit, _)| (qubit.clone(), (node.analyse)(&dataset, qubit)))
+            .map(|(qubit, _)| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
             .collect();
         let run = NodeRun { dataset, fits };
         let mut state = self.state.clone();
@@ -319,10 +319,9 @@ impl Session {
                     if !is_setting && !is_known && get_value(&record, &path).is_none() {
                         return Err(Error::invalid_input(format!(
                             "the node configuration gives {path} for {qubit} in {}: it is neither a \
-                             setting of the node's ({}, {REPETITIONS}), nor a value of the device file, \
-                             nor one {qubit} has",
+                             setting of the node's ({}), nor a value of the device file, nor one {qubit} has",
                             node.name,
-                            node.settings.join(", ")
+                            [node.settings, &[REPETITIONS]].concat().join(", ")
                         )));
                     }
                 }
@@ -351,11 +350,10 @@ impl Session {
         if overrides.get(REPETITIONS).is_none() {
             return Ok(node.repetitions);
         }
-        let repetitions = get_number(&overrides, node.name, "repetitions")?;
+        let repetitions = get_number(&overrides, "the all section", REPETITIONS)?;
         if repetitions < 1.0 || repetitions.fract() != 0.0 || repetitions > f64::from(u32::MAX) {
             return Err(Error::invalid_input(format!(
-                "{} repetitions is {repetitions}, not a whole number above 0",
-                node.name
+                "repetitions is {repetitions}, not a whole number above 0"
             )));
         }
         Ok(repetitions as u32)
@@ -552,10 +550,20 @@ fn get_sweeps(
         .iter()
         .map(|(_, points)| get_counts(points))
         .collect();
+    if let Some((qubit, points)) =
+        (sweeps.iter()).find(|(_, points)| points.iter().any(Vec::is_empty))
+    {
+        let empty: Vec<&str> = (node.sweeps.iter().zip(points))
+            .filter(|(_, points)| points.is_empty())
+            .map(|(name, _)| *name)
+            .collect();
+        return Err(Error::invalid_input(format!(
+            "it sweeps no points of {empty:?} for {qubit}: each sweep needs at least one"
+        )));
+    }
     if counts.windows(2).any(|pair| pair[0] != pair[1]) || counts[0].len() != node.sweeps.len() {
         return Err(Error::invalid_input(format!(
-            "{} sweeps {counts:?} points for the qubits: each must sweep as many",
-            node.name
+            "it sweeps {counts:?} points for the qubits: each must sweep as many"
         )));
     }
     Ok(sweeps)

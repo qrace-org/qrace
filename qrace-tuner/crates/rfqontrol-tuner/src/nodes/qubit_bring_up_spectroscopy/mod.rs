@@ -15,7 +15,7 @@
 //! so that each run measures one amplitude's frequencies.
 
 use super::Node;
-use super::common::{get_linspace, get_number_or, get_numbers_or, get_points};
+use super::common::{get_linspace, get_number_or, get_numbers, get_points};
 use super::qubit_01_spectroscopy;
 use crate::Error;
 use crate::config::DeviceConfig;
@@ -25,8 +25,6 @@ use crate::state::{Record, get_number};
 /// within.
 const DEFAULT_POINTS: f64 = 701.0;
 const DEFAULT_SPAN: f64 = 500e6;
-/// tergite-tuner's amplitudes, a weak drive and a strong one.
-const DEFAULT_AMPLITUDES: [f64; 2] = [0.008, 0.08];
 
 pub const NODE: Node = Node {
     name: "qubit_bring_up_spectroscopy",
@@ -62,7 +60,7 @@ fn get_sweeps(
             "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
         )));
     }
-    let amplitudes = get_numbers_or(record, qubit, "spec_amplitudes", &DEFAULT_AMPLITUDES)?;
+    let amplitudes = get_numbers(record, qubit, "spec_amplitudes")?;
     if let Some(amplitude) = amplitudes
         .iter()
         .find(|amplitude| !(-1.0..=1.0).contains(*amplitude))

@@ -12,9 +12,8 @@ It replaces `tergite-tuner`, which does the same in Python on `qblox-scheduler`,
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.
 
 What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). This is the design the prototypes
-grow into: the datasets, the fitting layer, the session and its graph, the device state and file, and the
-nodes up to a pi pulse, `resonator_spectroscopy`, `qubit_01_spectroscopy`, `rabi_oscillations` and
-`ramsey_correction`, and the C ABI, are built.
+grow into: the datasets, the fitting layer, the session and its graph, the device state and file, the C ABI,
+and the single-qubit nodes through a DRAG pulse, its coherence and a two-state readout are built.
 
 ## Scope
 
@@ -151,7 +150,8 @@ A sweep is one of three kinds:
 
 Each outer or external sweep is a further axis of the dataset.
 
-A caller may replace a node or add one, with its own program and analysis, and may change the graph.
+A caller may add a node, with its own program and analysis, and may change what a node runs after. A
+node of the library's is not replaced: a caller's node of another name is.
 
 **No number about a chip is written into a program or an analysis.** tergite-tuner fixes such numbers in its
 code, as the 61 points and the amplitude of 0.9 that its Rabi oscillation sweeps to, and it was tested on one

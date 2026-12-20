@@ -185,6 +185,17 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
     };
     let error = graph.add_node(&BADLY_NAMED).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    for sweeps in [&["points"][..], &["a b"], &["offsets_points"], &[""]] {
+        let node = Box::leak(Box::new(Node {
+            name: "badly_swept",
+            sweeps,
+            outer_sweeps: 0,
+            outer_fields: &[],
+            ..DRIVE_SUM
+        }));
+        let error = graph.add_node(node).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{sweeps:?}: {error}");
+    }
 
     let chip = start_chip(CHIP);
     let mut config = chip.get_session_config(&["q06"]);
@@ -193,4 +204,26 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
         .insert("resonator_spectroscopy".into(), vec!["t1".into()]);
     let error = Session::open(config).err().unwrap();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+}
+
+fn get_no_offsets(_qubit: &str, _record: &Record, _device: &DeviceConfig) -> Result<Points, Error> {
+    Ok(vec![Vec::new(), vec![0.0, 0.1]])
+}
+
+#[test]
+fn a_sweep_of_no_points_is_invalid_input() {
+    const NO_OFFSETS: Node = Node {
+        name: "no_offsets",
+        get_points: get_no_offsets,
+        ..DRIVE_SUM
+    };
+    let chip = start_chip(CHIP);
+    let mut graph = Graph::default();
+    graph.add_node(&NO_OFFSETS).unwrap();
+    let mut session = Session::open_with(chip.get_session_config(&["q06"]), graph).unwrap();
+
+    let error = session.run_node("no_offsets").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    assert!(error.message.contains("offsets"), "{error}");
 }

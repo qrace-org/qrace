@@ -25,9 +25,9 @@ for int point in [0:ro_frequencies_points - 1] {
 
 | Setting | Is | Default |
 | --- | --- | --- |
-| `ro_amplitudes` | The amplitudes: at least 2, rising, above 0 and within full scale. | tergite-tuner's 7, from 0.004 to 0.1. |
+| `ro_amplitudes` | The amplitudes: at least 2, rising, above 0 and within full scale. They are one chip's, since its lines' attenuation sets them. | None: the node configuration gives them. tergite-tuner's chip took 7 from 0.004 to 0.1. |
 | `frequency_span` | The span of the sweep, in Hz, around `clock_freqs:readout`. It is one chip's. | None: the node configuration gives it. tergite-tuner's chip took 4 MHz. |
-| `frequency_points` | How many frequencies, from 8 to 1000. | 91, tergite-tuner's. |
+| `frequency_points` | How many frequencies, from 8 to 1000, as many as the instrument's program holds: about 900 on a QRM-RF. | 91, tergite-tuner's. |
 | `repetitions` | How many times each run, in the `all` section. | 1024 |
 
 ## What it finds

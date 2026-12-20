@@ -15,15 +15,13 @@
 //! whose device file reads out at it.
 
 use super::Node;
-use super::common::{get_linspace, get_numbers_or, get_points, get_variable};
+use super::common::{get_linspace, get_numbers, get_points, get_variable};
 use super::resonator_spectroscopy;
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
 
-/// tergite-tuner's amplitudes: 7 from 0.004 to 0.1.
-const DEFAULT_AMPLITUDES: [f64; 7] = [0.004, 0.02, 0.036, 0.052, 0.068, 0.084, 0.1];
 /// tergite-tuner's number of frequencies.
 const DEFAULT_POINTS: f64 = 91.0;
 /// How far the dip may move from the weakest readout's, in its linewidths: tergite-tuner's 0.1 MHz, from
@@ -61,7 +59,7 @@ fn get_sweeps(
             "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
         )));
     }
-    let amplitudes = get_numbers_or(record, qubit, "ro_amplitudes", &DEFAULT_AMPLITUDES)?;
+    let amplitudes = get_numbers(record, qubit, "ro_amplitudes")?;
     let is_rising = amplitudes.windows(2).all(|pair| pair[1] > pair[0]);
     if amplitudes.len() < 2
         || !is_rising

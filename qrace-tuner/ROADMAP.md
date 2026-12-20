@@ -86,8 +86,8 @@ Answers these prototypes wait on. None is a prototype.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
 - The Go module path, and how the wrappers are packaged: as rfqontrol answers them.
 - How each node's pulses are compared with tergite-tuner's, as timed schedules: its schedules made in Python
-  and rfqontrol's of the same program, as fixtures. tergite-tuner's environment has no qblox-scheduler to
-  make them with; the comparison waits on one that has.
+  and rfqontrol's of the same program, as fixtures, made with the quantify-scheduler in tergite-tuner's
+  environment. Its `drag` gives the DRAG pulse the device file plays; the rest is not compared yet.
 
 ## Later
 
