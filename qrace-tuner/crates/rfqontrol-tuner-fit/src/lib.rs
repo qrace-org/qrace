@@ -14,6 +14,7 @@
 //! instruments or rfqontrol.
 
 pub mod dataset;
+pub mod discriminant;
 mod error;
 pub mod least_squares;
 pub mod models;

@@ -31,14 +31,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ends and that another thread can stop, one node's run, the analysis of a recorded dataset, the results,
   and the device file, which a program includes to run the calibrated gates through rfqontrol.
 - `motzoi_parameter`, `n_rabi_oscillations` and `all_xy`, and the device file's `y`, `y90`, `rxy` and
-  `rxy_motzoi` gates, and `resonator_spectroscopy_1`.
+  `rxy_motzoi` gates. The first two measure the readouts against the ground state, which a row of no
+  pulses gives, where tergite-tuner takes the least magnitude.
+- `resonator_spectroscopy_1`.
 - Outer sweeps, a program compiled and run once for each point, and `qubit_bring_up_spectroscopy`, whose
   amplitudes are one. An outer sweep may set a field of the device file for its runs, as `punchout` sets
   the readout's amplitude.
 - `Graph`: a caller's own nodes, and changes to what a node runs after, by `Session::open_with` or the
   session configuration's `depends_on`.
-- A test chip whose qubits are named neither `q` and a number nor in the order of their names. The first two measure the readouts against the ground state, which a row of no pulses
-  gives, where tergite-tuner takes the least magnitude.
+- A test chip whose qubits are named neither `q` and a number nor in the order of their names.
+- `discriminant`: the linear discriminant of two states' single shots, as scikit-learn's, checked against
+  its on the same shots.
 
 ### Fixed
 
