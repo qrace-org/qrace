@@ -36,7 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   amplitudes are one. An outer sweep may set a field of the device file for its runs, as `punchout` sets
   the readout's amplitude.
 - `Graph`: a caller's own nodes, and changes to what a node runs after, by `Session::open_with` or the
-  session configuration's `depends_on`. The first two measure the readouts against the ground state, which a row of no pulses
+  session configuration's `depends_on`.
+- A test chip whose qubits are named neither `q` and a number nor in the order of their names. The first two measure the readouts against the ground state, which a row of no pulses
   gives, where tergite-tuner takes the least magnitude.
 
 ### Fixed

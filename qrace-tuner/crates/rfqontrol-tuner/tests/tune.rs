@@ -42,6 +42,11 @@ fn three_noisier_transmons_of_shorter_coherence_are_tuned_to_a_pi_pulse() {
 }
 
 #[test]
+fn a_chip_whose_qubits_are_named_in_another_way_is_tuned_to_a_pi_pulse() {
+    check_tuning("named_qubits", &["zeta", "QB12"]);
+}
+
+#[test]
 fn a_qubit_whose_transition_is_not_found_is_not_run_for_the_nodes_after() {
     let chip = start_chip("two_transmons");
     let mut config = chip.get_session_config(&["q06", "q07"]);

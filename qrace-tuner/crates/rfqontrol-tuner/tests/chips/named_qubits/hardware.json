@@ -1,0 +1,60 @@
+{
+  "hardware_description": {
+    "cluster0": {
+      "instrument_type": "Cluster",
+      "ref": "internal",
+      "modules": {
+        "2": {
+          "instrument_type": "QCM_RF"
+        },
+        "4": {
+          "instrument_type": "QRM_RF"
+        }
+      }
+    }
+  },
+  "hardware_options": {
+    "modulation_frequencies": {
+      "zeta:res-zeta.ro": {
+        "lo_freq": 6650000000.0
+      },
+      "QB12:res-QB12.ro": {
+        "lo_freq": 6650000000.0
+      },
+      "zeta:mw-zeta.01": {
+        "lo_freq": 4900000000.0
+      },
+      "QB12:mw-QB12.01": {
+        "lo_freq": 5200000000.0
+      }
+    }
+  },
+  "connectivity": {
+    "graph": [
+      [
+        "cluster0.module2.complex_output_0",
+        "zeta:mw"
+      ],
+      [
+        "cluster0.module2.complex_output_1",
+        "QB12:mw"
+      ],
+      [
+        "cluster0.module4.complex_output_0",
+        "zeta:res"
+      ],
+      [
+        "cluster0.module4.complex_input_0",
+        "zeta:res"
+      ],
+      [
+        "cluster0.module4.complex_output_0",
+        "QB12:res"
+      ],
+      [
+        "cluster0.module4.complex_input_0",
+        "QB12:res"
+      ]
+    ]
+  }
+}

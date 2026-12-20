@@ -11,21 +11,13 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 5 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
+| 6 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 5: the rest of one qubit
-
-A qubit is tuned through its DRAG coefficient and characterised.
-
-- Each node's pulses compared with tergite-tuner's, as timed schedules: its schedules made in Python and
-  rfqontrol's of the same program, as fixtures.
-- A chip whose qubits are named and numbered in another way than the fixtures so far.
 
 ## Prototype 6: readout
 
@@ -102,6 +94,9 @@ Answers these prototypes wait on. None is a prototype.
   through rfqontrol's own transmon element. Needed by prototype 4.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
 - The Go module path, and how the wrappers are packaged: as rfqontrol answers them.
+- How each node's pulses are compared with tergite-tuner's, as timed schedules: its schedules made in Python
+  and rfqontrol's of the same program, as fixtures. tergite-tuner's environment has no qblox-scheduler to
+  make them with; the comparison waits on one that has.
 
 ## Later
 
