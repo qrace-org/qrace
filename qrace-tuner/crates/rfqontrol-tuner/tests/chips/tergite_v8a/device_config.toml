@@ -16,6 +16,7 @@ measure.acq_delay = 220e-9
 measure.pulse_duration = 2.5e-6
 measure.integration_time = 2.5e-6
 rxy.duration = 28e-9
+r12.ef_duration = 28e-9
 reset.duration = 450e-6
 
 [device.qubit.q06]

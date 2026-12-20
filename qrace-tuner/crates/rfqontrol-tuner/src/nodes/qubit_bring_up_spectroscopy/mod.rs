@@ -32,6 +32,7 @@ pub const NODE: Node = Node {
     sweeps: &["spec_amplitudes", "spec_frequencies"],
     outer_sweeps: 1,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["resonator_spectroscopy"],
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,

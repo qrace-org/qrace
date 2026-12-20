@@ -23,8 +23,6 @@ from the device, or the node configuration's.
 
 The transition from 1 to 2 is tuned, and three states are told apart.
 
-- `qubit_12_spectroscopy`, `rabi_oscillations_12`, `ramsey_correction_12`, `motzoi_12_parameter`,
-  `n_rabi_12_oscillations` and `resonator_spectroscopy_2`.
 - `ro_frequency_three_state_optimization`, `ro_amplitude_three_state_optimization` and
   `three_state_discrimination`.
 

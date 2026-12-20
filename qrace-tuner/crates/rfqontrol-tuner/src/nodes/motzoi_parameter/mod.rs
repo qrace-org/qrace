@@ -37,6 +37,7 @@ pub const NODE: Node = Node {
     sweeps: &["X_repetitions", "mw_motzois"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["ramsey_correction"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
@@ -52,16 +53,32 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let first = get_number_or(record, qubit, "motzoi_min", DEFAULT_FIRST)?;
-    let last = get_number_or(record, qubit, "motzoi_max", DEFAULT_LAST)?;
-    let points = get_points(record, qubit, "motzoi_points", 5.0, DEFAULT_POINTS)?;
+    get_motzoi_sweeps(
+        qubit,
+        record,
+        [DEFAULT_FIRST, DEFAULT_LAST, DEFAULT_POINTS],
+        &DEFAULT_REPETITIONS,
+    )
+}
+
+/// The repetitions, and `motzoi_points` coefficients from `motzoi_min` to `motzoi_max`, or `defaults`: the
+/// first, the last and how many.
+pub(super) fn get_motzoi_sweeps(
+    qubit: &str,
+    record: &Record,
+    defaults: [f64; 3],
+    default_repetitions: &[f64],
+) -> Result<Vec<Vec<f64>>, Error> {
+    let first = get_number_or(record, qubit, "motzoi_min", defaults[0])?;
+    let last = get_number_or(record, qubit, "motzoi_max", defaults[1])?;
+    let points = get_points(record, qubit, "motzoi_points", 5.0, defaults[2])?;
     if first.is_nan() || last.is_nan() || first >= last || first.abs().max(last.abs()) > 10.0 {
         return Err(Error::invalid_input(format!(
             "{qubit} motzoi_min and motzoi_max are {first} and {last}: give the first below the last, \
              each within 10"
         )));
     }
-    let repetitions = repetitions::get_repetitions(record, qubit, &DEFAULT_REPETITIONS)?;
+    let repetitions = repetitions::get_repetitions(record, qubit, default_repetitions)?;
     Ok(vec![repetitions, get_linspace(first, last, points)])
 }
 

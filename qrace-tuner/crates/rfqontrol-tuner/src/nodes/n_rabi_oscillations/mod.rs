@@ -36,6 +36,7 @@ pub const NODE: Node = Node {
     sweeps: &["X_repetitions", "mw_amplitudes"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["motzoi_parameter"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
@@ -51,17 +52,35 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let amp180 = get_number(record, qubit, "rxy:amp180")?;
+    get_n_rabi_sweeps(
+        qubit,
+        record,
+        "rxy:amp180",
+        DEFAULT_POINTS,
+        &DEFAULT_REPETITIONS,
+    )
+}
+
+/// The repetitions, and `amplitude_points` amplitudes, or `default_points`, within `amplitude_span` of the
+/// record's pi amplitude at `pi`.
+pub(super) fn get_n_rabi_sweeps(
+    qubit: &str,
+    record: &Record,
+    pi: &str,
+    default_points: f64,
+    default_repetitions: &[f64],
+) -> Result<Vec<Vec<f64>>, Error> {
+    let amp180 = get_number(record, qubit, pi)?;
     let span = get_number_or(record, qubit, "amplitude_span", DEFAULT_SPAN)?;
-    let points = get_points(record, qubit, "amplitude_points", 5.0, DEFAULT_POINTS)?;
+    let points = get_points(record, qubit, "amplitude_points", 5.0, default_points)?;
     let (first, last) = (amp180 * (1.0 - span), amp180 * (1.0 + span));
     if !(span > 0.0 && span < 1.0) || last > 1.0 {
         return Err(Error::invalid_input(format!(
-            "{qubit} amplitude_span is {span}: give one above 0 and below 1, which with rxy:amp180, \
-             {amp180}, stays within full scale"
+            "{qubit} amplitude_span is {span}: give one above 0 and below 1, which with {pi}, {amp180}, \
+             stays within full scale"
         )));
     }
-    let repetitions = repetitions::get_repetitions(record, qubit, &DEFAULT_REPETITIONS)?;
+    let repetitions = repetitions::get_repetitions(record, qubit, default_repetitions)?;
     Ok(vec![repetitions, get_linspace(first, last, points)])
 }
 

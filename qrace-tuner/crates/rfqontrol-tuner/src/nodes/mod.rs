@@ -18,16 +18,22 @@ pub(crate) mod common;
 mod graph;
 pub use common::get_projection;
 pub use graph::Graph;
+pub mod motzoi_12_parameter;
 pub mod motzoi_parameter;
+pub mod n_rabi_12_oscillations;
 pub mod n_rabi_oscillations;
 pub mod punchout;
 pub mod qubit_01_spectroscopy;
+pub mod qubit_12_spectroscopy;
 pub mod qubit_bring_up_spectroscopy;
 pub mod rabi_oscillations;
+pub mod rabi_oscillations_12;
 pub mod ramsey_correction;
+pub mod ramsey_correction_12;
 mod repetitions;
 pub mod resonator_spectroscopy;
 pub mod resonator_spectroscopy_1;
+pub mod resonator_spectroscopy_2;
 pub mod ro_amplitude_two_state_optimization;
 pub mod ro_frequency_two_state_optimization;
 pub mod t1;
@@ -59,6 +65,10 @@ pub struct Node {
     /// The device state's field each outer sweep sets, for each run: the device file is written with the
     /// sweep's point in it, as qblox-scheduler's overrides of an operation's values.
     pub outer_fields: &'static [(&'static str, &'static str)],
+    /// Fields the node's device file reads from other fields of the device state, `(field, from)`, as the
+    /// nodes of the transition from 1 to 2 read out at `extended_clock_freqs:readout_1`. Each `from` is in
+    /// `needs`.
+    pub reads_from: &'static [(&'static str, &'static str)],
     /// The nodes it runs after, for an element.
     pub depends_on: &'static [&'static str],
     /// The values of the device state its program's gates need, which each element must have.
@@ -88,7 +98,7 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 15] = [
+pub const NODES: [&Node; 21] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -101,6 +111,12 @@ pub const NODES: [&Node; 15] = [
     &punchout::NODE,
     &ro_frequency_two_state_optimization::NODE,
     &ro_amplitude_two_state_optimization::NODE,
+    &qubit_12_spectroscopy::NODE,
+    &rabi_oscillations_12::NODE,
+    &ramsey_correction_12::NODE,
+    &motzoi_12_parameter::NODE,
+    &n_rabi_12_oscillations::NODE,
+    &resonator_spectroscopy_2::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,

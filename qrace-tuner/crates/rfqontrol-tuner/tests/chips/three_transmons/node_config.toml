@@ -49,3 +49,22 @@ all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100 }
 
 [ro_amplitude_two_state_optimization]
 all = { amplitude_points = 12, repetitions = 500 }
+
+[qubit_12_spectroscopy]
+all = { frequency_span = 6e+06, spec_amplitudes = [0.005, 0.01, 0.02], spec.spec_duration = 2e-06, repetitions = 200 }
+
+[rabi_oscillations_12]
+all = { repetitions = 200 }
+
+[ramsey_correction_12]
+all = { repetitions = 200 }
+
+# Its noise hides the weak pull of the DRAG coefficient from 1 to 2 under tergite-tuner's repetitions.
+[motzoi_12_parameter]
+all = { repetitions = 400, x_repetitions = [1, 9, 17] }
+
+[n_rabi_12_oscillations]
+all = { repetitions = 200 }
+
+[resonator_spectroscopy_2]
+all = { reset = { duration = 0.00024 }, frequency_span = 6000000.0, repetitions = 200 }

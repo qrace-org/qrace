@@ -33,6 +33,7 @@ pub const NODE: Node = Node {
     sweeps: &["ro_frequencies"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &[],
     needs: &[],
     repetitions: 1024,
@@ -56,6 +57,15 @@ pub(super) fn get_points(
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
     let centre = get_number(record, qubit, "clock_freqs:readout")?;
+    get_frequencies(qubit, record, centre)
+}
+
+/// `frequency_points` frequencies over `frequency_span` around `centre`.
+pub(super) fn get_frequencies(
+    qubit: &str,
+    record: &Record,
+    centre: f64,
+) -> Result<Vec<Vec<f64>>, Error> {
     let span = get_number(record, qubit, "frequency_span")?;
     let points = match record.get("frequency_points") {
         Some(_) => get_number(record, qubit, "frequency_points")?,

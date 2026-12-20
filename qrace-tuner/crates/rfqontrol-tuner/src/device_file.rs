@@ -33,12 +33,16 @@ const SPECTROSCOPY_DURATION: &str = "spec:spec_duration";
 const DRAG_DURATION: &str = "rxy:duration";
 const DRAG_BETA: &str = "rxy:motzoi";
 const PI_AMPLITUDE: &str = "rxy:amp180";
+const DRIVE_FREQUENCY_12: &str = "clock_freqs:f12";
+const DRAG_DURATION_12: &str = "r12:ef_duration";
+const DRAG_BETA_12: &str = "r12:ef_motzoi";
+const PI_AMPLITUDE_12: &str = "r12:ef_amp180";
 const BIT_FREQUENCY: &str = "extended_clock_freqs:readout_2state_opt";
 const BIT_AMPLITUDE: &str = "measure_2state_opt:pulse_amp";
 const BIT_ROTATION: &str = "measure_2state_opt:acq_rotation";
 const BIT_THRESHOLD: &str = "measure_2state_opt:acq_threshold";
 /// Every value the device file reads.
-pub const FIELDS: [&str; 15] = [
+pub const FIELDS: [&str; 19] = [
     READOUT_FREQUENCY,
     PULSE_AMPLITUDE,
     PULSE_DURATION,
@@ -50,10 +54,44 @@ pub const FIELDS: [&str; 15] = [
     DRAG_DURATION,
     DRAG_BETA,
     PI_AMPLITUDE,
+    DRIVE_FREQUENCY_12,
+    DRAG_DURATION_12,
+    DRAG_BETA_12,
+    PI_AMPLITUDE_12,
     BIT_FREQUENCY,
     BIT_AMPLITUDE,
     BIT_ROTATION,
     BIT_THRESHOLD,
+];
+
+/// A transition a qubit is driven on: its frame, the suffix of its gates' names, and the fields of its drive.
+struct Transition {
+    frame: &'static str,
+    suffix: &'static str,
+    frequency: &'static str,
+    duration: &'static str,
+    motzoi: &'static str,
+    amplitude: &'static str,
+}
+
+/// The transitions from 0 to 1 and from 1 to 2, on qblox-scheduler's clocks `<qubit>.01` and `<qubit>.12`.
+const TRANSITIONS: [Transition; 2] = [
+    Transition {
+        frame: "01",
+        suffix: "",
+        frequency: DRIVE_FREQUENCY,
+        duration: DRAG_DURATION,
+        motzoi: DRAG_BETA,
+        amplitude: PI_AMPLITUDE,
+    },
+    Transition {
+        frame: "12",
+        suffix: "_12",
+        frequency: DRIVE_FREQUENCY_12,
+        duration: DRAG_DURATION_12,
+        motzoi: DRAG_BETA_12,
+        amplitude: PI_AMPLITUDE_12,
+    },
 ];
 
 /// What `measure` returns.
@@ -144,12 +182,22 @@ fn write_frames(
          @rfqontrol.clock {qubit}.ro\n    frame q{index}_ro = newframe(q{index}_res, {frequency:?}, 0.0);\n    \
          @rfqontrol.clock {qubit}.ro\n    frame q{index}_acquire = newframe(q{index}_res, {frequency:?}, 0.0);\n"
     );
-    if get_value(record, DRIVE_FREQUENCY).is_some() {
-        let frequency = get_number(record, qubit, DRIVE_FREQUENCY)?;
+    let driven: Vec<&Transition> = (TRANSITIONS.iter())
+        .filter(|transition| get_value(record, transition.frequency).is_some())
+        .collect();
+    if !driven.is_empty() {
         let _ = write!(
             text,
-            "    @rfqontrol.port {qubit}:mw\n    port q{index}_mw;\n    \
-             @rfqontrol.clock {qubit}.01\n    frame q{index}_01 = newframe(q{index}_mw, {frequency:?}, 0.0);\n"
+            "    @rfqontrol.port {qubit}:mw\n    port q{index}_mw;\n"
+        );
+    }
+    for transition in driven {
+        let frequency = get_number(record, qubit, transition.frequency)?;
+        let frame = transition.frame;
+        let _ = write!(
+            text,
+            "    @rfqontrol.clock {qubit}.{frame}\n    \
+             frame q{index}_{frame} = newframe(q{index}_mw, {frequency:?}, 0.0);\n"
         );
     }
     Ok(())
@@ -179,12 +227,12 @@ fn write_calibrations(
     ]
     .map(|path| get_duration(record, qubit, path));
     let (pulse, delay, integration, reset) = (pulse?, delay?, integration?, reset?);
-    let drives = get_value(record, DRIVE_FREQUENCY).is_some();
-    let frames = if drives {
-        format!("q{index}_ro, q{index}_01")
-    } else {
-        format!("q{index}_ro")
-    };
+    let mut frames = format!("q{index}_ro");
+    for transition in &TRANSITIONS {
+        if get_value(record, transition.frequency).is_some() {
+            frames += &format!(", q{index}_{}", transition.frame);
+        }
+    }
     let capture = match bit {
         Some(bit) => format!(
             "capture_v2(q{index}_acquire, {integration}, {:?}, {:?})",
@@ -202,85 +250,104 @@ fn write_calibrations(
          delay[{delay}] q{index}_acquire;\n    \
          return {capture};\n}}\n"
     );
-    if drives {
-        write_drive(text, index, qubit, record)?;
+    for transition in &TRANSITIONS {
+        if get_value(record, transition.frequency).is_some() {
+            write_drive(text, index, qubit, record, transition)?;
+        }
     }
     Ok(())
 }
 
 /// The gates on the qubit's transition from 0 to 1: each that its record has the values of.
-fn write_drive(text: &mut String, index: usize, qubit: &str, record: &Record) -> Result<(), Error> {
+fn write_drive(
+    text: &mut String,
+    index: usize,
+    qubit: &str,
+    record: &Record,
+    transition: &Transition,
+) -> Result<(), Error> {
+    let Transition { frame, suffix, .. } = transition;
+    let frame = format!("q{index}_{frame}");
     let _ = writeln!(
         text,
-        "defcal set_drive_frequency(float frequency) ${index} {{ set_frequency(q{index}_01, frequency); }}"
+        "defcal set_drive_frequency{suffix}(float frequency) ${index} {{ set_frequency({frame}, frequency); }}"
     );
     if get_value(record, SPECTROSCOPY_DURATION).is_some() {
         let duration = get_duration(record, qubit, SPECTROSCOPY_DURATION)?;
         let _ = writeln!(
             text,
-            "defcal spectroscopy(float amplitude) ${index} {{ play(q{index}_01, constant(amplitude, {duration})); }}"
+            "defcal spectroscopy{suffix}(float amplitude) ${index} {{ play({frame}, constant(amplitude, {duration})); }}"
         );
     }
-    if get_value(record, DRAG_DURATION).is_none() {
+    if get_value(record, transition.duration).is_none() {
         return Ok(());
     }
-    let duration = get_duration(record, qubit, DRAG_DURATION)?;
-    let sigma = get_number(record, qubit, DRAG_DURATION)? / SIGMAS_PER_DRAG;
-    let motzoi = match get_value(record, DRAG_BETA) {
-        Some(_) => get_number(record, qubit, DRAG_BETA)?,
+    let duration = get_duration(record, qubit, transition.duration)?;
+    let sigma = get_number(record, qubit, transition.duration)? / SIGMAS_PER_DRAG;
+    let motzoi = match get_value(record, transition.motzoi) {
+        Some(_) => get_number(record, qubit, transition.motzoi)?,
         None => 0.0,
     };
     // tergite-tuner's motzoi is unitless; a DRAG pulse's beta is in seconds: motzoi times sigma.
     let beta = motzoi * sigma;
     let sigma = sigma * 1e9;
     let drag = |amplitude: &str| {
-        format!("play(q{index}_01, drag({amplitude}, {duration}, {sigma:?}ns, {beta:?}));")
+        format!("play({frame}, drag({amplitude}, {duration}, {sigma:?}ns, {beta:?}));")
     };
     let _ = writeln!(
         text,
-        "defcal drive(float amplitude) ${index} {{ {} }}",
+        "defcal drive{suffix}(float amplitude) ${index} {{ {} }}",
         drag("amplitude")
     );
-    if get_value(record, PI_AMPLITUDE).is_some() {
-        let amplitude = get_number(record, qubit, PI_AMPLITUDE)?;
+    if get_value(record, transition.amplitude).is_some() {
+        let amplitude = get_number(record, qubit, transition.amplitude)?;
         if !(amplitude > 0.0 && amplitude <= 1.0) {
             return Err(Error::invalid_input(format!(
-                "{qubit} {PI_AMPLITUDE} is {amplitude}: give one above 0 and at most full scale, 1"
+                "{qubit} {} is {amplitude}: give one above 0 and at most full scale, 1",
+                transition.amplitude
             )));
         }
         let _ = writeln!(
             text,
-            "defcal x ${index} {{ {} }}",
+            "defcal x{suffix} ${index} {{ {} }}",
             drag(&format!("{amplitude:?}"))
         );
         let _ = writeln!(
             text,
-            "defcal x90 ${index} {{ {} }}",
+            "defcal x90{suffix} ${index} {{ {} }}",
             drag(&format!("{:?}", amplitude / 2.0))
         );
         // A turn about an axis at `phi` from x: the pulse played in a frame turned by `phi`, as
         // qblox-scheduler's Rxy, its amplitude the pi pulse's times `theta / pi`.
         let turned = |amplitude: &str, phi: &str, beta: &str| {
             format!(
-                "shift_phase(q{index}_01, {phi}); \
-                 play(q{index}_01, drag({amplitude}, {duration}, {sigma:?}ns, {beta})); \
-                 shift_phase(q{index}_01, -{phi});"
+                "shift_phase({frame}, {phi}); \
+                 play({frame}, drag({amplitude}, {duration}, {sigma:?}ns, {beta})); \
+                 shift_phase({frame}, -{phi});"
             )
         };
         let (pi, half) = (format!("{amplitude:?}"), format!("{:?}", amplitude / 2.0));
         let scaled = format!("{amplitude:?} * theta / pi");
         let beta = format!("{beta:?}");
         let gates = [
-            ("y", turned(&pi, "pi / 2", &beta)),
-            ("y90", turned(&half, "pi / 2", &beta)),
-            ("rxy(float theta, float phi)", turned(&scaled, "phi", &beta)),
+            ("y", "", turned(&pi, "pi / 2", &beta)),
+            ("y90", "", turned(&half, "pi / 2", &beta)),
             (
-                "rxy_motzoi(float theta, float phi, float motzoi)",
+                "rxy",
+                "(float theta, float phi)",
+                turned(&scaled, "phi", &beta),
+            ),
+            (
+                "rxy_motzoi",
+                "(float theta, float phi, float motzoi)",
                 turned(&scaled, "phi", &format!("motzoi * {sigma:?}e-9")),
             ),
         ];
-        for (gate, body) in gates {
-            let _ = writeln!(text, "defcal {gate} ${index} {{ {body} }}");
+        for (gate, parameters, body) in gates {
+            let _ = writeln!(
+                text,
+                "defcal {gate}{suffix}{parameters} ${index} {{ {body} }}"
+            );
         }
     }
     Ok(())
@@ -404,6 +471,46 @@ mod tests {
             text.contains("return capture_v1(q0_acquire, 1500ns);"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_qubit_with_a_frequency_from_1_to_2_has_the_gates_of_that_transition_too() {
+        let mut record = get_record();
+        for (path, value) in [
+            (DRIVE_FREQUENCY, 4.8e9),
+            (DRAG_DURATION, 56e-9),
+            (PI_AMPLITUDE, 0.5),
+            (DRIVE_FREQUENCY_12, 4.57e9),
+            (DRAG_DURATION_12, 48e-9),
+            (PI_AMPLITUDE_12, 0.35),
+            (DRAG_BETA_12, 0.02),
+        ] {
+            crate::state::set_value(&mut record, path, json!(value));
+        }
+
+        let text = get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap();
+
+        assert_eq!(text.matches("port q0_mw;").count(), 1, "{text}");
+        assert!(
+            text.contains(
+                "@rfqontrol.clock q06.12\n    frame q0_12 = newframe(q0_mw, 4570000000.0, 0.0);"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("delay[20000ns] q0_ro, q0_01, q0_12;"),
+            "{text}"
+        );
+        for gate in [
+            "defcal set_drive_frequency_12(float frequency) $0 { set_frequency(q0_12, frequency); }",
+            "defcal x_12 $0 { play(q0_12, drag(0.35, 48ns, 6.0ns, 1.2e-10)); }",
+            "defcal x90_12 $0 { play(q0_12, drag(0.175, 48ns, 6.0ns, 1.2e-10)); }",
+            "defcal rxy_12(float theta, float phi) $0 {",
+            "defcal rxy_motzoi_12(float theta, float phi, float motzoi) $0 {",
+            "defcal x $0 { play(q0_01, drag(0.5, 56ns, 7.0ns, 0.0)); }",
+        ] {
+            assert!(text.contains(gate), "{gate}\n{text}");
+        }
     }
 
     #[test]

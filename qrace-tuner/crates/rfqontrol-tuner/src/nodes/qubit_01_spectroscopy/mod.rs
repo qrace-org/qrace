@@ -34,6 +34,7 @@ pub const NODE: Node = Node {
     sweeps: &["spec_amplitudes", "spec_frequencies"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["resonator_spectroscopy"],
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,
@@ -54,7 +55,17 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let centre = get_number(record, qubit, "clock_freqs:f01")?;
+    get_spectroscopy_sweeps(qubit, record, "clock_freqs:f01")
+}
+
+/// The sweeps of a spectroscopy around the record's `centre`: `spec_amplitudes`, and `frequency_points`
+/// frequencies over `frequency_span`.
+pub(super) fn get_spectroscopy_sweeps(
+    qubit: &str,
+    record: &Record,
+    centre: &str,
+) -> Result<Vec<Vec<f64>>, Error> {
+    let centre = get_number(record, qubit, centre)?;
     let span = get_number(record, qubit, "frequency_span")?;
     let points = get_points(record, qubit, "frequency_points", 3.0, DEFAULT_POINTS)?;
     if span <= 0.0 || span / 2.0 >= centre {

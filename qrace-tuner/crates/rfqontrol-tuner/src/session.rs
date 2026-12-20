@@ -34,9 +34,12 @@ use crate::{Error, ErrorKind, Fits};
 /// Where the readout frequency starts before it is calibrated: the resonator's in the device configuration.
 const RESONATOR_FREQUENCY: &str = "VNA_frequency";
 const READOUT_FREQUENCY: &str = "clock_freqs:readout";
-/// Where the drive frequency starts before it is calibrated: the qubit's in the device configuration.
-const QUBIT_FREQUENCY: &str = "VNA_f01_frequency";
-const DRIVE_FREQUENCY: &str = "clock_freqs:f01";
+/// Where each transition's drive frequency starts before it is calibrated: the qubit's in the device
+/// configuration.
+const DRIVE_FREQUENCIES: [(&str, &str); 2] = [
+    ("VNA_f01_frequency", "clock_freqs:f01"),
+    ("VNA_f12_frequency", "clock_freqs:f12"),
+];
 /// The axis of a node's shots, before the element's name.
 const SHOTS: &str = "shots";
 /// The bits each node's program measures into.
@@ -517,8 +520,10 @@ fn get_start_state(config: &SessionConfig) -> DeviceState {
         {
             set_value(&mut record, READOUT_FREQUENCY, frequency.clone());
         }
-        if let Some(frequency) = record.get(QUBIT_FREQUENCY).cloned() {
-            set_value(&mut record, DRIVE_FREQUENCY, frequency);
+        for (from, field) in DRIVE_FREQUENCIES {
+            if let Some(frequency) = record.get(from).cloned() {
+                set_value(&mut record, field, frequency);
+            }
         }
         state.transmons.insert(qubit.clone(), record);
     }
@@ -600,6 +605,11 @@ fn get_run_records(
     (records.iter().zip(sweeps))
         .map(|((qubit, record), (_, points))| {
             let mut record = record.clone();
+            for (field, from) in node.reads_from {
+                if let Some(value) = get_value(&record, from).cloned() {
+                    crate::state::set_value(&mut record, field, value);
+                }
+            }
             for (sweep, field) in node.outer_fields {
                 let index = node.sweeps.iter().position(|name| name == sweep);
                 if let Some(&point) = index.and_then(|index| outer.get(index)) {

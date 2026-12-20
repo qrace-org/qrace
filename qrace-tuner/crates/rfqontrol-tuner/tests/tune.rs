@@ -153,6 +153,7 @@ fn check_tuning(name: &str, qubits: &[&str]) {
     check_drag(name, &chip, &mut session, qubits);
     check_excited_readout(name, &chip, &mut session, qubits);
     check_two_state_readout(name, &chip, &mut session, qubits);
+    check_second_excited_state(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
 }
 
@@ -271,6 +272,75 @@ fn check_two_state_readout(name: &str, chip: &TestChip, session: &mut Session, q
         ] {
             assert!(value(path).is_finite(), "{name} {qubit}: {path}");
         }
+    }
+}
+
+/// Tunes each qubit's transition from 1 to 2, and checks it against the chip's: its frequency is the qubit's
+/// plus its anharmonicity; its pi pulse is `1 / √2` of one from 0 to 1 of the same length, whose matrix
+/// element is `1 / √2` of its; its DRAG coefficient keeps it from driving the transition from 0 to 1, at
+/// `-α` from it with half its matrix element squared, so is `-1 / (16π α σ)`, a quarter of the one from 0 to
+/// 1 and of the other sign; and the resonator's dip with the qubit in 2 is as far again from the one in 1.
+fn check_second_excited_state(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+    let mut runs = session.tune("n_rabi_12_oscillations").unwrap();
+    runs.extend(session.tune("resonator_spectroscopy_2").unwrap());
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(
+        ran,
+        [
+            "qubit_12_spectroscopy",
+            "rabi_oscillations_12",
+            "ramsey_correction_12",
+            "motzoi_12_parameter",
+            "n_rabi_12_oscillations",
+            "resonator_spectroscopy_2"
+        ]
+    );
+    let state = session.get_state();
+    for qubit in qubits {
+        for node in ran.iter() {
+            assert_eq!(
+                state.cs[*qubit][*node],
+                Status::Calibrated,
+                "{name} {qubit} {node}: {:?}",
+                get_failure(&runs, node, qubit)
+            );
+        }
+        let record = &state.transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let truth = |path: &str| chip.get_true_value(&format!("transmons.{qubit}.{path}"));
+        let anharmonicity = truth("anharmonicity");
+
+        let frequency = truth("frequency") + anharmonicity;
+        let found = value("clock_freqs:f12");
+        assert!(
+            (found - frequency).abs() < 20e3,
+            "{name} {qubit}: f12 {found} against {frequency}"
+        );
+
+        let duration = value("r12:ef_duration");
+        let amp180 = get_pi_amplitude(chip, qubit, duration) / 2f64.sqrt();
+        let found = value("r12:ef_amp180");
+        assert!(
+            (found / amp180 - 1.0).abs() < 0.03,
+            "{name} {qubit}: ef_amp180 {found} against {amp180}"
+        );
+
+        let sigma = duration / 8.0;
+        let motzoi = -1.0 / (16.0 * std::f64::consts::PI * anharmonicity * sigma);
+        let found = value("r12:ef_motzoi");
+        assert!(
+            (found - motzoi).abs() < 0.006,
+            "{name} {qubit}: ef_motzoi {found} against {motzoi}"
+        );
+
+        let dip = chip.get_dip(qubit, 2, value("measure:pulse_amp"));
+        let found = value("extended_clock_freqs:readout_2");
+        let linewidth = found / value("Ql_2");
+        assert!(
+            (found - dip).abs() < 0.05 * linewidth,
+            "{name} {qubit}: readout_2 {found} against {dip}"
+        );
     }
 }
 

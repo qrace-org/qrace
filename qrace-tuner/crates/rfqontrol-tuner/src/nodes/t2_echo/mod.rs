@@ -26,6 +26,7 @@ pub const NODE: Node = Node {
     sweeps: &["delays"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["t2"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180", "t1_time"],
     repetitions: 1024,

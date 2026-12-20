@@ -156,6 +156,15 @@ pub(super) fn check_node(node: &Node) -> Result<(), Error> {
             node.sweeps.len()
         )));
     }
+    for (field, from) in node.reads_from {
+        if !FIELDS.contains(field) || !node.needs.contains(from) {
+            return Err(Error::invalid_input(format!(
+                "{name} reads {field} from {from}: give a field the device file reads ({}), and one the \
+                 node needs",
+                FIELDS.join(", ")
+            )));
+        }
+    }
     for (sweep, field) in node.outer_fields {
         if !node.sweeps[..node.outer_sweeps].contains(sweep) || !FIELDS.contains(field) {
             return Err(Error::invalid_input(format!(

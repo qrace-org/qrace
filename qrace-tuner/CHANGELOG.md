@@ -44,6 +44,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   its on the same shots.
 - `ro_frequency_two_state_optimization` and `ro_amplitude_two_state_optimization`, and a node that keeps
   each shot. Once they have calibrated a qubit, the caller's device file measures it as a bit.
+- The transition from 1 to 2: `qubit_12_spectroscopy`, `rabi_oscillations_12`, `ramsey_correction_12`,
+  `motzoi_12_parameter`, `n_rabi_12_oscillations` and `resonator_spectroscopy_2`, and its gates in the
+  device file. A node may have its device file read one field from another, as these read out at
+  `readout_1`.
 
 ### Fixed
 

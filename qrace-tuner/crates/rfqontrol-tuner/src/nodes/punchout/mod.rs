@@ -34,6 +34,7 @@ pub const NODE: Node = Node {
     sweeps: &["ro_amplitudes", "ro_frequencies"],
     outer_sweeps: 1,
     outer_fields: &[("ro_amplitudes", "measure:pulse_amp")],
+    reads_from: &[],
     depends_on: &[],
     needs: &[],
     repetitions: 1024,

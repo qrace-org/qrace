@@ -38,6 +38,7 @@ pub const NODE: Node = Node {
     sweeps: &["ro_amplitudes", "qubit_states", "ro_frequencies"],
     outer_sweeps: 1,
     outer_fields: &[("ro_amplitudes", "measure:pulse_amp")],
+    reads_from: &[],
     depends_on: &["ro_frequency_two_state_optimization"],
     needs: &[
         "clock_freqs:f01",

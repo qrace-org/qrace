@@ -34,6 +34,7 @@ pub const NODE: Node = Node {
     sweeps: &["delays"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["ramsey_correction"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,

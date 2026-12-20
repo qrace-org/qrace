@@ -38,6 +38,7 @@ pub const NODE: Node = Node {
     sweeps: &["ramsey_frequencies", "ramsey_delays"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
@@ -54,12 +55,23 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let frequency = get_number(record, qubit, "clock_freqs:f01")?;
-    let detunings = get_numbers_or(record, qubit, "detunings", &DEFAULT_DETUNINGS)?;
-    let default_delays: Vec<f64> = (0..DELAYS)
+    let delays: Vec<f64> = (0..DELAYS)
         .map(|index| FIRST_DELAY + DELAY_STEP * index as f64)
         .collect();
-    let delays = get_numbers_or(record, qubit, "delays", &default_delays)?;
+    get_ramsey_sweeps(qubit, record, "clock_freqs:f01", &delays)
+}
+
+/// The drive frequencies, the record's `frequency` detuned by each of `detunings`, and the `delays`, or
+/// `default_delays`.
+pub(super) fn get_ramsey_sweeps(
+    qubit: &str,
+    record: &Record,
+    frequency: &str,
+    default_delays: &[f64],
+) -> Result<Vec<Vec<f64>>, Error> {
+    let frequency = get_number(record, qubit, frequency)?;
+    let detunings = get_numbers_or(record, qubit, "detunings", &DEFAULT_DETUNINGS)?;
+    let delays = get_numbers_or(record, qubit, "delays", default_delays)?;
     if detunings.len() < MIN_FITTED || !detunings.windows(2).all(|pair| pair[1] > pair[0]) {
         return Err(Error::invalid_input(format!(
             "{qubit} detunings are {detunings:?}: give at least {MIN_FITTED}, each above the one before"

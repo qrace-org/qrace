@@ -13,9 +13,12 @@ measure.acq_delay = 220e-9
 measure.integration_time = 1.5e-6
 reset.duration = 300e-6
 rxy.duration = 56e-9
+r12.ef_duration = 56e-9
 
 [device.qubit.zeta]
 VNA_f01_frequency = 4.8012e9
+VNA_f12_frequency = 4.571300e9
 
 [device.qubit.QB12]
 VNA_f01_frequency = 5.0991e9
+VNA_f12_frequency = 4.879100e9

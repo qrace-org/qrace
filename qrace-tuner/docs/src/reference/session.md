@@ -55,6 +55,12 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `punchout` | |
 | `ro_frequency_two_state_optimization` | `resonator_spectroscopy_1` |
 | `ro_amplitude_two_state_optimization` | `ro_frequency_two_state_optimization` |
+| `qubit_12_spectroscopy` | `resonator_spectroscopy_1` |
+| `rabi_oscillations_12` | `qubit_12_spectroscopy` |
+| `ramsey_correction_12` | `rabi_oscillations_12` |
+| `motzoi_12_parameter` | `ramsey_correction_12` |
+| `n_rabi_12_oscillations` | `motzoi_12_parameter` |
+| `resonator_spectroscopy_2` | `motzoi_12_parameter` |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
@@ -93,6 +99,7 @@ const MY_NODE: Node = Node {
     sweeps: &["amplitudes"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
@@ -192,7 +199,8 @@ A section for an element the session does not tune is not used.
 ```
 
 - Each qubit starts with its section of the device configuration, reading out at its resonator's
-  `VNA_frequency` and driven at its `VNA_f01_frequency`, with `start` over it.
+  `VNA_frequency` and driven at its `VNA_f01_frequency`, and from 1 to 2 at its `VNA_f12_frequency`, with
+  `start` over it.
 - A node stores each fit it names in its field, and the fit's error beside it, under the field's name and
   `_error`, when it has one. An element whose analysis fails, because its fit does not know what it
   measured, gets the status `not_calibrated` and keeps the values it had.
@@ -248,6 +256,7 @@ defcal rxy_motzoi(float theta, float phi, float motzoi) $0 { ... }
 | `x`, `x90`, `y`, `y90` | those of `drive`, and `rxy:amp180` |
 | `rxy(theta, phi)` | those of `x`: a turn by `theta` about the axis `phi` from x, as qblox-scheduler's `Rxy` |
 | `rxy_motzoi(theta, phi, motzoi)` | those of `x`: `rxy` with the DRAG coefficient `motzoi` |
+| `set_drive_frequency_12`, `spectroscopy_12`, `drive_12`, `x_12`, `x90_12`, `y_12`, `y90_12`, `rxy_12`, `rxy_motzoi_12` | the same on the transition from 1 to 2, of `clock_freqs:f12`, `r12:ef_duration`, `r12:ef_motzoi` and `r12:ef_amp180`, on the frame `q0_12` of the clock `<qubit>.12` |
 
 A DRAG pulse's sigma is an eighth of its length and its beta is `rxy:motzoi` times sigma, in seconds, as
 qblox-scheduler's and tergite-tuner's. A turn about another axis is the pulse played in a frame turned by
@@ -306,7 +315,9 @@ point is compiled before any runs, and the dataset holds every point, as if it w
 
 An outer sweep may set a field of the device state for its runs, as qblox-scheduler overrides an
 operation's values: `outer_fields` pairs it with a field the device file reads, and each run's device file
-is written with the sweep's point in it. `punchout` reads out at each of its amplitudes so. The run's folder
+is written with the sweep's point in it. `punchout` reads out at each of its amplitudes so. A node's
+`reads_from` has its device file read a field from another: the nodes of the transition from 1 to 2 read
+out at `extended_clock_freqs:readout_1`, as tergite-tuner's. The run's folder
 keeps the first run's device file.
 
 ## Errors

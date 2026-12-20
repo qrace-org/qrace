@@ -38,6 +38,7 @@ pub const NODE: Node = Node {
     sweeps: &["mw_amplitudes"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["qubit_01_spectroscopy"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
@@ -53,8 +54,17 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
+    get_amplitudes(qubit, record, DEFAULT_LAST_AMPLITUDE)
+}
+
+/// `amplitude_points` amplitudes from 0.002 to `amplitude_max`, or `default_last`.
+pub(super) fn get_amplitudes(
+    qubit: &str,
+    record: &Record,
+    default_last: f64,
+) -> Result<Vec<Vec<f64>>, Error> {
     let points = get_points(record, qubit, "amplitude_points", 5.0, DEFAULT_POINTS)?;
-    let last = get_number_or(record, qubit, "amplitude_max", DEFAULT_LAST_AMPLITUDE)?;
+    let last = get_number_or(record, qubit, "amplitude_max", default_last)?;
     if !(FIRST_AMPLITUDE < last && last <= 1.0) {
         return Err(Error::invalid_input(format!(
             "{qubit} amplitude_max is {last}: give one above {FIRST_AMPLITUDE} and at most 1"

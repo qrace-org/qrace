@@ -29,6 +29,7 @@ pub const NODE: Node = Node {
     sweeps: &["qubit_states", "ro_opt_frequencies"],
     outer_sweeps: 0,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["resonator_spectroscopy_1"],
     needs: &[
         "clock_freqs:f01",

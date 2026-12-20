@@ -53,6 +53,7 @@ for int row in [0:offsets_points - 1] {
     sweeps: &["offsets", "amplitudes"],
     outer_sweeps: 1,
     outer_fields: &[],
+    reads_from: &[],
     depends_on: &["qubit_01_spectroscopy"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 200,
@@ -185,12 +186,29 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
     };
     let error = graph.add_node(&BADLY_NAMED).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    for reads_from in [
+        &[("clock_freqs:readout", "no_such_field")][..],
+        &[("no_such_field", "clock_freqs:f01")],
+    ] {
+        let node = Box::leak(Box::new(Node {
+            name: "badly_read",
+            reads_from,
+            ..DRIVE_SUM
+        }));
+        let error = graph.add_node(node).unwrap_err();
+        assert_eq!(
+            error.kind,
+            ErrorKind::InvalidInput,
+            "{reads_from:?}: {error}"
+        );
+    }
     for sweeps in [&["points"][..], &["a b"], &["offsets_points"], &[""]] {
         let node = Box::leak(Box::new(Node {
             name: "badly_swept",
             sweeps,
             outer_sweeps: 0,
             outer_fields: &[],
+            reads_from: &[],
             ..DRIVE_SUM
         }));
         let error = graph.add_node(node).unwrap_err();
