@@ -16,15 +16,24 @@ use std::collections::BTreeMap;
 
 use super::message::{Reply, get_block};
 use super::q1asm::{self, MAX_INSTRUCTION_COUNT, MAX_READOUT_INSTRUCTION_COUNT, Program};
+use super::run::core::get_unplayed_mnemonic;
+use super::run::setup::{ModuleSetup, SequencerSetup};
+use super::run::{ModuleResult, ScopeTrace, SequencerResult};
 use serde_json::Value;
 
-use super::settings::{IoChannel, ModuleSettings, SequencerSettings};
+use super::settings::{
+    INPUT_ATTENUATION, INPUT_GAIN, IoChannel, LO_FREQUENCY, ModuleSettings, OUTPUT_ATTENUATION,
+    SequencerSettings,
+};
 
 const SEQUENCER_COUNT: usize = 6;
 /// A QTM has a sequencer for each of its channels.
 const TIMETAG_CHANNEL_COUNT: usize = 8;
 const IDLE_STATUS: &str = "OKAY;IDLE;;;;";
 const ARMED_STATUS: &str = "OKAY;ARMED;;;;";
+const RUNNING_STATUS: &str = "OKAY;RUNNING;;;;";
+/// A sample of a waveform or a weight is sent as a float of 32 bits.
+const SAMPLE_LENGTH: usize = 4;
 const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
 const STOPPED_AFTER_ACQUIRING_STATUS: &str = "OKAY;STOPPED;ACQ_BINNING_DONE,;;;";
 const ALL_NAMES: &str = "all";
@@ -67,13 +76,18 @@ pub(crate) struct Module {
     sequencers: Vec<Sequencer>,
     /// The channels of a QTM; none on another module.
     io_channels: Vec<IoChannel>,
+    /// What the scope recorded in the last run that acquired.
+    scope: Option<ScopeTrace>,
 }
 
 #[derive(Clone)]
 struct Sequencer {
     status: String,
-    /// What it was last given that assembled; nothing plays it yet.
+    /// What it was last given that assembled.
     program: Program,
+    /// Whether it was started and waits for the run, which every started sequencer of the
+    /// cluster plays together.
+    is_pending: bool,
     settings: SequencerSettings,
     waveforms: BTreeMap<String, StoredWaveform>,
     weights: BTreeMap<String, StoredWaveform>,
@@ -87,12 +101,15 @@ struct Sequencer {
 #[derive(Clone)]
 struct StoredWaveform {
     index: u32,
+    samples: Vec<f64>,
 }
 
 #[derive(Clone)]
 struct StoredAcquisition {
     index: u32,
     bins: Vec<RawBin>,
+    /// The trace of the scope that was moved here.
+    scope: Option<ScopeTrace>,
 }
 
 impl Module {
@@ -108,6 +125,53 @@ impl Module {
                 ModuleType::Qtm => vec![IoChannel::new(); TIMETAG_CHANNEL_COUNT],
                 _ => Vec::new(),
             },
+            scope: None,
+        }
+    }
+
+    /// The module as a run starts, with the sequencers that wait for it; `None` if none does.
+    pub(crate) fn get_setup(&self, slot: u32) -> Option<ModuleSetup> {
+        let sequencers: Vec<SequencerSetup> = self
+            .sequencers
+            .iter()
+            .enumerate()
+            .filter(|(_, sequencer)| sequencer.is_pending)
+            .map(|(index, sequencer)| sequencer.get_setup(index))
+            .collect();
+        if sequencers.is_empty() {
+            return None;
+        }
+        let get_number = |name: &str, index: u32| self.settings.get_number(name, index);
+        // The output and the input of an RF readout module share its second oscillator.
+        let output_frequencies = match self.module_type {
+            ModuleType::QrmRf => [get_number(LO_FREQUENCY, 1), 0.0],
+            _ => [0, 1].map(|index| get_number(LO_FREQUENCY, index)),
+        };
+        Some(ModuleSetup {
+            slot,
+            module_type: self.module_type,
+            sequencers,
+            output_frequencies,
+            input_frequency: output_frequencies[0],
+            output_attenuations: [0, 1].map(|index| get_number(OUTPUT_ATTENUATION, index)),
+            input_attenuation: get_number(INPUT_ATTENUATION, 0),
+            input_gains: [0, 1].map(|index| get_number(INPUT_GAIN, index)),
+            scope: self.settings.get_scope_setup(),
+        })
+    }
+
+    /// Takes what a run did: the states of its sequencers, what they acquired, and the trace
+    /// of the scope.
+    pub(crate) fn finish_run(&mut self, result: ModuleResult) {
+        for (index, sequencer) in self.sequencers.iter_mut().enumerate() {
+            if !sequencer.is_pending {
+                continue;
+            }
+            let played = result.sequencers.get(&index).cloned().unwrap_or_default();
+            sequencer.finish_run(&played);
+        }
+        if result.scope.is_some() {
+            self.scope = result.scope;
         }
     }
 
@@ -174,7 +238,13 @@ impl Module {
         {
             return reply;
         }
-        self.sequencers[index].handle(header, command, arguments, acquires, errors)
+        let message = SequencerMessage {
+            header,
+            command,
+            arguments,
+            block,
+        };
+        self.sequencers[index].handle(&message, acquires, self.scope.as_ref(), errors)
     }
 
     /// Notes a calibration of a mixer. The emulator has no mixer: its offsets and corrections
@@ -216,7 +286,13 @@ impl Module {
             if command == "START" && sequencer.status != ARMED_STATUS {
                 continue;
             }
-            sequencer.handle(command, command, &[], acquires, &mut Vec::new());
+            let message = SequencerMessage {
+                header: command,
+                command,
+                arguments: &[],
+                block: None,
+            };
+            sequencer.handle(&message, acquires, None, &mut Vec::new());
         }
     }
 
@@ -255,6 +331,7 @@ impl Sequencer {
         Self {
             status: IDLE_STATUS.to_owned(),
             program: Program::default(),
+            is_pending: false,
             settings: SequencerSettings::new(module_type),
             waveforms: BTreeMap::new(),
             weights: BTreeMap::new(),
@@ -266,54 +343,118 @@ impl Sequencer {
 
     fn handle(
         &mut self,
-        header: &str,
-        command: &str,
-        arguments: &[String],
+        message: &SequencerMessage<'_>,
         acquires: bool,
+        scope: Option<&ScopeTrace>,
         errors: &mut Vec<String>,
     ) -> Reply {
+        let SequencerMessage {
+            header,
+            command,
+            arguments,
+            block,
+        } = *message;
         let is_list = command.starts_with("AWG:WLISt:") || command.starts_with("ACQ:WLISt:");
         if is_list && !self.is_analog {
             errors.push("This module has no waveforms or weights.".to_owned());
             return get_default_reply(header);
         }
         if let Some(action) = command.strip_prefix("AWG:WLISt:WAVeform:") {
-            return handle_waveform_list(
-                &mut self.waveforms,
-                "Waveform",
-                action,
-                arguments,
-                errors,
-            );
+            let list = WaveformList {
+                waveforms: &mut self.waveforms,
+                kind: "Waveform",
+            };
+            return list.handle(action, arguments, block, errors);
         }
         if command.starts_with("ACQ:") && !acquires {
             errors.push("This module does not acquire.".to_owned());
             return get_default_reply(header);
         }
         if let Some(action) = command.strip_prefix("ACQ:WLISt:WEIght:") {
-            return handle_waveform_list(&mut self.weights, "Weight", action, arguments, errors);
+            let list = WaveformList {
+                waveforms: &mut self.weights,
+                kind: "Weight",
+            };
+            return list.handle(action, arguments, block, errors);
         }
         if let Some(action) = command.strip_prefix("ACQ:ALISt:ACQuisition:") {
-            self.handle_acquisition_list(action, arguments, errors);
+            self.handle_acquisition_list(action, arguments, scope, errors);
             return Reply::None;
         }
         match command {
             "ACQ:ALISt?" => Reply::Blocks(self.get_acquisition_list()),
             "STATE?" => Reply::Line(self.status.clone()),
             "ARM" => self.set_status(ARMED_STATUS),
+            "START" if self.is_played() => {
+                self.is_pending = true;
+                self.set_status(RUNNING_STATUS)
+            }
             "START" if acquires => {
                 self.acquire();
                 self.set_status(STOPPED_AFTER_ACQUIRING_STATUS)
             }
-            "START" | "STOP" => self.set_status(STOPPED_STATUS),
+            "START" | "STOP" => {
+                self.is_pending = false;
+                self.set_status(STOPPED_STATUS)
+            }
             _ => get_unknown_reply(header, errors),
         }
+    }
+
+    /// Whether a start plays the program. One of a QTM is not played, nor one with an
+    /// instruction the emulator does not run: those stop at once, and acquire what was set
+    /// aside for them.
+    fn is_played(&self) -> bool {
+        let is_empty = self.program.instructions.is_empty();
+        self.is_analog && !is_empty && get_unplayed_mnemonic(&self.program).is_none()
+    }
+
+    fn get_setup(&self, index: usize) -> SequencerSetup {
+        let get_samples = |waveforms: &BTreeMap<String, StoredWaveform>| {
+            let stored = waveforms.values();
+            stored
+                .map(|stored| (stored.index, stored.samples.clone()))
+                .collect()
+        };
+        let acquisitions = self.acquisitions.values();
+        let mut setup = SequencerSetup {
+            index,
+            program: self.program.clone(),
+            waveforms: get_samples(&self.waveforms),
+            weights: get_samples(&self.weights),
+            bin_counts: acquisitions
+                .map(|stored| (stored.index, stored.bins.len()))
+                .collect(),
+            ..SequencerSetup::default()
+        };
+        self.settings.fill_setup(&mut setup);
+        setup
+    }
+
+    /// Takes what the run did: its state, and what it acquired on top of what its bins hold.
+    fn finish_run(&mut self, result: &SequencerResult) {
+        self.is_pending = false;
+        self.status = get_status(result);
+        for stored in self.acquisitions.values_mut() {
+            let Some(bins) = result.bins.get(&stored.index) else {
+                continue;
+            };
+            for (kept, acquired) in stored.bins.iter_mut().zip(bins) {
+                kept.is_valid |= acquired.is_valid;
+                kept.path0 += acquired.path0;
+                kept.path1 += acquired.path1;
+                kept.threshold += acquired.threshold;
+                kept.avg_cnt += acquired.avg_cnt;
+            }
+        }
+        self.acquire();
     }
 
     fn handle_acquisition_list(
         &mut self,
         action: &str,
         arguments: &[String],
+        scope: Option<&ScopeTrace>,
         errors: &mut Vec<String>,
     ) {
         let name = arguments.first().cloned().unwrap_or_default();
@@ -324,14 +465,18 @@ impl Sequencer {
             "NEW" => {
                 let bin_count = get_number(arguments, 1) as usize;
                 let index = get_free_index(self.acquisitions.values().map(|stored| stored.index));
-                let bins = vec![RawBin::default(); bin_count];
-                self.acquisitions
-                    .insert(name, StoredAcquisition { index, bins });
+                let stored = StoredAcquisition {
+                    index,
+                    bins: vec![RawBin::default(); bin_count],
+                    scope: None,
+                };
+                self.acquisitions.insert(name, stored);
             }
             "DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => self.acquisitions.clear(),
             "DATA:DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => {
                 for stored in self.acquisitions.values_mut() {
                     stored.bins.fill(RawBin::default());
+                    stored.scope = None;
                 }
             }
             "DELete" | "INDex" | "DATA" | "DATA:DELete"
@@ -347,10 +492,15 @@ impl Sequencer {
             "DATA:DELete" => {
                 if let Some(stored) = self.acquisitions.get_mut(&name) {
                     stored.bins.fill(RawBin::default());
+                    stored.scope = None;
                 }
             }
-            // No scope trace is recorded, so there is none to move into the acquisition.
-            "DATA" => {}
+            // The trace the scope recorded is moved into the acquisition.
+            "DATA" => {
+                if let Some(stored) = self.acquisitions.get_mut(&name) {
+                    stored.scope = scope.cloned();
+                }
+            }
             "INDex" => {
                 let index = get_number(arguments, 1);
                 let user = self
@@ -369,23 +519,29 @@ impl Sequencer {
         }
     }
 
-    /// The count, then per acquisition: name, index, two empty scope paths, and the bins.
+    /// The count, then per acquisition: name, index, the two paths of the scope, and the bins.
+    /// A path of the scope is its samples, whether one was out of range, and how many traces
+    /// were summed.
     fn get_acquisition_list(&self) -> Vec<u8> {
         let mut blocks = get_block(&(self.acquisitions.len() as u32).to_le_bytes());
+        let no_trace = ScopeTrace::default();
         for (name, stored) in &self.acquisitions {
             blocks.extend(get_block(name.as_bytes()));
             blocks.extend(get_block(&stored.index.to_le_bytes()));
-            for _ in 0..2 {
-                blocks.extend(get_block(&[]));
-                blocks.extend(get_block(&[0]));
-                blocks.extend(get_block(&0_u32.to_le_bytes()));
+            let scope = stored.scope.as_ref().unwrap_or(&no_trace);
+            for path in 0..scope.samples.len() {
+                let samples = scope.samples[path].iter();
+                let bytes: Vec<u8> = samples.flat_map(|sample| sample.to_le_bytes()).collect();
+                blocks.extend(get_block(&bytes));
+                blocks.extend(get_block(&[u8::from(scope.is_out_of_range[path])]));
+                blocks.extend(get_block(&scope.trace_counts[path].to_le_bytes()));
             }
             blocks.extend(get_block(&get_bin_records(&stored.bins)));
         }
         blocks
     }
 
-    /// No program is played: a start acquires whatever was set aside for it.
+    /// Acquires whatever a test set aside for the next start, in place of what was played.
     fn acquire(&mut self) {
         for (name, stored) in &mut self.acquisitions {
             if let Some(bins) = self.next_bins.get(name) {
@@ -422,11 +578,62 @@ fn get_sequencer_count(module_type: ModuleType) -> usize {
     }
 }
 
+/// What a sequencer is told: the whole header, the part of it after the sequencer, and what
+/// came with it.
+#[derive(Clone, Copy)]
+struct SequencerMessage<'a> {
+    header: &'a str,
+    command: &'a str,
+    arguments: &'a [String],
+    block: Option<&'a [u8]>,
+}
+
+/// The waveforms or the weights of a sequencer, with what the list is of.
+struct WaveformList<'a> {
+    waveforms: &'a mut BTreeMap<String, StoredWaveform>,
+    kind: &'a str,
+}
+
+impl WaveformList<'_> {
+    fn handle(
+        self,
+        action: &str,
+        arguments: &[String],
+        block: Option<&[u8]>,
+        errors: &mut Vec<String>,
+    ) -> Reply {
+        let Self { waveforms, kind } = self;
+        handle_waveform_list(waveforms, kind, action, arguments, block, errors)
+    }
+}
+
+/// The state a sequencer reports after a run: its flags, and what went wrong.
+fn get_status(result: &SequencerResult) -> String {
+    let join = |flags: &[&str]| {
+        flags
+            .iter()
+            .map(|flag| format!("{flag},"))
+            .collect::<String>()
+    };
+    let status = if result.error_flags.is_empty() {
+        "OKAY"
+    } else {
+        "ERROR"
+    };
+    format!(
+        "{status};STOPPED;{};;{};{}",
+        join(&result.info_flags),
+        join(&result.error_flags),
+        result.log.replace(';', ",")
+    )
+}
+
 fn handle_waveform_list(
     waveforms: &mut BTreeMap<String, StoredWaveform>,
     kind: &str,
     action: &str,
     arguments: &[String],
+    block: Option<&[u8]>,
     errors: &mut Vec<String>,
 ) -> Reply {
     let list = kind.to_ascii_lowercase();
@@ -437,7 +644,8 @@ fn handle_waveform_list(
         }
         "NEW" => {
             let index = get_free_index(waveforms.values().map(|stored| stored.index));
-            waveforms.insert(name, StoredWaveform { index });
+            let samples = Vec::new();
+            waveforms.insert(name, StoredWaveform { index, samples });
         }
         "DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => waveforms.clear(),
         "DELete" | "DATA" | "INDex" if !waveforms.contains_key(&name) => {
@@ -446,8 +654,15 @@ fn handle_waveform_list(
         "DELete" => {
             waveforms.remove(&name);
         }
-        // The samples are accepted and dropped: nothing plays them.
-        "DATA" => {}
+        "DATA" => {
+            let (samples, _) = block.unwrap_or_default().as_chunks::<SAMPLE_LENGTH>();
+            if let Some(stored) = waveforms.get_mut(&name) {
+                stored.samples = samples
+                    .iter()
+                    .map(|sample| f64::from(f32::from_le_bytes(*sample)))
+                    .collect();
+            }
+        }
         "INDex" => {
             let index = get_number(arguments, 1);
             let user = waveforms

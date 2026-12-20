@@ -7,7 +7,7 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototypes 22 to 27, [the twin](./DESIGN.md#the-twin),
+Prototype 20 waits for a real cluster and SPI rack. Prototypes 23 to 27, [the twin](./DESIGN.md#the-twin),
 wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, needs prototype 24 for
 its tests.
 
@@ -34,26 +34,9 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
   the distortion of the flux line.
 - The assembler of a real cluster: that its log reads as the one `qblox-instruments` ships, which the
   emulator follows, and that a QRM refuses a program longer than 12,288 instructions.
-
-## Prototype 22: the emulated cluster plays
-
-A schedule that is compiled and run measures what a cable from an output to an input gives.
-
-- Run a program to a timeline: registers, arithmetic, jumps and loops, waits, `play`, `acquire` and
-  `acquire_weighed`, `upd_param`, and what each latches: gains, offsets, frequency, phase and markers.
-- Refuse at the run what the assembler cannot see: a waveform, a weight or an acquisition that was not
-  uploaded, and a wait shorter than 4 ns.
-- Start every armed sequencer of every module together, and report each one's state and flags as a run does.
-- Make an output from its timeline: waveforms, gains, offsets, the NCO, the mixer corrections, the local
-  oscillator and the attenuation. A marker that leaves an RF output off plays nothing.
-- The trait that joins outputs to inputs, with its two kinds here: nothing, and a cable with a gain and a
-  delay.
-- Acquire: delay, downconvert, demodulate, integrate or weigh, rotate and threshold, into bins that average or
-  append; and the scope's trace. A test may still set an acquisition's bins itself.
-- Check each protocol's results against what a cable gives in closed form, and the timelines against
-  tergite-twin's on the same programs.
-- Connect the driver of `qblox-instruments` to the emulator, if its transport allows it, and run the same
-  programs through it.
+- What the emulated cluster plays, which follows the documentation of Qblox and tergite-twin: the flag a
+  wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
+  and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
 
 ## Prototype 23: the emulated cluster plays on a result
 
@@ -153,6 +136,11 @@ Answers these prototypes wait on. None is a prototype.
 - A loop that the instrument runs over the points of a sweep, with the amplitude, frequency, phase or wait of
   each pass in a register. A `for` of a program is written out, one acquisition after another, so a long sweep
   is compiled in parts: `rfqontrol-tuner` does so.
+- Play the mixer corrections of a sequencer, `corr_gain_ratio` and `corr_phase_offset_degree`, and the
+  offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
+  not published.
+- Run the driver of `qblox-instruments` against the emulator: from 1.0 it opens a connection of its own to
+  each module, on a port that the cluster's address resolves to, and the emulator listens on one port.
 - Come closer to a real chip in the twin, each off unless the chip's file asks for it: crosstalk between
   lines, a residual excited population, mixers with leakage and an image, and parameters that drift.
 - Play clusters together in the twin only when they share a reference clock or a trigger.

@@ -1,0 +1,238 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What joins the outputs of a cluster to its inputs.
+//!
+//! A sequencer that acquires asks what arrives at its input. The answer is a [`Link`]'s: given
+//! what every output played in the run, the tones that reach an input. [`Silence`] and
+//! [`Cables`] are the two here; a chip behind the cluster is another.
+
+use std::f64::consts::TAU;
+
+use num_complex::Complex64;
+
+const NANOSECONDS_PER_SECOND: f64 = 1e9;
+const WHOLE_TURN_STEPS: i128 = 1_000_000_000;
+
+/// An output or an input on the front of a module.
+///
+/// On an RF module `index` is that of the RF connector, which carries both paths of a
+/// sequencer. On a baseband module it is that of the channel, which carries one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Port {
+    pub slot: u32,
+    pub index: u32,
+}
+
+/// A stretch of a signal on one carrier.
+///
+/// The signal at a time `t`, in ns from the start of the run, is the real part of
+/// `envelope[t - start] * exp(2πi * (phase + frequency * (t - start) * 1e-9))`. A full-scale
+/// sample of a sequencer is an envelope of 1.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tone {
+    /// When it starts, in ns from the start of the run.
+    pub start: i64,
+    /// A sample each nanosecond.
+    pub envelope: Vec<Complex64>,
+    /// Of the carrier, in Hz: 0 on a baseband output that is not modulated.
+    pub frequency: f64,
+    /// Of the carrier at `start`, in turns.
+    pub phase: f64,
+    /// The part of `phase` that a program set on its NCO, in turns; the rest is what the
+    /// carrier accumulated. A chip may take a set phase with the other sign.
+    pub set_phase: f64,
+}
+
+/// What every output of a cluster played in a run.
+pub trait Outputs {
+    /// The tones an output sent from `start` until `stop`, in ns from the start of the run,
+    /// with the amplitudes they leave the module with.
+    fn get_tones(&self, output: Port, start: i64, stop: i64) -> Vec<Tone>;
+}
+
+/// What stands between the outputs of a cluster and its inputs.
+pub trait Link: Send {
+    /// The tones that reach an input from `start` until `stop`, in ns from the start of the
+    /// run, with the amplitudes they arrive with.
+    fn get_arriving(
+        &mut self,
+        outputs: &dyn Outputs,
+        input: Port,
+        start: i64,
+        stop: i64,
+    ) -> Vec<Tone>;
+}
+
+/// Nothing is connected: every input hears silence.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Silence;
+
+/// A cable from an output to an input.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cable {
+    pub output: Port,
+    pub input: Port,
+    /// The factor on the amplitude: 1 gives the input what the output sent.
+    pub gain: f64,
+    /// The time from the output to the input, in ns.
+    pub delay: i64,
+}
+
+/// Cables, each from an output to an input. An input with several hears their sum.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Cables(pub Vec<Cable>);
+
+impl Tone {
+    /// When it stops, in ns from the start of the run.
+    pub fn get_stop(&self) -> i64 {
+        self.start + self.envelope.len() as i64
+    }
+
+    /// The carrier at a time in ns from the start of the run, lowered by a frequency in Hz: a
+    /// number of length 1. With a frequency of 0 it is the carrier itself.
+    pub fn get_carrier(&self, time: i64, lowered_by: f64) -> Complex64 {
+        let elapsed = (time - self.start) as f64 / NANOSECONDS_PER_SECOND;
+        let turns = self.phase - get_turns(lowered_by, self.start)
+            + (self.frequency - lowered_by) * elapsed;
+        Complex64::cis(TAU * turns)
+    }
+}
+
+impl Link for Silence {
+    fn get_arriving(&mut self, _: &dyn Outputs, _: Port, _: i64, _: i64) -> Vec<Tone> {
+        Vec::new()
+    }
+}
+
+impl Link for Cables {
+    fn get_arriving(
+        &mut self,
+        outputs: &dyn Outputs,
+        input: Port,
+        start: i64,
+        stop: i64,
+    ) -> Vec<Tone> {
+        let cables = self.0.iter().filter(|cable| cable.input == input);
+        cables
+            .flat_map(|cable| {
+                let sent = outputs.get_tones(cable.output, start - cable.delay, stop - cable.delay);
+                sent.into_iter().map(|tone| Tone {
+                    start: tone.start + cable.delay,
+                    envelope: tone
+                        .envelope
+                        .iter()
+                        .map(|sample| sample * cable.gain)
+                        .collect(),
+                    ..tone
+                })
+            })
+            .collect()
+    }
+}
+
+/// The turns a carrier of a frequency in Hz has made by a time in ns, within one turn.
+///
+/// The whole hertz are counted exactly: over a long run the rounding of a product of floats
+/// grows to more than the phases of two shots may differ by.
+pub fn get_turns(frequency: f64, time: i64) -> f64 {
+    let whole = frequency.trunc();
+    let steps = (whole as i128 * i128::from(time)).rem_euclid(WHOLE_TURN_STEPS);
+    let rest = (frequency - whole) * time as f64 / NANOSECONDS_PER_SECOND;
+    (steps as f64 / WHOLE_TURN_STEPS as f64 + rest).rem_euclid(1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct OneTone(Tone);
+
+    impl Outputs for OneTone {
+        fn get_tones(&self, output: Port, start: i64, stop: i64) -> Vec<Tone> {
+            let is_sent = output.index == 0 && self.0.start < stop && start < self.0.get_stop();
+            if is_sent {
+                vec![self.0.clone()]
+            } else {
+                Vec::new()
+            }
+        }
+    }
+
+    fn get_port(index: u32) -> Port {
+        Port { slot: 4, index }
+    }
+
+    fn get_tone() -> Tone {
+        Tone {
+            start: 100,
+            envelope: vec![Complex64::new(0.5, 0.0); 20],
+            frequency: 5e9,
+            phase: 0.25,
+            set_phase: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_cable_delays_and_scales_what_its_output_sent() {
+        let cable = Cable {
+            output: get_port(0),
+            input: get_port(1),
+            gain: 0.5,
+            delay: 30,
+        };
+        let mut cables = Cables(vec![cable]);
+        let outputs = OneTone(get_tone());
+
+        let arriving = cables.get_arriving(&outputs, get_port(1), 130, 150);
+
+        assert_eq!(arriving.len(), 1);
+        assert_eq!(arriving[0].start, 130);
+        assert_eq!(arriving[0].envelope[0], Complex64::new(0.25, 0.0));
+        assert_eq!(arriving[0].phase, 0.25);
+        assert!(
+            cables
+                .get_arriving(&outputs, get_port(1), 0, 130)
+                .is_empty()
+        );
+        assert!(
+            cables
+                .get_arriving(&outputs, get_port(0), 130, 150)
+                .is_empty()
+        );
+        assert!(
+            Silence
+                .get_arriving(&outputs, get_port(1), 130, 150)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn turns_are_exact_over_a_long_run() {
+        // 7.123456789 GHz over 10 s is a whole number of turns.
+        assert_eq!(get_turns(7_123_456_789.0, 10_000_000_000), 0.0);
+        assert_eq!(get_turns(250e6, 1), 0.25);
+        assert_eq!(get_turns(0.5, 1_000_000_000), 0.5);
+        assert_eq!(get_turns(-250e6, 1), 0.75);
+    }
+
+    #[test]
+    fn a_carrier_lowered_by_its_own_frequency_keeps_its_phase() {
+        let tone = get_tone();
+
+        let lowered = tone.get_carrier(117, 5e9);
+        let expected = Complex64::cis(TAU * (0.25 - get_turns(5e9, 100)));
+
+        assert!((lowered - expected).norm() < 1e-9);
+        assert!((tone.get_carrier(100, 0.0) - Complex64::i()).norm() < 1e-9);
+    }
+}

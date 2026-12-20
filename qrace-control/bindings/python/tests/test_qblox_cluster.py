@@ -80,9 +80,11 @@ def test_a_sequence_runs_and_its_acquisitions_come_back(address):
     assert len(bins["integration"]["path0"]) == BIN_COUNT
     assert len(bins["integration"]["path1"]) == BIN_COUNT
     assert len(bins["threshold"]) == BIN_COUNT
-    assert bins["avg_cnt"] == [0] * BIN_COUNT
-    # The emulator measures nothing, and an empty bin must not read as a measured zero.
-    assert math.isnan(bins["integration"]["path0"][0])
+    # Nothing is connected to the input: each bin holds one acquisition of silence.
+    assert bins["avg_cnt"] == [1] * BIN_COUNT
+    assert bins["integration"]["path0"][0] == 0.0
+    # Nothing was acquired into the other, and an empty bin must not read as a measured zero.
+    assert math.isnan(acquisitions["single"]["acquisition"]["bins"]["integration"]["path0"][0])
     assert acquisitions["single"]["index"] == 1
     assert acquisitions["single"]["acquisition"]["scope"]["path0"] == {
         "data": [],

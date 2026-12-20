@@ -151,7 +151,8 @@ fn a_sequence_runs_through_the_c_abi() {
         let acquisitions = take_json(json);
         let bins = &acquisitions["averaged"]["acquisition"]["bins"];
         assert_eq!(bins["avg_cnt"].as_array().unwrap().len(), 3);
-        assert!(bins["integration"]["path0"][0].is_null());
+        // Nothing is connected to the input: the sequencer acquires silence.
+        assert_eq!(bins["integration"]["path0"][0], 0.0);
 
         assert_eq!(
             rfq_qblox_stop_sequencer(cluster, QRM_SLOT, SEQUENCER),
@@ -206,8 +207,8 @@ fn a_schedule_is_compiled_and_run_through_the_c_abi() {
         assert_eq!(results["m0"]["protocol"], "SSBIntegrationComplex");
         assert_eq!(results["m0"]["bin_mode"], "average");
         assert_eq!(results["m0"]["repetitions"], 1);
-        // The emulator measures nothing: one point, without a value.
-        assert_eq!(results["m0"]["values"], serde_json::json!([[null, null]]));
+        // Nothing is connected to the input: one point, of silence.
+        assert_eq!(results["m0"]["values"], serde_json::json!([[0.0, 0.0]]));
         rfq_qblox_close(cluster);
     }
 }

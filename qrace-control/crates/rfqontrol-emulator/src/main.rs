@@ -20,7 +20,8 @@ use std::thread;
 
 use clap::{Parser, Subcommand};
 use rfqontrol_emulator::qblox::{
-    ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, get_max_instruction_count, q1asm,
+    Cable, Cables, ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, Port,
+    get_max_instruction_count, q1asm,
 };
 use rfqontrol_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 
@@ -55,6 +56,12 @@ enum Instrument {
         /// The answer to `*IDN?`.
         #[arg(long, default_value = DEFAULT_IDN)]
         idn: String,
+        /// A cable from an output to an input, as SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]: the
+        /// factor on the amplitude, 1 if left out, and the delay in ns, 0 if left out. On an RF
+        /// module the output and the input are counted as its RF connectors. May be repeated.
+        #[arg(long = "cable", value_name = "SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]",
+              value_parser = parse_cable)]
+        cables: Vec<Cable>,
     },
     /// A Qblox SPI rack, on a serial port that is a pseudo-terminal or, where there is none,
     /// on a local TCP port.
@@ -86,7 +93,19 @@ enum Instrument {
 
 fn main() -> ExitCode {
     match Arguments::parse().instrument {
-        Instrument::Qblox { port, modules, idn } => run_cluster(port, modules, idn),
+        Instrument::Qblox {
+            port,
+            modules,
+            idn,
+            cables,
+        } => {
+            let config = ClusterConfig {
+                port,
+                idn,
+                modules: BTreeMap::from_iter(modules),
+            };
+            run_cluster(&config, cables)
+        }
         Instrument::Spirack {
             tcp_port,
             modules,
@@ -128,14 +147,11 @@ fn read_program(file: &str) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn run_cluster(port: u16, modules: Vec<(u32, ModuleType)>, idn: String) -> ExitCode {
-    let config = ClusterConfig {
-        port,
-        idn,
-        modules: BTreeMap::from_iter(modules),
-    };
-    match ClusterEmulator::start(&config) {
+fn run_cluster(config: &ClusterConfig, cables: Vec<Cable>) -> ExitCode {
+    let port = config.port;
+    match ClusterEmulator::start(config) {
         Ok(emulator) => {
+            emulator.set_link(Box::new(Cables(cables)));
             println!(
                 "Emulated Qblox cluster listening on {}",
                 emulator.get_address()
@@ -229,6 +245,47 @@ fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
         .parse()
         .map_err(|_| format!("'{slot}' is not a slot number"))?;
     Ok((slot, parse_module_type(module_type)?))
+}
+
+fn parse_cable(text: &str) -> Result<Cable, String> {
+    let mut parts = text.split(':');
+    let ends = parts.next().unwrap_or_default();
+    let (output, input) = ends
+        .split_once('=')
+        .ok_or_else(|| format!("'{text}' is not SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]"))?;
+    let gain = match parts.next() {
+        Some(gain) => gain
+            .parse()
+            .ok()
+            .filter(|gain: &f64| gain.is_finite())
+            .ok_or_else(|| format!("'{gain}' is not a gain"))?,
+        None => 1.0,
+    };
+    let delay = match parts.next() {
+        Some(delay) => delay
+            .parse()
+            .ok()
+            .filter(|delay| *delay >= 0)
+            .ok_or_else(|| format!("'{delay}' is not a delay in whole nanoseconds"))?,
+        None => 0,
+    };
+    if parts.next().is_some() {
+        return Err(format!("'{text}' has more than a gain and a delay"));
+    }
+    Ok(Cable {
+        output: parse_port(output)?,
+        input: parse_port(input)?,
+        gain,
+        delay,
+    })
+}
+
+fn parse_port(text: &str) -> Result<Port, String> {
+    let numbers = text
+        .split_once('.')
+        .and_then(|(slot, index)| Some((slot.parse().ok()?, index.parse().ok()?)));
+    let (slot, index) = numbers.ok_or_else(|| format!("'{text}' is not SLOT.INDEX"))?;
+    Ok(Port { slot, index })
 }
 
 fn parse_module_type(text: &str) -> Result<ModuleType, String> {

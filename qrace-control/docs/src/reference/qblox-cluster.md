@@ -126,13 +126,43 @@ A program that does not assemble fails with the assembler's log, which runs over
 
 `rfqontrol-emulator` answers SCPI on a local port as a cluster does. It assembles a program as a
 cluster does, and refuses what one refuses with the same log: see the [Q1 assembler](./q1asm.md).
-It keeps what is uploaded and set, and reports the states of a run. It plays and measures nothing
-yet: a started sequencer stops at once, and its bins stay empty unless a test fills them. Its error
+It keeps what is uploaded and set, plays what is started, and measures what comes back. Its error
 queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
 ```sh
-cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm
+cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm --cable 4.0=4.0 --cable 4.1=4.1
 ```
+
+A cable, `SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, takes what an output plays to an input, times the
+gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
+connectors; on a baseband one they are its channels. An input with no cable hears silence, and one
+with several hears their sum. In Rust, `ClusterEmulator::set_link` sets any `Link`, which is how a
+chip is put behind the cluster.
+
+A run plays every sequencer that was started, of every module, from one start, before the next
+query is answered. Time is not real: a run is done when it is played. A sequencer:
+
+- runs its program: registers, arithmetic, jumps, waits, `play`, `acquire` and `acquire_weighed`,
+  and `upd_param`, with what each of them latches: gains, offsets, the NCO's frequency and phase,
+  and markers;
+- plays each waveform through the gains and offsets of its program and of its settings, turned by
+  its NCO if it modulates; on an RF output, at the local oscillator's frequency, attenuated, and
+  only while its marker for that output is set;
+- acquires what reaches its inputs, attenuated or amplified, taken down by the local oscillator,
+  demodulated by its NCO as it was the delay set before, and integrated over the integration length
+  or weighed. Each bin sums what it acquires and counts it; the threshold counts a result that, turned
+  by the rotation set, is above it;
+- records the scope: 16,384 nanoseconds of each input from the last acquisition of the sequencer
+  it follows, or summed over all of them on a path that averages.
+
+A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was not uploaded, and a
+program that never stops, end the run of that sequencer in the state `ERROR` with the flag a cluster
+raises. A program that plays on a condition, or uses an instruction of a QTM or of feedback, is not
+played: it stops at once, as is a QTM. The mixer corrections and the output offsets of a module are
+kept and not played.
+
+A test may still set what an acquisition holds after the next start, with
+`ClusterEmulator::set_next_bins`: what is set takes the place of what is played.
 
 A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers and
 eight channels, and keeps the configuration of each channel.

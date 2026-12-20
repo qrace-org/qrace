@@ -205,10 +205,10 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 
 ## The twin
 
-Today the emulators answer commands and keep settings, and play nothing: a started sequencer stops at once,
-and a test says what an acquisition returns. The twin makes them play, with a chip behind them, so that what a
-program measures is what the physics gives. It is for tests, of rfqontrol and of what is built on it, and is
-not part of the library. It is planned; [ROADMAP.md](./ROADMAP.md) has its prototypes.
+The emulated cluster plays what it is given, and an input hears what a cable brings back to it. The twin puts a
+chip behind it, so that what a program measures is what the physics gives. It is for tests, of rfqontrol and of
+what is built on it, and is not part of the library. The chip is planned; [ROADMAP.md](./ROADMAP.md) has its
+prototypes.
 
 It is two layers.
 

@@ -91,6 +91,14 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_table
 uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_fixtures.py
 ```
 
+The emulator's sequencer processor is ported from tergite-twin's, and is compared with it on the programs
+of `tests/reference/q1_timelines.py`. After changing them, write the fixture again from a checkout of
+tergite-twin:
+
+```shell
+uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1_timelines.py ../tergite-twin
+```
+
 ### Code structure
 
 The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the

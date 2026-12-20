@@ -189,10 +189,10 @@ def test_results_come_back_by_acquisition_label(address):
     assert result["protocol"] == "SSBIntegrationComplex"
     assert result["bin_mode"] == "average"
     assert result["repetitions"] == 1
-    # The emulator measures nothing: one point, without a value.
+    # Nothing is connected to the input: one point, of silence.
     (point,) = result["values"]
     assert isinstance(point, complex)
-    assert math.isnan(point.real) and math.isnan(point.imag)
+    assert point == 0
 
 
 def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
@@ -218,7 +218,7 @@ def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
     assert result["bin_mode"] == "append"
     assert result["repetitions"] == schedule["repetitions"]
     assert len(result["values"]) == schedule["repetitions"]
-    assert all(isinstance(value, float) and math.isnan(value) for value in result["values"])
+    assert all(isinstance(value, float) and value == 0.0 for value in result["values"])
 
 
 COUNT_SCHEDULE = {

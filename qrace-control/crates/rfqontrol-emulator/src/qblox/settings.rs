@@ -18,18 +18,26 @@ use serde_json::{Value, json};
 
 use super::message::{Reply, get_block};
 use super::module::ModuleType;
+use super::run::setup::{ScopeSetup, SequencerSetup};
+use super::run::timeline::PHASE_UNITS_PER_TURN;
 
 const TRIGGER_COUNT: usize = 15;
+const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
+const DEGREES_PER_TURN: f64 = 360.0;
+pub(crate) const OUTPUT_ATTENUATION: &str = "AFE:ATT:OUT#";
+pub(crate) const INPUT_ATTENUATION: &str = "AFE:ATT:IN#";
+pub(crate) const INPUT_GAIN: &str = "AFE:GAIN:INAMP#";
+pub(crate) const LO_FREQUENCY: &str = "STATus:QUEStionable:FREQuency:LO#";
 /// Module settings that take one number and give it back to the same header with a `?`.
 const NUMBER_SETTINGS: &[&str] = &[
-    "AFE:ATT:IN#",
-    "AFE:ATT:OUT#",
-    "AFE:GAIN:INAMP#",
+    INPUT_ATTENUATION,
+    OUTPUT_ATTENUATION,
+    INPUT_GAIN,
     "AFE:OFFSet:DAC#",
     "AFE:OFFSet:IN#",
     "AFE:OFFSet:OUTAMP#",
     "LO#:ENAble",
-    "STATus:QUEStionable:FREQuency:LO#",
+    LO_FREQUENCY,
 ];
 
 /// The settings of a module that are not a sequencer's.
@@ -152,6 +160,22 @@ impl ModuleSettings {
         }
         Some(Reply::None)
     }
+
+    /// A number that was set, or 0: `name` is its header, with a `#` where its index stands.
+    pub(crate) fn get_number(&self, name: &str, index: u32) -> f64 {
+        let value = self.numbers.get(&format!("{name} {index}"));
+        value
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn get_scope_setup(&self) -> ScopeSetup {
+        let is_averaged = |path: usize| is_set(&self.scope_config["avg_en_path"][path]);
+        ScopeSetup {
+            sequencer: self.scope_config["sel_acq"].as_u64().unwrap_or_default() as usize,
+            is_averaged: [is_averaged(0), is_averaged(1)],
+        }
+    }
 }
 
 impl SequencerSettings {
@@ -191,6 +215,50 @@ impl SequencerSettings {
         set_json(value, block, errors);
         Some(Reply::None)
     }
+
+    /// Writes what a run needs of the settings into the setup of the sequencer.
+    pub(crate) fn fill_setup(&self, setup: &mut SequencerSetup) {
+        let (awg, acquiring) = (&self.config["awg"][0], &self.config["acq"][0]);
+        let (nco, integration) = (&awg["nco"], &acquiring["th_acq"]);
+        let offset = get_number(&nco["po"]) / DEGREES_PER_TURN * PHASE_UNITS_PER_TURN as f64;
+        setup.nco_frequency =
+            (get_number(&nco["freq_hz"]) * QUARTER_HERTZ_PER_HERTZ).round() as i64;
+        setup.nco_offset = (offset.round() as i64).rem_euclid(PHASE_UNITS_PER_TURN);
+        setup.is_modulated = is_set(&awg["mixer"]["en"]);
+        setup.is_demodulated = is_set(&acquiring["demod"]["en"]);
+        setup.gains = [0, 1].map(|path| get_number(&awg["gain_path"][path]));
+        setup.offsets = [0, 1].map(|path| get_number(&awg["offs_path"][path]));
+        setup.integration_length = get_number(&integration["non_weighed_integration_len"]) as usize;
+        setup.rotation = [
+            get_number(&integration["rotation_matrix_a11"]),
+            get_number(&integration["rotation_matrix_a12"]),
+        ];
+        setup.threshold = get_number(&integration["discr_threshold"]);
+        // The delay a module adds by itself makes up for its own, which the emulator has none of.
+        setup.demodulation_delay = match is_set(&nco["delay_comp_en"]) {
+            true => get_number(&nco["delay_comp"]) as i64,
+            false => 0,
+        };
+        setup.marker_override =
+            is_set(&awg["marker_ovr"]["en"]).then(|| get_number(&awg["marker_ovr"]["val"]) as u32);
+        setup.outputs = [0, 1].map(|path| get_channels(&self.channel_map[path]));
+        setup.inputs = [0, 1].map(|path| get_channels(&self.acquisition_channel_map[path]));
+    }
+}
+
+fn get_number(value: &Value) -> f64 {
+    value.as_f64().unwrap_or_default()
+}
+
+/// Whether a switch is on: it is written as true, or as a number that is not 0.
+fn is_set(value: &Value) -> bool {
+    value.as_bool().unwrap_or_else(|| get_number(value) != 0.0)
+}
+
+fn get_channels(value: &Value) -> Vec<u32> {
+    let channels = value.as_array().map(Vec::as_slice).unwrap_or_default();
+    let numbers = channels.iter().filter_map(Value::as_u64);
+    numbers.map(|channel| channel as u32).collect()
 }
 
 fn get_json_reply(value: &Value) -> Reply {
@@ -268,6 +336,37 @@ mod tests {
         settings.handle("CONFiguration", Some(b"{"), &mut errors);
 
         assert_eq!(errors.len(), 1);
+    }
+
+    #[test]
+    fn a_setup_is_read_from_the_settings() {
+        let mut settings = SequencerSettings::new(ModuleType::QrmRf);
+        let config = r#"{
+            "awg": [{"nco": {"freq_hz": 50000000.25, "po": 90.0, "delay_comp": 20, "delay_comp_en": true},
+                     "mixer": {"en": true}, "gain_path": [0.5, 1.0], "offs_path": [0.0, -0.25],
+                     "marker_ovr": {"en": true, "val": 2}}],
+            "acq": [{"demod": {"en": true},
+                     "th_acq": {"non_weighed_integration_len": 2000, "discr_threshold": 12.5,
+                                "rotation_matrix_a11": 0.0, "rotation_matrix_a12": -1.0}}]
+        }"#;
+        settings.handle("CONFiguration", Some(config.as_bytes()), &mut Vec::new());
+        settings.handle("CHANnelmap", Some(b"[[0], [1]]"), &mut Vec::new());
+        let mut setup = SequencerSetup::default();
+
+        settings.fill_setup(&mut setup);
+
+        assert_eq!(setup.nco_frequency, 200_000_001);
+        assert_eq!(setup.nco_offset, PHASE_UNITS_PER_TURN / 4);
+        assert!(setup.is_modulated && setup.is_demodulated);
+        assert_eq!((setup.gains, setup.offsets), ([0.5, 1.0], [0.0, -0.25]));
+        assert_eq!((setup.integration_length, setup.threshold), (2000, 12.5));
+        assert_eq!(
+            (setup.rotation, setup.demodulation_delay),
+            ([0.0, -1.0], 20)
+        );
+        assert_eq!(setup.marker_override, Some(2));
+        assert_eq!(setup.outputs, [vec![0], vec![1]]);
+        assert_eq!(setup.inputs, [vec![0], vec![1]]);
     }
 
     #[test]

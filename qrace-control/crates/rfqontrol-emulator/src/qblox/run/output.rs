@@ -1,0 +1,320 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Modified from tergite_twin/sequencer/output.py of tergite-twin,
+// (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
+
+//! What a sequencer outputs, sample by sample, from its timeline and its settings.
+//!
+//! The sample of a path is the gain set on the sequencer, times the sum of the gain of the
+//! program times the waveform that plays and the offset of the program, plus the offset set on
+//! the sequencer. A modulated sequencer turns path 0 plus i times path 1 by its NCO.
+
+use num_complex::Complex64;
+
+use super::setup::SequencerSetup;
+use super::timeline::{PHASE_UNITS_PER_TURN, Timeline, Update};
+use crate::qblox::link::{Tone, get_turns};
+
+const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
+
+/// A stretch of an output in which no parameter changes, in ns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Segment {
+    pub(crate) start: i64,
+    pub(crate) stop: i64,
+    /// Of the NCO, in quarter hertz.
+    pub(crate) frequency: i64,
+    /// Of the NCO at `start`, in phase units: what it accumulated, and what was set on it.
+    pub(crate) accumulated_phase: i64,
+    pub(crate) set_phase: i64,
+    pub(crate) markers: u32,
+}
+
+/// How an output of a module carries a path of a sequencer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Carrier {
+    /// Of the local oscillator, in Hz: 0 on a baseband output.
+    pub(crate) lo_frequency: f64,
+    /// The factor on the amplitude from the sequencer to the connector.
+    pub(crate) scale: f64,
+    /// What the envelope is turned by: 1, or -i on a baseband output that carries path 1.
+    pub(crate) turn: Complex64,
+    /// The markers of which one must be set for the output to play; none on an output that
+    /// always plays.
+    pub(crate) marker_mask: Option<u32>,
+}
+
+/// The output of a sequencer over its run.
+pub(crate) struct SequencerOutput<'a> {
+    pub(crate) setup: &'a SequencerSetup,
+    pub(crate) timeline: &'a Timeline,
+}
+
+impl SequencerOutput<'_> {
+    /// Splits a stretch at the times its parameters change.
+    pub(crate) fn get_segments(&self, start: i64, stop: i64) -> Vec<Segment> {
+        let updates = &self.timeline.updates;
+        let first = updates.partition_point(|update| update.time <= start);
+        let last = updates.partition_point(|update| update.time < stop);
+        let mut bounds = vec![start];
+        bounds.extend(
+            updates[first..last.max(first)]
+                .iter()
+                .map(|update| update.time),
+        );
+        bounds.push(stop);
+        bounds
+            .windows(2)
+            .filter(|bound| bound[0] < bound[1])
+            .map(|bound| self.get_segment(bound[0], bound[1]))
+            .collect()
+    }
+
+    /// The phase of the NCO at a time, in phase units within a turn: what it accumulated plus
+    /// what was set on it.
+    pub(crate) fn get_nco_phase(&self, time: i64) -> i64 {
+        let segment = self.get_segment(time, time + 1);
+        (segment.accumulated_phase + segment.set_phase).rem_euclid(PHASE_UNITS_PER_TURN)
+    }
+
+    /// Path 0 plus i times path 1, before the NCO, a sample each nanosecond of a stretch.
+    /// Nothing is played before the run starts or after it stops.
+    pub(crate) fn get_baseband(&self, start: i64, stop: i64) -> Vec<Complex64> {
+        let (updates, plays) = (&self.timeline.updates, &self.timeline.plays);
+        let mut samples = vec![Complex64::ZERO; (stop - start).max(0) as usize];
+        let first = start.max(0);
+        let mut update_count = updates.partition_point(|update| update.time <= first);
+        let mut play_count = plays.partition_point(|play| play.time <= first);
+        let mut waves = self.get_waves(play_count);
+        for time in first..stop.min(self.timeline.duration) {
+            while updates
+                .get(update_count)
+                .is_some_and(|update| update.time <= time)
+            {
+                update_count += 1;
+            }
+            let played = play_count;
+            while plays.get(play_count).is_some_and(|play| play.time <= time) {
+                play_count += 1;
+            }
+            if play_count != played {
+                waves = self.get_waves(play_count);
+            }
+            let (gains, offsets) = match update_count.checked_sub(1) {
+                Some(index) => (updates[index].gains, updates[index].offsets),
+                None => ([1.0, 1.0], [0.0, 0.0]),
+            };
+            let elapsed = play_count
+                .checked_sub(1)
+                .map_or(0, |index| (time - plays[index].time) as usize);
+            let get_path = |path: usize| {
+                let wave = waves[path].get(elapsed).copied().unwrap_or_default();
+                self.setup.gains[path] * (gains[path] * wave + offsets[path])
+                    + self.setup.offsets[path]
+            };
+            samples[(time - start) as usize] = Complex64::new(get_path(0), get_path(1));
+        }
+        samples
+    }
+
+    /// The tones an output sends of this sequencer over a stretch: one for each segment in
+    /// which anything is played.
+    pub(crate) fn get_tones(&self, start: i64, stop: i64, carrier: &Carrier) -> Vec<Tone> {
+        let mut tones = Vec::new();
+        for segment in self.get_segments(start, stop) {
+            let markers = self.setup.marker_override.unwrap_or(segment.markers);
+            if carrier.marker_mask.is_some_and(|mask| markers & mask == 0) {
+                continue;
+            }
+            let factor = carrier.turn * carrier.scale;
+            let envelope: Vec<Complex64> = self
+                .get_baseband(segment.start, segment.stop)
+                .iter()
+                .map(|sample| sample * factor)
+                .collect();
+            if envelope.iter().all(|sample| *sample == Complex64::ZERO) {
+                continue;
+            }
+            let (frequency, accumulated, set) = if self.setup.is_modulated {
+                (
+                    segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ,
+                    get_phase_turns(segment.accumulated_phase),
+                    get_phase_turns(segment.set_phase),
+                )
+            } else {
+                (0.0, 0.0, 0.0)
+            };
+            let lo_phase = get_turns(carrier.lo_frequency, segment.start);
+            tones.push(Tone {
+                start: segment.start,
+                envelope,
+                frequency: carrier.lo_frequency + frequency,
+                phase: (lo_phase + accumulated + set).rem_euclid(1.0),
+                set_phase: set,
+            });
+        }
+        tones
+    }
+
+    fn get_segment(&self, start: i64, stop: i64) -> Segment {
+        let updates = &self.timeline.updates;
+        let count = updates.partition_point(|update| update.time <= start);
+        let initial = Update {
+            time: 0,
+            gains: [1.0, 1.0],
+            offsets: [0.0, 0.0],
+            nco_frequency: self.setup.nco_frequency,
+            nco_phase: 0,
+            nco_offset: 0,
+            markers: 0,
+        };
+        let update = count.checked_sub(1).map_or(initial, |index| updates[index]);
+        let turned = i128::from(update.nco_frequency) * i128::from(start - update.time);
+        let accumulated = i128::from(update.nco_phase) + turned;
+        Segment {
+            start,
+            stop,
+            frequency: update.nco_frequency,
+            accumulated_phase: accumulated.rem_euclid(i128::from(PHASE_UNITS_PER_TURN)) as i64,
+            set_phase: (update.nco_offset + self.setup.nco_offset).rem_euclid(PHASE_UNITS_PER_TURN),
+            markers: update.markers,
+        }
+    }
+
+    /// The samples of the waveforms of the latest play, path 0 then 1: none for a waveform
+    /// that was not uploaded.
+    fn get_waves(&self, play_count: usize) -> [&[f64]; 2] {
+        let Some(index) = play_count.checked_sub(1) else {
+            return [&[], &[]];
+        };
+        self.timeline.plays[index].waveforms.map(|waveform| {
+            let samples = self.setup.waveforms.get(&waveform);
+            samples.map_or(&[][..], Vec::as_slice)
+        })
+    }
+}
+
+pub(crate) fn get_phase_turns(units: i64) -> f64 {
+    units as f64 / PHASE_UNITS_PER_TURN as f64
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
+    use crate::qblox::run::core::run_program;
+
+    fn get_setup(source: &str) -> SequencerSetup {
+        SequencerSetup {
+            program: assemble(source, MAX_INSTRUCTION_COUNT).unwrap(),
+            waveforms: BTreeMap::from([(0, vec![0.5; 8]), (1, vec![-0.25; 4])]),
+            gains: [1.0, 1.0],
+            ..SequencerSetup::default()
+        }
+    }
+
+    fn get_carrier() -> Carrier {
+        Carrier {
+            lo_frequency: 0.0,
+            scale: 1.0,
+            turn: Complex64::ONE,
+            marker_mask: None,
+        }
+    }
+
+    #[test]
+    fn a_waveform_plays_until_it_ends_or_another_starts() {
+        let setup = get_setup("wait 4\nplay 0,1,12\nplay 1,0,4\nwait 8\nstop\n");
+        let timeline = run_program(&setup.program, 0).0;
+        let output = SequencerOutput {
+            setup: &setup,
+            timeline: &timeline,
+        };
+
+        let baseband = output.get_baseband(0, 28);
+
+        let path0: Vec<f64> = baseband.iter().map(|sample| sample.re).collect();
+        let path1: Vec<f64> = baseband.iter().map(|sample| sample.im).collect();
+        assert_eq!(path0[..4], [0.0; 4]);
+        assert_eq!(path0[4..12], [0.5; 8]);
+        assert_eq!(path0[12..16], [0.0; 4]);
+        assert_eq!(path0[16..20], [-0.25; 4]);
+        assert_eq!(path0[20..], [0.0; 8]);
+        assert_eq!(path1[4..8], [-0.25; 4]);
+        assert_eq!(path1[8..16], [0.0; 8]);
+        assert_eq!(path1[16..24], [0.5; 8]);
+    }
+
+    #[test]
+    fn gains_and_offsets_of_the_program_and_of_the_sequencer_both_count() {
+        let mut setup = get_setup("set_awg_gain 16384,0\nset_awg_offs 0,8192\nplay 0,0,8\nstop\n");
+        setup.gains = [0.5, 1.0];
+        setup.offsets = [0.125, 0.0];
+        let timeline = run_program(&setup.program, 0).0;
+        let output = SequencerOutput {
+            setup: &setup,
+            timeline: &timeline,
+        };
+
+        let baseband = output.get_baseband(-2, 10);
+
+        assert_eq!(baseband[0], Complex64::ZERO);
+        assert_eq!(baseband[2], Complex64::new(0.5 * 0.5 * 0.5 + 0.125, 0.25));
+        assert_eq!(baseband[11], Complex64::ZERO);
+    }
+
+    #[test]
+    fn a_tone_is_a_segment_on_the_carrier_of_its_nco() {
+        let mut setup = get_setup(
+            "set_freq 400000000\nplay 0,0,4\nset_ph_delta 500000000\nupd_param 4\nwait 4\nstop\n",
+        );
+        setup.is_modulated = true;
+        let timeline = run_program(&setup.program, 0).0;
+        let output = SequencerOutput {
+            setup: &setup,
+            timeline: &timeline,
+        };
+
+        let tones = output.get_tones(0, 12, &get_carrier());
+
+        assert_eq!(tones.len(), 2);
+        assert_eq!((tones[0].start, tones[0].envelope.len()), (0, 4));
+        assert_eq!((tones[0].frequency, tones[0].phase), (100e6, 0.0));
+        // 100 MHz over 4 ns is 0.4 of a turn, and half a turn was set.
+        assert_eq!((tones[1].start, tones[1].envelope.len()), (4, 8));
+        assert!((tones[1].phase - 0.9).abs() < 1e-12);
+        assert_eq!(tones[1].set_phase, 0.5);
+        assert_eq!(output.get_nco_phase(4), PHASE_UNITS_PER_TURN / 10 * 9);
+    }
+
+    #[test]
+    fn an_output_whose_marker_is_not_set_plays_nothing() {
+        let setup = get_setup("play 0,0,8\nset_mrk 2\nplay 0,0,8\nstop\n");
+        let timeline = run_program(&setup.program, 0).0;
+        let output = SequencerOutput {
+            setup: &setup,
+            timeline: &timeline,
+        };
+        let carrier = Carrier {
+            marker_mask: Some(0b10),
+            ..get_carrier()
+        };
+
+        let tones = output.get_tones(0, 16, &carrier);
+
+        assert_eq!(tones.len(), 1);
+        assert_eq!(tones[0].start, 8);
+    }
+}

@@ -376,6 +376,7 @@ name = "rfqontrol-emulator"
 version = "2026.12.0"
 dependencies = [
  "clap",
+ "num-complex",
  "rustix",
  "serde_json",
 ]

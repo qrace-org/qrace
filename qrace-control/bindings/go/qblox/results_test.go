@@ -16,7 +16,6 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"math/cmplx"
 	"reflect"
 	"strings"
 	"testing"
@@ -51,8 +50,8 @@ func TestResultsComeBackByAcquisitionLabel(t *testing.T) {
 	if result.Protocol != qblox.SSBIntegrationComplex || result.BinMode != "average" || result.Repetitions != 1 {
 		t.Errorf("result %+v", result)
 	}
-	// The emulator measures nothing: one point, without a value.
-	if len(result.IQ) != 1 || !cmplx.IsNaN(result.IQ[0]) || result.Thresholded != nil {
+	// Nothing is connected to the input: one point, of silence.
+	if len(result.IQ) != 1 || result.IQ[0] != 0 || result.Thresholded != nil {
 		t.Errorf("values %v, thresholded %v", result.IQ, result.Thresholded)
 	}
 }

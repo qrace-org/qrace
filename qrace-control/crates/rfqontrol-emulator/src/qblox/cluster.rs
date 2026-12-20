@@ -21,8 +21,10 @@ use std::thread::{self, JoinHandle};
 
 use serde_json::{Map, Value, json};
 
+use super::link::{Link, Silence};
 use super::message::{Message, Reply, get_block, read_message};
 use super::module::{MixerCalibration, Module, ModuleType, RawBin};
+use super::run;
 
 /// What a cluster on firmware 1.0.0 answers to `*IDN?`.
 pub const DEFAULT_IDN: &str = "Qblox,Cluster MM,00000_000_000,osVersion=0.0.0, fwVersion=0.0.0 \
@@ -59,6 +61,8 @@ struct State {
     modules: BTreeMap<u32, Module>,
     errors: Vec<String>,
     has_internal_reference: bool,
+    /// What joins the outputs to the inputs.
+    link: Box<dyn Link>,
 }
 
 impl Default for ClusterConfig {
@@ -85,6 +89,7 @@ impl ClusterEmulator {
                 .collect(),
             errors: Vec::new(),
             has_internal_reference: true,
+            link: Box::new(Silence),
         }));
         let is_stopping = Arc::new(AtomicBool::new(false));
         let listener_thread = {
@@ -106,9 +111,14 @@ impl ClusterEmulator {
         self.address.to_string()
     }
 
-    /// Sets what an acquisition holds after its sequencer is next started.
-    ///
-    /// The emulator plays no program, so without this a started sequencer acquires nothing.
+    /// Sets what joins the outputs to the inputs from the next run on. Until it is set, every
+    /// input hears silence.
+    pub fn set_link(&self, link: Box<dyn Link>) {
+        lock(&self.state).link = link;
+    }
+
+    /// Sets what an acquisition holds after its sequencer is next started, in place of what the
+    /// run acquires.
     pub fn set_next_bins(&self, slot: u32, sequencer: usize, acquisition: &str, bins: Vec<RawBin>) {
         if let Some(module) = lock(&self.state).modules.get_mut(&slot) {
             module.set_next_bins(sequencer, acquisition, bins);
@@ -149,6 +159,14 @@ impl Drop for ClusterEmulator {
 
 impl State {
     fn handle(&mut self, message: &Message) -> Reply {
+        // Sequencers that are started one by one still run from one start: the run waits for
+        // the first command that is not one to arm or to start.
+        let is_gathering = [":ARM", ":START"]
+            .iter()
+            .any(|end| message.header.ends_with(end));
+        if !is_gathering {
+            self.run_pending();
+        }
         if let Some(header) = message.header.strip_prefix(SLOT_PREFIX) {
             return self.handle_module_command(header, message);
         }
@@ -185,6 +203,23 @@ impl State {
                 } else {
                     Reply::None
                 }
+            }
+        }
+    }
+
+    /// Plays every sequencer that was started since the last run, all from one start.
+    fn run_pending(&mut self) {
+        let modules = self.modules.iter();
+        let setups: Vec<_> = modules
+            .filter_map(|(slot, module)| module.get_setup(*slot))
+            .collect();
+        if setups.is_empty() {
+            return;
+        }
+        let mut results = run::run(&setups, self.link.as_mut());
+        for (slot, module) in &mut self.modules {
+            if let Some(result) = results.remove(slot) {
+                module.finish_run(result);
             }
         }
     }

@@ -173,8 +173,11 @@ fn acquired_bins_are_averaged_and_scaled() {
     assert_eq!(bins.integration.path1, [-1.0]);
     assert_eq!(bins.threshold, [0.25]);
     assert_eq!(bins.avg_cnt, [4]);
-    // Nothing was set aside for the other acquisition, so it stays empty.
-    assert!(after["averaged"].acquisition.bins.threshold[0].is_nan());
+    // Nothing was set aside for the other acquisition: it holds the silence that was played.
+    let played = &after["averaged"].acquisition.bins;
+    assert_eq!(played.integration.path0[0], 0.0);
+    assert_eq!(played.threshold[0], 0.0);
+    assert_eq!(played.avg_cnt[0], 1);
 }
 
 #[test]

@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Emulator: a cluster plays what it is started. Every started sequencer of every module runs its
+  program from one start; its outputs play its waveforms with its gains, offsets, NCO, local oscillator,
+  attenuation and markers; its inputs acquire, demodulate, integrate or weigh, threshold and bin, and its
+  scope records. A wait shorter than 4 ns, or a waveform, weight, acquisition or bin that was not uploaded,
+  ends a run in `ERROR` with the cluster's flag.
+- Emulator: cables, `--cable SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, take an output to an input; an input
+  with none hears silence. `ClusterEmulator::set_link` puts any `Link` between them in Rust.
 - Emulator: a cluster assembles an uploaded Q1 program as the assembler of `qblox-instruments` 1.4.2 does. It
   refuses an argument of the wrong kind or out of its range, a label that is missing or given twice, and a
   program longer than a sequencer holds: 16,384 instructions, or 12,288 on a QRM. The assembler log names each
@@ -276,6 +283,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Emulator: a started sequencer of a QRM acquires what reaches its inputs, silence if nothing is cabled to
+  them, where its bins stayed empty before. A program that runs past its end, or into `illegal`, stops in
+  `ERROR`.
 - The supported cluster firmware is 0.13.0 up to, not including, 3.0.0, as `qblox-instruments` states for its
   releases from 1.1.0 up. It was left open between that and what `qblox-scheduler` names.
 - Qblox: a `Timetag`, a `TimetagTrace`, a digital input and a fine delay on a module that is not a QTM are

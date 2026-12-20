@@ -1,0 +1,83 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What a module and its sequencers hold when a run starts.
+
+use std::collections::BTreeMap;
+
+use crate::qblox::module::ModuleType;
+use crate::qblox::q1asm::Program;
+
+/// A sequencer as it starts a run.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct SequencerSetup {
+    pub(crate) index: usize,
+    pub(crate) program: Program,
+    /// The samples of each waveform, by its index.
+    pub(crate) waveforms: BTreeMap<u32, Vec<f64>>,
+    pub(crate) weights: BTreeMap<u32, Vec<f64>>,
+    /// How many bins each acquisition has, by its index.
+    pub(crate) bin_counts: BTreeMap<u32, usize>,
+    /// In quarter hertz.
+    pub(crate) nco_frequency: i64,
+    /// The phase set on the NCO before the run, in phase units.
+    pub(crate) nco_offset: i64,
+    pub(crate) is_modulated: bool,
+    pub(crate) is_demodulated: bool,
+    pub(crate) gains: [f64; 2],
+    pub(crate) offsets: [f64; 2],
+    /// Of an acquisition without weights, in ns.
+    pub(crate) integration_length: usize,
+    /// The first row of the matrix that turns an integration before it is thresholded.
+    pub(crate) rotation: [f64; 2],
+    pub(crate) threshold: f64,
+    /// How far back the NCO is read to demodulate, in ns.
+    pub(crate) demodulation_delay: i64,
+    /// The markers, if they are set whatever the program says.
+    pub(crate) marker_override: Option<u32>,
+    /// The channels each path plays on, path 0 then 1.
+    pub(crate) outputs: [Vec<u32>; 2],
+    /// The channels each path acquires from.
+    pub(crate) inputs: [Vec<u32>; 2],
+}
+
+/// The scope of a module: which sequencer starts a trace, and which paths are averaged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ScopeSetup {
+    pub(crate) sequencer: usize,
+    pub(crate) is_averaged: [bool; 2],
+}
+
+/// A module as it starts a run, with those of its sequencers that run.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ModuleSetup {
+    pub(crate) slot: u32,
+    pub(crate) module_type: ModuleType,
+    pub(crate) sequencers: Vec<SequencerSetup>,
+    /// The frequency of the local oscillator of each RF output, in Hz.
+    pub(crate) output_frequencies: [f64; 2],
+    /// That of the RF input.
+    pub(crate) input_frequency: f64,
+    /// In dB, of each RF output.
+    pub(crate) output_attenuations: [f64; 2],
+    /// In dB, of the RF input.
+    pub(crate) input_attenuation: f64,
+    /// In dB, of each baseband input.
+    pub(crate) input_gains: [f64; 2],
+    pub(crate) scope: ScopeSetup,
+}
+
+impl ModuleSetup {
+    pub(crate) fn is_rf(&self) -> bool {
+        matches!(self.module_type, ModuleType::QcmRf | ModuleType::QrmRf)
+    }
+}

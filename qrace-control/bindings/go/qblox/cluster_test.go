@@ -14,7 +14,6 @@ package qblox_test
 
 import (
 	"errors"
-	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -146,9 +145,9 @@ func TestASequenceRunsAndItsAcquisitionsComeBack(t *testing.T) {
 		len(bins.Threshold) != binCount || len(bins.AvgCnt) != binCount {
 		t.Errorf("expected %d bins: %+v", binCount, bins)
 	}
-	// The emulator measures nothing, and an empty bin must not read as a measured zero.
-	if !math.IsNaN(bins.Integration.Path0[0]) || !math.IsNaN(bins.Threshold[0]) || bins.AvgCnt[0] != 0 {
-		t.Errorf("expected empty bins to be NaN: %+v", bins)
+	// Nothing is connected to the input: each bin holds one acquisition of silence.
+	if bins.Integration.Path0[0] != 0 || bins.Threshold[0] != 0 || bins.AvgCnt[0] != 1 {
+		t.Errorf("expected bins of silence: %+v", bins)
 	}
 	if acquisitions["single"].Index != 1 {
 		t.Errorf("expected index 1, got %d", acquisitions["single"].Index)
