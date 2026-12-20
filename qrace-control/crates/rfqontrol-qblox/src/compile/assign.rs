@@ -21,8 +21,8 @@ use crate::config::{
     ModuleDescription, ModuleType, get_channel,
 };
 
-/// A module has this many sequencers.
-const SEQUENCER_COUNT: u32 = 6;
+/// A module has this many sequencers; a QTM, one for each of its channels.
+const SEQUENCER_COUNT: usize = 6;
 
 /// The sequencer that drives one port and clock.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,20 +93,24 @@ pub(crate) fn assign_sequencers(
                 get_port_clock(&sequencer.port, &sequencer.clock),
             )
         });
-        if module_sequencers.len() > SEQUENCER_COUNT as usize {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the module in slot {slot} of '{cluster}' is given {} ports and clocks; it has \
-                     {SEQUENCER_COUNT} sequencers, one for each",
-                    module_sequencers.len()
-                ),
-            ));
-        }
         // A channel of a QTM has the sequencer of its number, and nothing else has it.
         let is_timetag = module_sequencers
             .first()
             .is_some_and(|sequencer| sequencer.module_type == ModuleType::Qtm);
+        let sequencer_count = match is_timetag {
+            true => QTM_CHANNEL_COUNT as usize,
+            false => SEQUENCER_COUNT,
+        };
+        if module_sequencers.len() > sequencer_count {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the module in slot {slot} of '{cluster}' is given {} ports and clocks; it has \
+                     {sequencer_count} sequencers, one for each port and clock",
+                    module_sequencers.len()
+                ),
+            ));
+        }
         if is_timetag {
             module_sequencers.sort_by_key(|sequencer| sequencer.channel.index);
             if let Some(pair) = module_sequencers

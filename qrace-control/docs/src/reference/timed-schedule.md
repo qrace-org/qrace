@@ -138,7 +138,8 @@ each with its `time` from the start of the schedule, and is done `repetitions` t
   the strategy `realtime`: any other is written out as the operations of its passes.
 
 The five acquisitions that count triggers and record their times are compiled for a device, which
-leaves them as they are, and [not yet for a cluster](./qblox-compiler.md#not-supported-yet).
+leaves them as they are. A QRM [counts triggers](./qblox-compiler.md#counting-triggers), and a
+[QTM](./qblox-compiler.md#the-qtm) counts them and records their times.
 
 ## What is checked
 

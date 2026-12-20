@@ -411,4 +411,12 @@ fn instructions_for_a_qtm_do_not_fit_another_module() {
     let error = cluster.get_io_channel_config(QCM_SLOT, 0).unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error:?}");
+
+    // A channel that is not there is refused with nothing to set, too.
+    for (slot, channel) in [(QCM_SLOT, 0), (QTM_SLOT, 8)] {
+        let error = cluster
+            .update_io_channel_config(slot, channel, &[])
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error:?}");
+    }
 }

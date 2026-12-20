@@ -329,7 +329,8 @@ an output or an input, and no waveforms:
   port is wired to one channel, and a channel has one port and clock.
 - The sequencer of a port has the number of its channel. It is not modulated, whatever its clock.
 - `digitization_thresholds` gives the volts an input rises above to be a trigger,
-  `analog_threshold`. It is the one hardware option of a port on a QTM.
+  `analog_threshold`. A port on a QTM takes it and `latency_corrections`, and no other hardware
+  option.
 
 | Operation | On | Compiles to |
 | --- | --- | --- |
@@ -376,13 +377,15 @@ These are `InvalidInput`:
 - Time tags of one port with two of `time_source`, `time_ref` or `time_ref_port`; a `time_ref` of
   `timestamp` on a port with no `Timestamp`; and a `time_ref_port` that the schedule acquires
   nothing on, or that is on another module.
-- A `TimetagTrace` with another acquisition on its port, or under two labels; a `TriggerCount` and
-  a `ThresholdedTriggerCount` on one port; and counts of one port with two thresholds or
-  conditions.
+- A `TimetagTrace` with another acquisition on its port, or under two labels; a `Trace` with
+  another acquisition on its port, a second `Trace` included, since a channel has one scope; a
+  `TriggerCount` and a `ThresholdedTriggerCount` on one port; and counts of one port with two
+  thresholds or conditions.
 
 `prepare` sets up each channel in use: its `out_mode` (`sequencer` for an output, `disabled` for
 an input), its threshold, what its time tags are and are counted from, what its scope records, and
-whether it sends a trigger. `get_io_channel_config(slot, channel)` reads the configuration of a
+whether it sends a trigger. A value the instructions do not give, such as the threshold of an
+input with no `digitization_thresholds`, stays as it is on the instrument. `get_io_channel_config(slot, channel)` reads the configuration of a
 channel, `update_io_channel_config(slot, channel, changes)` sets some of its values by name, such
 as `{"out_mode": "high"}`, and `get_io_channel_scope_data(slot, channel)` reads what its scope
 recorded.
@@ -506,7 +509,8 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
 - Times and durations are whole nanoseconds, and operations on one sequencer are at least 4 ns
   apart.
 - Acquisitions on one sequencer are at least 300 ns apart, and share one integration length.
-- A trace is at most 16384 ns, and a module records one trace.
+- A trace is at most 16384 ns, and a module records one trace. On a QTM each channel records
+  one, and its length is not checked.
 - A module holds 3,000,000 bins: one for each acquisition of each pass of the loops it is in. The
   compiled instructions name each bin, so a loop of many passes that acquires is as many entries.
 - A sequencer's waveforms hold at most 16384 samples together.
@@ -548,8 +552,10 @@ Some rules are stricter than `qblox-scheduler`'s:
 - A `fine_start_delay` or `fine_end_delay` of a count of triggers or of a `MarkerPulse` is
   refused on a QCM and a QRM, which cannot do it. `qblox-scheduler` leaves it out without saying
   so.
-- A hardware option of a port on a [QTM](#the-qtm) other than `digitization_thresholds` is
-  refused. `qblox-scheduler` leaves it unused.
+- A hardware option of a port on a [QTM](#the-qtm) other than `digitization_thresholds` and
+  `latency_corrections` is refused. `qblox-scheduler` leaves it unused.
+- A `Trace` on a port of a QTM is the one acquisition of that port. `qblox-scheduler` fails on a
+  second one, or on a `Timetag` beside it, without saying why.
 - A count of a QTM is compared with its threshold when the results are read, as a QRM's is.
   `qblox-scheduler` returns what the module kept of the comparison.
 - A digital output takes marker pulses only, and they do not overlap. `qblox-scheduler` plays a

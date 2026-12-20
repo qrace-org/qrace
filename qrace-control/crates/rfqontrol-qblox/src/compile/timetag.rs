@@ -192,6 +192,21 @@ fn check_acquisitions(
             .into_iter()
             .find(|acquisition| acquisition.protocol == protocol)
     };
+    // A channel has one scope, which a trace fills, and a trace has the bin the others start
+    // at.
+    if let Some(trace) = find(AcquisitionProtocol::Trace) {
+        let other = acquisitions
+            .iter()
+            .map(|(_, acquisition)| acquisition)
+            .find(|acquisition| !std::ptr::eq(*acquisition, trace));
+        if let Some(other) = other {
+            return refuse(format!(
+                "'{}' is a Trace and '{}' another acquisition; a port of a QTM that records a \
+                 Trace records one, and acquires nothing else",
+                trace.label, other.label
+            ));
+        }
+    }
     // The scope of a channel records its level or the times of its triggers, and the bins of
     // a trace of times are counted apart from the others.
     if let Some(trace) = find(AcquisitionProtocol::TimetagTrace) {
@@ -468,11 +483,14 @@ pub(super) fn get_settings(
                 timetag.time_ref_channel = Some(channel);
             }
         }
-        // A count that sends its result does so below the threshold, or at it and above.
-        if let (Some(count), Some(address)) = (acquisition.count_threshold, write_address) {
-            use rfqontrol_schedule::TriggerCondition;
+        // A count has its thresholds whether it sends its result or not. One that does, does
+        // so below the threshold, or at it and above.
+        if let Some(count) = acquisition.count_threshold {
             timetag.thresholded_acq_trigger_write_threshold_low = Some(count.threshold);
             timetag.thresholded_acq_trigger_write_threshold_high = Some(count.threshold);
+        }
+        if let (Some(count), Some(address)) = (acquisition.count_threshold, write_address) {
+            use rfqontrol_schedule::TriggerCondition;
             match count.condition {
                 TriggerCondition::LessThan => {
                     timetag.thresholded_acq_trigger_write_address_low = address;
@@ -483,9 +501,10 @@ pub(super) fn get_settings(
             }
         }
     }
-    let is_written = timetag
+    let has_thresholds = timetag
         .thresholded_acq_trigger_write_threshold_low
         .is_some();
+    let is_written = write_address.is_some() && has_thresholds;
     if write_address.is_some() && !is_written {
         return Err(get_error(
             sequencer,
@@ -537,6 +556,10 @@ pub(super) fn write_thresholds(program: &mut Program, settings: &SequencerSettin
     let Some(timetag) = &settings.timetag else {
         return;
     };
+    // A count that is only read is compared when it is read.
+    if !settings.thresholded_acq_trigger_write_en {
+        return;
+    }
     let thresholds = [
         timetag.thresholded_acq_trigger_write_threshold_low,
         timetag.thresholded_acq_trigger_write_threshold_high,

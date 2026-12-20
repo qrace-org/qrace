@@ -312,7 +312,7 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
   `Measure` are `Unsupported`. As in `qblox-scheduler`, a `Measure` is not done with a protocol that
   counts triggers or records their times: those are
   [operations of their own](./timed-schedule.md#operations).
-- `DualThresholdedTriggerCount` and `Timestamp` are not implemented.
+- `DualThresholdedTriggerCount` is not implemented.
 - `CNOT` is compiled, as `H`, `CZ`, `H`. The edge of `qblox-scheduler` has no `CNOT` and refuses it.
 - The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
   `timing_constraints`.

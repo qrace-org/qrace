@@ -1,0 +1,53 @@
+{
+  "description": "A thresholded count on a QTM that no conditional plays on.",
+  "timed_schedule": {
+    "name": "timetag_thresholded_count",
+    "repetitions": 3,
+    "clocks": {},
+    "operations": [
+      {
+        "time": 0,
+        "name": "ThresholdedTriggerCount",
+        "duration": 1e-06,
+        "port": "qe0:in",
+        "clock": "digital",
+        "acq_label": "c",
+        "threshold": 5,
+        "feedback_trigger_condition": "less_than",
+        "average_segment_repetitions": false
+      },
+      {
+        "time": 3e-06,
+        "name": "IdlePulse",
+        "duration": 4e-09
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM"
+          },
+          "5": {
+            "instrument_type": "QTM"
+          }
+        }
+      }
+    },
+    "hardware_options": {},
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module5.digital_input_4",
+          "qe0:in"
+        ]
+      ]
+    }
+  }
+}

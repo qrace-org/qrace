@@ -281,6 +281,7 @@ impl Cluster {
         channel: u32,
         changes: &[(&str, Value)],
     ) -> Result<()> {
+        self.check_is_io_channel(slot, channel)?;
         if changes.is_empty() {
             return Ok(());
         }

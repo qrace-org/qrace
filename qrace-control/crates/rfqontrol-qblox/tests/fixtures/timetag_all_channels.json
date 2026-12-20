@@ -1,0 +1,613 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "timetag_all_channels",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0.0,
+    "name": "MarkerPulse",
+    "duration": 1e-07,
+    "port": "qe0:switch"
+   },
+   {
+    "time": 1e-07,
+    "name": "MarkerPulse",
+    "duration": 1e-07,
+    "port": "qe1:switch"
+   },
+   {
+    "time": 2e-07,
+    "name": "MarkerPulse",
+    "duration": 1e-07,
+    "port": "qe2:switch"
+   },
+   {
+    "time": 3e-07,
+    "name": "MarkerPulse",
+    "duration": 1e-07,
+    "port": "qe3:switch"
+   },
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "port": "qe4:in",
+    "clock": "digital",
+    "acq_label": "c4"
+   },
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "port": "qe5:in",
+    "clock": "digital",
+    "acq_label": "c5"
+   },
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "port": "qe6:in",
+    "clock": "digital",
+    "acq_label": "c6"
+   },
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "port": "qe7:in",
+    "clock": "digital",
+    "acq_label": "c7"
+   },
+   {
+    "time": 3e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_output_0",
+     "qe0:switch"
+    ],
+    [
+     "cluster0.module5.digital_output_1",
+     "qe1:switch"
+    ],
+    [
+     "cluster0.module5.digital_output_2",
+     "qe2:switch"
+    ],
+    [
+     "cluster0.module5.digital_output_3",
+     "qe3:switch"
+    ],
+    [
+     "cluster0.module5.digital_input_4",
+     "qe4:in"
+    ],
+    [
+     "cluster0.module5.digital_input_5",
+     "qe5:in"
+    ],
+    [
+     "cluster0.module5.digital_input_6",
+     "qe6:in"
+    ],
+    [
+     "cluster0.module5.digital_input_7",
+     "qe7:in"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module5": {
+    "acq_hardware_mapping": {
+     "seq0": {
+      "non_binned": {},
+      "binned": [],
+      "timetagtrace": null
+     },
+     "seq1": {
+      "non_binned": {},
+      "binned": [],
+      "timetagtrace": null
+     },
+     "seq2": {
+      "non_binned": {},
+      "binned": [],
+      "timetagtrace": null
+     },
+     "seq3": {
+      "non_binned": {},
+      "binned": [],
+      "timetagtrace": null
+     },
+     "seq4": {
+      "non_binned": {},
+      "binned": [
+       {
+        "qblox_acq_index": 0,
+        "qblox_acq_bin_offset": 0,
+        "tree": {
+         "parent": null,
+         "children": [
+          {
+           "parent": null,
+           "children": [
+            {
+             "acq_label": "c4",
+             "acq_index": {
+              "acq_index": [
+               0
+              ],
+              "loop_bin_modes": [
+               "average"
+              ]
+             },
+             "thresholded_trigger_count_metadata": null
+            }
+           ],
+           "repetitions": 3,
+           "bin_mode": "average"
+          }
+         ],
+         "repetitions": null,
+         "bin_mode": null
+        }
+       }
+      ],
+      "timetagtrace": null
+     },
+     "seq5": {
+      "non_binned": {},
+      "binned": [
+       {
+        "qblox_acq_index": 0,
+        "qblox_acq_bin_offset": 0,
+        "tree": {
+         "parent": null,
+         "children": [
+          {
+           "parent": null,
+           "children": [
+            {
+             "acq_label": "c5",
+             "acq_index": {
+              "acq_index": [
+               0
+              ],
+              "loop_bin_modes": [
+               "average"
+              ]
+             },
+             "thresholded_trigger_count_metadata": null
+            }
+           ],
+           "repetitions": 3,
+           "bin_mode": "average"
+          }
+         ],
+         "repetitions": null,
+         "bin_mode": null
+        }
+       }
+      ],
+      "timetagtrace": null
+     },
+     "seq6": {
+      "non_binned": {},
+      "binned": [
+       {
+        "qblox_acq_index": 0,
+        "qblox_acq_bin_offset": 0,
+        "tree": {
+         "parent": null,
+         "children": [
+          {
+           "parent": null,
+           "children": [
+            {
+             "acq_label": "c6",
+             "acq_index": {
+              "acq_index": [
+               0
+              ],
+              "loop_bin_modes": [
+               "average"
+              ]
+             },
+             "thresholded_trigger_count_metadata": null
+            }
+           ],
+           "repetitions": 3,
+           "bin_mode": "average"
+          }
+         ],
+         "repetitions": null,
+         "bin_mode": null
+        }
+       }
+      ],
+      "timetagtrace": null
+     },
+     "seq7": {
+      "non_binned": {},
+      "binned": [
+       {
+        "qblox_acq_index": 0,
+        "qblox_acq_bin_offset": 0,
+        "tree": {
+         "parent": null,
+         "children": [
+          {
+           "parent": null,
+           "children": [
+            {
+             "acq_label": "c7",
+             "acq_index": {
+              "acq_index": [
+               0
+              ],
+              "loop_bin_modes": [
+               "average"
+              ]
+             },
+             "thresholded_trigger_count_metadata": null
+            }
+           ],
+           "repetitions": 3,
+           "bin_mode": "average"
+          }
+         ],
+         "repetitions": null,
+         "bin_mode": null
+        }
+       }
+      ],
+      "timetagtrace": null
+     }
+    },
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "digital_output_0",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       0
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 3,R0 # iterator for loop with label loop2\nloop2:   \n wait 4 # auto generated wait (4 ns)\n set_digital 1,1,0 \n upd_param 100 \n set_digital 0,1,0 \n upd_param 2904 \n add R1,1,R1 \n loop R0,@loop2 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {}
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq1": {
+      "sync_en": true,
+      "channel_name": "digital_output_1",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       1
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 3,R0 # iterator for loop with label loop2\nloop2:   \n wait 104 # auto generated wait (104 ns)\n set_digital 1,1,0 \n upd_param 100 \n set_digital 0,1,0 \n upd_param 2804 \n add R1,1,R1 \n loop R0,@loop2 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {}
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq2": {
+      "sync_en": true,
+      "channel_name": "digital_output_2",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       2
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 3,R0 # iterator for loop with label loop2\nloop2:   \n wait 204 # auto generated wait (204 ns)\n set_digital 1,1,0 \n upd_param 100 \n set_digital 0,1,0 \n upd_param 2704 \n add R1,1,R1 \n loop R0,@loop2 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {}
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq3": {
+      "sync_en": true,
+      "channel_name": "digital_output_3",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       3
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 3,R0 # iterator for loop with label loop2\nloop2:   \n wait 304 # auto generated wait (304 ns)\n set_digital 1,1,0 \n upd_param 100 \n set_digital 0,1,0 \n upd_param 2604 \n add R1,1,R1 \n loop R0,@loop2 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {}
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq4": {
+      "sync_en": true,
+      "channel_name": "digital_input_4",
+      "channel_name_measure": null,
+      "connected_output_indices": [],
+      "connected_input_indices": [
+       4
+      ],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 3,R1 # iterator for loop with label loop4\nloop4:   \n wait 4 # auto generated wait (4 ns)\n move 0,R3 \n nop  \n acquire_timetags 0,R0,1,R3,996 # Enable timetag acquisition of acq_label:c4, store in bin:R0\n acquire_timetags 0,R0,0,R3,4 # Disable timetag acquisition of acq_label:c4, store in bin:R0\n add R0,1,R0 \n wait 2004 # auto generated wait (2004 ns)\n sub R0,1,R0 \n add R2,1,R2 \n loop R1,@loop4 \n add R0,1,R0 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 1,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq5": {
+      "sync_en": true,
+      "channel_name": "digital_input_5",
+      "channel_name_measure": null,
+      "connected_output_indices": [],
+      "connected_input_indices": [
+       5
+      ],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 3,R1 # iterator for loop with label loop4\nloop4:   \n wait 4 # auto generated wait (4 ns)\n move 0,R3 \n nop  \n acquire_timetags 0,R0,1,R3,996 # Enable timetag acquisition of acq_label:c5, store in bin:R0\n acquire_timetags 0,R0,0,R3,4 # Disable timetag acquisition of acq_label:c5, store in bin:R0\n add R0,1,R0 \n wait 2004 # auto generated wait (2004 ns)\n sub R0,1,R0 \n add R2,1,R2 \n loop R1,@loop4 \n add R0,1,R0 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 1,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq6": {
+      "sync_en": true,
+      "channel_name": "digital_input_6",
+      "channel_name_measure": null,
+      "connected_output_indices": [],
+      "connected_input_indices": [
+       6
+      ],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 3,R1 # iterator for loop with label loop4\nloop4:   \n wait 4 # auto generated wait (4 ns)\n move 0,R3 \n nop  \n acquire_timetags 0,R0,1,R3,996 # Enable timetag acquisition of acq_label:c6, store in bin:R0\n acquire_timetags 0,R0,0,R3,4 # Disable timetag acquisition of acq_label:c6, store in bin:R0\n add R0,1,R0 \n wait 2004 # auto generated wait (2004 ns)\n sub R0,1,R0 \n add R2,1,R2 \n loop R1,@loop4 \n add R0,1,R0 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 1,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     },
+     "seq7": {
+      "sync_en": true,
+      "channel_name": "digital_input_7",
+      "channel_name_measure": null,
+      "connected_output_indices": [],
+      "connected_input_indices": [
+       7
+      ],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 4 \n move 0,R0 # Initialize acquisition bin_idx for acq. group\n wait 4 # latency correction of 4 + 0 ns\n move 0,R2 # Initialize sweep var\n move 3,R1 # iterator for loop with label loop4\nloop4:   \n wait 4 # auto generated wait (4 ns)\n move 0,R3 \n nop  \n acquire_timetags 0,R0,1,R3,996 # Enable timetag acquisition of acq_label:c7, store in bin:R0\n acquire_timetags 0,R0,0,R3,4 # Disable timetag acquisition of acq_label:c7, store in bin:R0\n add R0,1,R0 \n wait 2004 # auto generated wait (2004 ns)\n sub R0,1,R0 \n add R2,1,R2 \n loop R1,@loop4 \n add R0,1,R0 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 1,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": null,
+      "trace_acq_duration": null,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     }
+    },
+    "settings": {},
+    "repetitions": 1
+   },
+   "acq_labels_data": {
+    "c4": {
+     "protocol": "TriggerCount",
+     "bin_mode": "average_append",
+     "coords": {
+      "0": {}
+     }
+    },
+    "c5": {
+     "protocol": "TriggerCount",
+     "bin_mode": "average_append",
+     "coords": {
+      "0": {}
+     }
+    },
+    "c6": {
+     "protocol": "TriggerCount",
+     "bin_mode": "average_append",
+     "coords": {
+      "0": {}
+     }
+    },
+    "c7": {
+     "protocol": "TriggerCount",
+     "bin_mode": "average_append",
+     "coords": {
+      "0": {}
+     }
+    }
+   },
+   "repetitions": 1
+  }
+ }
+}

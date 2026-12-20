@@ -74,7 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   state. The Qblox compiler sends results over the cluster's trigger network.
 - OpenQASM 3: an `if` on one measured bit, as in `if (c[0]) { x q; }`, is played by the cluster.
 - The acquisitions `TriggerCount`, `TriggerCountDistribution`, `ThresholdedTriggerCount`, `Timetag` and
-  `TimetagTrace` in schedules and timed schedules. The Qblox compiler does not compile the time tags yet.
+  `TimetagTrace` in schedules and timed schedules.
 - `LoopOperation`, and `repetitions` of a schedule inside a schedule: the body pass after pass, written out
   in the timed schedule.
 - The scheduling strategy `alap` of a device configuration: each operation as late as possible.
@@ -180,6 +180,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Qblox: all eight channels of a QTM are used in one schedule; more than six ports were refused. A `Trace` on
+  a port of a QTM with another acquisition on that port is `InvalidInput`: two traces were compiled, and
+  both read the same scope. A `ThresholdedTriggerCount` on a QTM that nothing plays on keeps its threshold
+  in the settings. `update_io_channel_config` with no changes still checks the module and the channel.
 - OpenQASM: `~` of a measured register in an `if` holds when any of its bits is 0, as the bits turned over
   do; it was converted as `!`, which holds when all are 0.
 - OpenPulse: a bit of a calibration is declared with what is captured into it, `bit b = capture_v2(...);`,
