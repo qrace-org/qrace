@@ -131,7 +131,8 @@ impl SequencerOutput<'_> {
     /// which anything is played.
     pub(crate) fn get_tones(&self, start: i64, stop: i64, carrier: &Carrier) -> Vec<Tone> {
         let mut tones = Vec::new();
-        for segment in self.get_segments(start, stop) {
+        let segments = self.get_active(start, stop).into_iter();
+        for segment in segments.flat_map(|(start, stop)| self.get_segments(start, stop)) {
             let markers = self.setup.marker_override.unwrap_or(segment.markers);
             if carrier.marker_mask.is_some_and(|mask| markers & mask == 0) {
                 continue;
@@ -164,6 +165,53 @@ impl SequencerOutput<'_> {
             });
         }
         tones
+    }
+
+    /// The stretches of one in which the sequencer may play anything, in order: all of it, as
+    /// far as the run goes, while an offset is set, and else where a waveform plays.
+    fn get_active(&self, start: i64, stop: i64) -> Vec<(i64, i64)> {
+        let (start, stop) = (start.max(0), stop.min(self.timeline.duration));
+        if stop <= start {
+            return Vec::new();
+        }
+        let updates = &self.timeline.updates;
+        let first = updates.partition_point(|update| update.time <= start);
+        let last = updates.partition_point(|update| update.time < stop);
+        let is_offset = self.setup.offsets.iter().any(|offset| *offset != 0.0)
+            || updates[first.saturating_sub(1)..last]
+                .iter()
+                .any(|update| update.offsets.iter().any(|offset| *offset != 0.0));
+        if is_offset {
+            return vec![(start, stop)];
+        }
+        let plays = &self.timeline.plays;
+        let from = plays
+            .partition_point(|play| play.time <= start)
+            .saturating_sub(1);
+        let mut active: Vec<(i64, i64)> = Vec::new();
+        for (index, play) in plays.iter().enumerate().skip(from) {
+            if play.time >= stop {
+                break;
+            }
+            let length = self
+                .get_waves(index + 1)
+                .map(<[f64]>::len)
+                .into_iter()
+                .max();
+            let next = plays.get(index + 1).map_or(i64::MAX, |next| next.time);
+            let end = (play.time + length.unwrap_or_default() as i64)
+                .min(next)
+                .min(stop);
+            let begin = play.time.max(start);
+            if begin >= end {
+                continue;
+            }
+            match active.last_mut() {
+                Some((_, previous)) if *previous == begin => *previous = end,
+                _ => active.push((begin, end)),
+            }
+        }
+        active
     }
 
     fn get_segment(&self, start: i64, stop: i64) -> Segment {
@@ -292,8 +340,8 @@ mod tests {
         assert_eq!(tones.len(), 2);
         assert_eq!((tones[0].start, tones[0].envelope.len()), (0, 4));
         assert_eq!((tones[0].frequency, tones[0].phase), (100e6, 0.0));
-        // 100 MHz over 4 ns is 0.4 of a turn, and half a turn was set.
-        assert_eq!((tones[1].start, tones[1].envelope.len()), (4, 8));
+        // 100 MHz over 4 ns is 0.4 of a turn, and half a turn was set. The waveform ends at 8 ns.
+        assert_eq!((tones[1].start, tones[1].envelope.len()), (4, 4));
         assert!((tones[1].phase - 0.9).abs() < 1e-12);
         assert_eq!(tones[1].set_phase, 0.5);
         assert_eq!(output.get_nco_phase(4), PHASE_UNITS_PER_TURN / 10 * 9);

@@ -291,6 +291,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Emulator: a run measures its acquisitions the earliest first, across every sequencer, and calls
   `Link::start_run` as it starts.
+- Emulator: a sequencer that waits on a condition measures what it played before it, where it measured
+  silence. A run of conditionals takes as long as its shots, not their square, and a link is asked only
+  for stretches in which something plays.
 - Emulator: a program with `set_cond` on, or `acquire_ttl`, is played; it stopped at once before.
 - Emulator: a started sequencer of a QRM acquires what reaches its inputs, silence if nothing is cabled to
   them, where its bins stayed empty before. A program that runs past its end, or into `illegal`, stops with

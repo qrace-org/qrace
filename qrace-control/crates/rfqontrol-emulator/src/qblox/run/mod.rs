@@ -126,7 +126,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
     link.start_run();
     let mut network = Network::default();
     let mut measurements = Measurements::new();
-    let mut sent = BTreeSet::new();
+    let mut progressed = Progressed::default();
     let mut edges_sent_until = BTreeMap::new();
     let mut errors = BTreeMap::new();
     loop {
@@ -148,8 +148,14 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             modules,
             timelines: get_timelines(&cores),
         };
-        measure_in_order(&played, link, known_until, &mut measurements);
-        let mut triggers = send_triggers(&played, known_until, &measurements, &mut sent);
+        measure_in_order(
+            &played,
+            link,
+            known_until,
+            &mut measurements,
+            &mut progressed,
+        );
+        let mut triggers = send_triggers(&played, known_until, &measurements, &mut progressed);
         triggers.extend(send_counted_triggers(
             &played,
             link,
@@ -162,7 +168,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
         modules,
         timelines: get_timelines(&cores),
     };
-    measure_in_order(&played, link, i64::MAX, &mut measurements);
+    measure_in_order(&played, link, i64::MAX, &mut measurements, &mut progressed);
     let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
     for module in modules {
         for sequencer in &module.sequencers {
@@ -223,8 +229,13 @@ fn send_counted_triggers(
             let sent = sent_until.get(&key).copied().unwrap_or(i64::MIN);
             let timeline = played.timelines[&key];
             for window in get_count_windows(timeline, i64::MAX) {
+                // Each round reads on from where the one before stopped.
+                let start = window.start.max(sent.saturating_add(1));
                 let stop = window.stop.min(last_edge + 1);
-                let edges = get_rising_edges(played, module, sequencer, link, window.start, stop);
+                if start >= stop {
+                    continue;
+                }
+                let edges = get_rising_edges(played, module, sequencer, link, start, stop);
                 let new = edges.into_iter().filter(|edge| *edge > sent);
                 triggers.extend(new.map(|edge| Trigger {
                     time: edge + TRIGGER_DELAY,
@@ -246,6 +257,16 @@ fn get_timelines<'a>(
         .collect()
 }
 
+/// How far a run has measured the acquisitions of each sequencer and sent their results, by
+/// the slot and the index of the sequencer: the acquisitions before the count are done.
+#[derive(Default)]
+struct Progressed {
+    measured: BTreeMap<(u32, usize), usize>,
+    sent: BTreeMap<(u32, usize), usize>,
+    /// Sent after the count, out of turn.
+    sent_ahead: BTreeSet<(u32, usize, usize)>,
+}
+
 /// Measures the acquisitions not measured yet, the earliest first, so that a link sees the
 /// readouts of a run in the order they are played: until one ends after a time, when not all it
 /// integrates may have been played.
@@ -254,16 +275,20 @@ fn measure_in_order(
     link: &mut dyn Link,
     until: i64,
     measurements: &mut Measurements,
+    progressed: &mut Progressed,
 ) {
     let mut waiting = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
         for sequencer in &module.sequencers {
             let output = played.get_output(module.slot, sequencer);
-            for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
-                let key = (module.slot, sequencer.index, index);
-                if !measurements.contains_key(&key) {
-                    waiting.push((acquisition.time, key, module, sequencer, acquisition));
+            let done = progressed.measured.get(&(module.slot, sequencer.index));
+            let acquisitions = output.timeline.acquisitions.iter().enumerate();
+            for (index, acquisition) in acquisitions.skip(done.copied().unwrap_or_default()) {
+                if acquisition.time > until {
+                    break;
                 }
+                let key = (module.slot, sequencer.index, index);
+                waiting.push((acquisition.time, key, module, sequencer, acquisition));
             }
         }
     }
@@ -275,6 +300,7 @@ fn measure_in_order(
         }
         let measurement = measure(played, module, sequencer, link, acquisition);
         measurements.insert(key, measurement);
+        progressed.measured.insert((key.0, key.1), key.2 + 1);
     }
 }
 
@@ -284,7 +310,7 @@ fn send_triggers(
     played: &Played<'_>,
     until: i64,
     measurements: &Measurements,
-    sent: &mut BTreeSet<(u32, usize, usize)>,
+    progressed: &mut Progressed,
 ) -> Vec<Trigger> {
     let mut triggers = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
@@ -293,22 +319,38 @@ fn send_triggers(
                 continue;
             };
             let output = played.get_output(module.slot, sequencer);
-            for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
-                let key = (module.slot, sequencer.index, index);
-                let Ok(weights) = get_weights(sequencer, acquisition) else {
-                    continue;
-                };
-                let time = acquisition.time + get_length(&weights) + TRIGGER_DELAY;
-                if time > until || sent.contains(&key) {
-                    continue;
+            let owner = (module.slot, sequencer.index);
+            let mut done = progressed.sent.get(&owner).copied().unwrap_or_default();
+            let mut is_in_turn = true;
+            let acquisitions = output.timeline.acquisitions.iter().enumerate();
+            for (index, acquisition) in acquisitions.skip(done) {
+                // No result of this one or a later one is counted by then.
+                if acquisition.time + TRIGGER_DELAY > until {
+                    break;
                 }
-                sent.insert(key);
-                if let Some(Ok((_, is_above))) = measurements.get(&key)
+                let key = (module.slot, sequencer.index, index);
+                let is_sent = progressed.sent_ahead.remove(&key);
+                let time = get_weights(sequencer, acquisition)
+                    .map(|weights| acquisition.time + get_length(&weights) + TRIGGER_DELAY);
+                let is_counted = time.is_ok_and(|time| time <= until);
+                if !is_sent
+                    && is_counted
+                    && let (Ok(time), Some(Ok((_, is_above)))) = (time, measurements.get(&key))
                     && *is_above != is_inverted
                 {
                     triggers.push(Trigger { time, address });
                 }
+                let is_done = is_sent || is_counted || time.is_err();
+                if is_in_turn && is_done {
+                    done = index + 1;
+                } else {
+                    is_in_turn = false;
+                    if is_done {
+                        progressed.sent_ahead.insert(key);
+                    }
+                }
             }
+            progressed.sent.insert(owner, done);
         }
     }
     triggers
@@ -885,6 +927,24 @@ mod tests {
         assert!(!sequencer.bins[&0][1].is_valid);
         assert!(sequencer.error_flags.is_empty());
         assert!(sequencer.info_flags.contains(&BINNING_DONE_FLAG));
+    }
+
+    #[test]
+    fn a_sequencer_that_waits_on_its_own_result_measures_what_it_played() {
+        let measure = |program: &str| {
+            let mut sequencer = get_sequencer(program);
+            sequencer.trigger_sending = Some((1, false));
+            get_bin(&run(
+                &[get_module(ModuleType::Qrm, sequencer)],
+                &mut get_loop(),
+            ))
+        };
+
+        let waiting = measure("play 0,1,4\nacquire 0,0,1000\nset_cond 1,1,0,4\nwait 4\nstop\n");
+        let plain = measure("play 0,1,4\nacquire 0,0,1000\nwait 4\nstop\n");
+
+        assert_close(waiting, plain);
+        assert_close(plain, Complex64::new(0.5, -0.25) * LENGTH as f64);
     }
 
     #[test]

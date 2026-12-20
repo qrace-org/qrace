@@ -148,7 +148,8 @@ through the library are played together. Time is not real: a run is done when it
 
 - runs its program: registers, arithmetic, jumps, waits, `play`, `acquire` and `acquire_weighed`,
   and `upd_param`, with what each of them latches: gains, offsets, the NCO's frequency and phase,
-  and markers;
+  and markers. An immediate is the right operand of a calculation wherever it stands, as the
+  assembler encodes it: `sub 5,R1,R2` sets R2 to R1 - 5;
 - plays each waveform through the gains and offsets of its program and of its settings, the
   setting's gain × (the program's gain × the sample + the program's offset) + the setting's
   offset, turned by its NCO if it modulates; on an RF output, at the local oscillator's frequency,
@@ -169,19 +170,29 @@ A sequencer plays on what others measured through the cluster's trigger network:
 
 - One with `thresholded_acq_trigger_en` sends the thresholded result of each acquisition to its
   address, if it is 1 once `thresholded_acq_trigger_invert` is applied. The result is counted
-  364 ns after the integration ends, the wait `qblox-scheduler` leaves for it.
+  364 ns after the integration ends, the wait `qblox-scheduler` leaves for it, also when the
+  program stops before the integration does. In the settings of `qblox-instruments` these are
+  `/acq/0/th_acq_trg_map/en`, `addr` and `inv`.
 - `acquire_ttl` opens and closes a window that counts the times an input, `ttl_acq_input_select`,
   rises above `ttl_acq_threshold`: into one bin's count, or one trigger to each bin in turn with
-  `ttl_acq_auto_bin_incr_en`. A sequencer that sends its results sends each of these triggers,
-  counted 364 ns after it.
+  `ttl_acq_auto_bin_incr_en`. A rise is from the nanosecond before: an input already high when
+  the window opens is not one, and a rise as it closes is not counted. A trigger past the last
+  bin raises `ACQ_BIN_INDEX_INVALID`, and a window that is not closed counts until the program
+  stops. A sequencer that sends its results sends each of these triggers, counted 364 ns after
+  it, also after its window closes. These are `/acq/0/ttl/in`, `/acq/0/ttl/threshold` and
+  `/acq/0/ttl/auto_bin_incr_en`.
 - Each sequencer counts the triggers of each address while `set_latch_en` has its latch enabled,
   and `latch_rst` sets the counts to 0. A trigger counted at the time of either is counted first.
+  The counts and the latch start afresh with each run.
 - After `set_cond 1,mask,operator,duration`, each real-time instruction is played if the
   addresses of the mask, each holding when its count reaches `trigger<n>_count_threshold` (or
   not, with `trigger<n>_threshold_invert`), are joined by the operator into a result that holds:
   `or`, `nor`, `and`, `nand`, `xor` or `xnor`. One that is not played is a wait of `duration`, or
   nothing if it takes no time, such as `set_ph_delta`. `wait_sync` and `set_cond` are always
-  played. The condition is asked when each instruction is played.
+  played. The condition is asked when each instruction is played. A mask with no address holds
+  for `nor`, `and` and `xnor`; operators 6 and 7 never hold. Address n's settings are
+  `/seq_proc/trg/<n-1>/count_threshold` and `threshold_invert`.
+- What `set_next_bins` sets is not what a condition plays on: that is what was measured.
 
 These follow the documentation of Qblox and `qblox-scheduler`, and wait for a real cluster to
 confirm them: see the [roadmap](../ROADMAP.md).
