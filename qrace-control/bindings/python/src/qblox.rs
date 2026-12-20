@@ -141,7 +141,9 @@ impl Cluster {
     /// Clears what a sequencer acquired, keeping its acquisitions.
     fn delete_acquisition_data(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        self.run(py, |cluster| cluster.delete_acquisition_data(slot, sequencer))
+        self.run(py, |cluster| {
+            cluster.delete_acquisition_data(slot, sequencer)
+        })
     }
 
     /// Moves the trace the module's scope recorded into an acquisition of a sequencer, where
