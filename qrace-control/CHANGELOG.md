@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Emulator: the trigger network. A sequencer sends its thresholded results, or the triggers it counts
+  with `acquire_ttl`, to an address; others count them with `set_latch_en` and `latch_rst`, and play on
+  them with `set_cond`. A compiled `ConditionalOperation` is played on what was measured.
+- Emulator: `acquire_ttl` counts the times an input rises above a threshold, into a bin or one bin
+  after another.
 - Emulator: a cluster plays what it is started. Every started sequencer of every module runs its
   program from one start; its outputs play its waveforms with its gains, offsets, NCO, local oscillator,
   attenuation and markers; its inputs acquire, demodulate, integrate or weigh, threshold and bin, and its
@@ -283,6 +288,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Emulator: a program with `set_cond` on, or `acquire_ttl`, is played; it stopped at once before.
 - Emulator: a started sequencer of a QRM acquires what reaches its inputs, silence if nothing is cabled to
   them, where its bins stayed empty before. A program that runs past its end, or into `illegal`, stops in
   `ERROR`.

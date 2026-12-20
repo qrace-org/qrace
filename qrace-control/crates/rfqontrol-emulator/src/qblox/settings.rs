@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use super::message::{Reply, get_block};
 use super::module::ModuleType;
+use super::run::network::Counting;
 use super::run::setup::{ScopeSetup, SequencerSetup};
 use super::run::timeline::PHASE_UNITS_PER_TURN;
 
@@ -243,6 +244,18 @@ impl SequencerSettings {
             is_set(&awg["marker_ovr"]["en"]).then(|| get_number(&awg["marker_ovr"]["val"]) as u32);
         setup.outputs = [0, 1].map(|path| get_channels(&self.channel_map[path]));
         setup.inputs = [0, 1].map(|path| get_channels(&self.acquisition_channel_map[path]));
+        let sending = &acquiring["th_acq_trg_map"];
+        setup.trigger_sending = is_set(&sending["en"])
+            .then(|| (get_number(&sending["addr"]) as u8, is_set(&sending["inv"])));
+        let ttl = &acquiring["ttl"];
+        setup.ttl_input = get_number(&ttl["in"]) as u32;
+        setup.ttl_threshold = get_number(&ttl["threshold"]);
+        setup.is_ttl_stepping = is_set(&ttl["auto_bin_incr_en"]);
+        let counting = &self.config["seq_proc"]["trg"];
+        setup.trigger_counting = std::array::from_fn(|index| Counting {
+            threshold: get_number(&counting[index]["count_threshold"]) as u32,
+            is_inverted: is_set(&counting[index]["threshold_invert"]),
+        });
     }
 }
 

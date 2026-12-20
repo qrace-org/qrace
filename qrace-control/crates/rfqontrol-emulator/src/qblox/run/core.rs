@@ -20,8 +20,9 @@
 //! processor takes no time: only a wait, a play, an acquisition and an update of the
 //! parameters move the time on.
 
+use super::network::{ADDRESS_COUNT, Condition, Counters, Counting, Network};
 use super::timeline::{
-    Acquisition, PHASE_UNITS_PER_STEP, PHASE_UNITS_PER_TURN, Play, Timeline, Update,
+    Acquisition, PHASE_UNITS_PER_STEP, PHASE_UNITS_PER_TURN, Play, Timeline, TriggerSwitch, Update,
 };
 use crate::qblox::q1asm::{Instruction, Operand, Program};
 
@@ -47,6 +48,26 @@ pub(crate) struct RunError {
     pub(crate) message: String,
 }
 
+/// Where a run stopped: at its end, with an error if it had one; or at a condition that the
+/// trigger network does not know yet, at the time it is played.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Progress {
+    Done(Option<RunError>),
+    Blocked(i64),
+}
+
+/// Why an instruction did not run.
+enum Interruption {
+    Error(RunError),
+    Blocked(i64),
+}
+
+impl From<RunError> for Interruption {
+    fn from(error: RunError) -> Self {
+        Self::Error(error)
+    }
+}
+
 /// What a calculation leaves for the jumps after it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Flags {
@@ -68,8 +89,15 @@ enum Pending {
     Offsets(u32, u32),
 }
 
-struct Core<'a> {
+/// The processor of a sequencer, which runs its program as far as the trigger network allows.
+pub(crate) struct Core<'a> {
     program: &'a Program,
+    counter: usize,
+    executed_count: usize,
+    done: Option<Option<RunError>>,
+    condition: Option<Condition>,
+    counters: Counters,
+    counting: [Counting; ADDRESS_COUNT],
     registers: [u32; REGISTER_COUNT],
     flags: Flags,
     time: i64,
@@ -82,7 +110,7 @@ struct Core<'a> {
     accumulated_phase: i64,
     relative_phase: i64,
     phase_time: i64,
-    timeline: Timeline,
+    pub(crate) timeline: Timeline,
 }
 
 /// The instructions the emulator runs. A program with another one is not played.
@@ -90,59 +118,119 @@ pub(crate) fn get_unplayed_mnemonic(program: &Program) -> Option<&'static str> {
     let unplayed = program
         .instructions
         .iter()
-        .find(|instruction| !is_played(instruction.mnemonic) || is_condition_set(instruction));
+        .find(|instruction| !is_played(instruction.mnemonic));
     unplayed.map(|instruction| instruction.mnemonic)
 }
 
 /// Runs a program from its first instruction to its `stop`, with the frequency its NCO starts
-/// at, in quarter hertz.
+/// at, in quarter hertz, and no trigger.
 ///
 /// What it did before an error is kept: the timeline is of the instructions that ran.
+#[cfg(test)]
 pub(crate) fn run_program(program: &Program, nco_frequency: i64) -> (Timeline, Option<RunError>) {
-    let mut core = Core {
-        program,
-        registers: [0; REGISTER_COUNT],
-        flags: Flags::default(),
-        time: 0,
-        pending: Vec::new(),
-        gains: [1.0, 1.0],
-        offsets: [0.0, 0.0],
-        markers: 0,
-        nco_frequency,
-        accumulated_phase: 0,
-        relative_phase: 0,
-        phase_time: 0,
-        timeline: Timeline::default(),
+    let mut core = Core::new(program, nco_frequency, [Counting::default(); ADDRESS_COUNT]);
+    let Progress::Done(error) = core.run(&Network::get_complete(Vec::new())) else {
+        unreachable!("a network that knows all of its triggers decides every condition");
     };
-    let error = core.run().err();
-    core.timeline.duration = core.time;
     (core.timeline, error)
 }
 
-impl Core<'_> {
-    fn run(&mut self) -> Result<(), RunError> {
-        let mut counter = 0;
-        for _ in 0..MAX_EXECUTED_COUNT {
-            let Some(instruction) = self.program.instructions.get(counter) else {
+impl<'a> Core<'a> {
+    /// A processor before its run, with the frequency its NCO starts at, in quarter hertz, and
+    /// how it counts the triggers of each address.
+    pub(crate) fn new(
+        program: &'a Program,
+        nco_frequency: i64,
+        counting: [Counting; ADDRESS_COUNT],
+    ) -> Self {
+        Core {
+            program,
+            counter: 0,
+            executed_count: 0,
+            done: None,
+            condition: None,
+            counters: Counters::default(),
+            counting,
+            registers: [0; REGISTER_COUNT],
+            flags: Flags::default(),
+            time: 0,
+            pending: Vec::new(),
+            gains: [1.0, 1.0],
+            offsets: [0.0, 0.0],
+            markers: 0,
+            nco_frequency,
+            accumulated_phase: 0,
+            relative_phase: 0,
+            phase_time: 0,
+            timeline: Timeline::default(),
+        }
+    }
+
+    /// Runs on to the `stop`, or to a condition that the network does not know yet. The
+    /// timeline is of the instructions that ran.
+    pub(crate) fn run(&mut self, network: &Network) -> Progress {
+        if let Some(error) = &self.done {
+            return Progress::Done(error.clone());
+        }
+        let error = match self.run_on(network) {
+            Ok(()) => None,
+            Err(Interruption::Blocked(time)) => return Progress::Blocked(time),
+            Err(Interruption::Error(error)) => Some(error),
+        };
+        self.timeline.duration = self.time;
+        self.done = Some(error.clone());
+        Progress::Done(error)
+    }
+
+    fn run_on(&mut self, network: &Network) -> Result<(), Interruption> {
+        while self.executed_count < MAX_EXECUTED_COUNT {
+            let Some(instruction) = self.program.instructions.get(self.counter) else {
                 return Err(RunError {
                     flag: ILLEGAL_INSTRUCTION_FLAG,
                     message: "the program ran past its last instruction without a stop".to_owned(),
-                });
+                }
+                .into());
             };
             if instruction.mnemonic == "stop" {
                 return Ok(());
             }
-            counter = self.step(instruction)?.unwrap_or(counter + 1);
+            let jump = self.step(instruction, network)?;
+            self.counter = jump.unwrap_or(self.counter + 1);
+            self.executed_count += 1;
         }
         Err(RunError {
             flag: FORCED_STOP_FLAG,
             message: format!("the program ran {MAX_EXECUTED_COUNT} instructions without a stop"),
-        })
+        }
+        .into())
     }
 
-    /// Runs one instruction, and gives where it jumps to if it does.
-    fn step(&mut self, instruction: &Instruction) -> Result<Option<usize>, RunError> {
+    /// Runs one instruction, and gives where it jumps to if it does. A real-time instruction
+    /// under a condition that does not hold is a wait of the condition's length, or nothing
+    /// if it takes no time.
+    fn step(
+        &mut self,
+        instruction: &Instruction,
+        network: &Network,
+    ) -> Result<Option<usize>, Interruption> {
         let operands = instruction.operands.as_slice();
+        if let Some(condition) = self.condition
+            && is_conditional(instruction.mnemonic)
+        {
+            let is_met = self
+                .counters
+                .is_met(network, self.time, condition, &self.counting);
+            match is_met {
+                None => return Err(Interruption::Blocked(self.time)),
+                Some(true) => {}
+                Some(false) if is_timed(instruction.mnemonic) => {
+                    let duration = Operand::Immediate(condition.else_duration);
+                    self.advance(duration, instruction)?;
+                    return Ok(None);
+                }
+                Some(false) => return Ok(None),
+            }
+        }
         match instruction.mnemonic {
             "nop" => {}
             "move" => self.write(operands[1], self.read(operands[0])),
@@ -178,8 +266,13 @@ impl Core<'_> {
                 let offsets = Pending::Offsets(self.read(operands[0]), self.read(operands[1]));
                 self.pending.push(offsets);
             }
-            // A condition that is switched off; one that is on is not played.
-            "set_cond" => {}
+            "set_cond" => {
+                self.condition = (self.read(operands[0]) != 0).then(|| Condition {
+                    mask: self.read(operands[1]),
+                    operator: self.read(operands[2]),
+                    else_duration: self.read(operands[3]),
+                });
+            }
             "upd_param" => {
                 self.latch();
                 self.advance(operands[0], instruction)?;
@@ -205,15 +298,32 @@ impl Core<'_> {
                 });
                 self.advance(operands[operands.len() - 1], instruction)?;
             }
-            // The latches of the triggers are set and cleared in a time that is waited.
-            "wait" | "wait_sync" | "set_latch_en" | "latch_rst" => {
-                self.advance(operands[operands.len() - 1], instruction)?;
+            "acquire_ttl" => {
+                self.latch();
+                self.timeline.trigger_switches.push(TriggerSwitch {
+                    time: self.time,
+                    acquisition: self.read(operands[0]),
+                    bin: self.read(operands[1]),
+                    is_enabled: self.read(operands[2]) != 0,
+                });
+                self.advance(operands[3], instruction)?;
             }
+            "set_latch_en" => {
+                let is_enabled = self.read(operands[0]) != 0;
+                self.counters.enable(self.time, is_enabled);
+                self.advance(operands[1], instruction)?;
+            }
+            "latch_rst" => {
+                self.counters.reset(self.time);
+                self.advance(operands[0], instruction)?;
+            }
+            "wait" | "wait_sync" => self.advance(operands[operands.len() - 1], instruction)?,
             "illegal" => {
                 return Err(RunError {
                     flag: ILLEGAL_INSTRUCTION_FLAG,
                     message: format!("line {}: an illegal instruction", instruction.line),
-                });
+                }
+                .into());
             }
             name if is_jump_on_flags(name) => {
                 if is_taken(name, self.flags) {
@@ -233,7 +343,8 @@ impl Core<'_> {
                         "line {}: the emulator does not run {name}",
                         instruction.line
                     ),
-                });
+                }
+                .into());
             }
         }
         Ok(None)
@@ -349,6 +460,7 @@ fn is_played(mnemonic: &str) -> bool {
             | "play"
             | "acquire"
             | "acquire_weighed"
+            | "acquire_ttl"
             | "wait"
             | "wait_sync"
             | "set_latch_en"
@@ -357,10 +469,42 @@ fn is_played(mnemonic: &str) -> bool {
         || is_calculation(mnemonic)
 }
 
-/// Whether an instruction may switch playing on a condition on: one that says so in a
-/// register may.
-fn is_condition_set(instruction: &Instruction) -> bool {
-    instruction.mnemonic == "set_cond" && instruction.operands[0] != Operand::Immediate(0)
+/// Whether an instruction is played only if the condition that is set holds: the real-time
+/// ones, but for `set_cond` and `wait_sync`.
+fn is_conditional(mnemonic: &str) -> bool {
+    matches!(
+        mnemonic,
+        "set_mrk"
+            | "set_freq"
+            | "reset_ph"
+            | "set_ph"
+            | "set_ph_delta"
+            | "set_awg_gain"
+            | "set_awg_offs"
+            | "upd_param"
+            | "play"
+            | "acquire"
+            | "acquire_weighed"
+            | "acquire_ttl"
+            | "wait"
+            | "set_latch_en"
+            | "latch_rst"
+    )
+}
+
+/// Whether a real-time instruction takes time; the others set what the next one applies.
+fn is_timed(mnemonic: &str) -> bool {
+    matches!(
+        mnemonic,
+        "upd_param"
+            | "play"
+            | "acquire"
+            | "acquire_weighed"
+            | "acquire_ttl"
+            | "wait"
+            | "set_latch_en"
+            | "latch_rst"
+    )
 }
 
 fn is_jump_on_flags(mnemonic: &str) -> bool {
@@ -482,6 +626,7 @@ fn get_full_scale(value: u32) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::super::network::Trigger;
     use super::*;
     use crate::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble};
 
@@ -620,18 +765,80 @@ mod tests {
     }
 
     #[test]
-    fn a_program_that_plays_on_a_condition_is_not_played() {
+    fn a_program_with_an_instruction_of_a_qtm_is_not_played() {
         let get_unplayed =
             |source: &str| get_unplayed_mnemonic(&assemble(source, MAX_INSTRUCTION_COUNT).unwrap());
 
         assert_eq!(get_unplayed("set_cond 0,0,0,4\nplay 0,0,4\nstop\n"), None);
-        assert_eq!(get_unplayed("set_cond 1,1,0,4\nstop\n"), Some("set_cond"));
+        assert_eq!(get_unplayed("set_cond 1,1,0,4\nstop\n"), None);
+        assert_eq!(get_unplayed("acquire_ttl 0,0,1,4\nstop\n"), None);
         assert_eq!(
-            get_unplayed("acquire_ttl 0,0,1,4\nstop\n"),
-            Some("acquire_ttl")
+            get_unplayed("set_digital 1,1,4\nstop\n"),
+            Some("set_digital")
         );
         // Which register takes which half of the product is not known.
         assert_eq!(get_unplayed("mulu32 R0,R1,R2,R3\nstop\n"), Some("mulu32"));
+    }
+
+    /// The conditional of `qblox-scheduler`: a pulse if address 1 was counted, else a wait.
+    const CONDITIONAL: &str = "set_latch_en 1,4\nlatch_rst 96\n\
+        set_cond 1,1,0,4\nset_ph_delta 100\nplay 0,1,20\nset_cond 1,1,1,4\nupd_param 20\n\
+        set_cond 0,0,0,0\nplay 0,1,4\nstop\n";
+
+    fn run_on(source: &str, triggers: &[i64]) -> Core<'static> {
+        let program = Box::leak(Box::new(assemble(source, MAX_INSTRUCTION_COUNT).unwrap()));
+        let triggers = triggers.iter().map(|&time| Trigger { time, address: 1 });
+        let network = Network::get_complete(triggers.collect());
+        let mut core = Core::new(program, 0, [Counting::default(); ADDRESS_COUNT]);
+        assert_eq!(core.run(&network), Progress::Done(None));
+        core
+    }
+
+    #[test]
+    fn a_conditional_plays_if_a_trigger_was_counted_and_lasts_as_long_if_not() {
+        let played = run_on(CONDITIONAL, &[50]);
+        let skipped = run_on(CONDITIONAL, &[]);
+
+        assert_eq!(get_times(&played.timeline), [100, 124]);
+        assert_eq!(get_times(&skipped.timeline), [124]);
+        assert_eq!(played.timeline.duration, skipped.timeline.duration);
+        // What a skipped instruction would have set is not set.
+        let offsets: Vec<i64> = skipped
+            .timeline
+            .updates
+            .iter()
+            .map(|u| u.nco_offset)
+            .collect();
+        assert!(offsets.iter().all(|&offset| offset == 0));
+        assert_ne!(played.timeline.updates[0].nco_offset, 0);
+    }
+
+    #[test]
+    fn a_trigger_before_the_latch_is_reset_is_forgotten() {
+        assert_eq!(get_times(&run_on(CONDITIONAL, &[2]).timeline), [124]);
+        assert_eq!(get_times(&run_on(CONDITIONAL, &[4]).timeline), [124]);
+        assert_eq!(get_times(&run_on(CONDITIONAL, &[5]).timeline), [100, 124]);
+        // Each instruction plays on what is counted when it is played.
+        assert_eq!(get_times(&run_on(CONDITIONAL, &[101]).timeline), [108]);
+    }
+
+    #[test]
+    fn a_processor_waits_at_a_condition_the_network_does_not_know_and_goes_on_from_there() {
+        let program = assemble(CONDITIONAL, MAX_INSTRUCTION_COUNT).unwrap();
+        let mut core = Core::new(&program, 0, [Counting::default(); ADDRESS_COUNT]);
+        let mut network = Network::default();
+
+        assert_eq!(core.run(&network), Progress::Blocked(100));
+        assert_eq!(core.run(&network), Progress::Blocked(100));
+        network.add(
+            vec![Trigger {
+                time: 60,
+                address: 1,
+            }],
+            200,
+        );
+        assert_eq!(core.run(&network), Progress::Done(None));
+        assert_eq!(get_times(&core.timeline), [100, 124]);
     }
 }
 

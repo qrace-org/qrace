@@ -205,7 +205,8 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 
 ## The twin
 
-The emulated cluster plays what it is given, and an input hears what a cable brings back to it. The twin puts a
+The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
+back to it. The twin puts a
 chip behind it, so that what a program measures is what the physics gives. It is for tests, of rfqontrol and of
 what is built on it, and is not part of the library. The chip is planned; [ROADMAP.md](./ROADMAP.md) has its
 prototypes.

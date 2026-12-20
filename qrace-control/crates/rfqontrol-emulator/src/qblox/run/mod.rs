@@ -17,6 +17,7 @@
 //! outputs, and what they acquire of what comes back to the inputs.
 
 pub(crate) mod core;
+pub(crate) mod network;
 pub(crate) mod output;
 pub(crate) mod setup;
 pub(crate) mod timeline;
@@ -26,10 +27,11 @@ use std::f64::consts::TAU;
 
 use num_complex::Complex64;
 
-use self::core::{RunError, run_program};
+use self::core::{Core, Progress, RunError};
+use self::network::{Network, TRIGGER_DELAY, Trigger};
 use self::output::{Carrier, SequencerOutput, get_phase_turns};
 use self::setup::{ModuleSetup, SequencerSetup};
-use self::timeline::{Acquisition, Timeline};
+use self::timeline::{Acquisition, Timeline, TriggerSwitch};
 use super::link::{Link, Outputs, Port, Tone};
 use super::module::{ModuleType, RawBin};
 
@@ -93,33 +95,96 @@ pub(crate) struct ModuleResult {
 struct Played<'a> {
     modules: &'a [ModuleSetup],
     /// By the slot of the module and the index of the sequencer.
-    timelines: BTreeMap<(u32, usize), Timeline>,
+    timelines: BTreeMap<(u32, usize), &'a Timeline>,
 }
 
+/// What an acquisition measured: its integration, and whether it is above the threshold once
+/// rotated. An error is the flag of what it needed and was not uploaded.
+type Measurement = Result<(Complex64, bool), &'static str>;
+
+/// The measurements of a run, by the slot, the index of the sequencer and that of the
+/// acquisition in its timeline.
+type Measurements = BTreeMap<(u32, usize, usize), Measurement>;
+
 /// Runs the sequencers of every module together, and gives what each module did, by its slot.
+///
+/// A sequencer that plays on a condition waits until the results it counts are known. The run
+/// goes on in rounds: each runs every sequencer as far as it can, and measures what was
+/// acquired early enough to be counted at the first condition that is waited on.
 pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32, ModuleResult> {
-    let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
-    let mut timelines = BTreeMap::new();
+    let mut cores = BTreeMap::new();
     for module in modules {
         for sequencer in &module.sequencers {
-            let (timeline, error) = run_program(&sequencer.program, sequencer.nco_frequency);
+            let core = Core::new(
+                &sequencer.program,
+                sequencer.nco_frequency,
+                sequencer.trigger_counting,
+            );
+            cores.insert((module.slot, sequencer.index), core);
+        }
+    }
+    let mut network = Network::default();
+    let mut measurements = Measurements::new();
+    let mut edges_sent_until = BTreeMap::new();
+    let mut errors = BTreeMap::new();
+    loop {
+        let mut first_blocked: Option<i64> = None;
+        for (key, core) in &mut cores {
+            match core.run(&network) {
+                Progress::Blocked(time) => {
+                    first_blocked = Some(first_blocked.map_or(time, |first| first.min(time)));
+                }
+                Progress::Done(error) => {
+                    errors.insert(*key, error);
+                }
+            }
+        }
+        let Some(known_until) = first_blocked else {
+            break;
+        };
+        let played = Played {
+            modules,
+            timelines: get_timelines(&cores),
+        };
+        let mut triggers = send_triggers(&played, link, known_until, &mut measurements);
+        triggers.extend(send_counted_triggers(
+            &played,
+            link,
+            known_until,
+            &mut edges_sent_until,
+        ));
+        network.add(triggers, known_until);
+    }
+    let played = Played {
+        modules,
+        timelines: get_timelines(&cores),
+    };
+    let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
+    for module in modules {
+        for sequencer in &module.sequencers {
+            let key = (module.slot, sequencer.index);
             let mut result = SequencerResult::default();
-            if let Some(RunError { flag, message }) = error {
+            if let Some(Some(RunError { flag, message })) = errors.remove(&key) {
                 result.error_flags.push(flag);
                 result.log = message;
             }
-            flag_missing_waveforms(sequencer, &timeline, &mut result);
-            timelines.insert((module.slot, sequencer.index), timeline);
+            flag_missing_waveforms(sequencer, played.timelines[&key], &mut result);
             let sequencers = &mut results.entry(module.slot).or_default().sequencers;
             sequencers.insert(sequencer.index, result);
         }
     }
-    let played = Played { modules, timelines };
     for module in modules.iter().filter(|module| is_acquiring(module)) {
         let result = results.entry(module.slot).or_default();
         for sequencer in &module.sequencers {
             let acquired = result.sequencers.entry(sequencer.index).or_default();
-            acquire(&played, module, sequencer, link, acquired);
+            acquire(
+                &played,
+                module,
+                sequencer,
+                link,
+                &mut measurements,
+                acquired,
+            );
         }
         result.scope = record_scope(&played, module, link);
         let triggering = result.sequencers.get_mut(&module.scope.sequencer);
@@ -135,11 +200,93 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
     results
 }
 
+/// Sends each trigger that the sequencers that send their results counted, and was not sent yet,
+/// if it is counted on the network until a time.
+fn send_counted_triggers(
+    played: &Played<'_>,
+    link: &mut dyn Link,
+    until: i64,
+    sent_until: &mut BTreeMap<(u32, usize), i64>,
+) -> Vec<Trigger> {
+    let mut triggers = Vec::new();
+    let last_edge = until - TRIGGER_DELAY;
+    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
+        for sequencer in &module.sequencers {
+            let Some((address, _)) = sequencer.trigger_sending else {
+                continue;
+            };
+            let key = (module.slot, sequencer.index);
+            let sent = sent_until.get(&key).copied().unwrap_or(i64::MIN);
+            let timeline = played.timelines[&key];
+            for window in get_count_windows(timeline, i64::MAX) {
+                let stop = window.stop.min(last_edge + 1);
+                let edges = get_rising_edges(played, module, sequencer, link, window.start, stop);
+                let new = edges.into_iter().filter(|edge| *edge > sent);
+                triggers.extend(new.map(|edge| Trigger {
+                    time: edge + TRIGGER_DELAY,
+                    address,
+                }));
+            }
+            sent_until.insert(key, last_edge.max(sent));
+        }
+    }
+    triggers
+}
+
+fn get_timelines<'a>(
+    cores: &'a BTreeMap<(u32, usize), Core<'_>>,
+) -> BTreeMap<(u32, usize), &'a Timeline> {
+    cores
+        .iter()
+        .map(|(key, core)| (*key, &core.timeline))
+        .collect()
+}
+
+/// Measures what the sequencers that send their results acquired, and was not measured yet,
+/// and gives the triggers of those that are counted until a time.
+fn send_triggers(
+    played: &Played<'_>,
+    link: &mut dyn Link,
+    until: i64,
+    measurements: &mut Measurements,
+) -> Vec<Trigger> {
+    let mut triggers = Vec::new();
+    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
+        for sequencer in &module.sequencers {
+            let Some((address, is_inverted)) = sequencer.trigger_sending else {
+                continue;
+            };
+            let output = played.get_output(module.slot, sequencer);
+            for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
+                let key = (module.slot, sequencer.index, index);
+                if measurements.contains_key(&key) {
+                    continue;
+                }
+                let Ok(weights) = get_weights(sequencer, acquisition) else {
+                    continue;
+                };
+                let time = acquisition.time + get_length(&weights) + TRIGGER_DELAY;
+                if time > until {
+                    continue;
+                }
+                let measurement = measure(played, module, sequencer, link, acquisition);
+                if let Ok((_, is_above)) = measurement
+                    && is_above != is_inverted
+                {
+                    triggers.push(Trigger { time, address });
+                }
+                measurements.insert(key, measurement);
+            }
+        }
+    }
+    triggers
+}
+
 impl Played<'_> {
     fn get_output<'a>(&'a self, slot: u32, sequencer: &'a SequencerSetup) -> SequencerOutput<'a> {
         SequencerOutput {
             setup: sequencer,
-            timeline: &self.timelines[&(slot, sequencer.index)],
+            timeline: self.timelines[&(slot, sequencer.index)],
         }
     }
 }
@@ -224,44 +371,71 @@ fn flag_missing_waveforms(
     }
 }
 
-/// Integrates each acquisition of a sequencer into its bins.
+/// What a bin gained in a run.
+#[derive(Debug, Clone, Copy, Default)]
+struct BinSum {
+    value: Complex64,
+    threshold: u32,
+    count: u32,
+    is_valid: bool,
+}
+
+/// Integrates each acquisition of a sequencer into its bins, and counts the triggers of each
+/// window that counts them.
 fn acquire(
     played: &Played<'_>,
     module: &ModuleSetup,
     sequencer: &SequencerSetup,
     link: &mut dyn Link,
+    measurements: &mut Measurements,
     result: &mut SequencerResult,
 ) {
     let output = played.get_output(module.slot, sequencer);
-    let mut sums: BTreeMap<u32, Vec<(Complex64, u32, u32)>> = BTreeMap::new();
-    for acquisition in &output.timeline.acquisitions {
-        let weights = match get_weights(sequencer, acquisition) {
-            Ok(weights) => weights,
-            Err(path) => {
-                add_flag(&mut result.error_flags, WEIGHT_FLAGS[path]);
+    let mut sums: BTreeMap<u32, Vec<BinSum>> = BTreeMap::new();
+    for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
+        let measured = measurements.remove(&(module.slot, sequencer.index, index));
+        let measurement =
+            measured.unwrap_or_else(|| measure(played, module, sequencer, link, acquisition));
+        let (value, is_above) = match measurement {
+            Ok(measured) => measured,
+            Err(flag) => {
+                add_flag(&mut result.error_flags, flag);
                 continue;
             }
         };
-        let Some(bin_count) = sequencer.bin_counts.get(&acquisition.acquisition) else {
+        let bin_count = sequencer.bin_counts[&acquisition.acquisition];
+        let bins = sums
+            .entry(acquisition.acquisition)
+            .or_insert_with(|| vec![BinSum::default(); bin_count]);
+        let bin = &mut bins[acquisition.bin as usize];
+        bin.value += value;
+        bin.threshold += u32::from(is_above);
+        bin.count += 1;
+        bin.is_valid = true;
+    }
+    for window in get_count_windows(output.timeline, output.timeline.duration) {
+        let Some(&bin_count) = sequencer.bin_counts.get(&window.acquisition) else {
             add_flag(&mut result.error_flags, ACQUISITION_FLAG);
             continue;
         };
-        if acquisition.bin as usize >= *bin_count {
-            add_flag(&mut result.error_flags, BIN_FLAG);
-            continue;
-        }
-        let length = weights[0].len().max(weights[1].len()) as i64;
-        let stop = acquisition.time + length;
-        let received = receive(played, module, sequencer, link, acquisition.time, stop);
-        let value = integrate(&output, &received, acquisition.time, &weights);
-        let rotated = sequencer.rotation[0] * value.re + sequencer.rotation[1] * value.im;
+        let edges = get_rising_edges(played, module, sequencer, link, window.start, window.stop);
         let bins = sums
-            .entry(acquisition.acquisition)
-            .or_insert_with(|| vec![(Complex64::ZERO, 0, 0); *bin_count]);
-        let bin = &mut bins[acquisition.bin as usize];
-        bin.0 += value;
-        bin.1 += u32::from(rotated > sequencer.threshold);
-        bin.2 += 1;
+            .entry(window.acquisition)
+            .or_insert_with(|| vec![BinSum::default(); bin_count]);
+        let counted: Vec<(usize, u32)> = if sequencer.is_ttl_stepping {
+            let first = window.first_bin as usize;
+            (first..first + edges.len()).map(|bin| (bin, 1)).collect()
+        } else {
+            vec![(window.bin as usize, edges.len() as u32)]
+        };
+        for (bin, count) in counted {
+            let Some(bin) = bins.get_mut(bin) else {
+                add_flag(&mut result.error_flags, BIN_FLAG);
+                break;
+            };
+            bin.count += count;
+            bin.is_valid = true;
+        }
     }
     if !sums.is_empty() {
         result.info_flags.push(BINNING_DONE_FLAG);
@@ -272,13 +446,120 @@ fn acquire(
         .collect();
 }
 
-fn get_raw_bin((value, threshold, count): (Complex64, u32, u32)) -> RawBin {
+/// A window in which a sequencer counts the triggers of its input, until `stop`: into `bin`,
+/// or one trigger after another into the bins from `first_bin` on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CountWindow {
+    start: i64,
+    stop: i64,
+    acquisition: u32,
+    first_bin: u32,
+    bin: u32,
+}
+
+/// The windows that count triggers: each from the `acquire_ttl` that switches counting on to
+/// the one that switches it off, which names the bin, or else to `end`.
+fn get_count_windows(timeline: &Timeline, end: i64) -> Vec<CountWindow> {
+    let mut windows = Vec::new();
+    let mut open: Option<TriggerSwitch> = None;
+    for switch in &timeline.trigger_switches {
+        match (open, switch.is_enabled) {
+            (None, true) => open = Some(*switch),
+            (Some(started), false) => {
+                windows.push(CountWindow {
+                    start: started.time,
+                    stop: switch.time,
+                    acquisition: switch.acquisition,
+                    first_bin: started.bin,
+                    bin: switch.bin,
+                });
+                open = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(started) = open {
+        windows.push(CountWindow {
+            start: started.time,
+            stop: end.max(started.time),
+            acquisition: started.acquisition,
+            first_bin: started.bin,
+            bin: started.bin,
+        });
+    }
+    windows
+}
+
+/// The times from `start` until `stop` that the input of a sequencer's counting rises above its
+/// threshold, as a fraction of full scale.
+fn get_rising_edges(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    start: i64,
+    stop: i64,
+) -> Vec<i64> {
+    if stop <= start {
+        return Vec::new();
+    }
+    let input = Port {
+        slot: module.slot,
+        index: sequencer.ttl_input,
+    };
+    let gain = module.input_gains.get(sequencer.ttl_input as usize);
+    let scale = get_factor(gain.copied().unwrap_or_default());
+    // From the nanosecond before the window, which says whether its first one rises.
+    let from = start - 1;
+    let mut samples = vec![0.0; (stop - from) as usize];
+    for tone in link.get_arriving(played, input, from, stop) {
+        for time in tone.start.max(from)..tone.get_stop().min(stop) {
+            let sample = tone.envelope[(time - tone.start) as usize] * tone.get_carrier(time, 0.0);
+            samples[(time - from) as usize] += sample.re * scale;
+        }
+    }
+    let threshold = sequencer.ttl_threshold;
+    let rising = samples.windows(2).enumerate();
+    rising
+        .filter(|(_, pair)| pair[0] <= threshold && pair[1] > threshold)
+        .map(|(index, _)| start + index as i64)
+        .collect()
+}
+
+/// Integrates what reaches the inputs over an acquisition, and thresholds it.
+fn measure(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    acquisition: &Acquisition,
+) -> Measurement {
+    let weights = get_weights(sequencer, acquisition).map_err(|path| WEIGHT_FLAGS[path])?;
+    let Some(bin_count) = sequencer.bin_counts.get(&acquisition.acquisition) else {
+        return Err(ACQUISITION_FLAG);
+    };
+    if acquisition.bin as usize >= *bin_count {
+        return Err(BIN_FLAG);
+    }
+    let stop = acquisition.time + get_length(&weights);
+    let received = receive(played, module, sequencer, link, acquisition.time, stop);
+    let output = played.get_output(module.slot, sequencer);
+    let value = integrate(&output, &received, acquisition.time, &weights);
+    let rotated = sequencer.rotation[0] * value.re + sequencer.rotation[1] * value.im;
+    Ok((value, rotated > sequencer.threshold))
+}
+
+fn get_length(weights: &[Vec<f64>; PATH_COUNT]) -> i64 {
+    weights[0].len().max(weights[1].len()) as i64
+}
+
+fn get_raw_bin(sum: BinSum) -> RawBin {
     RawBin {
-        is_valid: count > 0,
-        path0: (value.re * BIN_SCALE).round() as i64,
-        path1: (value.im * BIN_SCALE).round() as i64,
-        threshold,
-        avg_cnt: count,
+        is_valid: sum.is_valid,
+        path0: (sum.value.re * BIN_SCALE).round() as i64,
+        path1: (sum.value.im * BIN_SCALE).round() as i64,
+        threshold: sum.threshold,
+        avg_cnt: sum.count,
     }
 }
 
@@ -538,6 +819,124 @@ mod tests {
         assert!(!sequencer.bins[&0][1].is_valid);
         assert!(sequencer.error_flags.is_empty());
         assert!(sequencer.info_flags.contains(&BINNING_DONE_FLAG));
+    }
+
+    #[test]
+    fn a_sequencer_plays_on_what_another_measured() {
+        // A strong pulse and then none, each measured and sent to address 1.
+        let measuring = "set_awg_gain 32767,32767\nplay 0,1,4\nacquire 0,0,1996\n\
+                         set_awg_gain 0,0\nplay 0,1,4\nacquire 0,1,1996\nstop\n";
+        // A pulse 500 ns into each shot if a result was counted, acquired 100 ns later.
+        let conditional = "set_cond 1,1,0,4\nplay 0,1,100\nset_cond 1,1,1,4\nupd_param 100\n\
+                           set_cond 0,0,0,0\n";
+        let playing = format!(
+            "set_latch_en 1,4\nlatch_rst 496\n{conditional}acquire 0,0,1396\n\
+             latch_rst 4\nwait 496\n{conditional}acquire 0,1,100\nstop\n"
+        );
+        let mut sending = get_sequencer(measuring);
+        sending.threshold = 25.0;
+        sending.trigger_sending = Some((1, false));
+        let mut counting = get_sequencer(&playing);
+        counting.index = 1;
+        let mut module = get_module(ModuleType::Qrm, sending);
+        module.sequencers.push(counting);
+
+        let results = run(&[module], &mut get_loop());
+
+        let get_value = |sequencer: usize, bin: usize| {
+            let bin = results[&SLOT].sequencers[&sequencer].bins[&0][bin];
+            assert_eq!(bin.avg_cnt, 1);
+            Complex64::new(bin.path0 as f64, bin.path1 as f64) / BIN_SCALE
+        };
+        assert_eq!(get_value(0, 0).re.round(), 50.0);
+        assert_close(get_value(0, 1), Complex64::ZERO);
+        // The pulse is acquired from 604 ns: the wait after it lasts 4 ns when it plays.
+        assert_close(get_value(1, 0), Complex64::new(0.5, -0.25) * 96.0);
+        assert_close(get_value(1, 1), Complex64::ZERO);
+        assert!(results[&SLOT].sequencers[&1].error_flags.is_empty());
+    }
+
+    #[test]
+    fn a_result_that_is_inverted_before_it_is_sent_plays_on_the_opposite() {
+        let measuring = "play 0,1,4\nacquire 0,0,996\nstop\n";
+        let playing = "set_latch_en 1,500\nset_cond 1,4,0,4\nplay 0,1,100\nset_cond 0,0,0,0\n\
+                       acquire 0,0,100\nstop\n";
+        let mut sending = get_sequencer(measuring);
+        sending.trigger_sending = Some((3, true));
+        let mut counting = get_sequencer(playing);
+        counting.index = 1;
+        counting.trigger_counting[2].threshold = 1;
+        let mut module = get_module(ModuleType::Qrm, sending);
+        module.sequencers.push(counting);
+        let bin = |threshold: f64| {
+            let mut module = module.clone();
+            module.sequencers[0].threshold = threshold;
+            let results = run(&[module], &mut get_loop());
+            results[&SLOT].sequencers[&1].bins[&0][0].path0
+        };
+
+        // Above the threshold, the result is 1, sent as 0: no trigger.
+        assert_eq!(bin(25.0), 0);
+        assert_ne!(bin(75.0), 0);
+    }
+
+    /// Three short pulses in a window that counts the triggers of input 0.
+    const THREE_PULSES: &str = "acquire_ttl 0,0,1,4\nplay 2,2,50\nplay 2,2,50\nplay 2,2,50\n\
+                                acquire_ttl 0,0,0,4\nstop\n";
+
+    fn get_counting(source: &str) -> SequencerSetup {
+        let mut sequencer = get_sequencer(source);
+        sequencer.waveforms.insert(2, vec![0.5; 10]);
+        sequencer.bin_counts.insert(0, 4);
+        sequencer.ttl_threshold = 0.25;
+        sequencer
+    }
+
+    fn get_counts(results: &BTreeMap<u32, ModuleResult>, sequencer: usize) -> Vec<u32> {
+        let bins = &results[&SLOT].sequencers[&sequencer].bins[&0];
+        bins.iter().map(|bin| bin.avg_cnt).collect()
+    }
+
+    #[test]
+    fn a_window_counts_the_times_its_input_rises_above_the_threshold() {
+        let module = get_module(ModuleType::Qrm, get_counting(THREE_PULSES));
+        assert_eq!(
+            get_counts(&run(std::slice::from_ref(&module), &mut get_loop()), 0),
+            [3, 0, 0, 0]
+        );
+
+        let mut stepping = module.clone();
+        stepping.sequencers[0].is_ttl_stepping = true;
+        assert_eq!(
+            get_counts(&run(&[stepping], &mut get_loop()), 0),
+            [1, 1, 1, 0]
+        );
+
+        let mut high = module;
+        high.sequencers[0].ttl_threshold = 0.5;
+        let results = run(&[high], &mut get_loop());
+        assert_eq!(get_counts(&results, 0), [0, 0, 0, 0]);
+        assert!(results[&SLOT].sequencers[&0].bins[&0][0].is_valid);
+    }
+
+    #[test]
+    fn each_trigger_counted_on_an_input_is_sent() {
+        let playing = "set_latch_en 1,600\nset_cond 1,1,0,4\nplay 0,1,100\nset_cond 0,0,0,0\n\
+                       acquire 0,0,100\nstop\n";
+        let is_played = |count_threshold: u32| {
+            let mut sending = get_counting(THREE_PULSES);
+            sending.trigger_sending = Some((1, false));
+            let mut counting = get_sequencer(playing);
+            counting.index = 1;
+            counting.trigger_counting[0].threshold = count_threshold;
+            let mut module = get_module(ModuleType::Qrm, sending);
+            module.sequencers.push(counting);
+            let results = run(&[module], &mut get_loop());
+            results[&SLOT].sequencers[&1].bins[&0][0].path0 != 0
+        };
+
+        assert!(is_played(3));
+        assert!(!is_played(4));
     }
 
     #[test]

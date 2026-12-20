@@ -14,6 +14,7 @@
 
 use std::collections::BTreeMap;
 
+use super::network::{ADDRESS_COUNT, Counting};
 use crate::qblox::module::ModuleType;
 use crate::qblox::q1asm::Program;
 
@@ -48,6 +49,17 @@ pub(crate) struct SequencerSetup {
     pub(crate) outputs: [Vec<u32>; 2],
     /// The channels each path acquires from.
     pub(crate) inputs: [Vec<u32>; 2],
+    /// The address, 1 to 15, that its thresholded results are sent to, and whether they are
+    /// inverted first; none if they are not sent.
+    pub(crate) trigger_sending: Option<(u8, bool)>,
+    /// How it counts the triggers of each address, 1 to 15 at 0 to 14.
+    pub(crate) trigger_counting: [Counting; ADDRESS_COUNT],
+    /// The input whose triggers `acquire_ttl` counts: the times it rises above the threshold,
+    /// as a fraction of full scale.
+    pub(crate) ttl_input: u32,
+    pub(crate) ttl_threshold: f64,
+    /// Whether each trigger of a window steps to the next bin, rather than adding to one.
+    pub(crate) is_ttl_stepping: bool,
 }
 
 /// The scope of a module: which sequencer starts a trace, and which paths are averaged.

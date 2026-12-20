@@ -155,9 +155,30 @@ query is answered. Time is not real: a run is done when it is played. A sequence
 - records the scope: 16,384 nanoseconds of each input from the last acquisition of the sequencer
   it follows, or summed over all of them on a path that averages.
 
+A sequencer plays on what others measured through the cluster's trigger network:
+
+- One with `thresholded_acq_trigger_en` sends the thresholded result of each acquisition to its
+  address, if it is 1 once `thresholded_acq_trigger_invert` is applied. The result is counted
+  364 ns after the integration ends, the wait `qblox-scheduler` leaves for it.
+- `acquire_ttl` opens and closes a window that counts the times an input, `ttl_acq_input_select`,
+  rises above `ttl_acq_threshold`: into one bin's count, or one trigger to each bin in turn with
+  `ttl_acq_auto_bin_incr_en`. A sequencer that sends its results sends each of these triggers,
+  counted 364 ns after it.
+- Each sequencer counts the triggers of each address while `set_latch_en` has its latch enabled,
+  and `latch_rst` sets the counts to 0. A trigger counted at the time of either is counted first.
+- After `set_cond 1,mask,operator,duration`, each real-time instruction is played if the
+  addresses of the mask, each holding when its count reaches `trigger<n>_count_threshold` (or
+  not, with `trigger<n>_threshold_invert`), are joined by the operator into a result that holds:
+  `or`, `nor`, `and`, `nand`, `xor` or `xnor`. One that is not played is a wait of `duration`, or
+  nothing if it takes no time, such as `set_ph_delta`. `wait_sync` and `set_cond` are always
+  played. The condition is asked when each instruction is played.
+
+These follow the documentation of Qblox and `qblox-scheduler`, and wait for a real cluster to
+confirm them: see the [roadmap](../ROADMAP.md).
+
 A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was not uploaded, and a
 program that never stops, end the run of that sequencer in the state `ERROR` with the flag a cluster
-raises. A program that plays on a condition, or uses an instruction of a QTM or of feedback, is not
+raises. A program that uses an instruction of a QTM or of feedback, or `mulu32` or `muls32`, is not
 played: it stops at once, as is a QTM. The mixer corrections and the output offsets of a module are
 kept and not played.
 

@@ -252,7 +252,8 @@ fn a_count_of_triggers_is_played_on_and_a_conditional_acquires() {
             "{port}"
         );
     }
-    // The emulator counts no triggers, and acquires nothing in the conditional.
+    // The emulator does not count triggers on an input, so none are sent: fewer than three,
+    // and the conditional acquires silence each time.
     assert_eq!(
         results["few"].values,
         AcquisitionValues::Thresholded(vec![1.0])
@@ -261,7 +262,7 @@ fn a_count_of_triggers_is_played_on_and_a_conditional_acquires() {
         panic!("{:?}", results["then"]);
     };
     assert_eq!(points.len(), 4);
-    assert!(points.iter().all(|point| point.re.is_nan()), "{points:?}");
+    assert!(points.iter().all(|point| point.norm() == 0.0), "{points:?}");
 }
 
 #[test]

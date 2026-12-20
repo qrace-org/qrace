@@ -53,6 +53,16 @@ pub(crate) struct Acquisition {
     pub(crate) weights: Option<[u32; 2]>,
 }
 
+/// The counting of triggers on an input switched on or off at `time`, with the bin it counts
+/// into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TriggerSwitch {
+    pub(crate) time: i64,
+    pub(crate) acquisition: u32,
+    pub(crate) bin: u32,
+    pub(crate) is_enabled: bool,
+}
+
 /// What a run of a program did in real time, each list in the order of time, and when it
 /// stopped.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -60,5 +70,6 @@ pub(crate) struct Timeline {
     pub(crate) updates: Vec<Update>,
     pub(crate) plays: Vec<Play>,
     pub(crate) acquisitions: Vec<Acquisition>,
+    pub(crate) trigger_switches: Vec<TriggerSwitch>,
     pub(crate) duration: i64,
 }

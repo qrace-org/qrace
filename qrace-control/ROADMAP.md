@@ -7,7 +7,7 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototypes 23 to 27, [the twin](./DESIGN.md#the-twin),
+Prototype 20 waits for a real cluster and SPI rack. Prototypes 24 to 27, [the twin](./DESIGN.md#the-twin),
 wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, needs prototype 24 for
 its tests.
 
@@ -26,7 +26,9 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
   and that the corrections it finds are kept when the sequencer is configured again.
 - Conditional playback: that 364 ns after an acquisition is when its result is counted, that a phase shift
   in a conditional is skipped with it, and that a result sent before a count is set back is never counted
-  after it.
+  after it. The emulator plays each of these so, and also takes that a `wait` under a condition that does
+  not hold is skipped as a `play` is, that the condition is asked at each instruction, and that a trigger
+  counted on an input is sent 364 ns after it rises.
 - Run on a real QTM: that it names itself `cluster_qtm`, that a channel takes the settings `prepare` writes,
   what its scope gives for a trace and for a trace of times, and that a window with no trigger leaves a bin
   as the results read it. All are checked against the emulator and the source of `qblox-instruments` only.
@@ -37,17 +39,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - What the emulated cluster plays, which follows the documentation of Qblox and tergite-twin: the flag a
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
-
-## Prototype 23: the emulated cluster plays on a result
-
-An active reset is run end to end: a pulse is played or skipped by what was just measured.
-
-- The trigger network: a thresholded acquisition sends its result, and each sequencer counts it by its
-  settings.
-- `set_cond`, `set_latch_en`, `latch_rst` and the counters, with the time a result takes to arrive.
-- The QTM: digital outputs, and time tags, counts and scope data from what arrives at its inputs.
-- Take up the conditional items under [Later](#later), each of which waits on when a cluster counts a result
-  and when it forgets one.
 
 ## Prototype 24: a transmon and its resonator
 
@@ -120,8 +111,12 @@ Answers these prototypes wait on. None is a prototype.
   interpolations of a `NumericalPulse`.
 - A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
   result to play on that is acquired in a conditional, and a loop in a conditional. Each turns on when a
-  cluster counts a result and when it forgets one, which the emulator, playing no program, cannot show:
-  they wait for prototype 23, and for the conditional playback of prototype 20 to confirm it.
+  cluster counts a result and when it forgets one. The emulator plays what the documentation says of
+  that; they wait for the conditional playback of prototype 20 to confirm it.
+- The QTM in the emulator: its digital outputs, and time tags, counts and scope data of what reaches its
+  inputs. It needs times finer than a nanosecond, and an input that turns volts into triggers, which the
+  documentation of Qblox does not say enough about to emulate, and nothing in the twin sends to a
+  QTM. Until then an emulated QTM keeps its settings and plays nothing.
 - An `if` on a bit that was measured into in an `if` on what is measured: a cluster plays on the last result
   that was sent, which is an older one when the outer `if` did not hold. An `if` in a box on a bit that was
   measured outside it, and an `if` in another whose conditions are not one operator on bits: a cluster takes

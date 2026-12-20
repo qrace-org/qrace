@@ -25,7 +25,8 @@ use rfqontrol::schedule::{QuantumDevice, Schedule, compile_to_device};
 use rfqontrol_emulator::qblox::{Cable, Cables, ClusterConfig, ClusterEmulator, ModuleType, Port};
 use serde_json::json;
 use utils::{
-    QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, get_cluster_config, get_waveform, start_emulator,
+    QCM_SLOT, QRM_SLOT, SEQUENCER, TIMEOUT, compile_for, get_cluster_config, get_waveform,
+    start_emulator,
 };
 
 const GATES: &str = include_str!("../examples/data/gates.json");
@@ -213,4 +214,69 @@ fn a_compiled_schedule_measures_the_pulse_it_sends_down_a_cable() {
     let expected = 0.1 * 0.1 * 10.0_f64.powf(-4.0 / 20.0);
     assert!((points[0].re - expected).abs() < 1e-6, "{points:?}");
     assert!(points[0].im.abs() < 1e-6, "{points:?}");
+}
+
+/// Measures a readout pulse of an amplitude and plays a pulse on the result, which a second
+/// acquisition hears down a cable: the thresholded results, and the sizes of what the second
+/// acquired.
+fn play_on_a_readout(amplitude: f64) -> (Vec<f64>, Vec<f64>) {
+    let operations = format!(
+        r#"{{"time": 0, "name": "SquarePulse", "amplitude": {amplitude}, "duration": 3e-7, "port": "q0:res", "clock": "q0.ro"}},
+        {{"time": 0, "name": "ThresholdedIQIntegration", "duration": 3e-7, "acq_label": "q0", "port": "q0:res",
+         "clock": "q0.ro", "acq_threshold": 0.1, "acq_rotation": 0, "feedback_trigger_label": "q0"}},
+        {{"time": 1e-6, "name": "ConditionalOperation", "feedback_trigger_label": "q0", "duration": 2.4e-8,
+         "operations": [{{"time": 1e-6, "name": "SquarePulse", "amplitude": 0.25, "duration": 2e-8,
+                         "port": "q0:mw", "clock": "q0.01"}}]}},
+        {{"time": 1e-6, "name": "IQIntegration", "duration": 1e-7, "acq_label": "after", "port": "q0:res", "clock": "q0.01"}}"#
+    );
+    let instructions = compile_for(&operations, QCM_SLOT, "{}");
+    let emulator = start_emulator(&get_cluster_config());
+    let mut cables = vec![get_cable(QRM_SLOT, 0, 0), get_cable(QRM_SLOT, 1, 0)];
+    for index in 0..2 {
+        cables.push(Cable {
+            output: Port {
+                slot: QCM_SLOT,
+                index: index + 2,
+            },
+            input: Port {
+                slot: QRM_SLOT,
+                index,
+            },
+            gain: 1.0,
+            delay: 0,
+        });
+    }
+    emulator.set_link(Box::new(Cables(cables)));
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+
+    cluster.prepare(&instructions).unwrap();
+    cluster.start(&instructions).unwrap();
+    cluster.wait_done(&instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(&instructions).unwrap();
+
+    let AcquisitionValues::Thresholded(states) = &results["q0"].values else {
+        panic!("{:?}", results["q0"]);
+    };
+    let AcquisitionValues::Iq(points) = &results["after"].values else {
+        panic!("{:?}", results["after"]);
+    };
+    (
+        states.clone(),
+        points.iter().map(|point| point.norm()).collect(),
+    )
+}
+
+#[test]
+fn a_compiled_conditional_plays_only_on_a_result_above_the_threshold() {
+    let (states, points) = play_on_a_readout(0.25);
+    assert!(states.iter().all(|state| *state == 1.0), "{states:?}");
+    // A pulse of 0.25 for 20 of the 100 ns integrated.
+    assert!(
+        points.iter().all(|point| (point - 0.05).abs() < 1e-3),
+        "{points:?}"
+    );
+
+    let (states, points) = play_on_a_readout(0.05);
+    assert!(states.iter().all(|state| *state == 0.0), "{states:?}");
+    assert!(points.iter().all(|point| *point == 0.0), "{points:?}");
 }
