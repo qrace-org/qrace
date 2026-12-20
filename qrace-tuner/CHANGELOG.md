@@ -80,11 +80,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - tergite_v8a gets the coupler Chalmers' papers describe, on a baseband flux line and an SPI rack: its CZ
   tunes at 182 MHz in 376 ns, as the V8a's. two_transmons' coupler gets a flux line too, and sits at 0 A
   0.9 GHz above its qubits.
+- rfqontrol at 3251bac, whose twin plays a flux pulse and two drives that overlap from their samples'
+  unitaries by phase, so that `cz_rb` runs on the twin: the CZ tests tune and benchmark both chips' CZs
+  in about 18 minutes. The test chips' `cz_rb` take lengths up to 32 Cliffords, which their decays need.
 - rfqontrol at 90d0451, whose twin takes a coupler's direct coupling between its qubits. The test chips
   leave it out, as Chalmers' papers give none.
 
 ### Fixed
 
+- `cz_rb` takes `seeds` and `number_of_cliffords` from its coupler's settings, as the other CZ nodes take
+  theirs; it took its qubits', so that a coupler's ran tergite-tuner's 7 seeds and lengths up to 64.
 - A calibrated `cz` sets its frame's frequency, which a pulse before it could leave elsewhere, and plays on
   either order of its qubits. The device file refuses a CZ frequency of 0 or below or above 500 MHz, and a
   local phase beyond a turn.

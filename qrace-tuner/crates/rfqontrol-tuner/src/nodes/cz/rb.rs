@@ -17,7 +17,7 @@
 
 use super::super::common::get_variable;
 use super::super::randomized_benchmarking::{
-    SECTORS, check_lengths, get_known_p, get_lengths, get_sectors, get_seeds,
+    SECTORS, check_lengths, get_known_p, get_lengths_at, get_sectors, get_seeds_at,
 };
 use super::{Element, NEEDS, Node, READS_FROM, get_parking_current, get_roles};
 use crate::clifford::{self, Random};
@@ -63,9 +63,14 @@ fn get_sweeps(
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
     Ok(vec![
-        get_seeds(qubit, record, DEFAULT_SEEDS)?,
+        get_seeds_at(qubit, record, "coupler:seeds", DEFAULT_SEEDS)?,
         vec![-1.0, two_qubit_clifford::get_cz() as f64],
-        get_lengths(qubit, record, &DEFAULT_LENGTHS)?,
+        get_lengths_at(
+            qubit,
+            record,
+            "coupler:number_of_cliffords",
+            &DEFAULT_LENGTHS,
+        )?,
     ])
 }
 
@@ -79,7 +84,12 @@ fn get_inputs(
     let control = get_value(record, "coupler:control_qubit").and_then(serde_json::Value::as_str);
     let is_control = control == Some(qubit);
     let interleaved = (points[1][0] >= 0.0).then_some(points[1][0] as usize);
-    let lengths = get_lengths(qubit, record, &DEFAULT_LENGTHS)?;
+    let lengths = get_lengths_at(
+        qubit,
+        record,
+        "coupler:number_of_cliffords",
+        &DEFAULT_LENGTHS,
+    )?;
     let mut random = Random::new(points[0][0] as u64);
     let (mut thetas, mut phis, mut ends, mut kinds) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -179,4 +189,33 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         ("cz_fidelity".to_string(), fit(fidelity)),
     ]
     .into())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn the_seeds_and_lengths_are_the_coupler_s() {
+        let record = |coupler: serde_json::Value| {
+            json!({"coupler": coupler, "seeds": 3, "number_of_cliffords": [0, 1, 2, 3, 5]})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        let device = DeviceConfig::default();
+
+        let set = record(json!({"seeds": 1, "number_of_cliffords": [0, 1, 2, 4]}));
+        let sweeps = get_sweeps("q0", &set, &device).unwrap();
+        assert_eq!(sweeps[0], [0.0]);
+        assert_eq!(sweeps[2], [0.0, 1.0, 2.0, 4.0]);
+
+        // The qubit's own settings are another node's: the coupler's defaults are tergite-tuner's.
+        let unset = record(json!({}));
+        let sweeps = get_sweeps("q0", &unset, &device).unwrap();
+        assert_eq!(sweeps[0].len(), 7);
+        assert_eq!(sweeps[2], DEFAULT_LENGTHS);
+    }
 }

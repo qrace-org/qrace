@@ -59,9 +59,6 @@ Answers these prototypes wait on. None is a prototype.
 - Repetitions the twin works out once: it plays each shot, so a sweep costs its points times its
   repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
   200.
-- A twin that plays a CZ sequence fast, from rfqontrol: it plays each shot of a flux pulse anew, as the
-  carrier's phase runs on from shot to shot, so `cz_rb` takes tens of seconds a shot and is not run on the
-  twin in the tests. rfqontrol's roadmap plans it, as long as it plays as the chip would.
 - Searches that measure less than a grid. The coupler's sweeps, current by frequency, and the CZ's,
   frequency by amplitude, are the slowest nodes, here as in tergite-tuner. A coarse sweep refined around its
   best region, adaptive or Bayesian sampling, or the coupler's SQUID curve fitted from a few currents, which

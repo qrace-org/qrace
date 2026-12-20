@@ -20,13 +20,13 @@ use utils::start_chip;
 /// 182 MHz: the chain finds a working point whose conditional phase is near 180 degrees, and each
 /// qubit's local phase, and the device file plays the CZ.
 #[test]
-fn a_cz_of_a_chalmers_coupler_is_tuned_through_its_local_phases() {
+fn a_cz_of_a_chalmers_coupler_is_tuned_and_benchmarked() {
     check_cz("tergite_v8a", 172e6..192e6);
 }
 
 /// two_transmons' qubits are closer, so its CZ is near 80 MHz, and its coupler gives them a larger ZZ.
 #[test]
-fn a_cz_of_closer_qubits_is_tuned_through_its_local_phases() {
+fn a_cz_of_closer_qubits_is_tuned_and_benchmarked() {
     check_cz("two_transmons", 70e6..90e6);
 }
 
@@ -38,14 +38,15 @@ fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
     config.couplers = vec!["q06_q07".into()];
     let mut session = Session::open(config).unwrap();
 
-    let runs = session.tune("cz_local_phases").unwrap();
+    let runs = session.tune("cz_rb").unwrap();
 
     let names: Vec<&str> = runs.iter().map(|(name, _)| name.as_str()).collect();
     assert!(names.ends_with(&[
         "cz_parametrization",
         "cz_chevron",
         "cz_calibration",
-        "cz_local_phases"
+        "cz_local_phases",
+        "cz_rb"
     ]));
     let state = session.get_state();
     for node in [
@@ -53,6 +54,7 @@ fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
         "cz_chevron",
         "cz_calibration",
         "cz_local_phases",
+        "cz_rb",
     ] {
         assert_eq!(
             state.cs["q06_q07"][node],
@@ -74,6 +76,8 @@ fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
     for field in ["cz_dynamic_control", "cz_dynamic_target"] {
         assert!(number(field).abs() <= 180.0, "{coupler:?}");
     }
+    // A benchmark of one seed of 32 shots: the twin's CZs come out at 0.90 and 0.99.
+    assert!((0.7..=1.05).contains(&number("cz_fidelity")), "{coupler:?}");
 
     let device_file = session.get_device_file().unwrap();
     assert!(

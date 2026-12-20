@@ -116,10 +116,20 @@ fn get_sweeps(
 
 /// `seeds` seeds from 0, a whole number from 1 to 100, or `default`.
 pub(super) fn get_seeds(qubit: &str, record: &Record, default: f64) -> Result<Vec<f64>, Error> {
-    let seeds = get_number_or(record, qubit, "seeds", default)?;
+    get_seeds_at(qubit, record, "seeds", default)
+}
+
+/// The seeds of a setting at a path: `seeds` of the qubit's, or `coupler:seeds` of its coupler's.
+pub(super) fn get_seeds_at(
+    qubit: &str,
+    record: &Record,
+    path: &str,
+    default: f64,
+) -> Result<Vec<f64>, Error> {
+    let seeds = get_number_or(record, qubit, path, default)?;
     if !(1.0..=MAX_SEEDS).contains(&seeds) || seeds.fract() != 0.0 {
         return Err(Error::invalid_input(format!(
-            "{qubit} seeds is {seeds}: give a whole number from 1 to {MAX_SEEDS}"
+            "{qubit} {path} is {seeds}: give a whole number from 1 to {MAX_SEEDS}"
         )));
     }
     Ok((0..seeds as u32).map(f64::from).collect())
@@ -131,12 +141,23 @@ pub(super) fn get_lengths(
     record: &Record,
     default: &[f64],
 ) -> Result<Vec<f64>, Error> {
-    let lengths = get_numbers_or(record, qubit, "number_of_cliffords", default)?;
+    get_lengths_at(qubit, record, "number_of_cliffords", default)
+}
+
+/// The lengths of a setting at a path: `number_of_cliffords` of the qubit's, or
+/// `coupler:number_of_cliffords` of its coupler's.
+pub(super) fn get_lengths_at(
+    qubit: &str,
+    record: &Record,
+    path: &str,
+    default: &[f64],
+) -> Result<Vec<f64>, Error> {
+    let lengths = get_numbers_or(record, qubit, path, default)?;
     let is_whole = |length: &f64| *length >= 0.0 && length.fract() == 0.0 && *length <= 1e5;
     let is_rising = lengths.windows(2).all(|pair| pair[0] < pair[1]);
     if lengths.len() < 4 || !lengths.iter().all(is_whole) || !is_rising {
         return Err(Error::invalid_input(format!(
-            "{qubit} number_of_cliffords is {lengths:?}: give at least 4 whole numbers from 0 to 100,000, \
+            "{qubit} {path} is {lengths:?}: give at least 4 whole numbers from 0 to 100,000, \
              rising"
         )));
     }

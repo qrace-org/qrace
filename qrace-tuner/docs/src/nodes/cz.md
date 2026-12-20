@@ -115,6 +115,7 @@ The conditional phase moves by 100 degrees or more for each MHz near the swap, s
 frequencies need to be about 0.4 MHz apart for `cz_calibration` to find one near 180. At 64 shots, as the
 test chips take, `cz_phase` moves by up to 9 degrees from run to run, and the local phases by up to 5.
 
-The twin simulates each shot of a CZ anew, as the flux line's carrier phase runs on from shot to shot: a
-`cz_rb` of one seed, four lengths and 16 shots does not finish in an hour, so it is not run on the twin, and
-its analysis is tested on data of known decays.
+`cz_rb` runs on the twin: of one seed, lengths up to 32 Cliffords and 32 shots, as the test chips take, adding
+about six minutes to the tests; a pair decays by 0.91 to 0.94 a Clifford, and the CZs come out at 0.90 and
+0.99. Shorter sequences are refused: up to 4 Cliffords, the decay is not known to within 1 - p. Its analysis
+is also tested on data of known decays.
