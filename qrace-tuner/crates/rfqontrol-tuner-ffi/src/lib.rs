@@ -138,7 +138,7 @@ pub unsafe extern "C" fn rfq_tuner_close(session: *mut RfqTunerSession) {
 }
 
 /// Runs `target` and the nodes it depends on, for each qubit not yet calibrated for them. `on_progress`,
-/// if not null, is told with `context` as each node starts, `{"event": "started", "node", "qubits"}`,
+/// if not null, is told with `context` as each node starts, `{"event": "started", "node", "elements"}`,
 /// and ends, `{"event": "finished", "node", "fits"}`, on the calling thread.
 ///
 /// # Safety
@@ -163,8 +163,8 @@ pub unsafe extern "C" fn rfq_tuner_tune(
                 return;
             };
             let event = match progress {
-                Progress::Started { node, qubits } => {
-                    json!({"event": "started", "node": node, "qubits": qubits})
+                Progress::Started { node, elements } => {
+                    json!({"event": "started", "node": node, "elements": elements})
                 }
                 Progress::Finished { node, run } => {
                     json!({"event": "finished", "node": node, "fits": get_fits_json(run)})

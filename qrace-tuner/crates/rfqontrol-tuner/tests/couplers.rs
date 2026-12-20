@@ -1,0 +1,257 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//! Couplers: their currents through the SPI rack, and where they cross their qubits.
+
+mod utils;
+
+use std::f64::consts::PI;
+use std::time::Duration;
+
+use rfqontrol::spirack::{ModuleType, SpiRack};
+use rfqontrol_tuner::{ErrorKind, Session, SessionConfig, Status};
+use serde_json::Value;
+use utils::{TestChip, start_chip};
+
+/// The coupler's frequency from 0 to 1 at a current, from the chip's true parameters.
+fn get_coupler_frequency(chip: &TestChip, coupler: &str, current: f64) -> f64 {
+    let value = |name: &str| {
+        let path = format!("couplers.{coupler}.{name}");
+        let chip_toml: toml::Value = toml::from_str(&chip.read("chip.toml")).unwrap();
+        let found = path
+            .split('.')
+            .try_fold(&chip_toml, |value, segment| value.get(segment));
+        found.and_then(toml::Value::as_float).unwrap_or(0.0)
+    };
+    let phase = PI * (value("flux_offset") + value("flux_per_current") * current);
+    let squares = phase.cos().powi(2) + value("asymmetry").powi(2) * phase.sin().powi(2);
+    let charging = -value("anharmonicity");
+    (value("max_frequency") + charging) * squares.powf(0.25) - charging
+}
+
+/// The currents from `start` to `stop` at which the coupler's frequency crosses the qubit's.
+fn get_true_crossings(chip: &TestChip, coupler: &str, qubit: &str, range: [f64; 2]) -> Vec<f64> {
+    let frequency = chip.get_true_value(&format!("transmons.{qubit}.frequency"));
+    let step = 1e-6;
+    let count = ((range[1] - range[0]) / step) as usize;
+    let get = |index: usize| {
+        get_coupler_frequency(chip, coupler, range[0] + step * index as f64) - frequency
+    };
+    (1..=count)
+        .filter(|index| (get(*index) > 0.0) != (get(index - 1) > 0.0))
+        .map(|index| range[0] + step * index as f64)
+        .collect()
+}
+
+fn get_session_config(chip: &TestChip, qubits: &[&str], couplers: &[&str]) -> SessionConfig {
+    let mut config = chip.get_session_config(qubits);
+    config.couplers = couplers.iter().map(|coupler| coupler.to_string()).collect();
+    config
+}
+
+/// The current of a coupler's DAC, read from the rack once no session holds it.
+fn get_current(chip: &TestChip, module: u8, dac: u8) -> f64 {
+    let (_, racks) = chip.twin.get_addresses();
+    let mut rack = SpiRack::connect(&racks["spi"], Duration::from_secs(10)).unwrap();
+    rack.add_spi_module(module, ModuleType::S4g).unwrap();
+    rack.get_current(module, dac).unwrap()
+}
+
+/// Each found crossing is within `tolerance` of a true one, and each true one is found.
+fn check_crossings(found: &Value, expected: &[f64], tolerance: f64, what: &str) {
+    let found: Vec<f64> = (found.as_array().unwrap().iter())
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    assert_eq!(
+        found.len(),
+        expected.len(),
+        "{what}: {found:?} against {expected:?}"
+    );
+    for (found, expected) in found.iter().zip(expected) {
+        assert!(
+            (found - expected).abs() < tolerance,
+            "{what}: {found} against {expected}"
+        );
+    }
+}
+
+/// The resonators of a strongly coupled pair jump where the coupler crosses their qubits, and the current is
+/// put back after.
+#[test]
+fn a_resonator_sweep_finds_where_the_coupler_crosses_each_qubit_and_puts_the_current_back() {
+    let chip = start_chip("two_transmons");
+    let mut session =
+        Session::open(get_session_config(&chip, &["q06", "q07"], &["q06_q07"])).unwrap();
+
+    let runs = session.tune("resonator_spectroscopy_vs_current").unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(
+        ran,
+        [
+            "resonator_spectroscopy",
+            "resonator_spectroscopy_vs_current"
+        ]
+    );
+    let state = session.get_state();
+    assert_eq!(
+        state.cs["q06_q07"]["resonator_spectroscopy_vs_current"],
+        Status::Calibrated
+    );
+    let record = &state.couplers["q06_q07"];
+    // The sweep's 47 currents from -2.6 mA to 2 mA, 0.1 mA apart.
+    let range = [-2.6e-3, 2.0e-3];
+    for (role, qubit) in [("control", "q07"), ("target", "q06")] {
+        check_crossings(
+            &record[&format!("{role}_resonator_crossing_points")],
+            &get_true_crossings(&chip, "q06_q07", qubit, range),
+            0.2e-3,
+            qubit,
+        );
+    }
+    drop(session);
+    assert_eq!(get_current(&chip, 4, 1), 0.0);
+}
+
+/// A qubit spectroscopy of a weakly coupled chain finds each crossing, the couplers that share q2 measured
+/// one after the other.
+#[test]
+fn coupler_anticrossing_finds_each_crossing_of_a_weakly_coupled_chain() {
+    let chip = start_chip("three_transmons");
+    let config = get_session_config(&chip, &["q1", "q2", "q3"], &["q1_q2", "q2_q3"]);
+    let mut session = Session::open(config).unwrap();
+
+    session.tune("coupler_anticrossing").unwrap();
+
+    let state = session.get_state();
+    for (coupler, range, roles) in [
+        (
+            "q1_q2",
+            [1.0e-3, 1.8e-3],
+            [("control", "q1"), ("target", "q2")],
+        ),
+        (
+            "q2_q3",
+            [-1.92e-3, -1.36e-3],
+            [("control", "q3"), ("target", "q2")],
+        ),
+    ] {
+        assert_eq!(
+            state.cs[coupler]["coupler_anticrossing"],
+            Status::Calibrated
+        );
+        for (role, qubit) in roles {
+            check_crossings(
+                &state.couplers[coupler][&format!("{role}_qubit_crossing_points")],
+                &get_true_crossings(&chip, coupler, qubit, range),
+                0.1e-3,
+                &format!("{coupler} {qubit}"),
+            );
+        }
+    }
+}
+
+/// A coupling wider than the span pushes the qubit out of it before the crossing: no crossing is stored.
+#[test]
+fn coupler_anticrossing_fails_where_the_coupling_pushes_a_qubit_out_of_its_span() {
+    let chip = start_chip("two_transmons");
+    let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
+    let section = config
+        .nodes
+        .nodes
+        .entry("coupler_anticrossing".into())
+        .or_default();
+    section.insert(
+        "q06_q07".into(),
+        toml::from_str::<rfqontrol_tuner::state::Record>(
+            "current_start = 0.6e-3\ncurrent_stop = 1.6e-3\ncurrent_points = 11",
+        )
+        .unwrap(),
+    );
+    section.insert(
+        "all".into(),
+        toml::from_str("frequency_points = 21\nrepetitions = 200").unwrap(),
+    );
+    let mut session = Session::open(config).unwrap();
+
+    let runs = session.tune("coupler_anticrossing").unwrap();
+
+    let (_, run) = runs.last().unwrap();
+    let error = run.fits["q06_q07"].as_ref().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    assert!(error.message.contains("leaves the span"), "{error}");
+    let state = session.get_state();
+    assert_eq!(
+        state.cs["q06_q07"]["coupler_anticrossing"],
+        Status::NotCalibrated
+    );
+}
+
+/// A stop during a coupler's node ends it before its next current, and puts the current back.
+#[test]
+fn a_stop_ends_a_coupler_sweep_and_puts_the_current_back() {
+    let chip = start_chip("two_transmons");
+    let mut session =
+        Session::open(get_session_config(&chip, &["q06", "q07"], &["q06_q07"])).unwrap();
+    session.tune("resonator_spectroscopy").unwrap();
+    let stopper = session.get_stopper();
+
+    let error = std::thread::scope(|scope| {
+        let tune = scope.spawn(|| session.tune("resonator_spectroscopy_vs_current"));
+        std::thread::sleep(Duration::from_secs(5));
+        stopper.stop();
+        tune.join().unwrap().unwrap_err()
+    });
+
+    assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
+    drop(session);
+    assert_eq!(get_current(&chip, 4, 1), 0.0);
+}
+
+/// What a session refuses of couplers before anything runs.
+#[test]
+fn couplers_that_cannot_be_used_are_invalid_input() {
+    let chip = start_chip("two_transmons");
+    let open = |change: &dyn Fn(&mut SessionConfig)| {
+        let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
+        change(&mut config);
+        Session::open(config).err().unwrap()
+    };
+    let errors = [
+        open(&|config| config.couplers = vec!["q06_q08".into()]),
+        open(&|config| config.couplers = vec!["q06_q07".into(), "q06_q07".into()]),
+        open(&|config| config.qubits = vec!["q06".into()]),
+        open(&|config| config.spi = None),
+        open(&|config| {
+            config.spi.as_mut().unwrap().dacs.clear();
+        }),
+    ];
+    for error in errors {
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    }
+    // A current beyond the DAC's limit, before anything runs.
+    let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
+    config
+        .spi
+        .as_mut()
+        .unwrap()
+        .dacs
+        .get_mut("q06_q07")
+        .unwrap()
+        .max_current = 1e-3;
+    let mut session = Session::open(config).unwrap();
+    session.tune("resonator_spectroscopy").unwrap();
+    let error = session
+        .run_node("resonator_spectroscopy_vs_current")
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    assert!(error.message.contains("max_current"), "{error}");
+}

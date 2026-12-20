@@ -14,9 +14,9 @@
 //! transmon to shift the resonator moves its dip to its bare frequency. Each amplitude is a run of its own,
 //! whose device file reads out at it.
 
-use super::Node;
 use super::common::{get_linspace, get_numbers, get_points, get_variable};
 use super::resonator_spectroscopy;
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -39,6 +39,7 @@ pub const NODE: Node = Node {
     needs: &[],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points", "ro_amplitudes"],

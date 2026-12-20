@@ -4,7 +4,6 @@ reset.duration = 20e-6
 repetitions = 200
 
 [qubit_01_spectroscopy.all]
-spec.spec_duration = 2e-6
 frequency_span = 6e6
 frequency_points = 81
 spec_amplitudes = [0.005, 0.01, 0.02]
@@ -88,3 +87,19 @@ all = { seeds = 6, number_of_cliffords = [0, 16, 64, 256, 512], repetitions = 20
 # Many seeds: relaxation leaves some sequences purer than others.
 [purity_benchmarking]
 all = { seeds = 10, number_of_cliffords = [0, 4, 16, 64, 256], repetitions = 100 }
+
+# Each coupler's currents near its crossings, at tergite-tuner's 80 µA a step; fewer frequencies than
+# tergite-tuner's 71 over its 6 MHz, as the twin simulates each.
+[coupler_anticrossing.all]
+frequency_points = 31
+repetitions = 200
+
+[coupler_anticrossing.q1_q2]
+current_start = 1.0e-3
+current_stop = 1.8e-3
+current_points = 11
+
+[coupler_anticrossing.q2_q3]
+current_start = -1.92e-3
+current_stop = -1.36e-3
+current_points = 8

@@ -13,8 +13,8 @@
 //! `qubit_12_spectroscopy`: the frequency of each qubit's transition from 1 to 2, from a peak in the readout
 //! as a drive of that frequency moves it from 1 to 2.
 
-use super::Node;
 use super::qubit_01_spectroscopy::{self, get_spectroscopy_sweeps};
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::Record;
@@ -37,6 +37,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points", "spec_amplitudes"],

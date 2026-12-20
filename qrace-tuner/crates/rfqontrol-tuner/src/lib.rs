@@ -27,7 +27,7 @@ pub mod state;
 
 use std::collections::BTreeMap;
 
-pub use config::{DeviceConfig, NodeConfig, SessionConfig};
+pub use config::{DeviceConfig, NodeConfig, SessionConfig, SpiConfig, SpiDac};
 pub use error::{Error, ErrorKind};
 pub use rfqontrol_tuner_fit as fit;
 pub use rfqontrol_tuner_fit::Fit;

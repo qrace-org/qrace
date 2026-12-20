@@ -16,8 +16,8 @@
 
 use num_complex::Complex64;
 
-use super::Node;
 use super::common::get_variable;
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::Record;
@@ -42,6 +42,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &[],

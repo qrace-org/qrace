@@ -63,6 +63,9 @@ They are rfqontrol's.
 | Field | Is |
 | --- | --- |
 | `qubits` | The qubits to tune, numbered from 0 in this order in the device file. |
+| `couplers` | The couplers to tune. Optional. |
+| `spi_config` | The text of tergite-tuner's `spi_config.toml`. Needed with couplers, with `spi_port`. |
+| `spi_port` | The SPI rack's port: a serial port, or `socket://HOST:PORT`. |
 | `device_config` | The text of tergite-tuner's `device_config.toml`. |
 | `node_config` | The text of its `node_config.toml`. Optional. |
 | `hardware_config` | qblox-scheduler's hardware configuration, as JSON. |
@@ -96,7 +99,7 @@ cluster of the hardware configuration with no address, and a timeout of 0. In Ru
 node starts and ends:
 
 ```json
-{"event": "started", "node": "qubit_01_spectroscopy", "qubits": ["q06", "q07"]}
+{"event": "started", "node": "qubit_01_spectroscopy", "elements": ["q06", "q07"]}
 {"event": "finished", "node": "qubit_01_spectroscopy", "fits": {
   "q06": {"fits": {"frequency": {"value": 4.8e9, "error": null}, "amplitude": {"value": 0.002, "error": null}}},
   "q07": {"error": {"kind": "AnalysisFailed", "message": "..."}}}}

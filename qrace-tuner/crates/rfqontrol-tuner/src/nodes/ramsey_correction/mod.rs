@@ -12,8 +12,8 @@
 //! `ramsey_correction`: Ramsey fringes at drive frequencies around the qubit's, whose frequency vanishes at
 //! the qubit's.
 
-use super::Node;
 use super::common::{get_numbers_or, get_projection, get_variable};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
 use crate::fit::least_squares::{self, Fitted, Parameter};
@@ -43,6 +43,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["detunings", "delays"],

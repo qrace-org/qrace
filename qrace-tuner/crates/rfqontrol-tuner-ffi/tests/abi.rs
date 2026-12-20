@@ -121,7 +121,7 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_results_and_the_de
             ("finished", "rabi_oscillations"),
         ]
     );
-    assert_eq!(events[0]["qubits"], json!(["q06", "q07"]));
+    assert_eq!(events[0]["elements"], json!(["q06", "q07"]));
     assert!(
         events[5]["fits"]["q07"]["fits"]["amp180"]["value"].is_number(),
         "{}",

@@ -15,8 +15,8 @@
 use num_complex::Complex64;
 use serde_json::Value;
 
-use super::Node;
 use super::common::{get_number_or, get_numbers_or, get_variable};
+use super::{Element, Node};
 use crate::clifford::{self, Random};
 use crate::config::DeviceConfig;
 use crate::fit::discriminant::Sectors;
@@ -74,6 +74,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: SHOTS,
     keeps_shots: true,
+    element: Element::Qubit,
     keeps_fields: &SECTORS,
     get_inputs: Some(get_inputs),
     settings: &["seeds", "number_of_cliffords", "interleave_gate"],

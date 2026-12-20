@@ -13,8 +13,8 @@
 //! `ramsey_correction_12`: each qubit's frequency from 1 to 2 to a few kHz, from Ramsey fringes of a qubit in
 //! 1 at drive frequencies about it.
 
-use super::Node;
 use super::ramsey_correction::{self, get_ramsey_sweeps};
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::Record;
@@ -43,6 +43,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["detunings", "delays"],

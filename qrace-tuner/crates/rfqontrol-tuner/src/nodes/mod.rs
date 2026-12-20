@@ -15,6 +15,7 @@
 pub mod all_xy;
 mod coherence;
 pub(crate) mod common;
+pub mod coupler_spectroscopy;
 mod graph;
 pub use common::get_projection;
 pub use graph::Graph;
@@ -59,6 +60,8 @@ use common::VARIABLE_PREFIX;
 #[derive(Debug, Clone, Copy)]
 pub struct Node {
     pub name: &'static str,
+    /// What the node calibrates: a qubit, or a coupler by its two qubits.
+    pub element: Element,
     /// The program's OpenQASM 3, which includes the device file.
     pub program: &'static str,
     /// The names of the sweeps, the outermost first: each is an input of the program, and the start of an
@@ -99,8 +102,23 @@ pub struct Node {
         fn(element: &str, record: &Record, device: &DeviceConfig) -> Result<Points, Error>,
     /// One element's fits, from the dataset.
     pub analyse: fn(dataset: &Dataset, element: &str) -> Result<Fits, Error>,
-    /// The field of the device state each fit is stored in. A fit not named is not stored.
+    /// The field of the device state each fit is stored in. A fit not named is not stored. A list, such as a
+    /// coupler's crossings, is the fits `<fit>[]`, its length, and `<fit>[<index>]`, each item, and is
+    /// stored as an array.
     pub stored: &'static [(&'static str, &'static str)],
+}
+
+/// What a node calibrates.
+#[derive(Debug, Clone, Copy)]
+pub enum Element {
+    Qubit,
+    /// A coupler, which the node measures by its control and its target qubit, each with its own sweeps. The
+    /// coupler's currents, from its record, are an external sweep: the SPI rack is set to each before the
+    /// node's runs at it, and put back after the last, however the node ends. They are the first axis of
+    /// each of its qubits in the dataset, `dc_currents`.
+    Coupler {
+        get_currents: fn(coupler: &str, record: &Record) -> Result<Vec<f64>, Error>,
+    },
 }
 
 /// An element's points of each sweep of a node, the outermost first.
@@ -117,7 +135,7 @@ pub type GetInputs = fn(
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 26] = [
+pub const NODES: [&Node; 29] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -144,6 +162,9 @@ pub const NODES: [&Node; 26] = [
     &t2::NODE,
     &t2_echo::NODE,
     &purity_benchmarking::NODE,
+    &coupler_spectroscopy::RESONATOR_SPECTROSCOPY_VS_CURRENT,
+    &coupler_spectroscopy::COUPLER_ANTICROSSING,
+    &coupler_spectroscopy::QUBIT_SPECTROSCOPY_VS_CURRENT,
 ];
 
 /// One of this library's nodes.

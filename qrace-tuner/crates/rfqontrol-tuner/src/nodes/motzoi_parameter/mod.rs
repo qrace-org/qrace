@@ -14,9 +14,9 @@
 //! opposite axes, x then -x and y then -y, repeated: they undo each other but for the phase errors that the
 //! qubit's second excited state gives a pulse whose coefficient is wrong, which add up.
 
-use super::Node;
 use super::common::{get_linspace, get_number_or, get_points};
 use super::repetitions;
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::Record;
@@ -42,6 +42,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["motzoi_min", "motzoi_max", "motzoi_points", "x_repetitions"],

@@ -13,9 +13,9 @@
 //! `ro_amplitude_three_state_optimization`: the readout amplitude whose single shots tell 0, 1 and 2 apart
 //! best, and the boundaries that tell them apart there.
 
-use super::Node;
 use super::common::{get_linspace, get_number_or, get_points, get_variable};
 use super::three_state_discrimination::{check_states, get_discriminant, get_fits};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -50,6 +50,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: SHOTS,
     keeps_shots: true,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["amplitude_lowest", "amplitude_highest", "amplitude_points"],

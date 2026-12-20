@@ -15,7 +15,7 @@ mod utils;
 
 use num_complex::Complex64;
 use rfqontrol_tuner::fit::{Dataset, Fit, Values};
-use rfqontrol_tuner::nodes::{Graph, Node, Points};
+use rfqontrol_tuner::nodes::{Element, Graph, Node, Points};
 use rfqontrol_tuner::state::{Record, get_number};
 use rfqontrol_tuner::{DeviceConfig, Error, ErrorKind, Fits, Session, Status};
 use utils::start_chip;
@@ -58,6 +58,7 @@ for int row in [0:offsets_points - 1] {
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 200,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &[],
@@ -215,6 +216,7 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
     }
     let node = Box::leak(Box::new(Node {
         name: "badly_kept",
+        element: Element::Qubit,
         keeps_fields: &["clock_freqs:readout"],
         ..DRIVE_SUM
     }));

@@ -13,8 +13,8 @@
 //! `motzoi_12_parameter`: the DRAG coefficient of each qubit's pulse from 1 to 2, which keeps pairs of pi pulses
 //! from 1 to 2 and back, about x and against it, from moving the qubit out of 1.
 
-use super::Node;
 use super::motzoi_parameter::{self, get_motzoi_sweeps};
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::Record;
@@ -42,6 +42,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["motzoi_min", "motzoi_max", "motzoi_points", "x_repetitions"],

@@ -15,8 +15,8 @@
 
 use num_complex::Complex64;
 
-use super::Node;
 use super::common::{get_linspace, get_points, get_variable, get_vertex};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -41,6 +41,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points"],

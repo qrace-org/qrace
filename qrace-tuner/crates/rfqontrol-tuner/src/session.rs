@@ -20,12 +20,13 @@ use rfqontrol::qblox::{
     AcquisitionResult, AcquisitionValues, Cluster, CompiledInstructions, InstrumentDescription,
 };
 use rfqontrol::schedule::{ConversionOptions, Input, QuantumDevice};
+use rfqontrol::spirack::{ModuleType, Ramp, RampControl, SpiRack};
 use serde_json::{Value, json};
 
-use crate::config::SessionConfig;
+use crate::config::{SessionConfig, SpiDac};
 use crate::device_file::{self, Readout, get_device_file};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
-use crate::nodes::{Graph, Node};
+use crate::nodes::{Element, Graph, Node};
 use crate::state::{
     DeviceState, ERROR_SUFFIX, Record, Status, get_number, get_value, merge, remove_value,
     set_value,
@@ -52,6 +53,10 @@ const REPETITIONS: &str = "repetitions";
 const MAX_BINS: u64 = 3_000_000;
 /// The prefix of an element's variable in a dataset, as tergite-tuner names it: `yq06`.
 const VARIABLE_PREFIX: &str = "y";
+/// The axis of a coupler node's currents, before the element's name, as tergite-tuner names it.
+const CURRENTS: &str = "dc_currents";
+/// The fields of a coupler's record that name its qubits.
+const ROLES: [&str; 2] = ["control_qubit", "target_qubit"];
 
 /// A calibration session: the device state, and the clusters it opened. Calls block, and a session is used by
 /// one thread at a time.
@@ -59,6 +64,8 @@ pub struct Session {
     config: SessionConfig,
     state: DeviceState,
     clusters: BTreeMap<String, Cluster>,
+    /// The SPI rack of the couplers' currents, if the session has couplers.
+    rack: Option<SpiRack>,
     graph: Graph,
     tuning: Arc<Mutex<Tuning>>,
 }
@@ -71,25 +78,46 @@ struct Tuning {
     is_stopped: bool,
 }
 
-/// Stops a session's tune before its next node. It may be cloned and sent to another thread.
-#[derive(Debug, Clone)]
+/// Stops a session's tune before its next node, or a coupler node's before its next current. It may be
+/// cloned and sent to another thread.
+#[derive(Clone)]
 pub struct Stopper {
     tuning: Arc<Mutex<Tuning>>,
+    ramps: Option<RampControl>,
+}
+
+impl std::fmt::Debug for Stopper {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Stopper").finish_non_exhaustive()
+    }
 }
 
 impl Stopper {
-    /// Asks the tune in hand to stop before its next node. While no tune runs, it does nothing.
+    /// Asks the tune in hand to stop before its next node, or a coupler node's next current; a current
+    /// ramping stops where it is, and is put back. While no tune runs, it does nothing.
     pub fn stop(&self) {
         let mut tuning = lock(&self.tuning);
         tuning.is_stopped = tuning.is_running;
+        if tuning.is_stopped
+            && let Some(ramps) = &self.ramps
+        {
+            ramps.stop();
+        }
     }
 }
 
 /// How a tune goes, as each node starts and ends.
 #[derive(Debug)]
 pub enum Progress<'a> {
-    Started { node: &'a str, qubits: &'a [String] },
-    Finished { node: &'a str, run: &'a NodeRun },
+    /// A node starts, for these qubits or couplers.
+    Started {
+        node: &'a str,
+        elements: &'a [String],
+    },
+    Finished {
+        node: &'a str,
+        run: &'a NodeRun,
+    },
 }
 
 /// What a node found.
@@ -103,7 +131,7 @@ pub struct NodeRun {
 
 impl Session {
     /// Starts the device state from the device configuration, with the earlier results over it, and connects
-    /// to each cluster. The session runs this library's nodes.
+    /// to each cluster, and to the SPI rack if there are couplers. The session runs this library's nodes.
     pub fn open(config: SessionConfig) -> Result<Self, Error> {
         Self::open_with(config, Graph::default())
     }
@@ -112,6 +140,7 @@ impl Session {
     /// after changed. The configuration's `depends_on` is laid over it.
     pub fn open_with(config: SessionConfig, mut graph: Graph) -> Result<Self, Error> {
         check_qubits(&config)?;
+        check_couplers(&config)?;
         check_clusters(&config)?;
         for (node, depends_on) in &config.depends_on {
             let depends_on: Vec<&str> = depends_on.iter().map(String::as_str).collect();
@@ -128,10 +157,15 @@ impl Session {
         let clusters = (config.clusters.iter())
             .map(|(name, address)| Ok((name.clone(), Cluster::connect(address, config.timeout)?)))
             .collect::<Result<_, Error>>()?;
+        let rack = match (&config.spi, config.couplers.is_empty()) {
+            (Some(spi), false) => Some(connect_rack(spi, &config.couplers, config.timeout)?),
+            _ => None,
+        };
         Ok(Self {
             config,
             state,
             clusters,
+            rack,
             graph,
             tuning: Arc::default(),
         })
@@ -141,18 +175,27 @@ impl Session {
         &self.state
     }
 
-    /// Runs `node` for every qubit of the session, analyses what it measured, and stores each qubit's fits
-    /// or marks it not calibrated. An element that fails is in the run's `fits`; an error is returned only
-    /// when nothing could be measured.
+    /// Runs `node` for every qubit, or every coupler, of the session, analyses what it measured, and stores
+    /// each element's fits or marks it not calibrated. An element that fails is in the run's `fits`; an error
+    /// is returned only when nothing could be measured.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
         let node = self.graph.get_node(name)?;
-        let qubits = self.config.qubits.clone();
-        self.run_node_on(node, &qubits)
+        let elements = match node.element {
+            Element::Qubit => self.config.qubits.clone(),
+            Element::Coupler { .. } => self.config.couplers.clone(),
+        };
+        if elements.is_empty() {
+            return Err(Error::invalid_input(format!(
+                "{name} calibrates couplers, and the session has none"
+            )));
+        }
+        self.run_node_on(node, &elements)
     }
 
-    /// Runs `target`, and the nodes it depends on first, for each qubit that is not calibrated for them.
-    /// A qubit is run for a node once it is calibrated for each node the node depends on: one that fails a
-    /// node is not run for the nodes after it. Returns each node that ran, in order, with what it found.
+    /// Runs `target`, and the nodes it depends on first, for each element that is not calibrated for them.
+    /// An element is run for a node once it is calibrated for each node the node depends on, a coupler for a
+    /// qubit's node once both its qubits are: one that fails a node is not run for the nodes after it. Returns
+    /// each node that ran, in order, with what it found.
     pub fn tune(&mut self, target: &str) -> Result<Vec<(String, NodeRun)>, Error> {
         self.tune_with(target, |_| {})
     }
@@ -182,17 +225,32 @@ impl Session {
         let mut runs = Vec::new();
         for node in self.graph.get_ancestors(target)? {
             let depends_on = self.graph.get_depends_on(node.name)?;
-            let qubits: Vec<String> = (self.config.qubits.iter())
-                .filter(|qubit| {
-                    let is_calibrated = |name: &str| {
-                        (self.state.cs.get(*qubit)).and_then(|statuses| statuses.get(name))
-                            == Some(&Status::Calibrated)
+            let is_calibrated = |element: &str, name: &str| {
+                (self.state.cs.get(element)).and_then(|statuses| statuses.get(name))
+                    == Some(&Status::Calibrated)
+            };
+            let candidates = match node.element {
+                Element::Qubit => &self.config.qubits,
+                Element::Coupler { .. } => &self.config.couplers,
+            };
+            let mut elements = Vec::new();
+            for element in candidates {
+                let mut is_ready = !is_calibrated(element, node.name);
+                for name in depends_on {
+                    let is_done = match (node.element, self.graph.get_node(name)?.element) {
+                        (Element::Coupler { .. }, Element::Qubit) => {
+                            (self.get_roles(element)?.iter())
+                                .all(|qubit| is_calibrated(qubit, name))
+                        }
+                        _ => is_calibrated(element, name),
                     };
-                    !is_calibrated(node.name) && depends_on.iter().all(|name| is_calibrated(name))
-                })
-                .cloned()
-                .collect();
-            if qubits.is_empty() {
+                    is_ready &= is_done;
+                }
+                if is_ready {
+                    elements.push(element.clone());
+                }
+            }
+            if elements.is_empty() {
                 continue;
             }
             if lock(&self.tuning).is_stopped {
@@ -203,9 +261,9 @@ impl Session {
             }
             on_progress(Progress::Started {
                 node: node.name,
-                qubits: &qubits,
+                elements: &elements,
             });
-            let run = self.run_node_on(node, &qubits)?;
+            let run = self.run_node_on(node, &elements)?;
             on_progress(Progress::Finished {
                 node: node.name,
                 run: &run,
@@ -219,6 +277,7 @@ impl Session {
     pub fn get_stopper(&self) -> Stopper {
         Stopper {
             tuning: Arc::clone(&self.tuning),
+            ramps: self.rack.as_ref().map(SpiRack::get_ramp_control),
         }
     }
 
@@ -231,27 +290,160 @@ impl Session {
         )
     }
 
-    /// Runs `node` for `qubits`; an error names the node.
-    fn run_node_on(&mut self, node: &'static Node, qubits: &[String]) -> Result<NodeRun, Error> {
-        self.run_node_inner(node, qubits).map_err(|mut error| {
+    /// Runs `node` for `elements`; an error names the node.
+    fn run_node_on(&mut self, node: &'static Node, elements: &[String]) -> Result<NodeRun, Error> {
+        self.run_node_inner(node, elements).map_err(|mut error| {
             error.message = format!("{}: {}", node.name, error.message);
             error
         })
     }
 
-    fn run_node_inner(&mut self, node: &'static Node, qubits: &[String]) -> Result<NodeRun, Error> {
-        let name = node.name;
+    fn run_node_inner(
+        &mut self,
+        node: &'static Node,
+        elements: &[String],
+    ) -> Result<NodeRun, Error> {
         // A folder that cannot be written is found before the instruments run, not after.
         if let Some(folder) = &self.config.output {
             fs::create_dir_all(folder).map_err(|error| {
                 Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
             })?;
             write_file(&folder.join(RESULTS_FILE), &self.state.to_json())?;
-            check_node_folder(&folder.join(name))?;
+            check_node_folder(&folder.join(node.name))?;
         }
-        let records = self.get_node_records(node, qubits)?;
-        let sweeps = get_sweeps(node, &records, &self.config)?;
-        let repetitions = self.get_repetitions(node, qubits)?;
+        let (run, device_file) = match node.element {
+            Element::Qubit => {
+                let records = self.get_node_records(node, elements)?;
+                let measured = self.measure(node, &records, &[])?;
+                let parts: Vec<DatasetElement> =
+                    (records.iter().zip(measured.sweeps).zip(measured.values))
+                        .map(|(((qubit, record), (_, points)), values)| DatasetElement {
+                            key: qubit.clone(),
+                            attributes: [("qubit".to_string(), json!(qubit))].into(),
+                            record: record.clone(),
+                            points,
+                            values,
+                        })
+                        .collect();
+                let dataset = get_dataset(node, node.sweeps, parts);
+                let fits = (elements.iter())
+                    .map(|qubit| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
+                    .collect();
+                (NodeRun { dataset, fits }, measured.device_file)
+            }
+            Element::Coupler { get_currents } => self.run_couplers(node, elements, get_currents)?,
+        };
+        let mut state = self.state.clone();
+        store(&mut state, node, &run);
+        self.write_run(node, &run, &device_file, &state)?;
+        self.state = state;
+        Ok(run)
+    }
+
+    /// Runs a coupler node: its couplers in rounds, none of whose couplers share a qubit, each round's
+    /// qubits measured together at each of its couplers' currents. The dataset names each qubit's axes and
+    /// variable by its coupler and itself, `<coupler>_<qubit>`, its attributes saying which is which.
+    fn run_couplers(
+        &mut self,
+        node: &'static Node,
+        couplers: &[String],
+        get_currents: fn(&str, &Record) -> Result<Vec<f64>, Error>,
+    ) -> Result<(NodeRun, String), Error> {
+        let mut plans = Vec::new();
+        for coupler in couplers {
+            let record = self.get_coupler_record(node, coupler)?;
+            let roles = self.get_roles(coupler)?;
+            let currents = get_currents(coupler, &record)?;
+            let dac = self.get_dac(coupler)?;
+            if currents.is_empty()
+                || !(currents.iter())
+                    .all(|current| current.is_finite() && current.abs() <= dac.max_current)
+            {
+                return Err(Error::invalid_input(format!(
+                    "{coupler} sweeps currents {currents:?}: give at least one, each within ±{} A, its DAC's \
+                     max_current",
+                    dac.max_current
+                )));
+            }
+            plans.push((coupler.clone(), roles, currents, dac));
+        }
+        let mut rounds: Vec<Vec<usize>> = Vec::new();
+        for (index, (_, roles, _, _)) in plans.iter().enumerate() {
+            let shares = |round: &Vec<usize>| {
+                (round.iter())
+                    .any(|other| plans[*other].1.iter().any(|qubit| roles.contains(qubit)))
+            };
+            match rounds.iter_mut().find(|round| !shares(round)) {
+                Some(round) => round.push(index),
+                None => rounds.push(vec![index]),
+            }
+        }
+        let mut parts = Vec::new();
+        let mut device_file = None;
+        for round in &rounds {
+            let count = plans[round[0]].2.len();
+            if let Some(index) = round.iter().find(|index| plans[**index].2.len() != count) {
+                return Err(Error::invalid_input(format!(
+                    "{} and {} are measured together and sweep {} and {} currents: give each as many",
+                    plans[round[0]].0,
+                    plans[*index].0,
+                    count,
+                    plans[*index].2.len()
+                )));
+            }
+            let qubits: Vec<String> = (round.iter())
+                .flat_map(|index| plans[*index].1.clone())
+                .collect();
+            let records = self.get_node_records(node, &qubits)?;
+            let biases: Vec<(SpiDac, Vec<f64>)> = (round.iter())
+                .map(|index| (plans[*index].3, plans[*index].2.clone()))
+                .collect();
+            let measured = self.measure(node, &records, &biases)?;
+            device_file.get_or_insert(measured.device_file);
+            let elements = records
+                .into_iter()
+                .zip(measured.sweeps)
+                .zip(measured.values);
+            for (position, (((qubit, record), (_, points)), values)) in elements.enumerate() {
+                let (coupler, _, currents, _) = &plans[round[position / 2]];
+                let role = ["control", "target"][position % 2];
+                parts.push(DatasetElement {
+                    key: format!("{coupler}_{qubit}"),
+                    attributes: [
+                        ("qubit".to_string(), json!(qubit)),
+                        ("coupler".to_string(), json!(coupler)),
+                        ("role".to_string(), json!(role)),
+                    ]
+                    .into(),
+                    record,
+                    points: [vec![currents.clone()], points].concat(),
+                    values,
+                });
+            }
+        }
+        let names = [&[CURRENTS][..], node.sweeps].concat();
+        let mut dataset = get_dataset(node, &names, parts);
+        dataset
+            .attributes
+            .insert("couplers".into(), json!(couplers));
+        let fits = (couplers.iter())
+            .map(|coupler| (coupler.clone(), node.analyse_dataset(&dataset, coupler)))
+            .collect();
+        let device_file = device_file.expect("a node has a coupler, so a round");
+        Ok((NodeRun { dataset, fits }, device_file))
+    }
+
+    /// Compiles the node's runs for `records`, each before any runs, and runs them: at each step of the
+    /// `biases`, each a coupler's DAC and its currents, all of them once. The currents are put back after,
+    /// however it ends.
+    fn measure(
+        &mut self,
+        node: &Node,
+        records: &[(String, Record)],
+        biases: &[(SpiDac, Vec<f64>)],
+    ) -> Result<Measured, Error> {
+        let sweeps = get_sweeps(node, records, &self.config)?;
+        let repetitions = self.get_repetitions(node, records)?;
         let outer = get_outer_points(node, &sweeps);
         let inner: Vec<Sweeps> = get_run_sweeps(node, &sweeps, &outer[0]);
         let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(repetitions);
@@ -265,16 +457,13 @@ impl Session {
         // nothing.
         let device_files = (outer.iter())
             .map(|point| {
-                get_device_file(
-                    &get_run_records(node, &records, &sweeps, point),
-                    Readout::Iq,
-                )
+                get_device_file(&get_run_records(node, records, &sweeps, point), Readout::Iq)
             })
             .collect::<Result<Vec<_>, Error>>()?;
         let compiled = (outer.iter().zip(&device_files))
             .map(|(point, device_file)| {
                 let run_sweeps = get_run_sweeps(node, &sweeps, point);
-                let run_records = get_run_records(node, &records, &sweeps, point);
+                let run_records = get_run_records(node, records, &sweeps, point);
                 let inputs = get_inputs(node, &run_records, &run_sweeps)?;
                 compile(
                     node,
@@ -297,12 +486,74 @@ impl Session {
                 })
             })
             .collect::<Result<Vec<_>, Error>>()?;
-        // The run's folder keeps the device file of the first run.
-        let device_file = &device_files[0];
+        let count = get_point_count(&inner);
         let mut values = vec![Vec::new(); sweeps.len()];
-        for compiled in &compiled {
+        let previous = (biases.iter())
+            .map(|(dac, _)| {
+                self.get_rack()?
+                    .get_current(dac.module, dac.dac)
+                    .map_err(Error::from)
+            })
+            .collect::<Result<Vec<f64>, Error>>()?;
+        let steps = biases.first().map_or(1, |(_, currents)| currents.len());
+        let mut measured = Ok(());
+        for step in 0..steps {
+            measured = self.measure_step(node, &compiled, biases, step, count, &mut values);
+            if measured.is_err() {
+                break;
+            }
+        }
+        if !biases.is_empty() {
+            let put_back = (biases.iter().zip(&previous)).try_for_each(|((dac, _), current)| {
+                Ok::<_, Error>(
+                    self.get_rack()?
+                        .set_current(dac.module, dac.dac, *current)?,
+                )
+            });
+            if let Err(error) = put_back {
+                return Err(match measured {
+                    Ok(()) => error,
+                    Err(first) => Error::new(
+                        first.kind,
+                        format!(
+                            "{}; then putting the currents back: {}",
+                            first.message, error.message
+                        ),
+                    ),
+                });
+            }
+        }
+        measured?;
+        Ok(Measured {
+            sweeps,
+            values,
+            // The run's folder keeps the device file of the first run.
+            device_file: device_files.into_iter().next().expect("a node has a run"),
+        })
+    }
+
+    /// Sets each bias to its current at `step`, unless the tune was stopped, and runs each program once.
+    fn measure_step(
+        &mut self,
+        node: &Node,
+        compiled: &[CompiledInstructions],
+        biases: &[(SpiDac, Vec<f64>)],
+        step: usize,
+        count: usize,
+        values: &mut [Vec<Complex64>],
+    ) -> Result<(), Error> {
+        for (dac, currents) in biases {
+            if lock(&self.tuning).is_stopped {
+                return Err(Error::new(
+                    ErrorKind::Stopped,
+                    format!("the tune was stopped at the current {}", currents[step]),
+                ));
+            }
+            self.get_rack()?
+                .set_current(dac.module, dac.dac, currents[step])?;
+        }
+        for compiled in compiled {
             let results = self.run(compiled)?;
-            let count = get_point_count(&inner);
             for (element, values) in values.iter_mut().enumerate() {
                 for point in 0..count {
                     let shots = get_shots(&results, element * count + point)?;
@@ -314,16 +565,63 @@ impl Session {
                 }
             }
         }
-        let dataset = get_dataset(node, &records, &sweeps, values);
-        let fits = (sweeps.iter())
-            .map(|(qubit, _)| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
-            .collect();
-        let run = NodeRun { dataset, fits };
-        let mut state = self.state.clone();
-        store(&mut state, node, &run);
-        self.write_run(node, &run, device_file, &state)?;
-        self.state = state;
-        Ok(run)
+        Ok(())
+    }
+
+    fn get_rack(&mut self) -> Result<&mut SpiRack, Error> {
+        self.rack
+            .as_mut()
+            .ok_or_else(|| Error::invalid_input("the session has no SPI rack: give it couplers"))
+    }
+
+    /// The DAC that biases `coupler`.
+    fn get_dac(&self, coupler: &str) -> Result<SpiDac, Error> {
+        (self.config.spi.as_ref())
+            .and_then(|spi| spi.dacs.get(coupler))
+            .copied()
+            .ok_or_else(|| Error::invalid_input(format!("the SPI configuration has no {coupler}")))
+    }
+
+    /// A coupler's control and target qubit, from its record.
+    fn get_roles(&self, coupler: &str) -> Result<[String; 2], Error> {
+        let record = self.state.couplers.get(coupler);
+        let get = |role: &str| {
+            (record.and_then(|record| get_value(record, role)))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| Error::invalid_input(format!("{coupler} has no {role}")))
+        };
+        Ok([get(ROLES[0])?, get(ROLES[1])?])
+    }
+
+    /// A coupler's record with the node's configuration over it, which gives only the node's settings and
+    /// the coupler's own values.
+    fn get_coupler_record(&self, node: &Node, coupler: &str) -> Result<Record, Error> {
+        let mut record = self
+            .state
+            .couplers
+            .get(coupler)
+            .cloned()
+            .unwrap_or_default();
+        let own = (self.config.nodes.nodes.get(node.name))
+            .and_then(|sections| sections.get(coupler))
+            .cloned()
+            .unwrap_or_default();
+        for path in get_paths(&own) {
+            if !node.settings.contains(&path.as_str()) && get_value(&record, &path).is_none() {
+                return Err(Error::invalid_input(format!(
+                    "the node configuration gives {path} for {coupler} in {}: it is neither a setting of \
+                     the node's ({}) nor a value {coupler} has",
+                    node.name,
+                    node.settings.join(", ")
+                )));
+            }
+        }
+        merge(
+            &mut record,
+            &self.config.nodes.get_overrides(node.name, coupler),
+        );
+        Ok(record)
     }
 
     /// Each qubit's record with the node's configuration over it. A value the configuration gives must be a
@@ -358,8 +656,8 @@ impl Session {
             .collect()
     }
 
-    fn get_repetitions(&self, node: &Node, qubits: &[String]) -> Result<u32, Error> {
-        for qubit in qubits {
+    fn get_repetitions(&self, node: &Node, records: &[(String, Record)]) -> Result<u32, Error> {
+        for (qubit, _) in records {
             let own =
                 (self.config.nodes.nodes.get(node.name)).and_then(|sections| sections.get(qubit));
             if own.is_some_and(|record| record.contains_key(REPETITIONS)) {
@@ -474,18 +772,22 @@ fn get_records(qubits: &[String], state: &DeviceState) -> Vec<(String, Record)> 
         .collect()
 }
 
-/// Stores each qubit's fits, or marks it not calibrated. A qubit that fails keeps what it had.
+/// Stores each element's fits, or marks it not calibrated. An element that fails keeps what it had.
 fn store(state: &mut DeviceState, node: &Node, run: &NodeRun) {
-    for (qubit, fits) in &run.fits {
+    for (element, fits) in &run.fits {
         let status = match fits {
             Ok(fits) => {
-                let record = state.transmons.entry(qubit.clone()).or_default();
+                let records = match node.element {
+                    Element::Qubit => &mut state.transmons,
+                    Element::Coupler { .. } => &mut state.couplers,
+                };
+                let record = records.entry(element.clone()).or_default();
                 store_fits(record, node, fits);
                 Status::Calibrated
             }
             Err(_) => Status::NotCalibrated,
         };
-        let statuses = state.cs.entry(qubit.clone()).or_default();
+        let statuses = state.cs.entry(element.clone()).or_default();
         statuses.insert(node.name.to_string(), status);
     }
 }
@@ -511,6 +813,88 @@ fn check_qubits(config: &SessionConfig) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Each coupler is the device configuration's, named once, of two different qubits of the session, and has a
+/// DAC of its own in the SPI configuration.
+fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
+    if config.couplers.is_empty() {
+        return Ok(());
+    }
+    let Some(spi) = &config.spi else {
+        return Err(Error::invalid_input(
+            "the session has couplers and no SPI configuration: give one",
+        ));
+    };
+    for (index, coupler) in config.couplers.iter().enumerate() {
+        if config.couplers[..index].contains(coupler) {
+            return Err(Error::invalid_input(format!("{coupler} is named twice")));
+        }
+        let Some(record) = config.device.couplers.get(coupler) else {
+            return Err(Error::invalid_input(format!(
+                "{coupler} is not a coupler of the device configuration"
+            )));
+        };
+        let roles: Vec<Option<&str>> = (ROLES.iter())
+            .map(|role| get_value(record, role).and_then(Value::as_str))
+            .collect();
+        let qubits: Vec<&str> = roles.iter().flatten().copied().collect();
+        if qubits.len() != 2
+            || qubits[0] == qubits[1]
+            || !qubits
+                .iter()
+                .all(|qubit| config.qubits.iter().any(|name| name == qubit))
+        {
+            return Err(Error::invalid_input(format!(
+                "{coupler}'s control_qubit and target_qubit are {roles:?}: give two different qubits of the \
+                 session"
+            )));
+        }
+        let Some(dac) = spi.dacs.get(coupler) else {
+            return Err(Error::invalid_input(format!(
+                "the SPI configuration has no {coupler}"
+            )));
+        };
+        for other in &config.couplers[..index] {
+            if spi
+                .dacs
+                .get(other)
+                .is_some_and(|other| (other.module, other.dac) == (dac.module, dac.dac))
+            {
+                return Err(Error::invalid_input(format!(
+                    "{coupler} and {other} are on one DAC: give each its own"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The SPI rack, with the S4g of each coupler's DAC, and each DAC's ramp.
+fn connect_rack(
+    spi: &crate::config::SpiConfig,
+    couplers: &[String],
+    timeout: std::time::Duration,
+) -> Result<SpiRack, Error> {
+    let mut rack = SpiRack::connect(&spi.port, timeout)?;
+    let dacs: Vec<&SpiDac> = couplers
+        .iter()
+        .filter_map(|coupler| spi.dacs.get(coupler))
+        .collect();
+    let mut modules: Vec<u8> = dacs.iter().map(|dac| dac.module).collect();
+    modules.sort_unstable();
+    modules.dedup();
+    for module in modules {
+        rack.add_spi_module(module, ModuleType::S4g)?;
+    }
+    for dac in dacs {
+        let ramp = Ramp {
+            rate: dac.ramp_rate,
+            max_step: dac.ramp_max_step,
+        };
+        rack.set_ramp(dac.module, dac.dac, Some(ramp))?;
+    }
+    Ok(rack)
 }
 
 /// Each cluster of the hardware configuration must have an address, and the timeout must be above 0.
@@ -547,6 +931,15 @@ fn get_start_state(config: &SessionConfig) -> DeviceState {
             }
         }
         state.transmons.insert(qubit.clone(), record);
+    }
+    for coupler in &config.couplers {
+        let record = config
+            .device
+            .couplers
+            .get(coupler)
+            .cloned()
+            .unwrap_or_default();
+        state.couplers.insert(coupler.clone(), record);
     }
     if let Some(start) = &config.start {
         state.load(start);
@@ -778,28 +1171,46 @@ fn compile(
     )?)
 }
 
-/// What was measured at each point, averaged over the repetitions: an axis and a variable for each qubit.
-fn get_dataset(
-    node: &Node,
-    records: &[(String, Record)],
-    sweeps: &[Sweeps],
+/// What a node measured of its elements, and the device file of its first run.
+struct Measured {
+    sweeps: Vec<Sweeps>,
     values: Vec<Vec<Complex64>>,
-) -> Dataset {
+    device_file: String,
+}
+
+/// One element of a dataset: its name in it, its variable's attributes, and what was measured.
+struct DatasetElement {
+    key: String,
+    attributes: BTreeMap<String, Value>,
+    record: Record,
+    points: Vec<Vec<f64>>,
+    values: Vec<Complex64>,
+}
+
+/// What was measured at each point, averaged over the repetitions: an axis of each sweep in `names` and a
+/// variable for each element.
+fn get_dataset(node: &Node, names: &[&str], elements: Vec<DatasetElement>) -> Dataset {
     let mut dataset = Dataset::default();
     dataset.attributes.insert("name".into(), json!(node.name));
-    let qubits: Vec<&String> = sweeps.iter().map(|(qubit, _)| qubit).collect();
-    dataset.attributes.insert("elements".into(), json!(qubits));
-    for (((qubit, points), values), (_, record)) in sweeps.iter().zip(values).zip(records) {
-        let attributes: BTreeMap<String, Value> = [("qubit".to_string(), json!(qubit))].into();
+    let keys: Vec<&String> = elements.iter().map(|element| &element.key).collect();
+    dataset.attributes.insert("elements".into(), json!(keys));
+    for element in elements {
+        let DatasetElement {
+            key,
+            attributes,
+            record,
+            points,
+            values,
+        } = element;
         let mut kept = attributes.clone();
         for field in node.keeps_fields {
-            if let Some(value) = get_value(record, field) {
+            if let Some(value) = get_value(&record, field) {
                 kept.insert(field.to_string(), value.clone());
             }
         }
         let mut axes = Vec::new();
-        for (name, points) in node.sweeps.iter().zip(points) {
-            let axis = format!("{name}{qubit}");
+        for (name, points) in names.iter().zip(&points) {
+            let axis = format!("{name}{key}");
             let values_axis = Axis {
                 values: points.clone(),
                 attributes: attributes.clone(),
@@ -809,7 +1220,7 @@ fn get_dataset(
         }
         if node.keeps_shots {
             let count = values.len() / points.iter().map(Vec::len).product::<usize>().max(1);
-            let axis = format!("{SHOTS}{qubit}");
+            let axis = format!("{SHOTS}{key}");
             let shots = Axis {
                 values: (0..count).map(|shot| shot as f64).collect(),
                 attributes: attributes.clone(),
@@ -824,7 +1235,7 @@ fn get_dataset(
         };
         dataset
             .variables
-            .insert(format!("{VARIABLE_PREFIX}{qubit}"), variable);
+            .insert(format!("{VARIABLE_PREFIX}{key}"), variable);
     }
     dataset
 }
@@ -867,10 +1278,28 @@ fn get_paths(record: &Record) -> Vec<String> {
 }
 
 /// Stores each of the node's fits; a field whose fit the run did not find, or found with no error, loses
-/// what an earlier run stored, which it no longer stands beside.
+/// what an earlier run stored, which it no longer stands beside. A list is fits `<fit>[]`, its length, and
+/// `<fit>[<index>]`, each item, stored as an array.
 fn store_fits(record: &mut Record, node: &Node, fits: &Fits) {
     for (fit, field) in node.stored {
         let error_field = format!("{field}{ERROR_SUFFIX}");
+        if let Some(count) = fits.get(&format!("{fit}[]")) {
+            let items: Vec<Option<&crate::Fit>> = (0..count.value as usize)
+                .map(|index| fits.get(&format!("{fit}[{index}]")))
+                .collect();
+            let values: Vec<f64> = items.iter().flatten().map(|item| item.value).collect();
+            set_value(record, field, json!(values));
+            let errors: Vec<f64> = items
+                .iter()
+                .flatten()
+                .filter_map(|item| item.error)
+                .collect();
+            match errors.len() == values.len() && !values.is_empty() {
+                true => set_value(record, &error_field, json!(errors)),
+                false => remove_value(record, &error_field),
+            }
+            continue;
+        }
         match fits.get(*fit) {
             Some(fit) => {
                 set_value(record, field, json!(fit.value));

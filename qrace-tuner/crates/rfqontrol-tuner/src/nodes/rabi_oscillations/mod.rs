@@ -14,8 +14,8 @@
 
 use std::f64::consts::PI;
 
-use super::Node;
 use super::common::{get_linspace, get_number_or, get_points, get_projection, get_variable};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::models::oscillation;
 use crate::fit::{Dataset, Fit};
@@ -43,6 +43,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["amplitude_points", "amplitude_max"],

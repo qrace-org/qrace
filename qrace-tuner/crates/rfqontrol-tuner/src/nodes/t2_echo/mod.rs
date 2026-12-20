@@ -13,8 +13,8 @@
 //! `t2_echo`: how long the qubit keeps its phase with an echo, which undoes a dephasing that does not
 //! change. A half pi pulse, half the delay, a pi pulse, half the delay, a half pi pulse, and the readout.
 
-use super::Node;
 use super::coherence::{self, Decay};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
 use crate::state::Record;
@@ -31,6 +31,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180", "t1_time"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["delays"],

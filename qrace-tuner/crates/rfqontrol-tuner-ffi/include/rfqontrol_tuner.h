@@ -96,7 +96,7 @@ RfqTunerStatus rfq_tuner_open(const char *session_json,
 void rfq_tuner_close(struct RfqTunerSession *session);
 
 // Runs `target` and the nodes it depends on, for each qubit not yet calibrated for them. `on_progress`,
-// if not null, is told with `context` as each node starts, `{"event": "started", "node", "qubits"}`,
+// if not null, is told with `context` as each node starts, `{"event": "started", "node", "elements"}`,
 // and ends, `{"event": "finished", "node", "fits"}`, on the calling thread.
 //
 // # Safety

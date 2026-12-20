@@ -57,6 +57,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   short for it, fails. A node may give its program inputs of its own for each run, `get_inputs`, and keep
   values of the device state in its dataset, `keeps_fields`.
 - A decay per step, `A p^m + B`, fitted from several first guesses of `p`: `fit_power_decay_from`.
+- Couplers: a session's `couplers`, tergite-tuner's `spi_config.toml` and the SPI rack, and nodes whose
+  element is a coupler, each measuring its control and target qubit at each of its currents. The currents
+  ramp through rfqontrol and are put back after the node, an error or a stop; couplers that share a qubit
+  run in rounds, where tergite-tuner refuses them. A node may store a list.
+- `resonator_spectroscopy_vs_current`, `coupler_anticrossing` and `qubit_spectroscopy_vs_current`. A
+  qubit's crossing is where its peak changes side, where tergite-tuner's fixed 2 MHz jump misses a weakly
+  coupled coupler's, and a qubit lost from the span to an end of the sweep with none found fails.
+- Couplers on two test chips: a strongly coupled pair, and a chain whose couplers share a qubit.
+
+### Changed
+
+- The C ABI's `started` event names a node's `elements`, qubits or couplers, where it named `qubits`.
+- The two- and three-transmon test chips leave out their parked couplers' static ZZ, as the twin plays
+  coupled transmons together far slower.
 
 ### Fixed
 

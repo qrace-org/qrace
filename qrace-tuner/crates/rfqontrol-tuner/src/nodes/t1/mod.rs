@@ -12,8 +12,8 @@
 
 //! `t1`: how long the qubit stays excited. A pi pulse, a wait, and the readout.
 
-use super::Node;
 use super::coherence::{self, Decay};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
 use crate::state::Record;
@@ -39,6 +39,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["delays"],

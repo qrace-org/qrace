@@ -13,8 +13,8 @@
 //! `n_rabi_12_oscillations`: each qubit's pi amplitude from 1 to 2 to a fraction of a percent, from many pi
 //! pulses from 1 to 2 in a row.
 
-use super::Node;
 use super::n_rabi_oscillations::{self, get_n_rabi_sweeps};
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::Record;
@@ -42,6 +42,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["amplitude_span", "amplitude_points", "x_repetitions"],

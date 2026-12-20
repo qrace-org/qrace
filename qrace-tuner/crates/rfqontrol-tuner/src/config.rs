@@ -43,11 +43,117 @@ pub struct NodeConfig {
     pub nodes: BTreeMap<String, BTreeMap<String, Record>>,
 }
 
+/// tergite-tuner's `spi_config.toml`: where each coupler's current comes from, by coupler, and the rack's
+/// port.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpiConfig {
+    /// The rack's serial port, or `socket://HOST:PORT` for an emulated one.
+    pub port: String,
+    pub dacs: BTreeMap<String, SpiDac>,
+}
+
+/// The DAC of an S4g that biases a coupler, and how its current may change.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpiDac {
+    /// The module's address on the rack, tergite-tuner's `spi_module_number`.
+    pub module: u8,
+    /// The DAC's number in the module, 0 to 3, from tergite-tuner's `dac_name`, `dac0` to `dac3`.
+    pub dac: u8,
+    /// How fast the current ramps, in amperes a second: tergite-tuner's 40 µA/s unless `ramp_rate` says.
+    pub ramp_rate: f64,
+    /// The most a ramp's step changes it, in amperes: tergite-tuner's 1 µA unless `ramp_max_step` says.
+    pub ramp_max_step: f64,
+    /// The most current, either way, a node may set, in amperes: tergite-tuner's 3.1 mA unless
+    /// `max_current` says.
+    pub max_current: f64,
+}
+
+/// tergite-tuner's ramp and limit of a coupler's current.
+const RAMP_RATE: f64 = 40e-6;
+const RAMP_MAX_STEP: f64 = 1e-6;
+const MAX_CURRENT: f64 = 3.1e-3;
+/// The DACs of an S4g.
+const DAC_COUNT: u8 = 4;
+/// The addresses of a rack's modules.
+const MODULE_ADDRESSES: std::ops::RangeInclusive<u8> = 1..=15;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpiDacFile {
+    spi_module_number: u8,
+    dac_name: String,
+    #[serde(default, rename = "edge_group")]
+    _edge_group: Option<Value>,
+    ramp_rate: Option<f64>,
+    ramp_max_step: Option<f64>,
+    max_current: Option<f64>,
+}
+
+impl SpiConfig {
+    /// The configuration from tergite-tuner's `spi_config.toml`, a section for each coupler, and the rack's
+    /// `port`.
+    pub fn from_toml(text: &str, port: &str) -> Result<Self, Error> {
+        let sections: BTreeMap<String, SpiDacFile> = toml::from_str(text).map_err(|error| {
+            Error::invalid_input(format!("the SPI configuration is not valid: {error}"))
+        })?;
+        let dacs = (sections.into_iter())
+            .map(|(coupler, section)| {
+                let invalid = |what: String| {
+                    Error::invalid_input(format!("the SPI configuration of {coupler}: {what}"))
+                };
+                if !MODULE_ADDRESSES.contains(&section.spi_module_number) {
+                    return Err(invalid(format!(
+                        "spi_module_number is {}, not an address from 1 to 15",
+                        section.spi_module_number
+                    )));
+                }
+                let dac = (section.dac_name.strip_prefix("dac"))
+                    .and_then(|number| number.parse::<u8>().ok())
+                    .filter(|dac| *dac < DAC_COUNT)
+                    .ok_or_else(|| {
+                        invalid(format!(
+                            "dac_name is {:?}, not dac0, dac1, dac2 or dac3",
+                            section.dac_name
+                        ))
+                    })?;
+                let get_positive = |value: Option<f64>, name: &str, default: f64| {
+                    let value = value.unwrap_or(default);
+                    if value.is_finite() && value > 0.0 {
+                        Ok(value)
+                    } else {
+                        Err(invalid(format!("{name} is {value}: give a number above 0")))
+                    }
+                };
+                let dac = SpiDac {
+                    module: section.spi_module_number,
+                    dac,
+                    ramp_rate: get_positive(section.ramp_rate, "ramp_rate", RAMP_RATE)?,
+                    ramp_max_step: get_positive(
+                        section.ramp_max_step,
+                        "ramp_max_step",
+                        RAMP_MAX_STEP,
+                    )?,
+                    max_current: get_positive(section.max_current, "max_current", MAX_CURRENT)?,
+                };
+                Ok((coupler, dac))
+            })
+            .collect::<Result<BTreeMap<_, _>, Error>>()?;
+        Ok(Self {
+            port: port.to_string(),
+            dacs,
+        })
+    }
+}
+
 /// What a session needs: which qubits, the configurations, and where the instruments are.
 #[derive(Debug, Clone)]
 pub struct SessionConfig {
     /// The qubits to tune, numbered from 0 in this order in the device file.
     pub qubits: Vec<String>,
+    /// The couplers to tune, each of two of the qubits, as the device configuration names them.
+    pub couplers: Vec<String>,
+    /// Where the couplers' currents come from; needed only with couplers.
+    pub spi: Option<SpiConfig>,
     pub device: DeviceConfig,
     pub nodes: NodeConfig,
     /// qblox-scheduler's hardware configuration, as rfqontrol reads it.
@@ -72,6 +178,12 @@ const DEFAULT_TIMEOUT_MS: u64 = 60_000;
 #[serde(deny_unknown_fields)]
 struct SessionConfigJson {
     qubits: Vec<String>,
+    #[serde(default)]
+    couplers: Vec<String>,
+    #[serde(default)]
+    spi_config: Option<String>,
+    #[serde(default)]
+    spi_port: Option<String>,
     device_config: String,
     #[serde(default)]
     node_config: String,
@@ -90,8 +202,9 @@ struct SessionConfigJson {
 impl SessionConfig {
     /// A session from JSON: `qubits`, `device_config` and `node_config` as the text of tergite-tuner's TOML
     /// files, `hardware_config` as qblox-scheduler's, `clusters` by name, and optionally `start`, an earlier
-    /// `results.json`, `output`, a folder, `timeout_ms`, 60,000 if left out, and `depends_on`, the nodes each
-    /// named node runs after.
+    /// `results.json`, `output`, a folder, `timeout_ms`, 60,000 if left out, `depends_on`, the nodes each
+    /// named node runs after, and `couplers`, with `spi_config`, the text of tergite-tuner's
+    /// `spi_config.toml`, and `spi_port`, the rack's.
     pub fn from_json(text: &str) -> Result<Self, Error> {
         let json: SessionConfigJson = serde_json::from_str(text)
             .map_err(|error| Error::invalid_input(format!("the session: {error}")))?;
@@ -99,8 +212,19 @@ impl SessionConfig {
             Some(start) => Some(DeviceState::from_json(&start.to_string())?),
             None => None,
         };
+        let spi = match (json.spi_config, json.spi_port) {
+            (Some(text), Some(port)) => Some(SpiConfig::from_toml(&text, &port)?),
+            (None, None) => None,
+            _ => {
+                return Err(Error::invalid_input(
+                    "the session gives one of spi_config and spi_port: give both, or neither",
+                ));
+            }
+        };
         Ok(Self {
             qubits: json.qubits,
+            couplers: json.couplers,
+            spi,
             device: DeviceConfig::from_toml(&json.device_config)?,
             nodes: NodeConfig::from_toml(&json.node_config)?,
             hardware: HardwareConfig::from_json(&json.hardware_config.to_string())?,

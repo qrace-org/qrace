@@ -14,8 +14,8 @@
 
 use num_complex::Complex64;
 
-use super::Node;
 use super::common::{get_linspace, get_median, get_numbers, get_points, get_variable, get_vertex};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -39,6 +39,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points", "spec_amplitudes"],
@@ -151,7 +152,7 @@ fn get_deviations(row: &[Complex64]) -> Vec<f64> {
 }
 
 /// The point furthest from the rest, and how many times the noise its distance is above theirs.
-fn get_peak(row: &[Complex64]) -> (usize, f64) {
+pub(super) fn get_peak(row: &[Complex64]) -> (usize, f64) {
     let deviations = get_deviations(row);
     let median = get_median(&deviations);
     let spread: Vec<f64> = deviations

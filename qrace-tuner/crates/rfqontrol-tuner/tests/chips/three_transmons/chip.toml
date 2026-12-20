@@ -1,6 +1,9 @@
 # Three transmons on one feedline, unlike tergite-tuner's chip: lower frequencies, shorter coherence, wider
 # resonators, a weaker drive and more noise.
 noise_seed = 5
+# The parked couplers' static ZZ is left out: with it, the twin plays coupled transmons together, far slower,
+# for each test that drives them at once. The couplers' currents still move each.
+static_zz = false
 
 [transmons.q1]
 frequency = 3.9e9
@@ -46,3 +49,27 @@ bare_frequency = 6.303e9
 critical_amplitude = 0.4
 internal_quality = 2e5
 coupling_quality = 7e3
+
+# A chain: q1 and q2 joined by one coupler, q2 and q3 by another, each weakly, so that a qubit spectroscopy's
+# 6 MHz holds a qubit on both sides of a crossing. Parked at 0 A above the qubits, q1_q2 crosses q1 at about
+# -1.82 mA and 1.48 mA, and q2 at -1.62 mA and 1.29 mA; q2_q3 crosses q2 at about -1.69 mA, and q3 at
+# -1.48 mA.
+[couplers.q1_q2]
+transmons = ["q1", "q2"]
+max_frequency = 5.0e9
+asymmetry = 0.2
+anharmonicity = -120e6
+couplings = [8e6, 9e6]
+flux_offset = 0.03
+flux_per_current = 180.0
+flux_per_amplitude = 0.25
+
+[couplers.q2_q3]
+transmons = ["q2", "q3"]
+max_frequency = 5.4e9
+asymmetry = 0.35
+anharmonicity = -100e6
+couplings = [10e6, 8e6]
+flux_offset = -0.04
+flux_per_current = 170.0
+flux_per_amplitude = 0.25

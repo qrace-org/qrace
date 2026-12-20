@@ -14,9 +14,9 @@
 //! known only roughly. `qubit_01_spectroscopy`'s program and analysis, with the amplitudes an outer sweep,
 //! so that each run measures one amplitude's frequencies.
 
-use super::Node;
 use super::common::{get_linspace, get_number_or, get_numbers, get_points};
 use super::qubit_01_spectroscopy;
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::{Record, get_number};
@@ -37,6 +37,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points", "spec_amplitudes"],

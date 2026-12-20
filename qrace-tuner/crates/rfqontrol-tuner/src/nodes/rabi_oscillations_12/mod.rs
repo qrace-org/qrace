@@ -13,8 +13,8 @@
 //! `rabi_oscillations_12`: the amplitude of each qubit's pi pulse from 1 to 2, from Rabi oscillations of a
 //! qubit in 1.
 
-use super::Node;
 use super::rabi_oscillations::{self, get_amplitudes};
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::Record;
@@ -41,6 +41,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["amplitude_points", "amplitude_max"],

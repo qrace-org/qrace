@@ -70,6 +70,13 @@ not run for the nodes after it, and the others go on. A qubit calibrated for a n
 the results it started from, is not run for it again: running a node again does not mark the nodes after it
 not calibrated, as in tergite-tuner. `run_node` runs one node for every qubit, calibrated or not.
 
+A coupler's node measures its control and target qubit at each of its currents: before the node's runs at
+a current, the SPI rack ramps each coupler's DAC to it, one after another, and after the last, or an error or
+a stop, ramps each back to what it was. tergite-tuner sets them to 0 instead. Couplers that share a qubit
+are measured in rounds, one after another, where tergite-tuner refuses them. A `Stopper` stops a coupler's
+node before its next current, and a ramp under way where it is. A coupler is run for a qubit's node, such as
+`resonator_spectroscopy`, once both its qubits are calibrated for it.
+
 A node stores each of its fits it finds; a field whose fit a run does not find loses what an earlier run
 stored, so no value stands beside newer ones it was not found with.
 
@@ -135,6 +142,8 @@ configuration may have a section for a caller's node.
 | Field | Is |
 | --- | --- |
 | `qubits` | The qubits to tune. The device file numbers them from 0 in this order. |
+| `couplers` | The couplers to tune, each between two of the qubits. |
+| `spi` | tergite-tuner's `spi_config.toml`, and the SPI rack's port: needed with couplers. |
 | `device` | tergite-tuner's `device_config.toml`: what is known of each element before tuning. |
 | `nodes` | tergite-tuner's `node_config.toml`: values laid over the device state while a node runs. |
 | `hardware` | qblox-scheduler's hardware configuration, which rfqontrol compiles for. |
@@ -144,8 +153,10 @@ configuration may have a section for a caller's node.
 | `output` | The run's folder. Nothing is written without one. |
 | `timeout` | How long a cluster may take to answer, and a program to run. |
 
-`open` connects to every cluster. It refuses a qubit the device configuration lacks, a cluster of the
-hardware configuration with no address, and a timeout of 0. The
+`open` connects to every cluster, and to the SPI rack if there are couplers. It refuses a qubit the device
+configuration lacks, a cluster of the hardware configuration with no address, and a timeout of 0; and a
+coupler the device configuration lacks, one whose `control_qubit` and `target_qubit` are not two qubits of
+the session, and one with no DAC of its own in the SPI configuration. The
 library reads no file and no environment variable: the caller reads the configurations.
 
 ### The device configuration
@@ -170,6 +181,21 @@ VNA_f01_frequency = 4.79e9
 
 `[device.<kind>.all]` is laid under each element of its kind that has a section of its own. A section other
 than `resonator`, `qubit` and `coupler` under `[device]` is refused; `[layout]` is read and not used.
+
+### The SPI configuration
+
+```toml
+[q06_q07]
+spi_module_number = 4
+dac_name = "dac1"
+ramp_rate = 10e-3
+```
+
+Each coupler's section names the S4g module and DAC that bias it, as tergite-tuner's; `edge_group` is read
+and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
+±3.1 mA: `ramp_rate`, `ramp_max_step` and `max_current`, in amperes, change them. The rack's span is left
+as it is. `SpiConfig::from_toml` reads it with the rack's port: a serial port, or `socket://HOST:PORT` for
+the twin's.
 
 ### The node configuration
 

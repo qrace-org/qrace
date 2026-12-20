@@ -13,8 +13,8 @@
 //! `resonator_spectroscopy_1`: S21 over the readout frequency with the qubit excited, whose dip is the
 //! resonator's when the qubit is in its state 1.
 
-use super::Node;
 use super::resonator_spectroscopy;
+use super::{Element, Node};
 
 pub const NODE: Node = Node {
     name: "resonator_spectroscopy_1",
@@ -27,6 +27,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points"],

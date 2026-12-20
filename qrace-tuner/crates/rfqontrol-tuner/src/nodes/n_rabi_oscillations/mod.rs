@@ -14,9 +14,9 @@
 //! number of pulses, repeated: at the pi amplitude they turn the qubit whole turns, and an error adds up
 //! with each.
 
-use super::Node;
 use super::common::{get_linspace, get_number_or, get_points};
 use super::repetitions;
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
@@ -41,6 +41,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["amplitude_span", "amplitude_points", "x_repetitions"],

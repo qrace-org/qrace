@@ -13,8 +13,8 @@
 //! `resonator_spectroscopy_2`: S21 over the readout frequency with the qubit in 2, whose dip is the resonator's
 //! when the qubit is in its state 2.
 
-use super::Node;
 use super::resonator_spectroscopy::{self, get_frequencies};
+use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
 use crate::state::{Record, get_number};
@@ -38,6 +38,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: 1024,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["frequency_span", "frequency_points"],

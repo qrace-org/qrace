@@ -15,8 +15,8 @@
 
 use num_complex::Complex64;
 
-use super::Node;
 use super::common::get_variable;
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::discriminant::{self, ThreeStates};
 use crate::fit::{Dataset, Fit};
@@ -52,6 +52,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: SHOTS,
     keeps_shots: true,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &[],

@@ -15,11 +15,11 @@
 
 use num_complex::Complex64;
 
-use super::Node;
 use super::common::get_variable;
 use super::randomized_benchmarking::{
     check_lengths, get_known_p, get_lengths, get_seeds, get_sequence_inputs,
 };
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
 use crate::fit::models::decay;
@@ -45,6 +45,7 @@ pub const NODE: Node = Node {
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: REPETITIONS,
     keeps_shots: false,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: Some(get_inputs),
     settings: &["seeds", "number_of_cliffords"],

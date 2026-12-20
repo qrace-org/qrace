@@ -17,8 +17,8 @@ use std::f64::consts::{PI, TAU};
 
 use num_complex::Complex64;
 
-use super::Node;
 use super::common::{get_linspace, get_number_or, get_points, get_variable};
+use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::discriminant;
 use crate::fit::{Dataset, Fit};
@@ -48,6 +48,7 @@ pub const NODE: Node = Node {
     ],
     repetitions: SHOTS,
     keeps_shots: true,
+    element: Element::Qubit,
     keeps_fields: &[],
     get_inputs: None,
     settings: &["amplitude_lowest", "amplitude_highest", "amplitude_points"],

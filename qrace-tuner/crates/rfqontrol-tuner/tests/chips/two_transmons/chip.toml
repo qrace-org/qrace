@@ -1,5 +1,8 @@
 # Two transmons on one feedline, read at weak readout.
 noise_seed = 7
+# The parked coupler's static ZZ is left out: with it, the twin plays the two transmons together, far slower,
+# for each test that drives them at once. The coupler's current still moves each.
+static_zz = false
 
 [transmons.q06]
 frequency = 4.8e9
@@ -31,3 +34,14 @@ bare_frequency = 6.812e9
 critical_amplitude = 0.1
 internal_quality = 5e5
 coupling_quality = 3e4
+
+# A tunable coupler between them, parked at 0 A near its top, 6.2 GHz: above both qubits. It crosses q07 at
+# about 1.4 mA and -2.25 mA, and q06 at about 1.6 mA and -2.4 mA.
+[couplers.q06_q07]
+transmons = ["q06", "q07"]
+max_frequency = 6.2e9
+anharmonicity = -110e6
+couplings = [70e6, 75e6]
+flux_offset = 0.05
+flux_per_current = 150.0
+flux_per_amplitude = 0.25

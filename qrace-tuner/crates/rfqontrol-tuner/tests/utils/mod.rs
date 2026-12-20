@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rfqontrol::qblox::HardwareConfig;
-use rfqontrol_tuner::{DeviceConfig, NodeConfig, SessionConfig};
+use rfqontrol_tuner::{DeviceConfig, NodeConfig, SessionConfig, SpiConfig};
 use rfqontrol_twin::{Emulators, Options, Twin};
 
 pub const CLUSTER: &str = "cluster0";
@@ -52,9 +52,14 @@ impl TestChip {
 
     /// A session of `qubits` on the chip, with the configurations a user of it would write.
     pub fn get_session_config(&self, qubits: &[&str]) -> SessionConfig {
-        let (address, _) = self.twin.get_addresses();
+        let (address, racks) = self.twin.get_addresses();
+        // A chip with couplers has one rack, and tergite-tuner's SPI configuration of it.
+        let spi = (racks.values().next())
+            .map(|port| SpiConfig::from_toml(&self.read("spi_config.toml"), port).unwrap());
         SessionConfig {
             qubits: qubits.iter().map(|qubit| qubit.to_string()).collect(),
+            couplers: Vec::new(),
+            spi,
             device: DeviceConfig::from_toml(&self.read("device_config.toml")).unwrap(),
             nodes: NodeConfig::from_toml(&self.read("node_config.toml")).unwrap(),
             hardware: HardwareConfig::from_json(&self.read("hardware.json")).unwrap(),
