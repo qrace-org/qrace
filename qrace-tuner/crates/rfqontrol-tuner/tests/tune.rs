@@ -184,7 +184,7 @@ fn check_coherence(name: &str, chip: &TestChip, session: &mut Session, qubits: &
 fn get_pi_amplitude(chip: &TestChip, qubit: &str, duration: f64) -> f64 {
     let rabi = chip.get_true_value(&format!("transmons.{qubit}.rabi_frequency"));
     let samples = (duration * 1e9).round() as usize;
-    let (sigma, centre) = (samples as f64 / 4.0, samples as f64 / 2.0);
+    let (sigma, centre) = (samples as f64 / 8.0, samples as f64 / 2.0);
     let gaussian: Vec<f64> = (0..samples)
         .map(|t| (-0.5 * ((t as f64 - centre) / sigma).powi(2)).exp())
         .collect();

@@ -17,7 +17,7 @@ for int point in [0:points - 1] {
 }
 ```
 
-The pulse's sigma is a quarter of its length, as qblox-scheduler's, and its DRAG coefficient is
+The pulse's sigma is an eighth of its length, as qblox-scheduler's, and its DRAG coefficient is
 `rxy:motzoi`, 0 until it is calibrated.
 
 ## Its settings

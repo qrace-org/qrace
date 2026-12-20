@@ -13,7 +13,7 @@ measure.pulse_duration = 1.5e-6
 measure.acq_delay = 200e-9
 measure.integration_time = 1.2e-6
 reset.duration = 150e-6
-rxy.duration = 40e-9
+rxy.duration = 80e-9
 
 [device.qubit.q1]
 VNA_f01_frequency = 3.9015e9

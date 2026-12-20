@@ -30,3 +30,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The C ABI, `rfqontrol-tuner-ffi`: a session opened from JSON, a tune that reports each node as it starts and
   ends and that another thread can stop, one node's run, the analysis of a recorded dataset, the results,
   and the device file, which a program includes to run the calibrated gates through rfqontrol.
+
+### Fixed
+
+- The device file's DRAG pulse is qblox-scheduler's: its sigma an eighth of its length, not a quarter, and
+  its beta `rxy:motzoi` times sigma, in seconds, as tergite-tuner's, not `rxy:motzoi` itself.
+- `ramsey_correction` fits a cosine to fringes that do not decay over its delays, where a decaying cosine
+  gave no errors.

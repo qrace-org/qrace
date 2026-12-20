@@ -36,7 +36,9 @@ detunings, so that it is analysed with no device state; and `ramsey_delays<qubit
 ## What it finds
 
 At each drive frequency, a decaying cosine is fitted to the projected readout over the delay; its
-frequency is the drive's distance from the qubit. Those distances fall on a V whose slopes are 1 and whose
+frequency is the drive's distance from the qubit. Where the fringes do not decay over the delays, as for a
+qubit whose T2 is tens of microseconds, the fit takes their time to no end and cannot give errors, so a
+cosine is fitted instead. Those distances fall on a V whose slopes are 1 and whose
 point is the qubit's frequency, which is fitted, weighting each distance by its error.
 
 | Fit | Is | Field |

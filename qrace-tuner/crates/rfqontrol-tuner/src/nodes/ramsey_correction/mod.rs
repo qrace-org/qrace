@@ -16,7 +16,7 @@ use super::Node;
 use super::common::{get_numbers_or, get_projection, get_variable};
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
-use crate::fit::least_squares::{self, Parameter};
+use crate::fit::least_squares::{self, Fitted, Parameter};
 use crate::fit::models::oscillation;
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
@@ -93,14 +93,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     };
     let fringes: Vec<(f64, f64, f64)> = (frequencies.iter().zip(values.chunks(delays.len())))
         .filter_map(|(&frequency, row)| {
-            let signal = get_projection(row);
-            let guess = oscillation::guess_decaying_cosine(delays, &signal).ok()?;
-            let fitted = oscillation::fit_decaying_cosine(delays, &signal, &guess).ok()?;
-            let fit = fitted.parameters["frequency"];
-            let error = fit
-                .error
-                .filter(|error| error.is_finite() && *error > 0.0)?;
-            Some((frequency, fit.value, error))
+            let (value, error) = get_fringe_frequency(delays, &get_projection(row))?;
+            Some((frequency, value, error))
         })
         .collect();
     if fringes.len() < MIN_FITTED {
@@ -146,4 +140,22 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         }
     }
     Ok([("frequency".to_string(), fit)].into())
+}
+
+/// The fringes' frequency and its error: a decaying cosine's, or, where the fringes do not decay over the
+/// delays, so that the fit takes their time to no end and cannot give errors, a cosine's.
+fn get_fringe_frequency(delays: &[f64], signal: &[f64]) -> Option<(f64, f64)> {
+    let get = |fitted: Fitted| {
+        let fit = fitted.parameters["frequency"];
+        let error = fit
+            .error
+            .filter(|error| error.is_finite() && *error > 0.0)?;
+        Some((fit.value, error))
+    };
+    let guess = oscillation::guess_decaying_cosine(delays, signal).ok()?;
+    let decaying = oscillation::fit_decaying_cosine(delays, signal, &guess).ok();
+    decaying.and_then(get).or_else(|| {
+        let fitted = oscillation::fit_cosine(delays, signal, &guess[..oscillation::COSINE.len()]);
+        get(fitted.ok()?)
+    })
 }

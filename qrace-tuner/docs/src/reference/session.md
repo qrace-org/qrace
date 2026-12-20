@@ -187,9 +187,9 @@ too, and the gates of its transition from 0 to 1 whose values it has:
 
 defcal set_drive_frequency(float frequency) $0 { set_frequency(q0_01, frequency); }
 defcal spectroscopy(float amplitude) $0 { play(q0_01, constant(amplitude, 3000ns)); }  // with spec:spec_duration
-defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 7.0ns, 0.0)); }
-defcal x $0 { play(q0_01, drag(0.67, 28ns, 7.0ns, 0.0)); }
-defcal x90 $0 { play(q0_01, drag(0.335, 28ns, 7.0ns, 0.0)); }
+defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 3.5ns, 0.0)); }
+defcal x $0 { play(q0_01, drag(0.6, 28ns, 3.5ns, 0.0)); }
+defcal x90 $0 { play(q0_01, drag(0.3, 28ns, 3.5ns, 0.0)); }
 ```
 
 | Gate | Needs |

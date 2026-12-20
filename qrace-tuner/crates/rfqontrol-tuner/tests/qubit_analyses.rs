@@ -158,7 +158,7 @@ fn rabi_oscillations_in_noise_or_beyond_the_sweep_fail() {
     }
 }
 
-fn get_ramsey(qubit: f64, noise: f64) -> Dataset {
+fn get_ramsey(qubit: f64, noise: f64, t2: f64) -> Dataset {
     let frequencies: Vec<f64> = [-2.1e6, -1.3e6, -0.5e6, 0.3e6, 1.1e6, 1.9e6]
         .iter()
         .map(|detuning| 4.8e9 + detuning)
@@ -168,7 +168,7 @@ fn get_ramsey(qubit: f64, noise: f64) -> Dataset {
         .collect();
     let values = (frequencies.iter())
         .flat_map(|frequency| {
-            let parameters = [0.5, (frequency - qubit).abs(), 0.0, 0.5, 20e-6];
+            let parameters = [0.5, (frequency - qubit).abs(), 0.0, 0.5, t2];
             delays.iter().map(move |&delay| {
                 get_readout(oscillation::get_decaying_cosine(delay, &parameters))
             })
@@ -187,7 +187,8 @@ fn get_ramsey(qubit: f64, noise: f64) -> Dataset {
 #[test]
 fn ramsey_fringes_vanish_at_the_qubit_frequency() {
     for qubit in [4.79977e9, 4.8e9, 4.80142e9] {
-        let fits = nodes::analyse("ramsey_correction", &get_ramsey(qubit, 1e-5), "q0").unwrap();
+        let fits =
+            nodes::analyse("ramsey_correction", &get_ramsey(qubit, 1e-5, 20e-6), "q0").unwrap();
 
         let fit = fits["frequency"];
         assert!((fit.value - qubit).abs() < 5e3, "{qubit}: {fit:?}");
@@ -196,7 +197,8 @@ fn ramsey_fringes_vanish_at_the_qubit_frequency() {
 
 #[test]
 fn ramsey_fringes_in_noise_fail() {
-    let error = nodes::analyse("ramsey_correction", &get_ramsey(4.8e9, 0.05), "q0").unwrap_err();
+    let error =
+        nodes::analyse("ramsey_correction", &get_ramsey(4.8e9, 0.05, 20e-6), "q0").unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{}", error.message);
 }
@@ -304,4 +306,13 @@ fn delays_off_the_nanosecond_grid_or_too_few_are_invalid_input() {
             node.name
         );
     }
+}
+
+#[test]
+fn ramsey_fringes_that_do_not_decay_over_the_delays_give_the_frequency() {
+    let fits =
+        nodes::analyse("ramsey_correction", &get_ramsey(4.80142e9, 1e-5, 1.0), "q0").unwrap();
+
+    let fit = fits["frequency"];
+    assert!((fit.value - 4.80142e9).abs() < 5e3, "{fit:?}");
 }

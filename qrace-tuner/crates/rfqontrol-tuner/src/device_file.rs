@@ -49,8 +49,9 @@ pub const FIELDS: [&str; 11] = [
 ];
 /// The longest a pulse or an integration may last: far longer than any of a transmon's.
 const MAX_PULSE: f64 = 100e-6;
-/// A DRAG pulse is four of its sigmas long, as qblox-scheduler's.
-const SIGMAS_PER_DRAG: f64 = 4.0;
+/// A DRAG pulse is eight of its sigmas long, as qblox-scheduler's and rfqontrol's: `duration / (2 *
+/// nr_sigma)`, with `nr_sigma` 4.
+const SIGMAS_PER_DRAG: f64 = 8.0;
 
 /// The device file of `qubits`, each with its record: the device state's values with what a node lays over
 /// them.
@@ -148,11 +149,14 @@ fn write_drive(text: &mut String, index: usize, qubit: &str, record: &Record) ->
         return Ok(());
     }
     let duration = get_duration(record, qubit, DRAG_DURATION)?;
-    let sigma = get_number(record, qubit, DRAG_DURATION)? * 1e9 / SIGMAS_PER_DRAG;
-    let beta = match get_value(record, DRAG_BETA) {
+    let sigma = get_number(record, qubit, DRAG_DURATION)? / SIGMAS_PER_DRAG;
+    let motzoi = match get_value(record, DRAG_BETA) {
         Some(_) => get_number(record, qubit, DRAG_BETA)?,
         None => 0.0,
     };
+    // tergite-tuner's motzoi is unitless; a DRAG pulse's beta is in seconds: motzoi times sigma.
+    let beta = motzoi * sigma;
+    let sigma = sigma * 1e9;
     let drag = |amplitude: &str| {
         format!("play(q{index}_01, drag({amplitude}, {duration}, {sigma:?}ns, {beta:?}));")
     };
@@ -297,26 +301,31 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("delay[20000ns] q0_ro, q0_01;"), "{text}");
-        assert!(text.contains("drag(amplitude, 28ns, 7.0ns, 0.0)"), "{text}");
+        assert!(text.contains("drag(amplitude, 28ns, 3.5ns, 0.0)"), "{text}");
         assert!(!text.contains("defcal x "), "{text}");
         assert!(!text.contains("spectroscopy"), "{text}");
 
         crate::state::set_value(&mut record, PI_AMPLITUDE, json!(0.5));
         crate::state::set_value(&mut record, SPECTROSCOPY_DURATION, json!(3e-6));
-        let text = get_device_file(&[("q06".to_string(), record)]).unwrap();
+        let text = get_device_file(&[("q06".to_string(), record.clone())]).unwrap();
 
         assert!(
-            text.contains("defcal x $0 { play(q0_01, drag(0.5, 28ns, 7.0ns, 0.0)); }"),
+            text.contains("defcal x $0 { play(q0_01, drag(0.5, 28ns, 3.5ns, 0.0)); }"),
             "{text}"
         );
         assert!(
-            text.contains("defcal x90 $0 { play(q0_01, drag(0.25, 28ns, 7.0ns, 0.0)); }"),
+            text.contains("defcal x90 $0 { play(q0_01, drag(0.25, 28ns, 3.5ns, 0.0)); }"),
             "{text}"
         );
         assert!(
             text.contains("play(q0_01, constant(amplitude, 3000ns))"),
             "{text}"
         );
+        // tergite-tuner's motzoi of -0.0538 at 44 ns is a beta of -2.96e-10 s.
+        crate::state::set_value(&mut record, "rxy:motzoi", json!(-0.05384615));
+        crate::state::set_value(&mut record, "rxy:duration", json!(44e-9));
+        let text = get_device_file(&[("q06".to_string(), record)]).unwrap();
+        assert!(text.contains("drag(0.5, 44ns, 5.5ns, -2.961538"), "{text}");
     }
 
     #[test]
