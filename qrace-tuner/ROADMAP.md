@@ -15,15 +15,17 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 | 2 | What it has today: its emulator, with a test saying what is acquired. |
 | 3 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
-| 12 | Its prototype 25 too, for chips of other parameters. |
-| 13 | Its prototype 20: rfqontrol on real hardware. |
+| 12 | Its prototype 20: rfqontrol on real hardware. |
+
+From prototype 3 on, a node is finished when it tunes every chip in `tests/chips/` on the twin, and each
+number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
+from the device, or the node configuration's.
 
 ## Prototype 1: analyse a recorded resonator spectroscopy
 
 A dataset that tergite-tuner recorded is read and fitted, and the fits are tergite-tuner's.
 
-- The repository: the Cargo workspace, the licence (Apache-2.0), `README.md`, `CONTRIBUTING.md` with
-  rfqontrol's conventions, `CHANGELOG.md`, and the checks every commit passes.
+- The Cargo workspace, and the checks every commit passes.
 - A documentation site as rfqontrol's: an mdBook in `docs/`, published per version.
 - The dataset: named axes, complex or real values, written and read as `.npy` files with a `dataset.json`.
 - The fitting layer: a model with its first guess and bounds, least squares, and each parameter's error.
@@ -31,6 +33,8 @@ A dataset that tergite-tuner recorded is read and fitted, and the fits are tergi
 - The resonator's dip as a model, and the analysis of `resonator_spectroscopy`: its fits, or a failure.
 - A script that turns tergite-tuner's recorded datasets into this library's files, and a test that compares
   the fits with tergite-tuner's on each.
+- The analysis on made-up dips of other widths, depths and noise than the recorded ones, since the recorded
+  data are one chip's.
 
 ## Prototype 2: measure a resonator
 
@@ -55,8 +59,10 @@ amplitude, from rough values.
 - The node configuration, laid over the state while its node runs.
 - Start from an earlier run's `results.json`.
 - Compare each node's pulses with tergite-tuner's, as timed schedules.
-- From here on, each number a ported node takes from tergite-tuner is a named field of the node, with that
-  value as its default.
+- The chips of the tests, in `tests/chips/`: one that mirrors the chip tergite-tuner was tested on, with the
+  values its nodes assume in its node configuration, and at least two that differ from it in frequencies,
+  anharmonicity, coherence times, resonator linewidth, drive strength and noise.
+- `resonator_spectroscopy`, from prototype 2, on every chip.
 
 ## Prototype 4: the C ABI
 
@@ -76,6 +82,7 @@ A qubit is tuned through its DRAG coefficient and characterised.
 - `qubit_bring_up_spectroscopy`, `motzoi_parameter`, `n_rabi_oscillations`, `t1`, `t2`, `t2_echo`, `all_xy`
   and `resonator_spectroscopy_1`.
 - A caller's own node, and a caller's change to the graph.
+- A chip whose qubits are named and numbered in another way than the fixtures so far.
 
 ## Prototype 6: readout
 
@@ -109,6 +116,8 @@ A coupler's crossing is found by its current.
 
 - The SPI configuration, and a current as an external sweep: ramped through rfqontrol, and put back.
 - Nodes whose element is a coupler, each with its control and its target qubit.
+- Couplers in the chips of the tests, with their true parameters differing from chip to chip, and a chip
+  whose qubits and couplers are joined in another way.
 - `resonator_spectroscopy_vs_current`, `qubit_spectroscopy_vs_current` and `coupler_anticrossing`.
 
 ## Prototype 10: a CZ
@@ -126,22 +135,7 @@ A Python script and a Go program tune a qubit on the twin.
 - The Python wrapper with PyO3 and the Go wrapper with cgo, as rfqontrol's.
 - Datasets and fits as each language's own arrays and values.
 
-## Prototype 12: any chip
-
-Chips that differ from the one tergite-tuner was tested on are tuned on the twin, with no change of code.
-Prototypes 1 to 11 port the nodes as they are; this one finds what they assume.
-
-- Tune twins that differ in each of: frequencies and their spacing, anharmonicity, coherence times,
-  resonator linewidth and dispersive shift, drive strength, line gains and noise, and the number of qubits
-  and couplers and how they are joined.
-- For each node that fails or fits badly, find the value it assumed, in its sweep, its program or its
-  analysis, and make it a setting worked out from the device state or given by the node configuration.
-- Go through every default that came from tergite-tuner: keep it, work it out from the device, or ask for it.
-- First guesses and bounds of the fits that hold for any chip, and limits an analysis judges by that scale
-  with the data.
-- Names: a qubit or a coupler is whatever the device configuration calls it, in any number.
-
-## Prototype 13: real hardware
+## Prototype 12: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
 

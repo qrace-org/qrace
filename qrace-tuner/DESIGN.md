@@ -148,12 +148,16 @@ Each outer or external sweep is a further axis of the dataset.
 
 A caller may replace a node or add one, with its own program and analysis, and may change the graph.
 
-**A number about the chip is a named default, never written into a program or an analysis.** A sweep's range
-and its number of points, a pulse's length, a guess or a bound of a fit, and a limit an analysis passes or
-fails by are each a field of the node, with tergite-tuner's value as its default, and the node configuration
-may set any of them. tergite-tuner fixes such numbers in its code, as the 61 points and the amplitude of 0.9
-that its Rabi oscillation sweeps to. A node is ported with its numbers as they are, each moved to a field, so
-that making it fit another chip is a change of values and not of code.
+**No number about a chip is written into a program or an analysis.** tergite-tuner fixes such numbers in its
+code, as the 61 points and the amplitude of 0.9 that its Rabi oscillation sweeps to, and it was tested on one
+kind of chip. So each number a node takes from it is sorted as the node is ported: a sweep's range and its
+number of points, a pulse's length, a guess or a bound of a fit, a limit an analysis passes or fails by.
+
+- **It holds for any chip**: a named default of the node, which the node configuration may still set.
+- **It follows from the device**: worked out from the device state, as a sweep around a frequency that is
+  already known, or a guess of a fit from the data.
+- **It is one chip's**: no default here. The node configuration gives it, and the node says so when it is
+  missing. Its value for the chip tergite-tuner was tested on is in that chip's test fixture.
 
 ## The nodes
 
@@ -267,6 +271,12 @@ Wrappers follow rfqontrol's: Python with PyO3, Go with cgo, adding their languag
   turned into this library's dataset files by a script. Python is needed for these tests only.
 - **Each node is run on the twin**, `rfqontrol-twin`, a chip of known parameters behind emulated
   instruments, and must find those parameters. It is a dependency of the tests only.
+- **On several chips, not one.** `tests/chips/` holds a fixture for each: the chip's true parameters and
+  wiring for the twin, and the device and node configurations a user of that chip would write. One mirrors
+  the chip tergite-tuner was tested on. The others differ from it in frequencies and their spacing,
+  anharmonicity, coherence times, resonator linewidth and dispersive shift, drive strength, line gains and
+  noise, and in how many qubits and couplers there are and how they are joined. A node is finished when it
+  tunes every one of them with no change of code.
 - **Each node's pulses are compared with tergite-tuner's**: the timed schedule rfqontrol makes of the
   program, against the one tergite-tuner's schedule compiles to, where the two are meant to be the same.
 - **Real hardware** is the last check before a release.
@@ -292,7 +302,7 @@ rfqontrol-tuner is Apache-2.0.
   short runs. If that is too slow on hardware, rfqontrol needs a loop the instrument runs over a sweep.
 - **Nodes that fit one chip**: tergite-tuner's nodes were tested on one kind of chip, and may hold its values
   where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
-  by them. A port carries these over. They are found by tuning chips of other parameters on the twin, after
-  the nodes are ported.
+  by them. A port would carry these over, so each node is tested on several chips as it is ported. A chip
+  unlike any of the fixtures can still show one.
 - **Drift from tergite-tuner**, which is still changing. Its nodes are the reference only until this library
   is verified on hardware.

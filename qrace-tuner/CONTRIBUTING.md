@@ -1,0 +1,140 @@
+# Contributing to rfqontrol-tuner
+
+**This project is currently not accepting pull requests from the general public yet.**
+
+**It is currently being developed by the core developers only.**
+
+[Chalmers Next Labs AB (CNL)](https://chalmersnextlabs.se) manages and maintains this project on behalf of all
+contributors.
+
+What the software is and how its parts fit is in [DESIGN.md](./DESIGN.md). The conventions here are
+rfqontrol's, so the two read alike.
+
+### How we work
+
+- **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
+  [ROADMAP.md](./ROADMAP.md). A prototype runs end to end and is shown working before the next one starts.
+- **A prototype is reviewed before the next.** Its automated tests pass, then someone who did not write it
+  follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
+  working notes, kept out of the repository. `main` is then pushed to GitLab.
+- **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
+- **Document as you go.** A change and the documentation it affects go in the same commit.
+- **Two remotes.** Development happens on CNL's internal GitLab. GitHub is the public repository: releases are
+  pushed there, and its CI publishes the documentation.
+- **rfqontrol is used as any caller uses it.** What this library needs and rfqontrol lacks is added to
+  rfqontrol, in its repository, as a feature for every caller. Nothing here reaches into its internals.
+
+### Checks
+
+Every commit passes these:
+
+```shell
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+The tests that compare an analysis or a node's pulses with tergite-tuner need Python; nothing else does. The
+prototype that adds a check, a fixture script or a generated file says here how to run it.
+
+### Nodes
+
+- **A node is ported with its tests.** It is finished when its analysis gives tergite-tuner's fits on recorded
+  data, and when it tunes every chip in `tests/chips/` on the twin.
+- **Each number a node takes from tergite-tuner is sorted as the node is ported**, into one of three:
+  1. *It holds for any chip*: a named default of the node, at the top of its file.
+  2. *It follows from the device*: worked out from the device state, as a sweep around a frequency that is
+     already known.
+  3. *It is one chip's*: no default in the library. It is a field of the node configuration, and its value
+     for the chip tergite-tuner was tested on goes into that chip's fixture in `tests/chips/`.
+- **No number about a chip is written into a program or an analysis.**
+- **A chip that a node cannot tune is a fixture too**: add it to `tests/chips/` with the fix.
+
+### Code structure
+
+Code reads like an article: the overview first, the detail below it.
+
+1. **A function is a composition of functions.** A public function's body is a short sequence of calls, each to a
+   function that does one thing and is named for it. Do not extract a step that would be a one-line function.
+2. **Callees sit below their callers.** A file runs: constants, public items in the order a caller uses them,
+   then private helpers in the order they are first called.
+3. **A comment that labels a phase is a missing function.**
+4. **Data is a plain struct or enum; state gets methods.** A dataset, a fit, a node, a configuration or the
+   device state is a struct or enum with public fields and no behaviour. A session is a struct with methods. A
+   struct that holds only what its single method needs is a function.
+5. **Stateless behaviour is a module-level function**, taking explicit arguments. No trait with one
+   implementation, and none used only to share behaviour.
+6. **Dependencies arrive as arguments.** A function is given the device state, the configuration or the value
+   it needs.
+7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
+   mutable state, no read of the environment, no write anywhere the caller did not name. No panic crosses the
+   C ABI: it is caught and returned as an error. Errors are the one error type.
+8. **One home per kind of thing.** Each crate knows only what DESIGN.md says it knows: the fitting crate nothing
+   of nodes or instruments. A node is a folder: its program, its sweeps, its analysis and its tests. `unsafe`
+   appears in `rfqontrol-tuner-ffi` only. Shared test helpers live in `tests/utils/`.
+9. **Names are tergite-tuner's** wherever it has one: nodes, fits, and the fields of the device state and of
+   the configuration files. Ports, clocks and operations carry qblox-scheduler's names, as in rfqontrol.
+   Invent a name only for what they lack.
+10. **Physics constants and a node's defaults are named once**, at the top of the module that owns them.
+11. **A reputable crate beats our own code.** Write our own only where no crate does the job, or where getting
+    the behaviour would mean fighting it; the commit says which.
+12. **A name says what the thing is.** Variables are nouns, functions verbs, booleans `is_`/`should_`. No
+    `build_*`: a constructed thing comes from its type's `new` or `from_*`, anything else is a `get_*`.
+13. **Obvious beats clever.**
+14. **A value that is only defined stays where it is used.**
+
+### Style
+
+- **Comments and doc comments earn their place**: the constraint, the gotcha, the *why* the code cannot say.
+  One line where one line does. Never narrate the history of a fix.
+- **Constants at the top** of the file, after imports. **Module-private helpers at the bottom.**
+- **No banner comments** at any indent.
+- **Every `unsafe` block has a `// SAFETY:` comment** saying why it is sound.
+- **Every function in the C ABI documents** who owns each pointer it takes or returns, and which function frees
+  it.
+- **Tests**: the name says what is tested; a comment only when the why is not obvious. Unit tests sit in a `tests`
+  module at the bottom of the file they test; tests of a crate's public API sit in its `tests/` folder.
+- **License header** on every file, with a copyright line per contributing party:
+
+  ```rust
+  // This code is part of rfqontrol-tuner.
+  //
+  // (C) Copyright Chalmers Next Labs 2026
+  //
+  // This code is licensed under the Apache License, Version 2.0. You may
+  // obtain a copy of this license in the LICENSE file in the root directory
+  // of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+  //
+  // Any modifications or derivative works of this code must retain this
+  // copyright notice, and modified files need to carry a notice indicating
+  // that they have been altered from the originals.
+  ```
+
+  A file ported from tergite-tuner or tergite-autocalibration keeps their copyright lines and says which file
+  it was modified from.
+
+### Documentation
+
+- The documentation site is an [mdBook](https://rust-lang.github.io/mdBook/) in `docs/`. Preview it with
+  `mdbook serve docs`.
+- The documents at the root of the repository are included in the site, not copied into it.
+- Each node has a page: what it measures, its sweeps, its settings, what it stores, and how it fails.
+- CI publishes the site to GitHub Pages: `main` as `dev`, and each release tag under its own version. Earlier
+  versions stay online.
+- Write for a reader new to the project: short sentences, present tense, one idea per paragraph, and an example
+  where it helps.
+
+### Commits and changelog
+
+- One logical change per commit.
+- A commit message has a subject in the imperative, 72 characters at most, and, when the reason is not obvious, a
+  body that says why. No attribution footers.
+- Every change users notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under `[Unreleased]`, in
+  `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what a user would have hit before. The
+  reasoning goes in the commit body.
+- [ROADMAP.md](./ROADMAP.md) lists only what is left to do. The commit that finishes an item deletes it there, and one
+  that finds or leaves a gap adds it.
+- A change to how the parts fit updates [DESIGN.md](./DESIGN.md) in the same commit.
+- Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
+  the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the version of rfqontrol
+  it is built on, and dates the `[Unreleased]` section.
