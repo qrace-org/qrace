@@ -20,6 +20,7 @@ pub use common::get_projection;
 pub use graph::Graph;
 pub mod motzoi_parameter;
 pub mod n_rabi_oscillations;
+pub mod punchout;
 pub mod qubit_01_spectroscopy;
 pub mod qubit_bring_up_spectroscopy;
 pub mod rabi_oscillations;
@@ -52,6 +53,9 @@ pub struct Node {
     /// How many of the first sweeps are outer: the program is compiled and run once for each of their
     /// points, given as a sweep of that one point, so that a run's points are only the inner sweeps'.
     pub outer_sweeps: usize,
+    /// The device state's field each outer sweep sets, for each run: the device file is written with the
+    /// sweep's point in it, as qblox-scheduler's overrides of an operation's values.
+    pub outer_fields: &'static [(&'static str, &'static str)],
     /// The nodes it runs after, for an element.
     pub depends_on: &'static [&'static str],
     /// The values of the device state its program's gates need, which each element must have.
@@ -78,7 +82,7 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 12] = [
+pub const NODES: [&Node; 13] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -88,6 +92,7 @@ pub const NODES: [&Node; 12] = [
     &all_xy::NODE,
     &resonator_spectroscopy_1::NODE,
     &qubit_bring_up_spectroscopy::NODE,
+    &punchout::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,

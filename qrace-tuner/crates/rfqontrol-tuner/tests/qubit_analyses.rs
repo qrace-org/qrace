@@ -517,3 +517,24 @@ fn repeated_pulse_nodes_measure_the_ground_state_first_and_refuse_bad_settings()
         );
     }
 }
+
+#[test]
+fn punchout_with_no_resonator_to_fit_fails() {
+    let amplitudes = vec![0.02, 0.1, 0.18];
+    let frequencies: Vec<f64> = (0..41)
+        .map(|index| 6.5e9 + 1e5 * f64::from(index))
+        .collect();
+    let values = vec![Complex64::new(0.001, 0.0); amplitudes.len() * frequencies.len()];
+    let dataset = get_dataset(
+        &[
+            ("ro_amplitudes", amplitudes),
+            ("ro_frequencies", frequencies),
+        ],
+        values,
+        1e-4,
+    );
+
+    let error = nodes::analyse("punchout", &dataset, "q0").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+}

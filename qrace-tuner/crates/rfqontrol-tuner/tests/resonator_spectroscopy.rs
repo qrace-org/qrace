@@ -121,7 +121,7 @@ fn a_qubit_with_no_variable_is_invalid_input() {
 
 #[test]
 fn a_node_that_is_not_analysed_is_invalid_input() {
-    let error = nodes::analyse("punchout", &Dataset::default(), "q06").unwrap_err();
+    let error = nodes::analyse("no_such_node", &Dataset::default(), "q06").unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::InvalidInput);
 }

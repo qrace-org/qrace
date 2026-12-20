@@ -242,7 +242,6 @@ impl Session {
         }
         let records = self.get_node_records(node, qubits)?;
         let sweeps = get_sweeps(node, &records, &self.config)?;
-        let device_file = get_device_file(&records)?;
         let repetitions = self.get_repetitions(node, qubits)?;
         let outer = get_outer_points(node, &sweeps);
         let inner: Vec<Sweeps> = get_run_sweeps(node, &sweeps, &outer[0]);
@@ -255,12 +254,17 @@ impl Session {
         }
         // Each outer point is compiled before any runs, so that a program that does not compile runs
         // nothing.
-        let compiled = (outer.iter())
-            .map(|point| {
+        let device_files = (outer.iter())
+            .map(|point| get_device_file(&get_run_records(node, &records, &sweeps, point)))
+            .collect::<Result<Vec<_>, Error>>()?;
+        let compiled = (outer.iter().zip(&device_files))
+            .map(|(point, device_file)| {
                 let run_sweeps = get_run_sweeps(node, &sweeps, point);
-                compile(node, &run_sweeps, &device_file, repetitions, &self.config)
+                compile(node, &run_sweeps, device_file, repetitions, &self.config)
             })
             .collect::<Result<Vec<_>, Error>>()?;
+        // The run's folder keeps the device file of the first run.
+        let device_file = &device_files[0];
         let mut values = vec![Vec::new(); sweeps.len()];
         for compiled in &compiled {
             let results = self.run(compiled)?;
@@ -278,7 +282,7 @@ impl Session {
         let run = NodeRun { dataset, fits };
         let mut state = self.state.clone();
         store(&mut state, node, &run);
-        self.write_run(node, &run, &device_file, &state)?;
+        self.write_run(node, &run, device_file, &state)?;
         self.state = state;
         Ok(run)
     }
@@ -561,6 +565,28 @@ fn get_outer_points(node: &Node, sweeps: &[Sweeps]) -> Vec<Vec<usize>> {
             .collect();
     }
     points
+}
+
+/// Each qubit's record for one run: the node's outer fields set to the run's points.
+fn get_run_records(
+    node: &Node,
+    records: &[(String, Record)],
+    sweeps: &[Sweeps],
+    outer: &[usize],
+) -> Vec<(String, Record)> {
+    (records.iter().zip(sweeps))
+        .map(|((qubit, record), (_, points))| {
+            let mut record = record.clone();
+            for (sweep, field) in node.outer_fields {
+                let index = node.sweeps.iter().position(|name| name == sweep);
+                if let Some(&point) = index.and_then(|index| outer.get(index)) {
+                    let value = points[index.expect("found above")][point];
+                    crate::state::set_value(&mut record, field, json!(value));
+                }
+            }
+            (qubit.clone(), record)
+        })
+        .collect()
 }
 
 /// The sweeps of one run: each outer sweep cut to its point at `outer`, the inner ones whole.

@@ -22,6 +22,7 @@
   - [n_rabi_oscillations](nodes/n-rabi-oscillations.md)
   - [all_xy](nodes/all-xy.md)
   - [resonator_spectroscopy_1](nodes/resonator-spectroscopy-1.md)
+  - [punchout](nodes/punchout.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Other versions](versions.md)

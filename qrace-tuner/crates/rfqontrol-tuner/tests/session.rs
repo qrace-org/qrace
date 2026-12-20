@@ -30,7 +30,12 @@ fn resonator_spectroscopy_finds_each_resonator_of_the_twin() {
 
     for qubit in ["q06", "q07"] {
         let fits = run.fits[qubit].as_ref().unwrap();
-        let truth = chip.get_true_value(&format!("resonators.{qubit}.frequency"));
+        let amplitude = get_value(&session.get_state().transmons[qubit], "measure:pulse_amp");
+        let truth = chip.get_dip(
+            qubit,
+            0,
+            amplitude.and_then(|value| value.as_f64()).unwrap(),
+        );
         let linewidth = truth / fits["Ql"].value;
         assert!(
             (fits["frequency"].value - truth).abs() < 0.01 * linewidth,
@@ -131,7 +136,7 @@ fn a_node_that_does_not_exist_is_invalid_input() {
     let chip = start_chip(CHIP);
     let mut session = Session::open(chip.get_session_config(&["q06"])).unwrap();
 
-    let error = session.run_node("punchout").unwrap_err();
+    let error = session.run_node("no_such_node").unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::InvalidInput);
 }
@@ -304,4 +309,32 @@ fn a_folder_of_the_nodes_name_that_a_run_did_not_write_is_not_replaced() {
 
     assert_eq!(error.kind, ErrorKind::Io);
     assert!(theirs.join("notes.txt").exists());
+}
+
+/// Each amplitude of punchout is a run whose readout is at it: the strongest before a dip has moved 0.4 of a
+/// linewidth, as the twin's pull gives it, is stored as the readout's.
+#[test]
+fn punchout_finds_the_strongest_readout_that_leaves_the_resonator_dispersive() {
+    let chip = start_chip(CHIP);
+    let mut session = Session::open(chip.get_session_config(&["q06", "q07"])).unwrap();
+
+    let run = session.run_node("punchout").unwrap();
+
+    let amplitudes = &run.dataset.axes["ro_amplitudesq06"].values;
+    for qubit in ["q06", "q07"] {
+        let value = |name: &str| chip.get_true_value(&format!("resonators.{qubit}.{name}"));
+        let loaded = 1.0 / (1.0 / value("internal_quality") + 1.0 / value("coupling_quality"));
+        let weakest = chip.get_dip(qubit, 0, amplitudes[0]);
+        let linewidth = weakest / loaded;
+        let expected = (amplitudes.iter().copied())
+            .take_while(|amplitude| {
+                (chip.get_dip(qubit, 0, *amplitude) - weakest).abs() < 0.4 * linewidth
+            })
+            .last()
+            .unwrap();
+        let fits = run.fits[qubit].as_ref().unwrap();
+        assert_eq!(fits["amplitude"].value, expected, "{qubit}: {fits:?}");
+        let stored = get_value(&session.get_state().transmons[qubit], "measure:pulse_amp");
+        assert_eq!(stored, Some(&json!(expected)));
+    }
 }

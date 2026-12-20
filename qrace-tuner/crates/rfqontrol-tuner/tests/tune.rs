@@ -122,7 +122,7 @@ fn check_tuning(name: &str, qubits: &[&str]) {
         let value = |path: &str| get_number(record, qubit, path).unwrap();
         let truth = |path: &str| chip.get_true_value(&path.replace("{q}", qubit));
 
-        let readout = truth("resonators.{q}.frequency");
+        let readout = chip.get_dip(qubit, 0, value("measure:pulse_amp"));
         let linewidth = readout / value("Ql");
         assert!(
             (value("clock_freqs:readout") - readout).abs() < 0.05 * linewidth,
@@ -206,8 +206,7 @@ fn check_excited_readout(name: &str, chip: &TestChip, session: &mut Session, qub
         );
         let record = &state.transmons[*qubit];
         let value = |path: &str| get_number(record, qubit, path).unwrap();
-        let truth = |path: &str| chip.get_true_value(&path.replace("{q}", qubit));
-        let excited = truth("resonators.{q}.frequency") + truth("resonators.{q}.dispersive_shift");
+        let excited = chip.get_dip(qubit, 1, value("measure:pulse_amp"));
         let found = value("extended_clock_freqs:readout_1");
         let linewidth = found / value("Ql_1");
         assert!(

@@ -33,3 +33,6 @@ all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.du
 
 [qubit_bring_up_spectroscopy]
 all = { spec.spec_duration = 3e-6, repetitions = 100 }
+
+[punchout]
+all = { frequency_span = 6e6, ro_amplitudes = [0.02, 0.1, 0.18, 0.26, 0.34, 0.42, 0.5, 0.58], repetitions = 100 }

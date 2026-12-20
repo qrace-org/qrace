@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 
 use super::{NODES, Node};
 use crate::Error;
+use crate::device_file::FIELDS;
 
 /// The nodes a session runs, and the nodes each runs after, for an element.
 #[derive(Debug, Clone)]
@@ -46,7 +47,7 @@ impl Graph {
                 node.name
             )));
         }
-        check_name(node.name)?;
+        check_node(node)?;
         self.nodes.push(node);
         self.depends_on.insert(node.name, Vec::new());
         self.set_depends_on(node.name, node.depends_on)
@@ -126,13 +127,44 @@ impl Graph {
     }
 }
 
-/// A node's name is a folder of a run's and an attribute of its dataset: letters, digits and `_`.
-fn check_name(name: &str) -> Result<(), Error> {
+/// A node's name is a folder of a run's and an attribute of its dataset: letters, digits and `_`. Its outer
+/// sweeps are among its sweeps, and each field an outer sweep sets is one of an outer sweep's and one the
+/// device file reads.
+pub(super) fn check_node(node: &Node) -> Result<(), Error> {
+    let name = node.name;
     let is_plain = |character: char| character.is_ascii_alphanumeric() || character == '_';
     if name.is_empty() || !name.chars().all(is_plain) {
         return Err(Error::invalid_input(format!(
             "a node's name is letters, digits and _, not {name:?}"
         )));
     }
+    if node.outer_sweeps > node.sweeps.len() {
+        return Err(Error::invalid_input(format!(
+            "{name} has {} outer sweeps of {} sweeps",
+            node.outer_sweeps,
+            node.sweeps.len()
+        )));
+    }
+    for (sweep, field) in node.outer_fields {
+        if !node.sweeps[..node.outer_sweeps].contains(sweep) || !FIELDS.contains(field) {
+            return Err(Error::invalid_input(format!(
+                "{name} sets {field} by {sweep}: give an outer sweep of its, and a field the device file \
+                 reads ({})",
+                FIELDS.join(", ")
+            )));
+        }
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_node_of_this_library_is_well_formed() {
+        for node in NODES {
+            check_node(node).unwrap();
+        }
+    }
 }

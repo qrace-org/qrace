@@ -33,7 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `motzoi_parameter`, `n_rabi_oscillations` and `all_xy`, and the device file's `y`, `y90`, `rxy` and
   `rxy_motzoi` gates, and `resonator_spectroscopy_1`.
 - Outer sweeps, a program compiled and run once for each point, and `qubit_bring_up_spectroscopy`, whose
-  amplitudes are one.
+  amplitudes are one. An outer sweep may set a field of the device file for its runs, as `punchout` sets
+  the readout's amplitude.
 - `Graph`: a caller's own nodes, and changes to what a node runs after, by `Session::open_with` or the
   session configuration's `depends_on`. The first two measure the readouts against the ground state, which a row of no pulses
   gives, where tergite-tuner takes the least magnitude.

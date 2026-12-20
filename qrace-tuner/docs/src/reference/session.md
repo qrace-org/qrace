@@ -51,6 +51,7 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `all_xy` | `n_rabi_oscillations` |
 | `resonator_spectroscopy_1` | `n_rabi_oscillations` |
 | `qubit_bring_up_spectroscopy` | `resonator_spectroscopy` |
+| `punchout` | |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
@@ -88,6 +89,7 @@ const MY_NODE: Node = Node {
     program: include_str!("my_node.qasm"),
     sweeps: &["amplitudes"],
     outer_sweeps: 0,
+    outer_fields: &[],
     depends_on: &["rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
@@ -283,6 +285,11 @@ A node's first `outer_sweeps` sweeps are outer: the program is compiled and run 
 points, given as a sweep of that one point, and `points` counts the inner sweeps' only. The same program
 serves either: `qubit_bring_up_spectroscopy` runs `qubit_01_spectroscopy`'s with its amplitudes outer. Each
 point is compiled before any runs, and the dataset holds every point, as if it were measured in one run.
+
+An outer sweep may set a field of the device state for its runs, as qblox-scheduler overrides an
+operation's values: `outer_fields` pairs it with a field the device file reads, and each run's device file
+is written with the sweep's point in it. `punchout` reads out at each of its amplitudes so. The run's folder
+keeps the first run's device file.
 
 ## Errors
 

@@ -66,6 +66,29 @@ impl TestChip {
         }
     }
 
+    /// Where the qubit's resonator dips, its transmon at `level`, read out at `amplitude` of full scale: the
+    /// twin's dip pulled towards its bare frequency by the amplitude at the chip, after the feedline's gain.
+    pub fn get_dip(&self, qubit: &str, level: usize, amplitude: f64) -> f64 {
+        let value = |name: &str| self.get_true_value(&format!("resonators.{qubit}.{name}"));
+        let wiring: toml::Value = toml::from_str(&self.read("wiring.toml")).unwrap();
+        let feedline = (wiring["feedlines"].as_array().unwrap().iter())
+            .find(|line| {
+                (line["transmons"].as_array().unwrap().iter())
+                    .any(|name| name.as_str() == Some(qubit))
+            })
+            .unwrap();
+        let gain = match feedline["source"].get("gain") {
+            Some(toml::Value::Integer(gain)) => *gain as f64,
+            Some(gain) => gain.as_float().unwrap(),
+            None => 0.0,
+        };
+        let at_chip = amplitude * 10f64.powf(gain / 20.0);
+        let pull = 1.0 / (1.0 + (at_chip / value("critical_amplitude")).powi(2));
+        let bare = value("bare_frequency");
+        let dip = value("frequency") + level as f64 * value("dispersive_shift");
+        bare + (dip - bare) * pull
+    }
+
     /// A value of the chip's true parameters, such as `resonators.q06.frequency`.
     pub fn get_true_value(&self, path: &str) -> f64 {
         let chip: toml::Value = toml::from_str(&self.read("chip.toml")).unwrap();
