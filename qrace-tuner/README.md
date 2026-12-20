@@ -10,8 +10,9 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Prototype 2: it measures each qubit's resonator through rfqontrol, finds its dip, and stores its frequency.
-One node, `resonator_spectroscopy`, is built.
+Prototype 3: it tunes each qubit to a pi pulse through rfqontrol, from rough values: its resonator, its
+frequency and the amplitude of its pi pulse, by `resonator_spectroscopy`, `qubit_01_spectroscopy`,
+`rabi_oscillations` and `ramsey_correction`. It is tested on three chips of rfqontrol's twin.
 
 ## Documentation
 

@@ -11,28 +11,13 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 3 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
+| 4 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
-From prototype 3 on, a node is finished when it tunes every chip in `tests/chips/` on the twin, and each
+A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 3: tune a qubit to a pi pulse
-
-Tuning to `rabi_oscillations` on the twin finds the chip's resonator, its qubit frequency and its pi
-amplitude, from rough values.
-
-- The graph: order the ancestors of a target, skip what is calibrated, mark what fails.
-- `qubit_01_spectroscopy`, `rabi_oscillations` and `ramsey_correction`, with their models.
-- The node configuration, laid over the state while its node runs.
-- Start from an earlier run's `results.json`.
-- Compare each node's pulses with tergite-tuner's, as timed schedules.
-- The chips of the tests, in `tests/chips/`: one that mirrors the chip tergite-tuner was tested on, with the
-  values its nodes assume in its node configuration, and at least two that differ from it in frequencies,
-  anharmonicity, coherence times, resonator linewidth, drive strength and noise.
-- `resonator_spectroscopy`, from prototype 2, on every chip.
 
 ## Prototype 4: the C ABI
 
@@ -52,6 +37,8 @@ A qubit is tuned through its DRAG coefficient and characterised.
 - `qubit_bring_up_spectroscopy`, `motzoi_parameter`, `n_rabi_oscillations`, `t1`, `t2`, `t2_echo`, `all_xy`
   and `resonator_spectroscopy_1`.
 - A caller's own node, and a caller's change to the graph.
+- Each node's pulses compared with tergite-tuner's, as timed schedules: its schedules made in Python and
+  rfqontrol's of the same program, as fixtures.
 - A chip whose qubits are named and numbered in another way than the fixtures so far.
 
 ## Prototype 6: readout
@@ -131,6 +118,9 @@ Answers these prototypes wait on. None is a prototype.
 
 ## Later
 
+- Repetitions the twin works out once: it plays each shot, so a sweep costs its points times its
+  repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
+  200.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.

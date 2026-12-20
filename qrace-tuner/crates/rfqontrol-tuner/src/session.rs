@@ -23,12 +23,17 @@ use crate::config::SessionConfig;
 use crate::device_file::{self, get_device_file};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
 use crate::nodes::{self, Node};
-use crate::state::{DeviceState, ERROR_SUFFIX, Record, Status, get_number, merge, set_value};
+use crate::state::{
+    DeviceState, ERROR_SUFFIX, Record, Status, get_number, get_value, merge, set_value,
+};
 use crate::{Error, ErrorKind, Fits};
 
 /// Where the readout frequency starts before it is calibrated: the resonator's in the device configuration.
 const RESONATOR_FREQUENCY: &str = "VNA_frequency";
 const READOUT_FREQUENCY: &str = "clock_freqs:readout";
+/// Where the drive frequency starts before it is calibrated: the qubit's in the device configuration.
+const QUBIT_FREQUENCY: &str = "VNA_f01_frequency";
+const DRIVE_FREQUENCY: &str = "clock_freqs:f01";
 /// The bits each node's program measures into.
 const MEASURED: &str = "measured";
 /// The results of a run, in its folder.
@@ -88,11 +93,42 @@ impl Session {
     /// when nothing could be measured.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
         let node = nodes::get_node(name)?;
-        let records = self.get_node_records(node)?;
+        let qubits = self.config.qubits.clone();
+        self.run_node_on(node, &qubits)
+    }
+
+    /// Runs `target`, and the nodes it depends on first, for each qubit that is not calibrated for them.
+    /// A qubit is run for a node once it is calibrated for each node the node depends on: one that fails a
+    /// node is not run for the nodes after it. Returns each node that ran, in order, with what it found.
+    pub fn tune(&mut self, target: &str) -> Result<Vec<(String, NodeRun)>, Error> {
+        let mut runs = Vec::new();
+        for node in nodes::get_ancestors(target)? {
+            let qubits: Vec<String> = (self.config.qubits.iter())
+                .filter(|qubit| {
+                    let is_calibrated = |name: &str| {
+                        (self.state.cs.get(*qubit)).and_then(|statuses| statuses.get(name))
+                            == Some(&Status::Calibrated)
+                    };
+                    !is_calibrated(node.name)
+                        && node.depends_on.iter().all(|name| is_calibrated(name))
+                })
+                .cloned()
+                .collect();
+            if qubits.is_empty() {
+                continue;
+            }
+            runs.push((node.name.to_string(), self.run_node_on(node, &qubits)?));
+        }
+        Ok(runs)
+    }
+
+    fn run_node_on(&mut self, node: &'static Node, qubits: &[String]) -> Result<NodeRun, Error> {
+        let name = node.name;
+        let records = self.get_node_records(node, qubits)?;
         let sweeps = get_sweeps(node, &records, &self.config)?;
         let device_file = get_device_file(&records)?;
-        let repetitions = self.get_repetitions(node)?;
-        let bins = sweeps.len() as u64 * sweeps[0].1.len() as u64 * u64::from(repetitions);
+        let repetitions = self.get_repetitions(node, qubits)?;
+        let bins = sweeps.len() as u64 * get_point_count(&sweeps) as u64 * u64::from(repetitions);
         if bins > MAX_BINS {
             return Err(Error::invalid_input(format!(
                 "{name} would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
@@ -115,17 +151,23 @@ impl Session {
 
     /// Each qubit's record with the node's configuration over it. A value the configuration gives must be a
     /// setting of the node's or one the qubit has, so a misspelt name is not ignored.
-    fn get_node_records(&self, node: &Node) -> Result<Vec<(String, Record)>, Error> {
-        (self.config.qubits.iter())
+    fn get_node_records(
+        &self,
+        node: &Node,
+        qubits: &[String],
+    ) -> Result<Vec<(String, Record)>, Error> {
+        (qubits.iter())
             .map(|qubit| {
                 let mut record = self.state.transmons.get(qubit).cloned().unwrap_or_default();
                 let overrides = self.config.nodes.get_overrides(node.name, qubit);
-                for name in overrides.keys() {
-                    let is_setting = node.settings.contains(&name.as_str()) || name == REPETITIONS;
-                    if !is_setting && !record.contains_key(name) {
+                for path in get_paths(&overrides) {
+                    let is_setting = node.settings.contains(&path.as_str()) || path == REPETITIONS;
+                    let is_known = device_file::FIELDS.contains(&path.as_str());
+                    if !is_setting && !is_known && get_value(&record, &path).is_none() {
                         return Err(Error::invalid_input(format!(
-                            "the node configuration gives {name} for {qubit} in {}: it is neither a \
-                             setting of the node's ({}, {REPETITIONS}) nor a value {qubit} has",
+                            "the node configuration gives {path} for {qubit} in {}: it is neither a \
+                             setting of the node's ({}, {REPETITIONS}), nor a value of the device file, \
+                             nor one {qubit} has",
                             node.name,
                             node.settings.join(", ")
                         )));
@@ -137,8 +179,8 @@ impl Session {
             .collect()
     }
 
-    fn get_repetitions(&self, node: &Node) -> Result<u32, Error> {
-        for qubit in &self.config.qubits {
+    fn get_repetitions(&self, node: &Node, qubits: &[String]) -> Result<u32, Error> {
+        for qubit in qubits {
             let own =
                 (self.config.nodes.nodes.get(node.name)).and_then(|sections| sections.get(qubit));
             if own.is_some_and(|record| record.contains_key(REPETITIONS)) {
@@ -265,6 +307,9 @@ fn get_start_state(config: &SessionConfig) -> DeviceState {
         {
             set_value(&mut record, READOUT_FREQUENCY, frequency.clone());
         }
+        if let Some(frequency) = record.get(QUBIT_FREQUENCY).cloned() {
+            set_value(&mut record, DRIVE_FREQUENCY, frequency);
+        }
         state.transmons.insert(qubit.clone(), record);
     }
     if let Some(start) = &config.start {
@@ -273,12 +318,15 @@ fn get_start_state(config: &SessionConfig) -> DeviceState {
     state
 }
 
-/// Each qubit's points, all as many.
+/// A qubit's points of each sweep of a node.
+type Sweeps = (String, Vec<Vec<f64>>);
+
+/// Each qubit's points of each sweep, all as many.
 fn get_sweeps(
     node: &Node,
     records: &[(String, Record)],
     config: &SessionConfig,
-) -> Result<Vec<(String, Vec<f64>)>, Error> {
+) -> Result<Vec<Sweeps>, Error> {
     let sweeps = (records.iter())
         .map(|(qubit, record)| {
             Ok((
@@ -287,8 +335,12 @@ fn get_sweeps(
             ))
         })
         .collect::<Result<Vec<_>, Error>>()?;
-    let counts: Vec<usize> = sweeps.iter().map(|(_, points)| points.len()).collect();
-    if counts.windows(2).any(|pair| pair[0] != pair[1]) {
+    let get_counts = |points: &[Vec<f64>]| points.iter().map(Vec::len).collect::<Vec<_>>();
+    let counts: Vec<Vec<usize>> = sweeps
+        .iter()
+        .map(|(_, points)| get_counts(points))
+        .collect();
+    if counts.windows(2).any(|pair| pair[0] != pair[1]) || counts[0].len() != node.sweeps.len() {
         return Err(Error::invalid_input(format!(
             "{} sweeps {counts:?} points for the qubits: each must sweep as many",
             node.name
@@ -297,9 +349,14 @@ fn get_sweeps(
     Ok(sweeps)
 }
 
+/// How many points a qubit has: the product of its sweeps'.
+fn get_point_count(sweeps: &[Sweeps]) -> usize {
+    sweeps[0].1.iter().map(Vec::len).product()
+}
+
 fn compile(
     node: &Node,
-    sweeps: &[(String, Vec<f64>)],
+    sweeps: &[Sweeps],
     device_file: &str,
     repetitions: u32,
     config: &SessionConfig,
@@ -308,17 +365,21 @@ fn compile(
     options
         .includes
         .insert(device_file::FILE_NAME.into(), device_file.into());
-    let points = sweeps[0].1.len();
-    let values: Vec<Vec<f64>> = sweeps.iter().map(|(_, points)| points.clone()).collect();
-    let inputs = [
-        ("elements", json!(sweeps.len())),
-        ("points", json!(points)),
-        (node.sweep, json!(values)),
+    let mut inputs = vec![
+        ("elements".to_string(), json!(sweeps.len())),
+        ("points".to_string(), json!(get_point_count(sweeps))),
     ];
+    for (index, name) in node.sweeps.iter().enumerate() {
+        let values: Vec<&Vec<f64>> = sweeps.iter().map(|(_, points)| &points[index]).collect();
+        inputs.push((name.to_string(), json!(values)));
+        if node.sweeps.len() > 1 {
+            inputs.push((format!("{name}_points"), json!(values[0].len())));
+        }
+    }
     for (name, value) in inputs {
         let input: Input = serde_json::from_value(value)
             .map_err(|error| Error::invalid_input(format!("the input {name}: {error}")))?;
-        options.inputs.insert(name.into(), input);
+        options.inputs.insert(name, input);
     }
     // Every gate of a node has a defcal in the device file, so rfqontrol is given no gates of its own.
     let device = QuantumDevice::from_json(r#"{"elements": {}}"#)?;
@@ -334,26 +395,31 @@ fn compile(
 /// What was measured at each point, averaged over the repetitions: an axis and a variable for each qubit.
 fn get_dataset(
     node: &Node,
-    sweeps: &[(String, Vec<f64>)],
+    sweeps: &[Sweeps],
     results: &BTreeMap<String, AcquisitionResult>,
 ) -> Result<Dataset, Error> {
+    let count = get_point_count(sweeps);
     let mut dataset = Dataset::default();
     dataset.attributes.insert("name".into(), json!(node.name));
     let qubits: Vec<&String> = sweeps.iter().map(|(qubit, _)| qubit).collect();
     dataset.attributes.insert("elements".into(), json!(qubits));
     for (element, (qubit, points)) in sweeps.iter().enumerate() {
-        let values = (0..points.len())
-            .map(|point| get_mean(results, element * points.len() + point))
+        let values = (0..count)
+            .map(|point| get_mean(results, element * count + point))
             .collect::<Result<Vec<_>, Error>>()?;
-        let axis = format!("{}{qubit}", node.sweep);
         let attributes: BTreeMap<String, Value> = [("qubit".to_string(), json!(qubit))].into();
-        let values_axis = Axis {
-            values: points.clone(),
-            attributes: attributes.clone(),
-        };
-        dataset.axes.insert(axis.clone(), values_axis);
+        let mut axes = Vec::new();
+        for (name, points) in node.sweeps.iter().zip(points) {
+            let axis = format!("{name}{qubit}");
+            let values_axis = Axis {
+                values: points.clone(),
+                attributes: attributes.clone(),
+            };
+            dataset.axes.insert(axis.clone(), values_axis);
+            axes.push(axis);
+        }
         let variable = Variable {
-            axes: vec![axis],
+            axes,
             values: Values::Complex(values),
             attributes,
         };
@@ -379,6 +445,24 @@ fn get_mean(results: &BTreeMap<String, AcquisitionResult>, bit: usize) -> Result
         }
         _ => Err(missing()),
     }
+}
+
+/// The colon-separated path of each value that is not a table.
+fn get_paths(record: &Record) -> Vec<String> {
+    let mut paths = Vec::new();
+    for (name, value) in record {
+        match value {
+            Value::Object(table) => {
+                paths.extend(
+                    get_paths(table)
+                        .into_iter()
+                        .map(|path| format!("{name}:{path}")),
+                );
+            }
+            _ => paths.push(name.clone()),
+        }
+    }
+    paths
 }
 
 fn store_fits(record: &mut Record, node: &Node, fits: &Fits) {

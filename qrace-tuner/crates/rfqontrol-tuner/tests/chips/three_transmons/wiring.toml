@@ -1,0 +1,21 @@
+[drives.q1]
+component = "cluster0"
+slot = 2
+index = 0
+
+[drives.q2]
+component = "cluster0"
+slot = 2
+index = 1
+
+[drives.q3]
+component = "cluster0"
+slot = 3
+index = 0
+
+[[feedlines]]
+transmons = ["q1", "q2", "q3"]
+source = { component = "cluster0", slot = 4, index = 0, gain = -20 }
+sink = { component = "cluster0", slot = 4, index = 0 }
+delay = 120
+noise = 3e-3

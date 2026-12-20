@@ -12,6 +12,11 @@
 
 //! The calibration nodes, each a folder: its program, its sweep and its analysis.
 
+pub(crate) mod common;
+pub use common::get_projection;
+pub mod qubit_01_spectroscopy;
+pub mod rabi_oscillations;
+pub mod ramsey_correction;
 pub mod resonator_spectroscopy;
 
 use crate::config::DeviceConfig;
@@ -29,28 +34,39 @@ pub struct Node {
     pub name: &'static str,
     /// The program's OpenQASM 3, which includes the device file.
     pub program: &'static str,
-    /// The name of the sweep: the program's input, and the start of each element's axis in the dataset.
-    pub sweep: &'static str,
+    /// The names of the sweeps, the outermost first: each is an input of the program, and the start of an
+    /// axis of each element in the dataset.
+    pub sweeps: &'static [&'static str],
+    /// The nodes it runs after, for an element.
+    pub depends_on: &'static [&'static str],
     /// How many times the program runs, unless the `all` section of the node configuration says
     /// `repetitions`.
     pub repetitions: u32,
     /// The node's own settings, which the node configuration may give. Any other value it gives must be one
     /// of the element's.
     pub settings: &'static [&'static str],
-    /// An element's points, from its record and the device configuration.
+    /// An element's points of each sweep, from its record and the device configuration.
     pub get_points:
-        fn(element: &str, record: &Record, device: &DeviceConfig) -> Result<Vec<f64>, Error>,
+        fn(element: &str, record: &Record, device: &DeviceConfig) -> Result<Points, Error>,
     /// One element's fits, from the dataset.
     pub analyse: fn(dataset: &Dataset, element: &str) -> Result<Fits, Error>,
     /// The field of the device state each fit is stored in. A fit not named is not stored.
     pub stored: &'static [(&'static str, &'static str)],
 }
 
+/// An element's points of each sweep of a node, the outermost first.
+pub type Points = Vec<Vec<f64>>;
+
 /// The most points a node sweeps for an element.
 pub const MAX_POINTS: f64 = 10_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 1] = [&resonator_spectroscopy::NODE];
+pub const NODES: [&Node; 4] = [
+    &resonator_spectroscopy::NODE,
+    &qubit_01_spectroscopy::NODE,
+    &rabi_oscillations::NODE,
+    &ramsey_correction::NODE,
+];
 
 pub fn get_node(name: &str) -> Result<&'static Node, Error> {
     NODES
@@ -62,6 +78,34 @@ pub fn get_node(name: &str) -> Result<&'static Node, Error> {
                 "there is no node {name:?}; the nodes are {names:?}"
             ))
         })
+}
+
+/// `target` and the nodes it depends on, each after those it depends on.
+pub fn get_ancestors(target: &str) -> Result<Vec<&'static Node>, Error> {
+    fn visit(
+        node: &'static Node,
+        order: &mut Vec<&'static Node>,
+        path: &mut Vec<&'static str>,
+    ) -> Result<(), Error> {
+        if order.iter().any(|done| done.name == node.name) {
+            return Ok(());
+        }
+        if path.contains(&node.name) {
+            return Err(Error::invalid_input(format!(
+                "the nodes depend on each other in a circle: {path:?}"
+            )));
+        }
+        path.push(node.name);
+        for name in node.depends_on {
+            visit(get_node(name)?, order, path)?;
+        }
+        path.pop();
+        order.push(node);
+        Ok(())
+    }
+    let mut order = Vec::new();
+    visit(get_node(target)?, &mut order, &mut Vec::new())?;
+    Ok(order)
 }
 
 /// What `node` finds of `element` in `dataset`, such as one it measured or one recorded by tergite-tuner.

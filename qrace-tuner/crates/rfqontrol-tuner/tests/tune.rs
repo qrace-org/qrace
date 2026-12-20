@@ -1,0 +1,170 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//! Tuning each test chip's qubits to a pi pulse on its twin, from what its configurations know.
+
+mod utils;
+
+use rfqontrol_tuner::state::get_number;
+use rfqontrol_tuner::{Session, Status};
+use serde_json::json;
+use utils::{TestChip, start_chip};
+
+const TARGET: &str = "ramsey_correction";
+const NODES: [&str; 4] = [
+    "resonator_spectroscopy",
+    "qubit_01_spectroscopy",
+    "rabi_oscillations",
+    TARGET,
+];
+
+#[test]
+fn the_chip_tergite_tuner_was_tested_on_is_tuned_to_a_pi_pulse() {
+    check_tuning("tergite_v8a", &["q06", "q07"]);
+}
+
+#[test]
+fn two_transmons_are_tuned_to_a_pi_pulse() {
+    check_tuning("two_transmons", &["q06", "q07"]);
+}
+
+#[test]
+fn three_noisier_transmons_of_shorter_coherence_are_tuned_to_a_pi_pulse() {
+    check_tuning("three_transmons", &["q1", "q2", "q3"]);
+}
+
+#[test]
+fn a_qubit_whose_transition_is_not_found_is_not_run_for_the_nodes_after() {
+    let chip = start_chip("two_transmons");
+    let mut config = chip.get_session_config(&["q06", "q07"]);
+    let qubit = config.device.qubits.get_mut("q06").unwrap();
+    qubit.insert("VNA_f01_frequency".into(), json!(4.83e9));
+    let mut session = Session::open(config).unwrap();
+
+    let runs = session.tune(TARGET).unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(ran, NODES);
+    assert_eq!(runs[2].1.fits.keys().collect::<Vec<_>>(), ["q07"]);
+    let state = session.get_state();
+    assert_eq!(
+        state.cs["q06"]["qubit_01_spectroscopy"],
+        Status::NotCalibrated
+    );
+    assert!(!state.cs["q06"].contains_key("rabi_oscillations"));
+    assert_eq!(state.cs["q07"][TARGET], Status::Calibrated);
+}
+
+#[test]
+fn what_is_calibrated_is_not_run_again() {
+    let chip = start_chip("two_transmons");
+    let mut session = Session::open(chip.get_session_config(&["q06", "q07"])).unwrap();
+    session.tune("rabi_oscillations").unwrap();
+    let mut config = chip.get_session_config(&["q06", "q07"]);
+    config.start = Some(session.get_state().clone());
+    let mut later = Session::open(config).unwrap();
+
+    let runs = later.tune(TARGET).unwrap();
+
+    assert_eq!(
+        runs.iter()
+            .map(|(node, _)| node.as_str())
+            .collect::<Vec<_>>(),
+        [TARGET]
+    );
+    assert!(later.tune(TARGET).unwrap().is_empty());
+}
+
+#[test]
+fn a_target_that_is_not_a_node_is_invalid_input() {
+    let chip = start_chip("two_transmons");
+    let mut session = Session::open(chip.get_session_config(&["q06"])).unwrap();
+
+    let error = session.tune("rabi").unwrap_err();
+
+    assert_eq!(error.kind, rfqontrol_tuner::ErrorKind::InvalidInput);
+}
+
+/// Tunes `qubits` of `chip` to the target, and checks each value stored against the chip's.
+fn check_tuning(name: &str, qubits: &[&str]) {
+    let chip = start_chip(name);
+    let config = chip.get_session_config(qubits);
+    let device = config.device.clone();
+    let mut session = Session::open(config).unwrap();
+
+    let runs = session.tune(TARGET).unwrap();
+
+    assert_eq!(
+        runs.iter()
+            .map(|(node, _)| node.as_str())
+            .collect::<Vec<_>>(),
+        NODES
+    );
+    let state = session.get_state();
+    for qubit in qubits {
+        for node in NODES {
+            assert_eq!(
+                state.cs[*qubit][node],
+                Status::Calibrated,
+                "{name} {qubit} {node}: {:?}",
+                get_failure(&runs, node, qubit)
+            );
+        }
+        let record = &state.transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let truth = |path: &str| chip.get_true_value(&path.replace("{q}", qubit));
+
+        let readout = truth("resonators.{q}.frequency");
+        let linewidth = readout / value("Ql");
+        assert!(
+            (value("clock_freqs:readout") - readout).abs() < 0.05 * linewidth,
+            "{name} {qubit}: readout {} against {readout}",
+            value("clock_freqs:readout")
+        );
+
+        let frequency = truth("transmons.{q}.frequency");
+        let found = value("clock_freqs:f01");
+        assert!(
+            (found - frequency).abs() < 20e3,
+            "{name} {qubit}: f01 {found} against {frequency}"
+        );
+
+        let duration = get_number(&device.qubits[*qubit], qubit, "rxy:duration").unwrap();
+        let amp180 = get_pi_amplitude(&chip, qubit, duration);
+        let found = value("rxy:amp180");
+        assert!(
+            (found / amp180 - 1.0).abs() < 0.03,
+            "{name} {qubit}: amp180 {found} against {amp180}"
+        );
+    }
+}
+
+/// The amplitude of a DRAG pulse that turns the qubit half a turn, by its area as rfqontrol samples it.
+fn get_pi_amplitude(chip: &TestChip, qubit: &str, duration: f64) -> f64 {
+    let rabi = chip.get_true_value(&format!("transmons.{qubit}.rabi_frequency"));
+    let samples = (duration * 1e9).round() as usize;
+    let (sigma, centre) = (samples as f64 / 4.0, samples as f64 / 2.0);
+    let gaussian: Vec<f64> = (0..samples)
+        .map(|t| (-0.5 * ((t as f64 - centre) / sigma).powi(2)).exp())
+        .collect();
+    let base = (gaussian[0] + gaussian[samples - 1]) / 2.0;
+    let area = gaussian.iter().map(|value| value - base).sum::<f64>() * 1e-9;
+    1.0 / (2.0 * rabi * area)
+}
+
+fn get_failure(
+    runs: &[(String, rfqontrol_tuner::NodeRun)],
+    node: &str,
+    qubit: &str,
+) -> Option<String> {
+    let (_, run) = runs.iter().find(|(name, _)| name == node)?;
+    Some(format!("{:?}", run.fits.get(qubit)?.as_ref().err()?))
+}

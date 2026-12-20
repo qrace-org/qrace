@@ -13,4 +13,5 @@
 //! The models of tergite-tuner's analyses: each a function, its parameters' first guess from the data, and
 //! its fit.
 
+pub mod oscillation;
 pub mod resonator;

@@ -4,7 +4,7 @@ noise_seed = 7
 [transmons.q06]
 frequency = 4.8e9
 anharmonicity = -230e6
-rabi_frequency = 25e6
+rabi_frequency = 60e6
 t1 = 60e-6
 t2 = 50e-6
 
@@ -19,7 +19,7 @@ coupling_quality = 2e4
 [transmons.q07]
 frequency = 5.1e9
 anharmonicity = -220e6
-rabi_frequency = 22e6
+rabi_frequency = 50e6
 t1 = 45e-6
 t2 = 40e-6
 

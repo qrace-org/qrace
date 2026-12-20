@@ -12,8 +12,9 @@ It replaces `tergite-tuner`, which does the same in Python on `qblox-scheduler`,
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.
 
 What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). This is the design the prototypes
-grow into: the datasets, the fitting layer, the session, the device state and file, and
-`resonator_spectroscopy` are built.
+grow into: the datasets, the fitting layer, the session and its graph, the device state and file, and the
+nodes up to a pi pulse, `resonator_spectroscopy`, `qubit_01_spectroscopy`, `rabi_oscillations` and
+`ramsey_correction`, are built.
 
 ## Scope
 
@@ -140,7 +141,7 @@ are driven and read together: what is done to one does not wait for another.
 
 A sweep is one of three kinds:
 
-- **In the program**: an `input` array, and a loop over it. rfqontrol writes the loop out, so every point is
+- **In the program**: an `input` array, and a loop over it; a node of more than one nests their loops. rfqontrol writes the loop out, so every point is
   an acquisition of its own. Each repetition of it is kept, and the session averages them.
 - **Outer**: for a program too long for a sequencer, which holds 16,384 instructions, or 12,288 where it
   reads out. The program is compiled and run once for each point, with the point as an `input`.
@@ -178,6 +179,9 @@ an element that is already calibrated for a node.
 
 ## Analysis
 
+- **What a qubit's state moves** is a readout's position in the IQ plane, so an analysis of a qubit node takes
+  the line the readout spreads most along, not `|S21|` as tergite-tuner does, which moves little or not at
+  all where the readout is not on the resonator's dip.
 - **A dataset** is an array of complex or real numbers with a named axis for each sweep and the values of
   each axis. It is a plain struct; there is no xarray to lean on.
 - **A fit** is a value and its error. An analysis that cannot fit says so, and the element is marked not

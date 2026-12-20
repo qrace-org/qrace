@@ -1,0 +1,34 @@
+# Two transmons as tergite-tuner's configurations describe its chip (V8a, q06 and q07): their frequencies,
+# readout and pulses are its. What its configurations do not say, as the coherence times and the drive's
+# strength, is chosen so that the numbers tergite-tuner fixes in its nodes hold.
+noise_seed = 11
+
+[transmons.q06]
+frequency = 4.6362e9
+anharmonicity = -128.6e6
+rabi_frequency = 115e6
+t1 = 80e-6
+t2 = 60e-6
+
+[resonators.q06]
+frequency = 6.8323e9
+dispersive_shift = -0.6e6
+bare_frequency = 6.8343e9
+critical_amplitude = 0.3
+internal_quality = 5e5
+coupling_quality = 2.5e4
+
+[transmons.q07]
+frequency = 5.0655e9
+anharmonicity = -247.2e6
+rabi_frequency = 90e6
+t1 = 70e-6
+t2 = 90e-6
+
+[resonators.q07]
+frequency = 7.0805e9
+dispersive_shift = -0.7e6
+bare_frequency = 7.0825e9
+critical_amplitude = 0.3
+internal_quality = 5e5
+coupling_quality = 3e4

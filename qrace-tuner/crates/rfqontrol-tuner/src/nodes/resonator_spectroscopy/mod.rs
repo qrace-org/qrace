@@ -30,7 +30,8 @@ const MIN_POINTS: f64 = resonator::PARAMETERS.len() as f64;
 pub const NODE: Node = Node {
     name: "resonator_spectroscopy",
     program: include_str!("program.qasm"),
-    sweep: "ro_frequencies",
+    sweeps: &["ro_frequencies"],
+    depends_on: &[],
     repetitions: 1024,
     settings: &["frequency_span", "frequency_points"],
     get_points,
@@ -45,7 +46,11 @@ pub const NODE: Node = Node {
 /// `frequency_points` frequencies over `frequency_span` around the qubit's readout frequency: its
 /// resonator's `VNA_frequency` until a run finds the dip. The span is one chip's: the node configuration
 /// gives it.
-fn get_points(qubit: &str, record: &Record, _device: &DeviceConfig) -> Result<Vec<f64>, Error> {
+fn get_points(
+    qubit: &str,
+    record: &Record,
+    _device: &DeviceConfig,
+) -> Result<Vec<Vec<f64>>, Error> {
     let centre = get_number(record, qubit, "clock_freqs:readout")?;
     let span = get_number(record, qubit, "frequency_span")?;
     let points = match record.get("frequency_points") {
@@ -65,7 +70,9 @@ fn get_points(qubit: &str, record: &Record, _device: &DeviceConfig) -> Result<Ve
     }
     let count = points as usize;
     let step = span / (count - 1) as f64;
-    Ok((0..count)
-        .map(|index| centre - span / 2.0 + step * index as f64)
-        .collect())
+    Ok(vec![
+        (0..count)
+            .map(|index| centre - span / 2.0 + step * index as f64)
+            .collect(),
+    ])
 }

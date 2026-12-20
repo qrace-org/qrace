@@ -1,0 +1,17 @@
+[resonator_spectroscopy.all]
+frequency_span = 6e6
+reset.duration = 20e-6
+repetitions = 200
+
+[qubit_01_spectroscopy.all]
+spec.spec_duration = 2e-6
+frequency_span = 6e6
+frequency_points = 81
+spec_amplitudes = [0.005, 0.01, 0.02]
+repetitions = 200
+
+[rabi_oscillations.all]
+repetitions = 200
+
+[ramsey_correction.all]
+repetitions = 200

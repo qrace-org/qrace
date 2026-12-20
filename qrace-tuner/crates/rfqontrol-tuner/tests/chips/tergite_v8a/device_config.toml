@@ -1,0 +1,29 @@
+# tergite-tuner's device_config.example.toml for q06 and q07, with the values its nodes read.
+[device]
+name = "V8a #1"
+owner = "QC2"
+
+[device.resonator.all]
+attenuation = 10
+
+[device.resonator]
+q06 = { VNA_frequency = 6832073301.189378 }
+q07 = { VNA_frequency = 7080671753.192583 }
+
+[device.qubit.all]
+attenuation = 12
+measure.acq_delay = 220e-9
+measure.pulse_duration = 2.5e-6
+measure.integration_time = 2.5e-6
+rxy.duration = 28e-9
+reset.duration = 450e-6
+
+[device.qubit.q06]
+VNA_f01_frequency = 4635600000.0
+VNA_f12_frequency = 4.507e9
+measure.pulse_amp = 0.03
+
+[device.qubit.q07]
+VNA_f01_frequency = 5066200000.0
+VNA_f12_frequency = 4.819e9
+measure.pulse_amp = 0.045

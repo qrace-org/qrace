@@ -1,0 +1,48 @@
+# Three transmons on one feedline, unlike tergite-tuner's chip: lower frequencies, shorter coherence, wider
+# resonators, a weaker drive and more noise.
+noise_seed = 5
+
+[transmons.q1]
+frequency = 3.9e9
+anharmonicity = -180e6
+rabi_frequency = 40e6
+t1 = 25e-6
+t2 = 20e-6
+
+[resonators.q1]
+frequency = 5.9e9
+dispersive_shift = -1.5e6
+bare_frequency = 5.903e9
+critical_amplitude = 0.4
+internal_quality = 2e5
+coupling_quality = 8e3
+
+[transmons.q2]
+frequency = 4.15e9
+anharmonicity = -200e6
+rabi_frequency = 45e6
+t1 = 30e-6
+t2 = 35e-6
+
+[resonators.q2]
+frequency = 6.1e9
+dispersive_shift = -1.2e6
+bare_frequency = 6.103e9
+critical_amplitude = 0.4
+internal_quality = 2e5
+coupling_quality = 1e4
+
+[transmons.q3]
+frequency = 4.4e9
+anharmonicity = -210e6
+rabi_frequency = 35e6
+t1 = 20e-6
+t2 = 15e-6
+
+[resonators.q3]
+frequency = 6.3e9
+dispersive_shift = -1.8e6
+bare_frequency = 6.303e9
+critical_amplitude = 0.4
+internal_quality = 2e5
+coupling_quality = 7e3

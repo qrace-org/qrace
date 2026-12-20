@@ -1,0 +1,160 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//! What the nodes share: reading their settings, and their data.
+
+use num_complex::Complex64;
+use serde_json::Value;
+
+use crate::Error;
+use crate::fit::{Dataset, Values, dataset};
+use crate::state::{Record, get_number, get_value};
+
+/// The prefix of an element's variable in a dataset, as tergite-tuner names it: `yq06`.
+pub const VARIABLE_PREFIX: &str = "y";
+
+/// A number of the record, or `default` if it has none.
+pub fn get_number_or(
+    record: &Record,
+    element: &str,
+    path: &str,
+    default: f64,
+) -> Result<f64, Error> {
+    match get_value(record, path) {
+        Some(_) => get_number(record, element, path),
+        None => Ok(default),
+    }
+}
+
+/// A whole number of points from `least` to `super::MAX_POINTS`, or `default`.
+pub fn get_points(
+    record: &Record,
+    element: &str,
+    path: &str,
+    least: f64,
+    default: f64,
+) -> Result<usize, Error> {
+    let points = get_number_or(record, element, path, default)?;
+    if !(least..=super::MAX_POINTS).contains(&points) || points.fract() != 0.0 {
+        return Err(Error::invalid_input(format!(
+            "{element} {path} is {points}: give a whole number from {least} to {}",
+            super::MAX_POINTS
+        )));
+    }
+    Ok(points as usize)
+}
+
+/// A list of numbers of the record, or `default`.
+pub fn get_numbers_or(
+    record: &Record,
+    element: &str,
+    path: &str,
+    default: &[f64],
+) -> Result<Vec<f64>, Error> {
+    let Some(value) = get_value(record, path) else {
+        return Ok(default.to_vec());
+    };
+    let list = || {
+        Error::invalid_input(format!(
+            "{element} {path} is {value}, not a list of numbers"
+        ))
+    };
+    let Value::Array(values) = value else {
+        return Err(list());
+    };
+    let numbers: Vec<f64> = values
+        .iter()
+        .map(Value::as_f64)
+        .collect::<Option<_>>()
+        .ok_or_else(list)?;
+    if numbers.is_empty() || numbers.len() as f64 > super::MAX_POINTS {
+        return Err(Error::invalid_input(format!(
+            "{element} {path} has {} values: give from 1 to {}",
+            numbers.len(),
+            super::MAX_POINTS
+        )));
+    }
+    Ok(numbers)
+}
+
+/// `count` points from `first` to `last`.
+pub fn get_linspace(first: f64, last: f64, count: usize) -> Vec<f64> {
+    if count == 1 {
+        return vec![first];
+    }
+    let step = (last - first) / (count - 1) as f64;
+    (0..count)
+        .map(|index| first + step * index as f64)
+        .collect()
+}
+
+/// The element's complex variable, and the values of each of its axes.
+pub fn get_variable<'a>(
+    dataset: &'a Dataset,
+    element: &str,
+) -> Result<(&'a [Complex64], Vec<&'a [f64]>), Error> {
+    let name = format!("{VARIABLE_PREFIX}{element}");
+    let variable = dataset.variables.get(&name).ok_or_else(|| {
+        Error::invalid_input(format!("the dataset has no variable {name} for {element}"))
+    })?;
+    let Values::Complex(values) = &variable.values else {
+        return Err(Error::invalid_input(format!("{name} is not complex S21")));
+    };
+    let axes = (variable.axes.iter())
+        .map(|axis| {
+            (dataset.axes.get(axis))
+                .map(|axis| axis.values.as_slice())
+                .ok_or_else(|| {
+                    Error::invalid_input(format!("{axis} is not an axis of the dataset"))
+                })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    dataset::check(dataset)?;
+    Ok((values, axes))
+}
+
+/// Each point's distance along the line the points spread most along, from the first point: what a qubit's
+/// state moves a readout along. Its sign is such that the points' mean is at or above 0. A fit's offset then
+/// starts away from 0, where a step of a part of it is too small to tell a slope by.
+pub fn get_projection(values: &[Complex64]) -> Vec<f64> {
+    let count = values.len().max(1) as f64;
+    let mean = values.iter().sum::<Complex64>() / count;
+    let [mut xx, mut yy, mut xy] = [0.0; 3];
+    for value in values {
+        let d = value - mean;
+        xx += d.re * d.re;
+        yy += d.im * d.im;
+        xy += d.re * d.im;
+    }
+    let angle = 0.5 * (2.0 * xy).atan2(xx - yy);
+    let direction = Complex64::from_polar(1.0, -angle);
+    let first = values.first().copied().unwrap_or_default();
+    let mut projection: Vec<f64> = values
+        .iter()
+        .map(|value| ((value - first) * direction).re)
+        .collect();
+    if projection.iter().sum::<f64>() < 0.0 {
+        projection.iter_mut().for_each(|value| *value = -*value);
+    }
+    projection
+}
+
+/// The median of `values`.
+pub fn get_median(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let middle = sorted.len() / 2;
+    if sorted.len() % 2 == 1 {
+        sorted[middle]
+    } else {
+        (sorted[middle - 1] + sorted[middle]) / 2.0
+    }
+}

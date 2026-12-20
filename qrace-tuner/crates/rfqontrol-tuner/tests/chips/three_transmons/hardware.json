@@ -1,0 +1,81 @@
+{
+  "hardware_description": {
+    "cluster0": {
+      "instrument_type": "Cluster",
+      "ref": "internal",
+      "modules": {
+        "2": {
+          "instrument_type": "QCM_RF"
+        },
+        "3": {
+          "instrument_type": "QCM_RF"
+        },
+        "4": {
+          "instrument_type": "QRM_RF"
+        }
+      }
+    }
+  },
+  "hardware_options": {
+    "modulation_frequencies": {
+      "q1:mw-q1.01": {
+        "lo_freq": 4000000000.0
+      },
+      "q2:mw-q2.01": {
+        "lo_freq": 4250000000.0
+      },
+      "q3:mw-q3.01": {
+        "lo_freq": 4300000000.0
+      },
+      "q1:res-q1.ro": {
+        "lo_freq": 6100000000.0
+      },
+      "q2:res-q2.ro": {
+        "lo_freq": 6100000000.0
+      },
+      "q3:res-q3.ro": {
+        "lo_freq": 6100000000.0
+      }
+    }
+  },
+  "connectivity": {
+    "graph": [
+      [
+        "cluster0.module2.complex_output_0",
+        "q1:mw"
+      ],
+      [
+        "cluster0.module2.complex_output_1",
+        "q2:mw"
+      ],
+      [
+        "cluster0.module3.complex_output_0",
+        "q3:mw"
+      ],
+      [
+        "cluster0.module4.complex_output_0",
+        "q1:res"
+      ],
+      [
+        "cluster0.module4.complex_input_0",
+        "q1:res"
+      ],
+      [
+        "cluster0.module4.complex_output_0",
+        "q2:res"
+      ],
+      [
+        "cluster0.module4.complex_input_0",
+        "q2:res"
+      ],
+      [
+        "cluster0.module4.complex_output_0",
+        "q3:res"
+      ],
+      [
+        "cluster0.module4.complex_input_0",
+        "q3:res"
+      ]
+    ]
+  }
+}

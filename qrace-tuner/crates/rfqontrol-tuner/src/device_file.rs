@@ -16,7 +16,7 @@
 use std::fmt::Write;
 
 use crate::Error;
-use crate::state::{Record, get_number};
+use crate::state::{Record, get_number, get_value};
 
 /// What a node's program includes the device file as.
 pub const FILE_NAME: &str = "device.inc";
@@ -28,6 +28,27 @@ const PULSE_DURATION: &str = "measure:pulse_duration";
 const ACQUISITION_DELAY: &str = "measure:acq_delay";
 const INTEGRATION_TIME: &str = "measure:integration_time";
 const RESET_DURATION: &str = "reset:duration";
+const DRIVE_FREQUENCY: &str = "clock_freqs:f01";
+const SPECTROSCOPY_DURATION: &str = "spec:spec_duration";
+const DRAG_DURATION: &str = "rxy:duration";
+const DRAG_BETA: &str = "rxy:motzoi";
+const PI_AMPLITUDE: &str = "rxy:amp180";
+/// Every value the device file reads.
+pub const FIELDS: [&str; 11] = [
+    READOUT_FREQUENCY,
+    PULSE_AMPLITUDE,
+    PULSE_DURATION,
+    ACQUISITION_DELAY,
+    INTEGRATION_TIME,
+    RESET_DURATION,
+    DRIVE_FREQUENCY,
+    SPECTROSCOPY_DURATION,
+    DRAG_DURATION,
+    DRAG_BETA,
+    PI_AMPLITUDE,
+];
+/// A DRAG pulse is four of its sigmas long, as qblox-scheduler's.
+const SIGMAS_PER_DRAG: f64 = 4.0;
 
 /// The device file of `qubits`, each with its record: the device state's values with what a node lays over
 /// them.
@@ -56,6 +77,14 @@ fn write_frames(
          @rfqontrol.clock {qubit}.ro\n    frame q{index}_ro = newframe(q{index}_res, {frequency:?}, 0.0);\n    \
          @rfqontrol.clock {qubit}.ro\n    frame q{index}_acquire = newframe(q{index}_res, {frequency:?}, 0.0);\n"
     );
+    if get_value(record, DRIVE_FREQUENCY).is_some() {
+        let frequency = get_number(record, qubit, DRIVE_FREQUENCY)?;
+        let _ = write!(
+            text,
+            "    @rfqontrol.port {qubit}:mw\n    port q{index}_mw;\n    \
+             @rfqontrol.clock {qubit}.01\n    frame q{index}_01 = newframe(q{index}_mw, {frequency:?}, 0.0);\n"
+        );
+    }
     Ok(())
 }
 
@@ -79,15 +108,75 @@ fn write_calibrations(
     ]
     .map(|path| get_duration(record, qubit, path));
     let (pulse, delay, integration, reset) = (pulse?, delay?, integration?, reset?);
+    let drives = get_value(record, DRIVE_FREQUENCY).is_some();
+    let frames = if drives {
+        format!("q{index}_ro, q{index}_01")
+    } else {
+        format!("q{index}_ro")
+    };
     let _ = write!(
         text,
-        "defcal reset ${index} {{ delay[{reset}] q{index}_ro; }}\n\
+        "defcal reset ${index} {{ delay[{reset}] {frames}; }}\n\
          defcal set_readout_frequency(float frequency) ${index} {{ set_frequency(q{index}_ro, frequency); }}\n\
          defcal measure ${index} -> bit {{\n    \
          play(q{index}_ro, constant({amplitude:?}, {pulse}));\n    \
          delay[{delay}] q{index}_acquire;\n    \
          return capture_v1(q{index}_acquire, {integration});\n}}\n"
     );
+    if drives {
+        write_drive(text, index, qubit, record)?;
+    }
+    Ok(())
+}
+
+/// The gates on the qubit's transition from 0 to 1: each that its record has the values of.
+fn write_drive(text: &mut String, index: usize, qubit: &str, record: &Record) -> Result<(), Error> {
+    let _ = writeln!(
+        text,
+        "defcal set_drive_frequency(float frequency) ${index} {{ set_frequency(q{index}_01, frequency); }}"
+    );
+    if get_value(record, SPECTROSCOPY_DURATION).is_some() {
+        let duration = get_duration(record, qubit, SPECTROSCOPY_DURATION)?;
+        let _ = writeln!(
+            text,
+            "defcal spectroscopy(float amplitude) ${index} {{ play(q{index}_01, constant(amplitude, {duration})); }}"
+        );
+    }
+    if get_value(record, DRAG_DURATION).is_none() {
+        return Ok(());
+    }
+    let duration = get_duration(record, qubit, DRAG_DURATION)?;
+    let sigma = get_number(record, qubit, DRAG_DURATION)? * 1e9 / SIGMAS_PER_DRAG;
+    let beta = match get_value(record, DRAG_BETA) {
+        Some(_) => get_number(record, qubit, DRAG_BETA)?,
+        None => 0.0,
+    };
+    let drag = |amplitude: &str| {
+        format!("play(q{index}_01, drag({amplitude}, {duration}, {sigma:?}ns, {beta:?}));")
+    };
+    let _ = writeln!(
+        text,
+        "defcal drive(float amplitude) ${index} {{ {} }}",
+        drag("amplitude")
+    );
+    if get_value(record, PI_AMPLITUDE).is_some() {
+        let amplitude = get_number(record, qubit, PI_AMPLITUDE)?;
+        if !(-1.0..=1.0).contains(&amplitude) {
+            return Err(Error::invalid_input(format!(
+                "{qubit} {PI_AMPLITUDE} is {amplitude}, beyond full scale"
+            )));
+        }
+        let _ = writeln!(
+            text,
+            "defcal x ${index} {{ {} }}",
+            drag(&format!("{amplitude:?}"))
+        );
+        let _ = writeln!(
+            text,
+            "defcal x90 ${index} {{ {} }}",
+            drag(&format!("{:?}", amplitude / 2.0))
+        );
+    }
     Ok(())
 }
 
@@ -180,5 +269,44 @@ mod tests {
 
             assert!(error.message.contains(path), "{}", error.message);
         }
+    }
+
+    #[test]
+    fn a_qubit_with_a_drive_frequency_has_the_gates_its_record_has_the_values_of() {
+        let mut record = get_record();
+        crate::state::set_value(&mut record, DRIVE_FREQUENCY, json!(4.8e9));
+        crate::state::set_value(&mut record, DRAG_DURATION, json!(28e-9));
+
+        let text = get_device_file(&[("q06".to_string(), record.clone())]).unwrap();
+
+        assert!(
+            text.contains("@rfqontrol.port q06:mw\n    port q0_mw;"),
+            "{text}"
+        );
+        assert!(
+            text.contains("frame q0_01 = newframe(q0_mw, 4800000000.0, 0.0);"),
+            "{text}"
+        );
+        assert!(text.contains("delay[20000ns] q0_ro, q0_01;"), "{text}");
+        assert!(text.contains("drag(amplitude, 28ns, 7.0ns, 0.0)"), "{text}");
+        assert!(!text.contains("defcal x "), "{text}");
+        assert!(!text.contains("spectroscopy"), "{text}");
+
+        crate::state::set_value(&mut record, PI_AMPLITUDE, json!(0.5));
+        crate::state::set_value(&mut record, SPECTROSCOPY_DURATION, json!(3e-6));
+        let text = get_device_file(&[("q06".to_string(), record)]).unwrap();
+
+        assert!(
+            text.contains("defcal x $0 { play(q0_01, drag(0.5, 28ns, 7.0ns, 0.0)); }"),
+            "{text}"
+        );
+        assert!(
+            text.contains("defcal x90 $0 { play(q0_01, drag(0.25, 28ns, 7.0ns, 0.0)); }"),
+            "{text}"
+        );
+        assert!(
+            text.contains("play(q0_01, constant(amplitude, 3000ns))"),
+            "{text}"
+        );
     }
 }

@@ -29,6 +29,26 @@ for (qubit, fits) in &run.fits {
 }
 ```
 
+`tune` runs a node and the nodes it depends on, in order, for each qubit that is not calibrated for them:
+
+```rust
+for (node, run) in session.tune("ramsey_correction")? {
+    println!("{node}: {:?}", run.fits.keys());
+}
+```
+
+| Node | Runs after |
+| --- | --- |
+| `resonator_spectroscopy` | |
+| `qubit_01_spectroscopy` | `resonator_spectroscopy` |
+| `rabi_oscillations` | `qubit_01_spectroscopy` |
+| `ramsey_correction` | `rabi_oscillations` |
+
+A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
+not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
+the results it started from, is not run for it again. `run_node` runs one node for every qubit, calibrated
+or not.
+
 ## What it is given
 
 | Field | Is |
@@ -104,7 +124,7 @@ A section for an element the session does not tune is not used.
 ```
 
 - Each qubit starts with its section of the device configuration, reading out at its resonator's
-  `VNA_frequency`, with `start` over it.
+  `VNA_frequency` and driven at its `VNA_f01_frequency`, with `start` over it.
 - A node stores each fit it names in its field, and the fit's error beside it, under the field's name and
   `_error`, when it has one. An element whose analysis fails, because its fit does not know what it
   measured, gets the status `not_calibrated` and keeps the values it had.
@@ -133,7 +153,30 @@ defcal measure $0 -> bit {
 }
 ```
 
-Ports and clocks have qblox-scheduler's names: `<qubit>:res` and `<qubit>.ro`. Durations are whole
+A qubit with a drive frequency, `clock_freqs:f01`, also has a drive port and frame, which `reset` waits on
+too, and the gates of its transition from 0 to 1 whose values it has:
+
+```qasm
+    @rfqontrol.port q06:mw
+    port q0_mw;
+    @rfqontrol.clock q06.01
+    frame q0_01 = newframe(q0_mw, 4800000000.0, 0.0);
+
+defcal set_drive_frequency(float frequency) $0 { set_frequency(q0_01, frequency); }
+defcal spectroscopy(float amplitude) $0 { play(q0_01, constant(amplitude, 3000ns)); }
+defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 7.0ns, 0.0)); }
+defcal x $0 { play(q0_01, drag(0.67, 28ns, 7.0ns, 0.0)); }
+defcal x90 $0 { play(q0_01, drag(0.335, 28ns, 7.0ns, 0.0)); }
+```
+
+| Gate | Needs |
+| --- | --- |
+| `spectroscopy` | `spec:spec_duration` |
+| `drive` | `rxy:duration`, and `rxy:motzoi`, 0 if it has none |
+| `x`, `x90` | those of `drive`, and `rxy:amp180` |
+
+Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro` and `<qubit>.01`.
+Durations are whole
 nanoseconds; one that is not, or is negative, or an amplitude beyond full scale, is `InvalidInput`. A
 duration the instrument cannot play, such as a reset of a second, is its `Instrument` error.
 
@@ -145,6 +188,20 @@ duration the instrument cannot play, such as a reset of a second, is its `Instru
 | `<node>/` | The node's [dataset](./datasets.md), and `device.inc`, the device file its program included. |
 
 A node run again into the same folder replaces its `<node>/`.
+
+## A node's program
+
+A program includes `device.inc` and is given these inputs:
+
+| Input | Is |
+| --- | --- |
+| `elements` | How many qubits run. |
+| `points` | How many points each has: the product of its sweeps'. |
+| `<sweep>` | Each sweep's values, `array[float, elements, n]`, or of `duration`. |
+| `<sweep>_points` | How many values a sweep has, for a node of more than one. |
+
+It measures each qubit's point into `measured[element * points + point]`, the outermost sweep's index
+slowest. Each repetition is kept, and the dataset holds their mean.
 
 ## Errors
 

@@ -46,5 +46,6 @@ are known well enough is the caller's question, which each node answers.
 | Model | Module | From |
 | --- | --- | --- |
 | A hanger resonator's S21 | `models::resonator` | quantify-core's `ResonatorModel`, via tergite-tuner |
+| A cosine, and one that decays | `models::oscillation` | tergite-tuner's `RabiModel` and `RamseyModel`. Their frequency is guessed where the data's spectrum is strongest. |
 
 Each model has its function, a first `guess` of its parameters from the data, and a `fit` of both.

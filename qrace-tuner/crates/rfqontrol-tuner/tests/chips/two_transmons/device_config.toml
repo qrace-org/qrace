@@ -11,10 +11,11 @@ measure.pulse_amp = 0.1
 measure.pulse_duration = 2e-6
 measure.acq_delay = 220e-9
 measure.integration_time = 1.5e-6
-reset.duration = 20e-6
+reset.duration = 300e-6
+rxy.duration = 28e-9
 
 [device.qubit.q06]
-VNA_f01_frequency = 4.79e9
+VNA_f01_frequency = 4.8012e9
 
 [device.qubit.q07]
-VNA_f01_frequency = 5.11e9
+VNA_f01_frequency = 5.0991e9

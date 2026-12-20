@@ -21,3 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - tergite-tuner's device and node configurations, checked before anything runs, the device state as
   tergite-tuner's `results.json`, and a run's folder.
 - The device file: the device state as OpenPulse, which a node's program includes.
+- `qubit_01_spectroscopy`, `rabi_oscillations` and `ramsey_correction`, the models of a cosine and of one
+  that decays, and the gates of a qubit's drive in the device file.
+- `Session::tune`: a node and the nodes it depends on, for each qubit not yet calibrated for them.
+- Three test chips of the twin, one of them as tergite-tuner's configurations describe its chip.
