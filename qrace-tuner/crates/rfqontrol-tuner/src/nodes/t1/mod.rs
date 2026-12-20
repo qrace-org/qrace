@@ -37,6 +37,7 @@ pub const NODE: Node = Node {
     depends_on: &["ramsey_correction"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
+    keeps_shots: false,
     settings: &["delays"],
     get_points: get_sweeps,
     analyse,

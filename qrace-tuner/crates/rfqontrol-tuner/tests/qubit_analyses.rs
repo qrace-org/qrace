@@ -538,3 +538,135 @@ fn punchout_with_no_resonator_to_fit_fails() {
 
     assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
 }
+
+/// The resonator's response to the qubit in each state, over `frequencies`: dips of one linewidth whose
+/// centres are `shift` apart, around 6.5 GHz.
+fn get_two_states(frequencies: &[f64], shift: f64) -> Vec<Complex64> {
+    let linewidth = 4e5;
+    [6.5e9, 6.5e9 - shift]
+        .iter()
+        .flat_map(|centre| {
+            frequencies.iter().map(move |frequency| {
+                let detuning = 2.0 * (frequency - centre) / linewidth;
+                Complex64::new(0.01, 0.0) * (1.0 - 0.8 / Complex64::new(1.0, detuning))
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn the_readout_frequency_is_where_the_states_lie_furthest_apart() {
+    let frequencies: Vec<f64> = (0..41)
+        .map(|index| 6.498e9 + 1e5 * f64::from(index))
+        .collect();
+    let get = |frequencies: &[f64], shift| {
+        let axes = [
+            ("qubit_states", vec![0.0, 1.0]),
+            ("ro_opt_frequencies", frequencies.to_vec()),
+        ];
+        let dataset = get_dataset(&axes, get_two_states(frequencies, shift), 1e-5);
+        nodes::analyse("ro_frequency_two_state_optimization", &dataset, "q0")
+    };
+
+    // Dips less than a linewidth apart lie furthest apart halfway between them; dips further apart, at
+    // either dip.
+    let found = get(&frequencies, 3e5).unwrap()["frequency"].value;
+    assert!((found - 6.49985e9).abs() < 2e4, "{found}");
+    let found = get(&frequencies, 1.5e6).unwrap()["frequency"].value;
+    let nearest = (found - 6.5e9).abs().min((found - 6.4985e9).abs());
+    assert!(nearest < 5e4, "{found}");
+
+    let above: Vec<f64> = (0..41)
+        .map(|index| 6.5005e9 + 1e5 * f64::from(index))
+        .collect();
+    let error = get(&above, 3e5).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+}
+
+/// Shots of each state at each amplitude: two blobs of `spread` around their means, which lie further
+/// apart the higher the amplitude, but for the highest, which `amplitudes` takes to drive the resonator
+/// so hard that the states agree.
+fn get_shots(amplitudes: &[f64], shots: usize, spread: f64) -> Dataset {
+    let highest = amplitudes.len() - 1;
+    let values = (amplitudes.iter().enumerate())
+        .flat_map(|(index, amplitude)| {
+            let separation = if index == highest { 0.0 } else { *amplitude };
+            [
+                Complex64::new(0.0, 0.0),
+                Complex64::new(separation, separation / 2.0),
+            ]
+            .into_iter()
+            .flat_map(move |mean| std::iter::repeat_n(mean, shots))
+        })
+        .collect();
+    get_dataset(
+        &[
+            ("ro_amplitudes", amplitudes.to_vec()),
+            ("qubit_states", vec![0.0, 1.0]),
+            ("ro_frequencies", vec![6.5e9]),
+            ("shots", (0..shots).map(|shot| shot as f64).collect()),
+        ],
+        values,
+        spread,
+    )
+}
+
+#[test]
+fn the_readout_amplitude_is_the_one_whose_shots_are_told_apart_best() {
+    let amplitudes = [0.002, 0.004, 0.006, 0.008];
+    let dataset = get_shots(&amplitudes, 500, 0.002);
+
+    let fits = nodes::analyse("ro_amplitude_two_state_optimization", &dataset, "q0").unwrap();
+
+    let value = |name: &str| fits[name].value;
+    assert_eq!(value("pulse_amp"), 0.006);
+    assert!(
+        value("fidelity") > 0.85 && value("fidelity") < 1.0,
+        "{fits:?}"
+    );
+    // State 1 lies along (2, 1), so turned by -atan(1/2) it lies along I, above the threshold: half way
+    // between the two, where both states are equally likely.
+    let rotation = value("acq_rotation");
+    let expected = 360.0 - 0.5f64.atan().to_degrees();
+    assert!(
+        (rotation - expected).abs() < 3.0,
+        "{rotation} against {expected}"
+    );
+    let threshold = value("acq_threshold");
+    let halfway = Complex64::new(0.006, 0.003).norm() / 2.0;
+    assert!(
+        (threshold - halfway).abs() < 0.1 * halfway,
+        "{threshold} against {halfway}"
+    );
+    // The stored discriminant reads a shot as the rotation and threshold do.
+    let (a, b, c) = (
+        value("lda_coef_0"),
+        value("lda_coef_1"),
+        value("lda_intercept"),
+    );
+    let turn = Complex64::from_polar(1.0, -rotation.to_radians());
+    for shot in [
+        Complex64::new(0.001, 0.0),
+        Complex64::new(0.004, 0.003),
+        Complex64::new(0.0, -0.002),
+    ] {
+        let by_line = a * shot.re + b * shot.im + c > 0.0;
+        let by_threshold = (shot * turn.conj()).re > threshold;
+        assert_eq!(by_line, by_threshold, "{shot}");
+    }
+}
+
+#[test]
+fn shots_of_one_state_alone_are_not_told_apart() {
+    let mut dataset = get_shots(&[0.002, 0.004], 100, 0.002);
+    let Values::Complex(values) = &mut dataset.variables.get_mut("yq0").unwrap().values else {
+        unreachable!()
+    };
+    values
+        .iter_mut()
+        .for_each(|value| *value = Complex64::new(0.001, 0.001));
+
+    let error = nodes::analyse("ro_amplitude_two_state_optimization", &dataset, "q0").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+}

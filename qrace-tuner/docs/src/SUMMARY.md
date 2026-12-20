@@ -23,6 +23,8 @@
   - [all_xy](nodes/all-xy.md)
   - [resonator_spectroscopy_1](nodes/resonator-spectroscopy-1.md)
   - [punchout](nodes/punchout.md)
+  - [ro_frequency_two_state_optimization](nodes/ro-frequency-two-state-optimization.md)
+  - [ro_amplitude_two_state_optimization](nodes/ro-amplitude-two-state-optimization.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Other versions](versions.md)

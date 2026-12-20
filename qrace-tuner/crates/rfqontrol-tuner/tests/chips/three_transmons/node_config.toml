@@ -42,3 +42,9 @@ repetitions = 200
 [qubit_bring_up_spectroscopy.all]
 spec.spec_duration = 3e-6
 repetitions = 100
+
+[ro_frequency_two_state_optimization]
+all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100 }
+
+[ro_amplitude_two_state_optimization]
+all = { amplitude_points = 12, repetitions = 500 }

@@ -124,7 +124,8 @@ configuration.
 
 The device file is OpenPulse: a `cal` block of ports and frames, and a `defcal` for each gate, each qubit as
 `$0`, `$1`, ... in the session's order. An OpenQASM 3 program that includes it as `device.inc` runs the
-calibrated gates through rfqontrol:
+calibrated gates through rfqontrol. Its `measure` returns a bit for a qubit whose two-state readout is
+calibrated, and I and Q for any other:
 
 ```qasm
 OPENQASM 3;

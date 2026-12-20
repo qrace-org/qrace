@@ -37,6 +37,7 @@ pub const NODE: Node = Node {
     depends_on: &["resonator_spectroscopy"],
     needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,
+    keeps_shots: false,
     settings: &["frequency_span", "frequency_points", "spec_amplitudes"],
     get_points: get_sweeps,
     analyse: qubit_01_spectroscopy::analyse,

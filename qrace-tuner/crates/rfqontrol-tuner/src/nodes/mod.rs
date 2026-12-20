@@ -28,6 +28,8 @@ pub mod ramsey_correction;
 mod repetitions;
 pub mod resonator_spectroscopy;
 pub mod resonator_spectroscopy_1;
+pub mod ro_amplitude_two_state_optimization;
+pub mod ro_frequency_two_state_optimization;
 pub mod t1;
 pub mod t2;
 pub mod t2_echo;
@@ -63,6 +65,9 @@ pub struct Node {
     /// How many times the program runs, unless the `all` section of the node configuration says
     /// `repetitions`.
     pub repetitions: u32,
+    /// Whether the dataset keeps each repetition, a shot, over an axis `shots<element>` after the sweeps', in
+    /// place of their mean.
+    pub keeps_shots: bool,
     /// The node's own settings, which the node configuration may give. Any other value it gives must be one
     /// of the element's.
     pub settings: &'static [&'static str],
@@ -82,7 +87,7 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 13] = [
+pub const NODES: [&Node; 15] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -93,6 +98,8 @@ pub const NODES: [&Node; 13] = [
     &resonator_spectroscopy_1::NODE,
     &qubit_bring_up_spectroscopy::NODE,
     &punchout::NODE,
+    &ro_frequency_two_state_optimization::NODE,
+    &ro_amplitude_two_state_optimization::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,

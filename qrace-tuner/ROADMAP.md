@@ -11,22 +11,13 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 6 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
+| 7 and 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 6: readout
-
-A measurement returns a bit: the readout frequency and amplitude are optimised for two states, and the
-rotation and threshold are stored.
-
-- Discriminant analysis of two states, compared with scikit-learn's on recorded data.
-- `ro_frequency_two_state_optimization` and `ro_amplitude_two_state_optimization`.
-- The device file's `measure` as a thresholded acquisition, once it is calibrated.
 
 ## Prototype 7: the second excited state
 

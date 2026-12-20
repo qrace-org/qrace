@@ -56,6 +56,7 @@ for int row in [0:offsets_points - 1] {
     depends_on: &["qubit_01_spectroscopy"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 200,
+    keeps_shots: false,
     settings: &[],
     get_points: get_drive_sums,
     analyse: get_swing,

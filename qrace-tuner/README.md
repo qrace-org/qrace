@@ -10,11 +10,11 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Prototype 5: it tunes each qubit through its DRAG pulse and characterises it, through rfqontrol, from
-rough values: its resonator, its frequency, its pi pulse and its DRAG coefficient, and its T1, T2 and T2
-echo, with tergite-tuner's nodes. A caller adds its own nodes and changes the graph. It is tested on four
-chips of rfqontrol's twin. A C program can tune a chip, and the device file it gives runs the calibrated
-gates through rfqontrol.
+Prototype 6: it tunes each qubit through its DRAG pulse and its readout, and characterises it, through
+rfqontrol, from rough values: its resonator, its frequency, its pi pulse and its DRAG coefficient, the
+readout that tells 0 from 1, and its T1, T2 and T2 echo, with tergite-tuner's nodes. A caller adds its own
+nodes and changes the graph. It is tested on four chips of rfqontrol's twin. A C program can tune a chip,
+and the device file it gives runs the calibrated gates through rfqontrol and measures each qubit as a bit.
 
 ## Documentation
 

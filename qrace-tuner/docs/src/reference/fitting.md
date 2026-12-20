@@ -50,3 +50,21 @@ are known well enough is the caller's question, which each node answers.
 | A cosine, and one that decays | `models::oscillation` | tergite-tuner's `RabiModel` and `RamseyModel`. Their frequency is guessed where the data's spectrum is strongest. |
 
 Each model has its function, a first `guess` of its parameters from the data, and a `fit` of both.
+
+## Discriminant analysis
+
+`discriminant::fit` tells two states' single shots apart as scikit-learn's `LinearDiscriminantAnalysis`,
+which tergite-tuner's readout nodes use: one covariance pooled over both states, and priors their shares of
+the shots.
+
+```rust
+use rfqontrol_tuner::fit::discriminant;
+
+let found = discriminant::fit(&shots, &states)?; // shots in the IQ plane, each state 0 or 1
+let state = found.get_state(shot); // 1 where coefficients · (I, Q) + intercept is above 0
+let fidelity = found.get_fidelity(&shots, &states);
+```
+
+Its coefficients, intercept and every prediction match scikit-learn 1.5.2's on 1,900 shots, made by
+`tests/data/lda/make_two_states.py`. Shots that do not spread over the IQ plane, or a state with fewer than
+two, are `InvalidInput`.

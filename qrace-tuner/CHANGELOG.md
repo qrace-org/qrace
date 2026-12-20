@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A test chip whose qubits are named neither `q` and a number nor in the order of their names.
 - `discriminant`: the linear discriminant of two states' single shots, as scikit-learn's, checked against
   its on the same shots.
+- `ro_frequency_two_state_optimization` and `ro_amplitude_two_state_optimization`, and a node that keeps
+  each shot. Once they have calibrated a qubit, the caller's device file measures it as a bit.
 
 ### Fixed
 

@@ -23,7 +23,7 @@ use rfqontrol::schedule::{ConversionOptions, Input, QuantumDevice};
 use serde_json::{Value, json};
 
 use crate::config::SessionConfig;
-use crate::device_file::{self, get_device_file};
+use crate::device_file::{self, Readout, get_device_file};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
 use crate::nodes::{Graph, Node};
 use crate::state::{
@@ -37,6 +37,8 @@ const READOUT_FREQUENCY: &str = "clock_freqs:readout";
 /// Where the drive frequency starts before it is calibrated: the qubit's in the device configuration.
 const QUBIT_FREQUENCY: &str = "VNA_f01_frequency";
 const DRIVE_FREQUENCY: &str = "clock_freqs:f01";
+/// The axis of a node's shots, before the element's name.
+const SHOTS: &str = "shots";
 /// The bits each node's program measures into.
 const MEASURED: &str = "measured";
 /// The results of a run, in its folder.
@@ -219,7 +221,10 @@ impl Session {
     /// The device file of the device as calibrated: OpenPulse that a program of the caller's includes, as a
     /// node's does, to run the calibrated gates through rfqontrol.
     pub fn get_device_file(&self) -> Result<String, Error> {
-        get_device_file(&get_records(&self.config.qubits, &self.state))
+        get_device_file(
+            &get_records(&self.config.qubits, &self.state),
+            Readout::Bits,
+        )
     }
 
     /// Runs `node` for `qubits`; an error names the node.
@@ -255,7 +260,12 @@ impl Session {
         // Each outer point is compiled before any runs, so that a program that does not compile runs
         // nothing.
         let device_files = (outer.iter())
-            .map(|point| get_device_file(&get_run_records(node, &records, &sweeps, point)))
+            .map(|point| {
+                get_device_file(
+                    &get_run_records(node, &records, &sweeps, point),
+                    Readout::Iq,
+                )
+            })
             .collect::<Result<Vec<_>, Error>>()?;
         let compiled = (outer.iter().zip(&device_files))
             .map(|(point, device_file)| {
@@ -271,7 +281,12 @@ impl Session {
             let count = get_point_count(&inner);
             for (element, values) in values.iter_mut().enumerate() {
                 for point in 0..count {
-                    values.push(get_mean(&results, element * count + point)?);
+                    let shots = get_shots(&results, element * count + point)?;
+                    if node.keeps_shots {
+                        values.extend_from_slice(shots);
+                    } else {
+                        values.push(shots.iter().sum::<Complex64>() / shots.len() as f64);
+                    }
                 }
             }
         }
@@ -402,7 +417,7 @@ impl Session {
         write_file(&node_folder.join(device_file::FILE_NAME), device_file)?;
         // The device as calibrated so far, for programs of the caller's. A qubit without the values of a
         // measurement yet has none.
-        if let Ok(text) = get_device_file(&get_records(&self.config.qubits, state)) {
+        if let Ok(text) = get_device_file(&get_records(&self.config.qubits, state), Readout::Bits) {
             write_file(&folder.join(device_file::FILE_NAME), &text)?;
         }
         write_file(&folder.join(RESULTS_FILE), &state.to_json())
@@ -665,6 +680,16 @@ fn get_dataset(node: &Node, sweeps: &[Sweeps], values: Vec<Vec<Complex64>>) -> D
             dataset.axes.insert(axis.clone(), values_axis);
             axes.push(axis);
         }
+        if node.keeps_shots {
+            let count = values.len() / points.iter().map(Vec::len).product::<usize>().max(1);
+            let axis = format!("{SHOTS}{qubit}");
+            let shots = Axis {
+                values: (0..count).map(|shot| shot as f64).collect(),
+                attributes: attributes.clone(),
+            };
+            dataset.axes.insert(axis.clone(), shots);
+            axes.push(axis);
+        }
         let variable = Variable {
             axes,
             values: Values::Complex(values),
@@ -677,7 +702,11 @@ fn get_dataset(node: &Node, sweeps: &[Sweeps], values: Vec<Vec<Complex64>>) -> D
     dataset
 }
 
-fn get_mean(results: &BTreeMap<String, AcquisitionResult>, bit: usize) -> Result<Complex64, Error> {
+/// Each repetition's measurement into a bit of `measured`.
+fn get_shots(
+    results: &BTreeMap<String, AcquisitionResult>,
+    bit: usize,
+) -> Result<&[Complex64], Error> {
     let label = format!("{MEASURED}[{bit}]");
     let missing = || {
         Error::new(
@@ -687,9 +716,7 @@ fn get_mean(results: &BTreeMap<String, AcquisitionResult>, bit: usize) -> Result
     };
     let result = results.get(&label).ok_or_else(missing)?;
     match &result.values {
-        AcquisitionValues::Iq(values) if !values.is_empty() => {
-            Ok(values.iter().sum::<Complex64>() / values.len() as f64)
-        }
+        AcquisitionValues::Iq(values) if !values.is_empty() => Ok(values),
         _ => Err(missing()),
     }
 }

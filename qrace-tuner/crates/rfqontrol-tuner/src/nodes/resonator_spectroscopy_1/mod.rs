@@ -25,6 +25,7 @@ pub const NODE: Node = Node {
     depends_on: &["n_rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
+    keeps_shots: false,
     settings: &["frequency_span", "frequency_points"],
     get_points: resonator_spectroscopy::get_points,
     analyse: resonator_spectroscopy::analyse,

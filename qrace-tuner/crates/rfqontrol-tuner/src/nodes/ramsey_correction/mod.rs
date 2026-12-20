@@ -41,6 +41,7 @@ pub const NODE: Node = Node {
     depends_on: &["rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration", "rxy:amp180"],
     repetitions: 1024,
+    keeps_shots: false,
     settings: &["detunings", "delays"],
     get_points: get_sweeps,
     analyse,

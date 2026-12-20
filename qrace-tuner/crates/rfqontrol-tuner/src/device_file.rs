@@ -33,8 +33,12 @@ const SPECTROSCOPY_DURATION: &str = "spec:spec_duration";
 const DRAG_DURATION: &str = "rxy:duration";
 const DRAG_BETA: &str = "rxy:motzoi";
 const PI_AMPLITUDE: &str = "rxy:amp180";
+const BIT_FREQUENCY: &str = "extended_clock_freqs:readout_2state_opt";
+const BIT_AMPLITUDE: &str = "measure_2state_opt:pulse_amp";
+const BIT_ROTATION: &str = "measure_2state_opt:acq_rotation";
+const BIT_THRESHOLD: &str = "measure_2state_opt:acq_threshold";
 /// Every value the device file reads.
-pub const FIELDS: [&str; 11] = [
+pub const FIELDS: [&str; 15] = [
     READOUT_FREQUENCY,
     PULSE_AMPLITUDE,
     PULSE_DURATION,
@@ -46,7 +50,61 @@ pub const FIELDS: [&str; 11] = [
     DRAG_DURATION,
     DRAG_BETA,
     PI_AMPLITUDE,
+    BIT_FREQUENCY,
+    BIT_AMPLITUDE,
+    BIT_ROTATION,
+    BIT_THRESHOLD,
 ];
+
+/// What `measure` returns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Readout {
+    /// The integrated I and Q, as a node's program measures.
+    Iq,
+    /// A 0 or a 1 for a qubit whose two-state readout is calibrated, at its frequency and amplitude, turned
+    /// and thresholded; I and Q for any other.
+    Bits,
+}
+
+/// A qubit's readout as a bit: its frequency and amplitude, and the rotation, in degrees, and threshold that
+/// tell 0 from 1.
+struct BitReadout {
+    frequency: f64,
+    amplitude: f64,
+    rotation: f64,
+    threshold: f64,
+}
+
+/// The qubit's readout as a bit, if `readout` asks for one and its record has every value of it.
+fn get_bit_readout(
+    record: &Record,
+    qubit: &str,
+    readout: Readout,
+) -> Result<Option<BitReadout>, Error> {
+    let fields = [BIT_FREQUENCY, BIT_AMPLITUDE, BIT_ROTATION, BIT_THRESHOLD];
+    if readout == Readout::Iq
+        || fields
+            .iter()
+            .any(|field| get_value(record, field).is_none())
+    {
+        return Ok(None);
+    }
+    let [frequency, amplitude, rotation, threshold] =
+        fields.map(|field| get_number(record, qubit, field));
+    let bit = BitReadout {
+        frequency: frequency?,
+        amplitude: amplitude?,
+        rotation: rotation?,
+        threshold: threshold?,
+    };
+    if !(-1.0..=1.0).contains(&bit.amplitude) {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {BIT_AMPLITUDE} is {}, beyond full scale",
+            bit.amplitude
+        )));
+    }
+    Ok(Some(bit))
+}
 /// The longest a pulse or an integration may last: far longer than any of a transmon's.
 const MAX_PULSE: f64 = 100e-6;
 /// A DRAG pulse is eight of its sigmas long, as qblox-scheduler's and rfqontrol's: `duration / (2 *
@@ -54,15 +112,17 @@ const MAX_PULSE: f64 = 100e-6;
 const SIGMAS_PER_DRAG: f64 = 8.0;
 
 /// The device file of `qubits`, each with its record: the device state's values with what a node lays over
-/// them.
-pub fn get_device_file(qubits: &[(String, Record)]) -> Result<String, Error> {
+/// them. Its `measure` returns what `readout` says.
+pub fn get_device_file(qubits: &[(String, Record)], readout: Readout) -> Result<String, Error> {
     let mut text = String::from("cal {\n");
     for (index, (qubit, record)) in qubits.iter().enumerate() {
-        write_frames(&mut text, index, qubit, record)?;
+        let bit = get_bit_readout(record, qubit, readout)?;
+        write_frames(&mut text, index, qubit, record, bit.as_ref())?;
     }
     text += "}\n";
     for (index, (qubit, record)) in qubits.iter().enumerate() {
-        write_calibrations(&mut text, index, qubit, record)?;
+        let bit = get_bit_readout(record, qubit, readout)?;
+        write_calibrations(&mut text, index, qubit, record, bit.as_ref())?;
     }
     Ok(text)
 }
@@ -72,8 +132,12 @@ fn write_frames(
     index: usize,
     qubit: &str,
     record: &Record,
+    bit: Option<&BitReadout>,
 ) -> Result<(), Error> {
-    let frequency = get_number(record, qubit, READOUT_FREQUENCY)?;
+    let frequency = match bit {
+        Some(bit) => bit.frequency,
+        None => get_number(record, qubit, READOUT_FREQUENCY)?,
+    };
     let _ = write!(
         text,
         "    @rfqontrol.port {qubit}:res\n    port q{index}_res;\n    \
@@ -96,8 +160,12 @@ fn write_calibrations(
     index: usize,
     qubit: &str,
     record: &Record,
+    bit: Option<&BitReadout>,
 ) -> Result<(), Error> {
-    let amplitude = get_number(record, qubit, PULSE_AMPLITUDE)?;
+    let amplitude = match bit {
+        Some(bit) => bit.amplitude,
+        None => get_number(record, qubit, PULSE_AMPLITUDE)?,
+    };
     if !(-1.0..=1.0).contains(&amplitude) {
         return Err(Error::invalid_input(format!(
             "{qubit} {PULSE_AMPLITUDE} is {amplitude}, beyond full scale"
@@ -117,6 +185,14 @@ fn write_calibrations(
     } else {
         format!("q{index}_ro")
     };
+    let capture = match bit {
+        Some(bit) => format!(
+            "capture_v2(q{index}_acquire, {integration}, {:?}, {:?})",
+            bit.rotation.to_radians(),
+            bit.threshold
+        ),
+        None => format!("capture_v1(q{index}_acquire, {integration})"),
+    };
     let _ = write!(
         text,
         "defcal reset ${index} {{ delay[{reset}] {frames}; }}\n\
@@ -124,7 +200,7 @@ fn write_calibrations(
          defcal measure ${index} -> bit {{\n    \
          play(q{index}_ro, constant({amplitude:?}, {pulse}));\n    \
          delay[{delay}] q{index}_acquire;\n    \
-         return capture_v1(q{index}_acquire, {integration});\n}}\n"
+         return {capture};\n}}\n"
     );
     if drives {
         write_drive(text, index, qubit, record)?;
@@ -258,7 +334,7 @@ mod tests {
             ("q07".to_string(), get_record()),
         ];
 
-        let text = get_device_file(&qubits).unwrap();
+        let text = get_device_file(&qubits, Readout::Iq).unwrap();
 
         assert!(
             text.contains("@rfqontrol.port q07:res\n    port q1_res;"),
@@ -283,11 +359,59 @@ mod tests {
     }
 
     #[test]
+    fn a_calibrated_two_state_readout_makes_measure_a_bit_when_bits_are_asked_for() {
+        let mut record = get_record();
+        for (path, value) in [
+            (BIT_FREQUENCY, 6.4995e9),
+            (BIT_AMPLITUDE, 0.08),
+            (BIT_ROTATION, 90.0),
+            (BIT_THRESHOLD, -0.002),
+        ] {
+            crate::state::set_value(&mut record, path, json!(value));
+        }
+        let qubits = [("q06".to_string(), record)];
+
+        let bits = get_device_file(&qubits, Readout::Bits).unwrap();
+        let iq = get_device_file(&qubits, Readout::Iq).unwrap();
+
+        assert!(
+            bits.contains("frame q0_acquire = newframe(q0_res, 6499500000.0, 0.0);"),
+            "{bits}"
+        );
+        assert!(
+            bits.contains("play(q0_ro, constant(0.08, 2000ns));"),
+            "{bits}"
+        );
+        assert!(
+            bits.contains("return capture_v2(q0_acquire, 1500ns, 1.5707963267948966, -0.002);"),
+            "{bits}"
+        );
+        assert!(
+            iq.contains("return capture_v1(q0_acquire, 1500ns);"),
+            "{iq}"
+        );
+        assert!(iq.contains("constant(0.1, 2000ns)"), "{iq}");
+    }
+
+    #[test]
+    fn a_qubit_whose_two_state_readout_is_not_calibrated_is_measured_as_i_and_q() {
+        let mut record = get_record();
+        crate::state::set_value(&mut record, BIT_ROTATION, json!(90.0));
+
+        let text = get_device_file(&[("q06".to_string(), record)], Readout::Bits).unwrap();
+
+        assert!(
+            text.contains("return capture_v1(q0_acquire, 1500ns);"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn a_missing_value_is_named() {
         let mut record = get_record();
         record.remove("reset");
 
-        let error = get_device_file(&[("q06".to_string(), record)]).unwrap_err();
+        let error = get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap_err();
 
         assert!(
             error.message.contains("q06 has no reset:duration"),
@@ -302,7 +426,7 @@ mod tests {
             let mut record = get_record();
             crate::state::set_value(&mut record, path, json!(value));
 
-            let error = get_device_file(&[("q06".to_string(), record)]).unwrap_err();
+            let error = get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap_err();
 
             assert!(error.message.contains(path), "{}", error.message);
         }
@@ -314,7 +438,7 @@ mod tests {
         crate::state::set_value(&mut record, DRIVE_FREQUENCY, json!(4.8e9));
         crate::state::set_value(&mut record, DRAG_DURATION, json!(28e-9));
 
-        let text = get_device_file(&[("q06".to_string(), record.clone())]).unwrap();
+        let text = get_device_file(&[("q06".to_string(), record.clone())], Readout::Iq).unwrap();
 
         assert!(
             text.contains("@rfqontrol.port q06:mw\n    port q0_mw;"),
@@ -331,7 +455,7 @@ mod tests {
 
         crate::state::set_value(&mut record, PI_AMPLITUDE, json!(0.5));
         crate::state::set_value(&mut record, SPECTROSCOPY_DURATION, json!(3e-6));
-        let text = get_device_file(&[("q06".to_string(), record.clone())]).unwrap();
+        let text = get_device_file(&[("q06".to_string(), record.clone())], Readout::Iq).unwrap();
 
         assert!(
             text.contains("defcal x $0 { play(q0_01, drag(0.5, 28ns, 3.5ns, 0.0)); }"),
@@ -359,7 +483,7 @@ mod tests {
         // tergite-tuner's motzoi of -0.0538 at 44 ns is a beta of -2.96e-10 s.
         crate::state::set_value(&mut record, "rxy:motzoi", json!(-0.05384615));
         crate::state::set_value(&mut record, "rxy:duration", json!(44e-9));
-        let text = get_device_file(&[("q06".to_string(), record)]).unwrap();
+        let text = get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap();
         assert!(text.contains("drag(0.5, 44ns, 5.5ns, -2.961538"), "{text}");
     }
 
@@ -378,7 +502,7 @@ mod tests {
             crate::state::set_value(&mut record, PI_AMPLITUDE, json!(0.5));
             crate::state::set_value(&mut record, path, json!(value));
 
-            let error = get_device_file(&[("q06".to_string(), record)]).unwrap_err();
+            let error = get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap_err();
 
             assert!(error.message.contains(path), "{}", error.message);
         }

@@ -52,6 +52,8 @@ for (node, run) in session.tune("ramsey_correction")? {
 | `resonator_spectroscopy_1` | `n_rabi_oscillations` |
 | `qubit_bring_up_spectroscopy` | `resonator_spectroscopy` |
 | `punchout` | |
+| `ro_frequency_two_state_optimization` | `resonator_spectroscopy_1` |
+| `ro_amplitude_two_state_optimization` | `ro_frequency_two_state_optimization` |
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
@@ -93,6 +95,7 @@ const MY_NODE: Node = Node {
     depends_on: &["rabi_oscillations"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
+    keeps_shots: false,
     settings: &[],
     get_points,
     analyse,
@@ -248,6 +251,18 @@ A DRAG pulse's sigma is an eighth of its length and its beta is `rxy:motzoi` tim
 qblox-scheduler's and tergite-tuner's. A turn about another axis is the pulse played in a frame turned by
 `phi`, and its amplitude is `rxy:amp180` times `theta / pi`.
 
+`Session::get_device_file`, the caller's, measures a qubit as a bit once its two-state readout is
+calibrated: once it has `extended_clock_freqs:readout_2state_opt`, `measure_2state_opt:pulse_amp`,
+`measure_2state_opt:acq_rotation` and `measure_2state_opt:acq_threshold`. Its `measure` reads out at that
+frequency and amplitude, and returns a 0 or a 1, the integration turned by the rotation and compared with
+the threshold:
+
+```qasm
+    return capture_v2(q0_acquire, 1500ns, 2.7344129991312656, -0.00615336709311156);
+```
+
+A node's device file measures I and Q.
+
 Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro` and `<qubit>.01`.
 A node names the values its gates need, and a qubit without one is `InvalidInput` before anything runs.
 A pulse or an integration lasts more than 0 and at most 100 µs, and `rxy:amp180` is above 0 and at most 1.
@@ -279,7 +294,8 @@ A program includes `device.inc` and is given these inputs:
 | `<sweep>_points` | How many values a sweep has, for a node of more than one. |
 
 It measures each qubit's point into `measured[element * points + point]`, the outermost sweep's index
-slowest. Each repetition is kept, and the dataset holds their mean.
+slowest. Each repetition is kept, and the dataset holds their mean; a node that `keeps_shots` holds each
+repetition, a shot, over an axis `shots<qubit>` after its sweeps'.
 
 A node's first `outer_sweeps` sweeps are outer: the program is compiled and run once for each of their
 points, given as a sweep of that one point, and `points` counts the inner sweeps' only. The same program

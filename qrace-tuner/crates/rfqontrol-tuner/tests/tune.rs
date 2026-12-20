@@ -152,6 +152,7 @@ fn check_tuning(name: &str, qubits: &[&str]) {
     }
     check_drag(name, &chip, &mut session, qubits);
     check_excited_readout(name, &chip, &mut session, qubits);
+    check_two_state_readout(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
 }
 
@@ -218,6 +219,58 @@ fn check_excited_readout(name: &str, chip: &TestChip, session: &mut Session, qub
             (found - excited).abs() < 0.05 * linewidth,
             "{name} {qubit}: readout_1 {found} against {excited}"
         );
+    }
+}
+
+/// Finds the readout that tells each qubit's states apart best, and checks it: its frequency between the
+/// resonator's with the qubit in each state, and its shots told apart nearly always.
+fn check_two_state_readout(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+    let runs = session.tune("ro_amplitude_two_state_optimization").unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(
+        ran,
+        [
+            "ro_frequency_two_state_optimization",
+            "ro_amplitude_two_state_optimization"
+        ]
+    );
+    let state = session.get_state();
+    for qubit in qubits {
+        for node in ran.iter() {
+            assert_eq!(
+                state.cs[*qubit][*node],
+                Status::Calibrated,
+                "{name} {qubit} {node}: {:?}",
+                get_failure(&runs, node, qubit)
+            );
+        }
+        let record = &state.transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let amplitude = value("measure:pulse_amp");
+        let (ground, excited) = (
+            chip.get_dip(qubit, 0, amplitude),
+            chip.get_dip(qubit, 1, amplitude),
+        );
+        let margin = 0.25 * ground / value("Ql");
+        let found = value("extended_clock_freqs:readout_2state_opt");
+        assert!(
+            found > ground.min(excited) - margin && found < ground.max(excited) + margin,
+            "{name} {qubit}: readout_2state_opt {found}, where the dips are {ground} and {excited}"
+        );
+        let fits = runs[1].1.fits[*qubit].as_ref().unwrap();
+        let fidelity = fits["fidelity"].value;
+        assert!(fidelity > 0.95, "{name} {qubit}: fidelity {fidelity}");
+        for path in [
+            "measure_2state_opt:pulse_amp",
+            "measure_2state_opt:acq_rotation",
+            "measure_2state_opt:acq_threshold",
+            "lda_coef_0",
+            "lda_coef_1",
+            "lda_intercept",
+        ] {
+            assert!(value(path).is_finite(), "{name} {qubit}: {path}");
+        }
     }
 }
 
@@ -420,6 +473,63 @@ fn a_program_that_includes_the_device_file_runs_the_calibrated_gates() {
 /// A qubit whose frequency is known only to within a hundred MHz is found by the bring-up spectroscopy's
 /// wide sweep, one run for each of its amplitudes: to within 2 MHz, which `qubit_01_spectroscopy`'s span
 /// holds. Its steps are 0.7 MHz, and its strong drive broadens the peak.
+const BITS_PROGRAM: &str = r#"OPENQASM 3;
+defcalgrammar "openpulse";
+include "device.inc";
+
+qubit[2] q;
+bit[4] measured;
+
+reset q[0];
+reset q[1];
+measured[0] = measure q[0];
+measured[1] = measure q[1];
+reset q[0];
+reset q[1];
+x q[0];
+x q[1];
+measured[2] = measure q[0];
+measured[3] = measure q[1];
+"#;
+
+#[test]
+fn once_the_two_states_are_told_apart_a_measurement_is_a_bit() {
+    let chip = start_chip("two_transmons");
+    let config = chip.get_session_config(&["q06", "q07"]);
+    let (hardware, timeout) = (config.hardware.clone(), config.timeout);
+    let mut session = Session::open(config).unwrap();
+    session.tune("ro_amplitude_two_state_optimization").unwrap();
+    let device_file = session.get_device_file().unwrap();
+    drop(session);
+
+    let mut options = rfqontrol::schedule::ConversionOptions::default();
+    options.includes.insert("device.inc".into(), device_file);
+    let device = rfqontrol::schedule::QuantumDevice::from_json(r#"{"elements": {}}"#).unwrap();
+    let compiled =
+        rfqontrol::compile_with(BITS_PROGRAM, 1000, &device, &hardware, &options).unwrap();
+    let (_, instructions) = compiled.clusters.iter().next().unwrap();
+    let (address, _) = chip.twin.get_addresses();
+    let mut cluster = rfqontrol::qblox::Cluster::connect(&address, timeout).unwrap();
+    cluster.prepare(instructions).unwrap();
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, timeout).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    let get_ones = |bit: usize| match &results[&format!("measured[{bit}]")].values {
+        rfqontrol::qblox::AcquisitionValues::Thresholded(values) => {
+            values.iter().sum::<f64>() / values.len() as f64
+        }
+        other => panic!("measured[{bit}] is not a bit: {other:?}"),
+    };
+    for (bit, prepared) in [(0, 0.0), (1, 0.0), (2, 1.0), (3, 1.0)] {
+        let ones = get_ones(bit);
+        assert!(
+            (ones - prepared).abs() < 0.03,
+            "measured[{bit}], prepared in {prepared}, is 1 in {ones} of the shots"
+        );
+    }
+}
+
 #[test]
 fn a_qubit_known_only_roughly_is_found_by_its_bring_up_spectroscopy() {
     for name in ["two_transmons", "three_transmons"] {

@@ -41,6 +41,7 @@ pub const NODE: Node = Node {
     depends_on: &["qubit_01_spectroscopy"],
     needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
+    keeps_shots: false,
     settings: &["amplitude_points", "amplitude_max"],
     get_points: get_sweeps,
     analyse,
