@@ -1,0 +1,23 @@
+{
+  "hardware_description": {
+    "cluster0": {
+      "instrument_type": "Cluster",
+      "ref": "internal",
+      "modules": {"2": {"instrument_type": "QCM_RF"}, "4": {"instrument_type": "QRM_RF"}}
+    }
+  },
+  "hardware_options": {
+    "modulation_frequencies": {
+      "q06:res-q06.ro": {"lo_freq": 6.65e9},
+      "q07:res-q07.ro": {"lo_freq": 6.65e9}
+    }
+  },
+  "connectivity": {
+    "graph": [
+      ["cluster0.module4.complex_output_0", "q06:res"],
+      ["cluster0.module4.complex_input_0", "q06:res"],
+      ["cluster0.module4.complex_output_0", "q07:res"],
+      ["cluster0.module4.complex_input_0", "q07:res"]
+    ]
+  }
+}

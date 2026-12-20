@@ -1,0 +1,20 @@
+# What a user of this chip knows before tuning: its resonators' frequencies within a few hundred kHz.
+[device]
+name = "two_transmons"
+
+[device.resonator]
+q06 = { VNA_frequency = 6.5006e9 }
+q07 = { VNA_frequency = 6.8095e9 }
+
+[device.qubit.all]
+measure.pulse_amp = 0.1
+measure.pulse_duration = 2e-6
+measure.acq_delay = 220e-9
+measure.integration_time = 1.5e-6
+reset.duration = 20e-6
+
+[device.qubit.q06]
+VNA_f01_frequency = 4.79e9
+
+[device.qubit.q07]
+VNA_f01_frequency = 5.11e9

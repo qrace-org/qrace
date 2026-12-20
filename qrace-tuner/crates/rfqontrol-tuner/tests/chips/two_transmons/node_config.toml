@@ -1,0 +1,2 @@
+[resonator_spectroscopy]
+all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100 }

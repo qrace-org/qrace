@@ -5,6 +5,7 @@
 - [Design](DESIGN.md)
 - [Roadmap](ROADMAP.md)
 - [Reference]()
+  - [Session](reference/session.md)
   - [Datasets](reference/datasets.md)
   - [Fitting](reference/fitting.md)
 - [Nodes]()

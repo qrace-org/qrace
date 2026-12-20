@@ -10,7 +10,8 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Prototype 1: it reads a dataset and fits a resonator's dip, as tergite-tuner does. It measures nothing yet.
+Prototype 2: it measures each qubit's resonator through rfqontrol, finds its dip, and stores its frequency.
+One node, `resonator_spectroscopy`, is built.
 
 ## Documentation
 

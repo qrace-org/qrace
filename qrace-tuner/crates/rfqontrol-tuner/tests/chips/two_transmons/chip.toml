@@ -1,0 +1,32 @@
+# Two transmons on one feedline, read at weak readout.
+noise_seed = 7
+
+[transmons.q06]
+frequency = 4.8e9
+anharmonicity = -230e6
+rabi_frequency = 25e6
+t1 = 60e-6
+t2 = 50e-6
+
+[resonators.q06]
+frequency = 6.5e9
+dispersive_shift = -1e6
+bare_frequency = 6.502e9
+critical_amplitude = 0.5
+internal_quality = 1e6
+coupling_quality = 2e4
+
+[transmons.q07]
+frequency = 5.1e9
+anharmonicity = -220e6
+rabi_frequency = 22e6
+t1 = 45e-6
+t2 = 40e-6
+
+[resonators.q07]
+frequency = 6.81e9
+dispersive_shift = -0.8e6
+bare_frequency = 6.812e9
+critical_amplitude = 0.4
+internal_quality = 5e5
+coupling_quality = 3e4

@@ -13,16 +13,25 @@
 //! Tunes up a chip of transmons and tunable couplers: it measures, fits and keeps what it finds, node by
 //! node, until the device is calibrated.
 //!
-//! The fitting layer, which knows nothing of nodes, is [`fit`].
+//! A [`Session`] runs a node through rfqontrol: it writes the device file from the device state, compiles the
+//! node's program with its sweep as an `input`, runs it, analyses what it measured, and stores the fits. The
+//! fitting layer, which knows nothing of nodes, is [`fit`].
 
+pub mod config;
+pub mod device_file;
 mod error;
 pub mod nodes;
+mod session;
+pub mod state;
 
 use std::collections::BTreeMap;
 
+pub use config::{DeviceConfig, NodeConfig, SessionConfig};
 pub use error::{Error, ErrorKind};
 pub use rfqontrol_tuner_fit as fit;
 pub use rfqontrol_tuner_fit::Fit;
+pub use session::{NodeRun, Session};
+pub use state::{DeviceState, Status};
 
 /// What an analysis found of one element, by name: tergite-tuner's names.
 pub type Fits = BTreeMap<String, Fit>;

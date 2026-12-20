@@ -4,8 +4,37 @@ Finds each qubit's resonator: the dip in the readout line's S21 as its frequency
 
 ## What it measures
 
-S21, complex, over the readout frequency. The measurement is run through rfqontrol from the next prototype;
-today the analysis runs on a recorded dataset.
+S21, complex, over the readout frequency: for each point and each qubit, the qubit is reset, its readout
+frequency set, and it is measured. The qubits are measured together, on one feedline or several.
+
+```qasm
+for int point in [0:points - 1] {
+    for int element in [0:elements - 1] {
+        reset q[element];
+        set_readout_frequency(ro_frequencies[element, point]) q[element];
+        measured[element * points + point] = measure q[element];
+    }
+}
+```
+
+## Its settings
+
+| Setting | Is | Default |
+| --- | --- | --- |
+| `frequency_span` | The span of the sweep, in Hz, around the resonator's `VNA_frequency`. It is one chip's: it depends on the resonator's linewidth and on how well its frequency is known. | None: the node configuration gives it. tergite-tuner's chip took 4 MHz. |
+| `frequency_points` | How many frequencies, the same for every qubit. | 91, tergite-tuner's. |
+| `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
+
+The readout pulse and its acquisition are the device file's `measure`: `measure:pulse_amp`,
+`pulse_duration`, `acq_delay` and `integration_time`, and the qubit waits `reset:duration` before each point.
+
+## What it stores
+
+| Fit | Field |
+| --- | --- |
+| `frequency` | `clock_freqs:readout` |
+| `Ql` | `Ql`, and its error in `Ql_error` |
+| `minimum` | `resonator_minimum` |
 
 ## Its dataset
 
@@ -23,6 +52,8 @@ S21(f) = A (1 + alpha (f - fr) / fr) (1 - (Ql / Qe) e^(i theta) / (1 + 2i Ql (f 
 Its first guess is tergite-tuner's: `fr` at the smallest `|S21|`, `Ql` between the quality factors the
 sweep's span and its step can tell apart, the phase's slope from the median step between phases, and
 `theta` and `alpha` at 0.
+
+A recorded dataset is analysed without an instrument:
 
 ```rust
 use rfqontrol_tuner::{fit::dataset, nodes};
@@ -46,6 +77,11 @@ println!("{} Hz, Ql {}", fits["frequency"].value, fits["Ql"].value);
   frequencies do not rise, or it holds a value that is not finite.
 - `AnalysisFailed`: the fit does not converge, or the dip's frequency is not finite. The qubit is then not
   calibrated.
+
+## On the twin
+
+On a twin of two transmons on one feedline, it finds each resonator within a hundredth of its linewidth, and
+its loaded quality factor within 5%, from a `VNA_frequency` 600 kHz off.
 
 ## Compared with tergite-tuner
 

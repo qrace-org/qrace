@@ -34,6 +34,10 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+rfqontrol is a git dependency on one commit of CNL's GitLab, fetched over SSH with your own keys
+(`.cargo/config.toml` has Cargo use the `git` command). The tests that run nodes start rfqontrol's twin
+in the test process, on free local ports.
+
 The documentation must build with no warning:
 
 ```shell

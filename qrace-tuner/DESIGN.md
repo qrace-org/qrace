@@ -12,7 +12,8 @@ It replaces `tergite-tuner`, which does the same in Python on `qblox-scheduler`,
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.
 
 What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). This is the design the prototypes
-grow into: the datasets and the fitting layer are built, and the analysis of `resonator_spectroscopy`.
+grow into: the datasets, the fitting layer, the session, the device state and file, and
+`resonator_spectroscopy` are built.
 
 ## Scope
 
@@ -74,6 +75,7 @@ cal {
 }
 
 defcal x $0 { play(q0_01, drag(0.25, 28ns, 7ns, 2e-10)); }
+defcal set_readout_frequency(float frequency) $0 { set_frequency(q0_ro, frequency); }
 defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 7ns, 2e-10)); }
 defcal reset $0 { delay[200us] q0_01; }
 defcal measure $0 -> bit {
@@ -87,8 +89,9 @@ defcal measure $0 -> bit {
   a qubit of a program is a number. The ports and clocks keep the device's names, by annotation, so the
   hardware configuration is the one the device already has.
 - **A gate is its calibrated pulse** (`x`, `x90`, `rxy`, `cz`, `measure`, `reset`). **A primitive takes what
-  a node sweeps**: `drive(amplitude)`, a spectroscopy tone at a frequency, a measurement at a frequency and
-  an amplitude, the same on the transition from 1 to 2.
+  a node sweeps**: `drive(amplitude)`, a spectroscopy tone at a frequency, `set_readout_frequency` before a
+  `measure`, the same on the transition from 1 to 2. A gate cannot return a bit, so what changes a
+  measurement is a gate before it.
 - **rfqontrol is given no gates of its own.** Its device configuration is empty: every gate a node uses has a
   `defcal`. So nothing here depends on rfqontrol's transmon element, which has neither the transition from 1 to
   2 nor a measurement per level.
@@ -138,7 +141,7 @@ are driven and read together: what is done to one does not wait for another.
 A sweep is one of three kinds:
 
 - **In the program**: an `input` array, and a loop over it. rfqontrol writes the loop out, so every point is
-  an acquisition of its own.
+  an acquisition of its own. Each repetition of it is kept, and the session averages them.
 - **Outer**: for a program too long for a sequencer, which holds 16,384 instructions, or 12,288 where it
   reads out. The program is compiled and run once for each point, with the point as an `input`.
 - **External**: what no program says, such as the attenuation of an output or the current of a coupler. It is

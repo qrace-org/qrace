@@ -24,6 +24,18 @@ pub enum ErrorKind {
     Io,
     /// An analysis could not fit its data, or found values it does not trust: the element is not calibrated.
     AnalysisFailed,
+    /// An instrument could not be reached, or the connection broke.
+    Connection,
+    /// An instrument did not answer in time, or a program did not end in time.
+    Timeout,
+    /// An instrument answered in a way its protocol does not allow.
+    Protocol,
+    /// An instrument reported an error.
+    Instrument,
+    /// rfqontrol does not support what was asked.
+    Unsupported,
+    /// The run was stopped.
+    Stopped,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +69,21 @@ impl From<fit::Error> for Error {
             _ => ErrorKind::InvalidInput,
         };
         Self::new(kind, error.message)
+    }
+}
+
+impl From<rfqontrol::Error> for Error {
+    fn from(error: rfqontrol::Error) -> Self {
+        let kind = match error.kind {
+            rfqontrol::ErrorKind::Connection => ErrorKind::Connection,
+            rfqontrol::ErrorKind::Timeout => ErrorKind::Timeout,
+            rfqontrol::ErrorKind::Protocol => ErrorKind::Protocol,
+            rfqontrol::ErrorKind::Instrument => ErrorKind::Instrument,
+            rfqontrol::ErrorKind::Unsupported => ErrorKind::Unsupported,
+            rfqontrol::ErrorKind::Stopped => ErrorKind::Stopped,
+            _ => ErrorKind::InvalidInput,
+        };
+        Self::new(kind, error.to_string())
     }
 }
 

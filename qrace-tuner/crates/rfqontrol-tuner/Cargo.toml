@@ -6,14 +6,18 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+rfqontrol.workspace = true
 rfqontrol-tuner-fit.workspace = true
 num-complex.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
+rfqontrol-twin.workspace = true
 rand.workspace = true
 rand_distr.workspace = true
-serde_json.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

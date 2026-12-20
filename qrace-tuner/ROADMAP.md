@@ -10,7 +10,6 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 2 | What it has today: its emulator, with a test saying what is acquired. |
 | 3 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
@@ -18,19 +17,6 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 From prototype 3 on, a node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 2: measure a resonator
-
-`resonator_spectroscopy` is run through rfqontrol, on its emulated cluster, and stores what it finds.
-
-- The session, and the device and hardware configurations.
-- The device state, and the device file written from it: ports, frames, `reset` and `measure`, and a
-  measurement at a given frequency.
-- A node as data, its program as a file, and the sweep in the program as an `input`.
-- Compile, run and read through rfqontrol; make the dataset from the results; analyse; store the fits; write
-  `results.json` and the run's folder.
-- Several qubits in one program, read together on one feedline.
-- Pin one version of rfqontrol.
 
 ## Prototype 3: tune a qubit to a pi pulse
 
@@ -130,10 +116,11 @@ A chip is tuned from rough values to a CZ. This is the first release meant for u
 
 Answers these prototypes wait on. None is a prototype.
 
-- How rfqontrol is depended on before either is published: a git dependency on one commit is assumed. Needed
-  by prototype 2.
-- Whether `results.json` keeps tergite-tuner's shape, so tergite-backend reads either, and who writes the
-  seed file tergite-backend takes: this library, or its caller from the results. Needed by prototype 2.
+- How CI fetches rfqontrol: it is a git dependency on one commit of CNL's GitLab, over SSH, which neither
+  GitLab's nor GitHub's CI can reach without a deploy key or a token. Until rfqontrol is published, the
+  checks run on a developer's machine.
+- Who writes the seed file tergite-backend takes: this library, or its caller from `results.json`, which
+  keeps tergite-tuner's shape.
 - Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
   `.npy` files, which need no C library.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates
@@ -142,6 +129,10 @@ Answers these prototypes wait on. None is a prototype.
 - The Go module path, and how the wrappers are packaged: as rfqontrol answers them.
 
 ## Later
+
+- A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
+  bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
+  repetitions take 931,840.
 
 - A plot of each node, as a crate or a wrapper's module of its own, outside the library.
 - A command line.

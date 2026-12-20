@@ -9,6 +9,9 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 rfqontrol-tuner-fit = { path = "crates/rfqontrol-tuner-fit" }
+# One commit of rfqontrol, until it is published.
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "3c1528944678a46769491a610918535dd582aae5" }
+rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "3c1528944678a46769491a610918535dd582aae5" }
 levenberg-marquardt = "0.15"
 nalgebra = "0.34"
 npyz = { version = "0.9", features = ["complex"] }
@@ -18,9 +21,26 @@ rand_distr = "0.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 tempfile = "3"
+toml = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# The twin computes every sample of a run: unoptimized, the tests that run nodes on it take minutes.
+[profile.dev.package.rfqontrol-emulator]
+opt-level = 3
+
+[profile.dev.package.rfqontrol-twin]
+opt-level = 3
+
+[profile.dev.package.nalgebra]
+opt-level = 3
+
+[profile.dev.package.num-complex]
+opt-level = 3
+
+[profile.dev.package.rand]
+opt-level = 3
