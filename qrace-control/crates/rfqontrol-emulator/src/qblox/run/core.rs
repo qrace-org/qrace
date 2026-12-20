@@ -167,14 +167,18 @@ impl<'a> Core<'a> {
     }
 
     /// Runs on to the `stop`, or to a condition that the network does not know yet. The
-    /// timeline is of the instructions that ran.
+    /// timeline is of the instructions that ran, and lasts until the time reached.
     pub(crate) fn run(&mut self, network: &Network) -> Progress {
         if let Some(error) = &self.done {
             return Progress::Done(error.clone());
         }
         let error = match self.run_on(network) {
             Ok(()) => None,
-            Err(Interruption::Blocked(time)) => return Progress::Blocked(time),
+            Err(Interruption::Blocked(time)) => {
+                // What it played is known as far as it ran.
+                self.timeline.duration = self.time;
+                return Progress::Blocked(time);
+            }
             Err(Interruption::Error(error)) => Some(error),
         };
         self.timeline.duration = self.time;

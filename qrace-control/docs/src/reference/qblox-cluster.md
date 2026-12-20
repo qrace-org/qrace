@@ -137,7 +137,9 @@ A cable, `SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, takes what an output plays to 
 gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
 connectors; on a baseband one they are its channels. An input with no cable hears silence, and one
 with several hears their sum. In Rust, `ClusterEmulator::set_link` sets any `Link`, which is how a
-chip is put behind the cluster.
+chip is put behind the cluster. A run asks a link what reaches an input for each acquisition, the
+earliest first across every sequencer, then for what the scope records; it tells the link first
+that the run starts.
 
 A run plays every sequencer that was started, of every module, from one start, before the next
 query is answered. Time is not real: a run is done when it is played. A sequencer:

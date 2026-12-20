@@ -22,7 +22,7 @@ pub(crate) mod output;
 pub(crate) mod setup;
 pub(crate) mod timeline;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
 use num_complex::Complex64;
@@ -123,8 +123,10 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             cores.insert((module.slot, sequencer.index), core);
         }
     }
+    link.start_run();
     let mut network = Network::default();
     let mut measurements = Measurements::new();
+    let mut sent = BTreeSet::new();
     let mut edges_sent_until = BTreeMap::new();
     let mut errors = BTreeMap::new();
     loop {
@@ -146,7 +148,8 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             modules,
             timelines: get_timelines(&cores),
         };
-        let mut triggers = send_triggers(&played, link, known_until, &mut measurements);
+        measure_in_order(&played, link, known_until, &mut measurements);
+        let mut triggers = send_triggers(&played, known_until, &measurements, &mut sent);
         triggers.extend(send_counted_triggers(
             &played,
             link,
@@ -159,6 +162,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
         modules,
         timelines: get_timelines(&cores),
     };
+    measure_in_order(&played, link, i64::MAX, &mut measurements);
     let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
     for module in modules {
         for sequencer in &module.sequencers {
@@ -242,13 +246,45 @@ fn get_timelines<'a>(
         .collect()
 }
 
-/// Measures what the sequencers that send their results acquired, and was not measured yet,
-/// and gives the triggers of those that are counted until a time.
-fn send_triggers(
+/// Measures the acquisitions not measured yet, the earliest first, so that a link sees the
+/// readouts of a run in the order they are played: until one ends after a time, when not all it
+/// integrates may have been played.
+fn measure_in_order(
     played: &Played<'_>,
     link: &mut dyn Link,
     until: i64,
     measurements: &mut Measurements,
+) {
+    let mut waiting = Vec::new();
+    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
+        for sequencer in &module.sequencers {
+            let output = played.get_output(module.slot, sequencer);
+            for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
+                let key = (module.slot, sequencer.index, index);
+                if !measurements.contains_key(&key) {
+                    waiting.push((acquisition.time, key, module, sequencer, acquisition));
+                }
+            }
+        }
+    }
+    waiting.sort_by_key(|(time, key, ..)| (*time, *key));
+    for (_, key, module, sequencer, acquisition) in waiting {
+        let length = get_weights(sequencer, acquisition).map_or(0, |weights| get_length(&weights));
+        if acquisition.time + length > until {
+            break;
+        }
+        let measurement = measure(played, module, sequencer, link, acquisition);
+        measurements.insert(key, measurement);
+    }
+}
+
+/// The triggers of the sequencers that send their results that are counted until a time, and
+/// were not sent yet.
+fn send_triggers(
+    played: &Played<'_>,
+    until: i64,
+    measurements: &Measurements,
+    sent: &mut BTreeSet<(u32, usize, usize)>,
 ) -> Vec<Trigger> {
     let mut triggers = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
@@ -259,23 +295,19 @@ fn send_triggers(
             let output = played.get_output(module.slot, sequencer);
             for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
                 let key = (module.slot, sequencer.index, index);
-                if measurements.contains_key(&key) {
-                    continue;
-                }
                 let Ok(weights) = get_weights(sequencer, acquisition) else {
                     continue;
                 };
                 let time = acquisition.time + get_length(&weights) + TRIGGER_DELAY;
-                if time > until {
+                if time > until || sent.contains(&key) {
                     continue;
                 }
-                let measurement = measure(played, module, sequencer, link, acquisition);
-                if let Ok((_, is_above)) = measurement
-                    && is_above != is_inverted
+                sent.insert(key);
+                if let Some(Ok((_, is_above))) = measurements.get(&key)
+                    && *is_above != is_inverted
                 {
                     triggers.push(Trigger { time, address });
                 }
-                measurements.insert(key, measurement);
             }
         }
     }
@@ -802,6 +834,40 @@ mod tests {
             (left - right).norm() < TOLERANCE / BIN_SCALE,
             "{left} is not {right}"
         );
+    }
+
+    /// Notes when each run starts, and the start of each stretch that is asked for.
+    #[derive(Default)]
+    struct Listener(Vec<Option<i64>>);
+
+    impl Link for Listener {
+        fn start_run(&mut self) {
+            self.0.push(None);
+        }
+
+        fn get_arriving(&mut self, _: &dyn Outputs, _: Port, start: i64, _: i64) -> Vec<Tone> {
+            if self.0.last() != Some(&Some(start)) {
+                self.0.push(Some(start));
+            }
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn a_link_is_asked_for_the_acquisitions_of_every_sequencer_the_earliest_first() {
+        let mut first = get_sequencer("wait 100\nacquire 0,0,200\nacquire 0,1,100\nstop\n");
+        first.bin_counts = BTreeMap::from([(0, 2)]);
+        let mut second = get_sequencer("wait 200\nacquire 0,0,200\nacquire 0,1,100\nstop\n");
+        second.index = 1;
+        let mut module = get_module(ModuleType::Qrm, first);
+        module.sequencers.push(second);
+        let mut listener = Listener::default();
+
+        run(std::slice::from_ref(&module), &mut listener);
+
+        // The scope then records the last acquisition of the sequencer it follows.
+        let expected = [None, Some(100), Some(200), Some(300), Some(400), Some(300)];
+        assert_eq!(listener.0, expected);
     }
 
     #[test]

@@ -62,6 +62,9 @@ pub trait Outputs {
 
 /// What stands between the outputs of a cluster and its inputs.
 pub trait Link: Send {
+    /// Called as a run starts, before anything reaches an input.
+    fn start_run(&mut self) {}
+
     /// The tones that reach an input from `start` until `stop`, in ns from the start of the
     /// run, with the amplitudes they arrive with.
     fn get_arriving(

@@ -288,6 +288,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Emulator: a run measures its acquisitions the earliest first, across every sequencer, and calls
+  `Link::start_run` as it starts.
 - Emulator: a program with `set_cond` on, or `acquire_ttl`, is played; it stopped at once before.
 - Emulator: a started sequencer of a QRM acquires what reaches its inputs, silence if nothing is cabled to
   them, where its bins stayed empty before. A program that runs past its end, or into `illegal`, stops in
