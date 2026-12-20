@@ -87,7 +87,9 @@ cluster of the hardware configuration with no address, and a timeout of 0. In Ru
 | `rfq_tuner_tune(session, target, on_progress, context)` | Runs `target` and the nodes it depends on, for each element not calibrated for them. |
 | `rfq_tuner_stop(session)` | Ends a tune before its next node, and a coupler node before its next current. |
 | `rfq_tuner_run_node(session, node, &fits_json)` | Runs one node for every qubit, or every coupler, and gives what each found. |
+| `rfq_tuner_get_dataset(session, node, &dataset_json)` | The dataset of the node's last run in the session. |
 | `rfq_tuner_analyse(node, dataset_path, element, &fits_json)` | Analyses one element of a recorded dataset, with no instrument. |
+| `rfq_tuner_read_dataset(dataset_path, &dataset_json)` | A recorded dataset. |
 | `rfq_tuner_get_results(session, &json)` | The device state, as tergite-tuner's `results.json`. |
 | `rfq_tuner_get_device_file(session, &openpulse)` | The device file of the device as calibrated. |
 | `rfq_tuner_last_error_message()` | Why the calling thread's last call failed. |
@@ -109,6 +111,34 @@ The event's text is valid during the call. `rfq_tuner_run_node` gives the same `
 `rfq_tuner_analyse` gives one element's `fits` alone. A fit's `error` is its standard error, `null` where it
 could not be worked out. A list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit
 `name[i]` of each item: `"control_qubit_crossing_points[]"`, `"control_qubit_crossing_points[0]"`.
+
+### Datasets
+
+`rfq_tuner_get_dataset` gives what a node measured in its last run in the session, by `rfq_tuner_run_node`
+or `rfq_tuner_tune`; a node that has not run is `RFQ_TUNER_INVALID_INPUT`. `rfq_tuner_read_dataset` gives a
+dataset a session with an `output` recorded. Both are JSON:
+
+```json
+{"attributes": {"name": "resonator_spectroscopy", "tuid": "20240904-151511-375"},
+ "axes": {"ro_frequenciesq06": {"values": [6.8304733e9, 6.8305183e9], "attributes": {"qubit": "q06"}}},
+ "variables": {"yq06": {"axes": ["ro_frequenciesq06"], "real": [0.01, 0.011], "imag": [0.002, 0.0021],
+                        "attributes": {"qubit": "q06"}}}}
+```
+
+A variable's values are in C order over its axes, the last varying fastest. One of I and Q has `imag`; a
+real one does not.
+
+### The twin
+
+Built with the `twin` feature, the library starts rfqontrol's twin, a chip behind an emulated cluster and SPI
+racks, for a caller to tune with no instrument. The header declares its functions when `RFQ_TUNER_TWIN` is
+defined.
+
+| Function | Does |
+| --- | --- |
+| `rfq_tuner_twin_start(chip, wiring, options, &twin)` | Starts a twin on free local ports, from the text of its chip and wiring; `options` is null or rfqontrol's JSON of a twin's options. |
+| `rfq_tuner_twin_get_addresses(twin, &json)` | `{"cluster": "HOST:PORT", "racks": {"name": "socket://HOST:PORT"}}`, for the session's `clusters` and `spi_port`. |
+| `rfq_tuner_twin_stop(twin)` | Stops the twin and frees it. Null is ignored. |
 
 ### Stopping
 

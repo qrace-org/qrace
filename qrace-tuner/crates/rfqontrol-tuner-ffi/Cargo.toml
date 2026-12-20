@@ -8,8 +8,13 @@ license.workspace = true
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[features]
+# rfqontrol's twin, which a caller tunes as a chip: for the Python and Go wrappers' tests and examples.
+twin = ["dep:rfqontrol-twin"]
+
 [dependencies]
 rfqontrol-tuner.workspace = true
+rfqontrol-twin = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 

@@ -25,3 +25,6 @@ prefix_with_name = false
 
 [export]
 include = ["RfqTunerStatus"]
+
+[defines]
+"feature = twin" = "RFQ_TUNER_TWIN"

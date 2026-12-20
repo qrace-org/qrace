@@ -332,8 +332,110 @@ fn a_run_node_gives_each_qubits_fits_or_its_failure() {
         fits["q07"]["fits"]["frequency"]["value"].is_number(),
         "{fits}"
     );
+
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open, `node` a string, and `text` can be written to.
+    let status = unsafe { rfq_tuner_get_dataset(session, node.as_ptr(), &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let dataset: Value = serde_json::from_str(&take(text)).unwrap();
+    let variable = &dataset["variables"]["yq07"];
+    let axis = variable["axes"][0].as_str().unwrap();
+    let points = dataset["axes"][axis]["values"].as_array().unwrap().len();
+    assert!(points > 1, "{dataset}");
+    assert_eq!(variable["real"].as_array().unwrap().len(), points);
+    assert_eq!(variable["imag"].as_array().unwrap().len(), points);
+
+    let other = CString::new("t1").unwrap();
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open, `other` a string, and `text` can be written to.
+    let status = unsafe { rfq_tuner_get_dataset(session, other.as_ptr(), &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+    assert!(text.is_null());
+    assert!(
+        get_message().contains("t1 has not run"),
+        "{}",
+        get_message()
+    );
     // SAFETY: the session is open and not in use.
     unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn a_recorded_dataset_is_read_as_json() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../rfqontrol-tuner/tests/data/resonator_spectroscopy/20240904-151511-375");
+    let path = CString::new(folder.to_str().unwrap()).unwrap();
+    let mut text = ptr::null_mut();
+
+    // SAFETY: `path` is a zero-terminated string, and `text` can be written to.
+    let status = unsafe { rfq_tuner_read_dataset(path.as_ptr(), &mut text) };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let dataset: Value = serde_json::from_str(&take(text)).unwrap();
+    let variables = dataset["variables"].as_object().unwrap();
+    assert!(!variables.is_empty(), "{dataset}");
+    for variable in variables.values() {
+        let points: usize = (variable["axes"].as_array().unwrap().iter())
+            .map(|axis| {
+                dataset["axes"][axis.as_str().unwrap()]["values"]
+                    .as_array()
+                    .unwrap()
+                    .len()
+            })
+            .product();
+        assert_eq!(variable["real"].as_array().unwrap().len(), points);
+    }
+}
+
+#[cfg(feature = "twin")]
+#[test]
+fn a_twin_started_through_the_abi_is_tuned() {
+    let folder = get_chip_folder();
+    let read = |file: &str| CString::new(fs::read_to_string(folder.join(file)).unwrap()).unwrap();
+    let options = CString::new(json!({"cluster": CLUSTER}).to_string()).unwrap();
+    let mut twin = ptr::null_mut();
+    // SAFETY: each is a zero-terminated string, and `twin` can be written to.
+    let status = unsafe {
+        rfq_tuner_twin_start(
+            read("chip.toml").as_ptr(),
+            read("wiring.toml").as_ptr(),
+            options.as_ptr(),
+            &mut twin,
+        )
+    };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let mut text = ptr::null_mut();
+    // SAFETY: the twin runs, and `text` can be written to.
+    let status = unsafe { rfq_tuner_twin_get_addresses(twin, &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let addresses: Value = serde_json::from_str(&take(text)).unwrap();
+    let hardware: Value =
+        serde_json::from_str(&fs::read_to_string(folder.join("hardware.json")).unwrap()).unwrap();
+    let session_json = json!({
+        "qubits": ["q06"],
+        "device_config": fs::read_to_string(folder.join("device_config.toml")).unwrap(),
+        "node_config": fs::read_to_string(folder.join("node_config.toml")).unwrap(),
+        "hardware_config": hardware,
+        "clusters": {CLUSTER: addresses["cluster"]},
+    });
+    let session = open(&session_json.to_string());
+    let node = CString::new("resonator_spectroscopy").unwrap();
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open, `node` a string, and `text` can be written to.
+    let status = unsafe { rfq_tuner_run_node(session, node.as_ptr(), &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let fits: Value = serde_json::from_str(&take(text)).unwrap();
+    assert!(
+        fits["q06"]["fits"]["frequency"]["value"].is_number(),
+        "{fits}"
+    );
+    // SAFETY: each is open or running, not in use, and not used again.
+    unsafe {
+        rfq_tuner_close(session);
+        rfq_tuner_twin_stop(twin);
+    }
+    // SAFETY: null is ignored.
+    unsafe { rfq_tuner_twin_stop(ptr::null_mut()) };
 }
 
 #[test]

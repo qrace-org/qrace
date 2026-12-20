@@ -13,7 +13,14 @@
 //! session is an opaque handle; every function returns a status, and the last error's message is read
 //! apart; the library frees what it allocates; no panic crosses.
 
+#[cfg(feature = "twin")]
+mod twin;
+
+#[cfg(feature = "twin")]
+pub use twin::*;
+
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ops::{Deref, DerefMut};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -22,7 +29,7 @@ use std::ptr;
 use std::sync::{Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
 
-use rfqontrol_tuner::fit::dataset;
+use rfqontrol_tuner::fit::dataset::{self, Dataset, Values};
 use rfqontrol_tuner::{
     Error, ErrorKind, Fits, NodeRun, Progress, Session, SessionConfig, Stopper, nodes,
 };
@@ -67,6 +74,8 @@ pub struct RfqTunerSession {
     /// The thread in a call on the session, so that a call it makes again, from a progress callback, is
     /// refused rather than waiting on itself.
     holder: Mutex<Option<ThreadId>>,
+    /// The dataset of each node's last run in the session.
+    datasets: Mutex<BTreeMap<String, Dataset>>,
 }
 
 /// Told, with `context`, as each node of a tune starts and ends: `event` is JSON, valid during the call.
@@ -116,6 +125,7 @@ pub unsafe extern "C" fn rfq_tuner_open(
             session: Mutex::new(opened),
             stopper,
             holder: Mutex::new(None),
+            datasets: Mutex::new(BTreeMap::new()),
         });
         // SAFETY: `session` is not null, and the caller guarantees it can be written to.
         unsafe { *session = Box::into_raw(handle) };
@@ -159,6 +169,9 @@ pub unsafe extern "C" fn rfq_tuner_tune(
         let target = unsafe { get_text(target, "target") }?;
         let mut session = lock(handle)?;
         session.tune_with(target, |progress| {
+            if let Progress::Finished { node, run } = &progress {
+                keep_dataset(handle, node, &run.dataset);
+            }
             let Some(on_progress) = on_progress else {
                 return;
             };
@@ -201,6 +214,7 @@ pub unsafe extern "C" fn rfq_tuner_run_node(
         // SAFETY: the caller guarantees `node` is null or a zero-terminated string.
         let node = unsafe { get_text(node, "node") }?;
         let run = lock(handle)?.run_node(node)?;
+        keep_dataset(handle, node, &run.dataset);
         // SAFETY: the caller guarantees `fits_json` is null or can be written to.
         unsafe { set_text(fits_json, "fits_json", &get_fits_json(&run).to_string()) }
     })
@@ -240,6 +254,63 @@ pub unsafe extern "C" fn rfq_tuner_analyse(
                 &serde_json::to_string(&fits).unwrap_or_default(),
             )
         }
+    })
+}
+
+/// The dataset of `node`'s last run in the session, by `rfq_tuner_run_node` or `rfq_tuner_tune`, as JSON:
+/// `{"attributes": {...}, "axes": {"frequencies": {"values": [...], "attributes": {...}}}, "variables":
+/// {"yq06": {"axes": ["frequencies"], "real": [...], "imag": [...], "attributes": {...}}}}`. A variable's
+/// values are in C order, the last axis varying fastest; a real variable has no `imag`. The text is the
+/// caller's, to free with `rfq_tuner_free_string`.
+///
+/// # Safety
+///
+/// `session` is an open session; `node` is a zero-terminated string; `dataset_json` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_tuner_get_dataset(
+    session: *const RfqTunerSession,
+    node: *const c_char,
+    dataset_json: *mut *mut c_char,
+) -> RfqTunerStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
+        unsafe { clear_output(dataset_json, "dataset_json") }?;
+        // SAFETY: the caller guarantees `session` is null or an open session.
+        let handle = unsafe { get_session(session) }?;
+        // SAFETY: the caller guarantees `node` is null or a zero-terminated string.
+        let node = unsafe { get_text(node, "node") }?;
+        let text = {
+            let datasets =
+                (handle.datasets.lock()).unwrap_or_else(|poisoned| poisoned.into_inner());
+            let dataset = datasets.get(node).ok_or_else(|| {
+                Error::invalid_input(format!("{node} has not run in this session"))
+            })?;
+            get_dataset_json(dataset).to_string()
+        };
+        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
+        unsafe { set_text(dataset_json, "dataset_json", &text) }
+    })
+}
+
+/// The dataset recorded in the folder at `dataset_path`, as JSON, as `rfq_tuner_get_dataset` gives it.
+/// The text is the caller's, to free with `rfq_tuner_free_string`.
+///
+/// # Safety
+///
+/// `dataset_path` is a zero-terminated string; `dataset_json` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_tuner_read_dataset(
+    dataset_path: *const c_char,
+    dataset_json: *mut *mut c_char,
+) -> RfqTunerStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
+        unsafe { clear_output(dataset_json, "dataset_json") }?;
+        // SAFETY: the caller guarantees `dataset_path` is null or a zero-terminated string.
+        let path = unsafe { get_text(dataset_path, "dataset_path") }?;
+        let text = get_dataset_json(&dataset::read(Path::new(path))?).to_string();
+        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
+        unsafe { set_text(dataset_json, "dataset_json", &text) }
     })
 }
 
@@ -451,4 +522,32 @@ fn get_fits_json(run: &NodeRun) -> Value {
             .map(|(qubit, fits)| (qubit.clone(), get(fits)))
             .collect(),
     )
+}
+
+fn keep_dataset(handle: &RfqTunerSession, node: &str, dataset: &Dataset) {
+    let mut datasets = (handle.datasets.lock()).unwrap_or_else(|poisoned| poisoned.into_inner());
+    datasets.insert(node.to_owned(), dataset.clone());
+}
+
+fn get_dataset_json(dataset: &Dataset) -> Value {
+    let axes: serde_json::Map<String, Value> = (dataset.axes.iter())
+        .map(|(name, axis)| {
+            let axis = json!({"values": axis.values, "attributes": axis.attributes});
+            (name.clone(), axis)
+        })
+        .collect();
+    let variables: serde_json::Map<String, Value> = (dataset.variables.iter())
+        .map(|(name, variable)| {
+            let mut entry = json!({"axes": variable.axes, "attributes": variable.attributes});
+            match &variable.values {
+                Values::Real(values) => entry["real"] = json!(values),
+                Values::Complex(values) => {
+                    entry["real"] = json!(values.iter().map(|value| value.re).collect::<Vec<_>>());
+                    entry["imag"] = json!(values.iter().map(|value| value.im).collect::<Vec<_>>());
+                }
+            }
+            (name.clone(), entry)
+        })
+        .collect();
+    json!({"attributes": dataset.attributes, "axes": axes, "variables": variables})
 }

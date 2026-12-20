@@ -1,0 +1,113 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+// Command tune_qubit tunes a qubit of a chip on rfqontrol's twin, and prints what each node found.
+//
+//	go run ./examples/tune_qubit [CHIP_FOLDER] [QUBIT] [TARGET]
+//
+// The chip folder holds the twin's chip.toml and wiring.toml, and the session's
+// device_config.toml, node_config.toml and hardware.json, as the test chips do. By default it
+// tunes q06 of the two-transmon test chip to ramsey_correction.
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+
+	tuner "github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go/twin"
+)
+
+const cluster = "cluster0"
+
+func main() {
+	arguments := append(os.Args[1:], "", "", "")
+	folder := orDefault(arguments[0], filepath.Join("..", "..", "crates", "rfqontrol-tuner", "tests", "chips", "two_transmons"))
+	qubit := orDefault(arguments[1], "q06")
+	target := orDefault(arguments[2], "ramsey_correction")
+	if err := run(folder, qubit, target); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(folder, qubit, target string) error {
+	read := func(name string) string {
+		text, err := os.ReadFile(filepath.Join(folder, name))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return string(text)
+	}
+	started, err := twin.Start(read("chip.toml"), read("wiring.toml"), twin.Options{Cluster: cluster})
+	if err != nil {
+		return err
+	}
+	defer started.Stop()
+	addresses, err := started.Addresses()
+	if err != nil {
+		return err
+	}
+	session, err := tuner.Open(tuner.Config{
+		Qubits:         []string{qubit},
+		DeviceConfig:   read("device_config.toml"),
+		NodeConfig:     read("node_config.toml"),
+		HardwareConfig: []byte(read("hardware.json")),
+		Clusters:       map[string]string{cluster: addresses.Cluster},
+	})
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+
+	if _, err := session.Tune(target, report); err != nil {
+		return err
+	}
+	deviceFile, err := session.DeviceFile()
+	if err != nil {
+		return err
+	}
+	fmt.Print(deviceFile)
+	return nil
+}
+
+func report(event tuner.Progress) {
+	if event.Event == "started" {
+		fmt.Printf("%s: %v\n", event.Node, event.Elements)
+		return
+	}
+	for element, fits := range event.Run.Fits {
+		names := make([]string, 0, len(fits))
+		for name := range fits {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		fmt.Printf("  %s:", element)
+		for _, name := range names {
+			fmt.Printf(" %s = %.6g", name, fits[name].Value)
+		}
+		fmt.Println()
+	}
+	for element, failure := range event.Run.Failures {
+		fmt.Printf("  %s: not calibrated, %v\n", element, failure)
+	}
+}
+
+func orDefault(value, otherwise string) string {
+	if value == "" {
+		return otherwise
+	}
+	return value
+}

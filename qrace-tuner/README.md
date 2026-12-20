@@ -10,14 +10,19 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Prototype 10: it tunes each qubit through its DRAG pulses and its readout, and characterises it, through
+Prototype 11: it tunes each qubit through its DRAG pulses and its readout, and characterises it, through
 rfqontrol, from rough values, finds where each coupler crosses its qubits as the SPI rack ramps its current,
 and tunes a coupler's CZ through its local phases and benchmarks it: its resonator, its frequencies, its pi
 pulses and DRAG coefficients from 0 to 1 and from 1 to 2, the readouts that tell 0 from 1 and 0, 1 and 2
 apart, its T1, T2 and T2 echo, and the fidelity of its gates by randomized and purity benchmarking, with
 tergite-tuner's nodes. A caller adds its own nodes and changes the graph. It is tested on four chips of
-rfqontrol's twin. A C program can tune a chip, and the device file it gives runs the calibrated gates through
-rfqontrol and measures each qubit as a bit.
+rfqontrol's twin. A C program, a Python script and a Go program can tune a chip, and the device file it gives
+runs the calibrated gates through rfqontrol and measures each qubit as a bit.
+
+## Python and Go
+
+[`bindings/python`](./bindings/python/README.md) is the Python package, `rfqontrol_tuner`, and
+[`bindings/go`](./bindings/go) the Go module: see [the reference](./docs/src/reference/wrappers.md).
 
 ## Documentation
 

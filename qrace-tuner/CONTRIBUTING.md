@@ -47,13 +47,24 @@ rfqontrol is a git dependency on one commit of CNL's GitLab, fetched over SSH wi
 (`.cargo/config.toml` has Cargo use the `git` command). The tests that run nodes start rfqontrol's twin
 in the test process, on free local ports.
 
+The Python and Go wrappers have their own tests, which start the twin themselves. A change to the C ABI or
+to a wrapper runs them, with [uv](https://docs.astral.sh/uv/) and Go:
+
+```shell
+cd bindings/python && uv run pytest && uvx ruff check . && uvx ruff format --check .
+cargo build --release -p rfqontrol-tuner-ffi --features twin
+cd bindings/go && go vet ./... && go test -race ./...
+```
+
+`uv run` builds the extension module with maturin; the Go packages link `target/release`'s shared library.
+
 The documentation must build with no warning:
 
 ```shell
 mdbook build docs
 ```
 
-No check needs Python. The datasets tergite-tuner recorded, and its fits of them, are fixtures in
+No check of the library needs Python. The datasets tergite-tuner recorded, and its fits of them, are fixtures in
 `crates/rfqontrol-tuner/tests/data/<node>/`, written by a script that runs with tergite-tuner's Python and
 loads its fitting models from their file. A node whose analysis is ported adds its datasets to the script's
 `DATASETS`, and runs it from the root of this repository:

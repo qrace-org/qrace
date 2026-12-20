@@ -1,0 +1,80 @@
+# This code is part of rfqontrol-tuner.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+"""What a node measured: values over the axes of its sweeps, as numpy arrays."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+from rfqontrol_tuner import _native
+
+
+# Arrays have no single truth value, so these compare by identity.
+@dataclass(frozen=True, eq=False)
+class Axis:
+    """What a sweep steps through."""
+
+    values: np.ndarray
+    attributes: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, eq=False)
+class Variable:
+    """What was measured over the axes it names: `values` has one dimension per axis, in that order.
+
+    Its type is float64, or complex128 for an acquisition of I and Q.
+    """
+
+    axes: tuple[str, ...]
+    values: np.ndarray
+    attributes: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, eq=False)
+class Dataset:
+    """A node's run: its axes and variables by name, and what it was run with."""
+
+    axes: dict[str, Axis]
+    variables: dict[str, Variable]
+    attributes: dict[str, Any] = field(default_factory=dict)
+
+    def __getitem__(self, name: str) -> Variable:
+        return self.variables[name]
+
+
+def read_dataset(path: str | os.PathLike[str]) -> Dataset:
+    """Reads the dataset recorded in the folder at `path`, as a session with an output writes it."""
+    return to_dataset(json.loads(_native.read_dataset(os.fspath(path))))
+
+
+def to_dataset(data: dict[str, Any]) -> Dataset:
+    """The dataset of the native module's JSON."""
+    axes = {
+        name: Axis(np.asarray(axis["values"], dtype=np.float64), axis["attributes"])
+        for name, axis in data["axes"].items()
+    }
+    variables = {}
+    for name, variable in data["variables"].items():
+        shape = tuple(len(axes[axis].values) for axis in variable["axes"])
+        values = np.asarray(variable["real"], dtype=np.float64)
+        if "imag" in variable:
+            values = values + 1j * np.asarray(variable["imag"], dtype=np.float64)
+        variables[name] = Variable(
+            tuple(variable["axes"]), values.reshape(shape), variable["attributes"]
+        )
+    return Dataset(axes, variables, data["attributes"])

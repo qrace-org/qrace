@@ -71,6 +71,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or |02> is read from the data, and `cz_rb` takes the pair's shots together.
 - The two-qubit Clifford group, 11,520 elements as PycQED's, and its sequences for benchmarking.
 - `open` ramps each coupler to its `parking_current`, and `Session::get_device_file` has the couplers' gates.
+- The Python wrapper, with PyO3, and the Go wrapper, with cgo, as rfqontrol's: a session, its runs and the
+  twin, with datasets as numpy arrays and Go slices and fits as each language's values. Each has an example
+  that tunes a qubit on the twin.
+- `rfq_tuner_get_dataset`, the dataset of a node's last run in a session, and `rfq_tuner_read_dataset`, a
+  recorded one, as JSON. With the `twin` feature, `rfq_tuner_twin_start`, `rfq_tuner_twin_get_addresses`
+  and `rfq_tuner_twin_stop` start rfqontrol's twin for a caller with no instrument.
 
 ### Changed
 

@@ -17,13 +17,6 @@ A node is finished when it tunes every chip in `tests/chips/` on the twin, and e
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
 
-## Prototype 11: Python and Go
-
-A Python script and a Go program tune a qubit on the twin.
-
-- The Python wrapper with PyO3 and the Go wrapper with cgo, as rfqontrol's.
-- Datasets and fits as each language's own arrays and values.
-
 ## Prototype 12: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.

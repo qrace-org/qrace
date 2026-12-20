@@ -61,6 +61,11 @@ typedef int32_t RfqTunerStatus;
 // A calibration session: the device state, and the clusters it opened.
 typedef struct RfqTunerSession RfqTunerSession;
 
+#if defined(RFQ_TUNER_TWIN)
+// A running twin.
+typedef struct RfqTunerTwin RfqTunerTwin;
+#endif
+
 // Told, with `context`, as each node of a tune starts and ends: `event` is JSON, valid during the call.
 typedef void (*RfqTunerProgress)(const char *event, void *context);
 
@@ -132,6 +137,28 @@ RfqTunerStatus rfq_tuner_analyse(const char *node,
                                  const char *element,
                                  char **fits_json);
 
+// The dataset of `node`'s last run in the session, by `rfq_tuner_run_node` or `rfq_tuner_tune`, as JSON:
+// `{"attributes": {...}, "axes": {"frequencies": {"values": [...], "attributes": {...}}}, "variables":
+// {"yq06": {"axes": ["frequencies"], "real": [...], "imag": [...], "attributes": {...}}}}`. A variable's
+// values are in C order, the last axis varying fastest; a real variable has no `imag`. The text is the
+// caller's, to free with `rfq_tuner_free_string`.
+//
+// # Safety
+//
+// `session` is an open session; `node` is a zero-terminated string; `dataset_json` can be written to.
+RfqTunerStatus rfq_tuner_get_dataset(const struct RfqTunerSession *session,
+                                     const char *node,
+                                     char **dataset_json);
+
+// The dataset recorded in the folder at `dataset_path`, as JSON, as `rfq_tuner_get_dataset` gives it.
+// The text is the caller's, to free with `rfq_tuner_free_string`.
+//
+// # Safety
+//
+// `dataset_path` is a zero-terminated string; `dataset_json` can be written to.
+RfqTunerStatus rfq_tuner_read_dataset(const char *dataset_path,
+                                      char **dataset_json);
+
 // The device state as tergite-tuner's `results.json`. The text is the caller's, to free with
 // `rfq_tuner_free_string`.
 //
@@ -158,6 +185,41 @@ RfqTunerStatus rfq_tuner_get_device_file(const struct RfqTunerSession *session, 
 //
 // `session` is null or an open session.
 void rfq_tuner_stop(const struct RfqTunerSession *session);
+
+#if defined(RFQ_TUNER_TWIN)
+// Starts a twin on free local ports, from the text of its chip and its wiring, as rfqontrol's
+// `rfq_twin_start`. `options` is null or rfqontrol's JSON of a twin's options, such as `{"cluster":
+// "cluster0", "seed": 7}`. The twin is the caller's, to stop with `rfq_tuner_twin_stop`.
+//
+// # Safety
+//
+// `chip` and `wiring` are zero-terminated strings, and `options` null or one; `twin` can be written to.
+RfqTunerStatus rfq_tuner_twin_start(const char *chip,
+                                    const char *wiring,
+                                    const char *options,
+                                    struct RfqTunerTwin **twin);
+#endif
+
+#if defined(RFQ_TUNER_TWIN)
+// The twin's addresses, as JSON: `{"cluster": "HOST:PORT", "racks": {"spi_rack": "socket://HOST:PORT"}}`,
+// a cluster's address and an SPI rack's port of the session's JSON. The text is the caller's, to free with
+// `rfq_tuner_free_string`.
+//
+// # Safety
+//
+// `twin` is a running twin; `json` can be written to.
+RfqTunerStatus rfq_tuner_twin_get_addresses(const struct RfqTunerTwin *twin,
+                                            char **json);
+#endif
+
+#if defined(RFQ_TUNER_TWIN)
+// Stops a twin: its instruments stop listening, and it is freed. Null is ignored.
+//
+// # Safety
+//
+// `twin` is null, or a running twin that is not used again.
+void rfq_tuner_twin_stop(struct RfqTunerTwin *twin);
+#endif
 
 #ifdef __cplusplus
 }  // extern "C"

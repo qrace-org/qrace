@@ -1,0 +1,172 @@
+# This code is part of rfqontrol-tuner.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+"""A session on the twin of the two-transmon test chip."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+
+import numpy as np
+import pytest
+from conftest import read
+from rfqontrol_tuner import Fit, Progress, Session, TunerError
+
+
+def test_a_qubit_is_tuned_and_each_node_is_told_as_it_starts_and_ends(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+    events: list[Progress] = []
+
+    runs = session.tune("rabi_oscillations", events.append)
+
+    assert list(runs) == ["resonator_spectroscopy", "qubit_01_spectroscopy", "rabi_oscillations"]
+    assert [(event.event, event.node) for event in events] == [
+        (event, node) for node in runs for event in ("started", "finished")
+    ]
+    assert all(event.elements == ("q06",) for event in events)
+    assert events[-1].run.fits == runs["rabi_oscillations"].fits
+    frequency = runs["qubit_01_spectroscopy"].fits["q06"]["frequency"]
+    assert isinstance(frequency, Fit) and 3e9 < frequency.value < 7e9
+    state = session.results
+    assert state["transmons"]["q06"]["clock_freqs"]["f01"] == pytest.approx(frequency.value)
+    assert state["cs"]["q06"]["rabi_oscillations"] == "calibrated"
+    assert "defcal" in session.device_file
+
+
+def test_a_tuned_node_is_not_run_again(open_session: Callable[..., Session]) -> None:
+    session = open_session()
+    session.tune("resonator_spectroscopy")
+
+    assert list(session.tune("resonator_spectroscopy")) == []
+
+
+def test_a_run_gives_its_dataset_as_arrays_over_its_axes(
+    open_session: Callable[..., Session],
+) -> None:
+    run = open_session().run_node("resonator_spectroscopy")
+
+    variable = run.dataset["yq06"]
+    assert variable.values.dtype == np.complex128
+    assert variable.values.shape == tuple(
+        len(run.dataset.axes[axis].values) for axis in variable.axes
+    )
+    assert variable.values.shape[0] > 1
+    assert run.dataset.axes[variable.axes[0]].values.dtype == np.float64
+    assert run.failures == {}
+
+
+def test_an_element_that_is_not_calibrated_gives_why(open_session: Callable[..., Session]) -> None:
+    device = read("device_config.toml").replace(
+        "q06 = { VNA_frequency = 6.5006e9 }", "q06 = { VNA_frequency = 6.52e9 }"
+    )
+    session = open_session(qubits=["q06", "q07"], device_config=device)
+
+    run = session.run_node("resonator_spectroscopy")
+
+    assert list(run.fits) == ["q07"]
+    assert run.failures["q06"].kind == "analysis_failed"
+    assert str(run.failures["q06"])
+
+
+def test_an_exception_of_the_progress_callback_stops_the_tune_and_is_raised(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+    nodes: list[str] = []
+
+    def fail(event: Progress) -> None:
+        nodes.append(event.node)
+        raise KeyError("stop here")
+
+    with pytest.raises(KeyError, match="stop here"):
+        session.tune("rabi_oscillations", fail)
+    assert nodes == ["resonator_spectroscopy"]
+
+
+def test_a_stop_from_the_progress_callback_ends_the_tune_after_its_node(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+    finished: list[str] = []
+
+    def stop(event: Progress) -> None:
+        if event.event == "finished":
+            finished.append(event.node)
+            session.stop()
+
+    with pytest.raises(TunerError) as raised:
+        session.tune("rabi_oscillations", stop)
+    assert raised.value.kind == "stopped"
+    assert finished == ["resonator_spectroscopy"]
+    assert "readout" in session.results["transmons"]["q06"]["clock_freqs"]
+    assert "qubit_01_spectroscopy" not in session.results["cs"]["q06"]
+
+
+def test_a_call_to_the_session_from_its_progress_callback_is_refused(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+
+    def call_again(_event: Progress) -> None:
+        session.results  # noqa: B018
+
+    with pytest.raises(TunerError) as raised:
+        session.tune("resonator_spectroscopy", call_again)
+    assert raised.value.kind == "invalid_input"
+    assert "progress called back" in str(raised.value)
+
+
+def test_a_stop_from_another_thread_ends_a_tune(open_session: Callable[..., Session]) -> None:
+    session = open_session()
+    started = threading.Event()
+
+    def report(event: Progress) -> None:
+        started.set()
+
+    stopper = threading.Thread(target=lambda: started.wait() and session.stop())
+    stopper.start()
+    with pytest.raises(TunerError) as raised:
+        session.tune("rabi_oscillations", report)
+    stopper.join()
+    assert raised.value.kind == "stopped"
+
+
+def test_a_configuration_that_cannot_be_used_is_invalid_input(
+    open_session: Callable[..., Session],
+) -> None:
+    with pytest.raises(TunerError) as raised:
+        open_session(qubits=["q99"])
+    assert raised.value.kind == "invalid_input"
+    with pytest.raises(TunerError) as raised:
+        open_session(timeout=0)
+    assert raised.value.kind == "invalid_input"
+
+
+def test_a_closed_session_refuses_calls(open_session: Callable[..., Session]) -> None:
+    session = open_session()
+    session.close()
+    session.close()
+
+    with pytest.raises(TunerError, match="closed") as raised:
+        session.run_node("resonator_spectroscopy")
+    assert raised.value.kind == "invalid_input"
+
+
+def test_a_session_closes_at_the_end_of_a_with_block(open_session: Callable[..., Session]) -> None:
+    with open_session() as session:
+        pass
+
+    with pytest.raises(TunerError, match="closed"):
+        session.device_file  # noqa: B018

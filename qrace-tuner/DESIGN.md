@@ -268,6 +268,9 @@ void rfq_tuner_free_string(char *text);
 - **`librfqontrol_tuner_ffi` is its own library**, beside `librfqontrol_ffi`. A caller that needs both loads both.
 
 Wrappers follow rfqontrol's: Python with PyO3, Go with cgo, adding their language's idioms and no behaviour.
+Python's binds the Rust crate, Go's the C ABI. A dataset is numpy arrays in Python and slices in Go, a fit a
+value and its error; structured values cross the boundary as the C ABI's JSON. Each can start rfqontrol's
+twin, for tests and for a caller with no instrument: the C ABI has it behind its `twin` feature.
 
 ## Behaviour as a library
 
