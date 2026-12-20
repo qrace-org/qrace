@@ -36,15 +36,17 @@ critical_amplitude = 0.3
 internal_quality = 5e5
 coupling_quality = 3e4
 
-# The coupler of Chalmers' flip-chip processors (Kosen et al., arXiv:2112.02717 and 2403.00285; Osman et
-# al., 2303.04663): a transmon of a symmetric SQUID, its top above the resonators, so that it crosses them,
-# parked about 0.25 flux quanta off it and about 1 GHz above the qubits, where its flux line moves it at the
-# CZ's frequency, |11>-|20> of q07 at 182 MHz. Its anharmonicity is the simulated one of 2112.02717; the
-# V8a's couplings are not published, and 50 MHz is within the 27 to 80 MHz measured on its siblings, which
-# give the pair about -24 kHz of ZZ at the park. The papers give no direct coupling between the qubits, and
-# no flux per current: 3.3 mA a flux quantum fits tergite-tuner's parking currents of -0.6 to 1.1 mA.
-# Parked at 0 A, as tergite-tuner parks it, at 6.13 GHz, it crosses q07 at 0.30 mA and q06 at 0.39 mA, and
-# the resonators at -0.30 and -1.37 mA (q06's) and -0.47 and -1.20 mA (q07's).
+# A coupler built from Chalmers' papers, which mixes their devices: a transmon of a symmetric SQUID, its top
+# above the resonators, so that it crosses them, as in Kosen et al., arXiv:2112.02717 and 2403.00285, whose
+# measured tops are 6.5 to 7.9 GHz; parked off its top, 0.25 flux quanta, about 1 GHz above the qubits, as
+# the papers park theirs at 0.23 to 0.34, where its flux line moves it at the CZ's frequency. The couplings,
+# 77 and 80 MHz, are of 2503.08645, whose coupler is below its resonators; 2112.02717's are 27 and 30 MHz.
+# The anharmonicity is 2112.02717's simulated one. The papers give no direct coupling between the qubits, and
+# none is given. 3.3 mA a flux quantum is near 2403.00285's 3 mA, and the flux line's 0.25 flux quanta at
+# full scale is chosen. With these the pair has about -144 kHz of ZZ at the park, and its CZ, |11>-|20> of
+# q07 from tergite-tuner's frequencies, is at 182 MHz. Parked at 0 A, as tergite-tuner parks it, at 6.13 GHz,
+# it crosses q07 at 0.30 mA and q06 at 0.39 mA, and the resonators at -0.30 and -1.37 mA (q06's) and -0.47
+# and -1.20 mA (q07's).
 [couplers.q06_q07]
 transmons = ["q06", "q07"]
 max_frequency = 7.3e9

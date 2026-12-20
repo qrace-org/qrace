@@ -76,14 +76,11 @@ fn get_gate(name: &str) -> usize {
 /// CNOT-like, the iSWAP-like and the SWAP-like.
 fn get_decomposition(index: usize) -> Vec<Step> {
     let (x90, y90) = (get_gate("X90"), get_gate("Y90"));
-    let (minus_x90, minus_y90) = (clifford::get_inverse(x90), clifford::get_inverse(y90));
-    // The subgroup of three that turns x to y to z: the identity, Y90 then X90, and -X90 then -Y90.
-    let s1 = [
-        0,
-        clifford::get_product(x90, y90),
-        clifford::get_product(minus_y90, minus_x90),
-    ];
-    let then = |element: usize, gate: usize| clifford::get_product(gate, element);
+    let minus_y90 = clifford::get_inverse(y90);
+    // The subgroup of three that turns x to y to z, PycQED's S1: the group's first three elements.
+    let s1 = [0, 1, 2];
+    // PycQED's `C1[i] Y90` of transfer matrices: the gate, then the element.
+    let after = |gate: usize, element: usize| clifford::get_product(element, gate);
     let local = Step::Local(index % 24, (index / 24) % 24);
     match index {
         0..576 => vec![local],
@@ -93,7 +90,7 @@ fn get_decomposition(index: usize) -> Vec<Step> {
             vec![
                 Step::Local(index % 24, (index / 24) % 24),
                 Step::Cz,
-                Step::Local(s1[first], then(s1[second], y90)),
+                Step::Local(s1[first], after(y90, s1[second])),
             ]
         }
         5760..10944 => {
@@ -102,9 +99,9 @@ fn get_decomposition(index: usize) -> Vec<Step> {
             vec![
                 Step::Local(index % 24, (index / 24) % 24),
                 Step::Cz,
-                Step::Local(y90, minus_x90),
+                Step::Local(y90, minus_y90),
                 Step::Cz,
-                Step::Local(then(s1[first], y90), then(s1[second], x90)),
+                Step::Local(after(y90, s1[first]), after(x90, s1[second])),
             ]
         }
         _ => {
@@ -276,6 +273,35 @@ pub fn get_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every 97th element and those that start each class, as tergite-tuner's `TwoQubitClifford`'s
+    /// `gate_decomposition` gives them, each unitary's entries as real and imaginary parts, with `|q0 q1>`.
+    const REFERENCE: &str = include_str!("../tests/data/two_qubit_cliffords.json");
+
+    #[test]
+    fn each_element_is_tergite_tuner_s_of_its_index() {
+        let reference: HashMap<String, Vec<Vec<[f64; 2]>>> =
+            serde_json::from_str(REFERENCE).unwrap();
+        assert!(reference.len() > 100);
+        for (index, rows) in reference {
+            let index: usize = index.parse().unwrap();
+            let mut unitary = [[Complex64::ZERO; 4]; 4];
+            for (row, entries) in rows.iter().enumerate() {
+                for (column, [re, im]) in entries.iter().enumerate() {
+                    unitary[row][column] = Complex64::new(*re, *im);
+                }
+            }
+            // The same up to a global phase: the overlap of the two, a 4 at most, is 4.
+            let mine = &GROUP.unitaries[index];
+            let overlap: Complex64 = (0..4)
+                .flat_map(|row| (0..4).map(move |column| (row, column)))
+                .map(|(row, column)| mine[row][column].conj() * unitary[row][column])
+                .sum();
+            assert!((overlap.norm() - 4.0).abs() < 1e-4, "element {index}");
+        }
+        // tergite-tuner's CZ_CLIFFORD_INDEX.
+        assert_eq!(get_cz(), 4368);
+    }
 
     #[test]
     fn the_elements_are_11520_cliffords_each_once() {

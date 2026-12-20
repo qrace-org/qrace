@@ -77,7 +77,7 @@ fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
 
     let device_file = session.get_device_file().unwrap();
     assert!(
-        device_file.contains("defcal cz $1, $0 { play(c0_cz, gaussian_square("),
+        device_file.contains("defcal cz $1, $0 { set_frequency(c0_cz, "),
         "{device_file}"
     );
     assert!(device_file.contains("shift_phase(q1_01,"), "{device_file}");

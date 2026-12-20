@@ -234,6 +234,13 @@ pub fn analyse_parametrization(
             currents.len()
         )));
     }
+    if let Some(value) =
+        (frequencies.iter().chain(amplitudes.iter())).find(|value| value.is_nan() || **value <= 0.0)
+    {
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s frequencies and amplitudes hold {value}: each is above 0"
+        )));
+    }
     let (rows, columns) = (frequencies.len(), amplitudes.len());
     // Beyond the grid, a lead of -1, as tergite-tuner's.
     let get = |row: isize, column: isize| -> f64 {
@@ -649,9 +656,14 @@ fn get_calibrated(
     get_pulse_inputs(qubit, record, frequency, duration)
 }
 
+/// The least amplitude of a Ramsey's fringe, of its share of 1, whose phase is taken: a fifth of a full
+/// fringe's 0.5, which readout error and decay shrink.
+const MIN_FRINGE: f64 = 0.1;
+
 /// How far, in degrees, a Ramsey's fringe is along its phases: where a cosine of one turn over 360 degrees,
 /// fitted to the share of 1 at each phase, peaks. A qubit turned by an angle moves its fringe by as much, so
-/// a frame turned by it after undoes it.
+/// a frame turned by it after undoes it. Fails where the fringe's amplitude is under [`MIN_FRINGE`]: no
+/// fringe, whose phase is the noise's.
 fn get_fringe_phase(phases: &[f64], ones: &[f64]) -> Result<f64, Error> {
     let mut parameters = oscillation::guess_cosine(phases, ones)?;
     parameters[1].value = 1.0 / 360.0;
@@ -661,6 +673,12 @@ fn get_fringe_phase(phases: &[f64], ones: &[f64]) -> Result<f64, Error> {
         fitted.parameters["amplitude"].value,
         fitted.parameters["phase"].value,
     );
+    if amplitude.is_nan() || amplitude.abs() < MIN_FRINGE {
+        return Err(Error::analysis_failed(format!(
+            "its Ramsey shows no fringe: the share of 1 swings by {amplitude:.3} about its mean, under \
+             {MIN_FRINGE}"
+        )));
+    }
     // A negative amplitude is a fringe half a turn on.
     let phase = if amplitude < 0.0 {
         phase + std::f64::consts::PI
@@ -728,7 +746,7 @@ pub fn analyse_calibration(dataset: &crate::fit::Dataset, coupler: &str) -> Resu
     }
     let Some((_, index, conditional)) = best else {
         return Err(Error::analysis_failed(format!(
-            "{coupler}: no working point's fringes could be fitted"
+            "{coupler}: no working point's Ramsey of {target} shows a fringe with the control in 0 and in 1"
         )));
     };
     let point = points[index] as usize;
@@ -796,7 +814,13 @@ pub fn analyse_local_phases(dataset: &crate::fit::Dataset, coupler: &str) -> Res
         }
         let rows = &ones[swap * 2 * phases.len()..(swap + 1) * 2 * phases.len()];
         let (idle, gate) = rows.split_at(phases.len());
-        let phase = get_fringe_phase(phases, gate)? - get_fringe_phase(phases, idle)?;
+        let get_phase = |ones: &[f64]| {
+            get_fringe_phase(phases, ones).map_err(|error| Error {
+                message: format!("{qubit}: {}", error.message),
+                ..error
+            })
+        };
+        let phase = get_phase(gate)? - get_phase(idle)?;
         fits.insert(
             field.to_string(),
             Fit {

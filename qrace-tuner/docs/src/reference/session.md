@@ -79,7 +79,8 @@ for a qubit's node, such as `resonator_spectroscopy`, once both its qubits are c
 
 `open` ramps each coupler with a `parking_current` in its state to it, as tergite-tuner parks its couplers
 at `initial_parking_current` for a session, so that its qubits are calibrated with it there; one beyond its
-DAC's `max_current` is `InvalidInput`. A coupler node of a single current, as the CZ's are, runs at it.
+DAC's `max_current` is `InvalidInput`. A session leaves its couplers there when it ends. `open` does not
+touch a coupler with no `parking_current`, which stays where the rack had it. A coupler node of a single current, as the CZ's are, runs at it.
 Each qubit of a coupler node's program reads its coupler's values under `coupler`, such as
 `coupler:cz_pulse_frequency`, and its pair's under `control` and `target`; the dataset keeps the coupler's
 record in each qubit's attributes as `coupler_state`.
@@ -185,7 +186,19 @@ reset.duration = 20e-6
 
 [device.qubit.q06]
 VNA_f01_frequency = 4.79e9
+
+[device.coupler.q06_q07]
+parking_current = 0
+control_qubit = "q07"
+target_qubit = "q06"
+cz_phase_path = "via_20"
+cz_half_duration = 200e-9
 ```
+
+A coupler's `control_qubit` and `target_qubit` are two of the session's qubits. `parking_current`, in
+amperes, is where `open` ramps it. `cz_phase_path`, `via_20` or `via_02`, says which qubit goes to 2 in the
+CZ, the control or the target; `via_20` if left out. `cz_half_duration`, in seconds, the time the CZ takes
+|11> to |20> or |02>, a chip's, has no default and is needed by `cz_parametrization` and `cz_chevron`.
 
 `[device.<kind>.all]` is laid under each element of its kind that has a section of its own. A section other
 than `resonator`, `qubit` and `coupler` under `[device]` is refused; `[layout]` is read and not used.
@@ -332,12 +345,13 @@ port and its CZ's frame, and the [CZ's gates](../nodes/cz.md#the-gates) on its c
 
 defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, frequency); }
 defcal cz_pulse(float amplitude, duration length) $1, $0 { play(c0_cz, gaussian_square(amplitude, length, length - 20.0ns, 5.0ns)); }
-defcal cz $1, $0 { play(c0_cz, gaussian_square(0.45, 400ns, 400ns - 20.0ns, 5.0ns)); shift_phase(q1_01, ...); shift_phase(q0_01, ...); }
+defcal cz $1, $0 { set_frequency(c0_cz, 81000000.0); play(c0_cz, gaussian_square(0.45, 400ns, 400ns - 20.0ns, 5.0ns)); shift_phase(q1_01, ...); shift_phase(q0_01, ...); }
+defcal cz $0, $1 { ... }
 ```
 
 | Gate | Needs |
 | --- | --- |
-| `cz` | the coupler's `cz_pulse_frequency`, `cz_pulse_amplitude` and `cz_pulse_duration`, of at least 20 ns; and `cz_dynamic_control` and `cz_dynamic_target`, in degrees, if it has them |
+| `cz` | the coupler's `cz_pulse_frequency`, above 0 and at most 500 MHz, the most a sequencer plays; `cz_pulse_amplitude` and `cz_pulse_duration`, of at least 20 ns; and `cz_dynamic_control` and `cz_dynamic_target`, in degrees within a turn either way, if it has them |
 
 Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro`, `<qubit>.01` and
 `<qubit>.12`.

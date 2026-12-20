@@ -169,6 +169,16 @@ fn the_parametrization_takes_the_frequency_and_amplitude_that_take_11_farthest()
     insert_swap(&mut dataset, &axes, &|_| 1.0);
     let error = analyse_parametrization(&dataset, "c").unwrap_err();
     assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+
+    // Amplitudes no pulse plays are refused.
+    let axes = [
+        ("cz_frequencies", vec![80e6, 81e6]),
+        ("cz_amplitudes", vec![-0.2, 0.1]),
+    ];
+    let mut dataset = Dataset::default();
+    insert_swap(&mut dataset, &axes, &|_| 0.0);
+    let error = analyse_parametrization(&dataset, "c").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
 }
 
 #[test]
@@ -257,6 +267,21 @@ fn the_calibration_takes_the_working_point_whose_conditional_phase_is_nearest_18
     assert_eq!(fits["cz_pulse_frequency"].value, 80e6, "{fits:?}");
     assert_eq!(fits["cz_pulse_duration"].value, 3.0e-7, "{fits:?}");
     assert!((fits["cz_phase"].value - 170.0).abs() < 2.0, "{fits:?}");
+
+    // A target that stays in 0 shows no fringe, and no conditional phase.
+    let mut dataset = Dataset::default();
+    for (element, role) in [("c_q1", "control"), ("c_q0", "target")] {
+        insert(
+            &mut dataset,
+            element,
+            role,
+            &axes,
+            &|_| [1.0, 0.0, 0.0],
+            &state,
+        );
+    }
+    let error = analyse_calibration(&dataset, "c").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
 }
 
 #[test]
@@ -306,6 +331,22 @@ fn the_local_phases_are_each_qubits_turn_by_the_pulse_against_a_wait() {
         (fits["cz_dynamic_target"].value - target_turn).abs() < 2.0,
         "{fits:?}"
     );
+
+    // Qubits that stay in 0 show no fringe, and no local phase.
+    let mut dataset = Dataset::default();
+    for (element, role) in [("c_q1", "control"), ("c_q0", "target")] {
+        insert(
+            &mut dataset,
+            element,
+            role,
+            &axes,
+            &|_| [1.0, 0.0, 0.0],
+            &none,
+        );
+    }
+    let error = analyse_local_phases(&dataset, "c").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    assert!(error.message.contains("no fringe"), "{error}");
 }
 
 #[test]

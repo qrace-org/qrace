@@ -26,3 +26,20 @@ A sequence draws its elements from `Random`, SplitMix64, which gives the same nu
 machine. It is not numpy's generator, so a seed gives other sequences than tergite-tuner's. As there,
 sequences of several lengths are drawn one after another from one generator, so that none is the start of
 another.
+
+## Two qubits
+
+`rfqontrol_tuner::two_qubit_clifford` is the Clifford group on two qubits as tergite-tuner's, after PycQED:
+11,520 elements, element for element, in four classes: single-qubit Cliffords on each qubit (576), then
+those with one CZ (5,184), two (5,184) and three (576). Each element is its `Step`s: single-qubit elements on
+both qubits together, and CZs. `get_cz()` is the bare CZ, element 4368, tergite-tuner's `CZ_CLIFFORD_INDEX`.
+
+```rust
+use rfqontrol_tuner::{clifford::Random, two_qubit_clifford as cliffords};
+
+let cz = cliffords::get_cz();
+let mut random = Random::new(0);
+// 4 random elements, each followed by the CZ, then the element that undoes them all.
+let sequence = cliffords::get_sequence(4, Some(cz), true, &mut random);
+let steps = cliffords::get_steps(sequence[0]);
+```

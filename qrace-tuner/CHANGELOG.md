@@ -85,6 +85,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A calibrated `cz` sets its frame's frequency, which a pulse before it could leave elsewhere, and plays on
+  either order of its qubits. The device file refuses a CZ frequency of 0 or below or above 500 MHz, and a
+  local phase beyond a turn.
+- The two-qubit Clifford group's elements are tergite-tuner's, index for index: the CZ is element 4368.
+- `cz_calibration` and `cz_local_phases` fail where a Ramsey shows no fringe, where they stored 0, and
+  `cz_parametrization` refuses frequencies and amplitudes of 0 or below.
 - Coupler nodes: a qubit's jump scales with tergite-tuner's span, not this sweep's steps, so a fine sweep
   finds no false crossings; a resonator with no dip at any current fails; a spectroscopy of two amplitudes
   is `InvalidInput`, not a panic; names starting with `y` are found. Roles that `start` gives are checked at

@@ -85,6 +85,10 @@ pub const COUPLER_FIELDS: [&str; 5] = [
 const CZ_SIGMA: f64 = 5.0;
 /// The shortest CZ pulse, in ns: its rise and its fall.
 pub const MIN_CZ: f64 = 4.0 * CZ_SIGMA;
+/// The highest frequency a sequencer's oscillator plays, in Hz: a CZ's flux pulse is at most this.
+const MAX_CZ_FREQUENCY: f64 = 500e6;
+/// The largest turn of a qubit's frame a CZ takes, in degrees: a whole turn either way.
+const MAX_CZ_PHASE: f64 = 360.0;
 
 /// A coupler of the device file: its name, its record, and its control and target qubit's places among the
 /// qubits.
@@ -201,10 +205,7 @@ pub fn get_device_file_with(
         write_frames(&mut text, index, qubit, record, bit.as_ref())?;
     }
     for (index, coupler) in couplers.iter().enumerate() {
-        let frequency = match get_value(coupler.record, CZ_FREQUENCY) {
-            Some(_) => get_number(coupler.record, coupler.name, CZ_FREQUENCY)?,
-            None => 0.0,
-        };
+        let frequency = get_cz_frequency(coupler)?.unwrap_or(0.0);
         let name = coupler.name;
         let _ = write!(
             text,
@@ -226,6 +227,25 @@ pub fn get_device_file_with(
 /// A coupler's gates on its control and target qubit: `set_cz_frequency`, `cz_pulse` of an amplitude and a
 /// duration at the frequency, and `cz`, the pulse of its record with each qubit's phase turned by its
 /// correction, once its record has them.
+/// A coupler's CZ frequency, if it has one: above 0 and at most what a sequencer plays.
+fn get_cz_frequency(coupler: &Coupler) -> Result<Option<f64>, Error> {
+    if get_value(coupler.record, CZ_FREQUENCY).is_none() {
+        return Ok(None);
+    }
+    let frequency = get_number(coupler.record, coupler.name, CZ_FREQUENCY)?;
+    if !(frequency > 0.0 && frequency <= MAX_CZ_FREQUENCY) {
+        return Err(Error::invalid_input(format!(
+            "{} {CZ_FREQUENCY} is {frequency} Hz: give one above 0 and at most {MAX_CZ_FREQUENCY} Hz, the \
+             highest a sequencer plays",
+            coupler.name
+        )));
+    }
+    Ok(Some(frequency))
+}
+
+/// Writes a coupler's gates: `set_cz_frequency` and `cz_pulse` for the nodes, on its control and target in
+/// that order, and, once calibrated, `cz`, on both orders, as a CZ is symmetric. `cz` sets its frame's
+/// frequency, so that it plays at the CZ's whatever played on the frame before.
 fn write_cz(
     text: &mut String,
     index: usize,
@@ -274,10 +294,19 @@ fn write_cz(
             "{name} {CZ_DURATION} is shorter than a CZ's rise and fall, {MIN_CZ} ns"
         )));
     }
-    let mut body = pulse(&format!("{amplitude:?}"), &duration);
+    let frequency = get_cz_frequency(coupler)?.unwrap_or_default();
+    let mut body = format!(
+        "set_frequency({frame}, {frequency:?}); {}",
+        pulse(&format!("{amplitude:?}"), &duration)
+    );
     for (field, qubit) in [(CZ_PHASE_CONTROL, control), (CZ_PHASE_TARGET, target)] {
         if get_value(record, field).is_some() {
             let degrees = get_number(record, name, field)?;
+            if degrees.abs() > MAX_CZ_PHASE {
+                return Err(Error::invalid_input(format!(
+                    "{name} {field} is {degrees} degrees: give one within a turn, {MAX_CZ_PHASE}, either way"
+                )));
+            }
             let _ = write!(
                 body,
                 " shift_phase(q{qubit}_01, {:?});",
@@ -285,7 +314,9 @@ fn write_cz(
             );
         }
     }
-    let _ = writeln!(text, "defcal cz {qubits} {{ {body} }}");
+    for qubits in [qubits, format!("${target}, ${control}")] {
+        let _ = writeln!(text, "defcal cz {qubits} {{ {body} }}");
+    }
     Ok(())
 }
 
@@ -583,7 +614,11 @@ mod tests {
             (-180f64).to_radians()
         );
         assert!(
-            text.contains(&format!("defcal cz $1, $0 {{ play(c0_cz, gaussian_square(0.15, 316ns, 316ns - 20.0ns, 5.0ns)); {turns} }}")),
+            text.contains(&format!("defcal cz $1, $0 {{ set_frequency(c0_cz, 83000000.0); play(c0_cz, gaussian_square(0.15, 316ns, 316ns - 20.0ns, 5.0ns)); {turns} }}")),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("defcal cz $0, $1 {{ set_frequency(c0_cz, 83000000.0); play(c0_cz, gaussian_square(0.15, 316ns, 316ns - 20.0ns, 5.0ns)); {turns} }}")),
             "{text}"
         );
     }
@@ -597,6 +632,11 @@ mod tests {
         let fields = [
             json!({"cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 1.5, "cz_pulse_duration": 3e-7}),
             json!({"cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 1e-8}),
+            json!({"cz_pulse_frequency": -8.3e7, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 3e-7}),
+            json!({"cz_pulse_frequency": 3e9, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 3e-7}),
+            json!({"cz_pulse_frequency": 3e9}),
+            json!({"cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 3e-7,
+                   "cz_dynamic_control": 1e30}),
         ];
         for fields in fields {
             let record = get_coupler_record(fields);

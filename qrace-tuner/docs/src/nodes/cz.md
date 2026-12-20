@@ -20,7 +20,7 @@ control and target qubit:
 | --- | --- |
 | `set_cz_frequency(frequency)` | Sets the frame's frequency. |
 | `cz_pulse(amplitude, length)` | A pulse of the amplitude and length at the frame: a Gaussian square, rising and falling over 10 ns each with a sigma of 5 ns. |
-| `cz` | The coupler's calibrated pulse, then each qubit's frame turned by its local phase. Only once the coupler has `cz_pulse_frequency`, `cz_pulse_amplitude` and `cz_pulse_duration`. |
+| `cz` | The coupler's calibrated pulse, at its frequency, whatever the frame played before, then each qubit's frame turned by its local phase. On either order of the qubits, as a CZ is symmetric. Only once the coupler has `cz_pulse_frequency`, `cz_pulse_amplitude` and `cz_pulse_duration`. |
 
 The flux line is a baseband output, a QCM's, whose NCO is the frame's frequency. tergite-tuner plays a
 `SoftSquarePulse` through a QCM-RF downconverted from 4.4 GHz; OpenPulse has no soft square, so the Gaussian
@@ -69,15 +69,21 @@ configuration gives it. The lead sums each qubit's share there less its share in
 | `cz_rb` | The decay of the share of shots finding both qubits in 0, without and with the CZ, and the CZ's fidelity, `1/4 + 3/4 p_CZ / p`. | `cz_fidelity` |
 
 `cz_phase` is the conditional phase itself, from 0 to 360 degrees, where tergite-tuner stores 180 plus how
-far it is from 180. `cz_rb` takes the two qubits' shots of a shot together, where tergite-tuner multiplies
+far it is from 180. `cz_working_durations` is in seconds, where tergite-tuner's `cz_working_durations_in_ns`
+is in nanoseconds, and the chevron's durations include its last, which tergite-tuner's `arange` leaves out.
+A pair's lead is its shares in 1 against where the swap takes it, where tergite-tuner's also takes the
+third state's away: `cz_parametrization`'s 1 is on this scale. `cz_fidelity` is the ratio of two fitted
+decays, unclamped: on a CZ near perfect, the fits' noise can take it a little above 1. `cz_rb` takes the two qubits' shots of a shot together, where tergite-tuner multiplies
 each qubit's share in 0, which counts the pair's readout errors as if apart.
 
 ## How they fail
 
 `cz_parametrization` fails if no smoothed lead is above 1: no amplitude or frequency takes |11> far enough
-in `cz_half_duration`. `cz_chevron` fails if no frequency swaps by 0.3 within the durations. `cz_calibration`
-fails if no working point's fringes can be fitted; it stores the nearest to 180 however far, and
-`cz_phase` says how far. `cz_rb` fails as `randomized_benchmarking` does where its decays are not known.
+in `cz_half_duration`; frequencies or amplitudes of 0 or below are `InvalidInput`. `cz_chevron` fails if no
+frequency swaps by 0.3 within the durations. A Ramsey's fringe whose share of 1 swings by less than 0.1
+about its mean, a fifth of a full fringe's, has no phase: `cz_calibration` fails if no working point shows
+a fringe with the control in 0 and in 1, and `cz_local_phases` if either qubit shows none.
+`cz_calibration` stores the nearest to 180 however far, and `cz_phase` says how far. `cz_rb` fails as `randomized_benchmarking` does where its decays are not known.
 
 tergite-tuner sets each coupler to its `parking_current` once, before its coupler nodes. A session ramps each
 coupler with a `parking_current` in its state to it when it opens, and its CZ nodes play at it; none sweeps
@@ -85,26 +91,30 @@ or stores it.
 
 ## On the twin
 
-The twin plays the pair and the coupler together while the flux line plays. tergite_v8a's coupler is the
-one Chalmers' papers describe (arXiv:2112.02717, 2303.04663, 2403.00285, 2503.08645): its top, 7.3 GHz,
-above the resonators, parked about 0.25 flux quanta off it, 1.06 GHz above q07, and coupled at 77 and 80
-MHz, which gives the pair about -140 kHz of ZZ. Its CZ, through |20> of q07, is at 182 MHz: `cz_calibration`
-finds it at an amplitude of 0.2 and 376 ns, with a conditional phase within a few degrees of 180, as the
-V8a's own CZs, of 180 to 424 ns. A numerical simulation of the pair and the coupler under the same pulse
-agrees: |11> reaches |20> in about 180 ns.
+The twin plays the pair and the coupler together while the flux line plays. tergite_v8a's coupler is built
+from Chalmers' papers, and mixes their devices: its top above the resonators, as in arXiv:2112.02717 and
+2403.00285, whose couplings are weaker; the 77 and 80 MHz couplings of 2503.08645, whose coupler is below its
+resonators; the simulated -75 MHz anharmonicity of 2112.02717. It is parked 0.25 flux quanta off its top,
+1.06 GHz above q07, which gives the pair about -144 kHz of ZZ. Its qubits are tergite-tuner's q06 and q07,
+so its CZ, through |20> of q07, is at 182 MHz: `cz_calibration` finds it at an amplitude of 0.2 and 376 ns,
+with a conditional phase within about 10 degrees of 180, as tergite-tuner's configuration gives the V8a's
+CZs, of 180 to 424 ns. A numerical simulation of the pair and the coupler under the same pulse agrees: |11>
+reaches |20> in about 180 ns.
 
 The swap is narrow in amplitude as well as frequency: at 0.1 it takes over 340 ns, and above 0.3 the
 coupler swings near the qubits and the resonance moves and broadens. `cz_parametrization`'s amplitudes are
 then close together, 0.025 apart on tergite_v8a, for its smoothed score to find the swap.
 
-two_transmons' qubits are closer, so its CZ is at 78 MHz, below the 100 MHz Chalmers designs for, and its
-coupler, below its resonators and parked 0.9 GHz above q07, gives the pair about -430 kHz of ZZ. A ZZ while
-the pulse plays turns |11> on top of the swap: parked 0.47 GHz above q07, about -1.2 MHz of it turns |11> by
-about -160 degrees, and no working point near the swap reaches 180, so a coupler is parked far enough
-above its qubits.
+two_transmons' qubits are closer, so its CZ is at 80 MHz, below the 100 MHz Chalmers designs for, and its
+coupler, below its resonators and parked 0.94 GHz above q07 and 1.24 GHz above q06, gives the pair about
+-410 kHz of ZZ. A ZZ while the pulse plays turns |11> on top of the swap: parked 0.47 GHz above q07, about
+-1.2 MHz of it turns |11> by about -160 degrees, and no working point near the swap reaches 180, so a
+coupler is parked far enough above its qubits.
 
 The conditional phase moves by 100 degrees or more for each MHz near the swap, so `cz_chevron`'s
-frequencies need to be about 0.4 MHz apart for `cz_calibration` to find one near 180.
+frequencies need to be about 0.4 MHz apart for `cz_calibration` to find one near 180. At 64 shots, as the
+test chips take, `cz_phase` moves by up to 9 degrees from run to run, and the local phases by up to 5.
 
-The twin plays each shot of a CZ anew, as the flux line's carrier phase runs on from shot to shot, so
-`cz_rb` takes it about a second a shot for a few Cliffords: its analysis is tested on data of known decays.
+The twin simulates each shot of a CZ anew, as the flux line's carrier phase runs on from shot to shot: a
+`cz_rb` of one seed, four lengths and 16 shots does not finish in an hour, so it is not run on the twin, and
+its analysis is tested on data of known decays.
