@@ -77,8 +77,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The C ABI's `started` event names a node's `elements`, qubits or couplers, where it named `qubits`.
 - The two- and three-transmon test chips leave out their parked couplers' static ZZ, as the twin plays
   coupled transmons together far slower.
-- two_transmons' coupler is wired to a baseband flux line, and sits at 0 A 0.9 GHz above its qubits, where
-  its ZZ lets a CZ reach 180 degrees.
+- tergite_v8a gets the coupler Chalmers' papers describe, on a baseband flux line and an SPI rack: its CZ
+  tunes at 182 MHz in 376 ns, as the V8a's. two_transmons' coupler gets a flux line too, and sits at 0 A
+  0.9 GHz above its qubits.
+- rfqontrol at 90d0451, whose twin takes a coupler's direct coupling between its qubits. The test chips
+  leave it out, as Chalmers' papers give none.
 
 ### Fixed
 

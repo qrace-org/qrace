@@ -38,7 +38,9 @@ where it stands six times the noise above the rest of its sweep.
 A resonator's crossing is where its frequency jumps, as tergite-tuner's `find_crossing_currents`: the
 currents between which it changes by more than 0.75% of the span, gathered into groups no wider than 10
 steps of the current, each crossing its group's mean. These are tergite-tuner's 30 kHz and 0.5 mA at its
-sweep, scaled with the sweep.
+sweep, scaled with the sweep. A resonator jumps where the coupler crosses its qubit, and, where the
+coupler's top is above the resonators, as on Chalmers' chips, where the coupler crosses the resonator
+itself: its list holds both, as tergite-tuner's does.
 
 A qubit's crossing is where its peak goes from one side of its median frequency to the other by at least
 4 steps of tergite-tuner's 71 frequencies over 6 MHz, as a part of the span, or 4 steps of this sweep's if
@@ -76,4 +78,5 @@ The coupler's frequency follows its SQUID's flux, and its qubits move with it th
 two_transmons, coupled at 70 and 75 MHz, `resonator_spectroscopy_vs_current` finds each crossing within a
 step or two of the current, and `coupler_anticrossing`, at tergite-tuner's 6 MHz, loses each qubit about
 0.5 mA before its crossing and fails. On three_transmons, a chain coupled at 8 to 10 MHz, it finds each
-crossing within 10 µA, where tergite-tuner's jump of 2 MHz finds none.
+crossing within 10 µA, where tergite-tuner's jump of 2 MHz finds none. On tergite_v8a, whose coupler crosses the resonators too,
+`resonator_spectroscopy_vs_current` finds the crossings of both within a step.

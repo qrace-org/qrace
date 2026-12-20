@@ -35,9 +35,11 @@ critical_amplitude = 0.1
 internal_quality = 5e5
 coupling_quality = 3e4
 
-# A tunable coupler between them, parked at 0 A at 6.04 GHz, about 0.9 GHz above both qubits, where its ZZ
-# lets a CZ reach 180 degrees; its top, 6.2 GHz, is at -0.67 mA. It crosses q07 at about 1.07 mA and
-# -2.41 mA, and q06 at about 1.29 mA and -2.62 mA.
+# A tunable coupler between them, unlike the V8a's (see tergite_v8a): below its resonators, strongly
+# coupled, and with qubits so close that the CZ, through |20> of q07, is at 78 MHz, below the 100 MHz
+# Chalmers designs for. Parked at 0 A at 6.04 GHz, about 0.9 GHz above both qubits and off its top, 6.2 GHz
+# at -0.67 mA, it gives them about -430 kHz of ZZ. It crosses q07 at about 1.07 mA and -2.41 mA, and q06 at
+# about 1.29 mA and -2.62 mA.
 [couplers.q06_q07]
 transmons = ["q06", "q07"]
 max_frequency = 6.2e9

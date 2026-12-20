@@ -85,14 +85,23 @@ or stores it.
 
 ## On the twin
 
-The twin plays the pair and the coupler together while the flux line plays. two_transmons parks its coupler
-at 0 A, at 6.04 GHz, about 0.9 GHz above q07. There the swap through |20> of q07, the control, is
-near 78 MHz at an amplitude of 0.45, its period about 400 ns, and `cz_calibration` finds a working point
-within a few degrees of 180. Parked 0.47 GHz above q07, the coupler's ZZ while the pulse plays,
-about -1.5 MHz, turns |11> by about -160 degrees over the swap's period, so no working point near the swap
-reaches 180: a coupler is parked where its ZZ is small, as on a chip. The twin's coupler has no direct
-coupling between its qubits to cancel its ZZ, as a chip's does, so its ZZ falls only as it is parked
-farther, and its CZ, of 340 to 400 ns, is slower than a good chip's.
+The twin plays the pair and the coupler together while the flux line plays. tergite_v8a's coupler is the
+one Chalmers' papers describe (arXiv:2112.02717, 2303.04663, 2403.00285, 2503.08645): its top, 7.3 GHz,
+above the resonators, parked about 0.25 flux quanta off it, 1.06 GHz above q07, and coupled at 77 and 80
+MHz, which gives the pair about -140 kHz of ZZ. Its CZ, through |20> of q07, is at 182 MHz: `cz_calibration`
+finds it at an amplitude of 0.2 and 376 ns, with a conditional phase within a few degrees of 180, as the
+V8a's own CZs, of 180 to 424 ns. A numerical simulation of the pair and the coupler under the same pulse
+agrees: |11> reaches |20> in about 180 ns.
+
+The swap is narrow in amplitude as well as frequency: at 0.1 it takes over 340 ns, and above 0.3 the
+coupler swings near the qubits and the resonance moves and broadens. `cz_parametrization`'s amplitudes are
+then close together, 0.025 apart on tergite_v8a, for its smoothed score to find the swap.
+
+two_transmons' qubits are closer, so its CZ is at 78 MHz, below the 100 MHz Chalmers designs for, and its
+coupler, below its resonators and parked 0.9 GHz above q07, gives the pair about -430 kHz of ZZ. A ZZ while
+the pulse plays turns |11> on top of the swap: parked 0.47 GHz above q07, about -1.2 MHz of it turns |11> by
+about -160 degrees, and no working point near the swap reaches 180, so a coupler is parked far enough
+above its qubits.
 
 The conditional phase moves by 100 degrees or more for each MHz near the swap, so `cz_chevron`'s
 frequencies need to be about 0.4 MHz apart for `cz_calibration` to find one near 180.

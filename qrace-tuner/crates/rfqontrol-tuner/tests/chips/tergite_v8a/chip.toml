@@ -2,6 +2,9 @@
 # readout and pulses are its. What its configurations do not say, as the coherence times and the drive's
 # strength, is chosen so that the numbers tergite-tuner fixes in its nodes hold.
 noise_seed = 11
+# The parked coupler's static ZZ is left out: with it, the twin plays the two transmons together, far slower,
+# for each test that drives them at once. The coupler's current still moves each.
+static_zz = false
 
 [transmons.q06]
 frequency = 4.6362e9
@@ -32,3 +35,21 @@ bare_frequency = 7.0825e9
 critical_amplitude = 0.3
 internal_quality = 5e5
 coupling_quality = 3e4
+
+# The coupler of Chalmers' flip-chip processors (Kosen et al., arXiv:2112.02717 and 2403.00285; Osman et
+# al., 2303.04663): a transmon of a symmetric SQUID, its top above the resonators, so that it crosses them,
+# parked about 0.25 flux quanta off it and about 1 GHz above the qubits, where its flux line moves it at the
+# CZ's frequency, |11>-|20> of q07 at 182 MHz. Its anharmonicity is the simulated one of 2112.02717; the
+# V8a's couplings are not published, and 50 MHz is within the 27 to 80 MHz measured on its siblings, which
+# give the pair about -24 kHz of ZZ at the park. The papers give no direct coupling between the qubits, and
+# no flux per current: 3.3 mA a flux quantum fits tergite-tuner's parking currents of -0.6 to 1.1 mA.
+# Parked at 0 A, as tergite-tuner parks it, at 6.13 GHz, it crosses q07 at 0.30 mA and q06 at 0.39 mA, and
+# the resonators at -0.30 and -1.37 mA (q06's) and -0.47 and -1.20 mA (q07's).
+[couplers.q06_q07]
+transmons = ["q06", "q07"]
+max_frequency = 7.3e9
+anharmonicity = -75e6
+couplings = [77e6, 80e6]
+flux_offset = 0.25
+flux_per_current = 300.0
+flux_per_amplitude = 0.25

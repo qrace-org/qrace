@@ -16,12 +16,24 @@ mod utils;
 use rfqontrol_tuner::{Session, Status};
 use utils::start_chip;
 
-/// two_transmons' coupler, parked where its ZZ is small, takes |11> through |20> of q07 and back near 80 MHz:
-/// the chain finds a working point whose conditional phase is near 180 degrees, and each qubit's local
-/// phase, and the device file plays the CZ.
+/// tergite_v8a's coupler, as Chalmers' papers give it, takes |11> through |20> of q07 and back near
+/// 182 MHz: the chain finds a working point whose conditional phase is near 180 degrees, and each
+/// qubit's local phase, and the device file plays the CZ.
 #[test]
-fn a_cz_is_tuned_through_its_local_phases_and_played_by_the_device_file() {
-    let chip = start_chip("two_transmons");
+fn a_cz_of_a_chalmers_coupler_is_tuned_through_its_local_phases() {
+    check_cz("tergite_v8a", 172e6..192e6);
+}
+
+/// two_transmons' qubits are closer, so its CZ is near 80 MHz, and its coupler gives them a larger ZZ.
+#[test]
+fn a_cz_of_closer_qubits_is_tuned_through_its_local_phases() {
+    check_cz("two_transmons", 70e6..90e6);
+}
+
+/// Tunes q06_q07's CZ on a chip through its local phases, and checks it is calibrated: its frequency, near
+/// |f01(q06) - f12(q07)|, in `frequencies`.
+fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
+    let chip = start_chip(chip);
     let mut config = chip.get_session_config(&["q06", "q07"]);
     config.couplers = vec!["q06_q07".into()];
     let mut session = Session::open(config).unwrap();
@@ -50,9 +62,8 @@ fn a_cz_is_tuned_through_its_local_phases_and_played_by_the_device_file() {
     }
     let coupler = &state.couplers["q06_q07"];
     let number = |field: &str| coupler[field].as_f64().unwrap();
-    // |f01(q06) - f12(q07)| is about 80 MHz; the pulse moves it by a few.
     assert!(
-        (70e6..90e6).contains(&number("cz_pulse_frequency")),
+        frequencies.contains(&number("cz_pulse_frequency")),
         "{coupler:?}"
     );
     assert!((number("cz_phase") - 180.0).abs() < 30.0, "{coupler:?}");

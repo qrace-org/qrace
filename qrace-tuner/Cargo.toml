@@ -11,8 +11,8 @@ license = "Apache-2.0"
 rfqontrol-tuner = { path = "crates/rfqontrol-tuner" }
 rfqontrol-tuner-fit = { path = "crates/rfqontrol-tuner-fit" }
 # One commit of rfqontrol, until it is published.
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "f58a7bf4d2a8ed57bc6dd3d242a4540457ae26f7" }
-rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "f58a7bf4d2a8ed57bc6dd3d242a4540457ae26f7" }
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "90d0451b18793e15368ef7c4488a010f1b698f6d" }
+rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "90d0451b18793e15368ef7c4488a010f1b698f6d" }
 cbindgen = { version = "0.29", default-features = false }
 levenberg-marquardt = "0.15"
 nalgebra = "0.34"

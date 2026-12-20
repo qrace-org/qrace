@@ -28,3 +28,11 @@ measure.pulse_amp = 0.03
 VNA_f01_frequency = 5066200000.0
 VNA_f12_frequency = 4.819e9
 measure.pulse_amp = 0.045
+
+# tergite-tuner's, with its CZ's seeds: through |20> of the control, and half of it about 200 ns.
+[device.coupler.q06_q07]
+parking_current = 0
+control_qubit = "q07"
+target_qubit = "q06"
+cz_phase_path = "via_20"
+cz_half_duration = 200e-9

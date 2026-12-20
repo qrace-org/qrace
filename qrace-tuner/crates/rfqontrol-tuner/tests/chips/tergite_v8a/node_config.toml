@@ -89,3 +89,32 @@ all = { seeds = 6, number_of_cliffords = [0, 64, 256, 1024, 1792], repetitions =
 # Many seeds: relaxation leaves some sequences purer than others.
 [purity_benchmarking]
 all = { seeds = 10, number_of_cliffords = [0, 64, 256, 1024, 2560], repetitions = 100 }
+
+# The coupler from its top to below the qubits, 0.05 mA apart, short of half a flux quantum.
+[coupler_anticrossing]
+q06_q07 = { current_start = -1.5e-3, current_stop = 0.6e-3, current_points = 43 }
+
+[resonator_spectroscopy_vs_current]
+all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.duration = 20e-6 }
+q06_q07 = { current_start = -1.5e-3, current_stop = 0.6e-3, current_points = 43 }
+
+# The CZ, its sweeps smaller than tergite-tuner's, as the twin simulates each shot of the pair and the coupler.
+[cz_parametrization]
+all = { repetitions = 64 }
+q06_q07 = { cz_amplitudes = [0.15, 0.175, 0.2, 0.225, 0.25], frequency_points = 41 }
+
+[cz_chevron]
+all = { repetitions = 64 }
+q06_q07 = { frequency_span = 6e6, frequency_points = 16, duration_step = 16e-9 }
+
+[cz_calibration]
+all = { repetitions = 64 }
+q06_q07 = { phase_points = 13 }
+
+[cz_local_phases]
+all = { repetitions = 64 }
+q06_q07 = { phase_points = 13 }
+
+[cz_rb]
+all = { repetitions = 32 }
+q06_q07 = { seeds = 1, number_of_cliffords = [0, 1, 2, 3, 4] }

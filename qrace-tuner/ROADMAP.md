@@ -62,8 +62,10 @@ Answers these prototypes wait on. None is a prototype.
 - A twin that plays a CZ sequence fast, from rfqontrol: it plays each shot of a flux pulse anew, as the
   carrier's phase runs on from shot to shot, so `cz_rb` takes about a second a shot and is not run on the
   twin in the tests.
-- A direct coupling between a coupler's qubits in the twin, from rfqontrol, so that its ZZ cancels where it
-  is parked, as on a chip; today it falls only as the coupler is parked farther, and a CZ is slower.
+- Searches that measure less than a grid. The coupler's sweeps, current by frequency, and the CZ's,
+  frequency by amplitude, are the slowest nodes, here as in tergite-tuner. A coarse sweep refined around its
+  best region, adaptive or Bayesian sampling, or the coupler's SQUID curve fitted from a few currents, which
+  then predicts its crossings and the CZ's frequency so that only their neighbourhoods are measured.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.

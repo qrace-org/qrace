@@ -39,7 +39,17 @@ fn get_coupler_frequency(chip: &TestChip, coupler: &str, current: f64) -> f64 {
 
 /// The currents from `start` to `stop` at which the coupler's frequency crosses the qubit's.
 fn get_true_crossings(chip: &TestChip, coupler: &str, qubit: &str, range: [f64; 2]) -> Vec<f64> {
-    let frequency = chip.get_true_value(&format!("transmons.{qubit}.frequency"));
+    get_crossings_of(
+        chip,
+        coupler,
+        &format!("transmons.{qubit}.frequency"),
+        range,
+    )
+}
+
+/// The currents from `start` to `stop` at which the coupler's frequency crosses the chip's value `path`.
+fn get_crossings_of(chip: &TestChip, coupler: &str, path: &str, range: [f64; 2]) -> Vec<f64> {
+    let frequency = chip.get_true_value(path);
     let step = 1e-6;
     let count = ((range[1] - range[0]) / step) as usize;
     let get = |index: usize| {
@@ -119,6 +129,38 @@ fn a_resonator_sweep_finds_where_the_coupler_crosses_each_qubit_and_puts_the_cur
     }
     drop(session);
     assert_eq!(get_current(&chip, 4, 1), 0.0);
+}
+
+/// A Chalmers coupler, its top above the resonators, crosses them as well as its qubits: each resonator
+/// jumps at both, as on tergite-tuner's chip.
+#[test]
+fn a_resonator_sweep_finds_the_qubits_crossings_of_a_coupler_above_the_resonators() {
+    let chip = start_chip("tergite_v8a");
+    let mut session =
+        Session::open(get_session_config(&chip, &["q06", "q07"], &["q06_q07"])).unwrap();
+
+    session.tune("resonator_spectroscopy_vs_current").unwrap();
+
+    let state = session.get_state();
+    assert_eq!(
+        state.cs["q06_q07"]["resonator_spectroscopy_vs_current"],
+        Status::Calibrated
+    );
+    let record = &state.couplers["q06_q07"];
+    // The sweep's 43 currents from -1.5 mA to 0.6 mA, 0.05 mA apart.
+    let range = [-1.5e-3, 0.6e-3];
+    for (role, qubit) in [("control", "q07"), ("target", "q06")] {
+        let mut expected = get_true_crossings(&chip, "q06_q07", qubit, range);
+        let resonator = format!("resonators.{qubit}.frequency");
+        expected.extend(get_crossings_of(&chip, "q06_q07", &resonator, range));
+        expected.sort_by(f64::total_cmp);
+        check_crossings(
+            &record[&format!("{role}_resonator_crossing_points")],
+            &expected,
+            0.1e-3,
+            qubit,
+        );
+    }
 }
 
 /// A qubit spectroscopy of a weakly coupled chain finds each crossing, the couplers that share q2 measured
