@@ -12,6 +12,7 @@
 
 //! The device file: the device state as OpenPulse, which a node's program includes. Each qubit of the session
 //! is `$0`, `$1` and so on in its order, with its ports and clocks under the names qblox-scheduler gives them.
+//! A coupler's gates are on its control and target qubit, in that order.
 
 use std::fmt::Write;
 
@@ -63,6 +64,37 @@ pub const FIELDS: [&str; 19] = [
     BIT_ROTATION,
     BIT_THRESHOLD,
 ];
+
+/// The fields the device file reads of each coupler: its CZ, a pulse on its flux line at a frequency, and the
+/// turn of each qubit's phase that corrects the CZ's, in degrees.
+const CZ_FREQUENCY: &str = "cz_pulse_frequency";
+const CZ_AMPLITUDE: &str = "cz_pulse_amplitude";
+const CZ_DURATION: &str = "cz_pulse_duration";
+const CZ_PHASE_CONTROL: &str = "cz_dynamic_control";
+const CZ_PHASE_TARGET: &str = "cz_dynamic_target";
+/// Every value the device file reads of a coupler.
+pub const COUPLER_FIELDS: [&str; 5] = [
+    CZ_FREQUENCY,
+    CZ_AMPLITUDE,
+    CZ_DURATION,
+    CZ_PHASE_CONTROL,
+    CZ_PHASE_TARGET,
+];
+/// A CZ's pulse rises and falls as a Gaussian of this sigma, in ns, over two sigmas each way, and is flat
+/// between.
+const CZ_SIGMA: f64 = 5.0;
+/// The shortest CZ pulse, in ns: its rise and its fall.
+pub const MIN_CZ: f64 = 4.0 * CZ_SIGMA;
+
+/// A coupler of the device file: its name, its record, and its control and target qubit's places among the
+/// qubits.
+#[derive(Debug, Clone, Copy)]
+pub struct Coupler<'a> {
+    pub name: &'a str,
+    pub record: &'a Record,
+    pub control: usize,
+    pub target: usize,
+}
 
 /// A transition a qubit is driven on: its frame, the suffix of its gates' names, and the fields of its drive.
 struct Transition {
@@ -154,17 +186,107 @@ const SIGMAS_PER_DRAG: f64 = 8.0;
 /// The device file of `qubits`, each with its record: the device state's values with what a node lays over
 /// them. Its `measure` returns what `readout` says.
 pub fn get_device_file(qubits: &[(String, Record)], readout: Readout) -> Result<String, Error> {
+    get_device_file_with(qubits, &[], readout)
+}
+
+/// The device file of `qubits` and of `couplers` between them.
+pub fn get_device_file_with(
+    qubits: &[(String, Record)],
+    couplers: &[Coupler],
+    readout: Readout,
+) -> Result<String, Error> {
     let mut text = String::from("cal {\n");
     for (index, (qubit, record)) in qubits.iter().enumerate() {
         let bit = get_bit_readout(record, qubit, readout)?;
         write_frames(&mut text, index, qubit, record, bit.as_ref())?;
+    }
+    for (index, coupler) in couplers.iter().enumerate() {
+        let frequency = match get_value(coupler.record, CZ_FREQUENCY) {
+            Some(_) => get_number(coupler.record, coupler.name, CZ_FREQUENCY)?,
+            None => 0.0,
+        };
+        let name = coupler.name;
+        let _ = write!(
+            text,
+            "    @rfqontrol.port {name}:fl\n    port c{index}_fl;\n    \
+             @rfqontrol.clock {name}.cz\n    frame c{index}_cz = newframe(c{index}_fl, {frequency:?}, 0.0);\n"
+        );
     }
     text += "}\n";
     for (index, (qubit, record)) in qubits.iter().enumerate() {
         let bit = get_bit_readout(record, qubit, readout)?;
         write_calibrations(&mut text, index, qubit, record, bit.as_ref())?;
     }
+    for (index, coupler) in couplers.iter().enumerate() {
+        write_cz(&mut text, index, coupler, qubits)?;
+    }
     Ok(text)
+}
+
+/// A coupler's gates on its control and target qubit: `set_cz_frequency`, `cz_pulse` of an amplitude and a
+/// duration at the frequency, and `cz`, the pulse of its record with each qubit's phase turned by its
+/// correction, once its record has them.
+fn write_cz(
+    text: &mut String,
+    index: usize,
+    coupler: &Coupler,
+    qubits: &[(String, Record)],
+) -> Result<(), Error> {
+    let Coupler {
+        name,
+        record,
+        control,
+        target,
+    } = *coupler;
+    if control == target || control >= qubits.len() || target >= qubits.len() {
+        return Err(Error::invalid_input(format!(
+            "{name}'s control and target qubit are not two qubits of the device file"
+        )));
+    }
+    let qubits = format!("${control}, ${target}");
+    let frame = format!("c{index}_cz");
+    let pulse = |amplitude: &str, length: &str| {
+        format!(
+            "play({frame}, gaussian_square({amplitude}, {length}, {length} - {MIN_CZ:?}ns, {CZ_SIGMA:?}ns));"
+        )
+    };
+    let _ = write!(
+        text,
+        "defcal set_cz_frequency(float frequency) {qubits} {{ set_frequency({frame}, frequency); }}\n\
+         defcal cz_pulse(float amplitude, duration length) {qubits} {{ {} }}\n",
+        pulse("amplitude", "length")
+    );
+    if [CZ_FREQUENCY, CZ_AMPLITUDE, CZ_DURATION]
+        .iter()
+        .any(|field| get_value(record, field).is_none())
+    {
+        return Ok(());
+    }
+    let amplitude = get_number(record, name, CZ_AMPLITUDE)?;
+    if !(amplitude > 0.0 && amplitude <= 1.0) {
+        return Err(Error::invalid_input(format!(
+            "{name} {CZ_AMPLITUDE} is {amplitude}: give one above 0 and at most full scale, 1"
+        )));
+    }
+    let duration = get_duration(record, name, CZ_DURATION)?;
+    if get_number(record, name, CZ_DURATION)? * 1e9 < MIN_CZ {
+        return Err(Error::invalid_input(format!(
+            "{name} {CZ_DURATION} is shorter than a CZ's rise and fall, {MIN_CZ} ns"
+        )));
+    }
+    let mut body = pulse(&format!("{amplitude:?}"), &duration);
+    for (field, qubit) in [(CZ_PHASE_CONTROL, control), (CZ_PHASE_TARGET, target)] {
+        if get_value(record, field).is_some() {
+            let degrees = get_number(record, name, field)?;
+            let _ = write!(
+                body,
+                " shift_phase(q{qubit}_01, {:?});",
+                degrees.to_radians()
+            );
+        }
+    }
+    let _ = writeln!(text, "defcal cz {qubits} {{ {body} }}");
+    Ok(())
 }
 
 fn write_frames(
@@ -401,6 +523,100 @@ mod tests {
         .as_object()
         .unwrap()
         .clone()
+    }
+
+    fn get_coupler_record(fields: serde_json::Value) -> Record {
+        fields.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn a_coupler_has_its_flux_port_and_cz_frame_and_its_gates_once_calibrated() {
+        let qubits = [
+            ("q06".to_string(), get_record()),
+            ("q07".to_string(), get_record()),
+        ];
+        let uncalibrated = get_coupler_record(json!({"control_qubit": "q07"}));
+        let coupler = Coupler {
+            name: "q06_q07",
+            record: &uncalibrated,
+            control: 1,
+            target: 0,
+        };
+
+        let text = get_device_file_with(&qubits, &[coupler], Readout::Iq).unwrap();
+
+        assert!(
+            text.contains("@rfqontrol.port q06_q07:fl\n    port c0_fl;"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "@rfqontrol.clock q06_q07.cz\n    frame c0_cz = newframe(c0_fl, 0.0, 0.0);"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, frequency); }"),
+            "{text}"
+        );
+        assert!(
+            text.contains("defcal cz_pulse(float amplitude, duration length) $1, $0 { play(c0_cz, gaussian_square(amplitude, length, length - 20.0ns, 5.0ns)); }"),
+            "{text}"
+        );
+        assert!(!text.contains("defcal cz $"), "{text}");
+
+        let calibrated = get_coupler_record(json!({
+            "cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 0.15, "cz_pulse_duration": 3.16e-7,
+            "cz_dynamic_control": 90.0, "cz_dynamic_target": -180.0,
+        }));
+        let coupler = Coupler {
+            record: &calibrated,
+            ..coupler
+        };
+
+        let text = get_device_file_with(&qubits, &[coupler], Readout::Iq).unwrap();
+
+        assert!(text.contains("newframe(c0_fl, 83000000.0, 0.0)"), "{text}");
+        let turns = format!(
+            "shift_phase(q1_01, {:?}); shift_phase(q0_01, {:?});",
+            90f64.to_radians(),
+            (-180f64).to_radians()
+        );
+        assert!(
+            text.contains(&format!("defcal cz $1, $0 {{ play(c0_cz, gaussian_square(0.15, 316ns, 316ns - 20.0ns, 5.0ns)); {turns} }}")),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_cz_that_cannot_be_played_is_invalid_input() {
+        let qubits = [
+            ("q06".to_string(), get_record()),
+            ("q07".to_string(), get_record()),
+        ];
+        let fields = [
+            json!({"cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 1.5, "cz_pulse_duration": 3e-7}),
+            json!({"cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 1e-8}),
+        ];
+        for fields in fields {
+            let record = get_coupler_record(fields);
+            let coupler = Coupler {
+                name: "c",
+                record: &record,
+                control: 1,
+                target: 0,
+            };
+            let error = get_device_file_with(&qubits, &[coupler], Readout::Iq).unwrap_err();
+            assert_eq!(error.kind, crate::ErrorKind::InvalidInput, "{error}");
+        }
+        let record = Record::new();
+        let coupler = Coupler {
+            name: "c",
+            record: &record,
+            control: 0,
+            target: 0,
+        };
+        assert!(get_device_file_with(&qubits, &[coupler], Readout::Iq).is_err());
     }
 
     #[test]

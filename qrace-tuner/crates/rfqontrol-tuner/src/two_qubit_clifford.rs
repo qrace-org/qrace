@@ -1,0 +1,360 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The Clifford group on two qubits, as tergite-tuner's after PycQED: 11,520 elements, each single-qubit
+//! Cliffords on both qubits and up to three CZs between them, and random sequences of them that end in the
+//! element that inverts the rest.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use num_complex::Complex64;
+
+use crate::clifford::{self, Random};
+
+/// The number of elements.
+pub const COUNT: usize = 11_520;
+
+/// One step of an element, as it is played.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// A single-qubit Clifford on each qubit, played together: an element of [`clifford`] on the first and
+    /// one on the second.
+    Local(usize, usize),
+    /// A CZ between the two.
+    Cz,
+}
+
+/// A two-qubit unitary, the first qubit's state the more significant: `|q0 q1>`.
+type Unitary = [[Complex64; 4]; 4];
+
+/// The group's elements.
+struct Group {
+    /// Each element's steps.
+    steps: Vec<Vec<Step>>,
+    /// Each element's unitary.
+    unitaries: Vec<Unitary>,
+    /// The element of each unitary, up to its global phase.
+    indices: HashMap<Key, usize>,
+}
+
+static GROUP: LazyLock<Group> = LazyLock::new(|| {
+    let steps: Vec<Vec<Step>> = (0..COUNT).map(get_decomposition).collect();
+    let unitaries: Vec<Unitary> = steps.iter().map(|steps| get_unitary(steps)).collect();
+    let indices = (unitaries.iter().enumerate())
+        .map(|(index, unitary)| (get_key(unitary), index))
+        .collect();
+    Group {
+        steps,
+        unitaries,
+        indices,
+    }
+});
+
+/// A unitary up to its global phase, rounded: its entries over the phase of its first entry that is not
+/// zero, to a millionth.
+type Key = [i64; 32];
+
+/// A gate of the single-qubit group by its name in [`clifford::GATES`].
+fn get_gate(name: &str) -> usize {
+    (clifford::GATES.iter())
+        .find(|(gate, _)| *gate == name)
+        .map(|(_, element)| *element)
+        .expect("the gate is one of the group's")
+}
+
+/// The element of index `index`, as PycQED's `TwoQubitClifford`: the single-qubit-like first, then the
+/// CNOT-like, the iSWAP-like and the SWAP-like.
+fn get_decomposition(index: usize) -> Vec<Step> {
+    let (x90, y90) = (get_gate("X90"), get_gate("Y90"));
+    let (minus_x90, minus_y90) = (clifford::get_inverse(x90), clifford::get_inverse(y90));
+    // The subgroup of three that turns x to y to z: the identity, Y90 then X90, and -X90 then -Y90.
+    let s1 = [
+        0,
+        clifford::get_product(x90, y90),
+        clifford::get_product(minus_y90, minus_x90),
+    ];
+    let then = |element: usize, gate: usize| clifford::get_product(gate, element);
+    let local = Step::Local(index % 24, (index / 24) % 24);
+    match index {
+        0..576 => vec![local],
+        576..5760 => {
+            let index = index - 576;
+            let (first, second) = ((index / 576) % 3, index / 1728);
+            vec![
+                Step::Local(index % 24, (index / 24) % 24),
+                Step::Cz,
+                Step::Local(s1[first], then(s1[second], y90)),
+            ]
+        }
+        5760..10944 => {
+            let index = index - 5760;
+            let (first, second) = ((index / 576) % 3, index / 1728);
+            vec![
+                Step::Local(index % 24, (index / 24) % 24),
+                Step::Cz,
+                Step::Local(y90, minus_x90),
+                Step::Cz,
+                Step::Local(then(s1[first], y90), then(s1[second], x90)),
+            ]
+        }
+        _ => {
+            let index = index - 10944;
+            vec![
+                Step::Local(index % 24, (index / 24) % 24),
+                Step::Cz,
+                Step::Local(minus_y90, y90),
+                Step::Cz,
+                Step::Local(y90, minus_y90),
+                Step::Cz,
+                Step::Local(0, y90),
+            ]
+        }
+    }
+}
+
+/// The unitary of a single-qubit element.
+fn get_single(element: usize) -> [[Complex64; 2]; 2] {
+    let identity = [
+        [Complex64::ONE, Complex64::ZERO],
+        [Complex64::ZERO, Complex64::ONE],
+    ];
+    clifford::get_turns(element).fold(identity, |net, (theta, phi)| {
+        let (cos, sin) = ((theta / 2.0).cos(), (theta / 2.0).sin());
+        let turn = [
+            [
+                Complex64::new(cos, 0.0),
+                Complex64::new(0.0, -sin) * Complex64::from_polar(1.0, -phi),
+            ],
+            [
+                Complex64::new(0.0, -sin) * Complex64::from_polar(1.0, phi),
+                Complex64::new(cos, 0.0),
+            ],
+        ];
+        let mut product = [[Complex64::ZERO; 2]; 2];
+        for row in 0..2 {
+            for column in 0..2 {
+                product[row][column] = (0..2).map(|k| turn[row][k] * net[k][column]).sum();
+            }
+        }
+        product
+    })
+}
+
+fn multiply(left: &Unitary, right: &Unitary) -> Unitary {
+    let mut product = [[Complex64::ZERO; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            product[row][column] = (0..4).map(|k| left[row][k] * right[k][column]).sum();
+        }
+    }
+    product
+}
+
+/// The unitary of steps played in order.
+fn get_unitary(steps: &[Step]) -> Unitary {
+    let mut identity = [[Complex64::ZERO; 4]; 4];
+    (0..4).for_each(|index| identity[index][index] = Complex64::ONE);
+    (steps.iter()).fold(identity, |net, step| {
+        let gate = match step {
+            Step::Cz => {
+                let mut cz = identity;
+                cz[3][3] = -Complex64::ONE;
+                cz
+            }
+            Step::Local(first, second) => {
+                let (first, second) = (get_single(*first), get_single(*second));
+                let mut gate = [[Complex64::ZERO; 4]; 4];
+                for row in 0..4 {
+                    for column in 0..4 {
+                        gate[row][column] =
+                            first[row / 2][column / 2] * second[row % 2][column % 2];
+                    }
+                }
+                gate
+            }
+        };
+        multiply(&gate, &net)
+    })
+}
+
+fn get_key(unitary: &Unitary) -> Key {
+    let entries = unitary.iter().flatten();
+    let first = (entries.clone())
+        .find(|entry| entry.norm() > 0.1)
+        .copied()
+        .unwrap_or(Complex64::ONE);
+    let phase = first.conj() / first.norm();
+    let mut key = [0; 32];
+    for (index, entry) in entries.enumerate() {
+        let entry = entry * phase;
+        key[2 * index] = (entry.re * 1e6).round() as i64;
+        key[2 * index + 1] = (entry.im * 1e6).round() as i64;
+    }
+    key
+}
+
+/// The element's steps, in the order they are played.
+///
+/// # Panics
+///
+/// If `element` is not an element, 0 to 11,519; as each function of an element here.
+pub fn get_steps(element: usize) -> &'static [Step] {
+    &GROUP.steps[element]
+}
+
+/// The element whose unitary this is, up to its global phase, if any is.
+fn get_index(unitary: &Unitary) -> Option<usize> {
+    GROUP.indices.get(&get_key(unitary)).copied()
+}
+
+/// The element that is `first` followed by `then`.
+pub fn get_product(then: usize, first: usize) -> usize {
+    let product = multiply(&GROUP.unitaries[then], &GROUP.unitaries[first]);
+    get_index(&product).expect("the group is closed")
+}
+
+/// The element that undoes `element`.
+pub fn get_inverse(element: usize) -> usize {
+    let unitary = GROUP.unitaries[element];
+    let mut inverse = [[Complex64::ZERO; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            inverse[row][column] = unitary[column][row].conj();
+        }
+    }
+    get_index(&inverse).expect("every element has an inverse")
+}
+
+/// The element that is one CZ.
+pub fn get_cz() -> usize {
+    get_index(&get_unitary(&[Step::Cz])).expect("a CZ is an element")
+}
+
+/// A sequence of `length` random elements, each followed by `interleaved` if there is one, and with
+/// `inverted` the element that inverts the rest after them, as tergite-tuner's two-qubit
+/// `randomized_benchmarking_sequence`. The elements are drawn from `random`.
+///
+/// # Panics
+///
+/// If `interleaved` is not an element, or the sequence would not fit in memory.
+pub fn get_sequence(
+    length: usize,
+    interleaved: Option<usize>,
+    inverted: bool,
+    random: &mut Random,
+) -> Vec<usize> {
+    let mut sequence = Vec::with_capacity(2 * length + 1);
+    for _ in 0..length {
+        sequence.push(random.get_below(COUNT as u64) as usize);
+        sequence.extend(interleaved);
+    }
+    if inverted {
+        let net = (sequence.iter()).fold(get_unitary(&[]), |net, element| {
+            multiply(&GROUP.unitaries[*element], &net)
+        });
+        let mut inverse = [[Complex64::ZERO; 4]; 4];
+        for row in 0..4 {
+            for column in 0..4 {
+                inverse[row][column] = net[column][row].conj();
+            }
+        }
+        sequence.push(get_index(&inverse).expect("every element has an inverse"));
+    }
+    sequence
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_elements_are_11520_cliffords_each_once() {
+        assert_eq!(
+            GROUP.indices.len(),
+            COUNT,
+            "elements whose unitaries are equal"
+        );
+        // Each maps the Paulis to Paulis: X and Z of each qubit to a product of Paulis, up to a phase.
+        let paulis: [[[Complex64; 2]; 2]; 4] = {
+            let (zero, one, i) = (Complex64::ZERO, Complex64::ONE, Complex64::I);
+            [
+                [[one, zero], [zero, one]],
+                [[zero, one], [one, zero]],
+                [[zero, -i], [i, zero]],
+                [[one, zero], [zero, -one]],
+            ]
+        };
+        let get_pauli = |first: usize, second: usize| {
+            let mut pauli = [[Complex64::ZERO; 4]; 4];
+            for row in 0..4 {
+                for column in 0..4 {
+                    pauli[row][column] =
+                        paulis[first][row / 2][column / 2] * paulis[second][row % 2][column % 2];
+                }
+            }
+            pauli
+        };
+        let keys: HashMap<Key, ()> = (0..16)
+            .map(|index| (get_key(&get_pauli(index / 4, index % 4)), ()))
+            .collect();
+        for element in (0..COUNT).step_by(7) {
+            let unitary = GROUP.unitaries[element];
+            let mut adjoint = [[Complex64::ZERO; 4]; 4];
+            for row in 0..4 {
+                for column in 0..4 {
+                    adjoint[row][column] = unitary[column][row].conj();
+                }
+            }
+            for generator in [(1, 0), (3, 0), (0, 1), (0, 3)] {
+                let image = multiply(
+                    &multiply(&unitary, &get_pauli(generator.0, generator.1)),
+                    &adjoint,
+                );
+                assert!(
+                    keys.contains_key(&get_key(&image)),
+                    "{element} maps {generator:?} to no Pauli"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_cz_and_the_classes_have_their_cz_counts() {
+        let count = |element: usize| {
+            get_steps(element)
+                .iter()
+                .filter(|step| **step == Step::Cz)
+                .count()
+        };
+        assert_eq!(count(0), 0);
+        assert_eq!(count(576), 1);
+        assert_eq!(count(5760), 2);
+        assert_eq!(count(10944), 3);
+        let cz = get_cz();
+        assert_eq!(get_product(cz, cz), 0);
+        let mean = (0..COUNT).map(count).sum::<usize>() as f64 / COUNT as f64;
+        assert!((mean - 1.5).abs() < 1e-9, "{mean}");
+    }
+
+    #[test]
+    fn a_sequence_with_its_inverse_is_the_identity() {
+        let mut random = Random::new(4);
+        for (length, interleaved) in [(0, None), (1, None), (20, None), (20, Some(get_cz()))] {
+            let sequence = get_sequence(length, interleaved, true, &mut random);
+            let net = sequence
+                .iter()
+                .fold(0, |net, element| get_product(*element, net));
+            assert_eq!(net, 0, "{length} {interleaved:?}");
+        }
+    }
+}

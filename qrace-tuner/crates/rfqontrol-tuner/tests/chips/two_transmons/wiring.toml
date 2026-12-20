@@ -19,3 +19,6 @@ noise = 1e-3
 component = "spi"
 module = 4
 dac = 1
+
+[fluxes.q06_q07]
+port = { component = "cluster0", slot = 6, index = 0 }

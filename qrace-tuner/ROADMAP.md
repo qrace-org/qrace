@@ -11,20 +11,11 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 10: a CZ
-
-A CZ is calibrated on a pair of the twin's transmons and benchmarked.
-
-- The flux pulse on a coupler's line, and `cz` in the device file.
-- `cz_chevron`, `cz_calibration`, `cz_local_phases` and `cz_parametrization`.
-- The Clifford group on two qubits, and `cz_rb`.
 
 ## Prototype 11: Python and Go
 
@@ -68,6 +59,11 @@ Answers these prototypes wait on. None is a prototype.
 - Repetitions the twin works out once: it plays each shot, so a sweep costs its points times its
   repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
   200.
+- A twin that plays a CZ sequence fast, from rfqontrol: it plays each shot of a flux pulse anew, as the
+  carrier's phase runs on from shot to shot, so `cz_rb` takes about a second a shot and is not run on the
+  twin in the tests.
+- A direct coupling between a coupler's qubits in the twin, from rfqontrol, so that its ZZ cancels where it
+  is parked, as on a chip; today it falls only as the coupler is parked farther, and a CZ is slower.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.

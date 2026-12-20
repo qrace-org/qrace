@@ -176,7 +176,7 @@ fn get_qubit_sweeps(
 }
 
 /// The keys of a coupler's control and target qubit in the dataset, from their variables' attributes.
-fn get_roles(dataset: &Dataset, coupler: &str) -> Result<[String; 2], Error> {
+pub(super) fn get_roles(dataset: &Dataset, coupler: &str) -> Result<[String; 2], Error> {
     let get = |role: &str| {
         (dataset.variables.iter())
             .find(|(_, variable)| {
@@ -246,7 +246,7 @@ fn get_rows<'a>(dataset: &'a Dataset, element: &str, count: usize) -> Result<Row
 }
 
 /// Each list of crossings, as fits `<name>[]`, its length, and `<name>[<index>]`, each crossing.
-fn get_list_fits(lists: [(&str, Vec<f64>); 2]) -> Fits {
+pub(super) fn get_list_fits(lists: [(&str, Vec<f64>); 2]) -> Fits {
     let mut fits = Fits::new();
     for (name, crossings) in lists {
         let fit = |value| Fit { value, error: None };

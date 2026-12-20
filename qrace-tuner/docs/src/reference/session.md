@@ -74,8 +74,15 @@ A coupler's node measures its control and target qubit at each of its currents: 
 a current, the SPI rack ramps each coupler's DAC to it, one after another, and after the last, or an error or
 a stop, ramps each back to what it was. tergite-tuner sets them to 0 instead. Couplers that share a qubit
 are measured in rounds, one after another, where tergite-tuner refuses them. A `Stopper` stops a coupler's
-node, of `tune` or `run_node`, before its next current, and a ramp under way where it is. A coupler is run for a qubit's node, such as
-`resonator_spectroscopy`, once both its qubits are calibrated for it.
+node, of `tune` or `run_node`, before its next current, and a ramp under way where it is. A coupler is run
+for a qubit's node, such as `resonator_spectroscopy`, once both its qubits are calibrated for it.
+
+`open` ramps each coupler with a `parking_current` in its state to it, as tergite-tuner parks its couplers
+at `initial_parking_current` for a session, so that its qubits are calibrated with it there; one beyond its
+DAC's `max_current` is `InvalidInput`. A coupler node of a single current, as the CZ's are, runs at it.
+Each qubit of a coupler node's program reads its coupler's values under `coupler`, such as
+`coupler:cz_pulse_frequency`, and its pair's under `control` and `target`; the dataset keeps the coupler's
+record in each qubit's attributes as `coupler_state`.
 
 A node stores each of its fits it finds; a field whose fit a run does not find loses what an earlier run
 stored, so no value stands beside newer ones it was not found with.
@@ -313,6 +320,24 @@ the threshold:
 ```
 
 A node's device file measures I and Q.
+
+Each coupler of a coupler node's run, and each of the session's in `Session::get_device_file`, has its flux
+port and its CZ's frame, and the [CZ's gates](../nodes/cz.md#the-gates) on its control and target qubit:
+
+```qasm
+    @rfqontrol.port q06_q07:fl
+    port c0_fl;
+    @rfqontrol.clock q06_q07.cz
+    frame c0_cz = newframe(c0_fl, 81000000.0, 0.0);
+
+defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, frequency); }
+defcal cz_pulse(float amplitude, duration length) $1, $0 { play(c0_cz, gaussian_square(amplitude, length, length - 20.0ns, 5.0ns)); }
+defcal cz $1, $0 { play(c0_cz, gaussian_square(0.45, 400ns, 400ns - 20.0ns, 5.0ns)); shift_phase(q1_01, ...); shift_phase(q0_01, ...); }
+```
+
+| Gate | Needs |
+| --- | --- |
+| `cz` | the coupler's `cz_pulse_frequency`, `cz_pulse_amplitude` and `cz_pulse_duration`, of at least 20 ns; and `cz_dynamic_control` and `cz_dynamic_target`, in degrees, if it has them |
 
 Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro`, `<qubit>.01` and
 `<qubit>.12`.

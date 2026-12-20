@@ -80,8 +80,30 @@ all = { seeds = 6, number_of_cliffords = [0, 32, 128, 512, 1024], repetitions = 
 all = { seeds = 10, number_of_cliffords = [0, 8, 32, 128, 512], repetitions = 100 }
 
 [coupler_anticrossing]
-q06_q07 = { current_start = -2.6e-3, current_stop = 2.0e-3, current_points = 47 }
+q06_q07 = { current_start = -2.2e-3, current_stop = 2.0e-3, current_points = 43 }
 
 [resonator_spectroscopy_vs_current]
 all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.duration = 20e-6 }
-q06_q07 = { current_start = -2.6e-3, current_stop = 2.0e-3, current_points = 47 }
+q06_q07 = { current_start = -2.2e-3, current_stop = 2.0e-3, current_points = 43 }
+
+# The CZ, its sweeps smaller than tergite-tuner's, as the twin simulates each shot of the pair and the coupler.
+# The amplitudes are of this chip's flux line, which swings the parked coupler by about 0.8 GHz at full scale.
+[cz_parametrization]
+all = { repetitions = 64 }
+q06_q07 = { cz_amplitudes = [0.35, 0.4, 0.45, 0.5], frequency_points = 21 }
+
+[cz_chevron]
+all = { repetitions = 64 }
+q06_q07 = { frequency_span = 6e6, frequency_points = 16, duration_step = 16e-9 }
+
+[cz_calibration]
+all = { repetitions = 64 }
+q06_q07 = { phase_points = 13 }
+
+[cz_local_phases]
+all = { repetitions = 64 }
+q06_q07 = { phase_points = 13 }
+
+[cz_rb]
+all = { repetitions = 32 }
+q06_q07 = { seeds = 1, number_of_cliffords = [0, 1, 2, 3, 4] }

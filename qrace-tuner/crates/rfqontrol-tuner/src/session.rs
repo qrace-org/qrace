@@ -24,7 +24,7 @@ use rfqontrol::spirack::{ModuleType, Ramp, RampControl, SpiRack};
 use serde_json::{Value, json};
 
 use crate::config::{SessionConfig, SpiDac};
-use crate::device_file::{self, Readout, get_device_file};
+use crate::device_file::{self, Readout, get_device_file, get_device_file_with};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
 use crate::nodes::{Element, Graph, Node};
 use crate::state::{
@@ -55,6 +55,12 @@ const MAX_BINS: u64 = 3_000_000;
 const VARIABLE_PREFIX: &str = "y";
 /// The axis of a coupler node's currents, before the element's name, as tergite-tuner names it.
 const CURRENTS: &str = "dc_currents";
+/// What a coupler node's qubit has its coupler's record under.
+const COUPLER: &str = "coupler";
+/// What a coupler node's dataset keeps its coupler's record as, in each of its qubits' attributes.
+pub const COUPLER_STATE: &str = "coupler_state";
+/// The current a coupler is parked at.
+const PARKING_CURRENT: &str = "parking_current";
 /// The fields of a coupler's record that name its qubits.
 const ROLES: [&str; 2] = ["control_qubit", "target_qubit"];
 
@@ -159,7 +165,7 @@ impl Session {
             .map(|(name, address)| Ok((name.clone(), Cluster::connect(address, config.timeout)?)))
             .collect::<Result<_, Error>>()?;
         let rack = match (&config.spi, config.couplers.is_empty()) {
-            (Some(spi), false) => Some(connect_rack(spi, &config.couplers, config.timeout)?),
+            (Some(spi), false) => Some(connect_rack(spi, &config, &state)?),
             _ => None,
         };
         Ok(Self {
@@ -290,12 +296,27 @@ impl Session {
     }
 
     /// The device file of the device as calibrated: OpenPulse that a program of the caller's includes, as a
-    /// node's does, to run the calibrated gates through rfqontrol.
+    /// node's does, to run the calibrated gates through rfqontrol. Each coupler's gates are on its control
+    /// and target qubit, `cz` among them once it is calibrated.
     pub fn get_device_file(&self) -> Result<String, Error> {
-        get_device_file(
-            &get_records(&self.config.qubits, &self.state),
-            Readout::Bits,
-        )
+        let records = get_records(&self.config.qubits, &self.state);
+        let empty = Record::new();
+        let mut couplers = Vec::new();
+        for name in &self.config.couplers {
+            let [control, target] = self.get_roles(name)?;
+            let place = |qubit: &str| {
+                (self.config.qubits.iter())
+                    .position(|other| other == qubit)
+                    .expect("open checks that a coupler's qubits are the session's")
+            };
+            couplers.push(device_file::Coupler {
+                name,
+                record: self.state.couplers.get(name).unwrap_or(&empty),
+                control: place(&control),
+                target: place(&target),
+            });
+        }
+        get_device_file_with(&records, &couplers, Readout::Bits)
     }
 
     /// Runs `node` for `elements`; an error names the node.
@@ -322,7 +343,7 @@ impl Session {
         let (run, device_file) = match node.element {
             Element::Qubit => {
                 let records = self.get_node_records(node, elements)?;
-                let measured = self.measure(node, &records, &[])?;
+                let measured = self.measure(node, &records, &[], &[])?;
                 let parts: Vec<DatasetElement> =
                     (records.iter().zip(measured.sweeps).zip(measured.values))
                         .map(|(((qubit, record), (_, points)), values)| DatasetElement {
@@ -373,10 +394,10 @@ impl Session {
                     dac.max_current
                 )));
             }
-            plans.push((coupler.clone(), roles, currents, dac));
+            plans.push((coupler.clone(), roles, currents, dac, record));
         }
         let mut rounds: Vec<Vec<usize>> = Vec::new();
-        for (index, (_, roles, _, _)) in plans.iter().enumerate() {
+        for (index, (_, roles, ..)) in plans.iter().enumerate() {
             let shares = |round: &Vec<usize>| {
                 (round.iter())
                     .any(|other| plans[*other].1.iter().any(|qubit| roles.contains(qubit)))
@@ -404,18 +425,32 @@ impl Session {
             let qubits: Vec<String> = (round.iter())
                 .flat_map(|index| plans[*index].1.clone())
                 .collect();
-            let records = self.get_node_records(node, &qubits)?;
+            let mut records = self.get_node_records(node, &qubits)?;
+            // Each qubit reads its coupler's values under `coupler`, such as `coupler:cz_pulse_frequency`, and
+            // its pair's under `control` and `target`.
+            let pairs: Vec<Record> = records.iter().map(|(_, record)| record.clone()).collect();
+            for (position, (_, record)) in records.iter_mut().enumerate() {
+                let coupler = &plans[round[position / 2]].4;
+                record.insert(COUPLER.into(), Value::Object(coupler.clone()));
+                for (role, offset) in [("control", 0), ("target", 1)] {
+                    let other = pairs[position / 2 * 2 + offset].clone();
+                    record.insert(role.into(), Value::Object(other));
+                }
+            }
+            let couplers: Vec<(String, Record)> = (round.iter())
+                .map(|index| (plans[*index].0.clone(), plans[*index].4.clone()))
+                .collect();
             let biases: Vec<(SpiDac, Vec<f64>)> = (round.iter())
                 .map(|index| (plans[*index].3, plans[*index].2.clone()))
                 .collect();
-            let measured = self.measure(node, &records, &biases)?;
+            let measured = self.measure(node, &records, &couplers, &biases)?;
             device_file.get_or_insert(measured.device_file);
             let elements = records
                 .into_iter()
                 .zip(measured.sweeps)
                 .zip(measured.values);
             for (position, (((qubit, record), (_, points)), values)) in elements.enumerate() {
-                let (coupler, _, currents, _) = &plans[round[position / 2]];
+                let (coupler, _, currents, _, coupler_record) = &plans[round[position / 2]];
                 let role = ["control", "target"][position % 2];
                 parts.push(DatasetElement {
                     key: format!("{coupler}_{qubit}"),
@@ -423,6 +458,10 @@ impl Session {
                         ("qubit".to_string(), json!(qubit)),
                         ("coupler".to_string(), json!(coupler)),
                         ("role".to_string(), json!(role)),
+                        (
+                            COUPLER_STATE.to_string(),
+                            Value::Object(coupler_record.clone()),
+                        ),
                     ]
                     .into(),
                     record,
@@ -445,11 +484,13 @@ impl Session {
 
     /// Compiles the node's runs for `records`, each before any runs, and runs them: at each step of the
     /// `biases`, each a coupler's DAC and its currents, all of them once. The currents are put back after,
-    /// however it ends.
+    /// however it ends. `couplers` are between the qubits of `records`, each between two in a row: the first
+    /// its control and the second its target.
     fn measure(
         &mut self,
         node: &Node,
         records: &[(String, Record)],
+        couplers: &[(String, Record)],
         biases: &[(SpiDac, Vec<f64>)],
     ) -> Result<Measured, Error> {
         let sweeps = get_sweeps(node, records, &self.config)?;
@@ -467,7 +508,16 @@ impl Session {
         // nothing.
         let device_files = (outer.iter())
             .map(|point| {
-                get_device_file(&get_run_records(node, records, &sweeps, point), Readout::Iq)
+                let couplers: Vec<device_file::Coupler> = (couplers.iter().enumerate())
+                    .map(|(index, (name, record))| device_file::Coupler {
+                        name,
+                        record,
+                        control: 2 * index,
+                        target: 2 * index + 1,
+                    })
+                    .collect();
+                let records = get_run_records(node, records, &sweeps, point);
+                get_device_file_with(&records, &couplers, Readout::Iq)
             })
             .collect::<Result<Vec<_>, Error>>()?;
         let compiled = (outer.iter().zip(&device_files))
@@ -898,14 +948,32 @@ fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
 }
 
 /// The SPI rack, with the S4g of each coupler's DAC, and each DAC's ramp.
+/// The SPI rack of the couplers, each DAC ramping as the SPI configuration says, and each coupler with a
+/// `parking_current` parked at it, as tergite-tuner parks them for the session.
 fn connect_rack(
     spi: &crate::config::SpiConfig,
-    couplers: &[String],
-    timeout: std::time::Duration,
+    config: &SessionConfig,
+    state: &DeviceState,
 ) -> Result<SpiRack, Error> {
-    let mut rack = SpiRack::connect(&spi.port, timeout)?;
-    let dacs: Vec<&SpiDac> = couplers
-        .iter()
+    let mut parked = Vec::new();
+    for coupler in &config.couplers {
+        let dac = spi.dacs[coupler];
+        let Some(record) = state.couplers.get(coupler) else {
+            continue;
+        };
+        if get_value(record, PARKING_CURRENT).is_some() {
+            let current = get_number(record, coupler, PARKING_CURRENT)?;
+            if current.abs() > dac.max_current {
+                return Err(Error::invalid_input(format!(
+                    "{coupler} {PARKING_CURRENT} is {current} A, beyond its DAC's max_current, ±{} A",
+                    dac.max_current
+                )));
+            }
+            parked.push((dac, current));
+        }
+    }
+    let mut rack = SpiRack::connect(&spi.port, config.timeout)?;
+    let dacs: Vec<&SpiDac> = (config.couplers.iter())
         .filter_map(|coupler| spi.dacs.get(coupler))
         .collect();
     let mut modules: Vec<u8> = dacs.iter().map(|dac| dac.module).collect();
@@ -920,6 +988,9 @@ fn connect_rack(
             max_step: dac.ramp_max_step,
         };
         rack.set_ramp(dac.module, dac.dac, Some(ramp))?;
+    }
+    for (dac, current) in parked {
+        rack.set_current(dac.module, dac.dac, current)?;
     }
     Ok(rack)
 }

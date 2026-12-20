@@ -10,9 +10,9 @@ through rfqontrol, and its analysis is in Rust. It replaces
 
 ## Status
 
-Prototype 9: it tunes each qubit through its DRAG pulses and its readout, and characterises it, through
-rfqontrol, from rough values, and finds where each coupler crosses its qubits as the SPI rack ramps its
-current: its resonator, its frequencies, its pi pulses and DRAG coefficients from 0 to
+Prototype 10: it tunes each qubit through its DRAG pulses and its readout, and characterises it, through
+rfqontrol, from rough values, finds where each coupler crosses its qubits as the SPI rack ramps its
+current, and tunes a coupler's CZ, through its local phases, and benchmarks it: its resonator, its frequencies, its pi pulses and DRAG coefficients from 0 to
 1 and from 1 to 2, the readouts that tell 0 from 1 and 0, 1 and 2 apart, its T1, T2 and T2 echo, and the
 fidelity of its gates by randomized and purity benchmarking, with tergite-tuner's nodes. A caller adds its own
 nodes and changes the graph. It is tested on four chips of rfqontrol's twin. A C program can tune a chip,

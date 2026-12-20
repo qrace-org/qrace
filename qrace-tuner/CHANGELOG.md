@@ -65,12 +65,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   qubit's crossing is where its peak changes side, where tergite-tuner's fixed 2 MHz jump misses a weakly
   coupled coupler's, and a qubit lost from the span to an end of the sweep with none found fails.
 - Couplers on two test chips: a strongly coupled pair, and a chain whose couplers share a qubit.
+- A CZ: a coupler's flux port and CZ frame in the device file, with `set_cz_frequency`, `cz_pulse` and,
+  once calibrated, `cz`, which turns each qubit's frame by its local phase. `cz_parametrization`,
+  `cz_chevron`, `cz_calibration`, `cz_local_phases` and `cz_rb`, as tergite-tuner's; the path through |20>
+  or |02> is read from the data, and `cz_rb` takes the pair's shots together.
+- The two-qubit Clifford group, 11,520 elements as PycQED's, and its sequences for benchmarking.
+- `open` ramps each coupler to its `parking_current`, and `Session::get_device_file` has the couplers' gates.
 
 ### Changed
 
 - The C ABI's `started` event names a node's `elements`, qubits or couplers, where it named `qubits`.
 - The two- and three-transmon test chips leave out their parked couplers' static ZZ, as the twin plays
   coupled transmons together far slower.
+- two_transmons' coupler is wired to a baseband flux line, and sits at 0 A 0.9 GHz above its qubits, where
+  its ZZ lets a CZ reach 180 degrees.
 
 ### Fixed
 

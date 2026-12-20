@@ -9,6 +9,9 @@
         },
         "4": {
           "instrument_type": "QRM_RF"
+        },
+        "6": {
+          "instrument_type": "QCM"
         }
       }
     }
@@ -60,6 +63,10 @@
       [
         "cluster0.module4.complex_input_0",
         "q07:res"
+      ],
+      [
+        "cluster0.module6.real_output_0",
+        "q06_q07:fl"
       ]
     ]
   }

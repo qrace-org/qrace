@@ -38,6 +38,7 @@
   - [randomized_benchmarking](nodes/randomized-benchmarking.md)
   - [purity_benchmarking](nodes/purity-benchmarking.md)
   - [Coupler spectroscopy](nodes/coupler-spectroscopy.md)
+  - [CZ](nodes/cz.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Other versions](versions.md)

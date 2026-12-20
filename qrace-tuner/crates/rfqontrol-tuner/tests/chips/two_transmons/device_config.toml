@@ -29,3 +29,6 @@ VNA_f12_frequency = 4.879100e9
 parking_current = 0
 control_qubit = "q07"
 target_qubit = "q06"
+# The CZ's seeds, as tergite-tuner's: through |20> of the control, and half of it about 200 ns.
+cz_phase_path = "via_20"
+cz_half_duration = 200e-9

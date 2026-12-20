@@ -16,6 +16,7 @@ pub mod all_xy;
 mod coherence;
 pub(crate) mod common;
 pub mod coupler_spectroscopy;
+pub mod cz;
 mod graph;
 pub use common::get_projection;
 pub use graph::Graph;
@@ -135,7 +136,7 @@ pub type GetInputs = fn(
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 29] = [
+pub const NODES: [&Node; 34] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -165,6 +166,11 @@ pub const NODES: [&Node; 29] = [
     &coupler_spectroscopy::RESONATOR_SPECTROSCOPY_VS_CURRENT,
     &coupler_spectroscopy::COUPLER_ANTICROSSING,
     &coupler_spectroscopy::QUBIT_SPECTROSCOPY_VS_CURRENT,
+    &cz::CZ_PARAMETRIZATION,
+    &cz::CZ_CHEVRON,
+    &cz::CZ_CALIBRATION,
+    &cz::CZ_LOCAL_PHASES,
+    &cz::CZ_RB,
 ];
 
 /// One of this library's nodes.

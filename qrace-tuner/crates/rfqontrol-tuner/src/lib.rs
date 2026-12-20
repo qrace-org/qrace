@@ -24,6 +24,7 @@ mod error;
 pub mod nodes;
 mod session;
 pub mod state;
+pub mod two_qubit_clifford;
 
 use std::collections::BTreeMap;
 

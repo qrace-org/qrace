@@ -107,8 +107,8 @@ fn a_resonator_sweep_finds_where_the_coupler_crosses_each_qubit_and_puts_the_cur
         Status::Calibrated
     );
     let record = &state.couplers["q06_q07"];
-    // The sweep's 47 currents from -2.6 mA to 2 mA, 0.1 mA apart.
-    let range = [-2.6e-3, 2.0e-3];
+    // The sweep's 43 currents from -2.2 mA to 2 mA, 0.1 mA apart.
+    let range = [-2.2e-3, 2.0e-3];
     for (role, qubit) in [("control", "q07"), ("target", "q06")] {
         check_crossings(
             &record[&format!("{role}_resonator_crossing_points")],
@@ -172,7 +172,7 @@ fn coupler_anticrossing_fails_where_the_coupling_pushes_a_qubit_out_of_its_span(
     section.insert(
         "q06_q07".into(),
         toml::from_str::<rfqontrol_tuner::state::Record>(
-            "current_start = 0.6e-3\ncurrent_stop = 1.6e-3\ncurrent_points = 11",
+            "current_start = 0.07e-3\ncurrent_stop = 1.02e-3\ncurrent_points = 11",
         )
         .unwrap(),
     );
@@ -241,6 +241,11 @@ fn couplers_that_cannot_be_used_are_invalid_input() {
         open(&|config| config.spi = None),
         open(&|config| {
             config.spi.as_mut().unwrap().dacs.clear();
+        }),
+        // A parking current beyond the DAC's max_current, which open would ramp to.
+        open(&|config| {
+            let coupler = config.device.couplers.get_mut("q06_q07").unwrap();
+            coupler.insert("parking_current".into(), Value::from(5e-3));
         }),
     ];
     for error in errors {
