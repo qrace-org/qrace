@@ -657,6 +657,37 @@ fn the_readout_amplitude_is_the_one_whose_shots_are_told_apart_best() {
 }
 
 #[test]
+fn of_amplitudes_that_tell_the_states_apart_as_well_the_lowest_is_taken() {
+    // Shots of little spread: every amplitude but the highest tells every shot apart.
+    let dataset = get_shots(&[0.002, 0.004, 0.006, 0.008], 200, 1e-5);
+
+    let fits = nodes::analyse("ro_amplitude_two_state_optimization", &dataset, "q0").unwrap();
+
+    assert_eq!(fits["fidelity"].value, 1.0);
+    assert_eq!(fits["pulse_amp"].value, 0.002);
+}
+
+#[test]
+fn a_frequency_sweep_whose_states_read_the_same_or_not_finite_fails() {
+    let frequencies: Vec<f64> = (0..41)
+        .map(|index| 6.498e9 + 1e5 * f64::from(index))
+        .collect();
+    let axes = [
+        ("qubit_states", vec![0.0, 1.0]),
+        ("ro_opt_frequencies", frequencies.clone()),
+    ];
+    let flat = get_dataset(&axes, vec![Complex64::new(0.001, 0.0); 82], 0.0);
+    let mut values = get_two_states(&frequencies, 3e5);
+    values[60] = Complex64::new(f64::NAN, 0.0);
+    let not_finite = get_dataset(&axes, values, 0.0);
+    for dataset in [flat, not_finite] {
+        let error =
+            nodes::analyse("ro_frequency_two_state_optimization", &dataset, "q0").unwrap_err();
+        assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    }
+}
+
+#[test]
 fn shots_of_one_state_alone_are_not_told_apart() {
     let mut dataset = get_shots(&[0.002, 0.004], 100, 0.002);
     let Values::Complex(values) = &mut dataset.variables.get_mut("yq0").unwrap().values else {

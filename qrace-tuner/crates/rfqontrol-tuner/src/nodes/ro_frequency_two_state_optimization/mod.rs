@@ -82,6 +82,14 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             frequencies.len()
         )));
     }
+    if values
+        .iter()
+        .any(|value| !value.re.is_finite() || !value.im.is_finite())
+    {
+        return Err(Error::analysis_failed(format!(
+            "y{qubit} has a value that is not finite"
+        )));
+    }
     let count = frequencies.len();
     let distances: Vec<f64> = (0..count)
         .map(|point| (values[count + point] - values[point]).norm())
@@ -89,6 +97,11 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     let (index, distance) = (distances.iter().copied().enumerate())
         .max_by(|(_, a), (_, b)| a.total_cmp(b))
         .unwrap_or((0, 0.0));
+    if distances.iter().all(|other| *other == distance) {
+        return Err(Error::analysis_failed(
+            "the states lie as far apart at every frequency, so none tells them apart best",
+        ));
+    }
     if index == 0 || index == count - 1 {
         return Err(Error::analysis_failed(format!(
             "the states lie furthest apart at the sweep's end, {} Hz: the best frequency may be beyond it",

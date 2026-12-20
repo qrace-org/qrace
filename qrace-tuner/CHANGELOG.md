@@ -47,6 +47,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `ro_amplitude_two_state_optimization` takes the lowest of the amplitudes that tell the states apart best,
+  as tergite-tuner, not the highest. `ro_frequency_two_state_optimization` fails on values that are not
+  finite or that read the same at every frequency.
+- `discriminant` fits shots of any magnitude, and its confusion and fidelity check the states they are given.
 - A caller's node whose sweep has no points is `InvalidInput`, not a panic, and one whose sweeps are named as
   a program's other inputs is refused when it is added.
 - A dataset whose axes are not the node's sweeps in their order is `InvalidInput`, and an analysis that finds

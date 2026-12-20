@@ -76,7 +76,7 @@ fn the_discriminant_of_two_states_is_scikit_learns() {
         .map(|state| state.as_u64().unwrap() as u8)
         .collect();
     assert_eq!(predicted, expected_predicted);
-    let confusion = found.get_confusion(&shots, &states);
+    let confusion = found.get_confusion(&shots, &states).unwrap();
     for (row, expected_row) in confusion
         .iter()
         .zip(expected["confusion"].as_array().unwrap())
@@ -86,7 +86,20 @@ fn the_discriminant_of_two_states_is_scikit_learns() {
         }
     }
     let fidelity = expected["fidelity"].as_f64().unwrap();
-    assert!(close(found.get_fidelity(&shots, &states), fidelity));
+    assert!(close(
+        found.get_fidelity(&shots, &states).unwrap(),
+        fidelity
+    ));
+
+    // Shots of any magnitude give the same predictions.
+    for scale in [1e-200, 1e200] {
+        let scaled: Vec<Complex64> = shots.iter().map(|shot| shot * scale).collect();
+        let found = discriminant::fit(&scaled, &states).unwrap();
+        let predicted: Vec<u8> = scaled.iter().map(|shot| found.get_state(*shot)).collect();
+        assert_eq!(predicted, expected_predicted, "{scale}");
+    }
+    let error = found.get_fidelity(&shots[1..], &states).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
 }
 
 #[test]

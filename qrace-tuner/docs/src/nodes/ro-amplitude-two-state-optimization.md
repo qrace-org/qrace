@@ -33,8 +33,8 @@ for int row in [0:qubit_states_points - 1] {
 
 At each amplitude, the linear discriminant of the two states' shots, as scikit-learn's
 `LinearDiscriminantAnalysis` (see [Fitting](../reference/fitting.md#discriminant-analysis)), and its
-assignment fidelity: the mean share of each state's shots read as it. The amplitude is the one of the
-highest fidelity.
+assignment fidelity: the mean share of each state's shots read as it. The amplitude is the lowest of the
+highest fidelity, as tergite-tuner's: where it has stopped rising.
 
 Its discriminant reads a shot `(I, Q)` as 1 where `lda_coef_0 * I + lda_coef_1 * Q + lda_intercept` is
 above 0. The rotation turns the discriminant's normal onto I, so that a shot turned by it is 1 above the
@@ -51,7 +51,7 @@ threshold, as a thresholded acquisition reads it.
 None has an error.
 
 Once a qubit has all four `measure_2state_opt` and `readout_2state_opt` values, the caller's device file
-measures it as a bit. See [the device file](../reference/session.md#the-device-file).
+measures it as a bit; with only some of them, it measures I and Q, as before the node ran. See [the device file](../reference/session.md#the-device-file).
 
 ## How it fails
 
@@ -60,6 +60,7 @@ read the same.
 
 ## On the twin
 
-On every test chip the fidelity is above 0.95. A caller's program that prepares 0 and 1 reads them back
+On every test chip the fidelity is above 0.95: 0.975 on `three_transmons`, whose noise misreads up to 3%
+of shots, and above 0.99 on the others. A caller's program that prepares 0 and 1 reads them back
 as bits: on `two_transmons`, a prepared 0 is read as 1 in under 0.5% of shots, a prepared 1 as 1 in over
 99%.

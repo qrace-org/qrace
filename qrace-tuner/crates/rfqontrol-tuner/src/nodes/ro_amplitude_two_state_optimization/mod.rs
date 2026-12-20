@@ -113,14 +113,24 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         .map(|shots: &[Complex64]| {
             let found = discriminant::fit(shots, &labels)
                 .map_err(|error| Error::analysis_failed(error.message))?;
-            Ok((found, found.get_fidelity(shots, &labels)))
+            let fidelity = found
+                .get_fidelity(shots, &labels)
+                .map_err(|error| Error::analysis_failed(error.message))?;
+            Ok((found, fidelity))
         })
         .collect::<Result<_, Error>>()?;
-    let Some((index, (best, fidelity))) =
-        (fitted.iter().enumerate()).max_by(|(_, (_, a)), (_, (_, b))| a.total_cmp(b))
-    else {
+    // The first of the highest, as numpy's argmax in tergite-tuner: the lowest amplitude where the fidelity
+    // has stopped rising.
+    let mut best_index = None;
+    for (index, (_, fidelity)) in fitted.iter().enumerate() {
+        if best_index.is_none_or(|best: usize| *fidelity > fitted[best].1) {
+            best_index = Some(index);
+        }
+    }
+    let Some(index) = best_index else {
         return Err(Error::invalid_input(format!("y{qubit} has no amplitudes")));
     };
+    let (best, fidelity) = &fitted[index];
     let [a, b] = best.coefficients;
     let norm = a.hypot(b);
     let rotation = (-b.atan2(a)).rem_euclid(TAU);

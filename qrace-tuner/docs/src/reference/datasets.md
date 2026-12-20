@@ -1,6 +1,7 @@
 # Datasets
 
-A dataset is what a node measured: variables over named axes, one axis for each sweep. It is a plain
+A dataset is what a node measured: variables over named axes, one axis for each sweep, and for a node that
+keeps each shot, a last axis `shots<qubit>`, numbered from 0. It is a plain
 struct, `rfqontrol_tuner::fit::Dataset`, and on disk a folder any language reads.
 
 ```text

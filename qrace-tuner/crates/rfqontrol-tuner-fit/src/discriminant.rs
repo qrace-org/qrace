@@ -31,18 +31,7 @@ pub struct Discriminant {
 /// The discriminant of `shots`, each prepared in the state `states` gives, 0 or 1: their pooled covariance
 /// over the shots less the two states, as scikit-learn's.
 pub fn fit(shots: &[Complex64], states: &[u8]) -> Result<Discriminant, Error> {
-    if shots.len() != states.len() {
-        return Err(Error::invalid_input(format!(
-            "{} shots and {} states: give a state for each shot",
-            shots.len(),
-            states.len()
-        )));
-    }
-    if let Some(state) = states.iter().find(|state| **state > 1) {
-        return Err(Error::invalid_input(format!(
-            "a shot's state is {state}: two states are 0 and 1"
-        )));
-    }
+    check_states(shots, states)?;
     if shots
         .iter()
         .any(|shot| !shot.re.is_finite() || !shot.im.is_finite())
@@ -55,6 +44,17 @@ pub fn fit(shots: &[Complex64], states: &[u8]) -> Result<Discriminant, Error> {
             "the states have {counts:?} shots: give each at least 2"
         )));
     }
+    // Worked out in units of the largest component, so that shots of any magnitude neither overflow nor
+    // underflow: a discriminant of shots scaled by s has its coefficients scaled by 1 / s.
+    let scale = (shots.iter())
+        .map(|shot| shot.re.abs().max(shot.im.abs()))
+        .fold(0.0, f64::max);
+    if scale == 0.0 {
+        return Err(Error::invalid_input(
+            "every shot is 0, so the shots do not spread over the IQ plane",
+        ));
+    }
+    let shots: Vec<Complex64> = shots.iter().map(|shot| shot / scale).collect();
     let means = [0, 1].map(|state| {
         let sum: Complex64 = (shots.iter().zip(states))
             .filter(|(_, shot)| **shot == state)
@@ -75,7 +75,8 @@ pub fn fit(shots: &[Complex64], states: &[u8]) -> Result<Discriminant, Error> {
     let determinant = ii * qq - iq * iq;
     if determinant.is_nan() || determinant <= f64::EPSILON * (ii * qq).max(f64::MIN_POSITIVE) {
         return Err(Error::invalid_input(
-            "the shots do not spread over the IQ plane, so no covariance of them can be inverted",
+            "the shots do not spread over the IQ plane, so no covariance of them can be inverted; \
+             scikit-learn would fit them in the one direction they spread along",
         ));
     }
     let inverse = |value: Complex64| {
@@ -91,9 +92,9 @@ pub fn fit(shots: &[Complex64], states: &[u8]) -> Result<Discriminant, Error> {
     let intercept = -0.5 * (dot(inverse(means[1]), means[1]) - dot(inverse(means[0]), means[0]))
         + (priors[1] / priors[0]).ln();
     Ok(Discriminant {
-        coefficients,
+        coefficients: coefficients.map(|coefficient| coefficient / scale),
         intercept,
-        means,
+        means: means.map(|mean| mean * scale),
     })
 }
 
@@ -107,24 +108,46 @@ impl Discriminant {
 
     /// The share of each state's shots read as each, `[prepared][read]`: scikit-learn's `confusion_matrix`
     /// normalised by the prepared state. A state with no shots has a row of 0.
-    pub fn get_confusion(&self, shots: &[Complex64], states: &[u8]) -> [[f64; 2]; 2] {
+    pub fn get_confusion(
+        &self,
+        shots: &[Complex64],
+        states: &[u8],
+    ) -> Result<[[f64; 2]; 2], Error> {
+        check_states(shots, states)?;
         let mut counts = [[0.0; 2]; 2];
         for (shot, state) in shots.iter().zip(states) {
-            counts[usize::from(*state & 1)][usize::from(self.get_state(*shot))] += 1.0;
+            counts[usize::from(*state)][usize::from(self.get_state(*shot))] += 1.0;
         }
-        counts.map(|row| {
+        Ok(counts.map(|row| {
             let total = row[0] + row[1];
             if total == 0.0 {
                 row
             } else {
                 row.map(|count| count / total)
             }
-        })
+        }))
     }
 
     /// The assignment fidelity: the mean share of each state's shots read as it.
-    pub fn get_fidelity(&self, shots: &[Complex64], states: &[u8]) -> f64 {
-        let confusion = self.get_confusion(shots, states);
-        (confusion[0][0] + confusion[1][1]) / 2.0
+    pub fn get_fidelity(&self, shots: &[Complex64], states: &[u8]) -> Result<f64, Error> {
+        let confusion = self.get_confusion(shots, states)?;
+        Ok((confusion[0][0] + confusion[1][1]) / 2.0)
     }
+}
+
+/// A state, 0 or 1, for each shot.
+fn check_states(shots: &[Complex64], states: &[u8]) -> Result<(), Error> {
+    if shots.len() != states.len() {
+        return Err(Error::invalid_input(format!(
+            "{} shots and {} states: give a state for each shot",
+            shots.len(),
+            states.len()
+        )));
+    }
+    if let Some(state) = states.iter().find(|state| **state > 1) {
+        return Err(Error::invalid_input(format!(
+            "a shot's state is {state}: two states are 0 and 1"
+        )));
+    }
+    Ok(())
 }

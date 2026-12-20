@@ -62,9 +62,10 @@ use rfqontrol_tuner::fit::discriminant;
 
 let found = discriminant::fit(&shots, &states)?; // shots in the IQ plane, each state 0 or 1
 let state = found.get_state(shot); // 1 where coefficients · (I, Q) + intercept is above 0
-let fidelity = found.get_fidelity(&shots, &states);
+let fidelity = found.get_fidelity(&shots, &states)?;
 ```
 
 Its coefficients, intercept and every prediction match scikit-learn 1.5.2's on 1,900 shots, made by
 `tests/data/lda/make_two_states.py`. Shots that do not spread over the IQ plane, or a state with fewer than
-two, are `InvalidInput`.
+two, are `InvalidInput`; so are shots along one line, which scikit-learn fits in the direction they spread
+along. Shots of any magnitude are fitted in units of the largest.
