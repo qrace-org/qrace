@@ -270,7 +270,10 @@ addresses, err := started.Addresses() // addresses.Cluster, addresses.Racks["spi
 ```
 
 `Options` has `Format` (`"toml"`, `"json"` or `"yaml"`), `Cluster`, `Port`, `Seed`, `Modules` (a type
-by slot) and `IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`.
+by slot) and `IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`, and
+one whose instrument cannot listen, as on a port in use, of the kind `Connection`. A twin that is not
+stopped is stopped once nothing refers to it. A program finds the shared library where it was built,
+in `target/release`: build it again after moving the checkout.
 
 ## Errors
 

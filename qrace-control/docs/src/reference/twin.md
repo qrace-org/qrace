@@ -23,7 +23,7 @@ cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--cluster NAME` | The name the wiring gives the cluster; `cluster` if left out. |
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
 | `--module SLOT=TYPE` | A module, as for `rfqontrol-emulator`. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
-| `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated. |
+| `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack. |
 
 Each SPI rack the wiring biases a coupler from is emulated on a TCP socket, with an S4g, or a D5a
 for a bias through a resistance, at each address its biases name. A program connects to it as
@@ -42,8 +42,8 @@ what reads its DACs, an `Arc` of a `TcpRackEmulator` or a `RackEmulator`. `Chip:
 
 Python, Go and C start a twin from the text of its chip and its wiring, on free local ports, and give
 the address of its cluster and of each SPI rack, which a test connects to as to real ones. The text is
-TOML unless the `format` says `json` or `yaml`; `seed` replaces the chip's `noise_seed`, and `modules`
-gives a module by slot, as `--module` does.
+TOML unless the `format` says `json` or `yaml` (or `yml`); `seed` replaces the chip's `noise_seed`,
+and `modules` gives a module by slot, as `--module` does, its type in any case.
 
 ```python
 from rfqontrol.qblox import Cluster

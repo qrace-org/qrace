@@ -119,7 +119,7 @@ impl Cluster {
         Ok(())
     }
 
-    /// Readies a sequencer to start. Its acquisitions are cleared.
+    /// Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
     pub fn arm_sequencer(&mut self, slot: u32, sequencer: u32) -> Result<()> {
         self.run_sequencer_command(slot, sequencer, "ARM")
     }

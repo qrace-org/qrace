@@ -110,7 +110,7 @@ impl Cluster {
         })
     }
 
-    /// Readies a sequencer to start. Its acquisitions are cleared.
+    /// Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
     fn arm_sequencer(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         self.run(py, |cluster| cluster.arm_sequencer(slot, sequencer))

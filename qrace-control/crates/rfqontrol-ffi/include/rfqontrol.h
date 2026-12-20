@@ -209,7 +209,7 @@ RfqStatus rfq_qblox_upload_sequence(struct RfqQbloxCluster *cluster,
                                     uint32_t sequencer,
                                     const char *sequence_json);
 
-// Readies a sequencer to start. Its acquisitions are cleared.
+// Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
 //
 // # Safety
 //

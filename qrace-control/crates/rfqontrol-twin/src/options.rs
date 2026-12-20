@@ -60,6 +60,15 @@ impl Twin {
     /// listen.
     pub fn start_from_text(chip: &str, wiring: &str, options: &Options) -> Result<Emulators> {
         let format: Format = options.format.parse()?;
+        if options
+            .idn
+            .contains(|character: char| character.is_control())
+        {
+            return Err(Error::new(format!(
+                "the idn {:?} has a control character, which ends an answer",
+                options.idn
+            )));
+        }
         let mut chip =
             Chip::parse(chip, format).map_err(|error| Error::new(format!("the chip: {error}")))?;
         let wiring = Wiring::parse(wiring, format)
@@ -123,6 +132,7 @@ mod tests {
         assert!(start(CHIP, r#"{"format": "json"}"#).starts_with("the chip: "));
         assert!(start(CHIP, r#"{"modules": {"6": "qxm"}}"#).contains("not one of qcm"));
         assert!(start("", "{}").contains("the chip: "));
+        assert!(start(CHIP, r#"{"idn": "a\nb"}"#).contains("control character"));
         assert!(serde_json::from_str::<Options>(r#"{"sed": 7}"#).is_err());
     }
 }

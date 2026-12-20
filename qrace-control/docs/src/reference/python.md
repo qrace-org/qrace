@@ -183,8 +183,10 @@ with Twin.start(chip_text, wiring_text, seed=7) as twin:
 ```
 
 `Twin.start` takes the keywords `format` (`"toml"`, `"json"` or `"yaml"`), `cluster`, `port`,
-`seed`, `modules` (a type by slot) and `idn`. A twin that is refused raises `RfqontrolError` of the
-kind `invalid_input`; the twin stops at the end of the `with`, or at `stop()`.
+`seed`, `modules` (a type by slot) and `idn`. A twin or an option that is refused raises
+`RfqontrolError` of the kind `invalid_input`, and an instrument that cannot listen, as on a port in
+use, of the kind `connection`. The twin stops at the end of the `with`, at `stop()`, or once nothing
+refers to it.
 
 ## Compile a schedule
 

@@ -74,9 +74,16 @@ fn main() -> ExitCode {
         idn: arguments.idn,
         modules: wiring.get_modules(&arguments.modules.into_iter().collect()),
     };
-    let ports: BTreeMap<String, u16> = arguments.racks.into_iter().collect();
+    let mut ports = BTreeMap::new();
+    for (name, port) in arguments.racks {
+        if ports.insert(name.clone(), port).is_some() {
+            eprintln!("error: --rack names {name} twice");
+            return ExitCode::from(USAGE_ERROR);
+        }
+    }
     let checked = wiring
         .check(&chip, &arguments.cluster, &config.modules)
+        .and_then(|()| wiring.check_biases(&wiring.get_racks()))
         .map_err(|error| error.to_string())
         .and_then(|()| {
             let racks = wiring.get_racks();

@@ -196,6 +196,7 @@ impl Twin {
     ) -> Result<Emulators> {
         chip.check()?;
         wiring.check(&chip, cluster, &config.modules)?;
+        wiring.check_biases(&wiring.get_racks())?;
         let mut racks = BTreeMap::new();
         let mut emulators = BTreeMap::new();
         for (name, modules) in wiring.get_racks() {

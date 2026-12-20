@@ -72,6 +72,11 @@ def test_a_seed_makes_twins_read_the_same():
         (CHIP, {"format": "ini"}, "none of json"),
         (CHIP, {"modules": {QRM_SLOT: "qcm"}}, "slot 4"),
         (CHIP, {"modules": {QRM_SLOT: "qxm"}}, "not one of qcm"),
+        (CHIP, {"modules": {-1: "qcm"}}, "a slot is -1"),
+        (CHIP, {"port": 70000}, "the port is 70000"),
+        (CHIP, {"seed": -1}, "the seed is -1"),
+        (CHIP, {"seed": 2**64}, "the seed is"),
+        (CHIP, {"idn": "a\nb"}, "control character"),
     ],
 )
 def test_a_twin_that_is_refused_is_invalid_input(chip, options, expected):

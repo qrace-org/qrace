@@ -87,7 +87,8 @@ func (c *Cluster) UploadSequence(slot, sequencer uint32, sequence Sequence) erro
 	})
 }
 
-// ArmSequencer readies a sequencer to start. Its acquisitions are cleared.
+// ArmSequencer readies a sequencer to start. What it acquired before is kept until
+// DeleteAcquisitionData.
 func (c *Cluster) ArmSequencer(slot, sequencer uint32) error {
 	return c.run(func(handle *ffi.QbloxCluster) error { return handle.ArmSequencer(slot, sequencer) })
 }

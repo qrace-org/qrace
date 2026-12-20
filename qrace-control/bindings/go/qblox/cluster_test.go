@@ -213,6 +213,16 @@ func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
 	}
 }
 
+func TestANameWithAZeroByteOrAControlCharacterIsInvalidInput(t *testing.T) {
+	cluster := connect(t)
+	for _, name := range []string{"a\x00b", "a\nb"} {
+		requireKind(t, cluster.StoreScopeAcquisition(qrmSlot, sequencer, name), rfqontrol.InvalidInput)
+	}
+	if err := cluster.CheckErrorQueue(); err != nil {
+		t.Errorf("CheckErrorQueue: %v", err)
+	}
+}
+
 func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 	cluster := connect(t)
 

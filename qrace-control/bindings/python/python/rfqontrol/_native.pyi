@@ -268,7 +268,7 @@ class Twin:
         *,
         format: str = "toml",
         cluster: str = "cluster",
-        port: int = 0,
+        port: int | None = None,
         seed: int | None = None,
         modules: dict[int, str] | None = None,
         idn: str | None = None,
@@ -276,12 +276,12 @@ class Twin:
         """Starts a twin from the text of its chip and its wiring, in `format`: "json", "yaml"
         or "toml".
 
-        `cluster` is the name the wiring gives the cluster, and `port` its local port; 0 picks a
-        free one. `seed` is what the noise starts from, in place of the chip's `noise_seed`.
+        `cluster` is the name the wiring gives the cluster, and `port` its local port; 0 or None
+        picks a free one. `seed` is what the noise starts from, in place of the chip's `noise_seed`.
         `modules` gives a type ("qcm", "qcm-rf", "qrm", "qrm-rf" or "qtm") by slot; each other
         slot the wiring names gets the module it needs. `idn` is the answer to `*IDN?`.
-        Raises RfqontrolError of the kind 'invalid_input' if the twin is refused, and
-        'connection' if an instrument cannot listen.
+        Raises RfqontrolError of the kind 'invalid_input' if the twin or an option is refused,
+        and 'connection' if an instrument cannot listen, as on a port in use.
         """
 
     @property

@@ -159,7 +159,7 @@ pub unsafe extern "C" fn rfq_qblox_upload_sequence(
     }))
 }
 
-/// Readies a sequencer to start. Its acquisitions are cleared.
+/// Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
 ///
 /// # Safety
 ///

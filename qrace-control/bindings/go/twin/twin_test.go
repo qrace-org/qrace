@@ -118,6 +118,12 @@ func TestATwinThatIsRefusedIsInvalidInput(t *testing.T) {
 	if !strings.Contains(rfqError.Message, "none of json") {
 		t.Errorf("unexpected message: %v", rfqError.Message)
 	}
+	_, err = twin.Start(read(t, "pair_chip.toml")+"\x00", read(t, "pair_wiring.toml"), twin.Options{})
+	if !errors.As(err, &rfqError) || !strings.Contains(rfqError.Message, "zero byte") {
+		t.Errorf("expected a zero byte to be refused, got %v", err)
+	}
+	var stopped *twin.Twin
+	stopped.Stop()
 }
 
 func TestAStoppedTwinStopsListening(t *testing.T) {

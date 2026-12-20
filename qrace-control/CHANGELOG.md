@@ -221,6 +221,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Cluster: a waveform, weight or acquisition name with a control character is refused; a newline
+  broke the connection. Go: text with a zero byte is refused, where C cut it short. Arming a sequencer
+  is no longer said to clear its acquisitions, which it keeps.
+- Twin: a bias the racks do not have is refused before any instrument starts, an `idn` with a control
+  character and a `--rack` given twice are refused, and Python's options out of range raise
+  `RfqontrolError`. In Go, `Stop` on nil does nothing, and a twin is stopped once nothing refers to it.
+
 - Twin: a cell keeps three excitations, so three coupled transmons excited at once read so, where a
   cell of four or five modes kept two; one of more than three transmons is refused.
 - Twin: what a run cannot play is in the cluster's error queue, once, where it was printed for each

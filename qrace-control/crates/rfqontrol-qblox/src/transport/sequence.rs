@@ -90,11 +90,15 @@ pub(crate) fn get_sample_bytes(data: &[f64]) -> Vec<u8> {
 }
 
 pub(crate) fn check_name(name: &str) -> Result<()> {
-    if name.is_empty() || !name.is_ascii() || name.contains(CHARACTERS_NOT_IN_NAMES) {
+    let is_named = !name.is_empty()
+        && name.is_ascii()
+        && !name.contains(CHARACTERS_NOT_IN_NAMES)
+        && !name.contains(|character: char| character.is_ascii_control());
+    if !is_named {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
-                "'{name}' cannot name a waveform, weight or acquisition: a name is ASCII, not empty, and has no quote or comma"
+                "{name:?} cannot name a waveform, weight or acquisition: a name is ASCII, not empty, and has no quote, comma or control character"
             ),
         ));
     }
@@ -147,8 +151,8 @@ mod tests {
     }
 
     #[test]
-    fn a_name_with_a_quote_or_comma_or_nothing_is_invalid() {
-        for name in ["a\"b", "a,b", "", "é"] {
+    fn a_name_with_a_quote_comma_or_control_character_or_nothing_is_invalid() {
+        for name in ["a\"b", "a,b", "", "é", "a\nb", "a\0b", "a\tb"] {
             assert_eq!(check_name(name).unwrap_err().kind, ErrorKind::InvalidInput);
         }
         assert_eq!(check_name("gauss_0"), Ok(()));

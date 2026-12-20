@@ -27,7 +27,9 @@ import "C"
 
 import (
 	"encoding/json"
+	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -71,6 +73,14 @@ func Start(chip, wiring string, options Options) (*Twin, error) {
 	if err != nil {
 		return nil, &rfqontrol.Error{Kind: rfqontrol.InvalidInput, Message: err.Error()}
 	}
+	for name, text := range map[string]string{"chip": chip, "wiring": wiring} {
+		if strings.ContainsRune(text, 0) {
+			return nil, &rfqontrol.Error{
+				Kind:    rfqontrol.InvalidInput,
+				Message: fmt.Sprintf("'%s' holds a zero byte", name),
+			}
+		}
+	}
 	cChip := C.CString(chip)
 	defer C.free(unsafe.Pointer(cChip))
 	cWiring := C.CString(wiring)
@@ -85,7 +95,9 @@ func Start(chip, wiring string, options Options) (*Twin, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Twin{handle: handle}, nil
+	started := &Twin{handle: handle}
+	runtime.SetFinalizer(started, (*Twin).Stop)
+	return started, nil
 }
 
 // Addresses returns where its instruments listen.
@@ -108,8 +120,12 @@ func (t *Twin) Addresses() (Addresses, error) {
 	return addresses, nil
 }
 
-// Stop stops its instruments. Stopping twice does nothing.
+// Stop stops its instruments. Stopping twice, or a nil twin, does nothing. A twin that is not
+// stopped is stopped once nothing refers to it.
 func (t *Twin) Stop() {
+	if t == nil {
+		return
+	}
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	if t.handle != nil {

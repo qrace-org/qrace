@@ -26,6 +26,7 @@ package ffi
 import "C"
 
 import (
+	"fmt"
 	"runtime"
 	"strings"
 	"unsafe"
@@ -39,7 +40,10 @@ type QbloxCluster struct {
 }
 
 func QbloxConnect(address string, timeoutMs uint32) (*QbloxCluster, error) {
-	cAddress := C.CString(address)
+	cAddress, textErr := newText("address", address)
+	if textErr != nil {
+		return nil, textErr
+	}
 	defer C.free(unsafe.Pointer(cAddress))
 	cluster := &QbloxCluster{}
 	err := call(func() C.RfqStatus {
@@ -74,7 +78,10 @@ func (c *QbloxCluster) CheckErrorQueue() error {
 }
 
 func (c *QbloxCluster) UploadSequence(slot, sequencer uint32, sequenceJSON string) error {
-	cSequence := C.CString(sequenceJSON)
+	cSequence, textErr := newText("sequenceJSON", sequenceJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cSequence))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_upload_sequence(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cSequence)
@@ -114,7 +121,10 @@ func (c *QbloxCluster) DeleteAcquisitionData(slot, sequencer uint32) error {
 }
 
 func (c *QbloxCluster) StoreScopeAcquisition(slot, sequencer uint32, name string) error {
-	cName := C.CString(name)
+	cName, textErr := newText("name", name)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cName))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_store_scope_acquisition(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cName)
@@ -155,7 +165,10 @@ func CheckTexts(namesAndTexts ...string) error {
 }
 
 func QasmParse(program string) (string, error) {
-	cProgram := C.CString(program)
+	cProgram, textErr := newText("program", program)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cProgram))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qasm_parse(cProgram, json)
@@ -163,7 +176,10 @@ func QasmParse(program string) (string, error) {
 }
 
 func ConvertToSchedule(program string) (string, error) {
-	cProgram := C.CString(program)
+	cProgram, textErr := newText("program", program)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cProgram))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_convert_to_schedule(cProgram, json)
@@ -171,11 +187,20 @@ func ConvertToSchedule(program string) (string, error) {
 }
 
 func Compile(program, deviceConfig, hardwareConfig string, repetitions uint32) (string, error) {
-	cProgram := C.CString(program)
+	cProgram, textErr := newText("program", program)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cProgram))
-	cDevice := C.CString(deviceConfig)
+	cDevice, textErr := newText("deviceConfig", deviceConfig)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cDevice))
-	cHardware := C.CString(hardwareConfig)
+	cHardware, textErr := newText("hardwareConfig", hardwareConfig)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cHardware))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_compile(cProgram, cDevice, cHardware, C.uint32_t(repetitions), json)
@@ -183,9 +208,15 @@ func Compile(program, deviceConfig, hardwareConfig string, repetitions uint32) (
 }
 
 func ConvertToScheduleWith(program, options string) (string, error) {
-	cProgram := C.CString(program)
+	cProgram, textErr := newText("program", program)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cProgram))
-	cOptions := C.CString(options)
+	cOptions, textErr := newText("options", options)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cOptions))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_convert_to_schedule_with(cProgram, cOptions, json)
@@ -195,13 +226,25 @@ func ConvertToScheduleWith(program, options string) (string, error) {
 func CompileWith(
 	program, deviceConfig, hardwareConfig string, repetitions uint32, options string,
 ) (string, error) {
-	cProgram := C.CString(program)
+	cProgram, textErr := newText("program", program)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cProgram))
-	cDevice := C.CString(deviceConfig)
+	cDevice, textErr := newText("deviceConfig", deviceConfig)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cDevice))
-	cHardware := C.CString(hardwareConfig)
+	cHardware, textErr := newText("hardwareConfig", hardwareConfig)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cHardware))
-	cOptions := C.CString(options)
+	cOptions, textErr := newText("options", options)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cOptions))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_compile_with(
@@ -211,9 +254,15 @@ func CompileWith(
 }
 
 func QbloxCompile(scheduleJSON, hardwareConfig string) (string, error) {
-	cSchedule := C.CString(scheduleJSON)
+	cSchedule, textErr := newText("scheduleJSON", scheduleJSON)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cSchedule))
-	cConfig := C.CString(hardwareConfig)
+	cConfig, textErr := newText("hardwareConfig", hardwareConfig)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cConfig))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qblox_compile(cSchedule, cConfig, json)
@@ -221,9 +270,15 @@ func QbloxCompile(scheduleJSON, hardwareConfig string) (string, error) {
 }
 
 func CompileToDevice(scheduleJSON, deviceConfig string) (string, error) {
-	cSchedule := C.CString(scheduleJSON)
+	cSchedule, textErr := newText("scheduleJSON", scheduleJSON)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cSchedule))
-	cDevice := C.CString(deviceConfig)
+	cDevice, textErr := newText("deviceConfig", deviceConfig)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cDevice))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_compile_to_device(cSchedule, cDevice, json)
@@ -231,19 +286,28 @@ func CompileToDevice(scheduleJSON, deviceConfig string) (string, error) {
 }
 
 func (c *QbloxCluster) Prepare(instructionsJSON string) error {
-	cInstructions := C.CString(instructionsJSON)
+	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cInstructions))
 	return call(func() C.RfqStatus { return C.rfq_qblox_prepare(c.handle, cInstructions) })
 }
 
 func (c *QbloxCluster) Start(instructionsJSON string) error {
-	cInstructions := C.CString(instructionsJSON)
+	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cInstructions))
 	return call(func() C.RfqStatus { return C.rfq_qblox_start(c.handle, cInstructions) })
 }
 
 func (c *QbloxCluster) WaitDone(instructionsJSON string, timeoutMs uint32) error {
-	cInstructions := C.CString(instructionsJSON)
+	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cInstructions))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_wait_done(c.handle, cInstructions, C.uint32_t(timeoutMs))
@@ -251,7 +315,10 @@ func (c *QbloxCluster) WaitDone(instructionsJSON string, timeoutMs uint32) error
 }
 
 func (c *QbloxCluster) GetResults(instructionsJSON string) (string, error) {
-	cInstructions := C.CString(instructionsJSON)
+	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cInstructions))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qblox_get_results(c.handle, cInstructions, json)
@@ -259,9 +326,15 @@ func (c *QbloxCluster) GetResults(instructionsJSON string) (string, error) {
 }
 
 func QbloxJoinBits(resultsJSON, register string) (string, error) {
-	cResults := C.CString(resultsJSON)
+	cResults, textErr := newText("resultsJSON", resultsJSON)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cResults))
-	cRegister := C.CString(register)
+	cRegister, textErr := newText("register", register)
+	if textErr != nil {
+		return "", textErr
+	}
 	defer C.free(unsafe.Pointer(cRegister))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qblox_join_bits(cResults, cRegister, json)
@@ -274,7 +347,10 @@ type SpiRack struct {
 }
 
 func SpiRackConnect(port string, timeoutMs uint32) (*SpiRack, error) {
-	cPort := C.CString(port)
+	cPort, textErr := newText("port", port)
+	if textErr != nil {
+		return nil, textErr
+	}
 	defer C.free(unsafe.Pointer(cPort))
 	rack := &SpiRack{}
 	err := call(func() C.RfqStatus {
@@ -313,7 +389,10 @@ func (r *SpiRack) GetBatteryVoltages() (float64, float64, error) {
 }
 
 func (r *SpiRack) AddSpiModule(address uint8, moduleType string) error {
-	cType := C.CString(moduleType)
+	cType, textErr := newText("moduleType", moduleType)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cType))
 	return call(func() C.RfqStatus {
 		return C.rfq_spi_rack_add_spi_module(r.handle, C.uint8_t(address), cType)
@@ -355,7 +434,10 @@ func (r *SpiRack) GetVoltage(module, dac uint8) (float64, error) {
 }
 
 func (r *SpiRack) SetSpan(module, dac uint8, span string) error {
-	cSpan := C.CString(span)
+	cSpan, textErr := newText("span", span)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cSpan))
 	return call(func() C.RfqStatus {
 		return C.rfq_spi_rack_set_span(r.handle, C.uint8_t(module), C.uint8_t(dac), cSpan)
@@ -472,7 +554,10 @@ func (c *QbloxCluster) SetReferenceSource(isInternal bool) error {
 }
 
 func (c *QbloxCluster) SetModuleParameter(slot uint32, parameter string, index uint32, value float64) error {
-	cParameter := C.CString(parameter)
+	cParameter, textErr := newText("parameter", parameter)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cParameter))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_set_module_parameter(
@@ -482,7 +567,10 @@ func (c *QbloxCluster) SetModuleParameter(slot uint32, parameter string, index u
 }
 
 func (c *QbloxCluster) GetModuleParameter(slot uint32, parameter string, index uint32) (float64, error) {
-	cParameter := C.CString(parameter)
+	cParameter, textErr := newText("parameter", parameter)
+	if textErr != nil {
+		return 0, textErr
+	}
 	defer C.free(unsafe.Pointer(cParameter))
 	var value C.double
 	err := call(func() C.RfqStatus {
@@ -500,7 +588,10 @@ func (c *QbloxCluster) GetSequencerConfig(slot, sequencer uint32) (string, error
 }
 
 func (c *QbloxCluster) UpdateSequencerConfig(slot, sequencer uint32, changesJSON string) error {
-	cChanges := C.CString(changesJSON)
+	cChanges, textErr := newText("changesJSON", changesJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cChanges))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_update_sequencer_config(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cChanges)
@@ -514,7 +605,10 @@ func (c *QbloxCluster) GetChannelMap(slot, sequencer uint32) (string, error) {
 }
 
 func (c *QbloxCluster) SetChannelMap(slot, sequencer uint32, mapJSON string) error {
-	cMap := C.CString(mapJSON)
+	cMap, textErr := newText("mapJSON", mapJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cMap))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_set_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cMap)
@@ -528,7 +622,10 @@ func (c *QbloxCluster) GetAcquisitionChannelMap(slot, sequencer uint32) (string,
 }
 
 func (c *QbloxCluster) SetAcquisitionChannelMap(slot, sequencer uint32, mapJSON string) error {
-	cMap := C.CString(mapJSON)
+	cMap, textErr := newText("mapJSON", mapJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cMap))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_set_acquisition_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cMap)
@@ -548,7 +645,10 @@ func (c *QbloxCluster) GetIOChannelConfig(slot, channel uint32) (string, error) 
 }
 
 func (c *QbloxCluster) UpdateIOChannelConfig(slot, channel uint32, changesJSON string) error {
-	cChanges := C.CString(changesJSON)
+	cChanges, textErr := newText("changesJSON", changesJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cChanges))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_update_io_channel_config(c.handle, C.uint32_t(slot), C.uint32_t(channel), cChanges)
@@ -562,9 +662,23 @@ func (c *QbloxCluster) GetIOChannelScopeData(slot, channel uint32) (string, erro
 }
 
 func (c *QbloxCluster) UpdateScopeConfig(slot uint32, changesJSON string) error {
-	cChanges := C.CString(changesJSON)
+	cChanges, textErr := newText("changesJSON", changesJSON)
+	if textErr != nil {
+		return textErr
+	}
 	defer C.free(unsafe.Pointer(cChanges))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_update_scope_config(c.handle, C.uint32_t(slot), cChanges)
 	})
+}
+
+// newText copies text for C, refusing a zero byte, where C would end it early.
+func newText(name, text string) (*C.char, error) {
+	if strings.ContainsRune(text, 0) {
+		return nil, &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: fmt.Sprintf("'%s' holds a zero byte", name),
+		}
+	}
+	return C.CString(text), nil
 }
