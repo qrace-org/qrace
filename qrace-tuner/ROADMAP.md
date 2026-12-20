@@ -69,7 +69,7 @@ Answers these prototypes wait on. None is a prototype.
   GitLab's nor GitHub's CI can reach without a deploy key or a token. Until rfqontrol is published, the
   checks run on a developer's machine.
 - Who writes the seed file tergite-backend takes: this library, or its caller from `results.json`, which
-  keeps tergite-tuner's shape.
+  keeps tergite-tuner's shape, `inv_cm_opt` included.
 - Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
   `.npy` files, which need no C library.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates

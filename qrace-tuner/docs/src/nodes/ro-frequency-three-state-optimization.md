@@ -13,7 +13,7 @@ for 2.
 
 | Setting | Is | Default |
 | --- | --- | --- |
-| `frequency_span` | The span of the sweep, in Hz, around the middle of `clock_freqs:readout` and `extended_clock_freqs:readout_2`. It is one chip's: how far apart its dips lie. tergite-tuner centres it on `VNA_frequency`. | None. tergite-tuner's chip took 6 MHz. |
+| `frequency_span` | The span of the sweep, in Hz, around the middle of `clock_freqs:readout` and `extended_clock_freqs:readout_2`. It is one chip's: how far apart its dips lie. tergite-tuner centres it on `VNA_frequency`. | None. tergite-tuner sweeps 4 MHz. |
 | `frequency_points` | How many frequencies, from 3 to 1,000. | 91, tergite-tuner's. |
 | `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 

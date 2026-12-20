@@ -12,6 +12,7 @@ amplitudes around `r12:ef_amp180`.
 ## Its settings
 
 As `n_rabi_oscillations`'s, with tergite-tuner's 31 amplitudes and `x_repetitions` of 1, 5 and 9.
+`amplitude_span` is 0.06 of `r12:ef_amp180`, as there; tergite-tuner sweeps ±0.05 of full scale.
 
 ## What it finds
 

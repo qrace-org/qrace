@@ -762,6 +762,40 @@ fn the_three_state_readout_amplitude_is_the_lowest_that_tells_the_states_apart_b
     );
     let omega_01 = value("omega_01");
     assert!((omega_01 - 270.0).abs() < 5.0, "{omega_01}");
+    assert_eq!(value("inv_cm_opt"), 0.0);
+
+    // An amplitude whose states read alike is passed over; if all do, the node fails.
+    let dataset = get_three_state_shots(&[0.0, 0.02], 300, 0.0015);
+    let fits = nodes::analyse("ro_amplitude_three_state_optimization", &dataset, "q0").unwrap();
+    assert_eq!(fits["pulse_amp"].value, 0.02);
+    let dataset = get_three_state_shots(&[0.0, 0.0], 300, 0.0015);
+    let error =
+        nodes::analyse("ro_amplitude_three_state_optimization", &dataset, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+}
+
+#[test]
+fn three_states_that_read_alike_or_of_too_few_shots_are_not_told_apart() {
+    let get_shots = |spread: f64, shots: usize| {
+        let dataset = get_three_state_shots(&[0.02], shots, spread);
+        // three_state_discrimination's dataset is over states and shots alone.
+        let mut variable = dataset.variables["yq0"].clone();
+        variable.axes.remove(0);
+        let mut dataset = dataset.clone();
+        dataset.axes.remove("ro_amplitudesq0");
+        dataset.variables.insert("yq0".into(), variable);
+        dataset
+    };
+
+    let fits = nodes::analyse("three_state_discrimination", &get_shots(0.0015, 300), "q0").unwrap();
+    assert_eq!(fits["fidelity"].value, 1.0);
+
+    let error =
+        nodes::analyse("three_state_discrimination", &get_shots(1.0, 300), "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    let error =
+        nodes::analyse("three_state_discrimination", &get_shots(0.0015, 5), "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
 }
 
 #[test]

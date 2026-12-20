@@ -156,7 +156,16 @@ pub(super) fn check_node(node: &Node) -> Result<(), Error> {
             node.sweeps.len()
         )));
     }
-    for (field, from) in node.reads_from {
+    for (index, (field, from)) in node.reads_from.iter().enumerate() {
+        let earlier = &node.reads_from[..index];
+        if earlier.iter().any(|(other, _)| other == field)
+            || node.reads_from.iter().any(|(other, _)| other == from)
+        {
+            return Err(Error::invalid_input(format!(
+                "{name} reads {field} from {from}: give each field once, from a field that no entry of \
+                 reads_from sets"
+            )));
+        }
         if !FIELDS.contains(field) || !node.needs.contains(from) {
             return Err(Error::invalid_input(format!(
                 "{name} reads {field} from {from}: give a field the device file reads ({}), and one the \

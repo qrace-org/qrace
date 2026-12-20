@@ -72,7 +72,8 @@ along. Shots of any magnitude are fitted in units of the largest.
 
 `discriminant::fit_three` does the same for three states, 0, 1 and 2; a shot is read as the state whose
 score is highest. `get_sectors` gives its boundaries as tergite-tuner stores them: the point where they
-meet, and the angle of each from it.
+meet, and the angle of each from it. tergite-tuner meets the lines where each score is 0, which are the
+boundaries only for as many shots of each state.
 
 ```rust
 let found = discriminant::fit_three(&shots, &states)?; // each state 0, 1 or 2

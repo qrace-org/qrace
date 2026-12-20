@@ -164,6 +164,29 @@ fn the_discriminant_of_three_states_is_scikit_learns_and_its_sectors_read_shots_
     let by_sector: Vec<u8> = shots.iter().map(|shot| sectors.get_state(*shot)).collect();
     assert_eq!(by_sector, expected_predicted, "{sectors:?}");
 
+    assert_eq!(sectors.get_state(Complex64::new(f64::NAN, 0.0)), 0);
+    assert_eq!(found.get_state(Complex64::new(f64::NAN, 0.0)), 0);
+
+    // Shots of any magnitude give the same sectors, scaled.
+    for scale in [1e-200, 1e200] {
+        let scaled: Vec<Complex64> = shots.iter().map(|shot| shot * scale).collect();
+        let sectors_scaled = discriminant::fit_three(&scaled, &states)
+            .unwrap()
+            .get_sectors()
+            .unwrap();
+        let centroid = sectors_scaled.centroid / scale;
+        assert!(
+            (centroid - sectors.centroid).norm() < 1e-9 * sectors.centroid.norm(),
+            "{scale}"
+        );
+        for (omega, expected) in sectors_scaled.omegas.iter().zip(sectors.omegas) {
+            assert!(
+                (omega - expected).abs() < 1e-6,
+                "{scale}: {omega} against {expected}"
+            );
+        }
+    }
+
     let error = discriminant::fit_three(&shots, &vec![0; shots.len()]).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     let error = discriminant::fit(&shots, &states).unwrap_err();

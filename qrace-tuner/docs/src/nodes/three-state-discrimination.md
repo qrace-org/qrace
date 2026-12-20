@@ -20,8 +20,15 @@ tergite-tuner stores them:
 | `omega_01`, `omega_12`, `omega_20` | the same | The angle, in degrees from 0 to 360, of the boundary between 0 and 1, 1 and 2, and 2 and 0, from the centroid. |
 | `fidelity` | not stored | The mean share of each state's shots read as it. |
 
-A shot is read as the state of the sector it falls in. The device file does not measure three states:
-rfqontrol thresholds one line.
+A shot is read as the state of the sector it falls in. These are the true boundaries; tergite-tuner's,
+where each state's score is 0, are the same for as many shots of each state, as here. The device file
+does not measure three states: rfqontrol thresholds one line.
+
+## How it fails
+
+Shots read as their states half the time or less, where chance is a third, are `AnalysisFailed`. Fewer than
+10 shots of each state, shots that are not finite or that do not spread over the IQ plane are `InvalidInput`
+or `AnalysisFailed`.
 
 ## On the twin
 

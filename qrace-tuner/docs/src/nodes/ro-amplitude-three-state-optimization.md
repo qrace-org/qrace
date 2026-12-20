@@ -24,7 +24,18 @@ At each amplitude, scikit-learn's linear discriminant of the three states' shots
 ([`discriminant::fit_three`](../reference/fitting.md)) and its assignment fidelity, the mean share of each
 state's shots read as it. `pulse_amp`, stored as `measure_3state_opt:pulse_amp`, is the lowest amplitude
 of the highest fidelity, as numpy's argmax. Its boundaries are stored as
-[`three_state_discrimination`](three-state-discrimination.md)'s.
+[`three_state_discrimination`](three-state-discrimination.md)'s, and `inv_cm_opt` 0, as tergite-tuner's,
+whose export reads it.
+
+The highest amplitude of the sweep may be the best, as it is on the test chips: the fidelity may still rise
+beyond it, so a caller whose qubit reads best there widens `amplitude_highest`. The node does not fail
+there, as tergite-tuner's does not.
+
+## How it fails
+
+An amplitude whose shots are read as their states half the time or less, where chance is a third, is passed
+over; if every one is, it is `AnalysisFailed`. Fewer than 10 shots of each state, shots that are not finite or
+that do not spread over the IQ plane are `InvalidInput` or `AnalysisFailed`.
 
 ## On the twin
 

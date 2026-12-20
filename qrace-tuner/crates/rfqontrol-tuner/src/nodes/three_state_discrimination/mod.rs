@@ -98,11 +98,23 @@ pub(super) fn check_states(states: &[f64], qubit: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// The discriminant of the shots of states 0, 1 and 2, `count` of each in turn, and its fidelity.
+/// The fewest shots of each state a discriminant is fitted to: of fewer, it tells them apart by chance.
+const MIN_SHOTS: usize = 10;
+/// The lowest fidelity of a discriminant that tells the states apart: chance is a third.
+const MIN_FIDELITY: f64 = 0.5;
+
+/// The discriminant of the shots of states 0, 1 and 2, `count` of each in turn, and its fidelity. Fewer than
+/// 10 shots of each are `InvalidInput`; a fidelity of 0.5 or below, where chance is a third, is
+/// `AnalysisFailed`.
 pub(super) fn get_discriminant(
     values: &[Complex64],
     count: usize,
 ) -> Result<(ThreeStates, f64), Error> {
+    if count < MIN_SHOTS {
+        return Err(Error::invalid_input(format!(
+            "{count} shots of each state are too few to tell them apart: give at least {MIN_SHOTS}"
+        )));
+    }
     let labels: Vec<u8> = [0, 1, 2]
         .iter()
         .flat_map(|state| vec![*state; count])
@@ -110,6 +122,11 @@ pub(super) fn get_discriminant(
     let failed = |error: crate::fit::Error| Error::analysis_failed(error.message);
     let found = discriminant::fit_three(values, &labels).map_err(failed)?;
     let fidelity = found.get_fidelity(values, &labels).map_err(failed)?;
+    if fidelity <= MIN_FIDELITY {
+        return Err(Error::analysis_failed(format!(
+            "the shots are read as their states {fidelity} of the time, little better than chance, a third"
+        )));
+    }
     Ok((found, fidelity))
 }
 

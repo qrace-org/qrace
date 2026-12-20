@@ -189,6 +189,15 @@ fn a_graph_in_a_circle_a_node_named_twice_or_one_that_depends_on_none_is_refused
     for reads_from in [
         &[("clock_freqs:readout", "no_such_field")][..],
         &[("no_such_field", "clock_freqs:f01")],
+        &[
+            ("clock_freqs:readout", "clock_freqs:f01"),
+            ("clock_freqs:readout", "rxy:duration"),
+        ],
+        &[
+            ("clock_freqs:f01", "clock_freqs:readout"),
+            ("clock_freqs:readout", "clock_freqs:f01"),
+        ],
+        &[("clock_freqs:f01", "clock_freqs:f01")],
     ] {
         let node = Box::leak(Box::new(Node {
             name: "badly_read",

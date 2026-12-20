@@ -60,6 +60,7 @@ pub const NODE: Node = Node {
         ("omega_01", "omega_01"),
         ("omega_12", "omega_12"),
         ("omega_20", "omega_20"),
+        ("inv_cm_opt", "inv_cm_opt"),
     ],
 };
 
@@ -98,20 +99,44 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     };
     check_states(states, qubit)?;
     let count = shots.len();
-    let fitted = (values.chunks(3 * count))
-        .map(|shots| get_discriminant(shots, count))
-        .collect::<Result<Vec<_>, Error>>()?;
-    let mut best_index = None;
-    for (index, (_, fidelity)) in fitted.iter().enumerate() {
-        if best_index.is_none_or(|best: usize| *fidelity > fitted[best].1) {
-            best_index = Some(index);
+    // An amplitude whose shots are told apart no better than chance is passed over; too few shots are not.
+    let mut fitted = Vec::new();
+    let mut failure = None;
+    for shots in values.chunks(3 * count) {
+        match get_discriminant(shots, count) {
+            Ok(found) => fitted.push(Some(found)),
+            Err(error) if error.kind == crate::ErrorKind::AnalysisFailed => {
+                fitted.push(None);
+                failure = Some(error);
+            }
+            Err(error) => return Err(error),
         }
     }
-    let Some(index) = best_index else {
-        return Err(Error::invalid_input(format!("y{qubit} has no amplitudes")));
+    let mut best: Option<(usize, f64)> = None;
+    for (index, found) in fitted.iter().enumerate() {
+        if let Some((_, fidelity)) = found
+            && best.is_none_or(|(_, highest)| *fidelity > highest)
+        {
+            best = Some((index, *fidelity));
+        }
+    }
+    let Some((index, _)) = best else {
+        return Err(
+            failure.unwrap_or_else(|| Error::invalid_input(format!("y{qubit} has no amplitudes")))
+        );
     };
-    let (found, fidelity) = &fitted[index];
+    let Some((found, fidelity)) = &fitted[index] else {
+        unreachable!("the best amplitude has a discriminant");
+    };
     let mut fits = get_fits(found, *fidelity)?;
+    // tergite-tuner stores 0 for the inverse of the confusion matrix, which its export reads.
+    fits.insert(
+        "inv_cm_opt".to_string(),
+        Fit {
+            value: 0.0,
+            error: None,
+        },
+    );
     fits.insert(
         "pulse_amp".to_string(),
         Fit {

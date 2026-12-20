@@ -145,6 +145,8 @@ fn get_bit_readout(
 }
 /// The longest a pulse or an integration may last: far longer than any of a transmon's.
 const MAX_PULSE: f64 = 100e-6;
+/// The shortest DRAG pulse, in ns.
+const MIN_DRAG: f64 = 8.0;
 /// A DRAG pulse is eight of its sigmas long, as qblox-scheduler's and rfqontrol's: `duration / (2 *
 /// nr_sigma)`, with `nr_sigma` 4.
 const SIGMAS_PER_DRAG: f64 = 8.0;
@@ -374,6 +376,13 @@ fn get_duration(record: &Record, qubit: &str, path: &str) -> Result<String, Erro
             "{qubit} {path} is {seconds} s, not a whole number of nanoseconds"
         )));
     }
+    // A turned DRAG pulse sets its frame's phase before and after it, which the instrument takes 4 ns apart
+    // at the least; a sigma of an eighth of the pulse is then at least 1 ns.
+    if [DRAG_DURATION, DRAG_DURATION_12].contains(&path) && nanoseconds < MIN_DRAG {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {path} is {seconds} s: a DRAG pulse lasts at least {MIN_DRAG} ns"
+        )));
+    }
     Ok(format!("{nanoseconds}ns"))
 }
 
@@ -536,6 +545,25 @@ mod tests {
             let error = get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap_err();
 
             assert!(error.message.contains(path), "{}", error.message);
+        }
+    }
+
+    #[test]
+    fn a_drag_pulse_shorter_than_8_ns_is_refused() {
+        for path in [DRAG_DURATION, DRAG_DURATION_12] {
+            let mut record = get_record();
+            crate::state::set_value(&mut record, DRIVE_FREQUENCY, json!(4.8e9));
+            crate::state::set_value(&mut record, DRIVE_FREQUENCY_12, json!(4.57e9));
+            crate::state::set_value(&mut record, DRAG_DURATION, json!(28e-9));
+            crate::state::set_value(&mut record, DRAG_DURATION_12, json!(28e-9));
+            crate::state::set_value(&mut record, path, json!(4e-9));
+
+            let error =
+                get_device_file(&[("q06".to_string(), record.clone())], Readout::Iq).unwrap_err();
+
+            assert!(error.message.contains(path), "{}", error.message);
+            crate::state::set_value(&mut record, path, json!(8e-9));
+            get_device_file(&[("q06".to_string(), record)], Readout::Iq).unwrap();
         }
     }
 

@@ -268,7 +268,9 @@ impl ThreeStates {
         Ok((confusion[0][0] + confusion[1][1] + confusion[2][2]) / 3.0)
     }
 
-    /// Its three boundaries as rays from where they meet, as tergite-tuner stores them.
+    /// Its three boundaries as rays from where they meet, as tergite-tuner stores them. They are the true
+    /// boundaries: tergite-tuner meets the lines where each state's score is 0, which are the boundaries only
+    /// when the states have as many shots each, as its nodes and these give them.
     pub fn get_sectors(&self) -> Result<Sectors, Error> {
         let difference = |a: usize, b: usize| {
             (
@@ -276,11 +278,16 @@ impl ThreeStates {
                 self.intercepts[b] - self.intercepts[a],
             )
         };
-        // Where the scores of 0 and 1, and of 1 and 2, are equal: a linear system of two equations.
-        let ((a, e), (b, f)) = (difference(0, 1), difference(1, 2));
+        // Where the scores of 0 and 1, and of 1 and 2, are equal: a linear system of two equations, each
+        // divided by the size of its coefficients, so that coefficients of any magnitude neither overflow nor
+        // underflow.
+        let normalise = |(normal, offset): ([f64; 2], f64)| {
+            let size = normal[0].hypot(normal[1]);
+            (normal.map(|value| value / size), offset / size)
+        };
+        let ((a, e), (b, f)) = (normalise(difference(0, 1)), normalise(difference(1, 2)));
         let determinant = a[0] * b[1] - a[1] * b[0];
-        let scale = a[0].hypot(a[1]) * b[0].hypot(b[1]);
-        if determinant.is_nan() || determinant.abs() <= 1e-12 * scale {
+        if determinant.is_nan() || determinant.abs() <= 1e-12 {
             return Err(Error::invalid_input(
                 "the boundaries between the states are parallel, so they do not meet",
             ));
@@ -309,7 +316,8 @@ impl ThreeStates {
 
 /// Three states' boundaries as tergite-tuner stores them: the point they meet at, and the angle of each
 /// from it, in degrees from 0 to 360, of the boundary between 0 and 1, 1 and 2, and 2 and 0. A shot is
-/// read as the state of the sector it falls in, from the centroid.
+/// read as the state of the sector it falls in, from the centroid. tergite-tuner's are the same for states
+/// of as many shots each.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sectors {
     pub centroid: Complex64,
@@ -318,10 +326,13 @@ pub struct Sectors {
 
 impl Sectors {
     /// The state `shot` is read as, as tergite-tuner's `assign_state`: the state on both sides of the two
-    /// boundaries its sector lies between.
+    /// boundaries its sector lies between. A shot that is not finite is read as 0, as there.
     pub fn get_state(&self, shot: Complex64) -> u8 {
         const PAIRS: [[u8; 2]; 3] = [[0, 1], [1, 2], [2, 0]];
         let angle = (shot - self.centroid).arg().to_degrees().rem_euclid(360.0);
+        if !angle.is_finite() {
+            return 0;
+        }
         let mut order = [0, 1, 2];
         order.sort_by(|a, b| self.omegas[*a].total_cmp(&self.omegas[*b]));
         // The boundary at or below the angle, cyclically, and the next one above it.

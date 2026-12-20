@@ -54,6 +54,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The three-state readout fails where its shots are told apart half the time or less, and refuses fewer than
+  10 shots of each state; it stores `inv_cm_opt`, 0, as tergite-tuner's.
+- `get_sectors` works for shots of any magnitude, and reads a shot that is not finite as 0.
+- A node's `reads_from` gives each field once, from a field no entry sets; a DRAG pulse lasts at least 8 ns.
 - `ro_amplitude_two_state_optimization` takes the lowest of the amplitudes that tell the states apart best,
   as tergite-tuner, not the highest. `ro_frequency_two_state_optimization` fails on values that are not
   finite or that read the same at every frequency.

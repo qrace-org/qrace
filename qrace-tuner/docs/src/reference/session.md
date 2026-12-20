@@ -232,6 +232,10 @@ defcal measure $0 -> bit {
 }
 ```
 
+A frequency a program sets, by `set_drive_frequency` or `set_readout_frequency`, stays set from one
+repetition to the next, as on the instrument: a program that sets one sets it before each use, as the
+nodes do.
+
 A qubit with a drive frequency, `clock_freqs:f01`, also has a drive port and frame, which `reset` waits on
 too, and the gates of its transition from 0 to 1 whose values it has:
 
@@ -277,9 +281,11 @@ the threshold:
 
 A node's device file measures I and Q.
 
-Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro` and `<qubit>.01`.
+Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro`, `<qubit>.01` and
+`<qubit>.12`.
 A node names the values its gates need, and a qubit without one is `InvalidInput` before anything runs.
-A pulse or an integration lasts more than 0 and at most 100 µs, and `rxy:amp180` is above 0 and at most 1.
+A pulse or an integration lasts more than 0 and at most 100 µs, a DRAG pulse at least 8 ns, and `rxy:amp180`
+is above 0 and at most 1.
 Durations are whole
 nanoseconds; one that is not, or is negative, or an amplitude beyond full scale, is `InvalidInput`. A
 duration the instrument cannot play, such as a reset of a second, is its `Instrument` error.
@@ -320,7 +326,8 @@ An outer sweep may set a field of the device state for its runs, as qblox-schedu
 operation's values: `outer_fields` pairs it with a field the device file reads, and each run's device file
 is written with the sweep's point in it. `punchout` reads out at each of its amplitudes so. A node's
 `reads_from` has its device file read a field from another: the nodes of the transition from 1 to 2 read
-out at `extended_clock_freqs:readout_1`, as tergite-tuner's. The run's folder
+out at `extended_clock_freqs:readout_1`, as tergite-tuner's. Each field is read once, from a field that
+no entry sets. The run's folder
 keeps the first run's device file.
 
 ## Errors
