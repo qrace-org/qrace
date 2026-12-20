@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A coupler's `direct_coupling` in the twin: the exchange coupling between its transmons themselves, with
+  which a chip cancels their ZZ where the coupler idles.
 - Twin from other languages: `rfqontrol-twin-ffi`, a C ABI that starts a twin from the text of its chip
   and its wiring, gives its addresses and stops it; `rfqontrol.twin.Twin` in Python and package `twin`
   in Go. In Rust, `Twin::start_from_text` with `Options`.

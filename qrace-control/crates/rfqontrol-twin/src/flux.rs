@@ -51,6 +51,7 @@ mod tests {
             asymmetry,
             anharmonicity: -100e6,
             couplings: [50e6, 50e6],
+            direct_coupling: 0.0,
             t1: None,
             t2: None,
             flux_offset: 0.0,

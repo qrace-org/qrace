@@ -128,6 +128,7 @@ flux quanta.
 | Value of a coupler | What it is |
 | --- | --- |
 | `transmons`, `couplings` | The two transmons it couples, and its exchange coupling to each, in Hz. |
+| `direct_coupling` | The exchange coupling between its transmons themselves, through their capacitance, in Hz, 0 if left out. Through the coupler they couple by about `g₁g₂/Δ` with the opposite sign when it is above them, so a chip sets it to cancel their ZZ where the coupler idles; without it, their ZZ only falls as the coupler is parked farther. |
 | `max_frequency`, `anharmonicity`, `asymmetry` | Its frequency at zero flux, its anharmonicity, and the asymmetry of its SQUID, 0 if left out. |
 | `t1`, `t2` | Its relaxation and dephasing times, given together, or neither, for a coupler that does not decay. |
 | `flux_offset` | Its flux with no current and no pulse. The values of its transmons and resonators are as it leaves them there. |

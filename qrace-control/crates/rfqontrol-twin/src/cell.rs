@@ -682,6 +682,13 @@ impl Cell {
                 let exchange = self.lowerings[other].transpose() * &self.lowerings[mode];
                 hamiltonian += (&exchange + exchange.transpose()) * coupling;
             }
+            let [Some(first), Some(second)] =
+                coupler.transmons.each_ref().map(|t| self.get_mode(t))
+            else {
+                continue;
+            };
+            let exchange = self.lowerings[first].transpose() * &self.lowerings[second];
+            hamiltonian += (&exchange + exchange.transpose()) * coupler.direct_coupling;
         }
         hamiltonian
     }
@@ -1216,6 +1223,7 @@ mod tests {
             asymmetry: 0.0,
             anharmonicity: -100e6,
             couplings: [50e6, 50e6],
+            direct_coupling: 0.0,
             t1: None,
             t2: None,
             flux_offset: 0.0,
@@ -1250,6 +1258,44 @@ mod tests {
             .iter()
             .position(|state| state == &[1, 1, 1, 0]);
         assert!(populations[excited.unwrap()] > 0.9, "{populations:?}");
+    }
+
+    /// The ZZ of two transmons with a parked coupler between them, at each of its fluxes, in Hz.
+    fn get_zz(coupler: &Coupler, fluxes: &[f64]) -> Vec<f64> {
+        let [first, second] = [get_transmon(4.8e9, 1.0, 2.0), get_transmon(5.0e9, 1.0, 2.0)];
+        fluxes
+            .iter()
+            .map(|flux| {
+                let energies = get_parked_energies(&first, &second, coupler, *flux).unwrap();
+                energies[1][1] - energies[1][0] - energies[0][1]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_direct_coupling_cancels_the_coupler_s_zz_where_it_idles() {
+        // The coupler from 8 GHz down to about 6 GHz, well above the transmons.
+        let fluxes: Vec<f64> = (0..34).map(|index| f64::from(index) * 0.01).collect();
+        let mut coupler = get_coupler(["q0", "q1"]);
+        let alone = get_zz(&coupler, &fluxes);
+        coupler.direct_coupling = 1.5e6;
+        let cancelled = get_zz(&coupler, &fluxes);
+
+        // Without it, the ZZ falls as the coupler moves away, and never changes sign.
+        assert!(
+            alone.iter().all(|zz| zz.signum() == alone[0].signum()),
+            "{alone:?}"
+        );
+        assert!(alone[0].abs() < alone[33].abs(), "{alone:?}");
+        // With it, the ZZ crosses zero where the coupler is far enough above.
+        let crossing = cancelled
+            .windows(2)
+            .position(|pair| pair[0].signum() != pair[1].signum());
+        assert!(crossing.is_some_and(|index| index > 10), "{cancelled:?}");
+        // The transmons' frequencies are still as given where the coupler is offset.
+        let [first, second] = [get_transmon(4.8e9, 1.0, 2.0), get_transmon(5.0e9, 1.0, 2.0)];
+        let energies = get_parked_energies(&first, &second, &coupler, 0.0).unwrap();
+        assert!((energies[1][0] - 4.8e9).abs() < 1.0 && (energies[0][1] - 5.0e9).abs() < 1.0);
     }
 
     #[test]

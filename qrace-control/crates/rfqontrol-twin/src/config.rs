@@ -86,6 +86,10 @@ pub struct Coupler {
     /// Its exchange coupling to each of its transmons, in their order, in Hz.
     #[serde(deserialize_with = "deserialize_pair")]
     pub couplings: [f64; 2],
+    /// The exchange coupling between its transmons themselves, through their capacitance, in Hz.
+    /// A chip sets it to cancel the ZZ the coupler gives them where the coupler idles.
+    #[serde(default)]
+    pub direct_coupling: f64,
     /// Its relaxation time, in seconds; none if it does not decay.
     #[serde(default)]
     pub t1: Option<f64>,
@@ -215,6 +219,7 @@ impl Chip {
             ("anharmonicity", coupler.anharmonicity),
             ("couplings", coupler.couplings[0]),
             ("couplings", coupler.couplings[1]),
+            ("direct_coupling", coupler.direct_coupling),
             ("flux_offset", coupler.flux_offset),
             ("flux_per_current", coupler.flux_per_current),
             ("flux_per_amplitude", coupler.flux_per_amplitude),
