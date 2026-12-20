@@ -253,11 +253,14 @@ RfqTunerStatus rfq_tuner_get_results(const RfqTunerSession *session, char **json
 RfqTunerStatus rfq_tuner_get_device_file(const RfqTunerSession *session, char **openpulse);
 void rfq_tuner_stop(const RfqTunerSession *session);
 void rfq_tuner_close(RfqTunerSession *session);
+const char *rfq_tuner_last_error_message(void);
+void rfq_tuner_free_string(char *text);
 ```
 
 - **A tune-up takes minutes to hours**, so it reports each node as it starts and ends through a callback, and
   `rfq_tuner_stop`, which may be called from another thread, ends it after the run in hand, with every
-  external setting put back. A session takes one call at a time, but a stop.
+  external setting put back. A session takes one call at a time, but a stop: a call from its own progress
+  callback is refused, not left waiting on the tune that called it.
 - **The session opens its own instruments**, from their addresses. An rfqontrol connection that a C caller
   holds cannot be lent across the two libraries, since each is built with its own copy of rfqontrol. In Rust
   one can be.

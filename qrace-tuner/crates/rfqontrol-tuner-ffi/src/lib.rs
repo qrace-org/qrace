@@ -15,9 +15,12 @@
 
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::ops::{Deref, DerefMut};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::Mutex;
+use std::ptr;
+use std::sync::{Mutex, MutexGuard};
+use std::thread::{self, ThreadId};
 
 use rfqontrol_tuner::fit::dataset;
 use rfqontrol_tuner::{
@@ -61,14 +64,17 @@ pub enum RfqTunerStatus {
 pub struct RfqTunerSession {
     session: Mutex<Session>,
     stopper: Stopper,
+    /// The thread in a call on the session, so that a call it makes again, from a progress callback, is
+    /// refused rather than waiting on itself.
+    holder: Mutex<Option<ThreadId>>,
 }
 
 /// Told, with `context`, as each node of a tune starts and ends: `event` is JSON, valid during the call.
 pub type RfqTunerProgress =
     Option<unsafe extern "C" fn(event: *const c_char, context: *mut c_void)>;
 
-/// The reason the calling thread's last call failed: a string the library owns, valid until the thread
-/// next calls it.
+/// The reason the calling thread's last call failed. It is never null, and the library owns it: do not free
+/// it. It is valid until the thread next calls the library, and a call that succeeds leaves it as it was.
 #[unsafe(no_mangle)]
 pub extern "C" fn rfq_tuner_last_error_message() -> *const c_char {
     LAST_ERROR_MESSAGE.with(|message| message.borrow().as_ptr())
@@ -100,9 +106,8 @@ pub unsafe extern "C" fn rfq_tuner_open(
     session: *mut *mut RfqTunerSession,
 ) -> RfqTunerStatus {
     run(|| {
-        if session.is_null() {
-            return Err(get_null_error("session"));
-        }
+        // SAFETY: the caller guarantees `session` is null or can be written to.
+        unsafe { clear_output(session, "session") }?;
         // SAFETY: the caller guarantees `session_json` is null or a zero-terminated string.
         let config = SessionConfig::from_json(unsafe { get_text(session_json, "session_json") }?)?;
         let opened = Session::open(config)?;
@@ -110,6 +115,7 @@ pub unsafe extern "C" fn rfq_tuner_open(
         let handle = Box::new(RfqTunerSession {
             session: Mutex::new(opened),
             stopper,
+            holder: Mutex::new(None),
         });
         // SAFETY: `session` is not null, and the caller guarantees it can be written to.
         unsafe { *session = Box::into_raw(handle) };
@@ -188,6 +194,8 @@ pub unsafe extern "C" fn rfq_tuner_run_node(
     fits_json: *mut *mut c_char,
 ) -> RfqTunerStatus {
     run(|| {
+        // SAFETY: the caller guarantees `fits_json` is null or can be written to.
+        unsafe { clear_output(fits_json, "fits_json") }?;
         // SAFETY: the caller guarantees `session` is null or an open session.
         let handle = unsafe { get_session(session) }?;
         // SAFETY: the caller guarantees `node` is null or a zero-terminated string.
@@ -213,6 +221,8 @@ pub unsafe extern "C" fn rfq_tuner_analyse(
     fits_json: *mut *mut c_char,
 ) -> RfqTunerStatus {
     run(|| {
+        // SAFETY: the caller guarantees `fits_json` is null or can be written to.
+        unsafe { clear_output(fits_json, "fits_json") }?;
         // SAFETY: the caller guarantees each is null or a zero-terminated string.
         let [node, path, element] = unsafe {
             [
@@ -245,6 +255,8 @@ pub unsafe extern "C" fn rfq_tuner_get_results(
     json: *mut *mut c_char,
 ) -> RfqTunerStatus {
     run(|| {
+        // SAFETY: the caller guarantees `json` is null or can be written to.
+        unsafe { clear_output(json, "json") }?;
         // SAFETY: the caller guarantees `session` is null or an open session.
         let handle = unsafe { get_session(session) }?;
         let results = lock(handle)?.get_state().to_json();
@@ -266,6 +278,8 @@ pub unsafe extern "C" fn rfq_tuner_get_device_file(
     openpulse: *mut *mut c_char,
 ) -> RfqTunerStatus {
     run(|| {
+        // SAFETY: the caller guarantees `openpulse` is null or can be written to.
+        unsafe { clear_output(openpulse, "openpulse") }?;
         // SAFETY: the caller guarantees `session` is null or an open session.
         let handle = unsafe { get_session(session) }?;
         let text = lock(handle)?.get_device_file()?;
@@ -275,7 +289,8 @@ pub unsafe extern "C" fn rfq_tuner_get_device_file(
 }
 
 /// Asks the session's tune to stop before its next node; it then returns `RFQ_TUNER_STOPPED`. It may be
-/// called from any thread, while a tune runs on another. Null is ignored.
+/// called from any thread, and from a progress callback. While no tune runs, it does nothing. Null is
+/// ignored.
 ///
 /// # Safety
 ///
@@ -340,6 +355,20 @@ unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a str, Error
         .map_err(|_| Error::invalid_input(format!("'{name}' is not UTF-8 text")))
 }
 
+/// Sets `output` to null, so that it is null if the call fails.
+///
+/// # Safety
+///
+/// `output` is null or can be written to.
+unsafe fn clear_output<T>(output: *mut *mut T, name: &str) -> Result<(), Error> {
+    if output.is_null() {
+        return Err(get_null_error(name));
+    }
+    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+    unsafe { *output = ptr::null_mut() };
+    Ok(())
+}
+
 /// # Safety
 ///
 /// `output` is null or can be written to.
@@ -362,13 +391,50 @@ unsafe fn get_session<'a>(session: *const RfqTunerSession) -> Result<&'a RfqTune
     unsafe { session.as_ref() }.ok_or_else(|| get_null_error("session"))
 }
 
-/// The session, for one call at a time: one a panic left part-way is still used, as its state is changed
-/// only once a node's run is whole.
-fn lock(handle: &RfqTunerSession) -> Result<std::sync::MutexGuard<'_, Session>, Error> {
-    Ok(handle
-        .session
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()))
+/// The session, for one call at a time: a call from another thread waits, and one from the thread in a
+/// call, as from a progress callback, is refused. A session a panic left part-way is still used, as its
+/// state is changed only once a node's run is whole.
+fn lock(handle: &RfqTunerSession) -> Result<Held<'_>, Error> {
+    let thread = thread::current().id();
+    if *get_holder(handle) == Some(thread) {
+        return Err(Error::invalid_input(
+            "the session is in a call on this thread, such as a tune whose progress called back: \
+             call it after the call returns",
+        ));
+    }
+    let session = (handle.session.lock()).unwrap_or_else(|poisoned| poisoned.into_inner());
+    *get_holder(handle) = Some(thread);
+    Ok(Held { session, handle })
+}
+
+fn get_holder(handle: &RfqTunerSession) -> MutexGuard<'_, Option<ThreadId>> {
+    (handle.holder.lock()).unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A session in a call, freed for the next when dropped.
+struct Held<'a> {
+    session: MutexGuard<'a, Session>,
+    handle: &'a RfqTunerSession,
+}
+
+impl Deref for Held<'_> {
+    type Target = Session;
+
+    fn deref(&self) -> &Session {
+        &self.session
+    }
+}
+
+impl DerefMut for Held<'_> {
+    fn deref_mut(&mut self) -> &mut Session {
+        &mut self.session
+    }
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        *get_holder(self.handle) = None;
+    }
 }
 
 fn get_fits_json(run: &NodeRun) -> Value {

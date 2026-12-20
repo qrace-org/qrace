@@ -145,15 +145,59 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_results_and_the_de
 }
 
 #[test]
-fn a_stop_ends_a_tune_before_its_next_node() {
+fn a_stop_while_no_tune_runs_does_nothing() {
     let (_twin, session_json) = start_chip(&["q06"]);
     let session = open(&session_json);
-    let target = CString::new("rabi_oscillations").unwrap();
+    let target = CString::new("resonator_spectroscopy").unwrap();
 
     // SAFETY: the session is open; a stop may be asked for at any time.
     unsafe { rfq_tuner_stop(session) };
     // SAFETY: the session is open, `target` a string, and no progress is asked for.
     let status = unsafe { rfq_tuner_tune(session, target.as_ptr(), None, ptr::null_mut()) };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
+/// What a progress callback that calls back into its session got: the status of each call.
+struct Reentry {
+    session: *const RfqTunerSession,
+    statuses: Vec<RfqTunerStatus>,
+}
+
+/// Asks for the results and a stop from within a tune's progress.
+unsafe extern "C" fn call_back(_event: *const c_char, context: *mut c_void) {
+    // SAFETY: `context` is the `Reentry` the test passed.
+    let reentry = unsafe { &mut *(context as *mut Reentry) };
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open, and `text` can be written to.
+    let status = unsafe { rfq_tuner_get_results(reentry.session, &mut text) };
+    reentry.statuses.push(status);
+    assert!(text.is_null());
+    // SAFETY: the session is open; a stop may be asked for from a progress callback.
+    unsafe { rfq_tuner_stop(reentry.session) };
+}
+
+#[test]
+fn a_progress_callback_that_calls_its_session_is_refused_and_may_stop_it() {
+    let (_twin, session_json) = start_chip(&["q06"]);
+    let session = open(&session_json);
+    let target = CString::new("rabi_oscillations").unwrap();
+    let mut reentry = Reentry {
+        session,
+        statuses: Vec::new(),
+    };
+
+    // SAFETY: the session is open, and `reentry` outlives the call.
+    let status = unsafe {
+        rfq_tuner_tune(
+            session,
+            target.as_ptr(),
+            Some(call_back),
+            &mut reentry as *mut Reentry as *mut c_void,
+        )
+    };
 
     assert_eq!(
         status,
@@ -161,16 +205,41 @@ fn a_stop_ends_a_tune_before_its_next_node() {
         "{}",
         get_message()
     );
-    assert!(
-        get_message().contains("resonator_spectroscopy"),
-        "{}",
-        get_message()
+    assert_eq!(
+        reentry.statuses,
+        [RfqTunerStatus::RFQ_TUNER_INVALID_INPUT; 2]
     );
-    // SAFETY: as above; the stop was spent on the tune it ended.
-    let status = unsafe { rfq_tuner_tune(session, target.as_ptr(), None, ptr::null_mut()) };
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let mut text = ptr::null_mut();
+    // SAFETY: the session is open and the tune has returned.
+    let status = unsafe { rfq_tuner_get_results(session, &mut text) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
+    take(text);
     // SAFETY: the session is open and not in use.
     unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn an_output_is_null_after_a_call_that_fails() {
+    let bad = CString::new("{}").unwrap();
+    let mut session = ptr::dangling_mut::<RfqTunerSession>();
+    let mut text = ptr::dangling_mut::<c_char>();
+    let [node, path, element] =
+        ["t1", "/nonexistent", "q06"].map(|text| CString::new(text).unwrap());
+
+    // SAFETY: the outputs can be written to; the library sets them before reading anything else.
+    let statuses = unsafe {
+        [
+            rfq_tuner_open(bad.as_ptr(), &mut session),
+            rfq_tuner_analyse(node.as_ptr(), path.as_ptr(), element.as_ptr(), &mut text),
+        ]
+    };
+
+    assert!(
+        statuses
+            .iter()
+            .all(|status| *status != RfqTunerStatus::RFQ_TUNER_OK)
+    );
+    assert!(session.is_null() && text.is_null());
 }
 
 /// What a tune's progress and another thread tell each other.

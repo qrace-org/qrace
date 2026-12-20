@@ -13,11 +13,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use num_complex::Complex64;
-use rfqontrol::qblox::{AcquisitionResult, AcquisitionValues, Cluster, CompiledInstructions};
+use rfqontrol::qblox::{
+    AcquisitionResult, AcquisitionValues, Cluster, CompiledInstructions, InstrumentDescription,
+};
 use rfqontrol::schedule::{ConversionOptions, Input, QuantumDevice};
 use serde_json::{Value, json};
 
@@ -52,20 +53,28 @@ pub struct Session {
     config: SessionConfig,
     state: DeviceState,
     clusters: BTreeMap<String, Cluster>,
-    stopped: Arc<AtomicBool>,
+    tuning: Arc<Mutex<Tuning>>,
+}
+
+/// Whether a tune runs, and whether it was asked to stop: one lock for both, so that a stop is never
+/// kept for a tune that has ended.
+#[derive(Debug, Default)]
+struct Tuning {
+    is_running: bool,
+    is_stopped: bool,
 }
 
 /// Stops a session's tune before its next node. It may be cloned and sent to another thread.
 #[derive(Debug, Clone)]
 pub struct Stopper {
-    stopped: Arc<AtomicBool>,
+    tuning: Arc<Mutex<Tuning>>,
 }
 
 impl Stopper {
-    /// Asks the tune in hand to stop before its next node; one asked before a tune starts stops it before
-    /// its first.
+    /// Asks the tune in hand to stop before its next node. While no tune runs, it does nothing.
     pub fn stop(&self) {
-        self.stopped.store(true, Ordering::SeqCst);
+        let mut tuning = lock(&self.tuning);
+        tuning.is_stopped = tuning.is_running;
     }
 }
 
@@ -90,6 +99,7 @@ impl Session {
     /// to each cluster.
     pub fn open(config: SessionConfig) -> Result<Self, Error> {
         check_qubits(&config)?;
+        check_clusters(&config)?;
         for name in config.nodes.nodes.keys() {
             nodes::get_node(name).map_err(|_| {
                 Error::invalid_input(format!(
@@ -105,7 +115,7 @@ impl Session {
             config,
             state,
             clusters,
-            stopped: Arc::default(),
+            tuning: Arc::default(),
         })
     }
 
@@ -130,9 +140,23 @@ impl Session {
     }
 
     /// As `tune`, telling `on_progress` as each node starts and ends. A stop asked for by a [`Stopper`]
-    /// ends it before the next node, with an error of kind `Stopped`; what the nodes before it stored is
-    /// kept.
+    /// while it runs ends it before the next node, with an error of kind `Stopped`; what the nodes before it
+    /// stored is kept.
     pub fn tune_with(
+        &mut self,
+        target: &str,
+        on_progress: impl FnMut(Progress<'_>),
+    ) -> Result<Vec<(String, NodeRun)>, Error> {
+        *lock(&self.tuning) = Tuning {
+            is_running: true,
+            is_stopped: false,
+        };
+        let runs = self.tune_inner(target, on_progress);
+        *lock(&self.tuning) = Tuning::default();
+        runs
+    }
+
+    fn tune_inner(
         &mut self,
         target: &str,
         mut on_progress: impl FnMut(Progress<'_>),
@@ -153,7 +177,7 @@ impl Session {
             if qubits.is_empty() {
                 continue;
             }
-            if self.stopped.swap(false, Ordering::SeqCst) {
+            if lock(&self.tuning).is_stopped {
                 return Err(Error::new(
                     ErrorKind::Stopped,
                     format!("the tune was stopped before {}", node.name),
@@ -176,7 +200,7 @@ impl Session {
     /// What stops a tune from another thread.
     pub fn get_stopper(&self) -> Stopper {
         Stopper {
-            stopped: Arc::clone(&self.stopped),
+            tuning: Arc::clone(&self.tuning),
         }
     }
 
@@ -202,6 +226,7 @@ impl Session {
                 Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
             })?;
             write_file(&folder.join(RESULTS_FILE), &self.state.to_json())?;
+            check_node_folder(&folder.join(name))?;
         }
         let records = self.get_node_records(node, qubits)?;
         let sweeps = get_sweeps(node, &records, &self.config)?;
@@ -333,6 +358,7 @@ impl Session {
             return Ok(());
         };
         let node_folder = folder.join(node.name);
+        check_node_folder(&node_folder)?;
         if node_folder.exists() {
             fs::remove_dir_all(&node_folder).map_err(|error| {
                 Error::new(ErrorKind::Io, format!("{}: {error}", node_folder.display()))
@@ -347,6 +373,27 @@ impl Session {
         }
         write_file(&folder.join(RESULTS_FILE), &state.to_json())
     }
+}
+
+/// The lock's value: a panic while it was held leaves nothing half done in it.
+fn lock(tuning: &Mutex<Tuning>) -> MutexGuard<'_, Tuning> {
+    tuning
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A node's folder is replaced only if a run wrote it: one holding no dataset is someone else's.
+fn check_node_folder(folder: &Path) -> Result<(), Error> {
+    if folder.exists() && !folder.join(dataset::DESCRIPTION_FILE).exists() {
+        return Err(Error::new(
+            ErrorKind::Io,
+            format!(
+                "{} holds no dataset, so it is not a run's and is not replaced: move it",
+                folder.display()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// Each qubit's record in `state`, of those it has.
@@ -386,6 +433,28 @@ fn check_qubits(config: &SessionConfig) -> Result<(), Error> {
                 "{qubit:?} is not a qubit's name: use letters, digits and '_'"
             )));
         }
+        if !config.device.qubits.contains_key(qubit) {
+            return Err(Error::invalid_input(format!(
+                "{qubit} is not a qubit of the device configuration"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Each cluster of the hardware configuration must have an address, and the timeout must be above 0.
+fn check_clusters(config: &SessionConfig) -> Result<(), Error> {
+    for (name, description) in &config.hardware.hardware_description {
+        if matches!(description, InstrumentDescription::Cluster(_))
+            && !config.clusters.contains_key(name)
+        {
+            return Err(Error::invalid_input(format!(
+                "the hardware configuration's cluster {name} has no address"
+            )));
+        }
+    }
+    if config.timeout.is_zero() {
+        return Err(Error::invalid_input("the timeout is 0: give one above 0"));
     }
     Ok(())
 }

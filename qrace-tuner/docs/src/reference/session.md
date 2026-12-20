@@ -53,7 +53,8 @@ An error, such as a hardware configuration that does not wire a qubit's drive, e
 name before its message. What the nodes before it stored is kept: `get_state()` and `results.json` hold it.
 
 `tune_with` is `tune` telling a closure as each node starts and ends. A `Stopper`, from `get_stopper()`, may
-be sent to another thread: its `stop()` ends the tune before its next node, with an error of kind `Stopped`.
+be sent to another thread: its `stop()` ends the tune in hand before its next node, with an error of kind
+`Stopped`. While no tune runs, it does nothing.
 
 ```rust
 let stopper = session.get_stopper();
@@ -80,7 +81,8 @@ let device_file = session.get_device_file()?;
 | `output` | The run's folder. Nothing is written without one. |
 | `timeout` | How long a cluster may take to answer, and a program to run. |
 
-`open` connects to every cluster, and `run_node` refuses a program for a cluster it has no address of. The
+`open` connects to every cluster. It refuses a qubit the device configuration lacks, a cluster of the
+hardware configuration with no address, and a timeout of 0. The
 library reads no file and no environment variable: the caller reads the configurations.
 
 ### The device configuration
@@ -181,7 +183,7 @@ too, and the gates of its transition from 0 to 1 whose values it has:
     frame q0_01 = newframe(q0_mw, 4800000000.0, 0.0);
 
 defcal set_drive_frequency(float frequency) $0 { set_frequency(q0_01, frequency); }
-defcal spectroscopy(float amplitude) $0 { play(q0_01, constant(amplitude, 3000ns)); }
+defcal spectroscopy(float amplitude) $0 { play(q0_01, constant(amplitude, 3000ns)); }  // with spec:spec_duration
 defcal drive(float amplitude) $0 { play(q0_01, drag(amplitude, 28ns, 7.0ns, 0.0)); }
 defcal x $0 { play(q0_01, drag(0.67, 28ns, 7.0ns, 0.0)); }
 defcal x90 $0 { play(q0_01, drag(0.335, 28ns, 7.0ns, 0.0)); }
@@ -208,8 +210,9 @@ duration the instrument cannot play, such as a reset of a second, is its `Instru
 | `device.inc` | The device file of the device as calibrated after the last node, for a program of the caller's. |
 | `<node>/` | The node's [dataset](./datasets.md), and `device.inc`, the device file its program included. |
 
-A node run again into the same folder replaces its `<node>/`. A folder that cannot be written is an `Io`
-error before the instruments run.
+A node run again into the same folder replaces its `<node>/`. A `<node>/` that holds no dataset is not a
+run's, and is an `Io` error, not replaced; so is a folder that cannot be written. Both are found before the
+instruments run.
 
 ## A node's program
 

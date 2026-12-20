@@ -115,11 +115,12 @@ fn a_node_with_no_span_of_one_chip_is_invalid_input_before_anything_runs() {
 }
 
 #[test]
-fn a_qubit_the_device_configuration_lacks_is_invalid_input() {
+fn a_qubit_the_device_configuration_lacks_is_invalid_input_at_open() {
     let chip = start_chip(CHIP);
-    let mut session = Session::open(chip.get_session_config(&["q06", "q99"])).unwrap();
 
-    let error = session.run_node(NODE).unwrap_err();
+    let error = Session::open(chip.get_session_config(&["q06", "q99"]))
+        .err()
+        .unwrap();
 
     assert_eq!(error.kind, ErrorKind::InvalidInput);
     assert!(error.message.contains("q99"), "{}", error.message);
@@ -136,16 +137,19 @@ fn a_node_that_does_not_exist_is_invalid_input() {
 }
 
 #[test]
-fn a_cluster_with_no_address_is_invalid_input() {
+fn a_cluster_with_no_address_or_a_timeout_of_0_is_invalid_input_at_open() {
     let chip = start_chip(CHIP);
     let mut config = chip.get_session_config(&["q06"]);
     config.clusters.clear();
-    let mut session = Session::open(config).unwrap();
 
-    let error = session.run_node(NODE).unwrap_err();
+    let error = Session::open(config).err().unwrap();
 
     assert_eq!(error.kind, ErrorKind::InvalidInput);
     assert!(error.message.contains("cluster0"), "{}", error.message);
+    let mut config = chip.get_session_config(&["q06"]);
+    config.timeout = std::time::Duration::ZERO;
+    let error = Session::open(config).err().unwrap();
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
 }
 
 #[test]
@@ -284,4 +288,20 @@ fn a_run_into_a_folder_replaces_what_an_earlier_one_wrote() {
     assert!(node_folder.join("yq06.npy").exists());
     assert!(!node_folder.join("yq07.npy").exists());
     assert_eq!(dataset::read(&node_folder).unwrap().variables.len(), 1);
+}
+
+#[test]
+fn a_folder_of_the_nodes_name_that_a_run_did_not_write_is_not_replaced() {
+    let chip = start_chip(CHIP);
+    let folder = tempfile::tempdir().unwrap();
+    let theirs = folder.path().join(NODE);
+    std::fs::create_dir(&theirs).unwrap();
+    std::fs::write(theirs.join("notes.txt"), "mine").unwrap();
+    let mut config = chip.get_session_config(&["q06"]);
+    config.output = Some(folder.path().to_path_buf());
+
+    let error = Session::open(config).unwrap().run_node(NODE).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Io);
+    assert!(theirs.join("notes.txt").exists());
 }

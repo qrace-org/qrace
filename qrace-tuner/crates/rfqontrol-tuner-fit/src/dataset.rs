@@ -31,7 +31,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, ErrorKind};
 
-const DESCRIPTION_FILE: &str = "dataset.json";
+/// The file that names a dataset's axes and variables, beside their `.npy` files.
+pub const DESCRIPTION_FILE: &str = "dataset.json";
 const REAL_TYPE: &str = "<f8";
 const COMPLEX_TYPE: &str = "<c16";
 

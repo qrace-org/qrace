@@ -44,13 +44,17 @@ int main(void) {
 They are rfqontrol's.
 
 - **Every function returns an `RfqTunerStatus`**, but those that cannot fail. `RFQ_TUNER_OK` is 0. On
-  anything else, `rfq_tuner_last_error_message()` returns the reason: a string the library owns, valid until
-  the calling thread next calls the library.
+  anything else, `rfq_tuner_last_error_message()` returns the reason: a string the library owns, never null,
+  valid until the calling thread next calls the library. Do not free it. A call that succeeds leaves it as
+  it was.
 - **Structured values are JSON text**, and the device file is OpenPulse.
 - **Free what the library returns.** A `char **` output is yours to free with `rfq_tuner_free_string`. A
-  session is yours to close with `rfq_tuner_close`. Both accept null.
-- **One call at a time per session**, but `rfq_tuner_stop`, which may be called from any thread. A second call
-  waits for the first.
+  session is yours to close with `rfq_tuner_close`. Both accept null. An output is null after a call that
+  fails, so freeing it then is safe.
+- **One call at a time per session**, but `rfq_tuner_stop`, which may be called from any thread and from a
+  progress callback. A call from another thread waits for the one in hand: during a tune, until the tune
+  returns. A call from a progress callback to its own session is `RFQ_TUNER_INVALID_INPUT`, since the tune
+  that called back holds it.
 - **Null is an error, not a crash.** A null argument gives `RFQ_TUNER_INVALID_INPUT`.
 - **No panic crosses.** A fault of the library's gives `RFQ_TUNER_INTERNAL_ERROR`.
 
@@ -67,7 +71,8 @@ They are rfqontrol's.
 | `output` | The run's folder. Optional: nothing is written without one. |
 | `timeout_ms` | How long a cluster may take to answer, and to run a program. 60,000 if left out. |
 
-A field it does not know is `RFQ_TUNER_INVALID_INPUT`. In Rust the same is `SessionConfig::from_json`.
+A field it does not know is `RFQ_TUNER_INVALID_INPUT`; so are a qubit that the device configuration lacks, a
+cluster of the hardware configuration with no address, and a timeout of 0. In Rust the same is `SessionConfig::from_json`.
 
 ## Functions
 
@@ -104,7 +109,15 @@ could not be worked out.
 
 `rfq_tuner_stop` asks the tune to stop before its next node: the node in hand runs to its end, what it found
 is stored, and `rfq_tuner_tune` returns `RFQ_TUNER_STOPPED`. Nodes so far set nothing outside a program
-that would need putting back. A stop asked for while no tune runs stops the next one before its first node.
+that would need putting back. A stop asked for while no tune runs does nothing.
+
+### A qubit that fails
+
+A qubit that a node cannot calibrate is not an error of the call: `rfq_tuner_tune` and `rfq_tuner_run_node`
+return `RFQ_TUNER_OK`, the qubit's entry in `fits` is an `error`, its status in the results is
+`not_calibrated`, and the nodes after it are not run for it. A call fails only when nothing could be
+measured. The device file holds what the device state has: for a qubit that failed, its values from the
+configuration.
 
 ### The device file
 

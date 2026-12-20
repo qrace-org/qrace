@@ -68,8 +68,8 @@ typedef void (*RfqTunerProgress)(const char *event, void *context);
 extern "C" {
 #endif // __cplusplus
 
-// The reason the calling thread's last call failed: a string the library owns, valid until the thread
-// next calls it.
+// The reason the calling thread's last call failed. It is never null, and the library owns it: do not free
+// it. It is valid until the thread next calls the library, and a call that succeeds leaves it as it was.
 const char *rfq_tuner_last_error_message(void);
 
 // Frees a string the library returned. Null is ignored.
@@ -150,7 +150,8 @@ RfqTunerStatus rfq_tuner_get_results(const struct RfqTunerSession *session, char
 RfqTunerStatus rfq_tuner_get_device_file(const struct RfqTunerSession *session, char **openpulse);
 
 // Asks the session's tune to stop before its next node; it then returns `RFQ_TUNER_STOPPED`. It may be
-// called from any thread, while a tune runs on another. Null is ignored.
+// called from any thread, and from a progress callback. While no tune runs, it does nothing. Null is
+// ignored.
 //
 // # Safety
 //
