@@ -47,10 +47,8 @@ pub const PARAMETERS: [&str; 8] = ["fr", "Ql", "Qe", "A", "theta", "phi_v", "phi
 /// `parameters` are, in order: the resonance `fr`, the loaded and the external quality factors `Ql` and
 /// `Qe`, the amplitude `A`, the impedance mismatch `theta`, the phase's slope `phi_v` and offset `phi_0`
 /// that the cables add, and the amplitude's slope `alpha`.
-pub fn get_s21(frequency: f64, parameters: &[f64]) -> Complex64 {
-    let [fr, ql, qe, a, theta, phi_v, phi_0, alpha] = parameters else {
-        panic!("the resonator model takes {} parameters", PARAMETERS.len());
-    };
+pub fn get_s21(frequency: f64, parameters: &[f64; 8]) -> Complex64 {
+    let [fr, ql, qe, a, theta, phi_v, phi_0, alpha] = parameters;
     let detuning = (frequency - fr) / fr;
     let slope = 1.0 + alpha * detuning;
     let hanger = 1.0
@@ -68,7 +66,6 @@ pub fn guess(frequencies: &[f64], s21: &[Complex64]) -> Result<Vec<Parameter>, E
     let q_min = 0.1 * fr / (f_max - f_min);
     let smallest_step = (frequencies.windows(2))
         .map(|pair| pair[1] - pair[0])
-        .filter(|step| *step > 0.0)
         .fold(f64::INFINITY, f64::min);
     let q_max = fr / smallest_step;
     let q = (q_min * q_max).sqrt();
@@ -90,6 +87,9 @@ pub fn guess(frequencies: &[f64], s21: &[Complex64]) -> Result<Vec<Parameter>, E
 pub fn fit(frequencies: &[f64], s21: &[Complex64]) -> Result<Fitted, Error> {
     let parameters = guess(frequencies, s21)?;
     least_squares::fit(&parameters, |values| {
+        let Ok(values) = <&[f64; 8]>::try_from(values) else {
+            return vec![f64::NAN; 2 * s21.len()];
+        };
         (frequencies.iter().zip(s21))
             .flat_map(|(&frequency, measured)| {
                 let difference = get_s21(frequency, values) - measured;
@@ -126,8 +126,15 @@ fn check_sweep(frequencies: &[f64], s21: &[Complex64]) -> Result<(), Error> {
             "the sweep holds values that are not finite",
         ));
     }
-    if !frequencies.windows(2).any(|pair| pair[1] > pair[0]) {
-        return Err(Error::invalid_input("the frequencies do not rise"));
+    if !frequencies.windows(2).all(|pair| pair[1] > pair[0]) {
+        return Err(Error::invalid_input(
+            "the frequencies do not rise: each must be above the one before",
+        ));
+    }
+    if frequencies[0] <= 0.0 {
+        return Err(Error::invalid_input(
+            "the frequencies are not all above zero",
+        ));
     }
     Ok(())
 }

@@ -169,6 +169,63 @@ fn get_recorded_folders() -> Vec<PathBuf> {
     folders
 }
 
+#[test]
+fn a_sweep_with_no_dip_is_not_trusted() {
+    let mut random = StdRng::seed_from_u64(3);
+    let normal = Normal::new(0.0, 0.01).unwrap();
+    let frequencies: Vec<f64> = (0..101)
+        .map(|index| 6.5e9 + 1e4 * f64::from(index))
+        .collect();
+    let flat = vec![Complex64::new(1.0, 0.0); 101];
+    let zeros = vec![Complex64::new(0.0, 0.0); 101];
+    let noise: Vec<Complex64> = (0..101)
+        .map(|_| Complex64::new(normal.sample(&mut random), normal.sample(&mut random)))
+        .collect();
+
+    for (name, s21) in [("flat", flat), ("zeros", zeros), ("noise", noise)] {
+        let error = nodes::resonator_spectroscopy::analyse_s21(&frequencies, &s21).unwrap_err();
+
+        assert_eq!(
+            error.kind,
+            ErrorKind::AnalysisFailed,
+            "{name}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn a_falling_sweep_finds_what_the_rising_one_does() {
+    let dataset = dataset::read(&get_recorded_folders()[0]).unwrap();
+    let variable = &dataset.variables["yq06"];
+    let Values::Complex(s21) = &variable.values else {
+        panic!("S21 is complex");
+    };
+    let frequencies = dataset::get_axis(&dataset, variable).unwrap();
+    let rising = nodes::resonator_spectroscopy::analyse_s21(frequencies, s21).unwrap();
+
+    let falling: Vec<f64> = frequencies.iter().rev().copied().collect();
+    let s21: Vec<Complex64> = s21.iter().rev().copied().collect();
+    let fits = nodes::resonator_spectroscopy::analyse_s21(&falling, &s21).unwrap();
+
+    assert_eq!(fits["frequency"].value, rising["frequency"].value);
+}
+
+#[test]
+fn a_sweep_with_a_frequency_twice_is_invalid_input() {
+    let mut frequencies: Vec<f64> = (0..41)
+        .map(|index| 6.5e9 + 1e5 * f64::from(index))
+        .collect();
+    frequencies[20] = frequencies[19];
+
+    let error =
+        nodes::resonator_spectroscopy::analyse_s21(&frequencies, &[Complex64::new(1.0, 0.0); 41])
+            .unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.contains("rise"), "{}", error.message);
+}
+
 fn get_chi_square(dataset: &Dataset, qubit: &str, get_value: impl Fn(&str) -> f64) -> f64 {
     let variable = &dataset.variables[&format!("y{qubit}")];
     let Values::Complex(s21) = &variable.values else {
@@ -182,7 +239,7 @@ fn get_chi_square(dataset: &Dataset, qubit: &str, get_value: impl Fn(&str) -> f6
 }
 
 /// Where the model's `|S21|` is smallest, found on a grid far finer than the sweep's.
-fn get_dip_frequency(frequencies: &[f64], parameters: &[f64]) -> f64 {
+fn get_dip_frequency(frequencies: &[f64], parameters: &[f64; 8]) -> f64 {
     let (first, last) = (frequencies[0], frequencies[frequencies.len() - 1]);
     (0..=200_000)
         .map(|index| first + (last - first) * index as f64 / 200_000.0)

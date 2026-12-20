@@ -74,9 +74,12 @@ println!("{} Hz, Ql {}", fits["frequency"].value, fits["Ql"].value);
 ## How it fails
 
 - `InvalidInput`: the dataset has no complex variable for the qubit, the sweep has fewer than 8 points, its
-  frequencies do not rise, or it holds a value that is not finite.
-- `AnalysisFailed`: the fit does not converge, or the dip's frequency is not finite. The qubit is then not
-  calibrated.
+  frequencies neither all rise nor all fall, one is not above zero, or it holds a value that is not finite.
+- `AnalysisFailed`, and the qubit is not calibrated, when the fit does not converge or does not know the
+  dip: it cannot give the error of `fr`, `Ql` or `Qe`; `fr`'s error is over a tenth of the linewidth or
+  `Ql`'s over a quarter of it; the dip is outside the sweep or wider than it; or the dip is less than three
+  times as deep as the noise. A sweep with no dip in it fails here. The recorded dips know `fr` to a
+  hundredth of their linewidth and `Ql` to 3%.
 
 ## On the twin
 
@@ -89,3 +92,7 @@ On the 12 dips that tergite-tuner recorded, the dip's frequency is within one st
 tergite-tuner's, and the chi-square is at most 0.5% above tergite-tuner's, and lower on most. The quality
 factors can differ by several errors: lmfit stops short of the minimum in this flat valley, and this library
 goes on to a lower one.
+
+tergite-tuner's fits also hold the internal and coupling quality factors, `Qi` and `Qc`, which it does not
+store; they are not worked out here. tergite-tuner stores any fit that converges, and so a frequency for a
+sweep with no dip; this node does not.

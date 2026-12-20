@@ -1,7 +1,8 @@
 # Roadmap
 
 What is left to do. Development is a series of prototypes, each more capable than the last. A prototype is
-working software: it runs end to end, has automated tests, is shown working, and is tagged.
+working software: it runs end to end, has automated tests, is shown working, and is
+pushed. Releases are tagged.
 
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).

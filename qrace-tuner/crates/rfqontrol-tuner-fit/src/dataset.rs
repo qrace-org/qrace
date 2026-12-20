@@ -20,7 +20,7 @@
 //!   q0.npy               complex128 or float64, one dimension per axis it is over, in C order
 //! ```
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -113,7 +113,12 @@ pub fn read(folder: &Path) -> Result<Dataset, Error> {
     for (name, axis) in description.axes {
         check_name(&name)?;
         let values = match read_array(folder, &name)? {
-            (_, Values::Real(values)) => values,
+            (shape, Values::Real(values)) if shape.len() == 1 => values,
+            (shape, Values::Real(_)) => {
+                return Err(Error::invalid_input(format!(
+                    "axis {name} has the shape {shape:?}; an axis has one dimension"
+                )));
+            }
             (_, Values::Complex(_)) => {
                 return Err(Error::invalid_input(format!("axis {name} is complex")));
             }
@@ -162,20 +167,18 @@ pub fn write(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
     write_description(dataset, folder)
 }
 
-/// Checks that each name is a plain file name used once, and that each variable has as many values as its
-/// axes have points.
+/// Checks that each name is a plain file name used once, in any case, and that each variable has as many
+/// values as its axes have points.
 pub fn check(dataset: &Dataset) -> Result<(), Error> {
+    let mut files = BTreeSet::new();
     for name in dataset.axes.keys().chain(dataset.variables.keys()) {
         check_name(name)?;
-    }
-    if let Some(name) = dataset
-        .variables
-        .keys()
-        .find(|name| dataset.axes.contains_key(*name))
-    {
-        return Err(Error::invalid_input(format!(
-            "{name} names both an axis and a variable"
-        )));
+        // A disk may not tell `Y.npy` from `y.npy`.
+        if !files.insert(name.to_lowercase()) {
+            return Err(Error::invalid_input(format!(
+                "{name} names the file of another axis or variable"
+            )));
+        }
     }
     for (name, variable) in &dataset.variables {
         let shape = get_shape(dataset, name, &variable.axes)?;
@@ -194,7 +197,9 @@ pub fn check(dataset: &Dataset) -> Result<(), Error> {
 /// The values of the axis a variable is over, when it is over one.
 pub fn get_axis<'a>(dataset: &'a Dataset, variable: &Variable) -> Result<&'a [f64], Error> {
     match variable.axes.as_slice() {
-        [axis] => Ok(&dataset.axes[axis].values),
+        [axis] => (dataset.axes.get(axis))
+            .map(|axis| axis.values.as_slice())
+            .ok_or_else(|| Error::invalid_input(format!("{axis} is not an axis of the dataset"))),
         axes => Err(Error::invalid_input(format!(
             "a variable over one axis was expected, not over {axes:?}"
         ))),

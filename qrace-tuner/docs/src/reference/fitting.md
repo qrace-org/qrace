@@ -16,21 +16,30 @@ let fitted = least_squares::fit(&parameters, |p| {
 let tau = fitted.parameters["tau"]; // a Fit: its value, and its standard error if one was worked out
 ```
 
+A parameter is held at its start with `vary = false`:
+
+```rust
+let mut offset = Parameter::new("offset", 0.0);
+offset.vary = false;
+```
+
 `fit` minimises the sum of the squares of the residuals, as lmfit's `leastsq` does:
 
 - **Levenberg-Marquardt**, MINPACK's, from the `levenberg-marquardt` crate, with lmfit's tolerances of
   `1e-7` and its limit of 2000 evaluations for each varying parameter.
 - **Bounds** by lmfit's change of variables: a parameter bounded on both sides is the sine of a free one, and
-  one bounded on a side a hyperbola. A start outside its bounds is moved to the nearest.
+  one bounded on a side a hyperbola. A start outside its bounds is moved to the nearest, and a start on a
+  bound a thousandth of the range inside it, since the change of variables has no slope there.
 - **Errors** from the covariance at the minimum, carried out of the change of variables and scaled by the
   reduced chi-square. A parameter's error is `None` where the covariance is singular, and for a parameter
   that does not vary.
 - **Restarts**, which lmfit does not do: a fit that converges is started again from where it stopped,
   until its chi-square stops falling. In a flat valley MINPACK stops short of the minimum, and the restarts
-  find a lower one.
+  find a lower one. The restarts together evaluate the residuals about as often as one fit may.
 
-A fit that does not converge, or that reaches a value that is not finite, is an error of kind
-`NotConverged`.
+Residuals that are not finite at the start are `InvalidInput`. A fit that does not converge, or that reaches
+a value that is not finite, is `NotConverged`. A fit that converges is not judged: whether its parameters
+are known well enough is the caller's question, which each node answers.
 
 ## Models
 

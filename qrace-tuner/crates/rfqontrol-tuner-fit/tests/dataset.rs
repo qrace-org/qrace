@@ -171,6 +171,47 @@ fn a_file_of_other_numbers_than_float64_and_complex128_is_invalid_input() {
     assert!(error.message.contains("<i4"), "{}", error.message);
 }
 
+#[test]
+fn an_axis_of_more_than_one_dimension_is_invalid_input() {
+    let folder = write_dataset();
+    let mut file = Vec::new();
+    let mut writer = npyz::WriteOptions::new()
+        .default_dtype()
+        .shape(&[1, 2])
+        .writer(&mut file)
+        .begin_nd()
+        .unwrap();
+    writer.extend([1e9_f64, 2e9]).unwrap();
+    writer.finish().unwrap();
+    fs::write(folder.path().join("frequency.npy"), file).unwrap();
+
+    let error = dataset::read(folder.path()).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.contains("one dimension"), "{}", error.message);
+}
+
+#[test]
+fn names_that_differ_only_in_case_are_refused() {
+    let mut dataset = get_dataset();
+    let variable = dataset.variables["q1"].clone();
+    dataset.variables.insert("Q1".into(), variable);
+
+    let error = dataset::check(&dataset).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+}
+
+#[test]
+fn the_axis_of_a_variable_over_a_missing_axis_is_invalid_input() {
+    let mut dataset = get_dataset();
+    dataset.axes.remove("amplitude");
+
+    let error = dataset::get_axis(&dataset, &dataset.variables["q1"]).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+}
+
 fn get_dataset() -> Dataset {
     let mut dataset = Dataset::default();
     dataset.attributes.insert("name".into(), json!("punchout"));

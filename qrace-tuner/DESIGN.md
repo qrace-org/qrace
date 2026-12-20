@@ -265,7 +265,8 @@ Wrappers follow rfqontrol's: Python with PyO3, Go with cgo, adding their languag
 
 - **Calls block.** A session is used by one thread at a time; `stop` is the one exception.
 - **A session closes what it opened**, however a run ends, and never an instrument it was lent.
-- **Errors are one type**, carrying a kind and a message; an error from rfqontrol keeps its kind.
+- **Errors are one type** in each crate, carrying a kind and a message; the fitting crate's and rfqontrol's
+  become the tuner's and keep their kind.
 - **It never takes over its host**: it does not exit the process, print, install signal handlers, keep
   global state, or write anywhere the caller did not name.
 

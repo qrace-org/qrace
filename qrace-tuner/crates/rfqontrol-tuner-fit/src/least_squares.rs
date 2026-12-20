@@ -30,8 +30,12 @@ use crate::{Error, ErrorKind};
 const TOLERANCE: f64 = 1e-7;
 /// lmfit's `leastsq` evaluates the residuals at most 2000 times for each varying parameter, and once more.
 const EVALUATIONS_PER_PARAMETER: usize = 2000;
-/// A bound on the restarts, which on the recorded resonators take at most a few.
+/// A bound on the restarts, which on the recorded resonators take at most a few. Together they evaluate the
+/// residuals no more often than one fit may.
 const MAX_RESTARTS: usize = 20;
+/// How far inside a bound a start on it is moved, as a part of the range, or of the bound where the other
+/// is infinite: the change of variables has no slope on a bound, and a fit that starts there stays.
+const BOUND_MARGIN: f64 = 1e-3;
 
 /// A parameter of a model: its first guess, its bounds, and whether the fit varies it.
 #[derive(Debug, Clone, PartialEq)]
@@ -90,13 +94,20 @@ pub fn fit(
 ) -> Result<Fitted, Error> {
     check_parameters(parameters)?;
     let start = Problem::new(parameters, &residuals);
-    let count = start.get_residuals().len();
+    let first = start.get_residuals();
     let varying = start.internal.len();
-    if count <= varying {
+    if first.len() <= varying {
         return Err(Error::invalid_input(format!(
-            "{count} residuals cannot fit {varying} parameters"
+            "{} residuals cannot fit {varying} parameters",
+            first.len()
         )));
     }
+    if !first.iter().all(|residual| residual.is_finite()) {
+        return Err(Error::invalid_input(
+            "the residuals are not finite at the start: start the parameters elsewhere",
+        ));
+    }
+    let budget = EVALUATIONS_PER_PARAMETER * (varying + 1);
     let minimizer = LevenbergMarquardt::new()
         .with_xtol(TOLERANCE)
         .with_ftol(TOLERANCE)
@@ -105,7 +116,7 @@ pub fn fit(
     let (mut problem, mut report) = minimizer.minimize(start);
     let mut evaluations = report.number_of_evaluations;
     for _ in 0..MAX_RESTARTS {
-        if !report.termination.was_successful() {
+        if !report.termination.was_successful() || evaluations >= budget {
             break;
         }
         let objective = report.objective_function;
@@ -164,7 +175,7 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
             .collect();
         let internal = varying
             .iter()
-            .map(|&index| to_internal(&parameters[index]))
+            .map(|&index| to_internal(&parameters[index], get_start(&parameters[index])))
             .collect::<Vec<_>>();
         Self {
             parameters,
@@ -237,11 +248,29 @@ fn is_varying(parameter: &Parameter) -> bool {
     parameter.vary && parameter.min < parameter.max
 }
 
-/// lmfit's change of variables (MINUIT's): a bounded parameter is a sine of an unbounded one, a parameter
-/// bounded on one side a hyperbola.
-fn to_internal(parameter: &Parameter) -> f64 {
+/// The start: the first guess within the bounds, and off them.
+fn get_start(parameter: &Parameter) -> f64 {
     let Parameter { min, max, .. } = *parameter;
     let value = parameter.value.clamp(min, max);
+    let margin = match (min.is_finite(), max.is_finite()) {
+        (true, true) => BOUND_MARGIN * (max - min),
+        (true, false) => BOUND_MARGIN * min.abs().max(1.0),
+        (false, true) => BOUND_MARGIN * max.abs().max(1.0),
+        (false, false) => 0.0,
+    };
+    if value == min {
+        value + margin
+    } else if value == max {
+        value - margin
+    } else {
+        value
+    }
+}
+
+/// lmfit's change of variables (MINUIT's): a bounded parameter is a sine of an unbounded one, a parameter
+/// bounded on one side a hyperbola.
+fn to_internal(parameter: &Parameter, value: f64) -> f64 {
+    let Parameter { min, max, .. } = *parameter;
     match (min.is_finite(), max.is_finite()) {
         (true, true) => (2.0 * (value - min) / (max - min) - 1.0).asin(),
         (true, false) => ((value - min + 1.0).powi(2) - 1.0).sqrt(),
@@ -336,17 +365,28 @@ mod tests {
             for value in [-2.0, -1.5, 0.0, 2.5, 3.0] {
                 let parameter = Parameter::bounded("p", value, min, max);
                 let value = value.clamp(min, max);
-                let back = from_internal(&parameter, to_internal(&parameter));
+                let back = from_internal(&parameter, to_internal(&parameter, value));
                 assert!((back - value).abs() < 1e-12, "{min} {max} {value} {back}");
             }
         }
     }
 
     #[test]
+    fn a_start_on_a_bound_is_moved_inside_it() {
+        assert_eq!(get_start(&Parameter::bounded("p", 5.0, 1.0, 5.0)), 4.996);
+        assert_eq!(get_start(&Parameter::bounded("p", 9.0, 1.0, 5.0)), 4.996);
+        assert_eq!(
+            get_start(&Parameter::bounded("p", -4.0, 0.0, f64::INFINITY)),
+            1e-3
+        );
+        assert_eq!(get_start(&Parameter::new("p", 3.0)), 3.0);
+    }
+
+    #[test]
     fn the_gradient_is_the_derivative_of_the_change_of_variables() {
         for (min, max) in [(-2.0, 3.0), (-2.0, f64::INFINITY), (f64::NEG_INFINITY, 3.0)] {
             let parameter = Parameter::bounded("p", 0.7, min, max);
-            let internal = to_internal(&parameter);
+            let internal = to_internal(&parameter, 0.7);
             let step = 1e-6;
             let difference = (from_internal(&parameter, internal + step)
                 - from_internal(&parameter, internal - step))

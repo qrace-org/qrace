@@ -131,12 +131,42 @@ fn a_start_outside_crossed_bounds_is_invalid_input() {
 }
 
 #[test]
-fn residuals_that_are_not_finite_do_not_converge() {
-    let parameters = [Parameter::new("a", 1.0)];
+fn residuals_that_are_not_finite_at_the_start_are_invalid_input() {
+    let times: Vec<f64> = (0..20).map(f64::from).collect();
+    let parameters = [Parameter::bounded("tau", 0.0, 0.0, f64::INFINITY)];
+    let mut fixed = parameters[0].clone();
+    fixed.vary = false;
 
-    let error = least_squares::fit(&parameters, |p| vec![p[0].ln() - 5.0, f64::NAN]).unwrap_err();
+    let error = least_squares::fit(&[fixed], |p| {
+        times.iter().map(|t| (-t / p[0]).exp()).collect()
+    })
+    .unwrap_err();
 
-    assert_eq!(error.kind, ErrorKind::NotConverged);
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.contains("start"), "{}", error.message);
+}
+
+#[test]
+fn a_start_on_an_upper_bound_does_not_hold_the_fit_there() {
+    let times: Vec<f64> = (0..40).map(|index| f64::from(index) / 4.0).collect();
+    let values: Vec<f64> = times.iter().map(|t| (-t / 2.4).exp()).collect();
+    for start in [5.0, 9.0] {
+        let parameters = [Parameter::bounded("tau", start, 1.0, 5.0)];
+
+        let fitted = least_squares::fit(&parameters, |p| {
+            times
+                .iter()
+                .zip(&values)
+                .map(|(t, value)| (-t / p[0]).exp() - value)
+                .collect()
+        })
+        .unwrap();
+
+        assert!(
+            (fitted.parameters["tau"].value - 2.4).abs() < 1e-6,
+            "{start}"
+        );
+    }
 }
 
 fn get_noisy_line(count: usize) -> (Vec<f64>, Vec<f64>) {
