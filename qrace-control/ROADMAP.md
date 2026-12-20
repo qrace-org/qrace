@@ -103,7 +103,7 @@ Answers these prototypes wait on. None is a prototype.
   from shot to shot; with a coupler that plays, that phase changes the populations, so the fold has to
   follow it, as a map of populations over the phase between two lines.
 - Play a CZ in the twin without simulating it anew each shot. A flux pulse's carrier phase runs on from shot
-  to shot, so the stretch cache misses and a CZ sequence takes about a second a shot: rfqontrol-tuner's
+  to shot, so the stretch cache misses and a CZ sequence takes tens of seconds a shot: rfqontrol-tuner's
   `cz_rb` is not run on the twin in its tests. A CZ's propagator as a function of that phase, computed once
   over enough phases and interpolated, would serve every shot. It stays only if its results match playing
   each shot, within the readout's noise, tested against that play, as the chip would give them.
