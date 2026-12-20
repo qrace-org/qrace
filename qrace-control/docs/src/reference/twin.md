@@ -226,14 +226,16 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 
 ### What it does not do yet
 
-- Shots that repeat are each played, though a stretch between two readings that repeats is worked out
-  once. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
+- Shots that repeat are each played, though what a stretch between two readings does is worked out
+  once it has played as often as its cell has dressed states, which working it out costs as much as. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
   two transmons and a coupler that plays is worked out each shot: a CZ chevron takes three to seven
-  times as long a shot as a single transmon's measurements. A flux pulse alone on its line is stepped
-  through sample by sample until a sample's value has played 64 times; from then on, that sample's
-  unitary is taken as a function of its carrier's phase at its start, from its Fourier sum over 16 to
-  512 evenly spaced phases, the most it needs to be within 1e-10 of stepping through it halfway between
-  them, entry by entry. A CZ of 376 ns then plays in about 8 ms where stepping took 160.
+  times as long a shot as a single transmon's measurements. Stepped pulses, a flux pulse or drives that
+  overlap, are stepped through sample by sample until a sample has played 64 times alike but for its
+  phases. From then on, a sample of a flux pulse alone is taken as a function of its carrier's phase at
+  its start, and one of two drives as a function of the second's phase against the first's, the cell
+  turned by the first's: its Fourier sum over 16 to 512 evenly spaced phases, the most it needs to be
+  within 1e-10 of stepping through it halfway between them, entry by entry. A CZ of 376 ns then plays
+  in about 8 ms where stepping took 160. A sample of more pulses is stepped through each time.
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
 - A reading does not collapse a transmon to the level it found: a second reading in a shot draws again
   from the same populations, so feedback on a reading, such as an active reset, does not work.

@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Twin: a flux pulse alone on its line takes each sample that repeats as a function of its carrier's
   phase, a Fourier sum within 1e-10 of stepping through it, so that a CZ plays in about 8 ms a shot
-  where it took 160 and a CZ benchmark can be run on the twin.
+  where it took 160 and a CZ benchmark can be run on the twin. Two drives that overlap take each
+  sample that repeats as a function of the second's phase against the first's.
 
 - A coupler's `direct_coupling` in the twin: the exchange coupling between its transmons themselves, with
   which a chip cancels their ZZ where the coupler idles.
@@ -341,6 +342,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Twin: what a stretch between readings does to each dressed state is worked out once it has played as
+  often as its cell has states, not on its second play, which cost as much as that many plays of a
+  stretch that seldom repeats more.
 - Emulator: a run measures its acquisitions the earliest first, across every sequencer, and calls
   `Link::start_run` as it starts.
 - Emulator: a sequencer that waits on a condition measures what it played before it, where it measured

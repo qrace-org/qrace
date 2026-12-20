@@ -273,9 +273,11 @@ Most of a shot's time goes to what each nanosecond of it plays, so the emulator 
 where an output plays and turns carriers by a step each sample. A drive or flux line's NCO is not
 reset between shots, and its local oscillator runs on, so the phases of pulses on two lines differ
 from shot to shot; a stretch that a pulse on a coupled pair depends on is then played each shot. A
-flux pulse's carrier phase then differs each time it plays, but each of its samples does the same as a
-function of that phase: once a sample's value repeats, its unitary is kept as a Fourier sum over the
-phase, known within 1e-10 of stepping through it, and a flat CZ is summed rather than stepped.
+flux pulse's carrier phase, and the phases of two drives that overlap, then differ each time they play,
+but each of their samples does the same as a function of one phase: the carrier's, or the second
+drive's against the first's, the first's a turn of the frame, which keeps the number of excitations.
+Once a sample repeats, its unitary is kept as a Fourier sum over that phase, known within 1e-10 of
+stepping through it, and a flat CZ is summed rather than stepped.
 `cargo bench -p rfqontrol-twin` measures a recalibration of a coupled pair.
 
 It is started four ways, each giving the addresses of its clusters and racks, which a program then connects

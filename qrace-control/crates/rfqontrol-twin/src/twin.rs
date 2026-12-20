@@ -31,7 +31,7 @@ use rfqontrol_emulator::spirack::{
 };
 
 use crate::cell::{Cell, LEVELS, Populations, Pulse, get_bits};
-use crate::chip::{KeptCell, StretchKey, TwinChip};
+use crate::chip::{KeptCell, Stretch, StretchKey, TwinChip};
 use crate::config::{Chip, PhaseDirection};
 use crate::resonator::{DressedResonator, get_transmission};
 use crate::wiring::{Connector, Feedline, Wiring};
@@ -711,8 +711,9 @@ fn get_mixed_down(tone: Tone, mixer_frequency: f64) -> Tone {
 }
 
 /// Plays the pulses of a stretch between readings on the mixture of dressed states the first
-/// reading left, and gives the populations at the second; what the stretch does to each
-/// dressed state is kept once it repeats.
+/// reading left, and gives the populations at the second. What the stretch does to each dressed
+/// state is kept once the stretch has played as often as the cell has states, which working it
+/// out costs as much as.
 fn play_stretch(
     kept: &mut KeptCell,
     populations: &Populations,
@@ -721,24 +722,31 @@ fn play_stretch(
     to: i64,
 ) -> Populations {
     let key = get_stretch_key(&kept.cell, pulses, from, to);
-    let map = match kept.stretches.get(&key) {
+    let size = kept.cell.get_size();
+    let seen = match kept.stretches.get(&key) {
+        Some(Stretch::Map(map)) => return get_read(map, populations),
+        Some(Stretch::Seen(seen)) => seen + 1,
         None => {
             if kept.stretches.len() >= MAX_STRETCHES {
                 kept.stretches.clear();
             }
-            kept.stretches.insert(key, None);
-            let mixture = kept.cell.get_mixture(populations);
-            return play_through(&mut kept.cell, &mixture, pulses, from, to);
-        }
-        Some(Some(map)) => map.clone(),
-        Some(None) => {
-            let size = kept.cell.get_size();
-            let dressed = kept.cell.get_mixture(&DMatrix::identity(size, size));
-            let map = play_through(&mut kept.cell, &dressed, pulses, from, to);
-            kept.stretches.insert(key, Some(map.clone()));
-            map
+            1
         }
     };
+    if seen < size {
+        kept.stretches.insert(key, Stretch::Seen(seen));
+        let mixture = kept.cell.get_mixture(populations);
+        return play_through(&mut kept.cell, &mixture, pulses, from, to);
+    }
+    let dressed = kept.cell.get_mixture(&DMatrix::identity(size, size));
+    let map = play_through(&mut kept.cell, &dressed, pulses, from, to);
+    let read = get_read(&map, populations);
+    kept.stretches.insert(key, Stretch::Map(map));
+    read
+}
+
+/// The populations a stretch leaves of a mixture, from what it does to each dressed state.
+fn get_read(map: &Populations, populations: &Populations) -> Populations {
     let mut read = (map * populations).map(|population| population.max(0.0));
     let total = read.sum();
     read /= total;

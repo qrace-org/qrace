@@ -27,9 +27,17 @@ use crate::config::{Chip, Transmon};
 use crate::flux::get_coupler_frequency;
 use crate::resonator::{DressedResonator, ParkedCoupler, get_dressed_resonator};
 
-/// What a stretch between readings does to each dressed state of a cell, once it repeats, by
-/// what decides it; none for a stretch seen once.
-pub(crate) type Stretches = HashMap<StretchKey, Option<DMatrix<f64>>>;
+/// What a stretch between readings does to each dressed state of a cell, once it has repeated
+/// as often as the cell has states, by what decides it.
+pub(crate) type Stretches = HashMap<StretchKey, Stretch>;
+
+/// A stretch between readings, as far as it is known.
+pub(crate) enum Stretch {
+    /// Played so many times, each on the mixture the reading before it left.
+    Seen(usize),
+    /// What it does to each dressed state: the populations it leaves of each, a column each.
+    Map(DMatrix<f64>),
+}
 /// Its length, and each pulse's line, start, samples, frequency and phase.
 pub(crate) type StretchKey = (i64, Vec<(usize, i64, Vec<[u64; 2]>, i64, u64)>);
 
