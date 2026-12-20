@@ -148,6 +148,13 @@ Each outer or external sweep is a further axis of the dataset.
 
 A caller may replace a node or add one, with its own program and analysis, and may change the graph.
 
+**A number about the chip is a named default, never written into a program or an analysis.** A sweep's range
+and its number of points, a pulse's length, a guess or a bound of a fit, and a limit an analysis passes or
+fails by are each a field of the node, with tergite-tuner's value as its default, and the node configuration
+may set any of them. tergite-tuner fixes such numbers in its code, as the 61 points and the amplitude of 0.9
+that its Rabi oscillation sweeps to. A node is ported with its numbers as they are, each moved to a field, so
+that making it fit another chip is a change of values and not of code.
+
 ## The nodes
 
 The names, and the graph that orders them, are tergite-tuner's.
@@ -283,5 +290,9 @@ rfqontrol-tuner is Apache-2.0.
 - **Size**: tergite-tuner's nodes are about 8,500 lines of Python, and the two-qubit ones are the long tail.
 - **Programs written out**: a loop of a program is one acquisition after another, so a long sweep is many
   short runs. If that is too slow on hardware, rfqontrol needs a loop the instrument runs over a sweep.
+- **Nodes that fit one chip**: tergite-tuner's nodes were tested on one kind of chip, and may hold its values
+  where a setting or an argument belongs: in a sweep, in a schedule, or in an analysis that guesses or judges
+  by them. A port carries these over. They are found by tuning chips of other parameters on the twin, after
+  the nodes are ported.
 - **Drift from tergite-tuner**, which is still changing. Its nodes are the reference only until this library
   is verified on hardware.

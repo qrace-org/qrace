@@ -15,7 +15,8 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 | 2 | What it has today: its emulator, with a test saying what is acquired. |
 | 3 to 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
-| 12 | Its prototype 20: rfqontrol on real hardware. |
+| 12 | Its prototype 25 too, for chips of other parameters. |
+| 13 | Its prototype 20: rfqontrol on real hardware. |
 
 ## Prototype 1: analyse a recorded resonator spectroscopy
 
@@ -54,6 +55,8 @@ amplitude, from rough values.
 - The node configuration, laid over the state while its node runs.
 - Start from an earlier run's `results.json`.
 - Compare each node's pulses with tergite-tuner's, as timed schedules.
+- From here on, each number a ported node takes from tergite-tuner is a named field of the node, with that
+  value as its default.
 
 ## Prototype 4: the C ABI
 
@@ -123,7 +126,22 @@ A Python script and a Go program tune a qubit on the twin.
 - The Python wrapper with PyO3 and the Go wrapper with cgo, as rfqontrol's.
 - Datasets and fits as each language's own arrays and values.
 
-## Prototype 12: real hardware
+## Prototype 12: any chip
+
+Chips that differ from the one tergite-tuner was tested on are tuned on the twin, with no change of code.
+Prototypes 1 to 11 port the nodes as they are; this one finds what they assume.
+
+- Tune twins that differ in each of: frequencies and their spacing, anharmonicity, coherence times,
+  resonator linewidth and dispersive shift, drive strength, line gains and noise, and the number of qubits
+  and couplers and how they are joined.
+- For each node that fails or fits badly, find the value it assumed, in its sweep, its program or its
+  analysis, and make it a setting worked out from the device state or given by the node configuration.
+- Go through every default that came from tergite-tuner: keep it, work it out from the device, or ask for it.
+- First guesses and bounds of the fits that hold for any chip, and limits an analysis judges by that scale
+  with the data.
+- Names: a qubit or a coupler is whatever the device configuration calls it, in any number.
+
+## Prototype 13: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
 
