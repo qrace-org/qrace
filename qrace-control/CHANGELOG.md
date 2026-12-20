@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: a flux pulse alone on its line takes each sample that repeats as a function of its carrier's
+  phase, a Fourier sum within 1e-10 of stepping through it, so that a CZ plays in about 8 ms a shot
+  where it took 160 and a CZ benchmark can be run on the twin.
+
 - A coupler's `direct_coupling` in the twin: the exchange coupling between its transmons themselves, with
   which a chip cancels their ZZ where the coupler idles.
 - Twin from other languages: `rfqontrol-twin-ffi`, a C ABI that starts a twin from the text of its chip

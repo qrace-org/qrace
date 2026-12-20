@@ -48,6 +48,15 @@ const FIT_ITERATIONS: usize = 20;
 const MAX_EXACT_STATES: usize = 10;
 /// The loss of a stepped pulse is applied around each chunk of its unitary, this long in ns.
 const DAMPING_CHUNK: usize = 1;
+/// How often a sample of a flux pulse is stepped through before its unitary is taken as a
+/// function of its carrier's phase.
+const FLUX_TABLE_AFTER: usize = 64;
+/// The fewest and most phases a sample's unitary is stepped through at to take it as a function
+/// of its carrier's phase, the count doubling until it is known.
+const FLUX_TABLE_PHASES: std::ops::RangeInclusive<usize> = 16..=512;
+/// How far, entry by entry, a sample's unitary taken as a function of its carrier's phase may be
+/// from stepping through it, halfway between the phases it is known at.
+const FLUX_TABLE_TOLERANCE: f64 = 1e-10;
 /// The smallest element of a superoperator of loss that is kept: far below what a population
 /// is told apart by.
 const MIN_ELEMENT: f64 = 1e-18;
@@ -67,6 +76,90 @@ type ToneKey = (usize, Vec<[u64; 2]>, i64);
 /// What tells stepped pulses apart: their length, and each pulse's mode, start, samples,
 /// frequency and phase.
 type PulsesKey = (i64, Vec<(usize, i64, Vec<[u64; 2]>, u64, u64)>);
+/// What tells a sample of a flux pulse apart, but for its carrier's phase: its coupler's mode,
+/// its value's bits and its carrier's frequency's.
+type FluxKey = (usize, [u64; 2], u64);
+
+/// A matrix as a function of a phase in turns, by the Fourier coefficients of each of its
+/// entries that is not zero.
+struct Fourier {
+    rows: usize,
+    columns: usize,
+    /// The frequency of each entry's first coefficient; the others follow, one up each.
+    lowest: i64,
+    /// The entries, by their index in the matrix, and the coefficients of each.
+    entries: Vec<(usize, Vec<Complex64>)>,
+}
+
+impl Fourier {
+    /// From a matrix's values at evenly spaced phases from 0; of an even count, the highest
+    /// frequency split evenly between it and its negative, so that the sum is real where the
+    /// values are.
+    fn new(values: &[Matrix]) -> Self {
+        let count = values.len();
+        let (rows, columns) = values[0].shape();
+        let lowest = -((count / 2) as i64);
+        let entries = (0..rows * columns)
+            .filter(|entry| values.iter().any(|value| value[*entry] != Complex64::ZERO))
+            .map(|entry| {
+                let mut coefficients: Vec<Complex64> = (0..count as i64)
+                    .map(|offset| {
+                        let frequency = lowest + offset;
+                        (values.iter().enumerate())
+                            .map(|(index, value)| {
+                                let turns = -(frequency * index as i64) as f64 / count as f64;
+                                value[entry] * Complex64::cis(TAU * turns)
+                            })
+                            .sum::<Complex64>()
+                            / count as f64
+                    })
+                    .collect();
+                if count.is_multiple_of(2) {
+                    coefficients[0] /= 2.0;
+                    coefficients.push(coefficients[0]);
+                }
+                (entry, coefficients)
+            })
+            .collect();
+        Self {
+            rows,
+            columns,
+            lowest,
+            entries,
+        }
+    }
+
+    /// The matrix at a phase in turns.
+    fn get(&self, phase: f64) -> Matrix {
+        let Some((_, first)) = self.entries.first() else {
+            return Matrix::zeros(self.rows, self.columns);
+        };
+        let step = Complex64::cis(TAU * phase);
+        let mut turn = Complex64::cis(TAU * self.lowest as f64 * phase);
+        let turns: Vec<Complex64> = (0..first.len())
+            .map(|_| {
+                let this = turn;
+                turn *= step;
+                this
+            })
+            .collect();
+        let mut matrix = Matrix::zeros(self.rows, self.columns);
+        for (entry, coefficients) in &self.entries {
+            matrix[*entry] = coefficients.iter().zip(&turns).map(|(c, t)| c * t).sum();
+        }
+        matrix
+    }
+}
+
+/// What a sample of a flux pulse does, by its carrier's phase at its start.
+enum FluxSample {
+    /// Stepped through so many times.
+    Seen(usize),
+    /// Its unitary, a smooth function of the phase in turns.
+    Smooth(Fourier),
+    /// Stepped through each time: no number of phases tells its unitary within the tolerance.
+    Rough,
+}
 
 /// A tone, or a pulse, on a line of a cell.
 #[derive(Debug, Clone, Copy)]
@@ -120,6 +213,7 @@ pub(crate) struct Cell {
     dampings: HashMap<i64, Arc<Sparse>>,
     tones: HashMap<ToneKey, Played>,
     pulses: HashMap<PulsesKey, Vec<(f64, Matrix)>>,
+    fluxes_played: HashMap<FluxKey, FluxSample>,
 }
 
 impl Cell {
@@ -190,6 +284,7 @@ impl Cell {
             dampings: HashMap::new(),
             tones: HashMap::new(),
             pulses: HashMap::new(),
+            fluxes_played: HashMap::new(),
         };
         let bare = cell.fit_bare(transmons, &statics);
         let fluxes = cell.fluxes.clone();
@@ -300,6 +395,18 @@ impl Cell {
         start: i64,
         stop: i64,
     ) -> States {
+        if let [pulse] = pulses
+            && self.is_coupler(pulse.mode)
+            && pulse.start == start
+            && pulse.get_stop() == stop
+        {
+            let chunks = self.get_flux_unitaries(pulse);
+            let chunks: Vec<(f64, &Matrix)> = chunks
+                .iter()
+                .map(|(length, unitary)| (*length, unitary))
+                .collect();
+            return self.play_damped(states, &chunks);
+        }
         let key = (
             stop - start,
             pulses
@@ -418,6 +525,126 @@ impl Cell {
                     .collect(),
             )
         }
+    }
+
+    /// The unitaries of a flux pulse alone, chunk by chunk, each with its length in seconds, as
+    /// stepping through it gives them. Its carrier's phase runs on from shot to shot, so that a
+    /// pulse seldom plays twice alike; each of its samples, once it repeats, is taken as a
+    /// function of the carrier's phase at its start.
+    fn get_flux_unitaries(&mut self, pulse: &Pulse) -> Vec<(f64, Matrix)> {
+        let size = self.get_size();
+        let samples: Vec<Matrix> = (pulse.envelope.iter().enumerate())
+            .map(|(index, value)| {
+                let phase = pulse.phase + pulse.frequency * index as f64 * SAMPLE;
+                self.get_flux_sample(pulse.mode, *value, pulse.frequency, phase)
+            })
+            .collect();
+        samples
+            .chunks(DAMPING_CHUNK)
+            .map(|chunk| {
+                let unitary =
+                    (chunk.iter()).fold(Matrix::identity(size, size), |net, sample| sample * net);
+                (chunk.len() as f64 * SAMPLE, unitary)
+            })
+            .collect()
+    }
+
+    /// The unitary of a sample of a flux pulse of a value, its carrier at a frequency in Hz and
+    /// a phase in turns at its start.
+    fn get_flux_sample(
+        &mut self,
+        mode: usize,
+        value: Complex64,
+        frequency: f64,
+        phase: f64,
+    ) -> Matrix {
+        let key = (
+            mode,
+            [value.re.to_bits(), value.im.to_bits()],
+            frequency.to_bits(),
+        );
+        let phase = phase.rem_euclid(1.0);
+        let seen = match self.fluxes_played.get(&key) {
+            Some(FluxSample::Smooth(fourier)) => return fourier.get(phase),
+            Some(FluxSample::Rough) => return self.step_flux_sample(mode, value, frequency, phase),
+            Some(FluxSample::Seen(seen)) => *seen + 1,
+            None => 1,
+        };
+        let played = if seen < FLUX_TABLE_AFTER {
+            FluxSample::Seen(seen)
+        } else {
+            self.get_flux_table(mode, value, frequency)
+        };
+        keep(&mut self.fluxes_played, key, played);
+        self.get_flux_sample_known(mode, value, frequency, phase)
+    }
+
+    /// The unitary of a sample of a flux pulse, from its table if it has one.
+    fn get_flux_sample_known(
+        &self,
+        mode: usize,
+        value: Complex64,
+        frequency: f64,
+        phase: f64,
+    ) -> Matrix {
+        let key = (
+            mode,
+            [value.re.to_bits(), value.im.to_bits()],
+            frequency.to_bits(),
+        );
+        match self.fluxes_played.get(&key) {
+            Some(FluxSample::Smooth(fourier)) => fourier.get(phase),
+            _ => self.step_flux_sample(mode, value, frequency, phase),
+        }
+    }
+
+    /// The unitary of a sample of a flux pulse, stepped through.
+    fn step_flux_sample(
+        &self,
+        mode: usize,
+        value: Complex64,
+        frequency: f64,
+        phase: f64,
+    ) -> Matrix {
+        let envelope = [value];
+        let pulse = Pulse {
+            mode,
+            start: 0,
+            envelope: &envelope,
+            frequency,
+            phase,
+        };
+        let mut chunks = self.get_stepped_unitaries(&[pulse], 0, 1);
+        chunks.pop().expect("a sample is a chunk").1
+    }
+
+    /// A sample of a flux pulse as a function of its carrier's phase: stepped through at evenly
+    /// spaced phases, more each time, until its Fourier sum gives it within the tolerance
+    /// halfway between them.
+    fn get_flux_table(&self, mode: usize, value: Complex64, frequency: f64) -> FluxSample {
+        let mut count = *FLUX_TABLE_PHASES.start();
+        while count <= *FLUX_TABLE_PHASES.end() {
+            let samples: Vec<Matrix> = (0..count)
+                .map(|index| {
+                    self.step_flux_sample(mode, value, frequency, index as f64 / count as f64)
+                })
+                .collect();
+            let fourier = Fourier::new(&samples);
+            let is_smooth = (0..count).all(|index| {
+                let phase = (index as f64 + 0.5) / count as f64;
+                let stepped = self.step_flux_sample(mode, value, frequency, phase);
+                (fourier.get(phase) - stepped)
+                    .iter()
+                    .map(|entry| entry.norm())
+                    .fold(0.0, f64::max)
+                    < FLUX_TABLE_TOLERANCE
+            });
+            if is_smooth {
+                return FluxSample::Smooth(fourier);
+            }
+            count *= 2;
+        }
+        FluxSample::Rough
     }
 
     /// The unitaries of stepped pulses, chunk by chunk, each with its length in seconds.
@@ -1316,5 +1543,58 @@ mod tests {
     fn the_hungarian_method_gives_each_row_its_largest_column() {
         let vectors = DMatrix::from_row_slice(3, 3, &[0.1, 0.9, 0.0, 0.8, 0.3, 0.1, 0.0, 0.1, 0.9]);
         assert_eq!(get_assignment(&vectors), [1, 0, 2]);
+    }
+
+    #[test]
+    fn a_flux_pulse_plays_as_stepping_through_it_at_any_phase_of_its_carrier() {
+        // Two transmons and a coupler above them, driven at |11>-|20> as for a CZ, its envelope
+        // ramped at its ends.
+        let transmons = [
+            ("q0".to_owned(), get_transmon(4.8e9, 50e-6, 60e-6)),
+            ("q1".to_owned(), get_transmon(5.1e9, 50e-6, 60e-6)),
+        ];
+        let coupler = Coupler {
+            max_frequency: 7.3e9,
+            anharmonicity: -75e6,
+            couplings: [77e6, 80e6],
+            flux_offset: 0.25,
+            flux_per_amplitude: 0.25,
+            ..get_coupler(["q0", "q1"])
+        };
+        let mut cell = Cell::new(&transmons, &[("c".to_owned(), coupler, 0.25)], &[]).unwrap();
+        let envelope: Vec<Complex64> = (0..200)
+            .map(|index: i32| {
+                let ramp = f64::from(index.min(199 - index).min(4) + 1) / 5.0;
+                Complex64::new(0.2 * ramp, 0.0)
+            })
+            .collect();
+        let size = cell.get_size();
+        let dressed = cell.get_mixture(&DMatrix::identity(size, size));
+        for phase in [0.0, 0.123_456_789, 0.5, 0.987_654_321] {
+            let pulse = Pulse {
+                mode: 2,
+                start: 0,
+                envelope: &envelope,
+                frequency: 182e6,
+                phase,
+            };
+            let stepped = cell.get_stepped_unitaries(&[pulse], 0, 200);
+            let stepped: Vec<(f64, &Matrix)> = stepped.iter().map(|(l, u)| (*l, u)).collect();
+            let stepped = cell.play_damped(&dressed, &stepped);
+            let played = cell.play_stepped(&dressed, &[pulse], 0, 200);
+            let (stepped, played) = (
+                cell.get_populations(&stepped),
+                cell.get_populations(&played),
+            );
+            assert!(
+                (&stepped - &played).abs().max() < 1e-9,
+                "{stepped} {played}"
+            );
+        }
+        // The flat top's samples were taken as functions of the phase, the ramps' stepped.
+        let smooth = (cell.fluxes_played.values())
+            .filter(|played| matches!(played, FluxSample::Smooth(_)))
+            .count();
+        assert_eq!(smooth, 1);
     }
 }

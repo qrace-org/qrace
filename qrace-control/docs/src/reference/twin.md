@@ -229,7 +229,11 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 - Shots that repeat are each played, though a stretch between two readings that repeats is worked out
   once. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
   two transmons and a coupler that plays is worked out each shot: a CZ chevron takes three to seven
-  times as long a shot as a single transmon's measurements.
+  times as long a shot as a single transmon's measurements. A flux pulse alone on its line is stepped
+  through sample by sample until a sample's value has played 64 times; from then on, that sample's
+  unitary is taken as a function of its carrier's phase at its start, from its Fourier sum over 16 to
+  512 evenly spaced phases, the most it needs to be within 1e-10 of stepping through it halfway between
+  them, entry by entry. A CZ of 376 ns then plays in about 8 ms where stepping took 160.
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
 - A reading does not collapse a transmon to the level it found: a second reading in a shot draws again
   from the same populations, so feedback on a reading, such as an active reset, does not work.
