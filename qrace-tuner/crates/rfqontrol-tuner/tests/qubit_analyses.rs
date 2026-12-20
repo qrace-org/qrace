@@ -718,3 +718,70 @@ fn a_dataset_over_the_sweeps_in_another_order_or_of_readouts_not_finite_is_refus
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     assert!(error.message.contains("spec_amplitudesq0"), "{error}");
 }
+
+/// Shots of states 0, 1 and 2 at each amplitude: blobs of `spread` at the corners of a triangle that grows
+/// with the amplitude.
+fn get_three_state_shots(amplitudes: &[f64], shots: usize, spread: f64) -> Dataset {
+    let values = (amplitudes.iter())
+        .flat_map(|amplitude| {
+            [
+                Complex64::new(0.0, 0.0),
+                Complex64::new(*amplitude, 0.0),
+                Complex64::new(*amplitude / 2.0, *amplitude),
+            ]
+            .into_iter()
+            .flat_map(move |mean| std::iter::repeat_n(mean, shots))
+        })
+        .collect();
+    get_dataset(
+        &[
+            ("ro_amplitudes", amplitudes.to_vec()),
+            ("qubit_states", vec![0.0, 1.0, 2.0]),
+            ("shots", (0..shots).map(|shot| shot as f64).collect()),
+        ],
+        values,
+        spread,
+    )
+}
+
+#[test]
+fn the_three_state_readout_amplitude_is_the_lowest_that_tells_the_states_apart_best() {
+    let dataset = get_three_state_shots(&[0.001, 0.003, 0.02, 0.03], 300, 0.0015);
+
+    let fits = nodes::analyse("ro_amplitude_three_state_optimization", &dataset, "q0").unwrap();
+
+    let value = |name: &str| fits[name].value;
+    assert_eq!(value("pulse_amp"), 0.02, "{fits:?}");
+    assert_eq!(value("fidelity"), 1.0);
+    // Of equal blobs the boundaries are the sides' perpendicular bisectors, which meet at the circumcentre.
+    let centroid = Complex64::new(value("centroid_I"), value("centroid_Q"));
+    let centre = Complex64::new(0.01, 0.02 * 3.0 / 8.0);
+    assert!(
+        (centroid - centre).norm() < 1e-3,
+        "{centroid} against {centre}"
+    );
+    let omega_01 = value("omega_01");
+    assert!((omega_01 - 270.0).abs() < 5.0, "{omega_01}");
+}
+
+#[test]
+fn the_three_state_readout_frequency_weighs_the_states_1_and_2_twice() {
+    let frequencies: Vec<f64> = (0..41)
+        .map(|index| 6.496e9 + 1e5 * f64::from(index))
+        .collect();
+    // Dips 0.3 MHz apart at 6.5 GHz, 6.4997 GHz and 6.4994 GHz.
+    let mut values = get_two_states(&frequencies, 3e5);
+    values.extend(get_two_states(&frequencies, 6e5).split_off(frequencies.len()));
+    let axes = [
+        ("qubit_states", vec![0.0, 1.0, 2.0]),
+        ("ro_opt_frequencies", frequencies),
+    ];
+    let dataset = get_dataset(&axes, values, 1e-5);
+
+    let fits = nodes::analyse("ro_frequency_three_state_optimization", &dataset, "q0").unwrap();
+
+    let found = fits["frequency"].value;
+    assert!((found - 6.4997e9).abs() < 1.5e5, "{found}");
+    let error = nodes::analyse("ro_frequency_two_state_optimization", &dataset, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+}

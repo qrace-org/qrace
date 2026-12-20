@@ -154,6 +154,7 @@ fn check_tuning(name: &str, qubits: &[&str]) {
     check_excited_readout(name, &chip, &mut session, qubits);
     check_two_state_readout(name, &chip, &mut session, qubits);
     check_second_excited_state(name, &chip, &mut session, qubits);
+    check_three_state_readout(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
 }
 
@@ -341,6 +342,59 @@ fn check_second_excited_state(name: &str, chip: &TestChip, session: &mut Session
             (found - dip).abs() < 0.05 * linewidth,
             "{name} {qubit}: readout_2 {found} against {dip}"
         );
+    }
+}
+
+/// Finds the readout that tells each qubit's states 0, 1 and 2 apart best, and checks it: its frequency
+/// between the resonator's in 0 and in 2, and its shots told apart nearly always.
+fn check_three_state_readout(name: &str, chip: &TestChip, session: &mut Session, qubits: &[&str]) {
+    let runs = session.tune("three_state_discrimination").unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(
+        ran,
+        [
+            "ro_frequency_three_state_optimization",
+            "ro_amplitude_three_state_optimization",
+            "three_state_discrimination"
+        ]
+    );
+    let state = session.get_state();
+    for qubit in qubits {
+        for node in ran.iter() {
+            assert_eq!(
+                state.cs[*qubit][*node],
+                Status::Calibrated,
+                "{name} {qubit} {node}: {:?}",
+                get_failure(&runs, node, qubit)
+            );
+        }
+        let record = &state.transmons[*qubit];
+        let value = |path: &str| get_number(record, qubit, path).unwrap();
+        let amplitude = value("measure:pulse_amp");
+        let (ground, second) = (
+            chip.get_dip(qubit, 0, amplitude),
+            chip.get_dip(qubit, 2, amplitude),
+        );
+        let margin = 0.25 * ground / value("Ql");
+        let found = value("extended_clock_freqs:readout_3state_opt");
+        assert!(
+            found > ground.min(second) - margin && found < ground.max(second) + margin,
+            "{name} {qubit}: readout_3state_opt {found}, where the dips are {ground} and {second}"
+        );
+        let fits = runs[2].1.fits[*qubit].as_ref().unwrap();
+        let fidelity = fits["fidelity"].value;
+        // three_transmons' q1 reaches 0.82: tergite-tuner's weighing of the states reads it out at its dip in
+        // 2, where 0 and 1 read alike.
+        assert!(fidelity > 0.8, "{name} {qubit}: fidelity {fidelity}");
+        for omega in ["omega_01", "omega_12", "omega_20"] {
+            assert!(
+                (0.0..360.0).contains(&value(omega)),
+                "{name} {qubit}: {omega}"
+            );
+        }
+        assert!(value("centroid_I").is_finite() && value("centroid_Q").is_finite());
+        assert!(value("measure_3state_opt:pulse_amp") > 0.0);
     }
 }
 

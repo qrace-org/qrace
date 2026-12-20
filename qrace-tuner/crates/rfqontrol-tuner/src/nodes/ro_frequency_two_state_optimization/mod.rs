@@ -13,6 +13,8 @@
 //! `ro_frequency_two_state_optimization`: the readout frequency at which the resonator's response to the
 //! qubit in state 0 and in state 1 lies furthest apart.
 
+use num_complex::Complex64;
+
 use super::Node;
 use super::common::{get_linspace, get_points, get_variable, get_vertex};
 use crate::config::DeviceConfig;
@@ -71,29 +73,45 @@ fn get_sweeps(
 /// parabola through the furthest point and its neighbours; tergite-tuner takes the furthest point. `distance`
 /// is how far apart they are there.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
+    get_furthest(dataset, qubit, &[0.0, 1.0], |states| {
+        (states[1] - states[0]).norm()
+    })
+}
+
+/// The frequency at which `get_distance` of the states' S21 there is greatest, refined by a parabola through
+/// it and its neighbours, and that `distance`, of a dataset over `states` and frequencies.
+pub(super) fn get_furthest(
+    dataset: &Dataset,
+    qubit: &str,
+    states: &[f64],
+    get_distance: impl Fn(&[Complex64]) -> f64,
+) -> Result<Fits, Error> {
     let (values, axes) = get_variable(dataset, qubit)?;
-    let [states, frequencies] = axes.as_slice() else {
+    let [found, frequencies] = axes.as_slice() else {
         return Err(Error::invalid_input(format!(
             "y{qubit} is not over states and frequencies"
         )));
     };
-    if *states != [0.0, 1.0] || frequencies.len() < 3 {
+    if *found != states || frequencies.len() < 3 {
         return Err(Error::invalid_input(format!(
-            "y{qubit} is over states {states:?} and {} frequencies: give states 0 and 1, and at least 3",
+            "y{qubit} is over states {found:?} and {} frequencies: give states {states:?}, and at least 3 \
+             frequencies",
             frequencies.len()
         )));
     }
-    if values
-        .iter()
-        .any(|value| !value.re.is_finite() || !value.im.is_finite())
-    {
+    if (values.iter()).any(|value| !value.re.is_finite() || !value.im.is_finite()) {
         return Err(Error::analysis_failed(format!(
             "y{qubit} has a value that is not finite"
         )));
     }
     let count = frequencies.len();
     let distances: Vec<f64> = (0..count)
-        .map(|point| (values[count + point] - values[point]).norm())
+        .map(|point| {
+            let at: Vec<Complex64> = (0..states.len())
+                .map(|state| values[state * count + point])
+                .collect();
+            get_distance(&at)
+        })
         .collect();
     let (index, distance) = (distances.iter().copied().enumerate())
         .max_by(|(_, a), (_, b)| a.total_cmp(b))

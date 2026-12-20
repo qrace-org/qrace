@@ -60,3 +60,12 @@ all = { repetitions = 200 }
 
 [resonator_spectroscopy_2]
 all = { frequency_span = 4000000.0, frequency_points = 41, repetitions = 100, reset = { duration = 0.00024 } }
+
+[ro_frequency_three_state_optimization]
+all = { frequency_span = 6e6, frequency_points = 61, repetitions = 100 }
+
+[ro_amplitude_three_state_optimization]
+all = { amplitude_points = 8, repetitions = 500 }
+
+[three_state_discrimination]
+all = { repetitions = 1000 }

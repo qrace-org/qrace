@@ -68,3 +68,13 @@ all = { repetitions = 200 }
 
 [resonator_spectroscopy_2]
 all = { reset = { duration = 0.00024 }, frequency_span = 6000000.0, repetitions = 200 }
+
+[ro_frequency_three_state_optimization]
+all = { frequency_span = 6e6, frequency_points = 61, repetitions = 100 }
+
+# Its noise needs more than tergite-tuner's highest amplitude, 1.4 times the readout's, which is 0.1.
+[ro_amplitude_three_state_optimization]
+all = { amplitude_highest = 3.0, amplitude_points = 12, repetitions = 500 }
+
+[three_state_discrimination]
+all = { repetitions = 1000 }

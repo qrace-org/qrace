@@ -48,6 +48,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `motzoi_12_parameter`, `n_rabi_12_oscillations` and `resonator_spectroscopy_2`, and its gates in the
   device file. A node may have its device file read one field from another, as these read out at
   `readout_1`.
+- `ro_frequency_three_state_optimization`, `ro_amplitude_three_state_optimization` and
+  `three_state_discrimination`, and `discriminant::fit_three`, scikit-learn's discriminant of three states,
+  with its boundaries as tergite-tuner stores them.
 
 ### Fixed
 

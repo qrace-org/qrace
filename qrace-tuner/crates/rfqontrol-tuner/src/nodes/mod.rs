@@ -34,11 +34,14 @@ mod repetitions;
 pub mod resonator_spectroscopy;
 pub mod resonator_spectroscopy_1;
 pub mod resonator_spectroscopy_2;
+pub mod ro_amplitude_three_state_optimization;
 pub mod ro_amplitude_two_state_optimization;
+pub mod ro_frequency_three_state_optimization;
 pub mod ro_frequency_two_state_optimization;
 pub mod t1;
 pub mod t2;
 pub mod t2_echo;
+pub mod three_state_discrimination;
 
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
@@ -98,7 +101,7 @@ pub type Points = Vec<Vec<f64>>;
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 21] = [
+pub const NODES: [&Node; 24] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -117,6 +120,9 @@ pub const NODES: [&Node; 21] = [
     &motzoi_12_parameter::NODE,
     &n_rabi_12_oscillations::NODE,
     &resonator_spectroscopy_2::NODE,
+    &ro_frequency_three_state_optimization::NODE,
+    &ro_amplitude_three_state_optimization::NODE,
+    &three_state_discrimination::NODE,
     &t1::NODE,
     &t2::NODE,
     &t2_echo::NODE,

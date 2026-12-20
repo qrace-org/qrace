@@ -16,12 +16,9 @@ use rfqontrol_tuner_fit::ErrorKind;
 use rfqontrol_tuner_fit::discriminant;
 use serde_json::Value;
 
-/// Shots of two states, and scikit-learn's discriminant of them, made by `data/lda/make_two_states.py`.
-fn read_fixture() -> (Vec<Complex64>, Vec<u8>, Value) {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/data/lda/two_states.json"
-    );
+/// Shots of states, and scikit-learn's discriminant of them, made by `data/lda/make_<name>.py`.
+fn read_fixture(name: &str) -> (Vec<Complex64>, Vec<u8>, Value) {
+    let path = format!("{}/tests/data/lda/{name}.json", env!("CARGO_MANIFEST_DIR"));
     let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let numbers = |name: &str| -> Vec<f64> {
         fixture[name]
@@ -43,7 +40,7 @@ fn read_fixture() -> (Vec<Complex64>, Vec<u8>, Value) {
 
 #[test]
 fn the_discriminant_of_two_states_is_scikit_learns() {
-    let (shots, states, expected) = read_fixture();
+    let (shots, states, expected) = read_fixture("two_states");
 
     let found = discriminant::fit(&shots, &states).unwrap();
 
@@ -122,4 +119,53 @@ fn shots_that_cannot_be_told_apart_are_invalid_input() {
         let error = discriminant::fit(&shots, &states).unwrap_err();
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{states:?}: {error}");
     }
+}
+
+#[test]
+fn the_discriminant_of_three_states_is_scikit_learns_and_its_sectors_read_shots_as_it_does() {
+    let (shots, states, expected) = read_fixture("three_states");
+
+    let found = discriminant::fit_three(&shots, &states).unwrap();
+
+    let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * b.abs().max(1.0);
+    for state in 0..3 {
+        for axis in 0..2 {
+            let (value, expected) = (
+                found.coefficients[state][axis],
+                expected["coef"][state][axis].as_f64().unwrap(),
+            );
+            assert!(
+                close(value, expected),
+                "{state} {axis}: {value} against {expected}"
+            );
+        }
+        let (value, expected) = (
+            found.intercepts[state],
+            expected["intercept"][state].as_f64().unwrap(),
+        );
+        assert!(
+            close(value, expected),
+            "{state}: {value} against {expected}"
+        );
+    }
+    let predicted: Vec<u8> = shots.iter().map(|shot| found.get_state(*shot)).collect();
+    let expected_predicted: Vec<u8> = (expected["predicted"].as_array().unwrap().iter())
+        .map(|state| state.as_u64().unwrap() as u8)
+        .collect();
+    assert_eq!(predicted, expected_predicted);
+    let fidelity = expected["fidelity"].as_f64().unwrap();
+    assert!(close(
+        found.get_fidelity(&shots, &states).unwrap(),
+        fidelity
+    ));
+
+    // The sectors from where the boundaries meet read every shot as the discriminant does.
+    let sectors = found.get_sectors().unwrap();
+    let by_sector: Vec<u8> = shots.iter().map(|shot| sectors.get_state(*shot)).collect();
+    assert_eq!(by_sector, expected_predicted, "{sectors:?}");
+
+    let error = discriminant::fit_three(&shots, &vec![0; shots.len()]).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    let error = discriminant::fit(&shots, &states).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
 }

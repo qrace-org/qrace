@@ -11,20 +11,13 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 7 and 8 | Its prototype 24: the twin of a transmon and its resonator. |
+| 8 | Its prototype 24: the twin of a transmon and its resonator. |
 | 9 and 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 7: the second excited state
-
-The transition from 1 to 2 is tuned, and three states are told apart.
-
-- `ro_frequency_three_state_optimization`, `ro_amplitude_three_state_optimization` and
-  `three_state_discrimination`.
 
 ## Prototype 8: benchmarking
 
@@ -86,6 +79,9 @@ Answers these prototypes wait on. None is a prototype.
 - How each node's pulses are compared with tergite-tuner's, as timed schedules: its schedules made in Python
   and rfqontrol's of the same program, as fixtures, made with the quantify-scheduler in tergite-tuner's
   environment. Its `drag` gives the DRAG pulse the device file plays; the rest is not compared yet.
+- Whether three states are read out where tergite-tuner's weighing puts them, `(|S0 - S1| + 2 |S1 - S2| +
+  |S2 - S0|) / 4`. On a chip whose dispersive shift is wider than its resonator, it can pick the dip in 2,
+  where 0 and 1 read alike: `three_transmons`' q1 is told apart 82% of the time, its others 98%.
 
 ## Later
 

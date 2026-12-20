@@ -1,0 +1,123 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! `ro_amplitude_three_state_optimization`: the readout amplitude whose single shots tell 0, 1 and 2 apart
+//! best, and the boundaries that tell them apart there.
+
+use super::Node;
+use super::common::{get_linspace, get_number_or, get_points, get_variable};
+use super::three_state_discrimination::{check_states, get_discriminant, get_fits};
+use crate::config::DeviceConfig;
+use crate::fit::{Dataset, Fit};
+use crate::state::{Record, get_number};
+use crate::{Error, Fits};
+
+/// tergite-tuner's sweep: 30 amplitudes from 0.4 to 1.4 times the readout's.
+const DEFAULT_LOWEST: f64 = 0.4;
+const DEFAULT_HIGHEST: f64 = 1.4;
+const DEFAULT_POINTS: f64 = 30.0;
+/// tergite-tuner's shots of each state at each amplitude.
+const SHOTS: u32 = 1000;
+
+pub const NODE: Node = Node {
+    name: "ro_amplitude_three_state_optimization",
+    program: include_str!("program.qasm"),
+    sweeps: &["ro_amplitudes", "qubit_states"],
+    outer_sweeps: 1,
+    outer_fields: &[("ro_amplitudes", "measure:pulse_amp")],
+    reads_from: &[(
+        "clock_freqs:readout",
+        "extended_clock_freqs:readout_3state_opt",
+    )],
+    depends_on: &["ro_frequency_three_state_optimization"],
+    needs: &[
+        "clock_freqs:f01",
+        "rxy:duration",
+        "rxy:amp180",
+        "clock_freqs:f12",
+        "r12:ef_duration",
+        "r12:ef_amp180",
+        "extended_clock_freqs:readout_3state_opt",
+    ],
+    repetitions: SHOTS,
+    keeps_shots: true,
+    settings: &["amplitude_lowest", "amplitude_highest", "amplitude_points"],
+    get_points: get_sweeps,
+    analyse,
+    stored: &[
+        ("pulse_amp", "measure_3state_opt:pulse_amp"),
+        ("centroid_I", "centroid_I"),
+        ("centroid_Q", "centroid_Q"),
+        ("omega_01", "omega_01"),
+        ("omega_12", "omega_12"),
+        ("omega_20", "omega_20"),
+    ],
+};
+
+/// `amplitude_points` amplitudes from `amplitude_lowest` to `amplitude_highest` times the readout's,
+/// `measure:pulse_amp`; and states 0, 1 and 2.
+fn get_sweeps(
+    qubit: &str,
+    record: &Record,
+    _device: &DeviceConfig,
+) -> Result<Vec<Vec<f64>>, Error> {
+    let readout = get_number(record, qubit, "measure:pulse_amp")?;
+    let lowest = get_number_or(record, qubit, "amplitude_lowest", DEFAULT_LOWEST)?;
+    let highest = get_number_or(record, qubit, "amplitude_highest", DEFAULT_HIGHEST)?;
+    let points = get_points(record, qubit, "amplitude_points", 1.0, DEFAULT_POINTS)?;
+    if lowest.is_nan() || lowest <= 0.0 || highest < lowest || readout * highest > 1.0 {
+        return Err(Error::invalid_input(format!(
+            "{qubit} sweeps from {lowest} to {highest} times measure:pulse_amp, {readout}: give a lowest \
+             above 0, a highest not below it, and amplitudes within full scale"
+        )));
+    }
+    Ok(vec![
+        get_linspace(readout * lowest, readout * highest, points),
+        vec![0.0, 1.0, 2.0],
+    ])
+}
+
+/// At each amplitude, the discriminant of the three states' shots and its assignment fidelity, as
+/// tergite-tuner's; `pulse_amp` is the lowest amplitude of the highest. Its boundaries are
+/// `three_state_discrimination`'s.
+pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
+    let (values, axes) = get_variable(dataset, qubit)?;
+    let [amplitudes, states, shots] = axes.as_slice() else {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} is not over amplitudes, states and shots"
+        )));
+    };
+    check_states(states, qubit)?;
+    let count = shots.len();
+    let fitted = (values.chunks(3 * count))
+        .map(|shots| get_discriminant(shots, count))
+        .collect::<Result<Vec<_>, Error>>()?;
+    let mut best_index = None;
+    for (index, (_, fidelity)) in fitted.iter().enumerate() {
+        if best_index.is_none_or(|best: usize| *fidelity > fitted[best].1) {
+            best_index = Some(index);
+        }
+    }
+    let Some(index) = best_index else {
+        return Err(Error::invalid_input(format!("y{qubit} has no amplitudes")));
+    };
+    let (found, fidelity) = &fitted[index];
+    let mut fits = get_fits(found, *fidelity)?;
+    fits.insert(
+        "pulse_amp".to_string(),
+        Fit {
+            value: amplitudes[index],
+            error: None,
+        },
+    );
+    Ok(fits)
+}

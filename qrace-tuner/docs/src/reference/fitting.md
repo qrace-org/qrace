@@ -69,3 +69,16 @@ Its coefficients, intercept and every prediction match scikit-learn 1.5.2's on 1
 `tests/data/lda/make_two_states.py`. Shots that do not spread over the IQ plane, or a state with fewer than
 two, are `InvalidInput`; so are shots along one line, which scikit-learn fits in the direction they spread
 along. Shots of any magnitude are fitted in units of the largest.
+
+`discriminant::fit_three` does the same for three states, 0, 1 and 2; a shot is read as the state whose
+score is highest. `get_sectors` gives its boundaries as tergite-tuner stores them: the point where they
+meet, and the angle of each from it.
+
+```rust
+let found = discriminant::fit_three(&shots, &states)?; // each state 0, 1 or 2
+let sectors = found.get_sectors()?; // centroid, and omegas of 0|1, 1|2 and 2|0 in degrees
+assert_eq!(sectors.get_state(shot), found.get_state(shot));
+```
+
+Its coefficients, intercepts and every prediction match scikit-learn's on 2,850 shots, made by
+`tests/data/lda/make_three_states.py`, and its sectors read every one of them as it does.
