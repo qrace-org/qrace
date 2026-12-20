@@ -49,9 +49,9 @@ Everything is in `rfqontrol::qblox`. Slots, sequencers and indices are `u32`; ti
 | `get_acquisitions(slot, sequencer)` | `BTreeMap<String, Acquisition>` | Everything acquired, by acquisition name. |
 | `check_error_queue()` | `()` | Empties the cluster's error queue; fails if it held anything. |
 | `prepare`, `start`, `wait_done`, `get_results` | | Run compiled instructions and fetch what they measured: see the [compiler](./qblox-compiler.md#compile-and-run). |
-| `start_all_sequencers()`, `stop_all_sequencers()` | `()` | Start every armed sequencer together; stop every sequencer. Rust only. |
-| `delete_acquisition_data(slot, sequencer)` | `()` | Clears what a sequencer acquired, keeping its acquisitions. Rust only. |
-| `store_scope_acquisition(slot, sequencer, name)` | `()` | Moves the trace the module's scope recorded into an acquisition. Rust only. |
+| `start_all_sequencers()`, `stop_all_sequencers()` | `()` | Start every armed sequencer together; stop every sequencer. |
+| `delete_acquisition_data(slot, sequencer)` | `()` | Clears what a sequencer acquired, keeping its acquisitions. |
+| `store_scope_acquisition(slot, sequencer, name)` | `()` | Moves the trace the module's scope recorded into an acquisition. |
 
 Settings:
 

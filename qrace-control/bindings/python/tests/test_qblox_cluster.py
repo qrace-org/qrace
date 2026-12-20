@@ -93,6 +93,26 @@ def test_a_sequence_runs_and_its_acquisitions_come_back(address):
     }
 
 
+def test_every_sequencer_is_started_and_stopped_and_a_scope_kept(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.upload_sequence(QRM_SLOT, SEQUENCER, ACQUIRING_SEQUENCE)
+        cluster.arm_sequencer(QRM_SLOT, SEQUENCER)
+        cluster.start_all_sequencers()
+        cluster.wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT)
+        cluster.store_scope_acquisition(QRM_SLOT, SEQUENCER, "single")
+        stored = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)
+        cluster.delete_acquisition_data(QRM_SLOT, SEQUENCER)
+        deleted = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)
+        cluster.arm_sequencer(QRM_SLOT, SEQUENCER)
+        cluster.stop_all_sequencers()
+        stopped = cluster.get_sequencer_status(QRM_SLOT, SEQUENCER)
+        cluster.check_error_queue()
+
+    assert len(stored["single"]["acquisition"]["scope"]["path0"]["data"]) == 16384
+    assert deleted["averaged"]["acquisition"]["bins"]["avg_cnt"] == [0] * BIN_COUNT
+    assert stopped["state"] == "STOPPED"
+
+
 def test_a_sequence_needs_only_a_program(address):
     with Cluster.connect(address, TIMEOUT) as cluster:
         cluster.upload_sequence(QCM_SLOT, SEQUENCER, {"program": "wait 100\nstop"})

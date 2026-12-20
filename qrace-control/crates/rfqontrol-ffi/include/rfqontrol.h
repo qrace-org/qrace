@@ -236,6 +236,40 @@ RfqStatus rfq_qblox_stop_sequencer(struct RfqQbloxCluster *cluster,
                                    uint32_t slot,
                                    uint32_t sequencer);
 
+// Starts every armed sequencer of every module together.
+//
+// # Safety
+//
+// `cluster` must be an open handle.
+RfqStatus rfq_qblox_start_all_sequencers(struct RfqQbloxCluster *cluster);
+
+// Stops every sequencer of every module, armed ones included.
+//
+// # Safety
+//
+// `cluster` must be an open handle.
+RfqStatus rfq_qblox_stop_all_sequencers(struct RfqQbloxCluster *cluster);
+
+// Clears what a sequencer acquired, keeping its acquisitions.
+//
+// # Safety
+//
+// `cluster` must be an open handle.
+RfqStatus rfq_qblox_delete_acquisition_data(struct RfqQbloxCluster *cluster,
+                                            uint32_t slot,
+                                            uint32_t sequencer);
+
+// Moves the trace the module's scope recorded into the acquisition `name` of a sequencer, where
+// `rfq_qblox_get_acquisitions` finds it.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `name` must be a zero-terminated string.
+RfqStatus rfq_qblox_store_scope_acquisition(struct RfqQbloxCluster *cluster,
+                                            uint32_t slot,
+                                            uint32_t sequencer,
+                                            const char *name);
+
 // Writes a sequencer's status to `*json`: `status` (`OKAY`, `WARNING`, `ERROR`), `state`
 // (`IDLE`, `ARMED`, `RUNNING`, `Q1_STOPPED`, `STOPPED`), `exit_code`, `info_flags`,
 // `warn_flags`, `err_flags` and `log`. Free it with `rfq_free_string`.

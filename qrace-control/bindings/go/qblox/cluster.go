@@ -102,6 +102,29 @@ func (c *Cluster) StopSequencer(slot, sequencer uint32) error {
 	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StopSequencer(slot, sequencer) })
 }
 
+// StartAllSequencers starts every armed sequencer of every module together.
+func (c *Cluster) StartAllSequencers() error {
+	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StartAllSequencers() })
+}
+
+// StopAllSequencers stops every sequencer of every module, armed ones included.
+func (c *Cluster) StopAllSequencers() error {
+	return c.run(func(handle *ffi.QbloxCluster) error { return handle.StopAllSequencers() })
+}
+
+// DeleteAcquisitionData clears what a sequencer acquired, keeping its acquisitions.
+func (c *Cluster) DeleteAcquisitionData(slot, sequencer uint32) error {
+	return c.run(func(handle *ffi.QbloxCluster) error { return handle.DeleteAcquisitionData(slot, sequencer) })
+}
+
+// StoreScopeAcquisition moves the trace the module's scope recorded into an acquisition of a
+// sequencer, where GetAcquisitions finds it.
+func (c *Cluster) StoreScopeAcquisition(slot, sequencer uint32, name string) error {
+	return c.run(func(handle *ffi.QbloxCluster) error {
+		return handle.StoreScopeAcquisition(slot, sequencer, name)
+	})
+}
+
 // GetSequencerStatus returns a sequencer's status, state and flags.
 func (c *Cluster) GetSequencerStatus(slot, sequencer uint32) (SequencerStatus, error) {
 	return query[SequencerStatus](c, func(handle *ffi.QbloxCluster) (string, error) {

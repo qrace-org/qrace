@@ -49,6 +49,9 @@ Timeouts are seconds, as floats, and default to 10.
 | `get_modules()` | A dict from slot, an `int`, to `{"slot", "model", "is_rf"}`. |
 | `upload_sequence(slot, sequencer, sequence)` | Nothing. `sequence` is a dict in the layout of a sequence file. |
 | `arm_sequencer`, `start_sequencer`, `stop_sequencer` | Nothing. |
+| `start_all_sequencers()`, `stop_all_sequencers()` | Nothing. Start every armed sequencer together; stop every sequencer. |
+| `delete_acquisition_data(slot, sequencer)` | Nothing. Clears what a sequencer acquired, keeping its acquisitions. |
+| `store_scope_acquisition(slot, sequencer, name)` | Nothing. Moves the trace the module's scope recorded into an acquisition. |
 | `get_sequencer_status(slot, sequencer)` | A dict: `status`, `state`, `exit_code`, `info_flags`, `warn_flags`, `err_flags`, `log`. |
 | `wait_for_sequencer(slot, sequencer, timeout=10.0)` | The status once the sequencer is no longer running. |
 | `get_acquisitions(slot, sequencer)` | A dict by acquisition name, as `qblox-instruments` returns it. Empty bins are NaN. |

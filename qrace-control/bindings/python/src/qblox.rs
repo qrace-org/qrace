@@ -128,6 +128,37 @@ impl Cluster {
         self.run(py, |cluster| cluster.stop_sequencer(slot, sequencer))
     }
 
+    /// Starts every armed sequencer of every module together.
+    fn start_all_sequencers(&self, py: Python<'_>) -> PyResult<()> {
+        self.run(py, |cluster| cluster.start_all_sequencers())
+    }
+
+    /// Stops every sequencer of every module, armed ones included.
+    fn stop_all_sequencers(&self, py: Python<'_>) -> PyResult<()> {
+        self.run(py, |cluster| cluster.stop_all_sequencers())
+    }
+
+    /// Clears what a sequencer acquired, keeping its acquisitions.
+    fn delete_acquisition_data(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        self.run(py, |cluster| cluster.delete_acquisition_data(slot, sequencer))
+    }
+
+    /// Moves the trace the module's scope recorded into an acquisition of a sequencer, where
+    /// `get_acquisitions` finds it.
+    fn store_scope_acquisition(
+        &self,
+        py: Python<'_>,
+        slot: i64,
+        sequencer: i64,
+        name: &str,
+    ) -> PyResult<()> {
+        let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
+        self.run(py, |cluster| {
+            cluster.store_scope_acquisition(slot, sequencer, name)
+        })
+    }
+
     /// A sequencer's `status`, `state`, `exit_code`, `info_flags`, `warn_flags`, `err_flags`
     /// and `log`.
     fn get_sequencer_status<'py>(

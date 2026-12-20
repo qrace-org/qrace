@@ -62,6 +62,9 @@ int main(void) {
 | `rfq_qblox_get_modules(cluster, &json)` | The modules, by slot. |
 | `rfq_qblox_upload_sequence(cluster, slot, sequencer, sequence_json)` | Replaces a sequencer's sequence. |
 | `rfq_qblox_arm_sequencer`, `_start_sequencer`, `_stop_sequencer` `(cluster, slot, sequencer)` | Control one sequencer. |
+| `rfq_qblox_start_all_sequencers`, `_stop_all_sequencers` `(cluster)` | Start every armed sequencer together; stop every sequencer. |
+| `rfq_qblox_delete_acquisition_data(cluster, slot, sequencer)` | Clears what a sequencer acquired, keeping its acquisitions. |
+| `rfq_qblox_store_scope_acquisition(cluster, slot, sequencer, name)` | Moves the trace the module's scope recorded into an acquisition. |
 | `rfq_qblox_get_sequencer_status(cluster, slot, sequencer, &json)` | Status, state and flags. |
 | `rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, &json)` | The status once it is no longer running. |
 | `rfq_qblox_get_acquisitions(cluster, slot, sequencer, &json)` | Everything acquired, by name. |

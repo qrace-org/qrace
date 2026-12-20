@@ -160,6 +160,59 @@ func TestASequenceRunsAndItsAcquisitionsComeBack(t *testing.T) {
 	}
 }
 
+func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
+	cluster := connect(t)
+	if err := cluster.UploadSequence(qrmSlot, sequencer, acquiringSequence()); err != nil {
+		t.Fatalf("UploadSequence: %v", err)
+	}
+	if err := cluster.ArmSequencer(qrmSlot, sequencer); err != nil {
+		t.Fatalf("ArmSequencer: %v", err)
+	}
+	if err := cluster.StartAllSequencers(); err != nil {
+		t.Fatalf("StartAllSequencers: %v", err)
+	}
+	if _, err := cluster.WaitForSequencer(qrmSlot, sequencer, timeout); err != nil {
+		t.Fatalf("WaitForSequencer: %v", err)
+	}
+	if err := cluster.StoreScopeAcquisition(qrmSlot, sequencer, "single"); err != nil {
+		t.Fatalf("StoreScopeAcquisition: %v", err)
+	}
+	stored, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	if err != nil {
+		t.Fatalf("GetAcquisitions: %v", err)
+	}
+	if err := cluster.DeleteAcquisitionData(qrmSlot, sequencer); err != nil {
+		t.Fatalf("DeleteAcquisitionData: %v", err)
+	}
+	deleted, err := cluster.GetAcquisitions(qrmSlot, sequencer)
+	if err != nil {
+		t.Fatalf("GetAcquisitions: %v", err)
+	}
+	if err := cluster.ArmSequencer(qrmSlot, sequencer); err != nil {
+		t.Fatalf("ArmSequencer: %v", err)
+	}
+	if err := cluster.StopAllSequencers(); err != nil {
+		t.Fatalf("StopAllSequencers: %v", err)
+	}
+	stopped, err := cluster.GetSequencerStatus(qrmSlot, sequencer)
+	if err != nil {
+		t.Fatalf("GetSequencerStatus: %v", err)
+	}
+
+	if length := len(stored["single"].Acquisition.Scope.Path0.Data); length != 16384 {
+		t.Errorf("expected a scope trace of 16384 samples, got %d", length)
+	}
+	for _, count := range deleted["averaged"].Acquisition.Bins.AvgCnt {
+		if count != 0 {
+			t.Errorf("expected deleted bins: %+v", deleted["averaged"].Acquisition.Bins)
+			break
+		}
+	}
+	if stopped.State != "STOPPED" {
+		t.Errorf("expected STOPPED, got %+v", stopped)
+	}
+}
+
 func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 	cluster := connect(t)
 

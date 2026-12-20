@@ -20,10 +20,12 @@ use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, ModuleType};
 use rfqontrol_ffi::{
     RfqQbloxCluster, RfqStatus, rfq_free_string, rfq_last_error_message, rfq_qblox_arm_sequencer,
     rfq_qblox_check_error_queue, rfq_qblox_close, rfq_qblox_compile, rfq_qblox_connect,
-    rfq_qblox_get_acquisitions, rfq_qblox_get_identity, rfq_qblox_get_modules,
-    rfq_qblox_get_results, rfq_qblox_get_sequencer_status, rfq_qblox_join_bits, rfq_qblox_prepare,
-    rfq_qblox_start, rfq_qblox_start_sequencer, rfq_qblox_stop_sequencer,
-    rfq_qblox_upload_sequence, rfq_qblox_wait_done, rfq_qblox_wait_for_sequencer,
+    rfq_qblox_delete_acquisition_data, rfq_qblox_get_acquisitions, rfq_qblox_get_identity,
+    rfq_qblox_get_modules, rfq_qblox_get_results, rfq_qblox_get_sequencer_status,
+    rfq_qblox_join_bits, rfq_qblox_prepare, rfq_qblox_start, rfq_qblox_start_all_sequencers,
+    rfq_qblox_start_sequencer, rfq_qblox_stop_all_sequencers, rfq_qblox_stop_sequencer,
+    rfq_qblox_store_scope_acquisition, rfq_qblox_upload_sequence, rfq_qblox_wait_done,
+    rfq_qblox_wait_for_sequencer,
 };
 use serde_json::Value;
 
@@ -158,6 +160,52 @@ fn a_sequence_runs_through_the_c_abi() {
             rfq_qblox_stop_sequencer(cluster, QRM_SLOT, SEQUENCER),
             RfqStatus::RFQ_OK
         );
+        assert_eq!(rfq_qblox_check_error_queue(cluster), RfqStatus::RFQ_OK);
+        rfq_qblox_close(cluster);
+    }
+}
+
+#[test]
+fn every_sequencer_is_started_and_stopped_and_a_scope_kept_through_the_c_abi() {
+    let emulator = start_emulator();
+    let cluster = connect(&emulator);
+    let sequence = CString::new(SEQUENCE).unwrap();
+    let name = CString::new("averaged").unwrap();
+    let mut json = ptr::null_mut();
+
+    // SAFETY: `cluster` is open until closed below; every pointer passed is valid for its call.
+    unsafe {
+        let status = rfq_qblox_upload_sequence(cluster, QRM_SLOT, SEQUENCER, sequence.as_ptr());
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        rfq_qblox_arm_sequencer(cluster, QRM_SLOT, SEQUENCER);
+        assert_eq!(rfq_qblox_start_all_sequencers(cluster), RfqStatus::RFQ_OK);
+        let status =
+            rfq_qblox_wait_for_sequencer(cluster, QRM_SLOT, SEQUENCER, TIMEOUT_MS, &mut json);
+        assert_eq!(status, RfqStatus::RFQ_OK);
+        assert_eq!(take_json(json)["state"], "STOPPED");
+
+        let status = rfq_qblox_store_scope_acquisition(cluster, QRM_SLOT, SEQUENCER, name.as_ptr());
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        rfq_qblox_get_acquisitions(cluster, QRM_SLOT, SEQUENCER, &mut json);
+        let scope = &take_json(json)["averaged"]["acquisition"]["scope"];
+        assert_eq!(scope["path0"]["data"].as_array().unwrap().len(), 16384);
+
+        let status = rfq_qblox_delete_acquisition_data(cluster, QRM_SLOT, SEQUENCER);
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        rfq_qblox_get_acquisitions(cluster, QRM_SLOT, SEQUENCER, &mut json);
+        let bins = &take_json(json)["averaged"]["acquisition"]["bins"];
+        assert!(
+            bins["avg_cnt"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|count| count == 0)
+        );
+
+        rfq_qblox_arm_sequencer(cluster, QRM_SLOT, SEQUENCER);
+        assert_eq!(rfq_qblox_stop_all_sequencers(cluster), RfqStatus::RFQ_OK);
+        rfq_qblox_get_sequencer_status(cluster, QRM_SLOT, SEQUENCER, &mut json);
+        assert_eq!(take_json(json)["state"], "STOPPED");
         assert_eq!(rfq_qblox_check_error_queue(cluster), RfqStatus::RFQ_OK);
         rfq_qblox_close(cluster);
     }

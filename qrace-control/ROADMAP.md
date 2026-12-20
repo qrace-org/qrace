@@ -46,8 +46,6 @@ A Python test and a Go test start a twin, run a program on it and stop it.
 
 - `rfqontrol-twin-ffi`: start from the chip's and the wiring's text and a seed, read each address, stop.
 - The Python and Go wrappers of it, and their tests moved from set bins to the twin where that tests more.
-- `start_all_sequencers`, `stop_all_sequencers`, `delete_acquisition_data` and `store_scope_acquisition`
-  in the C ABI, Python and Go, which have them only in Rust so far.
 
 ## Open questions
 

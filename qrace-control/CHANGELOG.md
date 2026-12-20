@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- C ABI, Python and Go: `start_all_sequencers`, `stop_all_sequencers`, `delete_acquisition_data` and
+  `store_scope_acquisition`, which only Rust had.
 - Emulator: `Link::get_noise` and `Link::draw_normal`. A link gives the noise at an input as a level,
   and the emulator draws it once for an integrated value and once for each sample of the scope.
 - Twin: `cargo bench -p rfqontrol-twin` times a recalibration of a coupled pair at 1024 shots.

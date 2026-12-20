@@ -67,8 +67,9 @@ replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/
 
 Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as methods of
 `*qblox.Cluster`: `Connect`, `Close`, `GetIdentity`, `GetModules`, `UploadSequence`,
-`ArmSequencer`, `StartSequencer`, `StopSequencer`, `GetSequencerStatus`, `WaitForSequencer`,
-`GetAcquisitions`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`, and the settings:
+`ArmSequencer`, `StartSequencer`, `StopSequencer`, `StartAllSequencers`, `StopAllSequencers`,
+`GetSequencerStatus`, `WaitForSequencer`, `GetAcquisitions`, `DeleteAcquisitionData`,
+`StoreScopeAcquisition`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`, and the settings:
 `SetReferenceSource`, `SetModuleParameter`, `GetModuleParameter`, `GetSequencerConfig`,
 `UpdateSequencerConfig`, `GetChannelMap`, `SetChannelMap`, `GetAcquisitionChannelMap`,
 `SetAcquisitionChannelMap`, `GetScopeConfig`, `UpdateScopeConfig`, and for a channel of a

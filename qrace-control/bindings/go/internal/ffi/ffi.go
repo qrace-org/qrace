@@ -99,6 +99,28 @@ func (c *QbloxCluster) StopSequencer(slot, sequencer uint32) error {
 	})
 }
 
+func (c *QbloxCluster) StartAllSequencers() error {
+	return call(func() C.RfqStatus { return C.rfq_qblox_start_all_sequencers(c.handle) })
+}
+
+func (c *QbloxCluster) StopAllSequencers() error {
+	return call(func() C.RfqStatus { return C.rfq_qblox_stop_all_sequencers(c.handle) })
+}
+
+func (c *QbloxCluster) DeleteAcquisitionData(slot, sequencer uint32) error {
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_delete_acquisition_data(c.handle, C.uint32_t(slot), C.uint32_t(sequencer))
+	})
+}
+
+func (c *QbloxCluster) StoreScopeAcquisition(slot, sequencer uint32, name string) error {
+	cName := C.CString(name)
+	defer C.free(unsafe.Pointer(cName))
+	return call(func() C.RfqStatus {
+		return C.rfq_qblox_store_scope_acquisition(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cName)
+	})
+}
+
 func (c *QbloxCluster) GetSequencerStatus(slot, sequencer uint32) (string, error) {
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qblox_get_sequencer_status(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)

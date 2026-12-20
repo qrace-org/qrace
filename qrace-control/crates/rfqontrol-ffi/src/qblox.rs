@@ -210,6 +210,72 @@ pub unsafe extern "C" fn rfq_qblox_stop_sequencer(
     }))
 }
 
+/// Starts every armed sequencer of every module together.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_start_all_sequencers(
+    cluster: *mut RfqQbloxCluster,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.start_all_sequencers()
+    }))
+}
+
+/// Stops every sequencer of every module, armed ones included.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_stop_all_sequencers(cluster: *mut RfqQbloxCluster) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.stop_all_sequencers()
+    }))
+}
+
+/// Clears what a sequencer acquired, keeping its acquisitions.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_delete_acquisition_data(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.delete_acquisition_data(slot, sequencer)
+    }))
+}
+
+/// Moves the trace the module's scope recorded into the acquisition `name` of a sequencer, where
+/// `rfq_qblox_get_acquisitions` finds it.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle. `name` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_store_scope_acquisition(
+    cluster: *mut RfqQbloxCluster,
+    slot: u32,
+    sequencer: u32,
+    name: *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `name` is a zero-terminated string.
+        let name = unsafe { get_text(name, "name") }?;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.store_scope_acquisition(slot, sequencer, name)
+    }))
+}
+
 /// Writes a sequencer's status to `*json`: `status` (`OKAY`, `WARNING`, `ERROR`), `state`
 /// (`IDLE`, `ARMED`, `RUNNING`, `Q1_STOPPED`, `STOPPED`), `exit_code`, `info_flags`,
 /// `warn_flags`, `err_flags` and `log`. Free it with `rfq_free_string`.
