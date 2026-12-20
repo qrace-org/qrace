@@ -58,6 +58,12 @@ pub trait Outputs {
     /// The tones an output sent from `start` until `stop`, in ns from the start of the run,
     /// with the amplitudes they leave the module with.
     fn get_tones(&self, output: Port, start: i64, stop: i64) -> Vec<Tone>;
+
+    /// Whether anything is played to an output from `start` until `stop`: a waveform, even
+    /// one of zeros, or an offset. It is cheaper than asking for the tones.
+    fn is_played(&self, output: Port, start: i64, stop: i64) -> bool {
+        !self.get_tones(output, start, stop).is_empty()
+    }
 }
 
 /// What stands between the outputs of a cluster and its inputs.

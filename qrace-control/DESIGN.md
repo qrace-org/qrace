@@ -208,8 +208,8 @@ A wrapper adds its language's idioms (exceptions or error values, native arrays)
 The emulated cluster plays what it is given, on what it measures, and an input hears what a cable brings
 back to it. The twin puts a
 chip behind it, so that what a program measures is what the physics gives. It is for tests, of rfqontrol and of
-what is built on it, and is not part of the library. Its transmons and resonators are in; couplers, and
-the rest, are in [ROADMAP.md](./ROADMAP.md). How to use it is in [the reference](docs/src/reference/twin.md).
+what is built on it, and is not part of the library. Its transmons, resonators and couplers are in;
+the rest is in [ROADMAP.md](./ROADMAP.md). How to use it is in [the reference](docs/src/reference/twin.md).
 
 It is two layers.
 
@@ -259,8 +259,12 @@ Its files are tergite-twin's models, read as TOML, JSON or YAML: the chip (`tran
 
 The twin is a `Link`: it is asked what reaches an input over a stretch. An acquisition on a feedline's input
 is a reading, and the emulator asks for them the earliest first across the cluster, so the chip is played
-forward from one reading to the next. Its linear algebra is nalgebra's: a 9 by 9 superoperator and its
-exponential, kept for each duration of idling and each drive tone.
+forward from one reading to the next. Its linear algebra is nalgebra's. Idling is exact, by the
+exponential of the superoperator split by how many excitations an element of the density matrix
+moves, which idling keeps. Pulses that overlap and flux pulses are played in short unitary steps, the
+loss applied each nanosecond; a superoperator of the size of a coupled pair's, up to 441 by 441, would
+take too long to exponentiate for each sample of a pulse. What a stretch between two readings does to
+each dressed state is kept once the stretch repeats, as tergite-twin keeps it.
 
 It is started three ways, each giving the addresses of its clusters and racks, which a program then connects
 to as to real ones:

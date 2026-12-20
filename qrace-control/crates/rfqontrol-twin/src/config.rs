@@ -68,12 +68,50 @@ pub struct Resonator {
     pub coupling_quality: f64,
 }
 
-/// A chip: its transmons and their resonators, by transmon name.
+/// A flux-tunable coupler: a transmon of a SQUID between two transmons.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Coupler {
+    /// The transmons it couples.
+    pub transmons: [String; 2],
+    /// Of its transition from |0> to |1> at zero flux, in Hz.
+    pub max_frequency: f64,
+    /// Of its SQUID's junctions: the part of its Josephson energy left at half a flux quantum;
+    /// 0 for a symmetric SQUID.
+    #[serde(default)]
+    pub asymmetry: f64,
+    /// In Hz; negative for a transmon.
+    pub anharmonicity: f64,
+    /// Its exchange coupling to each of its transmons, in their order, in Hz.
+    pub couplings: [f64; 2],
+    /// Its relaxation time, in seconds; none if it does not decay.
+    #[serde(default)]
+    pub t1: Option<f64>,
+    /// Its dephasing time, in seconds; given with its `t1`, and at most twice it.
+    #[serde(default)]
+    pub t2: Option<f64>,
+    /// Its flux, in flux quanta, without a current or a pulse.
+    #[serde(default)]
+    pub flux_offset: f64,
+    /// The flux, in flux quanta, of an ampere of DC current.
+    #[serde(default)]
+    pub flux_per_current: f64,
+    /// The flux, in flux quanta, of an amplitude of 1 on its flux line at the chip.
+    pub flux_per_amplitude: f64,
+}
+
+/// A chip: its transmons and their resonators, by transmon name, and its couplers.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chip {
     pub transmons: BTreeMap<String, Transmon>,
     pub resonators: BTreeMap<String, Resonator>,
+    #[serde(default)]
+    pub couplers: BTreeMap<String, Coupler>,
+    /// Whether two driven transmons pick up the static ZZ of the parked coupler between them,
+    /// which plays them together; on if left out.
+    #[serde(default = "get_true")]
+    pub static_zz: bool,
     /// Seeds which level each reading finds and the noise on it, so that a run reads the same
     /// each time; fresh for each twin if none.
     #[serde(default)]
@@ -92,8 +130,8 @@ impl Chip {
         Ok(chip)
     }
 
-    /// Requires each value in its range, and a resonator for each transmon and a transmon for
-    /// each resonator.
+    /// Requires each value in its range, a resonator for each transmon and a transmon for each
+    /// resonator, and each coupler between two of its transmons.
     ///
     /// # Errors
     ///
@@ -131,8 +169,69 @@ impl Chip {
                 "the transmons {transmons:?} and the resonators {resonators:?} must be the same names"
             )));
         }
+        for (name, coupler) in &self.couplers {
+            self.check_coupler(name, coupler)?;
+        }
         Ok(())
     }
+
+    fn check_coupler(&self, name: &str, coupler: &Coupler) -> Result<()> {
+        let owner = format!("coupler {name}");
+        check_positive(&owner, &[("max_frequency", coupler.max_frequency)])?;
+        let finite = [
+            ("anharmonicity", coupler.anharmonicity),
+            ("couplings", coupler.couplings[0]),
+            ("couplings", coupler.couplings[1]),
+            ("flux_offset", coupler.flux_offset),
+            ("flux_per_current", coupler.flux_per_current),
+            ("flux_per_amplitude", coupler.flux_per_amplitude),
+        ];
+        if let Some((field, value)) = finite.iter().find(|(_, value)| !value.is_finite()) {
+            return Err(Error::new(format!(
+                "the {field} of {owner} is {value}, and must be a number"
+            )));
+        }
+        if !(0.0..=1.0).contains(&coupler.asymmetry) {
+            return Err(Error::new(format!(
+                "the asymmetry of {owner} is {}, and must be from 0 to 1",
+                coupler.asymmetry
+            )));
+        }
+        let [first, second] = &coupler.transmons;
+        if first == second {
+            return Err(Error::new(format!(
+                "{owner} couples {first} to itself; a coupler couples two transmons"
+            )));
+        }
+        if let Some(missing) = coupler
+            .transmons
+            .iter()
+            .find(|transmon| !self.transmons.contains_key(*transmon))
+        {
+            return Err(Error::new(format!(
+                "{owner} couples transmon {missing}, which the chip lacks"
+            )));
+        }
+        match (coupler.t1, coupler.t2) {
+            (None, None) => Ok(()),
+            (Some(t1), Some(t2)) => {
+                check_positive(&owner, &[("t1", t1), ("t2", t2)])?;
+                if t2 > 2.0 * t1 {
+                    return Err(Error::new(format!(
+                        "the t2 of {owner}, {t2}, is longer than twice its t1, {t1}"
+                    )));
+                }
+                Ok(())
+            }
+            _ => Err(Error::new(format!(
+                "{owner} takes its t1 and t2 together, or neither"
+            ))),
+        }
+    }
+}
+
+fn get_true() -> bool {
+    true
 }
 
 fn check_positive(owner: &str, values: &[(&str, f64)]) -> Result<()> {

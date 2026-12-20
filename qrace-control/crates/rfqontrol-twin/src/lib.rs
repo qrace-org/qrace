@@ -18,14 +18,16 @@
 //! a chip in the lab, and what it finds checked against the true parameters.
 
 mod cell;
+mod chip;
 pub mod config;
+mod flux;
 mod resonator;
 mod twin;
 pub mod wiring;
 
-pub use config::{Chip, PhaseDirection, Resonator, Transmon};
-pub use twin::Twin;
-pub use wiring::{Connector, Feedline, Wiring};
+pub use config::{Chip, Coupler, PhaseDirection, Resonator, Transmon};
+pub use twin::{Dacs, Emulators, SpiRack, Twin};
+pub use wiring::{BiasLine, Connector, Feedline, FluxLine, Wiring};
 
 /// Why a chip, its wiring or the twin was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]

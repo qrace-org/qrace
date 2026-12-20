@@ -13,210 +13,981 @@
 // Modified from tergite_twin/chip/cell.py of tergite-twin,
 // (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
 
-//! A transmon of three levels, whose idling and drives evolve its state.
+//! A cell of the chip: transmons, and the couplers between them, evolving together.
 //!
-//! H/h = f n + alpha n (n - 1) / 2, relaxing at its T1 and dephasing at its T2. The state is a
-//! density matrix flattened by rows, in a frame that turns at the transmon's frequency;
-//! idling and drive tones act on it as superoperators, kept for reuse.
+//! H/h = sum(f_j n_j + alpha_j n_j (n_j - 1) / 2) + sum(g_ij (a_i' a_j + a_j' a_i)), each coupler
+//! at the frequency of its flux, each mode relaxing and dephasing at its T1 and T2. The state is
+//! a density matrix flattened by rows, in a frame that turns every excitation at the cell's
+//! frame frequency. Idling is exact. A drive tone is exact in a small cell; in a larger one,
+//! and for flux pulses and pulses that overlap, the cell is stepped by unitaries, its loss
+//! applied between them.
 
 use std::collections::HashMap;
 use std::f64::consts::TAU;
 
-use nalgebra::{DMatrix, DVector};
+use nalgebra::{DMatrix, SymmetricEigen};
 use num_complex::Complex64;
 
-use crate::config::Transmon;
+use crate::config::{Coupler, Transmon};
+use crate::flux::{get_coupler_frequency, get_steps_per_sample};
+use crate::{Error, Result};
 
 pub(crate) const LEVELS: usize = 3;
 /// A drive's envelope is sampled once a nanosecond, as the instruments play it.
-const SAMPLE: f64 = 1e-9;
-/// How many superoperators a cell keeps before it forgets them all.
+pub(crate) const SAMPLE: f64 = 1e-9;
+/// How many superoperators of a kind a cell keeps before it forgets them all.
 const MAX_KEPT: usize = 50_000;
+/// A cell of more modes than this keeps to fewer excitations, and one of more than the largest
+/// is refused.
+const MAX_MODES_AT_THREE: usize = 3;
+const MAX_MODES: usize = 5;
+const FIT_ITERATIONS: usize = 20;
+/// A cell of more states than this plays a drive tone a nanosecond at a time, its loss between
+/// the steps; a smaller one by the tone's superoperator.
+const MAX_EXACT_STATES: usize = 10;
+/// The loss of a stepped pulse is applied around each chunk of its unitary, this long in ns.
+const DAMPING_CHUNK: usize = 1;
 
 type Matrix = DMatrix<Complex64>;
-/// A density matrix flattened by rows.
-pub(crate) type State = DVector<Complex64>;
-/// What tells a tone's superoperator apart: its samples' bits and its frequency, rounded.
-type ToneKey = (Vec<[u64; 2]>, i64);
+/// Density matrices flattened by rows, one a column.
+pub(crate) type States = DMatrix<Complex64>;
+/// The population of each dressed state, one column for each state.
+pub(crate) type Populations = DMatrix<f64>;
+/// A superoperator split by how many more excitations an element's row has than its column,
+/// which idling and loss keep.
+type Blocked = Vec<Matrix>;
+/// What tells a tone apart: its mode, its samples' bits and its frequency, rounded.
+type ToneKey = (usize, Vec<[u64; 2]>, i64);
+/// What tells stepped pulses apart: their length, and each pulse's mode, start, samples,
+/// frequency and phase.
+type PulsesKey = (i64, Vec<(usize, i64, Vec<[u64; 2]>, u64, u64)>);
 
-/// A transmon, and what its idling and its drives do to it.
+/// A tone, or a pulse, on a line of a cell.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Pulse<'a> {
+    pub(crate) mode: usize,
+    pub(crate) start: i64,
+    /// At the chip, a sample a nanosecond.
+    pub(crate) envelope: &'a [Complex64],
+    pub(crate) frequency: f64,
+    /// On a drive line, the turns by which the tone leads the cell's frame at its start; on a
+    /// flux line, its carrier's phase at its start.
+    pub(crate) phase: f64,
+}
+
+impl Pulse<'_> {
+    pub(crate) fn get_stop(&self) -> i64 {
+        self.start + self.envelope.len() as i64
+    }
+}
+
+/// What a drive tone does: its superoperator, or the unitary of a nanosecond of each run of its
+/// equal samples and the run's length.
+enum Played {
+    Exact(Matrix),
+    Stepped(Vec<(Matrix, usize)>),
+}
+
+/// Transmons, and the couplers between them, whose idling and pulses evolve their state.
 pub(crate) struct Cell {
-    rabi_frequency: f64,
+    modes: Vec<String>,
+    transmon_count: usize,
+    couplers: Vec<Coupler>,
+    fluxes: Vec<f64>,
+    rabi_frequencies: Vec<f64>,
+    basis: Vec<Vec<usize>>,
+    totals: Vec<usize>,
+    lowerings: Vec<DMatrix<f64>>,
+    hamiltonian: DMatrix<f64>,
+    dressed: DMatrix<f64>,
     frame_frequency: f64,
-    hamiltonian: Matrix,
-    lowering: Matrix,
-    collapses: Vec<Matrix>,
-    /// How many excitations each element of a density matrix is off the diagonal, by rows.
+    is_each_number_kept: bool,
+    collapses: Vec<DMatrix<f64>>,
+    /// The elements of a flattened density matrix, by how many more excitations their row
+    /// has than their column.
+    differences: Vec<Vec<usize>>,
+    /// That difference for each element.
     coherences: Vec<f64>,
-    idles: HashMap<i64, Matrix>,
-    tones: HashMap<ToneKey, Matrix>,
+    /// The basis states, by their excitations, which the Hamiltonian keeps apart.
+    blocks: Vec<Vec<usize>>,
+    idles: HashMap<i64, Blocked>,
+    dampings: HashMap<i64, Blocked>,
+    tones: HashMap<ToneKey, Played>,
+    pulses: HashMap<PulsesKey, Vec<(f64, Matrix)>>,
 }
 
 impl Cell {
-    pub(crate) fn new(transmon: &Transmon) -> Self {
-        let levels: Vec<f64> = (0..LEVELS).map(|level| level as f64).collect();
-        let energies = levels.iter().map(|level| {
-            transmon.frequency * level + transmon.anharmonicity / 2.0 * level * (level - 1.0)
-        });
-        let hamiltonian = Matrix::from_diagonal(&DVector::from_iterator(
-            LEVELS,
-            energies.map(|energy| Complex64::new(energy, 0.0)),
-        ));
-        let mut lowering = Matrix::zeros(LEVELS, LEVELS);
-        for level in 1..LEVELS {
-            lowering[(level - 1, level)] = Complex64::new((level as f64).sqrt(), 0.0);
-        }
-        let number = lowering.adjoint() * &lowering;
-        let mut collapses =
-            vec![lowering.clone() * Complex64::new((1.0 / transmon.t1).sqrt(), 0.0)];
-        let dephasing = 1.0 / transmon.t2 - 1.0 / (2.0 * transmon.t1);
-        if dephasing > 0.0 {
-            collapses.push(number * Complex64::new((2.0 * dephasing).sqrt(), 0.0));
-        }
-        let coherences = (0..LEVELS * LEVELS)
-            .map(|index| levels[index / LEVELS] - levels[index % LEVELS])
+    /// Models the cell of the transmons, the couplers between them at their fluxes in flux
+    /// quanta, and the energies in Hz, by their levels, that parked couplers outside the cell
+    /// add to pairs of its transmons.
+    pub(crate) fn new(
+        transmons: &[(String, Transmon)],
+        couplers: &[(String, Coupler, f64)],
+        statics: &[([String; 2], [[f64; LEVELS]; LEVELS])],
+    ) -> Result<Self> {
+        let modes: Vec<String> = transmons
+            .iter()
+            .map(|(name, _)| name.clone())
+            .chain(couplers.iter().map(|(name, _, _)| name.clone()))
             .collect();
-        Self {
-            rabi_frequency: transmon.rabi_frequency,
-            frame_frequency: transmon.frequency,
-            hamiltonian,
-            lowering,
-            collapses,
+        check_modes(&modes, couplers)?;
+        let excitations = if modes.len() <= MAX_MODES_AT_THREE {
+            3
+        } else {
+            2
+        };
+        let basis = get_basis(modes.len(), excitations);
+        let totals: Vec<usize> = basis.iter().map(|state| state.iter().sum()).collect();
+        let lowerings: Vec<DMatrix<f64>> = (0..modes.len())
+            .map(|mode| get_lowering(&basis, mode))
+            .collect();
+        let size = basis.len();
+        let differences = get_differences(&totals);
+        let coherences = (0..size * size)
+            .map(|element| totals[element / size] as f64 - totals[element % size] as f64)
+            .collect();
+        let most = totals.iter().copied().max().unwrap_or(0);
+        let blocks = (0..=most)
+            .map(|total| (0..size).filter(|index| totals[*index] == total).collect())
+            .collect();
+        let mode_index = |name: &str| modes.iter().position(|mode| mode == name);
+        let statics = statics
+            .iter()
+            .filter_map(|(pair, energies)| {
+                Some(([mode_index(&pair[0])?, mode_index(&pair[1])?], *energies))
+            })
+            .collect();
+        let mut cell = Self {
+            transmon_count: transmons.len(),
+            couplers: couplers
+                .iter()
+                .map(|(_, coupler, _)| coupler.clone())
+                .collect(),
+            fluxes: couplers.iter().map(|(_, _, flux)| *flux).collect(),
+            rabi_frequencies: transmons
+                .iter()
+                .map(|(_, transmon)| transmon.rabi_frequency)
+                .chain(couplers.iter().map(|_| 0.0))
+                .collect(),
+            frame_frequency: transmons
+                .iter()
+                .map(|(_, transmon)| transmon.frequency)
+                .sum::<f64>()
+                / transmons.len() as f64,
+            collapses: get_collapses(transmons, couplers, &lowerings),
+            modes,
+            basis,
+            totals,
+            lowerings,
+            hamiltonian: DMatrix::zeros(size, size),
+            dressed: DMatrix::identity(size, size),
+            is_each_number_kept: true,
+            differences,
             coherences,
+            blocks,
             idles: HashMap::new(),
+            dampings: HashMap::new(),
             tones: HashMap::new(),
-        }
+            pulses: HashMap::new(),
+        };
+        let bare = cell.fit_bare(transmons, &statics);
+        let fluxes = cell.fluxes.clone();
+        cell.hamiltonian = cell.get_hamiltonian(&bare, &fluxes, &statics);
+        cell.dressed = get_dressed(&cell.hamiltonian);
+        cell.is_each_number_kept = (0..size).all(|row| {
+            (0..size).all(|column| row == column || cell.hamiltonian[(row, column)] == 0.0)
+        });
+        Ok(cell)
     }
 
-    /// The frequency its frame turns at, in Hz.
+    /// Its basis: each mode's level in each state.
+    #[cfg(test)]
+    pub(crate) fn get_basis(&self) -> &[Vec<usize>] {
+        &self.basis
+    }
+
+    pub(crate) fn get_size(&self) -> usize {
+        self.basis.len()
+    }
+
+    /// The frequency its frame turns every excitation at, in Hz.
     pub(crate) fn get_frame_frequency(&self) -> f64 {
         self.frame_frequency
     }
 
+    /// Whether, with no exchange between its modes, each keeps its own excitations.
+    pub(crate) fn is_each_number_kept(&self) -> bool {
+        self.is_each_number_kept
+    }
+
+    /// The index of a transmon or coupler among its modes.
+    pub(crate) fn get_mode(&self, name: &str) -> Option<usize> {
+        self.modes.iter().position(|mode| mode == name)
+    }
+
+    pub(crate) fn is_coupler(&self, mode: usize) -> bool {
+        mode >= self.transmon_count
+    }
+
+    /// Each transmon's level in a dressed state, by the state's index in the basis.
+    pub(crate) fn get_levels(&self, index: usize) -> Vec<(&str, usize)> {
+        (0..self.transmon_count)
+            .map(|mode| (self.modes[mode].as_str(), self.basis[index][mode]))
+            .collect()
+    }
+
+    /// Its ground state.
     #[cfg(test)]
-    pub(crate) fn get_ground_state() -> State {
-        let mut state = State::zeros(LEVELS * LEVELS);
-        state[0] = Complex64::ONE;
-        state
+    pub(crate) fn get_ground_state(&self) -> States {
+        let ground = self.dressed.column(0);
+        let size = self.get_size();
+        States::from_fn(size * size, 1, |element, _| {
+            Complex64::new(ground[element / size] * ground[element % size], 0.0)
+        })
     }
 
-    /// Idles the transmon, undriven, for a duration in ns.
-    pub(crate) fn idle(&mut self, state: &State, duration: i64) -> State {
+    /// Idles the cell, undriven, for a duration in ns.
+    pub(crate) fn idle(&mut self, states: &States, duration: i64) -> States {
         if duration == 0 {
-            return state.clone();
+            return states.clone();
         }
-        if self.idles.len() >= MAX_KEPT {
-            self.idles.clear();
+        if !self.idles.contains_key(&duration) {
+            let frame = self.get_frame_hamiltonian(self.frame_frequency);
+            let liouvillian = get_liouvillian(&frame, &self.collapses);
+            let blocked = self.get_blocked(&liouvillian, duration as f64 * SAMPLE);
+            keep(&mut self.idles, duration, blocked);
         }
-        let static_part = self.get_static(self.frame_frequency);
-        let collapses = &self.collapses;
-        let propagator = self.idles.entry(duration).or_insert_with(|| {
-            (get_liouvillian(&static_part, collapses)
-                * Complex64::new(duration as f64 * SAMPLE, 0.0))
-            .exp()
-        });
-        &*propagator * state
+        apply_blocked(&self.idles[&duration], &self.differences, states)
     }
 
-    /// Plays a drive tone of a constant frequency in Hz, its complex envelope at the chip a
-    /// sample a nanosecond, and its phase the turns by which it leads the frame at its start.
-    pub(crate) fn play_tone(
-        &mut self,
-        state: &State,
-        envelope: &[Complex64],
-        frequency: f64,
-        phase: f64,
-    ) -> State {
-        if self.tones.len() >= MAX_KEPT {
-            self.tones.clear();
-        }
+    /// Plays a drive tone of a constant frequency in Hz on a transmon, its phase the turns by
+    /// which it leads the cell's frame at its start.
+    pub(crate) fn play_tone(&mut self, states: &States, pulse: &Pulse) -> States {
         let key = (
-            envelope
-                .iter()
-                .map(|sample| [sample.re.to_bits(), sample.im.to_bits()])
-                .collect(),
-            frequency.round() as i64,
+            pulse.mode,
+            get_bits(pulse.envelope),
+            pulse.frequency.round() as i64,
         );
         if !self.tones.contains_key(&key) {
-            let propagator = self.get_tone_propagator(envelope, frequency);
-            self.tones.insert(key.clone(), propagator);
+            let played = self.get_played(pulse.mode, pulse.envelope, pulse.frequency);
+            keep(&mut self.tones, key.clone(), played);
         }
-        let turns = (frequency - self.frame_frequency) * envelope.len() as f64 * SAMPLE + phase;
-        let before = self.get_turned(state, phase);
-        let played = &self.tones[&key] * before;
-        self.get_turned(&played, -turns)
+        let turns = (pulse.frequency - self.frame_frequency) * pulse.envelope.len() as f64 * SAMPLE
+            + pulse.phase;
+        let mut states = get_turned(states, &self.coherences, pulse.phase);
+        states = match &self.tones[&key] {
+            Played::Exact(propagator) => propagator * states,
+            Played::Stepped(runs) => {
+                let runs: Vec<(Matrix, usize)> = runs.clone();
+                let steps = runs
+                    .iter()
+                    .flat_map(|(unitary, length)| std::iter::repeat_n(unitary, *length));
+                let steps: Vec<(f64, &Matrix)> = steps.map(|unitary| (SAMPLE, unitary)).collect();
+                self.play_damped(&states, &steps)
+            }
+        };
+        get_turned(&states, &self.coherences, -turns)
     }
 
-    /// The population of each level.
-    pub(crate) fn get_populations(state: &State) -> [f64; LEVELS] {
-        let mut populations = [0.0; LEVELS];
-        for (level, population) in populations.iter_mut().enumerate() {
-            *population = state[level * LEVELS + level].re.max(0.0);
+    /// Plays pulses that overlap, or a flux pulse, from a start to a stop in ns, a step at a
+    /// time: drives in the cell's frame, and each coupler's frequency following its flux, carrier
+    /// and all. Its loss is applied around each chunk of the steps.
+    pub(crate) fn play_stepped(
+        &mut self,
+        states: &States,
+        pulses: &[Pulse],
+        start: i64,
+        stop: i64,
+    ) -> States {
+        let key = (
+            stop - start,
+            pulses
+                .iter()
+                .map(|pulse| {
+                    (
+                        pulse.mode,
+                        pulse.start - start,
+                        get_bits(pulse.envelope),
+                        pulse.frequency.to_bits(),
+                        pulse.phase.rem_euclid(1.0).to_bits(),
+                    )
+                })
+                .collect(),
+        );
+        if !self.pulses.contains_key(&key) {
+            let chunks = self.get_stepped_unitaries(pulses, start, stop);
+            keep(&mut self.pulses, key.clone(), chunks);
         }
-        let total: f64 = populations.iter().sum();
-        populations.map(|population| population / total)
+        let chunks: Vec<(f64, Matrix)> = self.pulses[&key].clone();
+        let chunks: Vec<(f64, &Matrix)> = chunks
+            .iter()
+            .map(|(length, unitary)| (*length, unitary))
+            .collect();
+        self.play_damped(states, &chunks)
     }
 
-    /// The mixture of the levels' populations, as a measurement leaves the ensemble.
-    pub(crate) fn get_mixture(populations: &[f64; LEVELS]) -> State {
-        let mut state = State::zeros(LEVELS * LEVELS);
-        for (level, population) in populations.iter().enumerate() {
-            state[level * LEVELS + level] = Complex64::new(*population, 0.0);
+    /// Plays unitaries, each its length in seconds, each between halves of the cell's loss over
+    /// its length.
+    fn play_damped(&mut self, states: &States, chunks: &[(f64, &Matrix)]) -> States {
+        let Some((first, _)) = chunks.first() else {
+            return states.clone();
+        };
+        let mut states = apply_blocked(&self.get_damping(first / 2.0), &self.differences, states);
+        for (index, (length, unitary)) in chunks.iter().enumerate() {
+            states = get_turned_by(&states, unitary);
+            // The halves of the loss of neighbouring chunks are applied at once.
+            let next = chunks.get(index + 1).map_or(0.0, |(next, _)| *next);
+            let damping = self.get_damping((length + next) / 2.0);
+            states = apply_blocked(&damping, &self.differences, &states);
         }
-        state
+        states
     }
 
-    /// Turns each element of a state by its coherence times a phase, in turns.
-    fn get_turned(&self, state: &State, phase: f64) -> State {
-        let mut turned = state.clone();
-        for (element, coherence) in turned.iter_mut().zip(&self.coherences) {
-            *element *= Complex64::cis(TAU * phase * coherence);
+    /// The population of each dressed state, clipped to be a distribution; a column of them
+    /// for each state.
+    pub(crate) fn get_populations(&self, states: &States) -> Populations {
+        let size = self.get_size();
+        let mut populations = Populations::zeros(size, states.ncols());
+        for (column, state) in states.column_iter().enumerate() {
+            let real = DMatrix::from_fn(size, size, |row, other| state[row * size + other].re);
+            let projected = self.dressed.transpose() * real * &self.dressed;
+            let mut total = 0.0;
+            for index in 0..size {
+                let population = projected[(index, index)].max(0.0);
+                populations[(index, column)] = population;
+                total += population;
+            }
+            for index in 0..size {
+                populations[(index, column)] /= total;
+            }
         }
-        turned
+        populations
     }
 
-    /// The Hamiltonian in a frame that turns at a frequency, in Hz.
-    fn get_static(&self, frequency: f64) -> Matrix {
-        let mut turned = self.hamiltonian.clone();
-        for level in 0..LEVELS {
-            turned[(level, level)] -= Complex64::new(frequency * level as f64, 0.0);
+    /// The mixture of dressed states of populations, as a measurement leaves the ensemble; one
+    /// column for each column of populations.
+    pub(crate) fn get_mixture(&self, populations: &Populations) -> States {
+        let size = self.get_size();
+        let mut states = States::zeros(size * size, populations.ncols());
+        for (column, weights) in populations.column_iter().enumerate() {
+            let scaled = DMatrix::from_fn(size, size, |row, index| {
+                self.dressed[(row, index)] * weights[index]
+            });
+            let mixed = scaled * self.dressed.transpose();
+            for row in 0..size {
+                for other in 0..size {
+                    states[(row * size + other, column)] = Complex64::new(mixed[(row, other)], 0.0);
+                }
+            }
         }
-        turned
+        states
     }
 
-    /// The superoperator of a tone in its own frame, its phase 0; each run of equal samples at
-    /// once.
-    fn get_tone_propagator(&self, envelope: &[Complex64], frequency: f64) -> Matrix {
-        let static_part = self.get_static(frequency);
-        let raising = self.lowering.transpose();
-        let mut propagator = Matrix::identity(LEVELS * LEVELS, LEVELS * LEVELS);
-        for (value, length) in get_runs(envelope) {
-            // The mixers send the envelope's upper sideband, so the transmon's raising takes
-            // its conjugate.
-            let half = Complex64::new(self.rabi_frequency / 2.0, 0.0);
-            let drive = (&raising * value.conj() + &self.lowering * value) * half;
-            let liouvillian = get_liouvillian(&(&static_part + drive), &self.collapses);
-            let step = (liouvillian * Complex64::new(length as f64 * SAMPLE, 0.0)).exp();
-            propagator = step * propagator;
+    /// The dressed energies of its states, in Hz, as its Hamiltonian has them.
+    fn get_dressed_energies(&self) -> Vec<f64> {
+        let projected = self.dressed.transpose() * &self.hamiltonian * &self.dressed;
+        (0..self.get_size())
+            .map(|index| projected[(index, index)])
+            .collect()
+    }
+
+    fn get_played(&self, mode: usize, envelope: &[Complex64], frequency: f64) -> Played {
+        let frame = self.get_frame_hamiltonian(frequency);
+        let lowering = self.lowerings[mode].map(|value| Complex64::new(value, 0.0));
+        let raising = lowering.transpose();
+        let half = Complex64::new(self.rabi_frequencies[mode] / 2.0, 0.0);
+        // The mixers send the envelope's upper sideband, so the transmon's raising takes its
+        // conjugate.
+        let get_hamiltonian =
+            |value: Complex64| &frame + (&raising * value.conj() + &lowering * value) * half;
+        let runs = get_runs(envelope);
+        if self.get_size() <= MAX_EXACT_STATES {
+            let size = self.get_size() * self.get_size();
+            let mut propagator = Matrix::identity(size, size);
+            for (value, length) in runs {
+                let liouvillian = get_liouvillian(&get_hamiltonian(value), &self.collapses);
+                propagator =
+                    (liouvillian * Complex64::new(length as f64 * SAMPLE, 0.0)).exp() * propagator;
+            }
+            Played::Exact(propagator)
+        } else {
+            Played::Stepped(
+                runs.into_iter()
+                    .map(|(value, length)| (get_unitary(&get_hamiltonian(value), SAMPLE), length))
+                    .collect(),
+            )
         }
-        propagator
+    }
+
+    /// The unitaries of stepped pulses, chunk by chunk, each with its length in seconds.
+    fn get_stepped_unitaries(&self, pulses: &[Pulse], start: i64, stop: i64) -> Vec<(f64, Matrix)> {
+        let steps = pulses
+            .iter()
+            .map(|pulse| {
+                let frequency = if self.is_coupler(pulse.mode) {
+                    pulse.frequency
+                } else {
+                    pulse.frequency - self.frame_frequency
+                };
+                get_steps_per_sample(frequency, SAMPLE)
+            })
+            .max()
+            .unwrap_or(1);
+        let step = SAMPLE / steps as f64;
+        let frame = self.get_frame_hamiltonian(self.frame_frequency);
+        let is_driven = pulses.iter().any(|pulse| !self.is_coupler(pulse.mode));
+        let count = (stop - start) as usize * steps;
+        let chunk = DAMPING_CHUNK * steps;
+        let size = self.get_size();
+        let mut chunks = Vec::new();
+        for first in (0..count).step_by(chunk) {
+            let last = (first + chunk).min(count);
+            let mut unitary = Matrix::identity(size, size);
+            for index in first..last {
+                let time = start as f64 + (index as f64 + 0.5) / steps as f64;
+                let hamiltonian = self.get_step_hamiltonian(&frame, pulses, time);
+                let stepped = if is_driven {
+                    get_unitary(&hamiltonian, step)
+                } else {
+                    self.get_block_unitary(&hamiltonian, step)
+                };
+                unitary = stepped * unitary;
+            }
+            chunks.push(((last - first) as f64 * step, unitary));
+        }
+        chunks
+    }
+
+    /// The Hamiltonian in the cell's frame at a time in ns: its couplers at their fluxes and
+    /// its transmons driven.
+    fn get_step_hamiltonian(&self, frame: &Matrix, pulses: &[Pulse], time: f64) -> Matrix {
+        let modes = self.modes.len();
+        let mut signals = vec![0.0; modes];
+        let mut drives = vec![Complex64::ZERO; modes];
+        for pulse in pulses {
+            let elapsed = time - pulse.start as f64;
+            let Some(value) = pulse
+                .envelope
+                .get(elapsed.floor() as usize)
+                .filter(|_| elapsed >= 0.0)
+            else {
+                continue;
+            };
+            let seconds = elapsed * SAMPLE;
+            if self.is_coupler(pulse.mode) {
+                let turns = pulse.phase + pulse.frequency * seconds;
+                signals[pulse.mode] += (value * Complex64::cis(TAU * turns)).re;
+            } else {
+                let turns = pulse.phase + (pulse.frequency - self.frame_frequency) * seconds;
+                drives[pulse.mode] +=
+                    value * Complex64::cis(TAU * turns) * self.rabi_frequencies[pulse.mode] / 2.0;
+            }
+        }
+        let mut hamiltonian = frame.clone();
+        for (coupler, signal) in signals.iter().enumerate().skip(self.transmon_count) {
+            if *signal == 0.0 {
+                continue;
+            }
+            let config = &self.couplers[coupler - self.transmon_count];
+            let flux = self.fluxes[coupler - self.transmon_count];
+            let shift = get_coupler_frequency(config, flux + config.flux_per_amplitude * signal)
+                - get_coupler_frequency(config, flux);
+            for (index, state) in self.basis.iter().enumerate() {
+                hamiltonian[(index, index)] += shift * state[coupler] as f64;
+            }
+        }
+        for (mode, drive) in drives.iter().enumerate() {
+            if *drive == Complex64::ZERO {
+                continue;
+            }
+            let lowering = self.lowerings[mode].map(|value| Complex64::new(value, 0.0));
+            hamiltonian += lowering.transpose() * drive.conj() + lowering * *drive;
+        }
+        hamiltonian
+    }
+
+    /// The unitary of a Hamiltonian that keeps each number of excitations, over a step in
+    /// seconds, block by block.
+    fn get_block_unitary(&self, hamiltonian: &Matrix, step: f64) -> Matrix {
+        let size = self.get_size();
+        let mut unitary = Matrix::zeros(size, size);
+        for block in &self.blocks {
+            let part = DMatrix::from_fn(block.len(), block.len(), |row, column| {
+                hamiltonian[(block[row], block[column])].re
+            });
+            let turned = get_unitary(&part.map(|value| Complex64::new(value, 0.0)), step);
+            for (row, from) in block.iter().enumerate() {
+                for (column, to) in block.iter().enumerate() {
+                    unitary[(*from, *to)] = turned[(row, column)];
+                }
+            }
+        }
+        unitary
+    }
+
+    /// The superoperator of the cell's loss alone over a duration in seconds.
+    fn get_damping(&mut self, duration: f64) -> Blocked {
+        let key = (duration * 1e15).round() as i64;
+        if !self.dampings.contains_key(&key) {
+            let size = self.get_size();
+            let liouvillian = get_liouvillian(&Matrix::zeros(size, size), &self.collapses);
+            let blocked = self.get_blocked(&liouvillian, duration);
+            keep(&mut self.dampings, key, blocked);
+        }
+        self.dampings[&key].clone()
+    }
+
+    /// The exponential of a superoperator over a duration in seconds, block by block, for one
+    /// that keeps the differences of excitations apart.
+    fn get_blocked(&self, liouvillian: &Matrix, duration: f64) -> Blocked {
+        self.differences
+            .iter()
+            .map(|elements| {
+                let block = DMatrix::from_fn(elements.len(), elements.len(), |row, column| {
+                    liouvillian[(elements[row], elements[column])]
+                });
+                (block * Complex64::new(duration, 0.0)).exp()
+            })
+            .collect()
+    }
+
+    /// The Hamiltonian in a frame that turns every excitation at a frequency, in Hz.
+    fn get_frame_hamiltonian(&self, frequency: f64) -> Matrix {
+        let mut frame = self.hamiltonian.map(|value| Complex64::new(value, 0.0));
+        for (index, total) in self.totals.iter().enumerate() {
+            frame[(index, index)] -= Complex64::new(frequency * *total as f64, 0.0);
+        }
+        frame
+    }
+
+    /// Finds each transmon's bare frequency and anharmonicity, so that the cell, its couplers
+    /// at their flux offsets, gives the transmons theirs.
+    fn fit_bare(
+        &self,
+        transmons: &[(String, Transmon)],
+        statics: &Vec<([usize; 2], [[f64; LEVELS]; LEVELS])>,
+    ) -> Vec<(f64, f64)> {
+        let offsets: Vec<f64> = self
+            .couplers
+            .iter()
+            .map(|coupler| coupler.flux_offset)
+            .collect();
+        let targets: Vec<(f64, f64)> = transmons
+            .iter()
+            .map(|(_, transmon)| {
+                (
+                    transmon.frequency,
+                    transmon.frequency + transmon.anharmonicity,
+                )
+            })
+            .collect();
+        let mut bare: Vec<(f64, f64)> = targets
+            .iter()
+            .map(|(first, second)| (*first, second - first))
+            .collect();
+        for _ in 0..FIT_ITERATIONS {
+            let found = self.get_transitions(&self.get_hamiltonian(&bare, &offsets, statics));
+            bare = bare
+                .iter()
+                .zip(&targets)
+                .zip(&found)
+                .map(
+                    |(
+                        ((frequency, anharmonicity), (first, second)),
+                        (found_first, found_second),
+                    )| {
+                        (
+                            frequency + first - found_first,
+                            anharmonicity + (second - found_second) - (first - found_first),
+                        )
+                    },
+                )
+                .collect();
+        }
+        bare
+    }
+
+    /// Each transmon's dressed transitions from |0> to |1> and |1> to |2>, in Hz.
+    fn get_transitions(&self, hamiltonian: &DMatrix<f64>) -> Vec<(f64, f64)> {
+        let eigen = SymmetricEigen::new(hamiltonian.clone());
+        let assignment = get_assignment(&eigen.eigenvectors);
+        let energies: Vec<f64> = assignment
+            .iter()
+            .map(|column| eigen.eigenvalues[*column])
+            .collect();
+        let ground = energies[0];
+        (0..self.transmon_count)
+            .map(|mode| {
+                let first = energies[self.get_index(&get_label(self.modes.len(), mode, 1))];
+                let second = energies[self.get_index(&get_label(self.modes.len(), mode, 2))];
+                (first - ground, second - first)
+            })
+            .collect()
+    }
+
+    fn get_index(&self, state: &[usize]) -> usize {
+        self.basis
+            .iter()
+            .position(|other| other == state)
+            .expect("a state of one excitation or two of one mode is in the basis")
+    }
+
+    /// The Hamiltonian in Hz, from the transmons' bare parameters and the couplers' fluxes.
+    fn get_hamiltonian(
+        &self,
+        bare: &[(f64, f64)],
+        fluxes: &[f64],
+        statics: &Vec<([usize; 2], [[f64; LEVELS]; LEVELS])>,
+    ) -> DMatrix<f64> {
+        let parameters: Vec<(f64, f64)> = bare
+            .iter()
+            .copied()
+            .chain(self.couplers.iter().zip(fluxes).map(|(coupler, flux)| {
+                (get_coupler_frequency(coupler, *flux), coupler.anharmonicity)
+            }))
+            .collect();
+        let size = self.get_size();
+        let mut hamiltonian = DMatrix::zeros(size, size);
+        for (index, state) in self.basis.iter().enumerate() {
+            let mut energy = 0.0;
+            for (mode, (frequency, anharmonicity)) in parameters.iter().enumerate() {
+                let level = state[mode] as f64;
+                energy += frequency * level + anharmonicity / 2.0 * level * (level - 1.0);
+            }
+            for ([first, second], energies) in statics {
+                energy += energies[state[*first]][state[*second]];
+            }
+            hamiltonian[(index, index)] = energy;
+        }
+        for (offset, coupler) in self.couplers.iter().enumerate() {
+            let mode = self.transmon_count + offset;
+            for (transmon, coupling) in coupler.transmons.iter().zip(coupler.couplings) {
+                let Some(other) = self.get_mode(transmon) else {
+                    continue;
+                };
+                let exchange = self.lowerings[other].transpose() * &self.lowerings[mode];
+                hamiltonian += (&exchange + exchange.transpose()) * coupling;
+            }
+        }
+        hamiltonian
+    }
+}
+
+/// The energies of two transmons with a coupler between them parked in its ground state at a
+/// flux: of each pair of their levels above their ground state, in Hz.
+pub(crate) fn get_parked_energies(
+    first: &Transmon,
+    second: &Transmon,
+    coupler: &Coupler,
+    flux: f64,
+) -> Result<[[f64; LEVELS]; LEVELS]> {
+    let [one, other] = &coupler.transmons;
+    let cell = Cell::new(
+        &[(one.clone(), *first), (other.clone(), *second)],
+        &[("coupler".to_owned(), coupler.clone(), flux)],
+        &[],
+    )?;
+    let energies = cell.get_dressed_energies();
+    let mut found = [[None; LEVELS]; LEVELS];
+    for (index, state) in cell.basis.iter().enumerate() {
+        if state[2] == 0 {
+            found[state[0]][state[1]] = Some(energies[index] - energies[0]);
+        }
+    }
+    let singles = |level: usize, side: usize| {
+        let pair = if side == 0 { [level, 0] } else { [0, level] };
+        found[pair[0]][pair[1]].expect("single excitations are in the basis")
+    };
+    // The levels the cell's basis leaves out pick up no energy of the pair's own.
+    let mut table = [[0.0; LEVELS]; LEVELS];
+    for (first_level, row) in table.iter_mut().enumerate() {
+        for (second_level, energy) in row.iter_mut().enumerate() {
+            *energy = found[first_level][second_level]
+                .unwrap_or_else(|| singles(first_level, 0) + singles(second_level, 1));
+        }
+    }
+    Ok(table)
+}
+
+/// What a parked coupler adds to its transmons' pair beyond each transmon's own energies, from
+/// the pair's energies: nought where either is in |0>.
+pub(crate) fn get_static_energies(parked: &[[f64; LEVELS]; LEVELS]) -> [[f64; LEVELS]; LEVELS] {
+    let mut table = [[0.0; LEVELS]; LEVELS];
+    for (first, row) in table.iter_mut().enumerate() {
+        for (second, energy) in row.iter_mut().enumerate() {
+            *energy = parked[first][second] - parked[first][0] - parked[0][second];
+        }
+    }
+    table
+}
+
+fn check_modes(modes: &[String], couplers: &[(String, Coupler, f64)]) -> Result<()> {
+    if modes.len() > MAX_MODES {
+        return Err(Error::new(format!(
+            "the twin plays at most {MAX_MODES} coupled transmons and couplers at once, not {modes:?}"
+        )));
+    }
+    for (name, coupler, _) in couplers {
+        if let Some(outside) = coupler
+            .transmons
+            .iter()
+            .find(|transmon| !modes.contains(transmon))
+        {
+            return Err(Error::new(format!(
+                "the coupler {name} couples transmon {outside} outside its cell"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The states of the modes, each of three levels, with at most a number of excitations in all,
+/// in the order of their levels, the first mode's the slowest.
+fn get_basis(modes: usize, excitations: usize) -> Vec<Vec<usize>> {
+    (0..LEVELS.pow(modes as u32))
+        .map(|number| {
+            (0..modes)
+                .map(|mode| number / LEVELS.pow((modes - 1 - mode) as u32) % LEVELS)
+                .collect::<Vec<usize>>()
+        })
+        .filter(|state| state.iter().sum::<usize>() <= excitations)
+        .collect()
+}
+
+/// A mode's lowering operator on the basis.
+fn get_lowering(basis: &[Vec<usize>], mode: usize) -> DMatrix<f64> {
+    let mut lowering = DMatrix::zeros(basis.len(), basis.len());
+    for (column, state) in basis.iter().enumerate() {
+        if state[mode] > 0 {
+            let mut lower = state.clone();
+            lower[mode] -= 1;
+            let row = basis
+                .iter()
+                .position(|other| *other == lower)
+                .expect("a state with one excitation less is in the basis");
+            lowering[(row, column)] = (state[mode] as f64).sqrt();
+        }
+    }
+    lowering
+}
+
+/// The basis state of one mode at a level and the rest in their ground states.
+fn get_label(modes: usize, mode: usize, level: usize) -> Vec<usize> {
+    (0..modes)
+        .map(|index| if index == mode { level } else { 0 })
+        .collect()
+}
+
+/// The elements of a flattened density matrix by how many more excitations their row has than
+/// their column.
+fn get_differences(totals: &[usize]) -> Vec<Vec<usize>> {
+    let size = totals.len();
+    let most = totals.iter().copied().max().unwrap_or(0) as i64;
+    (-most..=most)
+        .map(|difference| {
+            (0..size * size)
+                .filter(|element| {
+                    totals[element / size] as i64 - totals[element % size] as i64 == difference
+                })
+                .collect::<Vec<usize>>()
+        })
+        .filter(|elements| !elements.is_empty())
+        .collect()
+}
+
+/// The collapse operators of each mode's relaxation and pure dephasing.
+fn get_collapses(
+    transmons: &[(String, Transmon)],
+    couplers: &[(String, Coupler, f64)],
+    lowerings: &[DMatrix<f64>],
+) -> Vec<DMatrix<f64>> {
+    let times = transmons
+        .iter()
+        .map(|(_, transmon)| Some((transmon.t1, transmon.t2)))
+        .chain(
+            couplers
+                .iter()
+                .map(|(_, coupler, _)| coupler.t1.zip(coupler.t2)),
+        );
+    let mut collapses = Vec::new();
+    for (lowering, times) in lowerings.iter().zip(times) {
+        let Some((t1, t2)) = times else {
+            continue;
+        };
+        let number = lowering.transpose() * lowering;
+        let dephasing = 1.0 / t2 - 1.0 / (2.0 * t1);
+        collapses.push(lowering * (1.0 / t1).sqrt());
+        if dephasing > 0.0 {
+            collapses.push(number * (2.0 * dephasing).sqrt());
+        }
+    }
+    collapses
+}
+
+/// The Hamiltonian's eigenvectors, each in the column of the basis state it is most of.
+fn get_dressed(hamiltonian: &DMatrix<f64>) -> DMatrix<f64> {
+    let eigen = SymmetricEigen::new(hamiltonian.clone());
+    let assignment = get_assignment(&eigen.eigenvectors);
+    DMatrix::from_fn(hamiltonian.nrows(), hamiltonian.ncols(), |row, column| {
+        eigen.eigenvectors[(row, assignment[column])]
+    })
+}
+
+/// The eigenvector each basis state is most of, so that each is given one: by the Hungarian
+/// method, on the squares of the vectors' components.
+pub(crate) fn get_assignment(vectors: &DMatrix<f64>) -> Vec<usize> {
+    let size = vectors.nrows();
+    let cost = |row: usize, column: usize| -vectors[(row, column)].powi(2);
+    let mut row_potentials = vec![0.0; size + 1];
+    let mut column_potentials = vec![0.0; size + 1];
+    let mut matched = vec![0; size + 1];
+    let mut way = vec![0; size + 1];
+    for row in 1..=size {
+        matched[0] = row;
+        let mut column = 0;
+        let mut least = vec![f64::INFINITY; size + 1];
+        let mut used = vec![false; size + 1];
+        loop {
+            used[column] = true;
+            let current = matched[column];
+            let mut delta = f64::INFINITY;
+            let mut next = 0;
+            for other in 1..=size {
+                if used[other] {
+                    continue;
+                }
+                let reduced = cost(current - 1, other - 1)
+                    - row_potentials[current]
+                    - column_potentials[other];
+                if reduced < least[other] {
+                    least[other] = reduced;
+                    way[other] = column;
+                }
+                if least[other] < delta {
+                    delta = least[other];
+                    next = other;
+                }
+            }
+            for other in 0..=size {
+                if used[other] {
+                    row_potentials[matched[other]] += delta;
+                    column_potentials[other] -= delta;
+                } else {
+                    least[other] -= delta;
+                }
+            }
+            column = next;
+            if matched[column] == 0 {
+                break;
+            }
+        }
+        loop {
+            let previous = way[column];
+            matched[column] = matched[previous];
+            column = previous;
+            if column == 0 {
+                break;
+            }
+        }
+    }
+    let mut assignment = vec![0; size];
+    for column in 1..=size {
+        if matched[column] != 0 {
+            assignment[matched[column] - 1] = column - 1;
+        }
+    }
+    assignment
+}
+
+/// exp(-2 pi i H t) of a Hermitian Hamiltonian in Hz over a time in seconds.
+fn get_unitary(hamiltonian: &Matrix, time: f64) -> Matrix {
+    let eigen = SymmetricEigen::new(hamiltonian.clone());
+    let vectors = &eigen.eigenvectors;
+    let phases = eigen
+        .eigenvalues
+        .map(|energy| Complex64::cis(-TAU * energy * time));
+    let mut scaled = vectors.clone();
+    for (column, phase) in phases.iter().enumerate() {
+        scaled.column_mut(column).scale_mut_complex(*phase);
+    }
+    scaled * vectors.adjoint()
+}
+
+trait ScaleComplex {
+    fn scale_mut_complex(&mut self, factor: Complex64);
+}
+
+impl<S: nalgebra::StorageMut<Complex64, nalgebra::Dyn, nalgebra::U1>> ScaleComplex
+    for nalgebra::Matrix<Complex64, nalgebra::Dyn, nalgebra::U1, S>
+{
+    fn scale_mut_complex(&mut self, factor: Complex64) {
+        for value in self.iter_mut() {
+            *value *= factor;
+        }
     }
 }
 
 /// The Lindblad superoperator, the Hamiltonian in Hz, on density matrices flattened by rows.
-fn get_liouvillian(hamiltonian: &Matrix, collapses: &[Matrix]) -> Matrix {
+fn get_liouvillian(hamiltonian: &Matrix, collapses: &[DMatrix<f64>]) -> Matrix {
     let size = hamiltonian.nrows();
     let identity = Matrix::identity(size, size);
     let commutator =
         hamiltonian.kronecker(&identity) - identity.kronecker(&hamiltonian.transpose());
     let mut liouvillian = commutator * Complex64::new(0.0, -TAU);
     for collapse in collapses {
-        let decay = collapse.adjoint() * collapse;
+        let collapse = collapse.map(|value| Complex64::new(value, 0.0));
+        let decay = collapse.adjoint() * &collapse;
         liouvillian += collapse.kronecker(&collapse.conjugate());
         liouvillian -= (decay.kronecker(&identity) + identity.kronecker(&decay.transpose()))
             * Complex64::new(0.5, 0.0);
     }
     liouvillian
+}
+
+/// Applies a superoperator split by differences of excitations to states.
+fn apply_blocked(blocked: &Blocked, differences: &[Vec<usize>], states: &States) -> States {
+    let mut applied = States::zeros(states.nrows(), states.ncols());
+    for (block, elements) in blocked.iter().zip(differences) {
+        let part = DMatrix::from_fn(elements.len(), states.ncols(), |row, column| {
+            states[(elements[row], column)]
+        });
+        let moved = block * part;
+        for (row, element) in elements.iter().enumerate() {
+            for column in 0..states.ncols() {
+                applied[(*element, column)] = moved[(row, column)];
+            }
+        }
+    }
+    applied
+}
+
+/// Turns each element of states by its difference of excitations times a phase, in turns.
+fn get_turned(states: &States, coherences: &[f64], phase: f64) -> States {
+    let mut turned = states.clone();
+    for (row, coherence) in coherences.iter().enumerate() {
+        let factor = Complex64::cis(TAU * phase * coherence);
+        for value in turned.row_mut(row).iter_mut() {
+            *value *= factor;
+        }
+    }
+    turned
+}
+
+/// U rho U' of each state.
+fn get_turned_by(states: &States, unitary: &Matrix) -> States {
+    let size = unitary.nrows();
+    let adjoint = unitary.adjoint();
+    let mut turned = States::zeros(states.nrows(), states.ncols());
+    for (column, state) in states.column_iter().enumerate() {
+        let density = Matrix::from_fn(size, size, |row, other| state[row * size + other]);
+        let moved = unitary * density * &adjoint;
+        for row in 0..size {
+            for other in 0..size {
+                turned[(row * size + other, column)] = moved[(row, other)];
+            }
+        }
+    }
+    turned
 }
 
 /// The runs of equal samples, each its value and length.
@@ -231,15 +1002,37 @@ fn get_runs(samples: &[Complex64]) -> Vec<(Complex64, usize)> {
     runs
 }
 
+/// The bits of samples, which tell an envelope apart.
+pub(crate) fn get_bits(samples: &[Complex64]) -> Vec<[u64; 2]> {
+    samples
+        .iter()
+        .map(|sample| [sample.re.to_bits(), sample.im.to_bits()])
+        .collect()
+}
+
+/// Keeps a value by its key, forgetting all once there are too many.
+fn keep<K: std::hash::Hash + Eq, V>(kept: &mut HashMap<K, V>, key: K, value: V) {
+    if kept.len() >= MAX_KEPT {
+        kept.clear();
+    }
+    kept.insert(key, value);
+}
+
+/// The populations of the levels of a state of one column, as a vector.
+#[cfg(test)]
+pub(crate) fn get_column(populations: &Populations) -> Vec<f64> {
+    populations.column(0).iter().copied().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const RABI_FREQUENCY: f64 = 25e6;
 
-    fn get_transmon(t1: f64, t2: f64) -> Transmon {
+    fn get_transmon(frequency: f64, t1: f64, t2: f64) -> Transmon {
         Transmon {
-            frequency: 4.8e9,
+            frequency,
             anharmonicity: -230e6,
             rabi_frequency: RABI_FREQUENCY,
             t1,
@@ -248,34 +1041,55 @@ mod tests {
         }
     }
 
+    fn get_cell(t1: f64, t2: f64) -> Cell {
+        Cell::new(&[("q0".into(), get_transmon(4.8e9, t1, t2))], &[], &[]).unwrap()
+    }
+
     /// A square pulse that turns the transmon by half a turn: 20 ns at 1/(2 x 25 MHz x 20 ns).
     fn get_pi_pulse() -> Vec<Complex64> {
         let amplitude = 1.0 / (2.0 * RABI_FREQUENCY * 20e-9);
         vec![Complex64::new(amplitude, 0.0); 20]
     }
 
+    fn get_pulse(envelope: &[Complex64], frequency: f64, phase: f64) -> Pulse<'_> {
+        Pulse {
+            mode: 0,
+            start: 0,
+            envelope,
+            frequency,
+            phase,
+        }
+    }
+
+    fn get_excited(cell: &mut Cell, states: &States, pulse: &Pulse) -> Vec<f64> {
+        let played = cell.play_tone(states, pulse);
+        get_column(&cell.get_populations(&played))
+    }
+
     #[test]
     fn a_resonant_pi_pulse_excites_the_transmon() {
-        let mut cell = Cell::new(&get_transmon(1.0, 2.0));
-        let excited = cell.play_tone(&Cell::get_ground_state(), &get_pi_pulse(), 4.8e9, 0.0);
-        let populations = Cell::get_populations(&excited);
+        let mut cell = get_cell(1.0, 2.0);
+        let ground = cell.get_ground_state();
+        let populations = get_excited(&mut cell, &ground, &get_pulse(&get_pi_pulse(), 4.8e9, 0.0));
         // The third level takes a little, as the pulse is short against the anharmonicity.
         assert!(populations[1] > 0.95, "{populations:?}");
     }
 
     #[test]
     fn an_excited_transmon_relaxes_at_its_t1() {
-        let mut cell = Cell::new(&get_transmon(10e-6, 20e-6));
-        let excited = Cell::get_mixture(&[0.0, 1.0, 0.0]);
-        let relaxed = Cell::get_populations(&cell.idle(&excited, 10_000));
+        let mut cell = get_cell(10e-6, 20e-6);
+        let excited = cell.get_mixture(&Populations::from_column_slice(3, 1, &[0.0, 1.0, 0.0]));
+        let idled = cell.idle(&excited, 10_000);
+        let relaxed = get_column(&cell.get_populations(&idled));
         assert!((relaxed[1] - (-1.0_f64).exp()).abs() < 1e-9, "{relaxed:?}");
     }
 
     #[test]
     fn a_superposition_loses_its_coherence_at_its_t2() {
-        let mut cell = Cell::new(&get_transmon(1.0, 10e-6));
-        let half = cell.play_tone(&Cell::get_ground_state(), &get_pi_pulse()[..10], 4.8e9, 0.0);
-        let coherence = |state: &State| state[1].norm();
+        let mut cell = get_cell(1.0, 10e-6);
+        let ground = cell.get_ground_state();
+        let half = cell.play_tone(&ground, &get_pulse(&get_pi_pulse()[..10], 4.8e9, 0.0));
+        let coherence = |states: &States| states[(1, 0)].norm();
         let before = coherence(&half);
         let after = coherence(&cell.idle(&half, 10_000));
         assert!(
@@ -286,33 +1100,42 @@ mod tests {
 
     #[test]
     fn a_detuned_drive_excites_less() {
-        let mut cell = Cell::new(&get_transmon(1.0, 2.0));
-        let excited = |cell: &mut Cell, frequency| {
-            let state = cell.play_tone(&Cell::get_ground_state(), &get_pi_pulse(), frequency, 0.0);
-            Cell::get_populations(&state)[1]
-        };
-        let resonant = excited(&mut cell, 4.8e9);
-        let detuned = excited(&mut cell, 4.85e9);
+        let mut cell = get_cell(1.0, 2.0);
+        let ground = cell.get_ground_state();
+        let pulse = get_pi_pulse();
+        let resonant = get_excited(&mut cell, &ground, &get_pulse(&pulse, 4.8e9, 0.0))[1];
+        let detuned = get_excited(&mut cell, &ground, &get_pulse(&pulse, 4.85e9, 0.0))[1];
         assert!(detuned < resonant / 2.0, "{detuned} {resonant}");
     }
 
     #[test]
     fn the_phase_of_a_second_pulse_turns_its_axis() {
         // Two half pulses along one axis excite; the second a half turn later undoes the first.
-        let mut cell = Cell::new(&get_transmon(1.0, 2.0));
+        let mut cell = get_cell(1.0, 2.0);
         let pulse = &get_pi_pulse()[..10];
-        let half = cell.play_tone(&Cell::get_ground_state(), pulse, 4.8e9, 0.0);
-        let along = cell.play_tone(&half, pulse, 4.8e9, 0.0);
-        let against = cell.play_tone(&half, pulse, 4.8e9, 0.5);
-        assert!(
-            Cell::get_populations(&along)[1] > 0.95,
-            "{:?}",
-            Cell::get_populations(&along)
-        );
-        assert!(
-            Cell::get_populations(&against)[0] > 0.98,
-            "{:?}",
-            Cell::get_populations(&against)
-        );
+        let ground = cell.get_ground_state();
+        let half = cell.play_tone(&ground, &get_pulse(pulse, 4.8e9, 0.0));
+        let along = get_excited(&mut cell, &half, &get_pulse(pulse, 4.8e9, 0.0));
+        let against = get_excited(&mut cell, &half, &get_pulse(pulse, 4.8e9, 0.5));
+        assert!(along[1] > 0.95, "{along:?}");
+        assert!(against[0] > 0.98, "{against:?}");
+    }
+
+    #[test]
+    fn a_stepped_tone_plays_as_the_exact_one() {
+        let mut cell = get_cell(10e-6, 15e-6);
+        let ground = cell.get_ground_state();
+        let envelope = get_pi_pulse();
+        let pulse = get_pulse(&envelope, 4.81e9, 0.1);
+        let exact = cell.play_tone(&ground, &pulse);
+        let stepped = cell.play_stepped(&ground, &[pulse], 0, 20);
+        let (exact, stepped) = (cell.get_populations(&exact), cell.get_populations(&stepped));
+        assert!((&exact - &stepped).abs().max() < 1e-5, "{exact} {stepped}");
+    }
+
+    #[test]
+    fn the_hungarian_method_gives_each_row_its_largest_column() {
+        let vectors = DMatrix::from_row_slice(3, 3, &[0.1, 0.9, 0.0, 0.8, 0.3, 0.1, 0.0, 0.1, 0.9]);
+        assert_eq!(get_assignment(&vectors), [1, 0, 2]);
     }
 }

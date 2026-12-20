@@ -7,7 +7,7 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototypes 25 to 27, [the twin](./DESIGN.md#the-twin),
+Prototype 20 waits for a real cluster and SPI rack. Prototypes 26 and 27, [the twin](./DESIGN.md#the-twin),
 wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, can test on the twin
 from now on.
 
@@ -39,18 +39,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - What the emulated cluster plays, which follows the documentation of Qblox and tergite-twin: the flag a
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
-
-## Prototype 25: couplers
-
-A coupler spectroscopy and a CZ chevron are measured on two transmons and their coupler.
-
-- A coupler's frequency from the current of the emulated SPI rack, S4g and D5a, and from its flux line.
-- A parked coupler: the shift of its transmons and their resonators, the avoided crossing, and the static ZZ.
-- A cell of two transmons and the coupler whose line plays; flux pulses, with the carrier followed.
-- Two tones that overlap on one line, and a flux pulse while a transmon of its cell is driven: tergite-twin
-  refuses both.
-- Compare the chevron with tergite-twin's.
-- Two tones that overlap on one drive line, which the twin now plays one after the other.
 
 ## Prototype 26: fold the shots
 

@@ -41,7 +41,8 @@ cluster in crates/rfqontrol-emulator/src/qblox/run is a port to Rust of parts
 of its `sequencer` package, and the fixture
 crates/rfqontrol-emulator/tests/fixtures/q1_timelines.json is its output. The
 chip of crates/rfqontrol-twin is a port to Rust of parts of its `chip` package
-and of its wiring, and the fixture
-crates/rfqontrol-twin/tests/fixtures/twin_chip.json is its output.
+and of its wiring, and the fixtures
+crates/rfqontrol-twin/tests/fixtures/twin_chip.json and coupler_chip.json are
+its output.
 tergite-twin is (C) Copyright Chalmers Next Labs AB 2026, and is licensed
 under the Apache License, Version 2.0.

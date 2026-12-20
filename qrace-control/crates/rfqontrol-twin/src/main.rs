@@ -15,11 +15,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::thread;
 
 use clap::Parser;
 use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
-use rfqontrol_twin::{Chip, Twin, Wiring};
+use rfqontrol_emulator::spirack::{RackConfig, TcpRackEmulator};
+use rfqontrol_twin::{Chip, Dacs, SpiRack, Twin, Wiring};
 
 const DEFAULT_PORT: u16 = 5025;
 const DEFAULT_CLUSTER: &str = "cluster";
@@ -45,6 +47,10 @@ struct Arguments {
     /// a QCM-RF if not.
     #[arg(long = "module", value_name = "SLOT=TYPE", value_parser = parse_module)]
     modules: Vec<(u32, ModuleType)>,
+    /// The local port of an SPI rack the wiring names, as NAME=PORT; 0, a free one, if not
+    /// given. May be repeated.
+    #[arg(long = "rack", value_name = "NAME=PORT", value_parser = parse_rack)]
+    racks: Vec<(String, u16)>,
     /// The answer to `*IDN?`.
     #[arg(long, default_value = DEFAULT_IDN)]
     idn: String,
@@ -68,7 +74,33 @@ fn main() -> ExitCode {
         idn: arguments.idn,
         modules: get_modules(&wiring, arguments.modules),
     };
-    let twin = match Twin::new(chip, wiring, &arguments.cluster, &config) {
+    let ports: BTreeMap<String, u16> = arguments.racks.into_iter().collect();
+    let mut racks = BTreeMap::new();
+    let mut emulators = Vec::new();
+    for (name, modules) in wiring.get_racks() {
+        let port = ports.get(&name).copied().unwrap_or(0);
+        let rack_config = RackConfig {
+            modules: modules.clone(),
+            ..RackConfig::default()
+        };
+        match TcpRackEmulator::start(&rack_config, port) {
+            Ok(emulator) => {
+                let emulator = Arc::new(emulator);
+                println!(
+                    "Emulated SPI rack {name} for the twin on {}",
+                    emulator.get_port()
+                );
+                let dacs: Arc<dyn Dacs> = emulator.clone();
+                racks.insert(name, SpiRack { modules, dacs });
+                emulators.push(emulator);
+            }
+            Err(error) => {
+                eprintln!("could not listen on port {port} for the SPI rack {name}: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let twin = match Twin::new(chip, wiring, &arguments.cluster, &config, racks) {
         Ok(twin) => twin,
         Err(error) => {
             eprintln!("error: {error}");
@@ -103,8 +135,26 @@ fn get_modules(wiring: &Wiring, given: Vec<(u32, ModuleType)>) -> BTreeMap<u32, 
     for drive in wiring.drives.values() {
         modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
     }
+    for line in wiring.fluxes.values() {
+        let module_type = if line.mixer_frequency.is_some() {
+            ModuleType::QcmRf
+        } else {
+            ModuleType::Qcm
+        };
+        modules.entry(line.port.slot).or_insert(module_type);
+    }
     modules.extend(given);
     modules
+}
+
+fn parse_rack(text: &str) -> Result<(String, u16), String> {
+    let (name, port) = text
+        .split_once('=')
+        .ok_or_else(|| format!("'{text}' is not NAME=PORT"))?;
+    let port = port
+        .parse()
+        .map_err(|_| format!("'{port}' is not a port number"))?;
+    Ok((name.to_owned(), port))
 }
 
 fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {

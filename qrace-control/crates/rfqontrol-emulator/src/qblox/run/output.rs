@@ -169,6 +169,11 @@ impl SequencerOutput<'_> {
 
     /// The stretches of one in which the sequencer may play anything, in order: all of it, as
     /// far as the run goes, while an offset is set, and else where a waveform plays.
+    /// Whether it plays anything from `start` until `stop`.
+    pub(crate) fn is_active(&self, start: i64, stop: i64) -> bool {
+        !self.get_active(start, stop).is_empty()
+    }
+
     fn get_active(&self, start: i64, stop: i64) -> Vec<(i64, i64)> {
         let (start, stop) = (start.max(0), stop.min(self.timeline.duration));
         if stop <= start {

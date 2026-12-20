@@ -13,163 +13,441 @@
 // Modified from tergite_twin/twin.py and tergite_twin/chip/twin_chip.py of tergite-twin,
 // (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
 
-//! The chip behind an emulated cluster: what reaches each input of the cluster, given what its
-//! outputs played.
+//! The chip behind emulated instruments: what reaches each input of a cluster, given what its
+//! outputs played and the currents of the SPI racks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
+use nalgebra::DMatrix;
 use num_complex::Complex64;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use rfqontrol_emulator::qblox::link::get_turns;
 use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, Link, Outputs, Port, Tone};
+use rfqontrol_emulator::spirack::{
+    DacState, ModuleType as RackModuleType, RackConfig, TcpRackEmulator,
+};
 
-use crate::cell::{Cell, LEVELS};
+use crate::cell::{Cell, Populations, Pulse, get_bits};
+use crate::chip::{KeptCell, StretchKey, TwinChip};
 use crate::config::{Chip, PhaseDirection};
-use crate::resonator::get_transmission;
+use crate::resonator::{DressedResonator, get_transmission};
 use crate::wiring::{Connector, Feedline, Wiring};
 use crate::{Error, Result};
 
 /// The integration over which the noise of a feedline is given, in ns.
 const NOISE_INTEGRATION: f64 = 1000.0;
+/// The bins of a turn within which stretches between readings take their tones' phases as
+/// alike.
+const STRETCH_PHASE_BINS: f64 = 1_048_576.0;
+/// How many stretches a cell keeps before it forgets them all.
+const MAX_STRETCHES: usize = 50_000;
+/// The codes of a DAC of an SPI rack.
+const CODES: f64 = 262_144.0;
 
-/// A transmon through a run: its populations at its last reading, and the level each reading
-/// found, by its time.
-struct Reader {
-    cell: Cell,
-    populations: [f64; LEVELS],
-    time: i64,
-    readings: BTreeMap<i64, usize>,
+/// The outputs of an SPI rack, read as a run starts.
+pub trait Dacs: Send + Sync {
+    /// The span and code of an output of a module, if the rack has it.
+    fn get_dac(&self, module: u8, dac: u8) -> Option<DacState>;
 }
 
-/// A chip wired to one emulated cluster.
+impl Dacs for TcpRackEmulator {
+    fn get_dac(&self, module: u8, dac: u8) -> Option<DacState> {
+        TcpRackEmulator::get_dac(self, module, dac)
+    }
+}
+
+#[cfg(unix)]
+impl Dacs for rfqontrol_emulator::spirack::RackEmulator {
+    fn get_dac(&self, module: u8, dac: u8) -> Option<DacState> {
+        rfqontrol_emulator::spirack::RackEmulator::get_dac(self, module, dac)
+    }
+}
+
+/// An SPI rack the twin takes its couplers' currents from.
+#[derive(Clone)]
+pub struct SpiRack {
+    /// Its modules, by address.
+    pub modules: BTreeMap<u8, RackModuleType>,
+    pub dacs: Arc<dyn Dacs>,
+}
+
+/// The emulated instruments a twin is behind.
+pub struct Emulators {
+    pub cluster: ClusterEmulator,
+    /// Each SPI rack the wiring biases a coupler from, by name.
+    pub racks: BTreeMap<String, Arc<TcpRackEmulator>>,
+}
+
+/// The transmons played together in a run, and the couplers that join them: their populations
+/// at their last reading, and the levels each reading found.
+struct Group {
+    transmons: Vec<String>,
+    couplers: Vec<String>,
+    populations: Option<Populations>,
+    time: i64,
+    /// The times they were read at before they were grouped so, which are played again.
+    replayed: BTreeSet<i64>,
+    levels: BTreeMap<i64, Vec<(String, usize)>>,
+}
+
+/// What a run has shown so far: the couplers whose flux lines play, the transmons that are
+/// driven, the groups they make, and each transmon's readings.
+#[derive(Default)]
+struct Run {
+    active: BTreeSet<String>,
+    driven: BTreeSet<String>,
+    groups: Vec<Group>,
+    readings: BTreeMap<String, BTreeMap<i64, usize>>,
+}
+
+/// A chip wired to an emulated cluster, and to SPI racks.
 ///
-/// A run starts the chip in its ground state. Each acquisition on a feedline's input reads the
-/// transmons on it: they are played up to its start, a level is drawn for each from their
-/// populations, and the readout comes back through their resonators as those levels leave them.
-/// A reading clears the coherences, as a measurement does to the ensemble.
+/// A run starts the chip in its ground state, its couplers at the currents of their biases.
+/// Each acquisition on a feedline's input reads the transmons on it: they are played up to its
+/// start, a level is drawn for each from their populations, and the readout comes back through
+/// their resonators as those levels leave them. A reading clears the coherences, as a
+/// measurement does to the ensemble. Transmons that a coupler joins are played together: by a
+/// coupler whose flux line plays in the run, and by a parked coupler between two driven ones.
 pub struct Twin {
-    chip: Chip,
+    chip: TwinChip,
     wiring: Wiring,
-    readers: BTreeMap<String, Reader>,
-    cells: BTreeMap<String, Cell>,
+    racks: BTreeMap<String, SpiRack>,
+    resonators: BTreeMap<String, DressedResonator>,
+    run: Run,
     random: SmallRng,
 }
 
 impl Twin {
-    /// Wires a chip to the cluster of a name, with modules in the slots given.
+    /// Wires a chip to the cluster of a name, with modules in the slots given, and to SPI racks
+    /// by name.
     ///
     /// # Errors
     ///
-    /// The chip or the wiring is refused, or they do not match each other or the cluster.
-    pub fn new(chip: Chip, wiring: Wiring, cluster: &str, config: &ClusterConfig) -> Result<Self> {
+    /// The chip or the wiring is refused, or they do not match each other or the instruments.
+    pub fn new(
+        chip: Chip,
+        wiring: Wiring,
+        cluster: &str,
+        config: &ClusterConfig,
+        racks: BTreeMap<String, SpiRack>,
+    ) -> Result<Self> {
         chip.check()?;
         wiring.check(&chip, cluster, &config.modules)?;
+        let modules = racks
+            .iter()
+            .map(|(name, rack)| (name.clone(), rack.modules.clone()))
+            .collect();
+        wiring.check_biases(&modules)?;
         let random = match chip.noise_seed {
             Some(seed) => SmallRng::seed_from_u64(seed),
             None => SmallRng::from_os_rng(),
         };
-        let cells = chip
-            .transmons
-            .iter()
-            .map(|(name, transmon)| (name.clone(), Cell::new(transmon)))
-            .collect();
-        Ok(Self {
-            chip,
+        let mut twin = Self {
+            chip: TwinChip::new(chip),
             wiring,
-            readers: BTreeMap::new(),
-            cells,
+            racks,
+            resonators: BTreeMap::new(),
+            run: Run::default(),
             random,
-        })
+        };
+        twin.dress_resonators()?;
+        Ok(twin)
     }
 
-    /// Starts an emulated cluster with the chip behind it.
+    /// Starts an emulated cluster with the chip behind it, and an emulated SPI rack, on a free
+    /// local port, for each rack the wiring biases a coupler from: an S4g or, for a bias
+    /// through a resistance, a D5a at each address it names.
     ///
     /// # Errors
     ///
-    /// The twin is refused, as [`Twin::new`] refuses it, or the cluster cannot listen.
+    /// The twin is refused, as [`Twin::new`] refuses it, or an instrument cannot listen.
     pub fn start(
         chip: Chip,
         wiring: Wiring,
         cluster: &str,
         config: &ClusterConfig,
-    ) -> Result<ClusterEmulator> {
-        let twin = Self::new(chip, wiring, cluster, config)?;
+    ) -> Result<Emulators> {
+        let mut racks = BTreeMap::new();
+        let mut emulators = BTreeMap::new();
+        for (name, modules) in wiring.get_racks() {
+            let rack_config = RackConfig {
+                modules: modules.clone(),
+                ..RackConfig::default()
+            };
+            let emulator = Arc::new(TcpRackEmulator::start(&rack_config, 0).map_err(|error| {
+                Error::new(format!("the SPI rack {name} cannot listen: {error}"))
+            })?);
+            let dacs: Arc<dyn Dacs> = emulator.clone();
+            racks.insert(name.clone(), SpiRack { modules, dacs });
+            emulators.insert(name, emulator);
+        }
+        let twin = Self::new(chip, wiring, cluster, config, racks)?;
         let emulator = ClusterEmulator::start(config)
             .map_err(|error| Error::new(format!("the cluster cannot listen: {error}")))?;
         emulator.set_link(Box::new(twin));
-        Ok(emulator)
+        Ok(Emulators {
+            cluster: emulator,
+            racks: emulators,
+        })
+    }
+
+    /// Takes the current of each coupler's bias from its rack.
+    fn take_currents(&mut self) -> Result<()> {
+        let mut is_changed = false;
+        for (coupler, line) in &self.wiring.biases {
+            let Some(rack) = self.racks.get(&line.component) else {
+                continue;
+            };
+            let current = rack
+                .dacs
+                .get_dac(line.module, line.dac)
+                .and_then(|state| get_value(rack.modules.get(&line.module)?, state))
+                .map_or(0.0, |value| value / line.resistance.unwrap_or(1.0));
+            is_changed |= self.chip.set_current(coupler, current);
+        }
+        if is_changed {
+            self.dress_resonators()?;
+        }
+        Ok(())
+    }
+
+    fn dress_resonators(&mut self) -> Result<()> {
+        let names: Vec<String> = self.chip.get_chip().resonators.keys().cloned().collect();
+        for name in names {
+            let resonator = self.chip.get_resonator(&name)?;
+            self.resonators.insert(name, resonator);
+        }
+        Ok(())
     }
 
     /// Reads a transmon at a time: the level it is found in. A time read before gives the
-    /// level it found; one before the last reading, which a run does not ask for, the level of
-    /// the reading before it.
-    fn read(&mut self, outputs: &dyn Outputs, name: &str, time: i64) -> usize {
-        let mut reader = self.readers.remove(name).unwrap_or_else(|| Reader {
-            cell: self
-                .cells
-                .remove(name)
-                .expect("a transmon of the chip has a cell"),
-            populations: [1.0, 0.0, 0.0],
-            time: 0,
-            readings: BTreeMap::new(),
-        });
-        let level = match reader.readings.get(&time) {
-            Some(level) => *level,
-            None if time < reader.time => {
-                let before = reader.readings.range(..time).next_back();
-                before.map_or(0, |(_, level)| *level)
-            }
-            None => {
-                let populations = self.play(outputs, name, &mut reader, time);
-                let level = self.draw(&populations);
-                reader.populations = populations;
-                reader.time = time;
-                reader.readings.insert(time, level);
-                level
-            }
+    /// level it found; one before the last reading of its group, which a run does not ask for,
+    /// the level of the reading before it.
+    fn read(&mut self, outputs: &dyn Outputs, name: &str, time: i64) -> Result<usize> {
+        if let Some(level) = self
+            .run
+            .readings
+            .get(name)
+            .and_then(|levels| levels.get(&time))
+        {
+            return Ok(*level);
+        }
+        self.update_groups(outputs);
+        let index = self
+            .run
+            .groups
+            .iter()
+            .position(|group| group.transmons.iter().any(|transmon| transmon == name))
+            .expect("each transmon is in a group");
+        let group = &self.run.groups[index];
+        let level = if let Some(levels) = group.levels.get(&time) {
+            get_level(levels, name)
+        } else if time < group.time {
+            let readings = self.run.readings.get(name);
+            let before = readings.and_then(|levels| levels.range(..time).next_back());
+            before.map_or(0, |(_, level)| *level)
+        } else {
+            let levels = self.read_group(outputs, index, time)?;
+            get_level(&levels, name)
         };
-        self.readers.insert(name.to_owned(), reader);
-        level
+        self.run
+            .readings
+            .entry(name.to_owned())
+            .or_default()
+            .insert(time, level);
+        Ok(level)
     }
 
-    /// Plays what the drive line of a transmon carried from its last reading to a time, and
-    /// gives its populations then.
-    fn play(
+    /// Learns which flux lines and drive lines play in the run, as far as it is known, and
+    /// groups the transmons again if they changed.
+    fn update_groups(&mut self, outputs: &dyn Outputs) {
+        let mut is_changed = self.run.groups.is_empty();
+        for (coupler, line) in &self.wiring.fluxes {
+            if !self.run.active.contains(coupler)
+                && outputs.is_played(line.port.get_port(), 0, i64::MAX)
+            {
+                self.run.active.insert(coupler.clone());
+                is_changed = true;
+            }
+        }
+        for (transmon, drive) in &self.wiring.drives {
+            if !self.run.driven.contains(transmon)
+                && outputs.is_played(drive.get_port(), 0, i64::MAX)
+            {
+                self.run.driven.insert(transmon.clone());
+                is_changed = true;
+            }
+        }
+        if !is_changed {
+            return;
+        }
+        let chip = self.chip.get_chip();
+        let mut driven = self.run.driven.clone();
+        for coupler in &self.run.active {
+            driven.extend(chip.couplers[coupler].transmons.iter().cloned());
+        }
+        let mut links = self.run.active.clone();
+        if chip.static_zz {
+            links.extend(
+                chip.couplers
+                    .iter()
+                    .filter(|(name, coupler)| {
+                        !self.run.active.contains(*name)
+                            && coupler
+                                .transmons
+                                .iter()
+                                .all(|transmon| driven.contains(transmon))
+                    })
+                    .map(|(name, _)| name.clone()),
+            );
+        }
+        self.run.groups = self
+            .chip
+            .get_groups(&links)
+            .into_iter()
+            .map(|(transmons, couplers)| Group {
+                replayed: transmons
+                    .iter()
+                    .filter_map(|name| self.run.readings.get(name))
+                    .flat_map(|levels| levels.keys().copied())
+                    .collect(),
+                transmons,
+                couplers,
+                populations: None,
+                time: 0,
+                levels: BTreeMap::new(),
+            })
+            .collect();
+    }
+
+    /// Reads a group at a time: plays it there, again through the readings it had in another
+    /// group, and draws its transmons' levels.
+    fn read_group(
+        &mut self,
+        outputs: &dyn Outputs,
+        index: usize,
+        time: i64,
+    ) -> Result<Vec<(String, usize)>> {
+        let replayed: Vec<i64> = self.run.groups[index]
+            .replayed
+            .range(..time)
+            .copied()
+            .collect();
+        for earlier in replayed {
+            self.play_group(outputs, index, earlier)?;
+        }
+        let group = &mut self.run.groups[index];
+        group.replayed.retain(|replayed| *replayed > time);
+        let populations = self.play_group(outputs, index, time)?;
+        let drawn = self.draw(&populations);
+        let group = &self.run.groups[index];
+        let kept = self
+            .chip
+            .get_cell(&group.transmons, &group.couplers, &self.run.active)?;
+        let levels: Vec<(String, usize)> = kept
+            .cell
+            .get_levels(drawn)
+            .into_iter()
+            .map(|(name, level)| (name.to_owned(), level))
+            .collect();
+        self.run.groups[index].levels.insert(time, levels.clone());
+        Ok(levels)
+    }
+
+    /// Plays a group from its last reading to a time, and gives its populations then.
+    fn play_group(
+        &mut self,
+        outputs: &dyn Outputs,
+        index: usize,
+        time: i64,
+    ) -> Result<Populations> {
+        let group = &self.run.groups[index];
+        let (from, transmons, couplers) =
+            (group.time, group.transmons.clone(), group.couplers.clone());
+        let lines = self.get_lines(outputs, &transmons, &couplers, from, time);
+        let kept = self
+            .chip
+            .get_cell(&transmons, &couplers, &self.run.active)?;
+        let size = kept.cell.get_size();
+        let before = group_populations(&self.run.groups[index], size);
+        let frame = kept.cell.get_frame_frequency();
+        let mut played = Vec::new();
+        for (name, tones, is_flux) in &lines {
+            let Some(mode) = kept.cell.get_mode(name) else {
+                continue;
+            };
+            let frame = if *is_flux { None } else { Some(frame) };
+            played.extend(
+                get_cut(tones, from, time, frame)
+                    .into_iter()
+                    .map(|cut| (mode, cut)),
+            );
+        }
+        let pulses = get_pulses(&mut played);
+        let populations = play_stretch(kept, &before, &pulses, from, time);
+        let group = &mut self.run.groups[index];
+        group.populations = Some(populations.clone());
+        group.time = time;
+        Ok(populations)
+    }
+
+    /// The tones on the drive lines of transmons and the flux lines of couplers from `start`
+    /// until `stop`, at the chip: each line's name, its tones, and whether it is a flux line.
+    fn get_lines(
         &self,
         outputs: &dyn Outputs,
-        name: &str,
-        reader: &mut Reader,
-        time: i64,
-    ) -> [f64; LEVELS] {
-        let transmon = self.chip.transmons[name];
-        let mut tones = match self.wiring.drives.get(name) {
-            Some(drive) => get_scaled(
-                outputs.get_tones(drive.get_port(), reader.time, time),
-                drive,
-            ),
-            None => Vec::new(),
-        };
-        if transmon.phase_direction == PhaseDirection::Behind {
-            for tone in &mut tones {
-                tone.phase = (tone.phase - 2.0 * tone.set_phase).rem_euclid(1.0);
+        transmons: &[String],
+        couplers: &[String],
+        start: i64,
+        stop: i64,
+    ) -> Vec<(String, Vec<Tone>, bool)> {
+        let chip = self.chip.get_chip();
+        let mut lines = Vec::new();
+        for name in transmons {
+            let Some(drive) = self.wiring.drives.get(name) else {
+                continue;
+            };
+            let mut tones = get_scaled(outputs.get_tones(drive.get_port(), start, stop), drive);
+            if chip.transmons[name].phase_direction == PhaseDirection::Behind {
+                for tone in &mut tones {
+                    tone.phase = (tone.phase - 2.0 * tone.set_phase).rem_euclid(1.0);
+                }
             }
+            lines.push((name.clone(), tones, false));
         }
-        let from = reader.time;
-        play_tones(&mut reader.cell, &reader.populations, &tones, from, time)
+        for name in couplers {
+            let Some(line) = self.wiring.fluxes.get(name) else {
+                continue;
+            };
+            let tones = get_scaled(
+                outputs.get_tones(line.port.get_port(), start, stop),
+                &line.port,
+            );
+            let tones = match line.mixer_frequency {
+                Some(mixer) => tones
+                    .into_iter()
+                    .map(|tone| get_mixed_down(tone, mixer))
+                    .collect(),
+                None => tones,
+            };
+            lines.push((name.clone(), tones, true));
+        }
+        lines
     }
 
-    fn draw(&mut self, populations: &[f64; LEVELS]) -> usize {
+    fn draw(&mut self, populations: &Populations) -> usize {
         let drawn: f64 = self.random.random();
         let mut cumulative = 0.0;
-        for (level, population) in populations.iter().enumerate() {
+        for (index, population) in populations.column(0).iter().enumerate() {
             cumulative += population;
             if drawn < cumulative {
-                return level;
+                return index;
             }
         }
-        LEVELS - 1
+        populations.nrows() - 1
     }
 
     /// What comes back to a feedline's input of what its output sent, from `start` until
@@ -182,10 +460,10 @@ impl Twin {
         start: i64,
         stop: i64,
     ) -> Vec<Tone> {
-        let resonators: Vec<_> = line
+        let resonators: Vec<DressedResonator> = line
             .transmons
             .iter()
-            .map(|name| self.chip.resonators[name])
+            .map(|name| self.resonators[name].clone())
             .collect();
         let sent = outputs.get_tones(
             line.source.get_port(),
@@ -253,8 +531,9 @@ impl Twin {
 
 impl Link for Twin {
     fn start_run(&mut self) {
-        for (name, reader) in std::mem::take(&mut self.readers) {
-            self.cells.insert(name, reader.cell);
+        self.run = Run::default();
+        if let Err(error) = self.take_currents() {
+            eprintln!("rfqontrol-twin: {error}");
         }
     }
 
@@ -274,15 +553,167 @@ impl Link for Twin {
             .collect();
         let mut arriving = Vec::new();
         for line in lines {
-            let levels: Vec<usize> = line
+            let levels: Result<Vec<usize>> = line
                 .transmons
                 .iter()
                 .map(|name| self.read(outputs, name, start))
                 .collect();
-            arriving.extend(self.get_passed(outputs, &line, &levels, start, stop));
+            match levels {
+                Ok(levels) => {
+                    arriving.extend(self.get_passed(outputs, &line, &levels, start, stop));
+                }
+                // The input hears nothing of a chip the twin cannot play.
+                Err(error) => eprintln!("rfqontrol-twin: {error}"),
+            }
         }
         arriving
     }
+}
+
+fn get_level(levels: &[(String, usize)], name: &str) -> usize {
+    levels
+        .iter()
+        .find(|(transmon, _)| transmon == name)
+        .map_or(0, |(_, level)| *level)
+}
+
+/// A group's populations at its last reading: in its ground state before the first.
+fn group_populations(group: &Group, size: usize) -> Populations {
+    group.populations.clone().unwrap_or_else(|| {
+        let mut ground = Populations::zeros(size, 1);
+        ground[(0, 0)] = 1.0;
+        ground
+    })
+}
+
+/// The value of a DAC of a module of a type: the current of an S4g, in amperes, or the voltage
+/// of a D5a, in volts. None for a span the module does not have.
+fn get_value(module_type: &RackModuleType, state: DacState) -> Option<f64> {
+    let (low, high) = match (module_type, state.span) {
+        (RackModuleType::S4g, 0) => (0.0, 50e-3),
+        (RackModuleType::S4g, 2) => (-50e-3, 50e-3),
+        (RackModuleType::S4g, 4) => (-25e-3, 25e-3),
+        (RackModuleType::D5a, 0) => (0.0, 4.0),
+        (RackModuleType::D5a, 1) => (0.0, 8.0),
+        (RackModuleType::D5a, 2) => (-4.0, 4.0),
+        (RackModuleType::D5a, 3) => (-8.0, 8.0),
+        (RackModuleType::D5a, 4) => (-2.0, 2.0),
+        _ => return None,
+    };
+    Some(f64::from(state.code) * (high - low) / CODES + low)
+}
+
+/// A tone after a mixer of a local oscillator at a frequency in Hz brings it down: the tone at
+/// the difference of the frequencies, which may be negative, with half its amplitude.
+fn get_mixed_down(tone: Tone, mixer_frequency: f64) -> Tone {
+    Tone {
+        envelope: tone.envelope.iter().map(|sample| sample / 2.0).collect(),
+        frequency: tone.frequency - mixer_frequency,
+        phase: (tone.phase - get_turns(mixer_frequency, tone.start)).rem_euclid(1.0),
+        ..tone
+    }
+}
+
+/// Plays the pulses of a stretch between readings on the mixture of dressed states the first
+/// reading left, and gives the populations at the second; what the stretch does to each
+/// dressed state is kept once it repeats.
+fn play_stretch(
+    kept: &mut KeptCell,
+    populations: &Populations,
+    pulses: &[Pulse],
+    from: i64,
+    to: i64,
+) -> Populations {
+    let key = get_stretch_key(&kept.cell, pulses, from, to);
+    let map = match kept.stretches.get(&key) {
+        None => {
+            if kept.stretches.len() >= MAX_STRETCHES {
+                kept.stretches.clear();
+            }
+            kept.stretches.insert(key, None);
+            let mixture = kept.cell.get_mixture(populations);
+            return play_through(&mut kept.cell, &mixture, pulses, from, to);
+        }
+        Some(Some(map)) => map.clone(),
+        Some(None) => {
+            let size = kept.cell.get_size();
+            let dressed = kept.cell.get_mixture(&DMatrix::identity(size, size));
+            let map = play_through(&mut kept.cell, &dressed, pulses, from, to);
+            kept.stretches.insert(key, Some(map.clone()));
+            map
+        }
+    };
+    let mut read = (map * populations).map(|population| population.max(0.0));
+    let total = read.sum();
+    read /= total;
+    read
+}
+
+/// What decides what a stretch between readings does to each dressed state: its length, and
+/// its pulses, each from its start, with its phase on a drive line relative to the others that
+/// a common phase leaves the populations as they are.
+fn get_stretch_key(cell: &Cell, pulses: &[Pulse], from: i64, to: i64) -> StretchKey {
+    let mut references: BTreeMap<usize, f64> = BTreeMap::new();
+    let parts = pulses
+        .iter()
+        .map(|pulse| {
+            let turns = if cell.is_coupler(pulse.mode) {
+                pulse.phase
+            } else {
+                let group = if cell.is_each_number_kept() {
+                    pulse.mode
+                } else {
+                    usize::MAX
+                };
+                pulse.phase - *references.entry(group).or_insert(pulse.phase)
+            };
+            let bins = (turns.rem_euclid(1.0) * STRETCH_PHASE_BINS).round() as u64
+                % STRETCH_PHASE_BINS as u64;
+            (
+                pulse.mode,
+                pulse.start - from,
+                get_bits(pulse.envelope),
+                pulse.frequency.round() as i64,
+                bins,
+            )
+        })
+        .collect();
+    (to - from, parts)
+}
+
+/// Plays pulses, in order of their starts, on states from a time to another, and gives their
+/// populations then. A drive tone alone is played as one; pulses that overlap, and flux
+/// pulses, step by step.
+fn play_through(
+    cell: &mut Cell,
+    states: &DMatrix<Complex64>,
+    pulses: &[Pulse],
+    from: i64,
+    to: i64,
+) -> Populations {
+    let mut states = states.clone();
+    let mut now = from;
+    let mut index = 0;
+    while index < pulses.len() {
+        let start = pulses[index].start;
+        let mut stop = pulses[index].get_stop();
+        let mut last = index + 1;
+        while last < pulses.len() && pulses[last].start < stop {
+            stop = stop.max(pulses[last].get_stop());
+            last += 1;
+        }
+        let cluster = &pulses[index..last];
+        states = cell.idle(&states, start - now);
+        states = if cluster.len() == 1 && !cell.is_coupler(cluster[0].mode) {
+            cell.play_tone(&states, &cluster[0])
+        } else {
+            cell.play_stepped(&states, cluster, start, stop)
+        };
+        now = stop;
+        index = last;
+    }
+    states = cell.idle(&states, to - now);
+    cell.get_populations(&states)
 }
 
 /// The tones of an output at the chip, scaled by the cable's gain.
@@ -297,22 +728,16 @@ fn get_scaled(tones: Vec<Tone>, connector: &Connector) -> Vec<Tone> {
         .collect()
 }
 
-/// Plays tones on a transmon from a time, its populations then, to another, and gives its
-/// populations at that. A tone's phase is the turns its carrier has made at its start; one that
-/// overlaps the tone before it is played after it.
-fn play_tones(
-    cell: &mut Cell,
-    populations: &[f64; LEVELS],
-    tones: &[Tone],
-    from: i64,
-    to: i64,
-) -> [f64; LEVELS] {
-    let mut tones: Vec<&Tone> = tones.iter().collect();
-    tones.sort_by_key(|tone| tone.start);
-    let mut state = Cell::get_mixture(populations);
-    let mut now = from;
+/// A tone cut to what is played of it from `from` until `to`, without its silence: its start,
+/// samples, frequency and phase at its start.
+type Cut = (i64, Vec<Complex64>, f64, f64);
+
+/// The tones of a line cut to what is played of them from `from` until `to`, each its phase
+/// at its start: on a drive line, by how far it leads a frame that turns at a frequency.
+fn get_cut(tones: &[Tone], from: i64, to: i64, frame: Option<f64>) -> Vec<Cut> {
+    let mut cut = Vec::new();
     for tone in tones {
-        let Some((start, envelope)) = get_played(tone, now) else {
+        let Some((start, envelope)) = get_played(tone, from) else {
             continue;
         };
         let start = start.min(to);
@@ -321,13 +746,25 @@ fn play_tones(
             continue;
         }
         let phase = tone.phase + get_turns(tone.frequency, start - tone.start)
-            - get_turns(cell.get_frame_frequency(), start);
-        state = cell.idle(&state, start - now);
-        state = cell.play_tone(&state, envelope, tone.frequency, phase);
-        now = start + envelope.len() as i64;
+            - frame.map_or(0.0, |frame| get_turns(frame, start));
+        cut.push((start, envelope.to_vec(), tone.frequency, phase));
     }
-    state = cell.idle(&state, to - now);
-    Cell::get_populations(&state)
+    cut
+}
+
+/// The pulses of cut tones on lines of a cell, by their modes, in order of their starts.
+fn get_pulses(played: &mut [(usize, Cut)]) -> Vec<Pulse<'_>> {
+    played.sort_by_key(|(_, (start, ..))| *start);
+    played
+        .iter()
+        .map(|(mode, (start, envelope, frequency, phase))| Pulse {
+            mode: *mode,
+            start: *start,
+            envelope,
+            frequency: *frequency,
+            phase: *phase,
+        })
+        .collect()
 }
 
 /// What of a tone is played from a time on, without the silence before and after it: when it
@@ -348,8 +785,49 @@ fn get_played(tone: &Tone, from: i64) -> Option<(i64, &[Complex64])> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Plays the tones of a fixture, each on a line of a cell by name, from a time to another,
+    /// and gives the populations then.
+    pub(crate) fn play_lines(
+        cell: &mut Cell,
+        populations: &Populations,
+        tones: &Value,
+        from: i64,
+        to: i64,
+    ) -> Populations {
+        let frame = cell.get_frame_frequency();
+        let mut played = Vec::new();
+        for tone in tones.as_array().unwrap() {
+            let mode = cell.get_mode(tone["line"].as_str().unwrap()).unwrap();
+            let frame = (!cell.is_coupler(mode)).then_some(frame);
+            let tone = get_tone(tone);
+            played.extend(
+                get_cut(&[tone], from, to, frame)
+                    .into_iter()
+                    .map(|cut| (mode, cut)),
+            );
+        }
+        let pulses = get_pulses(&mut played);
+        let mixture = cell.get_mixture(populations);
+        play_through(cell, &mixture, &pulses, from, to)
+    }
+
+    fn get_tone(tone: &Value) -> Tone {
+        Tone {
+            start: tone["start"].as_i64().unwrap(),
+            envelope: tone["envelope"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(get_complex)
+                .collect(),
+            frequency: tone["frequency"].as_f64().unwrap(),
+            phase: tone["phase"].as_f64().unwrap(),
+            set_phase: 0.0,
+        }
+    }
 
     use serde_json::Value;
 
@@ -387,17 +865,24 @@ mod tests {
                         set_phase: 0.0,
                     })
                     .collect();
-                let mut cell = Cell::new(&transmon);
-                let mut populations = [1.0, 0.0, 0.0];
+                let mut cell = Cell::new(&[("q0".into(), transmon)], &[], &[]).unwrap();
+                let frame = cell.get_frame_frequency();
+                let mut populations = Populations::from_column_slice(3, 1, &[1.0, 0.0, 0.0]);
                 let mut time = 0;
                 for reading in case["populations"].as_array().unwrap() {
                     let read = reading[0].as_i64().unwrap();
-                    populations = play_tones(&mut cell, &populations, &tones, time, read);
+                    let mut played: Vec<(usize, Cut)> = get_cut(&tones, time, read, Some(frame))
+                        .into_iter()
+                        .map(|cut| (0, cut))
+                        .collect();
+                    let pulses = get_pulses(&mut played);
+                    let mixture = cell.get_mixture(&populations);
+                    populations = play_through(&mut cell, &mixture, &pulses, time, read);
                     time = read;
                     for (level, expected) in reading[1].as_array().unwrap().iter().enumerate() {
                         let expected = expected.as_f64().unwrap();
                         assert!(
-                            (populations[level] - expected).abs() < TOLERANCE,
+                            (populations[(level, 0)] - expected).abs() < TOLERANCE,
                             "{name} at {read}: {populations:?} against {expected} of level {level}"
                         );
                     }
@@ -409,7 +894,9 @@ mod tests {
     #[test]
     fn a_resonator_transmits_as_in_tergite_twin() {
         let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
-        let resonator = serde_json::from_value(fixture["resonator"].clone()).unwrap();
+        let resonator: crate::config::Resonator =
+            serde_json::from_value(fixture["resonator"].clone()).unwrap();
+        let resonator = DressedResonator::from(resonator);
         for case in fixture["transmissions"].as_array().unwrap() {
             let value = get_transmission(
                 &resonator,
@@ -422,6 +909,90 @@ mod tests {
                 "{case}"
             );
         }
+    }
+
+    fn get_pair_cell(is_active: bool) -> Cell {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/coupler_chip.json")).unwrap();
+        let chip: Chip = serde_json::from_value(fixture["chip"].clone()).unwrap();
+        let transmons: Vec<_> = chip
+            .transmons
+            .iter()
+            .map(|(name, t)| (name.clone(), *t))
+            .collect();
+        let couplers: Vec<_> = chip
+            .couplers
+            .iter()
+            .filter(|_| is_active)
+            .map(|(name, coupler)| (name.clone(), coupler.clone(), coupler.flux_offset))
+            .collect();
+        Cell::new(&transmons, &couplers, &[]).unwrap()
+    }
+
+    fn get_excited(cell: &mut Cell, pulses: &[Pulse], level: [usize; 2]) -> f64 {
+        let size = cell.get_size();
+        let mut ground = Populations::zeros(size, 1);
+        ground[(0, 0)] = 1.0;
+        let mixture = cell.get_mixture(&ground);
+        let populations = play_through(cell, &mixture, pulses, 0, 100);
+        (0..size)
+            .filter(|index| {
+                let levels = cell.get_levels(*index);
+                levels[0].1 == level[0] && levels[1].1 == level[1]
+            })
+            .map(|index| populations[(index, 0)])
+            .sum()
+    }
+
+    /// Of a pi pulse on q0 of the coupled pair: 40 ns at 1/(2 x 25 MHz x 40 ns), at its phase.
+    fn get_drive(envelope: &[Complex64], phase: f64) -> Pulse<'_> {
+        Pulse {
+            mode: 0,
+            start: 10,
+            envelope,
+            frequency: 4.8e9,
+            phase,
+        }
+    }
+
+    #[test]
+    fn two_tones_that_overlap_on_a_line_are_played_together() {
+        let mut cell = get_pair_cell(false);
+        let whole = vec![Complex64::new(0.5, 0.0); 40];
+        let half = vec![Complex64::new(0.25, 0.0); 40];
+        let alone = get_excited(&mut cell, &[get_drive(&whole, 0.0)], [1, 0]);
+        let together = get_excited(
+            &mut cell,
+            &[get_drive(&half, 0.0), get_drive(&half, 0.0)],
+            [1, 0],
+        );
+        let opposed = get_excited(
+            &mut cell,
+            &[get_drive(&half, 0.0), get_drive(&half, 0.5)],
+            [1, 0],
+        );
+        assert!(alone > 0.95, "{alone}");
+        assert!((together - alone).abs() < 1e-4, "{together} {alone}");
+        assert!(opposed < 1e-4, "{opposed}");
+    }
+
+    #[test]
+    fn a_flux_pulse_moves_a_transmon_that_is_driven_through_it() {
+        let mut cell = get_pair_cell(true);
+        let drive = vec![Complex64::new(0.5, 0.0); 40];
+        let still = get_excited(&mut cell, &[get_drive(&drive, 0.0)], [1, 0]);
+        // A strong DC flux pulse takes the coupler near q0, which moves off the drive.
+        let flux = vec![Complex64::new(0.4, 0.0); 60];
+        let pulse = Pulse {
+            mode: 2,
+            start: 0,
+            envelope: &flux,
+            frequency: 0.0,
+            phase: 0.0,
+        };
+        let moved = get_excited(&mut cell, &[pulse, get_drive(&drive, 0.0)], [1, 0]);
+        assert!(still > 0.95, "{still}");
+        assert!(moved < still - 0.1, "{moved} {still}");
     }
 
     #[test]

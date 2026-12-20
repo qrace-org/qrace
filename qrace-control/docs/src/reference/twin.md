@@ -1,7 +1,7 @@
 # Twin
 
-`rfqontrol-twin` puts a chip behind an emulated Qblox cluster, for tests. A program connects to the
-cluster as to a real one; what it measures is what the chip's physics gives. A calibration can then be
+`rfqontrol-twin` puts a chip behind an emulated Qblox cluster and SPI racks, for tests. A program
+connects to them as to real ones; what it measures is what the chip's physics gives. A calibration can then be
 run against it, and what it finds checked against the values the chip was given.
 
 It is not part of the library, and is built from the same reading of Qblox's documentation as
@@ -22,14 +22,21 @@ cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--wiring FILE` | Which output and input reaches which line of the chip. |
 | `--cluster NAME` | The name the wiring gives the cluster; `cluster` if left out. |
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
-| `--module SLOT=TYPE` | A module, as for `rfqontrol-emulator`. Each other slot the wiring names is a QRM-RF if a feedline reaches it, and a QCM-RF if not. |
+| `--module SLOT=TYPE` | A module, as for `rfqontrol-emulator`. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
+| `--rack NAME=PORT` | The local port of an SPI rack the wiring names; a free one if not given. May be repeated. |
 
-It prints the address it listens on and runs until stopped. A chip or wiring that is refused, or that does
+Each SPI rack the wiring biases a coupler from is emulated on a TCP socket, with an S4g, or a D5a
+for a bias through a resistance, at each address its biases name. A program connects to it as
+`socket://127.0.0.1:PORT`, which `SpiRack::connect` takes.
+
+It prints the addresses it listens on and runs until stopped. A chip or wiring that is refused, or that does
 not match the cluster, ends it with exit code 2 and the reason.
 
-In Rust, `Twin::start(chip, wiring, cluster, &config)` gives a running `ClusterEmulator` with the twin
-behind it; `Twin::new` gives the twin, a `Link`, to set on one with `ClusterEmulator::set_link`.
-`Chip::read` and `Wiring::read` read the files.
+In Rust, `Twin::start(chip, wiring, cluster, &config)` starts the cluster and the racks the wiring
+needs, the twin behind them, and gives their `Emulators`. `Twin::new` gives the twin, a `Link`, to
+set on a cluster with `ClusterEmulator::set_link`, given each rack as an `SpiRack`: its modules and
+what reads its DACs, an `Arc` of a `TcpRackEmulator` or a `RackEmulator`. `Chip::read` and
+`Wiring::read` read the files.
 
 ## The chip
 
@@ -53,7 +60,21 @@ internal_quality = 1e6
 coupling_quality = 2e4
 ```
 
-Frequencies are in Hz and times in seconds. Each transmon has a resonator of its name. A misspelt or
+```toml
+[couplers.c01]
+transmons = ["q0", "q1"]
+max_frequency = 7e9
+anharmonicity = -100e6
+couplings = [80e6, 80e6]
+t1 = 20e-6
+t2 = 20e-6
+flux_offset = 0.2
+flux_per_current = 20.0
+flux_per_amplitude = 0.25
+```
+
+Frequencies are in Hz and times in seconds. Each transmon has a resonator of its name, and each
+coupler is between two transmons of the chip. A misspelt or
 missing value is refused, and so is a value out of its range.
 
 | Value | What it is |
@@ -68,6 +89,20 @@ missing value is refused, and so is a value out of its range.
 | `bare_frequency`, `critical_amplitude` | Where the dip goes at a strong readout, and the amplitude at the chip that takes it half way. |
 | `internal_quality`, `coupling_quality` | Its quality factors. |
 | `noise_seed` | Decides which level each reading finds and the noise on it. Without one, each twin draws differently. |
+| `static_zz` | Whether two driven transmons are played together with the parked coupler between them, which gives them its static ZZ; `true` if left out. Turn it off for a chip of more than five transmons driven at once in a chain. |
+
+A coupler is a transmon of a SQUID: its frequency from \|0⟩ to \|1⟩ is
+`(max_frequency - anharmonicity) * (cos²(πΦ) + asymmetry² sin²(πΦ))^¼ + anharmonicity` at a flux Φ in
+flux quanta.
+
+| Value of a coupler | What it is |
+| --- | --- |
+| `transmons`, `couplings` | The two transmons it couples, and its exchange coupling to each, in Hz. |
+| `max_frequency`, `anharmonicity`, `asymmetry` | Its frequency at zero flux, its anharmonicity, and the asymmetry of its SQUID, 0 if left out. |
+| `t1`, `t2` | Its relaxation and dephasing times, given together, or neither, for a coupler that does not decay. |
+| `flux_offset` | Its flux with no current and no pulse. The values of its transmons and resonators are as it leaves them there. |
+| `flux_per_current` | The flux of an ampere through its bias. |
+| `flux_per_amplitude` | The flux of an amplitude of 1 at the chip on its flux line. |
 
 ## The wiring
 
@@ -91,26 +126,60 @@ transmon's drive line. A feedline takes an output past its transmons' resonators
 nanoseconds later, with `noise` the standard deviation of the I, and of the Q, that the input averages
 over a microsecond, before the module's attenuation.
 
+```toml
+[fluxes.c01]
+port = { component = "cluster", slot = 6, index = 0 }
+
+[biases.c01]
+component = "spi"
+module = 1
+dac = 0
+```
+
+A flux line takes an output to a coupler. On a QCM, a baseband output, the flux follows its
+voltage. On a QCM-RF it takes a `mixer_frequency`, of the local oscillator of a mixer that brings the
+output down: the coupler sees half the amplitude, at the difference of the frequencies. A bias takes
+an output of an SPI rack to a coupler: `component` is the rack's name, `module` the module's address
+and `dac` the output. On an S4g its current is the coupler's; on a D5a, given a `resistance` in ohms,
+its voltage over that.
+
 The wiring is written apart from the hardware configuration of the compiler, which the twin never reads: a
 hardware configuration that names the wrong output then drives the wrong line, as in the lab. It is checked
-against the chip and the cluster: every transmon it names is on the chip, every connector is an RF output
-or input of a module in its slot, a transmon hangs on one feedline at most, and an input takes one.
+against the chip and the instruments: every transmon and coupler it names is on the chip, every
+connector is an output or input of a module in its slot that can play it, every bias an output of a
+module of its rack, a transmon hangs on one feedline at most, and an input takes one.
 
 ## A run
 
-Each run starts the chip in its ground state.
+Each run starts the chip in its ground state, its couplers at the currents their biases have as the
+run starts.
 
 - **A reading.** Each acquisition on a feedline's input reads its transmons, the earliest first across
-  the cluster. What their drive lines carried since their last reading is played on them, and a level is
+  the cluster. What their lines carried since their last reading is played on them, and a level is
   drawn for each from its populations. A reading leaves the transmon in the mixture of its levels'
   populations, as a measurement leaves the ensemble.
+- **A cell** is what is played together: a transmon alone, or transmons that a coupler joins. A
+  coupler whose flux line plays in the run joins its transmons, and is a mode of their cell; a parked
+  coupler between two transmons that are both driven in the run joins them too, by its static ZZ. A
+  cell has at most five modes. What a run joins is known as far as the run has been played; a run of
+  conditionals that joins more later plays its cells again from its start.
 - **A transmon** has three levels, in a frame that turns at its frequency. A drive turns it, at the
   amplitude that reaches the chip, by the Lindblad equation with its relaxation and dephasing; so does
-  the time between drives. Nothing resets it: too short a wait between shots leaves it excited.
+  the time between drives. Nothing resets it: too short a wait between shots leaves it excited. Its
+  frequency and anharmonicity are its own at its couplers' flux offsets; a bias current moves them.
+- **A coupler** follows its flux: its offset, what the current of its bias adds, and its flux line's
+  signal at each moment, carrier and all. Between its transmons it exchanges excitations with each, so
+  that a flux pulse at the frequency between two states of the pair, such as \|11⟩ and \|20⟩, swaps
+  them: the pulse of a CZ.
+- **Pulses that overlap**, on one line or on lines of one cell, and flux pulses are played together in
+  steps of at most an eighth of a nanosecond, and short enough for 128 to a period of each carrier in
+  the cell's frame, with the cell's loss applied each nanosecond. A drive tone alone is played exactly in
+  a cell of up to ten states, and a nanosecond at a time in a larger one.
 - **A feedline** gives back what its source sent, `delay` later, times each of its resonators'
   transmission at the level drawn, plus its noise. A resonator's transmission is a hanger's: a dip at its
   frequency, moved by `dispersive_shift` for each level of its transmon and pulled towards its bare
-  frequency by a strong tone.
+  frequency by a strong tone. A bias that moves its transmon moves its dip, and a parked coupler that
+  crosses it splits it.
 
 ### The direction of a phase
 
@@ -121,10 +190,11 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 
 ### What it does not do yet
 
-- Couplers, flux lines and the SPI rack: [prototype 25](../ROADMAP.md#prototype-25-couplers).
-- Shots that repeat are each played: a run of many shots takes as long to play as its shots.
-- Two tones that overlap on one drive line are played one after the other, from where the first ends.
+- Shots that repeat are each played: a run of many shots takes as long to play as its shots, though a
+  stretch between two readings that repeats is worked out once.
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
+- A chip the twin cannot play, such as a cell of more than five modes, is reported on the standard
+  error, and its feedline's input hears nothing.
 
 ## How it is checked
 
@@ -134,3 +204,9 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
   phase shift under each `phase_direction`, and a T1 decay are OpenQASM 3 programs that rfqontrol compiles
   and runs on the twin; each finds the value the chip was given. They are in
   `crates/rfqontrol-twin/tests/measurements.rs`, with the chip, wiring and configurations they use.
+- `tests/reference/coupler_chip.py` writes what tergite-twin's chip gives for a coupler: its frequency,
+  the pair it parks, the transmons and resonators its current moves, and the populations of the pair
+  after drives and flux pulses. The twin gives the same: the populations to 5e-5, as tergite-twin steps
+  a flux pulse more coarsely.
+- A coupler spectroscopy, a qubit spectroscopy at three currents of the SPI rack, and a slice of a CZ
+  chevron are in `crates/rfqontrol-twin/tests/couplers.rs`; each finds what tergite-twin's chip gives.

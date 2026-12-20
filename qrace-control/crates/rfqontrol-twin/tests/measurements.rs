@@ -48,7 +48,9 @@ fn start(chip: Chip) -> ClusterEmulator {
         idn: DEFAULT_IDN.to_owned(),
         modules: BTreeMap::from([(2, ModuleType::QcmRf), (4, ModuleType::QrmRf)]),
     };
-    Twin::start(chip, wiring, "cluster", &config).unwrap()
+    Twin::start(chip, wiring, "cluster", &config)
+        .unwrap()
+        .cluster
 }
 
 /// Runs a program of captures `c[0]`, `c[1]` and so on, and gives the mean of each over the

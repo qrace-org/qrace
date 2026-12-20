@@ -383,6 +383,22 @@ impl Outputs for Played<'_> {
         }
         tones
     }
+
+    fn is_played(&self, output: Port, start: i64, stop: i64) -> bool {
+        let Some(module) = self
+            .modules
+            .iter()
+            .find(|module| module.slot == output.slot)
+        else {
+            return false;
+        };
+        module.sequencers.iter().any(|sequencer| {
+            !get_carriers(module, sequencer, output.index).is_empty()
+                && self
+                    .get_output(module.slot, sequencer)
+                    .is_active(start, stop)
+        })
+    }
 }
 
 /// How an output of a module carries a sequencer: once for an RF output, which carries both

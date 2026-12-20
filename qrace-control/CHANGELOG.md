@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: couplers. A coupler's flux follows the current of its bias, from an S4g or a D5a of an
+  emulated SPI rack, and the signal on its flux line. A parked coupler moves its transmons and their
+  resonators and gives two driven transmons its static ZZ; one whose flux line plays is played with its
+  transmons, so that a flux pulse can swap them, as in a CZ. Pulses that overlap, on one line or on
+  lines of one cell, are played together. `Twin::start` starts the racks the wiring needs, and the
+  binary takes `--rack NAME=PORT`.
+- Emulator: `Outputs::is_played`, whether an output plays anything over a stretch.
 - Twin: `rfqontrol-twin` puts a chip of transmons and their resonators behind an emulated cluster. Drives
   turn a transmon of three levels, which relaxes and dephases between them; each acquisition on a
   feedline reads its transmons, and the readout comes back through their resonators with the cable's gain,

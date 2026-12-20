@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rfqontrol_emulator::qblox::{ModuleType, Port};
+use rfqontrol_emulator::spirack::ModuleType as RackModuleType;
 use serde::Deserialize;
 
 use crate::config::{Chip, read_file};
@@ -76,13 +77,48 @@ pub struct Feedline {
     pub delay: i64,
 }
 
-/// How the cluster is wired to its chip.
+/// A coupler's flux line: the output that drives it, through a mixer that brings it down if
+/// the output is RF.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FluxLine {
+    /// The output, with its gain to the chip.
+    pub port: Connector,
+    /// The frequency of the local oscillator that mixes an RF output down, in Hz; none for a
+    /// baseband output.
+    #[serde(default)]
+    pub mixer_frequency: Option<f64>,
+}
+
+/// A coupler's DC bias: an output of a module of an SPI rack, whose current it takes.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BiasLine {
+    /// The name of the rack.
+    pub component: String,
+    /// The module's address in the rack.
+    pub module: u8,
+    /// The output's index on the module.
+    pub dac: u8,
+    /// The resistance, in ohms, that turns the voltage of a D5a into a current; none on an
+    /// S4g, which drives a current.
+    #[serde(default)]
+    pub resistance: Option<f64>,
+}
+
+/// How the instruments are wired to the chip.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wiring {
     /// The output that drives each transmon's drive line, by transmon name.
     pub drives: BTreeMap<String, Connector>,
     pub feedlines: Vec<Feedline>,
+    /// The flux line of each coupler, by coupler name.
+    #[serde(default)]
+    pub fluxes: BTreeMap<String, FluxLine>,
+    /// The DC bias of each coupler, by coupler name.
+    #[serde(default)]
+    pub biases: BTreeMap<String, BiasLine>,
 }
 
 impl Wiring {
@@ -134,6 +170,16 @@ impl Wiring {
                 )));
             }
         }
+        for coupler in self.fluxes.keys().chain(self.biases.keys()) {
+            if !chip.couplers.contains_key(coupler) {
+                return Err(Error::new(format!(
+                    "the wiring names coupler {coupler}, which the chip lacks"
+                )));
+            }
+        }
+        for (coupler, line) in &self.fluxes {
+            check_flux_line(coupler, line, cluster, modules)?;
+        }
         let transmons = self.drives.keys().chain(hung);
         for transmon in transmons {
             if !chip.transmons.contains_key(transmon) {
@@ -155,6 +201,103 @@ impl Wiring {
             check_connector(&line, connector, is_input, cluster, modules)?;
         }
         Ok(())
+    }
+
+    /// The modules each rack needs for the biases: an S4g, or a D5a for a bias through a
+    /// resistance, by address, and by the rack's name.
+    pub fn get_racks(&self) -> BTreeMap<String, BTreeMap<u8, RackModuleType>> {
+        let mut racks: BTreeMap<String, BTreeMap<u8, RackModuleType>> = BTreeMap::new();
+        for line in self.biases.values() {
+            let module_type = if line.resistance.is_some() {
+                RackModuleType::D5a
+            } else {
+                RackModuleType::S4g
+            };
+            racks
+                .entry(line.component.clone())
+                .or_default()
+                .insert(line.module, module_type);
+        }
+        racks
+    }
+
+    /// Requires each bias on an output of a module of a rack: an S4g, or a D5a through a
+    /// resistance.
+    ///
+    /// # Errors
+    ///
+    /// A bias names a rack, module or output there is not, or a resistance on an S4g.
+    pub fn check_biases(
+        &self,
+        racks: &BTreeMap<String, BTreeMap<u8, RackModuleType>>,
+    ) -> Result<()> {
+        for (coupler, line) in &self.biases {
+            let place = format!(
+                "the bias of {coupler} to output {} of module {} of {}",
+                line.dac, line.module, line.component
+            );
+            let module_type = racks
+                .get(&line.component)
+                .and_then(|modules| modules.get(&line.module));
+            let count = match (module_type, line.resistance) {
+                (Some(RackModuleType::S4g), None) => 4,
+                (Some(RackModuleType::D5a), Some(resistance)) if resistance > 0.0 => 16,
+                (Some(RackModuleType::S4g), Some(_)) => {
+                    return Err(Error::new(format!(
+                        "the wiring takes {place}, an S4g, which drives a current: it takes no resistance"
+                    )));
+                }
+                (Some(RackModuleType::D5a), _) => {
+                    return Err(Error::new(format!(
+                        "the wiring takes {place}, a D5a, which needs a resistance above 0 to drive a current"
+                    )));
+                }
+                (None, _) => 0,
+            };
+            if line.dac >= count {
+                return Err(Error::new(format!(
+                    "the wiring takes {place}, which the twin's racks do not have"
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn check_flux_line(
+    coupler: &str,
+    line: &FluxLine,
+    cluster: &str,
+    modules: &BTreeMap<u32, ModuleType>,
+) -> Result<()> {
+    let name = format!("the flux line of {coupler}");
+    let port = &line.port;
+    if port.component != cluster {
+        return Err(Error::new(format!(
+            "the wiring takes {name} to {}, and the twin has one cluster, {cluster}",
+            port.component
+        )));
+    }
+    let (count, is_rf) = match modules.get(&port.slot) {
+        Some(ModuleType::Qcm) => (4, false),
+        Some(ModuleType::QcmRf) => (2, true),
+        _ => (0, false),
+    };
+    if port.index >= count {
+        return Err(Error::new(format!(
+            "the wiring takes {name} to output {} of slot {}, which no QCM or QCM-RF of the cluster has",
+            port.index, port.slot
+        )));
+    }
+    match (is_rf, line.mixer_frequency) {
+        (true, Some(frequency)) if frequency > 0.0 && frequency.is_finite() => Ok(()),
+        (true, _) => Err(Error::new(format!(
+            "{name} is on an RF output, which a mixer brings down: it needs a mixer_frequency above 0"
+        ))),
+        (false, None) => Ok(()),
+        (false, Some(_)) => Err(Error::new(format!(
+            "{name} is on a baseband output, which takes no mixer_frequency"
+        ))),
     }
 }
 
