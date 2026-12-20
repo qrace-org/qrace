@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Emulator: a cluster assembles an uploaded Q1 program as the assembler of `qblox-instruments` 1.4.2 does. It
+  refuses an argument of the wrong kind or out of its range, a label that is missing or given twice, and a
+  program longer than a sequencer holds: 16,384 instructions, or 12,288 on a QRM. The assembler log names each
+  error with its line and column. Before, only the names of the instructions were checked.
+- Emulator: `rfqontrol-emulator q1asm <file>` prints what a program is assembled to, or the assembler's log.
+  `rfqontrol_emulator::qblox::q1asm` does the same in Rust.
 - Qblox: the QTM. A port is wired to `digital_output_<n>` or `digital_input_<n>` of one, 0 to 7. A
   `MarkerPulse` sets an output, with a `fine_start_delay` and a `fine_end_delay`; `Timetag`, `TimetagTrace`,
   `TriggerCount`, `ThresholdedTriggerCount` and `Trace` acquire on an input, and a `ConditionalOperation`

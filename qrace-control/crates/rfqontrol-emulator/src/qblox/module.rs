@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 
 use super::message::{Reply, get_block};
+use super::q1asm::{self, MAX_INSTRUCTION_COUNT, MAX_READOUT_INSTRUCTION_COUNT, Program};
 use serde_json::Value;
 
 use super::settings::{IoChannel, ModuleSettings, SequencerSettings};
@@ -27,76 +28,6 @@ const ARMED_STATUS: &str = "OKAY;ARMED;;;;";
 const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
 const STOPPED_AFTER_ACQUIRING_STATUS: &str = "OKAY;STOPPED;ACQ_BINNING_DONE,;;;";
 const ALL_NAMES: &str = "all";
-const LABEL_END: char = ':';
-const COMMENT_START: char = '#';
-/// The mnemonics the Q1ASM assembler shipped with qblox-instruments 1.4.2 knows.
-const INSTRUCTIONS: &[&str] = &[
-    "acquire",
-    "acquire_digital",
-    "acquire_timetags",
-    "acquire_ttl",
-    "acquire_weighed",
-    "acquire_weighted",
-    "add",
-    "and",
-    "asl",
-    "asr",
-    "fb_acq_iq_id",
-    "fb_acq_iq_shift",
-    "fb_acq_tb_cfg",
-    "fb_acq_tb_extra",
-    "fb_acq_tb_id",
-    "fb_acq_tb_mock",
-    "fb_acq_tb_valid",
-    "fb_cmd",
-    "fb_com_cfg",
-    "fb_com_data",
-    "fb_com_extra",
-    "fb_llp_tags_id",
-    "fb_llp_ttls_id",
-    "fb_pop_data",
-    "fb_pull_data",
-    "fb_tdc_tags_id",
-    "fb_tdc_tdelta_id",
-    "illegal",
-    "jge",
-    "jlt",
-    "jmp",
-    "latch_rst",
-    "loop",
-    "move",
-    "nop",
-    "not",
-    "or",
-    "play",
-    "play_netzero",
-    "play_pulse",
-    "reset_netzero",
-    "reset_ph",
-    "set_awg_gain",
-    "set_awg_offs",
-    "set_cond",
-    "set_digital",
-    "set_freq",
-    "set_latch_en",
-    "set_mrk",
-    "set_ph",
-    "set_ph_delta",
-    "set_scope_en",
-    "set_time_ref",
-    "stop",
-    "stop_stat_imm",
-    "stop_stat_reg",
-    "sub",
-    "sw_req",
-    "upd_param",
-    "upd_thres",
-    "wait",
-    "wait_sync",
-    "wait_trigger",
-    "xor",
-];
-
 /// The kinds of module the emulator plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleType {
@@ -141,6 +72,8 @@ pub(crate) struct Module {
 #[derive(Clone)]
 struct Sequencer {
     status: String,
+    /// What it was last given that assembled; nothing plays it yet.
+    program: Program,
     settings: SequencerSettings,
     waveforms: BTreeMap<String, StoredWaveform>,
     weights: BTreeMap<String, StoredWaveform>,
@@ -227,7 +160,7 @@ impl Module {
             return get_default_reply(header);
         }
         if command == "PROGram" {
-            self.assemble(block.unwrap_or_default(), errors);
+            self.assemble(index, block.unwrap_or_default(), errors);
             return Reply::None;
         }
         let acquires = is_acquiring(self.module_type);
@@ -299,15 +232,18 @@ impl Module {
         }
     }
 
-    fn assemble(&mut self, program: &[u8], errors: &mut Vec<String>) {
-        match check_program(&String::from_utf8_lossy(program)) {
-            Ok(()) => {
+    /// Assembles a program for a sequencer, which keeps the one it had if this one is refused.
+    fn assemble(&mut self, sequencer: usize, program: &[u8], errors: &mut Vec<String>) {
+        let source = String::from_utf8_lossy(program);
+        match q1asm::assemble(&source, get_max_instruction_count(self.module_type)) {
+            Ok(program) => {
+                self.sequencers[sequencer].program = program;
                 self.has_assembled = true;
                 self.assembler_log = String::new();
             }
-            Err(log) => {
+            Err(problems) => {
                 self.has_assembled = false;
-                self.assembler_log = log;
+                self.assembler_log = q1asm::get_log(&source, &problems);
                 errors.push("Assembly failed.".to_owned());
             }
         }
@@ -318,6 +254,7 @@ impl Sequencer {
     fn new(module_type: ModuleType) -> Self {
         Self {
             status: IDLE_STATUS.to_owned(),
+            program: Program::default(),
             settings: SequencerSettings::new(module_type),
             waveforms: BTreeMap::new(),
             weights: BTreeMap::new(),
@@ -470,6 +407,14 @@ fn is_acquiring(module_type: ModuleType) -> bool {
     )
 }
 
+/// How many instructions a sequencer of a module holds. One that reads out holds fewer.
+pub fn get_max_instruction_count(module_type: ModuleType) -> usize {
+    match module_type {
+        ModuleType::Qrm | ModuleType::QrmRf => MAX_READOUT_INSTRUCTION_COUNT,
+        ModuleType::Qcm | ModuleType::QcmRf | ModuleType::Qtm => MAX_INSTRUCTION_COUNT,
+    }
+}
+
 fn get_sequencer_count(module_type: ModuleType) -> usize {
     match module_type {
         ModuleType::Qtm => TIMETAG_CHANNEL_COUNT,
@@ -562,41 +507,42 @@ fn get_bin_records(bins: &[RawBin]) -> Vec<u8> {
         .collect()
 }
 
-/// A stand-in for the assembler: it only checks that every instruction is one Q1ASM has.
-fn check_program(program: &str) -> Result<(), String> {
-    for (number, line) in program.lines().enumerate() {
-        let code = line.split(COMMENT_START).next().unwrap_or_default();
-        let instruction = code.rsplit(LABEL_END).next().unwrap_or_default();
-        let Some(mnemonic) = instruction.split_whitespace().next() else {
-            continue;
-        };
-        if !INSTRUCTIONS.contains(&mnemonic) {
-            return Err(format!(
-                "line {}: unknown instruction '{mnemonic}'",
-                number + 1
-            ));
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_program_of_known_instructions_assembles() {
-        let program =
-            "      move 10, R0  # shots\nstart: play 0,1,4\n      loop R0, @start\n      stop\n";
+    fn a_refused_program_leaves_the_one_before_it_and_a_log() {
+        let mut module = Module::new(ModuleType::Qcm);
+        let mut errors = Vec::new();
 
-        assert_eq!(check_program(program), Ok(()));
+        module.assemble(0, b"wait 4\nstop\n", &mut errors);
+        module.assemble(0, b"nop\nfly 3\nstop", &mut errors);
+
+        assert_eq!(errors, ["Assembly failed."]);
+        assert!(!module.has_assembled);
+        assert!(
+            module
+                .assembler_log
+                .contains("program.q1asm:2:0: Syntax error: instruction 'fly' not found")
+        );
+        assert_eq!(module.sequencers[0].program.instructions.len(), 2);
     }
 
     #[test]
-    fn an_unknown_instruction_is_named_with_its_line() {
-        let log = check_program("nop\nfly 3\nstop").unwrap_err();
+    fn a_module_that_reads_out_holds_a_shorter_program() {
+        let program = "nop\n".repeat(MAX_READOUT_INSTRUCTION_COUNT + 1);
+        let mut errors = Vec::new();
 
-        assert_eq!(log, "line 2: unknown instruction 'fly'");
+        Module::new(ModuleType::Qcm).assemble(0, program.as_bytes(), &mut errors);
+        assert!(errors.is_empty());
+        let mut module = Module::new(ModuleType::QrmRf);
+        module.assemble(0, program.as_bytes(), &mut errors);
+
+        assert_eq!(
+            module.assembler_log,
+            "assembler failed with 1 errors:\nProgram too long (12289). Maximum 12288 instructions\n"
+        );
     }
 
     #[test]

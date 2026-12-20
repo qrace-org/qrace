@@ -124,10 +124,11 @@ A program that does not assemble fails with the assembler's log, which runs over
 
 ## The emulator
 
-`rfqontrol-emulator` answers SCPI on a local port as a cluster does. It checks that a program
-uses Q1ASM instructions, keeps what is uploaded and set, and reports the states of a run. It plays and
-measures nothing: a started sequencer stops at once, and its bins stay empty unless a test fills
-them. Its error queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
+`rfqontrol-emulator` answers SCPI on a local port as a cluster does. It assembles a program as a
+cluster does, and refuses what one refuses with the same log: see the [Q1 assembler](./q1asm.md).
+It keeps what is uploaded and set, and reports the states of a run. It plays and measures nothing
+yet: a started sequencer stops at once, and its bins stay empty unless a test fills them. Its error
+queue answers as the dummy cluster of qblox-instruments does: `0,<message>`.
 
 ```sh
 cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=qrm

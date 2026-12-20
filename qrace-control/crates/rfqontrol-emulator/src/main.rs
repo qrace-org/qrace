@@ -10,14 +10,18 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Runs an emulated instrument until it is interrupted.
+//! Runs an emulated instrument until it is interrupted, or assembles a Q1 program as one does.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::{self, Read};
 use std::process::ExitCode;
 use std::thread;
 
 use clap::{Parser, Subcommand};
-use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
+use rfqontrol_emulator::qblox::{
+    ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, get_max_instruction_count, q1asm,
+};
 use rfqontrol_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 
 const DEFAULT_QBLOX_PORT: u16 = 5025;
@@ -27,6 +31,8 @@ const MAX_SPI_ADDRESS: u8 = 15;
 const MAX_FIRMWARE_LENGTH: usize = 64;
 /// What clap exits with for arguments it cannot take.
 const USAGE_ERROR: u8 = 2;
+/// The name of a file that stands for the standard input.
+const STANDARD_INPUT: &str = "-";
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -66,6 +72,16 @@ enum Instrument {
         #[arg(long, default_value = DEFAULT_FIRMWARE_VERSION, value_parser = parse_firmware)]
         firmware: String,
     },
+    /// Assemble a Q1 program as a Qblox cluster does: print the instructions it is assembled
+    /// to, or the log of the assembler and fail.
+    Q1asm {
+        /// The file of the program; `-` for the standard input.
+        file: String,
+        /// The type of the module it is for: qcm, qcm-rf, qrm, qrm-rf or qtm.
+        #[arg(long = "module", value_name = "TYPE", value_parser = parse_module_type,
+              default_value = "qcm")]
+        module_type: ModuleType,
+    },
 }
 
 fn main() -> ExitCode {
@@ -76,7 +92,37 @@ fn main() -> ExitCode {
             modules,
             firmware,
         } => run_rack(tcp_port, modules, firmware),
+        Instrument::Q1asm { file, module_type } => assemble(&file, module_type),
     }
+}
+
+fn assemble(file: &str, module_type: ModuleType) -> ExitCode {
+    let source = match read_program(file) {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("could not read {file}: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match q1asm::assemble(&source, get_max_instruction_count(module_type)) {
+        Ok(program) => {
+            println!("{}", q1asm::get_listing(&program).join("\n"));
+            ExitCode::SUCCESS
+        }
+        Err(errors) => {
+            eprint!("{}", q1asm::get_log(&source, &errors));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn read_program(file: &str) -> io::Result<String> {
+    if file != STANDARD_INPUT {
+        return fs::read_to_string(file);
+    }
+    let mut source = String::new();
+    io::stdin().read_to_string(&mut source)?;
+    Ok(source)
 }
 
 fn run_cluster(port: u16, modules: Vec<(u32, ModuleType)>, idn: String) -> ExitCode {
@@ -179,19 +225,20 @@ fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
     let slot = slot
         .parse()
         .map_err(|_| format!("'{slot}' is not a slot number"))?;
-    let module_type = match module_type.to_ascii_lowercase().as_str() {
-        "qcm" => ModuleType::Qcm,
-        "qcm-rf" => ModuleType::QcmRf,
-        "qrm" => ModuleType::Qrm,
-        "qrm-rf" => ModuleType::QrmRf,
-        "qtm" => ModuleType::Qtm,
-        other => {
-            return Err(format!(
-                "'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf, qtm"
-            ));
-        }
-    };
-    Ok((slot, module_type))
+    Ok((slot, parse_module_type(module_type)?))
+}
+
+fn parse_module_type(text: &str) -> Result<ModuleType, String> {
+    match text.to_ascii_lowercase().as_str() {
+        "qcm" => Ok(ModuleType::Qcm),
+        "qcm-rf" => Ok(ModuleType::QcmRf),
+        "qrm" => Ok(ModuleType::Qrm),
+        "qrm-rf" => Ok(ModuleType::QrmRf),
+        "qtm" => Ok(ModuleType::Qtm),
+        other => Err(format!(
+            "'{other}' is not one of qcm, qcm-rf, qrm, qrm-rf, qtm"
+        )),
+    }
 }
 
 fn parse_spi_module(text: &str) -> Result<(u8, spirack::ModuleType), String> {

@@ -7,7 +7,7 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototypes 21 to 27, [the twin](./DESIGN.md#the-twin),
+Prototype 20 waits for a real cluster and SPI rack. Prototypes 22 to 27, [the twin](./DESIGN.md#the-twin),
 wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, needs prototype 24 for
 its tests.
 
@@ -32,19 +32,8 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
   as the results read it. All are checked against the emulator and the source of `qblox-instruments` only.
 - Calibrate a `CZ` on a real pair of qubits: the flux pulse here is one square pulse, with no compensation for
   the distortion of the flux line.
-
-## Prototype 21: the emulated cluster assembles
-
-An uploaded program is assembled as a cluster assembles it. Today the emulator only checks that each
-instruction is one Q1ASM has.
-
-- Parse a Q1 program: instructions, labels, registers, comments, and operands that are numbers, registers or
-  labels.
-- Refuse what a cluster refuses, with its message in the assembler log: an operand of the wrong kind or out of
-  range, a label that is missing or given twice, a waveform, a weight or an acquisition that was not uploaded,
-  and a program longer than the module holds.
-- Compare with the assembler `qblox-instruments` ships, on every compiled fixture and on a set of wrong
-  programs: both take or refuse the same ones.
+- The assembler of a real cluster: that its log reads as the one `qblox-instruments` ships, which the
+  emulator follows, and that a QRM refuses a program longer than 12,288 instructions.
 
 ## Prototype 22: the emulated cluster plays
 
@@ -52,6 +41,8 @@ A schedule that is compiled and run measures what a cable from an output to an i
 
 - Run a program to a timeline: registers, arithmetic, jumps and loops, waits, `play`, `acquire` and
   `acquire_weighed`, `upd_param`, and what each latches: gains, offsets, frequency, phase and markers.
+- Refuse at the run what the assembler cannot see: a waveform, a weight or an acquisition that was not
+  uploaded, and a wait shorter than 4 ns.
 - Start every armed sequencer of every module together, and report each one's state and flags as a run does.
 - Make an output from its timeline: waveforms, gains, offsets, the NCO, the mixer corrections, the local
   oscillator and the attenuation. A marker that leaves an RF output off plays nothing.

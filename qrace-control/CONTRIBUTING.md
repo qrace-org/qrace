@@ -79,6 +79,18 @@ adding or changing a program, regenerate the trees in `crates/rfqontrol-qasm/tes
 uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree_fixtures.py
 ```
 
+The emulator's assembler is compared with the one `qblox-instruments` ships, on the cases in
+`tests/reference/q1asm/` and on every program of the Qblox compiler's fixtures. Its table of instructions,
+`crates/rfqontrol-emulator/src/qblox/q1asm/table.rs`, and the cases in `forms.q1asm` are written by asking that
+assembler what it takes. After adding a case, or changing the Qblox compiler's fixtures, regenerate the
+fixture in `crates/rfqontrol-emulator/tests/fixtures` and commit it; for another version of
+`qblox-instruments`, write the table again first:
+
+```shell
+uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_table.py
+uv run --python 3.12 --with qblox-instruments==1.4.2 tests/reference/q1asm_fixtures.py
+```
+
 ### Code structure
 
 The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the

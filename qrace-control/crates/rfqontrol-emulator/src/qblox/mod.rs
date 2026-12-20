@@ -15,7 +15,8 @@
 mod cluster;
 mod message;
 mod module;
+pub mod q1asm;
 mod settings;
 
 pub use cluster::{ClusterConfig, ClusterEmulator, DEFAULT_IDN};
-pub use module::{MixerCalibration, ModuleType, RawBin};
+pub use module::{MixerCalibration, ModuleType, RawBin, get_max_instruction_count};
