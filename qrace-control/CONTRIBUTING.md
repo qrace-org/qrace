@@ -39,6 +39,13 @@ cargo build --release -p rfqontrol-ffi -p rfqontrol-emulator
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
 
+How long the twin takes to recalibrate a coupled pair is measured by a benchmark; run it before and
+after a change to the emulator or the twin, with the name of one measurement to run only that one:
+
+```shell
+cargo bench -p rfqontrol-twin -- 'CZ chevron'
+```
+
 `crates/rfqontrol-ffi/include/rfqontrol.h` is generated. After changing the C ABI, rewrite it with
 `RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`.
 

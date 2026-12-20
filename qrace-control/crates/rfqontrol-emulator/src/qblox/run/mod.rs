@@ -29,7 +29,7 @@ use num_complex::Complex64;
 
 use self::core::{Core, Progress, RunError};
 use self::network::{Network, TRIGGER_DELAY, Trigger};
-use self::output::{Carrier, SequencerOutput, get_phase_turns};
+use self::output::{Carrier, QUARTER_HERTZ_PER_HERTZ, SequencerOutput, get_phase_turns};
 use self::setup::{ModuleSetup, SequencerSetup};
 use self::timeline::{Acquisition, Timeline, TriggerSwitch};
 use super::link::{Link, Outputs, Port, Tone};
@@ -43,6 +43,9 @@ const BIN_SCALE: f64 = MAX_SAMPLE_VALUE * MAX_SAMPLE_VALUE;
 const SCOPE_LENGTH: i64 = 16384;
 const DECIBELS_PER_DECADE: f64 = 20.0;
 const PATH_COUNT: usize = 2;
+/// How many samples a carrier is turned by a step before its phase is worked out again.
+const RESYNC_SAMPLES: i64 = 1024;
+const NANOSECONDS_PER_SECOND: f64 = 1e9;
 /// The RF output a marker switches on: of a QCM-RF the marker of its number, and of a QRM-RF
 /// the second marker.
 const READOUT_OUTPUT_MARKER: u32 = 0b10;
@@ -608,6 +611,12 @@ fn get_rising_edges(
             samples[(time - from) as usize] += sample.re * scale;
         }
     }
+    let noise = link.get_noise(input) * scale;
+    if noise > 0.0 {
+        for sample in &mut samples {
+            *sample += link.draw_normal().re * noise;
+        }
+    }
     let threshold = sequencer.ttl_threshold;
     let rising = samples.windows(2).enumerate();
     rising
@@ -634,7 +643,7 @@ fn measure(
     let stop = acquisition.time + get_length(&weights);
     let received = receive(played, module, sequencer, link, acquisition.time, stop);
     let output = played.get_output(module.slot, sequencer);
-    let value = integrate(&output, &received, acquisition.time, &weights);
+    let value = integrate(&output, &received, acquisition.time, &weights, link);
     let rotated = sequencer.rotation[0] * value.re + sequencer.rotation[1] * value.im;
     Ok((value, rotated > sequencer.threshold))
 }
@@ -667,8 +676,16 @@ fn get_weights(
     Ok([get_weight(0)?, get_weight(1)?])
 }
 
-/// What reaches the inputs of a sequencer over a stretch, a sample each nanosecond: path 0
-/// plus i times path 1, before demodulation.
+/// What reaches the inputs of a sequencer over a stretch: a sample each nanosecond, path 0
+/// plus i times path 1, before demodulation, and the white noise on it.
+struct Received {
+    samples: Vec<Complex64>,
+    /// The standard deviation of the noise on the real and on the imaginary part of each
+    /// sample, which are independent of each other and of every other sample.
+    noise: [f64; PATH_COUNT],
+}
+
+/// What reaches the inputs of a sequencer from `start` until `stop`.
 fn receive(
     played: &Played<'_>,
     module: &ModuleSetup,
@@ -676,12 +693,28 @@ fn receive(
     link: &mut dyn Link,
     start: i64,
     stop: i64,
-) -> Vec<Complex64> {
-    let mut received = vec![Complex64::ZERO; (stop - start).max(0) as usize];
+) -> Received {
+    let mut samples = vec![Complex64::ZERO; (stop - start).max(0) as usize];
+    let noise = receive_into(played, module, sequencer, link, start, &mut samples);
+    Received { samples, noise }
+}
+
+/// Adds what reaches the inputs of a sequencer from `start` on to samples, and gives the
+/// standard deviation of the noise on the real and on the imaginary part of each.
+fn receive_into(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    start: i64,
+    samples: &mut [Complex64],
+) -> [f64; PATH_COUNT] {
+    let stop = start + samples.len() as i64;
+    let mut noise = [0.0; PATH_COUNT];
     if module.is_rf() {
         let is_acquired = sequencer.inputs.iter().any(|channels| !channels.is_empty());
         if !is_acquired {
-            return received;
+            return noise;
         }
         let input = Port {
             slot: module.slot,
@@ -689,13 +722,12 @@ fn receive(
         };
         let scale = get_factor(-module.input_attenuation);
         for tone in link.get_arriving(played, input, start, stop) {
-            for time in tone.start.max(start)..tone.get_stop().min(stop) {
-                let sample = tone.envelope[(time - tone.start) as usize]
-                    * tone.get_carrier(time, module.input_frequency);
-                received[(time - start) as usize] += sample * scale;
-            }
+            add_tone(samples, start, &tone, module.input_frequency, |sample| {
+                sample * scale
+            });
         }
-        return received;
+        // The mixer that brings an RF input down turns its noise, which stays as it was.
+        return [link.get_noise(input) * scale; PATH_COUNT];
     }
     let paths = [Complex64::ONE, Complex64::i()];
     for path in 0..PATH_COUNT {
@@ -707,36 +739,106 @@ fn receive(
             let gain = module.input_gains.get(*channel as usize).copied();
             let scale = get_factor(gain.unwrap_or_default());
             for tone in link.get_arriving(played, input, start, stop) {
-                for time in tone.start.max(start)..tone.get_stop().min(stop) {
-                    let sample =
-                        tone.envelope[(time - tone.start) as usize] * tone.get_carrier(time, 0.0);
-                    received[(time - start) as usize] += paths[path] * sample.re * scale;
-                }
+                add_tone(samples, start, &tone, 0.0, |sample| {
+                    paths[path] * sample.re * scale
+                });
             }
+            noise[path] = noise[path].hypot(link.get_noise(input) * scale);
         }
     }
-    received
+    noise
+}
+
+/// Adds the samples of a tone, lowered by a frequency, to those of a stretch from `start`, each
+/// as a function gives it.
+fn add_tone(
+    samples: &mut [Complex64],
+    start: i64,
+    tone: &Tone,
+    lowered_by: f64,
+    get_sample: impl Fn(Complex64) -> Complex64,
+) {
+    let stop = start + samples.len() as i64;
+    let (from, to) = (tone.start.max(start), tone.get_stop().min(stop));
+    let step = get_rotation(tone.frequency - lowered_by);
+    let mut carrier = Complex64::ONE;
+    for time in from..to {
+        if (time - from) % RESYNC_SAMPLES == 0 {
+            carrier = tone.get_carrier(time, lowered_by);
+        }
+        let sample = tone.envelope[(time - tone.start) as usize] * carrier;
+        samples[(time - start) as usize] += get_sample(sample);
+        carrier *= step;
+    }
+}
+
+/// What a carrier of a frequency in Hz turns by in a nanosecond.
+fn get_rotation(frequency: f64) -> Complex64 {
+    Complex64::cis(TAU * frequency / NANOSECONDS_PER_SECOND)
 }
 
 /// The weighted sum of what was received, demodulated by the NCO if the sequencer does so: of
 /// its real part with the weights of path 0, and of its imaginary part with those of path 1.
+///
+/// The noise on the sum is drawn at once where its distribution is that of the sum of the noise
+/// on each sample: where the noise on the parts of a sample is alike, which demodulation turns
+/// into noise of the same kind, or where it is not demodulated. Otherwise it is drawn on each
+/// sample.
 fn integrate(
     output: &SequencerOutput<'_>,
-    received: &[Complex64],
+    received: &Received,
     start: i64,
     weights: &[Vec<f64>; PATH_COUNT],
+    link: &mut dyn Link,
 ) -> Complex64 {
     let setup = output.setup;
+    let [real_noise, imaginary_noise] = received.noise;
+    let is_noisy = real_noise > 0.0 || imaginary_noise > 0.0;
+    let is_drawn_at_once = !setup.is_demodulated || real_noise == imaginary_noise;
     let mut sum = Complex64::ZERO;
-    for (index, sample) in received.iter().enumerate() {
+    let mut squares = [0.0; PATH_COUNT];
+    let from = start - setup.demodulation_delay;
+    let stop = from + received.samples.len() as i64;
+    // The NCO turns at its frequency from each of its updates on.
+    let segments = if setup.is_demodulated {
+        output.get_segments(from, stop)
+    } else {
+        Vec::new()
+    };
+    let mut segments = segments.iter().peekable();
+    let (mut nco, mut step, mut synced) = (Complex64::ONE, Complex64::ONE, from);
+    for (index, sample) in received.samples.iter().enumerate() {
         let mut sample = *sample;
-        if setup.is_demodulated && sample != Complex64::ZERO {
-            let time = start + index as i64 - setup.demodulation_delay;
-            let phase = get_phase_turns(output.get_nco_phase(time));
-            sample *= Complex64::cis(-TAU * phase);
+        if is_noisy && !is_drawn_at_once {
+            let normal = link.draw_normal();
+            sample += Complex64::new(normal.re * real_noise, normal.im * imaginary_noise);
+        }
+        if setup.is_demodulated {
+            let time = from + index as i64;
+            if let Some(segment) = segments.next_if(|segment| segment.start <= time) {
+                let frequency = segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ;
+                step = get_rotation(-frequency);
+                synced = time - RESYNC_SAMPLES;
+            }
+            if time - synced >= RESYNC_SAMPLES {
+                nco = Complex64::cis(-TAU * get_phase_turns(output.get_nco_phase(time)));
+                synced = time;
+            }
+            sample *= nco;
+            nco *= step;
         }
         let weight = |path: usize| weights[path].get(index).copied().unwrap_or_default();
         sum += Complex64::new(weight(0) * sample.re, weight(1) * sample.im);
+        for (path, square) in squares.iter_mut().enumerate() {
+            *square += weight(path) * weight(path);
+        }
+    }
+    if is_noisy && is_drawn_at_once {
+        let normal = link.draw_normal();
+        sum += Complex64::new(
+            normal.re * real_noise * squares[0].sqrt(),
+            normal.im * imaginary_noise * squares[1].sqrt(),
+        );
     }
     sum
 }
@@ -760,31 +862,49 @@ fn record_scope(
     } else {
         std::slice::from_ref(last)
     };
-    let mut sums = [
-        vec![0.0; SCOPE_LENGTH as usize],
-        vec![0.0; SCOPE_LENGTH as usize],
-    ];
+    // What each acquisition adds is added to one sum; an averaged path takes it, and else the
+    // last acquisition's own.
+    let mut summed = vec![Complex64::ZERO; SCOPE_LENGTH as usize];
+    let mut own = vec![Complex64::ZERO; SCOPE_LENGTH as usize];
+    let mut noise = [0.0; PATH_COUNT];
     for acquisition in traced {
-        let is_last = acquisition == last;
-        let stop = acquisition.time + SCOPE_LENGTH;
-        let received = receive(played, module, sequencer, link, acquisition.time, stop);
-        for (index, sample) in received.iter().enumerate() {
-            for (path, part) in [sample.re, sample.im].into_iter().enumerate() {
-                if is_averaged[path] {
-                    sums[path][index] += part;
-                } else if is_last {
-                    sums[path][index] = part;
-                }
-            }
+        let samples = if acquisition == last && is_averaged.contains(&false) {
+            &mut own
+        } else {
+            &mut summed
+        };
+        noise = receive_into(played, module, sequencer, link, acquisition.time, samples);
+    }
+    if is_averaged.contains(&true) && is_averaged.contains(&false) {
+        for (sum, sample) in summed.iter_mut().zip(&own) {
+            *sum += sample;
+        }
+    }
+    let mut sums: [Vec<f64>; PATH_COUNT] = [0, 1].map(|path| {
+        let source = if is_averaged[path] || !is_averaged.contains(&false) {
+            &summed
+        } else {
+            &own
+        };
+        source
+            .iter()
+            .map(|sample| if path == 0 { sample.re } else { sample.im })
+            .collect()
+    });
+    let counts = is_averaged.map(|is_averaged| if is_averaged { traced.len() as u32 } else { 0 });
+    // The noise of a sum of samples is drawn once: that of each sample, as many times over.
+    let deviations: [f64; PATH_COUNT] =
+        std::array::from_fn(|path| noise[path] * f64::from(counts[path].max(1)).sqrt());
+    if deviations.iter().any(|deviation| *deviation > 0.0) {
+        for index in 0..SCOPE_LENGTH as usize {
+            let normal = link.draw_normal();
+            sums[0][index] += normal.re * deviations[0];
+            sums[1][index] += normal.im * deviations[1];
         }
     }
     let mut trace = ScopeTrace::default();
     for path in 0..PATH_COUNT {
-        let count = if is_averaged[path] {
-            traced.len() as u32
-        } else {
-            0
-        };
+        let count = counts[path];
         let limit = MAX_SAMPLE_VALUE * f64::from(count.max(1));
         trace.trace_counts[path] = count;
         trace.samples[path] = sums[path]
@@ -1240,6 +1360,70 @@ mod tests {
         assert!(sequencer.log.contains("line 3"), "{}", sequencer.log);
         assert_eq!(sequencer.bins[&0][0].avg_cnt, 1);
         assert_eq!(sequencer.bins[&0][1].avg_cnt, 0);
+    }
+
+    /// Noise of a standard deviation at every input, drawn by Box and Muller from a
+    /// generator of its own.
+    struct Noise(f64, u64);
+
+    impl Link for Noise {
+        fn get_arriving(&mut self, _: &dyn Outputs, _: Port, _: i64, _: i64) -> Vec<Tone> {
+            Vec::new()
+        }
+
+        fn get_noise(&self, _: Port) -> f64 {
+            self.0
+        }
+
+        fn draw_normal(&mut self) -> Complex64 {
+            let mut draw = || {
+                self.1 ^= self.1 << 13;
+                self.1 ^= self.1 >> 7;
+                self.1 ^= self.1 << 17;
+                (self.1 >> 11) as f64 / (1_u64 << 53) as f64
+            };
+            let (first, second) = (1.0 - draw(), draw());
+            Complex64::from_polar((-2.0 * first.ln()).sqrt(), TAU * second)
+        }
+    }
+
+    fn get_deviation(values: impl Iterator<Item = f64> + Clone) -> f64 {
+        let count = values.clone().count() as f64;
+        let mean = values.clone().sum::<f64>() / count;
+        (values.map(|value| (value - mean).powi(2)).sum::<f64>() / count).sqrt()
+    }
+
+    #[test]
+    fn the_noise_at_an_input_is_drawn_as_the_sum_of_that_on_each_sample() {
+        let source = "move 400,R0\nmove 0,R1\nshot: acquire 0,R1,1000\nadd R1,1,R1\n\
+                      loop R0,@shot\nstop\n";
+        let mut sequencer = get_sequencer(source);
+        sequencer.bin_counts = BTreeMap::from([(0, 400)]);
+        let mut module = get_module(ModuleType::Qrm, sequencer);
+        module.scope.is_averaged = [true, false];
+
+        let results = run(&[module], &mut Noise(0.01, 7));
+
+        // Each bin sums the noise of 100 samples; the averaged scope, that of 400 acquisitions.
+        let bins = &results[&SLOT].sequencers[&0].bins[&0];
+        let parts = [0, 1].map(|path| {
+            let values = bins.iter().map(move |bin| {
+                let value = if path == 0 { bin.path0 } else { bin.path1 };
+                value as f64 / BIN_SCALE
+            });
+            get_deviation(values)
+        });
+        assert!((parts[0] / 0.1 - 1.0).abs() < 0.15, "{parts:?}");
+        assert!((parts[1] / 0.1 - 1.0).abs() < 0.15, "{parts:?}");
+        let trace = results[&SLOT].scope.as_ref().unwrap();
+        let samples = trace.samples.clone().map(|path| {
+            get_deviation(
+                path.into_iter()
+                    .map(|sample| f64::from(sample) / MAX_SAMPLE_VALUE),
+            )
+        });
+        assert!((samples[0] / 0.2 - 1.0).abs() < 0.05, "{samples:?}");
+        assert!((samples[1] / 0.01 - 1.0).abs() < 0.05, "{samples:?}");
     }
 
     #[test]

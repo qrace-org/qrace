@@ -7,8 +7,8 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototypes 26 and 27, [the twin](./DESIGN.md#the-twin),
-wait for nothing, and are done in order. `rfqontrol-tuner`, a repository of its own, can test on the twin
+Prototype 20 waits for a real cluster and SPI rack. Prototype 27, [the twin](./DESIGN.md#the-twin) from
+other languages, waits for nothing. `rfqontrol-tuner`, a repository of its own, can test on the twin
 from now on.
 
 ## Prototype 20: real hardware
@@ -39,14 +39,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - What the emulated cluster plays, which follows the documentation of Qblox and tergite-twin: the flag a
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
-
-## Prototype 26: fold the shots
-
-A recalibration of a coupled pair, which takes tergite-twin six minutes, is run in seconds.
-
-- Fold the repetitions that repeat, with the results unchanged by it: the same seed measures the same, folded
-  or not.
-- Measure where a run's time goes before changing anything, and keep the measurement as a benchmark.
 
 ## Prototype 27: the twin from other languages
 
@@ -116,6 +108,10 @@ Answers these prototypes wait on. None is a prototype.
   not published.
 - Run the driver of `qblox-instruments` against the emulator: from 1.0 it opens a connection of its own to
   each module, on a port that the cluster's address resolves to, and the emulator listens on one port.
+- Fold the shots of a run in the twin: play a shot once and draw each repetition's readings from it.
+  Shots are each played now, at tens of microseconds a shot for a transmon, since a drive's phase turns
+  from shot to shot; with a coupler that plays, that phase changes the populations, so the fold has to
+  follow it, as a map of populations over the phase between two lines.
 - Come closer to a real chip in the twin, each off unless the chip's file asks for it: crosstalk between
   lines, a residual excited population, mixers with leakage and an image, and parameters that drift.
 - Play clusters together in the twin only when they share a reference clock or a trigger.

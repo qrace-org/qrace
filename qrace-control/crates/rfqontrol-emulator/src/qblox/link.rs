@@ -80,6 +80,19 @@ pub trait Link: Send {
         start: i64,
         stop: i64,
     ) -> Vec<Tone>;
+
+    /// The white noise at an input on top of what arrives: of each sample, the standard
+    /// deviation of its real part and of its imaginary part, which are independent of each other
+    /// and of every other sample. None at an input by default.
+    fn get_noise(&self, _input: Port) -> f64 {
+        0.0
+    }
+
+    /// Two independent values of the standard normal distribution, as the real and imaginary
+    /// parts, from the link's own random numbers: what the noise at its inputs is drawn from.
+    fn draw_normal(&mut self) -> Complex64 {
+        Complex64::ZERO
+    }
 }
 
 /// Nothing is connected: every input hears silence.

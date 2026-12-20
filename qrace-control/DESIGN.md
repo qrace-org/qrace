@@ -264,7 +264,15 @@ exponential of the superoperator split by how many excitations an element of the
 moves, which idling keeps. Pulses that overlap and flux pulses are played in short unitary steps, the
 loss applied each nanosecond; a superoperator of the size of a coupled pair's, up to 441 by 441, would
 take too long to exponentiate for each sample of a pulse. What a stretch between two readings does to
-each dressed state is kept once the stretch repeats, as tergite-twin keeps it.
+each dressed state is kept once the stretch repeats, as tergite-twin keeps it. A feedline's noise is
+given to the emulator as a level, which draws it once for each integrated value rather than for each
+sample.
+
+Most of a shot's time goes to what each nanosecond of it plays, so the emulator builds a tone only
+where an output plays and turns carriers by a step each sample. A drive or flux line's NCO is not
+reset between shots, and its local oscillator runs on, so the phases of pulses on two lines differ
+from shot to shot; a stretch that a pulse on a coupled pair depends on is then played each shot.
+`cargo bench -p rfqontrol-twin` measures a recalibration of a coupled pair.
 
 It is started three ways, each giving the addresses of its clusters and racks, which a program then connects
 to as to real ones:

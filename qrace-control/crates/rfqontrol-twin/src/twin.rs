@@ -103,6 +103,8 @@ struct Run {
     driven: BTreeSet<String>,
     groups: Vec<Group>,
     readings: BTreeMap<String, BTreeMap<i64, usize>>,
+    /// The inputs of feedlines whose chip the twin could not play, which hear nothing.
+    silenced: BTreeSet<Port>,
 }
 
 /// A chip wired to an emulated cluster, and to SPI racks.
@@ -462,7 +464,7 @@ impl Twin {
     }
 
     /// What comes back to a feedline's input of what its output sent, from `start` until
-    /// `stop`, its transmons in their levels, with its noise.
+    /// `stop`, its transmons in their levels.
     fn get_passed(
         &mut self,
         outputs: &dyn Outputs,
@@ -483,7 +485,7 @@ impl Twin {
         );
         let source = line.source.get_amplitude_gain();
         let sink = line.sink.get_amplitude_gain();
-        let mut passed: Vec<Tone> = sent
+        let passed: Vec<Tone> = sent
             .into_iter()
             .map(|tone| {
                 // A pulse is mostly runs of equal samples: each run's transmission is worked
@@ -515,19 +517,6 @@ impl Twin {
                 }
             })
             .collect();
-        if line.noise > 0.0 && stop > start {
-            let deviation = line.noise * NOISE_INTEGRATION.sqrt();
-            let envelope = (start..stop)
-                .map(|_| self.get_normal() * deviation)
-                .collect();
-            passed.push(Tone {
-                start,
-                envelope,
-                frequency: 0.0,
-                phase: 0.0,
-                set_phase: 0.0,
-            });
-        }
         passed
     }
 
@@ -577,10 +566,29 @@ impl Link for Twin {
                     arriving.extend(self.get_passed(outputs, &line, &levels, start, stop));
                 }
                 // The input hears nothing of a chip the twin cannot play.
-                Err(error) => eprintln!("rfqontrol-twin: {error}"),
+                Err(error) => {
+                    eprintln!("rfqontrol-twin: {error}");
+                    self.run.silenced.insert(input);
+                }
             }
         }
         arriving
+    }
+
+    fn get_noise(&self, input: Port) -> f64 {
+        if self.run.silenced.contains(&input) {
+            return 0.0;
+        }
+        let line = self
+            .wiring
+            .feedlines
+            .iter()
+            .find(|line| line.sink.get_port() == input);
+        line.map_or(0.0, |line| line.noise * NOISE_INTEGRATION.sqrt())
+    }
+
+    fn draw_normal(&mut self) -> Complex64 {
+        self.get_normal()
     }
 }
 

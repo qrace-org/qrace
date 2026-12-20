@@ -25,7 +25,7 @@ use super::setup::SequencerSetup;
 use super::timeline::{PHASE_UNITS_PER_TURN, Timeline, Update};
 use crate::qblox::link::{Tone, get_turns};
 
-const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
+pub(crate) const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
 
 /// A stretch of an output in which no parameter changes, in ns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,33 +167,39 @@ impl SequencerOutput<'_> {
         tones
     }
 
-    /// The stretches of one in which the sequencer may play anything, in order: all of it, as
-    /// far as the run goes, while an offset is set, and else where a waveform plays.
     /// Whether it plays anything from `start` until `stop`.
     pub(crate) fn is_active(&self, start: i64, stop: i64) -> bool {
         !self.get_active(start, stop).is_empty()
     }
 
+    /// The stretches of one in which the sequencer may play anything, in order: where an offset
+    /// is set, all of it if the sequencer's own is, and where a waveform plays.
     fn get_active(&self, start: i64, stop: i64) -> Vec<(i64, i64)> {
         let (start, stop) = (start.max(0), stop.min(self.timeline.duration));
         if stop <= start {
             return Vec::new();
         }
-        let updates = &self.timeline.updates;
-        let first = updates.partition_point(|update| update.time <= start);
-        let last = updates.partition_point(|update| update.time < stop);
-        let is_offset = self.setup.offsets.iter().any(|offset| *offset != 0.0)
-            || updates[first.saturating_sub(1)..last]
-                .iter()
-                .any(|update| update.offsets.iter().any(|offset| *offset != 0.0));
-        if is_offset {
+        if self.setup.offsets.iter().any(|offset| *offset != 0.0) {
             return vec![(start, stop)];
+        }
+        let mut active: Vec<(i64, i64)> = Vec::new();
+        let updates = &self.timeline.updates;
+        let from = updates
+            .partition_point(|update| update.time <= start)
+            .saturating_sub(1);
+        for (index, update) in updates.iter().enumerate().skip(from) {
+            if update.time >= stop {
+                break;
+            }
+            if update.offsets.iter().any(|offset| *offset != 0.0) {
+                let next = updates.get(index + 1).map_or(i64::MAX, |next| next.time);
+                active.push((update.time.max(start), next.min(stop)));
+            }
         }
         let plays = &self.timeline.plays;
         let from = plays
             .partition_point(|play| play.time <= start)
             .saturating_sub(1);
-        let mut active: Vec<(i64, i64)> = Vec::new();
         for (index, play) in plays.iter().enumerate().skip(from) {
             if play.time >= stop {
                 break;
@@ -207,16 +213,18 @@ impl SequencerOutput<'_> {
             let end = (play.time + length.unwrap_or_default() as i64)
                 .min(next)
                 .min(stop);
-            let begin = play.time.max(start);
-            if begin >= end {
-                continue;
-            }
-            match active.last_mut() {
-                Some((_, previous)) if *previous == begin => *previous = end,
-                _ => active.push((begin, end)),
+            active.push((play.time.max(start), end));
+        }
+        active.retain(|(begin, end)| begin < end);
+        active.sort_unstable();
+        let mut merged: Vec<(i64, i64)> = Vec::new();
+        for (begin, end) in active {
+            match merged.last_mut() {
+                Some((_, previous)) if *previous >= begin => *previous = (*previous).max(end),
+                _ => merged.push((begin, end)),
             }
         }
-        active
+        merged
     }
 
     fn get_segment(&self, start: i64, stop: i64) -> Segment {
@@ -326,6 +334,27 @@ mod tests {
         assert_eq!(baseband[0], Complex64::ZERO);
         assert_eq!(baseband[2], Complex64::new(0.5 * 0.5 * 0.5 + 0.125, 0.25));
         assert_eq!(baseband[11], Complex64::ZERO);
+    }
+
+    #[test]
+    fn an_offset_plays_from_where_it_is_set_until_it_is_cleared() {
+        let setup = get_setup(
+            "wait 100\nset_awg_offs 8192,0\nupd_param 20\nset_awg_offs 0,0\nupd_param 4\n\
+             wait 1000\nplay 1,1,4\nwait 100\nstop\n",
+        );
+        let timeline = run_program(&setup.program, 0).0;
+        let output = SequencerOutput {
+            setup: &setup,
+            timeline: &timeline,
+        };
+
+        let tones = output.get_tones(0, 1300, &get_carrier());
+
+        let stretches: Vec<(i64, i64)> = tones
+            .iter()
+            .map(|tone| (tone.start, tone.get_stop()))
+            .collect();
+        assert_eq!(stretches, [(100, 120), (1124, 1128)]);
     }
 
     #[test]

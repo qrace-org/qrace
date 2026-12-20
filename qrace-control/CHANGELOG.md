@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Emulator: `Link::get_noise` and `Link::draw_normal`. A link gives the noise at an input as a level,
+  and the emulator draws it once for an integrated value and once for each sample of the scope.
+- Twin: `cargo bench -p rfqontrol-twin` times a recalibration of a coupled pair at 1024 shots.
 - Twin: couplers. A coupler's flux follows the current of its bias, from an S4g or a D5a of an
   emulated SPI rack, and the signal on its flux line. A parked coupler moves its transmons and their
   resonators and gives two driven transmons its static ZZ; one whose flux line plays is played with its
@@ -211,6 +214,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Emulator and twin: a run plays about ten times faster. An offset made all of a stretch it was set in
+  play, where only its pulse did; the scope received each acquisition anew; and every sample drew its
+  own noise and turned its own carrier. A recalibration of a coupled pair takes 22 s where it took 242 s.
 - Twin: a chip with a noise seed reads each run the same, where only a new twin did. A chip or wiring
   with a value that is not a number, a transmon with an anharmonicity of 0 or above, two lines on one
   output, or a module outside slots 1 to 20 is refused.

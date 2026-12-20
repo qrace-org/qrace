@@ -140,7 +140,9 @@ with several hears their sum. A cable to a slot with no module, or to an output 
 module does not have, is refused. In Rust, `ClusterEmulator::set_link` sets any `Link`, which is how a
 chip is put behind the cluster. A run asks a link what reaches an input for each acquisition, the
 earliest first across every sequencer, then for what the scope records; it tells the link first
-that the run starts.
+that the run starts. A link may also give white noise at an input, which the emulator draws from the
+link's own random numbers: once for an integrated value, as the sum of the noise on its samples, and
+once for each sample of the scope, as the sum over the acquisitions it averages.
 
 A run plays every sequencer that was started, of every module, from one start, before the next
 query other than `SYSTem:ERRor:COUNt?` is answered, so sequencers started one after another

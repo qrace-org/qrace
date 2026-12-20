@@ -191,8 +191,10 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 
 ### What it does not do yet
 
-- Shots that repeat are each played: a run of many shots takes as long to play as its shots, though a
-  stretch between two readings that repeats is worked out once.
+- Shots that repeat are each played, though a stretch between two readings that repeats is worked out
+  once. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
+  two transmons and a coupler that plays is worked out each shot: a CZ chevron takes about ten times
+  as long a shot as a single transmon's measurements.
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
 - A reading does not collapse a transmon to the level it found: a second reading in a shot draws again
   from the same populations, so feedback on a reading, such as an active reset, does not work.
