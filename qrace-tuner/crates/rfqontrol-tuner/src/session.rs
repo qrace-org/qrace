@@ -78,8 +78,8 @@ struct Tuning {
     is_stopped: bool,
 }
 
-/// Stops a session's tune before its next node, or a coupler node's before its next current. It may be
-/// cloned and sent to another thread.
+/// Stops a session's tune before its next node, and a tune's or `run_node`'s coupler node before its next
+/// current. It may be cloned and sent to another thread.
 #[derive(Clone)]
 pub struct Stopper {
     tuning: Arc<Mutex<Tuning>>,
@@ -93,8 +93,8 @@ impl std::fmt::Debug for Stopper {
 }
 
 impl Stopper {
-    /// Asks the tune in hand to stop before its next node, or a coupler node's next current; a current
-    /// ramping stops where it is, and is put back. While no tune runs, it does nothing.
+    /// Asks the tune or `run_node` in hand to stop before its next node, or a coupler node's next current; a
+    /// current ramping stops where it is, and is put back. While neither runs, it does nothing.
     pub fn stop(&self) {
         let mut tuning = lock(&self.tuning);
         tuning.is_stopped = tuning.is_running;
@@ -154,6 +154,7 @@ impl Session {
             })?;
         }
         let state = get_start_state(&config);
+        check_roles(&config, &state)?;
         let clusters = (config.clusters.iter())
             .map(|(name, address)| Ok((name.clone(), Cluster::connect(address, config.timeout)?)))
             .collect::<Result<_, Error>>()?;
@@ -177,7 +178,8 @@ impl Session {
 
     /// Runs `node` for every qubit, or every coupler, of the session, analyses what it measured, and stores
     /// each element's fits or marks it not calibrated. An element that fails is in the run's `fits`; an error
-    /// is returned only when nothing could be measured.
+    /// is returned only when nothing could be measured. A stop asked for by a [`Stopper`] ends a coupler
+    /// node before its next current, with an error of kind `Stopped`; a qubit node runs to its end.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
         let node = self.graph.get_node(name)?;
         let elements = match node.element {
@@ -189,7 +191,13 @@ impl Session {
                 "{name} calibrates couplers, and the session has none"
             )));
         }
-        self.run_node_on(node, &elements)
+        *lock(&self.tuning) = Tuning {
+            is_running: true,
+            is_stopped: false,
+        };
+        let run = self.run_node_on(node, &elements);
+        *lock(&self.tuning) = Tuning::default();
+        run
     }
 
     /// Runs `target`, and the nodes it depends on first, for each element that is not calibrated for them.
@@ -378,8 +386,6 @@ impl Session {
                 None => rounds.push(vec![index]),
             }
         }
-        let mut parts = Vec::new();
-        let mut device_file = None;
         for round in &rounds {
             let count = plans[round[0]].2.len();
             if let Some(index) = round.iter().find(|index| plans[**index].2.len() != count) {
@@ -391,6 +397,10 @@ impl Session {
                     plans[*index].2.len()
                 )));
             }
+        }
+        let mut parts = Vec::new();
+        let mut device_file = None;
+        for round in &rounds {
             let qubits: Vec<String> = (round.iter())
                 .flat_map(|index| plans[*index].1.clone())
                 .collect();
@@ -817,6 +827,38 @@ fn check_qubits(config: &SessionConfig) -> Result<(), Error> {
 
 /// Each coupler is the device configuration's, named once, of two different qubits of the session, and has a
 /// DAC of its own in the SPI configuration.
+/// That each coupler's control_qubit and target_qubit, of the device configuration with `start` over it, are
+/// two different qubits of the session.
+fn check_roles(config: &SessionConfig, state: &DeviceState) -> Result<(), Error> {
+    for coupler in &config.couplers {
+        let record = state.couplers.get(coupler);
+        let mut qubits = Vec::new();
+        for role in ROLES {
+            let value = record.and_then(|record| get_value(record, role));
+            let Some(qubit) = value.and_then(Value::as_str) else {
+                return Err(Error::invalid_input(format!(
+                    "{coupler}'s {role} is {}: give the name of a qubit of the session",
+                    value.map_or("not given".to_string(), Value::to_string)
+                )));
+            };
+            if !config.qubits.iter().any(|name| name == qubit) {
+                return Err(Error::invalid_input(format!(
+                    "{coupler}'s {role} is {qubit}, which is not a qubit of the session ({}): add it",
+                    config.qubits.join(", ")
+                )));
+            }
+            qubits.push(qubit);
+        }
+        if qubits[0] == qubits[1] {
+            return Err(Error::invalid_input(format!(
+                "{coupler}'s control_qubit and target_qubit are both {}: give two different qubits",
+                qubits[0]
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
     if config.couplers.is_empty() {
         return Ok(());
@@ -830,24 +872,9 @@ fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
         if config.couplers[..index].contains(coupler) {
             return Err(Error::invalid_input(format!("{coupler} is named twice")));
         }
-        let Some(record) = config.device.couplers.get(coupler) else {
+        if !config.device.couplers.contains_key(coupler) {
             return Err(Error::invalid_input(format!(
                 "{coupler} is not a coupler of the device configuration"
-            )));
-        };
-        let roles: Vec<Option<&str>> = (ROLES.iter())
-            .map(|role| get_value(record, role).and_then(Value::as_str))
-            .collect();
-        let qubits: Vec<&str> = roles.iter().flatten().copied().collect();
-        if qubits.len() != 2
-            || qubits[0] == qubits[1]
-            || !qubits
-                .iter()
-                .all(|qubit| config.qubits.iter().any(|name| name == qubit))
-        {
-            return Err(Error::invalid_input(format!(
-                "{coupler}'s control_qubit and target_qubit are {roles:?}: give two different qubits of the \
-                 session"
             )));
         }
         let Some(dac) = spi.dacs.get(coupler) else {

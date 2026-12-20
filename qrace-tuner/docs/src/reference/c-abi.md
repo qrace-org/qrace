@@ -84,9 +84,9 @@ cluster of the hardware configuration with no address, and a timeout of 0. In Ru
 | --- | --- |
 | `rfq_tuner_open(session_json, &session)` | Checks the configurations, connects to each cluster, and opens a session. |
 | `rfq_tuner_close(session)` | Frees the session and its connections. |
-| `rfq_tuner_tune(session, target, on_progress, context)` | Runs `target` and the nodes it depends on, for each qubit not calibrated for them. |
-| `rfq_tuner_stop(session)` | Ends a tune before its next node. |
-| `rfq_tuner_run_node(session, node, &fits_json)` | Runs one node for every qubit, and gives what each found. |
+| `rfq_tuner_tune(session, target, on_progress, context)` | Runs `target` and the nodes it depends on, for each element not calibrated for them. |
+| `rfq_tuner_stop(session)` | Ends a tune before its next node, and a coupler node before its next current. |
+| `rfq_tuner_run_node(session, node, &fits_json)` | Runs one node for every qubit, or every coupler, and gives what each found. |
 | `rfq_tuner_analyse(node, dataset_path, element, &fits_json)` | Analyses one element of a recorded dataset, with no instrument. |
 | `rfq_tuner_get_results(session, &json)` | The device state, as tergite-tuner's `results.json`. |
 | `rfq_tuner_get_device_file(session, &openpulse)` | The device file of the device as calibrated. |
@@ -107,13 +107,15 @@ node starts and ends:
 
 The event's text is valid during the call. `rfq_tuner_run_node` gives the same `fits` object;
 `rfq_tuner_analyse` gives one element's `fits` alone. A fit's `error` is its standard error, `null` where it
-could not be worked out.
+could not be worked out. A list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit
+`name[i]` of each item: `"control_qubit_crossing_points[]"`, `"control_qubit_crossing_points[0]"`.
 
 ### Stopping
 
-`rfq_tuner_stop` asks the tune to stop before its next node: the node in hand runs to its end, what it found
-is stored, and `rfq_tuner_tune` returns `RFQ_TUNER_STOPPED`. Nodes so far set nothing outside a program
-that would need putting back. A stop asked for while no tune runs does nothing.
+`rfq_tuner_stop` asks the tune to stop before its next node: a qubit's node in hand runs to its end, what it
+found is stored, and `rfq_tuner_tune` returns `RFQ_TUNER_STOPPED`. A coupler's node, of a tune or of
+`rfq_tuner_run_node`, stops before its next current, a ramp under way where it is, and each coupler's
+current is put back. A stop asked for while neither runs does nothing.
 
 ### A qubit that fails
 

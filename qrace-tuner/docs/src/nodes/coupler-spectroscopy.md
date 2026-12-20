@@ -27,7 +27,8 @@ sweeps; its attributes give its `coupler`, `qubit` and `role`, `control` or `tar
 | `frequency_span`, `frequency_points` | The frequencies around each qubit's resonator or transition. | The resonators' are one chip's: the node configuration gives them. The qubits' are tergite-tuner's 71 over 6 MHz. |
 | `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 
-Couplers measured together sweep as many currents.
+Couplers measured together sweep as many currents. A qubit's spectroscopy plays one amplitude, its
+`spec:spec_ampl_optimal`.
 
 ## What they find
 
@@ -39,18 +40,22 @@ currents between which it changes by more than 0.75% of the span, gathered into 
 steps of the current, each crossing its group's mean. These are tergite-tuner's 30 kHz and 0.5 mA at its
 sweep, scaled with the sweep.
 
-A qubit's crossing is where its peak goes from one side of its median frequency to the other by at least 4
-steps of frequency, between neighbouring currents where it is found: the coupler pulls the qubit one way as
+A qubit's crossing is where its peak goes from one side of its median frequency to the other by at least
+4 steps of tergite-tuner's 71 frequencies over 6 MHz, as a part of the span, or 4 steps of this sweep's if
+they are coarser, between neighbouring currents where it is found: the coupler pulls the qubit one way as
 it nears, and the other way past it. tergite-tuner's jump of a third of the span misses a crossing that
 pulls each side by less, as a weakly coupled coupler's does, or one whose qubit is lost at the crossing
-itself. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, are one crossing.
+itself. A finer sweep keeps the jump, so the drift of the qubit's tails across its median is not taken
+for one. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, are one crossing.
 
 | Fit | Stored as | Is |
 | --- | --- | --- |
 | `control_resonator_crossing_points`, `target_resonator_crossing_points` | the same, in the coupler's record | The currents at which each resonator jumps, in amperes. |
 | `control_qubit_crossing_points`, `target_qubit_crossing_points` | the same, in the coupler's record | The currents at which each qubit jumps, in amperes. |
 
-Each is a list, which may be empty.
+Each is a list, which may be empty: a fit `name[]`, its length, and a fit `name[i]` of each crossing in
+a run's fits. A coupling too weak to move a resonator past the jump leaves its list empty, and
+`coupler_anticrossing` finds the crossings by the qubits.
 
 ## How it fails
 
@@ -60,7 +65,9 @@ about twice the coupling. A qubit lost from the span through to an end of the sw
 found, is `AnalysisFailed`, where tergite-tuner stores none: the span is too narrow for the coupling, or
 the sweep ends before the qubit comes back. A qubit lost at a current inside the sweep, and found again on
 the same side, has no crossing there. A qubit with no
-peak at any current fails too. Currents beyond the DAC's `max_current`, and couplers measured together with
+peak at any current fails too, as does a resonator with no dip at any current. A failing qubit or
+resonator fails the coupler, so its other qubit's crossings are not stored either. A dataset of a qubit
+spectroscopy of more than one amplitude is `InvalidInput`. Currents beyond the DAC's `max_current`, and couplers measured together with
 different numbers of currents, are `InvalidInput` before anything runs.
 
 ## On the twin

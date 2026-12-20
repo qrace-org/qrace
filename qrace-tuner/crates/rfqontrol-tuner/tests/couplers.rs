@@ -17,7 +17,7 @@ use std::f64::consts::PI;
 use std::time::Duration;
 
 use rfqontrol::spirack::{ModuleType, SpiRack};
-use rfqontrol_tuner::{ErrorKind, Session, SessionConfig, Status};
+use rfqontrol_tuner::{DeviceState, ErrorKind, Session, SessionConfig, Status};
 use serde_json::Value;
 use utils::{TestChip, start_chip};
 
@@ -195,7 +195,8 @@ fn coupler_anticrossing_fails_where_the_coupling_pushes_a_qubit_out_of_its_span(
     );
 }
 
-/// A stop during a coupler's node ends it before its next current, and puts the current back.
+/// A stop during a coupler's node, in a tune or alone, ends it before its next current, and puts the
+/// current back.
 #[test]
 fn a_stop_ends_a_coupler_sweep_and_puts_the_current_back() {
     let chip = start_chip("two_transmons");
@@ -211,6 +212,14 @@ fn a_stop_ends_a_coupler_sweep_and_puts_the_current_back() {
         tune.join().unwrap().unwrap_err()
     });
 
+    assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
+    // As does a stop during `run_node`.
+    let error = std::thread::scope(|scope| {
+        let run = scope.spawn(|| session.run_node("resonator_spectroscopy_vs_current"));
+        std::thread::sleep(Duration::from_secs(5));
+        stopper.stop();
+        run.join().unwrap().unwrap_err()
+    });
     assert_eq!(error.kind, ErrorKind::Stopped, "{error}");
     drop(session);
     assert_eq!(get_current(&chip, 4, 1), 0.0);
@@ -237,6 +246,32 @@ fn couplers_that_cannot_be_used_are_invalid_input() {
     for error in errors {
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     }
+    // Roles that `start` gives are checked as the device configuration's.
+    let start_roles = |control: Value, target: Value| {
+        open(&|config| {
+            let record = [("control_qubit", &control), ("target_qubit", &target)]
+                .into_iter()
+                .map(|(name, value)| (name.to_string(), value.clone()))
+                .collect();
+            let mut start = DeviceState::default();
+            start.couplers.insert("q06_q07".into(), record);
+            config.start = Some(start);
+        })
+    };
+    for (control, target, message) in [
+        (
+            "q99",
+            "q06",
+            "q99, which is not a qubit of the session (q06, q07)",
+        ),
+        ("q06", "q06", "are both q06"),
+    ] {
+        let error = start_roles(Value::from(control), Value::from(target));
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+        assert!(error.message.contains(message), "{error}");
+    }
+    let error = start_roles(Value::from(7), Value::from("q06"));
+    assert!(error.message.contains("control_qubit is 7"), "{error}");
     // A current beyond the DAC's limit, before anything runs.
     let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
     config

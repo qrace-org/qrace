@@ -95,7 +95,7 @@ RfqTunerStatus rfq_tuner_open(const char *session_json,
 // `session` is null, or a session `rfq_tuner_open` gave that is not yet closed and is not in use.
 void rfq_tuner_close(struct RfqTunerSession *session);
 
-// Runs `target` and the nodes it depends on, for each qubit not yet calibrated for them. `on_progress`,
+// Runs `target` and the nodes it depends on, for each element not yet calibrated for them. `on_progress`,
 // if not null, is told with `context` as each node starts, `{"event": "started", "node", "elements"}`,
 // and ends, `{"event": "finished", "node", "fits"}`, on the calling thread.
 //
@@ -108,10 +108,10 @@ RfqTunerStatus rfq_tuner_tune(const struct RfqTunerSession *session,
                               RfqTunerProgress on_progress,
                               void *context);
 
-// Runs one node for every qubit, calibrated or not, and gives each qubit's fits as JSON:
+// Runs one node for every qubit, or every coupler, calibrated or not, and gives each one's fits as JSON:
 // `{"q06": {"fits": {"frequency": {"value": 6.5e9, "error": null}}}}`, or `{"q06": {"error":
-// {"kind": "AnalysisFailed", "message": "..."}}}` for one that failed. The text is the caller's, to free
-// with `rfq_tuner_free_string`.
+// {"kind": "AnalysisFailed", "message": "..."}}}` for one that failed. A list is a fit `name[]`, its
+// length, and a fit `name[i]` of each item. The text is the caller's, to free with `rfq_tuner_free_string`.
 //
 // # Safety
 //
@@ -149,9 +149,10 @@ RfqTunerStatus rfq_tuner_get_results(const struct RfqTunerSession *session, char
 // `session` is an open session; `openpulse` can be written to.
 RfqTunerStatus rfq_tuner_get_device_file(const struct RfqTunerSession *session, char **openpulse);
 
-// Asks the session's tune to stop before its next node; it then returns `RFQ_TUNER_STOPPED`. It may be
-// called from any thread, and from a progress callback. While no tune runs, it does nothing. Null is
-// ignored.
+// Asks the session's tune to stop before its next node, and a coupler node, of a tune or of
+// `rfq_tuner_run_node`, before its next current: the call then returns `RFQ_TUNER_STOPPED`, and the
+// couplers' currents are put back. It may be called from any thread, and from a progress callback. While
+// neither runs, it does nothing. Null is ignored.
 //
 // # Safety
 //

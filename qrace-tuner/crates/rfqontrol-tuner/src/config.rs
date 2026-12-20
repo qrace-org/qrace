@@ -72,8 +72,9 @@ pub struct SpiDac {
 const RAMP_RATE: f64 = 40e-6;
 const RAMP_MAX_STEP: f64 = 1e-6;
 const MAX_CURRENT: f64 = 3.1e-3;
-/// The DACs of an S4g.
-const DAC_COUNT: u8 = 4;
+/// The DACs of an S4g, and the most current its widest span gives.
+const DAC_NAMES: [&str; 4] = ["dac0", "dac1", "dac2", "dac3"];
+const S4G_MAX_CURRENT: f64 = 50e-3;
 /// The addresses of a rack's modules.
 const MODULE_ADDRESSES: std::ops::RangeInclusive<u8> = 1..=15;
 
@@ -91,7 +92,8 @@ struct SpiDacFile {
 
 impl SpiConfig {
     /// The configuration from tergite-tuner's `spi_config.toml`, a section for each coupler, and the rack's
-    /// `port`.
+    /// `port`. A field it does not know is refused, where tergite-tuner ignores it, so that a misspelt one is
+    /// not.
     pub fn from_toml(text: &str, port: &str) -> Result<Self, Error> {
         let sections: BTreeMap<String, SpiDacFile> = toml::from_str(text).map_err(|error| {
             Error::invalid_input(format!("the SPI configuration is not valid: {error}"))
@@ -107,9 +109,9 @@ impl SpiConfig {
                         section.spi_module_number
                     )));
                 }
-                let dac = (section.dac_name.strip_prefix("dac"))
-                    .and_then(|number| number.parse::<u8>().ok())
-                    .filter(|dac| *dac < DAC_COUNT)
+                let dac = (DAC_NAMES.iter())
+                    .position(|name| *name == section.dac_name)
+                    .map(|dac| dac as u8)
                     .ok_or_else(|| {
                         invalid(format!(
                             "dac_name is {:?}, not dac0, dac1, dac2 or dac3",
@@ -135,6 +137,18 @@ impl SpiConfig {
                     )?,
                     max_current: get_positive(section.max_current, "max_current", MAX_CURRENT)?,
                 };
+                if dac.max_current > S4G_MAX_CURRENT {
+                    return Err(invalid(format!(
+                        "max_current is {} A: give at most an S4g's {S4G_MAX_CURRENT} A",
+                        dac.max_current
+                    )));
+                }
+                if dac.ramp_max_step > dac.max_current {
+                    return Err(invalid(format!(
+                        "ramp_max_step is {} A, more than max_current, {} A: give at most it",
+                        dac.ramp_max_step, dac.max_current
+                    )));
+                }
                 Ok((coupler, dac))
             })
             .collect::<Result<BTreeMap<_, _>, Error>>()?;

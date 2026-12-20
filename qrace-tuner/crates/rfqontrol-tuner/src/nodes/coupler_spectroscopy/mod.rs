@@ -41,9 +41,11 @@ const MIN_PEAK: f64 = 6.0;
 /// and the widest group of currents one crossing is, in steps of the current. tergite-tuner's are 30 kHz,
 /// 4 kHz and 0.5 mA of 4 MHz and 50 µA.
 const RESONATOR_JUMP: [f64; 3] = [30e3 / 4e6, 4e3 / 4e6, 5e-4 / 50e-6];
-/// How many steps of frequency a qubit's peak must jump across a crossing, and the widest group of currents
-/// one crossing is, in steps of the current: tergite-tuner's 0.3 mA of 80 µA.
-const QUBIT_JUMP: [f64; 2] = [4.0, 3e-4 / 80e-6];
+/// How far a qubit's peak must jump across a crossing, as a part of the span and in steps of frequency,
+/// whichever is more: 4 steps of tergite-tuner's 71 frequencies over 6 MHz, so that a finer sweep does not
+/// take the drift of the peak's tails for a jump. Then the widest group of currents one crossing is, in steps
+/// of the current: tergite-tuner's 0.3 mA of 80 µA.
+const QUBIT_JUMP: [f64; 3] = [4.0 / 70.0, 4.0, 3e-4 / 80e-6];
 
 pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
     name: "resonator_spectroscopy_vs_current",
@@ -182,7 +184,8 @@ fn get_roles(dataset: &Dataset, coupler: &str) -> Result<[String; 2], Error> {
                     && variable.attributes.get("role") == Some(&Value::from(role))
             })
             .map(|(name, _)| {
-                name.trim_start_matches(super::common::VARIABLE_PREFIX)
+                (name.strip_prefix(super::common::VARIABLE_PREFIX))
+                    .unwrap_or(name)
                     .to_string()
             })
             .ok_or_else(|| {
@@ -202,8 +205,8 @@ struct Rows<'a> {
     step: f64,
 }
 
-/// A qubit's sweep, from its variable over `count` axes, the first of them the currents and the last the
-/// frequencies.
+/// A qubit's sweep, from its variable over `count` axes, the first of them the currents, the last the
+/// frequencies, and each between of one point.
 fn get_rows<'a>(dataset: &'a Dataset, element: &str, count: usize) -> Result<Rows<'a>, Error> {
     let (values, axes) = get_variable(dataset, element)?;
     if axes.len() != count {
@@ -213,6 +216,13 @@ fn get_rows<'a>(dataset: &'a Dataset, element: &str, count: usize) -> Result<Row
         )));
     }
     let (currents, frequencies) = (axes[0], axes[count - 1]);
+    if let Some(axis) = axes[1..count - 1].iter().find(|axis| axis.len() != 1) {
+        return Err(Error::invalid_input(format!(
+            "y{element} is over {} points of an axis between its currents and its frequencies: give 1, such as \
+             one spectroscopy amplitude",
+            axis.len()
+        )));
+    }
     let is_rising = |values: &[f64]| values.windows(2).all(|pair| pair[0] < pair[1]);
     if currents.len() < 2
         || frequencies.len() < 3
@@ -249,7 +259,9 @@ fn get_list_fits(lists: [(&str, Vec<f64>); 2]) -> Fits {
 }
 
 /// Where each of the coupler's resonators jumps as its current sweeps: the resonance of each current, then
-/// tergite-tuner's crossings. A current whose dip is not found has none.
+/// tergite-tuner's crossings. A current whose dip is not found has none; a resonator with no dip at any
+/// fails. A weak coupling moves the resonator too little to jump: the list is then empty, and
+/// `coupler_anticrossing` finds the crossings by the qubits.
 pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let get_crossings = |element: &str| -> Result<Vec<f64>, Error> {
@@ -268,6 +280,11 @@ pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Erro
                     .map_or(f64::NAN, |fits| fits["frequency"].value)
             })
             .collect();
+        if found.iter().all(|frequency| frequency.is_nan()) {
+            return Err(Error::analysis_failed(format!(
+                "{element} shows no resonator's dip at any current: no resonance is in the span"
+            )));
+        }
         Ok(get_crossing_currents(currents, &found, thresholds))
     };
     Ok(get_list_fits([
@@ -281,7 +298,8 @@ pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Erro
 
 /// Where the coupler crosses each of its qubits as its current sweeps: the peak of each current, where it
 /// stands clear of the noise; then where the peak goes from one side of its median to the other by at least
-/// 4 steps of frequency, between currents where it is found, gathered as tergite-tuner's.
+/// 4 steps of tergite-tuner's sweep's frequency, or of this one's if coarser, between currents where it is
+/// found, gathered as tergite-tuner's.
 ///
 /// The coupler pulls a qubit towards itself's far side as it nears, by up to its coupling at the crossing,
 /// and to the other side past it: tergite-tuner's jump of a third of the span misses a crossing whose sides
@@ -305,12 +323,9 @@ pub fn analyse_qubits(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             })
             .collect();
         let frequency_step = span / (frequencies.len() - 1) as f64;
-        let crossings = get_sides_crossed(
-            currents,
-            &found,
-            QUBIT_JUMP[0] * frequency_step,
-            QUBIT_JUMP[1] * step,
-        );
+        let [part, steps, width] = QUBIT_JUMP;
+        let threshold = (part * span).max(steps * frequency_step);
+        let crossings = get_sides_crossed(currents, &found, threshold, width * step);
         let seen: Vec<f64> = (currents.iter().zip(&found))
             .filter(|(_, frequency)| frequency.is_finite())
             .map(|(current, _)| *current)
@@ -327,7 +342,7 @@ pub fn analyse_qubits(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             return Err(Error::analysis_failed(format!(
                 "{element} leaves the span outside {first} A to {last} A, and no crossing is found: the \
                  coupler may push it farther than the span holds; widen frequency_span to about twice the \
-                 coupling, or find the crossings with resonator_spectroscopy_vs_current"
+                 coupling, with frequency_points as much more, or find the crossings with resonator_spectroscopy_vs_current"
             )));
         }
         Ok(crossings)

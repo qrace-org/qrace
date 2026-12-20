@@ -19,7 +19,7 @@ use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
 use rfqontrol_tuner::fit::{Axis, Dataset, Values, Variable};
 use rfqontrol_tuner::nodes::coupler_spectroscopy::{
-    analyse_qubits, get_crossing_currents, get_sides_crossed,
+    analyse_qubits, analyse_resonators, get_crossing_currents, get_sides_crossed,
 };
 use rfqontrol_tuner::{ErrorKind, SpiConfig};
 use serde_json::Value;
@@ -49,17 +49,45 @@ fn insert_qubit(
     role: &str,
     frequencies: &dyn Fn(f64) -> f64,
 ) {
-    let currents = get_currents();
-    let spans: Vec<f64> = (0..31)
-        .map(|index| QUBIT - 3e6 + 0.2e6 * f64::from(index))
+    let sweep = Sweep {
+        coupler: "c",
+        currents: get_currents(),
+        points: 31,
+        amplitudes: vec![0.01],
+    };
+    insert_sweep(dataset, &sweep, element, role, frequencies);
+}
+
+/// A qubit spectroscopy's sweep: its coupler, its currents, how many frequencies over 6 MHz, and its
+/// amplitudes.
+struct Sweep {
+    coupler: &'static str,
+    currents: Vec<f64>,
+    points: u32,
+    amplitudes: Vec<f64>,
+}
+
+/// As `insert_qubit`, over `sweep`; each amplitude has the same spectroscopy.
+fn insert_sweep(
+    dataset: &mut Dataset,
+    sweep: &Sweep,
+    element: &str,
+    role: &str,
+    frequencies: &dyn Fn(f64) -> f64,
+) {
+    let currents = sweep.currents.clone();
+    let step = 6e6 / f64::from(sweep.points - 1);
+    let spans: Vec<f64> = (0..sweep.points)
+        .map(|index| QUBIT - 3e6 + step * f64::from(index))
         .collect();
+    let amplitudes = sweep.amplitudes.len();
     let mut random = StdRng::seed_from_u64(3);
     let normal = Normal::new(0.0, 1e-4).unwrap();
     let (ground, excited) = (Complex64::new(0.002, 0.001), Complex64::new(0.006, -0.002));
     let values = (currents.iter())
         .flat_map(|current| {
             let peak = frequencies(*current);
-            spans.iter().map(move |frequency| {
+            let row = spans.iter().map(move |frequency| {
                 let detuning = (frequency - peak) / 0.3e6;
                 let population = if peak.is_finite() {
                     0.5 / (1.0 + detuning * detuning)
@@ -67,7 +95,9 @@ fn insert_qubit(
                     0.0
                 };
                 ground + (excited - ground) * population
-            })
+            });
+            let row: Vec<Complex64> = row.collect();
+            std::iter::repeat_n(row, amplitudes).flatten()
         })
         .map(|value| value + Complex64::new(normal.sample(&mut random), normal.sample(&mut random)))
         .collect();
@@ -76,16 +106,21 @@ fn insert_qubit(
         attributes: BTreeMap::new(),
     };
     dataset.axes.insert("dc_currents".into(), axis(currents));
-    dataset
-        .axes
-        .insert(format!("spec_amplitudes{element}"), axis(vec![0.01]));
+    dataset.axes.insert(
+        format!("spec_amplitudes{element}"),
+        axis(sweep.amplitudes.clone()),
+    );
     dataset
         .axes
         .insert(format!("spec_frequencies{element}"), axis(spans));
-    let attributes = [("coupler", "c"), ("qubit", element), ("role", role)]
-        .into_iter()
-        .map(|(name, value)| (name.to_string(), Value::from(value)))
-        .collect();
+    let attributes = [
+        ("coupler", sweep.coupler),
+        ("qubit", element),
+        ("role", role),
+    ]
+    .into_iter()
+    .map(|(name, value)| (name.to_string(), Value::from(value)))
+    .collect();
     let variable = Variable {
         axes: vec![
             "dc_currents".into(),
@@ -171,6 +206,118 @@ fn a_qubit_the_coupler_does_not_cross_has_no_crossing() {
     assert!(get_list(&fits, "target_qubit_crossing_points").is_empty());
 }
 
+/// A sweep of 401 frequencies, finer than tergite-tuner's 71, does not take the drift of a qubit's tails
+/// across its median for crossings.
+#[test]
+fn a_fine_sweep_finds_one_crossing_where_the_qubit_changes_side() {
+    let slope = -1e9 / 0.8e-3;
+    let sweep = Sweep {
+        coupler: "c",
+        currents: (0..101)
+            .map(|index| 1.0e-3 + 8e-6 * f64::from(index))
+            .collect(),
+        points: 401,
+        amplitudes: vec![0.01],
+    };
+    let mut dataset = Dataset::default();
+    let pulled = |current| {
+        let frequency = get_qubit(current, 1.4e-3, slope, 10e6);
+        if (frequency - QUBIT).abs() < 3e6 {
+            frequency
+        } else {
+            f64::NAN
+        }
+    };
+    insert_sweep(&mut dataset, &sweep, "c_q1", "control", &pulled);
+    insert_sweep(&mut dataset, &sweep, "c_q2", "target", &|_| QUBIT);
+
+    let fits = analyse_qubits(&dataset, "c").unwrap();
+
+    let control = get_list(&fits, "control_qubit_crossing_points");
+    assert_eq!(control.len(), 1, "{control:?}");
+    assert!((control[0] - 1.4e-3).abs() < 40e-6, "{control:?}");
+    assert!(get_list(&fits, "target_qubit_crossing_points").is_empty());
+}
+
+/// A spectroscopy of more than one amplitude is refused, not read as one.
+#[test]
+fn a_qubit_spectroscopy_of_two_amplitudes_is_invalid_input() {
+    let sweep = Sweep {
+        coupler: "c",
+        currents: get_currents(),
+        points: 31,
+        amplitudes: vec![0.01, 0.02],
+    };
+    let mut dataset = Dataset::default();
+    insert_sweep(&mut dataset, &sweep, "c_q1", "control", &|_| QUBIT);
+    insert_sweep(&mut dataset, &sweep, "c_q2", "target", &|_| QUBIT);
+
+    let error = analyse_qubits(&dataset, "c").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    assert!(
+        error.message.contains("one spectroscopy amplitude"),
+        "{error}"
+    );
+}
+
+/// A coupler and qubits whose names start with the variables' prefix are found.
+#[test]
+fn names_that_start_with_y_are_found() {
+    let sweep = Sweep {
+        coupler: "yy",
+        currents: get_currents(),
+        points: 31,
+        amplitudes: vec![0.01],
+    };
+    let mut dataset = Dataset::default();
+    insert_sweep(&mut dataset, &sweep, "yy_yq1", "control", &|_| QUBIT);
+    insert_sweep(&mut dataset, &sweep, "yy_yq2", "target", &|_| QUBIT);
+
+    let fits = analyse_qubits(&dataset, "yy").unwrap();
+
+    assert!(get_list(&fits, "control_qubit_crossing_points").is_empty());
+}
+
+/// A resonator with no dip at any current fails, rather than stores no crossing.
+#[test]
+fn a_resonator_with_no_dip_at_any_current_fails() {
+    let currents = get_currents();
+    let frequencies: Vec<f64> = (0..41)
+        .map(|index| 6e9 + 0.1e6 * f64::from(index))
+        .collect();
+    let mut dataset = Dataset::default();
+    let axis = |values: Vec<f64>| Axis {
+        values,
+        attributes: BTreeMap::new(),
+    };
+    dataset
+        .axes
+        .insert("dc_currents".into(), axis(currents.clone()));
+    for (element, role) in [("c_q1", "control"), ("c_q2", "target")] {
+        dataset.axes.insert(
+            format!("ro_frequencies{element}"),
+            axis(frequencies.clone()),
+        );
+        let attributes = [("coupler", "c"), ("qubit", element), ("role", role)]
+            .into_iter()
+            .map(|(name, value)| (name.to_string(), Value::from(value)))
+            .collect();
+        let values = vec![Complex64::new(0.01, 0.0); currents.len() * frequencies.len()];
+        let variable = Variable {
+            axes: vec!["dc_currents".into(), format!("ro_frequencies{element}")],
+            values: Values::Complex(values),
+            attributes,
+        };
+        dataset.variables.insert(format!("y{element}"), variable);
+    }
+
+    let error = analyse_resonators(&dataset, "c").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    assert!(error.message.contains("no resonator's dip"), "{error}");
+}
+
 /// A dataset without a coupler's two roles is invalid input.
 #[test]
 fn a_dataset_without_a_role_of_the_coupler_is_invalid_input() {
@@ -246,6 +393,11 @@ fn an_spi_configuration_that_cannot_be_used_is_invalid_input() {
         "spi_module_number = 16\ndac_name = \"dac0\"",
         "spi_module_number = 1\ndac_name = \"dac4\"",
         "spi_module_number = 1\ndac_name = \"0\"",
+        "spi_module_number = 1\ndac_name = \"dac+1\"",
+        "spi_module_number = 1\ndac_name = \"dac01\"",
+        "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = 60e-3",
+        "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = 1e-3\nramp_max_step = 2e-3",
+        "spi_module_number = 1\ndac_name = \"dac0\"\nramp_rat = 1e-3",
         "spi_module_number = 1\ndac_name = \"dac0\"\nramp_rate = 0",
         "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = -1e-3",
         "dac_name = \"dac0\"",

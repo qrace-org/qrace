@@ -11,23 +11,12 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 9 and 10 | Its prototype 25: couplers in the twin. |
+| 10 | Its prototype 25: couplers in the twin. |
 | 12 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
-
-## Prototype 9: couplers
-
-A coupler's crossing is found by its current.
-
-- The SPI configuration, and a current as an external sweep: ramped through rfqontrol, and put back, on a
-  stop too.
-- Nodes whose element is a coupler, each with its control and its target qubit.
-- Couplers in the chips of the tests, with their true parameters differing from chip to chip, and a chip
-  whose qubits and couplers are joined in another way.
-- `resonator_spectroscopy_vs_current`, `qubit_spectroscopy_vs_current` and `coupler_anticrossing`.
 
 ## Prototype 10: a CZ
 

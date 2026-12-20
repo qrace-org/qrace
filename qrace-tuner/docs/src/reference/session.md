@@ -74,7 +74,7 @@ A coupler's node measures its control and target qubit at each of its currents: 
 a current, the SPI rack ramps each coupler's DAC to it, one after another, and after the last, or an error or
 a stop, ramps each back to what it was. tergite-tuner sets them to 0 instead. Couplers that share a qubit
 are measured in rounds, one after another, where tergite-tuner refuses them. A `Stopper` stops a coupler's
-node before its next current, and a ramp under way where it is. A coupler is run for a qubit's node, such as
+node, of `tune` or `run_node`, before its next current, and a ramp under way where it is. A coupler is run for a qubit's node, such as
 `resonator_spectroscopy`, once both its qubits are calibrated for it.
 
 A node stores each of its fits it finds; a field whose fit a run does not find loses what an earlier run
@@ -84,8 +84,9 @@ An error, such as a hardware configuration that does not wire a qubit's drive, e
 name before its message; an error of a node's program names the run, by its outer sweeps' values. What the nodes before it stored is kept: `get_state()` and `results.json` hold it.
 
 `tune_with` is `tune` telling a closure as each node starts and ends. A `Stopper`, from `get_stopper()`, may
-be sent to another thread: its `stop()` ends the tune in hand before its next node, with an error of kind
-`Stopped`. While no tune runs, it does nothing.
+be sent to another thread: its `stop()` ends the tune in hand before its next node, and a coupler's node, of a
+tune or of `run_node`, before its next current, with an error of kind `Stopped`. While neither runs, it does
+nothing.
 
 ```rust
 let stopper = session.get_stopper();
@@ -193,8 +194,9 @@ ramp_rate = 10e-3
 
 Each coupler's section names the S4g module and DAC that bias it, as tergite-tuner's; `edge_group` is read
 and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
-±3.1 mA: `ramp_rate`, `ramp_max_step` and `max_current`, in amperes, change them. The rack's span is left
-as it is. `SpiConfig::from_toml` reads it with the rack's port: a serial port, or `socket://HOST:PORT` for
+±3.1 mA: `ramp_rate`, `ramp_max_step` and `max_current`, in amperes, change them, `max_current` up to an
+S4g's 50 mA and `ramp_max_step` up to `max_current`. A field it does not know is `InvalidInput`, where
+tergite-tuner ignores it, so that a misspelt one is not. The rack's span is left as it is. `SpiConfig::from_toml` reads it with the rack's port: a serial port, or `socket://HOST:PORT` for
 the twin's.
 
 ### The node configuration

@@ -74,6 +74,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Coupler nodes: a qubit's jump scales with tergite-tuner's span, not this sweep's steps, so a fine sweep
+  finds no false crossings; a resonator with no dip at any current fails; a spectroscopy of two amplitudes
+  is `InvalidInput`, not a panic; names starting with `y` are found. Roles that `start` gives are checked at
+  `open`, every round's currents before any runs, and a `Stopper` stops `run_node`'s coupler node too. The
+  SPI configuration refuses DAC names such as `dac01`, a `max_current` beyond an S4g's 50 mA, and a
+  `ramp_max_step` beyond `max_current`.
 - A run that does not find a fit removes what an earlier run stored in its field. An input of `get_inputs`
   whose name another takes is `InvalidInput`, and an error of a node's program names its run.
 - rfqontrol at f58a7bf, whose twin reads out only the transmons a tone probes, where a readout of one qubit
