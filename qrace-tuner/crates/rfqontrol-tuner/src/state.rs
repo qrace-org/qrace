@@ -91,6 +91,10 @@ pub fn get_number(record: &Record, element: &str, path: &str) -> Result<f64, Err
         Some(Value::Number(number)) => number
             .as_f64()
             .ok_or_else(|| Error::invalid_input(format!("{element} {path} is not a number"))),
+        // JSON has no NaN or infinity: TOML's become null.
+        Some(Value::Null) => Err(Error::invalid_input(format!(
+            "{element} {path} is not a finite number"
+        ))),
         Some(other) => Err(Error::invalid_input(format!(
             "{element} {path} is {other}, not a number"
         ))),

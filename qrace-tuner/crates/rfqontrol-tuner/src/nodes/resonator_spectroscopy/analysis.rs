@@ -53,7 +53,7 @@ pub fn analyse_s21(frequencies: &[f64], s21: &[Complex64]) -> Result<Fits, Error
     }
     let fitted = resonator::fit(frequencies, s21)?;
     let frequency = get_dip_frequency(&fitted.parameters);
-    check_fit(frequencies, &fitted, frequency)?;
+    check_fit(frequencies, s21, &fitted, frequency)?;
     let mut fits = fitted.parameters;
     fits.insert(
         "frequency".into(),
@@ -77,7 +77,12 @@ pub fn analyse_s21(frequencies: &[f64], s21: &[Complex64]) -> Result<Fits, Error
 /// Refuses a fit that does not know the dip: one that cannot say how well it knows its frequency and width,
 /// knows them poorly, puts the dip outside the sweep, or finds one no deeper than the noise. The recorded
 /// dips know their frequency to a hundredth of their linewidth and their width to 3%.
-fn check_fit(frequencies: &[f64], fitted: &Fitted, frequency: f64) -> Result<(), Error> {
+fn check_fit(
+    frequencies: &[f64],
+    s21: &[Complex64],
+    fitted: &Fitted,
+    frequency: f64,
+) -> Result<(), Error> {
     let fits = &fitted.parameters;
     for name in ["fr", "Ql", "Qe"] {
         if !fits[name].error.is_some_and(f64::is_finite) {
@@ -107,6 +112,18 @@ fn check_fit(frequencies: &[f64], fitted: &Fitted, frequency: f64) -> Result<(),
     if !(first..=last).contains(&frequency) {
         return Err(Error::analysis_failed(format!(
             "the fitted dip, at {frequency:.0} Hz, is outside the sweep"
+        )));
+    }
+    let bounds = resonator::guess(frequencies, s21)?;
+    if let Some(bound) =
+        (bounds.iter().find(|parameter| parameter.name == "Ql")).and_then(|parameter| {
+            [parameter.min, parameter.max]
+                .into_iter()
+                .find(|bound| (ql / bound - 1.0).abs() < 0.01)
+        })
+    {
+        return Err(Error::analysis_failed(format!(
+            "the fitted Ql, {ql:.0}, is at its bound of {bound:.0}: the sweep is too coarse or too narrow for the dip"
         )));
     }
     if linewidth > last - first {

@@ -94,8 +94,13 @@ fn write_calibrations(
 /// A duration in seconds, as whole nanoseconds of OpenQASM.
 fn get_duration(record: &Record, qubit: &str, path: &str) -> Result<String, Error> {
     let seconds = get_number(record, qubit, path)?;
+    if seconds < 0.0 {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {path} is {seconds} s, below 0"
+        )));
+    }
     let nanoseconds = (seconds * 1e9).round();
-    if !nanoseconds.is_finite() || nanoseconds < 0.0 || (seconds * 1e9 - nanoseconds).abs() > 1e-3 {
+    if !nanoseconds.is_finite() || (seconds * 1e9 - nanoseconds).abs() > 1e-3 {
         return Err(Error::invalid_input(format!(
             "{qubit} {path} is {seconds} s, not a whole number of nanoseconds"
         )));

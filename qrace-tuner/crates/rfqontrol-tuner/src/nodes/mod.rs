@@ -34,6 +34,9 @@ pub struct Node {
     /// How many times the program runs, unless the `all` section of the node configuration says
     /// `repetitions`.
     pub repetitions: u32,
+    /// The node's own settings, which the node configuration may give. Any other value it gives must be one
+    /// of the element's.
+    pub settings: &'static [&'static str],
     /// An element's points, from its record and the device configuration.
     pub get_points:
         fn(element: &str, record: &Record, device: &DeviceConfig) -> Result<Vec<f64>, Error>,
@@ -42,6 +45,9 @@ pub struct Node {
     /// The field of the device state each fit is stored in. A fit not named is not stored.
     pub stored: &'static [(&'static str, &'static str)],
 }
+
+/// The most points a node sweeps for an element.
+pub const MAX_POINTS: f64 = 10_000.0;
 
 /// The nodes this library runs.
 pub const NODES: [&Node; 1] = [&resonator_spectroscopy::NODE];

@@ -33,6 +33,9 @@ const READOUT_FREQUENCY: &str = "clock_freqs:readout";
 const MEASURED: &str = "measured";
 /// The results of a run, in its folder.
 const RESULTS_FILE: &str = "results.json";
+const REPETITIONS: &str = "repetitions";
+/// The acquisitions a QRM's sequencers hold together, each repetition of each point one.
+const MAX_BINS: u64 = 3_000_000;
 /// The prefix of an element's variable in a dataset, as tergite-tuner names it: `yq06`.
 const VARIABLE_PREFIX: &str = "y";
 
@@ -58,6 +61,13 @@ impl Session {
     /// to each cluster.
     pub fn open(config: SessionConfig) -> Result<Self, Error> {
         check_qubits(&config)?;
+        for name in config.nodes.nodes.keys() {
+            nodes::get_node(name).map_err(|_| {
+                Error::invalid_input(format!(
+                    "the node configuration has a section {name}, which is not a node"
+                ))
+            })?;
+        }
         let state = get_start_state(&config);
         let clusters = (config.clusters.iter())
             .map(|(name, address)| Ok((name.clone(), Cluster::connect(address, config.timeout)?)))
@@ -78,10 +88,17 @@ impl Session {
     /// when nothing could be measured.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
         let node = nodes::get_node(name)?;
-        let records = self.get_node_records(node);
+        let records = self.get_node_records(node)?;
         let sweeps = get_sweeps(node, &records, &self.config)?;
         let device_file = get_device_file(&records)?;
         let repetitions = self.get_repetitions(node)?;
+        let bins = sweeps.len() as u64 * sweeps[0].1.len() as u64 * u64::from(repetitions);
+        if bins > MAX_BINS {
+            return Err(Error::invalid_input(format!(
+                "{name} would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
+                 sweep fewer points or repeat fewer times"
+            )));
+        }
         let compiled = compile(node, &sweeps, &device_file, repetitions, &self.config)?;
         let results = self.run(&compiled)?;
         let dataset = get_dataset(node, &sweeps, &results)?;
@@ -89,28 +106,51 @@ impl Session {
             .map(|(qubit, _)| (qubit.clone(), (node.analyse)(&dataset, qubit)))
             .collect();
         let run = NodeRun { dataset, fits };
-        self.store(node, &run);
-        self.write_run(node, &run, &device_file)?;
+        let mut state = self.state.clone();
+        store(&mut state, node, &run);
+        self.write_run(node, &run, &device_file, &state)?;
+        self.state = state;
         Ok(run)
     }
 
-    /// Each qubit's record with the node's configuration over it.
-    fn get_node_records(&self, node: &Node) -> Vec<(String, Record)> {
+    /// Each qubit's record with the node's configuration over it. A value the configuration gives must be a
+    /// setting of the node's or one the qubit has, so a misspelt name is not ignored.
+    fn get_node_records(&self, node: &Node) -> Result<Vec<(String, Record)>, Error> {
         (self.config.qubits.iter())
             .map(|qubit| {
                 let mut record = self.state.transmons.get(qubit).cloned().unwrap_or_default();
-                merge(
-                    &mut record,
-                    &self.config.nodes.get_overrides(node.name, qubit),
-                );
-                (qubit.clone(), record)
+                let overrides = self.config.nodes.get_overrides(node.name, qubit);
+                for name in overrides.keys() {
+                    let is_setting = node.settings.contains(&name.as_str()) || name == REPETITIONS;
+                    if !is_setting && !record.contains_key(name) {
+                        return Err(Error::invalid_input(format!(
+                            "the node configuration gives {name} for {qubit} in {}: it is neither a \
+                             setting of the node's ({}, {REPETITIONS}) nor a value {qubit} has",
+                            node.name,
+                            node.settings.join(", ")
+                        )));
+                    }
+                }
+                merge(&mut record, &overrides);
+                Ok((qubit.clone(), record))
             })
             .collect()
     }
 
     fn get_repetitions(&self, node: &Node) -> Result<u32, Error> {
+        for qubit in &self.config.qubits {
+            let own =
+                (self.config.nodes.nodes.get(node.name)).and_then(|sections| sections.get(qubit));
+            if own.is_some_and(|record| record.contains_key(REPETITIONS)) {
+                return Err(Error::invalid_input(format!(
+                    "the node configuration gives {REPETITIONS} for {qubit} in {}: the qubits are \
+                     measured together, so give it in the all section",
+                    node.name
+                )));
+            }
+        }
         let overrides = self.config.nodes.get_overrides(node.name, "all");
-        if overrides.get("repetitions").is_none() {
+        if overrides.get(REPETITIONS).is_none() {
             return Ok(node.repetitions);
         }
         let repetitions = get_number(&overrides, node.name, "repetitions")?;
@@ -156,30 +196,43 @@ impl Session {
         Ok(results)
     }
 
-    fn store(&mut self, node: &Node, run: &NodeRun) {
-        for (qubit, fits) in &run.fits {
-            let status = match fits {
-                Ok(fits) => {
-                    let record = self.state.transmons.entry(qubit.clone()).or_default();
-                    store_fits(record, node, fits);
-                    Status::Calibrated
-                }
-                Err(_) => Status::NotCalibrated,
-            };
-            let statuses = self.state.cs.entry(qubit.clone()).or_default();
-            statuses.insert(node.name.to_string(), status);
-        }
-    }
-
-    /// Writes the node's dataset and device file into the run's folder, and the results beside them.
-    fn write_run(&self, node: &Node, run: &NodeRun, device_file: &str) -> Result<(), Error> {
+    /// Writes the node's dataset and device file into the run's folder, in place of an earlier run's, and
+    /// the results beside them.
+    fn write_run(
+        &self,
+        node: &Node,
+        run: &NodeRun,
+        device_file: &str,
+        state: &DeviceState,
+    ) -> Result<(), Error> {
         let Some(folder) = &self.config.output else {
             return Ok(());
         };
         let node_folder = folder.join(node.name);
+        if node_folder.exists() {
+            fs::remove_dir_all(&node_folder).map_err(|error| {
+                Error::new(ErrorKind::Io, format!("{}: {error}", node_folder.display()))
+            })?;
+        }
         dataset::write(&run.dataset, &node_folder)?;
         write_file(&node_folder.join(device_file::FILE_NAME), device_file)?;
-        write_file(&folder.join(RESULTS_FILE), &self.state.to_json())
+        write_file(&folder.join(RESULTS_FILE), &state.to_json())
+    }
+}
+
+/// Stores each qubit's fits, or marks it not calibrated. A qubit that fails keeps what it had.
+fn store(state: &mut DeviceState, node: &Node, run: &NodeRun) {
+    for (qubit, fits) in &run.fits {
+        let status = match fits {
+            Ok(fits) => {
+                let record = state.transmons.entry(qubit.clone()).or_default();
+                store_fits(record, node, fits);
+                Status::Calibrated
+            }
+            Err(_) => Status::NotCalibrated,
+        };
+        let statuses = state.cs.entry(qubit.clone()).or_default();
+        statuses.insert(node.name.to_string(), status);
     }
 }
 

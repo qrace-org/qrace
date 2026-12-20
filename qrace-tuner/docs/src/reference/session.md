@@ -79,9 +79,17 @@ repetitions = 512
 frequency_span = 2e6
 ```
 
-While a node runs, its `all` section and then the element's own are laid over each element's values. A
-value the node needs and no configuration gives is `InvalidInput`, before anything runs, naming the element
-and the value. `repetitions` is read from the `all` section.
+While a node runs, its `all` section and then the element's own are laid over each element's values.
+Before anything runs, `InvalidInput` names the element and the value when:
+
+- a section is not a node's (`open` refuses it), or a value is neither a setting of the node's nor one the
+  element has, such as a misspelt name;
+- a value the node needs is missing, or is out of its range;
+- `repetitions` is in an element's section: the qubits are measured together, so it is in `all`;
+- the run would keep more than 3,000,000 acquisitions, what a QRM holds: each repetition of each point of
+  each qubit is one.
+
+A section for an element the session does not tune is not used.
 
 ## The device state
 
@@ -98,8 +106,9 @@ and the value. `repetitions` is read from the `all` section.
 - Each qubit starts with its section of the device configuration, reading out at its resonator's
   `VNA_frequency`, with `start` over it.
 - A node stores each fit it names in its field, and the fit's error beside it, under the field's name and
-  `_error`, when it has one. An element whose analysis fails gets nothing stored and the status
-  `not_calibrated`.
+  `_error`, when it has one. An element whose analysis fails, because its fit does not know what it
+  measured, gets the status `not_calibrated` and keeps the values it had.
+- The state changes only once the run's folder is written: a run that cannot write it changes nothing.
 - `DeviceState::from_json` reads a `results.json`, for the `start` of a later session.
 
 ## The device file
@@ -125,7 +134,8 @@ defcal measure $0 -> bit {
 ```
 
 Ports and clocks have qblox-scheduler's names: `<qubit>:res` and `<qubit>.ro`. Durations are whole
-nanoseconds; one that is not, or an amplitude beyond full scale, is `InvalidInput`.
+nanoseconds; one that is not, or is negative, or an amplitude beyond full scale, is `InvalidInput`. A
+duration the instrument cannot play, such as a reset of a second, is its `Instrument` error.
 
 ## A run's folder
 
@@ -133,6 +143,8 @@ nanoseconds; one that is not, or an amplitude beyond full scale, is `InvalidInpu
 | --- | --- |
 | `results.json` | The device state after the last node. |
 | `<node>/` | The node's [dataset](./datasets.md), and `device.inc`, the device file its program included. |
+
+A node run again into the same folder replaces its `<node>/`.
 
 ## Errors
 

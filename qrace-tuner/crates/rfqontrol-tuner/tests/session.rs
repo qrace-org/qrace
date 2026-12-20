@@ -172,3 +172,116 @@ fn qubits_named_twice_or_not_at_all_are_refused() {
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{qubits:?}");
     }
 }
+
+#[test]
+fn a_resonator_outside_the_sweep_is_not_calibrated_and_keeps_its_frequency() {
+    let chip = start_chip(CHIP);
+    let mut config = chip.get_session_config(&["q06", "q07"]);
+    let resonator = config.device.resonators.get_mut("q06").unwrap();
+    resonator.insert("VNA_frequency".into(), json!(6.51e9));
+    let mut session = Session::open(config).unwrap();
+
+    let run = session.run_node(NODE).unwrap();
+
+    let error = run.fits["q06"].as_ref().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{}", error.message);
+    let state = session.get_state();
+    assert_eq!(state.cs["q06"][NODE], Status::NotCalibrated);
+    assert_eq!(
+        get_value(&state.transmons["q06"], "clock_freqs:readout"),
+        Some(&json!(6.51e9))
+    );
+    assert!(get_value(&state.transmons["q06"], "Ql").is_none());
+    assert_eq!(state.cs["q07"][NODE], Status::Calibrated);
+}
+
+#[test]
+fn a_sweep_centres_on_the_readout_frequency_a_run_found() {
+    let chip = start_chip(CHIP);
+    let mut config = chip.get_session_config(&["q06"]);
+    let mut start = DeviceState::default();
+    start.transmons.insert(
+        "q06".into(),
+        json!({"clock_freqs": {"readout": 6.5e9}})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    config.start = Some(start);
+    let mut session = Session::open(config).unwrap();
+
+    let run = session.run_node(NODE).unwrap();
+
+    let frequencies = &run.dataset.axes["ro_frequenciesq06"].values;
+    assert_eq!(
+        (frequencies[0] + frequencies[frequencies.len() - 1]) / 2.0,
+        6.5e9
+    );
+}
+
+#[test]
+fn a_node_configuration_that_cannot_be_used_is_invalid_input_before_anything_runs() {
+    let chip = start_chip(CHIP);
+    let cases: [(&str, &str, serde_json::Value, &str); 6] = [
+        ("all", "frequency_spam", json!(4e6), "frequency_spam"),
+        ("q07", "repetitions", json!(10), "all section"),
+        ("all", "frequency_points", json!(4), "frequency_points"),
+        ("all", "frequency_points", json!(1e12), "frequency_points"),
+        ("all", "repetitions", json!(1_000_000), "acquisitions"),
+        ("all", "frequency_span", json!(1.4e10), "above 0"),
+    ];
+    for (section, name, value, expected) in cases {
+        let mut config = chip.get_session_config(&["q06", "q07"]);
+        let sections = config.nodes.nodes.get_mut(NODE).unwrap();
+        sections
+            .entry(section.into())
+            .or_default()
+            .insert(name.into(), value);
+        let mut session = Session::open(config).unwrap();
+
+        let error = session.run_node(NODE).unwrap_err();
+
+        assert_eq!(
+            error.kind,
+            ErrorKind::InvalidInput,
+            "{name}: {}",
+            error.message
+        );
+        assert!(
+            error.message.contains(expected),
+            "{name}: {}",
+            error.message
+        );
+        assert!(session.get_state().cs.is_empty());
+    }
+}
+
+#[test]
+fn a_node_configuration_section_that_is_not_a_node_is_refused() {
+    let chip = start_chip(CHIP);
+    let mut config = chip.get_session_config(&["q06"]);
+    config
+        .nodes
+        .nodes
+        .insert("resonator_spectroscopie".into(), Default::default());
+
+    let error = Session::open(config).err().unwrap();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+}
+
+#[test]
+fn a_run_into_a_folder_replaces_what_an_earlier_one_wrote() {
+    let chip = start_chip(CHIP);
+    let folder = tempfile::tempdir().unwrap();
+    for qubits in [&["q06", "q07"][..], &["q06"]] {
+        let mut config = chip.get_session_config(qubits);
+        config.output = Some(folder.path().to_path_buf());
+        Session::open(config).unwrap().run_node(NODE).unwrap();
+    }
+
+    let node_folder = folder.path().join(NODE);
+    assert!(node_folder.join("yq06.npy").exists());
+    assert!(!node_folder.join("yq07.npy").exists());
+    assert_eq!(dataset::read(&node_folder).unwrap().variables.len(), 1);
+}

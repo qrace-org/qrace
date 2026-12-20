@@ -21,12 +21,15 @@ for int point in [0:points - 1] {
 
 | Setting | Is | Default |
 | --- | --- | --- |
-| `frequency_span` | The span of the sweep, in Hz, around the resonator's `VNA_frequency`. It is one chip's: it depends on the resonator's linewidth and on how well its frequency is known. | None: the node configuration gives it. tergite-tuner's chip took 4 MHz. |
-| `frequency_points` | How many frequencies, the same for every qubit. | 91, tergite-tuner's. |
+| `frequency_span` | The span of the sweep, in Hz, around the qubit's `clock_freqs:readout`: its resonator's `VNA_frequency` until a run finds the dip. It is one chip's: it depends on the resonator's linewidth and on how well its frequency is known. | None: the node configuration gives it. tergite-tuner's chip took 4 MHz. |
+| `frequency_points` | How many frequencies, from 8 to 10,000, the same for every qubit. | 91, tergite-tuner's. |
 | `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 
 The readout pulse and its acquisition are the device file's `measure`: `measure:pulse_amp`,
 `pulse_duration`, `acq_delay` and `integration_time`, and the qubit waits `reset:duration` before each point.
+
+The dataset has an axis `ro_frequencies<qubit>` and a variable `y<qubit>` over it for each qubit: S21
+averaged over the repetitions.
 
 ## What it stores
 
@@ -73,13 +76,15 @@ println!("{} Hz, Ql {}", fits["frequency"].value, fits["Ql"].value);
 
 ## How it fails
 
-- `InvalidInput`: the dataset has no complex variable for the qubit, the sweep has fewer than 8 points, its
+- `InvalidInput`, before anything runs, for a setting out of its range: see the
+  [session](../reference/session.md). From a dataset: it has no complex variable for the qubit, the sweep has fewer than 8 points, its
   frequencies neither all rise nor all fall, one is not above zero, or it holds a value that is not finite.
 - `AnalysisFailed`, and the qubit is not calibrated, when the fit does not converge or does not know the
   dip: it cannot give the error of `fr`, `Ql` or `Qe`; `fr`'s error is over a tenth of the linewidth or
   `Ql`'s over a quarter of it; the dip is outside the sweep or wider than it; or the dip is less than three
-  times as deep as the noise. A sweep with no dip in it fails here. The recorded dips know `fr` to a
-  hundredth of their linewidth and `Ql` to 3%.
+  times as deep as the noise; or `Ql` is at its bound, so the sweep is too coarse or too narrow for the
+  dip. A sweep with no dip in it fails here, and so does a dip a neighbour on the feedline distorts much.
+  The recorded dips know `fr` to a hundredth of their linewidth and `Ql` to 3%.
 
 ## On the twin
 
