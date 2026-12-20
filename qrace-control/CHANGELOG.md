@@ -270,6 +270,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The supported cluster firmware is 0.13.0 up to, not including, 3.0.0, as `qblox-instruments` states for its
+  releases from 1.1.0 up. It was left open between that and what `qblox-scheduler` names.
 - Qblox: a `Timetag`, a `TimetagTrace`, a digital input and a fine delay on a module that is not a QTM are
   `InvalidInput`, not `Unsupported`.
 - Rust: `HardwareOptions.digitization_thresholds` is a map of `DigitizationThresholds`, not of JSON values;

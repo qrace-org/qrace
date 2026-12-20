@@ -116,8 +116,9 @@ A program that does not assemble fails with the assembler's log, which runs over
 
 - QCM and QRM modules, baseband and RF, and the QTM, which holds acquisitions but no waveforms
   or weights. QRC modules are listed but cannot be used.
-- Clusters that report SCPI version 0.x or 1.x. The lowest firmware is not pinned down yet: see
-  the [roadmap](../ROADMAP.md).
+- Cluster firmware 0.13.0 up to, not including, 3.0.0: the range `qblox-instruments` states for
+  its releases from 1.1.0 up. A cluster is taken or refused by the SCPI version it reports, 0.x or
+  1.x, and has not been run on real hardware yet: see the [roadmap](../ROADMAP.md).
 - `upload_sequence` changes no setting: a sequencer runs a hand-written sequence with the
   settings it already has. `prepare` sets what was compiled.
 

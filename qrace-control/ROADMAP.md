@@ -11,7 +11,9 @@ prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
 All of the above runs on a real cluster and SPI rack. This is the first release meant for use.
 
-- Run on the lowest and the newest supported firmware.
+- Run on the lowest and the newest supported firmware: 0.13.0, and the newest below 3.0.0. A cluster is
+  taken or refused by the SCPI version it reports, as `qblox-instruments` does; refuse one by its firmware
+  version too, once a real cluster shows which field of its identity carries it.
 - Run the tests on Windows: the emulated SPI rack is on a socket there, and was run on one on macOS only.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
@@ -31,9 +33,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 
 Answers these prototypes wait on. None is a prototype.
 
-- The lowest cluster firmware to support. `qblox-scheduler` 1.x names 0.17.0 and nothing from 2.0.0 up, while
-  `qblox-instruments` from 1.1.0 names 0.13.0 up to 3.0.0 and the newest firmware is 2.2.1. Ask Qblox which is
-  right. Needed by prototype 20; until then the transport accepts what `qblox-instruments` 1.4 accepts.
 - Whether `qblox-applications`, which is not published, reads the transmon element as rfqontrol does. Its
   fields here are those of `qblox-scheduler`'s shipped example, and its gates those of `quantify-scheduler`'s
   transmon. Needed by prototype 20.

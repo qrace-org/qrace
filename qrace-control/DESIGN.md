@@ -20,7 +20,7 @@ version covers:
 
 - **An OpenQASM 3 subset**: gates, `measure`, `reset`, `delay`, `barrier`, classical registers, shots, and `cal`
   and `defcal` blocks in OpenPulse.
-- **Qblox clusters**, on the firmware that `qblox-scheduler` 1.x supports.
+- **Qblox clusters**, on firmware 0.13.0 up to, not including, 3.0.0.
 - **Qblox SPI racks**: currents and voltages on S4g and D5a modules.
 
 It leaves out:
@@ -105,9 +105,9 @@ the caller did not name.
   and qblox-scheduler has no configuration for them to follow. A value is read from the rack each time, never
   remembered, and a ramp blocks until it is done. The serial port is opened with `serial2`.
 
-**A range of cluster firmware is supported**, as Qblox's own driver does since 1.1.0: from the lowest that
-`qblox-scheduler` 1.x supports, upwards. rfqontrol sends only commands the lowest version has, and refuses an
-instrument below it.
+**A range of cluster firmware is supported**, the one `qblox-instruments` states for its releases from 1.1.0
+up: 0.13.0 up to, not including, 3.0.0. rfqontrol sends only commands the lowest version has, and refuses an
+instrument outside the range.
 
 ## Crates
 
