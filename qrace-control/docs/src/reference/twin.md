@@ -38,6 +38,34 @@ set on a cluster with `ClusterEmulator::set_link`, given each rack as an `SpiRac
 what reads its DACs, an `Arc` of a `TcpRackEmulator` or a `RackEmulator`. `Chip::read` and
 `Wiring::read` read the files.
 
+### From another language
+
+Python, Go and C start a twin from the text of its chip and its wiring, on free local ports, and give
+the address of its cluster and of each SPI rack, which a test connects to as to real ones. The text is
+TOML unless the `format` says `json` or `yaml`; `seed` replaces the chip's `noise_seed`, and `modules`
+gives a module by slot, as `--module` does.
+
+```python
+from rfqontrol.qblox import Cluster
+from rfqontrol.twin import Twin
+
+with Twin.start(chip_text, wiring_text, seed=7) as twin:
+    with Cluster.connect(twin.cluster_address, 5.0) as cluster:
+        ...
+```
+
+```go
+started, err := twin.Start(chipText, wiringText, twin.Options{Seed: &seed})
+// ...
+defer started.Stop()
+addresses, err := started.Addresses()
+cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
+```
+
+In C, `rfq_twin_start`, `rfq_twin_get_addresses` and `rfq_twin_stop`, of `rfqontrol-twin-ffi`: see
+[the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or `Twin::start` with a `Chip` and
+a `Wiring`.
+
 ## The chip
 
 ```toml

@@ -167,6 +167,25 @@ except KeyboardInterrupt:
     raise
 ```
 
+## Start a twin
+
+`rfqontrol.twin.Twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI
+racks, for tests:
+
+```python
+from rfqontrol.qblox import Cluster
+from rfqontrol.twin import Twin
+
+with Twin.start(chip_text, wiring_text, seed=7) as twin:
+    with Cluster.connect(twin.cluster_address, 5.0) as cluster:
+        ...
+    print(twin.rack_addresses)  # {"spi": "socket://127.0.0.1:..."}
+```
+
+`Twin.start` takes the keywords `format` (`"toml"`, `"json"` or `"yaml"`), `cluster`, `port`,
+`seed`, `modules` (a type by slot) and `idn`. A twin that is refused raises `RfqontrolError` of the
+kind `invalid_input`; the twin stops at the end of the `with`, or at `stop()`.
+
 ## Compile a schedule
 
 `rfqontrol.qblox.compile(schedule, hardware_config)` compiles a

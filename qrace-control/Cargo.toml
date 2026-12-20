@@ -14,6 +14,7 @@ rfqontrol-schedule = { path = "crates/rfqontrol-schedule", version = "2026.12.0"
 rfqontrol-qblox = { path = "crates/rfqontrol-qblox", version = "2026.12.0" }
 rfqontrol-spirack = { path = "crates/rfqontrol-spirack", version = "2026.12.0" }
 rfqontrol-emulator = { path = "crates/rfqontrol-emulator", version = "2026.12.0" }
+rfqontrol-twin = { path = "crates/rfqontrol-twin", version = "2026.12.0" }
 rfqontrol = { path = "crates/rfqontrol", version = "2026.12.0" }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"

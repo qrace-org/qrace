@@ -18,6 +18,7 @@ mod qblox;
 mod schedule;
 mod spirack;
 mod text;
+mod twin;
 
 use pyo3::prelude::*;
 
@@ -29,6 +30,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     module.add_class::<qblox::Cluster>()?;
     module.add_class::<spirack::SpiRack>()?;
+    module.add_class::<twin::Twin>()?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::join_bits, module)?)?;
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;

@@ -45,10 +45,11 @@ func main() {
 ## Build
 
 The wrapper links the static library in `target/release`, so build that first. It needs a Rust
-toolchain, Go 1.24 or later and a C compiler:
+toolchain, Go 1.24 or later and a C compiler. Package `twin` links the shared library of the twin,
+which a program then finds in `target/release`:
 
 ```sh
-cargo build --release -p rfqontrol-ffi
+cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
 cd bindings/go
 go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
 ```
@@ -250,6 +251,26 @@ compiled, err := qblox.Compile(timed, string(hardware))
 
 `examples/run_schedule` compiles and runs a schedule file and prints what it measured. With a device
 configuration as its last argument, the schedule is one of gates.
+
+## Start a twin
+
+Package `twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI racks, for
+tests:
+
+```go
+import "github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+
+seed := uint64(7)
+started, err := twin.Start(chipText, wiringText, twin.Options{Seed: &seed})
+if err != nil {
+	return err
+}
+defer started.Stop()
+addresses, err := started.Addresses() // addresses.Cluster, addresses.Racks["spi"]
+```
+
+`Options` has `Format` (`"toml"`, `"json"` or `"yaml"`), `Cluster`, `Port`, `Seed`, `Modules` (a type
+by slot) and `IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`.
 
 ## Errors
 

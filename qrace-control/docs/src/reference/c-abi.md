@@ -119,3 +119,24 @@ int main(void) {
 | `RFQ_INVALID_INPUT` | 6 |
 | `RFQ_INTERNAL_ERROR` | 7 |
 | `RFQ_STOPPED` | 8 |
+
+## The twin
+
+The [twin](./twin.md) is a library of its own, `rfqontrol-twin-ffi`, with its own header,
+`crates/rfqontrol-twin-ffi/include/rfqontrol_twin.h`, and names, so that a test links it beside
+`librfqontrol_ffi`. Build its shared library with `cargo build --release -p rfqontrol-twin-ffi`. It
+follows the rules above, with its own status, `RfqTwinStatus`, and its own
+`rfq_twin_last_error_message` and `rfq_twin_free_string`.
+
+| Function | Does |
+| --- | --- |
+| `rfq_twin_start(chip, wiring, options, &twin)` | Starts a twin from the text of its chip and its wiring. `options` is null or JSON: `format`, `cluster`, `port`, `seed`, `modules` and `idn`, each optional. |
+| `rfq_twin_get_addresses(twin, &json)` | `{"cluster": "HOST:PORT", "racks": {"NAME": "socket://HOST:PORT"}}`. |
+| `rfq_twin_stop(twin)` | Stops its instruments and frees the handle. Accepts null. |
+
+| Status | Value |
+| --- | --- |
+| `RFQ_TWIN_OK` | 0 |
+| `RFQ_TWIN_INVALID_INPUT` | 1: the chip, the wiring or an option is refused, or a pointer is null. |
+| `RFQ_TWIN_LISTEN_ERROR` | 2: an instrument cannot listen. |
+| `RFQ_TWIN_INTERNAL_ERROR` | 3 |

@@ -34,7 +34,7 @@ cargo test
 The wrappers have their own, which need the release build of the library and the emulator:
 
 ```shell
-cargo build --release -p rfqontrol-ffi -p rfqontrol-emulator
+cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulator
 (cd bindings/python && uv run pytest)
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
@@ -46,8 +46,9 @@ after a change to the emulator or the twin, with the name of one measurement to 
 cargo bench -p rfqontrol-twin -- 'CZ chevron'
 ```
 
-`crates/rfqontrol-ffi/include/rfqontrol.h` is generated. After changing the C ABI, rewrite it with
-`RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`.
+`crates/rfqontrol-ffi/include/rfqontrol.h` and `crates/rfqontrol-twin-ffi/include/rfqontrol_twin.h` are
+generated. After changing a C ABI, rewrite its header with
+`RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`, or `-p rfqontrol-twin-ffi`.
 
 The tests that compare a stage with its Python reference need Python; nothing else does. To run the cluster
 tests against the dummy cluster of `qblox-instruments`:
@@ -139,7 +140,7 @@ detail below it.
    an error. Errors are the one error type in `error.rs`.
 8. **One home per kind of thing.** Each crate knows only what DESIGN.md says it knows: the parser nothing of
    instruments, the schedule nothing of any one instrument, an instrument's transport nothing of schedules.
-   `unsafe` appears in `rfqontrol-ffi` only. Shared test helpers live in `tests/utils/`.
+   `unsafe` appears in `rfqontrol-ffi` and `rfqontrol-twin-ffi` only. Shared test helpers live in `tests/utils/`.
 9. **Names are qblox-scheduler's** wherever it has one: operations, ports, clocks, acquisition protocols and
    configuration keys. Invent a name only for what it lacks.
 10. **Protocol and physics constants are named once**, at the top of the module that owns them.

@@ -680,6 +680,7 @@ dependencies = [
  "pyo3-build-config",
  "pythonize",
  "rfqontrol",
+ "rfqontrol-twin",
  "serde_json",
 ]
 
@@ -740,6 +741,16 @@ dependencies = [
  "serde_json",
  "toml",
  "yaml_serde",
+]
+
+[[package]]
+name = "rfqontrol-twin-ffi"
+version = "2026.12.0"
+dependencies = [
+ "cbindgen",
+ "rfqontrol",
+ "rfqontrol-twin",
+ "serde_json",
 ]
 
 [[package]]

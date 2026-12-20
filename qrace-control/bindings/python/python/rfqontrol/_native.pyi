@@ -254,3 +254,51 @@ class SpiRack:
 
     def is_ramping(self) -> bool:
         """Whether a call that ramps is under way: a set of a DAC with a ramp, or `set_dacs_zero`."""
+
+class Twin:
+    """A chip behind an emulated cluster and SPI racks, which a test connects to as to real ones.
+
+    Its instruments listen until it is stopped.
+    """
+
+    @staticmethod
+    def start(
+        chip: str,
+        wiring: str,
+        *,
+        format: str = "toml",
+        cluster: str = "cluster",
+        port: int = 0,
+        seed: int | None = None,
+        modules: dict[int, str] | None = None,
+        idn: str | None = None,
+    ) -> "Twin":
+        """Starts a twin from the text of its chip and its wiring, in `format`: "json", "yaml"
+        or "toml".
+
+        `cluster` is the name the wiring gives the cluster, and `port` its local port; 0 picks a
+        free one. `seed` is what the noise starts from, in place of the chip's `noise_seed`.
+        `modules` gives a type ("qcm", "qcm-rf", "qrm", "qrm-rf" or "qtm") by slot; each other
+        slot the wiring names gets the module it needs. `idn` is the answer to `*IDN?`.
+        Raises RfqontrolError of the kind 'invalid_input' if the twin is refused, and
+        'connection' if an instrument cannot listen.
+        """
+
+    @property
+    def cluster_address(self) -> str:
+        """The cluster's address, `HOST:PORT`, which `Cluster.connect` takes."""
+
+    @property
+    def rack_addresses(self) -> dict[str, str]:
+        """Each SPI rack's port by name, `socket://HOST:PORT`, which `SpiRack.connect` takes."""
+
+    def stop(self) -> None:
+        """Stops its instruments. Stopping twice does nothing."""
+
+    def __enter__(self) -> "Twin": ...
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None: ...

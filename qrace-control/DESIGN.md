@@ -132,7 +132,7 @@ One Cargo workspace. A crate depends only on those listed above it.
 | `rfqontrol-ffi` | The C ABI and its generated header | |
 | `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
 | `rfqontrol-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
-| `rfqontrol-twin-ffi` | The twin's C ABI and its generated header; planned | |
+| `rfqontrol-twin-ffi` | The twin's C ABI and its generated header | |
 
 The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
 code with the library they check, so a mistake in one is not repeated in the other. The library's crates use
@@ -275,13 +275,15 @@ reset between shots, and its local oscillator runs on, so the phases of pulses o
 from shot to shot; a stretch that a pulse on a coupled pair depends on is then played each shot.
 `cargo bench -p rfqontrol-twin` measures a recalibration of a coupled pair.
 
-It is started three ways, each giving the addresses of its clusters and racks, which a program then connects
+It is started four ways, each giving the addresses of its clusters and racks, which a program then connects
 to as to real ones:
 
 - in Rust, by a function of `rfqontrol-twin`;
 - from a shell, by the `rfqontrol-twin` binary;
+- from Python, by `rfqontrol.twin`, which calls the Rust crate as the rest of the wrapper does;
 - from any other language, by the C ABI of `rfqontrol-twin-ffi`, which follows [the rules](#c-abi) of
-  `rfqontrol-ffi`. It is a library of its own, so `rfqontrol-ffi` carries no physics.
+  `rfqontrol-ffi`. It is a library of its own, so `rfqontrol-ffi` carries no physics, and a shared one
+  with names of its own, so that a program links it beside the static `rfqontrol-ffi`.
 
 It is checked three ways:
 

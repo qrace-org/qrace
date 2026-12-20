@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin from other languages: `rfqontrol-twin-ffi`, a C ABI that starts a twin from the text of its chip
+  and its wiring, gives its addresses and stops it; `rfqontrol.twin.Twin` in Python and package `twin`
+  in Go. In Rust, `Twin::start_from_text` with `Options`.
 - Twin: `Chip::parse` and `Wiring::parse` read text of a `Format`; `Wiring::get_modules` gives the
   modules the binary infers. Emulator: a `ModuleType` is parsed from its name.
 - C ABI, Python and Go: `start_all_sequencers`, `stop_all_sequencers`, `delete_acquisition_data` and

@@ -21,11 +21,13 @@ mod cell;
 mod chip;
 pub mod config;
 mod flux;
+mod options;
 mod resonator;
 mod twin;
 pub mod wiring;
 
 pub use config::{Chip, Coupler, Format, PhaseDirection, Resonator, Transmon};
+pub use options::Options;
 pub use twin::{Dacs, Emulators, SpiRack, Twin};
 pub use wiring::{BiasLine, Connector, Feedline, FluxLine, Wiring};
 

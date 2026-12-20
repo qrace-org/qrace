@@ -7,9 +7,8 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [DESIGN.md](./DESIGN.md).
 
-Prototype 20 waits for a real cluster and SPI rack. Prototype 27, [the twin](./DESIGN.md#the-twin) from
-other languages, waits for nothing. `rfqontrol-tuner`, a repository of its own, can test on the twin
-from now on.
+Prototype 20 waits for a real cluster and SPI rack. `rfqontrol-tuner`, a repository of its own, tests
+on [the twin](./DESIGN.md#the-twin), from Rust or another language.
 
 ## Prototype 20: real hardware
 
@@ -39,13 +38,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - What the emulated cluster plays, which follows the documentation of Qblox and tergite-twin: the flag a
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
-
-## Prototype 27: the twin from other languages
-
-A Python test and a Go test start a twin, run a program on it and stop it.
-
-- `rfqontrol-twin-ffi`: start from the chip's and the wiring's text and a seed, read each address, stop.
-- The Python and Go wrappers of it, and their tests moved from set bins to the twin where that tests more.
 
 ## Open questions
 
