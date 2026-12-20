@@ -33,6 +33,7 @@ pub const NODE: Node = Node {
     program: include_str!("program.qasm"),
     sweeps: &["spec_amplitudes", "spec_frequencies"],
     depends_on: &["resonator_spectroscopy"],
+    needs: &["clock_freqs:f01", "spec:spec_duration"],
     repetitions: 1024,
     settings: &["frequency_span", "frequency_points", "spec_amplitudes"],
     get_points: get_sweeps,
@@ -102,13 +103,19 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "the clearest peak is {height:.1} times the noise, less than {MIN_PEAK}: no transition is in the sweep"
         )));
     }
-    if index == 0 || index == frequencies.len() - 1 {
-        return Err(Error::analysis_failed(
-            "the clearest peak is at an end of the sweep: the transition may be outside it",
-        ));
-    }
     let row = &values[strongest * frequencies.len()..][..frequencies.len()];
     let deviations = get_deviations(row);
+    // A transition outside the sweep shows as the side of a peak: it does not fall to half its height on
+    // both sides within the sweep.
+    let median = get_median(&deviations);
+    let half = median + (deviations[index] - median) / 2.0;
+    let falls = |side: &[f64]| side.iter().any(|deviation| *deviation < half);
+    if !falls(&deviations[..index]) || !falls(&deviations[index + 1..]) {
+        return Err(Error::analysis_failed(
+            "the clearest peak does not fall to half its height on both sides within the sweep: the \
+             transition may be outside it",
+        ));
+    }
     let frequency = get_vertex(
         &frequencies[index - 1..=index + 1],
         &deviations[index - 1..=index + 1],

@@ -122,8 +122,23 @@ impl Session {
         Ok(runs)
     }
 
+    /// Runs `node` for `qubits`; an error names the node.
     fn run_node_on(&mut self, node: &'static Node, qubits: &[String]) -> Result<NodeRun, Error> {
+        self.run_node_inner(node, qubits).map_err(|mut error| {
+            error.message = format!("{}: {}", node.name, error.message);
+            error
+        })
+    }
+
+    fn run_node_inner(&mut self, node: &'static Node, qubits: &[String]) -> Result<NodeRun, Error> {
         let name = node.name;
+        // A folder that cannot be written is found before the instruments run, not after.
+        if let Some(folder) = &self.config.output {
+            fs::create_dir_all(folder).map_err(|error| {
+                Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
+            })?;
+            write_file(&folder.join(RESULTS_FILE), &self.state.to_json())?;
+        }
         let records = self.get_node_records(node, qubits)?;
         let sweeps = get_sweeps(node, &records, &self.config)?;
         let device_file = get_device_file(&records)?;
@@ -174,6 +189,9 @@ impl Session {
                     }
                 }
                 merge(&mut record, &overrides);
+                for path in node.needs {
+                    get_number(&record, qubit, path)?;
+                }
                 Ok((qubit.clone(), record))
             })
             .collect()
@@ -258,6 +276,14 @@ impl Session {
         }
         dataset::write(&run.dataset, &node_folder)?;
         write_file(&node_folder.join(device_file::FILE_NAME), device_file)?;
+        // The device as calibrated so far, for programs of the caller's. A qubit without the values of a
+        // measurement yet has none.
+        let records: Vec<(String, Record)> = (self.config.qubits.iter())
+            .filter_map(|qubit| Some((qubit.clone(), state.transmons.get(qubit)?.clone())))
+            .collect();
+        if let Ok(text) = get_device_file(&records) {
+            write_file(&folder.join(device_file::FILE_NAME), &text)?;
+        }
         write_file(&folder.join(RESULTS_FILE), &state.to_json())
     }
 }

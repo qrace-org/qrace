@@ -168,3 +168,60 @@ fn get_failure(
     let (_, run) = runs.iter().find(|(name, _)| name == node)?;
     Some(format!("{:?}", run.fits.get(qubit)?.as_ref().err()?))
 }
+
+#[test]
+fn a_transition_just_outside_the_sweep_is_not_calibrated() {
+    let chip = start_chip("two_transmons");
+    let mut config = chip.get_session_config(&["q06"]);
+    let qubit = config.device.qubits.get_mut("q06").unwrap();
+    qubit.insert("VNA_f01_frequency".into(), json!(4.804e9));
+    let mut session = Session::open(config).unwrap();
+
+    session.tune("qubit_01_spectroscopy").unwrap();
+
+    let state = session.get_state();
+    assert_eq!(
+        state.cs["q06"]["qubit_01_spectroscopy"],
+        Status::NotCalibrated
+    );
+    assert_eq!(
+        get_number(&state.transmons["q06"], "q06", "clock_freqs:f01").unwrap(),
+        4.804e9
+    );
+}
+
+#[test]
+fn a_value_a_gate_needs_is_named_before_anything_runs() {
+    let chip = start_chip("two_transmons");
+    let mut session = Session::open(chip.get_session_config(&["q06"])).unwrap();
+
+    let error = session.run_node(TARGET).unwrap_err();
+
+    assert_eq!(error.kind, rfqontrol_tuner::ErrorKind::InvalidInput);
+    assert!(
+        error.message.starts_with("ramsey_correction: "),
+        "{}",
+        error.message
+    );
+    assert!(error.message.contains("rxy:amp180"), "{}", error.message);
+}
+
+#[test]
+fn the_run_folder_holds_the_device_file_of_the_device_as_calibrated() {
+    let chip = start_chip("two_transmons");
+    let folder = tempfile::tempdir().unwrap();
+    let mut config = chip.get_session_config(&["q06"]);
+    config.output = Some(folder.path().to_path_buf());
+    let mut session = Session::open(config).unwrap();
+
+    session.tune(TARGET).unwrap();
+
+    let text = std::fs::read_to_string(folder.path().join("device.inc")).unwrap();
+    let state = session.get_state();
+    let frequency = get_number(&state.transmons["q06"], "q06", "clock_freqs:f01").unwrap();
+    assert!(
+        text.contains(&format!("newframe(q0_mw, {frequency:?}, 0.0)")),
+        "{text}"
+    );
+    assert!(text.contains("defcal x $0"), "{text}");
+}

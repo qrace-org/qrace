@@ -26,9 +26,10 @@ for int amplitude in [0:spec_amplitudes_points - 1] {
 | Setting | Is | Default |
 | --- | --- | --- |
 | `frequency_span` | The span of the sweep, in Hz, around the qubit's `clock_freqs:f01`: its `VNA_f01_frequency` until a run finds it. It is one chip's: how well the qubit's frequency is known. | None. tergite-tuner's chip took 6 MHz. |
-| `frequency_points` | How many frequencies, from 3 to 10,000. | 71, tergite-tuner's. |
+| `frequency_points` | How many frequencies, from 3 to 1,000. | 71, tergite-tuner's. |
 | `spec_amplitudes` | The tone's amplitudes. They are one chip's: how strongly its qubits are driven. | None. tergite-tuner's chip took 5 from 0.001 to 0.008. |
 | `spec.spec_duration` | The tone's length, a value of the device state. | None. tergite-tuner's chip took 3 µs. |
+| `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 
 The dataset has the axes `spec_amplitudes<qubit>` and `spec_frequencies<qubit>`, and a variable
 `y<qubit>` over them.
@@ -51,4 +52,5 @@ tergite-tuner takes the largest `|S21|`, which finds a peak only where the reado
 
 - `InvalidInput`, before anything runs, for a setting missing or out of its range.
 - `AnalysisFailed` when the clearest peak is less than 6 times the noise, so there is no transition in the
-  sweep, or is at an end of the sweep, so the transition may be outside it.
+  sweep, or does not fall to half its height on both sides within the sweep, so the transition may be
+  outside it.

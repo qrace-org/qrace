@@ -46,8 +46,11 @@ for (node, run) in session.tune("ramsey_correction")? {
 
 A qubit is run for a node once it is calibrated for the nodes the node depends on: one that fails a node is
 not run for the nodes after it, and the others go on. A qubit calibrated for a node, in this session or in
-the results it started from, is not run for it again. `run_node` runs one node for every qubit, calibrated
-or not.
+the results it started from, is not run for it again: running a node again does not mark the nodes after it
+not calibrated, as in tergite-tuner. `run_node` runs one node for every qubit, calibrated or not.
+
+An error, such as a hardware configuration that does not wire a qubit's drive, ends `tune` with the node's
+name before its message. What the nodes before it stored is kept: `get_state()` and `results.json` hold it.
 
 ## What it is given
 
@@ -176,6 +179,8 @@ defcal x90 $0 { play(q0_01, drag(0.335, 28ns, 7.0ns, 0.0)); }
 | `x`, `x90` | those of `drive`, and `rxy:amp180` |
 
 Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro` and `<qubit>.01`.
+A node names the values its gates need, and a qubit without one is `InvalidInput` before anything runs.
+A pulse or an integration lasts more than 0 and at most 100 µs, and `rxy:amp180` is above 0 and at most 1.
 Durations are whole
 nanoseconds; one that is not, or is negative, or an amplitude beyond full scale, is `InvalidInput`. A
 duration the instrument cannot play, such as a reset of a second, is its `Instrument` error.
@@ -185,9 +190,11 @@ duration the instrument cannot play, such as a reset of a second, is its `Instru
 | File | Holds |
 | --- | --- |
 | `results.json` | The device state after the last node. |
+| `device.inc` | The device file of the device as calibrated after the last node, for a program of the caller's. |
 | `<node>/` | The node's [dataset](./datasets.md), and `device.inc`, the device file its program included. |
 
-A node run again into the same folder replaces its `<node>/`.
+A node run again into the same folder replaces its `<node>/`. A folder that cannot be written is an `Io`
+error before the instruments run.
 
 ## A node's program
 

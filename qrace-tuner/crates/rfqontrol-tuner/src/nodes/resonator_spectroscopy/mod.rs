@@ -32,6 +32,7 @@ pub const NODE: Node = Node {
     program: include_str!("program.qasm"),
     sweeps: &["ro_frequencies"],
     depends_on: &[],
+    needs: &[],
     repetitions: 1024,
     settings: &["frequency_span", "frequency_points"],
     get_points,

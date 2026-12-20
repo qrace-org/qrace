@@ -95,7 +95,13 @@ fn qubit_spectroscopy_finds_the_peak_between_its_points() {
 
 #[test]
 fn qubit_spectroscopy_with_no_peak_or_one_at_its_end_fails() {
-    for (centre, noise) in [(4.8e9, 0.05), (4.797e9, 1e-4), (4.79e9, 1e-4)] {
+    for (centre, noise) in [
+        (4.8e9, 0.05),
+        (4.797e9, 1e-4),
+        (4.7964e9, 1e-4),
+        (4.8037e9, 1e-4),
+        (4.79e9, 1e-4),
+    ] {
         let error = nodes::analyse(
             "qubit_01_spectroscopy",
             &get_spectroscopy(centre, noise),
@@ -210,4 +216,20 @@ fn a_target_runs_after_the_nodes_it_depends_on() {
             "ramsey_correction"
         ]
     );
+}
+
+#[test]
+fn ramsey_fringes_over_no_delays_are_invalid_input() {
+    let dataset = get_dataset(
+        &[
+            ("ramsey_frequencies", vec![4.8e9, 4.801e9, 4.802e9]),
+            ("ramsey_delays", vec![]),
+        ],
+        vec![],
+        0.0,
+    );
+
+    let error = nodes::analyse("ramsey_correction", &dataset, "q0").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
 }

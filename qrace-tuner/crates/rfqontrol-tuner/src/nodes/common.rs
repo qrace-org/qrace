@@ -118,6 +118,11 @@ pub fn get_variable<'a>(
         })
         .collect::<Result<Vec<_>, Error>>()?;
     dataset::check(dataset)?;
+    if axes.iter().any(|axis| axis.is_empty()) {
+        return Err(Error::invalid_input(format!(
+            "{name} is over an axis with no points"
+        )));
+    }
     Ok((values, axes))
 }
 

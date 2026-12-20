@@ -39,6 +39,8 @@ pub struct Node {
     pub sweeps: &'static [&'static str],
     /// The nodes it runs after, for an element.
     pub depends_on: &'static [&'static str],
+    /// The values of the device state its program's gates need, which each element must have.
+    pub needs: &'static [&'static str],
     /// How many times the program runs, unless the `all` section of the node configuration says
     /// `repetitions`.
     pub repetitions: u32,
@@ -58,7 +60,7 @@ pub struct Node {
 pub type Points = Vec<Vec<f64>>;
 
 /// The most points a node sweeps for an element.
-pub const MAX_POINTS: f64 = 10_000.0;
+pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
 pub const NODES: [&Node; 4] = [

@@ -37,6 +37,7 @@ pub const NODE: Node = Node {
     program: include_str!("program.qasm"),
     sweeps: &["mw_amplitudes"],
     depends_on: &["qubit_01_spectroscopy"],
+    needs: &["clock_freqs:f01", "rxy:duration"],
     repetitions: 1024,
     settings: &["amplitude_points", "amplitude_max"],
     get_points: get_sweeps,

@@ -47,6 +47,8 @@ pub const FIELDS: [&str; 11] = [
     DRAG_BETA,
     PI_AMPLITUDE,
 ];
+/// The longest a pulse or an integration may last: far longer than any of a transmon's.
+const MAX_PULSE: f64 = 100e-6;
 /// A DRAG pulse is four of its sigmas long, as qblox-scheduler's.
 const SIGMAS_PER_DRAG: f64 = 4.0;
 
@@ -161,9 +163,9 @@ fn write_drive(text: &mut String, index: usize, qubit: &str, record: &Record) ->
     );
     if get_value(record, PI_AMPLITUDE).is_some() {
         let amplitude = get_number(record, qubit, PI_AMPLITUDE)?;
-        if !(-1.0..=1.0).contains(&amplitude) {
+        if !(amplitude > 0.0 && amplitude <= 1.0) {
             return Err(Error::invalid_input(format!(
-                "{qubit} {PI_AMPLITUDE} is {amplitude}, beyond full scale"
+                "{qubit} {PI_AMPLITUDE} is {amplitude}: give one above 0 and at most full scale, 1"
             )));
         }
         let _ = writeln!(
@@ -183,9 +185,16 @@ fn write_drive(text: &mut String, index: usize, qubit: &str, record: &Record) ->
 /// A duration in seconds, as whole nanoseconds of OpenQASM.
 fn get_duration(record: &Record, qubit: &str, path: &str) -> Result<String, Error> {
     let seconds = get_number(record, qubit, path)?;
-    if seconds < 0.0 {
+    // A pulse or an integration lasts; a wait may be none.
+    let is_wait = [ACQUISITION_DELAY, RESET_DURATION].contains(&path);
+    if seconds < 0.0 || (!is_wait && seconds == 0.0) {
         return Err(Error::invalid_input(format!(
-            "{qubit} {path} is {seconds} s, below 0"
+            "{qubit} {path} is {seconds} s: give one above 0"
+        )));
+    }
+    if !is_wait && seconds > MAX_PULSE {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {path} is {seconds} s, longer than the {MAX_PULSE} s a pulse or an integration may last"
         )));
     }
     let nanoseconds = (seconds * 1e9).round();
@@ -308,5 +317,26 @@ mod tests {
             text.contains("play(q0_01, constant(amplitude, 3000ns))"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_pi_amplitude_of_0_or_below_and_a_pulse_of_no_length_or_of_a_second_are_refused() {
+        let mut record = get_record();
+        crate::state::set_value(&mut record, DRIVE_FREQUENCY, json!(4.8e9));
+        crate::state::set_value(&mut record, DRAG_DURATION, json!(28e-9));
+        for (path, value) in [
+            (PI_AMPLITUDE, 0.0),
+            (PI_AMPLITUDE, -0.4),
+            (DRAG_DURATION, 0.0),
+            (INTEGRATION_TIME, 1.0),
+        ] {
+            let mut record = record.clone();
+            crate::state::set_value(&mut record, PI_AMPLITUDE, json!(0.5));
+            crate::state::set_value(&mut record, path, json!(value));
+
+            let error = get_device_file(&[("q06".to_string(), record)]).unwrap_err();
+
+            assert!(error.message.contains(path), "{}", error.message);
+        }
     }
 }

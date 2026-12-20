@@ -22,7 +22,7 @@ for int point in [0:points - 1] {
 | Setting | Is | Default |
 | --- | --- | --- |
 | `frequency_span` | The span of the sweep, in Hz, around the qubit's `clock_freqs:readout`: its resonator's `VNA_frequency` until a run finds the dip. It is one chip's: it depends on the resonator's linewidth and on how well its frequency is known. | None: the node configuration gives it. tergite-tuner's chip took 4 MHz. |
-| `frequency_points` | How many frequencies, from 8 to 10,000, the same for every qubit. | 91, tergite-tuner's. |
+| `frequency_points` | How many frequencies, from 8 to 1,000, the same for every qubit. | 91, tergite-tuner's. |
 | `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 
 The readout pulse and its acquisition are the device file's `measure`: `measure:pulse_amp`,

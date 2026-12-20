@@ -25,7 +25,8 @@ The pulse's sigma is a quarter of its length, as qblox-scheduler's, and its DRAG
 | Setting | Is | Default |
 | --- | --- | --- |
 | `amplitude_max` | The last amplitude; the first is 0.002. | 0.9, tergite-tuner's: near the instrument's full scale, so it holds for any chip whose pi pulse the instrument can give. |
-| `amplitude_points` | How many amplitudes. | 61, tergite-tuner's. |
+| `amplitude_points` | How many amplitudes, from 5 to 1,000. | 61, tergite-tuner's. |
+| `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 | `rxy.duration` | The pulse's length, a value of the device state. | None. tergite-tuner's chip took 28 ns. |
 
 ## What it finds
@@ -46,5 +47,6 @@ last, past 0.95.
 
 ## On the twin
 
-On each test chip, `amp180` is within 3% of the amplitude whose pulse's area turns the qubit half a turn:
-1.2% below it, from what a pulse of 28 ns does to a transmon beyond a two-level system.
+On each test chip, `amp180` is within 3% of the amplitude whose pulse's area turns the qubit half a turn,
+and within 2% on most: a pulse of tens of nanoseconds does not turn a transmon, which has a third level,
+exactly as its area says.

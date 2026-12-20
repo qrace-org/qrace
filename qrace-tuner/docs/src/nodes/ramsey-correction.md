@@ -26,8 +26,9 @@ for int frequency in [0:ramsey_frequencies_points - 1] {
 
 | Setting | Is | Default |
 | --- | --- | --- |
-| `detunings` | The drive's detunings from the qubit's `clock_freqs:f01`, in Hz, rising. | tergite-tuner's six, from −2.1 to 1.9 MHz, which hold for a qubit its spectroscopy found. |
-| `delays` | The delays, in seconds, rising. | tergite-tuner's 22, from 4 ns every 96 ns. |
+| `detunings` | The drive's detunings from the qubit's `clock_freqs:f01`, in Hz, rising; at least 3. | tergite-tuner's six, from −2.1 to 1.9 MHz, which hold for a qubit its spectroscopy found. |
+| `delays` | The delays, in seconds, from 0, rising; at least 10. | tergite-tuner's 22, from 4 ns every 96 ns. |
+| `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
 
 The dataset's axes are the drive's frequencies, `ramsey_frequencies<qubit>`, rather than tergite-tuner's
 detunings, so that it is analysed with no device state; and `ramsey_delays<qubit>`.
@@ -44,6 +45,10 @@ point is the qubit's frequency, which is fitted, weighting each distance by its 
 
 tergite-tuner signs each distance by which side of the V it is on, fits a line of any slope through them,
 and takes where it crosses 0. The slope is 1 by its physics, so this node fits one value, not two.
+
+tergite-tuner keeps the drive at the qubit's frequency and turns the second pulse's phase by the detuning
+times the delay. This node sets the drive's frequency instead, which turns its frame by as much during the
+delay: the fringes are the same, and the program needs no phase worked out for each point.
 
 ## How it fails
 
