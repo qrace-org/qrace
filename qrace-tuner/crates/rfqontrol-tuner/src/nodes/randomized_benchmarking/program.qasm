@@ -7,7 +7,7 @@ input int points;
 input int seeds_points;
 input int interleaved_cliffords_points;
 input int number_of_cliffords_points;
-// Each run's: one seed and one interleaved Clifford, -1 for none.
+// Each run's: one seed, one interleaved Clifford, -1 for none, and one length.
 input array[float, elements, seeds_points] seeds;
 input array[float, elements, interleaved_cliffords_points] interleaved_cliffords;
 input array[float, elements, number_of_cliffords_points] number_of_cliffords;

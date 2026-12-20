@@ -70,8 +70,11 @@ not run for the nodes after it, and the others go on. A qubit calibrated for a n
 the results it started from, is not run for it again: running a node again does not mark the nodes after it
 not calibrated, as in tergite-tuner. `run_node` runs one node for every qubit, calibrated or not.
 
+A node stores each of its fits it finds; a field whose fit a run does not find loses what an earlier run
+stored, so no value stands beside newer ones it was not found with.
+
 An error, such as a hardware configuration that does not wire a qubit's drive, ends `tune` with the node's
-name before its message. What the nodes before it stored is kept: `get_state()` and `results.json` hold it.
+name before its message; an error of a node's program names the run, by its outer sweeps' values. What the nodes before it stored is kept: `get_state()` and `results.json` hold it.
 
 `tune_with` is `tune` telling a closure as each node starts and ends. A `Stopper`, from `get_stopper()`, may
 be sent to another thread: its `stop()` ends the tune in hand before its next node, with an error of kind
@@ -333,7 +336,9 @@ no entry sets. The run's folder keeps the first run's device file.
 
 A node's `get_inputs` gives its program inputs besides its sweeps, for each run: each an array of each
 qubit's numbers, given as `array[float, elements, n]`, padded with 0 to the longest qubit's, and its length
-as `<name>_points`. The benchmarking nodes give each run's Clifford sequences so. A node's `keeps_fields`
+as `<name>_points`. As an array of OpenQASM has at least one number, one with none is given as one 0. An
+input's name is an identifier that no other input, sweep, `elements` or `points` takes, or the run is
+`InvalidInput`. The benchmarking nodes give each run's Clifford sequences so. A node's `keeps_fields`
 are values of the device state its analysis reads, which the dataset keeps in each qubit's variable's
 attributes, so that a dataset is analysed again on its own: `randomized_benchmarking` keeps the boundaries
 of the three-state readout it reads its shots with.

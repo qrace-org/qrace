@@ -881,9 +881,71 @@ fn randomized_benchmarking_finds_the_decay_of_each_clifford_and_of_the_gate_inte
         (value("leakage") - (1.0 - leaking)).abs() < 3e-4,
         "{fits:?}"
     );
-    // Its shots are read with the boundaries the dataset keeps.
+    // Its shots are read with the boundaries the dataset keeps, three different ones.
     let error = nodes::analyse("randomized_benchmarking", &without, "q0").unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    let mut equal = dataset.clone();
+    let attributes = &mut equal.variables.get_mut("yq0").unwrap().attributes;
+    attributes.insert("omega_12".into(), 270.0.into());
+    let error = nodes::analyse("randomized_benchmarking", &equal, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    // A shot that is not finite is no state.
+    let mut unread = dataset.clone();
+    if let Values::Complex(values) = &mut unread.variables.get_mut("yq0").unwrap().values {
+        values[7] = Complex64::new(f64::NAN, 0.0);
+    }
+    let error = nodes::analyse("randomized_benchmarking", &unread, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    // The gate interleaved is one of the device file's.
+    let mut other = dataset.clone();
+    other
+        .axes
+        .get_mut("interleaved_cliffordsq0")
+        .unwrap()
+        .values = vec![-1.0, 99.0];
+    let error = nodes::analyse("randomized_benchmarking", &other, "q0").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+}
+
+/// Sequences that end long before the decay does cannot tell its end from its rate: no `p` is stored.
+#[test]
+fn randomized_benchmarking_fails_where_its_sequences_are_too_short_to_know_the_decay() {
+    let lengths = [0.0, 4.0, 8.0, 16.0, 32.0];
+    let p = 0.9995_f64;
+    let count = 200;
+    let mut values = Vec::new();
+    for _gate in 0..2 {
+        for (index, m) in lengths.iter().enumerate() {
+            // A shot or two off the decay, as shot noise leaves it.
+            let wobble = [0.0, 0.005, -0.005, 0.01, -0.005][index];
+            values.extend(get_state_shots(
+                [0.48 * p.powf(*m) + 0.5 + wobble, 0.0],
+                count,
+            ));
+        }
+    }
+    let axes = [
+        ("seeds", vec![0.0]),
+        ("interleaved_cliffords", vec![-1.0, 21.0]),
+        ("number_of_cliffords", lengths.to_vec()),
+        ("shots", (0..count).map(|shot| shot as f64).collect()),
+    ];
+    let mut dataset = get_dataset(&axes, values, 1e-3);
+    let attributes = &mut dataset.variables.get_mut("yq0").unwrap().attributes;
+    for (field, value) in [
+        ("centroid_I", 0.0),
+        ("centroid_Q", 0.5),
+        ("omega_01", 270.0),
+        ("omega_12", 45.0),
+        ("omega_20", 135.0),
+    ] {
+        attributes.insert(field.into(), value.into());
+    }
+
+    let error = nodes::analyse("randomized_benchmarking", &dataset, "q0").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
+    assert!(error.message.contains("not known"), "{error}");
 }
 
 #[test]
@@ -916,4 +978,29 @@ fn purity_benchmarking_finds_the_decay_of_the_purity() {
 
     let found = fits["purity_fidelity"].value;
     assert!((found - unitarity).abs() < 1e-6, "{found}");
+}
+
+/// A recorded dataset over fewer lengths than a decay is fitted over is refused, as the settings are.
+#[test]
+fn purity_benchmarking_refuses_a_dataset_over_fewer_than_4_lengths() {
+    for count in 1..4 {
+        let lengths: Vec<f64> = (0..count).map(|length| f64::from(length) * 10.0).collect();
+        let values = (0..5 * count)
+            .map(|index| Complex64::new(f64::from(index % 5), 0.0))
+            .collect();
+        let axes = [
+            ("seeds", vec![0.0]),
+            ("bases", vec![0.0, 1.0, 2.0, 3.0, 4.0]),
+            ("number_of_cliffords", lengths),
+        ];
+
+        let error = nodes::analyse(
+            "purity_benchmarking",
+            &get_dataset(&axes, values, 1e-12),
+            "q0",
+        )
+        .unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{count}: {error}");
+    }
 }

@@ -121,6 +121,20 @@ pub fn set_value(record: &mut Record, path: &str, value: Value) {
     table.insert((*last).to_string(), value);
 }
 
+/// Removes the value at `path`, a colon-separated path, if there is one.
+pub fn remove_value(record: &mut Record, path: &str) {
+    let segments: Vec<&str> = path.split(':').collect();
+    let (last, tables) = segments.split_last().expect("a path has a segment");
+    let mut table = record;
+    for segment in tables {
+        match table.get_mut(*segment).and_then(Value::as_object_mut) {
+            Some(nested) => table = nested,
+            None => return,
+        }
+    }
+    table.remove(*last);
+}
+
 /// Lays `source` over `target`, table by table; a field of `source` may be a colon-separated path.
 pub fn merge(target: &mut Record, source: &Record) {
     for (field, value) in source {

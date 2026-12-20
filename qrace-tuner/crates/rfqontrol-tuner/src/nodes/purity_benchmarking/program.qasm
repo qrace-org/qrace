@@ -7,7 +7,7 @@ input int points;
 input int seeds_points;
 input int bases_points;
 input int number_of_cliffords_points;
-// Each run's: one seed, and one basis. 0, 1 and 2: the sequence measured along x, y and z; 3 and 4: the
+// Each run's: one seed, one basis and one length. 0, 1 and 2: the sequence measured along x, y and z; 3 and 4: the
 // qubit in 0 and in 1.
 input array[float, elements, seeds_points] seeds;
 input array[float, elements, bases_points] bases;

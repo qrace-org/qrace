@@ -16,9 +16,10 @@ sign of a component does not change its square. Each length is also measured wit
 | 3, 4 | The qubit in 0, and in 1 after `x`. |
 
 tergite-tuner measures 0 and 1 once a run; this measures them at each length, averaged over a seed's.
-Each seed and each basis is a run, where tergite-tuner plays a seed's bases in one: a QCM_RF holds 16384
-instructions, about 5 a Clifford, so a run holds about 3000 Cliffords over its lengths, and longer
-sequences reach where the purity ends. A longer run is `InvalidInput` before it is played.
+Each seed, basis and length is a run, where tergite-tuner plays a seed's bases and lengths in one: a QCM_RF
+holds 16384 instructions, about 5 a Clifford, so a run holds one sequence of about 3000 Cliffords, long
+enough to reach where the purity of a long-lived qubit ends. A longer sequence is `InvalidInput` before it
+is played.
 
 ## Its settings
 
@@ -39,9 +40,11 @@ name, is `p`: the unitarity of a Clifford, 1 for an error that is wholly coheren
 ## How it fails
 
 S21 that is not finite, a qubit that reads the same in 0 and in 1, and a fit that does not converge are
-`AnalysisFailed`.
+`AnalysisFailed`; so is one whose `p` is not known to within `1 - p`, as `randomized_benchmarking`'s.
 
 ## On the twin
 
 The twin's error is incoherent, so its unitarity is `p²` of a Clifford's coherence-limited `p`. On every
-test chip it is within 40% of that in `1 - p`, with 10 seeds of 100 shots.
+test chip it is within 40% of that in `1 - p` and three times its own error, with 10 seeds of 100 shots,
+or below it by less than twice the leakage: tergite_v8a's q06, whose pulses leak about 0.3% a Clifford,
+reads 0.9954 against 0.9984 with sequences of up to 2560 Cliffords, whose ends the leakage reaches.

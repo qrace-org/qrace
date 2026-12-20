@@ -17,10 +17,12 @@ use num_complex::Complex64;
 
 use super::Node;
 use super::common::get_variable;
-use super::randomized_benchmarking::{get_lengths, get_seeds, get_sequence_inputs};
+use super::randomized_benchmarking::{
+    check_lengths, get_known_p, get_lengths, get_seeds, get_sequence_inputs,
+};
 use crate::config::DeviceConfig;
+use crate::fit::Dataset;
 use crate::fit::models::decay;
-use crate::fit::{Dataset, Fit};
 use crate::state::Record;
 use crate::{Error, Fits};
 
@@ -35,7 +37,8 @@ pub const NODE: Node = Node {
     name: "purity_benchmarking",
     program: include_str!("program.qasm"),
     sweeps: &["seeds", "bases", "number_of_cliffords"],
-    outer_sweeps: 2,
+    // A run of each length: a program holds the turns of one sequence, not of all.
+    outer_sweeps: 3,
     outer_fields: &[],
     reads_from: &[],
     depends_on: &["t2_echo"],
@@ -63,14 +66,21 @@ fn get_sweeps(
     ])
 }
 
-/// The turns of a run's sequences, with no element that inverts them: one of each length, drawn one after
-/// another from the run's seed, as tergite-tuner's.
+/// The turns of a run's sequence, with no element that inverts it: of its length, of those drawn one after
+/// another from the run's seed, one of each length, as tergite-tuner's.
 fn get_inputs(
-    _qubit: &str,
-    _record: &Record,
+    qubit: &str,
+    record: &Record,
     points: &[Vec<f64>],
 ) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
-    Ok(get_sequence_inputs(points[0][0], None, false, &points[2]))
+    let lengths = get_lengths(qubit, record, &DEFAULT_LENGTHS)?;
+    Ok(get_sequence_inputs(
+        points[0][0],
+        None,
+        false,
+        &lengths,
+        &points[2],
+    ))
 }
 
 /// The purity of the qubit's state after each length, `x² + y² + z²` of its Bloch vector, averaged over the
@@ -91,6 +101,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "y{qubit} is over bases {bases:?}: give {BASES:?}"
         )));
     }
+    check_lengths(lengths, qubit)?;
     if (values.iter()).any(|value| !value.re.is_finite() || !value.im.is_finite()) {
         return Err(Error::analysis_failed(format!(
             "y{qubit} has a value that is not finite"
@@ -125,13 +136,6 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         Some(purities[purities.len() - 4]),
     )
     .map_err(|error| Error::analysis_failed(error.message))?;
-    let p = fitted.parameters["p"];
-    Ok([(
-        "purity_fidelity".to_string(),
-        Fit {
-            value: p.value,
-            error: p.error,
-        },
-    )]
-    .into())
+    let p = get_known_p(&fitted, lengths, qubit)?;
+    Ok([("purity_fidelity".to_string(), p)].into())
 }

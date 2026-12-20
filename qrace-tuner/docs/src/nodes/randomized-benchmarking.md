@@ -20,12 +20,13 @@ while (turn < int(rxy_ends[element, point])) {
 measured[element * points + point] = measure q[element];
 ```
 
-Each seed and each interleaved gate is a run, as in tergite-tuner. With a gate interleaved, each Clifford
-is followed by it. The dataset keeps every shot, and the boundaries of the three-state readout.
+Each seed, interleaved gate and length is a run, where tergite-tuner plays a seed's lengths in one. With a
+gate interleaved, each Clifford is followed by it. The dataset keeps every shot, and the boundaries of the
+three-state readout.
 
-A run plays all its lengths in one program, and a QCM_RF holds 16384 instructions: about 8 a Clifford with a
-gate interleaved, so about 2000 Cliffords over a run's lengths. A longer run is `InvalidInput` before it is
-played.
+A QCM_RF holds 16384 instructions, about 8 a Clifford with a gate interleaved and 5 without: one sequence of
+about 2000 Cliffords. Played in one run, a seed's lengths would share that, and could not reach where the
+decay of a long-lived qubit ends. A longer sequence is `InvalidInput` before it is played.
 
 ## Its settings
 
@@ -33,7 +34,7 @@ played.
 | --- | --- | --- |
 | `seeds` | How many seeds, from 0, from 1 to 100. Each is a run of its own sequences. | 6, tergite-tuner's. |
 | `number_of_cliffords` | The lengths of the sequences: at least 4 whole numbers, rising. The longest should reach about `2 / (1 - p)`, where the share in 0 nears where it ends: the fit's offset is free, and shorter sequences leave it unknown. | 0, 8, 32, 512 and 1200, tergite-tuner's, which reach that for `p` up to 0.998. |
-| `interleaved_gate` | The gate interleaved, `x`, `y`, `x90` or `y90`, or `none`. A standard run is always made. | `y90`, tergite-tuner's. |
+| `interleave_gate` | The gate interleaved, `X`, `Y`, `X90` or `Y90`, or `Standard` for none, as tergite-tuner's. A standard run is always made. | `Y90`, tergite-tuner's. |
 | `repetitions` | Shots of each sequence, in the `all` section. | 500, tergite-tuner's. |
 
 ## What it finds
@@ -49,19 +50,21 @@ length, and keeps the best: from 0.95, a fit to long sequences finds nothing pas
 | `p` | not stored | The decay of the standard run. |
 | `interleaved_p` | not stored | The decay with the gate interleaved. |
 | `fidelity` | `fidelity` | The interleaved gate's fidelity, `1 - (1 - interleaved_p / p) / 2`, as tergite-tuner's. With no gate interleaved, a Clifford's average fidelity, `(1 + p) / 2`, where tergite-tuner stores `p`. |
-| `leakage` | `leakage` | `1 - p` of `A p^m + B` fitted to the share in 2 as it rises, as tergite-tuner's. A qubit whose share in 2 does not rise by more than three times its shot noise has none. A readout that reads 1 as 2 raises the share in 2 as the qubit depolarizes, so this is an upper bound unless the three-state readout is faithful. |
+| `leakage` | `leakage` | `1 - p` of `A p^m + B` fitted to the share in 2 as it rises, as tergite-tuner's. A qubit whose share in 2 does not rise by more than three times its shot noise has none, and a run that finds none removes what an earlier one stored. A readout that reads 1 as 2 raises the share in 2 as the qubit depolarizes, so this is an upper bound unless the three-state readout is faithful. |
 
 ## How it fails
 
-A dataset that keeps no boundaries is `InvalidInput`. A fit of the share in 0 that does not converge is
-`AnalysisFailed`. Settings out of range are `InvalidInput` before anything runs.
+A dataset that keeps no boundaries is `InvalidInput`. A fit of the share in 0 that does not converge, or
+whose `p` is not known to within `1 - p`, is `AnalysisFailed`: sequences that end before the decay does
+cannot tell its end from its rate, and the message gives the lengths to reach, about `2 / (1 - p)`; a decay
+that is not one exponential, as a qubit's that leaks much, fits loosely too. Settings out of range are `InvalidInput` before anything runs.
 
 ## On the twin
 
 A tuned qubit's error on the twin is its coherence, a turn of `t` losing `t / (6 T1) + t / (3 T2)` of its
 average fidelity, and its leakage where its pulses are short against its anharmonicity. On every test chip,
-`1 - p` is within 30% of the coherence's over a Clifford's 1.875 turns, or above it by less than the leakage,
-and the fidelity of `y90` within its own error and its share of the leakage; leakage is below 1% where the
-three-state readout is more than 95% faithful. tergite_v8a's q06, of a 28 ns pulse at an anharmonicity of
-128.6 MHz, leaks about 0.4% a Clifford. The test chips give 6 seeds of 200 shots, and lengths up to `2 / (1 - p)` where a run
-holds them.
+`1 - p` is within 30% of the coherence's over a Clifford's 1.875 turns and three times its own error, or
+above it by less than the leakage, and the fidelity of `Y90` within its own error and its share of the
+leakage; leakage is below 1% where the three-state readout is more than 95% faithful. tergite_v8a's q06, of
+a 28 ns pulse at an anharmonicity of 128.6 MHz, leaks about 0.3% a Clifford. The test chips give 6 seeds of
+200 shots, and lengths up to `2 / (1 - p)` where a sequence holds them.

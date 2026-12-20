@@ -31,7 +31,9 @@ const DEFAULT_SEEDS: f64 = 6.0;
 const DEFAULT_LENGTHS: [f64; 5] = [0.0, 8.0, 32.0, 512.0, 1200.0];
 const SHOTS: u32 = 500;
 /// tergite-tuner's interleaved gate.
-const DEFAULT_GATE: &str = "y90";
+const DEFAULT_GATE: &str = "Y90";
+/// tergite-tuner's name for a run with no gate interleaved.
+const STANDARD: &str = "Standard";
 /// The most seeds a node runs, each a run.
 const MAX_SEEDS: f64 = 100.0;
 /// The values of the three-state readout the analysis reads its shots with.
@@ -47,7 +49,8 @@ pub const NODE: Node = Node {
     name: "randomized_benchmarking",
     program: include_str!("program.qasm"),
     sweeps: &["seeds", "interleaved_cliffords", "number_of_cliffords"],
-    outer_sweeps: 2,
+    // A run of each length: a program holds the turns of one sequence, not of all.
+    outer_sweeps: 3,
     outer_fields: &[],
     reads_from: &[
         (
@@ -73,14 +76,14 @@ pub const NODE: Node = Node {
     keeps_shots: true,
     keeps_fields: &SECTORS,
     get_inputs: Some(get_inputs),
-    settings: &["seeds", "number_of_cliffords", "interleaved_gate"],
+    settings: &["seeds", "number_of_cliffords", "interleave_gate"],
     get_points: get_sweeps,
     analyse,
     stored: &[("fidelity", "fidelity"), ("leakage", "leakage")],
 };
 
-/// `seeds` seeds from 0; -1, for no gate, and the Clifford of `interleaved_gate`, unless it is `none`; and the
-/// lengths `number_of_cliffords`.
+/// `seeds` seeds from 0; -1, for no gate, and the Clifford of `interleave_gate`, unless it is `Standard`; and
+/// the lengths `number_of_cliffords`.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
@@ -88,20 +91,20 @@ fn get_sweeps(
 ) -> Result<Vec<Vec<f64>>, Error> {
     let seeds = get_seeds(qubit, record, DEFAULT_SEEDS)?;
     let lengths = get_lengths(qubit, record, &DEFAULT_LENGTHS)?;
-    let gate = match get_value(record, "interleaved_gate") {
+    let gate = match get_value(record, "interleave_gate") {
         None => DEFAULT_GATE,
         Some(Value::String(gate)) => gate.as_str(),
         Some(value) => {
             return Err(Error::invalid_input(format!(
-                "{qubit} interleaved_gate is {value}, not a gate's name"
+                "{qubit} interleave_gate is {value}, not a gate's name"
             )));
         }
     };
     let mut interleaved = vec![-1.0];
-    if gate != "none" {
+    if gate != STANDARD {
         let Some((_, clifford)) = clifford::GATES.iter().find(|(name, _)| *name == gate) else {
             return Err(Error::invalid_input(format!(
-                "{qubit} interleaved_gate is {gate:?}: give none or one of {}",
+                "{qubit} interleave_gate is {gate:?}: give {STANDARD} or one of {}",
                 clifford::GATES.map(|(name, _)| name).join(", ")
             )));
         };
@@ -139,36 +142,43 @@ pub(super) fn get_lengths(
     Ok(lengths)
 }
 
-/// The turns of a run's sequences: one of each length, drawn one after another from the run's seed, as
-/// tergite-tuner's.
+/// The turns of a run's sequence: of its length, of those drawn one after another from the run's seed, one
+/// of each length, as tergite-tuner's.
 fn get_inputs(
-    _qubit: &str,
-    _record: &Record,
+    qubit: &str,
+    record: &Record,
     points: &[Vec<f64>],
 ) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
     let interleaved = (points[1][0] >= 0.0).then_some(points[1][0] as usize);
+    let lengths = get_lengths(qubit, record, &DEFAULT_LENGTHS)?;
     Ok(get_sequence_inputs(
         points[0][0],
         interleaved,
         true,
+        &lengths,
         &points[2],
     ))
 }
 
-/// The turns of a sequence of each length, drawn one after another from `seed`, and where each length's
-/// begin and end: `rxy_thetas`, `rxy_phis`, `rxy_starts` and `rxy_ends`.
+/// The turns of the sequences of the lengths `played`, of those drawn one after another from `seed`, one of
+/// each of `lengths`, and where each played length's begin and end: `rxy_thetas`, `rxy_phis`, `rxy_starts` and
+/// `rxy_ends`.
 pub(super) fn get_sequence_inputs(
     seed: f64,
     interleaved: Option<usize>,
     inverted: bool,
     lengths: &[f64],
+    played: &[f64],
 ) -> Vec<(&'static str, Vec<f64>)> {
     let mut random = Random::new(seed as u64);
     let (mut thetas, mut phis, mut starts, mut ends) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for length in lengths {
-        starts.push(thetas.len() as f64);
         let sequence = clifford::get_sequence(*length as usize, interleaved, inverted, &mut random);
+        if !played.contains(length) {
+            continue;
+        }
+        starts.push(thetas.len() as f64);
         for (theta, phi) in sequence.into_iter().flat_map(clifford::get_turns) {
             thetas.push(theta);
             phis.push(phi);
@@ -196,9 +206,22 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "y{qubit} is not over seeds, interleaved Cliffords, lengths and shots"
         )));
     };
-    if interleaved.first() != Some(&-1.0) || interleaved.len() > 2 {
+    let is_gate =
+        |element: &f64| (clifford::GATES.iter()).any(|(_, gate)| *gate as f64 == *element);
+    if interleaved.first() != Some(&-1.0)
+        || interleaved.len() > 2
+        || !interleaved[1..].iter().all(is_gate)
+    {
         return Err(Error::invalid_input(format!(
-            "y{qubit} is over interleaved Cliffords {interleaved:?}: give -1, for none, then at most one"
+            "y{qubit} is over interleaved Cliffords {interleaved:?}: give -1, for none, then at most one of \
+             the gates' {:?}",
+            clifford::GATES.map(|(_, element)| element)
+        )));
+    }
+    check_lengths(lengths, qubit)?;
+    if (values.iter()).any(|value| !value.re.is_finite() || !value.im.is_finite()) {
+        return Err(Error::analysis_failed(format!(
+            "y{qubit} has a shot that is not finite"
         )));
     }
     let sectors = get_sectors(dataset, qubit)?;
@@ -225,12 +248,14 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         decay::fit_power_decay_from(lengths, shares, amplitude, p, None)
             .map_err(|error| Error::analysis_failed(error.message))
     };
-    let p = fit_decay(&get_shares(0, 0), 0.5, 0.95)?.parameters["p"].value;
+    let found = get_known_p(&fit_decay(&get_shares(0, 0), 0.5, 0.95)?, lengths, qubit)?;
+    let p = found.value;
     let fit = |value| Fit { value, error: None };
-    let mut fits: Fits = [("p".to_string(), fit(p))].into();
+    let mut fits: Fits = [("p".to_string(), found)].into();
     let fidelity = if interleaved.len() == 2 {
-        let interleaved_p = fit_decay(&get_shares(1, 0), 0.5, 0.95)?.parameters["p"].value;
-        fits.insert("interleaved_p".to_string(), fit(interleaved_p));
+        let found = get_known_p(&fit_decay(&get_shares(1, 0), 0.5, 0.95)?, lengths, qubit)?;
+        let interleaved_p = found.value;
+        fits.insert("interleaved_p".to_string(), found);
         1.0 - 0.5 * (1.0 - interleaved_p / p)
     } else {
         (1.0 + p) / 2.0
@@ -253,6 +278,42 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     Ok(fits)
 }
 
+/// Whether a dataset's lengths are at least 4 whole numbers from 0, rising: what a fit of the decay needs.
+pub(super) fn check_lengths(lengths: &[f64], qubit: &str) -> Result<(), Error> {
+    let is_whole = |length: &f64| *length >= 0.0 && length.fract() == 0.0;
+    if lengths.len() < 4
+        || !lengths.iter().all(is_whole)
+        || !lengths.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} is over lengths {lengths:?}: a decay is fitted over at least 4 whole numbers from 0, rising"
+        )));
+    }
+    Ok(())
+}
+
+/// A decay's `p`, if it is known to within `1 - p`: sequences that end before the decay does cannot tell its
+/// end, the offset, from its rate, and a decay that is not one exponential, as a leaking qubit's, fits it
+/// loosely.
+pub(super) fn get_known_p(fitted: &Fitted, lengths: &[f64], qubit: &str) -> Result<Fit, Error> {
+    let p = fitted.parameters["p"];
+    let is_known = p.error.is_some_and(|error| error < 1.0 - p.value);
+    if !is_known {
+        let longest = lengths.iter().copied().fold(0.0, f64::max);
+        let error = p.error.map_or("an unknown error".to_string(), |error| {
+            format!("{error:.2e}")
+        });
+        return Err(Error::analysis_failed(format!(
+            "y{qubit} decays by p = {} ± {error}, not known to within 1 - p: sequences of up to {longest} \
+             Cliffords may be too short, where about 2 / (1 - p), {:.0}, reach its end, or the decay not \
+             one exponential",
+            p.value,
+            2.0 / (1.0 - p.value).max(1e-9)
+        )));
+    }
+    Ok(p)
+}
+
 /// The three-state readout's boundaries the dataset keeps for `qubit`.
 pub(super) fn get_sectors(dataset: &Dataset, qubit: &str) -> Result<Sectors, Error> {
     let attributes = &dataset.variables[&format!("y{qubit}")].attributes;
@@ -268,6 +329,13 @@ pub(super) fn get_sectors(dataset: &Dataset, qubit: &str) -> Result<Sectors, Err
                 })
         })
         .collect::<Result<_, Error>>()?;
+    if values[2] == values[3] || values[3] == values[4] || values[4] == values[2] {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} keeps boundaries omega_01, omega_12 and omega_20 of {:?}: three states need three \
+             different ones",
+            &values[2..]
+        )));
+    }
     Ok(Sectors {
         centroid: Complex64::new(values[0], values[1]),
         omegas: [values[2], values[3], values[4]],

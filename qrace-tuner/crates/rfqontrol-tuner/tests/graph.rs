@@ -263,3 +263,82 @@ fn a_sweep_of_no_points_is_invalid_input() {
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     assert!(error.message.contains("offsets"), "{error}");
 }
+
+type Inputs = Result<Vec<(&'static str, Vec<f64>)>, Error>;
+
+#[test]
+fn an_input_whose_name_another_takes_is_invalid_input_and_a_programs_error_names_its_run() {
+    const TAKEN: [Node; 4] = [
+        Node {
+            get_inputs: Some(|_, _, _| -> Inputs { Ok(vec![("offsets", vec![1.0])]) }),
+            ..DRIVE_SUM
+        },
+        Node {
+            get_inputs: Some(|_, _, _| -> Inputs { Ok(vec![("points", vec![1.0])]) }),
+            ..DRIVE_SUM
+        },
+        Node {
+            get_inputs: Some(|_, _, _| -> Inputs {
+                Ok(vec![("extra", vec![1.0]), ("extra", vec![2.0])])
+            }),
+            ..DRIVE_SUM
+        },
+        Node {
+            get_inputs: Some(|_, _, _| -> Inputs { Ok(vec![("an input", vec![1.0])]) }),
+            ..DRIVE_SUM
+        },
+    ];
+    const UNKNOWN: Node = Node {
+        get_inputs: Some(|_, _, _| -> Inputs { Ok(vec![("unknown", vec![1.0])]) }),
+        ..DRIVE_SUM
+    };
+    let chip = start_chip(CHIP);
+    for node in TAKEN.iter().chain([&UNKNOWN]) {
+        let mut graph = Graph::default();
+        graph.add_node(node).unwrap();
+        let mut session = Session::open_with(chip.get_session_config(&["q06"]), graph).unwrap();
+
+        let error = session.run_node("drive_sum").unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+        if std::ptr::eq(node, &UNKNOWN) {
+            // A name no other takes reaches the program, which declares no such input: its run is named.
+            assert!(
+                error.message.contains("the run of offsets q06 0"),
+                "{error}"
+            );
+        } else {
+            assert!(error.message.contains("an input's name"), "{error}");
+        }
+    }
+}
+
+fn get_nothing(_dataset: &Dataset, _qubit: &str) -> Result<Fits, Error> {
+    Ok(Fits::new())
+}
+
+#[test]
+fn a_run_that_does_not_find_a_fit_removes_what_an_earlier_one_stored() {
+    const NOTHING: Node = Node {
+        analyse: get_nothing,
+        ..DRIVE_SUM
+    };
+    let chip = start_chip(CHIP);
+    let mut config = chip.get_session_config(&["q06"]);
+    let mut graph = Graph::default();
+    graph.add_node(&DRIVE_SUM).unwrap();
+    let mut session = Session::open_with(config.clone(), graph).unwrap();
+    session.tune("drive_sum").unwrap();
+    let state = session.get_state().clone();
+    assert!(get_number(&state.transmons["q06"], "q06", "drive_sum_swing").is_ok());
+    config.start = Some(state);
+    let mut graph = Graph::default();
+    graph.add_node(&NOTHING).unwrap();
+    let mut session = Session::open_with(config, graph).unwrap();
+
+    session.run_node("drive_sum").unwrap();
+
+    let state = session.get_state();
+    assert!(get_number(&state.transmons["q06"], "q06", "drive_sum_swing").is_err());
+    assert_eq!(state.cs["q06"]["drive_sum"], Status::Calibrated);
+}

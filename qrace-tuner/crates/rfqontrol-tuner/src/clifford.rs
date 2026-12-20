@@ -49,9 +49,8 @@ const TURNS: [&[(i8, i8)]; COUNT] = [
     &[(1, 0), (1, 1), (-1, 0)],
 ];
 
-/// The elements that are one gate of the device file, by its name, as tergite-tuner's
-/// `INTERLEAVED_CLIFFORDS`.
-pub const GATES: [(&str, usize); 4] = [("x", 3), ("y", 6), ("x90", 16), ("y90", 21)];
+/// The elements that are one gate of the device file, by tergite-tuner's names in `INTERLEAVED_CLIFFORDS`.
+pub const GATES: [(&str, usize); 4] = [("X", 3), ("Y", 6), ("X90", 16), ("Y90", 21)];
 
 /// A turn of the Bloch sphere: a signed permutation of x, y and z.
 type Rotation = [[i8; 3]; 3];
@@ -109,6 +108,10 @@ fn multiply(left: &Rotation, right: &Rotation) -> Rotation {
 }
 
 /// The element that is `first` followed by `then`.
+///
+/// # Panics
+///
+/// If either is not an element, 0 to 23; as each function of an element here.
 pub fn get_product(then: usize, first: usize) -> usize {
     TABLES.1[then][first]
 }
@@ -135,6 +138,10 @@ pub fn get_rotation(element: usize) -> [[i8; 3]; 3] {
 /// `inverted` the element that inverts the rest after them, as tergite-tuner's
 /// `randomized_benchmarking_sequence`. The elements are drawn from `random`, so that sequences drawn one
 /// after another from it differ.
+///
+/// # Panics
+///
+/// If `interleaved` is not an element, or the sequence would not fit in memory.
 pub fn get_sequence(
     length: usize,
     interleaved: Option<usize>,
@@ -175,6 +182,10 @@ impl Random {
 
     /// A whole number from 0 to `bound - 1`, each equally likely: Lemire's, which rejects the few values
     /// that would favour some.
+    ///
+    /// # Panics
+    ///
+    /// If `bound` is 0.
     pub fn get_below(&mut self, bound: u64) -> u64 {
         let threshold = bound.wrapping_neg() % bound;
         loop {

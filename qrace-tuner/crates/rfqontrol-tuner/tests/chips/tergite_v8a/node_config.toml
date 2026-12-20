@@ -81,11 +81,11 @@ all = { amplitude_points = 8, repetitions = 500 }
 all = { repetitions = 1000 }
 
 # Sequences long enough for the share in 0 to near where it ends, about 2 / (1 - p): the offset of the fit
-# is free, as tergite-tuner's, and is not known from shorter ones. A run's lengths add up to what a
-# QCM_RF's 16384 instructions hold: about 2000 Cliffords with one interleaved after each.
+# is free, as tergite-tuner's, and is not known from shorter ones. A sequence is at most what a QCM_RF's
+# 16384 instructions hold: about 2000 Cliffords with one interleaved after each.
 [randomized_benchmarking]
-all = { seeds = 6, number_of_cliffords = [0, 64, 256, 512, 1024], repetitions = 200 }
+all = { seeds = 6, number_of_cliffords = [0, 64, 256, 1024, 1792], repetitions = 200 }
 
 # Many seeds: relaxation leaves some sequences purer than others.
 [purity_benchmarking]
-all = { seeds = 10, number_of_cliffords = [0, 32, 128, 512, 1536], repetitions = 100 }
+all = { seeds = 10, number_of_cliffords = [0, 64, 256, 1024, 2560], repetitions = 100 }

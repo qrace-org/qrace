@@ -51,13 +51,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ro_frequency_three_state_optimization`, `ro_amplitude_three_state_optimization` and
   `three_state_discrimination`, and `discriminant::fit_three`, scikit-learn's discriminant of three states,
   with its boundaries as tergite-tuner stores them.
-- `randomized_benchmarking`, standard and interleaved, and `purity_benchmarking`, over the Clifford group
-  on one qubit, `clifford`. A node may give its program inputs of its own for each run, `get_inputs`, and
-  keep values of the device state in its dataset, `keeps_fields`.
+- `randomized_benchmarking`, standard and interleaved with `interleave_gate`, and `purity_benchmarking`,
+  over the Clifford group on one qubit, `clifford`. Each sequence is a run, so a QCM_RF's instructions limit
+  one sequence and not a seed's; a decay whose `p` is not known to within `1 - p`, as of sequences too
+  short for it, fails. A node may give its program inputs of its own for each run, `get_inputs`, and keep
+  values of the device state in its dataset, `keeps_fields`.
 - A decay per step, `A p^m + B`, fitted from several first guesses of `p`: `fit_power_decay_from`.
 
 ### Fixed
 
+- A run that does not find a fit removes what an earlier run stored in its field. An input of `get_inputs`
+  whose name another takes is `InvalidInput`, and an error of a node's program names its run.
 - rfqontrol at f58a7bf, whose twin reads out only the transmons a tone probes, where a readout of one qubit
   dephased the others on its feedline, and draws each run anew, where every run of a seeded twin drew the
   same noise.

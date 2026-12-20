@@ -16,8 +16,11 @@ let mut random = Random::new(0);
 let sequence = clifford::get_sequence(8, Some(21), true, &mut random);
 ```
 
-`GATES` names the elements that are one gate of the device file: `x`, `y`, `x90` and `y90`, which
-tergite-tuner calls `X`, `Y`, `X90` and `Y90`.
+`GATES` names the elements that are one gate of the device file, by tergite-tuner's names: `X`, `Y`, `X90`
+and `Y90`, the gates `x`, `y`, `x90` and `y90`.
+
+An element is a number from 0 to 23; the functions of one panic on another, as an index out of range does.
+The nodes give them only elements.
 
 A sequence draws its elements from `Random`, SplitMix64, which gives the same numbers from a seed on every
 machine. It is not numpy's generator, so a seed gives other sequences than tergite-tuner's. As there,

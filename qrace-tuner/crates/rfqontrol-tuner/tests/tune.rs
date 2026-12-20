@@ -436,11 +436,13 @@ fn check_benchmarking(
         let fits = rb.fits[*qubit].as_ref().unwrap();
         let p = fits["p"].value;
         eprintln!(
-            "{name} {qubit}: p {p} of {expected_p}, y90 {} of {}, leakage {:?}, unitarity {} of {}",
+            "{name} {qubit}: p {p} ± {:?} of {expected_p}, y90 {} of {}, leakage {:?}, unitarity {} ± {:?} of {}",
+            fits["p"].error,
             value("fidelity"),
             1.0 - turn_error,
             fits.get("leakage").map(|fit| fit.value),
             value("purity_fidelity"),
+            purity.fits[*qubit].as_ref().unwrap()["purity_fidelity"].error,
             expected_p * expected_p
         );
         // A pulse short against the anharmonicity leaks, as tergite_v8a's q06's: an error besides the
@@ -450,9 +452,12 @@ fn check_benchmarking(
             .filter(|_| *readout_fidelity > 0.95)
             .map_or(0.0, |fit| fit.value);
         assert!(leakage < 0.01, "{name} {qubit}: leakage {leakage}");
+        // Within 30% of the coherence's error, and three times the fit's own.
         let excess = (1.0 - p) - (1.0 - expected_p);
+        let error = 3.0 * fits["p"].error.unwrap_or(0.0);
         assert!(
-            excess.abs() < 0.3 * (1.0 - expected_p) || (excess > 0.0 && excess < leakage),
+            excess.abs() < 0.3 * (1.0 - expected_p) + error
+                || (excess > 0.0 && excess < leakage + error),
             "{name} {qubit}: p {p} against {expected_p}, leakage {leakage}"
         );
         let fidelity = value("fidelity");
@@ -461,11 +466,16 @@ fn check_benchmarking(
             "{name} {qubit}: the fidelity of y90 {fidelity} against {}",
             1.0 - turn_error
         );
+        // Leakage shortens the qubit's Bloch vector too, and its purity by about twice as much.
         let unitarity = value("purity_fidelity");
         let expected = expected_p * expected_p;
+        let excess = (1.0 - unitarity) - (1.0 - expected);
+        let error =
+            3.0 * (purity.fits[*qubit].as_ref().unwrap()["purity_fidelity"].error).unwrap_or(0.0);
         assert!(
-            ((1.0 - unitarity) / (1.0 - expected) - 1.0).abs() < 0.4,
-            "{name} {qubit}: unitarity {unitarity} against {expected}"
+            excess.abs() < 0.4 * (1.0 - expected) + error
+                || (excess > 0.0 && excess < 2.0 * leakage + error),
+            "{name} {qubit}: unitarity {unitarity} against {expected}, leakage {leakage}"
         );
         assert!(purity.fits[*qubit].is_ok());
     }

@@ -27,7 +27,8 @@ use crate::device_file::{self, Readout, get_device_file};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
 use crate::nodes::{Graph, Node};
 use crate::state::{
-    DeviceState, ERROR_SUFFIX, Record, Status, get_number, get_value, merge, set_value,
+    DeviceState, ERROR_SUFFIX, Record, Status, get_number, get_value, merge, remove_value,
+    set_value,
 };
 use crate::{Error, ErrorKind, Fits};
 
@@ -283,6 +284,17 @@ impl Session {
                     repetitions,
                     &self.config,
                 )
+                .map_err(|error| match node.outer_sweeps {
+                    0 => error,
+                    _ => Error::new(
+                        error.kind,
+                        format!(
+                            "the run of {}: {}",
+                            get_run_name(node, &run_sweeps),
+                            error.message
+                        ),
+                    ),
+                })
             })
             .collect::<Result<Vec<_>, Error>>()?;
         // The run's folder keeps the device file of the first run.
@@ -678,6 +690,19 @@ fn get_inputs(
             array.push(values);
         }
     }
+    for (index, name) in names.iter().enumerate() {
+        let is_taken = names[..index].contains(name)
+            || ["elements", "points"].contains(name)
+            || (node.sweeps.iter())
+                .any(|sweep| *name == *sweep || *name == format!("{sweep}_points"));
+        if is_taken || !is_identifier(name) {
+            return Err(Error::invalid_input(format!(
+                "{}'s inputs name {name:?}: an input's name is an identifier that no other input, sweep, \
+                 elements or points takes",
+                node.name
+            )));
+        }
+    }
     let mut inputs = Vec::new();
     for (name, mut array) in names.into_iter().zip(arrays) {
         // An array of OpenQASM has at least one element in each dimension.
@@ -689,6 +714,28 @@ fn get_inputs(
         inputs.push((format!("{name}_points"), json!(length)));
     }
     Ok(inputs)
+}
+
+/// Whether `name` is an identifier of OpenQASM: a letter or `_`, then letters, digits and `_`.
+fn is_identifier(name: &str) -> bool {
+    let mut characters = name.chars();
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
+}
+
+/// Where a run is in the node's outer sweeps, for its errors: each outer sweep's value of each qubit.
+fn get_run_name(node: &Node, sweeps: &[Sweeps]) -> String {
+    (node.sweeps[..node.outer_sweeps].iter().enumerate())
+        .map(|(index, name)| {
+            let values: Vec<String> = (sweeps.iter())
+                .map(|(qubit, points)| format!("{qubit} {}", points[index][0]))
+                .collect();
+            format!("{name} {}", values.join(", "))
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn compile(
@@ -819,12 +866,22 @@ fn get_paths(record: &Record) -> Vec<String> {
     paths
 }
 
+/// Stores each of the node's fits; a field whose fit the run did not find, or found with no error, loses
+/// what an earlier run stored, which it no longer stands beside.
 fn store_fits(record: &mut Record, node: &Node, fits: &Fits) {
     for (fit, field) in node.stored {
-        if let Some(fit) = fits.get(*fit) {
-            set_value(record, field, json!(fit.value));
-            if let Some(error) = fit.error {
-                set_value(record, &format!("{field}{ERROR_SUFFIX}"), json!(error));
+        let error_field = format!("{field}{ERROR_SUFFIX}");
+        match fits.get(*fit) {
+            Some(fit) => {
+                set_value(record, field, json!(fit.value));
+                match fit.error {
+                    Some(error) => set_value(record, &error_field, json!(error)),
+                    None => remove_value(record, &error_field),
+                }
+            }
+            None => {
+                remove_value(record, field);
+                remove_value(record, &error_field);
             }
         }
     }
