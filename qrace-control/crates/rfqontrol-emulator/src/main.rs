@@ -116,13 +116,16 @@ fn assemble(file: &str, module_type: ModuleType) -> ExitCode {
     }
 }
 
+/// Reads a program: a byte that is no UTF-8 is read as a character that is no ASCII.
 fn read_program(file: &str) -> io::Result<String> {
-    if file != STANDARD_INPUT {
-        return fs::read_to_string(file);
-    }
-    let mut source = String::new();
-    io::stdin().read_to_string(&mut source)?;
-    Ok(source)
+    let bytes = if file == STANDARD_INPUT {
+        let mut bytes = Vec::new();
+        io::stdin().read_to_end(&mut bytes)?;
+        bytes
+    } else {
+        fs::read(file)?
+    };
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn run_cluster(port: u16, modules: Vec<(u32, ModuleType)>, idn: String) -> ExitCode {

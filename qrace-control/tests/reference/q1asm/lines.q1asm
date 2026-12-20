@@ -1,7 +1,7 @@
 //// uppercase mnemonic
 MOVE 1,R0
 stop
-//// lowercase register ~
+//// lowercase register
 move 1,r0
 stop
 //// hex literal
@@ -30,7 +30,7 @@ a_1: nop
 _b: nop
 c2: nop
 jmp @a_1
-//// label starting with digit ~
+//// label starting with digit
 1a: nop
 jmp @1a
 //// label with dash
@@ -69,7 +69,7 @@ stop
 nop
 //// crlf!
 nop\r\nstop\r\n
-//// two statements on a line ~
+//// two statements on a line
 nop nop
 stop
 //// label named like an instruction
@@ -109,7 +109,7 @@ jmp @a
 //// colon in comment
 nop # a: b
 stop
-//// leading zeros and underscore ~
+//// leading zeros and underscore
 move 007,R0
 move 1_000,R0
 stop
@@ -143,7 +143,7 @@ end:
 //// label with space before colon
 a : nop
 jmp @a
-//// two labels ~
+//// two labels
 a: b: nop
 jmp @b
 //// two labels on separate lines
@@ -274,3 +274,95 @@ nop "x"
 fly
 wait 1,2
 wait R
+//// a line that starts with punctuation is not read
+; nop
+! nop
+$x
+- 1
+@a
+nop
+//// a line that starts with a non-ascii character is not read!
+\xc3\xa9 nop
+nop
+//// punctuation written onto an instruction ends it
+nop;
+nop; wait 4
+wait 4
+nop!x
+//// punctuation after an instruction ends it
+nop ;wait 4
+nop . x
+//// a dollar is no argument
+nop $
+//// a dollar and a name are a symbol
+wait $g
+//// a dollar and a number are no symbol
+wait $4
+//// a symbol written onto an instruction
+mo$ve 1
+//// a bracket is no argument
+nop [
+//// a bracket written onto an instruction
+nop]
+//// a full stop written onto an instruction
+nop.x y
+//// what follows a label and is no instruction
+a: 0
+//// two colons after a label
+a:: nop
+//// a full stop after a label
+a:.nop
+//// a colon after a comma
+move 1,:R0
+//// a colon after a space is a label
+move :1,R0
+//// a lone carriage return ends a line!
+nop\rnop
+//// a vertical tab is a space!
+move\x0b1,R0\x0b
+//// a null ends an instruction!
+nop\x00
+//// two wrong registers of one instruction
+set_awg_gain R65,R100
+//// two wrong values of a compare and its jump
+jge R1000,5,R64
+//// a number beyond 64 bits
+move 9223372036854775808,R0
+//// a negative number beyond 64 bits
+move -9223372036854775809,R0
+//// a label found earlier in the line
+wait @a
+//// an argument found earlier in the line
+l70000: wait 70000
+//// a form error marked from the first argument found
+l0: cmp 0,5
+//// a form error of one argument
+test R06# x, y: z
+//// a form error of arguments to the end of the line
+wait 4,4,  # c
+//// a word that is no argument
+move 1,nop
+//// a word that is a number of hexadecimal letters
+move 1,af
+//// another letter for a register
+move 1,x1
+//// a register of a wrong number
+move 1,x1y
+//// a register written onto
+move 1,R0@
+//// two at signs
+jmp @@a
+a:
+//// a wrong digit of a negative number
+wait -453029923-
+//// a hexadecimal number with no digit
+wait 0xg
+//// spurious characters marked to the end of the line
+move 1 R0, R1 # c
+//// a label given twice is marked by its name
+loop: nop
+loop: nop
+//// a tab is four spaces in the log!
+a:\twait 70000  
+//// a line that starts with a colon
+:x

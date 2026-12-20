@@ -24,7 +24,7 @@ mod table;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use parse::{Argument, ArgumentValue, Call, Statement, parse_line};
+use parse::{Argument, ArgumentValue, Call, Statement, get_lines, parse_line};
 use table::DEFINITIONS;
 
 /// How many instructions a sequencer holds.
@@ -35,6 +35,8 @@ pub const MAX_READOUT_INSTRUCTION_COUNT: usize = 12288;
 const SOURCE_NAME: &str = "program.q1asm";
 const STOP: &str = "stop";
 const DUPLICATE_LABEL: &str = "Duplicate address label";
+/// How many spaces a tab is written as in a log.
+const TAB_WIDTH: usize = 4;
 
 /// An assembled program: its instructions, each at the address that is its index.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -166,7 +168,7 @@ pub fn get_listing(program: &Program) -> Vec<String> {
 /// The log of a refused assembly, as the assembler of qblox-instruments writes it: each error
 /// with its line of the program, and a mark under what is in error.
 pub fn get_log(source: &str, errors: &[AssemblyError]) -> String {
-    let lines: Vec<&str> = source.lines().collect();
+    let lines = get_lines(source);
     // A label given twice is one error of two places.
     let pair_count = errors.iter().filter(|error| is_duplicate(error)).count() / 2;
     let mut log = format!(
@@ -177,11 +179,16 @@ pub fn get_log(source: &str, errors: &[AssemblyError]) -> String {
     for error in errors {
         is_first_of_pair = is_duplicate(error) && !is_first_of_pair;
         let text = error.line.and_then(|line| lines.get(line - 1));
-        let text = text.map_or("", |text| text.trim_end());
-        let message = error.message.replace('\n', ": \n");
+        let text = text.copied().unwrap_or_default();
+        let message = &error.message;
         let _ = match (error.line, error.column) {
             (Some(line), Some(column)) => {
-                let mark = "-".repeat(column) + &"^".repeat(error.width.max(1));
+                // A tab is written as four spaces, and the mark is moved to match.
+                let before = text.as_bytes().get(..column).unwrap_or(text.as_bytes());
+                let tab_count = before.iter().filter(|byte| **byte == b'\t').count();
+                let indent = column + tab_count * (TAB_WIDTH - 1);
+                let mark = "-".repeat(indent) + &"^".repeat(error.width.max(1));
+                let text = text.replace('\t', &" ".repeat(TAB_WIDTH));
                 // The error of a label ends in a full stop, and is set apart from the colon.
                 let space = if message.ends_with('.') { " " } else { "" };
                 let end = if is_first_of_pair { "" } else { "\n" };
@@ -206,7 +213,7 @@ fn is_duplicate(error: &AssemblyError) -> bool {
 fn get_statements(source: &str) -> Result<Vec<Statement>, Vec<AssemblyError>> {
     let mut statements = Vec::new();
     let mut errors = Vec::new();
-    for (index, text) in source.lines().enumerate() {
+    for (index, text) in get_lines(source).into_iter().enumerate() {
         match parse_line(index + 1, text) {
             Ok(statement) => statements.push(statement),
             Err(error) => errors.push(error),
@@ -240,12 +247,11 @@ fn get_unknown_error(statement: &Statement) -> Option<AssemblyError> {
         .forms
         .iter()
         .map(|form| {
-            format!(
-                "\"{}\"",
-                get_signature(form.parameters.iter().map(|one| one.kind))
-            )
+            let kinds = form.parameters.iter().map(|one| get_kind_text(one.kind));
+            format!("\"{}\"", kinds.collect::<Vec<_>>().join(","))
         })
         .collect();
+    let written: Vec<String> = call.arguments.iter().map(get_argument_text).collect();
     Some(AssemblyError {
         line: Some(statement.line),
         column: Some(call.arguments_column),
@@ -254,7 +260,7 @@ fn get_unknown_error(statement: &Statement) -> Option<AssemblyError> {
             "Syntax error: Instruction \"{}\" does not support argument signature \"{}\"\n\
              Supported signatures: {}",
             call.mnemonic,
-            get_signature(call.arguments.iter().map(get_kind)),
+            written.join(","),
             supported.join(" ")
         ),
     })
@@ -315,7 +321,7 @@ fn get_label_addresses(
         let get_error = |(line, column, _): &(usize, usize, usize)| AssemblyError {
             line: Some(*line),
             column: Some(*column),
-            width: 1,
+            width: name.len(),
             message: format!("{DUPLICATE_LABEL}: {name}."),
         };
         for later in &places[1..] {
@@ -324,14 +330,14 @@ fn get_label_addresses(
     }
     for matched in calls {
         for argument in &matched.call.arguments {
-            if let ArgumentValue::Label(name) = &argument.value
+            if let ArgumentValue::Label { name, column } = &argument.value
                 && !definitions.contains_key(name.as_str())
             {
                 // The name is marked, not the `@` before it.
                 let error = AssemblyError {
                     line: Some(matched.line),
-                    column: Some(argument.column + 1),
-                    width: argument.width - 1,
+                    column: Some(*column),
+                    width: name.len(),
                     message: format!("Unresolved address label: {name}."),
                 };
                 errors.push((matched.line, vec![error]));
@@ -366,10 +372,7 @@ fn get_program(
             .iter()
             .map(|argument| get_argument_value(argument, labels))
             .collect();
-        // Nothing is checked after the first instruction too many.
-        if matched.address <= max_instruction_count {
-            errors.extend(get_range_errors(matched, &values));
-        }
+        errors.extend(get_range_errors(matched, &values, max_instruction_count));
         instructions.extend(matched.form.emits.iter().map(|emit| Instruction {
             mnemonic: emit.mnemonic,
             operands: get_operands(emit, matched.form, &values),
@@ -394,18 +397,37 @@ fn get_program(
     }
 }
 
-fn get_range_errors(matched: &Matched<'_>, values: &[i128]) -> Vec<AssemblyError> {
-    let arguments = matched.call.arguments.iter().zip(values);
-    arguments
-        .zip(matched.form.parameters)
-        .filter(|((_, value), parameter)| {
-            **value < i128::from(parameter.min) || **value > i128::from(parameter.max)
+/// The values of a call that are out of their range: the first of each instruction it is
+/// assembled to. An instruction after the first one too many is not checked.
+fn get_range_errors(
+    matched: &Matched<'_>,
+    values: &[i128],
+    max_instruction_count: usize,
+) -> Vec<AssemblyError> {
+    let emits = matched.form.emits;
+    // A value is of the instruction it is named after, or of the only one.
+    let get_emit_index = |parameter: &Parameter| {
+        let index = emits
+            .iter()
+            .position(|emit| emit.mnemonic == parameter.owner);
+        index.unwrap_or_default()
+    };
+    let checked = (0..emits.len()).filter(|index| matched.address + index <= max_instruction_count);
+    checked
+        .filter_map(|index| {
+            let arguments = matched.call.arguments.iter().zip(values);
+            let mut owned = arguments
+                .zip(matched.form.parameters)
+                .filter(|(_, parameter)| get_emit_index(parameter) == index);
+            owned.find(|((_, value), parameter)| {
+                **value < i128::from(parameter.min) || **value > i128::from(parameter.max)
+            })
         })
         .map(|((argument, value), parameter)| AssemblyError {
             line: Some(matched.line),
             // The address of a label is in no column of the program.
             column: match argument.value {
-                ArgumentValue::Label(_) => None,
+                ArgumentValue::Label { .. } => None,
                 _ => Some(argument.column),
             },
             width: argument.width,
@@ -451,32 +473,40 @@ fn get_form(definition: &'static Definition, arguments: &[Argument]) -> Option<&
                 .parameters
                 .iter()
                 .zip(arguments)
-                .all(|(parameter, argument)| parameter.kind == get_kind(argument))
+                .all(|(parameter, argument)| Some(parameter.kind) == get_kind(argument))
     })
 }
 
-fn get_kind(argument: &Argument) -> Kind {
+/// The kind of an argument; none for a register of another letter than `R`.
+fn get_kind(argument: &Argument) -> Option<Kind> {
     match argument.value {
-        ArgumentValue::Register(_) => Kind::Register,
-        ArgumentValue::Immediate(_) | ArgumentValue::Label(_) => Kind::Immediate,
+        ArgumentValue::Register(_) => Some(Kind::Register),
+        ArgumentValue::Immediate(_) | ArgumentValue::Label { .. } => Some(Kind::Immediate),
+        ArgumentValue::Other(_) => None,
     }
 }
 
-/// A form as the assembler writes it: `R#` for a register and `#` for a number.
-fn get_signature(kinds: impl Iterator<Item = Kind>) -> String {
-    let kinds: Vec<&str> = kinds
-        .map(|kind| match kind {
-            Kind::Register => "R#",
-            Kind::Immediate => "#",
-        })
-        .collect();
-    kinds.join(",")
+/// A kind as the assembler writes it in a form: `R#` for a register and `#` for a number.
+fn get_kind_text(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Register => "R#",
+        Kind::Immediate => "#",
+    }
+}
+
+fn get_argument_text(argument: &Argument) -> String {
+    match (&argument.value, get_kind(argument)) {
+        (_, Some(kind)) => get_kind_text(kind).to_owned(),
+        (ArgumentValue::Other(letter), None) => format!("{letter}#"),
+        _ => String::new(),
+    }
 }
 
 fn get_argument_value(argument: &Argument, labels: &BTreeMap<String, usize>) -> i128 {
     match &argument.value {
         ArgumentValue::Register(value) | ArgumentValue::Immediate(value) => *value,
-        ArgumentValue::Label(name) => labels.get(name).map_or(0, |address| *address as i128),
+        ArgumentValue::Label { name, .. } => labels.get(name).map_or(0, |address| *address as i128),
+        ArgumentValue::Other(_) => 0,
     }
 }
 

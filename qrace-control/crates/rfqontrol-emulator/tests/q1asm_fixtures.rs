@@ -14,12 +14,13 @@
 
 use std::collections::BTreeSet;
 
-use rfqontrol_emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble, get_listing};
+use rfqontrol_emulator::qblox::q1asm::{MAX_INSTRUCTION_COUNT, assemble, get_listing, get_log};
 use serde_json::Value;
 
 const FIXTURES: &str = include_str!("fixtures/q1asm.json");
 /// A case of a line that neither assembler reads: both refuse it, each in its own words.
-const UNREADABLE_MARK: &str = "~";
+/// What a directive is called in a message is not always what the reference calls it.
+const DIRECTIVE_MARK: &str = "directive";
 
 type Place = (Option<u64>, Option<u64>, String);
 
@@ -61,8 +62,15 @@ fn get_difference(fixture: &Value) -> Option<String> {
         Err(_) if fixture["is_accepted"].as_bool().unwrap() => {
             Some(format!("{name}: refused, and taken by the reference"))
         }
-        Err(_) if name.ends_with(UNREADABLE_MARK) => None,
         Err(errors) => {
+            if let Some(log) = fixture["log"].as_str()
+                && !name.contains(DIRECTIVE_MARK)
+            {
+                let ours = get_log(&program, &errors);
+                if ours != log {
+                    return Some(format!("{name}: another log:\n{ours}\n  for\n{log}"));
+                }
+            }
             let ours: BTreeSet<Place> = errors
                 .iter()
                 .map(|error| {

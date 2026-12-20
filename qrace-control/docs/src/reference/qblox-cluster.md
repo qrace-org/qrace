@@ -82,7 +82,7 @@ Every call returns `rfqontrol::Result`. An `Error` has a `kind` and a `message`:
 | `Protocol` | An answer SCPI does not allow. |
 | `Instrument` | The cluster reported an error, for example a program that does not assemble. |
 | `Unsupported` | Not a Qblox cluster, or one whose SCPI version is above 1.x. |
-| `InvalidInput` | A slot without a module, a name with a quote, acquiring on a QCM. |
+| `InvalidInput` | A slot without a module, a name with a quote, a program with a character that is not ASCII, acquiring on a QCM. |
 
 ## Sequences
 

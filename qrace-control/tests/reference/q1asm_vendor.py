@@ -33,6 +33,9 @@ LOCATED = re.compile(rf"^{re.escape(SOURCE)}:(\d+)(?::(\d+))?: (.*)$")
 # An error of a label's value has the line of the program after it.
 RANGE_END = re.compile(r"(out of range \(-?\d+,-?\d+\)).*$")
 TOO_LONG = re.compile(r"^Program too long.*$")
+FAILED = "assembler failed with"
+# what the assembler may write after its log, which is no part of it
+THREAD_NOTE = "Failed to set thread name"
 WARNING = "Warning: "
 # A warning is written into the middle of the dump, so none is asked for.
 LOG_LEVEL = "error"
@@ -53,6 +56,7 @@ class Assembly:
     listing: list[str]
     errors: list[Error]
     output: str
+    log: str
 
 
 def assemble(program: str) -> Assembly:
@@ -63,16 +67,18 @@ def assemble(program: str) -> Assembly:
             [str(get_assembler_path()), "-l", LOG_LEVEL, "-d", "-o", "program", SOURCE],
             cwd=directory,
             capture_output=True,
-            text=True,
             check=False,
         )
-    output = process.stdout + process.stderr
+    output = (process.stdout + process.stderr).decode(errors="replace")
     lines = output.splitlines()
+    log_start = output.find(FAILED)
+    # The exit status is the number of errors modulo 256: 256 errors exit with 0.
     return Assembly(
-        is_accepted=process.returncode == 0,
+        is_accepted=process.returncode == 0 and log_start < 0,
         listing=[re.sub(r"\s+", " ", line) for line in lines if DUMPED.match(line)],
         errors=get_errors(lines),
         output=output,
+        log=output[log_start:].split(THREAD_NOTE)[0] if log_start >= 0 else "",
     )
 
 

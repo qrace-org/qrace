@@ -20,7 +20,8 @@ fixtures hold. The emulator's assembler is compared with the result.
 A case starts at a line `//// name`. A name that ends in `!` has its body's escapes, as `\\r`,
 replaced. One that ends in `[x100]` has the first line of its body 100 times, which the fixture
 says in `repeat_count` and does not write out. A fixture keeps the last 1024 instructions of what
-a program is assembled to, and how many there are.
+a program is assembled to, and how many there are; or the errors of one that is refused, and the
+log if it is short.
 """
 
 import json
@@ -37,6 +38,8 @@ CASE_START = re.compile(r"^//// ?(.*)$", re.M)
 REPEATED = re.compile(r" \[x(\d+)\]$")
 ESCAPED = "!"
 LISTING_END_LENGTH = 1024
+# a log longer than this is not kept: its errors are
+MAX_LOG_LENGTH = 16384
 
 
 def main() -> None:
@@ -102,6 +105,7 @@ def get_fixture(name: str, program: str, repeat_count: int) -> dict:
             {"line": error.line, "column": error.column, "message": error.message}
             for error in result.errors
         ],
+        "log": result.log if len(result.log) <= MAX_LOG_LENGTH else None,
     }
 
 
