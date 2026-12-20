@@ -9,6 +9,9 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
+//
+// Modified from tergite_twin/sequencer/setup.py of tergite-twin,
+// (C) Copyright Chalmers Next Labs AB 2026, licensed under the Apache License, Version 2.0.
 
 //! What a module and its sequencers hold when a run starts.
 

@@ -18,9 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   program from one start; its outputs play its waveforms with its gains, offsets, NCO, local oscillator,
   attenuation and markers; its inputs acquire, demodulate, integrate or weigh, threshold and bin, and its
   scope records. A wait shorter than 4 ns, or a waveform, weight, acquisition or bin that was not uploaded,
-  ends a run in `ERROR` with the cluster's flag.
+  stops a run with the status `ERROR` and the cluster's flag. Sequencers started one after another are
+  played together. A program that is not played says why in its log.
 - Emulator: cables, `--cable SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, take an output to an input; an input
-  with none hears silence. `ClusterEmulator::set_link` puts any `Link` between them in Rust.
+  with none hears silence. A cable to what the cluster does not have is refused. `ClusterEmulator::set_link` puts any `Link` between them in Rust.
 - Emulator: a cluster assembles an uploaded Q1 program as the assembler of `qblox-instruments` 1.4.2 does. It
   refuses an argument of the wrong kind or out of its range, a label that is missing or given twice, and a
   program longer than a sequencer holds: 16,384 instructions, or 12,288 on a QRM. The assembler log names each
@@ -292,8 +293,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Link::start_run` as it starts.
 - Emulator: a program with `set_cond` on, or `acquire_ttl`, is played; it stopped at once before.
 - Emulator: a started sequencer of a QRM acquires what reaches its inputs, silence if nothing is cabled to
-  them, where its bins stayed empty before. A program that runs past its end, or into `illegal`, stops in
-  `ERROR`.
+  them, where its bins stayed empty before. A program that runs past its end, or into `illegal`, stops with
+  the status `ERROR`.
+- Emulator: a waveform or weight with a sample outside -1 to 1, or past the 16,384 samples a sequencer
+  holds, is refused. `ClusterEmulator::set_next_bins` sets the bins of the next start only.
 - The supported cluster firmware is 0.13.0 up to, not including, 3.0.0, as `qblox-instruments` states for its
   releases from 1.1.0 up. It was left open between that and what `qblox-scheduler` names.
 - Qblox: a `Timetag`, a `TimetagTrace`, a digital input and a fine delay on a module that is not a QTM are

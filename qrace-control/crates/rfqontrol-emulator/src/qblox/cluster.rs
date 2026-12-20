@@ -157,13 +157,17 @@ impl Drop for ClusterEmulator {
     }
 }
 
+const ERROR_COUNT: &str = "SYSTem:ERRor:COUNt?";
+
 impl State {
     fn handle(&mut self, message: &Message) -> Reply {
         // Sequencers that are started one by one still run from one start: the run waits for
-        // the first command that is not one to arm or to start.
+        // the first command that is not one to arm or to start, or a client's check of the
+        // error queue after each of them.
         let is_gathering = [":ARM", ":START"]
             .iter()
-            .any(|end| message.header.ends_with(end));
+            .any(|end| message.header.ends_with(end))
+            || message.header == ERROR_COUNT;
         if !is_gathering {
             self.run_pending();
         }
@@ -173,7 +177,7 @@ impl State {
         match message.header.as_str() {
             "*IDN?" => Reply::Line(self.idn.clone()),
             "*DESCribe?" => Reply::Blocks(get_block(self.get_description().to_string().as_bytes())),
-            "SYSTem:ERRor:COUNt?" => Reply::Line(self.errors.len().to_string()),
+            ERROR_COUNT => Reply::Line(self.errors.len().to_string()),
             "SYSTem:ERRor:NEXT?" if self.errors.is_empty() => Reply::Line(NO_ERROR.to_owned()),
             "SYSTem:ERRor:NEXT?" => Reply::Line(format!("0,{}", self.errors.remove(0))),
             REFERENCE_SOURCE => {

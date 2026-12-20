@@ -49,9 +49,9 @@ Everything is in `rfqontrol::qblox`. Slots, sequencers and indices are `u32`; ti
 | `get_acquisitions(slot, sequencer)` | `BTreeMap<String, Acquisition>` | Everything acquired, by acquisition name. |
 | `check_error_queue()` | `()` | Empties the cluster's error queue; fails if it held anything. |
 | `prepare`, `start`, `wait_done`, `get_results` | | Run compiled instructions and fetch what they measured: see the [compiler](./qblox-compiler.md#compile-and-run). |
-| `start_all_sequencers()`, `stop_all_sequencers()` | `()` | Start every armed sequencer together; stop every sequencer. |
-| `delete_acquisition_data(slot, sequencer)` | `()` | Clears what a sequencer acquired, keeping its acquisitions. |
-| `store_scope_acquisition(slot, sequencer, name)` | `()` | Moves the trace the module's scope recorded into an acquisition. |
+| `start_all_sequencers()`, `stop_all_sequencers()` | `()` | Start every armed sequencer together; stop every sequencer. Rust only. |
+| `delete_acquisition_data(slot, sequencer)` | `()` | Clears what a sequencer acquired, keeping its acquisitions. Rust only. |
+| `store_scope_acquisition(slot, sequencer, name)` | `()` | Moves the trace the module's scope recorded into an acquisition. Rust only. |
 
 Settings:
 
@@ -136,26 +136,34 @@ cargo run -p rfqontrol-emulator -- qblox --port 5025 --module 2=qcm --module 4=q
 A cable, `SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]`, takes what an output plays to an input, times the
 gain, and later by the delay in nanoseconds. On an RF module an output and an input are its RF
 connectors; on a baseband one they are its channels. An input with no cable hears silence, and one
-with several hears their sum. In Rust, `ClusterEmulator::set_link` sets any `Link`, which is how a
+with several hears their sum. A cable to a slot with no module, or to an output or an input its
+module does not have, is refused. In Rust, `ClusterEmulator::set_link` sets any `Link`, which is how a
 chip is put behind the cluster. A run asks a link what reaches an input for each acquisition, the
 earliest first across every sequencer, then for what the scope records; it tells the link first
 that the run starts.
 
 A run plays every sequencer that was started, of every module, from one start, before the next
-query is answered. Time is not real: a run is done when it is played. A sequencer:
+query other than `SYSTem:ERRor:COUNt?` is answered, so sequencers started one after another
+through the library are played together. Time is not real: a run is done when it is played. A sequencer:
 
 - runs its program: registers, arithmetic, jumps, waits, `play`, `acquire` and `acquire_weighed`,
   and `upd_param`, with what each of them latches: gains, offsets, the NCO's frequency and phase,
   and markers;
-- plays each waveform through the gains and offsets of its program and of its settings, turned by
-  its NCO if it modulates; on an RF output, at the local oscillator's frequency, attenuated, and
-  only while its marker for that output is set;
+- plays each waveform through the gains and offsets of its program and of its settings, the
+  setting's gain × (the program's gain × the sample + the program's offset) + the setting's
+  offset, turned by its NCO if it modulates; on an RF output, at the local oscillator's frequency,
+  attenuated, and only while its marker for that output is set. Nothing is played after the
+  program stops, so a waveform that lasts longer is cut;
 - acquires what reaches its inputs, attenuated or amplified, taken down by the local oscillator,
   demodulated by its NCO as it was the delay set before, and integrated over the integration length
   or weighed. Each bin sums what it acquires and counts it; the threshold counts a result that, turned
   by the rotation set, is above it;
 - records the scope: 16,384 nanoseconds of each input from the last acquisition of the sequencer
-  it follows, or summed over all of them on a path that averages.
+  it follows, or summed over all of them on a path that averages. A run that acquires nothing
+  leaves the trace of the run before.
+
+What a sequencer acquires is added to what its bins hold, run after run, until
+`delete_acquisition_data` or an upload clears it.
 
 A sequencer plays on what others measured through the cluster's trigger network:
 
@@ -179,13 +187,18 @@ These follow the documentation of Qblox and `qblox-scheduler`, and wait for a re
 confirm them: see the [roadmap](../ROADMAP.md).
 
 A wait shorter than 4 ns, a waveform, a weight, an acquisition or a bin that was not uploaded, and a
-program that never stops, end the run of that sequencer in the state `ERROR` with the flag a cluster
-raises. A program that uses an instruction of a QTM or of feedback, or `mulu32` or `muls32`, is not
-played: it stops at once, as is a QTM. The mixer corrections and the output offsets of a module are
-kept and not played.
+program that never stops, stop the run of that sequencer with the status `ERROR` and the flag a
+cluster raises. A program that uses an instruction of a QTM or of feedback, or `mulu32` or
+`muls32`, is not played: it stops at once, as does a program of a QTM, and its log says why. The
+mixer corrections, the output offsets, the input offsets and `lo_enabled` of a module are kept and
+not played.
+
+A waveform or a weight with a sample outside -1 to 1, or that would take the waveforms or the
+weights of a sequencer past 16,384 samples, is refused with an error in the queue.
 
 A test may still set what an acquisition holds after the next start, with
-`ClusterEmulator::set_next_bins`: what is set takes the place of what is played.
+`ClusterEmulator::set_next_bins`: what is set takes the place of what is played, as it is, and is
+forgotten after that start.
 
 A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers and
 eight channels, and keeps the configuration of each channel.

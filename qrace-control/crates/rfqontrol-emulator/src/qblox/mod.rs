@@ -22,4 +22,7 @@ mod settings;
 
 pub use cluster::{ClusterConfig, ClusterEmulator, DEFAULT_IDN};
 pub use link::{Cable, Cables, Link, Outputs, Port, Silence, Tone};
-pub use module::{MixerCalibration, ModuleType, RawBin, get_max_instruction_count};
+pub use module::{
+    MixerCalibration, ModuleType, RawBin, get_input_count, get_max_instruction_count,
+    get_output_count,
+};

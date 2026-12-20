@@ -34,8 +34,9 @@ const ARMED_STATUS: &str = "OKAY;ARMED;;;;";
 const RUNNING_STATUS: &str = "OKAY;RUNNING;;;;";
 /// A sample of a waveform or a weight is sent as a float of 32 bits.
 const SAMPLE_LENGTH: usize = 4;
+/// How many samples the waveforms of a sequencer hold together, and its weights.
+const MAX_SAMPLE_COUNT: usize = 16_384;
 const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
-const STOPPED_AFTER_ACQUIRING_STATUS: &str = "OKAY;STOPPED;ACQ_BINNING_DONE,;;;";
 const ALL_NAMES: &str = "all";
 /// The kinds of module the emulator plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -389,11 +390,14 @@ impl Sequencer {
                 self.is_pending = true;
                 self.set_status(RUNNING_STATUS)
             }
-            "START" if acquires => {
-                self.acquire();
-                self.set_status(STOPPED_AFTER_ACQUIRING_STATUS)
+            "START" => {
+                self.is_pending = false;
+                let is_set = acquires && self.acquire();
+                let flags = if is_set { "ACQ_BINNING_DONE," } else { "" };
+                let log = self.get_unplayed_reason();
+                self.set_status(&format!("OKAY;STOPPED;{flags};;;{log}"))
             }
-            "START" | "STOP" => {
+            "STOP" => {
                 self.is_pending = false;
                 self.set_status(STOPPED_STATUS)
             }
@@ -541,13 +545,31 @@ impl Sequencer {
         blocks
     }
 
-    /// Acquires whatever a test set aside for the next start, in place of what was played.
-    fn acquire(&mut self) {
+    /// Acquires whatever a test set aside for this start, in place of what was played, and
+    /// tells whether anything was. What was set is then forgotten.
+    fn acquire(&mut self) -> bool {
+        let mut is_set = false;
+        let mut next_bins = std::mem::take(&mut self.next_bins);
         for (name, stored) in &mut self.acquisitions {
-            if let Some(bins) = self.next_bins.get(name) {
-                stored.bins.clone_from(bins);
+            if let Some(bins) = next_bins.remove(name) {
+                stored.bins = bins;
+                is_set = true;
             }
         }
+        is_set
+    }
+
+    /// Why a start does not play the program, for the log of its sequencer.
+    fn get_unplayed_reason(&self) -> String {
+        let reason = if !self.is_analog {
+            "a program of a QTM".to_owned()
+        } else if self.program.instructions.is_empty() {
+            "an empty program".to_owned()
+        } else {
+            let mnemonic = get_unplayed_mnemonic(&self.program).unwrap_or_default();
+            format!("a program with {mnemonic}")
+        };
+        format!("not played: the emulator does not play {reason}")
     }
 
     fn set_status(&mut self, status: &str) -> Reply {
@@ -561,6 +583,26 @@ fn is_acquiring(module_type: ModuleType) -> bool {
         module_type,
         ModuleType::Qrm | ModuleType::QrmRf | ModuleType::Qtm
     )
+}
+
+/// How many outputs a module has that a cable can take: its RF connectors, or its baseband
+/// channels.
+pub fn get_output_count(module_type: ModuleType) -> u32 {
+    match module_type {
+        ModuleType::Qcm => 4,
+        ModuleType::QcmRf | ModuleType::Qrm => 2,
+        ModuleType::QrmRf => 1,
+        ModuleType::Qtm => 0,
+    }
+}
+
+/// How many inputs a module has that a cable can reach.
+pub fn get_input_count(module_type: ModuleType) -> u32 {
+    match module_type {
+        ModuleType::Qrm => 2,
+        ModuleType::QrmRf => 1,
+        ModuleType::Qcm | ModuleType::QcmRf | ModuleType::Qtm => 0,
+    }
 }
 
 /// How many instructions a sequencer of a module holds. One that reads out holds fewer.
@@ -656,11 +698,21 @@ fn handle_waveform_list(
         }
         "DATA" => {
             let (samples, _) = block.unwrap_or_default().as_chunks::<SAMPLE_LENGTH>();
-            if let Some(stored) = waveforms.get_mut(&name) {
-                stored.samples = samples
-                    .iter()
-                    .map(|sample| f64::from(f32::from_le_bytes(*sample)))
-                    .collect();
+            let samples: Vec<f64> = samples
+                .iter()
+                .map(|sample| f64::from(f32::from_le_bytes(*sample)))
+                .collect();
+            let others = waveforms.iter().filter(|(other, _)| **other != name);
+            let held: usize = others.map(|(_, stored)| stored.samples.len()).sum();
+            if samples.iter().any(|sample| !(-1.0..=1.0).contains(sample)) {
+                errors.push(format!("{kind} {name} has a sample outside -1 to 1."));
+            } else if held + samples.len() > MAX_SAMPLE_COUNT {
+                errors.push(format!(
+                    "{kind} {name} does not fit: the {list}s of a sequencer hold \
+                     {MAX_SAMPLE_COUNT} samples."
+                ));
+            } else if let Some(stored) = waveforms.get_mut(&name) {
+                stored.samples = samples;
             }
         }
         "INDex" => {
@@ -742,6 +794,74 @@ mod tests {
                 .contains("program.q1asm:2:0: Syntax error: instruction 'fly' not found")
         );
         assert_eq!(module.sequencers[0].program.instructions.len(), 2);
+    }
+
+    fn start(module: &mut Module) -> String {
+        let sequencer = &mut module.sequencers[0];
+        let message = SequencerMessage {
+            header: "SLOT4:SEQuencer0:START",
+            command: "START",
+            arguments: &[],
+            block: None,
+        };
+        sequencer.handle(&message, true, None, &mut Vec::new());
+        sequencer.status.clone()
+    }
+
+    #[test]
+    fn a_program_that_is_not_played_says_why_in_its_log() {
+        let mut module = Module::new(ModuleType::Qrm);
+        module.assemble(0, b"set_digital 1,1,4\nstop\n", &mut Vec::new());
+
+        assert_eq!(
+            start(&mut module),
+            "OKAY;STOPPED;;;;not played: the emulator does not play a program with set_digital"
+        );
+        let mut qtm = Module::new(ModuleType::Qtm);
+        qtm.assemble(0, b"wait 4\nstop\n", &mut Vec::new());
+        assert!(
+            start(&mut qtm)
+                .ends_with(";;;not played: the emulator does not play a program of a QTM")
+        );
+    }
+
+    #[test]
+    fn a_waveform_out_of_range_or_beyond_the_memory_is_refused() {
+        let mut waveforms = BTreeMap::new();
+        let mut errors = Vec::new();
+        let mut upload = |name: &str, samples: Vec<f32>, errors: &mut Vec<String>| {
+            let name = [name.to_owned()];
+            handle_waveform_list(&mut waveforms, "Waveform", "NEW", &name, None, errors);
+            let block: Vec<u8> = samples
+                .iter()
+                .flat_map(|sample| sample.to_le_bytes())
+                .collect();
+            handle_waveform_list(
+                &mut waveforms,
+                "Waveform",
+                "DATA",
+                &name,
+                Some(&block),
+                errors,
+            );
+        };
+
+        upload("full", vec![1.0; 10_000], &mut errors);
+        upload("loud", vec![1.5], &mut errors);
+        upload("unknown", vec![f32::NAN], &mut errors);
+        upload("long", vec![0.5; 6_385], &mut errors);
+        upload("fits", vec![-1.0; 6_384], &mut errors);
+
+        assert_eq!(
+            errors,
+            [
+                "Waveform loud has a sample outside -1 to 1.",
+                "Waveform unknown has a sample outside -1 to 1.",
+                "Waveform long does not fit: the waveforms of a sequencer hold 16384 samples.",
+            ]
+        );
+        assert_eq!(waveforms["fits"].samples.len(), 6_384);
+        assert!(waveforms["long"].samples.is_empty());
     }
 
     #[test]

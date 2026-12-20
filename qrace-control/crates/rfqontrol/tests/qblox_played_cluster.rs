@@ -110,6 +110,57 @@ fn a_played_pulse_is_acquired_through_a_cable() {
 }
 
 #[test]
+fn sequencers_started_one_by_one_are_played_from_one_start() {
+    let emulator = start_emulator(&get_cluster_config());
+    let cable = Cable {
+        output: Port {
+            slot: QCM_SLOT,
+            index: 0,
+        },
+        input: Port {
+            slot: QRM_SLOT,
+            index: 0,
+        },
+        gain: 1.0,
+        delay: 0,
+    };
+    emulator.set_link(Box::new(Cables(vec![cable])));
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    let playing = Sequence {
+        acquisitions: BTreeMap::new(),
+        ..get_sequence("play 0,1,100\nwait 300\nstop\n")
+    };
+    cluster
+        .upload_sequence(QCM_SLOT, SEQUENCER, &playing)
+        .unwrap();
+    let acquiring = get_sequence("acquire 0,0,400\nstop\n");
+    cluster
+        .upload_sequence(QRM_SLOT, SEQUENCER, &acquiring)
+        .unwrap();
+    let length = [(INTEGRATION_LENGTH_SETTING, json!(INTEGRATION_LENGTH))];
+    cluster
+        .update_sequencer_config(QRM_SLOT, SEQUENCER, &length)
+        .unwrap();
+
+    for slot in [QCM_SLOT, QRM_SLOT] {
+        cluster.arm_sequencer(slot, SEQUENCER).unwrap();
+    }
+    for slot in [QCM_SLOT, QRM_SLOT] {
+        cluster.start_sequencer(slot, SEQUENCER).unwrap();
+    }
+    cluster
+        .wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT)
+        .unwrap();
+
+    let acquisitions = cluster.get_acquisitions(QRM_SLOT, SEQUENCER).unwrap();
+    // Output 0 plays path 0, half of full scale, into input 0, over 100 ns.
+    assert_eq!(
+        acquisitions["pulse"].acquisition.bins.integration.path0[0],
+        50.0
+    );
+}
+
+#[test]
 fn a_modulated_pulse_is_demodulated_to_what_was_played() {
     let emulator = start_looped_emulator();
     let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();

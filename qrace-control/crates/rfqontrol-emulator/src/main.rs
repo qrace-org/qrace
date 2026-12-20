@@ -20,8 +20,8 @@ use std::thread;
 
 use clap::{Parser, Subcommand};
 use rfqontrol_emulator::qblox::{
-    Cable, Cables, ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, Port,
-    get_max_instruction_count, q1asm,
+    Cable, Cables, ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType, Port, get_input_count,
+    get_max_instruction_count, get_output_count, q1asm,
 };
 use rfqontrol_emulator::spirack::{self, DEFAULT_FIRMWARE_VERSION, RackConfig};
 
@@ -104,6 +104,10 @@ fn main() -> ExitCode {
                 idn,
                 modules: BTreeMap::from_iter(modules),
             };
+            if let Err(message) = check_cables(&cables, &config.modules) {
+                eprintln!("error: {message}");
+                return ExitCode::from(USAGE_ERROR);
+            }
             run_cluster(&config, cables)
         }
         Instrument::Spirack {
@@ -280,6 +284,35 @@ fn parse_cable(text: &str) -> Result<Cable, String> {
     })
 }
 
+/// Requires each cable to leave an output and reach an input that a module has.
+fn check_cables(cables: &[Cable], modules: &BTreeMap<u32, ModuleType>) -> Result<(), String> {
+    for cable in cables {
+        let ends = [
+            (
+                cable.output,
+                "output",
+                get_output_count as fn(ModuleType) -> u32,
+            ),
+            (cable.input, "input", get_input_count),
+        ];
+        for (port, kind, get_count) in ends {
+            let Some(module_type) = modules.get(&port.slot) else {
+                return Err(format!(
+                    "a cable takes slot {}, which has no module",
+                    port.slot
+                ));
+            };
+            if port.index >= get_count(*module_type) {
+                return Err(format!(
+                    "a cable takes {kind} {} of slot {}, which its module does not have",
+                    port.index, port.slot
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn parse_port(text: &str) -> Result<Port, String> {
     let numbers = text
         .split_once('.')
@@ -316,4 +349,30 @@ fn parse_spi_module(text: &str) -> Result<(u8, spirack::ModuleType), String> {
         other => return Err(format!("'{other}' is not one of s4g, d5a")),
     };
     Ok((address, module_type))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn check(cable: &str) -> Result<(), String> {
+        let modules = BTreeMap::from([(2, ModuleType::Qcm), (4, ModuleType::QrmRf)]);
+        check_cables(&[parse_cable(cable)?], &modules)
+    }
+
+    #[test]
+    fn a_cable_from_an_output_to_an_input_is_taken() {
+        assert_eq!(check("2.3=4.0:0.5:13"), Ok(()));
+        assert_eq!(check("4.0=4.0"), Ok(()));
+    }
+
+    #[test]
+    fn a_cable_to_what_a_cluster_does_not_have_is_refused() {
+        let refused = [
+            "9.0=4.0", "2.0=9.0", "2.4=4.0", "4.1=4.0", "2.0=4.1", "4.0=2.0",
+        ];
+        for cable in refused {
+            assert!(check(cable).is_err(), "{cable}");
+        }
+    }
 }
