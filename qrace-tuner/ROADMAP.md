@@ -31,8 +31,10 @@ A coupler is tuned from Python and Go, and its slowest nodes measure a part of t
 
 ## Prototype 13: a coupler's parking current
 
-A coupler is brought up from its crossings to the current it parks at, as tergite-autocalibration does:
-tergite-tuner, cut from it for recalibration, reads the current from its configuration.
+A coupler is brought up from its crossings to the current it parks at, as tergite-autocalibration does.
+tergite-tuner, cut from it for recalibration, kept `cz_parametrization`'s current axis and its pick over it,
+but sweeps one current, the configuration's `initial_parking_current`, and dropped the SQUID fit and
+`zz_coupling`; this library reads the current and stores none.
 
 - `coupler_dc_spectroscopy`: the coupler's SQUID curve, `fmax`, `Ic`, `I0` and `offset`, fitted through the
   crossings the coupler's spectroscopy nodes find, each at the frequency it crosses, as
