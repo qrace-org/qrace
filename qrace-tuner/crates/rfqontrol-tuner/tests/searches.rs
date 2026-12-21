@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use rfqontrol_tuner::{NodeRun, Session, SessionConfig};
 use serde_json::json;
-use utils::{TestChip, start_chip};
+use utils::{TestChip, start_chip_with};
 
 /// A run of `node` by the whole grid, and by each strategy of its search.
 struct Compared {
@@ -45,10 +45,13 @@ fn compare(
     node: &str,
     axis: &str,
 ) -> Compared {
-    compare_with(chip, qubits, couplers, after, node, axis, &|_| {})
+    compare_with(chip, qubits, couplers, after, node, axis, &|_| {}, |chip| {
+        chip
+    })
 }
 
-/// `compare`, with the configuration changed by `change`.
+/// `compare`, with the configuration changed by `change`, and the chip by `edit`.
+#[allow(clippy::too_many_arguments)]
 fn compare_with(
     chip: &str,
     qubits: &[&str],
@@ -57,9 +60,10 @@ fn compare_with(
     node: &str,
     axis: &str,
     change: &dyn Fn(&mut SessionConfig),
+    edit: fn(String) -> String,
 ) -> Compared {
     let name = chip;
-    let first = start_chip(chip);
+    let first = start_chip_with(chip, edit);
     let get_config = |chip: &TestChip| {
         let mut config = get_config(chip, qubits, couplers);
         change(&mut config);
@@ -71,7 +75,7 @@ fn compare_with(
     drop(session);
     drop(first);
     let run = |strategy: &str| {
-        let chip = start_chip(name);
+        let chip = start_chip_with(name, edit);
         let mut config = get_config(&chip);
         config.start = Some(start.clone());
         for coupler in couplers {
@@ -157,6 +161,35 @@ fn a_resonator_search_finds_the_grid_s_crossings_of_a_coupler_above_the_resonato
     check_same(&compared, &|_| 0.11e-3);
 }
 
+/// A coupler whose top, 6.65 GHz, is between its resonators, swept over the DAC's ±3 mA: it crosses q07's
+/// resonator nowhere, and moves it only where it crosses q07, which the `fit` search's prediction may miss.
+#[test]
+fn a_resonator_search_finds_the_grid_s_crossings_of_a_coupler_between_the_resonators() {
+    let compared = compare_with(
+        "two_transmons",
+        &["q06", "q07"],
+        &["q06_q07"],
+        "resonator_spectroscopy",
+        "resonator_spectroscopy_vs_current",
+        "dc_currents",
+        &|config| {
+            let section = (config.nodes.nodes)
+                .entry("resonator_spectroscopy_vs_current".into())
+                .or_default()
+                .entry("q06_q07".into())
+                .or_default();
+            section.insert("current_start".into(), json!(-3e-3));
+            section.insert("current_stop".into(), json!(3e-3));
+            section.insert("current_points".into(), json!(61));
+        },
+        |chip| {
+            assert!(chip.contains("max_frequency = 6.2e9"));
+            chip.replace("max_frequency = 6.2e9", "max_frequency = 6.65e9")
+        },
+    );
+    check_same(&compared, &|_| 0.11e-3);
+}
+
 /// At tergite-tuner's ramp of 40 µA/s in steps of 1 µA, where the test chips' 10 mA/s hides the ramp: a
 /// search that went back over the currents would cost more than it saves. Minutes a run, so ignored unless
 /// asked for.
@@ -180,6 +213,7 @@ fn a_resonator_search_at_tergite_tuner_s_ramp_costs_no_more_than_the_grid() {
                 .unwrap();
             (dac.ramp_rate, dac.ramp_max_step) = (40e-6, 1e-6);
         },
+        |chip| chip,
     );
     check_same(&compared, &|_| 0.11e-3);
 }
@@ -204,6 +238,7 @@ fn a_qubit_search_finds_the_grid_s_crossings_over_tergite_tuner_s_currents() {
                 }
             }
         },
+        |chip| chip,
     );
     check_same(&compared, &|_| 0.11e-3);
 }
@@ -224,6 +259,7 @@ fn a_qubit_search_fails_where_the_grid_fails() {
             all.insert("frequency_points".into(), json!(31));
             all.insert("repetitions".into(), json!(200));
         },
+        |chip| chip,
     );
     check_same(&compared, &|_| 0.11e-3);
 }

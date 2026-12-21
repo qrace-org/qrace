@@ -62,13 +62,21 @@ fn coupler_dc_spectroscopy_fits_the_coupler_s_curve() {
                         .filter(|(name, _)| name.contains("crossing"))
                         .collect::<Vec<(&String, &Value)>>()
                 );
-                assert!((found_top - top).abs() < 0.1e9, "{chip} top {found_top}");
-                assert!((get("Ic") - current).abs() < 0.05e-3, "{chip} Ic {}", get("Ic"));
+                // Within twice its errors, and the sweep's step; the errors no larger than the node allows.
+                let error = |field: &str| coupler[&format!("{field}_error")].as_f64().unwrap();
                 assert!(
-                    (get("I0") - period).abs() < 0.05 * period,
-                    "{chip} I0 {}",
-                    get("I0")
+                    (found_top - top).abs() < 2.0 * error("fmax") + 0.02e9,
+                    "{chip} top {found_top}: {coupler:?}"
                 );
+                assert!(
+                    (get("Ic") - current).abs() < 2.0 * error("Ic") + 0.05e-3,
+                    "{chip}: {coupler:?}"
+                );
+                assert!(
+                    (get("I0") - period).abs() < 2.0 * error("I0") + 0.01 * period,
+                    "{chip}: {coupler:?}"
+                );
+                assert!(error("fmax") < 1e9 && error("I0") < 0.25 * period, "{chip}: {coupler:?}");
             });
         }
     });
@@ -85,7 +93,6 @@ fn a_broad_sweep_from_a_rough_parking_current_finds_one_whose_cz_benchmarks() {
         }
     });
 }
-
 fn check_park(chip: &str) {
     let chip_handle = start_chip(chip);
     let mut config = chip_handle.get_session_config(&["q06", "q07"]);
@@ -112,10 +119,19 @@ fn check_park(chip: &str) {
 
     let state = session.get_state();
     for (node, run) in &runs {
-        if let Some(Err(error)) = run.fits.get("q06_q07") {
-            eprintln!("{chip} {node}: {error}");
+        for (element, fit) in &run.fits {
+            if let Err(error) = fit {
+                eprintln!("{chip} {node} {element}: {error}");
+            }
         }
     }
+    // No coupler node calibrated while a qubit is not, as one would be at the park it was found at.
+    let qubits_calibrated = ["q06", "q07"].iter().all(|qubit| {
+        state.cs[*qubit]
+            .values()
+            .all(|status| *status == Status::Calibrated)
+    });
+    assert!(qubits_calibrated, "{chip}: {:?}", state.cs);
     let coupler = &state.couplers["q06_q07"];
     for node in ["coupler_dc_spectroscopy", "cz_parametrization", "cz_rb"] {
         assert_eq!(
@@ -139,10 +155,11 @@ fn check_park(chip: &str) {
     );
 }
 
-/// The resonators' sweep of the chip's coupler, where its own does not reach both sides of the top:
-/// two_transmons' then crosses each qubit on both.
+/// The resonators' sweep of the chip's coupler, where its own does not tell its curve: two_transmons' then
+/// crosses each qubit on both sides of the top, and reaches where a coupler 1.8 GHz higher, through the same
+/// crossings, would cross its qubits.
 fn get_sweep(chip: &str) -> Option<[f64; 3]> {
-    (chip == "two_transmons").then_some([-2.8e-3, 2.0e-3, 49.0])
+    (chip == "two_transmons").then_some([-2.8e-3, 2.8e-3, 57.0])
 }
 
 fn set_sweep(config: &mut rfqontrol_tuner::SessionConfig, sweep: Option<[f64; 3]>) {

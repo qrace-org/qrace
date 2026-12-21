@@ -87,22 +87,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   recorded one, as JSON. With the `twin` feature, `rfq_tuner_twin_start`, `rfq_tuner_twin_get_addresses`
   and `rfq_tuner_twin_stop` start rfqontrol's twin for a caller with no instrument.
 - `coupler_dc_spectroscopy`, tergite-autocalibration's: the coupler's curve, `fmax`, `Ic`, `I0` and
-  `offset`, fitted through the crossings its spectroscopy nodes stored. A resonator's crossing is taken at
-  the resonator's frequency or its qubit's, whichever leaves no crossing within the resonators' sweep that
-  the sweep did not find. On the test chips the top is within 0.06 GHz, `Ic` within 20 µA, `I0` within 3%.
+  `offset`, with their errors, fitted through the crossings its spectroscopy nodes stored: a grid of curves,
+  each crossing at the resonator's frequency or its qubit's, then least squares. It stores none where the
+  best misses a crossing, crosses where the sweep found none, has a rival unlike it, or is known too
+  loosely. On the test chips the curves found hold the chips' within twice their errors.
 - `cz_parametrization` sweeps the coupler's current, by `current_span` and `current_points` around
   `parking_current`, and stores the current whose best lead holds over its neighbours as `parking_current`,
   and the coupler's frequency there as `coupler_frequency`. From a design value 40 µA off, its broad sweep
-  finds a current whose CZ benchmarks on both test chips with a coupler.
+  finds a current whose CZ benchmarks on both test chips with a CZ.
 - `zz_coupling`, tergite-autocalibration's: the ZZ at the parking current, from the control's Ramsey with the
-  target in 0 and in 1 at currents around it. It finds the test chips' ZZ within 2%.
+  target in 0 and in 1 at currents around it. It finds the test chips' ZZ within 2.1%.
 
 ### Changed
 
 - A node that stores a new `parking_current` ramps the coupler there, leaves its qubits and the nodes of
   their couplers that measure at a parking current to be calibrated again, and `tune` goes over its nodes
-  again from the first.
-
+  again from the first. A coupler's node runs only once its qubits are calibrated for every qubit node
+  before it.
+- The `fit` search goes on as `coarse` after its prediction, so that it finds a crossing the fit missed.
+- A node's new `parking_current` beyond its DAC's `max_current` fails the node, and the coupler is not
+  ramped there.
 - The coupler's analyses read a crossing only between currents with no unmeasured current of the grid between
   them, so that a search's dataset is read as the grid's. A dataset of the whole grid reads as before.
 - A coupler node's programs are compiled once a round, not once a measurement.
@@ -124,6 +128,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A fitted parameter bounded both ways, in the middle of its bounds, had no error: the step of the Jacobian
+  the errors come from, relative to its internal value near 0, left a value such as a frequency in GHz
+  unchanged. A resonator's dip in 2 then failed after a coupler was parked elsewhere.
+- `ramsey_correction` refuses a qubit's frequency fitted at the end of the drive frequencies, whose error,
+  through the bound, said nothing.
 - The review of prototype 11:
   - Go: a session call from a progress callback while another goroutine closed the session hung. A call
     from the callback is now refused at once, `Close` from it closes the session as the tune returns, and

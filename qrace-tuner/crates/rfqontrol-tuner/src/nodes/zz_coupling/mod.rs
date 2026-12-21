@@ -113,7 +113,19 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     for current in values.chunks(2 * size) {
         let [zero, one] = [&current[..size], &current[size..]]
             .map(|values| get_frequency(frequencies, delays, values));
-        let (zero, one) = (zero?, one?);
+        // The target in 1 moves the control by the ZZ: beyond the detunings, its fringes do not show it.
+        let span = frequencies[frequencies.len() - 1] - frequencies[0];
+        let explain = |state: u8| {
+            move |error: Error| {
+                Error::analysis_failed(format!(
+                    "the control's Ramsey with the target in {state}: {}; a ZZ near half the detunings' span, \
+                     {:.2} MHz, or more needs wider detunings",
+                    error.message,
+                    span / 2e6
+                ))
+            }
+        };
+        let (zero, one) = (zero.map_err(explain(0))?, one.map_err(explain(1))?);
         let error = zero.error.zip(one.error).map(|(a, b)| a.hypot(b));
         couplings.push(Fit {
             value: one.value - zero.value,

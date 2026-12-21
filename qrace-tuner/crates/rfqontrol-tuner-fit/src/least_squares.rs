@@ -203,14 +203,23 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
         self.get_residuals_at(&self.internal)
     }
 
-    /// The Jacobian by forward differences, as MINPACK's `lmdif`.
-    fn get_jacobian(&self) -> DMatrix<f64> {
+    /// The Jacobian by forward differences, as MINPACK's `lmdif`: each step relative to the internal value.
+    /// For the errors, `bounded_step` makes the step of a parameter bounded both ways at least the step of
+    /// an internal value of 1: inside it is an angle, near 0 in the middle of its bounds, and a step relative
+    /// to that would leave a value such as a frequency in GHz unchanged by the rounding, and its column 0.
+    fn get_jacobian(&self, bounded_step: bool) -> DMatrix<f64> {
         let step = f64::EPSILON.sqrt();
         let residuals = self.get_residuals();
         let mut jacobian = DMatrix::zeros(residuals.len(), self.internal.len());
         for column in 0..self.internal.len() {
             let mut internal = self.internal.clone();
-            let delta = match step * internal[column].abs() {
+            let parameter = &self.parameters[self.varying[column]];
+            let scale = match bounded_step && parameter.min.is_finite() && parameter.max.is_finite()
+            {
+                true => internal[column].abs().max(1.0),
+                false => internal[column].abs(),
+            };
+            let delta = match step * scale {
                 0.0 => step,
                 delta => delta,
             };
@@ -240,7 +249,7 @@ impl<F: Fn(&[f64]) -> Vec<f64>> LeastSquaresProblem<f64, Dyn, Dyn> for Problem<'
     }
 
     fn jacobian(&self) -> Option<DMatrix<f64>> {
-        Some(self.get_jacobian()).filter(|jacobian| jacobian.iter().all(|d| d.is_finite()))
+        Some(self.get_jacobian(false)).filter(|jacobian| jacobian.iter().all(|d| d.is_finite()))
     }
 }
 
@@ -341,8 +350,25 @@ fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
     problem: &Problem<'_, F>,
     reduced_chi_square: f64,
 ) -> Option<Vec<f64>> {
-    let jacobian = problem.get_jacobian();
-    let covariance = (jacobian.transpose() * &jacobian).try_inverse()?;
+    let mut jacobian = problem.get_jacobian(true);
+    // Each column scaled to unit length, and the inverse scaled back: the same covariance, but one that
+    // parameters of very different scales, such as a phase's slope and offset over a frequency in GHz, do
+    // not leave to the rounding.
+    let norms: Vec<f64> = (jacobian.column_iter())
+        .map(|column| column.norm())
+        .collect();
+    if norms.iter().any(|norm| !norm.is_normal()) {
+        return None;
+    }
+    for (mut column, norm) in jacobian.column_iter_mut().zip(&norms) {
+        column /= *norm;
+    }
+    let mut covariance = (jacobian.transpose() * &jacobian).try_inverse()?;
+    for row in 0..norms.len() {
+        for column in 0..norms.len() {
+            covariance[(row, column)] /= norms[row] * norms[column];
+        }
+    }
     let errors: Vec<f64> = (problem.varying.iter().enumerate())
         .map(|(position, &index)| {
             let gradient = get_gradient(&problem.parameters[index], problem.internal[position]);
@@ -358,6 +384,39 @@ fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Lorentzian dip at 6.5 GHz, its centre bounded by the sweep and started 30 Hz from the middle of it,
+    /// where its internal value is near 0: its error is known, as from any other start.
+    #[test]
+    fn a_frequency_in_the_middle_of_its_bounds_has_an_error() {
+        let centre = 6.5e9 + 40.0;
+        let frequencies: Vec<f64> = (0..41).map(|i| 6.498e9 + 1e5 * f64::from(i)).collect();
+        let get_dip = |frequency: f64, values: &[f64]| {
+            1.0 - values[1] / (1.0 + ((frequency - values[0]) / 1.6e5).powi(2))
+        };
+        let measured: Vec<f64> = (frequencies.iter().enumerate())
+            .map(|(i, frequency)| {
+                get_dip(*frequency, &[centre, 0.9]) + 1e-3 * (f64::from(i as u32) * 2.4).sin()
+            })
+            .collect();
+        let parameters = [
+            Parameter::bounded("centre", 6.5e9 + 30.0, 6.498e9, 6.502e9),
+            Parameter::bounded("depth", 0.5, 0.0, 1.0),
+        ];
+        let fitted = fit(&parameters, |values| {
+            (frequencies.iter().zip(&measured))
+                .map(|(frequency, measured)| get_dip(*frequency, values) - measured)
+                .collect()
+        })
+        .unwrap();
+        let centre_fit = fitted.parameters["centre"];
+        let error = centre_fit.error.expect("an error");
+        assert!(error > 0.0 && error < 1e3, "{centre_fit:?}");
+        assert!(
+            (centre_fit.value - centre).abs() < 5.0 * error + 100.0,
+            "{centre_fit:?}"
+        );
+    }
 
     #[test]
     fn a_bounded_value_survives_the_change_of_variables() {

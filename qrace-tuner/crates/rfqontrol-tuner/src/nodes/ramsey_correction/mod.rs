@@ -158,6 +158,16 @@ pub(super) fn get_frequency(
     let step = (frequencies.windows(2))
         .map(|pair| pair[1] - pair[0])
         .fold(f64::INFINITY, f64::min);
+    // A fit pinned at a bound is not where the V fits best, and its error, through the bound, is no error.
+    if [first, last]
+        .iter()
+        .any(|bound| (fit.value - bound).abs() < MAX_ERROR * step)
+    {
+        return Err(Error::analysis_failed(format!(
+            "the fringes put the qubit at {:.0} Hz, the end of the drive frequencies: its fit does not know it",
+            fit.value
+        )));
+    }
     match fit.error {
         Some(error) if error.is_finite() && error <= MAX_ERROR * step => {}
         _ => {

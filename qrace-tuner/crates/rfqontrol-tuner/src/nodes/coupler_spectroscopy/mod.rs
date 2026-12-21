@@ -321,16 +321,19 @@ pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Erro
         ),
         ("target_resonator_crossing_points", get_crossings(&target)?),
     ]);
-    // The currents swept, from the lowest to the highest, so that `coupler_dc_spectroscopy` knows where a
-    // crossing would have been seen.
+    // The currents swept, the lowest, the highest and the grid's step, so that `coupler_dc_spectroscopy`
+    // knows where a crossing would have been seen.
     let rows = get_rows(dataset, &control, 2)?;
     let fit = |value| Fit { value, error: None };
-    fits.insert("resonator_sweep_currents[]".into(), fit(2.0));
-    fits.insert("resonator_sweep_currents[0]".into(), fit(rows.currents[0]));
-    fits.insert(
-        "resonator_sweep_currents[1]".into(),
-        fit(rows.currents[rows.currents.len() - 1]),
-    );
+    let swept = [
+        rows.currents[0],
+        rows.currents[rows.currents.len() - 1],
+        rows.step,
+    ];
+    fits.insert("resonator_sweep_currents[]".into(), fit(swept.len() as f64));
+    for (index, value) in swept.into_iter().enumerate() {
+        fits.insert(format!("resonator_sweep_currents[{index}]"), fit(value));
+    }
     Ok(fits)
 }
 

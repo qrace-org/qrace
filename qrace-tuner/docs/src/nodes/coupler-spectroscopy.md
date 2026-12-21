@@ -42,7 +42,7 @@ between currents with no unmeasured current of the grid between them.
 | `grid` | Every current, as tergite-tuner does. |
 | `coarse` | Every `coarse_stride`-th current and the last, rising; then, pass by pass, every current between two neighbours that are flagged, until none is. |
 | `adaptive` | One rising sweep: a step of the grid where a level moves by more than a quarter of the jump the analysis looks for, `coarse_stride` steps where none does. A stride a level jumps across against its trend, or is lost in, is filled in before the sweep goes on; then, as `coarse`, any interval still flagged. |
-| `fit` | Every `coarse_stride`-th current and the last, rising; then, falling, those within `coarse_stride` steps of each crossing the coupler's fitted SQUID curve predicts. `coarse` if it does not fit. |
+| `fit` | Every `coarse_stride`-th current and the last, rising; then, falling, those within `coarse_stride` steps of each crossing the coupler's fitted SQUID curve predicts; then on as `coarse`, for a crossing it did not predict. `coarse` if it does not fit. |
 
 A coupler's current ramps slowly: at tergite-tuner's 40 µA/s, 4 mA take 100 s, more than a resonator's
 spectroscopy at a current. A pass back over the currents can cost more than the currents it saves, which

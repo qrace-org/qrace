@@ -46,7 +46,9 @@ pub fn start_chip_with_zz(name: &str) -> TestChip {
     })
 }
 
-fn start_chip_with(name: &str, edit: impl FnOnce(String) -> String) -> TestChip {
+/// A chip of `tests/chips/` with its `chip.toml` changed by `edit`.
+#[allow(dead_code)]
+pub fn start_chip_with(name: &str, edit: impl FnOnce(String) -> String) -> TestChip {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/chips")
         .join(name);

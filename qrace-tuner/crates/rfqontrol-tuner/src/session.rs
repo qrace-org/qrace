@@ -169,16 +169,32 @@ impl Session {
                     "the node configuration has a section {name}, which is not a node"
                 ))
             })?;
-            // A search's settings are checked before anything runs.
+            // A search's settings, and a coupler's currents around its parking current, are checked before
+            // anything runs.
             if let Element::Coupler {
-                search: Some(search),
-                ..
+                search,
+                get_currents,
             } = node.element
             {
                 for coupler in &config.couplers {
                     let record = config.nodes.get_overrides(name, coupler);
-                    get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?;
-                    get_strategy(&record, coupler, search.strategy)?;
+                    if let Some(search) = search {
+                        get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?;
+                        get_strategy(&record, coupler, search.strategy)?;
+                    }
+                    let mut parked = config
+                        .device
+                        .couplers
+                        .get(coupler)
+                        .cloned()
+                        .unwrap_or_default();
+                    if node.is_parked() && parked.contains_key(PARKING_CURRENT) {
+                        merge(&mut parked, &record);
+                        get_currents(coupler, &parked).map_err(|mut error| {
+                            error.message = format!("{name}: {}", error.message);
+                            error
+                        })?;
+                    }
                 }
             }
         }
@@ -282,9 +298,26 @@ impl Session {
                     false => &self.config.qubits,
                     true => &self.config.couplers,
                 };
+                // A coupler's node waits for its qubits to be calibrated for every qubit node it runs after,
+                // not only those it depends on itself: a coupler parked elsewhere leaves them to be calibrated
+                // again.
+                let qubit_ancestors: Vec<&str> = match node.element.is_coupler() {
+                    false => Vec::new(),
+                    true => (self.graph.get_ancestors(node.name)?.into_iter())
+                        .filter(|other| matches!(other.element, Element::Qubit))
+                        .map(|other| other.name)
+                        .collect(),
+                };
                 let mut elements = Vec::new();
                 for element in candidates {
                     let mut is_ready = !is_calibrated(element, node.name);
+                    if node.element.is_coupler() {
+                        for qubit in self.get_roles(element)? {
+                            is_ready &= qubit_ancestors
+                                .iter()
+                                .all(|name| is_calibrated(&qubit, name));
+                        }
+                    }
                     for name in depends_on {
                         let is_done = match (node.element, self.graph.get_node(name)?.element) {
                             (coupler, Element::Qubit) if coupler.is_coupler() => {
@@ -467,10 +500,25 @@ impl Session {
                 (before != Some(current)).then(|| (coupler.clone(), current))
             })
             .collect();
+        // The coupler is ramped before the state says it is there, and never beyond its DAC's max_current,
+        // whichever node stored the current.
+        for (coupler, current) in &parked {
+            let dac = self.get_dac(coupler)?;
+            if current.abs() > dac.max_current {
+                return Err(Error::invalid_input(format!(
+                    "{} stores {coupler} {PARKING_CURRENT} as {current} A, beyond its DAC's max_current, ±{} \
+                     A: the coupler stays where it is",
+                    node.name, dac.max_current
+                )));
+            }
+        }
+        for (coupler, current) in &parked {
+            let dac = self.get_dac(coupler)?;
+            self.get_rack()?
+                .set_current(dac.module, dac.dac, *current)?;
+        }
         self.state = state;
-        for (coupler, current) in parked {
-            let dac = self.get_dac(&coupler)?;
-            self.get_rack()?.set_current(dac.module, dac.dac, current)?;
+        for (coupler, _) in parked {
             self.set_parked(node, &coupler)?;
         }
         Ok(run)
@@ -907,11 +955,9 @@ impl Session {
                             match get_predicted(
                                 node, plans, &records, &sweeps, search, &blocks, &axis, stride,
                             ) {
-                                Some(predicted) => {
-                                    // After the prediction is measured, the search ends.
-                                    strategy = Strategy::Grid;
-                                    predicted
-                                }
+                                // After the prediction, the search goes on as `coarse` does, so that a
+                                // crossing the fit does not predict is found where the levels move.
+                                Some(predicted) => predicted,
                                 None => continue,
                             }
                         }
