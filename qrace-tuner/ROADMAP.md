@@ -11,13 +11,22 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 12 | Its prototype 20: rfqontrol on real hardware. |
+| 13 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
 
-## Prototype 12: real hardware
+## Prototype 12: couplers from Python and Go, and searches that measure less
+
+A coupler is tuned from Python and Go, and its slowest nodes measure a part of their grid.
+
+- A Python script and a Go program find a coupler's crossings on the twin.
+- The coupler's sweeps of current and `cz_parametrization`'s of frequency measure a coarse grid, then only
+  where the analysis needs more: between currents where a crossing may be, around the best frequencies.
+  Each finds what the whole grid finds, on every test chip, in fewer points; the whole grid stays a setting.
+
+## Prototype 13: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
 
@@ -52,11 +61,9 @@ Answers these prototypes wait on. None is a prototype.
 - Repetitions the twin works out once: it plays each shot, so a sweep costs its points times its
   repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
   200.
-- Searches that measure less than a grid. The coupler's sweeps, current by frequency, and the CZ's,
-  frequency by amplitude, are the slowest nodes, here as in tergite-tuner. A coarse sweep refined around its
-  best region, adaptive or Bayesian sampling, or the coupler's SQUID curve fitted from a few currents, which
-  then predicts its crossings and the CZ's frequency so that only their neighbourhoods are measured.
-  Once one works here, port it to tergite-tuner, whose nodes these follow.
+- Port prototype 12's searches to tergite-tuner, whose nodes these follow.
+- Searches that measure less still: adaptive or Bayesian sampling, or the coupler's SQUID curve fitted from a
+  few currents, which then predicts its crossings so that only their neighbourhoods are measured.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.
