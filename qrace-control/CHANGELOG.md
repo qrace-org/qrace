@@ -355,6 +355,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A `measure` with no bit that a `defcal measure` does averages the capture it returns over the
+  repetitions, as one the device does: it kept every repetition, so a sweep of many shots filled a
+  module's 3,000,000 bins.
 - Twin: what a stretch between readings does to each dressed state is worked out once it has played as
   often as its cell has states, not on its second play, which cost as much as that many plays of a
   stretch that seldom repeats more.

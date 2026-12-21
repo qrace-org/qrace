@@ -370,6 +370,9 @@ pub(super) struct Pulses {
     pub(super) start: Option<String>,
     /// Whether the body of the `defcal` in use has returned a capture.
     pub(super) is_returned: bool,
+    /// Whether the capture the `defcal measure` in use returns is averaged over the repetitions: it is
+    /// of a `measure` that keeps no bit.
+    pub(super) is_averaged: bool,
     /// The calibrations whose statements are being converted, the innermost last.
     pub(super) bodies: Vec<Body>,
     /// What the amplitude of what is played on each frame is multiplied by, if not by 1.
@@ -389,6 +392,7 @@ impl Default for Pulses {
             used: Vec::new(),
             start: None,
             is_returned: false,
+            is_averaged: false,
             bodies: Vec::new(),
             scales: BTreeMap::new(),
             samples: Cell::new(0),

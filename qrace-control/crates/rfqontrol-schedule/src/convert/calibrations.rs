@@ -295,7 +295,11 @@ impl Converter<'_> {
             let on_qubit = std::slice::from_ref(qubit);
             if let Some(found) = self.pulses.find_calibration(MEASURE, &[], on_qubit) {
                 let label = bit.unwrap_or(qubit).to_owned();
-                if !self.run_calibration(span, found, &[], on_qubit, Some(&label), bit)? {
+                let outer = std::mem::replace(&mut self.pulses.is_averaged, bit.is_none());
+                let is_returned =
+                    self.run_calibration(span, found, &[], on_qubit, Some(&label), bit);
+                self.pulses.is_averaged = outer;
+                if !is_returned? {
                     let message = format!(
                         "the 'defcal measure' that '{qubit}' is measured by returns no capture, \
                          so nothing is measured: it ends with 'return {BIT_CAPTURE}(...);'"
@@ -560,7 +564,7 @@ impl Converter<'_> {
                     let message = "a capture is measured into one bit";
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
                 };
-                self.add_capture(span, name, arguments, Some(bit), Some(bit))?;
+                self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
             }
             StatementKind::ClassicalDeclaration {
                 classical_type,
@@ -629,7 +633,8 @@ impl Converter<'_> {
                         ..
                     })),
             } if is_capture(&name.name) => {
-                self.add_capture(span, name, arguments, label, None)?;
+                let is_averaged = self.pulses.is_averaged;
+                self.add_capture(span, name, arguments, label, None, is_averaged)?;
                 self.pulses.is_returned = true;
                 self.jump = Some(Jump::Return);
             }
@@ -651,7 +656,7 @@ impl Converter<'_> {
                     let message = "a capture is measured into one bit";
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
                 };
-                self.add_capture(span, name, arguments, Some(bit), Some(bit))?;
+                self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
             }
             StatementKind::DelayInstruction { duration, qubits } => {
                 let duration = self.variables.get_duration(duration)?;
@@ -809,7 +814,7 @@ impl Converter<'_> {
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         if is_capture(function) {
             // What it measures is kept nowhere, which is refused.
-            return self.add_capture(span, name, arguments, None, None);
+            return self.add_capture(span, name, arguments, None, None, false);
         }
         match (function, arguments) {
             ("play", [frame, waveform]) => {
@@ -944,7 +949,8 @@ impl Converter<'_> {
     }
 
     /// An acquisition on a frame, kept under `label`. `bit` is the bit it is assigned to
-    /// where it stands, which is busy with it.
+    /// where it stands, which is busy with it. An averaged one keeps the mean of the
+    /// repetitions, and else each repetition.
     fn add_capture(
         &mut self,
         span: Span,
@@ -952,6 +958,7 @@ impl Converter<'_> {
         arguments: &[Expression],
         label: Option<&str>,
         bit: Option<&str>,
+        is_averaged: bool,
     ) -> Result<()> {
         let function = name.name.as_str();
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
@@ -985,7 +992,7 @@ impl Converter<'_> {
                 acq_label,
                 weights_a: None,
                 weights_b: None,
-                average_segment_repetitions: false,
+                average_segment_repetitions: is_averaged,
             },
             (IQ_CAPTURE, Filter::Weights(weights), []) => PulseOperation::IqIntegration {
                 port,
@@ -994,7 +1001,7 @@ impl Converter<'_> {
                 acq_label,
                 weights_a: Some(weights.clone()),
                 weights_b: Some(weights),
-                average_segment_repetitions: false,
+                average_segment_repetitions: is_averaged,
             },
             (BIT_CAPTURE, Filter::Duration(duration), [] | [_, _]) => {
                 let rotation = match others.first() {
@@ -1017,7 +1024,7 @@ impl Converter<'_> {
                     acq_label,
                     acq_rotation: rotation,
                     acq_threshold: threshold,
-                    average_segment_repetitions: false,
+                    average_segment_repetitions: is_averaged,
                     feedback_trigger_label: None,
                 }
             }

@@ -563,9 +563,12 @@ c[1] = measure q[0];";
     assert!((rotation - 45.0).abs() < 1e-12);
     first["acq_rotation"] = 45.0.into();
     assert_eq!(first, acquisition("c[0]"));
-    // With no bit, what is measured is kept under the name of the qubit.
+    // With no bit, what is measured is kept under the name of the qubit, averaged over the
+    // repetitions, as a `measure` with no bit of the device's is.
     assert_eq!(labels[1]["acq_label"], "q0");
+    assert_eq!(labels[1]["average_segment_repetitions"], true);
     assert_eq!(labels[2]["acq_label"], "c[1]");
+    assert_eq!(labels[2]["average_segment_repetitions"], false);
     // The qubit with no `defcal` is measured as the device configuration says.
     assert_eq!(
         operations[3],

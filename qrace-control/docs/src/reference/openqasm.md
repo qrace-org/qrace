@@ -866,7 +866,9 @@ compiled for a cluster, with the port and the clock and no line.
 What a capture acquires is kept under a label, as [a bit](#bits) is: the bit it is assigned to,
 `c = capture_v2(...);`, a bit of the calibration that is declared with it,
 `bit b = capture_v2(...);`, or the bit of the measurement when a `defcal measure` returns it. A `measure`
-with no bit keeps it under the name of the qubit, `q0`. A capture that is kept nowhere is refused, in
+with no bit keeps it under the name of the qubit, `q0`, averaged over the repetitions as a `measure`
+with no bit is without a `defcal`: one value for each time the qubit is measured. Every other capture
+keeps each repetition. A capture that is kept nowhere is refused, in
 a `defcal measure` too: what is measured is what the body returns, and a `defcal measure` whose body
 returns no capture is refused where a qubit is measured by it.
 
