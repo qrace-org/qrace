@@ -105,14 +105,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `qubit_spectroscopy_vs_current`, as tergite-autocalibration's measures the qubits, and fits them with the
   crossings, each in steps of its sweep: the
   coupler's pull on its qubits fixes the curve's current and period, and two crossings its top. Over
-  couplers swept over ±3 mA, given exact crossings, it stores 128 curves of 150, against 100 from the
+  couplers swept over ±3 mA, given exact crossings, it stores 127 curves of 150, against 100 from the
   crossings alone, none wrong.
+- `coupler_dc_spectroscopy` fits the asymmetry of the coupler's SQUID, up to its new setting
+  `max_asymmetry`, 0.2 by default, and stores it: an asymmetric SQUID fitted as a symmetric one stored a
+  period wrong beyond its errors. Its rivals are fitted in full with the crossings alone too, and with the
+  pulls it starts from the grid's cell that fits best in full.
 
 ### Changed
 
 - A qubit that `coupler_anticrossing` or `qubit_spectroscopy_vs_current` loses through to an end of the
   sweep, with no crossing found, no longer fails the coupler: its crossings found and its frequencies are
   stored, as the coupler's pull that `coupler_dc_spectroscopy` fits.
+- A resonator's or qubit's crossings gather only jumps one after another, not every jump within 10 steps of
+  a group's first, as tergite-tuner's: a coupler of a short period crosses its resonator and its qubit a
+  few steps apart near each top, and the merged crossing between them fitted a wrong curve.
+- Qubit peaks spread over fewer than three steps count as no pull: they no longer lower the crossings
+  `coupler_dc_spectroscopy` needs.
 
 - A node that stores a new `parking_current` ramps the coupler there, leaves its qubits and the nodes of
   their couplers that measure at a parking current to be calibrated again, and `tune` goes over its nodes

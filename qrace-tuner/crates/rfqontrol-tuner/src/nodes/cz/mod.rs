@@ -381,8 +381,13 @@ fn get_coupler_frequency(
     else {
         return Ok(None);
     };
-    let phase = std::f64::consts::PI * (current - top) / period;
-    Ok(Some(fmax * phase.cos().abs().sqrt() + offset))
+    // A curve stored before the asymmetry was fitted is of a symmetric SQUID.
+    let asymmetry = get("asymmetry").unwrap_or(0.0);
+    let (sin, cos) = (std::f64::consts::PI * (current - top) / period).sin_cos();
+    let shape = (cos * cos + asymmetry * asymmetry * sin * sin)
+        .sqrt()
+        .sqrt();
+    Ok(Some(fmax * shape + offset))
 }
 
 /// Each frequency's best lead, over the currents and the amplitudes.

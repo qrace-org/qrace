@@ -11,8 +11,11 @@ the tuner finds the current it parks at.
 [coupler spectroscopy](coupler-spectroscopy.md) found:
 
 ```text
-f(I) = fmax · sqrt(|cos(π (I - Ic) / I0)|) + offset
+f(I) = fmax · (cos²(π (I - Ic) / I0) + d² sin²(π (I - Ic) / I0))^¼ + offset
 ```
+
+with `d` the asymmetry of its SQUID's junctions: 0 for equal ones, whose curve is `sqrt(|cos|)`, as
+tergite-autocalibration's.
 
 It measures nothing: tergite-autocalibration's measures the qubits' and resonators' spectroscopy against
 the current again, then fits its crossings. It runs after `qubit_spectroscopy_vs_current`, which runs after
@@ -33,8 +36,19 @@ the curve only if:
 
 - it passes within three steps of each crossing;
 - it makes no crossing within the sweep, beyond its errors from the ends, that the sweep did not find;
-- no curve of the grid unlike it, beyond three of its errors, scores within 4 of the best;
+- no curve of the grid that scores within 4 of the best, fitted in full, fits within 4 of its chi-square
+  beyond two of its errors, nor fails to be fitted;
 - its top is known within 1 GHz, its current within 0.1 mA and its period within a quarter.
+
+The grid is of equal junctions; the least squares fit the curve at each asymmetry from 0 to
+`max_asymmetry`, by 0.1, and keep the one of the least chi-square. Its stored errors, and whether they fix
+the curve, are widened by how far the curves of the others within 1 of it are, times the reduced
+chi-square where it is more than 1; rivals are told apart at its own. The asymmetry shows at the curve's
+bottom, which crossings near its top tell little of: an asymmetric SQUID fitted as an equal one stores a
+period wrong by more than its errors, and crossings and pulls near the top fit an asymmetry of 0 about as
+well as one of 0.3. `max_asymmetry` is 0.2 by default, for junctions designed equal, which fabrication
+leaves within a few percent: a coupler designed with unequal ones needs it set from its design, up to 0.6,
+or it stores a wrong period. Its curve is then known less well where its sweeps do not reach its bottom.
 
 Otherwise it fails, saying which, and what would tell the curves apart: a sweep over more of the period,
 or the qubits measured over the currents.
@@ -45,7 +59,8 @@ Far from a crossing the coupler pulls each qubit by their coupling squared over 
 qubit's frequency against the current follows the curve's shape, `sqrt(|cos(π (I - Ic) / I0)|)`, whatever
 its top and offset: the pull fixes the curve's current and period, and the crossings its top. Where a
 qubit's spectroscopy against the current stored its peaks, eight or more over both qubits, four or more of
-each, the fit uses them too:
+each, spread over three or more of its steps, the fit uses them too; flatter ones, of a coupler far from
+the qubit wherever its peak was found, tell nothing of the shape:
 
 - The grid adds to each cell's score how badly the cell's shape explains each qubit's peaks, a tenth of
   their chi-square in steps of the qubit's spectroscopy, which a peak is known to, as a crossing is to the
@@ -53,18 +68,25 @@ each, the fit uses them too:
   shape, through the qubit's frequency, fitted at each place along the shape where the coupler would cross
   it, without the peaks it leaves more than 10 steps off, near a crossing or on the coupler's branch.
 - The least squares fit each qubit's peaks too, as the qubit's branch of its avoided crossing with the
-  coupler, with the qubit's frequency and coupling, again without the peaks left more than 10 steps off.
+  coupler, with the qubit's frequency and coupling, again without the peaks left more than 10 steps off,
+  each of which then counts as 10 steps off, so that fits that leave out different peaks compare. Its
+  errors are as the steps say, or as the residuals scatter where they scatter more.
   The offset is then fitted at 0, -0.15 and -0.3 GHz, as above.
-- A curve unlike the best scores within 4 of it is fitted in full with the pulls too, and is a rival only
-  if it fits within 4 of the best's chi-square, beyond two of the best's errors, or the fit cannot settle
-  it. More than 40 such curves fail the fit.
+- The grid counts the pulls too coarsely to tell their curves apart: of its cells within 16 of its best,
+  the 10 least alike are fitted in full, and the fit starts from the one that fits best.
+- Rivals are fitted with the pulls too. More than 40 of them fail the fit.
 - Two crossings are enough.
+
+| Setting | Is | Default |
+| --- | --- | --- |
+| `max_asymmetry` | The largest asymmetry of the SQUID's junctions fitted, from 0 to below 1. | 0.2. |
 
 | Stored | Is |
 | --- | --- |
 | `fmax`, `offset` | The scale and offset, in Hz: the top is their sum. |
 | `Ic` | The current of the top nearest the crossings' middle, in amperes. |
 | `I0` | The period, in amperes. |
+| `asymmetry` | The SQUID's, `d`. |
 
 Each with its error, `_error`. The offset is a transmon's, less its charging energy, from 0.3 GHz below 0
 to 0. Where the crossings are at three levels or more, five or more of them, it is fitted; otherwise the
@@ -75,10 +97,10 @@ errors.
 
 It fails with fewer than 4 crossings, or 2 with the pulls. Given each crossing to its sweep's step, over
 couplers of many tops, periods and currents, swept over ±3 mA, it stores each one's curve, or none: from
-the crossings alone, 100 of 150; with the qubits' peaks, within tergite-tuner's 6 MHz, 128, and 130 with
-the peaks moved by up to two steps, none wrong. That is the fit's: the crossings the resonators' and
-qubits' spectroscopy finds are less exact, and close ones merge, so on the twin a coupler of a short
-period still stores a wrong curve (see the [roadmap](../ROADMAP.md)). tergite_v8a's resonators swept over
+the crossings alone, 100 of 150; with the qubits' peaks, within tergite-tuner's 6 MHz around their `f01`
+at 0 A, 127, and 127 with the peaks moved by up to two steps, none wrong. On the twin, a coupler of a
+period of 2.5 mA, whose crossings near each top are a few steps apart, and one whose junctions are unequal
+by 0.3, fitted with a `max_asymmetry` of 0.6, swept over ±3 mA, store their curve or none. tergite_v8a's resonators swept over
 tergite-tuner's -1 to 0.95 mA jump at four currents through which two curves fit; its qubits' spectroscopy
 against the current tells which.
 

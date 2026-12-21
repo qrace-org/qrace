@@ -15,7 +15,7 @@ mod utils;
 
 use rfqontrol_tuner::{Session, Status};
 use serde_json::{Value, json};
-use utils::{start_chip, start_chip_with_zz};
+use utils::{start_chip, start_chip_with, start_chip_with_zz};
 
 /// The coupler's curve on each chip with a coupler: its top, the current at it and its period, from the
 /// chip's flux line, against what `coupler_dc_spectroscopy` fits through the crossings. two_transmons' sweeps
@@ -130,6 +130,96 @@ fn the_qubits_pull_tells_the_curve_where_the_crossings_fit_two() {
         session.get_state(),
         [7.3e9, -0.25 / 300.0, 1.0 / 300.0],
     );
+}
+
+/// tergite_v8a's coupler of a period of 2.5 mA, its top at 7.8 GHz and -1 mA.
+const SHORT_PERIOD: [(&str, &str); 3] = [
+    ("max_frequency = 7.3e9", "max_frequency = 7.8e9"),
+    ("flux_offset = 0.25", "flux_offset = 0.4"),
+    ("flux_per_current = 300.0", "flux_per_current = 400.0"),
+];
+
+/// tergite_v8a's coupler with junctions that differ, its SQUID's asymmetry 0.3, and its top at -0.6 mA.
+const ASYMMETRIC: [(&str, &str); 3] = [
+    (
+        "max_frequency = 7.3e9",
+        "max_frequency = 7.3e9\nasymmetry = 0.3",
+    ),
+    ("flux_offset = 0.25", "flux_offset = 0.09"),
+    ("flux_per_current = 300.0", "flux_per_current = 150.0"),
+];
+
+/// Couplers unlike the test chips', each on tergite_v8a's qubits, its resonators and qubits swept over the
+/// DAC's ±3 mA: one of a short period, 2.5 mA, whose top, above the resonators, crosses each twice within
+/// a few steps; and one whose SQUID's junctions differ, so that its curve is rounder at its bottom than
+/// `sqrt|cos|`, fitted with a `max_asymmetry` that allows it, as for a coupler designed so. Each stores its
+/// curve, or none.
+#[test]
+fn couplers_unlike_the_test_chips_store_their_curve_or_none() {
+    std::thread::scope(|scope| {
+        for (name, edits, truth, max_asymmetry) in [
+            (
+                "short period",
+                SHORT_PERIOD,
+                [7.8e9, -0.4 / 400.0, 1.0 / 400.0],
+                None,
+            ),
+            (
+                "asymmetric",
+                ASYMMETRIC,
+                [7.3e9, -0.09 / 150.0, 1.0 / 150.0],
+                Some(0.6),
+            ),
+        ] {
+            scope.spawn(move || {
+                let chip_handle = start_chip_with("tergite_v8a", |mut chip| {
+                    for (old, new) in edits {
+                        assert!(chip.contains(old), "{old}");
+                        chip = chip.replacen(old, new, 1);
+                    }
+                    chip
+                });
+                let mut config = chip_handle.get_session_config(&["q06", "q07"]);
+                config.couplers = vec!["q06_q07".into()];
+                for node in [
+                    "resonator_spectroscopy_vs_current",
+                    "qubit_spectroscopy_vs_current",
+                ] {
+                    let section = (config.nodes.nodes)
+                        .entry(node.into())
+                        .or_default()
+                        .entry("q06_q07".into())
+                        .or_default();
+                    section.insert("current_start".into(), json!(-3e-3));
+                    section.insert("current_stop".into(), json!(3e-3));
+                    section.insert("current_points".into(), json!(61));
+                }
+                if let Some(max_asymmetry) = max_asymmetry {
+                    (config.nodes.nodes)
+                        .entry("coupler_dc_spectroscopy".into())
+                        .or_default()
+                        .entry("q06_q07".into())
+                        .or_default()
+                        .insert("max_asymmetry".into(), json!(max_asymmetry));
+                }
+                let mut session = Session::open(config).unwrap();
+
+                let runs = session.tune("coupler_dc_spectroscopy").unwrap();
+
+                for (node, run) in &runs {
+                    if let Some(Err(error)) = run.fits.get("q06_q07") {
+                        eprintln!("{name} {node}: {error}");
+                    }
+                }
+                let state = session.get_state();
+                if state.cs["q06_q07"].get("coupler_dc_spectroscopy") == Some(&Status::Calibrated) {
+                    check_curve(name, state, truth);
+                } else {
+                    eprintln!("{name}: no curve, {:?}", state.couplers["q06_q07"]);
+                }
+            });
+        }
+    });
 }
 
 /// From a parking current 40 µA off the chip's design value, `cz_parametrization`'s broad sweep around it,

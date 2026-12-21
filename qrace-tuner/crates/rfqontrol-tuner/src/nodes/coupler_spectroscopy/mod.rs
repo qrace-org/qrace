@@ -617,6 +617,11 @@ pub fn get_sides_crossed(
 /// `threshold`, gathered into groups no wider than `min_interval`, each crossing its group's mean. A lone
 /// frequency not found between two found within `spurious` of each other is their mean. `thresholds` is
 /// `[threshold, spurious, min_interval]`.
+///
+/// A group is of jumps one after another, as one crossing spreads over neighbouring currents: tergite-tuner's
+/// gathers every jump within `min_interval` of a group's first, which merges two crossings a few steps
+/// apart, as a coupler of a short period crosses its resonator and its qubit near each top, into one
+/// between them, through which a wrong curve fits.
 pub fn get_crossing_currents(
     currents: &[f64],
     frequencies: &[f64],
@@ -644,7 +649,7 @@ pub fn get_crossing_currents(
         let ((start, first, before), (stop, second, after)) = (pair[0], pair[1]);
         if is_neighbour(start, stop) && (after - before).abs() > threshold {
             if let Some(start) = group.first()
-                && second - start > min_interval
+                && (second - start > min_interval || group.last() != Some(&first))
             {
                 crossings.push(group.iter().sum::<f64>() / group.len() as f64);
                 group.clear();

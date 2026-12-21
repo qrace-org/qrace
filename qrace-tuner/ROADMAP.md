@@ -59,11 +59,6 @@ Answers these prototypes wait on. None is a prototype.
 - `coupler_dc_spectroscopy` stores no curve for about one coupler in seven swept over ±3 mA, with its
   qubits' pull: most cross their qubits and resonators twice or less there. A qubit sweep that follows the
   qubit, rather than a fixed span around its `f01`, would keep it to the crossings and pull more.
-- The crossings of a coupler whose SQUID's period is short, a third of the sweep, depend on the noise:
-  the analysis gathers a resonator's jumps into groups 10 steps wide, as tergite-tuner's 0.5 mA, about
-  the distance between such a coupler's crossings, so a jump more or less moves a crossing by half a
-  period, from one run of the grid to the next as from a search. Groups from the coupler's curve would
-  not.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.

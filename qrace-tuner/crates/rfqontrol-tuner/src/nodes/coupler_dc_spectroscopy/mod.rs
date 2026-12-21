@@ -75,10 +75,24 @@ const PULL_SOFTEN: f64 = 10.0;
 /// The most curves unlike the best that are fitted in full, with the pulls, to tell whether they explain
 /// the crossings and the pulls as well.
 const MAX_RIVALS: usize = 40;
+/// How far behind the grid's best a cell may score, and how many unlike ones are fitted in full, for the
+/// pulls' fit to start from the one that fits best: the grid counts the pulls too coarsely to tell their
+/// basins apart.
+const START_WINDOW: f64 = 4.0 * MARGIN;
+const MAX_STARTS: usize = 10;
 /// The fewest peaks of a qubit for its pull to be fitted, of the qubits for the pulls to count, and the
 /// fewest crossings with them.
 const MIN_PEAKS: usize = 4;
+/// The least a qubit's peaks must spread over, in steps of its spectroscopy, to show the coupler's pull: flat
+/// ones, of a coupler far from the qubit wherever the peak was found, tell nothing of the curve's shape.
+const MIN_SPREAD: f64 = 3.0;
 const MIN_PULLED: usize = 8;
+/// The asymmetries of the SQUID's junctions the fit tries, up to `max_asymmetry`: its curve is
+/// `(cos² + d² sin²)^¼`, rounder at its bottom than `sqrt|cos|` as `d` grows.
+const ASYMMETRIES: [f64; 7] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
+/// `max_asymmetry` by default: of a SQUID designed of equal junctions, which fabrication leaves within a few
+/// percent of each other.
+const MAX_ASYMMETRY: f64 = 0.2;
 const MIN_CROSSINGS_PULLED: usize = 2;
 
 pub const NODE: Node = Node {
@@ -97,7 +111,7 @@ pub const NODE: Node = Node {
     element: Element::CouplerFit,
     keeps_fields: &["clock_freqs:f01", "clock_freqs:readout"],
     get_inputs: None,
-    settings: &[],
+    settings: &["max_asymmetry"],
     get_points: get_no_points,
     analyse,
     stored: &[
@@ -105,6 +119,7 @@ pub const NODE: Node = Node {
         ("Ic", "Ic"),
         ("I0", "I0"),
         ("offset", "offset"),
+        ("asymmetry", "asymmetry"),
     ],
 };
 
@@ -140,6 +155,15 @@ struct Pull {
 }
 
 impl Pull {
+    /// How far its peaks spread, in its steps.
+    fn get_spread(&self) -> f64 {
+        let (low, high) = (self.frequencies.iter())
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), f| {
+                (low.min(*f), high.max(*f))
+            });
+        (high - low) / self.step
+    }
+
     /// The qubit's frequency far from the coupler, to start from: the median of its peaks.
     fn get_median(&self) -> f64 {
         let mut sorted = self.frequencies.clone();
@@ -176,13 +200,8 @@ const POLES: usize = 30;
 /// `L = -k t`, and fitted so; then without the peaks it leaves more than [`PULL_OUTLIER`] off, near a crossing
 /// or on the coupler's branch; `t` of the least misfit is then refined. A pull that would draw the qubit
 /// towards the coupler is none.
-fn fit_pull(pull: &Pull, median: f64, centre: f64, period: f64) -> PullFit {
-    let shape = |current: f64| {
-        (std::f64::consts::PI * (current - centre) / period)
-            .cos()
-            .abs()
-            .sqrt()
-    };
+fn fit_pull(pull: &Pull, median: f64, centre: f64, period: f64, asymmetry: f64) -> PullFit {
+    let shape = |current: f64| get_shape((current - centre) / period, asymmetry);
     // Each peak's shape, and its frequency from the median in steps.
     let points: Vec<(f64, f64)> = (pull.currents.iter().zip(&pull.frequencies))
         .map(|(current, frequency)| (shape(*current), (frequency - median) / pull.step))
@@ -269,29 +288,44 @@ fn fit_pull(pull: &Pull, median: f64, centre: f64, period: f64) -> PullFit {
     }
 }
 
+/// Where a curve of `asymmetry` is at `ratio` of its height, as a part of the period from its top: none
+/// below its bottom.
+fn get_phase(ratio: f64, asymmetry: f64) -> Option<f64> {
+    let squared = asymmetry * asymmetry;
+    let cos_squared = (ratio.powi(4) - squared) / (1.0 - squared);
+    (cos_squared >= 0.0).then(|| cos_squared.min(1.0).sqrt().acos() / std::f64::consts::PI)
+}
+
+/// The curve's shape `turns` of a period from its top, of a SQUID of `asymmetry`: 1 at the top.
+fn get_shape(turns: f64, asymmetry: f64) -> f64 {
+    let (sin, cos) = (std::f64::consts::PI * turns).sin_cos();
+    (cos * cos + asymmetry * asymmetry * sin * sin)
+        .sqrt()
+        .sqrt()
+}
+
 /// How badly the curve's shape explains the qubits' pulls: their misfits, as [`fit_pull`] gives them.
 fn get_pull_misfit(pulls: &[(Pull, f64)], centre: f64, period: f64) -> f64 {
     (pulls.iter())
-        .map(|(pull, median)| fit_pull(pull, *median, centre, period).misfit)
+        .map(|(pull, median)| fit_pull(pull, *median, centre, period, 0.0).misfit)
         .sum()
 }
 
-/// A curve, in GHz and mA: its top, `fmax + offset`, the current at it, its period and its offset.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// A curve, in GHz and mA: its top, `fmax + offset`, the current at it, its period, its offset, and its
+/// SQUID's asymmetry.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Curve {
     top: f64,
     centre: f64,
     period: f64,
     offset: f64,
+    asymmetry: f64,
 }
 
 impl Curve {
     /// The coupler's frequency at `current`.
     fn get_frequency(&self, current: f64) -> f64 {
-        let shape = (std::f64::consts::PI * (current - self.centre) / self.period)
-            .cos()
-            .abs()
-            .sqrt();
+        let shape = get_shape((current - self.centre) / self.period, self.asymmetry);
         self.offset + (self.top - self.offset) * shape
     }
 
@@ -301,7 +335,8 @@ impl Curve {
         let ratio = (level - self.offset) / (self.top - self.offset);
         (0.0..=GRAZE)
             .contains(&ratio)
-            .then(|| (ratio * ratio).acos() / std::f64::consts::PI)
+            .then(|| get_phase(ratio, self.asymmetry))
+            .flatten()
     }
 
     /// How far `current` is from the curve's nearest crossing of `level`.
@@ -418,7 +453,22 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             });
         }
     }
-    let found = fit_curve(&crossings, &sweeps, &pulls)?;
+    let attributes = &dataset.variables[&format!("y{}", roles[0])].attributes;
+    let max_asymmetry = (attributes.get(crate::session::COUPLER_STATE))
+        .and_then(|record| record.get("max_asymmetry"))
+        .map(|value| {
+            value
+                .as_f64()
+                .filter(|value| (0.0..1.0).contains(value))
+                .ok_or_else(|| {
+                    Error::invalid_input(format!(
+                        "{coupler} max_asymmetry is {value}: give one from 0 to below 1"
+                    ))
+                })
+        })
+        .transpose()?
+        .unwrap_or(MAX_ASYMMETRY);
+    let found = fit_curve(&crossings, &sweeps, &pulls, max_asymmetry)?;
     let (curve, errors) = (found.curve, found.errors);
     let fit = |value: f64, error: f64, scale: f64| Fit {
         value: value * scale,
@@ -436,6 +486,10 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         ("Ic".to_string(), fit(curve.centre, errors.centre, MA)),
         ("I0".to_string(), fit(curve.period, errors.period, MA)),
         ("offset".to_string(), fit(curve.offset, errors.offset, GHZ)),
+        (
+            "asymmetry".to_string(),
+            fit(curve.asymmetry, errors.asymmetry, 1.0),
+        ),
     ]
     .into())
 }
@@ -447,6 +501,11 @@ struct Found {
     errors: Curve,
     /// The fit's chi-square: of the crossings in steps of the sweep, and of the pulls in steps of theirs.
     cost: f64,
+    /// Its reduced chi-square, or 1 where it is less: how much more than their steps the residuals scatter.
+    scatter: f64,
+    /// Its errors at its asymmetry alone, which rivals are told apart by: `errors` holds the other
+    /// asymmetries' too, which a rival unlike it may be within.
+    own: Curve,
 }
 
 /// The curve through the crossings, in GHz and mA, and its errors. Of a grid of periods, currents of the
@@ -454,10 +513,15 @@ struct Found {
 /// crossings and the sweeps best is fitted in full: each crossing's current against where the curve crosses
 /// its level. It fails where a crossing is missed, where the curve crosses within a sweep where it found
 /// nothing, where a curve unlike it explains them as well, or where its errors are too large to say.
-fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result<Found, Error> {
-    // A qubit's pull, of a few peaks at least, and its median.
+fn fit_curve(
+    crossings: &[Crossing],
+    sweeps: &[Sweep],
+    pulls: &[Pull],
+    max_asymmetry: f64,
+) -> Result<Found, Error> {
+    // A qubit's pull, of a few peaks at least that the coupler moves, and its median.
     let pulls: Vec<(Pull, f64)> = (pulls.iter())
-        .filter(|pull| pull.currents.len() >= MIN_PEAKS)
+        .filter(|pull| pull.currents.len() >= MIN_PEAKS && pull.get_spread() >= MIN_SPREAD)
         .map(|pull| (pull.clone(), pull.get_median()))
         .collect();
     let peaks: usize = pulls.iter().map(|(pull, _)| pull.currents.len()).sum();
@@ -564,6 +628,7 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result
                         centre,
                         period,
                         offset,
+                        asymmetry: 0.0,
                     };
                     for (phase, level) in phases.iter_mut().zip(&levels) {
                         *phase = curve.get_phase(*level).unwrap_or(f64::INFINITY);
@@ -602,8 +667,42 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result
             "no curve crosses the levels where the crossings are",
         ));
     };
-    let found = fit_assigned(crossings, &pulls, start, step)?;
-    let (curve, errors) = (found.curve, found.errors);
+    let start = if pulls.is_empty() {
+        start
+    } else {
+        // The grid's unlike cells near its best, each fitted in full: the start is the one that fits best.
+        let is_alike = |a: &Curve, b: &Curve| {
+            let turns = (a.centre - b.centre) / b.period;
+            (a.top - b.top).abs() <= 0.1
+                && (a.period - b.period).abs() <= b.period / 20.0
+                && (turns - turns.round()).abs() <= 1.0 / 20.0
+        };
+        let mut near: Vec<&(f64, Curve)> = (cells.iter())
+            .filter(|(score, _)| *score <= least + START_WINDOW)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut tried: Vec<Curve> = Vec::new();
+        let mut best = (f64::INFINITY, start);
+        for (_, cell) in near {
+            if tried.len() == MAX_STARTS {
+                break;
+            }
+            if tried.iter().any(|tried| is_alike(cell, tried)) {
+                continue;
+            }
+            tried.push(*cell);
+            if let Ok(fitted) = fit_assigned(crossings, &pulls, *cell, step)
+                && fitted.cost < best.0
+            {
+                best = (fitted.cost, *cell);
+            }
+        }
+        best.1
+    };
+    let found = fit_asymmetries(crossings, &pulls, start, step, max_asymmetry)?;
+    // The checks below at the fit's own errors; the stored ones, and how well they fix the curve, with the
+    // asymmetries'.
+    let (curve, errors) = (found.curve, found.own);
     let describe = |curve: &Curve| {
         format!(
             "a top of {:.3} GHz at {:.3} mA and a period of {:.3} mA",
@@ -645,17 +744,15 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result
             || (turns - turns.round()).abs() * curve.period
                 > centre_spread.max(times * errors.centre)
     };
-    // A curve fitted in full is compared at two of its errors; a cell of the grid, which is coarse, at three.
-    let times = if pulls.is_empty() { 3.0 } else { 2.0 };
-    let mut rivals = (cells.iter())
+    // Each fitted in full, and compared at two of its errors.
+    let times = 2.0;
+    let rivals = (cells.iter())
         .filter(|(other, _)| *other <= least + MARGIN)
         .map(|(_, other)| other)
         .filter(|other| is_unlike(other, &curve, times));
-    // With the pulls, which the grid counts only coarsely, a rival is one that, fitted in full, explains
-    // them and the crossings as well; one the fit cannot settle is taken for one.
-    let rival = if pulls.is_empty() {
-        rivals.next().copied()
-    } else {
+    // A rival is one that, fitted in full, explains the crossings, and the pulls, which the grid counts only
+    // coarsely, as well; one the fit cannot settle is taken for one.
+    let rival = {
         let mut tried: Vec<Curve> = Vec::new();
         let mut rival = None;
         for other in rivals {
@@ -670,11 +767,15 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result
                 )));
             }
             tried.push(*other);
-            match fit_assigned(crossings, &pulls, *other, step) {
+            let other = Curve {
+                asymmetry: curve.asymmetry,
+                ..*other
+            };
+            match fit_assigned(crossings, &pulls, other, step) {
                 Ok(fitted) if fitted.cost > found.cost + MARGIN => {}
                 Ok(fitted) if !is_unlike(&fitted.curve, &curve, times) => {}
                 Ok(fitted) => rival = Some(fitted.curve),
-                Err(_) => rival = Some(*other),
+                Err(_) => rival = Some(other),
             }
             if rival.is_some() {
                 break;
@@ -690,6 +791,7 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result
             describe(&other)
         )));
     }
+    let errors = found.errors;
     if errors.top > MAX_TOP_ERROR
         || errors.centre > MAX_CENTRE_ERROR * curve.period
         || errors.period > MAX_PERIOD_ERROR * curve.period
@@ -705,6 +807,64 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result
         )));
     }
     Ok(found)
+}
+
+/// The curve `start`, fitted in full at each of [`ASYMMETRIES`] up to `max`, from its fit at the first: the one of the
+/// least chi-square, its errors widened to the curves of the others within 1 of it, times its reduced
+/// chi-square where its residuals scatter more than their steps, as the crossings tell little of the curve's
+/// bottom, where the asymmetry shows.
+fn fit_asymmetries(
+    crossings: &[Crossing],
+    pulls: &[(Pull, f64)],
+    start: Curve,
+    step: f64,
+    max: f64,
+) -> Result<Found, Error> {
+    let symmetric = fit_assigned(crossings, pulls, start, step)?;
+    let mut fits = vec![symmetric];
+    for asymmetry in ASYMMETRIES[1..]
+        .iter()
+        .filter(|asymmetry| **asymmetry <= max + 1e-9)
+    {
+        let start = Curve {
+            asymmetry: *asymmetry,
+            ..symmetric.curve
+        };
+        if let Ok(found) = fit_assigned(crossings, pulls, start, step) {
+            fits.push(found);
+        }
+    }
+    let best = *(fits.iter())
+        .min_by(|a, b| a.cost.total_cmp(&b.cost))
+        .expect("the symmetric fit");
+    let near: Vec<&Found> = (fits.iter())
+        .filter(|found| found.cost <= best.cost + best.scatter)
+        .collect();
+    let spread = |get: fn(&Curve) -> f64| {
+        (near.iter())
+            .map(|found| (get(&found.curve) - get(&best.curve)).abs())
+            .fold(0.0, f64::max)
+    };
+    let turns = |curve: &Curve| {
+        let turns = (curve.centre - best.curve.centre) / best.curve.period;
+        (turns - turns.round()) * best.curve.period
+    };
+    let centre_spread = (near.iter())
+        .map(|found| turns(&found.curve).abs())
+        .fold(0.0, f64::max);
+    Ok(Found {
+        curve: best.curve,
+        errors: Curve {
+            top: best.errors.top.hypot(spread(|curve| curve.top)),
+            centre: best.errors.centre.hypot(centre_spread),
+            period: best.errors.period.hypot(spread(|curve| curve.period)),
+            offset: best.errors.offset.hypot(spread(|curve| curve.offset)),
+            asymmetry: spread(|curve| curve.asymmetry).max(ASYMMETRIES[1] / 2.0),
+        },
+        cost: best.cost,
+        scatter: best.scatter,
+        own: best.errors,
+    })
 }
 
 /// The curve `start`, fitted in full: each crossing's current against where the curve crosses the level and
@@ -744,7 +904,7 @@ fn fit_assigned(
     // Each qubit's frequency and coupling to start from, as its pull says at `start`.
     let starts: Vec<(f64, f64)> = (pulls.iter())
         .map(|(pull, median)| {
-            let fitted = fit_pull(pull, *median, start.centre, start.period);
+            let fitted = fit_pull(pull, *median, start.centre, start.period, start.asymmetry);
             let coupling = (fitted.pull * (start.top - start.offset)).sqrt();
             (
                 fitted.qubit,
@@ -763,11 +923,13 @@ fn fit_assigned(
             centre: values[1],
             period: values[2],
             offset: values[3],
+            asymmetry: start.asymmetry,
         };
         let mut residuals: Vec<f64> = (assigned.iter())
             .map(|(current, level, turn, side)| {
                 let ratio = ((level - curve.offset) / (curve.top - curve.offset)).clamp(0.0, 1.0);
-                let phase = (ratio * ratio).acos() / std::f64::consts::PI;
+                // Below its bottom, the curve's nearest is its bottom, half a period from the top.
+                let phase = get_phase(ratio, curve.asymmetry).unwrap_or(0.5);
                 let predicted = curve.centre + curve.period * (turn + side * phase);
                 (current - predicted) / step
             })
@@ -841,6 +1003,7 @@ fn fit_assigned(
                 centre: get("Ic").value,
                 period: get("I0").value,
                 offset: get("offset").value,
+                asymmetry: start.asymmetry,
             },
             errors: Curve {
                 top: error("top")?,
@@ -851,8 +1014,11 @@ fn fit_assigned(
                 } else {
                     0.0
                 },
+                asymmetry: 0.0,
             },
             cost: fitted.chi_square,
+            scatter: fitted.reduced_chi_square.max(1.0),
+            own: Curve::default(),
         };
         Ok((found, values))
     };
@@ -875,7 +1041,12 @@ fn fit_assigned(
                 kept.fill(false);
             }
         }
-        Ok(fit(offset, &next)?.0)
+        // A peak left out counts as far as it may be off and kept: the chi-square of fits that keep different
+        // peaks is then the same truncated sum, and compares.
+        let dropped = next.iter().flatten().filter(|kept| !**kept).count();
+        let mut found = fit(offset, &next)?.0;
+        found.cost += PULL_OUTLIER * PULL_OUTLIER * dropped as f64;
+        Ok(found)
     };
     let free = (pulls.is_empty() && levels.len() >= 3 && assigned.len() >= 5)
         .then(|| fit(None))
@@ -901,11 +1072,14 @@ fn fit_assigned(
                     centre: middle.errors.centre.hypot(spread(|curve| curve.centre)),
                     period: middle.errors.period.hypot(spread(|curve| curve.period)),
                     offset: (OFFSETS[0] - OFFSETS[OFFSETS.len() - 1]) / 2.0,
+                    asymmetry: 0.0,
                 },
                 cost: fits
                     .iter()
                     .map(|found| found.cost)
                     .fold(f64::INFINITY, f64::min),
+                scatter: middle.scatter,
+                own: Curve::default(),
             }
         }
     };
@@ -915,6 +1089,7 @@ fn fit_assigned(
         / crossings.len() as f64;
     let curve = &mut found.curve;
     curve.centre -= ((curve.centre - middle) / curve.period).round() * curve.period;
+    found.own = found.errors;
     Ok(found)
 }
 
@@ -988,7 +1163,7 @@ mod tests {
 
     /// What each qubit's spectroscopy finds at `points` currents over `range`: its peak, the qubit's branch of
     /// its avoided crossing with the coupler, coupled by 70 MHz, to tergite-tuner's step of 6 MHz over 71,
-    /// where it is within the 6 MHz around the qubit; each moved by up to `jitter` steps either way, as noise
+    /// where it is within the 6 MHz around the qubit's `f01` as calibrated at 0 A; each moved by up to `jitter` steps either way, as noise
     /// or drift would.
     fn get_pulls(
         chip: &[(f64, f64)],
@@ -1007,15 +1182,16 @@ mod tests {
         let step = (range[1] - range[0]) / (points - 1) as f64;
         (chip.iter())
             .map(|(qubit, _)| {
+                let parked = get_branch(*qubit, get_frequency(top, centre, period, 0.0), coupling);
                 let (currents, frequencies) = (0..points)
                     .map(|index| range[0] + step * index as f64)
                     .map(|current| {
                         let coupler = get_frequency(top, centre, period, current);
                         let peak = get_branch(*qubit, coupler, coupling);
-                        let steps = ((peak - qubit) / frequency_step).round() + draw() as f64;
-                        (current, qubit + steps * frequency_step)
+                        let steps = ((peak - parked) / frequency_step).round() + draw() as f64;
+                        (current, parked + steps * frequency_step)
                     })
-                    .filter(|(_, peak)| (peak - qubit).abs() <= span / 2.0)
+                    .filter(|(_, peak)| (peak - parked).abs() <= span / 2.0)
                     .unzip();
                 Pull {
                     currents,
@@ -1048,7 +1224,7 @@ mod tests {
     fn the_fit_gives_the_coupler_s_curve_or_none() {
         // Right, failed and wrong, from the crossings alone, with the qubits' pull, and with it moved by up to
         // two steps either way: a fit of jittered peaks, whose errors are as honest as their scatter, is
-        // wrong beyond three of its errors, as one in twenty is beyond two by chance.
+        // wrong beyond four of its errors, as about one of the scan's 450 values is beyond three by chance.
         let mut counts = [[0, 0, 0]; 3];
         for chip in [TWO_TRANSMONS, TERGITE_V8A] {
             for top in [5.5, 6.1, 6.7, 7.3, 7.6] {
@@ -1063,8 +1239,8 @@ mod tests {
                             .zip(&mut counts)
                             .enumerate()
                         {
-                            let sigmas = if case == 2 { 3.0 } else { 2.0 };
-                            match fit_curve(&crossings, &sweeps, pulls) {
+                            let sigmas = if case == 2 { 4.0 } else { 2.0 };
+                            match fit_curve(&crossings, &sweeps, pulls, MAX_ASYMMETRY) {
                                 Ok(found) if is_within(&found, truth, sigmas) => counts[0] += 1,
                                 Ok(found) => {
                                     eprintln!("WRONG {truth:?}, case {case}: {found:?}");
@@ -1104,7 +1280,7 @@ mod tests {
     }
 
     /// The test chips' couplers over their sweeps, and tergite_v8a's over the DAC's ±3 mA, which crosses ten
-    /// times: each curve is found.
+    /// times: each curve is found, with its qubits' pull, as the node measures them.
     #[test]
     fn the_test_chips_couplers_are_found() {
         for (chip, truth, range, points) in [
@@ -1113,7 +1289,8 @@ mod tests {
             (TERGITE_V8A, [7.3, -0.833, 3.333], [-3.0, 3.0], 61),
         ] {
             let (crossings, sweeps) = get_sweeps(&chip, truth, range, points);
-            let found = fit_curve(&crossings, &sweeps, &[]).unwrap();
+            let pulls = get_pulls(&chip, truth, range, points, 0);
+            let found = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY).unwrap();
             assert!(
                 is_right(&found, truth),
                 "{truth:?} over {range:?}: {found:?}"
@@ -1123,7 +1300,8 @@ mod tests {
 
     /// two_transmons' resonators jump where its coupler crosses their qubits, a pair on either side of its
     /// top. Taken for the resonators' own crossings, they fit as well, but the curve then crosses the qubits
-    /// within the sweep, where their resonators did not jump: they are the qubits'.
+    /// within the sweep, where their resonators did not jump: they are the qubits'. The crossings alone do
+    /// not tell its bottom, nor so its SQUID's asymmetry: its qubits' pull, as the node measures it, does.
     #[test]
     fn crossings_that_fit_either_way_are_those_the_sweep_agrees_with() {
         let found = [(5.1, 6.81, [-2.4, 1.1]), (4.8, 6.5, [-2.6, 1.3])];
@@ -1143,7 +1321,11 @@ mod tests {
             });
         }
 
-        let curve = fit_curve(&crossings, &sweeps, &[]).unwrap().curve;
+        let pulls = get_pulls(&TWO_TRANSMONS, [6.2, -0.667, 6.667], [-2.2, 2.0], 43, 0);
+
+        let curve = fit_curve(&crossings, &sweeps, &pulls, MAX_ASYMMETRY)
+            .unwrap()
+            .curve;
 
         assert!((curve.top - 6.2).abs() < 0.4, "{curve:?}");
         assert!((curve.centre + 0.65).abs() < 0.05, "{curve:?}");
@@ -1169,7 +1351,7 @@ mod tests {
                 step: 0.1,
             });
         }
-        assert!(fit_curve(&crossings, &sweeps, &[]).is_err());
+        assert!(fit_curve(&crossings, &sweeps, &[], MAX_ASYMMETRY).is_err());
     }
 
     #[test]
@@ -1180,6 +1362,6 @@ mod tests {
                 levels: vec![5.0],
             })
             .collect();
-        assert!(fit_curve(&crossings, &[], &[]).is_err());
+        assert!(fit_curve(&crossings, &[], &[], MAX_ASYMMETRY).is_err());
     }
 }

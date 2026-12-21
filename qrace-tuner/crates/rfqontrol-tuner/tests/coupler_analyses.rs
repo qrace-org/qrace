@@ -376,6 +376,18 @@ fn crossing_currents_are_tergite_tunes_jumps_with_lone_gaps_filled() {
 }
 
 #[test]
+fn jumps_one_after_another_are_one_crossing_and_jumps_apart_are_two() {
+    let currents: Vec<f64> = (0..10).map(f64::from).collect();
+    // Two jumps one after another, then two with a current between them that does not jump.
+    let frequencies = [5.0, 5.0, 6.0, 7.0, 7.0, 7.0, 6.0, 6.0, 5.0, 5.0];
+
+    assert_eq!(
+        get_crossing_currents(&currents, &frequencies, [0.5, 0.1, 10.0]),
+        [2.0, 5.5, 7.5]
+    );
+}
+
+#[test]
 fn the_spi_configuration_is_tergite_tuners_with_its_ramp_by_default() {
     let text = r#"
 [q06_q07]
