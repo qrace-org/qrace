@@ -11,7 +11,7 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 13 | Its prototype 20: rfqontrol on real hardware. |
+| 14 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
@@ -29,7 +29,22 @@ A coupler is tuned from Python and Go, and its slowest nodes measure a part of t
   neighbourhoods are measured; and adaptive sampling, its step following how fast each level moves. The
   best is the default; the whole grid stays a setting.
 
-## Prototype 13: real hardware
+## Prototype 13: a coupler's parking current
+
+A coupler is brought up from its crossings to the current it parks at, as tergite-autocalibration does:
+tergite-tuner, cut from it for recalibration, reads the current from its configuration.
+
+- `coupler_dc_spectroscopy`: the coupler's SQUID curve, `fmax`, `Ic`, `I0` and `offset`, fitted through the
+  crossings the coupler's spectroscopy nodes find, each at the frequency it crosses, as
+  tergite-autocalibration's.
+- `cz_parametrization` sweeps the coupler's current around its parking current as well, finely or broadly
+  as tergite-autocalibration's can, and stores the current of the best point as `parking_current`, with the
+  coupler's frequency there from its curve. Its search measures a part of the three sweeps.
+- `zz_coupling`: the qubits' ZZ over currents around the parking current, as tergite-autocalibration's.
+- The first parking current worked out from the coupler's curve where the configuration gives none.
+- On every test chip with a coupler, from rough values: the current found gives a CZ that benchmarks.
+
+## Prototype 14: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
 
