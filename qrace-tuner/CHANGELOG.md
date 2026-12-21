@@ -74,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Python wrapper, with PyO3, and the Go wrapper, with cgo, as rfqontrol's: a session, its runs and the
   twin, with datasets as numpy arrays and Go slices and fits as each language's values. Each has an example
   that tunes a qubit on the twin.
+- The Python and Go wrappers' tests find a coupler's crossings on the twin.
 - `rfq_tuner_get_dataset`, the dataset of a node's last run in a session, and `rfq_tuner_read_dataset`, a
   recorded one, as JSON. With the `twin` feature, `rfq_tuner_twin_start`, `rfq_tuner_twin_get_addresses`
   and `rfq_tuner_twin_stop` start rfqontrol's twin for a caller with no instrument.

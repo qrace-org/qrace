@@ -239,3 +239,27 @@ def test_a_session_closes_at_the_end_of_a_with_block(open_session: Callable[...,
 
     with pytest.raises(TunerError, match="closed"):
         session.device_file  # noqa: B018
+
+
+def test_a_coupler_s_crossings_are_found(open_session: Callable[..., Session], twin) -> None:
+    session = open_session(
+        qubits=["q06", "q07"],
+        couplers=["q06_q07"],
+        spi_config=read("spi_config.toml"),
+        spi_port=twin.rack_addresses["spi"],
+    )
+    nodes: list[str] = []
+
+    runs = session.tune("resonator_spectroscopy_vs_current", lambda event: nodes.append(event.node))
+
+    assert list(runs) == ["resonator_spectroscopy", "resonator_spectroscopy_vs_current"]
+    run = runs["resonator_spectroscopy_vs_current"]
+    assert list(run.fits) == ["q06_q07"]
+    assert run.fits["q06_q07"]["control_resonator_crossing_points[]"].value >= 1
+    coupler = session.results["couplers"]["q06_q07"]
+    assert coupler["control_resonator_crossing_points"]
+    assert coupler["target_resonator_crossing_points"]
+    variable = run.dataset["yq06_q07_q06"]
+    assert variable.axes[0] == "dc_currentsq06_q07_q06"
+    assert variable.values.shape[0] == len(run.dataset.axes[variable.axes[0]].values)
+    assert nodes.count("resonator_spectroscopy_vs_current") == 2

@@ -45,6 +45,13 @@ func read(t *testing.T, name string) string {
 // its q06.
 func config(t *testing.T) tuner.Config {
 	t.Helper()
+	config, _ := configWithRacks(t)
+	return config
+}
+
+// configWithRacks is config, with the twin's SPI racks by name.
+func configWithRacks(t *testing.T) (tuner.Config, map[string]string) {
+	t.Helper()
 	started, err := twin.Start(read(t, "chip.toml"), read(t, "wiring.toml"), twin.Options{Cluster: cluster})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -60,7 +67,7 @@ func config(t *testing.T) tuner.Config {
 		NodeConfig:     read(t, "node_config.toml"),
 		HardwareConfig: []byte(read(t, "hardware.json")),
 		Clusters:       map[string]string{cluster: addresses.Cluster},
-	}
+	}, addresses.Racks
 }
 
 func open(t *testing.T, config tuner.Config) *tuner.Session {
@@ -364,5 +371,38 @@ func TestARecordedDatasetIsReadAndAnalysed(t *testing.T) {
 	_, err = tuner.ReadDataset(filepath.Join(t.TempDir(), "missing"))
 	if !errors.Is(err, &tuner.Error{Kind: tuner.IO}) {
 		t.Errorf("a missing dataset: %v", err)
+	}
+}
+
+func TestACouplersCrossingsAreFound(t *testing.T) {
+	config, racks := configWithRacks(t)
+	config.Qubits = []string{"q06", "q07"}
+	config.Couplers = []string{"q06_q07"}
+	config.SPIConfig = read(t, "spi_config.toml")
+	config.SPIPort = racks["spi"]
+	session := open(t, config)
+
+	runs, err := session.Tune("resonator_spectroscopy_vs_current", nil)
+
+	if err != nil {
+		t.Fatalf("Tune: %v", err)
+	}
+	if len(runs) != 2 || runs[1].Node != "resonator_spectroscopy_vs_current" {
+		t.Fatalf("runs: %+v", runs)
+	}
+	fits := runs[1].Fits["q06_q07"]
+	if fits["control_resonator_crossing_points[]"].Value < 1 || fits["target_resonator_crossing_points[]"].Value < 1 {
+		t.Errorf("fits: %+v", fits)
+	}
+	variable := runs[1].Dataset.Variables["yq06_q07_q06"]
+	if variable.Axes[0] != "dc_currentsq06_q07_q06" || variable.Shape[0] != len(runs[1].Dataset.Axes[variable.Axes[0]].Values) {
+		t.Errorf("variable: axes %v, shape %v", variable.Axes, variable.Shape)
+	}
+	results, err := session.Results()
+	if err != nil {
+		t.Fatalf("Results: %v", err)
+	}
+	if results.Couplers["q06_q07"]["control_resonator_crossing_points"] == nil {
+		t.Errorf("results: %+v", results.Couplers)
 	}
 }

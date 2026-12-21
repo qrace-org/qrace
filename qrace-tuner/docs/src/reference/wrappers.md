@@ -47,6 +47,24 @@ with (
     Path("device.inc").write_text(session.device_file)
 ```
 
+A coupler is tuned as a qubit is, with the SPI rack's configuration and port: the twin's rack is
+`twin.rack_addresses["spi"]`.
+
+```python
+session = Session.open(
+    qubits=["q06", "q07"],
+    couplers=["q06_q07"],
+    spi_config=read("spi_config.toml"),
+    spi_port=twin.rack_addresses["spi"],
+    device_config=read("device_config.toml"),
+    node_config=read("node_config.toml"),
+    hardware_config=read("hardware.json"),
+    clusters={"cluster0": twin.cluster_address},
+)
+runs = session.tune("resonator_spectroscopy_vs_current")
+print(session.results["couplers"]["q06_q07"]["control_resonator_crossing_points"])
+```
+
 | Name | Is |
 | --- | --- |
 | `Session.open(*, qubits, device_config, hardware_config, clusters, ...)` | Opens a session. The arguments are the fields of [the session's JSON](c-abi.md#the-sessions-json); `timeout` is in seconds. |
@@ -112,6 +130,8 @@ rabi := runs[2]
 fmt.Println(rabi.Fits["q06"]["amp180"].Value)
 fmt.Println(rabi.Dataset.Variables["yq06"].Complex) // in C order over Shape
 ```
+
+A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `addresses.Racks["spi"]`.
 
 | Name | Is |
 | --- | --- |
