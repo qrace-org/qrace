@@ -11,8 +11,8 @@ license = "Apache-2.0"
 rfqontrol-tuner = { path = "crates/rfqontrol-tuner" }
 rfqontrol-tuner-fit = { path = "crates/rfqontrol-tuner-fit" }
 # One commit of rfqontrol, until it is published.
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "2426adf6d47889f4fa319ea3409b34adfd91d0a4" }
-rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "2426adf6d47889f4fa319ea3409b34adfd91d0a4" }
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "1bbf23da27a0a0509bc71c728c53f2be5a4e2174" }
+rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "1bbf23da27a0a0509bc71c728c53f2be5a4e2174" }
 cbindgen = { version = "0.29", default-features = false }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
