@@ -166,17 +166,19 @@ number of points, a pulse's length, a guess or a bound of a fit, a limit an anal
 
 ## The nodes
 
-The names, and the graph that orders them, are tergite-tuner's.
+The names, and the graph that orders them, are tergite-tuner's; `coupler_dc_spectroscopy` and `zz_coupling`,
+which it dropped, are tergite-autocalibration's.
 
 | Group | Nodes |
 | --- | --- |
 | Readout | `punchout`, `resonator_spectroscopy` and the same with the qubit in 1 and in 2, the readout frequency and amplitude for two and for three states, `three_state_discrimination` |
 | Qubit control | `qubit_bring_up_spectroscopy`, `qubit_01_spectroscopy`, `rabi_oscillations`, `ramsey_correction`, `motzoi_parameter`, `n_rabi_oscillations`, and each of these on the transition from 1 to 2 |
 | Characterisation | `t1`, `t2`, `t2_echo`, `all_xy`, `randomized_benchmarking`, `purity_benchmarking` |
-| Coupler | `resonator_spectroscopy_vs_current`, `qubit_spectroscopy_vs_current`, `coupler_anticrossing`, `cz_chevron`, `cz_calibration`, `cz_local_phases`, `cz_parametrization`, `cz_rb` |
+| Coupler | `resonator_spectroscopy_vs_current`, `qubit_spectroscopy_vs_current`, `coupler_anticrossing`, `coupler_dc_spectroscopy`, `cz_chevron`, `cz_calibration`, `cz_local_phases`, `cz_parametrization`, `cz_rb`, `zz_coupling` |
 
 A node runs after the nodes it depends on. Tuning to a target runs the target's ancestors in order, and skips
-an element that is already calibrated for a node.
+an element that is already calibrated for a node. A node that parks a coupler elsewhere leaves its qubits to
+be calibrated again, and the tune goes over its nodes again from the first.
 
 ## Analysis
 

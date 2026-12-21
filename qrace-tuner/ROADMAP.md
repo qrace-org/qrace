@@ -39,21 +39,27 @@ the SQUID fit and `zz_coupling`; this library reads the current and stores none.
 known beforehand but design values, which only start the search: the tuner measures the rest.
 
 - `coupler_dc_spectroscopy`: the coupler's SQUID curve, `fmax`, `Ic`, `I0` and `offset`, tergite-
-  autocalibration's model, fitted through the crossings the coupler's spectroscopy nodes stored, each at the
-  frequency it crosses: a qubit's crossing at the qubit's frequency, and a resonator's at the resonator's.
-  tergite-autocalibration measures its own sweep of both; the crossings are those its sweep finds. A
-  crossing the resonator's sweep finds where a qubit's sweep finds one is the qubit's, which
-  tergite-autocalibration takes for the resonator's.
+  autocalibration's model, fitted through the crossings the coupler's spectroscopy nodes stored.
+  tergite-autocalibration measures its own sweep of both, and takes a resonator's crossing at the
+  resonator's frequency. A resonator also jumps where the coupler crosses its qubit: the fit takes each
+  resonator's crossing at whichever frequency leaves no crossing within the resonators' sweep that the
+  sweep did not find. On two_transmons both readings fit exactly, one with a coupler 1.8 GHz higher.
 - `cz_parametrization` sweeps the coupler's current around `parking_current`, by `current_span` and
   `current_points`: one current by default, as tergite-autocalibration's; its fine and broad sweeps are
-  10 µA in 6 currents and about 90 µA in 14. It stores the current of its best point as `parking_current`,
-  and the coupler's frequency there from its curve, if fitted, as `coupler_frequency`. Its search measures a
-  part of the currents and frequencies together, so that a broad sweep around a rough first guess costs
-  about what one current does.
+  10 µA in 6 currents and about 90 µA in 14. It stores the current whose best lead, averaged with its
+  neighbours', is highest as `parking_current`, where tergite-autocalibration keeps the best of all,
+  which over a plateau is the shots' noise; and the coupler's frequency there, if fitted, as
+  `coupler_frequency`. Its search measures each frequency it flags at every current, as tergite measures
+  every frequency at each.
+- A coupler parked elsewhere moves its qubits: the session calibrates them again there before the nodes
+  after, where tergite-autocalibration does it in its next run.
 - `zz_coupling`: the qubits' ZZ, by the control qubit's Ramsey with the target in 0 and in 1, at the
   currents of tergite-autocalibration's fine sweep around `parking_current`, storing the ZZ at it.
-- On every test chip with a coupler, from design values off the truth: the current found gives a CZ that
+- On every test chip with a coupler, from a parking current 40 µA off: the current found gives a CZ that
   benchmarks.
+
+Later: a search that measures a part of the currents as well, so that a broad sweep costs little more than
+one current; the leads may be too flat over the currents for one.
 
 ## Prototype 14: real hardware
 

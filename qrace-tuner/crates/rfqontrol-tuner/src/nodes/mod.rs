@@ -15,6 +15,7 @@
 pub mod all_xy;
 mod coherence;
 pub(crate) mod common;
+pub mod coupler_dc_spectroscopy;
 pub mod coupler_spectroscopy;
 pub mod cz;
 mod graph;
@@ -46,6 +47,7 @@ pub mod t1;
 pub mod t2;
 pub mod t2_echo;
 pub mod three_state_discrimination;
+pub mod zz_coupling;
 
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
@@ -122,6 +124,16 @@ pub enum Element {
         /// How the node measures a part of its grid, if it can.
         search: Option<Search>,
     },
+    /// A coupler, which the node does not measure: it fits what the coupler's other nodes stored, which its
+    /// dataset keeps in its qubits' attributes, as a coupler node's, over no points.
+    CouplerFit,
+}
+
+impl Element {
+    /// Whether the node calibrates a coupler.
+    pub fn is_coupler(&self) -> bool {
+        !matches!(self, Element::Qubit)
+    }
 }
 
 /// A search that measures a part of a node's grid along one axis: every `stride`-th point and the last,
@@ -201,7 +213,7 @@ pub type GetInputs = fn(
 pub const MAX_POINTS: f64 = 1_000.0;
 
 /// The nodes this library runs.
-pub const NODES: [&Node; 34] = [
+pub const NODES: [&Node; 36] = [
     &resonator_spectroscopy::NODE,
     &qubit_01_spectroscopy::NODE,
     &rabi_oscillations::NODE,
@@ -231,6 +243,8 @@ pub const NODES: [&Node; 34] = [
     &coupler_spectroscopy::RESONATOR_SPECTROSCOPY_VS_CURRENT,
     &coupler_spectroscopy::COUPLER_ANTICROSSING,
     &coupler_spectroscopy::QUBIT_SPECTROSCOPY_VS_CURRENT,
+    &coupler_dc_spectroscopy::NODE,
+    &zz_coupling::NODE,
     &cz::CZ_PARAMETRIZATION,
     &cz::CZ_CHEVRON,
     &cz::CZ_CALIBRATION,
@@ -254,6 +268,12 @@ pub fn analyse(node: &str, dataset: &Dataset, element: &str) -> Result<Fits, Err
 }
 
 impl Node {
+    /// Whether the node measures a coupler at or around its parking current: a coupler node but those that
+    /// sweep currents of their own, from `current_start` to `current_stop`.
+    pub fn is_parked(&self) -> bool {
+        matches!(self.element, Element::Coupler { .. }) && !self.settings.contains(&"current_start")
+    }
+
     /// The node's analysis of `element` in `dataset`, once its variable is over the node's sweeps in their
     /// order; a fit whose value is not finite fails it.
     pub fn analyse_dataset(&self, dataset: &Dataset, element: &str) -> Result<Fits, Error> {

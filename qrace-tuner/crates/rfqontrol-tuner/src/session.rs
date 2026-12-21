@@ -218,9 +218,9 @@ impl Session {
     /// node before its next current, with an error of kind `Stopped`; a qubit node runs to its end.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
         let node = self.graph.get_node(name)?;
-        let elements = match node.element {
-            Element::Qubit => self.config.qubits.clone(),
-            Element::Coupler { .. } => self.config.couplers.clone(),
+        let elements = match node.element.is_coupler() {
+            false => self.config.qubits.clone(),
+            true => self.config.couplers.clone(),
         };
         if elements.is_empty() {
             return Err(Error::invalid_input(format!(
@@ -269,54 +269,105 @@ impl Session {
         mut on_progress: impl FnMut(Progress<'_>),
     ) -> Result<Vec<(String, NodeRun)>, Error> {
         let mut runs = Vec::new();
-        for node in self.graph.get_ancestors(target)? {
-            let depends_on = self.graph.get_depends_on(node.name)?;
-            let is_calibrated = |element: &str, name: &str| {
-                (self.state.cs.get(element)).and_then(|statuses| statuses.get(name))
-                    == Some(&Status::Calibrated)
-            };
-            let candidates = match node.element {
-                Element::Qubit => &self.config.qubits,
-                Element::Coupler { .. } => &self.config.couplers,
-            };
-            let mut elements = Vec::new();
-            for element in candidates {
-                let mut is_ready = !is_calibrated(element, node.name);
-                for name in depends_on {
-                    let is_done = match (node.element, self.graph.get_node(name)?.element) {
-                        (Element::Coupler { .. }, Element::Qubit) => {
-                            (self.get_roles(element)?.iter())
-                                .all(|qubit| is_calibrated(qubit, name))
-                        }
-                        _ => is_calibrated(element, name),
-                    };
-                    is_ready &= is_done;
+        // A node that parks a coupler elsewhere leaves its qubits to be calibrated again there, and the tune
+        // goes over its nodes again from the first.
+        'pass: loop {
+            for node in self.graph.get_ancestors(target)? {
+                let depends_on = self.graph.get_depends_on(node.name)?;
+                let is_calibrated = |element: &str, name: &str| {
+                    (self.state.cs.get(element)).and_then(|statuses| statuses.get(name))
+                        == Some(&Status::Calibrated)
+                };
+                let candidates = match node.element.is_coupler() {
+                    false => &self.config.qubits,
+                    true => &self.config.couplers,
+                };
+                let mut elements = Vec::new();
+                for element in candidates {
+                    let mut is_ready = !is_calibrated(element, node.name);
+                    for name in depends_on {
+                        let is_done = match (node.element, self.graph.get_node(name)?.element) {
+                            (coupler, Element::Qubit) if coupler.is_coupler() => {
+                                (self.get_roles(element)?.iter())
+                                    .all(|qubit| is_calibrated(qubit, name))
+                            }
+                            _ => is_calibrated(element, name),
+                        };
+                        is_ready &= is_done;
+                    }
+                    if is_ready {
+                        elements.push(element.clone());
+                    }
                 }
-                if is_ready {
-                    elements.push(element.clone());
+                if elements.is_empty() {
+                    continue;
+                }
+                if lock(&self.tuning).is_stopped {
+                    return Err(Error::new(
+                        ErrorKind::Stopped,
+                        format!("the tune was stopped before {}", node.name),
+                    ));
+                }
+                on_progress(Progress::Started {
+                    node: node.name,
+                    elements: &elements,
+                });
+                let parked = self.get_parking_currents();
+                let run = self.run_node_on(node, &elements)?;
+                on_progress(Progress::Finished {
+                    node: node.name,
+                    run: &run,
+                });
+                runs.push((node.name.to_string(), run));
+                if self.get_parking_currents() != parked {
+                    continue 'pass;
                 }
             }
-            if elements.is_empty() {
-                continue;
-            }
-            if lock(&self.tuning).is_stopped {
-                return Err(Error::new(
-                    ErrorKind::Stopped,
-                    format!("the tune was stopped before {}", node.name),
-                ));
-            }
-            on_progress(Progress::Started {
-                node: node.name,
-                elements: &elements,
-            });
-            let run = self.run_node_on(node, &elements)?;
-            on_progress(Progress::Finished {
-                node: node.name,
-                run: &run,
-            });
-            runs.push((node.name.to_string(), run));
+            break;
         }
         Ok(runs)
+    }
+
+    /// Each coupler's parking current, as its state has it.
+    fn get_parking_currents(&self) -> Vec<Option<f64>> {
+        (self.config.couplers.iter())
+            .map(|coupler| {
+                (self.state.couplers.get(coupler))
+                    .and_then(|record| record.get(PARKING_CURRENT))
+                    .and_then(Value::as_f64)
+            })
+            .collect()
+    }
+
+    /// Marks what a coupler's new parking current leaves to be calibrated again: every node of its qubits,
+    /// whose frequencies it moves; and the nodes of each coupler of those qubits that measure at or around
+    /// its parking current, but `node`, which found it.
+    fn set_parked(&mut self, node: &'static Node, coupler: &str) -> Result<(), Error> {
+        let qubits = self.get_roles(coupler)?;
+        let mut couplers = Vec::new();
+        for other in &self.config.couplers {
+            let roles = self.get_roles(other)?;
+            if roles.iter().any(|qubit| qubits.contains(qubit)) {
+                couplers.push(other.clone());
+            }
+        }
+        let graph = &self.graph;
+        let mut set = |element: &str, is_stale: &dyn Fn(&'static Node) -> bool| {
+            if let Some(statuses) = self.state.cs.get_mut(element) {
+                for (name, status) in statuses.iter_mut() {
+                    if graph.get_node(name).is_ok_and(is_stale) {
+                        *status = Status::NotCalibrated;
+                    }
+                }
+            }
+        };
+        for qubit in &qubits {
+            set(qubit, &|other| matches!(other.element, Element::Qubit));
+        }
+        for other in &couplers {
+            set(other, &|other| other.name != node.name && other.is_parked());
+        }
+        Ok(())
     }
 
     /// What stops a tune from another thread.
@@ -396,11 +447,32 @@ impl Session {
                 get_currents,
                 search,
             } => self.run_couplers(node, elements, get_currents, search)?,
+            Element::CouplerFit => self.fit_couplers(node, elements)?,
         };
         let mut state = self.state.clone();
         store(&mut state, node, &run);
         self.write_run(node, &run, &device_file, &state)?;
+        // A coupler whose parking current the node found is parked at it, as `open` parks it.
+        let parked: Vec<(String, f64)> = (run.fits.iter())
+            .filter(|(_, fits)| node.element.is_coupler() && fits.is_ok())
+            .filter_map(|(coupler, _)| {
+                let current = state
+                    .couplers
+                    .get(coupler)?
+                    .get(PARKING_CURRENT)?
+                    .as_f64()?;
+                let before = (self.state.couplers.get(coupler))
+                    .and_then(|record| record.get(PARKING_CURRENT))
+                    .and_then(Value::as_f64);
+                (before != Some(current)).then(|| (coupler.clone(), current))
+            })
+            .collect();
         self.state = state;
+        for (coupler, current) in parked {
+            let dac = self.get_dac(&coupler)?;
+            self.get_rack()?.set_current(dac.module, dac.dac, current)?;
+            self.set_parked(node, &coupler)?;
+        }
         Ok(run)
     }
 
@@ -547,6 +619,52 @@ impl Session {
         Ok((NodeRun { dataset, fits }, device_file))
     }
 
+    /// Runs a coupler node that measures nothing: its dataset keeps each coupler's record and its qubits'
+    /// kept fields in their attributes, over no points, and its analysis fits them.
+    fn fit_couplers(
+        &mut self,
+        node: &'static Node,
+        couplers: &[String],
+    ) -> Result<(NodeRun, String), Error> {
+        let mut parts = Vec::new();
+        for coupler in couplers {
+            let record = self.get_coupler_record(node, coupler)?;
+            let roles = self.get_roles(coupler)?;
+            let records = self.get_node_records(node, &roles)?;
+            for ((qubit, qubit_record), role) in records.into_iter().zip(["control", "target"]) {
+                for field in node.needs {
+                    get_value(&qubit_record, field).ok_or_else(|| {
+                        Error::invalid_input(format!(
+                            "{qubit} has no {field}, which {} needs",
+                            node.name
+                        ))
+                    })?;
+                }
+                parts.push(DatasetElement {
+                    key: format!("{coupler}_{qubit}"),
+                    attributes: [
+                        ("qubit".to_string(), json!(qubit)),
+                        ("coupler".to_string(), json!(coupler)),
+                        ("role".to_string(), json!(role)),
+                        (COUPLER_STATE.to_string(), Value::Object(record.clone())),
+                    ]
+                    .into(),
+                    record: qubit_record,
+                    points: vec![Vec::new()],
+                    values: Vec::new(),
+                });
+            }
+        }
+        let mut dataset = get_coupler_dataset(node, parts);
+        dataset
+            .attributes
+            .insert("couplers".into(), json!(couplers));
+        let fits = (couplers.iter())
+            .map(|coupler| (coupler.clone(), node.analyse_dataset(&dataset, coupler)))
+            .collect();
+        Ok((NodeRun { dataset, fits }, String::new()))
+    }
+
     /// Measures a round of couplers, none of which share a qubit, and gives each of its qubits' part of the
     /// dataset and the device file of the first run. With a search, it measures each `stride`-th point of the
     /// grid along the search's axis, the least of the round's, and the last; then, pass by pass, each point
@@ -577,13 +695,13 @@ impl Session {
             .map(|plan| (plan.coupler.clone(), plan.record.clone()))
             .collect();
         let sweeps = get_sweeps(node, &records, &self.config)?;
-        // A search of the outer sweep is of one current.
+        // A search of the outer sweep measures each of its points at every current.
         let strategy = plans[0].strategy;
         let search = search.filter(|search| {
             strategy != Strategy::Grid
                 && match search.axis {
                     SearchAxis::Currents => true,
-                    SearchAxis::Outer => node.outer_sweeps == 1 && plans[0].currents.len() == 1,
+                    SearchAxis::Outer => node.outer_sweeps == 1,
                 }
         });
         // Each element's points along the searched axis, and the grid's step along it.
@@ -630,10 +748,22 @@ impl Session {
                 None => session.measure(node, &records, &couplers, &biases, outer)?,
             };
             device_file.get_or_insert(measured.device_file);
+            // The runs go current by current: a point of the outer sweep keeps its values at each current,
+            // in their order.
+            let steps = match search.map(|search| search.axis) {
+                Some(SearchAxis::Outer) => plans[0].currents.len(),
+                _ => 1,
+            };
             for (element, values) in measured.values.into_iter().enumerate() {
-                let size = values.len() / indices.len();
-                for (index, block) in indices.iter().zip(values.chunks(size)) {
-                    blocks[element].insert(*index, block.to_vec());
+                let size = values.len() / (indices.len() * steps);
+                for (position, index) in indices.iter().enumerate() {
+                    let block = (0..steps)
+                        .flat_map(|step| {
+                            let start = (step * indices.len() + position) * size;
+                            values[start..start + size].iter().copied()
+                        })
+                        .collect();
+                    blocks[element].insert(*index, block);
                 }
             }
             Ok(())
@@ -1124,7 +1254,10 @@ impl Session {
             })?;
         }
         dataset::write(&run.dataset, &node_folder)?;
-        write_file(&node_folder.join(device_file::FILE_NAME), device_file)?;
+        // A node that measures nothing has no device file.
+        if !device_file.is_empty() {
+            write_file(&node_folder.join(device_file::FILE_NAME), device_file)?;
+        }
         // The device as calibrated so far, for programs of the caller's. A qubit without the values of a
         // measurement yet has none.
         if let Ok(text) = get_device_file(&get_records(&self.config.qubits, state), Readout::Bits) {
@@ -1167,9 +1300,9 @@ fn store(state: &mut DeviceState, node: &Node, run: &NodeRun) {
     for (element, fits) in &run.fits {
         let status = match fits {
             Ok(fits) => {
-                let records = match node.element {
-                    Element::Qubit => &mut state.transmons,
-                    Element::Coupler { .. } => &mut state.couplers,
+                let records = match node.element.is_coupler() {
+                    false => &mut state.transmons,
+                    true => &mut state.couplers,
                 };
                 let record = records.entry(element.clone()).or_default();
                 store_fits(record, node, fits);
@@ -1685,6 +1818,19 @@ fn get_round_parts(
                 _ => 0,
             };
             points[axis] = measured.iter().map(|index| points[axis][*index]).collect();
+            // A point of the outer sweep keeps its values at each current: the dataset's are current by current.
+            let steps = match axis {
+                1 => plan.currents.len(),
+                _ => 1,
+            };
+            let values = (0..steps)
+                .flat_map(|step| {
+                    blocks.values().flat_map(move |block| {
+                        let size = block.len() / steps;
+                        block[step * size..(step + 1) * size].iter().copied()
+                    })
+                })
+                .collect();
             DatasetElement {
                 key: format!("{}_{qubit}", plan.coupler),
                 attributes: [
@@ -1699,7 +1845,7 @@ fn get_round_parts(
                 .into(),
                 record: record.clone(),
                 points,
-                values: blocks.values().flatten().copied().collect(),
+                values,
             }
         })
         .collect()

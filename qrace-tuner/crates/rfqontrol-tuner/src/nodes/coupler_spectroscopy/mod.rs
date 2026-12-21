@@ -103,6 +103,7 @@ pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
             "target_resonator_crossing_points",
             "target_resonator_crossing_points",
         ),
+        ("resonator_sweep_currents", "resonator_sweep_currents"),
     ],
 };
 
@@ -313,13 +314,24 @@ pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Erro
         }
         Ok(get_crossing_currents(currents, &found, thresholds))
     };
-    Ok(get_list_fits([
+    let mut fits = get_list_fits([
         (
             "control_resonator_crossing_points",
             get_crossings(&control)?,
         ),
         ("target_resonator_crossing_points", get_crossings(&target)?),
-    ]))
+    ]);
+    // The currents swept, from the lowest to the highest, so that `coupler_dc_spectroscopy` knows where a
+    // crossing would have been seen.
+    let rows = get_rows(dataset, &control, 2)?;
+    let fit = |value| Fit { value, error: None };
+    fits.insert("resonator_sweep_currents[]".into(), fit(2.0));
+    fits.insert("resonator_sweep_currents[0]".into(), fit(rows.currents[0]));
+    fits.insert(
+        "resonator_sweep_currents[1]".into(),
+        fit(rows.currents[rows.currents.len() - 1]),
+    );
+    Ok(fits)
 }
 
 /// Each current's resonance: the resonator's fitted dip, or NaN where none is found.

@@ -92,6 +92,7 @@ all = { seeds = 10, number_of_cliffords = [0, 64, 256, 1024, 2560], repetitions 
 
 # The coupler from its top to below the qubits, 0.05 mA apart, short of half a flux quantum.
 [coupler_anticrossing]
+all = { spec.spec_duration = 3e-6, frequency_points = 31, repetitions = 200 }
 q06_q07 = { current_start = -1.5e-3, current_stop = 0.6e-3, current_points = 43 }
 
 [resonator_spectroscopy_vs_current]

@@ -52,6 +52,7 @@ Each prepares both qubits in 1, unless it says otherwise, plays the coupler's pu
 | `duration_start`, `duration_stop`, `duration_step` | `cz_chevron` | The durations. | tergite-tuner's: from 24 ns in steps of 8 ns to twice `cz_half_duration` and 40 ns. |
 | `phase_points` | `cz_calibration`, `cz_local_phases` | How many Ramsey phases. | tergite-tuner's 30 over 420 degrees, and 31 over 360. |
 | `seeds`, `number_of_cliffords` | `cz_rb` | As `randomized_benchmarking`'s. | tergite-tuner's 7 seeds, and 0, 1, 2, 3, 4, 8, 16, 32, 48 and 64 Cliffords. |
+| `current_span`, `current_points` | `cz_parametrization` | The coupler's currents around `parking_current`: see [Parking](parking.md). | One, `parking_current`. |
 | `search`, `coarse_stride` | `cz_parametrization` | How it measures a part of its frequencies, and every how many the first pass measures: see [below](#the-search). | `coarse`, 4. |
 | `repetitions` | each | Shots, in the `all` section. | tergite-tuner's: 128, then 512 for the Ramseys and 500 for `cz_rb`. |
 
@@ -82,7 +83,7 @@ configuration gives it. The lead sums each qubit's share there less its share in
 
 | Node | Finds | Stored as |
 | --- | --- | --- |
-| `cz_parametrization` | The frequency and amplitude whose lead, smoothed with its 8 neighbours weighted 0.05 each and -1 beyond the grid, is highest, if above 1. tergite-tuner weighs the neighbours unevenly. | `cz_pulse_frequency`, `cz_pulse_amplitude` |
+| `cz_parametrization` | The frequency and amplitude whose lead, smoothed with its 8 neighbours weighted 0.05 each and -1 beyond the grid, is highest, if above 1, at the current [Parking](parking.md) says. tergite-tuner weighs the neighbours unevenly. | `cz_pulse_frequency`, `cz_pulse_amplitude`, `parking_current`, `coupler_frequency` |
 | `cz_chevron` | Each frequency whose leads, over the durations, fit a cosine of a swing of at least 0.3 and a period known to a tenth, within the durations: the period, in whole nanoseconds of 4, takes |11> there and back. | the lists `cz_working_frequencies`, `cz_working_durations` |
 | `cz_calibration` | The working point whose conditional phase, the target's fringe with the control in 1 against in 0, is nearest 180 degrees. | `cz_pulse_frequency`, `cz_pulse_duration`, `cz_phase` |
 | `cz_local_phases` | How far the pulse moves each qubit's fringe against the wait, from -180 to 180 degrees: the turn of its frame that undoes it. | `cz_dynamic_control`, `cz_dynamic_target` |
@@ -106,8 +107,9 @@ a fringe with the control in 0 and in 1, and `cz_local_phases` if either qubit s
 `cz_calibration` stores the nearest to 180 however far, and `cz_phase` says how far. `cz_rb` fails as `randomized_benchmarking` does where its decays are not known.
 
 tergite-tuner sets each coupler to its `parking_current` once, before its coupler nodes. A session ramps each
-coupler with a `parking_current` in its state to it when it opens, and its CZ nodes play at it; none sweeps
-or stores it.
+coupler with a `parking_current` in its state to it when it opens, and its CZ nodes play at it.
+`cz_parametrization` sweeps currents around it where its `current_points` says, and stores the one it keeps:
+see [Parking](parking.md).
 
 ## On the twin
 

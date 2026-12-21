@@ -1,0 +1,208 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//! A coupler's curve, and the current it parks at.
+
+mod utils;
+
+use rfqontrol_tuner::{Session, Status};
+use serde_json::{Value, json};
+use utils::{start_chip, start_chip_with_zz};
+
+/// The coupler's curve on each chip with a coupler: its top, the current at it and its period, from the
+/// chip's flux line, against what `coupler_dc_spectroscopy` fits through the crossings. two_transmons' sweeps
+/// reach the far side of its coupler's top, so that each qubit is crossed on both.
+#[test]
+fn coupler_dc_spectroscopy_fits_the_coupler_s_curve() {
+    std::thread::scope(|scope| {
+        for (chip, [top, current, period]) in [
+            ("tergite_v8a", [7.3e9, -0.25 / 300.0, 1.0 / 300.0]),
+            ("two_transmons", [6.2e9, -0.1 / 150.0, 1.0 / 150.0]),
+        ] {
+            let sweep = get_sweep(chip);
+            scope.spawn(move || {
+                let chip_handle = start_chip(chip);
+                let mut config = chip_handle.get_session_config(&["q06", "q07"]);
+                config.couplers = vec!["q06_q07".into()];
+                set_sweep(&mut config, sweep);
+                let mut session = Session::open(config).unwrap();
+
+                let runs = session.tune("coupler_dc_spectroscopy").unwrap();
+
+                let state = session.get_state();
+                for (node, run) in &runs {
+                    if let Some(Err(error)) = run.fits.get("q06_q07") {
+                        eprintln!("{chip} {node}: {error}");
+                    }
+                }
+                assert_eq!(
+                    state.cs["q06_q07"].get("coupler_dc_spectroscopy"),
+                    Some(&Status::Calibrated),
+                    "{chip}: {:?}",
+                    state.cs["q06_q07"]
+                );
+                let coupler = &state.couplers["q06_q07"];
+                let get = |field: &str| coupler[field].as_f64().unwrap();
+                let found_top = get("fmax") + get("offset");
+                eprintln!(
+                    "{chip}: top {found_top:.4e} against {top:.4e}, Ic {:.4e} against {current:.4e}, I0 {:.4e} \
+                     against {period:.4e}; {:?}",
+                    get("Ic"),
+                    get("I0"),
+                    coupler
+                        .iter()
+                        .filter(|(name, _)| name.contains("crossing"))
+                        .collect::<Vec<(&String, &Value)>>()
+                );
+                assert!((found_top - top).abs() < 0.1e9, "{chip} top {found_top}");
+                assert!((get("Ic") - current).abs() < 0.05e-3, "{chip} Ic {}", get("Ic"));
+                assert!(
+                    (get("I0") - period).abs() < 0.05 * period,
+                    "{chip} I0 {}",
+                    get("I0")
+                );
+            });
+        }
+    });
+}
+
+/// From a parking current 40 µA off the chip's design value, `cz_parametrization`'s broad sweep around it,
+/// finds a current whose CZ benchmarks, once the qubits are calibrated again there; `coupler_dc_spectroscopy`'s
+/// curve gives the coupler's frequency there.
+#[test]
+fn a_broad_sweep_from_a_rough_parking_current_finds_one_whose_cz_benchmarks() {
+    std::thread::scope(|scope| {
+        for chip in ["tergite_v8a", "two_transmons"] {
+            scope.spawn(move || check_park(chip));
+        }
+    });
+}
+
+fn check_park(chip: &str) {
+    let chip_handle = start_chip(chip);
+    let mut config = chip_handle.get_session_config(&["q06", "q07"]);
+    config.couplers = vec!["q06_q07".into()];
+    set_sweep(&mut config, get_sweep(chip));
+    // The design value, rough by 40 µA.
+    let start = 40e-6;
+    (config.device.couplers.get_mut("q06_q07").unwrap())
+        .insert("parking_current".into(), json!(start));
+    // tergite-autocalibration's broad sweep, about 90 µA in 14 currents.
+    let parametrization = (config.nodes.nodes)
+        .entry("cz_parametrization".into())
+        .or_default()
+        .entry("q06_q07".into())
+        .or_default();
+    parametrization.insert("current_span".into(), json!(91e-6));
+    parametrization.insert("current_points".into(), json!(14));
+    let mut session = Session::open(config).unwrap();
+
+    let mut runs = Vec::new();
+    for target in ["coupler_dc_spectroscopy", "cz_rb"] {
+        runs.extend(session.tune(target).unwrap());
+    }
+
+    let state = session.get_state();
+    for (node, run) in &runs {
+        if let Some(Err(error)) = run.fits.get("q06_q07") {
+            eprintln!("{chip} {node}: {error}");
+        }
+    }
+    let coupler = &state.couplers["q06_q07"];
+    for node in ["coupler_dc_spectroscopy", "cz_parametrization", "cz_rb"] {
+        assert_eq!(
+            state.cs["q06_q07"].get(node),
+            Some(&Status::Calibrated),
+            "{chip} {node}: {coupler:?}"
+        );
+    }
+    let get = |field: &str| coupler[field].as_f64().unwrap();
+    eprintln!(
+        "{chip}: parked at {:.1} µA, the coupler at {:.4e} Hz, CZ fidelity {:.3}",
+        get("parking_current") * 1e6,
+        get("coupler_frequency"),
+        get("cz_fidelity")
+    );
+    // The chips are designed to park at 0 A, where tergite-tuner's CZ is.
+    assert!(get("parking_current").abs() <= 20e-6, "{chip}: {coupler:?}");
+    assert!(
+        (0.7..=1.05).contains(&get("cz_fidelity")),
+        "{chip}: {coupler:?}"
+    );
+}
+
+/// The resonators' sweep of the chip's coupler, where its own does not reach both sides of the top:
+/// two_transmons' then crosses each qubit on both.
+fn get_sweep(chip: &str) -> Option<[f64; 3]> {
+    (chip == "two_transmons").then_some([-2.8e-3, 2.0e-3, 49.0])
+}
+
+fn set_sweep(config: &mut rfqontrol_tuner::SessionConfig, sweep: Option<[f64; 3]>) {
+    let Some([start, stop, points]) = sweep else {
+        return;
+    };
+    let section = (config.nodes.nodes)
+        .entry("resonator_spectroscopy_vs_current".into())
+        .or_default()
+        .entry("q06_q07".into())
+        .or_default();
+    section.insert("current_start".into(), json!(start));
+    section.insert("current_stop".into(), json!(stop));
+    section.insert("current_points".into(), json!(points));
+}
+
+/// `zz_coupling` finds each chip's ZZ at its park. The qubits are calibrated on the twin without its static
+/// ZZ, as both qubits' Ramseys at once beat at it, then the ZZ measured on the twin with it.
+#[test]
+fn zz_coupling_finds_the_chip_s_zz() {
+    std::thread::scope(|scope| {
+        for (chip, zz) in [("tergite_v8a", -144e3), ("two_transmons", -410e3)] {
+            scope.spawn(move || {
+                let calibrated = {
+                    let chip_handle = start_chip(chip);
+                    let mut config = chip_handle.get_session_config(&["q06", "q07"]);
+                    config.couplers = vec!["q06_q07".into()];
+                    let mut session = Session::open(config).unwrap();
+                    session.tune("n_rabi_oscillations").unwrap();
+                    session.get_state().clone()
+                };
+                let chip_handle = start_chip_with_zz(chip);
+                let mut config = chip_handle.get_session_config(&["q06", "q07"]);
+                config.couplers = vec!["q06_q07".into()];
+                config.start = Some(calibrated);
+                // Fewer currents than tergite-autocalibration's 6, as the twin simulates each shot.
+                (config.nodes.nodes)
+                    .entry("zz_coupling".into())
+                    .or_default()
+                    .entry("q06_q07".into())
+                    .or_default()
+                    .insert("current_points".into(), json!(3));
+                let mut session = Session::open(config).unwrap();
+
+                let runs = session.tune("zz_coupling").unwrap();
+
+                for (node, run) in &runs {
+                    if let Some(Err(error)) = run.fits.get("q06_q07") {
+                        eprintln!("{chip} {node}: {error}");
+                    }
+                }
+                let coupler = &session.get_state().couplers["q06_q07"];
+                let found = coupler["zz_coupling"].as_f64().unwrap();
+                eprintln!(
+                    "{chip}: ZZ {:.1} kHz against {:.1} kHz",
+                    found * 1e-3,
+                    zz * 1e-3
+                );
+                assert!((found - zz).abs() < 0.2 * zz.abs(), "{chip}: {coupler:?}");
+            });
+        }
+    });
+}

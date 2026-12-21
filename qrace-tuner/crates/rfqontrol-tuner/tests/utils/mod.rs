@@ -33,6 +33,20 @@ pub struct TestChip {
 }
 
 pub fn start_chip(name: &str) -> TestChip {
+    start_chip_with(name, |chip| chip)
+}
+
+/// A chip of `tests/chips/` with its static ZZ, which the chips leave out to play their qubits apart: the
+/// twin then plays each pair together, slower.
+#[allow(dead_code)]
+pub fn start_chip_with_zz(name: &str) -> TestChip {
+    start_chip_with(name, |chip| {
+        assert!(chip.contains("static_zz = false"));
+        chip.replace("static_zz = false", "static_zz = true")
+    })
+}
+
+fn start_chip_with(name: &str, edit: impl FnOnce(String) -> String) -> TestChip {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/chips")
         .join(name);
@@ -41,7 +55,8 @@ pub fn start_chip(name: &str) -> TestChip {
         cluster: CLUSTER.into(),
         ..Options::default()
     };
-    let twin = Twin::start_from_text(&read("chip.toml"), &read("wiring.toml"), &options).unwrap();
+    let chip = edit(read("chip.toml"));
+    let twin = Twin::start_from_text(&chip, &read("wiring.toml"), &options).unwrap();
     TestChip { folder, twin }
 }
 

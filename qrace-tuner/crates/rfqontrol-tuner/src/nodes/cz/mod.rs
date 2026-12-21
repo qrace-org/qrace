@@ -88,6 +88,28 @@ fn get_parking_current(coupler: &str, record: &Record) -> Result<Vec<f64>, Error
     Ok(vec![get_number(record, coupler, "parking_current")?])
 }
 
+/// `cz_parametrization`'s currents: `current_points` over `current_span` around `parking_current`, or the
+/// parking current alone, as tergite-autocalibration's by default. Its fine sweep is 6 currents over 10 µA,
+/// its broad 14 over about 90 µA.
+fn get_parametrization_currents(coupler: &str, record: &Record) -> Result<Vec<f64>, Error> {
+    let centre = get_number(record, coupler, "parking_current")?;
+    let points = get_points(record, coupler, "current_points", 1.0, 1.0)?;
+    if points == 1 {
+        return Ok(vec![centre]);
+    }
+    let span = get_number(record, coupler, "current_span")?;
+    if span.is_nan() || span <= 0.0 {
+        return Err(Error::invalid_input(format!(
+            "{coupler} current_span is {span}: give one above 0 for {points} currents"
+        )));
+    }
+    Ok(get_linspace(
+        centre - span / 2.0,
+        centre + span / 2.0,
+        points,
+    ))
+}
+
 pub const CZ_CHEVRON: Node = Node {
     name: "cz_chevron",
     program: include_str!("chevron.qasm"),
@@ -133,7 +155,7 @@ pub const CZ_PARAMETRIZATION: Node = Node {
     repetitions: SHOTS,
     keeps_shots: true,
     element: Element::Coupler {
-        get_currents: get_parking_current,
+        get_currents: get_parametrization_currents,
         search: Some(Search {
             axis: SearchAxis::Outer,
             stride: PARAMETRIZATION_STRIDE,
@@ -150,6 +172,8 @@ pub const CZ_PARAMETRIZATION: Node = Node {
         "frequency_stop",
         "frequency_points",
         "cz_amplitudes",
+        "current_span",
+        "current_points",
         "coarse_stride",
         "search",
     ],
@@ -158,6 +182,8 @@ pub const CZ_PARAMETRIZATION: Node = Node {
     stored: &[
         ("cz_pulse_frequency", "cz_pulse_frequency"),
         ("cz_pulse_amplitude", "cz_pulse_amplitude"),
+        ("parking_current", "parking_current"),
+        ("coupler_frequency", "coupler_frequency"),
     ],
 };
 
@@ -232,9 +258,11 @@ fn get_half_duration(
     Ok(vec![("cz_durations", durations)])
 }
 
-/// The frequency and amplitude whose pulse of half a CZ takes |11> furthest to the other state: the pair's
-/// leads at each, smoothed by their neighbours', at their greatest, as tergite-tuner's. Fails unless that is
-/// above 1, of 2 at most.
+/// The current, frequency and amplitude whose pulse of half a CZ takes |11> furthest to the other state: the
+/// pair's leads at each, smoothed by their neighbours' of the same current, at their greatest, as
+/// tergite-autocalibration's, at the current whose greatest holds best over its neighbours. Fails unless
+/// that is above 1, of 2 at most. The current is the coupler's `parking_current`; where its curve is
+/// fitted, its frequency there is `coupler_frequency`.
 pub fn analyse_parametrization(
     dataset: &crate::fit::Dataset,
     coupler: &str,
@@ -245,12 +273,6 @@ pub fn analyse_parametrization(
             "{coupler}'s qubits are not over a current, frequencies and amplitudes"
         )));
     };
-    if currents.len() != 1 {
-        return Err(Error::invalid_input(format!(
-            "{coupler}'s qubits are over {} currents: give one",
-            currents.len()
-        )));
-    }
     if let Some(value) =
         (frequencies.iter().chain(amplitudes.iter())).find(|value| value.is_nan() || **value <= 0.0)
     {
@@ -259,38 +281,66 @@ pub fn analyse_parametrization(
         )));
     }
     let (rows, columns) = (frequencies.len(), amplitudes.len());
-    // Beyond the grid, a lead of -1, as tergite-tuner's.
-    let get = |row: isize, column: isize| -> f64 {
-        if row < 0 || column < 0 || row >= rows as isize || column >= columns as isize {
-            -1.0
+    let total = 1.0 + 8.0 * NEIGHBOUR_WEIGHT;
+    // Each current's best smoothed score, and the frequency and amplitude of it.
+    let mut bests = Vec::new();
+    for leads in leads.chunks(rows * columns) {
+        let mut best = (f64::NEG_INFINITY, 0, 0);
+        // Beyond the grid, a lead of -1, as tergite-tuner's.
+        let get = |row: isize, column: isize| -> f64 {
+            if row < 0 || column < 0 || row >= rows as isize || column >= columns as isize {
+                -1.0
+            } else {
+                leads[row as usize * columns + column as usize]
+            }
+        };
+        for row in 0..rows as isize {
+            for column in 0..columns as isize {
+                let mut score = get(row, column);
+                for (down, across) in [
+                    (-1, -1),
+                    (-1, 0),
+                    (-1, 1),
+                    (0, -1),
+                    (0, 1),
+                    (1, -1),
+                    (1, 0),
+                    (1, 1),
+                ] {
+                    score += NEIGHBOUR_WEIGHT * get(row + down, column + across);
+                }
+                let score = score / total;
+                if score > best.0 {
+                    best = (score, row as usize, column as usize);
+                }
+            }
+        }
+        bests.push(best);
+    }
+    // The current whose best score, averaged with its neighbours' at half the weight, is highest: a lead
+    // that holds over neighbouring currents, rather than one current's draw of the shots' noise.
+    let get_held = |current: usize| -> f64 {
+        let (mut sum, mut weights) = (0.0, 0.0);
+        for (other, weight) in [
+            (current.wrapping_sub(1), 0.5),
+            (current, 1.0),
+            (current + 1, 0.5),
+        ] {
+            if let Some((score, ..)) = bests.get(other).filter(|best| best.0.is_finite()) {
+                sum += weight * score;
+                weights += weight;
+            }
+        }
+        if weights > 0.0 {
+            sum / weights
         } else {
-            leads[row as usize * columns + column as usize]
+            f64::NEG_INFINITY
         }
     };
-    let total = 1.0 + 8.0 * NEIGHBOUR_WEIGHT;
-    let mut best = (f64::NEG_INFINITY, 0, 0);
-    for row in 0..rows as isize {
-        for column in 0..columns as isize {
-            let mut score = get(row, column);
-            for (down, across) in [
-                (-1, -1),
-                (-1, 0),
-                (-1, 1),
-                (0, -1),
-                (0, 1),
-                (1, -1),
-                (1, 0),
-                (1, 1),
-            ] {
-                score += NEIGHBOUR_WEIGHT * get(row + down, column + across);
-            }
-            let score = score / total;
-            if score > best.0 {
-                best = (score, row as usize, column as usize);
-            }
-        }
-    }
-    let (score, row, column) = best;
+    let current = (0..bests.len())
+        .max_by(|a, b| get_held(*a).total_cmp(&get_held(*b)))
+        .unwrap_or(0);
+    let (score, row, column) = bests[current];
     if score <= MIN_SCORE {
         return Err(Error::analysis_failed(format!(
             "{coupler}: the best smoothed score is {score:.2}, not above {MIN_SCORE} of 2: no frequency and \
@@ -298,16 +348,55 @@ pub fn analyse_parametrization(
         )));
     }
     let fit = |value| Fit { value, error: None };
-    Ok([
+    let mut fits: Fits = [
         ("cz_pulse_frequency".to_string(), fit(frequencies[row])),
         ("cz_pulse_amplitude".to_string(), fit(amplitudes[column])),
+        ("parking_current".to_string(), fit(currents[current])),
         ("score".to_string(), fit(score)),
     ]
-    .into())
+    .into();
+    if let Some(frequency) = get_coupler_frequency(dataset, coupler, currents[current])? {
+        fits.insert("coupler_frequency".into(), fit(frequency));
+    }
+    Ok(fits)
 }
 
-/// The intervals of frequency `cz_parametrization`'s search measures in full: those next to each frequency
-/// whose best lead over the amplitudes, from the -2 of both qubits left in 1, is at least [`NEAR_BEST`] of the
+/// The coupler's frequency at `current`, from the curve `coupler_dc_spectroscopy` fitted, which the dataset
+/// keeps in its qubits' attributes: none where it has none.
+fn get_coupler_frequency(
+    dataset: &crate::fit::Dataset,
+    coupler: &str,
+    current: f64,
+) -> Result<Option<f64>, Error> {
+    let [control, _] = get_roles(dataset, coupler)?;
+    let attributes = &dataset.variables[&format!("y{control}")].attributes;
+    let record = attributes.get(crate::session::COUPLER_STATE);
+    let get = |field: &str| {
+        record
+            .and_then(|record| record.get(field))
+            .and_then(Value::as_f64)
+    };
+    let (Some(fmax), Some(top), Some(period), Some(offset)) =
+        (get("fmax"), get("Ic"), get("I0"), get("offset"))
+    else {
+        return Ok(None);
+    };
+    let phase = std::f64::consts::PI * (current - top) / period;
+    Ok(Some(fmax * phase.cos().abs().sqrt() + offset))
+}
+
+/// Each frequency's best lead, over the currents and the amplitudes.
+fn get_best_leads(leads: &[f64], frequencies: usize, amplitudes: usize) -> Vec<f64> {
+    let mut best = vec![f64::NEG_INFINITY; frequencies];
+    for (row, leads) in leads.chunks(amplitudes.max(1)).enumerate() {
+        let lead = leads.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        best[row % frequencies] = best[row % frequencies].max(lead);
+    }
+    best
+}
+
+/// The intervals of frequency `cz_parametrization`'s search measures in full, at each current: those next to
+/// each frequency whose best lead over the currents and the amplitudes, from the -2 of both qubits left in 1, is at least [`NEAR_BEST`] of the
 /// best frequency's. A pulse takes |11> furthest at its resonance, and less the farther its frequency is from
 /// it, so the best point is next to those.
 pub fn refine_parametrization(
@@ -321,9 +410,7 @@ pub fn refine_parametrization(
             "{coupler}'s qubits are not over a current, frequencies and amplitudes"
         )));
     };
-    let best: Vec<f64> = (leads.chunks(amplitudes.len().max(1)))
-        .map(|row| row.iter().copied().fold(f64::NEG_INFINITY, f64::max))
-        .collect();
+    let best = get_best_leads(&leads, frequencies.len(), amplitudes.len());
     let top = best.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let mut intervals = Vec::new();
     for (row, lead) in best.iter().enumerate() {
@@ -350,9 +437,7 @@ pub fn predict_parametrization(
             "{coupler}'s qubits are not over a current, frequencies and amplitudes"
         )));
     };
-    let best: Vec<f64> = (leads.chunks(amplitudes.len().max(1)))
-        .map(|row| row.iter().copied().fold(f64::NEG_INFINITY, f64::max))
-        .collect();
+    let best = get_best_leads(&leads, frequencies.len(), amplitudes.len());
     let (first, last) = (frequencies[0], frequencies[frequencies.len() - 1]);
     let span = last - first;
     let peak = (best.iter().enumerate())

@@ -82,6 +82,11 @@ for a qubit's node, such as `resonator_spectroscopy`, once both its qubits are c
 at `initial_parking_current` for a session, so that its qubits are calibrated with it there; one beyond its
 DAC's `max_current` is `InvalidInput`. A session leaves its couplers there when it ends. `open` does not
 touch a coupler with no `parking_current`, which stays where the rack had it. A coupler node of a single current, as the CZ's are, runs at it.
+A node that stores a new `parking_current` ramps the coupler there, and leaves its qubits, and the nodes of
+their couplers that measure at or around a parking current, to be calibrated again; `tune` then goes over
+its nodes again from the first: see [Parking](../nodes/parking.md#after-a-coupler-is-parked-elsewhere).
+`coupler_dc_spectroscopy` measures nothing: it fits what its coupler's state keeps, and writes no device
+file.
 Each qubit of a coupler node's program reads its coupler's values under `coupler`, such as
 `coupler:cz_pulse_frequency`, and its pair's under `control` and `target`; the dataset keeps the coupler's
 record in each qubit's attributes as `coupler_state`.

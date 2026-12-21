@@ -109,6 +109,17 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "y{qubit} is not over a frequency and a delay"
         )));
     };
+    let fit = get_frequency(frequencies, delays, values)?;
+    Ok([("frequency".to_string(), fit)].into())
+}
+
+/// The qubit's frequency, from its fringes at each drive frequency over the delays: `values`, a row of the
+/// delays for each drive frequency.
+pub(super) fn get_frequency(
+    frequencies: &[f64],
+    delays: &[f64],
+    values: &[num_complex::Complex64],
+) -> Result<crate::fit::Fit, Error> {
     let fringes: Vec<(f64, f64, f64)> = (frequencies.iter().zip(values.chunks(delays.len())))
         .filter_map(|(&frequency, row)| {
             let (value, error) = get_fringe_frequency(delays, &get_projection(row))?;
@@ -157,7 +168,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             )));
         }
     }
-    Ok([("frequency".to_string(), fit)].into())
+    Ok(fit)
 }
 
 /// The fringes' frequency and its error: a decaying cosine's, or, where the fringes do not decay over the
