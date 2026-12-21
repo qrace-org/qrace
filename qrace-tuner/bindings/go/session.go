@@ -24,6 +24,10 @@ extern void rfqTunerGoProgress(char *event, void *context);
 static RfqTunerStatus tune_with_go(const RfqTunerSession *session, const char *target, void *context) {
 	return rfq_tuner_tune(session, target, (RfqTunerProgress)rfqTunerGoProgress, context);
 }
+
+static RfqTunerStatus run_nodes_with_go(const RfqTunerSession *session, const char *nodes_json, void *context) {
+	return rfq_tuner_run_nodes(session, nodes_json, (RfqTunerProgress)rfqTunerGoProgress, context);
+}
 */
 import "C"
 
@@ -198,16 +202,46 @@ func (s *Session) RunNode(node string) (*Run, error) {
 // onProgress, if not nil, is called as each node starts and ends, on the calling goroutine; a
 // panic in it stops the tune, and goes on once the tune has stopped.
 func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error) {
-	end, err := s.begin()
-	if err != nil {
-		return nil, err
-	}
-	defer end()
 	name, err := toCString(target, "the target")
 	if err != nil {
 		return nil, err
 	}
 	defer C.free(unsafe.Pointer(name))
+	return s.runWithProgress(onProgress, func(context unsafe.Pointer) C.RfqTunerStatus {
+		return C.tune_with_go(s.handle, name, context)
+	})
+}
+
+// RunNodes runs nodes in the order given, each for every qubit or coupler, calibrated or not,
+// whatever they depend on; a qubit or coupler that fails one is not run for the nodes after it, nor
+// a coupler whose qubit fails one. It returns each node's run as Tune does, and onProgress is as
+// Tune's.
+func (s *Session) RunNodes(nodes []string, onProgress func(Progress)) ([]*Run, error) {
+	if nodes == nil {
+		nodes = []string{}
+	}
+	text, err := json.Marshal(nodes)
+	if err != nil {
+		return nil, &Error{Kind: InvalidInput, Message: fmt.Sprintf("the nodes cannot be written as JSON: %v", err)}
+	}
+	names, err := toCString(string(text), "the nodes")
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(unsafe.Pointer(names))
+	return s.runWithProgress(onProgress, func(context unsafe.Pointer) C.RfqTunerStatus {
+		return C.run_nodes_with_go(s.handle, names, context)
+	})
+}
+
+// runWithProgress makes a call that reports progress to onProgress, and gives the runs it reported,
+// each with its dataset.
+func (s *Session) runWithProgress(onProgress func(Progress), start func(unsafe.Pointer) C.RfqTunerStatus) ([]*Run, error) {
+	end, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer end()
 
 	state := &tuning{session: s, onProgress: onProgress}
 	handle := cgo.NewHandle(state)
@@ -216,7 +250,7 @@ func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error)
 	defer C.free(context)
 	*(*cgo.Handle)(context) = handle
 
-	err = call(func() C.RfqTunerStatus { return C.tune_with_go(s.handle, name, context) })
+	err = call(func() C.RfqTunerStatus { return start(context) })
 	if state.panicked != nil {
 		panic(state.panicked)
 	}

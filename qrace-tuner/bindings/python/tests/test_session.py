@@ -53,6 +53,36 @@ def test_a_tuned_node_is_not_run_again(open_session: Callable[..., Session]) -> 
     assert list(session.tune("resonator_spectroscopy")) == []
 
 
+def test_nodes_given_run_in_their_order_calibrated_or_not(
+    open_session: Callable[..., Session],
+) -> None:
+    session = open_session()
+    session.tune("resonator_spectroscopy")
+    events: list[Progress] = []
+
+    runs = session.run_nodes(
+        ["resonator_spectroscopy", "qubit_01_spectroscopy", "resonator_spectroscopy"], events.append
+    )
+
+    nodes = [run.node for run in runs]
+    assert nodes == ["resonator_spectroscopy", "qubit_01_spectroscopy", "resonator_spectroscopy"]
+    assert [(event.event, event.node) for event in events] == [
+        (event, node) for node in nodes for event in ("started", "finished")
+    ]
+    assert session.results["cs"]["q06"]["qubit_01_spectroscopy"] == "calibrated"
+
+
+def test_nodes_that_cannot_be_run_are_refused(open_session: Callable[..., Session]) -> None:
+    session = open_session()
+
+    with pytest.raises(TypeError):
+        session.run_nodes("resonator_spectroscopy")
+    with pytest.raises(TunerError) as raised:
+        session.run_nodes(["resonator_spectroscopy", "no_such_node"])
+    assert raised.value.kind == "invalid_input"
+    assert session.results["cs"].get("q06", {}) == {}
+
+
 def test_a_run_gives_its_dataset_as_arrays_over_its_axes(
     open_session: Callable[..., Session],
 ) -> None:

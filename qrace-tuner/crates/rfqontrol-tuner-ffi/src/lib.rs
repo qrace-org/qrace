@@ -169,27 +169,78 @@ pub unsafe extern "C" fn rfq_tuner_tune(
         let target = unsafe { get_text(target, "target") }?;
         let mut session = lock(handle)?;
         session.tune_with(target, |progress| {
-            if let Progress::Finished { node, run } = &progress {
-                keep_dataset(handle, node, &run.dataset);
-            }
-            let Some(on_progress) = on_progress else {
-                return;
-            };
-            let event = match progress {
-                Progress::Started { node, elements } => {
-                    json!({"event": "started", "node": node, "elements": elements})
-                }
-                Progress::Finished { node, run } => {
-                    json!({"event": "finished", "node": node, "fits": get_run_json(run)})
-                }
-            };
-            if let Ok(event) = CString::new(event.to_string()) {
-                // SAFETY: the caller guarantees `on_progress` may be called with `context` during this call.
-                unsafe { on_progress(event.as_ptr(), context) };
-            }
+            // SAFETY: the caller guarantees `on_progress` may be called with `context` during this call.
+            unsafe { report(handle, progress, on_progress, context) }
         })?;
         Ok(())
     })
+}
+
+/// Runs the nodes `nodes_json` names, a JSON array such as `["qubit_spectroscopy_vs_current",
+/// "coupler_dc_spectroscopy"]`, in that order, each for every qubit or coupler, calibrated or not, whatever
+/// they depend on; one that fails a node is not run for the nodes after it. `on_progress` is as
+/// `rfq_tuner_tune`'s.
+///
+/// # Safety
+///
+/// `session` is an open session; `nodes_json` is a zero-terminated string; `on_progress` is null or a
+/// function that may be called with `context` while this call lasts.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_tuner_run_nodes(
+    session: *const RfqTunerSession,
+    nodes_json: *const c_char,
+    on_progress: RfqTunerProgress,
+    context: *mut c_void,
+) -> RfqTunerStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `session` is null or an open session.
+        let handle = unsafe { get_session(session) }?;
+        // SAFETY: the caller guarantees `nodes_json` is null or a zero-terminated string.
+        let nodes_json = unsafe { get_text(nodes_json, "nodes_json") }?;
+        let nodes: Vec<String> = serde_json::from_str(nodes_json).map_err(|error| {
+            Error::invalid_input(format!(
+                "nodes_json is not a JSON array of node names: {error}"
+            ))
+        })?;
+        let nodes: Vec<&str> = nodes.iter().map(String::as_str).collect();
+        let mut session = lock(handle)?;
+        session.run_nodes_with(&nodes, |progress| {
+            // SAFETY: the caller guarantees `on_progress` may be called with `context` during this call.
+            unsafe { report(handle, progress, on_progress, context) }
+        })?;
+        Ok(())
+    })
+}
+
+/// Keeps a finished node's dataset, and tells `on_progress`, if not null, of `progress` as JSON.
+///
+/// # Safety
+///
+/// `on_progress` is null or a function that may be called with `context`.
+unsafe fn report(
+    handle: &RfqTunerSession,
+    progress: Progress<'_>,
+    on_progress: RfqTunerProgress,
+    context: *mut c_void,
+) {
+    if let Progress::Finished { node, run } = &progress {
+        keep_dataset(handle, node, &run.dataset);
+    }
+    let Some(on_progress) = on_progress else {
+        return;
+    };
+    let event = match progress {
+        Progress::Started { node, elements } => {
+            json!({"event": "started", "node": node, "elements": elements})
+        }
+        Progress::Finished { node, run } => {
+            json!({"event": "finished", "node": node, "fits": get_run_json(run)})
+        }
+    };
+    if let Ok(event) = CString::new(event.to_string()) {
+        // SAFETY: the caller guarantees `on_progress` may be called with `context`.
+        unsafe { on_progress(event.as_ptr(), context) };
+    }
 }
 
 /// Runs one node for every qubit, or every coupler, calibrated or not, and gives each one's fits as JSON:

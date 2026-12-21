@@ -80,6 +80,36 @@ func open(t *testing.T, config tuner.Config) *tuner.Session {
 	return session
 }
 
+func TestNodesGivenRunInTheirOrderCalibratedOrNot(t *testing.T) {
+	session := open(t, config(t))
+	if _, err := session.Tune("resonator_spectroscopy", nil); err != nil {
+		t.Fatalf("Tune: %v", err)
+	}
+	var events []tuner.Progress
+
+	nodes := []string{"resonator_spectroscopy", "qubit_01_spectroscopy", "resonator_spectroscopy"}
+	runs, err := session.RunNodes(nodes, func(event tuner.Progress) { events = append(events, event) })
+
+	if err != nil {
+		t.Fatalf("RunNodes: %v", err)
+	}
+	if len(runs) != len(nodes) || len(events) != 2*len(nodes) {
+		t.Fatalf("%d runs and %d events", len(runs), len(events))
+	}
+	for i, node := range nodes {
+		if runs[i].Node != node || runs[i].Dataset == nil || events[2*i].Node != node {
+			t.Errorf("run %d: %+v", i, runs[i])
+		}
+	}
+	for _, nodes := range [][]string{nil, {"no_such_node"}} {
+		_, err := session.RunNodes(nodes, nil)
+		var tunerErr *tuner.Error
+		if !errors.As(err, &tunerErr) || tunerErr.Kind != tuner.InvalidInput {
+			t.Errorf("RunNodes(%v): %v", nodes, err)
+		}
+	}
+}
+
 func TestAQubitIsTunedAndEachNodeIsToldAsItStartsAndEnds(t *testing.T) {
 	session := open(t, config(t))
 	var events []tuner.Progress

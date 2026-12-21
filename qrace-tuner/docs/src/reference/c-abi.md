@@ -88,6 +88,7 @@ cluster of the hardware configuration with no address, and a timeout of 0. In Ru
 | `rfq_tuner_open(session_json, &session)` | Checks the configurations, connects to each cluster, and opens a session. |
 | `rfq_tuner_close(session)` | Frees the session and its connections. |
 | `rfq_tuner_tune(session, target, on_progress, context)` | Runs `target` and the nodes it depends on, for each element not calibrated for them. |
+| `rfq_tuner_run_nodes(session, nodes_json, on_progress, context)` | Runs the nodes of a JSON array of names, in that order, for every element, whatever they depend on: one that fails a node is not run for the nodes after it. |
 | `rfq_tuner_stop(session)` | Ends a tune before its next node, and a coupler node before its next current. |
 | `rfq_tuner_run_node(session, node, &fits_json)` | Runs one node for every qubit, or every coupler, and gives what each found. |
 | `rfq_tuner_get_dataset(session, node, &dataset_json)` | The dataset of the node's last run in the session. |
@@ -100,8 +101,8 @@ cluster of the hardware configuration with no address, and a timeout of 0. In Ru
 
 ### Progress
 
-`on_progress`, if not null, is called with `context` on the thread that called `rfq_tuner_tune`, as each
-node starts and ends:
+`on_progress`, if not null, is called with `context` on the thread that called `rfq_tuner_tune` or
+`rfq_tuner_run_nodes`, as each node starts and ends:
 
 ```json
 {"event": "started", "node": "qubit_01_spectroscopy", "elements": ["q06", "q07"]}

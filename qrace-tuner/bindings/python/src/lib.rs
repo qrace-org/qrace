@@ -88,11 +88,74 @@ impl Session {
         target: &str,
         on_progress: Option<Py<PyAny>>,
     ) -> PyResult<Py<PyAny>> {
+        self.run_with_progress(py, on_progress, |session, report| {
+            session.tune_with(target, report)
+        })
+    }
+
+    /// As `tune`, of `nodes` in the order given, each for every qubit or coupler, whatever they depend on.
+    #[pyo3(signature = (nodes, on_progress=None))]
+    fn run_nodes(
+        &self,
+        py: Python<'_>,
+        nodes: Vec<String>,
+        on_progress: Option<Py<PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let nodes: Vec<&str> = nodes.iter().map(String::as_str).collect();
+        self.run_with_progress(py, on_progress, |session, report| {
+            session.run_nodes_with(&nodes, report)
+        })
+    }
+
+    /// Asks a tune to stop before its next node, and a coupler node before its next current. It may be
+    /// called from any thread, and from a progress callback.
+    fn stop(&self) {
+        self.stopper.stop();
+    }
+
+    /// The device state as tergite-tuner's `results.json`.
+    fn get_results(&self, py: Python<'_>) -> PyResult<String> {
+        py.detach(|| self.with_session(|session| Ok(session.get_state().to_json())))
+            .map_err(|error| to_py_err(&error))
+    }
+
+    /// The device file of the device as calibrated, as OpenPulse.
+    fn get_device_file(&self, py: Python<'_>) -> PyResult<String> {
+        py.detach(|| self.with_session(|session| session.get_device_file()))
+            .map_err(|error| to_py_err(&error))
+    }
+
+    /// Closes the session and its connections, once a call in hand returns. A closed session refuses
+    /// every call.
+    fn close(&self, py: Python<'_>) -> PyResult<()> {
+        py.detach(|| {
+            self.with_slot(|slot| {
+                *slot = None;
+                Ok(())
+            })
+        })
+        .map_err(|error| to_py_err(&error))
+    }
+}
+
+impl Session {
+    /// Runs `start` with a progress callback that tells `on_progress`, and gives the runs it reported, or
+    /// the error with the runs of the nodes that ended before it.
+    fn run_with_progress(
+        &self,
+        py: Python<'_>,
+        on_progress: Option<Py<PyAny>>,
+        start: impl FnOnce(
+            &mut RustSession,
+            &mut dyn FnMut(Progress<'_>),
+        ) -> Result<Vec<(String, NodeRun)>, Error>
+        + Send,
+    ) -> PyResult<Py<PyAny>> {
         let mut raised: Option<PyErr> = None;
         let mut runs: Vec<(String, NodeRun)> = Vec::new();
         let (result, interrupted) = run_interruptibly(py, &self.stopper, || {
             self.with_session(|session| {
-                session.tune_with(target, |progress| {
+                start(session, &mut |progress| {
                     if let Progress::Finished { node, run } = &progress {
                         runs.push((node.to_string(), (*run).clone()));
                     }
@@ -137,38 +200,6 @@ impl Session {
         Err(error)
     }
 
-    /// Asks a tune to stop before its next node, and a coupler node before its next current. It may be
-    /// called from any thread, and from a progress callback.
-    fn stop(&self) {
-        self.stopper.stop();
-    }
-
-    /// The device state as tergite-tuner's `results.json`.
-    fn get_results(&self, py: Python<'_>) -> PyResult<String> {
-        py.detach(|| self.with_session(|session| Ok(session.get_state().to_json())))
-            .map_err(|error| to_py_err(&error))
-    }
-
-    /// The device file of the device as calibrated, as OpenPulse.
-    fn get_device_file(&self, py: Python<'_>) -> PyResult<String> {
-        py.detach(|| self.with_session(|session| session.get_device_file()))
-            .map_err(|error| to_py_err(&error))
-    }
-
-    /// Closes the session and its connections, once a call in hand returns. A closed session refuses
-    /// every call.
-    fn close(&self, py: Python<'_>) -> PyResult<()> {
-        py.detach(|| {
-            self.with_slot(|slot| {
-                *slot = None;
-                Ok(())
-            })
-        })
-        .map_err(|error| to_py_err(&error))
-    }
-}
-
-impl Session {
     fn with_session<T>(
         &self,
         action: impl FnOnce(&mut RustSession) -> Result<T, Error>,

@@ -140,8 +140,36 @@ class Session:
         and is raised here. The exception a tune raises has `runs`, those of the nodes that ended
         before it.
         """
+        target = _get_text(target, "target")
+        runs = self._run_with_progress(
+            lambda report: self._native.tune(target, report), on_progress
+        )
+        return _to_runs(runs)
 
+    def run_nodes(
+        self, nodes: Sequence[str], on_progress: Callable[[Progress], None] | None = None
+    ) -> list[NodeRun]:
+        """Runs `nodes` in the order given, each for every qubit or coupler, calibrated or not.
+
+        Whatever the nodes depend on: a qubit or coupler that fails one is not run for the nodes after
+        it, nor a coupler whose qubit fails one. Gives each node's run, in the order they ran, a node
+        named twice twice. `on_progress`, an exception it raises and an interrupt are as `tune`'s.
+        """
+        if isinstance(nodes, str):
+            raise TypeError("nodes is a sequence of node names, not one name")
+        names = [_get_text(node, "a node") for node in nodes]
+        runs = self._run_with_progress(
+            lambda report: self._native.run_nodes(names, report), on_progress
+        )
+        return [_to_run(node, fits, dataset) for node, fits, dataset in runs]
+
+    def _run_with_progress(
+        self,
+        start: Callable[[Callable[[tuple[Any, ...]], None] | None], list[tuple[str, Any, Any]]],
+        on_progress: Callable[[Progress], None] | None,
+    ) -> list[tuple[str, Any, Any]]:
         def report(event: tuple[Any, ...]) -> None:
+            assert on_progress is not None
             if event[0] == "started":
                 _, node, elements = event
                 on_progress(Progress("started", node, tuple(elements)))
@@ -150,16 +178,14 @@ class Session:
                 run = _to_run(node, fits, dataset)
                 on_progress(Progress("finished", node, tuple(fits), run))
 
-        target = _get_text(target, "target")
         try:
-            runs = self._native.tune(target, report if on_progress else None)
+            return start(report if on_progress else None)
         except BaseException as error:
             raw = getattr(error, "_runs", None)
             if raw is not None:
                 del error._runs
                 error.runs = _to_runs(raw)
             raise
-        return _to_runs(runs)
 
     def stop(self) -> None:
         """Ends a tune before its next node, and a coupler node before its next current.

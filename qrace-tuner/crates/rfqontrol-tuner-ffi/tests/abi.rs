@@ -144,6 +144,46 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_results_and_the_de
     unsafe { rfq_tuner_close(session) };
 }
 
+/// `rfq_tuner_run_nodes` runs the nodes named, in their order, telling each as `rfq_tuner_tune` does; names
+/// that are not a JSON array of strings, or not nodes, are `InvalidInput`.
+#[test]
+fn run_nodes_runs_the_nodes_named_in_their_order() {
+    let (_twin, session_json) = start_chip(&["q06"]);
+    let session = open(&session_json);
+    let nodes = CString::new(r#"["qubit_01_spectroscopy", "resonator_spectroscopy"]"#).unwrap();
+    let mut events: Vec<Value> = Vec::new();
+
+    // SAFETY: the session is open, `nodes` a string, and `events` outlives the call.
+    let status = unsafe {
+        rfq_tuner_run_nodes(
+            session,
+            nodes.as_ptr(),
+            Some(record),
+            &mut events as *mut Vec<Value> as *mut c_void,
+        )
+    };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let started: Vec<&str> = (events.iter())
+        .filter(|event| event["event"] == "started")
+        .map(|event| event["node"].as_str().unwrap())
+        .collect();
+    assert_eq!(started, ["qubit_01_spectroscopy", "resonator_spectroscopy"]);
+    for nodes in [
+        r#""resonator_spectroscopy""#,
+        r#"["no_such_node"]"#,
+        "[",
+        "[]",
+    ] {
+        let nodes = CString::new(nodes).unwrap();
+        // SAFETY: the session is open, `nodes` a string, and no progress is asked for.
+        let status = unsafe { rfq_tuner_run_nodes(session, nodes.as_ptr(), None, ptr::null_mut()) };
+        assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT, "{nodes:?}");
+    }
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
 #[test]
 fn a_stop_while_no_tune_runs_does_nothing() {
     let (_twin, session_json) = start_chip(&["q06"]);

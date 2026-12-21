@@ -70,6 +70,19 @@ not run for the nodes after it, and the others go on. A qubit calibrated for a n
 the results it started from, is not run for it again: running a node again does not mark the nodes after it
 not calibrated, as in tergite-tuner. `run_node` runs one node for every qubit, calibrated or not.
 
+`run_nodes` runs the nodes given, in that order, each for every qubit or coupler, calibrated or not,
+whatever the graph says they depend on: a qubit or coupler that fails one is not run for the nodes after
+it, nor a coupler whose qubit fails one, and a node left with none is skipped. Every name is checked before
+anything runs. tergite-tuner runs a target and its ancestors in its graph, which a session's
+`node_dag_edges`, `ignored_nodes` and `node_specs` change, as the configuration's `depends_on` and
+`open_with`'s graph change this one's ([below](#a-callers-own-nodes)); it has no list of nodes.
+
+```rust
+session.run_nodes(&["qubit_spectroscopy_vs_current", "coupler_dc_spectroscopy"])?;
+```
+
+`run_nodes_with` tells a closure as each node starts and ends, as `tune_with` does.
+
 A coupler's node measures its control and target qubit at each of its currents: before the node's runs at
 a current, the SPI rack ramps each coupler's DAC to it, one after another, and after the last, or an error or
 a stop, ramps each back to what it was. tergite-tuner sets them to 0 instead. Couplers that share a qubit

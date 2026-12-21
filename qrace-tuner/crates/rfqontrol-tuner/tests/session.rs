@@ -350,3 +350,62 @@ fn punchout_finds_the_strongest_readout_that_leaves_the_resonator_dispersive() {
         assert_eq!(stored, Some(&json!(expected)));
     }
 }
+
+/// `run_nodes` runs the nodes given, in their order, calibrated or not: a node named twice runs twice.
+#[test]
+fn run_nodes_runs_the_nodes_given_in_their_order() {
+    let chip = start_chip(CHIP);
+    let mut session = Session::open(chip.get_session_config(&["q06"])).unwrap();
+    let nodes = [NODE, "qubit_01_spectroscopy", NODE];
+
+    let runs = session.run_nodes(&nodes).unwrap();
+
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert_eq!(ran, nodes);
+    let state = session.get_state();
+    assert_eq!(state.cs["q06"][NODE], Status::Calibrated);
+    assert_eq!(state.cs["q06"]["qubit_01_spectroscopy"], Status::Calibrated);
+}
+
+/// A qubit that fails a node of `run_nodes` is not run for the nodes after it; a node left with no qubit
+/// is skipped.
+#[test]
+fn run_nodes_leaves_out_a_qubit_that_failed_an_earlier_node() {
+    let chip = start_chip(CHIP);
+    let mut config = chip.get_session_config(&["q06", "q07"]);
+    let resonator = config.device.resonators.get_mut("q06").unwrap();
+    resonator.insert("VNA_frequency".into(), json!(6.51e9));
+    let mut session = Session::open(config).unwrap();
+
+    let runs = session.run_nodes(&[NODE, "qubit_01_spectroscopy"]).unwrap();
+
+    assert!(runs[0].1.fits["q06"].is_err());
+    let (node, run) = &runs[1];
+    assert_eq!(node, "qubit_01_spectroscopy");
+    assert_eq!(run.fits.keys().collect::<Vec<_>>(), ["q07"]);
+    assert!(!session.get_state().cs["q06"].contains_key("qubit_01_spectroscopy"));
+}
+
+/// A name that is not a node, no name, or a coupler's node in a session with no coupler is `InvalidInput`
+/// before anything runs.
+#[test]
+fn run_nodes_checks_every_name_before_anything_runs() {
+    let chip = start_chip(CHIP);
+    let mut session = Session::open(chip.get_session_config(&["q06"])).unwrap();
+
+    for nodes in [
+        &[NODE, "no_such_node"][..],
+        &[],
+        &[NODE, "coupler_dc_spectroscopy"],
+    ] {
+        let error = session.run_nodes(nodes).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{nodes:?}: {error}");
+    }
+    assert!(
+        session
+            .get_state()
+            .cs
+            .get("q06")
+            .is_none_or(|statuses| statuses.is_empty())
+    );
+}

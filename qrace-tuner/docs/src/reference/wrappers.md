@@ -74,6 +74,7 @@ says.
 | `Session.open(*, qubits, device_config, hardware_config, clusters, ...)` | Opens a session. The arguments are the fields of [the session's JSON](c-abi.md#the-sessions-json); `timeout` is in seconds. |
 | `Session.tune(target, on_progress=None)` | Runs `target` and the nodes before it: each node's `NodeRun`, by name, in the order they ran. |
 | `Session.run_node(node)` | Runs one node for every element: its `NodeRun`. |
+| `Session.run_nodes(nodes, on_progress=None)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it: each node's `NodeRun`, in a list, as a node may be named twice. |
 | `Session.stop()` | Ends a tune before its next node; from any thread, or from `on_progress`. |
 | `Session.results`, `Session.device_file` | The device state as `results.json`'s value, and the device file. |
 | `Session.close()` | Closes it once a call in hand returns; so does the end of a `with` block. |
@@ -142,6 +143,7 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 | `Open(Config)` | Opens a session. `Config`'s fields are those of the session's JSON; `Timeout` is a `time.Duration`. |
 | `(*Session).Tune(target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
 | `(*Session).RunNode(node)` | Runs one node for every element. |
+| `(*Session).RunNodes(nodes, onProgress)` | Runs `nodes` in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as `Tune`. |
 | `(*Session).Stop()` | Ends a tune before its next node; from any goroutine, or from `onProgress`. |
 | `(*Session).Results()`, `ResultsJSON()`, `DeviceFile()` | The device state, as a `*Results` or as `results.json`'s text, and the device file. |
 | `(*Session).Close()` | Closes it, once a call in hand returns. |

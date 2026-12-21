@@ -113,6 +113,20 @@ RfqTunerStatus rfq_tuner_tune(const struct RfqTunerSession *session,
                               RfqTunerProgress on_progress,
                               void *context);
 
+// Runs the nodes `nodes_json` names, a JSON array such as `["qubit_spectroscopy_vs_current",
+// "coupler_dc_spectroscopy"]`, in that order, each for every qubit or coupler, calibrated or not, whatever
+// they depend on; one that fails a node is not run for the nodes after it. `on_progress` is as
+// `rfq_tuner_tune`'s.
+//
+// # Safety
+//
+// `session` is an open session; `nodes_json` is a zero-terminated string; `on_progress` is null or a
+// function that may be called with `context` while this call lasts.
+RfqTunerStatus rfq_tuner_run_nodes(const struct RfqTunerSession *session,
+                                   const char *nodes_json,
+                                   RfqTunerProgress on_progress,
+                                   void *context);
+
 // Runs one node for every qubit, or every coupler, calibrated or not, and gives each one's fits as JSON:
 // `{"q06": {"fits": {"frequency": {"value": 6.5e9, "error": null}}}}`, or `{"q06": {"error":
 // {"kind": "AnalysisFailed", "message": "..."}}}` for one that failed. A list is a fit `name[]`, its

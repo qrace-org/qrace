@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -357,6 +357,99 @@ impl Session {
                 }
             }
             break;
+        }
+        Ok(runs)
+    }
+
+    /// Runs `nodes` in the order given, each for every qubit, or every coupler, of the session, calibrated
+    /// or not, whatever the graph says they depend on: as `run_node` each, but that a qubit or coupler that
+    /// fails one is not run for the nodes after it, nor a coupler whose qubit fails one. A node left with
+    /// none is skipped. Every name is checked before anything runs. Returns each node that ran, in order,
+    /// with what it found.
+    pub fn run_nodes(&mut self, nodes: &[&str]) -> Result<Vec<(String, NodeRun)>, Error> {
+        self.run_nodes_with(nodes, |_| {})
+    }
+
+    /// As `run_nodes`, telling `on_progress` as each node starts and ends. A stop asked for by a
+    /// [`Stopper`] while it runs ends it before the next node, or a coupler node before its next current,
+    /// with an error of kind `Stopped`; what the nodes before it stored is kept.
+    pub fn run_nodes_with(
+        &mut self,
+        nodes: &[&str],
+        on_progress: impl FnMut(Progress<'_>),
+    ) -> Result<Vec<(String, NodeRun)>, Error> {
+        let nodes = (nodes.iter())
+            .map(|name| self.graph.get_node(name))
+            .collect::<Result<Vec<_>, _>>()?;
+        if nodes.is_empty() {
+            return Err(Error::invalid_input("no node is given to run"));
+        }
+        if let Some(node) = nodes.iter().find(|node| node.element.is_coupler())
+            && self.config.couplers.is_empty()
+        {
+            return Err(Error::invalid_input(format!(
+                "{} calibrates couplers, and the session has none",
+                node.name
+            )));
+        }
+        *lock(&self.tuning) = Tuning {
+            is_running: true,
+            is_stopped: false,
+            is_putting_back: false,
+        };
+        let runs = self.run_nodes_inner(&nodes, on_progress);
+        *lock(&self.tuning) = Tuning::default();
+        runs
+    }
+
+    fn run_nodes_inner(
+        &mut self,
+        nodes: &[&'static Node],
+        mut on_progress: impl FnMut(Progress<'_>),
+    ) -> Result<Vec<(String, NodeRun)>, Error> {
+        let mut runs = Vec::new();
+        // The qubits and couplers that failed a node of these.
+        let mut failed: BTreeSet<String> = BTreeSet::new();
+        for node in nodes {
+            let candidates = match node.element.is_coupler() {
+                false => &self.config.qubits,
+                true => &self.config.couplers,
+            };
+            let mut elements = Vec::new();
+            for element in candidates {
+                let mut is_ready = !failed.contains(element);
+                if node.element.is_coupler() {
+                    is_ready &=
+                        !(self.get_roles(element)?.iter()).any(|qubit| failed.contains(qubit));
+                }
+                if is_ready {
+                    elements.push(element.clone());
+                }
+            }
+            if elements.is_empty() {
+                continue;
+            }
+            if lock(&self.tuning).is_stopped {
+                return Err(Error::new(
+                    ErrorKind::Stopped,
+                    format!("the run was stopped before {}", node.name),
+                ));
+            }
+            on_progress(Progress::Started {
+                node: node.name,
+                elements: &elements,
+            });
+            let run = self.run_node_on(node, &elements)?;
+            on_progress(Progress::Finished {
+                node: node.name,
+                run: &run,
+            });
+            for (element, fit) in &run.fits {
+                if fit.is_err() {
+                    failed.insert(element.clone());
+                }
+            }
+            runs.push((node.name.to_string(), run));
         }
         Ok(runs)
     }
@@ -828,7 +921,7 @@ impl Session {
                 get_round_parts(plans, &records, &sweeps, Some(search), blocks),
             );
             let measured: Vec<usize> = blocks[0].keys().copied().collect();
-            let mut more = std::collections::BTreeSet::new();
+            let mut more = BTreeSet::new();
             for (position, plan) in plans.iter().enumerate() {
                 let points = axis(2 * position);
                 let step = (points[count - 1] - points[0]) / (count - 1).max(1) as f64;

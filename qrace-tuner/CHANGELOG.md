@@ -97,6 +97,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   finds a current whose CZ benchmarks on both test chips with a CZ.
 - `zz_coupling`, tergite-autocalibration's: the ZZ at the parking current, from the control's Ramsey with the
   target in 0 and in 1 at currents around it. It finds the test chips' ZZ within 2.1%.
+- `Session::run_nodes`, `rfq_tuner_run_nodes`, Python's `Session.run_nodes` and Go's `RunNodes`: the nodes
+  given, in that order, for every element, whatever they depend on; one that fails a node is not run for
+  the nodes after it.
 - `coupler_anticrossing` and `qubit_spectroscopy_vs_current` store each qubit's frequency at each current
   where its peak is found, and `coupler_dc_spectroscopy` fits them with the crossings, where they ran: the
   coupler's pull on its qubits fixes the curve's current and period, and two crossings its top. Over
