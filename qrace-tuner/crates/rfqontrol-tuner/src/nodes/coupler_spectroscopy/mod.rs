@@ -21,11 +21,13 @@ use serde_json::Value;
 
 use super::common::{get_linspace, get_number_or, get_points, get_variable};
 use super::qubit_01_spectroscopy::get_peak;
-use super::{Element, Node, resonator_spectroscopy};
+use super::{Element, Levels, Node, Search, SearchAxis, Strategy, resonator_spectroscopy};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
+
+mod squid;
 
 /// tergite-tuner's currents of `resonator_spectroscopy_vs_current`: 40 from -1 mA to 0.95 mA.
 const RESONATOR_CURRENTS: [f64; 3] = [-1e-3, 0.95e-3, 40.0];
@@ -46,6 +48,14 @@ const RESONATOR_JUMP: [f64; 3] = [30e3 / 4e6, 4e3 / 4e6, 5e-4 / 50e-6];
 /// take the drift of the peak's tails for a jump. Then the widest group of currents one crossing is, in steps
 /// of the current: tergite-tuner's 0.3 mA of 80 µA.
 const QUBIT_JUMP: [f64; 3] = [4.0 / 70.0, 4.0, 3e-4 / 80e-6];
+/// The search's first pass measures every 4th current of the grid.
+const STRIDE: usize = 4;
+/// How far an end of an interval of currents must be from the median, as a part of the jump the analysis
+/// looks for over the interval's width in steps of the grid, for the search to measure the interval in full.
+/// A coupler pushes a qubit, and so its resonator, by about its coupling squared over their detuning: a
+/// crossing whose jump between neighbouring currents of the grid the analysis finds pushes an end of an
+/// interval around it, `w` steps wide, by at least half that jump over `w`. Half of that leaves room for noise.
+pub const PUSH: f64 = 0.25;
 
 pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
     name: "resonator_spectroscopy_vs_current",
@@ -60,6 +70,16 @@ pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
     keeps_shots: false,
     element: Element::Coupler {
         get_currents: get_resonator_currents,
+        search: Some(Search {
+            axis: SearchAxis::Currents,
+            stride: STRIDE,
+            // A resonator's fitted dip shows the coupler's push far from a crossing, which its curve
+            // is fitted through.
+            strategy: Strategy::Fit,
+            refine: refine_resonators,
+            predict: predict_resonators,
+            get_levels: get_resonator_levels,
+        }),
     },
     keeps_fields: &[],
     get_inputs: None,
@@ -69,6 +89,8 @@ pub const RESONATOR_SPECTROSCOPY_VS_CURRENT: Node = Node {
         "current_start",
         "current_stop",
         "current_points",
+        "coarse_stride",
+        "search",
     ],
     get_points: resonator_spectroscopy::get_points,
     analyse: analyse_resonators,
@@ -101,6 +123,16 @@ pub const COUPLER_ANTICROSSING: Node = Node {
     keeps_shots: false,
     element: Element::Coupler {
         get_currents: get_qubit_currents,
+        search: Some(Search {
+            axis: SearchAxis::Currents,
+            stride: STRIDE,
+            // A qubit's peak moves by whole steps of frequency, too coarse to show the push far from a
+            // crossing that `fit` needs.
+            strategy: Strategy::Coarse,
+            refine: refine_qubits,
+            predict: predict_qubits,
+            get_levels: get_qubit_levels,
+        }),
     },
     keeps_fields: &[],
     get_inputs: None,
@@ -110,6 +142,8 @@ pub const COUPLER_ANTICROSSING: Node = Node {
         "current_start",
         "current_stop",
         "current_points",
+        "coarse_stride",
+        "search",
     ],
     get_points: get_qubit_sweeps,
     analyse: analyse_qubits,
@@ -234,7 +268,10 @@ fn get_rows<'a>(dataset: &'a Dataset, element: &str, count: usize) -> Result<Row
         )));
     }
     let span = frequencies[frequencies.len() - 1] - frequencies[0];
-    let step = (currents[currents.len() - 1] - currents[0]) / (currents.len() - 1) as f64;
+    // The grid's step: the nearest neighbours', as a search measures a part of the grid.
+    let step = (currents.windows(2))
+        .map(|pair| pair[1] - pair[0])
+        .fold(f64::INFINITY, f64::min);
     let rows = values.chunks(values.len() / currents.len()).collect();
     Ok(Rows {
         currents,
@@ -265,21 +302,10 @@ pub(super) fn get_list_fits(lists: [(&str, Vec<f64>); 2]) -> Fits {
 pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let get_crossings = |element: &str| -> Result<Vec<f64>, Error> {
-        let Rows {
-            currents,
-            frequencies,
-            rows,
-            span,
-            step,
-        } = get_rows(dataset, element, 2)?;
+        let rows = get_rows(dataset, element, 2)?;
         let [jump, spurious, width] = RESONATOR_JUMP;
-        let thresholds = [jump * span, spurious * span, width * step];
-        let found: Vec<f64> = (rows.iter())
-            .map(|row| {
-                resonator_spectroscopy::analyse_s21(frequencies, row)
-                    .map_or(f64::NAN, |fits| fits["frequency"].value)
-            })
-            .collect();
+        let thresholds = [jump * rows.span, spurious * rows.span, width * rows.step];
+        let (currents, found) = (rows.currents, get_resonances(&rows));
         if found.iter().all(|frequency| frequency.is_nan()) {
             return Err(Error::analysis_failed(format!(
                 "{element} shows no resonator's dip at any current: no resonance is in the span"
@@ -296,6 +322,189 @@ pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Erro
     ]))
 }
 
+/// Each current's resonance: the resonator's fitted dip, or NaN where none is found.
+fn get_resonances(rows: &Rows) -> Vec<f64> {
+    (rows.rows.iter())
+        .map(|row| {
+            resonator_spectroscopy::analyse_s21(rows.frequencies, row)
+                .map_or(f64::NAN, |fits| fits["frequency"].value)
+        })
+        .collect()
+}
+
+/// Each current's peak, where it stands clear of the noise, or NaN; and how far it must jump to be a
+/// crossing.
+fn get_peaks(rows: &Rows) -> (Vec<f64>, f64) {
+    let found = (rows.rows.iter())
+        .map(|row| match get_peak(row) {
+            (index, height) if height >= MIN_PEAK => rows.frequencies[index],
+            _ => f64::NAN,
+        })
+        .collect();
+    let frequency_step = rows.span / (rows.frequencies.len() - 1) as f64;
+    let [part, steps, _] = QUBIT_JUMP;
+    (found, (part * rows.span).max(steps * frequency_step))
+}
+
+/// Each resonator's resonance at each current, and the jump the analysis looks for.
+pub fn get_resonator_levels(dataset: &Dataset, coupler: &str) -> Result<Vec<Levels>, Error> {
+    (get_roles(dataset, coupler)?.iter())
+        .map(|element| {
+            let rows = get_rows(dataset, element, 2)?;
+            Ok(Levels {
+                found: get_resonances(&rows),
+                threshold: RESONATOR_JUMP[0] * rows.span,
+            })
+        })
+        .collect()
+}
+
+/// Each qubit's peak at each current, and the jump the analysis looks for.
+pub fn get_qubit_levels(dataset: &Dataset, coupler: &str) -> Result<Vec<Levels>, Error> {
+    (get_roles(dataset, coupler)?.iter())
+        .map(|element| {
+            let (found, threshold) = get_peaks(&get_rows(dataset, element, 3)?);
+            Ok(Levels { found, threshold })
+        })
+        .collect()
+}
+
+/// The intervals of `resonator_spectroscopy_vs_current`'s search to measure in full: see [`get_unsettled`].
+pub fn refine_resonators(
+    dataset: &Dataset,
+    coupler: &str,
+    step: f64,
+) -> Result<Vec<[f64; 2]>, Error> {
+    let mut intervals = Vec::new();
+    for element in get_roles(dataset, coupler)? {
+        let rows = get_rows(dataset, &element, 2)?;
+        let threshold = RESONATOR_JUMP[0] * rows.span;
+        intervals.extend(get_unsettled(
+            rows.currents,
+            &get_resonances(&rows),
+            threshold,
+            step,
+        ));
+    }
+    Ok(intervals)
+}
+
+/// The intervals of `coupler_anticrossing`'s search to measure in full: see [`get_unsettled`].
+pub fn refine_qubits(dataset: &Dataset, coupler: &str, step: f64) -> Result<Vec<[f64; 2]>, Error> {
+    let mut intervals = Vec::new();
+    for element in get_roles(dataset, coupler)? {
+        let rows = get_rows(dataset, &element, 3)?;
+        let (found, threshold) = get_peaks(&rows);
+        intervals.extend(get_unsettled(rows.currents, &found, threshold, step));
+    }
+    Ok(intervals)
+}
+
+/// The currents at which the coupler's SQUID curve, fitted through how far it pushes each resonator, crosses
+/// their qubits and themselves.
+pub fn predict_resonators(dataset: &Dataset, coupler: &str) -> Result<Vec<f64>, Error> {
+    let elements = get_roles(dataset, coupler)?;
+    let rows = (elements.iter())
+        .map(|element| get_rows(dataset, element, 2))
+        .collect::<Result<Vec<_>, Error>>()?;
+    let found: Vec<Vec<f64>> = rows.iter().map(get_resonances).collect();
+    let series: Vec<squid::Series> = (rows.iter().zip(&found))
+        .map(|(rows, found)| squid::Series {
+            currents: rows.currents,
+            found,
+        })
+        .collect();
+    squid::predict(&series)
+}
+
+/// The currents at which the coupler's SQUID curve, fitted through how far it pushes each qubit, crosses
+/// them.
+pub fn predict_qubits(dataset: &Dataset, coupler: &str) -> Result<Vec<f64>, Error> {
+    let elements = get_roles(dataset, coupler)?;
+    let rows = (elements.iter())
+        .map(|element| get_rows(dataset, element, 3))
+        .collect::<Result<Vec<_>, Error>>()?;
+    let found: Vec<Vec<f64>> = rows.iter().map(|rows| get_peaks(rows).0).collect();
+    let series: Vec<squid::Series> = (rows.iter().zip(&found))
+        .map(|(rows, found)| squid::Series {
+            currents: rows.currents,
+            found,
+        })
+        .collect();
+    squid::predict(&series)
+}
+
+/// The intervals between neighbouring currents, more than a step of the grid apart, where a crossing the grid
+/// would find may be. The coupler pushes a level by its coupling squared over their detuning, so the level
+/// follows the coupler's trend on either side of a crossing and jumps against it across one. An interval is
+/// flagged where the frequency is not found at an end; where it changes against the trend on both sides of
+/// it; or where the trend turns between its two sides and neither is such a jump, as near the coupler's top,
+/// which may cross the level twice between two currents. A change counts if it is more than [`PUSH`] of
+/// `threshold`, the jump the analysis looks for, over the interval's width in steps.
+pub fn get_unsettled(currents: &[f64], found: &[f64], threshold: f64, step: f64) -> Vec<[f64; 2]> {
+    let count = currents.len().saturating_sub(1);
+    let changes: Vec<f64> = (0..count)
+        .map(|index| found[index + 1] - found[index])
+        .collect();
+    let limit = |index: usize| PUSH * threshold * step / (currents[index + 1] - currents[index]);
+    let change = |index: Option<usize>| index.and_then(|index| changes.get(index)).copied();
+    // Whether a change opposes each change beside it that is found, of which there is at least one.
+    let is_jump = |index: usize| {
+        let here = changes[index];
+        let sides = [change(index.checked_sub(1)), change(Some(index + 1))];
+        let found: Vec<f64> = sides
+            .into_iter()
+            .flatten()
+            .filter(|side| !side.is_nan())
+            .collect();
+        here.abs() > limit(index) && !found.is_empty() && found.iter().all(|side| side * here < 0.0)
+    };
+    (0..count)
+        .filter(|&index| {
+            let width = (currents[index + 1] - currents[index]) / step;
+            let is_lost = changes[index].is_nan();
+            let (before, after) = (change(index.checked_sub(1)), change(Some(index + 1)));
+            let is_turn = match (before, after) {
+                (Some(before), Some(after)) => {
+                    before * after < 0.0
+                        && before.abs().max(after.abs()) > limit(index)
+                        && !is_jump(index - 1)
+                        && !is_jump(index + 1)
+                }
+                _ => false,
+            };
+            width > 1.5 && (is_lost || is_jump(index) || is_turn)
+        })
+        .map(|index| [currents[index], currents[index + 1]])
+        .collect()
+}
+
+/// Whether the currents at two indices have every current of the grid between them in the dataset: the
+/// grid's step is the nearest neighbours', as a search measures a part of the grid. A dataset of the whole
+/// grid has every one; a search's has those its search measured.
+fn get_neighbours(currents: &[f64]) -> impl Fn(usize, usize) -> bool + '_ {
+    let step = (currents.windows(2))
+        .map(|pair| pair[1] - pair[0])
+        .fold(f64::INFINITY, f64::min);
+    move |start: usize, stop: usize| {
+        ((currents[stop] - currents[start]) / step).round() as usize <= stop - start
+    }
+}
+
+/// The median of the frequencies found, if any.
+fn get_median(frequencies: &[f64]) -> Option<f64> {
+    let mut sorted: Vec<f64> = (frequencies.iter().copied())
+        .filter(|frequency| frequency.is_finite())
+        .collect();
+    sorted.sort_by(f64::total_cmp);
+    let middle = sorted.len() / 2;
+    match sorted.len() {
+        0 => None,
+        count if count % 2 == 0 => Some((sorted[middle - 1] + sorted[middle]) / 2.0),
+        _ => Some(sorted[middle]),
+    }
+}
+
 /// Where the coupler crosses each of its qubits as its current sweeps: the peak of each current, where it
 /// stands clear of the noise; then where the peak goes from one side of its median to the other by at least
 /// 4 steps of tergite-tuner's sweep's frequency, or of this one's if coarser, between currents where it is
@@ -309,23 +518,10 @@ pub fn analyse_resonators(dataset: &Dataset, coupler: &str) -> Result<Fits, Erro
 pub fn analyse_qubits(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let get_crossings = |element: &str| -> Result<Vec<f64>, Error> {
-        let Rows {
-            currents,
-            frequencies,
-            rows,
-            span,
-            step,
-        } = get_rows(dataset, element, 3)?;
-        let found: Vec<f64> = (rows.iter())
-            .map(|row| match get_peak(row) {
-                (index, height) if height >= MIN_PEAK => frequencies[index],
-                _ => f64::NAN,
-            })
-            .collect();
-        let frequency_step = span / (frequencies.len() - 1) as f64;
-        let [part, steps, width] = QUBIT_JUMP;
-        let threshold = (part * span).max(steps * frequency_step);
-        let crossings = get_sides_crossed(currents, &found, threshold, width * step);
+        let rows = get_rows(dataset, element, 3)?;
+        let (found, threshold) = get_peaks(&rows);
+        let currents = rows.currents;
+        let crossings = get_sides_crossed(currents, &found, threshold, QUBIT_JUMP[2] * rows.step);
         let seen: Vec<f64> = (currents.iter().zip(&found))
             .filter(|(_, frequency)| frequency.is_finite())
             .map(|(current, _)| *current)
@@ -362,25 +558,22 @@ pub fn get_sides_crossed(
     threshold: f64,
     width: f64,
 ) -> Vec<f64> {
-    let found: Vec<(f64, f64)> = (currents.iter().copied())
+    let is_neighbour = get_neighbours(currents);
+    let found: Vec<(usize, f64, f64)> = (currents.iter().copied().enumerate())
         .zip(frequencies.iter().copied())
         .filter(|(_, frequency)| frequency.is_finite())
+        .map(|((index, current), frequency)| (index, current, frequency))
         .collect();
-    let mut sorted: Vec<f64> = found.iter().map(|(_, frequency)| *frequency).collect();
-    sorted.sort_by(f64::total_cmp);
-    let Some(median) = (!sorted.is_empty()).then(|| {
-        let middle = sorted.len() / 2;
-        match sorted.len() % 2 {
-            0 => (sorted[middle - 1] + sorted[middle]) / 2.0,
-            _ => sorted[middle],
-        }
-    }) else {
+    let Some(median) = get_median(frequencies) else {
         return Vec::new();
     };
     let mut crossings: Vec<Vec<f64>> = Vec::new();
     for pair in found.windows(2) {
-        let ((first, before), (second, after)) = (pair[0], pair[1]);
-        if (before - median) * (after - median) < 0.0 && (after - before).abs() > threshold {
+        let ((start, first, before), (stop, second, after)) = (pair[0], pair[1]);
+        if is_neighbour(start, stop)
+            && (before - median) * (after - median) < 0.0
+            && (after - before).abs() > threshold
+        {
             let middle = (first + second) / 2.0;
             match crossings.last_mut() {
                 Some(group) if middle - group[0] <= width => group.push(middle),
@@ -403,21 +596,26 @@ pub fn get_crossing_currents(
     thresholds: [f64; 3],
 ) -> Vec<f64> {
     let [threshold, spurious, min_interval] = thresholds;
-    let mut found: Vec<(f64, f64)> = (currents.iter().copied())
+    let is_neighbour = get_neighbours(currents);
+    let mut found: Vec<(usize, f64, f64)> = (currents.iter().copied().enumerate())
         .zip(frequencies.iter().copied())
+        .map(|((index, current), frequency)| (index, current, frequency))
         .collect();
     for index in 1..found.len().saturating_sub(1) {
-        let (before, after) = (found[index - 1].1, found[index + 1].1);
-        if found[index].1.is_nan() && (before - after).abs() < spurious {
-            found[index].1 = (before + after) / 2.0;
+        let (before, after) = (found[index - 1].2, found[index + 1].2);
+        if found[index].2.is_nan()
+            && is_neighbour(index - 1, index + 1)
+            && (before - after).abs() < spurious
+        {
+            found[index].2 = (before + after) / 2.0;
         }
     }
-    found.retain(|(_, frequency)| frequency.is_finite());
+    found.retain(|(_, _, frequency)| frequency.is_finite());
     let mut crossings = Vec::new();
     let mut group: Vec<f64> = Vec::new();
     for pair in found.windows(2) {
-        let ((first, before), (second, after)) = (pair[0], pair[1]);
-        if (after - before).abs() > threshold {
+        let ((start, first, before), (stop, second, after)) = (pair[0], pair[1]);
+        if is_neighbour(start, stop) && (after - before).abs() > threshold {
             if let Some(start) = group.first()
                 && second - start > min_interval
             {

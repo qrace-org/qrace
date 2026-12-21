@@ -119,7 +119,72 @@ pub enum Element {
     /// each of its qubits in the dataset, `dc_currents`.
     Coupler {
         get_currents: fn(coupler: &str, record: &Record) -> Result<Vec<f64>, Error>,
+        /// How the node measures a part of its grid, if it can.
+        search: Option<Search>,
     },
+}
+
+/// A search that measures a part of a node's grid along one axis: every `stride`-th point and the last,
+/// then more as its [`Strategy`] says, until there are none to add. The coupler's `search` sets the
+/// strategy and its `coarse_stride` the stride. The analysis is the node's own, of the points measured.
+#[derive(Debug, Clone, Copy)]
+pub struct Search {
+    pub axis: SearchAxis,
+    pub stride: usize,
+    pub strategy: Strategy,
+    /// Of the dataset of the points measured so far, the intervals of the axis, each between two neighbouring
+    /// points, that may hold what the analysis looks for. `step` is the grid's step along the axis.
+    pub refine: Refine,
+    /// Of the dataset of the first pass, where along the axis what the analysis looks for is predicted to
+    /// be: the `fit` strategy measures the grid's points within `stride` steps of each.
+    pub predict: fn(dataset: &Dataset, coupler: &str) -> Result<Vec<f64>, Error>,
+    /// Of the dataset of the points measured so far, each of the coupler's levels the analysis follows along
+    /// the axis: `adaptive`'s sweep of the currents steps by them.
+    pub get_levels: fn(dataset: &Dataset, coupler: &str) -> Result<Vec<Levels>, Error>,
+}
+
+/// A level the analysis follows along a search's axis: its frequency at each point measured, NaN where it is
+/// not found, and the jump the analysis looks for between neighbours of the grid.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Levels {
+    pub found: Vec<f64>,
+    pub threshold: f64,
+}
+
+/// A search's flags: of a dataset, a coupler and the grid's step, intervals of the axis.
+pub type Refine = fn(dataset: &Dataset, coupler: &str, step: f64) -> Result<Vec<[f64; 2]>, Error>;
+
+/// How a search picks the points it measures after its first pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strategy {
+    /// The whole grid, as tergite-tuner's.
+    Grid,
+    /// Every point between two neighbours `refine` flags, pass by pass.
+    Coarse,
+    /// Over the currents, one rising sweep, by single steps of the grid where a level moves and by `stride`
+    /// where it does not; then, as `coarse`, any interval `refine` still flags. Over an outer sweep, the point
+    /// midway between two neighbours `refine` flags, pass by pass.
+    Adaptive,
+    /// The points `predict` gives, from a model fitted to the first pass; `coarse` if it does not fit.
+    Fit,
+}
+
+impl Strategy {
+    pub const NAMES: [(&str, Strategy); 4] = [
+        ("grid", Strategy::Grid),
+        ("coarse", Strategy::Coarse),
+        ("adaptive", Strategy::Adaptive),
+        ("fit", Strategy::Fit),
+    ];
+}
+
+/// The axis a search measures a part of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchAxis {
+    /// The coupler's currents.
+    Currents,
+    /// The first sweep, an outer one, at a single current.
+    Outer,
 }
 
 /// An element's points of each sweep of a node, the outermost first.

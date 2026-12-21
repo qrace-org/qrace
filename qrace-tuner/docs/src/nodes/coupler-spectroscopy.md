@@ -26,9 +26,64 @@ sweeps; its attributes give its `coupler`, `qubit` and `role`, `control` or `tar
 | `current_start`, `current_stop`, `current_points` | The currents, in amperes, evenly from the start to the stop. A coupler's own section gives its own. | tergite-tuner's: 40 from -1 mA to 0.95 mA for the resonators, 50 from -2 mA to 1.92 mA for the qubits. |
 | `frequency_span`, `frequency_points` | The frequencies around each qubit's resonator or transition. | The resonators' are one chip's: the node configuration gives them. The qubits' are tergite-tuner's 71 over 6 MHz. |
 | `repetitions` | How many times the program runs, in the `all` section. | 1024, tergite-tuner's. |
+| `search`, `coarse_stride` | How they measure a part of the currents, and every how many the first pass measures: see [below](#the-search). `grid` measures them all, as tergite-tuner does. | `fit` for `resonator_spectroscopy_vs_current`, `coarse` for the others; 4. |
 
 Couplers measured together sweep as many currents. A qubit's spectroscopy plays one amplitude, its
 `spec:spec_ampl_optimal`.
+
+## The search
+
+The grid of currents is the slowest part of a tune-up, here as in tergite-tuner. These nodes measure a part
+of it, as their `search` says. The analysis is the same, of the currents measured: it reads a crossing only
+between currents with no unmeasured current of the grid between them.
+
+| `search` | Measures |
+| --- | --- |
+| `grid` | Every current, as tergite-tuner does. |
+| `coarse` | Every `coarse_stride`-th current and the last, rising; then, pass by pass, every current between two neighbours that are flagged, until none is. |
+| `adaptive` | One rising sweep: a step of the grid where a level moves by more than a quarter of the jump the analysis looks for, `coarse_stride` steps where none does. A stride a level jumps across against its trend, or is lost in, is filled in before the sweep goes on; then, as `coarse`, any interval still flagged. |
+| `fit` | Every `coarse_stride`-th current and the last, rising; then, falling, those within `coarse_stride` steps of each crossing the coupler's fitted SQUID curve predicts. `coarse` if it does not fit. |
+
+A coupler's current ramps slowly: at tergite-tuner's 40 µA/s, 4 mA take 100 s, more than a resonator's
+spectroscopy at a current. A pass back over the currents can cost more than the currents it saves, which
+`adaptive`'s one sweep avoids. Each pass starts from the end of its currents nearer the last one set, and the
+currents are put back once, after the last.
+
+Each finds what the whole grid finds on the test chips, measuring these points in these times on the twin,
+whose current ramps at 10 mA/s unless the row says (`tests/searches.rs`):
+
+| Chip, node | `grid` | `coarse` | `adaptive` | `fit` |
+| --- | --- | --- | --- | --- |
+| two_transmons, `resonator_spectroscopy_vs_current` | 43, 31 s | 36, 27 s | 37, 41 s | 22, 16 s |
+| the same, at tergite-tuner's 40 µA/s | 43, 241 s | 36, 341 s | 37, 355 s | 22, 226 s |
+| tergite_v8a, `resonator_spectroscopy_vs_current` | 43, 45 s | 40, 43 s | 42, 60 s | 30, 32 s |
+| three_transmons, `coupler_anticrossing` | 50, 142 s | 23, 67 s | 24, 63 s | 40, 98 s |
+| two_transmons, `coupler_anticrossing`, where the grid finds no crossing | 43, 77 s | 34, 61 s | 34, 60 s | 40, 70 s |
+| two_transmons, `cz_parametrization` | 21, 72 s | 12, 47 s | 11, 43 s | 13, 49 s |
+| tergite_v8a, `cz_parametrization` | 41, 249 s | 20, 117 s | 20, 114 s | 18, 102 s |
+
+`resonator_spectroscopy_vs_current` fits by default: it measures fewest, and is the only search cheaper than
+the grid at tergite-tuner's ramp, as it goes over the currents once each way. A qubit's peak moves by whole
+steps of its frequencies, too coarse to fit the coupler's curve from, so the qubit nodes search coarsely; a
+qubit's spectroscopy at a current takes longer than a resonator's, so the ramp of `coarse`'s second pass
+costs less of what it saves, which a chip must show (prototype 13). `cz_parametrization` searches coarsely:
+on tergite_v8a `adaptive`'s and `fit`'s points are 0.5 to 1 MHz from the grid's, in the shots' noise.
+
+The coupler pushes a level, a qubit or through it its resonator, by its coupling squared over their
+detuning: the level follows the coupler's trend on either side of a crossing and jumps against it across
+one. Two neighbours are flagged where a frequency is not found at either; where the frequency changes
+between them against the trend on both sides; or where the trend turns between their two sides and neither
+is such a jump, as near the coupler's top, which may cross a level twice between two currents. A change
+counts if it is more than a quarter of the jump the analysis looks for over the neighbours' distance in
+steps of the grid: a crossing whose jump between neighbouring currents the analysis finds changes the
+frequency across a wider interval around it by at least that jump over its width.
+
+`fit` fits one over each level's push, the coupler's curve scaled and offset, to a SQUID's,
+`top · sqrt(|cos φ| sqrt(1 + d² tan² φ))` with `φ = π (I - centre) / period`: over a grid of the centre,
+period and asymmetry `d`, with the scale and offset of each by linear least squares. The pushes fix the
+curve only up to its scale and offset, which leave its crossings where they are. A crossing the fit does not
+predict is not measured, so a chip whose coupler is not a SQUID's, or a first pass too coarse to show its
+curve, may lose one.
 
 ## What they find
 

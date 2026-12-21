@@ -19,7 +19,7 @@ use rand::rngs::StdRng;
 use rand_distr::{Distribution, Normal};
 use rfqontrol_tuner::fit::{Axis, Dataset, Values, Variable};
 use rfqontrol_tuner::nodes::coupler_spectroscopy::{
-    analyse_qubits, analyse_resonators, get_crossing_currents, get_sides_crossed,
+    analyse_qubits, analyse_resonators, get_crossing_currents, get_sides_crossed, get_unsettled,
 };
 use rfqontrol_tuner::{ErrorKind, SpiConfig};
 use serde_json::Value;
@@ -405,4 +405,90 @@ fn an_spi_configuration_that_cannot_be_used_is_invalid_input() {
         let error = SpiConfig::from_toml(&format!("[c]\n{section}"), "/dev/null").unwrap_err();
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{section}: {error}");
     }
+}
+
+/// A search flags the interval of its first pass a crossing is in, and no other: a qubit pushed by 70 MHz
+/// squared over its detuning from a coupler sweeping 1 GHz/mA, seen every 0.4 mA of a grid of 0.1 mA, where
+/// the analysis looks for jumps of 340 kHz. The push is megahertz across the sweep.
+#[test]
+fn a_search_flags_the_interval_a_strong_crossing_is_in() {
+    let qubit = 4.8e9;
+    let coupler = |current: f64| 4.15e9 + 1e12 * current;
+    let currents: Vec<f64> = (0..11).map(|step| -2e-3 + 0.4e-3 * step as f64).collect();
+    let found: Vec<f64> = (currents.iter())
+        .map(|current| qubit + 70e6 * 70e6 / (qubit - coupler(*current)))
+        .collect();
+
+    let flagged = get_unsettled(&currents, &found, 340e3, 0.1e-3);
+
+    // The crossing is at 0.65 mA.
+    assert_eq!(flagged.len(), 1, "{flagged:?}");
+    assert!(
+        flagged[0][0] < 0.65e-3 && 0.65e-3 < flagged[0][1],
+        "{flagged:?}"
+    );
+}
+
+/// Two crossings near the coupler's top, between the same two currents, push both the same way: the search
+/// flags the interval where the push is largest. Noise below the bound flags nothing.
+#[test]
+fn a_search_flags_two_crossings_near_the_coupler_s_top_and_not_noise() {
+    let qubit = 4.8e9;
+    // The coupler's top, 4.805 GHz, at 0.2 mA: it crosses the qubit at 0.1 and 0.3 mA.
+    let coupler = |current: f64| 4.805e9 - 0.5e9 * ((current - 0.2e-3) / 1e-3).powi(2);
+    let currents: Vec<f64> = (0..11).map(|step| -2e-3 + 0.4e-3 * step as f64).collect();
+    let found: Vec<f64> = (currents.iter())
+        .map(|current| qubit + 20e6 * 20e6 / (qubit - coupler(*current)))
+        .collect();
+
+    let flagged = get_unsettled(&currents, &found, 340e3, 0.1e-3);
+
+    assert_eq!(flagged.len(), 1, "{flagged:?}");
+    assert!(
+        flagged[0][0] < 0.1e-3 && 0.3e-3 < flagged[0][1],
+        "{flagged:?}"
+    );
+    let mut rng = StdRng::seed_from_u64(1);
+    let noise = Normal::new(0.0, 5e3).unwrap();
+    let quiet: Vec<f64> = currents
+        .iter()
+        .map(|_| qubit + noise.sample(&mut rng))
+        .collect();
+    assert_eq!(
+        get_unsettled(&currents, &quiet, 340e3, 0.1e-3),
+        Vec::<[f64; 2]>::new()
+    );
+}
+
+/// A crossing is read only between neighbours of the grid, or with only currents where it is not found
+/// between: a change across currents a search did not measure is not one, however large.
+#[test]
+fn a_crossing_is_read_only_between_neighbours_of_the_grid() {
+    let currents = [0.0, 0.1e-3, 0.5e-3, 0.6e-3, 0.7e-3, 0.8e-3];
+    let frequencies = [
+        5.0e9,
+        5.0e9,
+        5.0e9 + 1e6,
+        5.0e9 + 1e6,
+        f64::NAN,
+        5.0e9 - 1e6,
+    ];
+
+    let crossings = get_sides_crossed(&currents, &frequencies, 340e3, 0.3e-3);
+    let jumps = get_crossing_currents(&currents, &frequencies, [340e3, 1e3, 0.3e-3]);
+
+    // 0.1 to 0.5 mA was not measured; 0.6 to 0.8 mA was, 0.7 mA lost.
+    assert_eq!(crossings, [0.7e-3]);
+    assert_eq!(jumps, [0.7e-3]);
+}
+
+/// A frequency not found flags the intervals on either side; neighbours one step apart are never flagged.
+#[test]
+fn a_search_flags_a_frequency_not_found_and_not_a_finished_interval() {
+    let currents = [0.0, 0.4e-3, 0.8e-3, 0.9e-3];
+    let found = [5e9, f64::NAN, 5e9, 5e9];
+
+    let flagged = get_unsettled(&currents, &found, 100e3, 0.1e-3);
+
+    assert_eq!(flagged, [[0.0, 0.4e-3], [0.4e-3, 0.8e-3]]);
 }

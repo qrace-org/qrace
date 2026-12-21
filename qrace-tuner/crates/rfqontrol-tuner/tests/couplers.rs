@@ -336,4 +336,29 @@ fn couplers_that_cannot_be_used_are_invalid_input() {
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     assert!(error.message.contains("max_current"), "{error}");
+    drop(session);
+    // A search that is not one, and a stride below 1, before anything runs.
+    for (setting, value, message) in [
+        (
+            "search",
+            Value::from("bisect"),
+            "give one of grid, coarse, adaptive, fit",
+        ),
+        ("coarse_stride", Value::from(0), "coarse_stride is 0"),
+    ] {
+        let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
+        (config.nodes.nodes)
+            .get_mut("resonator_spectroscopy_vs_current")
+            .unwrap()
+            .get_mut("q06_q07")
+            .unwrap()
+            .insert(setting.into(), value);
+        let mut session = Session::open(config).unwrap();
+        session.tune("resonator_spectroscopy").unwrap();
+        let error = session
+            .run_node("resonator_spectroscopy_vs_current")
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+        assert!(error.message.contains(message), "{error}");
+    }
 }

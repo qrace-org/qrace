@@ -52,7 +52,25 @@ Each prepares both qubits in 1, unless it says otherwise, plays the coupler's pu
 | `duration_start`, `duration_stop`, `duration_step` | `cz_chevron` | The durations. | tergite-tuner's: from 24 ns in steps of 8 ns to twice `cz_half_duration` and 40 ns. |
 | `phase_points` | `cz_calibration`, `cz_local_phases` | How many Ramsey phases. | tergite-tuner's 30 over 420 degrees, and 31 over 360. |
 | `seeds`, `number_of_cliffords` | `cz_rb` | As `randomized_benchmarking`'s. | tergite-tuner's 7 seeds, and 0, 1, 2, 3, 4, 8, 16, 32, 48 and 64 Cliffords. |
+| `search`, `coarse_stride` | `cz_parametrization` | How it measures a part of its frequencies, and every how many the first pass measures: see [below](#the-search). | `coarse`, 4. |
 | `repetitions` | each | Shots, in the `all` section. | tergite-tuner's: 128, then 512 for the Ramseys and 500 for `cz_rb`. |
+
+## The search
+
+`cz_parametrization` measures a part of its frequencies, a run of each, as its `search` says, as the
+[coupler's nodes](coupler-spectroscopy.md#the-search) do: every `coarse_stride`-th frequency and the last
+first, then
+
+| `search` | Then measures |
+| --- | --- |
+| `grid` | Every frequency, as tergite-tuner does. |
+| `coarse` | Every frequency next to a flagged one, until none is left. |
+| `adaptive` | The frequency midway between a flagged one and its neighbour, pass by pass. |
+| `fit` | The frequencies within `coarse_stride` steps of the centre of a Lorentzian fitted through each frequency's best lead; `coarse` if it does not fit. |
+
+A frequency is flagged whose best lead over the amplitudes, above the -2 of both qubits left in 1, is at
+least half the best frequency's. A pulse takes |11> furthest at its resonance, and less the farther it is
+from it, so the best point is next to those. Its analysis is the same, of the frequencies measured.
 
 ## What they find
 

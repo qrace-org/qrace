@@ -26,7 +26,8 @@ use serde_json::{Value, json};
 use crate::config::{SessionConfig, SpiDac};
 use crate::device_file::{self, Readout, get_device_file, get_device_file_with};
 use crate::fit::{Axis, Dataset, Values, Variable, dataset};
-use crate::nodes::{Element, Graph, Node};
+use crate::nodes::common::get_points;
+use crate::nodes::{Element, Graph, Node, Search, SearchAxis, Strategy, coupler_spectroscopy};
 use crate::state::{
     DeviceState, ERROR_SUFFIX, Record, Status, get_number, get_value, merge, remove_value,
     set_value,
@@ -57,6 +58,9 @@ const VARIABLE_PREFIX: &str = "y";
 const CURRENTS: &str = "dc_currents";
 /// What a coupler node's qubit has its coupler's record under.
 const COUPLER: &str = "coupler";
+/// A coupler node's settings of its search's stride and strategy.
+const STRIDE: &str = "coarse_stride";
+const STRATEGY: &str = "search";
 /// What a coupler node's dataset keeps its coupler's record as, in each of its qubits' attributes.
 pub const COUPLER_STATE: &str = "coupler_state";
 /// The current a coupler is parked at.
@@ -350,7 +354,7 @@ impl Session {
         let (run, device_file) = match node.element {
             Element::Qubit => {
                 let records = self.get_node_records(node, elements)?;
-                let measured = self.measure(node, &records, &[], &[])?;
+                let measured = self.measure(node, &records, &[], &[], None)?;
                 let parts: Vec<DatasetElement> =
                     (records.iter().zip(measured.sweeps).zip(measured.values))
                         .map(|(((qubit, record), (_, points)), values)| DatasetElement {
@@ -367,7 +371,10 @@ impl Session {
                     .collect();
                 (NodeRun { dataset, fits }, measured.device_file)
             }
-            Element::Coupler { get_currents } => self.run_couplers(node, elements, get_currents)?,
+            Element::Coupler {
+                get_currents,
+                search,
+            } => self.run_couplers(node, elements, get_currents, search)?,
         };
         let mut state = self.state.clone();
         store(&mut state, node, &run);
@@ -378,12 +385,14 @@ impl Session {
 
     /// Runs a coupler node: its couplers in rounds, none of whose couplers share a qubit, each round's
     /// qubits measured together at each of its couplers' currents. The dataset names each qubit's axes and
-    /// variable by its coupler and itself, `<coupler>_<qubit>`, its attributes saying which is which.
+    /// variable by its coupler and itself, `<coupler>_<qubit>`, its attributes saying which is which. A node
+    /// with a search measures a part of its grid: see [`Search`].
     fn run_couplers(
         &mut self,
         node: &'static Node,
         couplers: &[String],
         get_currents: fn(&str, &Record) -> Result<Vec<f64>, Error>,
+        search: Option<Search>,
     ) -> Result<(NodeRun, String), Error> {
         let mut plans = Vec::new();
         for coupler in couplers {
@@ -401,13 +410,32 @@ impl Session {
                     dac.max_current
                 )));
             }
-            plans.push((coupler.clone(), roles, currents, dac, record));
+            let (stride, strategy) = match search {
+                Some(search) => (
+                    get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?,
+                    get_strategy(&record, coupler, search.strategy)?,
+                ),
+                None => (1, Strategy::Grid),
+            };
+            plans.push(Plan {
+                coupler: coupler.clone(),
+                roles,
+                currents,
+                dac,
+                record,
+                stride,
+                strategy,
+            });
         }
         let mut rounds: Vec<Vec<usize>> = Vec::new();
-        for (index, (_, roles, ..)) in plans.iter().enumerate() {
+        for (index, plan) in plans.iter().enumerate() {
             let shares = |round: &Vec<usize>| {
-                (round.iter())
-                    .any(|other| plans[*other].1.iter().any(|qubit| roles.contains(qubit)))
+                (round.iter()).any(|other| {
+                    plans[*other]
+                        .roles
+                        .iter()
+                        .any(|qubit| plan.roles.contains(qubit))
+                })
             };
             match rounds.iter_mut().find(|round| !shares(round)) {
                 Some(round) => round.push(index),
@@ -415,70 +443,68 @@ impl Session {
             }
         }
         for round in &rounds {
-            let count = plans[round[0]].2.len();
-            if let Some(index) = round.iter().find(|index| plans[**index].2.len() != count) {
+            let first = &plans[round[0]];
+            if let Some(index) = round
+                .iter()
+                .find(|index| plans[**index].strategy != first.strategy)
+            {
+                return Err(Error::invalid_input(format!(
+                    "{} and {} are measured together and search differently: give each the same search",
+                    first.coupler, plans[*index].coupler
+                )));
+            }
+            let count = plans[round[0]].currents.len();
+            if let Some(index) = round
+                .iter()
+                .find(|index| plans[**index].currents.len() != count)
+            {
                 return Err(Error::invalid_input(format!(
                     "{} and {} are measured together and sweep {} and {} currents: give each as many",
-                    plans[round[0]].0,
-                    plans[*index].0,
+                    plans[round[0]].coupler,
+                    plans[*index].coupler,
                     count,
-                    plans[*index].2.len()
+                    plans[*index].currents.len()
                 )));
             }
         }
         let mut parts = Vec::new();
         let mut device_file = None;
         for round in &rounds {
-            let qubits: Vec<String> = (round.iter())
-                .flat_map(|index| plans[*index].1.clone())
-                .collect();
-            let mut records = self.get_node_records(node, &qubits)?;
-            // Each qubit reads its coupler's values under `coupler`, such as `coupler:cz_pulse_frequency`, and
-            // its pair's under `control` and `target`.
-            let pairs: Vec<Record> = records.iter().map(|(_, record)| record.clone()).collect();
-            for (position, (_, record)) in records.iter_mut().enumerate() {
-                let coupler = &plans[round[position / 2]].4;
-                record.insert(COUPLER.into(), Value::Object(coupler.clone()));
-                for (role, offset) in [("control", 0), ("target", 1)] {
-                    let other = pairs[position / 2 * 2 + offset].clone();
-                    record.insert(role.into(), Value::Object(other));
-                }
-            }
-            let couplers: Vec<(String, Record)> = (round.iter())
-                .map(|index| (plans[*index].0.clone(), plans[*index].4.clone()))
-                .collect();
-            let biases: Vec<(SpiDac, Vec<f64>)> = (round.iter())
-                .map(|index| (plans[*index].3, plans[*index].2.clone()))
-                .collect();
-            let measured = self.measure(node, &records, &couplers, &biases)?;
-            device_file.get_or_insert(measured.device_file);
-            let elements = records
-                .into_iter()
-                .zip(measured.sweeps)
-                .zip(measured.values);
-            for (position, (((qubit, record), (_, points)), values)) in elements.enumerate() {
-                let (coupler, _, currents, _, coupler_record) = &plans[round[position / 2]];
-                let role = ["control", "target"][position % 2];
-                parts.push(DatasetElement {
-                    key: format!("{coupler}_{qubit}"),
-                    attributes: [
-                        ("qubit".to_string(), json!(qubit)),
-                        ("coupler".to_string(), json!(coupler)),
-                        ("role".to_string(), json!(role)),
-                        (
-                            COUPLER_STATE.to_string(),
-                            Value::Object(coupler_record.clone()),
+            let plans: Vec<&Plan> = round.iter().map(|index| &plans[*index]).collect();
+            let previous = (plans.iter())
+                .map(|plan| {
+                    self.get_rack()?
+                        .get_current(plan.dac.module, plan.dac.dac)
+                        .map_err(Error::from)
+                })
+                .collect::<Result<Vec<f64>, Error>>()?;
+            let measured = self.measure_round(node, &plans, search);
+            // The currents are put back however the round ends.
+            let put_back = (plans.iter().zip(&previous)).try_for_each(|(plan, current)| {
+                Ok::<_, Error>(self.get_rack()?.set_current(
+                    plan.dac.module,
+                    plan.dac.dac,
+                    *current,
+                )?)
+            });
+            let (round_parts, round_file) = match (measured, put_back) {
+                (Ok(measured), Ok(())) => measured,
+                (Ok(_), Err(error)) => return Err(error),
+                (Err(error), Ok(())) => return Err(error),
+                (Err(first), Err(error)) => {
+                    return Err(Error::new(
+                        first.kind,
+                        format!(
+                            "{}; then putting the currents back: {}",
+                            first.message, error.message
                         ),
-                    ]
-                    .into(),
-                    record,
-                    points: [vec![currents.clone()], points].concat(),
-                    values,
-                });
-            }
+                    ));
+                }
+            };
+            parts.extend(round_parts);
+            device_file.get_or_insert(round_file);
         }
-        let names = [&[CURRENTS][..], node.sweeps].concat();
-        let mut dataset = get_dataset(node, &names, parts);
+        let mut dataset = get_coupler_dataset(node, parts);
         dataset
             .attributes
             .insert("couplers".into(), json!(couplers));
@@ -489,20 +515,318 @@ impl Session {
         Ok((NodeRun { dataset, fits }, device_file))
     }
 
+    /// Measures a round of couplers, none of which share a qubit, and gives each of its qubits' part of the
+    /// dataset and the device file of the first run. With a search, it measures each `stride`-th point of the
+    /// grid along the search's axis, the least of the round's, and the last; then, pass by pass, each point
+    /// between two neighbours the search flags for any of the round's couplers. Each pass starts at the end
+    /// of its points nearer the last point measured, so that the currents ramp as little as they may.
+    fn measure_round(
+        &mut self,
+        node: &'static Node,
+        plans: &[&Plan],
+        search: Option<Search>,
+    ) -> Result<(Vec<DatasetElement>, String), Error> {
+        let qubits: Vec<String> = plans.iter().flat_map(|plan| plan.roles.clone()).collect();
+        let mut records = self.get_node_records(node, &qubits)?;
+        // Each qubit reads its coupler's values under `coupler`, such as `coupler:cz_pulse_frequency`, and
+        // its pair's under `control` and `target`.
+        let pairs: Vec<Record> = records.iter().map(|(_, record)| record.clone()).collect();
+        for (position, (_, record)) in records.iter_mut().enumerate() {
+            record.insert(
+                COUPLER.into(),
+                Value::Object(plans[position / 2].record.clone()),
+            );
+            for (role, offset) in [("control", 0), ("target", 1)] {
+                let other = pairs[position / 2 * 2 + offset].clone();
+                record.insert(role.into(), Value::Object(other));
+            }
+        }
+        let couplers: Vec<(String, Record)> = (plans.iter())
+            .map(|plan| (plan.coupler.clone(), plan.record.clone()))
+            .collect();
+        let sweeps = get_sweeps(node, &records, &self.config)?;
+        // A search of the outer sweep is of one current.
+        let strategy = plans[0].strategy;
+        let search = search.filter(|search| {
+            strategy != Strategy::Grid
+                && match search.axis {
+                    SearchAxis::Currents => true,
+                    SearchAxis::Outer => node.outer_sweeps == 1 && plans[0].currents.len() == 1,
+                }
+        });
+        // Each element's points along the searched axis, and the grid's step along it.
+        let axis = |element: usize| -> &[f64] {
+            match search.map(|search| search.axis) {
+                Some(SearchAxis::Outer) => &sweeps[element].1[0],
+                _ => &plans[element / 2].currents,
+            }
+        };
+        let count = axis(0).len();
+        let stride = (plans.iter().map(|plan| plan.stride).min()).unwrap_or(1);
+        let mut blocks: Vec<BTreeMap<usize, Vec<Complex64>>> = vec![BTreeMap::new(); records.len()];
+        let mut device_file = None;
+        // A search of the currents runs the same programs at each: they are compiled once.
+        let prepared = match search.map(|search| search.axis) {
+            Some(SearchAxis::Outer) => None,
+            _ => Some(self.prepare(node, &records, &couplers, None)?),
+        };
+        // Measures the points at `indices` of the searched axis, in that order, into `blocks`.
+        let measure_at = |session: &mut Self,
+                          indices: &[usize],
+                          blocks: &mut Vec<BTreeMap<usize, Vec<Complex64>>>,
+                          device_file: &mut Option<String>|
+         -> Result<(), Error> {
+            let biases: Vec<(SpiDac, Vec<f64>)> = (plans.iter())
+                .map(|plan| {
+                    let currents = match search.map(|search| search.axis) {
+                        Some(SearchAxis::Outer) => plan.currents.clone(),
+                        _ => indices.iter().map(|index| plan.currents[*index]).collect(),
+                    };
+                    (plan.dac, currents)
+                })
+                .collect();
+            let outer = match search.map(|search| search.axis) {
+                Some(SearchAxis::Outer) => Some(indices),
+                _ => None,
+            };
+            let measured = match &prepared {
+                Some(prepared) => session.run_prepared(node, prepared, &biases)?,
+                None => session.measure(node, &records, &couplers, &biases, outer)?,
+            };
+            device_file.get_or_insert(measured.device_file);
+            for (element, values) in measured.values.into_iter().enumerate() {
+                let size = values.len() / indices.len();
+                for (index, block) in indices.iter().zip(values.chunks(size)) {
+                    blocks[element].insert(*index, block.to_vec());
+                }
+            }
+            Ok(())
+        };
+        // The points between two measured neighbours that the search flags for any of the round's couplers:
+        // every one, or, for `adaptive`, the one midway; none measured.
+        let get_flagged = |blocks: &[BTreeMap<usize, Vec<Complex64>>],
+                           search: Search,
+                           strategy: Strategy,
+                           limit: usize|
+         -> Result<Vec<usize>, Error> {
+            let dataset = get_coupler_dataset(
+                node,
+                get_round_parts(plans, &records, &sweeps, Some(search), blocks),
+            );
+            let measured: Vec<usize> = blocks[0].keys().copied().collect();
+            let mut more = std::collections::BTreeSet::new();
+            for (position, plan) in plans.iter().enumerate() {
+                let points = axis(2 * position);
+                let step = (points[count - 1] - points[0]) / (count - 1).max(1) as f64;
+                let find = |value: f64| {
+                    (measured.iter().copied())
+                        .find(|index| (points[*index] - value).abs() <= step.abs() / 4.0)
+                };
+                for [start, stop] in (search.refine)(&dataset, &plan.coupler, step)? {
+                    if let (Some(start), Some(stop)) = (find(start), find(stop))
+                        && stop <= limit
+                    {
+                        match strategy {
+                            Strategy::Adaptive if stop > start + 1 => {
+                                more.insert((start + stop) / 2);
+                            }
+                            _ => more.extend(start + 1..stop),
+                        }
+                    }
+                }
+            }
+            more.retain(|index| !blocks[0].contains_key(index));
+            Ok(more.into_iter().collect())
+        };
+        let coarse: Vec<usize> = (0..count)
+            .filter(|index| index % stride == 0 || *index == count - 1)
+            .collect();
+        match search {
+            None => measure_at(
+                self,
+                &(0..count).collect::<Vec<_>>(),
+                &mut blocks,
+                &mut device_file,
+            )?,
+            // `adaptive` sweeps the currents once, rising, as the currents ramp slowly on hardware and a
+            // search that went back over them could cost more than it saves: by single steps of the grid
+            // where a level moves by more than the analysis's jump would allow a crossing to hide, and by the
+            // stride where none does. Where a level jumps against its trend over a stride, or is lost, the
+            // sweep fills the stride in before it goes on.
+            Some(search)
+                if search.axis == SearchAxis::Currents && strategy == Strategy::Adaptive =>
+            {
+                let mut position = 0;
+                let mut previous: Option<usize> = None;
+                loop {
+                    measure_at(self, &[position], &mut blocks, &mut device_file)?;
+                    let mut step = stride;
+                    if let Some(previous) = previous {
+                        let width = position - previous;
+                        let dataset = get_coupler_dataset(
+                            node,
+                            get_round_parts(plans, &records, &sweeps, Some(search), &blocks),
+                        );
+                        let measured: Vec<usize> = blocks[0].keys().copied().collect();
+                        let at = |index: usize| measured.binary_search(&index).ok();
+                        let (start, stop) = (at(previous), at(position));
+                        let mut is_flagged = false;
+                        for plan in plans.iter() {
+                            for levels in (search.get_levels)(&dataset, &plan.coupler)? {
+                                let get = |slot: Option<usize>| {
+                                    slot.map_or(f64::NAN, |slot| levels.found[slot])
+                                };
+                                let (before, after) = (get(start), get(stop));
+                                let change = after - before;
+                                let trend = start
+                                    .and_then(|slot| slot.checked_sub(1))
+                                    .map(|slot| before - levels.found[slot]);
+                                let limit = coupler_spectroscopy::PUSH * levels.threshold;
+                                if change.is_nan() {
+                                    (is_flagged, step) = (true, 1);
+                                    continue;
+                                }
+                                if trend.is_some_and(|trend| trend * change < 0.0)
+                                    && change.abs() > limit / width as f64
+                                {
+                                    is_flagged = true;
+                                }
+                                if change.abs() / width as f64 > limit {
+                                    step = 1;
+                                }
+                            }
+                        }
+                        if is_flagged && width > 1 {
+                            let inside: Vec<usize> = (previous + 1..position).rev().collect();
+                            measure_at(self, &inside, &mut blocks, &mut device_file)?;
+                        }
+                        // The strides behind this one are settled against both sides, while the sweep
+                        // is near them.
+                        loop {
+                            let mut more =
+                                get_flagged(&blocks, search, Strategy::Coarse, previous)?;
+                            if more.is_empty() {
+                                break;
+                            }
+                            more.reverse();
+                            measure_at(self, &more, &mut blocks, &mut device_file)?;
+                        }
+                    }
+                    if position == count - 1 {
+                        break;
+                    }
+                    previous = Some(position);
+                    position = (position + step).min(count - 1);
+                }
+                // What the sweep left flagged, from the top down.
+                loop {
+                    let mut more = get_flagged(&blocks, search, Strategy::Coarse, count - 1)?;
+                    if more.is_empty() {
+                        break;
+                    }
+                    more.reverse();
+                    measure_at(self, &more, &mut blocks, &mut device_file)?;
+                }
+            }
+            // Otherwise in passes: the first pass, then the fit's prediction, or each pass's flagged points,
+            // each pass from the end of its points nearer the last measured.
+            Some(search) => {
+                measure_at(self, &coarse, &mut blocks, &mut device_file)?;
+                let mut last = count - 1;
+                let mut strategy = strategy;
+                loop {
+                    let mut next = match strategy {
+                        Strategy::Fit => {
+                            strategy = Strategy::Coarse;
+                            match get_predicted(
+                                node, plans, &records, &sweeps, search, &blocks, &axis, stride,
+                            ) {
+                                Some(predicted) => {
+                                    // After the prediction is measured, the search ends.
+                                    strategy = Strategy::Grid;
+                                    predicted
+                                }
+                                None => continue,
+                            }
+                        }
+                        Strategy::Grid => break,
+                        _ => get_flagged(&blocks, search, strategy, count - 1)?,
+                    };
+                    if next.is_empty() {
+                        break;
+                    }
+                    if next[0].abs_diff(last) > next[next.len() - 1].abs_diff(last) {
+                        next.reverse();
+                    }
+                    measure_at(self, &next, &mut blocks, &mut device_file)?;
+                    last = next[next.len() - 1];
+                }
+            }
+        }
+        Ok((
+            get_round_parts(plans, &records, &sweeps, search, &blocks),
+            device_file.expect("a round measures at least one point"),
+        ))
+    }
+
     /// Compiles the node's runs for `records`, each before any runs, and runs them: at each step of the
-    /// `biases`, each a coupler's DAC and its currents, all of them once. The currents are put back after,
-    /// however it ends. `couplers` are between the qubits of `records`, each between two in a row: the first
-    /// its control and the second its target.
+    /// `biases`, each a coupler's DAC and its currents, all of them once. The caller puts the currents back.
+    /// `couplers` are between the qubits of `records`, each between two in a row: the first its control and
+    /// the second its target. `outer`, if given, are the points of the first sweep, an outer one, to run, in
+    /// that order.
     fn measure(
         &mut self,
         node: &Node,
         records: &[(String, Record)],
         couplers: &[(String, Record)],
         biases: &[(SpiDac, Vec<f64>)],
+        outer: Option<&[usize]>,
     ) -> Result<Measured, Error> {
+        let prepared = self.prepare(node, records, couplers, outer)?;
+        self.run_prepared(node, &prepared, biases)
+    }
+
+    /// Runs programs compiled by `prepare`, at each step of the `biases`.
+    fn run_prepared(
+        &mut self,
+        node: &Node,
+        prepared: &Prepared,
+        biases: &[(SpiDac, Vec<f64>)],
+    ) -> Result<Measured, Error> {
+        let mut values = vec![Vec::new(); prepared.sweeps.len()];
+        let steps = biases.first().map_or(1, |(_, currents)| currents.len());
+        for step in 0..steps {
+            self.measure_step(
+                node,
+                &prepared.compiled,
+                biases,
+                step,
+                prepared.count,
+                &mut values,
+            )?;
+        }
+        Ok(Measured {
+            sweeps: prepared.sweeps.clone(),
+            values,
+            device_file: prepared.device_file.clone(),
+        })
+    }
+
+    /// Compiles the node's runs for `records`, each before any runs: of each point of its outer sweeps, or
+    /// those of the first at `outer`.
+    fn prepare(
+        &mut self,
+        node: &Node,
+        records: &[(String, Record)],
+        couplers: &[(String, Record)],
+        outer: Option<&[usize]>,
+    ) -> Result<Prepared, Error> {
         let sweeps = get_sweeps(node, records, &self.config)?;
         let repetitions = self.get_repetitions(node, records)?;
-        let outer = get_outer_points(node, &sweeps);
+        let outer = match outer {
+            Some(points) => points.iter().map(|point| vec![*point]).collect(),
+            None => get_outer_points(node, &sweeps),
+        };
         let inner: Vec<Sweeps> = get_run_sweeps(node, &sweeps, &outer[0]);
         let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(repetitions);
         if bins > MAX_BINS {
@@ -553,47 +877,10 @@ impl Session {
                 })
             })
             .collect::<Result<Vec<_>, Error>>()?;
-        let count = get_point_count(&inner);
-        let mut values = vec![Vec::new(); sweeps.len()];
-        let previous = (biases.iter())
-            .map(|(dac, _)| {
-                self.get_rack()?
-                    .get_current(dac.module, dac.dac)
-                    .map_err(Error::from)
-            })
-            .collect::<Result<Vec<f64>, Error>>()?;
-        let steps = biases.first().map_or(1, |(_, currents)| currents.len());
-        let mut measured = Ok(());
-        for step in 0..steps {
-            measured = self.measure_step(node, &compiled, biases, step, count, &mut values);
-            if measured.is_err() {
-                break;
-            }
-        }
-        if !biases.is_empty() {
-            let put_back = (biases.iter().zip(&previous)).try_for_each(|((dac, _), current)| {
-                Ok::<_, Error>(
-                    self.get_rack()?
-                        .set_current(dac.module, dac.dac, *current)?,
-                )
-            });
-            if let Err(error) = put_back {
-                return Err(match measured {
-                    Ok(()) => error,
-                    Err(first) => Error::new(
-                        first.kind,
-                        format!(
-                            "{}; then putting the currents back: {}",
-                            first.message, error.message
-                        ),
-                    ),
-                });
-            }
-        }
-        measured?;
-        Ok(Measured {
+        Ok(Prepared {
+            count: get_point_count(&inner),
             sweeps,
-            values,
+            compiled,
             // The run's folder keeps the device file of the first run.
             device_file: device_files.into_iter().next().expect("a node has a run"),
         })
@@ -1277,6 +1564,125 @@ fn compile(
 }
 
 /// What a node measured of its elements, and the device file of its first run.
+/// The `fit` strategy's points: those within `stride` of each prediction, of each of the round's
+/// couplers, not measured; none if any coupler's does not fit.
+#[allow(clippy::too_many_arguments)]
+fn get_predicted<'a>(
+    node: &Node,
+    plans: &[&Plan],
+    records: &[(String, Record)],
+    sweeps: &[Sweeps],
+    search: Search,
+    blocks: &[BTreeMap<usize, Vec<Complex64>>],
+    axis: &dyn Fn(usize) -> &'a [f64],
+    stride: usize,
+) -> Option<Vec<usize>> {
+    let dataset = get_coupler_dataset(
+        node,
+        get_round_parts(plans, records, sweeps, Some(search), blocks),
+    );
+    let count = axis(0).len();
+    let mut more = std::collections::BTreeSet::new();
+    for (position, plan) in plans.iter().enumerate() {
+        let points = axis(2 * position);
+        let step = (points[count - 1] - points[0]) / (count - 1).max(1) as f64;
+        for value in (search.predict)(&dataset, &plan.coupler).ok()? {
+            let near = ((value - points[0]) / step).round() as isize;
+            let reach = stride as isize;
+            more.extend(
+                (near - reach..=near + reach)
+                    .filter(|index| (0..count as isize).contains(index))
+                    .map(|index| index as usize),
+            );
+        }
+    }
+    more.retain(|index| !blocks[0].contains_key(index));
+    Some(more.into_iter().collect())
+}
+
+/// A coupler of a node's run: its qubits, control and target, its currents, its DAC, its record, and its
+/// search's stride.
+struct Plan {
+    coupler: String,
+    roles: [String; 2],
+    currents: Vec<f64>,
+    dac: SpiDac,
+    record: Record,
+    stride: usize,
+    strategy: Strategy,
+}
+
+/// The coupler's `search`, or the node's.
+fn get_strategy(record: &Record, coupler: &str, default: Strategy) -> Result<Strategy, Error> {
+    let Some(value) = get_value(record, STRATEGY) else {
+        return Ok(default);
+    };
+    (Strategy::NAMES.iter())
+        .find(|(name, _)| value.as_str() == Some(name))
+        .map(|(_, strategy)| *strategy)
+        .ok_or_else(|| {
+            let names: Vec<&str> = Strategy::NAMES.iter().map(|(name, _)| *name).collect();
+            Error::invalid_input(format!(
+                "{coupler} search is {value}: give one of {}",
+                names.join(", ")
+            ))
+        })
+}
+
+/// Each qubit's part of a coupler node's dataset, of the points measured: `blocks` holds each qubit's values
+/// at each point of the searched axis, or of the currents if there is no search.
+fn get_round_parts(
+    plans: &[&Plan],
+    records: &[(String, Record)],
+    sweeps: &[Sweeps],
+    search: Option<Search>,
+    blocks: &[BTreeMap<usize, Vec<Complex64>>],
+) -> Vec<DatasetElement> {
+    (records.iter().zip(sweeps).zip(blocks).enumerate())
+        .map(|(position, (((qubit, record), (_, points)), blocks))| {
+            let plan = plans[position / 2];
+            let role = ["control", "target"][position % 2];
+            let measured: Vec<usize> = blocks.keys().copied().collect();
+            let mut points = [vec![plan.currents.clone()], points.clone()].concat();
+            let axis = match search.map(|search| search.axis) {
+                Some(SearchAxis::Outer) => 1,
+                _ => 0,
+            };
+            points[axis] = measured.iter().map(|index| points[axis][*index]).collect();
+            DatasetElement {
+                key: format!("{}_{qubit}", plan.coupler),
+                attributes: [
+                    ("qubit".to_string(), json!(qubit)),
+                    ("coupler".to_string(), json!(plan.coupler)),
+                    ("role".to_string(), json!(role)),
+                    (
+                        COUPLER_STATE.to_string(),
+                        Value::Object(plan.record.clone()),
+                    ),
+                ]
+                .into(),
+                record: record.clone(),
+                points,
+                values: blocks.values().flatten().copied().collect(),
+            }
+        })
+        .collect()
+}
+
+/// A coupler node's dataset: an axis of the currents, then each sweep's.
+fn get_coupler_dataset(node: &Node, parts: Vec<DatasetElement>) -> Dataset {
+    let names = [&[CURRENTS][..], node.sweeps].concat();
+    get_dataset(node, &names, parts)
+}
+
+/// A node's runs, compiled: each element's sweeps, the programs, the points of a run, and the first device file.
+struct Prepared {
+    sweeps: Vec<Sweeps>,
+    compiled: Vec<CompiledInstructions>,
+    count: usize,
+    device_file: String,
+}
+
 struct Measured {
     sweeps: Vec<Sweeps>,
     values: Vec<Vec<Complex64>>,

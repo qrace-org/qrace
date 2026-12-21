@@ -22,9 +22,12 @@ from the device, or the node configuration's.
 A coupler is tuned from Python and Go, and its slowest nodes measure a part of their grid.
 
 - A Python script and a Go program find a coupler's crossings on the twin.
-- The coupler's sweeps of current and `cz_parametrization`'s of frequency measure a coarse grid, then only
-  where the analysis needs more: between currents where a crossing may be, around the best frequencies.
-  Each finds what the whole grid finds, on every test chip, in fewer points; the whole grid stays a setting.
+- The coupler's sweeps of current and `cz_parametrization`'s of frequency measure a part of their grid,
+  by each of three strategies, each compared with the whole grid on every test chip for what it finds, the
+  points it measures and its time: a coarse grid refined where the analysis needs more; the coupler's SQUID
+  curve fitted from a few currents, predicting its crossings and the CZ's frequency so that only their
+  neighbourhoods are measured; and adaptive sampling, its step following how fast each level moves. The
+  best is the default; the whole grid stays a setting.
 
 ## Prototype 13: real hardware
 
@@ -62,8 +65,6 @@ Answers these prototypes wait on. None is a prototype.
   repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
   200.
 - Port prototype 12's searches to tergite-tuner, whose nodes these follow.
-- Searches that measure less still: adaptive or Bayesian sampling, or the coupler's SQUID curve fitted from a
-  few currents, which then predicts its crossings so that only their neighbourhoods are measured.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.

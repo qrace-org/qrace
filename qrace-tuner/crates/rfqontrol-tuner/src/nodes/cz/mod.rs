@@ -22,9 +22,10 @@ pub use rb::{CZ_RB, analyse as analyse_rb};
 use super::common::{get_linspace, get_number_or, get_numbers, get_points, get_variable};
 use super::coupler_spectroscopy::{get_list_fits, get_roles};
 use super::randomized_benchmarking::{SECTORS, get_sectors};
-use super::{Element, Node};
+use super::{Element, Node, Search, SearchAxis, Strategy};
 use crate::config::DeviceConfig;
 use crate::fit::Fit;
+use crate::fit::least_squares::{self, Parameter};
 use crate::fit::models::oscillation;
 use crate::state::{Record, get_number, get_value};
 use crate::{Error, Fits};
@@ -54,6 +55,11 @@ const PARAMETRIZATION_FREQUENCIES: [f64; 3] = [-10e6, 10e6, 41.0];
 const MIN_SCORE: f64 = 1.0;
 /// Each point's weight in the smoothing of its neighbours': tergite-tuner's, made symmetric.
 const NEIGHBOUR_WEIGHT: f64 = 0.05;
+/// The parametrization's search measures every 4th frequency first.
+const PARAMETRIZATION_STRIDE: usize = 4;
+/// The search measures every frequency next to one whose best lead over the amplitudes, above that of both
+/// qubits left in 1, is at least this part of the best frequency's.
+const NEAR_BEST: f64 = 0.5;
 
 /// What each qubit of a CZ node needs: its pi pulse, and its three-state readout.
 const NEEDS: [&str; 10] = [
@@ -96,6 +102,7 @@ pub const CZ_CHEVRON: Node = Node {
     keeps_shots: true,
     element: Element::Coupler {
         get_currents: get_parking_current,
+        search: None,
     },
     keeps_fields: &SECTORS,
     get_inputs: Some(get_amplitudes),
@@ -127,6 +134,14 @@ pub const CZ_PARAMETRIZATION: Node = Node {
     keeps_shots: true,
     element: Element::Coupler {
         get_currents: get_parking_current,
+        search: Some(Search {
+            axis: SearchAxis::Outer,
+            stride: PARAMETRIZATION_STRIDE,
+            strategy: Strategy::Coarse,
+            refine: refine_parametrization,
+            predict: predict_parametrization,
+            get_levels: |_, _| Ok(Vec::new()),
+        }),
     },
     keeps_fields: &SECTORS,
     get_inputs: Some(get_half_duration),
@@ -135,6 +150,8 @@ pub const CZ_PARAMETRIZATION: Node = Node {
         "frequency_stop",
         "frequency_points",
         "cz_amplitudes",
+        "coarse_stride",
+        "search",
     ],
     get_points: get_parametrization_sweeps,
     analyse: analyse_parametrization,
@@ -287,6 +304,76 @@ pub fn analyse_parametrization(
         ("score".to_string(), fit(score)),
     ]
     .into())
+}
+
+/// The intervals of frequency `cz_parametrization`'s search measures in full: those next to each frequency
+/// whose best lead over the amplitudes, from the -2 of both qubits left in 1, is at least [`NEAR_BEST`] of the
+/// best frequency's. A pulse takes |11> furthest at its resonance, and less the farther its frequency is from
+/// it, so the best point is next to those.
+pub fn refine_parametrization(
+    dataset: &crate::fit::Dataset,
+    coupler: &str,
+    _step: f64,
+) -> Result<Vec<[f64; 2]>, Error> {
+    let (sweeps, leads) = get_leads(dataset, coupler)?;
+    let [_, frequencies, amplitudes] = sweeps.as_slice() else {
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s qubits are not over a current, frequencies and amplitudes"
+        )));
+    };
+    let best: Vec<f64> = (leads.chunks(amplitudes.len().max(1)))
+        .map(|row| row.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+        .collect();
+    let top = best.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let mut intervals = Vec::new();
+    for (row, lead) in best.iter().enumerate() {
+        if lead + 2.0 >= NEAR_BEST * (top + 2.0) {
+            if row > 0 {
+                intervals.push([frequencies[row - 1], frequencies[row]]);
+            }
+            if row + 1 < frequencies.len() {
+                intervals.push([frequencies[row], frequencies[row + 1]]);
+            }
+        }
+    }
+    Ok(intervals)
+}
+
+/// The frequency of the resonance, a Lorentzian fitted through each frequency's best lead over the amplitudes.
+pub fn predict_parametrization(
+    dataset: &crate::fit::Dataset,
+    coupler: &str,
+) -> Result<Vec<f64>, Error> {
+    let (sweeps, leads) = get_leads(dataset, coupler)?;
+    let [_, frequencies, amplitudes] = sweeps.as_slice() else {
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s qubits are not over a current, frequencies and amplitudes"
+        )));
+    };
+    let best: Vec<f64> = (leads.chunks(amplitudes.len().max(1)))
+        .map(|row| row.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+        .collect();
+    let (first, last) = (frequencies[0], frequencies[frequencies.len() - 1]);
+    let span = last - first;
+    let peak = (best.iter().enumerate())
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .map_or(first, |(row, _)| frequencies[row]);
+    let parameters = [
+        Parameter::bounded("floor", -2.0, -3.0, 2.0),
+        Parameter::bounded("height", 2.0, 0.0, 5.0),
+        Parameter::bounded("centre", peak, first, last),
+        Parameter::bounded("width", span / 8.0, span / 1000.0, span),
+    ];
+    let fitted = least_squares::fit(&parameters, |values| {
+        (frequencies.iter().zip(&best))
+            .map(|(frequency, lead)| {
+                let detuning = (frequency - values[2]) / values[3];
+                values[0] + values[1] / (1.0 + detuning * detuning) - lead
+            })
+            .collect()
+    })
+    .map_err(|error| Error::analysis_failed(error.message))?;
+    Ok(vec![fitted.parameters["centre"].value])
 }
 
 /// A value of the qubit's coupler, which the qubit's record has under `coupler`.
@@ -515,6 +602,7 @@ pub const CZ_CALIBRATION: Node = Node {
     keeps_shots: true,
     element: Element::Coupler {
         get_currents: get_parking_current,
+        search: None,
     },
     keeps_fields: &SECTORS,
     get_inputs: Some(get_working_point),
@@ -541,6 +629,7 @@ pub const CZ_LOCAL_PHASES: Node = Node {
     keeps_shots: true,
     element: Element::Coupler {
         get_currents: get_parking_current,
+        search: None,
     },
     keeps_fields: &SECTORS,
     get_inputs: Some(get_calibrated),

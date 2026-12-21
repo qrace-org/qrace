@@ -47,6 +47,7 @@ pub const CZ_RB: Node = Node {
     keeps_shots: true,
     element: Element::Coupler {
         get_currents: get_parking_current,
+        search: None,
     },
     keeps_fields: &SECTORS,
     get_inputs: Some(get_inputs),
