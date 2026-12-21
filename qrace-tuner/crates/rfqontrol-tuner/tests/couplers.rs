@@ -201,9 +201,10 @@ fn coupler_anticrossing_finds_each_crossing_of_a_weakly_coupled_chain() {
     }
 }
 
-/// A coupling wider than the span pushes the qubit out of it before the crossing: no crossing is stored.
+/// A coupling wider than the span pushes the qubit out of it before the crossing: no crossing is stored, and
+/// the qubit's frequencies where it was found are.
 #[test]
-fn coupler_anticrossing_fails_where_the_coupling_pushes_a_qubit_out_of_its_span() {
+fn coupler_anticrossing_keeps_the_peaks_of_a_qubit_the_coupling_pushes_out_of_its_span() {
     let chip = start_chip("two_transmons");
     let mut config = get_session_config(&chip, &["q06", "q07"], &["q06_q07"]);
     let section = config
@@ -227,14 +228,25 @@ fn coupler_anticrossing_fails_where_the_coupling_pushes_a_qubit_out_of_its_span(
     let runs = session.tune("coupler_anticrossing").unwrap();
 
     let (_, run) = runs.last().unwrap();
-    let error = run.fits["q06_q07"].as_ref().unwrap_err();
-    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
-    assert!(error.message.contains("leaves the span"), "{error}");
+    assert!(run.fits["q06_q07"].is_ok(), "{:?}", run.fits["q06_q07"]);
     let state = session.get_state();
     assert_eq!(
         state.cs["q06_q07"]["coupler_anticrossing"],
-        Status::NotCalibrated
+        Status::Calibrated
     );
+    let coupler = &state.couplers["q06_q07"];
+    eprintln!("{coupler:?}");
+    let get = |field: &str| coupler[field].as_array().unwrap().len();
+    assert!(
+        get("control_qubit_currents") + get("target_qubit_currents") > 0,
+        "{coupler:?}"
+    );
+    for role in ["control", "target"] {
+        assert_eq!(
+            get(&format!("{role}_qubit_currents")),
+            get(&format!("{role}_qubit_frequencies"))
+        );
+    }
 }
 
 /// A stop during a coupler's node, in a tune or alone, ends it before its next current, and puts the

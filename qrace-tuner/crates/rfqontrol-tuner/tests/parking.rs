@@ -43,43 +43,90 @@ fn coupler_dc_spectroscopy_fits_the_coupler_s_curve() {
                         eprintln!("{chip} {node}: {error}");
                     }
                 }
-                assert_eq!(
-                    state.cs["q06_q07"].get("coupler_dc_spectroscopy"),
-                    Some(&Status::Calibrated),
-                    "{chip}: {:?}",
-                    state.cs["q06_q07"]
-                );
-                let coupler = &state.couplers["q06_q07"];
-                let get = |field: &str| coupler[field].as_f64().unwrap();
-                let found_top = get("fmax") + get("offset");
-                eprintln!(
-                    "{chip}: top {found_top:.4e} against {top:.4e}, Ic {:.4e} against {current:.4e}, I0 {:.4e} \
-                     against {period:.4e}; {:?}",
-                    get("Ic"),
-                    get("I0"),
-                    coupler
-                        .iter()
-                        .filter(|(name, _)| name.contains("crossing"))
-                        .collect::<Vec<(&String, &Value)>>()
-                );
-                // Within twice its errors, and the sweep's step; the errors no larger than the node allows.
-                let error = |field: &str| coupler[&format!("{field}_error")].as_f64().unwrap();
-                assert!(
-                    (found_top - top).abs() < 2.0 * error("fmax") + 0.02e9,
-                    "{chip} top {found_top}: {coupler:?}"
-                );
-                assert!(
-                    (get("Ic") - current).abs() < 2.0 * error("Ic") + 0.05e-3,
-                    "{chip}: {coupler:?}"
-                );
-                assert!(
-                    (get("I0") - period).abs() < 2.0 * error("I0") + 0.01 * period,
-                    "{chip}: {coupler:?}"
-                );
-                assert!(error("fmax") < 1e9 && error("I0") < 0.25 * period, "{chip}: {coupler:?}");
+                check_curve(chip, state, [top, current, period]);
             });
         }
     });
+}
+
+/// The coupler's curve `coupler_dc_spectroscopy` stored: within twice its errors and the sweep's step of the
+/// chip's top, current at it and period, in Hz and A; its errors no larger than the node allows.
+fn check_curve(
+    chip: &str,
+    state: &rfqontrol_tuner::state::DeviceState,
+    [top, current, period]: [f64; 3],
+) {
+    assert_eq!(
+        state.cs["q06_q07"].get("coupler_dc_spectroscopy"),
+        Some(&Status::Calibrated),
+        "{chip}: {:?}",
+        state.cs["q06_q07"]
+    );
+    let coupler = &state.couplers["q06_q07"];
+    let get = |field: &str| coupler[field].as_f64().unwrap();
+    let found_top = get("fmax") + get("offset");
+    eprintln!(
+        "{chip}: top {found_top:.4e} against {top:.4e}, Ic {:.4e} against {current:.4e}, I0 {:.4e} \
+         against {period:.4e}; {:?}",
+        get("Ic"),
+        get("I0"),
+        coupler
+            .iter()
+            .filter(|(name, _)| name.contains("crossing"))
+            .collect::<Vec<(&String, &Value)>>()
+    );
+    // Within twice its errors, and the sweep's step; the errors no larger than the node allows.
+    let error = |field: &str| coupler[&format!("{field}_error")].as_f64().unwrap();
+    assert!(
+        (found_top - top).abs() < 2.0 * error("fmax") + 0.02e9,
+        "{chip} top {found_top}: {coupler:?}"
+    );
+    assert!(
+        (get("Ic") - current).abs() < 2.0 * error("Ic") + 0.05e-3,
+        "{chip}: {coupler:?}"
+    );
+    assert!(
+        (get("I0") - period).abs() < 2.0 * error("I0") + 0.01 * period,
+        "{chip}: {coupler:?}"
+    );
+    assert!(
+        error("fmax") < 1e9 && error("I0") < 0.25 * period,
+        "{chip}: {coupler:?}"
+    );
+}
+
+/// tergite_v8a's resonators swept over tergite-tuner's currents, -1 to 0.95 mA, jump at four currents
+/// through which two curves fit as well. Its qubits' spectroscopy against the current, which the coupler
+/// pulls, tells which.
+#[test]
+fn the_qubits_pull_tells_the_curve_where_the_crossings_fit_two() {
+    let chip = "tergite_v8a";
+    let chip_handle = start_chip(chip);
+    let mut config = chip_handle.get_session_config(&["q06", "q07"]);
+    config.couplers = vec!["q06_q07".into()];
+    set_sweep(&mut config, Some([-1e-3, 0.95e-3, 40.0]));
+    let mut session = Session::open(config).unwrap();
+
+    let runs = session.tune("coupler_dc_spectroscopy").unwrap();
+    let error = runs
+        .iter()
+        .find(|(node, _)| node == "coupler_dc_spectroscopy")
+        .and_then(|(_, run)| run.fits["q06_q07"].as_ref().err())
+        .expect("the crossings alone fit two curves");
+    eprintln!("{chip}, the crossings alone: {error}");
+    let mut runs = session.tune("qubit_spectroscopy_vs_current").unwrap();
+    runs.extend(session.tune("coupler_dc_spectroscopy").unwrap());
+    for (node, run) in &runs {
+        if let Some(Err(error)) = run.fits.get("q06_q07") {
+            eprintln!("{chip} {node}: {error}");
+        }
+    }
+
+    check_curve(
+        chip,
+        session.get_state(),
+        [7.3e9, -0.25 / 300.0, 1.0 / 300.0],
+    );
 }
 
 /// From a parking current 40 µA off the chip's design value, `cz_parametrization`'s broad sweep around it,

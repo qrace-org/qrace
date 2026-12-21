@@ -122,6 +122,7 @@ for one. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, 
 | --- | --- | --- |
 | `control_resonator_crossing_points`, `target_resonator_crossing_points` | the same, in the coupler's record | The currents at which each resonator jumps, in amperes. |
 | `control_qubit_crossing_points`, `target_qubit_crossing_points` | the same, in the coupler's record | The currents at which each qubit jumps, in amperes. |
+| `control_qubit_currents`, `control_qubit_frequencies`, `target_qubit_currents`, `target_qubit_frequencies` | the same, in the coupler's record | Each current at which the qubit's peak is found, in amperes, and its frequency there, in Hz: how far the coupler pulls it, which `coupler_dc_spectroscopy` fits the coupler's curve to. tergite-autocalibration keeps them in its dataset only. |
 
 Each is a list, which may be empty: a fit `name[]`, its length, and a fit `name[i]` of each crossing in
 a run's fits. A coupling too weak to move a resonator past the jump leaves its list empty, and
@@ -131,11 +132,11 @@ a run's fits. A coupling too weak to move a resonator past the jump leaves its l
 
 The coupler pushes a qubit away as it nears, by up to its coupling at the crossing, and to the other side
 past it, so a qubit spectroscopy holds the qubit on both sides of a crossing only if its span is wider than
-about twice the coupling. A qubit lost from the span through to an end of the sweep, with no crossing
-found, is `AnalysisFailed`, where tergite-tuner stores none: the span is too narrow for the coupling, or
-the sweep ends before the qubit comes back. A qubit lost at a current inside the sweep, and found again on
-the same side, has no crossing there. A qubit with no
-peak at any current fails too, as does a resonator with no dip at any current. A failing qubit or
+about twice the coupling. A qubit lost from the span through to an end of the sweep may have been crossed
+beyond where it was lost: its crossings found are stored, as tergite-tuner's, and its frequencies where it
+was found, which `coupler_dc_spectroscopy` fits as the coupler's pull. A qubit lost at a current inside
+the sweep, and found again on the same side, has no crossing there. A qubit with no peak at any current
+fails, as does a resonator with no dip at any current. A failing qubit or
 resonator fails the coupler, so its other qubit's crossings are not stored either. A dataset of a qubit
 spectroscopy of more than one amplitude is `InvalidInput`. Currents beyond the DAC's `max_current`, and couplers measured together with
 different numbers of currents, are `InvalidInput` before anything runs.
@@ -145,6 +146,6 @@ different numbers of currents, are `InvalidInput` before anything runs.
 The coupler's frequency follows its SQUID's flux, and its qubits move with it through their couplings. On
 two_transmons, coupled at 70 and 75 MHz, `resonator_spectroscopy_vs_current` finds each crossing within a
 step or two of the current, and `coupler_anticrossing`, at tergite-tuner's 6 MHz, loses each qubit about
-0.5 mA before its crossing and fails. On three_transmons, a chain coupled at 8 to 10 MHz, it finds each
+0.5 mA before its crossing, and keeps its frequencies up to there. On three_transmons, a chain coupled at 8 to 10 MHz, it finds each
 crossing within 10 µA, where tergite-tuner's jump of 2 MHz finds none. On tergite_v8a, whose coupler crosses the resonators too,
 `resonator_spectroscopy_vs_current` finds the crossings of both within a step.

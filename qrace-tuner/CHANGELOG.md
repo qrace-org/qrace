@@ -97,8 +97,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   finds a current whose CZ benchmarks on both test chips with a CZ.
 - `zz_coupling`, tergite-autocalibration's: the ZZ at the parking current, from the control's Ramsey with the
   target in 0 and in 1 at currents around it. It finds the test chips' ZZ within 2.1%.
+- `coupler_anticrossing` and `qubit_spectroscopy_vs_current` store each qubit's frequency at each current
+  where its peak is found, and `coupler_dc_spectroscopy` fits them with the crossings, where they ran: the
+  coupler's pull on its qubits fixes the curve's current and period, and two crossings its top. Over
+  couplers swept over ±3 mA it stores 128 curves of 150, against 100 from the crossings alone, none wrong.
 
 ### Changed
+
+- A qubit that `coupler_anticrossing` or `qubit_spectroscopy_vs_current` loses through to an end of the
+  sweep, with no crossing found, no longer fails the coupler: its crossings found and its frequencies are
+  stored, as the coupler's pull that `coupler_dc_spectroscopy` fits.
 
 - A node that stores a new `parking_current` ramps the coupler there, leaves its qubits and the nodes of
   their couplers that measure at a parking current to be calibrated again, and `tune` goes over its nodes

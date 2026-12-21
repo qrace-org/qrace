@@ -170,9 +170,10 @@ fn a_weakly_coupled_crossing_is_found_where_the_qubit_changes_side() {
 }
 
 /// A coupling wider than the span pushes the qubit out of it before its crossing, and the sweep ends before
-/// it comes back: no crossing is stored, and the analysis says why.
+/// it comes back: no crossing is found, and the qubit's peaks up to where it was lost are kept, as the pull
+/// that `coupler_dc_spectroscopy` fits.
 #[test]
-fn a_qubit_pushed_out_of_the_span_with_no_crossing_found_fails() {
+fn a_qubit_pushed_out_of_the_span_keeps_its_peaks() {
     let slope = -100e6 / 80e-6;
     let mut dataset = Dataset::default();
     insert_qubit(&mut dataset, "c_q1", "control", &|current| {
@@ -185,10 +186,25 @@ fn a_qubit_pushed_out_of_the_span_with_no_crossing_found_fails() {
     });
     insert_qubit(&mut dataset, "c_q2", "target", &|_| QUBIT);
 
-    let error = analyse_qubits(&dataset, "c").unwrap_err();
+    let fits = analyse_qubits(&dataset, "c").unwrap();
 
-    assert_eq!(error.kind, ErrorKind::AnalysisFailed, "{error}");
-    assert!(error.message.contains("c_q1 leaves the span"), "{error}");
+    assert!(get_list(&fits, "control_qubit_crossing_points").is_empty());
+    let currents = get_list(&fits, "control_qubit_currents");
+    let frequencies = get_list(&fits, "control_qubit_frequencies");
+    assert!(
+        !currents.is_empty() && currents.len() == frequencies.len(),
+        "{currents:?}"
+    );
+    assert!(
+        frequencies
+            .iter()
+            .all(|frequency| (frequency - QUBIT).abs() < 3e6),
+        "{frequencies:?}"
+    );
+    assert_eq!(
+        get_list(&fits, "target_qubit_currents").len(),
+        get_list(&fits, "target_qubit_frequencies").len()
+    );
 }
 
 /// A coupler that never nears a qubit leaves it where it is: no crossing, and no failure.

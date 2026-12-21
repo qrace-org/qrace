@@ -157,6 +157,10 @@ pub const COUPLER_ANTICROSSING: Node = Node {
             "target_qubit_crossing_points",
             "target_qubit_crossing_points",
         ),
+        ("control_qubit_currents", "control_qubit_currents"),
+        ("control_qubit_frequencies", "control_qubit_frequencies"),
+        ("target_qubit_currents", "target_qubit_currents"),
+        ("target_qubit_frequencies", "target_qubit_frequencies"),
     ],
 };
 
@@ -284,7 +288,7 @@ fn get_rows<'a>(dataset: &'a Dataset, element: &str, count: usize) -> Result<Row
 }
 
 /// Each list of crossings, as fits `<name>[]`, its length, and `<name>[<index>]`, each crossing.
-pub(super) fn get_list_fits(lists: [(&str, Vec<f64>); 2]) -> Fits {
+pub(super) fn get_list_fits<const N: usize>(lists: [(&str, Vec<f64>); N]) -> Fits {
     let mut fits = Fits::new();
     for (name, crossings) in lists {
         let fit = |value| Fit { value, error: None };
@@ -528,40 +532,34 @@ fn get_median(frequencies: &[f64]) -> Option<f64> {
 /// The coupler pulls a qubit towards itself's far side as it nears, by up to its coupling at the crossing,
 /// and to the other side past it: tergite-tuner's jump of a third of the span misses a crossing whose sides
 /// are each less than that from the qubit. Only a span wider than about twice the coupling holds the qubit
-/// on both sides. A qubit lost from the span through to an end of the sweep, with no crossing found, fails,
-/// where tergite-tuner finds none.
+/// on both sides; a qubit lost through to an end of the sweep may have crossed it beyond.
+///
+/// Each qubit's frequency at each current where its peak is found is stored too: how far the coupler pulls
+/// it, which `coupler_dc_spectroscopy` fits the coupler's curve to, wherever it was lost.
 pub fn analyse_qubits(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
-    let get_crossings = |element: &str| -> Result<Vec<f64>, Error> {
+    let mut fits = Fits::new();
+    for (element, role) in [(&control, "control"), (&target, "target")] {
         let rows = get_rows(dataset, element, 3)?;
         let (found, threshold) = get_peaks(&rows);
         let currents = rows.currents;
         let crossings = get_sides_crossed(currents, &found, threshold, QUBIT_JUMP[2] * rows.step);
-        let seen: Vec<f64> = (currents.iter().zip(&found))
+        let (seen, frequencies): (Vec<f64>, Vec<f64>) = (currents.iter().zip(&found))
             .filter(|(_, frequency)| frequency.is_finite())
-            .map(|(current, _)| *current)
-            .collect();
-        let Some((first, last)) = seen.first().zip(seen.last()) else {
+            .map(|(current, frequency)| (*current, *frequency))
+            .unzip();
+        if seen.is_empty() {
             return Err(Error::analysis_failed(format!(
                 "{element} shows no peak at any current: no transition is in the span"
             )));
-        };
-        if crossings.is_empty()
-            && seen.len() < currents.len()
-            && (found[0].is_nan() || found[found.len() - 1].is_nan())
-        {
-            return Err(Error::analysis_failed(format!(
-                "{element} leaves the span outside {first} A to {last} A, and no crossing is found: the \
-                 coupler may push it farther than the span holds; widen frequency_span to about twice the \
-                 coupling, with frequency_points as much more, or find the crossings with resonator_spectroscopy_vs_current"
-            )));
         }
-        Ok(crossings)
-    };
-    Ok(get_list_fits([
-        ("control_qubit_crossing_points", get_crossings(&control)?),
-        ("target_qubit_crossing_points", get_crossings(&target)?),
-    ]))
+        fits.extend(get_list_fits([
+            (&format!("{role}_qubit_crossing_points"), crossings),
+            (&format!("{role}_qubit_currents"), seen),
+            (&format!("{role}_qubit_frequencies"), frequencies),
+        ]));
+    }
+    Ok(fits)
 }
 
 /// The currents between which the frequency goes from one side of its median to the other by more than

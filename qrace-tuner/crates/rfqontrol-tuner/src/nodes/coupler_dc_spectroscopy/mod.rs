@@ -63,6 +63,22 @@ const MAX_PERIOD_ERROR: f64 = 0.25;
 const GRAZE: f64 = 0.999;
 /// The step assumed for crossings with no sweep, in mA.
 const DEFAULT_STEP: f64 = 0.05;
+/// How well a qubit's peak is known, in GHz: about tergite-tuner's step of its spectroscopy, 6 MHz over 71.
+const PULL_STEP: f64 = 1e-4;
+/// The most a qubit's peak may be off the fitted pull, in [`PULL_STEP`]s, to be taken for its own branch: a
+/// peak further off, near a crossing, is the coupler's.
+const PULL_OUTLIER: f64 = 10.0;
+/// How much less than the crossings the pulls count in the grid, whose cells are far coarser than the pulls
+/// fix the curve: a curve the pulls rule out is still far behind, and the cell nearest the best is not.
+const PULL_SOFTEN: f64 = 10.0;
+/// The most curves unlike the best that are fitted in full, with the pulls, to tell whether they explain
+/// the crossings and the pulls as well.
+const MAX_RIVALS: usize = 40;
+/// The fewest peaks of a qubit for its pull to be fitted, of the qubits for the pulls to count, and the
+/// fewest crossings with them.
+const MIN_PEAKS: usize = 4;
+const MIN_PULLED: usize = 8;
+const MIN_CROSSINGS_PULLED: usize = 2;
 
 pub const NODE: Node = Node {
     name: "coupler_dc_spectroscopy",
@@ -71,8 +87,8 @@ pub const NODE: Node = Node {
     outer_sweeps: 0,
     outer_fields: &[],
     reads_from: &[],
-    // The resonators' crossings, of the coupler with themselves or their qubits; those of the qubits'
-    // spectroscopy too, where it ran: it fails where the coupling pushes a qubit out of its span.
+    // The resonators' crossings, of the coupler with themselves or their qubits; and, where a qubit's
+    // spectroscopy against the current ran, its crossings and its frequencies, which the coupler pulls.
     depends_on: &["resonator_spectroscopy_vs_current"],
     needs: &["clock_freqs:f01", "clock_freqs:readout"],
     repetitions: 1,
@@ -112,6 +128,151 @@ struct Sweep {
     step: f64,
 }
 
+/// A qubit's frequency at each current where its spectroscopy found its peak, in mA and GHz: the coupler
+/// pulls it by about their coupling squared over their detuning.
+#[derive(Debug, Clone)]
+struct Pull {
+    currents: Vec<f64>,
+    frequencies: Vec<f64>,
+}
+
+impl Pull {
+    /// The qubit's frequency far from the coupler, to start from: the median of its peaks.
+    fn get_median(&self) -> f64 {
+        let mut sorted = self.frequencies.clone();
+        sorted.sort_by(f64::total_cmp);
+        sorted[sorted.len() / 2]
+    }
+}
+
+/// The qubit's branch of its avoided crossing with the coupler: the one that is the qubit's far from it.
+fn get_branch(qubit: f64, coupler: f64, coupling: f64) -> f64 {
+    let half = (qubit - coupler) / 2.0;
+    (qubit + coupler) / 2.0 + half.signum() * half.hypot(coupling)
+}
+
+/// A qubit's pull fitted at a curve's current of the top and period: how badly, in [`PULL_STEP`]s squared,
+/// each peak's capped at [`CAP`]; the qubit's frequency far from the coupler, in GHz; and the coupling
+/// squared over the coupler's height, in GHz.
+#[derive(Debug, Clone, Copy)]
+struct PullFit {
+    misfit: f64,
+    qubit: f64,
+    pull: f64,
+}
+
+/// The highest `1 / s₀` [`fit_pull`] tries: the coupler crosses the qubit where its shape is `s₀`, a third
+/// of the way up at the lowest, for a qubit a third of the way up a curve whose top is at most [`MAX_TOP`].
+const MAX_POLE: f64 = 3.0;
+const POLES: usize = 30;
+
+/// How well the curve's shape, `s = sqrt(|cos(π (I - centre) / period)|)`, explains a qubit's pull, whatever
+/// its top and offset. Far from a crossing the coupler, at `f_c = offset + (top - offset) s`, pulls the
+/// qubit, of `F`, to `F + g² / (F - f_c) = F - k / (s - s₀)`, with `s₀` the shape at which it would cross the
+/// qubit and `k = g² / (top - offset)`. For each `t = 1 / s₀` it is linear, `F + L t s / (t s - 1)` with
+/// `L = -k t`, and fitted so; then without the peaks it leaves more than [`PULL_OUTLIER`] off, near a crossing
+/// or on the coupler's branch; `t` of the least misfit is then refined. A pull that would draw the qubit
+/// towards the coupler is none.
+fn fit_pull(pull: &Pull, median: f64, centre: f64, period: f64) -> PullFit {
+    let shape = |current: f64| {
+        (std::f64::consts::PI * (current - centre) / period)
+            .cos()
+            .abs()
+            .sqrt()
+    };
+    // Each peak's shape, and its frequency from the median in steps.
+    let points: Vec<(f64, f64)> = (pull.currents.iter().zip(&pull.frequencies))
+        .map(|(current, frequency)| (shape(*current), (frequency - median) / PULL_STEP))
+        .collect();
+    let fit_at = |t: f64| -> (f64, f64, f64) {
+        let lean = |s: f64| s / (t * s - 1.0);
+        let mut kept = vec![true; points.len()];
+        let mut best = (f64::INFINITY, 0.0, 0.0);
+        for _ in 0..2 {
+            let (mut n, mut x, mut y, mut xx, mut xy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for ((s, f), kept) in points.iter().zip(&kept) {
+                if *kept {
+                    let h = lean(*s);
+                    (n, x, y, xx, xy) = (n + 1.0, x + h, y + f, xx + h * h, xy + h * f);
+                }
+            }
+            let determinant = n * xx - x * x;
+            if n < MIN_PEAKS as f64 || determinant <= f64::EPSILON * n * xx {
+                break;
+            }
+            let lean_by = (n * xy - x * y) / determinant;
+            let qubit = (y - lean_by * x) / n;
+            // `L` is `-k t`, with `k` positive.
+            if lean_by > 0.0 || !lean_by.is_finite() {
+                break;
+            }
+            let misses: Vec<f64> = (points.iter())
+                .map(|(s, f)| f - qubit - lean_by * lean(*s))
+                .collect();
+            let misfit = misses.iter().map(|miss| (miss * miss).min(CAP)).sum();
+            if misfit < best.0 {
+                best = (misfit, qubit, lean_by);
+            }
+            for (kept, miss) in kept.iter_mut().zip(&misses) {
+                *kept = miss.abs() <= PULL_OUTLIER;
+            }
+        }
+        best
+    };
+    let poles: Vec<(f64, (f64, f64, f64))> = (0..=POLES)
+        .map(|index| MAX_POLE * index as f64 / POLES as f64)
+        .map(|t| (t, fit_at(t)))
+        .collect();
+    let (mut low, mut high, mut best) = {
+        let index = (0..poles.len())
+            .min_by(|a, b| poles[*a].1.0.total_cmp(&poles[*b].1.0))
+            .expect("poles");
+        let step = MAX_POLE / POLES as f64;
+        (
+            (poles[index].0 - step).max(0.0),
+            (poles[index].0 + step).min(MAX_POLE),
+            poles[index],
+        )
+    };
+    // A golden-section search between the best's neighbours.
+    let ratio = (5f64.sqrt() - 1.0) / 2.0;
+    for _ in 0..10 {
+        let (left, right) = (high - ratio * (high - low), low + ratio * (high - low));
+        let (at_left, at_right) = (fit_at(left), fit_at(right));
+        for (t, fitted) in [(left, at_left), (right, at_right)] {
+            if fitted.0 < best.1.0 {
+                best = (t, fitted);
+            }
+        }
+        if at_left.0 <= at_right.0 {
+            high = right;
+        } else {
+            low = left;
+        }
+    }
+    let (t, (misfit, qubit, lean_by)) = best;
+    PullFit {
+        misfit: if misfit.is_finite() {
+            misfit
+        } else {
+            CAP * points.len() as f64
+        },
+        qubit: median + qubit * PULL_STEP,
+        pull: if t > 0.0 {
+            -lean_by / t * PULL_STEP
+        } else {
+            0.0
+        },
+    }
+}
+
+/// How badly the curve's shape explains the qubits' pulls: their misfits, as [`fit_pull`] gives them.
+fn get_pull_misfit(pulls: &[(Pull, f64)], centre: f64, period: f64) -> f64 {
+    (pulls.iter())
+        .map(|(pull, median)| fit_pull(pull, *median, centre, period).misfit)
+        .sum()
+}
+
 /// A curve, in GHz and mA: its top, `fmax + offset`, the current at it, its period and its offset.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Curve {
@@ -122,6 +283,15 @@ struct Curve {
 }
 
 impl Curve {
+    /// The coupler's frequency at `current`.
+    fn get_frequency(&self, current: f64) -> f64 {
+        let shape = (std::f64::consts::PI * (current - self.centre) / self.period)
+            .cos()
+            .abs()
+            .sqrt();
+        self.offset + (self.top - self.offset) * shape
+    }
+
     /// Where the curve crosses `level` in a period, as a part of the period from its top: none if it does not,
     /// nor if its top only grazes the level, which a sweep cannot tell from passing it.
     fn get_phase(&self, level: f64) -> Option<f64> {
@@ -183,6 +353,7 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let roles = get_roles(dataset, coupler)?;
     let mut crossings = Vec::new();
     let mut sweeps = Vec::new();
+    let mut pulls = Vec::new();
     for (element, role) in roles.iter().zip(["control", "target"]) {
         let attributes = &dataset.variables[&format!("y{element}")].attributes;
         let get = |field: &str| {
@@ -217,6 +388,17 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
                 levels: vec![resonator, qubit],
             });
         }
+        let pulled = (get_list(&format!("{role}_qubit_currents")).iter())
+            .zip(get_list(&format!("{role}_qubit_frequencies")))
+            .map(|(current, frequency)| (current / MA, frequency / GHZ))
+            .collect::<Vec<(f64, f64)>>();
+        if !pulled.is_empty() {
+            let (currents, frequencies) = pulled.into_iter().unzip();
+            pulls.push(Pull {
+                currents,
+                frequencies,
+            });
+        }
         if let [first, last, step] = get_list("resonator_sweep_currents")[..] {
             sweeps.push(Sweep {
                 levels: [resonator, qubit],
@@ -226,7 +408,7 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             });
         }
     }
-    let found = fit_curve(&crossings, &sweeps)?;
+    let found = fit_curve(&crossings, &sweeps, &pulls)?;
     let (curve, errors) = (found.curve, found.errors);
     let fit = |value: f64, error: f64, scale: f64| Fit {
         value: value * scale,
@@ -253,6 +435,8 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
 struct Found {
     curve: Curve,
     errors: Curve,
+    /// The fit's chi-square: of the crossings in steps of the sweep, and of the pulls in [`PULL_STEP`]s.
+    cost: f64,
 }
 
 /// The curve through the crossings, in GHz and mA, and its errors. Of a grid of periods, currents of the
@@ -260,11 +444,32 @@ struct Found {
 /// crossings and the sweeps best is fitted in full: each crossing's current against where the curve crosses
 /// its level. It fails where a crossing is missed, where the curve crosses within a sweep where it found
 /// nothing, where a curve unlike it explains them as well, or where its errors are too large to say.
-fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
-    if crossings.len() < 4 {
+fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep], pulls: &[Pull]) -> Result<Found, Error> {
+    // A qubit's pull, of a few peaks at least, and its median.
+    let pulls: Vec<(Pull, f64)> = (pulls.iter())
+        .filter(|pull| pull.currents.len() >= MIN_PEAKS)
+        .map(|pull| (pull.clone(), pull.get_median()))
+        .collect();
+    let peaks: usize = pulls.iter().map(|(pull, _)| pull.currents.len()).sum();
+    let pulls = if peaks >= MIN_PULLED {
+        pulls
+    } else {
+        Vec::new()
+    };
+    let fewest = if pulls.is_empty() {
+        4
+    } else {
+        MIN_CROSSINGS_PULLED
+    };
+    if crossings.len() < fewest {
         return Err(Error::analysis_failed(format!(
-            "{} crossings found: the coupler's curve needs at least 4",
-            crossings.len()
+            "{} crossings found: the coupler's curve needs at least {fewest}{}",
+            crossings.len(),
+            if pulls.is_empty() {
+                ", or 2 and its qubits' frequencies over the currents"
+            } else {
+                ""
+            }
         )));
     }
     let step = (sweeps.iter())
@@ -299,11 +504,27 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
                 .collect()
         })
         .collect();
+    let get_period =
+        |period: usize| shortest * (longest / shortest).powf(period as f64 / (PERIODS - 1) as f64);
+    let get_centre = |period: f64, centre: usize| low + period * centre as f64 / CENTRES as f64;
+    // The pulls' misfit of each period and centre, less the least, a chi-square of the peaks' steps.
+    let misfits: Vec<f64> = match pulls.is_empty() {
+        true => vec![0.0; PERIODS * CENTRES],
+        false => (0..PERIODS * CENTRES)
+            .map(|index| {
+                let period = get_period(index / CENTRES);
+                get_pull_misfit(&pulls, get_centre(period, index % CENTRES), period)
+            })
+            .collect(),
+    };
+    let least_misfit = misfits.iter().copied().fold(f64::INFINITY, f64::min);
     let mut phases = vec![0.0; levels.len()];
-    for period in 0..PERIODS {
-        let period = shortest * (longest / shortest).powf(period as f64 / (PERIODS - 1) as f64);
-        for centre in 0..CENTRES {
-            let centre = low + period * centre as f64 / CENTRES as f64;
+    for period_index in 0..PERIODS {
+        let period = get_period(period_index);
+        for centre_index in 0..CENTRES {
+            let centre = get_centre(period, centre_index);
+            let misfit =
+                (misfits[period_index * CENTRES + centre_index] - least_misfit) / PULL_SOFTEN;
             // Each crossing's part of a period from the nearest top, and the curve's shape there.
             let from_tops: Vec<f64> = (currents.iter())
                 .map(|current| {
@@ -324,6 +545,9 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
                 tops.sort_by(f64::total_cmp);
                 tops.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
                 let mut best = (f64::INFINITY, None);
+                if misfit.is_nan() {
+                    continue;
+                }
                 for top in tops {
                     let curve = Curve {
                         top,
@@ -335,7 +559,7 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
                         *phase = curve.get_phase(*level).unwrap_or(f64::INFINITY);
                     }
                     // The sweeps only for a curve that may be the best.
-                    let mut missed = 0.0;
+                    let mut missed = misfit;
                     for (from_top, places) in from_tops.iter().zip(&places) {
                         let distance = (places.iter())
                             .map(|place| (from_top - phases[*place]).abs() * period)
@@ -368,7 +592,7 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
             "no curve crosses the levels where the crossings are",
         ));
     };
-    let found = fit_assigned(crossings, start, step)?;
+    let found = fit_assigned(crossings, &pulls, start, step)?;
     let (curve, errors) = (found.curve, found.errors);
     let describe = |curve: &Curve| {
         format!(
@@ -399,28 +623,61 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
             )));
         }
     }
-    // No curve of the grid unlike it explains them as well as the grid's best: beyond three of its errors,
+    // No curve of the grid unlike it explains them as well as the grid's best: beyond a few of its errors,
     // or a tenth of a GHz, a 20th of a period in its current and its period.
-    let (top_spread, centre_spread, period_spread) = (
-        (3.0 * errors.top).max(0.1),
-        (3.0 * errors.centre).max(curve.period / 20.0),
-        (3.0 * errors.period).max(curve.period / 20.0),
-    );
-    let rival = (cells.iter())
+    let (top_spread, centre_spread, period_spread) =
+        (0.1_f64, curve.period / 20.0, curve.period / 20.0);
+    // Beyond `errors` times its errors, or the least spreads above.
+    let is_unlike = |other: &Curve, curve: &Curve, times: f64| {
+        let turns = (other.centre - curve.centre) / curve.period;
+        (other.top - curve.top).abs() > top_spread.max(times * errors.top)
+            || (other.period - curve.period).abs() > period_spread.max(times * errors.period)
+            || (turns - turns.round()).abs() * curve.period
+                > centre_spread.max(times * errors.centre)
+    };
+    // A curve fitted in full is compared at two of its errors; a cell of the grid, which is coarse, at three.
+    let times = if pulls.is_empty() { 3.0 } else { 2.0 };
+    let mut rivals = (cells.iter())
         .filter(|(other, _)| *other <= least + MARGIN)
         .map(|(_, other)| other)
-        .find(|other| {
-            let turns = (other.centre - curve.centre) / curve.period;
-            (other.top - curve.top).abs() > top_spread
-                || (other.period - curve.period).abs() > period_spread
-                || (turns - turns.round()).abs() * curve.period > centre_spread
-        });
+        .filter(|other| is_unlike(other, &curve, times));
+    // With the pulls, which the grid counts only coarsely, a rival is one that, fitted in full, explains
+    // them and the crossings as well; one the fit cannot settle is taken for one.
+    let rival = if pulls.is_empty() {
+        rivals.next().copied()
+    } else {
+        let mut tried: Vec<Curve> = Vec::new();
+        let mut rival = None;
+        for other in rivals {
+            if tried.iter().any(|tried| !is_unlike(other, tried, times)) {
+                continue;
+            }
+            if tried.len() == MAX_RIVALS {
+                return Err(Error::analysis_failed(format!(
+                    "more than {MAX_RIVALS} curves unlike the best, of {}, fit the crossings and the pulls \
+                     about as well",
+                    describe(&curve)
+                )));
+            }
+            tried.push(*other);
+            match fit_assigned(crossings, &pulls, *other, step) {
+                Ok(fitted) if fitted.cost > found.cost + MARGIN => {}
+                Ok(fitted) if !is_unlike(&fitted.curve, &curve, times) => {}
+                Ok(fitted) => rival = Some(fitted.curve),
+                Err(_) => rival = Some(*other),
+            }
+            if rival.is_some() {
+                break;
+            }
+        }
+        rival
+    };
     if let Some(other) = rival {
         return Err(Error::analysis_failed(format!(
             "the crossings fit a curve of {} and one of {} as well: sweep the resonators over more of the \
-             coupler's period, or measure its qubits' crossings",
+             coupler's period, or measure its qubits over the currents",
             describe(&curve),
-            describe(other)
+            describe(&other)
         )));
     }
     if errors.top > MAX_TOP_ERROR
@@ -430,7 +687,7 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
         return Err(Error::analysis_failed(format!(
             "the crossings fix the curve, of {}, only to {:.3} GHz in its top, {:.3} mA in its current and \
              {:.3} mA in its period: sweep the resonators over more of the coupler's period, or measure its \
-             qubits' crossings",
+             qubits over the currents",
             describe(&curve),
             errors.top,
             errors.centre,
@@ -445,7 +702,12 @@ fn fit_curve(crossings: &[Crossing], sweeps: &[Sweep]) -> Result<Found, Error> {
 /// crossed at five crossings or more, if the fit knows it within [`MAX_OFFSET_ERROR`]; else the curve is
 /// fitted at each of [`OFFSETS`], and is the middle one's, their spread part of its errors. The top is the
 /// one nearest the crossings' middle.
-fn fit_assigned(crossings: &[Crossing], start: Curve, step: f64) -> Result<Found, Error> {
+fn fit_assigned(
+    crossings: &[Crossing],
+    pulls: &[(Pull, f64)],
+    start: Curve,
+    step: f64,
+) -> Result<Found, Error> {
     // Each crossing's level, turn and side of the top at `start`.
     let assigned: Vec<(f64, f64, f64, f64)> = (crossings.iter())
         .map(|crossing| {
@@ -465,8 +727,55 @@ fn fit_assigned(crossings: &[Crossing], start: Curve, step: f64) -> Result<Found
     levels.sort_by(f64::total_cmp);
     levels.dedup();
     let highest = levels[levels.len() - 1];
+    // The peaks of each pull on the qubit's branch: all at first, then those within `PULL_OUTLIER` of it.
+    let all: Vec<Vec<bool>> = (pulls.iter())
+        .map(|(pull, _)| vec![true; pull.currents.len()])
+        .collect();
+    // Each qubit's frequency and coupling to start from, as its pull says at `start`.
+    let starts: Vec<(f64, f64)> = (pulls.iter())
+        .map(|(pull, median)| {
+            let fitted = fit_pull(pull, *median, start.centre, start.period);
+            let coupling = (fitted.pull * (start.top - start.offset)).sqrt();
+            (
+                fitted.qubit,
+                if coupling.is_finite() && coupling > 1e-3 {
+                    coupling.min(0.5)
+                } else {
+                    0.05
+                },
+            )
+        })
+        .collect();
+    // The residuals of a curve and each pull's qubit and coupling, `values` after the curve's four.
+    let get_residuals = |values: &[f64], kept: &[Vec<bool>]| -> Vec<f64> {
+        let curve = Curve {
+            top: values[0],
+            centre: values[1],
+            period: values[2],
+            offset: values[3],
+        };
+        let mut residuals: Vec<f64> = (assigned.iter())
+            .map(|(current, level, turn, side)| {
+                let ratio = ((level - curve.offset) / (curve.top - curve.offset)).clamp(0.0, 1.0);
+                let phase = (ratio * ratio).acos() / std::f64::consts::PI;
+                let predicted = curve.centre + curve.period * (turn + side * phase);
+                (current - predicted) / step
+            })
+            .collect();
+        for (index, ((pull, _), kept)) in pulls.iter().zip(kept).enumerate() {
+            let (qubit, coupling) = (values[4 + 2 * index], values[5 + 2 * index]);
+            for ((current, frequency), kept) in
+                (pull.currents.iter().zip(&pull.frequencies)).zip(kept)
+            {
+                let coupler = curve.get_frequency(*current);
+                let missed = (frequency - get_branch(qubit, coupler, coupling)) / PULL_STEP;
+                residuals.push(if *kept { missed } else { 0.0 });
+            }
+        }
+        residuals
+    };
     // The curve and its errors, with the offset fitted, or at `offset`.
-    let fit = |offset: Option<f64>| -> Result<Found, Error> {
+    let fit = |offset: Option<f64>, kept: &[Vec<bool>]| -> Result<(Found, Vec<f64>), Error> {
         let mut parameters = vec![
             Parameter::bounded("top", start.top.clamp(highest, MAX_TOP), highest, MAX_TOP),
             Parameter::new("Ic", start.centre),
@@ -479,28 +788,33 @@ fn fit_assigned(crossings: &[Crossing], start: Curve, step: f64) -> Result<Found
             ),
         ];
         parameters[3].vary = offset.is_none();
-        let fitted = least_squares::fit(&parameters, |values| {
-            let curve = Curve {
-                top: values[0],
-                centre: values[1],
-                period: values[2],
-                offset: values[3],
-            };
-            (assigned.iter())
-                .map(|(current, level, turn, side)| {
-                    let ratio =
-                        ((level - curve.offset) / (curve.top - curve.offset)).clamp(0.0, 1.0);
-                    let phase = (ratio * ratio).acos() / std::f64::consts::PI;
-                    let predicted = curve.centre + curve.period * (turn + side * phase);
-                    (current - predicted) / step
-                })
-                .collect()
-        })
-        .map_err(|error| Error::analysis_failed(error.message))?;
+        for ((qubit, coupling), kept) in starts.iter().zip(kept) {
+            let fitted = kept.iter().filter(|kept| **kept).count() >= MIN_PEAKS;
+            let mut qubit = Parameter::new("qubit", *qubit);
+            let mut coupling = Parameter::bounded("coupling", *coupling, 0.0, 1.0);
+            (qubit.vary, coupling.vary) = (fitted, fitted);
+            parameters.push(qubit);
+            parameters.push(coupling);
+        }
+        let names: Vec<String> = (0..parameters.len())
+            .map(|index| match index {
+                0..4 => parameters[index].name.to_string(),
+                _ => format!("{}{}", parameters[index].name, index),
+            })
+            .collect();
+        for (parameter, name) in parameters.iter_mut().zip(&names) {
+            parameter.name = name.clone();
+        }
+        let fitted = least_squares::fit(&parameters, |values| get_residuals(values, kept))
+            .map_err(|error| Error::analysis_failed(error.message))?;
+        let values: Vec<f64> = names
+            .iter()
+            .map(|name| fitted.parameters[name.as_str()].value)
+            .collect();
         let get = |name: &str| fitted.parameters[name];
         let error = |name: &str| -> Result<f64, Error> {
-            // The errors as the crossings' step says, not as the residuals scatter: a fit through exact
-            // crossings knows its curve no better than the sweep that found them.
+            // The errors as the crossings' step and the pulls' say, not as the residuals scatter: a fit
+            // through exact crossings knows its curve no better than the sweep that found them.
             let scale = fitted.reduced_chi_square.sqrt().max(f64::MIN_POSITIVE);
             (get(name).error)
                 .map(|error| error / scale)
@@ -509,7 +823,7 @@ fn fit_assigned(crossings: &[Crossing], start: Curve, step: f64) -> Result<Found
                     Error::analysis_failed(format!("the fit does not know the curve's {name}"))
                 })
         };
-        Ok(Found {
+        let found = Found {
             curve: Curve {
                 top: get("top").value,
                 centre: get("Ic").value,
@@ -526,9 +840,32 @@ fn fit_assigned(crossings: &[Crossing], start: Curve, step: f64) -> Result<Found
                     0.0
                 },
             },
-        })
+            cost: fitted.chi_square,
+        };
+        Ok((found, values))
     };
-    let free = (levels.len() >= 3 && assigned.len() >= 5)
+    // Each fit once, then again without the peaks it leaves far off the qubit's branch.
+    let fit = |offset: Option<f64>| -> Result<Found, Error> {
+        let (found, values) = fit(offset, &all)?;
+        if pulls.is_empty() {
+            return Ok(found);
+        }
+        let residuals = get_residuals(&values, &all);
+        let mut next = all.clone();
+        let mut index = assigned.len();
+        for kept in next.iter_mut() {
+            for kept in kept.iter_mut() {
+                *kept = residuals[index].abs() <= PULL_OUTLIER;
+                index += 1;
+            }
+            // A pull with too few peaks left tells nothing.
+            if kept.iter().filter(|kept| **kept).count() < MIN_PEAKS {
+                kept.fill(false);
+            }
+        }
+        Ok(fit(offset, &next)?.0)
+    };
+    let free = (pulls.is_empty() && levels.len() >= 3 && assigned.len() >= 5)
         .then(|| fit(None))
         .and_then(Result::ok)
         .filter(|found| found.errors.offset <= MAX_OFFSET_ERROR);
@@ -553,6 +890,10 @@ fn fit_assigned(crossings: &[Crossing], start: Curve, step: f64) -> Result<Found
                     period: middle.errors.period.hypot(spread(|curve| curve.period)),
                     offset: (OFFSETS[0] - OFFSETS[OFFSETS.len() - 1]) / 2.0,
                 },
+                cost: fits
+                    .iter()
+                    .map(|found| found.cost)
+                    .fold(f64::INFINITY, f64::min),
             }
         }
     };
@@ -633,6 +974,37 @@ mod tests {
         (crossings, sweeps)
     }
 
+    /// What each qubit's spectroscopy finds at `points` currents over `range`: its peak, the qubit's branch of
+    /// its avoided crossing with the coupler, coupled by 70 MHz, to tergite-tuner's step of 6 MHz over 71,
+    /// where it is within the 6 MHz around the qubit.
+    fn get_pulls(
+        chip: &[(f64, f64)],
+        [top, centre, period]: [f64; 3],
+        range: [f64; 2],
+        points: usize,
+    ) -> Vec<Pull> {
+        let (coupling, span, frequency_step) = (0.07, 6e-3, 6e-3 / 70.0);
+        let step = (range[1] - range[0]) / (points - 1) as f64;
+        (chip.iter())
+            .map(|(qubit, _)| {
+                let (currents, frequencies) = (0..points)
+                    .map(|index| range[0] + step * index as f64)
+                    .map(|current| {
+                        let coupler = get_frequency(top, centre, period, current);
+                        let peak = get_branch(*qubit, coupler, coupling);
+                        let steps = ((peak - qubit) / frequency_step).round();
+                        (current, qubit + steps * frequency_step)
+                    })
+                    .filter(|(_, peak)| (peak - qubit).abs() <= span / 2.0)
+                    .unzip();
+                Pull {
+                    currents,
+                    frequencies,
+                }
+            })
+            .collect()
+    }
+
     /// Whether the curve is the coupler's, within twice its errors and the sweep's step.
     fn is_right(found: &Found, [top, centre, period]: [f64; 3]) -> bool {
         let (curve, errors) = (found.curve, found.errors);
@@ -648,33 +1020,46 @@ mod tests {
     #[test]
     #[ignore = "a minute or more unoptimised"]
     fn the_fit_gives_the_coupler_s_curve_or_none() {
-        let (mut right, mut failed) = (0, 0);
+        // Right and failed, from the crossings alone and with the qubits' pull.
+        let mut counts = [[0, 0]; 2];
         for chip in [TWO_TRANSMONS, TERGITE_V8A] {
             for top in [5.5, 6.1, 6.7, 7.3, 7.6] {
                 for period in [2.5, 3.333, 5.0, 6.667, 10.0] {
                     for centre in [-2.0, -0.7, 0.5] {
                         let truth = [top, centre, period];
                         let (crossings, sweeps) = get_sweeps(&chip, truth, [-3.0, 3.0], 61);
-                        match fit_curve(&crossings, &sweeps) {
-                            Ok(found) => {
-                                assert!(is_right(&found, truth), "{truth:?}: {found:?}");
-                                right += 1;
-                            }
-                            Err(error) => {
-                                eprintln!(
-                                    "FAILED {truth:?} {}: {}",
-                                    crossings.len(),
-                                    error.message
-                                );
-                                failed += 1;
+                        let pulls = get_pulls(&chip, truth, [-3.0, 3.0], 61);
+                        for (pulls, counts) in [&[][..], &pulls[..]].iter().zip(&mut counts) {
+                            match fit_curve(&crossings, &sweeps, pulls) {
+                                Ok(found) => {
+                                    assert!(
+                                        is_right(&found, truth),
+                                        "{truth:?}, {} pulls: {found:?}",
+                                        pulls.len()
+                                    );
+                                    counts[0] += 1;
+                                }
+                                Err(error) => {
+                                    eprintln!(
+                                        "FAILED {truth:?} {} crossings, {} pulls: {}",
+                                        crossings.len(),
+                                        pulls.len(),
+                                        error.message
+                                    );
+                                    counts[1] += 1;
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        eprintln!("{right} right, {failed} failed");
-        assert!(right >= failed, "{right} right, {failed} failed");
+        let [[alone, alone_failed], [pulled, pulled_failed]] = counts;
+        eprintln!(
+            "crossings alone: {alone} right, {alone_failed} failed; with the pull: {pulled} right, \
+             {pulled_failed} failed"
+        );
+        assert!(alone >= alone_failed && pulled > alone, "{counts:?}");
     }
 
     /// The test chips' couplers over their sweeps, and tergite_v8a's over the DAC's ±3 mA, which crosses ten
@@ -687,7 +1072,7 @@ mod tests {
             (TERGITE_V8A, [7.3, -0.833, 3.333], [-3.0, 3.0], 61),
         ] {
             let (crossings, sweeps) = get_sweeps(&chip, truth, range, points);
-            let found = fit_curve(&crossings, &sweeps).unwrap();
+            let found = fit_curve(&crossings, &sweeps, &[]).unwrap();
             assert!(
                 is_right(&found, truth),
                 "{truth:?} over {range:?}: {found:?}"
@@ -717,7 +1102,7 @@ mod tests {
             });
         }
 
-        let curve = fit_curve(&crossings, &sweeps).unwrap().curve;
+        let curve = fit_curve(&crossings, &sweeps, &[]).unwrap().curve;
 
         assert!((curve.top - 6.2).abs() < 0.4, "{curve:?}");
         assert!((curve.centre + 0.65).abs() < 0.05, "{curve:?}");
@@ -743,7 +1128,7 @@ mod tests {
                 step: 0.1,
             });
         }
-        assert!(fit_curve(&crossings, &sweeps).is_err());
+        assert!(fit_curve(&crossings, &sweeps, &[]).is_err());
     }
 
     #[test]
@@ -754,6 +1139,6 @@ mod tests {
                 levels: vec![5.0],
             })
             .collect();
-        assert!(fit_curve(&crossings, &[]).is_err());
+        assert!(fit_curve(&crossings, &[], &[]).is_err());
     }
 }

@@ -108,19 +108,28 @@ fn compare_with(
 }
 
 /// Each strategy's fits of each coupler are the grid's, each number within its `tolerance`, and each fails
-/// where the grid's does. A score is the measurement's, so not compared.
+/// where the grid's does. A score is the measurement's, and a qubit's frequency at each current measured is
+/// of the currents a search measures, fewer than the grid's, so neither is compared.
 fn check_same(compared: &Compared, tolerance: &dyn Fn(&str) -> f64) {
+    let is_compared = |name: &&String| {
+        name.as_str() != "score"
+            && !name.contains("_qubit_currents")
+            && !name.contains("_qubit_frequencies")
+    };
     let mut differences = Vec::new();
     for (strategy, search) in &compared.searches {
         for (coupler, grid) in &compared.grid.fits {
             let found = &search.fits[coupler];
             let same = match (grid, found) {
                 (Ok(grid), Ok(found)) => {
-                    grid.keys().eq(found.keys())
-                        && grid.iter().all(|(name, fit)| {
-                            name == "score"
-                                || (fit.value - found[name].value).abs() <= tolerance(name)
-                        })
+                    grid.keys()
+                        .filter(is_compared)
+                        .eq(found.keys().filter(is_compared))
+                        && (grid.iter())
+                            .filter(|(name, _)| is_compared(name))
+                            .all(|(name, fit)| {
+                                (fit.value - found[name].value).abs() <= tolerance(name)
+                            })
                 }
                 (Err(grid), Err(found)) => grid.kind == found.kind,
                 _ => false,
@@ -243,9 +252,11 @@ fn a_qubit_search_finds_the_grid_s_crossings_over_tergite_tuner_s_currents() {
     check_same(&compared, &|_| 0.11e-3);
 }
 
-/// With fewer frequencies and shots than its test's, which take 18 minutes a run.
+/// two_transmons' coupling pushes each qubit out of tergite-tuner's 6 MHz before its crossing: a search finds
+/// no crossing where the grid finds none. With fewer frequencies and shots than its test's, which take 18
+/// minutes a run.
 #[test]
-fn a_qubit_search_fails_where_the_grid_fails() {
+fn a_qubit_search_finds_no_crossing_where_the_grid_finds_none() {
     let compared = compare_with(
         "two_transmons",
         &["q06", "q07"],

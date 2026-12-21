@@ -16,8 +16,10 @@ f(I) = fmax · sqrt(|cos(π (I - Ic) / I0)|) + offset
 
 It measures nothing: tergite-autocalibration's measures the qubits' and resonators' spectroscopy against
 the current again, then fits its crossings. It runs after `resonator_spectroscopy_vs_current`, and takes
-the crossings `coupler_anticrossing` or `qubit_spectroscopy_vs_current` stored too, where they ran: a
-qubit's spectroscopy fails where the coupling pushes the qubit out of its span, as on the test chips.
+the crossings `coupler_anticrossing` or `qubit_spectroscopy_vs_current` stored too, where they ran, and
+the qubits' frequencies at each current. A qubit's spectroscopy against the current costs about as much
+again as the resonators', and is not run for it: run `qubit_spectroscopy_vs_current` first where the
+crossings alone do not tell the curve.
 
 A crossing of a qubit is at its `f01`. A resonator jumps where the coupler crosses it, and where it crosses
 the resonator's qubit, which pushes the qubit and so the resonator: tergite-autocalibration takes each at
@@ -37,7 +39,27 @@ the curve only if:
 - its top is known within 1 GHz, its current within 0.1 mA and its period within a quarter.
 
 Otherwise it fails, saying which, and what would tell the curves apart: a sweep over more of the period,
-or the qubits' crossings.
+or the qubits measured over the currents.
+
+### The qubits' pull
+
+Far from a crossing the coupler pulls each qubit by their coupling squared over their detuning, so a
+qubit's frequency against the current follows the curve's shape, `sqrt(|cos(π (I - Ic) / I0)|)`, whatever
+its top and offset: the pull fixes the curve's current and period, and the crossings its top. Where a
+qubit's spectroscopy against the current stored its peaks, eight or more over both qubits, four or more of
+each, the fit uses them too:
+
+- The grid adds to each cell's score how badly the cell's shape explains each qubit's peaks, a tenth of
+  their chi-square in steps of 100 kHz, about tergite-tuner's step: one over the pull is a line in the
+  shape, through the qubit's frequency, fitted at each place along the shape where the coupler would cross
+  it, without the peaks it leaves more than 10 steps off, near a crossing or on the coupler's branch.
+- The least squares fit each qubit's peaks too, as the qubit's branch of its avoided crossing with the
+  coupler, with the qubit's frequency and coupling, again without the peaks left more than 10 steps off.
+  The offset is then fitted at 0, -0.15 and -0.3 GHz, as above.
+- A curve unlike the best scores within 4 of it is fitted in full with the pulls too, and is a rival only
+  if it fits within 4 of the best's chi-square, beyond two of the best's errors, or the fit cannot settle
+  it. More than 40 such curves fail the fit.
+- Two crossings are enough.
 
 | Stored | Is |
 | --- | --- |
@@ -52,9 +74,11 @@ the errors. The top and its current are known regardless; the period less. With 
 swept over ±2.8 mA, and tergite_v8a's over its own, the curves found hold the chips' within twice their
 errors.
 
-It fails with fewer than 4 crossings. Over couplers of many tops, periods and currents, swept over ±3 mA,
-it stores each one's curve, or none, about one in three, mostly with fewer than four crossings or two
-curves that fit.
+It fails with fewer than 4 crossings, or 2 with the pulls. Over couplers of many tops, periods and
+currents, swept over ±3 mA, it stores each one's curve, or none: from the crossings alone, 100 of 150; with
+the qubits' peaks, within tergite-tuner's 6 MHz, 128, none wrong. tergite_v8a's resonators swept over
+tergite-tuner's -1 to 0.95 mA jump at four currents through which two curves fit; its qubits' spectroscopy
+against the current tells which.
 
 ## The parking current
 

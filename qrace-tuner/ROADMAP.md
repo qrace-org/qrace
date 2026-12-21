@@ -17,25 +17,6 @@ A node is finished when it tunes every chip in `tests/chips/` on the twin, and e
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
 
-## Prototype 14: a coupler's curve from its qubits' pull
-
-`coupler_dc_spectroscopy` stores a curve for more couplers, and never another curve. Today it fits only the
-crossings, and refuses about one coupler in three swept over ±3 mA: most cross their qubits fewer than four
-times, or fit two curves. Between the crossings, the coupler pulls each qubit by about its coupling squared
-over their detuning, several MHz on the test chips: the qubit's frequency over the currents holds the
-curve's shape. tergite-autocalibration measures the qubits' spectroscopy over the currents for their
-crossings only.
-
-- `coupler_anticrossing` and `qubit_spectroscopy_vs_current` store each qubit's frequency at each current,
-  where its peak is found.
-- `coupler_dc_spectroscopy` fits the crossings and the qubits' frequencies together: each qubit as the
-  branch of its avoided crossing with the coupler, its frequency and coupling fitted, robust to a peak taken
-  on the other branch near a crossing. The pull fixes the curve's current and period, the crossings its
-  top and offset. On the twin, the pull alone gives both chips' current within 2 µA and tergite_v8a's period
-  within 0.1%, at tergite-tuner's 6 MHz span.
-- Over couplers of many tops, periods and currents: more curves stored than from the crossings alone, and
-  none wrong.
-
 ## Prototype 15: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
@@ -75,9 +56,9 @@ Answers these prototypes wait on. None is a prototype.
 - Port prototype 12's searches to tergite-tuner, whose nodes these follow.
 - A search over `cz_parametrization`'s currents, so that a broad sweep costs little more than one current;
   the leads may be too flat over the currents for one.
-- `coupler_dc_spectroscopy` stores no curve for about one coupler in three swept over ±3 mA: most cross
-  their qubits fewer than four times there, or fit two curves. Measuring the qubits' crossings over the
-  sweep, as tergite-autocalibration does, would tell more.
+- `coupler_dc_spectroscopy` stores no curve for about one coupler in seven swept over ±3 mA, with its
+  qubits' pull: most cross their qubits and resonators twice or less there. A qubit sweep that follows the
+  qubit, rather than a fixed span around its `f01`, would keep it to the crossings and pull more.
 - The crossings of a coupler whose SQUID's period is short, a third of the sweep, depend on the noise:
   the analysis gathers a resonator's jumps into groups 10 steps wide, as tergite-tuner's 0.5 mA, about
   the distance between such a coupler's crossings, so a jump more or less moves a crossing by half a
@@ -86,6 +67,14 @@ Answers these prototypes wait on. None is a prototype.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.
+- `zz_coupling_finds_the_chip_s_zz` fails in a release build, before and after prototype 14: rfqontrol's
+  twin with static ZZ does not answer `zz_coupling`'s program in time. It passes in a debug build. Find
+  why, in the twin or the tuner's timeout.
+- Calibrating qubits at once with the chip's layout in mind. Qubit nodes measure every qubit in one
+  program, and coupler nodes run in rounds of couplers that share no qubit, but nothing keeps apart the
+  qubits whose frequencies or drives collide, whose couplers' currents reach each other's SQUIDs, or whose
+  static ZZ makes their simultaneous Ramseys beat, which shifts each's fitted frequency by up to half the
+  ZZ. Groups from the chip's graph, its frequencies and its measured ZZ would.
 
 - A plot of each node, as a crate or a wrapper's module of its own, outside the library.
 - A command line.
