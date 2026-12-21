@@ -97,9 +97,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - tergite_v8a gets the coupler Chalmers' papers describe, on a baseband flux line and an SPI rack: its CZ
   tunes at 182 MHz in 376 ns, as the V8a's. two_transmons' coupler gets a flux line too, and sits at 0 A
   0.9 GHz above its qubits.
-- rfqontrol at 3251bac, whose twin plays a flux pulse and two drives that overlap from their samples'
-  unitaries by phase, so that `cz_rb` runs on the twin: the CZ tests tune and benchmark both chips' CZs
-  in about 18 minutes. The test chips' `cz_rb` take lengths up to 32 Cliffords, which their decays need.
+- rfqontrol at 2426adf, whose twin folds a program's repetitions once they settle, and plays a flux pulse
+  and two drives that overlap from their samples' unitaries by phase, so that `cz_rb` runs on the twin. The
+  test chips' couplers get a T1 and T2 of 20 µs, so that what leaks into them decays between shots, and
+  their `cz_rb` tergite-tuner's 500 shots, to 64 Cliffords, which tergite_v8a's decay needs: the CZ tests
+  tune and benchmark both chips' CZs in about 6 minutes.
 - rfqontrol at 90d0451, whose twin takes a coupler's direct coupling between its qubits. The test chips
   leave it out, as Chalmers' papers give none.
 

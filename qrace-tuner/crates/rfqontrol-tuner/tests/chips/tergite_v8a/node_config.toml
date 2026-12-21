@@ -116,5 +116,5 @@ all = { repetitions = 64 }
 q06_q07 = { phase_points = 13 }
 
 [cz_rb]
-all = { repetitions = 64 }
-q06_q07 = { seeds = 1, number_of_cliffords = [0, 4, 8, 16, 32, 48] }
+# tergite-tuner's 500 shots; one seed, to 64 Cliffords, which the decays need.
+q06_q07 = { seeds = 1, number_of_cliffords = [0, 4, 8, 16, 32, 64] }

@@ -76,8 +76,8 @@ fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
     for field in ["cz_dynamic_control", "cz_dynamic_target"] {
         assert!(number(field).abs() <= 180.0, "{coupler:?}");
     }
-    // A benchmark of one seed of 64 shots, to 48 Cliffords: over two draws of the twin's noise its CZs come
-    // out between 0.85 and 0.99. Fewer Cliffords than tergite_v8a's decay of about 120 leaves its fit unknown.
+    // A benchmark of one seed of tergite-tuner's 500 shots, to 64 Cliffords: fewer than tergite_v8a's decay
+    // of about 120 leave its fit to the draw of the twin's noise.
     assert!((0.7..=1.05).contains(&number("cz_fidelity")), "{coupler:?}");
 
     let device_file = session.get_device_file().unwrap();

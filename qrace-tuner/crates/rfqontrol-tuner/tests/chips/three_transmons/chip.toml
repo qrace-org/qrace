@@ -59,6 +59,9 @@ transmons = ["q1", "q2"]
 max_frequency = 5.0e9
 asymmetry = 0.2
 anharmonicity = -120e6
+# A coupler's T1 and T2 of tens of microseconds, so that what leaks into it decays between shots, as on a chip.
+t1 = 20e-6
+t2 = 20e-6
 couplings = [8e6, 9e6]
 flux_offset = 0.03
 flux_per_current = 180.0
@@ -69,6 +72,9 @@ transmons = ["q2", "q3"]
 max_frequency = 5.4e9
 asymmetry = 0.35
 anharmonicity = -100e6
+# A coupler's T1 and T2 of tens of microseconds, so that what leaks into it decays between shots, as on a chip.
+t1 = 20e-6
+t2 = 20e-6
 couplings = [10e6, 8e6]
 flux_offset = -0.04
 flux_per_current = 170.0
