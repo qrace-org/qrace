@@ -30,7 +30,7 @@ use rfqontrol_emulator::spirack::{
     DacState, ModuleType as RackModuleType, RackConfig, TcpRackEmulator,
 };
 
-use crate::cell::{Cell, LEVELS, Populations, Pulse, get_bits};
+use crate::cell::{Cell, LEVELS, Populations, Pulse, get_digest};
 use crate::chip::{KeptCell, Stretch, StretchKey, TwinChip};
 use crate::config::{Chip, PhaseDirection};
 use crate::resonator::{DressedResonator, get_transmission};
@@ -135,6 +135,8 @@ impl Run {
 pub struct Twin {
     chip: TwinChip,
     wiring: Wiring,
+    /// The wiring's feedlines, shared so that a reading can go through them as the twin changes.
+    feedlines: Arc<[Feedline]>,
     racks: BTreeMap<String, SpiRack>,
     resonators: BTreeMap<String, DressedResonator>,
     run: Run,
@@ -174,6 +176,7 @@ impl Twin {
         };
         let mut twin = Self {
             chip: TwinChip::new(chip),
+            feedlines: wiring.feedlines.clone().into(),
             wiring,
             racks,
             resonators: BTreeMap::new(),
@@ -395,14 +398,13 @@ impl Twin {
         time: i64,
     ) -> Result<Populations> {
         let group = &self.run.groups[index];
-        let (from, transmons, couplers) =
-            (group.time, group.transmons.clone(), group.couplers.clone());
-        let lines = self.get_lines(outputs, &transmons, &couplers, from, time);
+        let from = group.time;
+        let lines = self.get_lines(outputs, &group.transmons, &group.couplers, from, time);
         let kept = self
             .chip
-            .get_cell(&transmons, &couplers, &self.run.active)?;
+            .get_cell(&group.transmons, &group.couplers, &self.run.active)?;
         let size = kept.cell.get_size();
-        let before = group_populations(&self.run.groups[index], size);
+        let before = group_populations(group, size);
         let frame = kept.cell.get_frame_frequency();
         let mut played = Vec::new();
         for (name, tones, is_flux) in &lines {
@@ -480,32 +482,17 @@ impl Twin {
         populations.nrows() - 1
     }
 
-    /// Whether what a feedline's output sends from `start` until `stop` tells the levels of each
+    /// Whether the tones a feedline's output sends tell the levels of each
     /// of its transmons apart: a transmon whose resonator passes it alike in every level is not
     /// read by it.
-    fn get_probed(
-        &self,
-        outputs: &dyn Outputs,
-        line: &Feedline,
-        start: i64,
-        stop: i64,
-    ) -> Vec<bool> {
-        let sent = outputs.get_tones(
-            line.source.get_port(),
-            start - line.delay,
-            stop - line.delay,
-        );
+    fn get_probed(&self, line: &Feedline, sent: &[Tone]) -> Vec<bool> {
         let source = line.source.get_amplitude_gain();
         line.transmons
             .iter()
             .map(|name| {
                 let resonator = &self.resonators[name];
                 sent.iter().any(|tone| {
-                    let amplitude = tone
-                        .envelope
-                        .iter()
-                        .map(|sample| sample.norm() * source)
-                        .fold(0.0, f64::max);
+                    let amplitude = get_peak(&tone.envelope) * source;
                     if amplitude == 0.0 {
                         return false;
                     }
@@ -528,26 +515,14 @@ impl Twin {
             .map_or(0, |(_, level)| *level)
     }
 
-    /// What comes back to a feedline's input of what its output sent, from `start` until
-    /// `stop`, its transmons in their levels.
-    fn get_passed(
-        &mut self,
-        outputs: &dyn Outputs,
-        line: &Feedline,
-        levels: &[usize],
-        start: i64,
-        stop: i64,
-    ) -> Vec<Tone> {
-        let resonators: Vec<DressedResonator> = line
+    /// What comes back to a feedline's input of the tones its output sent, its transmons in their
+    /// levels.
+    fn get_passed(&self, line: &Feedline, levels: &[usize], sent: Vec<Tone>) -> Vec<Tone> {
+        let resonators: Vec<&DressedResonator> = line
             .transmons
             .iter()
-            .map(|name| self.resonators[name].clone())
+            .map(|name| &self.resonators[name])
             .collect();
-        let sent = outputs.get_tones(
-            line.source.get_port(),
-            start - line.delay,
-            stop - line.delay,
-        );
         let source = line.source.get_amplitude_gain();
         let sink = line.sink.get_amplitude_gain();
         let passed: Vec<Tone> = sent
@@ -555,29 +530,22 @@ impl Twin {
             .map(|tone| {
                 // A pulse is mostly runs of equal samples: each run's transmission is worked
                 // out once.
-                let mut last: Option<(Complex64, Complex64)> = None;
-                let envelope = tone.envelope.iter().map(|sample| {
-                    let at_chip = sample * source;
-                    let factor = match last {
-                        Some((before, factor)) if before == at_chip => factor,
-                        _ => {
-                            let amplitude = at_chip.norm();
-                            let factor = resonators
-                                .iter()
-                                .zip(levels)
-                                .map(|(resonator, level)| {
-                                    get_transmission(resonator, tone.frequency, *level, amplitude)
-                                })
-                                .product();
-                            last = Some((at_chip, factor));
-                            factor
-                        }
-                    };
-                    at_chip * factor * sink
-                });
+                let mut envelope = Vec::with_capacity(tone.envelope.len());
+                for run in tone.envelope.chunk_by(|first, second| first == second) {
+                    let at_chip = run[0] * source;
+                    let amplitude = at_chip.norm();
+                    let factor: Complex64 = resonators
+                        .iter()
+                        .zip(levels)
+                        .map(|(resonator, level)| {
+                            get_transmission(resonator, tone.frequency, *level, amplitude)
+                        })
+                        .product();
+                    envelope.resize(envelope.len() + run.len(), at_chip * factor * sink);
+                }
                 Tone {
                     start: tone.start + line.delay,
-                    envelope: envelope.collect(),
+                    envelope,
                     ..tone
                 }
             })
@@ -616,31 +584,37 @@ impl Link for Twin {
         if self.run.silenced.contains(&input) {
             return Vec::new();
         }
-        let lines: Vec<Feedline> = self
-            .wiring
-            .feedlines
-            .iter()
-            .filter(|line| line.sink.get_port() == input)
-            .cloned()
-            .collect();
         let mut arriving = Vec::new();
-        for line in lines {
-            let probed = self.get_probed(outputs, &line, start, stop);
-            let levels: Result<Vec<usize>> = line
-                .transmons
-                .iter()
-                .zip(probed)
-                .map(|(name, is_probed)| {
-                    if is_probed {
-                        self.read(outputs, name, start)
-                    } else {
-                        Ok(self.get_last_level(name, start))
+        let feedlines = Arc::clone(&self.feedlines);
+        for line in feedlines.iter() {
+            if line.sink.get_port() != input {
+                continue;
+            }
+            let sent = outputs.get_tones(
+                line.source.get_port(),
+                start - line.delay,
+                stop - line.delay,
+            );
+            let probed = self.get_probed(line, &sent);
+            let mut levels = Vec::with_capacity(probed.len());
+            let mut result = Ok(());
+            for (name, is_probed) in line.transmons.iter().zip(probed) {
+                let level = if is_probed {
+                    self.read(outputs, name, start)
+                } else {
+                    Ok(self.get_last_level(name, start))
+                };
+                match level {
+                    Ok(level) => levels.push(level),
+                    Err(error) => {
+                        result = Err(error);
+                        break;
                     }
-                })
-                .collect();
-            match levels {
-                Ok(levels) => {
-                    arriving.extend(self.get_passed(outputs, &line, &levels, start, stop));
+                }
+            }
+            match result {
+                Ok(()) => {
+                    arriving.extend(self.get_passed(line, &levels, sent));
                 }
                 // The input hears nothing of a chip the twin cannot play.
                 Err(error) => {
@@ -657,7 +631,6 @@ impl Link for Twin {
             return 0.0;
         }
         let line = self
-            .wiring
             .feedlines
             .iter()
             .find(|line| line.sink.get_port() == input);
@@ -667,6 +640,15 @@ impl Link for Twin {
     fn draw_normal(&mut self) -> Complex64 {
         self.get_normal()
     }
+}
+
+/// The greatest magnitude of samples.
+fn get_peak(samples: &[Complex64]) -> f64 {
+    samples
+        .iter()
+        .map(Complex64::norm_sqr)
+        .fold(0.0, f64::max)
+        .sqrt()
 }
 
 fn get_level(levels: &[(String, usize)], name: &str) -> usize {
@@ -796,7 +778,7 @@ fn get_stretch_key(cell: &Cell, pulses: &[Pulse], from: i64, to: i64) -> Stretch
             (
                 pulse.mode,
                 pulse.start - from,
-                get_bits(pulse.envelope),
+                get_digest(pulse.envelope),
                 pulse.frequency.round() as i64,
                 bins,
             )

@@ -1364,6 +1364,37 @@ pub(crate) fn get_bits(samples: &[Complex64]) -> Vec<[u64; 2]> {
         .collect()
 }
 
+/// A digest of samples, 128 bits of their bits, which two lists of samples share only by chance
+/// of one in 2^128: a key to tell them apart at a cost of a few cycles a sample, where their
+/// bits themselves are a list to build and hash.
+pub(crate) fn get_digest(samples: &[Complex64]) -> [u64; 2] {
+    const KEYS: [u64; 2] = [0x9e37_79b9_7f4a_7c15, 0xd6e8_feb8_6659_fd93];
+    let fold = |hash: u64, word: u64, key: u64| {
+        let product = u128::from(hash ^ word) * u128::from(key);
+        (product as u64) ^ ((product >> 64) as u64)
+    };
+    let mut hashes = [samples.len() as u64, !(samples.len() as u64)];
+    // A pulse is mostly runs of equal samples: each run is taken once, with its length.
+    let mut runs = samples.chunk_by(|first, second| {
+        (first.re.to_bits(), first.im.to_bits()) == (second.re.to_bits(), second.im.to_bits())
+    });
+    for run in &mut runs {
+        let (re, im) = (run[0].re.to_bits(), run[0].im.to_bits());
+        let length = run.len() as u64;
+        hashes[0] = fold(
+            fold(fold(hashes[0], re, KEYS[0]), im, KEYS[1]),
+            length,
+            KEYS[0],
+        );
+        hashes[1] = fold(
+            fold(fold(hashes[1], im, KEYS[0]), re, KEYS[1]),
+            length,
+            KEYS[1],
+        );
+    }
+    hashes
+}
+
 /// Keeps a value by its key, forgetting all once there are too many.
 fn keep<K: std::hash::Hash + Eq, V>(kept: &mut HashMap<K, V>, key: K, value: V) {
     if kept.len() >= MAX_KEPT {
@@ -1381,6 +1412,26 @@ pub(crate) fn get_column(populations: &Populations) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn samples_with_a_digest_of_their_own_are_told_apart() {
+        let constant = vec![Complex64::new(0.5, 0.0); 40];
+        let mut other = constant.clone();
+        other[39] = Complex64::new(0.5, 1e-12);
+        let mut shifted = constant.clone();
+        shifted.push(Complex64::new(0.5, 0.0));
+        let swapped: Vec<Complex64> = constant.iter().map(|sample| sample.conj() * -1.0).collect();
+        let all = [constant, other, shifted, swapped];
+        let digests = all.clone().map(|samples| get_digest(&samples));
+        for (index, samples) in all.iter().enumerate() {
+            assert_eq!(digests[index], get_digest(samples));
+            assert!(
+                digests[index + 1..]
+                    .iter()
+                    .all(|other| *other != digests[index])
+            );
+        }
+    }
 
     const RABI_FREQUENCY: f64 = 25e6;
 

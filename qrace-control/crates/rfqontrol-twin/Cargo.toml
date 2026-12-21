@@ -25,3 +25,7 @@ workspace = true
 [[bench]]
 name = "recalibration"
 harness = false
+
+[[bench]]
+name = "shots"
+harness = false

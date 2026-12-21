@@ -39,8 +39,8 @@ pub(crate) enum Stretch {
     /// What it does to each dressed state: the populations it leaves of each, a column each.
     Map(DMatrix<f64>),
 }
-/// Its length, and each pulse's line, start, samples, frequency and phase.
-pub(crate) type StretchKey = (i64, Vec<(usize, i64, Vec<[u64; 2]>, i64, u64)>);
+/// Its length, and each pulse's line, start, the digest of its samples, frequency and phase.
+pub(crate) type StretchKey = (i64, Vec<(usize, i64, [u64; 2], i64, u64)>);
 
 /// The transmons of a cell, its couplers whose flux lines play, those parked between its
 /// transmons, and those parked anywhere, which move its transmons.

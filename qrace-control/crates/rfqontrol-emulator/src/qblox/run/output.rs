@@ -19,6 +19,8 @@
 //! program times the waveform that plays and the offset of the program, plus the offset set on
 //! the sequencer. A modulated sequencer turns path 0 plus i times path 1 by its NCO.
 
+use std::collections::HashMap;
+
 use num_complex::Complex64;
 
 use super::setup::SequencerSetup;
@@ -53,6 +55,12 @@ pub(crate) struct Carrier {
     /// always plays.
     pub(crate) marker_mask: Option<u32>,
 }
+
+/// The envelopes of segments of a run, by what decides them: none if all their samples are zero.
+pub(crate) type EnvelopeCache = HashMap<Vec<u64>, Option<Vec<Complex64>>>;
+
+/// How many envelopes a run keeps before it forgets them all.
+const MAX_CACHED_ENVELOPES: usize = 4096;
 
 /// The output of a sequencer over its run.
 pub(crate) struct SequencerOutput<'a> {
@@ -129,7 +137,46 @@ impl SequencerOutput<'_> {
 
     /// The tones an output sends of this sequencer over a stretch: one for each segment in
     /// which anything is played.
+    #[cfg(test)]
     pub(crate) fn get_tones(&self, start: i64, stop: i64, carrier: &Carrier) -> Vec<Tone> {
+        self.get_tones_with(start, stop, carrier, |segment| {
+            self.get_envelope(segment, carrier)
+        })
+    }
+
+    /// The tones of [`SequencerOutput::get_tones`], each envelope taken from a cache of those
+    /// worked out before, by what decides it: the repetitions of a program play the same
+    /// waveforms at other times, and an envelope does not depend on when it plays.
+    pub(crate) fn get_cached_tones(
+        &self,
+        (slot, index): (u32, usize),
+        start: i64,
+        stop: i64,
+        carrier: &Carrier,
+        cache: &mut EnvelopeCache,
+    ) -> Vec<Tone> {
+        self.get_tones_with(start, stop, carrier, |segment| {
+            let mut key = vec![slot.into(), index as u64];
+            self.add_envelope_key(&mut key, segment, carrier);
+            if let Some(envelope) = cache.get(&key) {
+                return envelope.clone();
+            }
+            let envelope = self.get_envelope(segment, carrier);
+            if cache.len() >= MAX_CACHED_ENVELOPES {
+                cache.clear();
+            }
+            cache.insert(key, envelope.clone());
+            envelope
+        })
+    }
+
+    fn get_tones_with(
+        &self,
+        start: i64,
+        stop: i64,
+        carrier: &Carrier,
+        mut get_envelope: impl FnMut(&Segment) -> Option<Vec<Complex64>>,
+    ) -> Vec<Tone> {
         let mut tones = Vec::new();
         let segments = self.get_active(start, stop).into_iter();
         for segment in segments.flat_map(|(start, stop)| self.get_segments(start, stop)) {
@@ -137,15 +184,9 @@ impl SequencerOutput<'_> {
             if carrier.marker_mask.is_some_and(|mask| markers & mask == 0) {
                 continue;
             }
-            let factor = carrier.turn * carrier.scale;
-            let envelope: Vec<Complex64> = self
-                .get_baseband(segment.start, segment.stop)
-                .iter()
-                .map(|sample| sample * factor)
-                .collect();
-            if envelope.iter().all(|sample| *sample == Complex64::ZERO) {
+            let Some(envelope) = get_envelope(&segment) else {
                 continue;
-            }
+            };
             let (frequency, accumulated, set) = if self.setup.is_modulated {
                 (
                     segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ,
@@ -165,6 +206,79 @@ impl SequencerOutput<'_> {
             });
         }
         tones
+    }
+
+    /// The samples of a segment on a carrier, which are not all zero: none if they are.
+    fn get_envelope(&self, segment: &Segment, carrier: &Carrier) -> Option<Vec<Complex64>> {
+        let factor = carrier.turn * carrier.scale;
+        let envelope: Vec<Complex64> = self
+            .get_baseband(segment.start, segment.stop)
+            .iter()
+            .map(|sample| sample * factor)
+            .collect();
+        (!envelope.iter().all(|sample| *sample == Complex64::ZERO)).then_some(envelope)
+    }
+
+    /// Adds to a key what decides the samples of a segment on a carrier, other than what is
+    /// the same all through a run: the carrier, the length, the parameters and waveform from
+    /// which it starts, and each change of them in it, from its start.
+    fn add_envelope_key(&self, key: &mut Vec<u64>, segment: &Segment, carrier: &Carrier) {
+        let (updates, plays) = (&self.timeline.updates, &self.timeline.plays);
+        let first = segment.start.max(0);
+        let last = segment.stop.min(self.timeline.duration);
+        key.extend([
+            carrier.turn.re.to_bits(),
+            carrier.turn.im.to_bits(),
+            carrier.scale.to_bits(),
+            (segment.stop - segment.start) as u64,
+            (first - segment.start) as u64,
+            (last - segment.start) as u64,
+        ]);
+        let get_parameters = |update: &Update| {
+            [
+                update.gains[0].to_bits(),
+                update.gains[1].to_bits(),
+                update.offsets[0].to_bits(),
+                update.offsets[1].to_bits(),
+            ]
+        };
+        let update_count = updates.partition_point(|update| update.time <= first);
+        match update_count.checked_sub(1) {
+            Some(index) => key.extend(get_parameters(&updates[index])),
+            None => key.extend([1.0f64, 1.0, 0.0, 0.0].map(f64::to_bits)),
+        }
+        let play_count = plays.partition_point(|play| play.time <= first);
+        match play_count.checked_sub(1) {
+            Some(index) => {
+                let play = plays[index];
+                key.extend([
+                    1,
+                    (first - play.time) as u64,
+                    play.waveforms[0].into(),
+                    play.waveforms[1].into(),
+                ]);
+            }
+            None => key.push(0),
+        }
+        for update in updates[update_count..]
+            .iter()
+            .take_while(|update| update.time < last)
+        {
+            key.push(2);
+            key.push((update.time - first) as u64);
+            key.extend(get_parameters(update));
+        }
+        for play in plays[play_count..]
+            .iter()
+            .take_while(|play| play.time < last)
+        {
+            key.extend([
+                3,
+                (play.time - first) as u64,
+                play.waveforms[0].into(),
+                play.waveforms[1].into(),
+            ]);
+        }
     }
 
     /// Whether it plays anything from `start` until `stop`.
@@ -398,5 +512,33 @@ mod tests {
 
         assert_eq!(tones.len(), 1);
         assert_eq!(tones[0].start, 8);
+    }
+
+    #[test]
+    fn cached_tones_are_those_played_whenever_a_waveform_repeats() {
+        let source = "play 0,1,8\nwait 100\nset_awg_gain 16384,8192\nupd_param 4\nplay 0,1,8\n\
+                      wait 100\nplay 1,0,4\nplay 0,0,8\nwait 100\nstop\n";
+        let mut setup = get_setup(source);
+        setup.is_modulated = true;
+        let timeline = run_program(&setup.program, 0).0;
+        let output = SequencerOutput {
+            setup: &setup,
+            timeline: &timeline,
+        };
+        let carrier = get_carrier();
+        let mut cache = EnvelopeCache::new();
+
+        for _ in 0..2 {
+            for (start, stop) in [(0, 400), (0, 60), (50, 130), (120, 400), (-30, 3)] {
+                let cached = output.get_cached_tones((2, 0), start, stop, &carrier, &mut cache);
+                assert_eq!(cached, output.get_tones(start, stop, &carrier));
+            }
+        }
+
+        // The envelope of the first play repeats in the second, which the gain changes: apart.
+        assert!(cache.len() >= 3);
+        let first = output.get_tones(0, 20, &carrier);
+        let second = output.get_tones(100, 140, &carrier);
+        assert_ne!(first[0].envelope, second[0].envelope);
     }
 }

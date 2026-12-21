@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: `cargo bench -p rfqontrol-twin --bench shots` times qubit spectroscopy and a Rabi oscillation
+  at 200 and at 1024 shots, and says what a point and a shot cost.
 - Twin: the repetitions of a program are folded once they settle. A stretch between readings played on
   populations within 1e-10 of those it was last played on leaves what it left then, as it moves no
   population by more than the difference; each reading still draws anew. A CZ benchmark of a coupled
@@ -233,6 +235,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Twin and emulator: a settled shot costs a third of what it did, about 20 µs where it took 75 on a
+  readout of a microsecond. The emulator keeps the envelope of a segment by what decides it, as a
+  program's repetitions play the same waveforms at other times; the twin keys a stretch by a digest of
+  its pulse samples, taken a run at a time, instead of a list of their bits it hashed each shot, and
+  works out a feedline's tones and the readout's peak once and without copies. The readings are
+  identical, noise included. A shot still costs its own readout, so 1024 shots cost about 4.8 times 200.
 - Twin: an acquisition reads only the transmons on its feedline whose resonators its tones tell
   apart in their levels. A readout of one transmon no longer measures the others on its feedline.
 - Twin: the benchmark's filter takes a name in any case, and one that matches nothing says so.

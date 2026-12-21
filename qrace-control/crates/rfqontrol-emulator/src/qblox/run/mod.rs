@@ -22,6 +22,7 @@ pub(crate) mod output;
 pub(crate) mod setup;
 pub(crate) mod timeline;
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
@@ -29,7 +30,9 @@ use num_complex::Complex64;
 
 use self::core::{Core, Progress, RunError};
 use self::network::{Network, TRIGGER_DELAY, Trigger};
-use self::output::{Carrier, QUARTER_HERTZ_PER_HERTZ, SequencerOutput, get_phase_turns};
+use self::output::{
+    Carrier, EnvelopeCache, QUARTER_HERTZ_PER_HERTZ, SequencerOutput, get_phase_turns,
+};
 use self::setup::{ModuleSetup, SequencerSetup};
 use self::timeline::{Acquisition, Timeline, TriggerSwitch};
 use super::link::{Link, Outputs, Port, Tone};
@@ -99,6 +102,8 @@ struct Played<'a> {
     modules: &'a [ModuleSetup],
     /// By the slot of the module and the index of the sequencer.
     timelines: BTreeMap<(u32, usize), &'a Timeline>,
+    /// The envelopes worked out so far, which a repetition of a program plays again.
+    envelopes: &'a RefCell<EnvelopeCache>,
 }
 
 /// What an acquisition measured: its integration, and whether it is above the threshold once
@@ -127,6 +132,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
         }
     }
     link.start_run();
+    let envelopes = RefCell::new(EnvelopeCache::new());
     let mut network = Network::default();
     let mut measurements = Measurements::new();
     let mut progressed = Progressed::default();
@@ -150,6 +156,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
         let played = Played {
             modules,
             timelines: get_timelines(&cores),
+            envelopes: &envelopes,
         };
         measure_in_order(
             &played,
@@ -170,6 +177,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
     let played = Played {
         modules,
         timelines: get_timelines(&cores),
+        envelopes: &envelopes,
     };
     measure_in_order(&played, link, i64::MAX, &mut measurements, &mut progressed);
     let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
@@ -381,7 +389,9 @@ impl Outputs for Played<'_> {
         for sequencer in &module.sequencers {
             for carrier in get_carriers(module, sequencer, output.index) {
                 let played = self.get_output(module.slot, sequencer);
-                tones.extend(played.get_tones(start, stop, &carrier));
+                let key = (module.slot, sequencer.index);
+                let mut cache = self.envelopes.borrow_mut();
+                tones.extend(played.get_cached_tones(key, start, stop, &carrier, &mut cache));
             }
         }
         tones
