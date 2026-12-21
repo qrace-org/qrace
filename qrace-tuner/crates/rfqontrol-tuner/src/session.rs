@@ -14,12 +14,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use num_complex::Complex64;
 use rfqontrol::qblox::{
     AcquisitionResult, AcquisitionValues, Cluster, CompiledInstructions, InstrumentDescription,
 };
-use rfqontrol::schedule::{ConversionOptions, Input, QuantumDevice};
+use rfqontrol::schedule::{ConversionOptions, Input, QuantumDevice, TimedSchedule, get_duration};
 use rfqontrol::spirack::{ModuleType, Ramp, RampControl, SpiRack};
 use serde_json::{Value, json};
 
@@ -1195,7 +1196,7 @@ impl Session {
     fn measure_step(
         &mut self,
         node: &Node,
-        compiled: &[CompiledInstructions],
+        compiled: &[Program],
         biases: &[(SpiDac, Vec<f64>)],
         step: usize,
         count: usize,
@@ -1341,10 +1342,9 @@ impl Session {
     }
 
     /// Runs the instructions of each cluster, all prepared before any starts, and gathers their results.
-    fn run(
-        &mut self,
-        compiled: &CompiledInstructions,
-    ) -> Result<BTreeMap<String, AcquisitionResult>, Error> {
+    /// Each cluster is waited for as long as the program plays, and the timeout beyond.
+    fn run(&mut self, program: &Program) -> Result<BTreeMap<String, AcquisitionResult>, Error> {
+        let compiled = &program.instructions;
         for name in compiled.clusters.keys() {
             if !self.clusters.contains_key(name) {
                 return Err(Error::invalid_input(format!(
@@ -1367,7 +1367,7 @@ impl Session {
         let mut results = BTreeMap::new();
         for (name, instructions) in &compiled.clusters {
             let cluster = self.clusters.get_mut(name).expect("checked above");
-            cluster.wait_done(instructions, self.config.timeout)?;
+            cluster.wait_done(instructions, program.duration + self.config.timeout)?;
             results.extend(cluster.get_results(instructions)?);
         }
         Ok(results)
@@ -1838,7 +1838,7 @@ fn compile(
     device_file: &str,
     repetitions: u32,
     config: &SessionConfig,
-) -> Result<CompiledInstructions, Error> {
+) -> Result<Program, Error> {
     let mut options = ConversionOptions::default();
     options
         .includes
@@ -1862,13 +1862,34 @@ fn compile(
     }
     // Every gate of a node has a defcal in the device file, so rfqontrol is given no gates of its own.
     let device = QuantumDevice::from_json(r#"{"elements": {}}"#)?;
-    Ok(rfqontrol::compile_with(
-        node.program,
-        repetitions,
-        &device,
-        &config.hardware,
-        &options,
-    )?)
+    // As `rfqontrol::compile_with`, keeping the timed schedule for how long the program plays.
+    let tree = rfqontrol::qasm::parse(node.program)?;
+    let mut schedule = rfqontrol::schedule::convert_to_schedule_with(&tree, &options)?;
+    if schedule.operations.is_empty() {
+        return Err(Error::invalid_input(
+            "the program has nothing to run: no gate, reset, delay or measurement",
+        ));
+    }
+    schedule.repetitions = repetitions;
+    let timed = rfqontrol::schedule::compile_to_device(&schedule, &device)?;
+    let instructions = rfqontrol::qblox::compile(&timed, &config.hardware)?;
+    if instructions.clusters.is_empty() {
+        return Err(Error::invalid_input(
+            "the program has nothing to run: it plays no pulse and measures nothing",
+        ));
+    }
+    Ok(Program {
+        instructions,
+        duration: get_play_time(&timed),
+    })
+}
+
+/// How long a timed schedule plays: its repetitions, each to the end of its last operation.
+fn get_play_time(timed: &TimedSchedule) -> Duration {
+    let repetition = (timed.operations.iter())
+        .map(|operation| operation.time + get_duration(&operation.operation))
+        .fold(0.0, f64::max);
+    Duration::from_secs_f64((repetition * f64::from(timed.repetitions)).max(0.0))
 }
 
 /// What a node measured of its elements, and the device file of its first run.
@@ -1999,9 +2020,15 @@ fn get_coupler_dataset(node: &Node, parts: Vec<DatasetElement>) -> Dataset {
 /// A node's runs, compiled: each element's sweeps, the programs, the points of a run, and the first device file.
 struct Prepared {
     sweeps: Vec<Sweeps>,
-    compiled: Vec<CompiledInstructions>,
+    compiled: Vec<Program>,
     count: usize,
     device_file: String,
+}
+
+/// A program compiled, and how long it plays on the instruments.
+struct Program {
+    instructions: CompiledInstructions,
+    duration: Duration,
 }
 
 struct Measured {
@@ -2151,4 +2178,26 @@ fn store_fits(record: &mut Record, node: &Node, fits: &Fits) {
 fn write_file(path: &Path, text: &str) -> Result<(), Error> {
     fs::write(path, text)
         .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", path.display())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_plays_its_repetitions_each_to_its_last_operation_s_end() {
+        let timed = TimedSchedule::from_json(
+            r#"{"repetitions": 1000, "clocks": {"q0.01": 5e7}, "operations": [
+                {"time": 0, "name": "IdlePulse", "duration": 2e-4},
+                {"time": 2e-4, "name": "SquarePulse", "amplitude": 0.5, "duration": 4e-8,
+                 "port": "q0:mw", "clock": "q0.01"},
+                {"time": 1e-4, "name": "IdlePulse", "duration": 1e-6}
+            ]}"#,
+        )
+        .unwrap();
+
+        let duration = get_play_time(&timed);
+
+        assert!((duration.as_secs_f64() - 0.20004).abs() < 1e-9, "{duration:?}");
+    }
 }

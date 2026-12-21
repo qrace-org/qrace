@@ -178,13 +178,14 @@ pub struct SessionConfig {
     pub start: Option<DeviceState>,
     /// The run's folder; nothing is written if there is none.
     pub output: Option<PathBuf>,
-    /// How long a cluster may take to answer, and to run a program.
+    /// How long a cluster may take to answer, and to run a program beyond how long the program plays.
     pub timeout: Duration,
     /// The nodes each named node runs after, in place of those it runs after in the graph.
     pub depends_on: BTreeMap<String, Vec<String>>,
 }
 
-/// How long a cluster may take to answer, and to run a program, when a session's JSON does not say.
+/// How long a cluster may take to answer, and to run a program beyond how long it plays, when a session's
+/// JSON does not say.
 const DEFAULT_TIMEOUT_MS: u64 = 60_000;
 
 /// A session's configuration as JSON, for a caller in another language.

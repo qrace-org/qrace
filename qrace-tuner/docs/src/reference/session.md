@@ -180,7 +180,7 @@ configuration may have a section for a caller's node.
 | `start` | An earlier run's results, laid over the device configuration. |
 | `depends_on` | Changes to what a node runs after, by its name: see [A caller's own nodes](#a-callers-own-nodes). |
 | `output` | The run's folder. Nothing is written without one. |
-| `timeout` | How long a cluster may take to answer, and a program to run. |
+| `timeout` | How long a cluster may take to answer, and a program to run beyond how long it plays: a program of 1024 shots of 0.5 ms is waited for 0.5 s and the timeout. |
 
 `open` connects to every cluster, and to the SPI rack if there are couplers. It refuses a qubit the device
 configuration lacks, a cluster of the hardware configuration with no address, and a timeout of 0; and a

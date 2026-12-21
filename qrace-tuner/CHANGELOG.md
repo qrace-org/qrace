@@ -120,6 +120,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A resonator's or qubit's crossings gather only jumps one after another, not every jump within 10 steps of
   a group's first, as tergite-tuner's: a coupler of a short period crosses its resonator and its qubit a
   few steps apart near each top, and the merged crossing between them fitted a wrong curve.
+- A program is waited for as long as it plays, and the timeout beyond: a sweep that played longer than
+  the timeout failed, as `zz_coupling` did on the twin in a release build.
 - Qubit peaks spread over fewer than three steps count as no pull: they no longer lower the crossings
   `coupler_dc_spectroscopy` needs.
 

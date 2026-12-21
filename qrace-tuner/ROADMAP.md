@@ -62,9 +62,6 @@ Answers these prototypes wait on. None is a prototype.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.
-- `zz_coupling_finds_the_chip_s_zz` fails in a release build, before and after prototype 14: rfqontrol's
-  twin with static ZZ does not answer `zz_coupling`'s program in time. It passes in a debug build. Find
-  why, in the twin or the tuner's timeout.
 - Calibrating qubits at once with the chip's layout in mind. Qubit nodes measure every qubit in one
   program, and coupler nodes run in rounds of couplers that share no qubit, but nothing keeps apart the
   qubits whose frequencies or drives collide, whose couplers' currents reach each other's SQUIDs, or whose
