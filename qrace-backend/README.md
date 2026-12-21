@@ -113,6 +113,7 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 | Document | Read it to |
 | --- | --- |
 | [DESIGN.md](./DESIGN.md) | understand how the backend is built, before changing it |
+| [ROADMAP.md](./ROADMAP.md) | see what is planned |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | run the tests and follow the code conventions |
 | [docs/configuration.md](./docs/configuration.md) | configure a device, real or simulated |
 | [docs/deployment.md](./docs/deployment.md) | install and run the backend as a service |

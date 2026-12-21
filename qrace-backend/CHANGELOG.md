@@ -7,6 +7,11 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+### Added
+
+- Added `ROADMAP.md`: a calibrator interface that every executor shares, an extra for each control stack, and
+  an executor and calibrator on rfqontrol and rfqontrol-tuner
+
 ## [2026.12.0-rc.5] - 2026-12-18
 
 ### Changed

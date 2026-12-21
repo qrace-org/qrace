@@ -80,7 +80,8 @@ of the same name installs; the core backend installs none:
 
 A device whose calibrator is not installed refuses to start, naming the extra to install.
 The calibrator runs on the device's own cluster, instrument coordinator and quantum device,
-and leaves them open.
+and leaves them open. A calibrator interface that every executor shares, and an extra for
+each control stack, are planned: see [ROADMAP.md](../ROADMAP.md).
 
 The installers hold both calibrators. bragi-quantum is not on PyPI yet, so each release also
 ships its wheels, built from the commit that release pins, which pip installs beside the
