@@ -49,6 +49,9 @@ const LEAST_CONTRAST: f64 = 1e-3;
 const STRETCH_PHASE_BINS: f64 = 1_048_576.0;
 /// How many stretches a cell keeps before it forgets them all.
 const MAX_STRETCHES: usize = 50_000;
+/// How far populations may be from those a stretch was last played on for it to leave what it
+/// left then: as close as a pulse's tabled unitaries come to stepping through it.
+const FOLD_TOLERANCE: f64 = 1e-10;
 /// The codes of a DAC of an SPI rack.
 const CODES: f64 = 262_144.0;
 
@@ -714,6 +717,11 @@ fn get_mixed_down(tone: Tone, mixer_frequency: f64) -> Tone {
 /// reading left, and gives the populations at the second. What the stretch does to each dressed
 /// state is kept once the stretch has played as often as the cell has states, which working it
 /// out costs as much as.
+///
+/// The repetitions of a program play the same stretch, each on what the one before left after
+/// the wait between them, which soon settles: a stretch played on populations within
+/// `FOLD_TOLERANCE` of those it was last played on leaves what it left then, as it moves no
+/// population by more than the difference. Each reading still draws its levels anew.
 fn play_stretch(
     kept: &mut KeptCell,
     populations: &Populations,
@@ -725,7 +733,10 @@ fn play_stretch(
     let size = kept.cell.get_size();
     let seen = match kept.stretches.get(&key) {
         Some(Stretch::Map(map)) => return get_read(map, populations),
-        Some(Stretch::Seen(seen)) => seen + 1,
+        Some(Stretch::Seen(_, before, after)) if is_settled(before, populations) => {
+            return after.clone();
+        }
+        Some(Stretch::Seen(seen, ..)) => seen + 1,
         None => {
             if kept.stretches.len() >= MAX_STRETCHES {
                 kept.stretches.clear();
@@ -734,15 +745,24 @@ fn play_stretch(
         }
     };
     if seen < size {
-        kept.stretches.insert(key, Stretch::Seen(seen));
         let mixture = kept.cell.get_mixture(populations);
-        return play_through(&mut kept.cell, &mixture, pulses, from, to);
+        let after = play_through(&mut kept.cell, &mixture, pulses, from, to);
+        let stretch = Stretch::Seen(seen, populations.clone(), after.clone());
+        kept.stretches.insert(key, stretch);
+        return after;
     }
     let dressed = kept.cell.get_mixture(&DMatrix::identity(size, size));
     let map = play_through(&mut kept.cell, &dressed, pulses, from, to);
     let read = get_read(&map, populations);
     kept.stretches.insert(key, Stretch::Map(map));
     read
+}
+
+/// Whether populations are those a stretch was last played on, to within `FOLD_TOLERANCE` each.
+fn is_settled(before: &Populations, populations: &Populations) -> bool {
+    before.shape() == populations.shape()
+        && (before.iter().zip(populations.iter()))
+            .all(|(before, population)| (before - population).abs() <= FOLD_TOLERANCE)
 }
 
 /// The populations a stretch leaves of a mixture, from what it does to each dressed state.
@@ -1078,6 +1098,43 @@ pub(crate) mod tests {
         assert!(alone > 0.95, "{alone}");
         assert!((together - alone).abs() < 1e-4, "{together} {alone}");
         assert!(opposed < 1e-4, "{opposed}");
+    }
+
+    #[test]
+    fn a_stretch_played_again_on_the_populations_it_left_is_folded() {
+        let mut kept = KeptCell {
+            cell: get_pair_cell(true),
+            stretches: std::collections::HashMap::new(),
+        };
+        let size = kept.cell.get_size();
+        let half = vec![Complex64::new(0.25, 0.0); 40];
+        let pulses = [get_drive(&half, 0.0)];
+        let mut populations = Populations::zeros(size, 1);
+        (populations[(0, 0)], populations[(1, 0)]) = (0.9, 0.1);
+        let first = play_stretch(&mut kept, &populations, &pulses, 0, 100);
+        // Within the tolerance: what it left, without playing it again.
+        let mut settled = populations.clone();
+        (settled[(0, 0)], settled[(1, 0)]) = (0.9 + 1e-11, 0.1 - 1e-11);
+        let again = play_stretch(&mut kept, &settled, &pulses, 0, 100);
+        assert_eq!(again, first);
+        assert!(matches!(
+            kept.stretches.values().next(),
+            Some(Stretch::Seen(1, ..))
+        ));
+        // Further: played anew, as playing it gives.
+        let mut moved = populations.clone();
+        (moved[(0, 0)], moved[(1, 0)]) = (0.95, 0.05);
+        let played = play_stretch(&mut kept, &moved, &pulses, 0, 100);
+        let mixture = kept.cell.get_mixture(&moved);
+        assert_eq!(
+            played,
+            play_through(&mut kept.cell, &mixture, &pulses, 0, 100)
+        );
+        assert_ne!(played, first);
+        assert!(matches!(
+            kept.stretches.values().next(),
+            Some(Stretch::Seen(2, ..))
+        ));
     }
 
     #[test]

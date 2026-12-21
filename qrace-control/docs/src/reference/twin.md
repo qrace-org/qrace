@@ -226,8 +226,14 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 
 ### What it does not do yet
 
-- Shots that repeat are each played, though what a stretch between two readings does is worked out
-  once it has played as often as its cell has dressed states, which working it out costs as much as. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
+- Shots that repeat are each played until they settle: a stretch between two readings played on
+  populations within 1e-10 of those it was last played on leaves what it left then, without being
+  played, as it moves no population by more than the difference, and each reading still draws anew.
+  The repetitions of a program that plays its pulses alike each shot, as one that resets its NCOs does,
+  then cost the few it takes the wait between them to settle: about four for a coupled pair whose
+  transmons and coupler decay in tens of microseconds, and many for a coupler that does not decay,
+  which only its transmons relax. What a stretch does is worked out once it has played as often as its
+  cell has dressed states, which working it out costs as much as. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
   two transmons and a coupler that plays is worked out each shot: a CZ chevron takes three to seven
   times as long a shot as a single transmon's measurements. Stepped pulses, a flux pulse or drives that
   overlap, are stepped through sample by sample until a sample has played 64 times alike but for its

@@ -33,8 +33,9 @@ pub(crate) type Stretches = HashMap<StretchKey, Stretch>;
 
 /// A stretch between readings, as far as it is known.
 pub(crate) enum Stretch {
-    /// Played so many times, each on the mixture the reading before it left.
-    Seen(usize),
+    /// Played so many times, each on the mixture the reading before it left, and the last of these:
+    /// the populations it was played on, and those it left.
+    Seen(usize, DMatrix<f64>, DMatrix<f64>),
     /// What it does to each dressed state: the populations it leaves of each, a column each.
     Map(DMatrix<f64>),
 }

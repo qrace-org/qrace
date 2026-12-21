@@ -236,9 +236,9 @@ an input. The twin is the third.
   repetition time.
 - **Signals are pulses on a carrier, each with its time**, not a stream of samples. One is sampled only
   where an acquisition integrates it or a chip needs it.
-- **Each shot is played**, and a stretch between readings that repeats is worked out once, as tergite-twin
-  does. Folding shots that play alike is [for later](./ROADMAP.md#later): a drive's phase turns from shot to
-  shot.
+- **Each shot is played until the shots settle**, and a stretch between readings that repeats is worked out
+  once, as tergite-twin does. A stretch played on populations within 1e-10 of those it was last played on
+  leaves what it left then. Folding shots whose phases differ is [for later](./ROADMAP.md#later).
 - **Noise comes from a seed** the caller gives, so a test measures the same each time.
 - **The wiring is written apart from the hardware configuration**, which the twin never reads: a mistake in
   the hardware configuration then shows, as a tone on the wrong line.

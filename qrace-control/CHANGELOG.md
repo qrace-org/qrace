@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: the repetitions of a program are folded once they settle. A stretch between readings played on
+  populations within 1e-10 of those it was last played on leaves what it left then, as it moves no
+  population by more than the difference; each reading still draws anew. A CZ benchmark of a coupled
+  pair whose coupler decays settles in about four repetitions, so its shots cost little more than four,
+  and it draws what playing each shot draws.
 - Twin: a flux pulse alone on its line takes each sample that repeats as a function of its carrier's
   phase, a Fourier sum within 1e-10 of stepping through it, so that a CZ plays in about 8 ms a shot
   where it took 160 and a CZ benchmark can be run on the twin. Two drives that overlap take each

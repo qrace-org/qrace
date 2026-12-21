@@ -98,10 +98,10 @@ Answers these prototypes wait on. None is a prototype.
   not published.
 - Run the driver of `qblox-instruments` against the emulator: from 1.0 it opens a connection of its own to
   each module, on a port that the cluster's address resolves to, and the emulator listens on one port.
-- Fold the shots of a run in the twin: play a shot once and draw each repetition's readings from it.
-  Shots are each played now, at tens of microseconds a shot for a transmon, since a drive's phase turns
-  from shot to shot; with a coupler that plays, that phase changes the populations, so the fold has to
-  follow it, as a map of populations over the phase between two lines.
+- Fold the shots of a run in the twin whose phases differ from shot to shot, as a program that does not
+  reset its NCOs plays them: shots that play alike are folded once they settle, but these are each
+  played; with a coupler that plays, the phase between two lines changes the populations, so the fold has
+  to follow it, as a map of populations over that phase.
 - Come closer to a real chip in the twin, each off unless the chip's file asks for it: crosstalk between
   lines, a residual excited population, mixers with leakage and an image, and parameters that drift.
 - Play clusters together in the twin only when they share a reference clock or a trigger.
