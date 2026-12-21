@@ -13,7 +13,6 @@ input array[float, elements, ramsey_frequencies_points] ramsey_frequencies;
 input array[duration, elements, ramsey_delays_points] ramsey_delays;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 // A Ramsey of the control, the target in 0, after a pulse of no amplitude as long as its pi pulse, or in 1.
 for int state in [0:spectator_states_points - 1] {
@@ -33,8 +32,8 @@ for int state in [0:spectator_states_points - 1] {
                 x90 q[control];
                 // Both are read out after the Ramsey: the target's readout would otherwise overlap it.
                 barrier q[control], q[target];
-                measured[control * points + point] = measure q[control];
-                measured[target * points + point] = measure q[target];
+                measure q[control];
+                measure q[target];
             }
         }
     }

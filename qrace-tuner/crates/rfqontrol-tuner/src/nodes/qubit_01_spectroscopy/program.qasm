@@ -10,7 +10,6 @@ input array[float, elements, spec_amplitudes_points] spec_amplitudes;
 input array[float, elements, spec_frequencies_points] spec_frequencies;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int amplitude in [0:spec_amplitudes_points - 1] {
     for int frequency in [0:spec_frequencies_points - 1] {
@@ -18,7 +17,7 @@ for int amplitude in [0:spec_amplitudes_points - 1] {
             reset q[element];
             set_drive_frequency(spec_frequencies[element, frequency]) q[element];
             spectroscopy(spec_amplitudes[element, amplitude]) q[element];
-            measured[element * points + amplitude * spec_frequencies_points + frequency] = measure q[element];
+            measure q[element];
         }
     }
 }

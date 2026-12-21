@@ -7,7 +7,6 @@ input int points;
 input array[float, elements, points] XY_pairs;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int point in [0:points - 1] {
     for int element in [0:elements - 1] {
@@ -39,6 +38,6 @@ for int point in [0:points - 1] {
             case 21 { }
             case 22 { x q[element]; }
         }
-        measured[element * points + point] = measure q[element];
+        measure q[element];
     }
 }

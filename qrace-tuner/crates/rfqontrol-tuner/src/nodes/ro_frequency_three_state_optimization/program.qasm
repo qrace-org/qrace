@@ -10,7 +10,6 @@ input array[float, elements, qubit_states_points] qubit_states;
 input array[float, elements, ro_opt_frequencies_points] ro_opt_frequencies;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int row in [0:qubit_states_points - 1] {
     for int point in [0:ro_opt_frequencies_points - 1] {
@@ -23,7 +22,7 @@ for int row in [0:qubit_states_points - 1] {
                 x_12 q[element];
             }
             set_readout_frequency(ro_opt_frequencies[element, point]) q[element];
-            measured[element * points + row * ro_opt_frequencies_points + point] = measure q[element];
+            measure q[element];
         }
     }
 }

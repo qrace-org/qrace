@@ -257,10 +257,26 @@ Before anything runs, `InvalidInput` names the element and the value when:
   element has, such as a misspelt name;
 - a value the node needs is missing, or is out of its range;
 - `repetitions` is in an element's section: the qubits are measured together, so it is in `all`;
-- the run would keep more than 3,000,000 acquisitions, what a QRM holds: each repetition of each point of
-  each qubit is one.
+- the run would keep more than 3,000,000 acquisitions, what a QRM holds: each point of each qubit is one,
+  and of a node that keeps its shots, such as `ro_amplitude_two_state_optimization`, each repetition of
+  each point. A node that keeps only each point's mean has the instrument average the repetitions.
 
 A section for an element the session does not tune is not used.
+
+### Qubits measured apart
+
+A qubit node measures its qubits together, in one program, but for those it keeps apart, which it measures
+in groups, one program after another; a coupler node's rounds keep them apart too. Two qubits are kept
+apart when:
+
+- a coupler of the session joins them, and their static ZZ, its `zz_coupling`, is not measured or is more
+  than `max_zz`, 10 kHz by default: a Ramsey of one while the other is in a superposition fits its
+  frequency off by up to half the ZZ;
+- any of their `f01` and `f12` are closer than `min_detuning`, 30 MHz by default, where one's drive
+  reaches the other.
+
+Both are settings of every node, in its `all` section, in hertz. tergite-tuner measures every qubit
+together.
 
 ## The device state
 

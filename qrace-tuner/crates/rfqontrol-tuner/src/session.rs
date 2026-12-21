@@ -51,6 +51,18 @@ const MEASURED: &str = "measured";
 /// The results of a run, in its folder.
 const RESULTS_FILE: &str = "results.json";
 const REPETITIONS: &str = "repetitions";
+/// The settings of every node, in its all section, that say which qubits are measured apart: those a coupler
+/// joins whose static ZZ is not known to be below `max_zz`, in hertz, and those with transition frequencies
+/// closer than `min_detuning`.
+const MAX_ZZ: &str = "max_zz";
+const MIN_DETUNING: &str = "min_detuning";
+/// Their defaults. A Ramsey of a qubit whose neighbour is in a superposition fits its frequency off by up to
+/// half the ZZ; 10 kHz is below what a Ramsey of a few microseconds resolves. A drive of a few tens of
+/// nanoseconds spans some tens of megahertz.
+const DEFAULT_MAX_ZZ: f64 = 10e3;
+const DEFAULT_MIN_DETUNING: f64 = 30e6;
+/// The transitions whose frequencies a qubit's record may have.
+const TRANSITIONS: [&str; 2] = ["clock_freqs:f01", "clock_freqs:f12"];
 /// The acquisitions a QRM's sequencers hold together, each repetition of each point one.
 const MAX_BINS: u64 = 3_000_000;
 /// The prefix of an element's variable in a dataset, as tergite-tuner names it: `yq06`.
@@ -553,7 +565,7 @@ impl Session {
         let (run, device_file) = match node.element {
             Element::Qubit => {
                 let records = self.get_node_records(node, elements)?;
-                let measured = self.measure(node, &records, &[], &[], None)?;
+                let measured = self.measure_apart(node, &records)?;
                 let parts: Vec<DatasetElement> =
                     (records.iter().zip(measured.sweeps).zip(measured.values))
                         .map(|(((qubit, record), (_, points)), values)| DatasetElement {
@@ -662,14 +674,16 @@ impl Session {
                 strategy,
             });
         }
+        // Couplers measured together share no qubit, and none of their qubits are to be measured apart.
+        let apart = self.get_apart(node)?;
         let mut rounds: Vec<Vec<usize>> = Vec::new();
         for (index, plan) in plans.iter().enumerate() {
             let shares = |round: &Vec<usize>| {
                 (round.iter()).any(|other| {
-                    plans[*other]
-                        .roles
-                        .iter()
-                        .any(|qubit| plan.roles.contains(qubit))
+                    (plans[*other].roles.iter()).any(|qubit| {
+                        plan.roles.contains(qubit)
+                            || (plan.roles.iter()).any(|own| self.are_apart(own, qubit, apart))
+                    })
                 })
             };
             match rounds.iter_mut().find(|round| !shares(round)) {
@@ -1080,6 +1094,72 @@ impl Session {
     /// `couplers` are between the qubits of `records`, each between two in a row: the first its control and
     /// the second its target. `outer`, if given, are the points of the first sweep, an outer one, to run, in
     /// that order.
+    /// Measures the qubits of a qubit node in groups, each in a program of its own, none of whose qubits are
+    /// to be measured apart, and gathers what they measured in the order of `records`.
+    fn measure_apart(
+        &mut self,
+        node: &Node,
+        records: &[(String, Record)],
+    ) -> Result<Measured, Error> {
+        let apart = self.get_apart(node)?;
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for (index, (qubit, _)) in records.iter().enumerate() {
+            let is_free = |group: &Vec<usize>| {
+                !(group.iter()).any(|other| self.are_apart(qubit, &records[*other].0, apart))
+            };
+            match groups.iter_mut().find(|group| is_free(group)) {
+                Some(group) => group.push(index),
+                None => groups.push(vec![index]),
+            }
+        }
+        let mut gathered: Vec<Option<(Sweeps, Vec<Complex64>)>> = vec![None; records.len()];
+        let mut device_file = None;
+        for group in &groups {
+            let part: Vec<(String, Record)> =
+                group.iter().map(|index| records[*index].clone()).collect();
+            let measured = self.measure(node, &part, &[], &[], None)?;
+            device_file.get_or_insert(measured.device_file);
+            for ((index, sweeps), values) in group.iter().zip(measured.sweeps).zip(measured.values)
+            {
+                gathered[*index] = Some((sweeps, values));
+            }
+        }
+        let (sweeps, values) = gathered
+            .into_iter()
+            .map(|part| part.expect("every qubit is in a group"))
+            .unzip();
+        Ok(Measured {
+            sweeps,
+            values,
+            device_file: device_file.expect("a node has a qubit"),
+        })
+    }
+
+    /// The node's `max_zz` and `min_detuning`, from its all section.
+    fn get_apart(&self, node: &Node) -> Result<(f64, f64), Error> {
+        let overrides = self.config.nodes.get_overrides(node.name, "all");
+        let get = |name: &str, default: f64| -> Result<f64, Error> {
+            if overrides.get(name).is_none() {
+                return Ok(default);
+            }
+            let value = get_number(&overrides, "the all section", name)?;
+            if !(value.is_finite() && value >= 0.0) {
+                return Err(Error::invalid_input(format!(
+                    "{name} is {value}: give a frequency of 0 Hz or more"
+                )));
+            }
+            Ok(value)
+        };
+        Ok((
+            get(MAX_ZZ, DEFAULT_MAX_ZZ)?,
+            get(MIN_DETUNING, DEFAULT_MIN_DETUNING)?,
+        ))
+    }
+
+    fn are_apart(&self, first: &str, second: &str, apart: (f64, f64)) -> bool {
+        are_apart(&self.state, &self.config.couplers, first, second, apart)
+    }
+
     fn measure(
         &mut self,
         node: &Node,
@@ -1134,7 +1214,10 @@ impl Session {
             None => get_outer_points(node, &sweeps),
         };
         let inner: Vec<Sweeps> = get_run_sweeps(node, &sweeps, &outer[0]);
-        let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(repetitions);
+        // A node that keeps its shots has a bin for each; one that does not, a bin a point, which the
+        // instrument averages the repetitions into.
+        let kept = if node.keeps_shots { repetitions } else { 1 };
+        let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(kept);
         if bins > MAX_BINS {
             return Err(Error::invalid_input(format!(
                 "it would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
@@ -1215,13 +1298,12 @@ impl Session {
         for compiled in compiled {
             let results = self.run(compiled)?;
             for (element, values) in values.iter_mut().enumerate() {
-                for point in 0..count {
-                    let shots = get_shots(&results, element * count + point)?;
-                    if node.keeps_shots {
-                        values.extend_from_slice(shots);
-                    } else {
-                        values.push(shots.iter().sum::<Complex64>() / shots.len() as f64);
+                if node.keeps_shots {
+                    for point in 0..count {
+                        values.extend_from_slice(get_shots(&results, element * count + point)?);
                     }
+                } else {
+                    values.extend_from_slice(get_averages(&results, element, count)?);
                 }
             }
         }
@@ -1296,14 +1378,17 @@ impl Session {
                 let mut record = self.state.transmons.get(qubit).cloned().unwrap_or_default();
                 let overrides = self.config.nodes.get_overrides(node.name, qubit);
                 for path in get_paths(&overrides) {
-                    let is_setting = node.settings.contains(&path.as_str()) || path == REPETITIONS;
+                    let is_setting = node.settings.contains(&path.as_str())
+                        || [REPETITIONS, MAX_ZZ, MIN_DETUNING].contains(&path.as_str());
                     let is_known = device_file::FIELDS.contains(&path.as_str());
                     if !is_setting && !is_known && get_value(&record, &path).is_none() {
                         return Err(Error::invalid_input(format!(
                             "the node configuration gives {path} for {qubit} in {}: it is neither a \
                              setting of the node's ({}), nor a value of the device file, nor one {qubit} has",
                             node.name,
-                            [node.settings, &[REPETITIONS]].concat().join(", ")
+                            [node.settings, &[REPETITIONS, MAX_ZZ, MIN_DETUNING]]
+                                .concat()
+                                .join(", ")
                         )));
                     }
                 }
@@ -2118,6 +2203,36 @@ fn get_shots(
     }
 }
 
+/// What the instrument averaged over the repetitions of the program's `element`-th qubit, which a `measure`
+/// with no bit keeps under the qubit's name: one value a point, in the order the program measures them.
+fn get_averages(
+    results: &BTreeMap<String, AcquisitionResult>,
+    element: usize,
+    count: usize,
+) -> Result<&[Complex64], Error> {
+    let label = format!("q{element}");
+    let result = results.get(&label).ok_or_else(|| {
+        Error::new(
+            ErrorKind::Protocol,
+            format!("nothing was measured of {label}"),
+        )
+    })?;
+    match &result.values {
+        AcquisitionValues::Iq(values) if values.len() == count => Ok(values),
+        AcquisitionValues::Iq(values) => Err(Error::new(
+            ErrorKind::Protocol,
+            format!(
+                "{label} has {} averaged values, not one for each of its {count} points",
+                values.len()
+            ),
+        )),
+        _ => Err(Error::new(
+            ErrorKind::Protocol,
+            format!("{label} was not measured as points in the IQ plane"),
+        )),
+    }
+}
+
 /// The colon-separated path of each value that is not a table.
 fn get_paths(record: &Record) -> Vec<String> {
     let mut paths = Vec::new();
@@ -2180,9 +2295,81 @@ fn write_file(path: &Path, text: &str) -> Result<(), Error> {
         .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", path.display())))
 }
 
+/// Whether two qubits are measured apart: one of `couplers` joins them and their static ZZ there is not
+/// known to be within `max_zz`, or two of their transitions are closer than `min_detuning`.
+fn are_apart(
+    state: &DeviceState,
+    couplers: &[String],
+    first: &str,
+    second: &str,
+    (max_zz, min_detuning): (f64, f64),
+) -> bool {
+    if first == second {
+        return false;
+    }
+    let is_coupled = (couplers.iter()).any(|coupler| {
+        let Some(record) = state.couplers.get(coupler) else {
+            return false;
+        };
+        let roles: Vec<Option<&str>> = (ROLES.iter())
+            .map(|role| get_value(record, role).and_then(Value::as_str))
+            .collect();
+        let joins = roles.contains(&Some(first)) && roles.contains(&Some(second));
+        let zz = get_value(record, "zz_coupling").and_then(Value::as_f64);
+        joins && zz.is_none_or(|zz| zz.abs() > max_zz)
+    });
+    let frequencies = |qubit: &str| -> Vec<f64> {
+        let record = state.transmons.get(qubit);
+        (TRANSITIONS.iter())
+            .filter_map(|path| record.and_then(|record| get_value(record, path)))
+            .filter_map(Value::as_f64)
+            .collect()
+    };
+    let (own, other) = (frequencies(first), frequencies(second));
+    is_coupled || (own.iter()).any(|a| (other.iter()).any(|b| (a - b).abs() < min_detuning))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn qubits_a_coupler_joins_or_whose_transitions_are_close_are_measured_apart() {
+        let state = DeviceState::from_json(
+            r#"{"transmons": {
+                "q1": {"clock_freqs": {"f01": 4.80e9, "f12": 4.58e9}},
+                "q2": {"clock_freqs": {"f01": 5.10e9}},
+                "q3": {"clock_freqs": {"f01": 4.59e9}},
+                "q4": {}
+            }, "couplers": {
+                "q1_q2": {"control_qubit": "q1", "target_qubit": "q2"},
+                "q2_q4": {"control_qubit": "q2", "target_qubit": "q4", "zz_coupling": -4e3}
+            }}"#,
+        )
+        .unwrap();
+        let couplers = ["q1_q2".to_string(), "q2_q4".to_string()];
+        let apart = |first: &str, second: &str| {
+            are_apart(
+                &state,
+                &couplers,
+                first,
+                second,
+                (DEFAULT_MAX_ZZ, DEFAULT_MIN_DETUNING),
+            )
+        };
+
+        // Joined by a coupler whose ZZ is not measured.
+        assert!(apart("q1", "q2"));
+        // Joined by one whose ZZ is below max_zz, and 300 MHz apart.
+        assert!(!apart("q2", "q4"));
+        // q3's f01 is 10 MHz from q1's f12.
+        assert!(apart("q1", "q3"));
+        assert!(!apart("q2", "q3"));
+        // A qubit with no frequency yet is apart only from those a coupler joins it to.
+        assert!(!apart("q1", "q4"));
+        let wide = are_apart(&state, &couplers, "q2", "q4", (1e3, DEFAULT_MIN_DETUNING));
+        assert!(wide);
+    }
 
     #[test]
     fn a_program_plays_its_repetitions_each_to_its_last_operation_s_end() {
@@ -2198,6 +2385,9 @@ mod tests {
 
         let duration = get_play_time(&timed);
 
-        assert!((duration.as_secs_f64() - 0.20004).abs() < 1e-9, "{duration:?}");
+        assert!(
+            (duration.as_secs_f64() - 0.20004).abs() < 1e-9,
+            "{duration:?}"
+        );
     }
 }

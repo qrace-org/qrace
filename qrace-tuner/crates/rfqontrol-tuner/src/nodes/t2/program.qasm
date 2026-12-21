@@ -10,7 +10,6 @@ input array[float, elements, frequencies_points] frequencies;
 input array[duration, elements, delays_points] delays;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int point in [0:points - 1] {
     for int element in [0:elements - 1] {
@@ -21,6 +20,6 @@ for int point in [0:points - 1] {
         x90 q[element];
         delay[delays[element, point]] q[element];
         x90 q[element];
-        measured[element * points + point] = measure q[element];
+        measure q[element];
     }
 }

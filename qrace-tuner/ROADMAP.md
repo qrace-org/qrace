@@ -59,15 +59,9 @@ Answers these prototypes wait on. None is a prototype.
 - `coupler_dc_spectroscopy` stores no curve for about one coupler in seven swept over ±3 mA, with its
   qubits' pull: most cross their qubits and resonators twice or less there. A qubit sweep that follows the
   qubit, rather than a fixed span around its `f01`, would keep it to the crossings and pull more.
-- A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
-  bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
-  repetitions take 931,840.
-- Calibrating qubits at once with the chip's layout in mind. Qubit nodes measure every qubit in one
-  program, and coupler nodes run in rounds of couplers that share no qubit, but nothing keeps apart the
-  qubits whose frequencies or drives collide, whose couplers' currents reach each other's SQUIDs, or whose
-  static ZZ makes their simultaneous Ramseys beat, which shifts each's fitted frequency by up to half the
-  ZZ. Groups from the chip's graph, its frequencies and its measured ZZ would.
-
+- Couplers whose currents reach each other's SQUIDs. A coupler node's rounds keep apart the couplers whose
+  qubits are kept apart, which a coupler between them does, but a coupler's flux line can bias a coupler
+  that no coupler joins to it. A node that measures the flux crosstalk between couplers would say which.
 - A plot of each node, as a crate or a wrapper's module of its own, outside the library.
 - A command line.
 - Other elements than a fixed-frequency transmon with a tunable coupler.

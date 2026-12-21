@@ -228,15 +228,47 @@ fn a_sweep_centres_on_the_readout_frequency_a_run_found() {
     );
 }
 
+/// A node that keeps its shots has a bin for each, and a module holds 3,000,000: two states of 2,000,000
+/// shots are refused; one that keeps their mean
+/// has a bin a point, which the instrument averages the shots into, and is not limited so.
+#[test]
+fn shots_kept_beyond_what_a_module_holds_are_refused_before_anything_runs() {
+    let chip = start_chip(CHIP);
+    let mut config = chip.get_session_config(&["q06"]);
+    let node = "ro_amplitude_two_state_optimization";
+    let sections = config.nodes.nodes.entry(node.into()).or_default();
+    sections
+        .entry("all".into())
+        .or_default()
+        .insert("repetitions".into(), json!(2_000_000));
+    // What the node needs of a qubit calibrated up to it, roughly: it is refused before it runs.
+    sections.entry("q06".into()).or_default().extend([
+        ("clock_freqs".to_string(), json!({"f01": 4.8e9})),
+        (
+            "rxy".to_string(),
+            json!({"duration": 5.6e-8, "amp180": 0.3}),
+        ),
+        (
+            "extended_clock_freqs".to_string(),
+            json!({"readout_2state_opt": 6.5e9}),
+        ),
+    ]);
+    let mut session = Session::open(config).unwrap();
+
+    let error = session.run_node(node).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{}", error.message);
+    assert!(error.message.contains("acquisitions"), "{}", error.message);
+}
+
 #[test]
 fn a_node_configuration_that_cannot_be_used_is_invalid_input_before_anything_runs() {
     let chip = start_chip(CHIP);
-    let cases: [(&str, &str, serde_json::Value, &str); 6] = [
+    let cases: [(&str, &str, serde_json::Value, &str); 5] = [
         ("all", "frequency_spam", json!(4e6), "frequency_spam"),
         ("q07", "repetitions", json!(10), "all section"),
         ("all", "frequency_points", json!(4), "frequency_points"),
         ("all", "frequency_points", json!(1e12), "frequency_points"),
-        ("all", "repetitions", json!(1_000_000), "acquisitions"),
         ("all", "frequency_span", json!(1.4e10), "above 0"),
     ];
     for (section, name, value, expected) in cases {

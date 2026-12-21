@@ -23,7 +23,6 @@ input array[float, elements, rxy_starts_points] rxy_starts;
 input array[float, elements, rxy_ends_points] rxy_ends;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int point in [0:number_of_cliffords_points - 1] {
     for int element in [0:elements - 1] {
@@ -47,6 +46,6 @@ for int point in [0:number_of_cliffords_points - 1] {
         if (basis > 3.5) {
             x q[element];
         }
-        measured[element * points + point] = measure q[element];
+        measure q[element];
     }
 }

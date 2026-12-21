@@ -10,7 +10,6 @@ input array[float, elements, X_repetitions_points] X_repetitions;
 input array[float, elements, mw_amplitudes_points] mw_amplitudes;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int row in [0:X_repetitions_points - 1] {
     for int point in [0:mw_amplitudes_points - 1] {
@@ -24,7 +23,7 @@ for int row in [0:X_repetitions_points - 1] {
                 drive_12(mw_amplitudes[element, point]) q[element];
                 repetition += 1;
             }
-            measured[element * points + row * mw_amplitudes_points + point] = measure q[element];
+            measure q[element];
         }
     }
 }

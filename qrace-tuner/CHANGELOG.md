@@ -120,6 +120,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A resonator's or qubit's crossings gather only jumps one after another, not every jump within 10 steps of
   a group's first, as tergite-tuner's: a coupler of a short period crosses its resonator and its qubit a
   few steps apart near each top, and the merged crossing between them fitted a wrong curve.
+- A qubit node measures in groups, one program after another, the qubits that a coupler joins with a
+  static ZZ not measured to be within `max_zz`, 10 kHz, or whose transitions are closer than
+  `min_detuning`, 30 MHz; a coupler node's rounds keep them apart too. Both are settings of every node.
+  tergite-tuner measures every qubit together.
+- A node that keeps only each point's mean has the instrument average the repetitions, with rfqontrol at
+  81dda06: a bin a point, where each shot took one, so its points and shots are no longer held to a
+  module's 3,000,000 bins.
 - A program is waited for as long as it plays, and the timeout beyond: a sweep that played longer than
   the timeout failed, as `zz_coupling` did on the twin in a release build.
 - Qubit peaks spread over fewer than three steps count as no pull: they no longer lower the crossings

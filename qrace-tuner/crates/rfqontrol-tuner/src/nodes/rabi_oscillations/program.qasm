@@ -7,12 +7,11 @@ input int points;
 input array[float, elements, points] mw_amplitudes;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int point in [0:points - 1] {
     for int element in [0:elements - 1] {
         reset q[element];
         drive(mw_amplitudes[element, point]) q[element];
-        measured[element * points + point] = measure q[element];
+        measure q[element];
     }
 }
