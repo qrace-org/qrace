@@ -101,9 +101,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   given, in that order, for every element, whatever they depend on; one that fails a node is not run for
   the nodes after it.
 - `coupler_anticrossing` and `qubit_spectroscopy_vs_current` store each qubit's frequency at each current
-  where its peak is found, and `coupler_dc_spectroscopy` fits them with the crossings, where they ran: the
+  where its peak is found, and their step, and `coupler_dc_spectroscopy` runs after
+  `qubit_spectroscopy_vs_current`, as tergite-autocalibration's measures the qubits, and fits them with the
+  crossings, each in steps of its sweep: the
   coupler's pull on its qubits fixes the curve's current and period, and two crossings its top. Over
-  couplers swept over ±3 mA it stores 128 curves of 150, against 100 from the crossings alone, none wrong.
+  couplers swept over ±3 mA, given exact crossings, it stores 128 curves of 150, against 100 from the
+  crossings alone, none wrong.
 
 ### Changed
 

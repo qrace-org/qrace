@@ -96,8 +96,8 @@ fn check_curve(
 }
 
 /// tergite_v8a's resonators swept over tergite-tuner's currents, -1 to 0.95 mA, jump at four currents
-/// through which two curves fit as well. Its qubits' spectroscopy against the current, which the coupler
-/// pulls, tells which.
+/// through which two curves fit as well: `coupler_dc_spectroscopy` run on them alone fails. Its qubits'
+/// spectroscopy against the current, which the coupler pulls and a tune runs first, tells which.
 #[test]
 fn the_qubits_pull_tells_the_curve_where_the_crossings_fit_two() {
     let chip = "tergite_v8a";
@@ -106,16 +106,19 @@ fn the_qubits_pull_tells_the_curve_where_the_crossings_fit_two() {
     config.couplers = vec!["q06_q07".into()];
     set_sweep(&mut config, Some([-1e-3, 0.95e-3, 40.0]));
     let mut session = Session::open(config).unwrap();
+    session.tune("resonator_spectroscopy_vs_current").unwrap();
 
-    let runs = session.tune("coupler_dc_spectroscopy").unwrap();
-    let error = runs
-        .iter()
-        .find(|(node, _)| node == "coupler_dc_spectroscopy")
-        .and_then(|(_, run)| run.fits["q06_q07"].as_ref().err())
-        .expect("the crossings alone fit two curves");
+    let runs = session.run_nodes(&["coupler_dc_spectroscopy"]).unwrap();
+    let error = runs[0].1.fits["q06_q07"]
+        .as_ref()
+        .expect_err("the crossings alone fit two curves");
     eprintln!("{chip}, the crossings alone: {error}");
-    let mut runs = session.tune("qubit_spectroscopy_vs_current").unwrap();
-    runs.extend(session.tune("coupler_dc_spectroscopy").unwrap());
+    let runs = session.tune("coupler_dc_spectroscopy").unwrap();
+    let ran: Vec<&str> = runs.iter().map(|(node, _)| node.as_str()).collect();
+    assert!(
+        ran.ends_with(&["qubit_spectroscopy_vs_current", "coupler_dc_spectroscopy"]),
+        "{ran:?}"
+    );
     for (node, run) in &runs {
         if let Some(Err(error)) = run.fits.get("q06_q07") {
             eprintln!("{chip} {node}: {error}");
@@ -131,7 +134,8 @@ fn the_qubits_pull_tells_the_curve_where_the_crossings_fit_two() {
 
 /// From a parking current 40 µA off the chip's design value, `cz_parametrization`'s broad sweep around it,
 /// finds a current whose CZ benchmarks, once the qubits are calibrated again there; `coupler_dc_spectroscopy`'s
-/// curve gives the coupler's frequency there.
+/// curve gives the coupler's frequency there. The CZ's score is about as high over the whole sweep, so which
+/// current is the shots' draw.
 #[test]
 fn a_broad_sweep_from_a_rough_parking_current_finds_one_whose_cz_benchmarks() {
     std::thread::scope(|scope| {
@@ -194,8 +198,18 @@ fn check_park(chip: &str) {
         get("coupler_frequency"),
         get("cz_fidelity")
     );
-    // The chips are designed to park at 0 A, where tergite-tuner's CZ is.
-    assert!(get("parking_current").abs() <= 20e-6, "{chip}: {coupler:?}");
+    // The coupler's frequency there, as the chip's curve has it.
+    let [top, charging, offset, per_current] = match chip {
+        "tergite_v8a" => [7.3e9, 75e6, 0.25, 300.0],
+        _ => [6.2e9, 110e6, 0.1, 150.0],
+    };
+    let flux = offset + per_current * get("parking_current");
+    let frequency = (top + charging) * (std::f64::consts::PI * flux).cos().abs().sqrt() - charging;
+    let error = coupler["fmax_error"].as_f64().unwrap();
+    assert!(
+        (get("coupler_frequency") - frequency).abs() < 2.0 * error + 0.02e9,
+        "{chip}: {frequency:.4e} Hz there: {coupler:?}"
+    );
     assert!(
         (0.7..=1.05).contains(&get("cz_fidelity")),
         "{chip}: {coupler:?}"

@@ -123,6 +123,7 @@ for one. Those within 4 steps of the current, tergite-tuner's 0.3 mA of 80 µA, 
 | `control_resonator_crossing_points`, `target_resonator_crossing_points` | the same, in the coupler's record | The currents at which each resonator jumps, in amperes. |
 | `control_qubit_crossing_points`, `target_qubit_crossing_points` | the same, in the coupler's record | The currents at which each qubit jumps, in amperes. |
 | `control_qubit_currents`, `control_qubit_frequencies`, `target_qubit_currents`, `target_qubit_frequencies` | the same, in the coupler's record | Each current at which the qubit's peak is found, in amperes, and its frequency there, in Hz: how far the coupler pulls it, which `coupler_dc_spectroscopy` fits the coupler's curve to. tergite-autocalibration keeps them in its dataset only. |
+| `control_qubit_frequency_step`, `target_qubit_frequency_step` | the same, in the coupler's record | The step of the qubit's frequencies, in Hz, which each peak is known to. |
 
 Each is a list, which may be empty: a fit `name[]`, its length, and a fit `name[i]` of each crossing in
 a run's fits. A coupling too weak to move a resonator past the jump leaves its list empty, and

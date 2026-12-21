@@ -98,8 +98,9 @@ touch a coupler with no `parking_current`, which stays where the rack had it. A 
 A node that stores a new `parking_current` ramps the coupler there, and leaves its qubits, and the nodes of
 their couplers that measure at or around a parking current, to be calibrated again; `tune` then goes over
 its nodes again from the first: see [Parking](../nodes/parking.md#after-a-coupler-is-parked-elsewhere).
-`coupler_dc_spectroscopy` measures nothing: it fits what its coupler's state keeps, and writes no device
-file.
+`coupler_dc_spectroscopy` measures nothing: it fits what its coupler's state keeps, from
+`resonator_spectroscopy_vs_current` and `qubit_spectroscopy_vs_current`, which it runs after, and writes
+no device file.
 Each qubit of a coupler node's program reads its coupler's values under `coupler`, such as
 `coupler:cz_pulse_frequency`, and its pair's under `control` and `target`; the dataset keeps the coupler's
 record in each qubit's attributes as `coupler_state`.

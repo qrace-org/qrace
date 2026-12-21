@@ -82,6 +82,10 @@ all = { seeds = 10, number_of_cliffords = [0, 8, 32, 128, 512], repetitions = 10
 [coupler_anticrossing]
 q06_q07 = { current_start = -2.2e-3, current_stop = 2.0e-3, current_points = 43 }
 
+[qubit_spectroscopy_vs_current]
+all = { frequency_points = 31, repetitions = 200 }
+q06_q07 = { current_start = -2.2e-3, current_stop = 2.0e-3, current_points = 43 }
+
 [resonator_spectroscopy_vs_current]
 all = { frequency_span = 4e6, frequency_points = 41, repetitions = 100, reset.duration = 20e-6 }
 q06_q07 = { current_start = -2.2e-3, current_stop = 2.0e-3, current_points = 43 }

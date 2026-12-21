@@ -63,9 +63,10 @@ const MAX_PERIOD_ERROR: f64 = 0.25;
 const GRAZE: f64 = 0.999;
 /// The step assumed for crossings with no sweep, in mA.
 const DEFAULT_STEP: f64 = 0.05;
-/// How well a qubit's peak is known, in GHz: about tergite-tuner's step of its spectroscopy, 6 MHz over 71.
+/// How well a qubit's peak is known, in GHz, where its record keeps no step: about tergite-tuner's step of
+/// its spectroscopy, 6 MHz over 71.
 const PULL_STEP: f64 = 1e-4;
-/// The most a qubit's peak may be off the fitted pull, in [`PULL_STEP`]s, to be taken for its own branch: a
+/// The most a qubit's peak may be off the fitted pull, in steps of its spectroscopy, to be taken for its own branch: a
 /// peak further off, near a crossing, is the coupler's.
 const PULL_OUTLIER: f64 = 10.0;
 /// How much less than the crossings the pulls count in the grid, whose cells are far coarser than the pulls
@@ -87,9 +88,9 @@ pub const NODE: Node = Node {
     outer_sweeps: 0,
     outer_fields: &[],
     reads_from: &[],
-    // The resonators' crossings, of the coupler with themselves or their qubits; and, where a qubit's
-    // spectroscopy against the current ran, its crossings and its frequencies, which the coupler pulls.
-    depends_on: &["resonator_spectroscopy_vs_current"],
+    // The resonators' crossings, of the coupler with themselves or their qubits, and the qubits' crossings
+    // and frequencies over the currents, which the coupler pulls: tergite-autocalibration's measures both.
+    depends_on: &["qubit_spectroscopy_vs_current"],
     needs: &["clock_freqs:f01", "clock_freqs:readout"],
     repetitions: 1,
     keeps_shots: false,
@@ -128,12 +129,14 @@ struct Sweep {
     step: f64,
 }
 
-/// A qubit's frequency at each current where its spectroscopy found its peak, in mA and GHz: the coupler
-/// pulls it by about their coupling squared over their detuning.
+/// A qubit's frequency at each current where its spectroscopy found its peak, in mA and GHz, and the step of
+/// its spectroscopy's frequencies, which each peak is known to: the coupler pulls it by about their coupling
+/// squared over their detuning.
 #[derive(Debug, Clone)]
 struct Pull {
     currents: Vec<f64>,
     frequencies: Vec<f64>,
+    step: f64,
 }
 
 impl Pull {
@@ -151,7 +154,7 @@ fn get_branch(qubit: f64, coupler: f64, coupling: f64) -> f64 {
     (qubit + coupler) / 2.0 + half.signum() * half.hypot(coupling)
 }
 
-/// A qubit's pull fitted at a curve's current of the top and period: how badly, in [`PULL_STEP`]s squared,
+/// A qubit's pull fitted at a curve's current of the top and period: how badly, in its steps squared,
 /// each peak's capped at [`CAP`]; the qubit's frequency far from the coupler, in GHz; and the coupling
 /// squared over the coupler's height, in GHz.
 #[derive(Debug, Clone, Copy)]
@@ -182,7 +185,7 @@ fn fit_pull(pull: &Pull, median: f64, centre: f64, period: f64) -> PullFit {
     };
     // Each peak's shape, and its frequency from the median in steps.
     let points: Vec<(f64, f64)> = (pull.currents.iter().zip(&pull.frequencies))
-        .map(|(current, frequency)| (shape(*current), (frequency - median) / PULL_STEP))
+        .map(|(current, frequency)| (shape(*current), (frequency - median) / pull.step))
         .collect();
     let fit_at = |t: f64| -> (f64, f64, f64) {
         let lean = |s: f64| s / (t * s - 1.0);
@@ -257,9 +260,9 @@ fn fit_pull(pull: &Pull, median: f64, centre: f64, period: f64) -> PullFit {
         } else {
             CAP * points.len() as f64
         },
-        qubit: median + qubit * PULL_STEP,
+        qubit: median + qubit * pull.step,
         pull: if t > 0.0 {
-            -lean_by / t * PULL_STEP
+            -lean_by / t * pull.step
         } else {
             0.0
         },
@@ -394,9 +397,16 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             .collect::<Vec<(f64, f64)>>();
         if !pulled.is_empty() {
             let (currents, frequencies) = pulled.into_iter().unzip();
+            let step = (attributes.get(crate::session::COUPLER_STATE))
+                .and_then(|record| record.get(format!("{role}_qubit_frequency_step")))
+                .and_then(Value::as_f64)
+                .map(|step| step / GHZ)
+                .filter(|step| *step > 0.0)
+                .unwrap_or(PULL_STEP);
             pulls.push(Pull {
                 currents,
                 frequencies,
+                step,
             });
         }
         if let [first, last, step] = get_list("resonator_sweep_currents")[..] {
@@ -435,7 +445,7 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
 struct Found {
     curve: Curve,
     errors: Curve,
-    /// The fit's chi-square: of the crossings in steps of the sweep, and of the pulls in [`PULL_STEP`]s.
+    /// The fit's chi-square: of the crossings in steps of the sweep, and of the pulls in steps of theirs.
     cost: f64,
 }
 
@@ -768,7 +778,7 @@ fn fit_assigned(
                 (pull.currents.iter().zip(&pull.frequencies)).zip(kept)
             {
                 let coupler = curve.get_frequency(*current);
-                let missed = (frequency - get_branch(qubit, coupler, coupling)) / PULL_STEP;
+                let missed = (frequency - get_branch(qubit, coupler, coupling)) / pull.step;
                 residuals.push(if *kept { missed } else { 0.0 });
             }
         }
@@ -813,11 +823,13 @@ fn fit_assigned(
             .collect();
         let get = |name: &str| fitted.parameters[name];
         let error = |name: &str| -> Result<f64, Error> {
-            // The errors as the crossings' step and the pulls' say, not as the residuals scatter: a fit
-            // through exact crossings knows its curve no better than the sweep that found them.
+            // The errors as the crossings' step and the pulls' say, or as the residuals scatter where they
+            // scatter more: a fit through exact crossings knows its curve no better than the sweep that found
+            // them, and one through peaks that jitter or a curve that is not quite the coupler's no better
+            // than they miss it.
             let scale = fitted.reduced_chi_square.sqrt().max(f64::MIN_POSITIVE);
             (get(name).error)
-                .map(|error| error / scale)
+                .map(|error| error / scale * scale.max(1.0))
                 .filter(|error| error.is_finite())
                 .ok_or_else(|| {
                     Error::analysis_failed(format!("the fit does not know the curve's {name}"))
@@ -976,13 +988,21 @@ mod tests {
 
     /// What each qubit's spectroscopy finds at `points` currents over `range`: its peak, the qubit's branch of
     /// its avoided crossing with the coupler, coupled by 70 MHz, to tergite-tuner's step of 6 MHz over 71,
-    /// where it is within the 6 MHz around the qubit.
+    /// where it is within the 6 MHz around the qubit; each moved by up to `jitter` steps either way, as noise
+    /// or drift would.
     fn get_pulls(
         chip: &[(f64, f64)],
         [top, centre, period]: [f64; 3],
         range: [f64; 2],
         points: usize,
+        jitter: i64,
     ) -> Vec<Pull> {
+        // A draw of whole steps, the same each run.
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut draw = move || {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            ((seed >> 33) % (2 * jitter as u64 + 1)) as i64 - jitter
+        };
         let (coupling, span, frequency_step) = (0.07, 6e-3, 6e-3 / 70.0);
         let step = (range[1] - range[0]) / (points - 1) as f64;
         (chip.iter())
@@ -992,7 +1012,7 @@ mod tests {
                     .map(|current| {
                         let coupler = get_frequency(top, centre, period, current);
                         let peak = get_branch(*qubit, coupler, coupling);
-                        let steps = ((peak - qubit) / frequency_step).round();
+                        let steps = ((peak - qubit) / frequency_step).round() + draw() as f64;
                         (current, qubit + steps * frequency_step)
                     })
                     .filter(|(_, peak)| (peak - qubit).abs() <= span / 2.0)
@@ -1000,18 +1020,24 @@ mod tests {
                 Pull {
                     currents,
                     frequencies,
+                    step: frequency_step,
                 }
             })
             .collect()
     }
 
     /// Whether the curve is the coupler's, within twice its errors and the sweep's step.
-    fn is_right(found: &Found, [top, centre, period]: [f64; 3]) -> bool {
+    fn is_right(found: &Found, truth: [f64; 3]) -> bool {
+        is_within(found, truth, 2.0)
+    }
+
+    /// Whether the curve is the coupler's, within `sigmas` of its errors and the sweep's step.
+    fn is_within(found: &Found, [top, centre, period]: [f64; 3], sigmas: f64) -> bool {
         let (curve, errors) = (found.curve, found.errors);
         let turns = (curve.centre - centre) / period;
-        (curve.top - top).abs() < 2.0 * errors.top + 0.02
-            && (turns - turns.round()).abs() * period < 2.0 * errors.centre + 0.05
-            && (curve.period - period).abs() < 2.0 * errors.period + 0.01 * period
+        (curve.top - top).abs() < sigmas * errors.top + 0.02
+            && (turns - turns.round()).abs() * period < sigmas * errors.centre + 0.05
+            && (curve.period - period).abs() < sigmas * errors.period + 0.01 * period
     }
 
     /// Over couplers of many tops, periods and currents on both test chips' qubits, swept over the DAC's ±3 mA:
@@ -1020,24 +1046,29 @@ mod tests {
     #[test]
     #[ignore = "a minute or more unoptimised"]
     fn the_fit_gives_the_coupler_s_curve_or_none() {
-        // Right and failed, from the crossings alone and with the qubits' pull.
-        let mut counts = [[0, 0]; 2];
+        // Right, failed and wrong, from the crossings alone, with the qubits' pull, and with it moved by up to
+        // two steps either way: a fit of jittered peaks, whose errors are as honest as their scatter, is
+        // wrong beyond three of its errors, as one in twenty is beyond two by chance.
+        let mut counts = [[0, 0, 0]; 3];
         for chip in [TWO_TRANSMONS, TERGITE_V8A] {
             for top in [5.5, 6.1, 6.7, 7.3, 7.6] {
                 for period in [2.5, 3.333, 5.0, 6.667, 10.0] {
                     for centre in [-2.0, -0.7, 0.5] {
                         let truth = [top, centre, period];
                         let (crossings, sweeps) = get_sweeps(&chip, truth, [-3.0, 3.0], 61);
-                        let pulls = get_pulls(&chip, truth, [-3.0, 3.0], 61);
-                        for (pulls, counts) in [&[][..], &pulls[..]].iter().zip(&mut counts) {
+                        let pulls = get_pulls(&chip, truth, [-3.0, 3.0], 61, 0);
+                        let jittered = get_pulls(&chip, truth, [-3.0, 3.0], 61, 2);
+                        for (case, (pulls, counts)) in [&[][..], &pulls[..], &jittered[..]]
+                            .iter()
+                            .zip(&mut counts)
+                            .enumerate()
+                        {
+                            let sigmas = if case == 2 { 3.0 } else { 2.0 };
                             match fit_curve(&crossings, &sweeps, pulls) {
+                                Ok(found) if is_within(&found, truth, sigmas) => counts[0] += 1,
                                 Ok(found) => {
-                                    assert!(
-                                        is_right(&found, truth),
-                                        "{truth:?}, {} pulls: {found:?}",
-                                        pulls.len()
-                                    );
-                                    counts[0] += 1;
+                                    eprintln!("WRONG {truth:?}, case {case}: {found:?}");
+                                    counts[2] += 1;
                                 }
                                 Err(error) => {
                                     eprintln!(
@@ -1054,12 +1085,22 @@ mod tests {
                 }
             }
         }
-        let [[alone, alone_failed], [pulled, pulled_failed]] = counts;
+        let [
+            [alone, alone_failed, _],
+            [pulled, pulled_failed, _],
+            [jittered, jittered_failed, _],
+        ] = counts;
         eprintln!(
             "crossings alone: {alone} right, {alone_failed} failed; with the pull: {pulled} right, \
-             {pulled_failed} failed"
+             {pulled_failed} failed; with it jittered: {jittered} right, {jittered_failed} failed"
         );
-        assert!(alone >= alone_failed && pulled > alone, "{counts:?}");
+        assert!(
+            counts.iter().all(|counts| counts[2] == 0)
+                && alone >= alone_failed
+                && pulled > alone
+                && jittered >= alone,
+            "{counts:?}"
+        );
     }
 
     /// The test chips' couplers over their sweeps, and tergite_v8a's over the DAC's ±3 mA, which crosses ten

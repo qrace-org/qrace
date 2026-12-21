@@ -159,8 +159,13 @@ pub const COUPLER_ANTICROSSING: Node = Node {
         ),
         ("control_qubit_currents", "control_qubit_currents"),
         ("control_qubit_frequencies", "control_qubit_frequencies"),
+        (
+            "control_qubit_frequency_step",
+            "control_qubit_frequency_step",
+        ),
         ("target_qubit_currents", "target_qubit_currents"),
         ("target_qubit_frequencies", "target_qubit_frequencies"),
+        ("target_qubit_frequency_step", "target_qubit_frequency_step"),
     ],
 };
 
@@ -535,7 +540,8 @@ fn get_median(frequencies: &[f64]) -> Option<f64> {
 /// on both sides; a qubit lost through to an end of the sweep may have crossed it beyond.
 ///
 /// Each qubit's frequency at each current where its peak is found is stored too: how far the coupler pulls
-/// it, which `coupler_dc_spectroscopy` fits the coupler's curve to, wherever it was lost.
+/// it, which `coupler_dc_spectroscopy` fits the coupler's curve to, wherever it was lost; and the step of
+/// its frequencies, which a peak is known to.
 pub fn analyse_qubits(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let mut fits = Fits::new();
@@ -558,6 +564,14 @@ pub fn analyse_qubits(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             (&format!("{role}_qubit_currents"), seen),
             (&format!("{role}_qubit_frequencies"), frequencies),
         ]));
+        let step = rows.span / (rows.frequencies.len() - 1).max(1) as f64;
+        fits.insert(
+            format!("{role}_qubit_frequency_step"),
+            Fit {
+                value: step,
+                error: None,
+            },
+        );
     }
     Ok(fits)
 }
