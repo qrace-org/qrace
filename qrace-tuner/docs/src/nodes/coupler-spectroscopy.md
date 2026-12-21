@@ -78,7 +78,7 @@ that crosses its resonators weakly, or not at all, gives `fit` too little to pre
 measures about as much as `coarse`, most of the grid. A qubit's peak moves by whole
 steps of its frequencies, too coarse to fit the coupler's curve from, so the qubit nodes search coarsely; a
 qubit's spectroscopy at a current takes longer than a resonator's, so the ramp of `coarse`'s second pass
-costs less of what it saves, which a chip must show (prototype 14). `cz_parametrization` searches coarsely:
+costs less of what it saves, which a chip must show (prototype 15). `cz_parametrization` searches coarsely:
 on tergite_v8a the searches' points may be 0.5 to 1.5 MHz from the grid's, and at the next amplitude, in
 the shots' noise.
 

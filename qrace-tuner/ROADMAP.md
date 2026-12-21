@@ -11,13 +11,32 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
 | --- | --- |
-| 14 | Its prototype 20: rfqontrol on real hardware. |
+| 15 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
 number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
 
-## Prototype 14: real hardware
+## Prototype 14: a coupler's curve from its qubits' pull
+
+`coupler_dc_spectroscopy` stores a curve for more couplers, and never another curve. Today it fits only the
+crossings, and refuses about one coupler in three swept over ±3 mA: most cross their qubits fewer than four
+times, or fit two curves. Between the crossings, the coupler pulls each qubit by about its coupling squared
+over their detuning, several MHz on the test chips: the qubit's frequency over the currents holds the
+curve's shape. tergite-autocalibration measures the qubits' spectroscopy over the currents for their
+crossings only.
+
+- `coupler_anticrossing` and `qubit_spectroscopy_vs_current` store each qubit's frequency at each current,
+  where its peak is found.
+- `coupler_dc_spectroscopy` fits the crossings and the qubits' frequencies together: each qubit as the
+  branch of its avoided crossing with the coupler, its frequency and coupling fitted, robust to a peak taken
+  on the other branch near a crossing. The pull fixes the curve's current and period, the crossings its
+  top and offset. On the twin, the pull alone gives both chips' current within 2 µA and tergite_v8a's period
+  within 0.1%, at tergite-tuner's 6 MHz span.
+- Over couplers of many tops, periods and currents: more curves stored than from the crossings alone, and
+  none wrong.
+
+## Prototype 15: real hardware
 
 A chip is tuned from rough values to a CZ. This is the first release meant for use.
 
@@ -49,9 +68,10 @@ Answers these prototypes wait on. None is a prototype.
 
 ## Later
 
-- Repetitions the twin works out once: it plays each shot, so a sweep costs its points times its
-  repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
-  200.
+- Repetitions the twin works out once. rfqontrol's twin no longer simulates a stretch whose populations
+  have settled, but each shot still costs the emulator's and the twin's bookkeeping, in proportion to its
+  pulses' samples: tergite_v8a's chain to `ramsey_correction` takes 185 s at tergite-tuner's 1024 and 37 s
+  at 200, so the tests take 200. Needs rfqontrol.
 - Port prototype 12's searches to tergite-tuner, whose nodes these follow.
 - A search over `cz_parametrization`'s currents, so that a broad sweep costs little more than one current;
   the leads may be too flat over the currents for one.
