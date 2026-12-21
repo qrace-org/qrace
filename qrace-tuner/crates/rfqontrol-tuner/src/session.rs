@@ -60,6 +60,9 @@ const CURRENTS: &str = "dc_currents";
 const COUPLER: &str = "coupler";
 /// A coupler node's settings of its search's stride and strategy.
 const STRIDE: &str = "coarse_stride";
+/// The fewest points a search's first pass measures: enough for the change between each two
+/// neighbours to have a neighbouring change on either side, a trend to hold it against.
+const FIRST_PASS: usize = 5;
 const STRATEGY: &str = "search";
 /// What a coupler node's dataset keeps its coupler's record as, in each of its qubits' attributes.
 pub const COUPLER_STATE: &str = "coupler_state";
@@ -86,6 +89,8 @@ pub struct Session {
 struct Tuning {
     is_running: bool,
     is_stopped: bool,
+    /// Whether a coupler node is putting its currents back, which a stop does not interrupt.
+    is_putting_back: bool,
 }
 
 /// Stops a session's tune before its next node, and a tune's or `run_node`'s coupler node before its next
@@ -104,11 +109,13 @@ impl std::fmt::Debug for Stopper {
 
 impl Stopper {
     /// Asks the tune or `run_node` in hand to stop before its next node, or a coupler node's next current; a
-    /// current ramping stops where it is, and is put back. While neither runs, it does nothing.
+    /// current ramping stops where it is, and is put back. A stop does not interrupt the currents being put
+    /// back, so that a coupler is never left biased. While neither runs, it does nothing.
     pub fn stop(&self) {
         let mut tuning = lock(&self.tuning);
         tuning.is_stopped = tuning.is_running;
         if tuning.is_stopped
+            && !tuning.is_putting_back
             && let Some(ramps) = &self.ramps
         {
             ramps.stop();
@@ -157,11 +164,23 @@ impl Session {
             graph.set_depends_on(node, &depends_on)?;
         }
         for name in config.nodes.nodes.keys() {
-            graph.get_node(name).map_err(|_| {
+            let node = graph.get_node(name).map_err(|_| {
                 Error::invalid_input(format!(
                     "the node configuration has a section {name}, which is not a node"
                 ))
             })?;
+            // A search's settings are checked before anything runs.
+            if let Element::Coupler {
+                search: Some(search),
+                ..
+            } = node.element
+            {
+                for coupler in &config.couplers {
+                    let record = config.nodes.get_overrides(name, coupler);
+                    get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?;
+                    get_strategy(&record, coupler, search.strategy)?;
+                }
+            }
         }
         let state = get_start_state(&config);
         check_roles(&config, &state)?;
@@ -211,6 +230,7 @@ impl Session {
         *lock(&self.tuning) = Tuning {
             is_running: true,
             is_stopped: false,
+            is_putting_back: false,
         };
         let run = self.run_node_on(node, &elements);
         *lock(&self.tuning) = Tuning::default();
@@ -236,6 +256,7 @@ impl Session {
         *lock(&self.tuning) = Tuning {
             is_running: true,
             is_stopped: false,
+            is_putting_back: false,
         };
         let runs = self.tune_inner(target, on_progress);
         *lock(&self.tuning) = Tuning::default();
@@ -453,6 +474,15 @@ impl Session {
                     first.coupler, plans[*index].coupler
                 )));
             }
+            if let Some(index) = round
+                .iter()
+                .find(|index| plans[**index].stride != first.stride)
+            {
+                return Err(Error::invalid_input(format!(
+                    "{} and {} are measured together with a coarse_stride of {} and {}: give each the same",
+                    first.coupler, plans[*index].coupler, first.stride, plans[*index].stride
+                )));
+            }
             let count = plans[round[0]].currents.len();
             if let Some(index) = round
                 .iter()
@@ -479,7 +509,8 @@ impl Session {
                 })
                 .collect::<Result<Vec<f64>, Error>>()?;
             let measured = self.measure_round(node, &plans, search);
-            // The currents are put back however the round ends.
+            // The currents are put back however the round ends, and a stop does not interrupt it.
+            lock(&self.tuning).is_putting_back = true;
             let put_back = (plans.iter().zip(&previous)).try_for_each(|(plan, current)| {
                 Ok::<_, Error>(self.get_rack()?.set_current(
                     plan.dac.module,
@@ -487,6 +518,7 @@ impl Session {
                     *current,
                 )?)
             });
+            lock(&self.tuning).is_putting_back = false;
             let (round_parts, round_file) = match (measured, put_back) {
                 (Ok(measured), Ok(())) => measured,
                 (Ok(_), Err(error)) => return Err(error),
@@ -562,7 +594,11 @@ impl Session {
             }
         };
         let count = axis(0).len();
-        let stride = (plans.iter().map(|plan| plan.stride).min()).unwrap_or(1);
+        // A search follows a level from its first pass: one of too few points sees no trend, and finds
+        // nothing where the grid finds crossings, so the stride is narrowed to give it enough.
+        let stride = plans[0]
+            .stride
+            .min((count.saturating_sub(1) / (FIRST_PASS - 1)).max(1));
         let mut blocks: Vec<BTreeMap<usize, Vec<Complex64>>> = vec![BTreeMap::new(); records.len()];
         let mut device_file = None;
         // A search of the currents runs the same programs at each: they are compiled once.

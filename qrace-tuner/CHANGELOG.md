@@ -80,8 +80,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   measures every 4th point, then every point between two that may hide what the analysis looks for;
   `adaptive` sweeps the currents once with a step that follows the level; `fit` fits the coupler's SQUID
   curve, or the CZ's resonance, to the first points and measures around what it predicts; `grid` is
-  tergite-tuner's. Each finds what the grid finds on the test chips; the defaults, `fit` for
-  `resonator_spectroscopy_vs_current` and `coarse` for the others, measure 30% to 54% fewer points.
+  tergite-tuner's. A first pass measures at least five points. A search's settings are checked when the session opens. Each
+  finds the grid's crossings on the test chips, within half a step; the defaults, `fit` for
+  `resonator_spectroscopy_vs_current` and `coarse` for the others, measure 21% to 54% fewer points.
 - `rfq_tuner_get_dataset`, the dataset of a node's last run in a session, and `rfq_tuner_read_dataset`, a
   recorded one, as JSON. With the `twin` feature, `rfq_tuner_twin_start`, `rfq_tuner_twin_get_addresses`
   and `rfq_tuner_twin_stop` start rfqontrol's twin for a caller with no instrument.
@@ -91,6 +92,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The coupler's analyses read a crossing only between currents with no unmeasured current of the grid between
   them, so that a search's dataset is read as the grid's. A dataset of the whole grid reads as before.
 - A coupler node's programs are compiled once a round, not once a measurement.
+- A stop does not interrupt a coupler's currents being put back, so that a second stop does not leave a
+  coupler biased.
 - The C ABI's `started` event names a node's `elements`, qubits or couplers, where it named `qubits`.
 - The two- and three-transmon test chips leave out their parked couplers' static ZZ, as the twin plays
   coupled transmons together far slower.

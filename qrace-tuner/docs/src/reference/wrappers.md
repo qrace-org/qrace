@@ -65,6 +65,10 @@ runs = session.tune("resonator_spectroscopy_vs_current")
 print(session.results["couplers"]["q06_q07"]["control_resonator_crossing_points"])
 ```
 
+How a coupler's node measures a part of its currents is set in the node configuration, as in Rust: `search`
+and `coarse_stride` in the coupler's section, as [its page](../nodes/coupler-spectroscopy.md#the-search)
+says.
+
 | Name | Is |
 | --- | --- |
 | `Session.open(*, qubits, device_config, hardware_config, clusters, ...)` | Opens a session. The arguments are the fields of [the session's JSON](c-abi.md#the-sessions-json); `timeout` is in seconds. |

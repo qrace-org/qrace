@@ -82,6 +82,11 @@ Answers these prototypes wait on. None is a prototype.
   repetitions. tergite-tuner's 1024 make its chip's qubit spectroscopy take two minutes, so the tests take
   200.
 - Port prototype 12's searches to tergite-tuner, whose nodes these follow.
+- The crossings of a coupler whose SQUID's period is short, a third of the sweep, depend on the noise:
+  the analysis gathers a resonator's jumps into groups 10 steps wide, as tergite-tuner's 0.5 mA, about
+  the distance between such a coupler's crossings, so a jump more or less moves a crossing by half a
+  period, from one run of the grid to the next as from a search. Groups from the coupler's curve would
+  not.
 - A capture whose repetitions the instrument averages, from rfqontrol. Each repetition of each point is a
   bin of its own today, and a module holds 3,000,000: ten qubits on a feedline, 91 points and 1024
   repetitions take 931,840.

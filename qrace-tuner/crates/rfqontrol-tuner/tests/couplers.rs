@@ -337,7 +337,7 @@ fn couplers_that_cannot_be_used_are_invalid_input() {
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     assert!(error.message.contains("max_current"), "{error}");
     drop(session);
-    // A search that is not one, and a stride below 1, before anything runs.
+    // A search that is not one, and a stride below 1, when the session opens.
     for (setting, value, message) in [
         (
             "search",
@@ -353,11 +353,9 @@ fn couplers_that_cannot_be_used_are_invalid_input() {
             .get_mut("q06_q07")
             .unwrap()
             .insert(setting.into(), value);
-        let mut session = Session::open(config).unwrap();
-        session.tune("resonator_spectroscopy").unwrap();
-        let error = session
-            .run_node("resonator_spectroscopy_vs_current")
-            .unwrap_err();
+        let Err(error) = Session::open(config) else {
+            panic!("{setting} opens a session");
+        };
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
         assert!(error.message.contains(message), "{error}");
     }

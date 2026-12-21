@@ -49,25 +49,38 @@ spectroscopy at a current. A pass back over the currents can cost more than the 
 `adaptive`'s one sweep avoids. Each pass starts from the end of its currents nearer the last one set, and the
 currents are put back once, after the last.
 
-Each finds what the whole grid finds on the test chips, measuring these points in these times on the twin,
-whose current ramps at 10 mA/s unless the row says (`tests/searches.rs`):
+A search's first pass measures at least five points: a `coarse_stride` wider than a quarter of the sweep is
+narrowed to that, as with fewer a level shows no trend, and the search would find nothing where the grid
+finds crossings. A coupler whose SQUID's period is short, a third of the sweep, moves the levels across most
+of it: a search then measures most of the grid, and its crossings, as the grid's own from one run to the
+next, depend on the shots' noise. Couplers measured together take one `search` and one
+`coarse_stride`: a round that gives them differently is refused.
+
+Each finds the crossings the whole grid finds on the test chips, each within half a step of the grid's, as a
+crossing is the mean of its group of currents and a search measures fewer of them. These are the points and
+times of each, from the same start, each on a fresh twin, as a twin keeps what it has played, with
+`tests/searches.rs`'s currents and shots, the twin's current ramping at 10 mA/s unless the row says, and the
+tests run side by side:
 
 | Chip, node | `grid` | `coarse` | `adaptive` | `fit` |
 | --- | --- | --- | --- | --- |
-| two_transmons, `resonator_spectroscopy_vs_current` | 43, 31 s | 36, 27 s | 37, 41 s | 22, 16 s |
-| the same, at tergite-tuner's 40 µA/s | 43, 241 s | 36, 341 s | 37, 355 s | 22, 226 s |
-| tergite_v8a, `resonator_spectroscopy_vs_current` | 43, 45 s | 40, 43 s | 42, 60 s | 30, 32 s |
-| three_transmons, `coupler_anticrossing` | 50, 142 s | 23, 67 s | 24, 63 s | 40, 98 s |
-| two_transmons, `coupler_anticrossing`, where the grid finds no crossing | 43, 77 s | 34, 61 s | 34, 60 s | 40, 70 s |
-| two_transmons, `cz_parametrization` | 21, 72 s | 12, 47 s | 11, 43 s | 13, 49 s |
-| tergite_v8a, `cz_parametrization` | 41, 249 s | 20, 117 s | 20, 114 s | 18, 102 s |
+| two_transmons, `resonator_spectroscopy_vs_current` | 43, 41 s | 36, 35 s | 40, 55 s | 22, 21 s |
+| the same, at tergite-tuner's 40 µA/s, without the coupler's T1 | 43, 241 s | 36, 341 s | 37, 355 s | 22, 226 s |
+| tergite_v8a, `resonator_spectroscopy_vs_current` | 43, 61 s | 39, 56 s | 42, 78 s | 30, 41 s |
+| three_transmons, `coupler_anticrossing` | 50, 179 s | 23, 83 s | 24, 78 s | 40, 121 s |
+| two_transmons, `coupler_anticrossing`, where the grid finds no crossing | 43, 98 s | 34, 76 s | 34, 75 s | 40, 87 s |
+| two_transmons, `cz_parametrization` | 21, 19 s | 12, 14 s | 11, 13 s | 13, 14 s |
+| tergite_v8a, `cz_parametrization` | 41, 53 s | 20, 28 s | 20, 28 s | 18, 26 s |
 
-`resonator_spectroscopy_vs_current` fits by default: it measures fewest, and is the only search cheaper than
-the grid at tergite-tuner's ramp, as it goes over the currents once each way. A qubit's peak moves by whole
+`resonator_spectroscopy_vs_current` fits by default: on the test chips it measures fewest, and is the only
+search cheaper than the grid at tergite-tuner's ramp, as it goes over the currents once each way. A coupler
+that crosses its resonators weakly, or not at all, gives `fit` too little to predict from, and it then
+measures about as much as `coarse`, most of the grid. A qubit's peak moves by whole
 steps of its frequencies, too coarse to fit the coupler's curve from, so the qubit nodes search coarsely; a
 qubit's spectroscopy at a current takes longer than a resonator's, so the ramp of `coarse`'s second pass
-costs less of what it saves, which a chip must show (prototype 13). `cz_parametrization` searches coarsely:
-on tergite_v8a `adaptive`'s and `fit`'s points are 0.5 to 1 MHz from the grid's, in the shots' noise.
+costs less of what it saves, which a chip must show (prototype 14). `cz_parametrization` searches coarsely:
+on tergite_v8a the searches' points may be 0.5 to 1.5 MHz from the grid's, and at the next amplitude, in
+the shots' noise.
 
 The coupler pushes a level, a qubit or through it its resonator, by its coupling squared over their
 detuning: the level follows the coupler's trend on either side of a crossing and jumps against it across

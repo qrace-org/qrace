@@ -74,7 +74,8 @@ A coupler's node measures its control and target qubit at each of its currents: 
 a current, the SPI rack ramps each coupler's DAC to it, one after another, and after the last, or an error or
 a stop, ramps each back to what it was. tergite-tuner sets them to 0 instead. Couplers that share a qubit
 are measured in rounds, one after another, where tergite-tuner refuses them. A `Stopper` stops a coupler's
-node, of `tune` or `run_node`, before its next current, and a ramp under way where it is. A coupler is run
+node, of `tune` or `run_node`, before its next current, and a ramp under way where it is; it does not stop
+the currents being put back, so a coupler is never left biased. A coupler is run
 for a qubit's node, such as `resonator_spectroscopy`, once both its qubits are calibrated for it.
 
 `open` ramps each coupler with a `parking_current` in its state to it, as tergite-tuner parks its couplers

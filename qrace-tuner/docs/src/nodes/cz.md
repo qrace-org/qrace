@@ -70,7 +70,9 @@ first, then
 
 A frequency is flagged whose best lead over the amplitudes, above the -2 of both qubits left in 1, is at
 least half the best frequency's. A pulse takes |11> furthest at its resonance, and less the farther it is
-from it, so the best point is next to those. Its analysis is the same, of the frequencies measured.
+from it, so the best point is next to those. Its analysis is the same, of the frequencies measured. Its
+first pass and a search that measures most of the frequencies are as the coupler's nodes'. Each search's
+point may be a step or three of frequency from the grid's, in the shots' noise.
 
 ## What they find
 

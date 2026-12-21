@@ -18,7 +18,7 @@ apart, its T1, T2 and T2 echo, and the fidelity of its gates by randomized and p
 tergite-tuner's nodes. A caller adds its own nodes and changes the graph. It is tested on four chips of
 rfqontrol's twin. A C program, a Python script and a Go program can tune a chip, and the device file it gives
 runs the calibrated gates through rfqontrol and measures each qubit as a bit. The coupler's slowest nodes
-measure a part of their grid, and find what the whole grid finds in 30% to 54% fewer points.
+measure a part of their grid, and find what the whole grid finds in 21% to 54% fewer points.
 
 ## Python and Go
 
