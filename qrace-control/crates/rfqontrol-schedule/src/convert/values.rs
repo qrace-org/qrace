@@ -25,6 +25,7 @@ use rfqontrol_qasm::ast::{
 
 use super::get_error;
 use super::options::Input;
+use super::timing::Linear;
 
 /// The most bits a whole number has.
 const MAX_WIDTH: u32 = 64;
@@ -87,10 +88,12 @@ struct Variable {
 
 /// The constants and variables a program has declared, by name. A block has its own, which
 /// hide those of the same name outside it and end with it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Variables {
     /// The innermost block last; the first is the program.
     scopes: Vec<BTreeMap<String, Variable>>,
+    /// The durations with a stretch in them of each of the scopes.
+    stretchy: Vec<BTreeMap<String, Linear>>,
     /// The arrays of each of the scopes.
     arrays: Vec<BTreeMap<String, Array>>,
     /// The names that are declared and not seen here: a gate definition, a calibration and a
@@ -113,6 +116,7 @@ impl Default for Variables {
     fn default() -> Self {
         Self {
             scopes: vec![BTreeMap::new()],
+            stretchy: vec![BTreeMap::new()],
             arrays: vec![BTreeMap::new()],
             hidden: Vec::new(),
             subroutines: Vec::new(),
@@ -130,6 +134,10 @@ impl Variables {
         let is_array = self.arrays.last();
         let is_variable = self.scopes.last();
         is_variable.is_some_and(|scope| scope.contains_key(name))
+            || self
+                .stretchy
+                .last()
+                .is_some_and(|scope| scope.contains_key(name))
             || is_array.is_some_and(|arrays| arrays.contains_key(name))
     }
 
@@ -140,13 +148,39 @@ impl Variables {
     pub(crate) fn open_block(&mut self) {
         self.scopes.push(BTreeMap::new());
         self.arrays.push(BTreeMap::new());
+        self.stretchy.push(BTreeMap::new());
     }
 
     pub(crate) fn close_block(&mut self) {
         if self.is_in_block() {
             self.scopes.pop();
             self.arrays.pop();
+            self.stretchy.pop();
         }
+    }
+
+    /// Declares a duration with a stretch in it, which is checked to be new already.
+    pub(crate) fn add_stretchy(&mut self, name: &str, length: Linear) {
+        if let Some(scope) = self.stretchy.last_mut() {
+            scope.insert(name.to_owned(), length);
+        }
+    }
+
+    /// The duration with a stretch in it that a name is of here, if it is of one.
+    pub(crate) fn get_stretchy(&self, name: &str) -> Option<&Linear> {
+        for (stretchy, variables) in self.stretchy.iter().zip(&self.scopes).rev() {
+            if let Some(length) = stretchy.get(name) {
+                return Some(length);
+            }
+            if variables.contains_key(name) {
+                return None;
+            }
+        }
+        None
+    }
+
+    pub(crate) fn has_stretchy(&self, name: &str) -> bool {
+        self.get_stretchy(name).is_some()
     }
 
     /// Declares `const <type> <identifier> = <value>;`.
@@ -698,6 +732,7 @@ impl Variables {
             }
         }
         hidden.extend(self.arrays.iter().flat_map(|arrays| arrays.keys().cloned()));
+        hidden.extend(self.stretchy.iter().flat_map(|scope| scope.keys().cloned()));
         let arrays = match sees_calibrations {
             true => self.get_arrays_of_calibration(),
             false => BTreeMap::new(),
@@ -715,6 +750,7 @@ impl Variables {
         };
         Self {
             scopes: vec![program, angles.into_iter().map(get_angle).collect()],
+            stretchy: vec![BTreeMap::new(), BTreeMap::new()],
             arrays: vec![arrays, BTreeMap::new()],
             hidden,
             subroutines: self.subroutines.clone(),
@@ -874,9 +910,11 @@ impl Variables {
                 })?
             }
             ExpressionKind::DurationOf { .. } => {
-                let message = "'durationof' is not converted yet: how long a gate takes is \
-                               known when the schedule is compiled for a device";
-                return Err(get_error(ErrorKind::Unsupported, span, message));
+                let Some(value) = self.get_result(span) else {
+                    let message = "'durationof' is not converted yet here: in a gate definition";
+                    return Err(get_error(ErrorKind::Unsupported, span, message));
+                };
+                value
             }
             ExpressionKind::SizeOf { target, index } => {
                 self.get_size(span, target, index.as_deref())?
@@ -944,6 +982,13 @@ impl Variables {
     }
 
     fn get_unknown(&self, name: &str, span: Span) -> Error {
+        if self.has_stretchy(name) {
+            let message = format!(
+                "'{name}' has a stretch in it: only a 'delay' in a 'box' takes it, added to \
+                 and multiplied by known numbers"
+            );
+            return get_error(ErrorKind::Unsupported, span, &message);
+        }
         let is_hidden =
             self.hidden.iter().any(|hidden| hidden == name) || self.is_array_hidden(name);
         if !is_hidden && self.get(name).is_none() && self.bits.iter().any(|bits| bits == name) {

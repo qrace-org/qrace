@@ -365,16 +365,6 @@ fn a_duration_that_makes_no_sense_is_refused_with_its_place() {
             "line 1, column 15: the unit 'dt' has no length here: give the time step with the program, or write ns, us, ms or s",
         ),
         (
-            "qubit q; stretch s;",
-            ErrorKind::Unsupported,
-            "line 1, column 10: the variable 's' is not a float, an angle, an int, a uint, a bool or a duration",
-        ),
-        (
-            "qubit q; duration d = durationof({ x q; });",
-            ErrorKind::Unsupported,
-            "line 1, column 23: 'durationof' is not converted yet: how long a gate takes is known when the schedule is compiled for a device",
-        ),
-        (
             "gate g a { x[40ns] a; } qubit q; pow(0.5) @ g q;",
             ErrorKind::Unsupported,
             "line 1, column 13: a gate that is given a duration in the definition of 'g' is not \

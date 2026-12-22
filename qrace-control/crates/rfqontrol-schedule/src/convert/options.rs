@@ -20,14 +20,14 @@ use std::rc::Rc;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    ClassicalType, ClassicalTypeKind, Expression, IOKeyword, Identifier, Span, Statement,
-    StatementKind,
+    ClassicalType, ClassicalTypeKind, IOKeyword, Identifier, Span, Statement, StatementKind,
 };
 use rfqontrol_qasm::parse;
 use serde::{Deserialize, Serialize};
 
 use super::tracks::Tracks;
 use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, Place, get_error};
+use crate::device::QuantumDevice;
 use crate::pulse::PulseOperation;
 use crate::schedule::{LoopStrategy, Schedule};
 
@@ -51,6 +51,12 @@ pub struct ConversionOptions {
     /// loop out, pass after pass.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub loop_strategy: Option<LoopStrategy>,
+    /// The device the program is converted for, which says how long its gates take, for a
+    /// `durationof` or a `stretch` beside them. `compile_with` sets it to the device it
+    /// compiles for. Without it, what takes the duration of a gate is `Unsupported`. It is
+    /// not part of the options as JSON.
+    #[serde(skip)]
+    pub device: Option<QuantumDevice>,
 }
 
 impl ConversionOptions {
@@ -242,6 +248,7 @@ impl Converter<'_> {
         let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
         let tree = parse(text).map_err(wrap)?;
         check_are_at_top(&tree.statements).map_err(wrap)?;
+        self.stretches.note(&tree.statements);
         self.included.push(filename.to_owned());
         let outer = self.file.replace(Rc::from(filename));
         let result = self.add_statements(&tree.statements);
@@ -318,10 +325,9 @@ impl Converter<'_> {
         &mut self,
         span: Span,
         what: &str,
-        duration: &Expression,
+        seconds: f64,
         add: impl FnOnce(&mut Self) -> Result<()>,
     ) -> Result<()> {
-        let seconds = self.variables.get_duration(duration)?;
         let mut name = format!(
             "{what} at line {}, column {}",
             span.start_line,

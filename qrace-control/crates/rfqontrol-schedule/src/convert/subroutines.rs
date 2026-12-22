@@ -41,6 +41,7 @@ pub(super) struct Subroutine {
 }
 
 /// A call of a subroutine that is being done.
+#[derive(Clone)]
 pub(super) struct Frame {
     name: String,
     return_type: Option<ClassicalType>,
@@ -137,13 +138,20 @@ impl Converter<'_> {
     /// keeps what each returns for when the expression is worked out.
     pub(super) fn prepare(&mut self, expression: &Expression) -> Result<()> {
         let has_calls = !self.subroutines.is_empty() || !self.pulses.bodies.is_empty();
-        if (!has_calls && !self.has_bit_values) || self.has_ended {
+        let is_timed = super::timing::has_duration_of(expression);
+        if (!has_calls && !self.has_bit_values && !is_timed) || self.has_ended {
             return Ok(());
         }
         if self.prepare_bits(expression)? {
             return Ok(());
         }
         match &expression.kind {
+            ExpressionKind::DurationOf { target } => {
+                let seconds = self.get_duration_of(expression.span, target)?;
+                self.variables
+                    .set_result(expression.span, Value::Duration(seconds));
+                Ok(())
+            }
             ExpressionKind::FunctionCall { name, arguments } => {
                 if !self.subroutines.contains_key(&name.name) {
                     // What a frame is at is read as a call is done: before the expression.
@@ -290,9 +298,6 @@ impl Converter<'_> {
     /// body has them done when each of its expressions is worked out, which may be many
     /// times, and one that is a call or is given a call does it itself.
     pub(super) fn prepare_statement(&mut self, statement: &Statement) -> Result<()> {
-        if self.subroutines.is_empty() && self.pulses.bodies.is_empty() && !self.has_bit_values {
-            return Ok(());
-        }
         // A statement of a calibration, and not of a subroutine that it calls.
         let is_of_calibration = self
             .pulses

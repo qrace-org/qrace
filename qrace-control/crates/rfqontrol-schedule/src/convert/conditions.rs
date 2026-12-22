@@ -64,6 +64,7 @@ pub(super) struct Played {
 
 /// The schedule that the statements of an `if` on what is measured are added to, with what
 /// to go back to when it is closed.
+#[derive(Clone)]
 pub(super) struct Segment {
     outer: Schedule,
     outer_tracks: Tracks,

@@ -27,6 +27,7 @@ mod pulses;
 mod registers;
 mod subroutines;
 mod sweeps;
+mod timing;
 mod tracks;
 mod two_qubits;
 mod unitary;
@@ -54,6 +55,7 @@ pub use outputs::{OutputResult, OutputType, OutputValues, Outputs};
 use pulses::Pulses;
 use registers::Registers;
 use subroutines::{Frame, Subroutine};
+use timing::{Recorded, Stretches};
 use tracks::Tracks;
 use values::{Number, Value, Variables};
 
@@ -155,8 +157,12 @@ fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, 
         included: Vec::new(),
         file: None,
         computation: outputs::Computation::default(),
+        stretches: Stretches::default(),
+        recorder: None,
+        phase_reads: BTreeMap::new(),
     };
     converter.check_time_step()?;
+    converter.stretches.note(&program.statements);
     converter.variables.set_time_step(options.time_step);
     options::check_are_at_top(&program.statements)?;
     let converted = converter
@@ -168,6 +174,7 @@ fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, 
         return convert(program, &options);
     }
     converted?;
+    converter.check_phase_reads()?;
     converter.set_late_labels();
     let outputs = converter.get_outputs()?;
     Ok((converter.schedule, outputs))
@@ -182,6 +189,7 @@ pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
     Error::at(kind, position, message)
 }
 
+#[derive(Clone)]
 struct Converter<'a> {
     schedule: Schedule,
     registers: Registers,
@@ -249,6 +257,12 @@ struct Converter<'a> {
     file: Option<Rc<str>>,
     /// What is worked out from what is measured, for the outputs.
     computation: outputs::Computation,
+    /// The `stretch` durations of the program, and what they were solved to be.
+    stretches: Stretches,
+    /// What the statements of a box are recorded as while its stretches are solved.
+    recorder: Option<Vec<Recorded>>,
+    /// Where the phase of each clock was read with `get_phase`.
+    phase_reads: BTreeMap<String, Span>,
 }
 
 /// A measurement of a qubit into a bit.
@@ -344,6 +358,9 @@ impl Converter<'_> {
         if self.has_ended {
             return Ok(());
         }
+        if self.record(statement)? {
+            return Ok(());
+        }
         self.add_prepared(statement)
     }
 
@@ -383,15 +400,18 @@ impl Converter<'_> {
                 }
                 self.add_include(span, filename)
             }
-            StatementKind::CompoundStatement { statements }
-            | StatementKind::Box {
+            StatementKind::CompoundStatement { statements } => self.add_block(statements),
+            StatementKind::Box {
                 duration: None,
-                body: statements,
-            } => self.add_block(statements),
+                body,
+            } => self.add_box(span, None, body),
             StatementKind::Box {
                 duration: Some(duration),
                 body,
-            } => self.add_timed(span, "box", duration, |converter| converter.add_block(body)),
+            } => {
+                let seconds = self.variables.get_duration(duration)?;
+                self.add_box(span, Some(seconds), body)
+            }
             // A gate that is given a duration is a box of that length with the gate in it.
             StatementKind::QuantumGate {
                 modifiers,
@@ -412,7 +432,8 @@ impl Converter<'_> {
                     annotations: Vec::new(),
                     kind,
                 };
-                self.add_timed(span, "gate", duration, |converter| {
+                let seconds = self.variables.get_duration(duration)?;
+                self.add_timed(span, "gate", seconds, |converter| {
                     converter.add_prepared(&gate)
                 })
             }
@@ -434,6 +455,13 @@ impl Converter<'_> {
                 identifier,
                 init_expression,
             } => {
+                let value = match init_expression {
+                    Some(ast::Value::Expression(value)) => Some(value),
+                    _ => None,
+                };
+                if self.add_stretch(classical_type, identifier, value)? {
+                    return Ok(());
+                }
                 let ClassicalTypeKind::BitType { size } = &classical_type.kind else {
                     let value = match init_expression {
                         None => None,
@@ -499,6 +527,9 @@ impl Converter<'_> {
                     let message = "a constant is not a measurement";
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
                 };
+                if self.add_stretch(classical_type, identifier, Some(value))? {
+                    return Ok(());
+                }
                 self.check_is_new(identifier)?;
                 if self.get_call(value).is_some() {
                     let given = self.get_given(value)?;
@@ -587,11 +618,15 @@ impl Converter<'_> {
                 Ok(())
             }
             StatementKind::DelayInstruction { duration, qubits } => {
-                let duration = self.variables.get_duration(duration)?;
+                let duration = self.get_delay(duration)?;
                 let qubits = self.get_all_qubits(qubits)?;
                 if duration > 0.0 {
                     let idle = PulseOperation::IdlePulse { duration };
                     self.tracks.add(&mut self.schedule, qubits.as_deref(), idle);
+                } else if let Some(qubits) = &qubits
+                    && self.timed_depth > 0
+                {
+                    self.tracks.touch(qubits);
                 }
                 Ok(())
             }
@@ -729,6 +764,13 @@ impl Converter<'_> {
             Operand::IndexedIdentifier(indexed) => &indexed.name,
         };
         let name = &identifier.name;
+        if self.variables.has_stretchy(name) {
+            let message = format!(
+                "'{name}' has a stretch in it, and a new value for it is not converted: declare \
+                 another duration"
+            );
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
+        }
         // In a subroutine that the `if` calls, a variable is of the call.
         if let Some(frames) = self.conditional_frames
             && !self.registers.has_bits(name)
