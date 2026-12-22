@@ -12,6 +12,7 @@
 
 //! The Python wrapper of rfqontrol: `rfqontrol._native`, re-exported by the Python package.
 
+mod enums;
 mod error;
 mod qasm;
 mod qblox;
@@ -28,6 +29,11 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "RfqontrolError",
         module.py().get_type::<error::RfqontrolError>(),
     )?;
+    module.add_class::<enums::ErrorKind>()?;
+    module.add_class::<enums::ModuleParameter>()?;
+    module.add_class::<enums::ModuleType>()?;
+    module.add_class::<enums::Span>()?;
+    module.add_class::<enums::Ramp>()?;
     module.add_class::<qblox::Cluster>()?;
     module.add_class::<spirack::SpiRack>()?;
     module.add_class::<twin::Twin>()?;

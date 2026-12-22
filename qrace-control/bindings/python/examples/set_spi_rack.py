@@ -21,7 +21,9 @@ amperes for an S4g, volts for a D5a.
 import sys
 
 from rfqontrol import RfqontrolError
-from rfqontrol.spirack import SpiRack
+from rfqontrol.spirack import SpiModuleType, SpiRack
+
+MODULE_TYPES = {"S4g": SpiModuleType.S4G, "D5a": SpiModuleType.D5A}
 
 USAGE = "usage: set_spi_rack.py <port> <module address> <S4g or D5a> <dac> <value>"
 
@@ -38,7 +40,9 @@ def main(arguments: list[str]) -> int:
 def run(arguments: list[str]) -> None:
     if len(arguments) != 5:
         raise ValueError(USAGE)
-    port, module_type = arguments[0], arguments[2]
+    port, module_type = arguments[0], MODULE_TYPES.get(arguments[2])
+    if module_type is None:
+        raise ValueError(USAGE)
     try:
         module, dac, value = int(arguments[1]), int(arguments[3]), float(arguments[4])
     except ValueError:
@@ -47,7 +51,7 @@ def run(arguments: list[str]) -> None:
     with SpiRack.connect(port) as rack:
         print(f"firmware {rack.get_firmware_version()}, {rack.get_temperature()} °C")
         rack.add_spi_module(module, module_type)
-        is_current = rack.get_modules()[module] == "S4g"
+        is_current = rack.get_modules()[module] == SpiModuleType.S4G
         unit = "A" if is_current else "V"
         print(f"span {rack.get_span(module, dac)}, in steps of {rack.get_stepsize(module, dac)} {unit}")
         if is_current:

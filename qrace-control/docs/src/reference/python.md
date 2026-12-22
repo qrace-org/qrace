@@ -20,7 +20,7 @@ try:
         status = cluster.wait_for_sequencer(2, 0, timeout=10.0)
         print(status["state"])
 except RfqontrolError as error:
-    print(error.kind, error)
+    print(error.kind, error)  # an ErrorKind, such as ErrorKind.TIMEOUT
 ```
 
 ## Install
@@ -57,7 +57,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `get_acquisitions(slot, sequencer)` | A dict by acquisition name, as `qblox-instruments` returns it. Empty bins are NaN. |
 | `check_error_queue()` | Nothing; raises if the queue held anything. |
 | `set_reference_source(is_internal)` | Nothing. |
-| `set_module_parameter(slot, parameter, index, value)`, `get_module_parameter(slot, parameter, index)` | Nothing, and a `float`. `parameter` is a name: `"output_attenuation"`, `"input_attenuation"`, `"input_gain"`, `"dac_offset"`, `"output_amplifier_offset"`, `"input_offset"`, `"lo_frequency"` or `"lo_enabled"`. |
+| `set_module_parameter(slot, parameter, index, value)`, `get_module_parameter(slot, parameter, index)` | Nothing, and a `float`. `parameter` is a `rfqontrol.qblox.ModuleParameter`: `OUTPUT_ATTENUATION`, `INPUT_ATTENUATION`, `INPUT_GAIN`, `DAC_OFFSET`, `OUTPUT_AMPLIFIER_OFFSET`, `INPUT_OFFSET`, `LO_FREQUENCY` or `LO_ENABLED`. |
 | `get_sequencer_config(slot, sequencer)`, `get_scope_config(slot)` | A dict, as the cluster keeps it. |
 | `update_sequencer_config(slot, sequencer, changes)`, `update_scope_config(slot, changes)` | Nothing. `changes` is a dict from JSON pointer to value: `{"/awg/0/nco/freq_hz": 50e6}`. |
 | `get_io_channel_config(slot, channel)`, `update_io_channel_config(slot, channel, changes)` | The configuration of a channel of a [QTM](./qblox-compiler.md#the-qtm), a dict; `changes` is a dict from the name of a value to what to set it to: `{"out_mode": "high"}`. |
@@ -130,26 +130,27 @@ what each bit measured, and `examples/run_two_qubits.py` first sets the flux bia
 [Qblox SPI rack](./spi-rack.md).
 
 ```python
-from rfqontrol.spirack import SpiRack
+from rfqontrol.spirack import Ramp, SpiModuleType, SpiRack
 
 with SpiRack.connect("/dev/ttyACM0", timeout=1.0) as rack:
-    rack.add_spi_module(2, "S4g")            # the module at address 2 is an S4g
+    rack.add_spi_module(2, SpiModuleType.S4G)          # the module at address 2 is an S4g
     rack.set_current(2, 0, 1.5e-3)           # module 2, dac 0, in amperes
     print(rack.get_current(2, 0), rack.get_span(2, 0))
 
-    rack.set_ramp(2, 0, rate=1e-3, max_step=0.5e-3)
+    rack.set_ramp(2, 0, Ramp(rate=1e-3, max_step=0.5e-3))
     rack.set_current(2, 0, 0.0)              # returns when the ramp is done
 ```
 
-Its methods are those of the Rust `SpiRack`, with a span as its name, such as `"range_max_bi"`.
-`get_battery_voltages` returns a tuple, `get_modules` a dict from address to `"S4g"` or `"D5a"`, and
-`get_ramp` a dict with `rate` and `max_step`, or `None`; `clear_ramp` takes a ramp off. A call that
+Its methods are those of the Rust `SpiRack`, with a module type as a `SpiModuleType` (`S4G` or
+`D5A`), a span as a `Span` (`RANGE_MAX_BI`, `RANGE_2V_BI` and so on) and a ramp as a `Ramp`; a name or a
+dict where one of them is wanted is a `TypeError`. `get_battery_voltages` returns a tuple,
+`get_modules` a dict from address to `SpiModuleType`, and `get_ramp` a `Ramp`, or `None`; `clear_ramp` takes a ramp off. A call that
 waits, a ramp among them, does not hold the interpreter, but other calls on the same rack wait for
 it. `connect` takes the serial port of the rack, or the `socket://host:port` of an
 [emulated one](./spi-rack.md#the-emulator). `examples/set_spi_rack.py` sets one DAC and reads it back.
 
 A ramp is [stopped](./spi-rack.md#stopping-a-ramp) by `rack.stop_ramp()` from another thread, and
-the call that ramps then raises an error of the kind `"stopped"`; `rack.is_ramping()` says whether
+the call that ramps then raises an error of the kind `ErrorKind.STOPPED`; `rack.is_ramping()` says whether
 one is under way. Ctrl-C stops a ramp too, and `KeyboardInterrupt` is raised from the call. Either
 way the DAC stays at the step it is on:
 
@@ -188,15 +189,15 @@ A chip and a wiring are typed, frozen classes: `Chip`, `Transmon`, `Resonator`, 
 `Wiring`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`, made with the attributes the
 [twin](./twin.md) reads, so a chip can be written in Python as well as read from a file. A class
 that is made has been checked: an attribute it does not have, or of the wrong type, raises
-`TypeError`, and a value out of its range raises `RfqontrolError` of the kind `invalid_input`, so
+`TypeError`, and a value out of its range raises `RfqontrolError` of the kind `ErrorKind.INVALID_INPUT`, so
 no chip with a misspelled name or a t2 above twice its t1 exists to be started. `Chip.from_toml`,
 `from_json`, `from_yaml` and `from_file`, and `Wiring`'s, check as they read, and `from_dict` and
 `to_dict` take and give plain values. `PhaseDirection`, `ModuleType` and `TextFormat` are enums.
 
 `Twin.start` takes the keywords `cluster`, `port`, `seed`, `modules` (a `ModuleType` by slot) and
 `idn`. A chip and a wiring that do not fit, or an option that is refused, raise `RfqontrolError` of
-the kind `invalid_input`, and an instrument that cannot listen, as on a port in use, of the kind
-`connection`. The twin stops at the end of the `with`, at `stop()`, or once nothing refers to it.
+the kind `ErrorKind.INVALID_INPUT`, and an instrument that cannot listen, as on a port in use, of the kind
+`ErrorKind.CONNECTION`. The twin stops at the end of the `with`, at `stop()`, or once nothing refers to it.
 
 ## Compile a schedule
 
@@ -257,9 +258,8 @@ bins["integration"]["path0"]  # ten floats
 bins["avg_cnt"]               # ten ints
 ```
 
-Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is one of `"connection"`,
-`"timeout"`, `"protocol"`, `"instrument"`, `"unsupported"`, `"invalid_input"`, `"stopped"` and
-`"internal"`.
+Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is an `rfqontrol.ErrorKind`: `CONNECTION`,
+`TIMEOUT`, `PROTOCOL`, `INSTRUMENT`, `UNSUPPORTED`, `INVALID_INPUT`, `STOPPED` or `INTERNAL`.
 Its `line` and `column` are where in the text of a program the failure is, from 1, or `None`.
 An argument of the wrong type raises `TypeError`, as in any Python call: so does a schedule or a
 configuration that is neither a dict nor text. `Cluster()` raises

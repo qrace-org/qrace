@@ -19,10 +19,10 @@ use std::thread;
 use std::time::Duration;
 
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
 use rfqontrol::Result;
-use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack as RustSpiRack};
+use rfqontrol::spirack::{Ramp as RustRamp, RampControl, SpiRack as RustSpiRack};
 
+use crate::enums::{ModuleType, Ramp, Span};
 use crate::error::{get_invalid_input_err, to_py_err};
 
 const DEFAULT_TIMEOUT: f64 = 1.0;
@@ -107,17 +107,21 @@ impl SpiRack {
         Ok((positive, negative))
     }
 
-    fn add_spi_module(&self, py: Python<'_>, address: i64, module_type: &str) -> PyResult<()> {
+    fn add_spi_module(
+        &self,
+        py: Python<'_>,
+        address: i64,
+        module_type: ModuleType,
+    ) -> PyResult<()> {
         let address = get_number("module address", address)?;
-        let module_type = ModuleType::from_name(module_type).map_err(|error| to_py_err(&error))?;
-        self.run(py, |rack| rack.add_spi_module(address, module_type))
+        self.run(py, |rack| rack.add_spi_module(address, module_type.into()))
     }
 
-    fn get_modules(&self, py: Python<'_>) -> PyResult<BTreeMap<u8, &'static str>> {
+    fn get_modules(&self, py: Python<'_>) -> PyResult<BTreeMap<u8, ModuleType>> {
         let modules = self.run(py, |rack| Ok(rack.get_modules()))?;
         Ok(modules
             .into_iter()
-            .map(|(address, module_type)| (address, module_type.get_name()))
+            .map(|(address, module_type)| (address, module_type.into()))
             .collect())
     }
 
@@ -141,15 +145,14 @@ impl SpiRack {
         self.run(py, |rack| rack.get_voltage(module, dac))
     }
 
-    fn set_span(&self, py: Python<'_>, module: i64, dac: i64, span: &str) -> PyResult<()> {
+    fn set_span(&self, py: Python<'_>, module: i64, dac: i64, span: Span) -> PyResult<()> {
         let (module, dac) = get_dac_address(module, dac)?;
-        let span = Span::from_name(span).map_err(|error| to_py_err(&error))?;
-        self.run(py, |rack| rack.set_span(module, dac, span))
+        self.run(py, |rack| rack.set_span(module, dac, span.into()))
     }
 
-    fn get_span(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<&'static str> {
+    fn get_span(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<Span> {
         let (module, dac) = get_dac_address(module, dac)?;
-        self.run(py, |rack| Ok(rack.get_span(module, dac)?.get_name()))
+        self.run(py, |rack| Ok(rack.get_span(module, dac)?.into()))
     }
 
     fn get_stepsize(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<f64> {
@@ -157,16 +160,12 @@ impl SpiRack {
         self.run(py, |rack| rack.get_stepsize(module, dac))
     }
 
-    fn set_ramp(
-        &self,
-        py: Python<'_>,
-        module: i64,
-        dac: i64,
-        rate: f64,
-        max_step: f64,
-    ) -> PyResult<()> {
+    fn set_ramp(&self, py: Python<'_>, module: i64, dac: i64, ramp: Ramp) -> PyResult<()> {
         let (module, dac) = get_dac_address(module, dac)?;
-        let ramp = Some(Ramp { rate, max_step });
+        let ramp = Some(RustRamp {
+            rate: ramp.rate,
+            max_step: ramp.max_step,
+        });
         self.run(py, |rack| rack.set_ramp(module, dac, ramp))
     }
 
@@ -175,20 +174,13 @@ impl SpiRack {
         self.run(py, |rack| rack.set_ramp(module, dac, None))
     }
 
-    fn get_ramp<'py>(
-        &self,
-        py: Python<'py>,
-        module: i64,
-        dac: i64,
-    ) -> PyResult<Option<Bound<'py, PyDict>>> {
+    fn get_ramp(&self, py: Python<'_>, module: i64, dac: i64) -> PyResult<Option<Ramp>> {
         let (module, dac) = get_dac_address(module, dac)?;
-        let Some(ramp) = self.run(py, |rack| rack.get_ramp(module, dac))? else {
-            return Ok(None);
-        };
-        let fields = PyDict::new(py);
-        fields.set_item("rate", ramp.rate)?;
-        fields.set_item("max_step", ramp.max_step)?;
-        Ok(Some(fields))
+        let ramp = self.run(py, |rack| rack.get_ramp(module, dac))?;
+        Ok(ramp.map(|ramp| Ramp {
+            rate: ramp.rate,
+            max_step: ramp.max_step,
+        }))
     }
 
     fn set_dacs_zero(&self, py: Python<'_>) -> PyResult<()> {

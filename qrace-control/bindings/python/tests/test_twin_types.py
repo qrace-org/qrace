@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from rfqontrol import RfqontrolError, _native
+from rfqontrol import ErrorKind, RfqontrolError, _native
 from rfqontrol.twin import (
     BiasLine,
     Chip,
@@ -144,7 +144,7 @@ def test_a_class_with_the_wrong_type_or_name_is_never_made(make, expected):
 def test_a_class_with_a_value_out_of_its_range_is_never_made(make, expected):
     with pytest.raises(RfqontrolError, match=expected) as raised:
         make()
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def get_connector() -> Connector:

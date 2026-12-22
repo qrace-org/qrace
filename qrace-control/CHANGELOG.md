@@ -260,6 +260,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `twin.Start(chipText, wiringText, Options{Format})` is `twin.Start(chip, wiring, Options)` with a
   `twin.Chip` and a `twin.Wiring`, and `Options.Format` is gone. Read a file with `Chip.from_file`,
   `Wiring.from_file` (Go: `ReadChip`, `ReadWiring`).
+- Python, breaking: what was a string is an enum or a class. `RfqontrolError.kind` is an `ErrorKind`;
+  `Cluster.set_module_parameter` and `get_module_parameter` take a `ModuleParameter`; `SpiRack` takes
+  and gives a `SpiModuleType` and a `Span`, and `set_ramp(module, dac, Ramp(rate, max_step))` and
+  `get_ramp` use a `Ramp`, not keywords and a dict. A name where one of them is wanted is a
+  `TypeError`, not a failure found by the library.
 
 ### Fixed
 

@@ -17,8 +17,8 @@ import threading
 
 import pytest
 
-from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster
+from rfqontrol import ErrorKind, RfqontrolError
+from rfqontrol.qblox import Cluster, ModuleParameter
 
 TIMEOUT = 5.0
 QCM_SLOT = 2
@@ -123,7 +123,7 @@ def test_a_program_that_does_not_assemble_is_an_instrument_error(address):
         with pytest.raises(RfqontrolError, match="fly") as raised:
             cluster.upload_sequence(QCM_SLOT, SEQUENCER, {"program": "fly R0\nstop"})
 
-        assert raised.value.kind == "instrument"
+        assert raised.value.kind == ErrorKind.INSTRUMENT
         cluster.check_error_queue()
 
 
@@ -141,7 +141,7 @@ def test_something_that_is_no_sequence_is_invalid_input(address, sequence):
         with pytest.raises(RfqontrolError, match="not a sequence") as raised:
             cluster.upload_sequence(QCM_SLOT, SEQUENCER, sequence)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_a_slot_without_a_module_is_invalid_input(address):
@@ -149,7 +149,7 @@ def test_a_slot_without_a_module_is_invalid_input(address):
         with pytest.raises(RfqontrolError, match="slot 7") as raised:
             cluster.arm_sequencer(EMPTY_SLOT, SEQUENCER)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_acquiring_on_a_module_that_only_plays_is_invalid_input(address):
@@ -157,14 +157,14 @@ def test_acquiring_on_a_module_that_only_plays_is_invalid_input(address):
         with pytest.raises(RfqontrolError) as raised:
             cluster.get_acquisitions(QCM_SLOT, SEQUENCER)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_nothing_listening_is_a_connection_error():
     with pytest.raises(RfqontrolError) as raised:
         Cluster.connect("127.0.0.1:1", TIMEOUT)
 
-    assert raised.value.kind == "connection"
+    assert raised.value.kind == ErrorKind.CONNECTION
     assert str(raised.value).startswith("connection error: ")
 
 
@@ -174,7 +174,7 @@ def test_another_manufacturers_instrument_is_unsupported(start_emulator):
     with pytest.raises(RfqontrolError, match="Acme") as raised:
         Cluster.connect(address, TIMEOUT)
 
-    assert raised.value.kind == "unsupported"
+    assert raised.value.kind == ErrorKind.UNSUPPORTED
 
 
 @pytest.mark.parametrize("timeout", [-1.0, math.nan, math.inf])
@@ -182,7 +182,7 @@ def test_a_timeout_that_is_no_duration_is_invalid_input(address, timeout):
     with pytest.raises(RfqontrolError) as raised:
         Cluster.connect(address, timeout)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 @pytest.mark.parametrize(("slot", "sequencer", "name"), [(-1, 0, "slot"), (2, -1, "sequencer")])
@@ -191,7 +191,7 @@ def test_a_negative_slot_or_sequencer_is_invalid_input(address, slot, sequencer,
         with pytest.raises(RfqontrolError, match=name) as raised:
             cluster.arm_sequencer(slot, sequencer)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_a_closed_cluster_refuses_calls(address):
@@ -202,7 +202,7 @@ def test_a_closed_cluster_refuses_calls(address):
 
     with pytest.raises(RfqontrolError, match="closed") as raised:
         cluster.get_identity()
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_threads_may_share_a_cluster(address):
@@ -239,7 +239,7 @@ def test_a_sequencer_configuration_is_updated_in_part(address):
         assert after["awg"][0]["gain_path"] == before["awg"][0]["gain_path"]
         with pytest.raises(RfqontrolError, match="has no setting '/awg/0/nco/frequency'") as raised:
             cluster.update_sequencer_config(2, 0, {"/awg/0/nco/frequency": 1.0})
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
         with pytest.raises(RfqontrolError, match="not a dict of settings and their values"):
             cluster.update_sequencer_config(2, 0, [1, 2])
 
@@ -257,28 +257,27 @@ def test_channel_maps_are_set_and_read_back(address):
 
         with pytest.raises(RfqontrolError, match="not two lists of channels") as raised:
             cluster.set_channel_map(2, 0, [[0]])
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
         # A module that only plays has no inputs to connect.
         with pytest.raises(RfqontrolError) as raised:
             cluster.get_acquisition_channel_map(2, 0)
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_a_module_parameter_is_set_and_read_back(address):
     with Cluster.connect(address) as cluster:
-        cluster.set_module_parameter(2, "dac_offset", 1, 0.25)
-        assert cluster.get_module_parameter(2, "dac_offset", 1) == 0.25
-        cluster.set_module_parameter(4, "input_gain", 0, 6)
-        assert cluster.get_module_parameter(4, "input_gain", 0) == 6.0
+        cluster.set_module_parameter(2, ModuleParameter.DAC_OFFSET, 1, 0.25)
+        assert cluster.get_module_parameter(2, ModuleParameter.DAC_OFFSET, 1) == 0.25
+        cluster.set_module_parameter(4, ModuleParameter.INPUT_GAIN, 0, 6)
+        assert cluster.get_module_parameter(4, ModuleParameter.INPUT_GAIN, 0) == 6.0
 
         with pytest.raises(RfqontrolError) as raised:
-            cluster.set_module_parameter(4, "input_gain", 0, 6.5)
-        assert raised.value.kind == "invalid_input"
-        with pytest.raises(RfqontrolError, match="a module has no parameter 'volume'") as raised:
-            cluster.get_module_parameter(2, "volume", 0)
-        assert raised.value.kind == "invalid_input"
+            cluster.set_module_parameter(4, ModuleParameter.INPUT_GAIN, 0, 6.5)
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
+        with pytest.raises(TypeError):
+            cluster.get_module_parameter(2, "dac_offset", 0)
         with pytest.raises(RfqontrolError, match="-1 is not a number of an output"):
-            cluster.get_module_parameter(2, "dac_offset", -1)
+            cluster.get_module_parameter(2, ModuleParameter.DAC_OFFSET, -1)
 
 
 def test_a_scope_configuration_and_the_reference_source_are_set(address):
@@ -289,7 +288,7 @@ def test_a_scope_configuration_and_the_reference_source_are_set(address):
         assert cluster.get_scope_config(4) == config
         with pytest.raises(RfqontrolError) as raised:
             cluster.get_scope_config(2)
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
 
         cluster.set_reference_source(False)
         cluster.set_reference_source(True)

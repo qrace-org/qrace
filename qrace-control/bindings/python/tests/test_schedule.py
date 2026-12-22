@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 import rfqontrol
-from rfqontrol import RfqontrolError, compile_to_device
+from rfqontrol import ErrorKind, RfqontrolError, compile_to_device
 from rfqontrol.qblox import Cluster, compile
 
 TIMEOUT = 5.0
@@ -215,29 +215,29 @@ def test_a_loop_the_cluster_runs_acquires_what_one_written_out_does(start_emulat
 @pytest.mark.parametrize(
     ("schedule", "device", "kind", "text"),
     [
-        ({"operations": [{"name": "X", "qubit": "q9"}]}, DEVICE_YAML, "invalid_input", "'q9'"),
-        ({"operations": [{"name": "Xx", "qubit": "q0"}]}, DEVICE_YAML, "invalid_input", "'Xx'"),
-        ({"operations": []}, DEVICE_YAML, "invalid_input", "no operations"),
+        ({"operations": [{"name": "X", "qubit": "q9"}]}, DEVICE_YAML, ErrorKind.INVALID_INPUT, "'q9'"),
+        ({"operations": [{"name": "Xx", "qubit": "q0"}]}, DEVICE_YAML, ErrorKind.INVALID_INPUT, "'Xx'"),
+        ({"operations": []}, DEVICE_YAML, ErrorKind.INVALID_INPUT, "no operations"),
         (
             {"operations": [{"name": "X", "qubit": "q0", "device_overrides": {"amp": 1}}]},
             DEVICE_YAML,
-            "invalid_input",
+            ErrorKind.INVALID_INPUT,
             "'amp'",
         ),
         (
             {"operations": [{"name": "Measure", "qubits": ["q0"], "acq_protocol": "LongTimeTrace"}]},
             DEVICE_YAML,
-            "unsupported",
+            ErrorKind.UNSUPPORTED,
             "LongTimeTrace",
         ),
-        (GATES, DEVICE_YAML.replace("amp180: 0.25", "amp180: .nan"), "invalid_input", "rxy.amp180"),
-        (GATES, "elements: [", "invalid_input", "device configuration"),
-        (GATES, DEVICE_YAML + "\0", "invalid_input", "'device_config' holds a zero byte"),
-        (json.dumps(GATES) + "\0", DEVICE_YAML, "invalid_input", "'schedule' holds a zero byte"),
+        (GATES, DEVICE_YAML.replace("amp180: 0.25", "amp180: .nan"), ErrorKind.INVALID_INPUT, "rxy.amp180"),
+        (GATES, "elements: [", ErrorKind.INVALID_INPUT, "device configuration"),
+        (GATES, DEVICE_YAML + "\0", ErrorKind.INVALID_INPUT, "'device_config' holds a zero byte"),
+        (json.dumps(GATES) + "\0", DEVICE_YAML, ErrorKind.INVALID_INPUT, "'schedule' holds a zero byte"),
         (GATES, {"elements": {"q0": {"element_type": "BasicTransmonElement", "measure": 1}}},
-         "invalid_input", "device configuration"),
+         ErrorKind.INVALID_INPUT, "device configuration"),
         ({"operations": [{"name": "Rz", "theta": math.nan, "qubit": "q0"}]}, DEVICE_YAML,
-         "invalid_input", "'schedule' cannot be written as JSON"),
+         ErrorKind.INVALID_INPUT, "'schedule' cannot be written as JSON"),
     ],
 )
 def test_what_cannot_be_compiled_says_why(schedule, device, kind, text):

@@ -23,12 +23,13 @@ use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
     AcquisitionProtocol, AcquisitionResult, AcquisitionValues, ChannelMap, Cluster as RustCluster,
-    ClusterInstructions, HardwareConfig, ModuleParameter, Sequence, compile as compile_schedule,
-    join_bits as join_register_bits,
+    ClusterInstructions, HardwareConfig, ModuleParameter as RustModuleParameter, Sequence,
+    compile as compile_schedule, join_bits as join_register_bits,
 };
 use rfqontrol::schedule::{Complex64, TimedSchedule};
 use serde_json::{Map, Value};
 
+use crate::enums::ModuleParameter;
 use crate::error::{get_invalid_input_err, to_py_err};
 use crate::text::get_json_text;
 
@@ -290,15 +291,13 @@ impl Cluster {
 
     /// Sets a setting of a module that is one number.
     ///
-    /// `parameter` is 'output_attenuation' or 'input_attenuation' (decibels), 'input_gain'
-    /// (decibels), 'dac_offset' or 'input_offset' (volts), 'output_amplifier_offset'
-    /// (millivolts), 'lo_frequency' (hertz) or 'lo_enabled' (1 or 0). `index` says which
+    /// `parameter` is a `ModuleParameter`, in the unit its own documentation gives. `index` says which
     /// output, input or oscillator of the module.
     fn set_module_parameter(
         &self,
         py: Python<'_>,
         slot: i64,
-        parameter: &str,
+        parameter: ModuleParameter,
         index: i64,
         value: f64,
     ) -> PyResult<()> {
@@ -314,7 +313,7 @@ impl Cluster {
         &self,
         py: Python<'_>,
         slot: i64,
-        parameter: &str,
+        parameter: ModuleParameter,
         index: i64,
     ) -> PyResult<f64> {
         let slot = get_index("slot", slot)?;
@@ -488,9 +487,9 @@ impl Cluster {
     }
 }
 
-fn get_module_parameter(name: &str, index: i64) -> PyResult<ModuleParameter> {
+fn get_module_parameter(parameter: ModuleParameter, index: i64) -> PyResult<RustModuleParameter> {
     let index = get_index("number of an output, an input or an oscillator", index)?;
-    ModuleParameter::from_name(name, index).map_err(|error| to_py_err(&error))
+    Ok(parameter.at(index))
 }
 
 fn get_changes(changes: &Bound<'_, PyAny>) -> PyResult<Map<String, Value>> {

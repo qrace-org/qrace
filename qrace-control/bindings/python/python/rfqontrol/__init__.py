@@ -19,6 +19,7 @@ function of its own: `parse`, `convert_to_schedule`, `compile_to_device` and
 """
 
 from rfqontrol._native import (
+    ErrorKind,
     RfqontrolError,
     compile_to_device,
     convert_to_schedule,
@@ -26,4 +27,4 @@ from rfqontrol._native import (
 )
 from rfqontrol._native import compile_program as compile
 
-__all__ = ["RfqontrolError", "compile", "compile_to_device", "convert_to_schedule", "parse"]
+__all__ = ["ErrorKind", "RfqontrolError", "compile", "compile_to_device", "convert_to_schedule", "parse"]

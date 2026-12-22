@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from rfqontrol import RfqontrolError
+from rfqontrol import ErrorKind, RfqontrolError
 from rfqontrol.qblox import Cluster
 from rfqontrol.spirack import SpiRack
 from rfqontrol.twin import Chip, ModuleType, Twin, Wiring
@@ -75,7 +75,7 @@ def test_a_seed_makes_twins_read_the_same():
 def test_a_twin_that_is_refused_is_invalid_input(options, expected):
     with pytest.raises(RfqontrolError, match=expected) as raised:
         Twin.start(CHIP, WIRING, **options)
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 @pytest.mark.parametrize(
@@ -111,4 +111,4 @@ def test_a_stopped_twin_stops_listening():
         twin.cluster_address
     with pytest.raises(RfqontrolError) as raised:
         Cluster.connect(address, TIMEOUT)
-    assert raised.value.kind == "connection"
+    assert raised.value.kind == ErrorKind.CONNECTION

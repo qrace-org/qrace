@@ -12,6 +12,6 @@
 
 """Qblox SPI racks: currents on S4g modules and voltages on D5a modules."""
 
-from rfqontrol._native import SpiRack
+from rfqontrol._native import Ramp, Span, SpiModuleType, SpiRack
 
-__all__ = ["SpiRack"]
+__all__ = ["Ramp", "Span", "SpiModuleType", "SpiRack"]

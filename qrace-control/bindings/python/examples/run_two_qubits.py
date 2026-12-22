@@ -29,7 +29,7 @@ from pathlib import Path
 import rfqontrol
 from rfqontrol import RfqontrolError
 from rfqontrol.qblox import Cluster
-from rfqontrol.spirack import SpiRack
+from rfqontrol.spirack import Ramp, SpiModuleType, SpiRack
 
 CLUSTER_TIMEOUT = 10.0
 SHOTS = 1024
@@ -98,10 +98,10 @@ def set_biases(port: str, module: int, currents: list[float]) -> None:
     If one cannot be set, those before it are ramped back to what they were.
     """
     with SpiRack.connect(port) as rack:
-        rack.add_spi_module(module, "S4g")
+        rack.add_spi_module(module, SpiModuleType.S4G)
         previous = []
         for dac, current in enumerate(currents):
-            rack.set_ramp(module, dac, rate=RAMP_RATE, max_step=RAMP_MAX_STEP)
+            rack.set_ramp(module, dac, Ramp(rate=RAMP_RATE, max_step=RAMP_MAX_STEP))
             previous.append(rack.get_current(module, dac))
             try:
                 rack.set_current(module, dac, current)

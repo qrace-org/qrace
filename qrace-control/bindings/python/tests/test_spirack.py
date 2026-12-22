@@ -17,8 +17,8 @@ import threading
 import time
 
 import pytest
-from rfqontrol import RfqontrolError
-from rfqontrol.spirack import SpiRack
+from rfqontrol import ErrorKind, RfqontrolError
+from rfqontrol.spirack import Ramp, Span, SpiModuleType, SpiRack
 
 S4G = 2
 D5A = 4
@@ -27,8 +27,8 @@ D5A = 4
 @pytest.fixture
 def rack(port: str):
     with SpiRack.connect(port, timeout=5.0) as connected:
-        connected.add_spi_module(S4G, "S4g")
-        connected.add_spi_module(D5A, "D5a")
+        connected.add_spi_module(S4G, SpiModuleType.S4G)
+        connected.add_spi_module(D5A, SpiModuleType.D5A)
         yield connected
 
 
@@ -39,7 +39,7 @@ def test_a_current_and_a_voltage_are_set_and_read_back(rack: SpiRack) -> None:
     assert rack.get_current(S4G, 1) == pytest.approx(12.5e-3, abs=1e-12)
     assert rack.get_voltage(D5A, 9) == -1.0
     assert rack.get_current(S4G, 0) == 0.0
-    assert rack.get_modules() == {S4G: "S4g", D5A: "D5a"}
+    assert rack.get_modules() == {S4G: SpiModuleType.S4G, D5A: SpiModuleType.D5A}
 
 
 def test_the_controller_reports_its_version_temperature_and_batteries(rack: SpiRack) -> None:
@@ -54,17 +54,17 @@ def test_the_controller_reports_its_version_temperature_and_batteries(rack: SpiR
 def test_a_span_changes_and_keeps_the_value(rack: SpiRack) -> None:
     rack.set_voltage(D5A, 0, 1.5)
 
-    rack.set_span(D5A, 0, "range_2V_bi")
+    rack.set_span(D5A, 0, Span.RANGE_2V_BI)
 
-    assert rack.get_span(D5A, 0) == "range_2V_bi"
+    assert rack.get_span(D5A, 0) == Span.RANGE_2V_BI
     assert rack.get_voltage(D5A, 0) == 1.5
     assert rack.get_stepsize(D5A, 0) == 4.0 / 2**18
-    assert rack.get_span(S4G, 0) == "range_max_bi"
+    assert rack.get_span(S4G, 0) == Span.RANGE_MAX_BI
     assert rack.get_stepsize(S4G, 0) == 0.1 / 2**18
 
 
 def test_a_ramp_takes_its_time_and_does_not_hold_the_interpreter(rack: SpiRack) -> None:
-    rack.set_ramp(D5A, 2, rate=10.0, max_step=0.1)
+    rack.set_ramp(D5A, 2, Ramp(rate=10.0, max_step=0.1))
     ticks = []
     is_done = threading.Event()
 
@@ -85,7 +85,7 @@ def test_a_ramp_takes_its_time_and_does_not_hold_the_interpreter(rack: SpiRack) 
     assert 0.3 <= elapsed < 3.0
     assert len(ticks) > 5
     assert rack.get_voltage(D5A, 2) == 3.0
-    assert rack.get_ramp(D5A, 2) == {"rate": 10.0, "max_step": 0.1}
+    assert rack.get_ramp(D5A, 2) == Ramp(rate=10.0, max_step=0.1)
     assert rack.get_ramp(D5A, 3) is None
     rack.clear_ramp(D5A, 2)
     assert rack.get_ramp(D5A, 2) is None
@@ -108,7 +108,7 @@ def stop_when_ramping(rack: SpiRack, stop) -> threading.Thread:
 
 def test_a_ramp_is_stopped_from_another_thread(rack: SpiRack) -> None:
     # 40 mA at 20 mA a second: two seconds.
-    rack.set_ramp(S4G, 0, rate=20e-3, max_step=1e-4)
+    rack.set_ramp(S4G, 0, Ramp(rate=20e-3, max_step=1e-4))
     assert not rack.is_ramping()
     rack.stop_ramp()  # with no ramp under way: the next one is not stopped by it
     thread = stop_when_ramping(rack, rack.stop_ramp)
@@ -119,7 +119,7 @@ def test_a_ramp_is_stopped_from_another_thread(rack: SpiRack) -> None:
     elapsed = time.monotonic() - start
     thread.join()
 
-    assert raised.value.kind == "stopped"
+    assert raised.value.kind == ErrorKind.STOPPED
     assert str(raised.value).startswith("stopped: the ramp of dac 0 of module 2 to 0.04 A was stopped")
     assert elapsed < 0.5
     assert not rack.is_ramping()
@@ -131,7 +131,7 @@ def test_a_ramp_is_stopped_from_another_thread(rack: SpiRack) -> None:
 
 
 def test_an_interrupt_stops_a_ramp_and_is_raised(rack: SpiRack) -> None:
-    rack.set_ramp(D5A, 1, rate=1.0, max_step=0.01)
+    rack.set_ramp(D5A, 1, Ramp(rate=1.0, max_step=0.01))
     # What Ctrl-C does: the signal reaches the main thread, which is in the ramp.
     thread = stop_when_ramping(rack, lambda: signal.raise_signal(signal.SIGINT))
 
@@ -147,7 +147,7 @@ def test_an_interrupt_stops_a_ramp_and_is_raised(rack: SpiRack) -> None:
     # Setting every DAC to zero is interrupted as a whole.
     rack.clear_ramp(D5A, 1)
     rack.set_voltage(D5A, 1, 3.0)
-    rack.set_ramp(D5A, 1, rate=1.0, max_step=0.01)
+    rack.set_ramp(D5A, 1, Ramp(rate=1.0, max_step=0.01))
     rack.set_voltage(D5A, 2, 1.0)
     thread = stop_when_ramping(rack, lambda: signal.raise_signal(signal.SIGINT))
     with pytest.raises(KeyboardInterrupt):
@@ -162,7 +162,7 @@ def test_an_interrupt_stops_a_ramp_and_is_raised(rack: SpiRack) -> None:
 
 @pytest.mark.parametrize("wait", ["get_voltage", "close"])
 def test_an_interrupt_of_a_call_that_waits_for_a_ramp_stops_the_ramp(rack: SpiRack, wait: str) -> None:
-    rack.set_ramp(D5A, 1, rate=1.0, max_step=0.01)
+    rack.set_ramp(D5A, 1, Ramp(rate=1.0, max_step=0.01))
     kinds = []
 
     def ramp() -> None:
@@ -186,7 +186,7 @@ def test_an_interrupt_of_a_call_that_waits_for_a_ramp_stops_the_ramp(rack: SpiRa
     interrupt.join()
 
     assert elapsed < 1.0
-    assert kinds == ["stopped"]
+    assert kinds == [ErrorKind.STOPPED]
     # The rack was not closed, and is where the ramp left it.
     assert 0.0 < rack.get_voltage(D5A, 1) < 1.0
 
@@ -203,11 +203,11 @@ def test_every_dac_goes_to_zero(rack: SpiRack) -> None:
 
 def test_a_rack_keeps_what_it_was_set_to_between_connections(port: str) -> None:
     with SpiRack.connect(port) as first:
-        first.add_spi_module(D5A, "D5a")
+        first.add_spi_module(D5A, SpiModuleType.D5A)
         first.set_voltage(D5A, 3, 1.0)
 
     with SpiRack.connect(port) as second:
-        second.add_spi_module(D5A, "D5a")
+        second.add_spi_module(D5A, SpiModuleType.D5A)
 
         assert second.get_voltage(D5A, 3) == 1.0
 
@@ -233,20 +233,16 @@ def test_a_rack_keeps_what_it_was_set_to_between_connections(port: str) -> None:
             "invalid input: a D5a has dacs 0 to 15, not 16",
         ),
         (
-            lambda rack: rack.add_spi_module(5, "S5k"),
-            "invalid input: 'S5k' is not a module type; there are S4g and D5a",
-        ),
-        (
-            lambda rack: rack.add_spi_module(S4G, "S4g"),
+            lambda rack: rack.add_spi_module(S4G, SpiModuleType.S4G),
             "invalid input: module 2 was already added, as an S4g",
         ),
         (
-            lambda rack: rack.set_span(S4G, 0, "range_4V_bi"),
+            lambda rack: rack.set_span(S4G, 0, Span.RANGE_4V_BI),
             ("invalid input: 'range_4V_bi' is a span of a D5a; module 2 is an S4g, which has "
             "range_max_uni, range_max_bi, range_min_bi"),
         ),
         (
-            lambda rack: rack.set_ramp(S4G, 0, rate=0.0, max_step=1e-3),
+            lambda rack: rack.set_ramp(S4G, 0, Ramp(rate=0.0, max_step=1e-3)),
             "invalid input: the 'rate' of a ramp is above 0, not 0",
         ),
         (
@@ -268,7 +264,7 @@ def test_what_cannot_be_done_is_invalid_input(rack: SpiRack, call, message: str)
     with pytest.raises(RfqontrolError) as raised:
         call(rack)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     assert str(raised.value) == message
 
 
@@ -279,17 +275,23 @@ def test_a_wrong_type_is_a_type_error(rack: SpiRack) -> None:
         rack.set_current("two", 0, 0.0)
     with pytest.raises(TypeError):
         rack.add_spi_module(5, 4)
+    with pytest.raises(TypeError):
+        rack.add_spi_module(5, "S4g")
+    with pytest.raises(TypeError):
+        rack.set_span(S4G, 0, "range_max_bi")
+    with pytest.raises(TypeError):
+        rack.set_ramp(S4G, 0, {"rate": 1.0, "max_step": 0.1})
 
 
 def test_a_port_that_is_not_there_is_a_connection_error() -> None:
     with pytest.raises(RfqontrolError) as raised:
         SpiRack.connect("/dev/rfqontrol-no-such-port")
 
-    assert raised.value.kind == "connection"
+    assert raised.value.kind == ErrorKind.CONNECTION
     assert "/dev/rfqontrol-no-such-port" in str(raised.value)
     with pytest.raises(RfqontrolError, match="cannot connect to 'socket://127.0.0.1'") as raised:
         SpiRack.connect("socket://127.0.0.1")
-    assert raised.value.kind == "connection"
+    assert raised.value.kind == ErrorKind.CONNECTION
 
 
 def test_a_rack_takes_one_connection_at_a_time(port: str) -> None:
@@ -297,19 +299,19 @@ def test_a_rack_takes_one_connection_at_a_time(port: str) -> None:
         with pytest.raises(RfqontrolError, match="a rack takes one connection at a time") as raised:
             SpiRack.connect(port)
 
-        assert raised.value.kind == "connection"
+        assert raised.value.kind == ErrorKind.CONNECTION
         assert ("closed the connection" if port.startswith("socket://") else "is in use") in str(raised.value)
     SpiRack.connect(port).close()
 
 
 def test_a_set_to_an_address_with_no_module_is_a_protocol_error(port: str) -> None:
     with SpiRack.connect(port) as rack:
-        rack.add_spi_module(9, "S4g")
+        rack.add_spi_module(9, SpiModuleType.S4G)
 
         with pytest.raises(RfqontrolError, match="is an S4g at address 9") as raised:
             rack.set_current(9, 0, 1e-3)
 
-        assert raised.value.kind == "protocol"
+        assert raised.value.kind == ErrorKind.PROTOCOL
 
 
 def test_a_closed_rack_is_refused(port: str) -> None:
@@ -320,6 +322,6 @@ def test_a_closed_rack_is_refused(port: str) -> None:
     with pytest.raises(RfqontrolError, match="the SPI rack is closed") as raised:
         rack.get_temperature()
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     with pytest.raises(RfqontrolError, match="not a timeout"):
         SpiRack.connect(port, timeout=-1.0)

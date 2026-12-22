@@ -16,7 +16,7 @@ import math
 
 import pytest
 
-from rfqontrol import RfqontrolError
+from rfqontrol import ErrorKind, RfqontrolError
 from rfqontrol.qblox import Cluster, compile
 
 TIMEOUT = 5.0
@@ -119,13 +119,13 @@ def test_a_channel_of_a_qtm_is_read_and_updated(start_emulator):
         assert cluster.get_io_channel_scope_data(QTM_SLOT, 0) == []
         with pytest.raises(RfqontrolError, match="no setting 'no_such'") as raised:
             cluster.update_io_channel_config(QTM_SLOT, 0, {"no_such": 1})
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
         with pytest.raises(RfqontrolError, match="those of a QTM") as raised:
             cluster.get_io_channel_config(QRM_SLOT, 0)
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
         with pytest.raises(RfqontrolError) as raised:
             cluster.get_io_channel_scope_data(QTM_SLOT, -1)
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_what_needs_a_qtm_is_refused_on_another_module():
@@ -147,4 +147,4 @@ def test_what_needs_a_qtm_is_refused_on_another_module():
     with pytest.raises(RfqontrolError, match="needs a QTM") as raised:
         compile(schedule, hardware)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT

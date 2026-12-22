@@ -12,32 +12,81 @@
 
 from types import TracebackType
 from collections.abc import Sequence
-from typing import Any, Literal
+import enum
+from typing import Any, final
 
-ModuleParameter = Literal[
-    "output_attenuation",
-    "input_attenuation",
-    "input_gain",
-    "dac_offset",
-    "output_amplifier_offset",
-    "input_offset",
-    "lo_frequency",
-    "lo_enabled",
-]
+class ErrorKind(enum.Enum):
+    """What kind of failure an `RfqontrolError` is."""
+
+    CONNECTION = ...
+    TIMEOUT = ...
+    PROTOCOL = ...
+    INSTRUMENT = ...
+    UNSUPPORTED = ...
+    INVALID_INPUT = ...
+    STOPPED = ...
+    INTERNAL = ...
+
+class ModuleParameter(enum.Enum):
+    """A setting of a module of a cluster that is one number."""
+
+    OUTPUT_ATTENUATION = ...
+    """Decibels, a whole even number. RF modules only."""
+    INPUT_ATTENUATION = ...
+    """Decibels, a whole even number. RF readout modules only."""
+    INPUT_GAIN = ...
+    """Decibels, a whole number. Baseband readout modules only."""
+    DAC_OFFSET = ...
+    """Volts, on a baseband module's output."""
+    OUTPUT_AMPLIFIER_OFFSET = ...
+    """Millivolts, on one path of an RF module's output."""
+    INPUT_OFFSET = ...
+    """Volts, on a readout module's input."""
+    LO_FREQUENCY = ...
+    """Hertz, a whole number. RF modules only."""
+    LO_ENABLED = ...
+    """1 if the local oscillator is on, else 0. RF modules only."""
+
+class SpiModuleType(enum.Enum):
+    """The kind of a module in an SPI rack."""
+
+    S4G = ...
+    """Four current sources."""
+    D5A = ...
+    """Sixteen voltage sources."""
+
+class Span(enum.Enum):
+    """The range of a DAC of an SPI rack."""
+
+    RANGE_MAX_UNI = ...
+    """Of an S4g: 0 to 50 mA."""
+    RANGE_MAX_BI = ...
+    """Of an S4g: -50 to 50 mA."""
+    RANGE_MIN_BI = ...
+    """Of an S4g: -25 to 25 mA."""
+    RANGE_4V_UNI = ...
+    """Of a D5a: 0 to 4 V."""
+    RANGE_4V_BI = ...
+    """Of a D5a: -4 to 4 V."""
+    RANGE_8V_UNI = ...
+    """Of a D5a: 0 to 8 V."""
+    RANGE_8V_BI = ...
+    """Of a D5a: -8 to 8 V."""
+    RANGE_2V_BI = ...
+    """Of a D5a: -2 to 2 V."""
+
+@final
+class Ramp:
+    """How a DAC ramps: in steps of at most `max_step` amperes or volts, `rate` of them a second."""
+
+    rate: float
+    max_step: float
+    def __init__(self, rate: float, max_step: float) -> None: ...
 
 class RfqontrolError(Exception):
     """Raised by every failing call."""
 
-    kind: Literal[
-        "connection",
-        "timeout",
-        "protocol",
-        "instrument",
-        "unsupported",
-        "invalid_input",
-        "stopped",
-        "internal",
-    ]
+    kind: ErrorKind
     line: int | None
     """The line of the program text the failure is in, from 1, if it is in one."""
     column: int | None
@@ -186,13 +235,13 @@ class SpiRack:
     def get_battery_voltages(self) -> tuple[float, float]:
         """The positive and the negative battery voltage, in volts."""
 
-    def add_spi_module(self, address: int, module_type: Literal["S4g", "D5a"]) -> None:
+    def add_spi_module(self, address: int, module_type: SpiModuleType) -> None:
         """Says what module is at an address, 1 to 15. Its DACs are read and not changed.
 
         A rack cannot tell an S4g from a D5a: check the type against the module.
         """
 
-    def get_modules(self) -> dict[int, Literal["S4g", "D5a"]]:
+    def get_modules(self) -> dict[int, SpiModuleType]:
         """The modules that were added, by address."""
 
     def set_current(self, module: int, dac: int, current: float) -> None:
@@ -217,17 +266,17 @@ class SpiRack:
     def get_voltage(self, module: int, dac: int) -> float:
         """Reads the voltage a DAC of a D5a outputs, in volts."""
 
-    def set_span(self, module: int, dac: int, span: str) -> None:
-        """Changes the span of a DAC, such as "range_max_bi", keeping what it outputs."""
+    def set_span(self, module: int, dac: int, span: Span) -> None:
+        """Changes the span of a DAC, keeping what it outputs."""
 
-    def get_span(self, module: int, dac: int) -> str:
+    def get_span(self, module: int, dac: int) -> Span:
         """Reads the span of a DAC."""
 
     def get_stepsize(self, module: int, dac: int) -> float:
         """The smallest change a DAC makes in its span, in amperes or volts."""
 
-    def set_ramp(self, module: int, dac: int, rate: float, max_step: float) -> None:
-        """Makes a DAC go to each new value in steps of at most `max_step`, at `rate` a second.
+    def set_ramp(self, module: int, dac: int, ramp: Ramp) -> None:
+        """Makes a DAC go to each new value by a ramp: steps of at most `max_step`, at `rate` a second.
 
         Both are in amperes or volts and above 0. A rate that takes more than a day to cross
         the widest span of the module is taken for a mistake, and refused.
@@ -236,8 +285,8 @@ class SpiRack:
     def clear_ramp(self, module: int, dac: int) -> None:
         """Makes a DAC go to each new value at once, which is how it starts."""
 
-    def get_ramp(self, module: int, dac: int) -> dict[str, float] | None:
-        """The `rate` and `max_step` of the ramp of a DAC; None if it has none."""
+    def get_ramp(self, module: int, dac: int) -> Ramp | None:
+        """The ramp of a DAC; None if it has none."""
 
     def set_dacs_zero(self) -> None:
         """Sets every DAC of every module that was added to 0, each by its ramp if it has one.

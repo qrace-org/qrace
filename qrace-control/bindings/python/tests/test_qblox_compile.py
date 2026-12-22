@@ -16,7 +16,7 @@ import math
 
 import pytest
 
-from rfqontrol import RfqontrolError
+from rfqontrol import ErrorKind, RfqontrolError
 from rfqontrol.qblox import Cluster, compile, join_bits
 
 TIMEOUT = 5.0
@@ -348,7 +348,7 @@ def test_a_marker_pulse_sets_the_marker_of_its_digital_output(address):
     config["connectivity"]["graph"] = [["cluster0.module2.complex_output_0", "q0:switch"]]
     with pytest.raises(RfqontrolError, match="a MarkerPulse is for a port on a digital output") as raised:
         compile(schedule, config)
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def get_bit(values, repetitions):
@@ -393,7 +393,7 @@ def test_the_bits_of_a_register_are_one_number_for_each_repetition():
     ]:
         with pytest.raises(RfqontrolError) as raised:
             join_bits(results, register)
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
         assert str(raised.value).lower() == message.lower()
 
 
@@ -413,7 +413,7 @@ def test_what_is_not_results_is_not_joined():
     ]:
         with pytest.raises(RfqontrolError) as raised:
             join_bits(results, "c")
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
         assert str(raised.value) == (
             f"invalid input: 'results' is not what 'Cluster.get_results' returns: {what}"
         )
@@ -434,9 +434,9 @@ def test_instructions_survive_being_saved_as_json(address):
 @pytest.mark.parametrize(
     ("change", "kind", "text"),
     [
-        (lambda schedule: schedule.update(repetitions=0), "invalid_input", "repetitions"),
-        (lambda schedule: schedule["operations"][0].update(port="q9:mw"), "invalid_input", "q9:mw"),
-        (lambda schedule: schedule["operations"][0].update(amplitude=float("nan")), "invalid_input", "schedule"),
+        (lambda schedule: schedule.update(repetitions=0), ErrorKind.INVALID_INPUT, "repetitions"),
+        (lambda schedule: schedule["operations"][0].update(port="q9:mw"), ErrorKind.INVALID_INPUT, "q9:mw"),
+        (lambda schedule: schedule["operations"][0].update(amplitude=float("nan")), ErrorKind.INVALID_INPUT, "schedule"),
         (
             lambda schedule: schedule["operations"].append(
                 {
@@ -449,7 +449,7 @@ def test_instructions_survive_being_saved_as_json(address):
                     "clock": "q0.01",
                 }
             ),
-            "unsupported",
+            ErrorKind.UNSUPPORTED,
             "cubic",
         ),
     ],
@@ -490,7 +490,7 @@ def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):
         with pytest.raises(RfqontrolError) as raised:
             cluster.prepare(instructions)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     assert "slot 3" in str(raised.value)
 
 
@@ -500,5 +500,5 @@ def test_what_are_not_instructions_are_invalid_input(address):
             with pytest.raises(RfqontrolError) as raised:
                 call({"modules": 3})
 
-            assert raised.value.kind == "invalid_input"
+            assert raised.value.kind == ErrorKind.INVALID_INPUT
             assert "'instructions'" in str(raised.value)

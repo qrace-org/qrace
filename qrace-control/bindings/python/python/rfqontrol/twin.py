@@ -43,7 +43,7 @@ from types import TracebackType
 from typing import Annotated, Any, TypeVar
 
 from rfqontrol import _native
-from rfqontrol._native import RfqontrolError
+from rfqontrol._native import ErrorKind, RfqontrolError
 from rfqontrol._typed import Model, Range
 
 __all__ = [
@@ -374,7 +374,7 @@ def _read_file(path: str | os.PathLike[str]) -> tuple[str, TextFormat]:
 
 def _invalid_input(message: str) -> RfqontrolError:
     error = RfqontrolError(f"invalid input: {message}")
-    error.kind = "invalid_input"
+    error.kind = ErrorKind.INVALID_INPUT
     error.line = None
     error.column = None
     return error

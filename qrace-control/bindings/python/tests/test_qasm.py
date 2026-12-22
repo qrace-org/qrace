@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 import rfqontrol
-from rfqontrol import RfqontrolError, compile_to_device, convert_to_schedule, parse
+from rfqontrol import ErrorKind, RfqontrolError, compile_to_device, convert_to_schedule, parse
 from rfqontrol.qblox import Cluster
 
 TIMEOUT = 5.0
@@ -120,7 +120,7 @@ def test_a_box_and_a_gate_of_a_given_length_are_schedules_of_that_length():
 
     with pytest.raises(RfqontrolError) as raised:
         rfqontrol.compile("qubit q;\nbox[30ns] { x q; x q; }", DEVICE, HARDWARE, SHOTS)
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     assert "is given 30 ns and its operations take" in str(raised.value)
 
 
@@ -134,15 +134,15 @@ def test_dt_is_as_long_as_the_time_step_that_is_given():
     assert compiled == rfqontrol.compile("qubit q; delay[100ns] q; x q;", DEVICE, HARDWARE, SHOTS)
     with pytest.raises(RfqontrolError) as raised:
         convert_to_schedule(program)
-    assert (raised.value.kind, raised.value.line) == ("unsupported", 1)
+    assert (raised.value.kind, raised.value.line) == (ErrorKind.UNSUPPORTED, 1)
     assert "the unit 'dt' has no length here" in str(raised.value)
     with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
         convert_to_schedule(program, time_step=0.0)
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     for time_step in (math.nan, math.inf):
         with pytest.raises(RfqontrolError, match="the time step is a number of seconds above 0") as raised:
             convert_to_schedule(program, time_step=time_step)
-        assert raised.value.kind == "invalid_input"
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
     # True is the number 1 to Python, and is no length of time.
     with pytest.raises(TypeError, match="'time_step' is a number of seconds, not a bool"):
         convert_to_schedule(program, time_step=True)
@@ -191,7 +191,7 @@ def test_what_a_program_is_given_wrongly_is_refused(inputs, includes, text, plac
     with pytest.raises(RfqontrolError) as raised:
         convert_to_schedule(program, inputs=inputs, includes=includes)
 
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     assert text in str(raised.value)
     assert (raised.value.line, raised.value.column) == place
 
@@ -350,18 +350,18 @@ def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
 @pytest.mark.parametrize(
     ("program", "kind", "text", "place"),
     [
-        ("qubit q;\nh q", "invalid_input", "line 2, column 4: expected ';'", (2, 4)),
+        ("qubit q;\nh q", ErrorKind.INVALID_INPUT, "line 2, column 4: expected ';'", (2, 4)),
         (
             "qubit q;\nfoo q;",
-            "invalid_input",
+            ErrorKind.INVALID_INPUT,
             "line 2, column 1: there is no gate named 'foo'",
             (2, 1),
         ),
-        ("qubit q;\noutput float t;", "unsupported", "line 2, column 1: an 'output'", (2, 1)),
-        ("qubit q; extern f(int) -> int;", "unsupported", "'extern' is not converted yet", (1, 10)),
-        ("qubit q; int n; rx(n) q;", "invalid_input", "'n' has no value yet", (1, 20)),
+        ("qubit q;\noutput float t;", ErrorKind.UNSUPPORTED, "line 2, column 1: an 'output'", (2, 1)),
+        ("qubit q; extern f(int) -> int;", ErrorKind.UNSUPPORTED, "'extern' is not converted yet", (1, 10)),
+        ("qubit q; int n; rx(n) q;", ErrorKind.INVALID_INPUT, "'n' has no value yet", (1, 20)),
         # What the program asks of the device is found after it is converted: it has no place.
-        ("qubit[2] q; x q[1];", "invalid_input", "'q1'", (None, None)),
+        ("qubit[2] q; x q[1];", ErrorKind.INVALID_INPUT, "'q1'", (None, None)),
     ],
 )
 def test_a_program_that_is_refused_says_where(program, kind, text, place):
@@ -378,7 +378,7 @@ def test_an_error_of_a_wrong_argument_has_no_place():
         rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)
 
     assert (raised.value.kind, raised.value.line, raised.value.column) == (
-        "invalid_input",
+        ErrorKind.INVALID_INPUT,
         None,
         None,
     )
@@ -407,7 +407,7 @@ def test_an_input_that_is_an_array_is_given_a_list():
     assert schedule["operations"] == [{"name": "X", "qubit": "q3"}]
     with pytest.raises(RfqontrolError, match="the input 'places' has 2 here, and is given 1") as raised:
         convert_to_schedule(program, inputs={"places": [[0, 1]]})
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_a_calibration_declares_bits_and_names_a_frame_again():
@@ -428,7 +428,7 @@ cal {
     assert schedule["operations"][0]["port"] == "q0:mw"
     with pytest.raises(RfqontrolError, match="'flags' is declared in a 'cal'") as raised:
         convert_to_schedule(program + "qubit q; if (flags[0]) x q;")
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_a_program_plays_on_a_bit_that_was_measured_in_a_box():
