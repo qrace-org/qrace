@@ -13,33 +13,51 @@
 package qasm_test
 
 import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
+// formatOf is the format of the text of a document in these tests: JSON if it is an object.
+func formatOf(text string) rfqontrol.Format {
+	if strings.HasPrefix(strings.TrimSpace(text), "{") {
+		return rfqontrol.JSON
+	}
+	return rfqontrol.YAML
+}
+
 // convertToSchedule converts a program and returns the JSON of the schedule.
 func convertToSchedule(program string) (string, error) {
-	converted, err := qasm.ConvertToSchedule(program)
-	return converted.JSON(), err
+	return convertToScheduleWith(program, qasm.Options{})
 }
 
 func convertToScheduleWith(program string, options qasm.Options) (string, error) {
 	converted, err := qasm.ConvertToScheduleWith(program, options)
-	return converted.JSON(), err
-}
-
-func compileToDeviceTexts(scheduleText, deviceText string) (string, error) {
-	gates, err := schedule.ParseSchedule(scheduleText)
 	if err != nil {
 		return "", err
 	}
-	device, err := schedule.ParseDeviceConfig(deviceText)
+	return converted.JSON()
+}
+
+func compileToDeviceTexts(scheduleText, deviceText string) (string, error) {
+	gates, err := schedule.ParseSchedule(scheduleText, rfqontrol.JSON)
+	if err != nil {
+		return "", err
+	}
+	device, err := schedule.ParseDeviceConfig(deviceText, formatOf(deviceText))
 	if err != nil {
 		return "", err
 	}
 	timed, err := schedule.CompileToDevice(gates, device)
-	return timed.JSON(), err
+	if err != nil {
+		return "", err
+	}
+	return timed.JSON()
 }
 
 func compileProgram(program, device, hardware string, repetitions uint32) (qblox.CompiledInstructions, error) {
@@ -49,13 +67,37 @@ func compileProgram(program, device, hardware string, repetitions uint32) (qblox
 func compileProgramWith(
 	program, device, hardware string, repetitions uint32, options qasm.Options,
 ) (qblox.CompiledInstructions, error) {
-	deviceConfig, err := schedule.ParseDeviceConfig(device)
+	deviceConfig, err := schedule.ParseDeviceConfig(device, formatOf(device))
 	if err != nil {
 		return qblox.CompiledInstructions{}, err
 	}
-	config, err := qblox.ParseHardwareConfig(hardware)
+	config, err := qblox.ParseHardwareConfig(hardware, formatOf(hardware))
 	if err != nil {
 		return qblox.CompiledInstructions{}, err
 	}
 	return qblox.CompileProgramWith(program, deviceConfig, config, repetitions, options)
+}
+
+// viewOf is what instructions hold.
+func viewOf(t *testing.T, instructions qblox.ClusterInstructions) qblox.ClusterView {
+	t.Helper()
+	view, err := instructions.View()
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+	return view
+}
+
+// sameInstructions is whether the library writes two compiled instructions alike.
+func sameInstructions(t *testing.T, a, b qblox.CompiledInstructions) bool {
+	t.Helper()
+	first, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(first) == string(second)
 }

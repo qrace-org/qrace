@@ -10,15 +10,14 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""The typed chip and wiring: what they refuse when they are made, and that they are Rust's."""
+"""The chip and the wiring: what they refuse when they are made or read."""
 
-import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 
-from rfqontrol import ErrorKind, RfqontrolError, _native
+from rfqontrol import ErrorKind, RfqontrolError
 from rfqontrol.twin import (
     BiasLine,
     Chip,
@@ -28,7 +27,6 @@ from rfqontrol.twin import (
     FluxLine,
     PhaseDirection,
     Resonator,
-    TextFormat,
     Transmon,
     Wiring,
 )
@@ -68,22 +66,54 @@ def get_chip(**changes) -> Chip:
     )
 
 
+def get_connector() -> Connector:
+    return Connector(component="cluster", slot=1, index=0)
+
+
 def test_a_class_that_is_made_has_the_attributes_it_was_given():
-    transmon = Transmon(**TRANSMON)
-
-    assert transmon.t1 == 60e-6
-    assert transmon.phase_direction is PhaseDirection.BEHIND
-    assert get_chip(flux_phase_bins=64).flux_phase_bins == 64
-
-
-def test_a_number_is_a_float_and_a_class_is_not_changed_after_it_is_made():
     transmon = Transmon(**{**TRANSMON, "t1": 1})
-    assert isinstance(transmon.t1, float)
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        transmon.t1 = 2.0  # type: ignore[misc]
+    chip = get_chip(flux_phase_bins=64)
+
+    assert transmon.t1 == 1.0 and isinstance(transmon.t1, float)
+    assert transmon.phase_direction is PhaseDirection.BEHIND
+    assert chip.flux_phase_bins == 64
+    assert chip.transmons["q0"] == Transmon(**TRANSMON)
+    assert Coupler(**COUPLER).transmons == ("q0", "q1")
+
+
+def test_a_class_cannot_be_changed_after_it_is_made():
+    transmon = Transmon(**TRANSMON)
     chip = get_chip()
-    with pytest.raises(TypeError):
-        chip.transmons["q2"] = Transmon(**TRANSMON)  # type: ignore[index]
+
+    with pytest.raises(AttributeError):
+        transmon.t1 = 2.0  # type: ignore[misc]
+    # What an attribute returns is a copy: changing it leaves the chip as it is.
+    chip.transmons["q2"] = Transmon(**TRANSMON)
+    assert sorted(chip.transmons) == ["q0", "q1"]
+
+
+def test_defaults_are_those_rust_reads_a_file_with():
+    text = (
+        "[transmons.q0]\n"
+        + "".join(f"{key} = {value!r}\n" for key, value in TRANSMON.items())
+        + "[resonators.q0]\n"
+        + "".join(f"{key} = {value!r}\n" for key, value in RESONATOR.items())
+        + "[couplers.c]\ntransmons = ['q0', 'q1']\nmax_frequency = 7.3e9\nanharmonicity = -75e6\n"
+        + "couplings = [77e6, 80e6]\nflux_per_amplitude = 0.25\n"
+        + "[transmons.q1]\n"
+        + "".join(f"{key} = {value!r}\n" for key, value in TRANSMON.items())
+        + "[resonators.q1]\n"
+        + "".join(f"{key} = {value!r}\n" for key, value in RESONATOR.items())
+    )
+    wiring = "drives = {}\n[[feedlines]]\ntransmons = ['q0']\n"
+    wiring += "source = {component = 'cluster', slot = 1, index = 0}\n"
+    wiring += "sink = {component = 'cluster', slot = 1, index = 0}\n"
+
+    assert Chip.from_toml(text) == get_chip(couplers={"c": Coupler(**COUPLER)})
+    assert Wiring.from_toml(wiring) == Wiring(
+        drives={},
+        feedlines=[Feedline(transmons=["q0"], source=get_connector(), sink=get_connector())],
+    )
 
 
 @pytest.mark.parametrize(
@@ -94,24 +124,21 @@ def test_a_number_is_a_float_and_a_class_is_not_changed_after_it_is_made():
         (lambda: Transmon(**{**TRANSMON, "t1": True}), "Transmon.t1 must be a number, not bool"),
         (lambda: Transmon(**{**TRANSMON, "t1": None}), "Transmon.t1 must be a number, not NoneType"),
         (lambda: Transmon(**{**TRANSMON, "phase_direction": "ahead"}), "must be PhaseDirection, not str"),
-        (lambda: Transmon(**{k: v for k, v in TRANSMON.items() if k != "t2"}), "missing 1 required"),
-        (lambda: Coupler(**{**COUPLER, "transmons": ("q0",)}), "must hold 2 values, not 1"),
-        (lambda: Coupler(**{**COUPLER, "transmons": "q0q1"}), "must be tuple"),
-        (lambda: Coupler(**{**COUPLER, "couplings": (1.0, "2")}), r"couplings\[1\] must be a number"),
+        (lambda: Transmon(**{k: v for k, v in TRANSMON.items() if k != "t2"}), "missing required keyword argument 't2'"),
+        (lambda: Transmon(1.0), "positional"),
+        (lambda: Coupler(**{**COUPLER, "transmons": "q0q1"}), "Coupler.transmons must be a sequence, not str"),
+        (lambda: Coupler(**{**COUPLER, "couplings": (1.0, "2")}), r"Coupler.couplings\[1\] must be a number"),
         (lambda: Coupler(**{**COUPLER, "t1": "1"}), "Coupler.t1 must be"),
         (lambda: get_chip(transmons={"q0": TRANSMON}), r"Chip.transmons\['q0'\] must be Transmon, not dict"),
-        (lambda: get_chip(transmons=[Transmon(**TRANSMON)]), "Chip.transmons must be"),
-        (lambda: get_chip(transmons={0: Transmon(**TRANSMON)}), "a key of Chip.transmons must be"),
-        (lambda: get_chip(static_zz=1), "Chip.static_zz must be bool, not int"),
-        (lambda: get_chip(noise_seed=-1), "Chip.noise_seed is -1, and must be from 0 to"),
-        (lambda: get_chip(noise_seed=1.5), "Chip.noise_seed must be a whole number"),
-        (lambda: get_chip(flux_phase_bins=2**32), "Chip.flux_phase_bins is"),
-        (lambda: Connector(component="cluster", slot=-1, index=0), "Connector.slot is -1"),
-        (lambda: Connector(component="cluster", slot=1.0, index=0), "Connector.slot must be a whole"),
-        (lambda: Connector(component="clu\0ster", slot=1, index=0), "holds a zero byte"),
-        (lambda: BiasLine(component="spi", module=256, dac=0), "BiasLine.module is 256"),
+        (lambda: get_chip(transmons=[Transmon(**TRANSMON)]), "Chip.transmons must be a mapping"),
+        (lambda: get_chip(transmons={0: Transmon(**TRANSMON)}), "a key of Chip.transmons must be a str"),
+        (lambda: get_chip(static_zz=1), "Chip.static_zz must be a bool, not int"),
+        (lambda: get_chip(noise_seed=1.5), "Chip.noise_seed must be an int"),
+        (lambda: Connector(component="cluster", slot=1.0, index=0), "Connector.slot must be an int"),
         (lambda: Wiring(drives={}, feedlines=[{}]), r"Wiring.feedlines\[0\] must be Feedline, not dict"),
-        (lambda: Wiring(drives={}, feedlines="none"), "Wiring.feedlines must be"),
+        (lambda: Wiring(drives={}, feedlines="none"), "Wiring.feedlines must be a sequence"),
+        (lambda: get_chip().replace(tone=1), "unexpected keyword argument 'tone'"),
+        (lambda: get_chip().replace(static_zz="yes"), "Chip.static_zz must be a bool"),
     ],
 )
 def test_a_class_with_the_wrong_type_or_name_is_never_made(make, expected):
@@ -123,22 +150,30 @@ def test_a_class_with_the_wrong_type_or_name_is_never_made(make, expected):
     "make, expected",
     [
         (lambda: Transmon(**{**TRANSMON, "t2": 150e-6}), "twice its t1"),
-        (lambda: Transmon(**{**TRANSMON, "anharmonicity": 230e6}), "anharmonicity of this transmon"),
-        (lambda: Transmon(**{**TRANSMON, "t1": 0.0}), "t1 of this transmon"),
-        (lambda: Transmon(**{**TRANSMON, "frequency": float("nan")}), "frequency of this transmon"),
-        (lambda: Resonator(**{**RESONATOR, "internal_quality": -1.0}), "internal_quality of this resonator"),
-        (lambda: Coupler(**{**COUPLER, "asymmetry": 2.0}), "asymmetry of this coupler"),
+        (lambda: Transmon(**{**TRANSMON, "anharmonicity": 230e6}), "anharmonicity of the transmon"),
+        (lambda: Transmon(**{**TRANSMON, "t1": 0.0}), "t1 of the transmon"),
+        (lambda: Transmon(**{**TRANSMON, "frequency": float("nan")}), "frequency of the transmon"),
+        (lambda: Resonator(**{**RESONATOR, "internal_quality": -1.0}), "internal_quality of the resonator"),
+        (lambda: Coupler(**{**COUPLER, "transmons": ("q0",)}), "Coupler.transmons has 1 values, and must have 2"),
+        (lambda: Coupler(**{**COUPLER, "asymmetry": 2.0}), "asymmetry of the coupler"),
         (lambda: Coupler(**{**COUPLER, "transmons": ("q0", "q0")}), "to itself"),
         (lambda: Coupler(**{**COUPLER, "t1": 1e-6}), "t1 and t2 together"),
+        (lambda: Connector(component="", slot=1, index=0), "the connector names no cluster"),
+        (lambda: Connector(component="cluster", slot=0, index=0), "slot 0"),
+        (lambda: Connector(component="cluster", slot=-1, index=0), "Connector.slot is -1"),
+        (lambda: Connector(component="cluster", slot=1, index=0, gain=float("nan")), "gain of the connector is NaN"),
         (lambda: Feedline(transmons=(), source=get_connector(), sink=get_connector()), "at least one transmon"),
         (lambda: Feedline(transmons=("q0",), source=get_connector(), sink=get_connector(), delay=-1), "delay below 0"),
-        (lambda: FluxLine(port=get_connector(), mixer_frequency=-1.0), "mixer_frequency of this flux line"),
+        (lambda: FluxLine(port=get_connector(), mixer_frequency=-1.0), "mixer_frequency of the flux line"),
         (lambda: BiasLine(component="spi", module=0, dac=0), "modules are at 1 to 15"),
+        (lambda: BiasLine(component="spi", module=256, dac=0), "BiasLine.module is 256"),
         (lambda: BiasLine(component="spi", module=1, dac=0, resistance=0.0), "finite resistance above 0"),
         (lambda: get_chip(resonators={}), "must be the same names"),
+        (lambda: get_chip(noise_seed=-1), "Chip.noise_seed is -1, and must be from 0 to"),
+        (lambda: get_chip(flux_phase_bins=2**32), "Chip.flux_phase_bins is 4294967296"),
         (lambda: get_chip(flux_phase_bins=3), "flux_phase_bins of the chip is 3"),
         (lambda: get_chip(couplers={"c": Coupler(**{**COUPLER, "transmons": ("q0", "q2")})}), "lacks"),
-        (lambda: Wiring(drives={"q0": Connector(component="c", slot=1, index=0, gain=float("inf"))}, feedlines=()), "gain of the drive line of q0"),
+        (lambda: get_chip().replace(flux_phase_bins=3), "flux_phase_bins of the chip is 3"),
     ],
 )
 def test_a_class_with_a_value_out_of_its_range_is_never_made(make, expected):
@@ -147,22 +182,22 @@ def test_a_class_with_a_value_out_of_its_range_is_never_made(make, expected):
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
-def get_connector() -> Connector:
-    return Connector(component="cluster", slot=1, index=0)
-
-
 @pytest.mark.parametrize("name", ["pair", "deep"])
 def test_a_chip_and_a_wiring_are_read_from_a_file_of_each_format(name, tmp_path):
     folder = DATA if name == "pair" else DATA / "deep"
     chip = Chip.from_file(folder / ("pair_chip.toml" if name == "pair" else "chip.toml"))
     wiring = Wiring.from_file(folder / ("pair_wiring.toml" if name == "pair" else "wiring.toml"))
-    for text_format, suffix in ((TextFormat.JSON, ".json"), (TextFormat.JSON, ".JSON")):
+
+    for suffix in (".json", ".yaml"):
+        # JSON is YAML too.
         (tmp_path / f"chip{suffix}").write_text(json.dumps(chip.to_dict()))
         (tmp_path / f"wiring{suffix}").write_text(json.dumps(wiring.to_dict()))
         assert Chip.from_file(tmp_path / f"chip{suffix}") == chip
         assert Wiring.from_file(tmp_path / f"wiring{suffix}") == wiring
     assert Chip.from_json(json.dumps(chip.to_dict())) == chip
     assert Wiring.from_json(json.dumps(wiring.to_dict())) == wiring
+    assert Chip.from_dict(chip.to_dict()) == chip
+    assert Wiring.from_dict(wiring.to_dict()) == wiring
 
 
 def test_a_file_that_is_wrong_is_never_made_into_a_class(tmp_path):
@@ -172,49 +207,44 @@ def test_a_file_that_is_wrong_is_never_made_into_a_class(tmp_path):
         ("tone = 1\n", "unknown field"),
         ((DATA / "pair_chip.toml").read_text().replace("[", "flux_phase_bins = 1\n[", 1), "flux_phase_bins of the chip is 1"),
     ):
-        with pytest.raises(RfqontrolError, match=expected):
+        with pytest.raises(RfqontrolError, match=expected) as raised:
             Chip.from_toml(text)
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
     for text, expected in (
         ("drives = {}\nfeedlines = []\nbogus = 1\n", "unknown field"),
         ("drives = {}\nfeedlines = [{transmons = [], source = {component = 'c', slot = 1, index = 0}, sink = {component = 'c', slot = 1, index = 0}}]\n", "at least one transmon"),
+        ("drives = {q0 = {component = 'c', slot = 1, index = 0, gain = nan}}\nfeedlines = []\n", "gain of the drive line of q0"),
     ):
-        with pytest.raises(RfqontrolError, match=expected):
+        with pytest.raises(RfqontrolError, match=expected) as raised:
             Wiring.from_toml(text)
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
     unknown = tmp_path / "chip.ini"
     unknown.write_text("")
-    with pytest.raises(RfqontrolError, match="none of .json"):
+    with pytest.raises(RfqontrolError, match="is none of json, yaml, yml and toml"):
         Chip.from_file(unknown)
-    with pytest.raises(TypeError, match="must be a str"):
+    with pytest.raises(TypeError):
         Chip.from_toml(b"")  # type: ignore[arg-type]
 
 
-def test_from_dict_refuses_what_the_classes_do_not_have_or_what_is_of_the_wrong_type():
+def test_from_dict_refuses_anything_wrong_as_invalid_input():
     chip = get_chip().to_dict()
-    assert Chip.from_dict(chip) == get_chip()
-    with pytest.raises(TypeError, match="has no tone"):
-        Chip.from_dict({**chip, "tone": 1})
-    with pytest.raises(TypeError, match=r"Chip.transmons\['q0'\].phase_direction is 'sideways'"):
-        Chip.from_dict({**chip, "transmons": {"q0": {**TRANSMON, "phase_direction": "sideways"}}})
-    with pytest.raises(TypeError, match="must be a mapping"):
+
+    for data, expected in (
+        ({**chip, "tone": 1}, "Chip has no 'tone'"),
+        ({"resonators": chip["resonators"]}, "Chip lacks 'transmons'"),
+        ({**chip, "static_zz": "yes"}, "Chip.static_zz must be a bool, not str"),
+        ({**chip, "transmons": {"q0": {**TRANSMON, "phase_direction": "sideways"}}}, r"Chip.transmons\['q0'\].phase_direction"),
+        ({**chip, "noise_seed": -1}, "Chip.noise_seed is -1"),
+        ({**chip, "flux_phase_bins": 3}, "flux_phase_bins of the chip is 3"),
+    ):
+        with pytest.raises(RfqontrolError, match=expected) as raised:
+            Chip.from_dict(data)
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
+    with pytest.raises(TypeError, match="Chip.from_dict takes a mapping, not list"):
         Chip.from_dict([])  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize(
-    "folder, chip_name, wiring_name",
-    [(DATA, "pair_chip.toml", "pair_wiring.toml"), (DATA / "deep", "chip.toml", "wiring.toml")],
-)
-def test_the_classes_have_the_attributes_of_the_rust_ones_and_no_more(folder, chip_name, wiring_name):
-    """Rust writes every attribute of what it reads, and refuses one that it does not have."""
-    for reader, cls, name in (
-        (_native.read_chip, Chip, chip_name),
-        (_native.read_wiring, Wiring, wiring_name),
-    ):
-        rust = reader((folder / name).read_text(), "toml")
-        # as JSON has it, which has lists for the tuples that Python makes of Rust's pairs
-        assert cls.from_dict(rust).to_dict() == json.loads(json.dumps(rust))
-
-
-def test_every_optional_attribute_is_set_where_rust_has_it_too():
+def test_every_attribute_goes_through_its_plain_values_and_back():
     chip = get_chip(
         couplers={"c": Coupler(**{**COUPLER, "t1": 1e-6, "t2": 1e-6, "asymmetry": 0.1, "direct_coupling": 1e6, "flux_offset": 0.25, "flux_per_current": 2.0})},
         noise_seed=3,
@@ -227,9 +257,11 @@ def test_every_optional_attribute_is_set_where_rust_has_it_too():
         fluxes={"c": FluxLine(port=get_connector(), mixer_frequency=4.4e9)},
         biases={"c": BiasLine(component="spi", module=2, dac=3, resistance=100.0)},
     )
-    _native.check_chip(chip.to_dict())
-    _native.check_wiring(wiring.to_dict())
-    assert {field.name for field in dataclasses.fields(Chip)} == set(chip.to_dict())
-    assert {field.name for field in dataclasses.fields(Wiring)} == set(wiring.to_dict())
-    assert Chip.from_dict(chip.to_dict()) == chip
-    assert Wiring.from_dict(wiring.to_dict()) == wiring
+
+    for value in (chip, wiring):
+        plain = value.to_dict()
+        assert json.loads(json.dumps(plain)) == plain
+        assert type(value).from_dict(plain) == value
+        assert type(value).from_json(json.dumps(plain)) == value
+    assert chip.to_dict()["couplers"]["c"]["transmons"] == ["q0", "q1"]
+    assert chip.to_dict()["transmons"]["q0"]["phase_direction"] == "behind"

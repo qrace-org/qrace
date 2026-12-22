@@ -145,11 +145,14 @@ and the transport knows nothing of schedules.
 
 ## C ABI
 
-- **Text and numbers cross the boundary, not structs.** Source and both configurations go in as UTF-8 text;
-  compiled instructions and measured values come out as JSON text. No language has to mirror a Rust struct's
-  layout.
+- **Text, numbers and handles cross the boundary, not Rust's structs.** Source and documents go in as UTF-8
+  text, read once into handles; the results of a run come out as arrays, and other measured values as
+  JSON text. No language has to mirror a Rust
+  struct's layout. The one `#[repr(C)]` struct is the twin's options, a few plain fields.
 - **Stateful things are opaque handles**: a connection to an instrument is created, used and closed through
   functions.
+- **Documents are opaque handles too**: a configuration, a schedule or instructions is read from text once,
+  with its format given as an `RfqFormat`, and checked fully there; what compiles or runs takes the handles.
 - **Every function returns a status code.** The message for the last error on the calling thread is read with a
   separate function.
 - **rfqontrol frees what rfqontrol allocates.** Every buffer it returns has a matching free function.
@@ -162,11 +165,17 @@ The shape:
 RfqStatus rfq_qblox_connect(const char *address, uint32_t timeout_ms, RfqQbloxCluster **cluster);
 RfqStatus rfq_qblox_upload_sequence(RfqQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
                                     const char *sequence_json);
-RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
-RfqStatus rfq_qblox_compile(const char *schedule_json, const char *hardware_config, char **json);
-RfqStatus rfq_qblox_prepare(RfqQbloxCluster *cluster, const char *instructions_json);
-RfqStatus rfq_compile(const char *qasm, const char *device_config, const char *hardware_config,
-                      uint32_t repetitions, char **json);
+RfqStatus rfq_hardware_config_read(const char *text, RfqFormat format, RfqHardwareConfig **config);
+RfqStatus rfq_compile_to_device(const RfqSchedule *schedule, const RfqDeviceConfig *device,
+                                RfqTimedSchedule **timed);
+RfqStatus rfq_qblox_compile(const RfqTimedSchedule *timed, const RfqHardwareConfig *hardware,
+                            RfqCompiledInstructions **compiled);
+RfqStatus rfq_compiled_instructions_get_cluster(const RfqCompiledInstructions *compiled,
+                                                const char *name, RfqClusterInstructions **instructions);
+RfqStatus rfq_qblox_prepare(RfqQbloxCluster *cluster, const RfqClusterInstructions *instructions);
+RfqStatus rfq_compile(const char *qasm, const RfqDeviceConfig *device, const RfqHardwareConfig *hardware,
+                      uint32_t repetitions, const RfqConversionOptions *options,
+                      RfqCompiledInstructions **compiled);
 const char *rfq_last_error_message(void);
 void rfq_free_string(char *text);
 void rfq_qblox_close(RfqQbloxCluster *cluster);

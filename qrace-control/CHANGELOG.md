@@ -9,32 +9,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Go: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and `schedule.TimedSchedule`
-  are types made by `Parse...`, `Read...` and `New...`, checked where they are made, as in Python.
-  `rfqontrol-ffi` has `rfq_read_hardware_config`, `rfq_read_device_config`, `rfq_read_schedule` and
-  `rfq_read_timed_schedule` for them.
+- Python: every type is rfqontrol's own Rust type as a frozen class, so one source of truth: the twin's
+  `Chip`, `Transmon`, `Resonator`, `Coupler`, `Wiring`, `Connector`, `Feedline`, `FluxLine` and
+  `BiasLine`; a cluster's `Sequence`, `Waveform`, `AcquisitionSpec`, `Identity`, `Module`,
+  `SequencerStatus`, `Acquisition`, `AcquisitionResult` and the classes in them; the SPI rack's `Ramp`.
+  Each is made by keyword and checked by Rust when made, read (`from_dict`, `from_toml`, `from_json`,
+  `from_yaml`, `from_file`) or `replace`d: a wrong Python type or an unknown keyword is a `TypeError`, a
+  value Rust refuses or anything wrong in what is read an `RfqontrolError` of the kind `INVALID_INPUT`.
+  Records, documents, enums and `RfqontrolError` pickle and copy, and equal values hash alike.
 - Python: `HardwareConfig`, `DeviceConfig`, `Schedule`, `TimedSchedule`, `ClusterInstructions` and
-  `CompiledInstructions` are types, made by `from_dict`, `from_json`, `from_file` (and `from_yaml` for the
-  two configurations), read once there: an attribute they lack, one of the wrong type or out of range is an
-  `invalid_input` error, so none that is wrong exists to be compiled. They hold what they read whole, as
-  the formats are qblox-scheduler's and large; `to_dict()` gives the plain values.
-- Python: a cluster answers with frozen classes, not dicts: `Identity`, `Module`, `SequencerStatus`,
-  `Acquisition`, `AcquisitionResult` and the classes in them, with the enums `SequencerState`,
-  `SequencerStatuses`, `AcquisitionProtocol` and `BinMode`. `Sequence`, `Waveform` and
-  `AcquisitionSpec` are what `upload_sequence` takes, checked where they are made.
+  `CompiledInstructions` are documents read and checked once, by `from_dict`, `from_json`, `from_file` (and
+  `from_yaml` for the configurations). `DeviceConfig(name=...)` makes a device of no qubits;
+  `Schedule` and `TimedSchedule` have `repetitions` and `with_repetitions`, `TimedSchedule` has
+  `duration` and `operations`, `convert_to_schedule` takes `repetitions`, and
+  `CompiledInstructions.clusters` gives the same objects on each access.
+- Python: enums are `enum.Enum` classes made from the Rust ones: `ErrorKind`, `ModuleParameter`,
+  `SequencerState`, `SequencerStatuses`, `AcquisitionProtocol`, `BinMode`, `SpiModuleType`, `Span`,
+  `PhaseDirection`, `ModuleType` and `SchedulingStrategy`.
+- C ABI and Go: configurations, schedules, instructions, chips and wirings are handles, not text. Each
+  is read once by `rfq_X_read(text, RfqFormat, &handle)`, checked fully there, and freed by
+  `rfq_X_free`; compile functions take and return handles, the cluster's run functions take an
+  `RfqClusterInstructions`, and `rfq_twin_start` takes chip and wiring handles and an `RfqTwinOptions`.
+  `RfqFormat` is one enum in both headers. Go's documents hold the library's handle, and its
+  `ClusterInstructions` is passed to `Prepare`, `Start`, `WaitDone` and `GetResults` as it is; the typed
+  struct is `ClusterView`, from `View()`, and `NewClusterInstructions(view)` makes checked instructions
+  of one. New in C: `rfq_compiled_instructions_get_cluster`, `_get_names` and `_get_generic`.
+- C ABI and Go: `rfq_qblox_get_results` returns an `RfqResults`, read as arrays with
+  `rfq_results_get_count` and `rfq_results_get` (an `RfqAcquisitionResult` each, with
+  `RfqAcquisitionProtocol`, `RfqBinMode` and `RfqValuesKind`), and as JSON with `rfq_results_to_json`.
+  Getting 30,000 bins and a trace in Go takes 5.5 ms where its JSON took 97.
+- Go: compiled-instruction fields that take a few names are typed (`ReferenceSource`, `ModuleType`,
+  `BinMode`, `AcquisitionProtocol`, `LoCalibration`, `SidebandCalibration`, `TriggerCondition`,
+  `TimeSource`, `TimeRef`, `ScopeTraceType`, `SequencerStatuses`, `SequencerStates`), and JSON from the
+  library is read strictly.
 - Qblox: `Sequence::check` refuses a program that is not ASCII, a name a cluster cannot hold and a
   waveform or weight sample outside -1 to 1, and `Cluster::upload_sequence` calls it first.
-
-- Twin: Python and Go build a twin from a typed chip and a typed wiring, not from text. Python has
-  frozen dataclasses `Chip`, `Transmon`, `Resonator`, `Coupler`, `Wiring`, `Connector`, `Feedline`,
-  `FluxLine` and `BiasLine`, and enums `PhaseDirection`, `ModuleType` and `TextFormat`; Go has the
-  structs of the same names. A class is checked where it is made: an attribute it lacks, or of the wrong
-  type, is a `TypeError` (Python) or a refused field (Go), and a value out of its range is an
-  `invalid_input` error, so no chip with a misspelled name or a t2 above twice its t1 exists to be
-  started. `Chip.from_toml`, `from_json`, `from_yaml` and `from_file`, and `Wiring`'s (Go: `ReadChip`,
-  `ParseChip`, `ReadWiring`, `ParseWiring`), check as they read. `rfqontrol-twin-ffi` has
-  `rfq_twin_read_chip`, `rfq_twin_read_wiring`, `rfq_twin_check_chip` and `rfq_twin_check_wiring` for
-  the wrappers, and `rfqontrol-twin` has `Twin::start_with_options`.
 - Twin: a chip's `flux_phase_bins` rounds the carrier phase of a flux pulse to that many bins a turn
   and plays the pulse at a bin as one superoperator of its cell, its loss applied around each 20 ns,
   kept for the shots whose phases fall in the bin, as tergite-twin plays them at 64. A program of 20
@@ -271,26 +280,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Go (breaking): `SequencerStatus.Status` and `.State` are `qblox.SequencerStatuses` and
-  `qblox.SequencerState`, string types with constants, not plain strings.
-- Go (breaking): `qblox.Compile`, `qblox.CompileProgram`, `qblox.CompileProgramWith` and
-  `schedule.CompileToDevice` take and return those types, not JSON or YAML text, and
-  `qasm.ConvertToSchedule` and `ConvertToScheduleWith` return a `schedule.Schedule`.
-- Python (breaking): `compile`, `compile_to_device`, `compile_program` and `convert_to_schedule` take and
-  return the types above, not dicts or text, and `Cluster` takes a `Sequence` and a `ClusterInstructions`
-  and returns the classes above. `join_bits` takes `AcquisitionResult`s. `Cluster.connect` is the only
-  way to make a `Cluster`. What stays a dict is the instrument's own open-ended JSON: the sequencer,
-  scope and IO channel configurations and their changes, and the syntax tree of `parse`.
-- Twin, breaking: `rfqontrol.twin.Twin.start(chip_text, wiring_text, format=...)` is now
-  `Twin.start(chip, wiring, ...)` with a `Chip` and a `Wiring`, and `modules` takes `ModuleType`s; Go's
-  `twin.Start(chipText, wiringText, Options{Format})` is `twin.Start(chip, wiring, Options)` with a
-  `twin.Chip` and a `twin.Wiring`, and `Options.Format` is gone. Read a file with `Chip.from_file`,
-  `Wiring.from_file` (Go: `ReadChip`, `ReadWiring`).
-- Python, breaking: what was a string is an enum or a class. `RfqontrolError.kind` is an `ErrorKind`;
-  `Cluster.set_module_parameter` and `get_module_parameter` take a `ModuleParameter`; `SpiRack` takes
-  and gives a `SpiModuleType` and a `Span`, and `set_ramp(module, dac, Ramp(rate, max_step))` and
-  `get_ramp` use a `Ramp`, not keywords and a dict. A name where one of them is wanted is a
-  `TypeError`, not a failure found by the library.
+- Breaking: Python and Go take and return the types above, not dicts, JSON or YAML text: `compile`,
+  `compile_to_device`, `compile_program`, `convert_to_schedule`, the twin's `start` (Python:
+  `Twin.start(chip, wiring, ...)`; Go: `twin.Start(chip, wiring, Options)`), and a cluster's calls,
+  whose `Cluster.connect` is the only constructor. Go's `Parse...` functions take an
+  `rfqontrol.Format`. Python's `RfqontrolError.kind` is an `ErrorKind`, `Cluster.set_module_parameter`
+  takes a `ModuleParameter`, and `SpiRack.set_ramp(module, dac, Ramp(rate=..., max_step=...))` takes a
+  `Ramp`. What stays a dict is the instrument's own open-ended JSON: the sequencer, scope and IO
+  channel configurations and their changes.
+- Removed: Python's `rfqontrol.parse` and `rfqontrol.twin.TextFormat`; Go's `qasm.Options.JSON`; in C,
+  the text-taking `rfq_compile_with` and `rfq_convert_to_schedule_with`, and the twin's
+  `RFQ_TWIN_FORMAT_*`.
 
 ### Fixed
 
@@ -304,8 +304,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   so a seeded twin reads the same on any machine, and the folded flux pulses a cell keeps are bounded
   to 1 GiB.
 - Twin: a new program with many CZs costs about a third as much on its first run. Sample tables are
-  built on all cores and sooner (a sample's table is taken after 64 sightings on one core, fewer on
-  more), a table's Fourier fit and sums keep only the coefficients above 1e-14, and a step through a
+  built on all cores and sooner (a sample's table is taken after 16 sightings), a table's Fourier fit and sums keep only the coefficients above 1e-14, and a step through a
   sample no longer clones its unitary, folds a chunk against the identity or allocates for each block
   of a state. On the 20-CZ program of tergite-backend's two-qubit chip, 100 shots take 15 s where they
   took 39 s, and a shot whose phases have not run before takes about 100 ms where it took 180. Readings

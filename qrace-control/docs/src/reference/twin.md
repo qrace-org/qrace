@@ -66,9 +66,10 @@ addresses, err := started.Addresses()
 cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
 ```
 
-In C, `rfq_twin_start`, `rfq_twin_get_addresses` and `rfq_twin_stop`, of `rfqontrol-twin-ffi`, which
-takes the chip and the wiring as JSON, with `rfq_twin_read_chip` and `rfq_twin_check_chip` to read
-and to check one: see [the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or
+In C, `rfq_twin_chip_read` and `rfq_twin_wiring_read` of `rfqontrol-twin-ffi` read and check a
+chip and a wiring into handles, which `rfq_twin_start` takes with its options in an
+`RfqTwinOptions`; then `rfq_twin_get_addresses` and `rfq_twin_stop`: see
+[the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or
 `Twin::start` with a `Chip` and a `Wiring`.
 
 ## The chip

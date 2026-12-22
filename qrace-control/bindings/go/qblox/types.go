@@ -86,7 +86,8 @@ type AcquisitionSpec struct {
 	Index *uint32 `json:"index,omitempty"`
 }
 
-// SequencerStatuses is how bad a sequencer's flags are.
+// SequencerStatuses is how bad a sequencer's flags are. It and SequencerStates are named as in
+// rfqontrol and qblox-instruments.
 type SequencerStatuses string
 
 const (
@@ -95,22 +96,22 @@ const (
 	StatusError   SequencerStatuses = "ERROR"
 )
 
-// SequencerState is where a sequencer is in a run.
-type SequencerState string
+// SequencerStates is where a sequencer is in a run.
+type SequencerStates string
 
 const (
-	StateIdle    SequencerState = "IDLE"
-	StateArmed   SequencerState = "ARMED"
-	StateRunning SequencerState = "RUNNING"
+	StateIdle    SequencerStates = "IDLE"
+	StateArmed   SequencerStates = "ARMED"
+	StateRunning SequencerStates = "RUNNING"
 	// StateQ1Stopped is when the program has ended and the real-time part is still finishing.
-	StateQ1Stopped SequencerState = "Q1_STOPPED"
-	StateStopped   SequencerState = "STOPPED"
+	StateQ1Stopped SequencerStates = "Q1_STOPPED"
+	StateStopped   SequencerStates = "STOPPED"
 )
 
 // SequencerStatus is a sequencer's answer to STATE?.
 type SequencerStatus struct {
 	Status    SequencerStatuses `json:"status"`
-	State     SequencerState    `json:"state"`
+	State     SequencerStates   `json:"state"`
 	ExitCode  int32             `json:"exit_code"`
 	InfoFlags []string          `json:"info_flags"`
 	WarnFlags []string          `json:"warn_flags"`

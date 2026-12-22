@@ -14,6 +14,7 @@ package schedule_test
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,49 +23,90 @@ import (
 )
 
 func TestSchedulesAndDeviceConfigsAreReadFromTextFilesAndValues(t *testing.T) {
-	fromText, err := schedule.ParseSchedule(readFile(t, "gates.json"))
+	fromText, err := schedule.ParseSchedule(readFile(t, "gates.json"), rfqontrol.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}
 	fromFile, err := schedule.ReadSchedule(dataFolder + "gates.json")
-	if err != nil || fromFile.JSON() != fromText.JSON() {
-		t.Errorf("a file is read as %v, error %v", fromFile.JSON(), err)
+	if err != nil || jsonOf(t, fromFile) != jsonOf(t, fromText) {
+		t.Errorf("a file is read as %v, error %v", jsonOf(t, fromFile), err)
 	}
 	var value map[string]any
 	if err := json.Unmarshal([]byte(readFile(t, "gates.json")), &value); err != nil {
 		t.Fatal(err)
 	}
 	fromValue, err := schedule.NewSchedule(value)
-	if err != nil || fromValue.JSON() != fromText.JSON() {
-		t.Errorf("a map is read as %v, error %v", fromValue.JSON(), err)
+	if err != nil || jsonOf(t, fromValue) != jsonOf(t, fromText) {
+		t.Errorf("a map is read as %v, error %v", jsonOf(t, fromValue), err)
 	}
 	device, err := schedule.ReadDeviceConfig(dataFolder + "device_config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
+	again, err := schedule.ParseDeviceConfig(jsonOf(t, device), rfqontrol.JSON)
+	if err != nil || jsonOf(t, again) != jsonOf(t, device) {
+		t.Errorf("a device configuration is read again as %v, error %v", jsonOf(t, again), err)
+	}
 	timed, err := schedule.CompileToDevice(fromText, device)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := schedule.ParseTimedSchedule(timed.JSON())
-	if err != nil || again.JSON() != timed.JSON() {
-		t.Errorf("a timed schedule is read again as %v, error %v", again.JSON(), err)
+	reread, err := schedule.ParseTimedSchedule(jsonOf(t, timed), rfqontrol.JSON)
+	if err != nil || jsonOf(t, reread) != jsonOf(t, timed) {
+		t.Errorf("a timed schedule is read again as %v, error %v", jsonOf(t, reread), err)
 	}
 }
 
 func TestADocumentThatIsWrongIsNeverMade(t *testing.T) {
-	_, err := schedule.ParseSchedule(strings.Replace(readFile(t, "gates.json"), `"repetitions"`, `"repetitons"`, 1))
-	requireKind(t, err, rfqontrol.InvalidInput)
-	// A timed schedule has what a schedule does not: the time of each operation.
-	_, err = schedule.ParseSchedule(readFile(t, "schedule.json"))
-	requireKind(t, err, rfqontrol.InvalidInput)
-	_, err = schedule.ParseDeviceConfig("elements: 3")
-	requireKind(t, err, rfqontrol.InvalidInput)
-	_, err = schedule.ReadDeviceConfig(dataFolder + "gates.txt")
-	requireKind(t, err, rfqontrol.InvalidInput)
+	gates := readFile(t, "gates.json")
+	for name, read := range map[string]func() error{
+		"misspelt": func() error {
+			_, err := schedule.ParseSchedule(strings.Replace(gates, `"repetitions"`, `"repetitons"`, 1), rfqontrol.JSON)
+			return err
+		},
+		// A timed schedule has what a schedule does not: the time of each operation.
+		"timed": func() error {
+			_, err := schedule.ParseSchedule(readFile(t, "schedule.json"), rfqontrol.JSON)
+			return err
+		},
+		"run never": func() error {
+			_, err := schedule.ParseSchedule(strings.Replace(gates, `"repetitions": 1024`, `"repetitions": 0`, 1), rfqontrol.JSON)
+			return err
+		},
+		"not a device": func() error {
+			_, err := schedule.ParseDeviceConfig("elements: 3", rfqontrol.YAML)
+			return err
+		},
+		"YAML schedule": func() error {
+			_, err := schedule.ParseSchedule(gates, rfqontrol.YAML)
+			return err
+		},
+		"no format": func() error {
+			_, err := schedule.ParseSchedule(gates, rfqontrol.Format(7))
+			return err
+		},
+		"zero byte": func() error {
+			_, err := schedule.ParseSchedule(gates+"\x00", rfqontrol.JSON)
+			return err
+		},
+		"no file": func() error {
+			_, err := schedule.ReadDeviceConfig(dataFolder + "gates.txt")
+			return err
+		},
+		"not JSON": func() error {
+			var read schedule.Schedule
+			return json.Unmarshal([]byte(`{"name": 3}`), &read)
+		},
+	} {
+		if err := read(); err == nil {
+			t.Errorf("%s: read", name)
+		} else {
+			requireKind(t, err, rfqontrol.InvalidInput)
+		}
+	}
 }
 
-func TestTheZeroValueOfADocumentIsNotCompiled(t *testing.T) {
+func TestTheZeroValueOfADocumentIsRefused(t *testing.T) {
 	device, err := schedule.ReadDeviceConfig(dataFolder + "device_config.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +120,34 @@ func TestTheZeroValueOfADocumentIsNotCompiled(t *testing.T) {
 	requireKind(t, err, rfqontrol.InvalidInput)
 	_, err = schedule.CompileToDevice(gates, schedule.DeviceConfig{})
 	requireKind(t, err, rfqontrol.InvalidInput)
-	if _, err := json.Marshal(schedule.TimedSchedule{}); err == nil {
-		t.Error("the zero timed schedule was written")
+	_, err = json.Marshal(schedule.TimedSchedule{})
+	if err == nil || !strings.Contains(err.Error(), "the zero schedule.TimedSchedule holds none") {
+		t.Errorf("the zero timed schedule was written, or %v", err)
+	}
+}
+
+// A document is freed once nothing refers to it, and what was made of it stands on its own.
+func TestADocumentOutlivesNothingThatNeedsIt(t *testing.T) {
+	device, err := schedule.ReadDeviceConfig(dataFolder + "device_config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var timed []schedule.TimedSchedule
+	for range 20 {
+		gates, err := schedule.ReadSchedule(dataFolder + "gates.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		compiled, err := schedule.CompileToDevice(gates, device)
+		if err != nil {
+			t.Fatal(err)
+		}
+		timed = append(timed, compiled)
+		runtime.GC()
+	}
+	for _, compiled := range timed {
+		if jsonOf(t, compiled) != jsonOf(t, timed[0]) {
+			t.Error("a timed schedule changed once what it was compiled from was freed")
+		}
 	}
 }

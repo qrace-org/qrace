@@ -45,16 +45,7 @@ impl Sequence {
         for (what, (name, waveform)) in waveforms.chain(self.weights.iter().map(|e| ("weight", e)))
         {
             check_name(name)?;
-            if let Some(sample) = waveform
-                .data
-                .iter()
-                .find(|sample| !(-1.0..=1.0).contains(*sample))
-            {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!("the {what} '{name}' has a sample of {sample}, outside -1 to 1"),
-                ));
-            }
+            waveform.check(&format!("the {what} '{name}'"))?;
         }
         self.acquisitions
             .keys()
@@ -70,6 +61,19 @@ pub struct Waveform {
     /// The number the program refers to it by; the cluster picks one if there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<u32>,
+}
+
+impl Waveform {
+    /// Refuses a sample that is not a number from -1 to 1. `owner` names the waveform.
+    pub fn check(&self, owner: &str) -> Result<()> {
+        match (self.data.iter()).find(|sample| !(-1.0..=1.0).contains(*sample)) {
+            Some(sample) => Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("{owner} has a sample of {sample}, outside -1 to 1"),
+            )),
+            None => Ok(()),
+        }
+    }
 }
 
 /// Room for what a program acquires.

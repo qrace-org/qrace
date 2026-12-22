@@ -243,7 +243,7 @@ def test_a_loop_the_cluster_runs_acquires_what_one_written_out_does(start_emulat
         (GATES, {"elements": {"q0": {"element_type": "BasicTransmonElement", "measure": 1}}},
          ErrorKind.INVALID_INPUT, "device configuration"),
         ({"operations": [{"name": "Rz", "theta": math.nan, "qubit": "q0"}]}, DEVICE_YAML,
-         ErrorKind.INVALID_INPUT, "'schedule' cannot be written as JSON"),
+         ErrorKind.INVALID_INPUT, "the Schedule cannot be written as JSON"),
     ],
 )
 def test_what_cannot_be_compiled_says_why(schedule, device, kind, text):
@@ -266,16 +266,16 @@ def test_an_argument_of_the_wrong_type_is_a_type_error(argument):
 
 @pytest.mark.parametrize("argument", [None, 3, [], "{}", b"{}"])
 def test_a_schedule_and_a_device_are_read_from_a_dict_only_by_from_dict(argument):
-    with pytest.raises(TypeError, match="must be a dict"):
+    with pytest.raises(TypeError, match="from_dict takes a dict"):
         Schedule.from_dict(argument)
-    with pytest.raises(TypeError, match="must be a dict"):
+    with pytest.raises(TypeError, match="from_dict takes a dict"):
         DeviceConfig.from_dict(argument)
 
 
 def test_a_file_that_is_not_json_or_yaml_by_its_name_is_refused(tmp_path):
     path = tmp_path / "device.ini"
     path.write_text("[a]")
-    with pytest.raises(RfqontrolError, match="ends in .json, .yaml and .yml") as raised:
+    with pytest.raises(RfqontrolError, match="must end in .json, .yaml or .yml") as raised:
         DeviceConfig.from_file(path)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     with pytest.raises(RfqontrolError, match="No such file") as raised:

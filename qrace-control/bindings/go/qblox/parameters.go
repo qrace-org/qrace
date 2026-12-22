@@ -15,8 +15,8 @@ package qblox
 import (
 	"encoding/json"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // ModuleParameter names a setting of a module that is one number.
@@ -84,7 +84,7 @@ func (c *Cluster) GetSequencerConfig(slot, sequencer uint32) (map[string]any, er
 // it is. Each key is a JSON pointer into the configuration, such as "/awg/0/nco/freq_hz", and
 // its value is what to put there.
 func (c *Cluster) UpdateSequencerConfig(slot, sequencer uint32, changes map[string]any) error {
-	changesJSON, err := writeJSON("the changes", changes)
+	changesJSON, err := writeJSON("changes", changes)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func (c *Cluster) GetScopeConfig(slot uint32) (map[string]any, error) {
 // UpdateScopeConfig sets some values of a scope's configuration, as UpdateSequencerConfig does
 // for a sequencer.
 func (c *Cluster) UpdateScopeConfig(slot uint32, changes map[string]any) error {
-	changesJSON, err := writeJSON("the changes", changes)
+	changesJSON, err := writeJSON("changes", changes)
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,7 @@ func (c *Cluster) GetIOChannelConfig(slot, channel uint32) (map[string]any, erro
 // leaves the rest as it is. changes maps the name of a value, such as "out_mode", to what to
 // set it to.
 func (c *Cluster) UpdateIOChannelConfig(slot, channel uint32, changes map[string]any) error {
-	changesJSON, err := writeJSON("the changes", changes)
+	changesJSON, err := writeJSON("changes", changes)
 	if err != nil {
 		return err
 	}
@@ -188,12 +188,5 @@ func writeJSON(what string, value any) (string, error) {
 	if changes, ok := value.(map[string]any); ok && changes == nil {
 		return "{}", nil
 	}
-	text, err := json.Marshal(value)
-	if err != nil {
-		return "", &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: " + what + " cannot be written as JSON: " + err.Error(),
-		}
-	}
-	return string(text), nil
+	return input.Marshal(what, value)
 }

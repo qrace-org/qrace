@@ -17,7 +17,6 @@ import (
 	"errors"
 	"math"
 	"os"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -172,7 +171,7 @@ func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(compiled, written) {
+	if !sameInstructions(t, compiled, written) {
 		t.Error("the program with dt compiles to other instructions than the one with ns")
 	}
 
@@ -241,7 +240,7 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(compiled, written) {
+	if !sameInstructions(t, compiled, written) {
 		t.Errorf("the instructions differ from those of the program written out")
 	}
 }
@@ -269,7 +268,7 @@ func TestWhatAProgramIsGivenWronglyIsRefused(t *testing.T) {
 		},
 		{
 			"not a value", qasm.Options{Inputs: map[string]any{"theta": math.NaN()}},
-			"the options cannot be written", 0, 0,
+			"the conversion options cannot be written as JSON", 0, 0,
 		},
 		{
 			"no file", qasm.Options{Inputs: map[string]any{"theta": 1.0}},
@@ -349,7 +348,7 @@ func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mapping := compiled.Clusters["cluster0"].Modules[4].Sequencers[0].AcqHardwareMapping
+	mapping := viewOf(t, compiled.Clusters["cluster0"]).Modules[4].Sequencers[0].AcqHardwareMapping
 	if len(mapping) != 1 || mapping[0].AcqLabel != "c" {
 		t.Errorf("the acquisitions are %+v", mapping)
 	}
@@ -402,7 +401,7 @@ func TestACalibrationThatComputesItsPulsesCompilesAsTheOneWrittenOut(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(compiled, expected) {
+	if !sameInstructions(t, compiled, expected) {
 		t.Error("the calibration that computes compiles to other instructions than the one written out")
 	}
 }
@@ -416,7 +415,7 @@ func TestAProgramIsCompiledInOneCall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cluster := compiled.Clusters["cluster0"]
+	cluster := viewOf(t, compiled.Clusters["cluster0"])
 	if cluster.Repetitions != shots {
 		t.Errorf("repetitions %d", cluster.Repetitions)
 	}
@@ -444,8 +443,9 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	drive := compiled.Clusters["cluster0"].Modules[2].Sequencers[0]
-	readout := compiled.Clusters["cluster0"].Modules[4].Sequencers[0]
+	view := viewOf(t, compiled.Clusters["cluster0"])
+	drive := view.Modules[2].Sequencers[0]
+	readout := view.Modules[4].Sequencers[0]
 	for _, line := range []string{"set_latch_en 1,4", "latch_rst", "set_cond 1,1,0,4", "set_cond 1,1,1,4", "set_cond 0,0,0,0"} {
 		if strings.Count(drive.Sequence.Program, line) != 1 {
 			t.Errorf("the program has not one %q:\n%s", line, drive.Sequence.Program)

@@ -19,25 +19,11 @@ package twin
 import "C"
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 	"unsafe"
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-)
-
-// Format is how the text of a chip or a wiring is written.
-type Format int
-
-// The formats of ParseChip and ParseWiring.
-const (
-	JSON Format = C.RFQ_TWIN_FORMAT_JSON
-	YAML Format = C.RFQ_TWIN_FORMAT_YAML
-	TOML Format = C.RFQ_TWIN_FORMAT_TOML
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // PhaseDirection is where a drive's carrier goes by a positive phase shift.
@@ -84,6 +70,7 @@ type Resonator struct {
 	// Frequency of its dip with its transmon in |0>, at a weak readout, in Hz.
 	Frequency float64 `json:"frequency"`
 	// DispersiveShift is the shift of its dip, in Hz, with its transmon in |1>; twice that in |2>.
+	// It is not 0: a readout tells the states apart by it.
 	DispersiveShift float64 `json:"dispersive_shift"`
 	// BareFrequency of its dip at a readout too strong for the transmon to shift it, in Hz.
 	BareFrequency float64 `json:"bare_frequency"`
@@ -103,22 +90,23 @@ type Coupler struct {
 	// Asymmetry of its SQUID's junctions, from 0 to 1: the part of its Josephson energy left at
 	// half a flux quantum; 0 for a symmetric SQUID.
 	Asymmetry float64 `json:"asymmetry"`
-	// Anharmonicity in Hz; negative for a transmon.
+	// Anharmonicity in Hz; below 0, as of a transmon.
 	Anharmonicity float64 `json:"anharmonicity"`
-	// Couplings are its exchange coupling to each of its transmons, in their order, in Hz.
+	// Couplings are its exchange coupling to each of its transmons, in their order, in Hz;
+	// neither is 0.
 	Couplings [2]float64 `json:"couplings"`
 	// DirectCoupling is the exchange coupling between its transmons themselves, in Hz.
 	DirectCoupling float64 `json:"direct_coupling"`
 	// T1 is its relaxation time, in seconds; nil if it does not decay.
-	T1 *float64 `json:"t1,omitempty"`
+	T1 *float64 `json:"t1"`
 	// T2 is its dephasing time, in seconds; given with T1, and at most twice it.
-	T2 *float64 `json:"t2,omitempty"`
+	T2 *float64 `json:"t2"`
 	// FluxOffset is its flux, in flux quanta, without a current or a pulse.
 	FluxOffset float64 `json:"flux_offset"`
 	// FluxPerCurrent is the flux, in flux quanta, of an ampere of DC current.
 	FluxPerCurrent float64 `json:"flux_per_current"`
 	// FluxPerAmplitude is the flux, in flux quanta, of an amplitude of 1 on its flux line at the
-	// chip.
+	// chip; not 0.
 	FluxPerAmplitude float64 `json:"flux_per_amplitude"`
 }
 
@@ -126,25 +114,26 @@ type Coupler struct {
 type Chip struct {
 	Transmons  map[string]Transmon  `json:"transmons"`
 	Resonators map[string]Resonator `json:"resonators"`
-	Couplers   map[string]Coupler   `json:"couplers,omitempty"`
+	Couplers   map[string]Coupler   `json:"couplers"`
 	// StaticZZ is whether two driven transmons pick up the static ZZ of the parked coupler
 	// between them; true if nil.
 	StaticZZ *bool `json:"static_zz,omitempty"`
 	// NoiseSeed seeds which level each reading finds and the noise on it, so that a run reads
 	// the same each time; fresh for each twin if nil.
-	NoiseSeed *uint64 `json:"noise_seed,omitempty"`
+	NoiseSeed *uint64 `json:"noise_seed"`
 	// FluxPhaseBins is how many bins a turn of a flux pulse's carrier phase is rounded to, from 4
 	// to 2^20, so that the pulses of shots whose phases run on share what they play; nil leaves
 	// them exact.
-	FluxPhaseBins *uint32 `json:"flux_phase_bins,omitempty"`
+	FluxPhaseBins *uint32 `json:"flux_phase_bins"`
 }
 
 // Connector is an RF output or input of a module of a cluster, and the gain of the cable on it.
 type Connector struct {
-	// Component is the name of the cluster.
+	// Component is the name of the cluster; not empty.
 	Component string `json:"component"`
-	Slot      uint32 `json:"slot"`
-	Index     uint32 `json:"index"`
+	// Slot is the module's slot, from 1.
+	Slot  uint32 `json:"slot"`
+	Index uint32 `json:"index"`
 	// Gain of the cable in dB, attenuators and amplifiers together.
 	Gain float64 `json:"gain"`
 }
@@ -170,7 +159,7 @@ type FluxLine struct {
 	Port Connector `json:"port"`
 	// MixerFrequency is the frequency of the local oscillator that mixes an RF output down, in
 	// Hz; nil for a baseband output.
-	MixerFrequency *float64 `json:"mixer_frequency,omitempty"`
+	MixerFrequency *float64 `json:"mixer_frequency"`
 }
 
 // BiasLine is a coupler's DC bias: an output of a module of an SPI rack, whose current it takes.
@@ -183,7 +172,7 @@ type BiasLine struct {
 	Dac uint8 `json:"dac"`
 	// Resistance is the resistance, in ohms, that turns the voltage of a D5a into a current; nil
 	// on an S4g, which drives a current.
-	Resistance *float64 `json:"resistance,omitempty"`
+	Resistance *float64 `json:"resistance"`
 }
 
 // Wiring is how the instruments are wired to the chip.
@@ -192,33 +181,27 @@ type Wiring struct {
 	Drives    map[string]Connector `json:"drives"`
 	Feedlines []Feedline           `json:"feedlines"`
 	// Fluxes is the flux line of each coupler, by coupler name.
-	Fluxes map[string]FluxLine `json:"fluxes,omitempty"`
+	Fluxes map[string]FluxLine `json:"fluxes"`
 	// Biases is the DC bias of each coupler, by coupler name.
-	Biases map[string]BiasLine `json:"biases,omitempty"`
+	Biases map[string]BiasLine `json:"biases"`
 }
 
-// MarshalJSON writes a chip as the library reads it: a map or a list that is nil is empty, not
-// null, which is what a Go value of one is not told apart from.
+// MarshalJSON writes a chip as the library reads it and writes it: a map that is nil is empty,
+// not null, which is what a Go value of one is not told apart from.
 func (c Chip) MarshalJSON() ([]byte, error) {
 	type plain Chip
-	if c.Transmons == nil {
-		c.Transmons = map[string]Transmon{}
-	}
-	if c.Resonators == nil {
-		c.Resonators = map[string]Resonator{}
-	}
+	c.Transmons = getMap(c.Transmons)
+	c.Resonators = getMap(c.Resonators)
+	c.Couplers = getMap(c.Couplers)
 	return json.Marshal(plain(c))
 }
 
 // MarshalJSON writes a wiring as the library reads it, as Chip.MarshalJSON writes a chip.
 func (w Wiring) MarshalJSON() ([]byte, error) {
 	type plain Wiring
-	if w.Drives == nil {
-		w.Drives = map[string]Connector{}
-	}
-	if w.Feedlines == nil {
-		w.Feedlines = []Feedline{}
-	}
+	w.Drives = getMap(w.Drives)
+	w.Fluxes = getMap(w.Fluxes)
+	w.Biases = getMap(w.Biases)
 	feedlines := make([]Feedline, len(w.Feedlines))
 	for index, line := range w.Feedlines {
 		if line.Transmons == nil {
@@ -230,36 +213,77 @@ func (w Wiring) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(w))
 }
 
-// Validate refuses a chip that has a value out of its range, or whose names do not match, as
-// starting a twin of it would.
-func (c Chip) Validate() error {
-	return check(c, func(text *C.char) C.RfqTwinStatus { return C.rfq_twin_check_chip(text) })
+func getMap[V any](values map[string]V) map[string]V {
+	if values == nil {
+		return map[string]V{}
+	}
+	return values
 }
 
-// Validate refuses a wiring that has a value out of its range. What it names that the chip and the
-// cluster lack is refused when a twin is started.
+// Validate refuses a chip that the library refuses: one with a value out of its range, such as a
+// field left at 0 that cannot be 0, or whose names do not match. Start refuses it too.
+func (c Chip) Validate() error {
+	chip, err := newChip(c)
+	if err == nil {
+		C.rfq_twin_chip_free(chip)
+	}
+	return err
+}
+
+// Validate refuses a wiring that has a value out of its range, such as a slot left at 0. What it
+// names that the chip and the cluster lack is refused when a twin is started.
 func (w Wiring) Validate() error {
-	return check(w, func(text *C.char) C.RfqTwinStatus { return C.rfq_twin_check_wiring(text) })
+	wiring, err := newWiring(w)
+	if err == nil {
+		C.rfq_twin_wiring_free(wiring)
+	}
+	return err
 }
 
 // ParseChip reads a chip from text of a format. The text may hold no attribute that a Chip does
 // not, and every value must be in its range.
-func ParseChip(text string, format Format) (Chip, error) {
-	return parse[Chip](text, format, func(text *C.char, format C.int, json **C.char) C.RfqTwinStatus {
-		return C.rfq_twin_read_chip(text, format, json)
-	})
+func ParseChip(text string, format rfqontrol.Format) (Chip, error) {
+	return parse[Chip](chipJSON(text, format))
 }
 
 // ParseWiring reads a wiring from text of a format, as ParseChip does a chip.
-func ParseWiring(text string, format Format) (Wiring, error) {
-	return parse[Wiring](text, format, func(text *C.char, format C.int, json **C.char) C.RfqTwinStatus {
-		return C.rfq_twin_read_wiring(text, format, json)
-	})
+func ParseWiring(text string, format rfqontrol.Format) (Wiring, error) {
+	return parse[Wiring](wiringJSON(text, format))
+}
+
+// parse reads the JSON the library wrote of what it read into a T, refusing an attribute that T
+// lacks, so that a Go type that has fallen behind the library's is found, not ignored.
+func parse[T any](text string, err error) (T, error) {
+	if err != nil {
+		var value T
+		return value, err
+	}
+	return input.Decode[T]([]byte(text))
+}
+
+// chipJSON has the library read a chip and write it as JSON.
+func chipJSON(text string, format rfqontrol.Format) (string, error) {
+	chip, err := readChip(text, format)
+	if err != nil {
+		return "", err
+	}
+	defer C.rfq_twin_chip_free(chip)
+	return getText(func(json **C.char) C.RfqTwinStatus { return C.rfq_twin_chip_to_json(chip, json) })
+}
+
+// wiringJSON has the library read a wiring and write it as JSON.
+func wiringJSON(text string, format rfqontrol.Format) (string, error) {
+	wiring, err := readWiring(text, format)
+	if err != nil {
+		return "", err
+	}
+	defer C.rfq_twin_wiring_free(wiring)
+	return getText(func(json **C.char) C.RfqTwinStatus { return C.rfq_twin_wiring_to_json(wiring, json) })
 }
 
 // ReadChip reads a chip from a file of JSON, YAML or TOML, by its extension.
 func ReadChip(path string) (Chip, error) {
-	text, format, err := readFile(path)
+	text, format, err := input.ReadFile(path)
 	if err != nil {
 		return Chip{}, err
 	}
@@ -268,63 +292,74 @@ func ReadChip(path string) (Chip, error) {
 
 // ReadWiring reads a wiring from a file of JSON, YAML or TOML, by its extension.
 func ReadWiring(path string) (Wiring, error) {
-	text, format, err := readFile(path)
+	text, format, err := input.ReadFile(path)
 	if err != nil {
 		return Wiring{}, err
 	}
 	return ParseWiring(text, format)
 }
 
-func readFile(path string) (string, Format, error) {
-	formats := map[string]Format{".json": JSON, ".yaml": YAML, ".yml": YAML, ".toml": TOML}
-	format, ok := formats[strings.ToLower(filepath.Ext(path))]
-	if !ok {
-		return "", 0, invalid("%s: %q is none of .json, .yaml, .yml and .toml", path, filepath.Ext(path))
-	}
-	text, err := os.ReadFile(path)
+// newChip has the library read and check a chip. Free it with rfq_twin_chip_free.
+func newChip(chip Chip) (*C.RfqTwinChip, error) {
+	text, err := input.Marshal("chip", chip)
 	if err != nil {
-		return "", 0, invalid("%s", err)
+		return nil, err
 	}
-	return string(text), format, nil
+	return readChip(text, rfqontrol.JSON)
 }
 
-func invalid(format string, arguments ...any) error {
-	return &rfqontrol.Error{Kind: rfqontrol.InvalidInput, Message: fmt.Sprintf(format, arguments...)}
-}
-
-// check writes a value as JSON and has the library check it.
-func check(value any, action func(*C.char) C.RfqTwinStatus) error {
-	encoded, err := json.Marshal(value)
+// newWiring has the library read and check a wiring. Free it with rfq_twin_wiring_free.
+func newWiring(wiring Wiring) (*C.RfqTwinWiring, error) {
+	text, err := input.Marshal("wiring", wiring)
 	if err != nil {
-		return invalid("%s", err)
+		return nil, err
 	}
-	text := C.CString(string(encoded))
-	defer C.free(unsafe.Pointer(text))
-	return call(func() C.RfqTwinStatus { return action(text) })
+	return readWiring(text, rfqontrol.JSON)
 }
 
-// parse has the library read text and decodes the JSON it writes, refusing an attribute that the
-// Go type lacks, so that a Go type that has fallen behind the library's is found, not ignored.
-func parse[T any](
-	text string,
-	format Format,
-	action func(*C.char, C.int, **C.char) C.RfqTwinStatus,
-) (T, error) {
-	var value T
-	if strings.ContainsRune(text, 0) {
-		return value, invalid("the text holds a zero byte")
+func readChip(text string, format rfqontrol.Format) (*C.RfqTwinChip, error) {
+	var chip *C.RfqTwinChip
+	err := withText(text, format, func(text *C.char, format C.RfqFormat) C.RfqTwinStatus {
+		return C.rfq_twin_chip_read(text, format, &chip)
+	})
+	return chip, err
+}
+
+func readWiring(text string, format rfqontrol.Format) (*C.RfqTwinWiring, error) {
+	var wiring *C.RfqTwinWiring
+	err := withText(text, format, func(text *C.char, format C.RfqFormat) C.RfqTwinStatus {
+		return C.rfq_twin_wiring_read(text, format, &wiring)
+	})
+	return wiring, err
+}
+
+// withText runs a call that reads text of a format.
+func withText(text string, format rfqontrol.Format, action func(*C.char, C.RfqFormat) C.RfqTwinStatus) error {
+	var cFormat C.RfqFormat
+	switch format {
+	case rfqontrol.JSON:
+		cFormat = C.RFQ_FORMAT_JSON
+	case rfqontrol.YAML:
+		cFormat = C.RFQ_FORMAT_YAML
+	case rfqontrol.TOML:
+		cFormat = C.RFQ_FORMAT_TOML
+	default:
+		return input.Invalid("the format is %d, and must be rfqontrol.JSON, YAML or TOML", int(format))
 	}
-	cText := C.CString(text)
+	cText, err := newText("text", text)
+	if err != nil {
+		return err
+	}
 	defer C.free(unsafe.Pointer(cText))
-	var cJSON *C.char
-	if err := call(func() C.RfqTwinStatus { return action(cText, C.int(format), &cJSON) }); err != nil {
-		return value, err
+	return call(func() C.RfqTwinStatus { return action(cText, cFormat) })
+}
+
+// getText runs a call that writes text, and frees the library's copy of it.
+func getText(action func(text **C.char) C.RfqTwinStatus) (string, error) {
+	var text *C.char
+	if err := call(func() C.RfqTwinStatus { return action(&text) }); err != nil {
+		return "", err
 	}
-	defer C.rfq_twin_free_string(cJSON)
-	decoder := json.NewDecoder(bytes.NewReader([]byte(C.GoString(cJSON))))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, &rfqontrol.Error{Kind: rfqontrol.Internal, Message: err.Error()}
-	}
-	return value, nil
+	defer C.rfq_twin_free_string(text)
+	return C.GoString(text), nil
 }

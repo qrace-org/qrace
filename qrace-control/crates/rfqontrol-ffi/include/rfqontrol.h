@@ -19,8 +19,19 @@
 
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+
+#ifndef RFQ_FORMAT_DEFINED
+#define RFQ_FORMAT_DEFINED
+/* How the text of a document is written. Defined alike in rfqontrol.h and rfqontrol_twin.h. */
+typedef enum RfqFormat {
+  RFQ_FORMAT_JSON = 0,
+  RFQ_FORMAT_YAML = 1,
+  RFQ_FORMAT_TOML = 2,
+} RfqFormat;
+#endif
 
 // What a call came to. Anything but `RFQ_OK` is a failure.
 enum RfqStatus
@@ -54,6 +65,58 @@ typedef int32_t RfqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+// How an acquisition was made.
+typedef enum RfqAcquisitionProtocol {
+  RFQ_SSB_INTEGRATION_COMPLEX = 0,
+  RFQ_NUMERICAL_SEPARATED_WEIGHTED_INTEGRATION = 1,
+  RFQ_THRESHOLDED_IQ_INTEGRATION = 2,
+  RFQ_TRACE = 3,
+  RFQ_TRIGGER_COUNT = 4,
+  RFQ_THRESHOLDED_TRIGGER_COUNT = 5,
+  RFQ_TIMETAG = 6,
+  RFQ_TIMETAG_TRACE = 7,
+} RfqAcquisitionProtocol;
+
+// What repeating the schedule did to an acquisition.
+typedef enum RfqBinMode {
+  RFQ_BIN_MODE_AVERAGE = 0,
+  RFQ_BIN_MODE_APPEND = 1,
+  RFQ_BIN_MODE_DISTRIBUTION = 2,
+} RfqBinMode;
+
+// Which arrays of an `RfqAcquisitionResult` hold its values.
+typedef enum RfqValuesKind {
+  // Points in the IQ plane: `values` is I and `imaginary` is Q.
+  RFQ_VALUES_IQ = 0,
+  // 0 or 1 per value, or the fraction that were 1: `values`.
+  RFQ_VALUES_THRESHOLDED = 1,
+  // Counts of triggers: `values`.
+  RFQ_VALUES_COUNTS = 2,
+  // How many repetitions had each count of triggers: `counts` and `occurrences`.
+  RFQ_VALUES_DISTRIBUTION = 3,
+  // Times of time tags, in nanoseconds: `values`.
+  RFQ_VALUES_TIMES = 4,
+  // The times of the triggers of each window, in nanoseconds, one after the other in
+  // `values`: window `k` ends before `trace_ends[k]`.
+  RFQ_VALUES_TIME_TRACES = 5,
+} RfqValuesKind;
+
+// What one cluster runs.
+typedef struct RfqClusterInstructions RfqClusterInstructions;
+
+// The instructions of each cluster, by name, and the settings of the instruments outside them.
+typedef struct RfqCompiledInstructions RfqCompiledInstructions;
+
+// What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
+// it includes and how long `1dt` is.
+typedef struct RfqConversionOptions RfqConversionOptions;
+
+// A qblox-scheduler device configuration, checked.
+typedef struct RfqDeviceConfig RfqDeviceConfig;
+
+// A qblox-scheduler hardware configuration, checked.
+typedef struct RfqHardwareConfig RfqHardwareConfig;
+
 // An open connection to a Qblox cluster. Use it from one thread at a time.
 typedef struct RfqQbloxCluster RfqQbloxCluster;
 
@@ -61,50 +124,251 @@ typedef struct RfqQbloxCluster RfqQbloxCluster;
 // from any thread, also while another uses the rack, and after the rack is closed.
 typedef struct RfqRampControl RfqRampControl;
 
+// What a run measured, by acquisition label, from `rfq_qblox_get_results`.
+typedef struct RfqResults RfqResults;
+
+// A schedule of gates and pulse-level operations, checked.
+typedef struct RfqSchedule RfqSchedule;
+
 // An open connection to an SPI rack. It is used by one thread at a time.
 typedef struct RfqSpiRack RfqSpiRack;
+
+// A schedule whose operations each have a time, checked.
+typedef struct RfqTimedSchedule RfqTimedSchedule;
+
+// What one acquisition label measured. Its pointers are into an `RfqResults`, and valid until
+// that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
+// value nothing was acquired for is NaN.
+typedef struct RfqAcquisitionResult {
+  // The acquisition label, zero-terminated.
+  const char *label;
+  enum RfqAcquisitionProtocol protocol;
+  enum RfqBinMode bin_mode;
+  // How many repetitions the values hold: 1 if they were averaged into one.
+  uint32_t repetitions;
+  enum RfqValuesKind kind;
+  // The values, or the I of points in the IQ plane.
+  const double *values;
+  // The Q of points in the IQ plane, as many as `values`.
+  const double *imaginary;
+  size_t length;
+  // Of a distribution: each count of triggers, and how many repetitions had it.
+  const uint32_t *counts;
+  const uint32_t *occurrences;
+  size_t distribution_length;
+  // Of time traces: where each window's times end in `values`.
+  const size_t *trace_ends;
+  size_t trace_count;
+} RfqAcquisitionResult;
 
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
 
-// Reads the text of a qblox-scheduler hardware configuration, JSON or YAML, and writes it to
-// `*json` as the JSON `rfq_qblox_compile` and `rfq_compile` take. A configuration that has an
-// attribute it should not, or one of the wrong type, is refused. Free `*json` with
-// `rfq_free_string`.
+// Reads a hardware configuration from JSON or YAML text.
+//
+// On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is
+// null. A configuration with an attribute it should not have, one of the wrong type or one out of
+// its range is `RFQ_INVALID_INPUT`.
 //
 // # Safety
 //
-// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
-// to.
-RfqStatus rfq_read_hardware_config(const char *text, char **json);
+// `text` must be a zero-terminated string, `format` one of `RfqFormat`, and `config` must point
+// to memory a pointer can be written to.
+RfqStatus rfq_hardware_config_read(const char *text,
+                                   RfqFormat format,
+                                   struct RfqHardwareConfig **config);
 
-// Reads the text of a qblox-scheduler device configuration, as `rfq_read_hardware_config` reads
-// a hardware configuration. Its JSON is what `rfq_compile_to_device` and `rfq_compile` take.
+// Writes a hardware configuration to `*json`. Free it with `rfq_free_string`.
 //
 // # Safety
 //
-// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
-// to.
-RfqStatus rfq_read_device_config(const char *text, char **json);
+// `config` must be a handle from `rfq_hardware_config_read`, and `json` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_hardware_config_to_json(const struct RfqHardwareConfig *config, char **json);
 
-// Reads the JSON of a schedule of gates and pulse-level operations, and writes it to `*json` as
-// the JSON `rfq_compile_to_device` takes.
+// Frees a hardware configuration. Passing null does nothing.
 //
 // # Safety
 //
-// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
-// to.
-RfqStatus rfq_read_schedule(const char *text, char **json);
+// `config` must be null or a handle that was not freed before.
+void rfq_hardware_config_free(struct RfqHardwareConfig *config);
 
-// Reads the JSON of a timed schedule, and writes it to `*json` as the JSON `rfq_qblox_compile`
-// takes.
+// Reads a device configuration from JSON or YAML text, as `rfq_hardware_config_read` reads a
+// hardware configuration. Free it with `rfq_device_config_free`.
 //
 // # Safety
 //
-// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
-// to.
-RfqStatus rfq_read_timed_schedule(const char *text, char **json);
+// As for `rfq_hardware_config_read`.
+RfqStatus rfq_device_config_read(const char *text,
+                                 RfqFormat format,
+                                 struct RfqDeviceConfig **config);
+
+// Writes a device configuration to `*json`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `config` must be a handle from `rfq_device_config_read`, and `json` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_device_config_to_json(const struct RfqDeviceConfig *config, char **json);
+
+// Frees a device configuration. Passing null does nothing.
+//
+// # Safety
+//
+// `config` must be null or a handle that was not freed before.
+void rfq_device_config_free(struct RfqDeviceConfig *config);
+
+// Reads a schedule of gates and pulse-level operations from JSON: `name`, `repetitions`,
+// `clocks` and `operations`. Free it with `rfq_schedule_free`.
+//
+// # Safety
+//
+// As for `rfq_hardware_config_read`.
+RfqStatus rfq_schedule_read(const char *text, RfqFormat format, struct RfqSchedule **schedule);
+
+// Writes a schedule to `*json`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `schedule` must be a handle of a schedule, and `json` must point to memory a pointer can be
+// written to.
+RfqStatus rfq_schedule_to_json(const struct RfqSchedule *schedule, char **json);
+
+// Frees a schedule. Passing null does nothing.
+//
+// # Safety
+//
+// `schedule` must be null or a handle that was not freed before.
+void rfq_schedule_free(struct RfqSchedule *schedule);
+
+// Reads a timed schedule from JSON. Free it with `rfq_timed_schedule_free`.
+//
+// # Safety
+//
+// As for `rfq_hardware_config_read`.
+RfqStatus rfq_timed_schedule_read(const char *text,
+                                  RfqFormat format,
+                                  struct RfqTimedSchedule **schedule);
+
+// Writes a timed schedule to `*json`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `schedule` must be a handle of a timed schedule, and `json` must point to memory a pointer can
+// be written to.
+RfqStatus rfq_timed_schedule_to_json(const struct RfqTimedSchedule *schedule, char **json);
+
+// Frees a timed schedule. Passing null does nothing.
+//
+// # Safety
+//
+// `schedule` must be null or a handle that was not freed before.
+void rfq_timed_schedule_free(struct RfqTimedSchedule *schedule);
+
+// Reads conversion options from JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc":
+// "gate ..."}, "time_step": 1e-9}`, any of which may be left out. An input is a number, `true`
+// or `false`, or a list of these for an array; a duration is a number of seconds. `time_step` is
+// how long `1dt` is, in seconds. Free it with `rfq_conversion_options_free`.
+//
+// # Safety
+//
+// As for `rfq_hardware_config_read`.
+RfqStatus rfq_conversion_options_read(const char *text,
+                                      RfqFormat format,
+                                      struct RfqConversionOptions **options);
+
+// Writes conversion options to `*json`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options, and `json` must point to memory a pointer can
+// be written to.
+RfqStatus rfq_conversion_options_to_json(const struct RfqConversionOptions *options, char **json);
+
+// Frees conversion options. Passing null does nothing.
+//
+// # Safety
+//
+// `options` must be null or a handle that was not freed before.
+void rfq_conversion_options_free(struct RfqConversionOptions *options);
+
+// Writes compiled instructions to `*json`: an object from cluster name to that cluster's
+// instructions, and beside them, under `generic`, what to set the local oscillators outside the
+// clusters to, if any. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `compiled` must be a handle of compiled instructions, and `json` must point to memory a pointer
+// can be written to.
+RfqStatus rfq_compiled_instructions_to_json(const struct RfqCompiledInstructions *compiled,
+                                            char **json);
+
+// Writes to `*instructions` a handle of the instructions of the cluster `name`, which
+// `rfq_qblox_prepare` takes. Free it with `rfq_cluster_instructions_free`. Fails with
+// `RFQ_INVALID_INPUT`, and writes null, if no such cluster was compiled for.
+//
+// # Safety
+//
+// `compiled` must be a handle of compiled instructions, `name` a zero-terminated string, and
+// `instructions` must point to memory a pointer can be written to.
+RfqStatus rfq_compiled_instructions_get_cluster(const struct RfqCompiledInstructions *compiled,
+                                                const char *name,
+                                                struct RfqClusterInstructions **instructions);
+
+// Writes to `*json` the names of the clusters that were compiled for, a JSON list of strings,
+// which `rfq_compiled_instructions_get_cluster` takes. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `compiled` must be a handle of compiled instructions, and `json` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_compiled_instructions_get_names(const struct RfqCompiledInstructions *compiled,
+                                              char **json);
+
+// Writes to `*json` what to set the local oscillators outside the clusters to: a JSON object
+// from `lo0.frequency`, in hertz, or `lo0.power` to a number, empty if there are none. Free it
+// with `rfq_free_string`.
+//
+// # Safety
+//
+// As for `rfq_compiled_instructions_get_names`.
+RfqStatus rfq_compiled_instructions_get_generic(const struct RfqCompiledInstructions *compiled,
+                                                char **json);
+
+// Frees compiled instructions. Passing null does nothing.
+//
+// # Safety
+//
+// `compiled` must be null or a handle that was not freed before.
+void rfq_compiled_instructions_free(struct RfqCompiledInstructions *compiled);
+
+// Reads one cluster's instructions from JSON, as `rfq_cluster_instructions_to_json` writes them.
+// An attribute they do not have, or one of the wrong type, is `RFQ_INVALID_INPUT`. Free them with
+// `rfq_cluster_instructions_free`.
+//
+// # Safety
+//
+// As for `rfq_hardware_config_read`.
+RfqStatus rfq_cluster_instructions_read(const char *text,
+                                        RfqFormat format,
+                                        struct RfqClusterInstructions **instructions);
+
+// Writes one cluster's instructions to `*json`. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `instructions` must be a handle of a cluster's instructions, and `json` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_cluster_instructions_to_json(const struct RfqClusterInstructions *instructions,
+                                           char **json);
+
+// Frees a cluster's instructions. Passing null does nothing.
+//
+// # Safety
+//
+// `instructions` must be null or a handle that was not freed before.
+void rfq_cluster_instructions_free(struct RfqClusterInstructions *instructions);
 
 // The message of the last failure on the calling thread, or an empty string.
 //
@@ -133,65 +397,36 @@ uint32_t rfq_last_error_column(void);
 // written to.
 RfqStatus rfq_qasm_parse(const char *qasm, char **json);
 
-// Converts an OpenQASM 3 program to a schedule of gates that is run once.
+// Converts an OpenQASM 3 program to a schedule of gates that is run once, which
+// `rfq_compile_to_device` takes.
 //
-// `*json` becomes the schedule, which `rfq_compile_to_device` takes. Free it with
-// `rfq_free_string`.
-//
-// # Safety
-//
-// `qasm` must be a zero-terminated string. `json` must point to memory a pointer can be
-// written to.
-RfqStatus rfq_convert_to_schedule(const char *qasm, char **json);
-
-// Converts an OpenQASM 3 program to a schedule of gates, with the values of its inputs and
-// the files it includes.
-//
-// `options` is JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc": "gate ..."},
-// "time_step": 1e-9}`, any of which may be left out. An input is a number, `true` or `false`,
-// or a list of these for an array; a duration is a number of seconds. `time_step` is how long `1dt` is, in seconds. `*json` becomes the schedule, as with `rfq_convert_to_schedule`. Free it with
-// `rfq_free_string`.
+// `options` is null, or the values of the program's inputs and the files it includes. On success
+// `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
 //
 // # Safety
 //
-// `qasm` and `options` must be zero-terminated strings. `json` must point to memory a
-// pointer can be written to.
-RfqStatus rfq_convert_to_schedule_with(const char *qasm,
-                                       const char *options,
-                                       char **json);
+// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options, and
+// `schedule` must point to memory a pointer can be written to.
+RfqStatus rfq_convert_to_schedule(const char *qasm,
+                                  const struct RfqConversionOptions *options,
+                                  struct RfqSchedule **schedule);
 
 // Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 //
-// `device_config` and `hardware_config` are the texts of a qblox-scheduler device
-// configuration file and hardware configuration file, each JSON or YAML. `*json` becomes an
-// object from cluster name to that cluster's instructions, each of which `rfq_qblox_prepare`
-// takes. Free it with `rfq_free_string`.
+// `options` is null, or as for `rfq_convert_to_schedule`. On success `*compiled` is a handle to
+// free with `rfq_compiled_instructions_free`; on failure it is null.
 //
 // # Safety
 //
-// `qasm`, `device_config` and `hardware_config` must be zero-terminated strings. `json` must
-// point to memory a pointer can be written to.
+// `qasm` must be a zero-terminated string, `device` and `hardware` handles of their types,
+// `options` null or a handle of conversion options, and `compiled` must point to memory a pointer
+// can be written to.
 RfqStatus rfq_compile(const char *qasm,
-                      const char *device_config,
-                      const char *hardware_config,
+                      const struct RfqDeviceConfig *device,
+                      const struct RfqHardwareConfig *hardware,
                       uint32_t repetitions,
-                      char **json);
-
-// Compiles an OpenQASM 3 program to instructions, with the values of its inputs and the
-// files it includes.
-//
-// `options` is as for `rfq_convert_to_schedule_with`, and the rest as for `rfq_compile`.
-//
-// # Safety
-//
-// `qasm`, `device_config`, `hardware_config` and `options` must be zero-terminated strings.
-// `json` must point to memory a pointer can be written to.
-RfqStatus rfq_compile_with(const char *qasm,
-                           const char *device_config,
-                           const char *hardware_config,
-                           uint32_t repetitions,
-                           const char *options,
-                           char **json);
+                      const struct RfqConversionOptions *options,
+                      struct RfqCompiledInstructions **compiled);
 
 // Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to 5025).
 //
@@ -347,33 +582,34 @@ RfqStatus rfq_qblox_get_acquisitions(struct RfqQbloxCluster *cluster,
 
 // Compiles a timed schedule for the Qblox clusters of a hardware configuration.
 //
-// `schedule_json` is a timed schedule: `name`, `repetitions`, `clocks` and `operations`.
-// `hardware_config` is the text of a qblox-scheduler hardware configuration file, JSON or YAML.
-// `*json` becomes an object from cluster name to that cluster's instructions, each of which
-// `rfq_qblox_prepare` takes. Free it with `rfq_free_string`.
+// On success `*compiled` is a handle to free with `rfq_compiled_instructions_free`; on failure it
+// is null. `rfq_compiled_instructions_get_cluster` gives the instructions of each cluster.
 //
 // # Safety
 //
-// `schedule_json` and `hardware_config` must be zero-terminated strings. `json` must point to
-// memory a pointer can be written to.
-RfqStatus rfq_qblox_compile(const char *schedule_json, const char *hardware_config, char **json);
+// `schedule` and `hardware` must be handles of their types, and `compiled` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_qblox_compile(const struct RfqTimedSchedule *schedule,
+                            const struct RfqHardwareConfig *hardware,
+                            struct RfqCompiledInstructions **compiled);
 
-// Sets the cluster up to run instructions: its settings, and each sequencer's program,
-// waveforms, weights and acquisitions. `instructions_json` is one cluster's instructions from
-// `rfq_qblox_compile`.
+// Sets the cluster up to run one cluster's instructions: its settings, and each sequencer's
+// program, waveforms, weights and acquisitions.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
-RfqStatus rfq_qblox_prepare(struct RfqQbloxCluster *cluster, const char *instructions_json);
+// `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
+RfqStatus rfq_qblox_prepare(struct RfqQbloxCluster *cluster,
+                            const struct RfqClusterInstructions *instructions);
 
 // Starts the sequencers of prepared instructions together. Anything still running on the
 // cluster is stopped first, and what the sequencers acquired before is cleared.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
-RfqStatus rfq_qblox_start(struct RfqQbloxCluster *cluster, const char *instructions_json);
+// `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
+RfqStatus rfq_qblox_start(struct RfqQbloxCluster *cluster,
+                          const struct RfqClusterInstructions *instructions);
 
 // Waits until every sequencer of the instructions has stopped. Fails with `RFQ_TIMEOUT`
 // if one is still running after `timeout_ms`, and with `RFQ_INSTRUMENT_ERROR` if one stopped
@@ -381,24 +617,22 @@ RfqStatus rfq_qblox_start(struct RfqQbloxCluster *cluster, const char *instructi
 //
 // # Safety
 //
-// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
+// `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
 RfqStatus rfq_qblox_wait_done(struct RfqQbloxCluster *cluster,
-                              const char *instructions_json,
+                              const struct RfqClusterInstructions *instructions,
                               uint32_t timeout_ms);
 
-// Writes what a run of the instructions measured to `*json`: an object from acquisition label
-// to `protocol`, `bin_mode`, `repetitions` and `values`. A value is `[I, Q]`, or a number for a
-// thresholded acquisition and a count of triggers; one nothing was acquired for is `null`. The
-// values of a distribution of counts are an object of `counts` and `occurrences`. Call it after
-// `rfq_qblox_wait_done`. Free `*json` with `rfq_free_string`.
+// Writes to `*results` a handle of what a run of the instructions measured, by acquisition
+// label, which `rfq_results_get_count` and `rfq_results_get` read as arrays. Call it after
+// `rfq_qblox_wait_done`. Free it with `rfq_results_free`; on failure it is null.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `instructions_json` must be a zero-terminated string.
-// `json` must point to memory a pointer can be written to.
+// `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
+// `results` must point to memory a pointer can be written to.
 RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
-                                const char *instructions_json,
-                                char **json);
+                                const struct RfqClusterInstructions *instructions,
+                                struct RfqResults **results);
 
 // Joins the bits of a register into one number for each repetition: bit `k` of the number is
 // what `register[k]` was measured as.
@@ -571,18 +805,54 @@ RfqStatus rfq_qblox_get_io_channel_scope_data(struct RfqQbloxCluster *cluster,
                                               uint32_t channel,
                                               char **json);
 
-// Compiles a schedule of gates and pulse-level operations to a timed schedule.
+// Writes to `*count` how many acquisition labels the results hold.
 //
-// `schedule_json` is a schedule: `name`, `repetitions`, `clocks` and `operations`.
-// `device_config` is the text of a qblox-scheduler device configuration file, JSON or YAML.
-// `*json` becomes the timed schedule, which `rfq_qblox_compile` takes. Free it with
+// # Safety
+//
+// `results` must be a handle from `rfq_qblox_get_results`, and `count` must point to memory a
+// `size_t` can be written to.
+RfqStatus rfq_results_get_count(const struct RfqResults *results, size_t *count);
+
+// Writes to `*result` what the acquisition label at `index`, from 0, measured; the labels are
+// in their order as strings. Its pointers are valid until the results are freed.
+//
+// # Safety
+//
+// `results` must be a handle from `rfq_qblox_get_results`, and `result` must point to memory an
+// `RfqAcquisitionResult` can be written to.
+RfqStatus rfq_results_get(const struct RfqResults *results,
+                          size_t index,
+                          struct RfqAcquisitionResult *result);
+
+// Writes the results to `*json`, as `rfq_qblox_join_bits` takes them: an object from
+// acquisition label to `protocol`, `bin_mode`, `repetitions` and `values`. Free it with
 // `rfq_free_string`.
 //
 // # Safety
 //
-// `schedule_json` and `device_config` must be zero-terminated strings. `json` must point to
-// memory a pointer can be written to.
-RfqStatus rfq_compile_to_device(const char *schedule_json, const char *device_config, char **json);
+// `results` must be a handle from `rfq_qblox_get_results`, and `json` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_results_to_json(const struct RfqResults *results, char **json);
+
+// Frees results. Passing null does nothing.
+//
+// # Safety
+//
+// `results` must be null or a handle that was not freed before.
+void rfq_results_free(struct RfqResults *results);
+
+// Compiles a schedule of gates and pulse-level operations to a timed schedule, which
+// `rfq_qblox_compile` takes.
+//
+// On success `*timed` is a handle to free with `rfq_timed_schedule_free`; on failure it is null.
+//
+// # Safety
+//
+// `schedule` and `device` must be handles of their types, and `timed` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_compile_to_device(const struct RfqSchedule *schedule,
+                                const struct RfqDeviceConfig *device,
+                                struct RfqTimedSchedule **timed);
 
 // Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and
 // unlocks the rack. A port that starts with `socket://`, as `socket://127.0.0.1:5026` does, is

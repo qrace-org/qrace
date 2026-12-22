@@ -15,12 +15,11 @@
 package spirack
 
 import (
-	"encoding/json"
 	"sync"
 	"time"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // ModuleType is the kind of a module in a rack.
@@ -85,9 +84,6 @@ type SpiRack struct {
 // It fails with rfqontrol.Connection if the port cannot be opened, and with rfqontrol.Timeout
 // if nothing answers as a rack does.
 func Connect(port string, timeout time.Duration) (*SpiRack, error) {
-	if err := ffi.CheckTexts("port", port); err != nil {
-		return nil, err
-	}
 	handle, err := ffi.SpiRackConnect(port, toMilliseconds(timeout))
 	if err != nil {
 		return nil, err
@@ -168,9 +164,6 @@ func (r *SpiRack) GetBatteryVoltages() (positive, negative float64, err error) {
 // whether anything is: this fails only if what answers is not what a module of the type could
 // answer.
 func (r *SpiRack) AddSpiModule(address uint8, moduleType ModuleType) error {
-	if err := ffi.CheckTexts("moduleType", string(moduleType)); err != nil {
-		return err
-	}
 	return r.run(func(handle *ffi.SpiRack) error {
 		return handle.AddSpiModule(address, string(moduleType))
 	})
@@ -182,14 +175,7 @@ func (r *SpiRack) GetModules() (map[uint8]ModuleType, error) {
 	if err != nil {
 		return nil, err
 	}
-	var modules map[uint8]ModuleType
-	if err := json.Unmarshal([]byte(text), &modules); err != nil {
-		return nil, &rfqontrol.Error{
-			Kind:    rfqontrol.Internal,
-			Message: "internal error: the library returned JSON that cannot be read: " + err.Error(),
-		}
-	}
-	return modules, nil
+	return input.Decode[map[uint8]ModuleType]([]byte(text))
 }
 
 // SetCurrent sets the current a DAC of an S4g outputs, in amperes.
@@ -223,9 +209,6 @@ func (r *SpiRack) GetVoltage(module, dac uint8) (float64, error) {
 //
 // It fails if the new span does not hold what the DAC outputs.
 func (r *SpiRack) SetSpan(module, dac uint8, span Span) error {
-	if err := ffi.CheckTexts("span", string(span)); err != nil {
-		return err
-	}
 	return r.run(func(handle *ffi.SpiRack) error { return handle.SetSpan(module, dac, string(span)) })
 }
 
@@ -275,10 +258,7 @@ func (r *SpiRack) run(action func(handle *ffi.SpiRack) error) error {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	if r.handle == nil {
-		return &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the SPI rack is closed",
-		}
+		return input.Invalid("the SPI rack is closed")
 	}
 	return action(r.handle)
 }

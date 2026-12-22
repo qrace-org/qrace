@@ -97,7 +97,7 @@ err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
 | `ChannelMap` | Two lists of channels: those of path 0, then those of path 1 |
 | `Acquisition` | `Index`, `Acquisition.Scope.Path0` and `.Path1` (`Data`, `IsOutOfRange`, `AvgCnt`), `Acquisition.Bins` (`Integration.Path0` and `.Path1`, `Threshold`, `AvgCnt`) |
 
-- `SequencerStatus.Status` is a `qblox.SequencerStatuses` (`StatusOkay`, `StatusWarning`, `StatusError`) and `.State` a `qblox.SequencerState` (`StateIdle`, `StateArmed`, `StateRunning`, `StateQ1Stopped`, `StateStopped`).
+- `SequencerStatus.Status` is a `qblox.SequencerStatuses` (`StatusOkay`, `StatusWarning`, `StatusError`) and `.State` a `qblox.SequencerStates` (`StateIdle`, `StateArmed`, `StateRunning`, `StateQ1Stopped`, `StateStopped`).
 - In an acquisition, a bin nothing was acquired into is NaN.
 - `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
 
@@ -202,13 +202,16 @@ if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
 
 A hardware configuration, a device configuration, a schedule and a timed schedule are types of their
 own, not strings: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and
-`schedule.TimedSchedule`. Each is made by `Parse...(text)` (JSON, or YAML for the two configurations),
-`Read...(path)` (a file ending in `.json`, and `.yaml` or `.yml` for the configurations) or
-`New...(value)` (a value that marshals to its JSON, such as a map, or a struct of your own), and is
-checked once, there: an attribute it does not have, one of the wrong type or one out of its range is
-an `rfqontrol.InvalidInput`, so none that is wrong exists to be compiled. It cannot change, `JSON()`
-gives its JSON, and it is written and read with `encoding/json`, read being checked too. Its zero
-value is not a document, and is refused where one is wanted. They are the formats of
+`schedule.TimedSchedule`. Each is made by `Parse...(text, format)`, with `format` one of
+`rfqontrol.JSON`, `rfqontrol.YAML` and `rfqontrol.TOML` (JSON, or JSON and YAML for the two
+configurations), `Read...(path)` (by the file's extension: `.json`, and `.yaml` or `.yml` for the
+configurations) or `New...(value)` (a value that marshals to its JSON, such as a map, or a struct of
+your own). The library reads and checks it once, there, and holds it: an attribute it does not have,
+one of the wrong type or one out of its range is an `rfqontrol.InvalidInput`, so none that is wrong
+exists to be compiled, and compiling does not read it again. It cannot change, `JSON()` gives its
+JSON, and it is written and read with `encoding/json`, read being checked too. The library's copy is
+freed once nothing refers to it. Its zero value is not a document, and is refused where one is
+wanted. They are the formats of
 qblox-scheduler, which has hundreds of attributes, so each holds what it read and is not a struct for
 every attribute. What stays loose is the instrument's own open-ended JSON: the sequencer, scope and
 IO channel configurations and their changes, which are `map[string]any`, and the syntax tree of
@@ -248,9 +251,17 @@ if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
 results, err := cluster.GetResults(instructions) // by acquisition label
 ```
 
+A `ClusterInstructions` is held by the library, as a configuration is, and the run calls pass it
+to the library as it is: nothing is written or read on the way. `View()` shows what it holds as
+the types below, read from the library once, the first time it is asked for, and shared by every
+copy: to change instructions, change a view and make new ones of it with
+`qblox.NewClusterInstructions(view)`, which the library checks. `ParseClusterInstructions(text,
+rfqontrol.JSON)` and `ReadClusterInstructions(path)` read them back. Results come from the library
+as arrays, not as JSON.
+
 | Type | Fields |
 | --- | --- |
-| `ClusterInstructions` | `Repetitions`, `Settings.ReferenceSource`, `Modules` by slot |
+| `ClusterView` | `Repetitions`, `Settings.ReferenceSource`, `Modules` by slot |
 | `ModuleInstructions` | `InstrumentType`, `Settings`, `Sequencers` by index |
 | `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att`, `Out0LoFreqCalTypeDefault`, `Out1LoFreqCalTypeDefault` |
 | `SequencerInstructions` | `Settings`, `Sequence`, `AcqHardwareMapping` |
@@ -268,7 +279,14 @@ protocols are the constants `qblox.SSBIntegrationComplex`,
 `qblox.TriggerCount`, `qblox.ThresholdedTriggerCount`, `qblox.Timetag` and `qblox.TimetagTrace`.
 
 A setting that is a nil pointer is left as it is on the instrument. The types are written and
-read as JSON with `encoding/json`, in the layout the other languages use.
+read as JSON with `encoding/json`, in the layout the other languages use; reading refuses an
+attribute they do not have. A field that takes one of a few names is a type with a constant for
+each, named as in rfqontrol: `ReferenceSource` (`ReferenceInternal`, `ReferenceExternal`),
+`ModuleType` (`ModuleQCM`, `ModuleQRM`, `ModuleQCMRF`, `ModuleQRMRF`, `ModuleQRC`, `ModuleQTM`,
+`ModuleQSM`), `LoCalibration`, `SidebandCalibration`, `AcquisitionProtocol`, `BinMode`
+(`BinModeAverage`, `BinModeAppend`, `BinModeDistribution`), `TriggerCondition`, `TimeSource`,
+`TimeRef` and `ScopeTraceType`. `NewClusterInstructions` refuses a view that holds a value that is
+none of the constants.
 
 `schedule.CompileToDevice(schedule, deviceConfig)`, in the package
 `github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule`, compiles a [`Schedule`](./schedule.md) of
@@ -277,7 +295,13 @@ takes.
 
 ```go
 gates, err := schedule.ReadSchedule("gates.json")
+if err != nil {
+	return err
+}
 device, err := schedule.ReadDeviceConfig("device.yaml")
+if err != nil {
+	return err
+}
 timed, err := schedule.CompileToDevice(gates, device)
 if err != nil {
 	return err
@@ -296,7 +320,7 @@ tests:
 ```go
 import "github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
 
-chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, twin.TOML), or a twin.Chip of its own
+chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, rfqontrol.TOML), or a twin.Chip of its own
 if err != nil {
 	return err
 }
@@ -317,7 +341,9 @@ addresses, err := started.Addresses() // addresses.Cluster, addresses.Racks["spi
 wiring, with `Transmon`, `Resonator`, `Coupler`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`
 in them. `ReadChip`, `ParseChip`, `ReadWiring` and `ParseWiring` check what they read, and refuse an
 attribute that the structs do not have; `Validate` checks a struct that was made in code, and `Start`
-does so too. `Options` has `Cluster`, `Port`, `Seed`, `Modules` (a `twin.ModuleType` by slot) and
+does so too. A field left at 0 where 0 means it was not given is refused, not taken as 0: a
+resonator's `DispersiveShift`, a coupler's `Anharmonicity`, `Couplings` and `FluxPerAmplitude`,
+and a connector's `Slot` and `Component`. `Options` has `Cluster`, `Port`, `Seed`, `Modules` (a `twin.ModuleType` by slot) and
 `IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`, and
 one whose instrument cannot listen, as on a port in use, of the kind `Connection`. A twin that is not
 stopped is stopped once nothing refers to it. A program finds the shared library where it was built,

@@ -37,6 +37,21 @@ pub struct Ramp {
     pub max_step: f64,
 }
 
+impl Ramp {
+    /// Requires a rate and a step that are numbers above 0.
+    pub fn check(&self) -> Result<()> {
+        for (name, number) in [("rate", self.rate), ("max_step", self.max_step)] {
+            if !(number.is_finite() && number > 0.0) {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("the '{name}' of a ramp is above 0, not {number}"),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct RampState {
     /// How many calls that ramp are under way, one in another.
@@ -322,14 +337,7 @@ impl SpiRack {
     pub fn set_ramp(&mut self, module: u8, dac: u8, ramp: Option<Ramp>) -> Result<()> {
         let module_type = self.get_module_type(module, dac)?;
         if let Some(ramp) = ramp {
-            for (name, number) in [("rate", ramp.rate), ("max_step", ramp.max_step)] {
-                if !(number.is_finite() && number > 0.0) {
-                    return Err(Error::new(
-                        ErrorKind::InvalidInput,
-                        format!("the '{name}' of a ramp is above 0, not {number}"),
-                    ));
-                }
-            }
+            ramp.check()?;
             let widest = get_widest_range(module_type);
             if widest / ramp.rate > MAX_RAMP_DURATION.as_secs_f64() {
                 let unit = module_type.get_unit();

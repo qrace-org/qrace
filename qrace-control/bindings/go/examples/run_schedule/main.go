@@ -93,8 +93,12 @@ func run(arguments []string) error {
 	}
 	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
 	instructions := compiled.Clusters[name]
-	for _, slot := range slices.Sorted(maps.Keys(instructions.Modules)) {
-		sequencers := instructions.Modules[slot].Sequencers
+	view, err := instructions.View()
+	if err != nil {
+		return err
+	}
+	for _, slot := range slices.Sorted(maps.Keys(view.Modules)) {
+		sequencers := view.Modules[slot].Sequencers
 		for _, index := range slices.Sorted(maps.Keys(sequencers)) {
 			sequencer := sequencers[index]
 			fmt.Printf("%s, slot %d, sequencer %d: %s on %s, %d lines of Q1ASM\n",
@@ -137,7 +141,11 @@ func printOperations(schedule schedule.TimedSchedule) error {
 	var timed struct {
 		Operations []map[string]any `json:"operations"`
 	}
-	if err := json.Unmarshal([]byte(schedule.JSON()), &timed); err != nil {
+	text, err := schedule.JSON()
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal([]byte(text), &timed); err != nil {
 		return err
 	}
 	for _, operation := range timed.Operations {

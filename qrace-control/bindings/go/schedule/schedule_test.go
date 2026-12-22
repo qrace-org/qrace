@@ -133,7 +133,7 @@ func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) 
 	if after := math.Round(timed.Operations[1].Time * 1e9); after != 2000 {
 		t.Errorf("the X is at %v ns", after)
 	}
-	program := compiled.Clusters["cluster0"].Modules[2].Sequencers[0].Sequence.Program
+	program := viewOf(t, compiled.Clusters["cluster0"]).Modules[2].Sequencers[0].Sequence.Program
 	if !strings.Contains(program, "move 50,R2") || strings.Count(program, "\n play ") != 2 {
 		t.Errorf("the program is:\n%s", program)
 	}
@@ -158,7 +158,7 @@ func TestATimedScheduleOfGatesCompilesForACluster(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	program := compiled.Clusters["cluster0"].Modules[4].Sequencers[0].Sequence.Program
+	program := viewOf(t, compiled.Clusters["cluster0"]).Modules[4].Sequencers[0].Sequence.Program
 	if !strings.Contains(program, "acquire") {
 		t.Errorf("the readout module's program does not acquire:\n%s", program)
 	}
@@ -176,8 +176,8 @@ func TestWhatCannotBeCompiledSaysWhy(t *testing.T) {
 		{"value not set", gates, strings.ReplaceAll(device, "amp180: 0.25", "amp180: .nan"), rfqontrol.InvalidInput, "rxy.amp180"},
 		{"protocol not done", strings.ReplaceAll(gates, `"acq_label"`, `"acq_protocol": "LongTimeTrace", "acq_label"`), device, rfqontrol.Unsupported, "LongTimeTrace"},
 		{"not a device", gates, "elements: [", rfqontrol.InvalidInput, "device configuration"},
-		{"zero byte in the schedule", gates + "\x00", device, rfqontrol.InvalidInput, "schedule"},
-		{"zero byte in the device", gates, device + "\x00", rfqontrol.InvalidInput, "device configuration"},
+		{"zero byte in the schedule", gates + "\x00", device, rfqontrol.InvalidInput, "'schedule.Schedule' holds a zero byte"},
+		{"zero byte in the device", gates, device + "\x00", rfqontrol.InvalidInput, "'schedule.DeviceConfig' holds a zero byte"},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {

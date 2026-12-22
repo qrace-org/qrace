@@ -16,33 +16,48 @@ import (
 	"encoding/json"
 	"math"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
-// The acquisition protocols, as AcquisitionMapping.Protocol and AcquisitionResult.Protocol
-// name them.
+// AcquisitionProtocol is how an acquisition is made, as qblox-scheduler names it.
+type AcquisitionProtocol string
+
 const (
-	SSBIntegrationComplex                 = "SSBIntegrationComplex"
-	NumericalSeparatedWeightedIntegration = "NumericalSeparatedWeightedIntegration"
-	ThresholdedIQIntegration              = "ThresholdedIQIntegration"
-	Trace                                 = "Trace"
-	TriggerCount                          = "TriggerCount"
-	ThresholdedTriggerCount               = "ThresholdedTriggerCount"
-	Timetag                               = "Timetag"
-	TimetagTrace                          = "TimetagTrace"
+	// SSBIntegrationComplex integrates over a square window.
+	SSBIntegrationComplex                 AcquisitionProtocol = "SSBIntegrationComplex"
+	NumericalSeparatedWeightedIntegration AcquisitionProtocol = "NumericalSeparatedWeightedIntegration"
+	ThresholdedIQIntegration              AcquisitionProtocol = "ThresholdedIQIntegration"
+	Trace                                 AcquisitionProtocol = "Trace"
+	// TriggerCount counts the triggers on a real input.
+	TriggerCount AcquisitionProtocol = "TriggerCount"
+	// ThresholdedTriggerCount counts the triggers on a real input and compares the count with a
+	// threshold.
+	ThresholdedTriggerCount AcquisitionProtocol = "ThresholdedTriggerCount"
+	// Timetag is the time of one trigger of a window, which a QTM records.
+	Timetag AcquisitionProtocol = "Timetag"
+	// TimetagTrace is the times of all the triggers of a window, which a QTM records.
+	TimetagTrace AcquisitionProtocol = "TimetagTrace"
 )
 
-// BinModeDistribution is the BinMode of a distribution of counts of triggers.
-const BinModeDistribution = "distribution"
+// BinMode is what repeating a schedule does to an acquisition.
+type BinMode string
+
+const (
+	// BinModeAverage averages all repetitions into one bin.
+	BinModeAverage BinMode = "average"
+	// BinModeAppend gives each repetition a bin of its own.
+	BinModeAppend BinMode = "append"
+	// BinModeDistribution is of a count of triggers: one bin for each count, holding how many
+	// times it was reached.
+	BinModeDistribution BinMode = "distribution"
+)
 
 // AcquisitionResult is what the acquisitions of one label measured. A value nothing was
 // acquired for is NaN.
 type AcquisitionResult struct {
-	Protocol string
-	// BinMode is "average", "append" or, for a distribution of counts of triggers,
-	// "distribution".
-	BinMode string
+	Protocol AcquisitionProtocol
+	BinMode  BinMode
 	// Repetitions is how many repetitions the values hold: 1 if they were averaged into one.
 	Repetitions uint32
 	// IQ holds points in the IQ plane, repetition by repetition; within one, the label's
@@ -78,6 +93,35 @@ type CountDistribution struct {
 	Occurrences []uint32 `json:"occurrences"`
 }
 
+// newResult is a result as the library gave it.
+func newResult(read ffi.Result) AcquisitionResult {
+	result := AcquisitionResult{
+		Protocol:    AcquisitionProtocol(read.Protocol),
+		BinMode:     BinMode(read.BinMode),
+		Repetitions: read.Repetitions,
+	}
+	switch read.Kind {
+	case ffi.ValuesIQ:
+		result.IQ = read.IQ
+	case ffi.ValuesThresholded:
+		result.Thresholded = read.Values
+	case ffi.ValuesCounts:
+		result.Counts = read.Values
+	case ffi.ValuesTimes:
+		result.Times = read.Values
+	case ffi.ValuesDistribution:
+		result.Distribution = &CountDistribution{Counts: read.Counts, Occurrences: read.Occurrences}
+	case ffi.ValuesTimeTraces:
+		result.TimeTraces = make([][]float64, len(read.TraceEnds))
+		start := 0
+		for index, end := range read.TraceEnds {
+			result.TimeTraces[index] = read.Values[start:end:end]
+			start = end
+		}
+	}
+	return result
+}
+
 // hasNumbers tells whether the values are one number per acquisition, not a point.
 func (r *AcquisitionResult) hasNumbers() bool {
 	switch r.Protocol {
@@ -93,12 +137,12 @@ func (r *AcquisitionResult) hasNumbers() bool {
 // counts are an object.
 func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 	var fields struct {
-		Protocol    string          `json:"protocol"`
-		BinMode     string          `json:"bin_mode"`
-		Repetitions uint32          `json:"repetitions"`
-		Values      json.RawMessage `json:"values"`
+		Protocol    AcquisitionProtocol `json:"protocol"`
+		BinMode     BinMode             `json:"bin_mode"`
+		Repetitions uint32              `json:"repetitions"`
+		Values      json.RawMessage     `json:"values"`
 	}
-	if err := json.Unmarshal(data, &fields); err != nil {
+	if err := input.DecodeInto(data, &fields); err != nil {
 		return err
 	}
 	*r = AcquisitionResult{Protocol: fields.Protocol, BinMode: fields.BinMode, Repetitions: fields.Repetitions}
@@ -179,10 +223,10 @@ func (r AcquisitionResult) MarshalJSON() ([]byte, error) {
 		values = points
 	}
 	return json.Marshal(struct {
-		Protocol    string `json:"protocol"`
-		BinMode     string `json:"bin_mode"`
-		Repetitions uint32 `json:"repetitions"`
-		Values      any    `json:"values"`
+		Protocol    AcquisitionProtocol `json:"protocol"`
+		BinMode     BinMode             `json:"bin_mode"`
+		Repetitions uint32              `json:"repetitions"`
+		Values      any                 `json:"values"`
 	}{r.Protocol, r.BinMode, r.Repetitions, values})
 }
 
@@ -202,21 +246,15 @@ func getPointers(numbers []float64) []*float64 {
 // results is what GetResults returned. register is the name of a register of bits, or of one
 // bit.
 func JoinBits(results map[string]AcquisitionResult, register string) ([]uint64, error) {
-	if err := ffi.CheckTexts("register", register); err != nil {
-		return nil, err
-	}
-	resultsJSON, err := json.Marshal(results)
-	if err != nil {
-		return nil, &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the results cannot be written as JSON: " + err.Error(),
-		}
-	}
-	text, err := ffi.QbloxJoinBits(string(resultsJSON), register)
+	resultsJSON, err := input.Marshal("results", results)
 	if err != nil {
 		return nil, err
 	}
-	return readJSON[[]uint64](text)
+	text, err := ffi.QbloxJoinBits(resultsJSON, register)
+	if err != nil {
+		return nil, err
+	}
+	return input.Decode[[]uint64]([]byte(text))
 }
 
 // A number that is not finite is null in JSON.

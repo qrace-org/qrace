@@ -18,7 +18,6 @@
 import json
 import math
 import sys
-from pathlib import Path
 
 from rfqontrol import RfqontrolError
 from rfqontrol.qblox import Cluster, Sequence
@@ -41,7 +40,7 @@ def run(arguments: list[str]) -> None:
         raise ValueError(USAGE)
     address, slot, sequencer, path = arguments
     slot, sequencer = int(slot), int(sequencer)
-    sequence = Sequence.from_dict(json.loads(Path(path).read_text()))
+    sequence = Sequence.from_file(path)
 
     with Cluster.connect(address, TIMEOUT) as cluster:
         identity = cluster.get_identity()

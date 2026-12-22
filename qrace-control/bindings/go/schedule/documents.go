@@ -13,161 +13,87 @@
 package schedule
 
 import (
-	"encoding/json"
-
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
 
-// The documents of this package are checked by the library where they are made, so that none
-// that is wrong exists to be compiled: an attribute that a document does not have, one of the
-// wrong type and one out of its range are rfqontrol.InvalidInput. They cannot change. The zero
-// value of each is not a document, and is refused where one is wanted.
+// The documents of this package are held by the library, and checked where they are made, so
+// that none that is wrong exists to be compiled: an attribute that a document does not have, one
+// of the wrong type and one out of its range are rfqontrol.InvalidInput. They cannot change. The
+// zero value of each holds none, and is refused where one is wanted.
 //
-// They are the formats of qblox-scheduler, which has hundreds of attributes, so each holds what
-// it read and is not a struct for every one of them. A Go value that marshals to JSON, such as
-// a map or a struct of one's own, is made into one with the New function, text with Parse and a
-// file with Read.
+// They are the formats of qblox-scheduler, which have hundreds of attributes, so none is a struct
+// for each of them. Text is made into one with the Parse function of its type, a file with Read,
+// and a Go value that marshals to its JSON with New. Its JSON method and MarshalJSON write it as
+// the library does; UnmarshalJSON reads and checks one.
+
+type (
+	deviceDocument   = ffi.Document[ffi.DeviceConfig]
+	scheduleDocument = ffi.Document[ffi.Schedule]
+	timedDocument    = ffi.Document[ffi.TimedSchedule]
+)
 
 // DeviceConfig is a qblox-scheduler device configuration.
-type DeviceConfig struct{ json string }
+type DeviceConfig struct{ deviceDocument }
 
-// ParseDeviceConfig reads the text of a device configuration, JSON or YAML.
-func ParseDeviceConfig(text string) (DeviceConfig, error) {
-	checked, err := ffi.ReadDocument(ffi.DeviceConfig, text)
-	return DeviceConfig{checked}, err
+// ParseDeviceConfig reads the text of a device configuration, rfqontrol.JSON or rfqontrol.YAML.
+func ParseDeviceConfig(text string, format rfqontrol.Format) (DeviceConfig, error) {
+	document, err := ffi.Parse[ffi.DeviceConfig](text, format)
+	return DeviceConfig{document}, err
 }
 
 // ReadDeviceConfig reads a device configuration from a file ending in .json, .yaml or .yml.
 func ReadDeviceConfig(path string) (DeviceConfig, error) {
-	text, err := ffi.ReadTextFile(path, ".json", ".yaml", ".yml")
-	if err != nil {
-		return DeviceConfig{}, err
-	}
-	return ParseDeviceConfig(text)
+	document, err := ffi.Read[ffi.DeviceConfig](path)
+	return DeviceConfig{document}, err
 }
 
 // NewDeviceConfig makes a device configuration of a value that marshals to its JSON.
 func NewDeviceConfig(value any) (DeviceConfig, error) {
-	text, err := marshal(value)
-	if err != nil {
-		return DeviceConfig{}, err
-	}
-	return ParseDeviceConfig(text)
-}
-
-// JSON is the configuration as JSON, or "" for the zero value.
-func (config DeviceConfig) JSON() string { return config.json }
-
-// MarshalJSON writes the configuration; the zero value is an error.
-func (config DeviceConfig) MarshalJSON() ([]byte, error) { return marshalDocument(config.json) }
-
-// UnmarshalJSON reads and checks a configuration.
-func (config *DeviceConfig) UnmarshalJSON(text []byte) error {
-	read, err := ParseDeviceConfig(string(text))
-	*config = read
-	return err
+	document, err := ffi.New[ffi.DeviceConfig](value)
+	return DeviceConfig{document}, err
 }
 
 // Schedule is a schedule of gates and pulse-level operations: name, repetitions, clocks and
 // operations.
-type Schedule struct{ json string }
+type Schedule struct{ scheduleDocument }
 
-// ParseSchedule reads the JSON text of a schedule.
-func ParseSchedule(text string) (Schedule, error) {
-	checked, err := ffi.ReadDocument(ffi.Schedule, text)
-	return Schedule{checked}, err
+// ParseSchedule reads the text of a schedule, rfqontrol.JSON.
+func ParseSchedule(text string, format rfqontrol.Format) (Schedule, error) {
+	document, err := ffi.Parse[ffi.Schedule](text, format)
+	return Schedule{document}, err
 }
 
 // ReadSchedule reads a schedule from a file ending in .json.
 func ReadSchedule(path string) (Schedule, error) {
-	text, err := ffi.ReadTextFile(path, ".json")
-	if err != nil {
-		return Schedule{}, err
-	}
-	return ParseSchedule(text)
+	document, err := ffi.Read[ffi.Schedule](path)
+	return Schedule{document}, err
 }
 
 // NewSchedule makes a schedule of a value that marshals to its JSON.
 func NewSchedule(value any) (Schedule, error) {
-	text, err := marshal(value)
-	if err != nil {
-		return Schedule{}, err
-	}
-	return ParseSchedule(text)
-}
-
-// JSON is the schedule as JSON, or "" for the zero value.
-func (schedule Schedule) JSON() string { return schedule.json }
-
-// MarshalJSON writes the schedule; the zero value is an error.
-func (schedule Schedule) MarshalJSON() ([]byte, error) { return marshalDocument(schedule.json) }
-
-// UnmarshalJSON reads and checks a schedule.
-func (schedule *Schedule) UnmarshalJSON(text []byte) error {
-	read, err := ParseSchedule(string(text))
-	*schedule = read
-	return err
+	document, err := ffi.New[ffi.Schedule](value)
+	return Schedule{document}, err
 }
 
 // TimedSchedule is a schedule whose operations each have a time, the one a hardware
 // configuration is compiled for.
-type TimedSchedule struct{ json string }
+type TimedSchedule struct{ timedDocument }
 
-// ParseTimedSchedule reads the JSON text of a timed schedule.
-func ParseTimedSchedule(text string) (TimedSchedule, error) {
-	checked, err := ffi.ReadDocument(ffi.TimedSchedule, text)
-	return TimedSchedule{checked}, err
+// ParseTimedSchedule reads the text of a timed schedule, rfqontrol.JSON.
+func ParseTimedSchedule(text string, format rfqontrol.Format) (TimedSchedule, error) {
+	document, err := ffi.Parse[ffi.TimedSchedule](text, format)
+	return TimedSchedule{document}, err
 }
 
 // ReadTimedSchedule reads a timed schedule from a file ending in .json.
 func ReadTimedSchedule(path string) (TimedSchedule, error) {
-	text, err := ffi.ReadTextFile(path, ".json")
-	if err != nil {
-		return TimedSchedule{}, err
-	}
-	return ParseTimedSchedule(text)
+	document, err := ffi.Read[ffi.TimedSchedule](path)
+	return TimedSchedule{document}, err
 }
 
 // NewTimedSchedule makes a timed schedule of a value that marshals to its JSON.
 func NewTimedSchedule(value any) (TimedSchedule, error) {
-	text, err := marshal(value)
-	if err != nil {
-		return TimedSchedule{}, err
-	}
-	return ParseTimedSchedule(text)
-}
-
-// JSON is the timed schedule as JSON, or "" for the zero value.
-func (timed TimedSchedule) JSON() string { return timed.json }
-
-// MarshalJSON writes the timed schedule; the zero value is an error.
-func (timed TimedSchedule) MarshalJSON() ([]byte, error) { return marshalDocument(timed.json) }
-
-// UnmarshalJSON reads and checks a timed schedule.
-func (timed *TimedSchedule) UnmarshalJSON(text []byte) error {
-	read, err := ParseTimedSchedule(string(text))
-	*timed = read
-	return err
-}
-
-func marshal(value any) (string, error) {
-	text, err := json.Marshal(value)
-	if err != nil {
-		return "", &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the value cannot be written as JSON: " + err.Error(),
-		}
-	}
-	return string(text), nil
-}
-
-func marshalDocument(text string) ([]byte, error) {
-	if text == "" {
-		return nil, &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the zero value is not a document: make one with Parse, Read or New",
-		}
-	}
-	return []byte(text), nil
+	document, err := ffi.New[ffi.TimedSchedule](value)
+	return TimedSchedule{document}, err
 }

@@ -67,10 +67,7 @@ func runOnQTM(t *testing.T, cluster *qblox.Cluster, operations string) map[strin
 	if err := cluster.WaitDone(instructions, timeout); err != nil {
 		t.Fatalf("WaitDone: %v", err)
 	}
-	results, err := cluster.GetResults(instructions)
-	if err != nil {
-		t.Fatalf("GetResults: %v", err)
-	}
+	results := getResults(t, cluster, instructions)
 	return results
 }
 
@@ -114,7 +111,7 @@ func TestTheSettingsOfAQTMAreKeptByCompiledInstructions(t *testing.T) {
 		t.Fatalf("Compile: %v", err)
 	}
 
-	settings := compiled.Clusters[clusterName].Modules[qtmSlot].Sequencers[inputChannel].Settings
+	settings := viewOf(t, compiled.Clusters[clusterName]).Modules[qtmSlot].Sequencers[inputChannel].Settings
 
 	timetag := settings.Timetag
 	if timetag == nil || timetag.AnalogThreshold == nil || *timetag.AnalogThreshold != 0.5 {
@@ -132,7 +129,7 @@ func TestTheSettingsOfAQTMAreKeptByCompiledInstructions(t *testing.T) {
 	if err := json.Unmarshal(text, &read); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(read, compiled) {
+	if !sameInstructions(t, read, compiled) {
 		t.Errorf("read back as %+v", read)
 	}
 }

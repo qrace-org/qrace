@@ -11,15 +11,19 @@
 // that they have been altered from the originals.
 
 //! The Python wrapper of rfqontrol: `rfqontrol._native`, re-exported by the Python package.
+//!
+//! Every type a Python caller builds or receives is a Rust one: a frozen class that holds the
+//! Rust value (see `record`), a document read whole (see `documents`), or an `enum.Enum` made
+//! from a Rust enum (see `enums`).
 
-mod configs;
+mod documents;
 mod enums;
 mod error;
 mod qasm;
 mod qblox;
+mod record;
 mod schedule;
 mod spirack;
-mod text;
 mod twin;
 
 use pyo3::prelude::*;
@@ -30,35 +34,45 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         "RfqontrolError",
         module.py().get_type::<error::RfqontrolError>(),
     )?;
-    module.add_class::<enums::ErrorKind>()?;
-    module.add_class::<enums::ModuleParameter>()?;
-    module.add_class::<enums::ModuleType>()?;
-    module.add_class::<enums::Span>()?;
-    module.add_class::<enums::Ramp>()?;
-    module.add_class::<configs::HardwareConfig>()?;
-    module.add_class::<configs::DeviceConfig>()?;
-    module.add_class::<configs::Schedule>()?;
-    module.add_class::<configs::TimedSchedule>()?;
-    module.add_class::<configs::ClusterInstructions>()?;
-    module.add_class::<configs::CompiledInstructions>()?;
+    enums::add_enums(module)?;
+    module.add_class::<documents::HardwareConfig>()?;
+    module.add_class::<documents::DeviceConfig>()?;
+    module.add_class::<documents::Schedule>()?;
+    module.add_class::<documents::TimedSchedule>()?;
+    module.add_class::<documents::TimedOperation>()?;
+    module.add_class::<documents::ClusterInstructions>()?;
+    module.add_class::<documents::CompiledInstructions>()?;
     module.add_class::<qblox::Cluster>()?;
+    module.add_class::<qblox::Waveform>()?;
+    module.add_class::<qblox::AcquisitionSpec>()?;
+    module.add_class::<qblox::Sequence>()?;
+    module.add_class::<qblox::ScpiVersion>()?;
+    module.add_class::<qblox::Identity>()?;
+    module.add_class::<qblox::Module>()?;
+    module.add_class::<qblox::SequencerStatus>()?;
+    module.add_class::<qblox::ScopePath>()?;
+    module.add_class::<qblox::Scope>()?;
+    module.add_class::<qblox::Integration>()?;
+    module.add_class::<qblox::Bins>()?;
+    module.add_class::<qblox::AcquisitionData>()?;
+    module.add_class::<qblox::Acquisition>()?;
+    module.add_class::<qblox::Distribution>()?;
+    module.add_class::<qblox::AcquisitionResult>()?;
     module.add_class::<spirack::SpiRack>()?;
+    module.add_class::<spirack::Ramp>()?;
+    module.add_class::<twin::Transmon>()?;
+    module.add_class::<twin::Resonator>()?;
+    module.add_class::<twin::Coupler>()?;
+    module.add_class::<twin::Chip>()?;
+    module.add_class::<twin::Connector>()?;
+    module.add_class::<twin::Feedline>()?;
+    module.add_class::<twin::FluxLine>()?;
+    module.add_class::<twin::BiasLine>()?;
+    module.add_class::<twin::Wiring>()?;
     module.add_class::<twin::Twin>()?;
-    module.add_function(wrap_pyfunction!(twin::read_chip, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::read_wiring, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_chip, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_transmon, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_resonator, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_coupler, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_feedline, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_flux_line, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_bias_line, module)?)?;
-    module.add_function(wrap_pyfunction!(twin::check_wiring, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::join_bits, module)?)?;
-    module.add_function(wrap_pyfunction!(qblox::check_sequence, module)?)?;
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;
-    module.add_function(wrap_pyfunction!(qasm::parse, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::convert_to_schedule, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::compile, module)?)?;
     Ok(())

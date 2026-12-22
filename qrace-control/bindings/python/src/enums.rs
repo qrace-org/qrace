@@ -10,40 +10,170 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The enumerations of the wrapper: what a name stood for, as strings, is a value of a type.
+//! The enumerations of the wrapper: `enum.Enum` classes made from the variants of Rust's enums,
+//! when they are first used.
+
+use std::hash::{DefaultHasher, Hash};
 
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
+use pyo3::types::{PyDict, PyString, PyType};
 use rfqontrol::ErrorKind as RustErrorKind;
-use rfqontrol::qblox::ModuleParameter as RustModuleParameter;
-use rfqontrol::spirack::{ModuleType as RustModuleType, Span as RustSpan};
+use rfqontrol::qblox::{
+    AcquisitionProtocol, BinMode, ModuleParameter as RustModuleParameter, SequencerStates,
+    SequencerStatuses,
+};
+use rfqontrol::schedule::device::SchedulingStrategy;
+use rfqontrol::spirack::{ModuleType as SpiModuleType, Span};
+use rfqontrol_emulator::qblox::ModuleType as ClusterModuleType;
+use rfqontrol_twin::PhaseDirection;
+use serde::Serialize;
+
+use crate::record::{Field, Place};
+
+/// A Rust enum that is an `enum.Enum` in Python.
+pub(crate) trait PyEnum: Copy + PartialEq + 'static {
+    const NAME: &'static str;
+    const MODULE: &'static str;
+    const DOC: &'static str;
+    /// The name of each member in Python, and its variant.
+    const MEMBERS: &'static [(&'static str, Self)];
+
+    /// The `value` of the member of a name.
+    fn get_value(self, name: &str) -> String;
+
+    fn get_cell() -> &'static PyOnceLock<Py<PyType>>;
+}
+
+/// The Python class of an enum.
+pub(crate) fn get_class<T: PyEnum>(py: Python<'_>) -> PyResult<&Bound<'_, PyType>> {
+    let class = T::get_cell().get_or_try_init(py, || {
+        let members: Vec<(&str, String)> = (T::MEMBERS.iter())
+            .map(|(name, variant)| (*name, variant.get_value(name)))
+            .collect();
+        let options = PyDict::new(py);
+        options.set_item("module", T::MODULE)?;
+        options.set_item("qualname", T::NAME)?;
+        let class =
+            (py.import("enum")?.getattr("Enum")?).call((T::NAME, members), Some(&options))?;
+        let doc: Vec<&str> = T::DOC.lines().map(str::trim).collect();
+        class.setattr("__doc__", doc.join("\n").trim())?;
+        Ok::<_, PyErr>(class.cast_into::<PyType>()?.unbind())
+    })?;
+    Ok(class.bind(py))
+}
+
+fn get_name<T: PyEnum>(variant: T) -> &'static str {
+    (T::MEMBERS.iter())
+        .find(|(_, member)| *member == variant)
+        .map_or("", |(name, _)| name)
+}
+
+/// The value of a variant that serde names.
+fn get_serde_value<T: Serialize>(variant: T, _name: &str) -> String {
+    serde_json::to_value(variant)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+fn get_lowercase_value<T>(_variant: T, name: &str) -> String {
+    name.to_ascii_lowercase()
+}
+
+pub(crate) fn extract_member<T: PyEnum>(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<T> {
+    let class = get_class::<T>(value.py())?;
+    if value.is_instance(class)? {
+        let name: String = value.getattr("name")?.extract()?;
+        if let Some((_, variant)) = T::MEMBERS.iter().find(|(member, _)| *member == name) {
+            return Ok(*variant);
+        }
+    }
+    if place.is_read()
+        && let Ok(text) = value.cast::<PyString>()
+    {
+        let text = text.to_str()?;
+        let found = (T::MEMBERS.iter()).find(|(name, variant)| variant.get_value(name) == text);
+        return found.map(|(_, variant)| *variant).ok_or_else(|| {
+            let values: Vec<String> = (T::MEMBERS.iter())
+                .map(|(name, variant)| format!("'{}'", variant.get_value(name)))
+                .collect();
+            place.get_value_err(&format!(
+                "is '{text}', and must be one of {}",
+                values.join(", ")
+            ))
+        });
+    }
+    Err(place.get_type_err(T::NAME, value))
+}
+
+pub(crate) fn to_member<T: PyEnum>(py: Python<'_>, variant: T) -> PyResult<Bound<'_, PyAny>> {
+    get_class::<T>(py)?.getattr(get_name(variant))
+}
+
+/// Makes a Rust enum an `enum.Enum` of Python: its members by the names given, which cover every
+/// variant, with the values `value` gives.
+macro_rules! py_enum {
+    (
+        $(#[doc = $doc:literal])*
+        $rust:ident as $name:literal in $module:literal, value = $value:path,
+        { $($variant:ident = $member:literal),* $(,)? }
+    ) => {
+        impl PyEnum for $rust {
+            const NAME: &'static str = $name;
+            const MODULE: &'static str = $module;
+            const DOC: &'static str = concat!($($doc, "\n"),*);
+            const MEMBERS: &'static [(&'static str, Self)] = &[$(($member, $rust::$variant)),*];
+
+            fn get_value(self, name: &str) -> String {
+                // A variant that is not a member fails to compile here.
+                match self {
+                    $($rust::$variant => {})*
+                }
+                $value(self, name)
+            }
+
+            fn get_cell() -> &'static PyOnceLock<Py<PyType>> {
+                static CELL: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+                &CELL
+            }
+        }
+
+        impl Field for $rust {
+            fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
+                extract_member(value, place)
+            }
+
+            fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+                to_member(py, *self)
+            }
+
+            fn to_plain<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+                Ok(PyString::new(py, &self.get_value(get_name(*self))).into_any())
+            }
+
+            fn is_same(&self, other: &Self) -> bool {
+                self == other
+            }
+
+            fn hash_into(&self, state: &mut DefaultHasher) {
+                get_name(*self).hash(state);
+            }
+        }
+    };
+}
 
 /// What kind of failure an `RfqontrolError` is.
-#[pyclass(
-    name = "ErrorKind",
-    module = "rfqontrol",
-    eq,
-    eq_int,
-    frozen,
-    hash,
-    from_py_object
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ErrorKind {
-    #[pyo3(name = "CONNECTION")]
     Connection,
-    #[pyo3(name = "TIMEOUT")]
     Timeout,
-    #[pyo3(name = "PROTOCOL")]
     Protocol,
-    #[pyo3(name = "INSTRUMENT")]
     Instrument,
-    #[pyo3(name = "UNSUPPORTED")]
     Unsupported,
-    #[pyo3(name = "INVALID_INPUT")]
     InvalidInput,
-    #[pyo3(name = "STOPPED")]
     Stopped,
-    #[pyo3(name = "INTERNAL")]
+    /// A kind Rust has that this wrapper does not know.
     Internal,
 }
 
@@ -62,147 +192,31 @@ impl From<RustErrorKind> for ErrorKind {
     }
 }
 
-/// The kind of a module in an SPI rack.
-#[pyclass(
-    name = "SpiModuleType",
-    module = "rfqontrol.spirack",
-    eq,
-    eq_int,
-    frozen,
-    hash,
-    from_py_object
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum ModuleType {
-    /// Four current sources.
-    #[pyo3(name = "S4G")]
-    S4g,
-    /// Sixteen voltage sources.
-    #[pyo3(name = "D5A")]
-    D5a,
-}
-
-impl From<ModuleType> for RustModuleType {
-    fn from(module_type: ModuleType) -> Self {
-        match module_type {
-            ModuleType::S4g => Self::S4g,
-            ModuleType::D5a => Self::D5a,
-        }
+py_enum! {
+    /// What kind of failure an `RfqontrolError` is.
+    ErrorKind as "ErrorKind" in "rfqontrol", value = get_lowercase_value, {
+        Connection = "CONNECTION",
+        Timeout = "TIMEOUT",
+        Protocol = "PROTOCOL",
+        Instrument = "INSTRUMENT",
+        Unsupported = "UNSUPPORTED",
+        InvalidInput = "INVALID_INPUT",
+        Stopped = "STOPPED",
+        Internal = "INTERNAL",
     }
 }
 
-impl From<RustModuleType> for ModuleType {
-    fn from(module_type: RustModuleType) -> Self {
-        match module_type {
-            RustModuleType::S4g => Self::S4g,
-            RustModuleType::D5a => Self::D5a,
-        }
-    }
-}
-
-/// The range of a DAC of an SPI rack.
-#[pyclass(
-    name = "Span",
-    module = "rfqontrol.spirack",
-    eq,
-    eq_int,
-    frozen,
-    hash,
-    from_py_object
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Span {
-    /// Of an S4g: 0 to 50 mA.
-    #[pyo3(name = "RANGE_MAX_UNI")]
-    RangeMaxUni,
-    /// Of an S4g: -50 to 50 mA.
-    #[pyo3(name = "RANGE_MAX_BI")]
-    RangeMaxBi,
-    /// Of an S4g: -25 to 25 mA.
-    #[pyo3(name = "RANGE_MIN_BI")]
-    RangeMinBi,
-    /// Of a D5a: 0 to 4 V.
-    #[pyo3(name = "RANGE_4V_UNI")]
-    Range4VUni,
-    /// Of a D5a: -4 to 4 V.
-    #[pyo3(name = "RANGE_4V_BI")]
-    Range4VBi,
-    /// Of a D5a: 0 to 8 V.
-    #[pyo3(name = "RANGE_8V_UNI")]
-    Range8VUni,
-    /// Of a D5a: -8 to 8 V.
-    #[pyo3(name = "RANGE_8V_BI")]
-    Range8VBi,
-    /// Of a D5a: -2 to 2 V.
-    #[pyo3(name = "RANGE_2V_BI")]
-    Range2VBi,
-}
-
-impl From<Span> for RustSpan {
-    fn from(span: Span) -> Self {
-        match span {
-            Span::RangeMaxUni => Self::RangeMaxUni,
-            Span::RangeMaxBi => Self::RangeMaxBi,
-            Span::RangeMinBi => Self::RangeMinBi,
-            Span::Range4VUni => Self::Range4VUni,
-            Span::Range4VBi => Self::Range4VBi,
-            Span::Range8VUni => Self::Range8VUni,
-            Span::Range8VBi => Self::Range8VBi,
-            Span::Range2VBi => Self::Range2VBi,
-        }
-    }
-}
-
-impl From<RustSpan> for Span {
-    fn from(span: RustSpan) -> Self {
-        match span {
-            RustSpan::RangeMaxUni => Self::RangeMaxUni,
-            RustSpan::RangeMaxBi => Self::RangeMaxBi,
-            RustSpan::RangeMinBi => Self::RangeMinBi,
-            RustSpan::Range4VUni => Self::Range4VUni,
-            RustSpan::Range4VBi => Self::Range4VBi,
-            RustSpan::Range8VUni => Self::Range8VUni,
-            RustSpan::Range8VBi => Self::Range8VBi,
-            RustSpan::Range2VBi => Self::Range2VBi,
-        }
-    }
-}
-
-/// A setting of a module of a cluster that is one number.
-#[pyclass(
-    name = "ModuleParameter",
-    module = "rfqontrol.qblox",
-    eq,
-    eq_int,
-    frozen,
-    hash,
-    from_py_object
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// A setting of a module of a cluster that is one number: Rust's, without the index of the
+/// output, the input or the oscillator, which is given apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ModuleParameter {
-    /// Decibels, a whole even number. RF modules only.
-    #[pyo3(name = "OUTPUT_ATTENUATION")]
     OutputAttenuation,
-    /// Decibels, a whole even number. RF readout modules only.
-    #[pyo3(name = "INPUT_ATTENUATION")]
     InputAttenuation,
-    /// Decibels, a whole number. Baseband readout modules only.
-    #[pyo3(name = "INPUT_GAIN")]
     InputGain,
-    /// Volts, on a baseband module's output.
-    #[pyo3(name = "DAC_OFFSET")]
     DacOffset,
-    /// Millivolts, on one path of an RF module's output.
-    #[pyo3(name = "OUTPUT_AMPLIFIER_OFFSET")]
     OutputAmplifierOffset,
-    /// Volts, on a readout module's input.
-    #[pyo3(name = "INPUT_OFFSET")]
     InputOffset,
-    /// Hertz, a whole number. RF modules only.
-    #[pyo3(name = "LO_FREQUENCY")]
     LoFrequency,
-    /// 1 if the local oscillator is on, else 0. RF modules only.
-    #[pyo3(name = "LO_ENABLED")]
     LoEnabled,
 }
 
@@ -222,45 +236,138 @@ impl ModuleParameter {
     }
 }
 
-/// How a DAC ramps to a new value: in steps of at most `max_step` amperes or volts, at `rate`
-/// of them a second.
-#[pyclass(
-    name = "Ramp",
-    module = "rfqontrol.spirack",
-    eq,
-    frozen,
-    get_all,
-    hash,
-    from_py_object
-)]
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Ramp {
-    pub(crate) rate: f64,
-    pub(crate) max_step: f64,
-}
-
-impl PartialEq for Ramp {
-    fn eq(&self, other: &Self) -> bool {
-        self.rate == other.rate && self.max_step == other.max_step
+py_enum! {
+    /// A setting of a module of a cluster that is one number.
+    ModuleParameter as "ModuleParameter" in "rfqontrol.qblox", value = get_lowercase_value, {
+        OutputAttenuation = "OUTPUT_ATTENUATION",
+        InputAttenuation = "INPUT_ATTENUATION",
+        InputGain = "INPUT_GAIN",
+        DacOffset = "DAC_OFFSET",
+        OutputAmplifierOffset = "OUTPUT_AMPLIFIER_OFFSET",
+        InputOffset = "INPUT_OFFSET",
+        LoFrequency = "LO_FREQUENCY",
+        LoEnabled = "LO_ENABLED",
     }
 }
 
-impl std::hash::Hash for Ramp {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.rate.to_bits().hash(state);
-        self.max_step.to_bits().hash(state);
+fn get_spi_module_value(variant: SpiModuleType, _name: &str) -> String {
+    variant.get_name().to_owned()
+}
+
+py_enum! {
+    /// The kind of a module in an SPI rack.
+    SpiModuleType as "SpiModuleType" in "rfqontrol.spirack", value = get_spi_module_value, {
+        S4g = "S4G",
+        D5a = "D5A",
     }
 }
 
-#[pymethods]
-impl Ramp {
-    #[new]
-    #[pyo3(signature = (rate, max_step))]
-    fn new(rate: f64, max_step: f64) -> Self {
-        Self { rate, max_step }
-    }
+fn get_span_value(variant: Span, _name: &str) -> String {
+    variant.get_name().to_owned()
+}
 
-    fn __repr__(&self) -> String {
-        format!("Ramp(rate={}, max_step={})", self.rate, self.max_step)
+py_enum! {
+    /// The range of a DAC of an SPI rack.
+    Span as "Span" in "rfqontrol.spirack", value = get_span_value, {
+        RangeMaxUni = "RANGE_MAX_UNI",
+        RangeMaxBi = "RANGE_MAX_BI",
+        RangeMinBi = "RANGE_MIN_BI",
+        Range4VUni = "RANGE_4V_UNI",
+        Range4VBi = "RANGE_4V_BI",
+        Range8VUni = "RANGE_8V_UNI",
+        Range8VBi = "RANGE_8V_BI",
+        Range2VBi = "RANGE_2V_BI",
     }
+}
+
+py_enum! {
+    /// Where a drive's carrier goes by a positive phase shift.
+    PhaseDirection as "PhaseDirection" in "rfqontrol.twin", value = get_serde_value, {
+        Ahead = "AHEAD",
+        Behind = "BEHIND",
+    }
+}
+
+/// The name the twin reads a module type by, such as `qcm-rf`.
+fn get_cluster_module_value(_variant: ClusterModuleType, name: &str) -> String {
+    name.to_ascii_lowercase().replace('_', "-")
+}
+
+py_enum! {
+    /// The type of a module of a cluster.
+    ClusterModuleType as "ModuleType" in "rfqontrol.twin", value = get_cluster_module_value, {
+        Qcm = "QCM",
+        QcmRf = "QCM_RF",
+        Qrm = "QRM",
+        QrmRf = "QRM_RF",
+        Qtm = "QTM",
+    }
+}
+
+py_enum! {
+    /// How bad a sequencer's flags are.
+    SequencerStatuses as "SequencerStatuses" in "rfqontrol.qblox", value = get_serde_value, {
+        Okay = "OKAY",
+        Warning = "WARNING",
+        Error = "ERROR",
+    }
+}
+
+py_enum! {
+    /// Where a sequencer is in a run.
+    SequencerStates as "SequencerState" in "rfqontrol.qblox", value = get_serde_value, {
+        Idle = "IDLE",
+        Armed = "ARMED",
+        Running = "RUNNING",
+        Q1Stopped = "Q1_STOPPED",
+        Stopped = "STOPPED",
+    }
+}
+
+py_enum! {
+    /// What an acquisition measures, as qblox-scheduler names it.
+    AcquisitionProtocol as "AcquisitionProtocol" in "rfqontrol.qblox", value = get_serde_value, {
+        SsbIntegrationComplex = "SSB_INTEGRATION_COMPLEX",
+        NumericalSeparatedWeightedIntegration = "NUMERICAL_SEPARATED_WEIGHTED_INTEGRATION",
+        ThresholdedIqIntegration = "THRESHOLDED_IQ_INTEGRATION",
+        Trace = "TRACE",
+        TriggerCount = "TRIGGER_COUNT",
+        ThresholdedTriggerCount = "THRESHOLDED_TRIGGER_COUNT",
+        Timetag = "TIMETAG",
+        TimetagTrace = "TIMETAG_TRACE",
+    }
+}
+
+py_enum! {
+    /// What repeating the schedule does to an acquisition.
+    BinMode as "BinMode" in "rfqontrol.qblox", value = get_serde_value, {
+        Average = "AVERAGE",
+        Append = "APPEND",
+        Distribution = "DISTRIBUTION",
+    }
+}
+
+py_enum! {
+    /// How a device places the operations of a schedule in time.
+    SchedulingStrategy as "SchedulingStrategy" in "rfqontrol", value = get_serde_value, {
+        Asap = "ASAP",
+        Alap = "ALAP",
+    }
+}
+
+/// Adds every enum to the module, by its Python name.
+pub(crate) fn add_enums(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    let py = module.py();
+    module.add("ErrorKind", get_class::<ErrorKind>(py)?)?;
+    module.add("ModuleParameter", get_class::<ModuleParameter>(py)?)?;
+    module.add("SpiModuleType", get_class::<SpiModuleType>(py)?)?;
+    module.add("Span", get_class::<Span>(py)?)?;
+    module.add("PhaseDirection", get_class::<PhaseDirection>(py)?)?;
+    module.add("ModuleType", get_class::<ClusterModuleType>(py)?)?;
+    module.add("SequencerStatuses", get_class::<SequencerStatuses>(py)?)?;
+    module.add("SequencerState", get_class::<SequencerStates>(py)?)?;
+    module.add("AcquisitionProtocol", get_class::<AcquisitionProtocol>(py)?)?;
+    module.add("BinMode", get_class::<BinMode>(py)?)?;
+    module.add("SchedulingStrategy", get_class::<SchedulingStrategy>(py)?)?;
+    Ok(())
 }

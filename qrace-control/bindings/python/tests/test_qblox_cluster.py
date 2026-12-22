@@ -155,20 +155,50 @@ def test_something_that_is_no_sequence_never_exists(fields):
 
 
 @pytest.mark.parametrize(
-    "fields",
+    "make",
     [
-        pytest.param({"program": "stop\u00e9"}, id="program is not ascii"),
-        pytest.param({"program": "stop", "waveforms": {"a": Waveform(data=(2.0,))}}, id="sample too large"),
-        pytest.param({"program": "stop", "waveforms": {"a": Waveform(data=(math.nan,))}}, id="sample is nan"),
-        pytest.param({"program": "stop", "acquisitions": {'a"b': AcquisitionSpec(num_bins=1)}}, id="bad name"),
-        pytest.param({"program": "stop", "weights": {"": Waveform(data=(0.5,))}}, id="no name"),
+        pytest.param(lambda: Sequence(program="stop\u00e9"), id="program is not ascii"),
+        pytest.param(lambda: Waveform(data=(2.0,)), id="sample too large"),
+        pytest.param(lambda: Waveform(data=(math.nan,)), id="sample is nan"),
+        pytest.param(lambda: Waveform(data=(0.5,), index=-1), id="negative index"),
+        pytest.param(lambda: AcquisitionSpec(num_bins=-1), id="negative bins"),
+        pytest.param(
+            lambda: Sequence(program="stop", acquisitions={'a"b': AcquisitionSpec(num_bins=1)}),
+            id="bad name",
+        ),
+        pytest.param(
+            lambda: Sequence(program="stop", weights={"": Waveform(data=(0.5,))}), id="no name"
+        ),
+        pytest.param(lambda: Sequence.from_dict({"program": "stop", "bogus": 1}), id="read, unknown"),
+        pytest.param(
+            lambda: Sequence.from_dict({"program": "stop", "waveforms": {"a": {"data": [2.0]}}}),
+            id="read, sample too large",
+        ),
+        pytest.param(lambda: Sequence.from_json('{"program": 3}'), id="read, not text"),
     ],
 )
-def test_a_sequence_out_of_range_is_refused_where_it_is_made(fields):
+def test_a_sequence_out_of_range_is_refused_where_it_is_made(make):
     with pytest.raises(RfqontrolError) as raised:
-        Sequence(**fields)
+        make()
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
+
+
+def test_a_sequence_file_is_read(tmp_path):
+    path = tmp_path / "sequence.json"
+    path.write_text(
+        '{"program": "stop", "waveforms": {"a": {"data": [0.5, -0.5], "index": 0}},'
+        ' "weights": {}, "acquisitions": {"m": {"num_bins": 2, "index": 0}}}'
+    )
+
+    sequence = Sequence.from_file(path)
+
+    assert sequence == Sequence(
+        program="stop",
+        waveforms={"a": Waveform(data=[0.5, -0.5], index=0)},
+        acquisitions={"m": AcquisitionSpec(num_bins=2, index=0)},
+    )
+    assert Sequence.from_dict(sequence.to_dict()) == sequence
 
 
 def test_something_that_is_no_sequence_is_not_uploaded(address):
@@ -274,7 +304,7 @@ def test_a_sequencer_configuration_is_updated_in_part(address):
         with pytest.raises(RfqontrolError, match="has no setting '/awg/0/nco/frequency'") as raised:
             cluster.update_sequencer_config(2, 0, {"/awg/0/nco/frequency": 1.0})
         assert raised.value.kind == ErrorKind.INVALID_INPUT
-        with pytest.raises(TypeError, match="changes must be a Mapping"):
+        with pytest.raises(TypeError, match="'changes' must be a mapping, not list"):
             cluster.update_sequencer_config(2, 0, [1, 2])
 
 
@@ -289,7 +319,7 @@ def test_channel_maps_are_set_and_read_back(address):
         cluster.set_acquisition_channel_map(4, 0, ([1], [0]))
         assert cluster.get_acquisition_channel_map(4, 0) == ((1,), (0,))
 
-        with pytest.raises(RfqontrolError, match="not two lists of channels") as raised:
+        with pytest.raises(RfqontrolError, match="'channel_map' has 1 values, and must have 2") as raised:
             cluster.set_channel_map(2, 0, [[0]])
         assert raised.value.kind == ErrorKind.INVALID_INPUT
         # A module that only plays has no inputs to connect.

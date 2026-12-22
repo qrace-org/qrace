@@ -81,24 +81,31 @@ def test_a_twin_that_is_refused_is_invalid_input(options, expected):
 @pytest.mark.parametrize(
     "arguments, expected",
     [
-        ({"chip": "chip"}, "chip must be a Chip"),
-        ({"wiring": {}}, "wiring must be a Wiring"),
-        ({"modules": {QRM_SLOT: "qcm"}}, "must be a ModuleType"),
-        ({"modules": {-1: ModuleType.QCM}}, None),
-        ({"port": 70000}, "port is 70000"),
-        ({"seed": -1}, "seed is -1"),
-        ({"seed": 2**64}, "seed is"),
-        ({"cluster": 1}, "cluster must be a str"),
+        ({"chip": "chip"}, "not an instance of 'Chip'"),
+        ({"wiring": {}}, "not an instance of 'Wiring'"),
+        ({"modules": {QRM_SLOT: "qcm"}}, "'modules'\\[4\\] must be ModuleType, not str"),
+        ({"cluster": 1}, "'cluster' must be a str, not int"),
+        ({"seed": 1.0}, "'seed' must be an int, not float"),
     ],
 )
 def test_a_twin_started_with_the_wrong_types_is_refused_before_it_starts(arguments, expected):
-    arguments = {"chip": CHIP, "wiring": WIRING, **arguments}
-    if expected is None:
-        with pytest.raises(RfqontrolError):
-            Twin.start(**arguments)
-    else:
-        with pytest.raises(TypeError, match=expected):
-            Twin.start(**arguments)
+    with pytest.raises(TypeError, match=expected):
+        Twin.start(**{"chip": CHIP, "wiring": WIRING, **arguments})
+
+
+@pytest.mark.parametrize(
+    "arguments, expected",
+    [
+        ({"modules": {-1: ModuleType.QCM}}, "a key of 'modules' is -1"),
+        ({"port": 70000}, "'port' is 70000, and must be from 0 to 65535"),
+        ({"seed": -1}, "'seed' is -1"),
+        ({"seed": 2**64}, "'seed' is 18446744073709551616"),
+    ],
+)
+def test_a_twin_started_with_values_out_of_range_is_refused_before_it_starts(arguments, expected):
+    with pytest.raises(RfqontrolError, match=expected) as raised:
+        Twin.start(**{"chip": CHIP, "wiring": WIRING, **arguments})
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_a_stopped_twin_stops_listening():

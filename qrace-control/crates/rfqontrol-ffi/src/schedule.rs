@@ -12,42 +12,31 @@
 
 //! Schedules over the C ABI.
 
-use std::ffi::c_char;
+use rfqontrol::schedule::compile_to_device;
 
-use rfqontrol::schedule::{QuantumDevice, Schedule, compile_to_device};
+use crate::documents::{RfqDeviceConfig, RfqSchedule, RfqTimedSchedule, get, put};
+use crate::error::RfqStatus;
 
-use crate::error::{RfqStatus, run};
-use crate::text::{get_text, set_json};
-
-/// Compiles a schedule of gates and pulse-level operations to a timed schedule.
+/// Compiles a schedule of gates and pulse-level operations to a timed schedule, which
+/// `rfq_qblox_compile` takes.
 ///
-/// `schedule_json` is a schedule: `name`, `repetitions`, `clocks` and `operations`.
-/// `device_config` is the text of a qblox-scheduler device configuration file, JSON or YAML.
-/// `*json` becomes the timed schedule, which `rfq_qblox_compile` takes. Free it with
-/// `rfq_free_string`.
+/// On success `*timed` is a handle to free with `rfq_timed_schedule_free`; on failure it is null.
 ///
 /// # Safety
 ///
-/// `schedule_json` and `device_config` must be zero-terminated strings. `json` must point to
-/// memory a pointer can be written to.
+/// `schedule` and `device` must be handles of their types, and `timed` must point to memory a
+/// pointer can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_compile_to_device(
-    schedule_json: *const c_char,
-    device_config: *const c_char,
-    json: *mut *mut c_char,
+    schedule: *const RfqSchedule,
+    device: *const RfqDeviceConfig,
+    timed: *mut *mut RfqTimedSchedule,
 ) -> RfqStatus {
-    run(|| {
-        // SAFETY: the caller guarantees both are zero-terminated strings.
-        let (schedule, device) = unsafe {
-            (
-                get_text(schedule_json, "schedule_json")?,
-                get_text(device_config, "device_config")?,
-            )
-        };
-        let schedule = Schedule::from_json(schedule)?;
-        let device = QuantumDevice::from_json_or_yaml(device)?;
-        let timed = compile_to_device(&schedule, &device)?;
-        // SAFETY: the caller guarantees `json` can be written to.
-        unsafe { set_json(json, "json", &timed) }
-    })
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(timed, "timed", || {
+            let (schedule, device) = (get(schedule, "schedule")?, get(device, "device")?);
+            compile_to_device(&schedule.0, &device.0).map(RfqTimedSchedule)
+        })
+    }
 }

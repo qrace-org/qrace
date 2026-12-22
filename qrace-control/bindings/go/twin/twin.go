@@ -26,13 +26,13 @@ package twin
 import "C"
 
 import (
-	"bytes"
-	"encoding/json"
 	"runtime"
+	"strings"
 	"sync"
 	"unsafe"
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // Options says how a twin is started. Every field may be left at its zero value.
@@ -50,16 +50,6 @@ type Options struct {
 	IDN string
 }
 
-// options are what the library reads of Options: its chip and wiring are written as JSON.
-type options struct {
-	Format  string                `json:"format"`
-	Cluster string                `json:"cluster,omitempty"`
-	Port    uint16                `json:"port,omitempty"`
-	Seed    *uint64               `json:"seed,omitempty"`
-	Modules map[uint32]ModuleType `json:"modules,omitempty"`
-	IDN     string                `json:"idn,omitempty"`
-}
-
 // Addresses are where a twin's instruments listen.
 type Addresses struct {
 	// Cluster is HOST:PORT, which qblox.Connect takes.
@@ -70,74 +60,115 @@ type Addresses struct {
 
 // Twin is a running twin. Its methods are safe for use by several goroutines at once.
 type Twin struct {
-	mutex  sync.Mutex
-	handle *C.RfqTwin
+	mutex   sync.Mutex
+	handle  *C.RfqTwin
+	cleanup runtime.Cleanup
 }
 
 // Start starts a twin of a chip and the wiring of the instruments to it, on free local ports.
 // It refuses a chip or a wiring that Validate refuses, and one that do not fit each other.
 func Start(chip Chip, wiring Wiring, settings Options) (*Twin, error) {
-	chipText, err := json.Marshal(chip)
+	cChip, err := newChip(chip)
 	if err != nil {
-		return nil, invalid("the chip: %s", err)
+		return nil, err
 	}
-	wiringText, err := json.Marshal(wiring)
+	defer C.rfq_twin_chip_free(cChip)
+	cWiring, err := newWiring(wiring)
 	if err != nil {
-		return nil, invalid("the wiring: %s", err)
+		return nil, err
 	}
-	encoded, err := json.Marshal(options{
-		Format:  "json",
-		Cluster: settings.Cluster,
-		Port:    settings.Port,
-		Seed:    settings.Seed,
-		Modules: settings.Modules,
-		IDN:     settings.IDN,
-	})
+	defer C.rfq_twin_wiring_free(cWiring)
+	options, err := newOptions(settings)
 	if err != nil {
-		return nil, invalid("%s", err)
+		return nil, err
 	}
-	for name, text := range map[string][]byte{"chip": chipText, "wiring": wiringText, "options": encoded} {
-		if bytes.IndexByte(text, 0) >= 0 {
-			return nil, invalid("'%s' holds a zero byte", name)
-		}
-	}
-	cChip := C.CString(string(chipText))
-	defer C.free(unsafe.Pointer(cChip))
-	cWiring := C.CString(string(wiringText))
-	defer C.free(unsafe.Pointer(cWiring))
-	cOptions := C.CString(string(encoded))
-	defer C.free(unsafe.Pointer(cOptions))
+	defer options.free()
 
 	var handle *C.RfqTwin
-	err = call(func() C.RfqTwinStatus {
-		return C.rfq_twin_start(cChip, cWiring, cOptions, &handle)
-	})
+	err = call(func() C.RfqTwinStatus { return C.rfq_twin_start(cChip, cWiring, options.options, &handle) })
 	if err != nil {
 		return nil, err
 	}
 	started := &Twin{handle: handle}
-	runtime.SetFinalizer(started, (*Twin).Stop)
+	started.cleanup = runtime.AddCleanup(started, func(handle *C.RfqTwin) { C.rfq_twin_stop(handle) }, handle)
 	return started, nil
+}
+
+// cOptions are options in C memory, as the library takes them: a C struct may not point to Go
+// memory.
+type cOptions struct {
+	options *C.RfqTwinOptions
+	frees   []unsafe.Pointer
+}
+
+func newOptions(settings Options) (*cOptions, error) {
+	types := map[ModuleType]C.RfqTwinModuleType{
+		QCM: C.RFQ_TWIN_QCM, QCMRF: C.RFQ_TWIN_QCM_RF, QRM: C.RFQ_TWIN_QRM, QRMRF: C.RFQ_TWIN_QRM_RF, QTM: C.RFQ_TWIN_QTM,
+	}
+	made := &cOptions{}
+	allocate := func(size C.size_t) unsafe.Pointer {
+		memory := C.calloc(1, size)
+		made.frees = append(made.frees, memory)
+		return memory
+	}
+	made.options = (*C.RfqTwinOptions)(allocate(C.sizeof_RfqTwinOptions))
+	made.options.port = C.uint16_t(settings.Port)
+	if settings.Seed != nil {
+		made.options.seed = (*C.uint64_t)(allocate(C.sizeof_uint64_t))
+		*made.options.seed = C.uint64_t(*settings.Seed)
+	}
+	if len(settings.Modules) > 0 {
+		modules := unsafe.Slice(
+			(*C.RfqTwinModule)(allocate(C.size_t(len(settings.Modules))*C.sizeof_RfqTwinModule)),
+			len(settings.Modules),
+		)
+		index := 0
+		for slot, name := range settings.Modules {
+			moduleType, ok := types[name]
+			if !ok {
+				made.free()
+				return nil, input.Invalid("the module %q of slot %d is not one of qcm, qcm-rf, qrm, qrm-rf and qtm", name, slot)
+			}
+			modules[index] = C.RfqTwinModule{slot: C.uint32_t(slot), module_type: uint32(moduleType)}
+			index++
+		}
+		made.options.modules = &modules[0]
+		made.options.module_count = C.size_t(len(modules))
+	}
+	for _, text := range []struct {
+		name, value string
+		target      **C.char
+	}{{"cluster", settings.Cluster, &made.options.cluster}, {"idn", settings.IDN, &made.options.idn}} {
+		if text.value == "" {
+			continue
+		}
+		cText, err := newText(text.name, text.value)
+		if err != nil {
+			made.free()
+			return nil, err
+		}
+		made.frees = append(made.frees, unsafe.Pointer(cText))
+		*text.target = cText
+	}
+	return made, nil
+}
+
+func (o *cOptions) free() {
+	for _, memory := range o.frees {
+		C.free(memory)
+	}
 }
 
 // Addresses returns where its instruments listen.
 func (t *Twin) Addresses() (Addresses, error) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
-	var addresses Addresses
 	if t.handle == nil {
-		return addresses, &rfqontrol.Error{Kind: rfqontrol.InvalidInput, Message: "the twin is stopped"}
+		return Addresses{}, input.Invalid("the twin is stopped")
 	}
-	var text *C.char
-	err := call(func() C.RfqTwinStatus { return C.rfq_twin_get_addresses(t.handle, &text) })
-	if err != nil {
-		return addresses, err
-	}
-	defer C.rfq_twin_free_string(text)
-	if err := json.Unmarshal([]byte(C.GoString(text)), &addresses); err != nil {
-		return addresses, &rfqontrol.Error{Kind: rfqontrol.Internal, Message: err.Error()}
-	}
-	return addresses, nil
+	return parse[Addresses](getText(func(json **C.char) C.RfqTwinStatus {
+		return C.rfq_twin_get_addresses(t.handle, json)
+	}))
 }
 
 // Stop stops its instruments. Stopping twice, or a nil twin, does nothing. A twin that is not
@@ -149,6 +180,7 @@ func (t *Twin) Stop() {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	if t.handle != nil {
+		t.cleanup.Stop()
 		C.rfq_twin_stop(t.handle)
 		t.handle = nil
 	}
@@ -173,4 +205,12 @@ func call(action func() C.RfqTwinStatus) error {
 		kind = rfqontrol.Connection
 	}
 	return &rfqontrol.Error{Kind: kind, Message: C.GoString(C.rfq_twin_last_error_message())}
+}
+
+// newText copies text for C, refusing a zero byte, where C would end it early.
+func newText(name, text string) (*C.char, error) {
+	if strings.ContainsRune(text, 0) {
+		return nil, input.Invalid("'%s' holds a zero byte", name)
+	}
+	return C.CString(text), nil
 }

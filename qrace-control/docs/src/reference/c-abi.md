@@ -43,11 +43,22 @@ int main(void) {
   calling thread next calls the library. Read it on the thread that made the failing call.
   `rfq_last_error_line()` and `rfq_last_error_column()` are where in the text of a program that
   failure is, from 1, or 0 if it is not at a place in one.
-- **Structured values are JSON text.** A sequence, a schedule and instructions go in as JSON;
-  identity, modules, status, instructions and acquisitions come out as JSON. A bin nothing was acquired into
-  is `null`.
+- **Documents are handles, read and checked once.** A hardware configuration, a device
+  configuration, a schedule, a timed schedule, conversion options and a cluster's instructions
+  are each read from text with their `rfq_X_read(text, format, &handle)`, which refuses one that
+  is wrong in any way: an attribute it does not have, one of the wrong type or one out of its
+  range. What compiles takes those handles and returns handles, so nothing is read twice and
+  nothing unchecked is compiled or run. `rfq_X_to_json` writes one as JSON, and `rfq_X_free` frees
+  it.
+- **`RfqFormat` is the format of text.** `RFQ_FORMAT_JSON` (0), `RFQ_FORMAT_YAML` (1) or
+  `RFQ_FORMAT_TOML` (2): the same enum, with the same values, in both headers. A document read
+  from a format it is not written in fails with `RFQ_INVALID_INPUT`.
+- **Other structured values are JSON text.** A sequence, changes to a configuration and channel
+  maps go in as JSON; identity, modules, status and acquisitions come out as JSON. A bin
+  nothing was acquired into is `null`. The results of compiled instructions come out as arrays.
 - **Free what the library returns.** A `char **json` output is yours to free with
-  `rfq_free_string`. A handle is yours to close with `rfq_qblox_close`. Both accept null.
+  `rfq_free_string`. A handle is yours to free with its `_free`, or `rfq_qblox_close`. All accept
+  null. On a failure, the output is set to null.
 - **One thread at a time per handle.** Different handles may be used from different threads.
 - **Null is an error, not a crash.** A null argument gives `RFQ_INVALID_INPUT`.
 - **Timeouts are milliseconds.**
@@ -76,18 +87,27 @@ int main(void) {
 | `rfq_qblox_get_scope_config(cluster, slot, &json)`, `rfq_qblox_update_scope_config(cluster, slot, changes_json)` | What a readout module's scope records, and when. |
 | `rfq_qblox_get_io_channel_config(cluster, slot, channel, &json)`, `rfq_qblox_update_io_channel_config(cluster, slot, channel, changes_json)` | The configuration of a channel of a [QTM](./qblox-compiler.md#the-qtm). `changes_json` is an object from the name of a value to what to set it to: `{"out_mode": "high"}`. |
 | `rfq_qblox_get_io_channel_scope_data(cluster, slot, channel, &json)` | What the scope of a channel of a QTM recorded since it was last read, as a JSON list. |
-| `rfq_compile(qasm, device_config, hardware_config, repetitions, &json)` | Compiles an [OpenQASM 3](./openqasm.md) program, to be run `repetitions` times. The configurations are JSON or YAML. `json` is an object from cluster name to that cluster's instructions. Needs no cluster. |
-| `rfq_compile_with(qasm, device_config, hardware_config, repetitions, options, &json)` | As `rfq_compile`, with the values of the program's [inputs](./openqasm.md#inputs) and the [files it includes](./openqasm.md#included-files). `options` is JSON, `{"inputs": {"theta": 0.5}, "includes": {"mygates.inc": "gate ..."}, "time_step": 1e-9}`, any of which may be left out; `time_step` is how long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
+| `rfq_hardware_config_read(text, format, &config)` | Reads a [hardware configuration](./qblox-compiler.md#hardware-configuration), JSON or YAML. |
+| `rfq_device_config_read(text, format, &config)` | Reads a [device configuration](./device-configuration.md), JSON or YAML. |
+| `rfq_schedule_read(text, format, &schedule)`, `rfq_timed_schedule_read(text, format, &schedule)` | Read a [schedule](./schedule.md) or a [timed schedule](./timed-schedule.md), JSON. |
+| `rfq_conversion_options_read(text, format, &options)` | Reads the options of a conversion, JSON: `{"inputs": {"theta": 0.5}, "includes": {"mygates.inc": "gate ..."}, "time_step": 1e-9}`, any of which may be left out: the values of the program's [inputs](./openqasm.md#inputs), the [files it includes](./openqasm.md#included-files), and how long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
+| `rfq_cluster_instructions_read(text, format, &instructions)` | Reads one cluster's instructions, JSON, as `rfq_cluster_instructions_to_json` writes them. |
+| `rfq_X_to_json(handle, &json)`, `rfq_X_free(handle)` | For each `X` above: write it as JSON; free it. |
 | `rfq_qasm_parse(qasm, &json)` | Parses a program. `json` is the [syntax tree](./openqasm.md#the-syntax-tree). |
-| `rfq_convert_to_schedule(qasm, &json)` | Converts a program to a [schedule](./schedule.md) that is run once. |
-| `rfq_convert_to_schedule_with(qasm, options, &json)` | As `rfq_convert_to_schedule`, with `options` as for `rfq_compile_with`. |
-| `rfq_read_hardware_config(text, &json)`, `rfq_read_device_config(text, &json)`, `rfq_read_schedule(text, &json)`, `rfq_read_timed_schedule(text, &json)` | Read the text of a [hardware configuration](./qblox-compiler.md#hardware-configuration), a [device configuration](./device-configuration.md) (each JSON or YAML), a [schedule](./schedule.md) or a [timed schedule](./timed-schedule.md) (each JSON), check it, and write it as the JSON the compile functions take. An attribute it does not have, one of the wrong type or out of range fails with `RFQ_INVALID_INPUT`. The wrappers make their types of these, so that only a document that has been checked is compiled. Needs no cluster. |
-| `rfq_compile_to_device(schedule_json, device_config, &json)` | Compiles a [schedule](./schedule.md) of gates to a timed schedule. `device_config` is a [device configuration](./device-configuration.md), JSON or YAML. `json` is the timed schedule. Needs no cluster. |
-| `rfq_qblox_compile(schedule_json, hardware_config, &json)` | Compiles a [timed schedule](./timed-schedule.md). `hardware_config` is JSON or YAML. `json` is an object from cluster name to that cluster's instructions, with the settings of [external local oscillators](./qblox-compiler.md#external-local-oscillators) under `generic` if there are any. Needs no cluster. |
-| `rfq_qblox_prepare(cluster, instructions_json)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |
-| `rfq_qblox_start(cluster, instructions_json)` | Starts the instructions' sequencers together. |
-| `rfq_qblox_wait_done(cluster, instructions_json, timeout_ms)` | Waits until every one of them has stopped. |
-| `rfq_qblox_get_results(cluster, instructions_json, &json)` | What was measured, by acquisition label: see [Results](./qblox-compiler.md#results). |
+| `rfq_convert_to_schedule(qasm, options, &schedule)` | Converts an [OpenQASM 3](./openqasm.md) program to a [schedule](./schedule.md) that is run once. `options` may be null. |
+| `rfq_compile_to_device(schedule, device_config, &timed)` | Compiles a schedule of gates to an `RfqTimedSchedule`. Needs no cluster. |
+| `rfq_qblox_compile(timed, hardware_config, &compiled)` | Compiles a timed schedule to an `RfqCompiledInstructions`. Needs no cluster. |
+| `rfq_compile(qasm, device_config, hardware_config, repetitions, options, &compiled)` | Compiles a program, to be run `repetitions` times, to an `RfqCompiledInstructions`. `options` may be null. Needs no cluster. |
+| `rfq_compiled_instructions_get_names(compiled, &json)` | The names of the clusters compiled for, a JSON list. |
+| `rfq_compiled_instructions_get_cluster(compiled, name, &instructions)` | One cluster's instructions, by cluster name, as an `RfqClusterInstructions`. |
+| `rfq_compiled_instructions_get_generic(compiled, &json)` | What to set the [external local oscillators](./qblox-compiler.md#external-local-oscillators) to, a JSON object; empty if there are none. |
+| `rfq_compiled_instructions_to_json(compiled, &json)`, `rfq_compiled_instructions_free(compiled)` | An object from cluster name to that cluster's instructions, with the settings of [external local oscillators](./qblox-compiler.md#external-local-oscillators) under `generic` if there are any; free it. |
+| `rfq_qblox_prepare(cluster, instructions)` | Sets the cluster up for one cluster's instructions: settings, programs, waveforms. |
+| `rfq_qblox_start(cluster, instructions)` | Starts the instructions' sequencers together. |
+| `rfq_qblox_wait_done(cluster, instructions, timeout_ms)` | Waits until every one of them has stopped. |
+| `rfq_qblox_get_results(cluster, instructions, &results)` | What was measured, by acquisition label, as an `RfqResults`: see [Results](./qblox-compiler.md#results). |
+| `rfq_results_get_count(results, &count)`, `rfq_results_get(results, index, &result)` | How many labels the results hold, and the label at an index, in the order of the labels, as an `RfqAcquisitionResult`: its `label`, `protocol` (an `RfqAcquisitionProtocol`), `bin_mode` (an `RfqBinMode`), `repetitions`, and its values as arrays the results hold until freed, by its `kind` (an `RfqValuesKind`). Points in the IQ plane are `values` (I) and `imaginary` (Q), `length` of each; thresholded values, counts and times are `values`; a distribution is `counts` and `occurrences`, `distribution_length` of each; time traces are `values` one after the other, the window `k` ending at `trace_ends[k]`, of `trace_count`. A value nothing was acquired for is NaN. |
+| `rfq_results_to_json(results, &json)`, `rfq_results_free(results)` | The results as JSON, as `rfq_qblox_join_bits` takes them; free them. |
 | `rfq_qblox_join_bits(results_json, register, &json)` | [The bits of a register](./qblox-compiler.md#the-bits-of-a-register) of those results as an array of whole numbers, one for each repetition. Needs no cluster. |
 | `rfq_spi_rack_connect(port, timeout_ms, &rack)` | Opens the serial port of an [SPI rack](./spi-rack.md), or the `socket://host:port` of an emulated one, and unlocks it. |
 | `rfq_spi_rack_close(rack)` | Closes the connection and frees the handle. The rack outputs what it did. |
@@ -127,13 +147,14 @@ The [twin](./twin.md) is a library of its own, `rfqontrol-twin-ffi`, with its ow
 `crates/rfqontrol-twin-ffi/include/rfqontrol_twin.h`, and names, so that a test links it beside
 `librfqontrol_ffi`. Build its shared library with `cargo build --release -p rfqontrol-twin-ffi`. It
 follows the rules above, with its own status, `RfqTwinStatus`, and its own
-`rfq_twin_last_error_message` and `rfq_twin_free_string`.
+`rfq_twin_last_error_message` and `rfq_twin_free_string`. The chip and the wiring are handles,
+read and checked as the documents above are.
 
 | Function | Does |
 | --- | --- |
-| `rfq_twin_start(chip, wiring, options, &twin)` | Starts a twin from the text of its chip and its wiring. `options` is null or JSON: `format`, `cluster`, `port`, `seed`, `modules` and `idn`, each optional. |
-| `rfq_twin_read_chip(text, format, &json)`, `rfq_twin_read_wiring(text, format, &json)` | Reads text of a `format`, `RFQ_TWIN_FORMAT_JSON`, `_YAML` or `_TOML`, and writes the JSON of the chip or the wiring with every attribute it has, checked. The wrappers' typed classes are read from it. |
-| `rfq_twin_check_chip(json)`, `rfq_twin_check_wiring(json)` | Refuse JSON that has an attribute a chip or a wiring does not, or one of the wrong type or out of its range. |
+| `rfq_twin_chip_read(text, format, &chip)`, `rfq_twin_wiring_read(text, format, &wiring)` | Read a chip or a wiring, JSON, YAML or TOML, and check every value it has. A value of 0 where 0 means it was left out, such as a dispersive shift or a slot, is refused. |
+| `rfq_twin_chip_to_json`, `rfq_twin_wiring_to_json` `(handle, &json)`; `rfq_twin_chip_free`, `rfq_twin_wiring_free` `(handle)` | Write one as JSON, with every attribute it has; free it. |
+| `rfq_twin_start(chip, wiring, options, &twin)` | Starts a twin of a chip and a wiring, which must fit each other. `options` is null or an `RfqTwinOptions`: `cluster` (null for `"cluster"`), `port` (0 for a free one), `seed` (null for the chip's), `modules` and `module_count` (an array of `RfqTwinModule`, a `slot` and an `RfqTwinModuleType`), and `idn` (null for the default). |
 | `rfq_twin_get_addresses(twin, &json)` | `{"cluster": "HOST:PORT", "racks": {"NAME": "socket://HOST:PORT"}}`. |
 | `rfq_twin_stop(twin)` | Stops its instruments and frees the handle. Accepts null. |
 

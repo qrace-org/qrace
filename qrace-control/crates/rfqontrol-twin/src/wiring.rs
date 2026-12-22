@@ -50,6 +50,31 @@ pub struct Connector {
 }
 
 impl Connector {
+    /// Requires a cluster's name, a slot of a cluster and a gain that is a number. `line` names
+    /// the line it is on.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self, line: &str) -> Result<()> {
+        if self.component.is_empty() {
+            return Err(Error::new(format!("{line} names no cluster")));
+        }
+        if !(1..=MAX_SLOT).contains(&self.slot) {
+            return Err(Error::new(format!(
+                "{line} is on slot {}; a cluster's slots are 1 to {MAX_SLOT}",
+                self.slot
+            )));
+        }
+        if !self.gain.is_finite() {
+            return Err(Error::new(format!(
+                "the gain of {line} is {}, and must be a number",
+                self.gain
+            )));
+        }
+        Ok(())
+    }
+
     /// The factor by which the cable scales an amplitude.
     pub fn get_amplitude_gain(&self) -> f64 {
         10.0_f64.powf(self.gain / DECIBELS_PER_DECADE)
@@ -196,17 +221,17 @@ impl Wiring {
     /// A value is out of its range.
     pub fn check_values(&self) -> Result<()> {
         for (transmon, drive) in &self.drives {
-            check_gain(&format!("the drive line of {transmon}"), drive)?;
+            drive.check(&format!("the drive line of {transmon}"))?;
         }
         for line in &self.feedlines {
             line.check()?;
             let name = format!("the feedline of {}", line.transmons.join(", "));
-            check_gain(&name, &line.source)?;
-            check_gain(&name, &line.sink)?;
+            line.source.check(&name)?;
+            line.sink.check(&name)?;
         }
         for (coupler, line) in &self.fluxes {
             line.check(&format!("the flux line of {coupler}"))?;
-            check_gain(&format!("the flux line of {coupler}"), &line.port)?;
+            line.port.check(&format!("the flux line of {coupler}"))?;
         }
         for (coupler, line) in &self.biases {
             line.check(&format!("the bias of {coupler}"))?;
@@ -411,26 +436,6 @@ impl Wiring {
     }
 }
 
-/// Requires a connector on a named cluster, in one of its slots, of a cable of a gain.
-fn check_gain(line: &str, connector: &Connector) -> Result<()> {
-    if connector.component.is_empty() {
-        return Err(Error::new(format!("{line} names no cluster")));
-    }
-    if !(1..=MAX_SLOT).contains(&connector.slot) {
-        return Err(Error::new(format!(
-            "{line} is on slot {}; a cluster's slots are 1 to {MAX_SLOT}",
-            connector.slot
-        )));
-    }
-    if !connector.gain.is_finite() {
-        return Err(Error::new(format!(
-            "the gain of {line} is {}, and must be a number",
-            connector.gain
-        )));
-    }
-    Ok(())
-}
-
 fn check_flux_line(
     coupler: &str,
     line: &FluxLine,
@@ -543,15 +548,11 @@ mod tests {
         let wiring = Wiring::parse(WIRING, Format::Toml).unwrap();
         let mut drive = wiring.drives.values().next().unwrap().clone();
         drive.slot = 0;
-        let message = check_gain("the drive line", &drive)
-            .unwrap_err()
-            .to_string();
+        let message = drive.check("the drive line").unwrap_err().to_string();
         assert!(message.contains("slot 0"), "{message}");
         drive.slot = 2;
         drive.component = String::new();
-        let message = check_gain("the drive line", &drive)
-            .unwrap_err()
-            .to_string();
+        let message = drive.check("the drive line").unwrap_err().to_string();
         assert!(message.contains("names no cluster"), "{message}");
     }
 

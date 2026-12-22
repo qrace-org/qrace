@@ -18,17 +18,14 @@ use std::time::Duration;
 
 use rfqontrol::qblox::Cluster;
 use rfqontrol::spirack::SpiRack;
-use rfqontrol_twin_ffi::{
-    RFQ_TWIN_FORMAT_JSON, RFQ_TWIN_FORMAT_TOML, RfqTwin, RfqTwinStatus, rfq_twin_check_chip,
-    rfq_twin_check_wiring, rfq_twin_free_string, rfq_twin_get_addresses,
-    rfq_twin_last_error_message, rfq_twin_read_chip, rfq_twin_read_wiring, rfq_twin_start,
-    rfq_twin_stop,
-};
+use rfqontrol_twin_ffi::*;
 use serde_json::Value;
 
 const CHIP: &str = include_str!("../../rfqontrol-twin/tests/data/pair_chip.toml");
 const WIRING: &str = include_str!("../../rfqontrol-twin/tests/data/pair_wiring.toml");
 const TIMEOUT: Duration = Duration::from_secs(5);
+const TOML: RfqFormat = RfqFormat::RFQ_FORMAT_TOML;
+const JSON: RfqFormat = RfqFormat::RFQ_FORMAT_JSON;
 
 fn get_last_error() -> String {
     // SAFETY: the library returns a zero-terminated string it owns, never null.
@@ -37,24 +34,9 @@ fn get_last_error() -> String {
         .into_owned()
 }
 
-fn start(chip: &str, wiring: &str, options: Option<&str>) -> (RfqTwinStatus, *mut RfqTwin) {
-    let chip = CString::new(chip).unwrap();
-    let wiring = CString::new(wiring).unwrap();
-    let options = options.map(|options| CString::new(options).unwrap());
-    let options = options
-        .as_ref()
-        .map_or(ptr::null(), |options| options.as_ptr());
-    let mut twin = ptr::null_mut();
-    // SAFETY: each string is a C string, and `twin` a local the callee may write to.
-    let status = unsafe { rfq_twin_start(chip.as_ptr(), wiring.as_ptr(), options, &mut twin) };
-    (status, twin)
-}
-
-fn get_addresses(twin: *const RfqTwin) -> Value {
-    let mut json: *mut c_char = ptr::null_mut();
-    // SAFETY: `twin` is running, and `json` a local the callee may write to.
-    let status = unsafe { rfq_twin_get_addresses(twin, &mut json) };
-    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+/// Reads and frees a JSON string the library returned.
+fn take_json(json: *mut c_char) -> Value {
+    assert!(!json.is_null());
     // SAFETY: the library returned a zero-terminated string, freed once below.
     let text = unsafe { CStr::from_ptr(json) }.to_str().unwrap().to_owned();
     // SAFETY: as above.
@@ -62,10 +44,128 @@ fn get_addresses(twin: *const RfqTwin) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
+/// A chip read by the library, freed when dropped.
+#[derive(Debug)]
+struct Chip(*mut RfqTwinChip);
+
+impl Drop for Chip {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from the library and is freed once.
+        unsafe { rfq_twin_chip_free(self.0) };
+    }
+}
+
+impl Chip {
+    fn to_json(&self) -> Value {
+        let mut json = ptr::null_mut();
+        // SAFETY: the handle is live, and `json` can be written to.
+        let status = unsafe { rfq_twin_chip_to_json(self.0, &mut json) };
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+        take_json(json)
+    }
+}
+
+/// A wiring read by the library, freed when dropped.
+#[derive(Debug)]
+struct Wiring(*mut RfqTwinWiring);
+
+impl Drop for Wiring {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from the library and is freed once.
+        unsafe { rfq_twin_wiring_free(self.0) };
+    }
+}
+
+impl Wiring {
+    fn to_json(&self) -> Value {
+        let mut json = ptr::null_mut();
+        // SAFETY: the handle is live, and `json` can be written to.
+        let status = unsafe { rfq_twin_wiring_to_json(self.0, &mut json) };
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+        take_json(json)
+    }
+}
+
+type Reader<H> = unsafe extern "C" fn(*const c_char, RfqFormat, *mut *mut H) -> RfqTwinStatus;
+
+/// Reads text with a reader of the library: its handle, or the message of its failure, which
+/// leaves none.
+fn read<H>(reader: Reader<H>, text: &str, format: RfqFormat) -> Result<*mut H, String> {
+    let text = CString::new(text).unwrap();
+    let mut handle = ptr::dangling_mut();
+    // SAFETY: `text` is a C string, and `handle` a local the callee may write to.
+    let status = unsafe { reader(text.as_ptr(), format, &mut handle) };
+    if status == RfqTwinStatus::RFQ_TWIN_OK {
+        assert!(!handle.is_null());
+        Ok(handle)
+    } else {
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        assert!(handle.is_null());
+        Err(get_last_error())
+    }
+}
+
+fn read_chip(text: &str, format: RfqFormat) -> Result<Chip, String> {
+    read(rfq_twin_chip_read, text, format).map(Chip)
+}
+
+fn read_wiring(text: &str, format: RfqFormat) -> Result<Wiring, String> {
+    read(rfq_twin_wiring_read, text, format).map(Wiring)
+}
+
+fn start(
+    chip: &Chip,
+    wiring: &Wiring,
+    options: Option<&RfqTwinOptions>,
+) -> (RfqTwinStatus, *mut RfqTwin) {
+    let options = options.map_or(ptr::null(), ptr::from_ref);
+    let mut twin = ptr::dangling_mut();
+    // SAFETY: the handles are live, `options` null or valid, and `twin` a local the callee may
+    // write to.
+    let status = unsafe { rfq_twin_start(chip.0, wiring.0, options, &mut twin) };
+    (status, twin)
+}
+
+fn get_options() -> RfqTwinOptions {
+    RfqTwinOptions {
+        cluster: ptr::null(),
+        port: 0,
+        seed: ptr::null(),
+        modules: ptr::null(),
+        module_count: 0,
+        idn: ptr::null(),
+    }
+}
+
+fn get_addresses(twin: *const RfqTwin) -> Value {
+    let mut json: *mut c_char = ptr::null_mut();
+    // SAFETY: `twin` is running, and `json` a local the callee may write to.
+    let status = unsafe { rfq_twin_get_addresses(twin, &mut json) };
+    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    take_json(json)
+}
+
 #[test]
 fn a_twin_is_started_read_and_stopped() {
-    let (status, twin) = start(CHIP, WIRING, Some(r#"{"seed": 7}"#));
+    let (chip, wiring) = (
+        read_chip(CHIP, TOML).unwrap(),
+        read_wiring(WIRING, TOML).unwrap(),
+    );
+    let seed = 7;
+    let qcm = [RfqTwinModule {
+        slot: 6,
+        module_type: RfqTwinModuleType::RFQ_TWIN_QCM,
+    }];
+    let options = RfqTwinOptions {
+        seed: &seed,
+        modules: qcm.as_ptr(),
+        module_count: qcm.len(),
+        ..get_options()
+    };
+    let (status, twin) = start(&chip, &wiring, Some(&options));
     assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    // The twin keeps copies: what it was started from may be freed.
+    drop((chip, wiring));
 
     let addresses = get_addresses(twin);
     let address = addresses["cluster"].as_str().unwrap().to_owned();
@@ -73,6 +173,7 @@ fn a_twin_is_started_read_and_stopped() {
     let modules = cluster.get_modules();
     assert_eq!(modules.keys().copied().collect::<Vec<_>>(), [2, 4, 6]);
     assert!(modules[&4].is_rf);
+    assert!(!modules[&6].is_rf);
     let rack = addresses["racks"]["spi"].as_str().unwrap();
     SpiRack::connect(rack, TIMEOUT).unwrap();
     drop(cluster);
@@ -84,101 +185,116 @@ fn a_twin_is_started_read_and_stopped() {
 
 #[test]
 fn a_twin_that_is_refused_gives_a_status_a_message_and_no_handle() {
+    let (chip, wiring) = (
+        read_chip(CHIP, TOML).unwrap(),
+        read_wiring(WIRING, TOML).unwrap(),
+    );
+    let qcm = [RfqTwinModule {
+        slot: 4,
+        module_type: RfqTwinModuleType::RFQ_TWIN_QCM,
+    }];
+    let twice = [
+        qcm[0],
+        RfqTwinModule {
+            slot: 4,
+            module_type: RfqTwinModuleType::RFQ_TWIN_QRM,
+        },
+    ];
+    let cluster = CString::new("other").unwrap();
+    let idn = CString::new("a\nb").unwrap();
     let cases = [
         (
-            CHIP.replace("t1 =", "tone ="),
-            WIRING.to_owned(),
-            None,
-            "the chip: ",
-        ),
-        (
-            CHIP.to_owned(),
-            WIRING.to_owned(),
-            Some(r#"{"modules": {"4": "qcm"}}"#),
+            RfqTwinOptions {
+                modules: qcm.as_ptr(),
+                module_count: 1,
+                ..get_options()
+            },
             "slot 4",
         ),
         (
-            CHIP.to_owned(),
-            WIRING.to_owned(),
-            Some(r#"{"format": "ini"}"#),
-            "none of json",
+            RfqTwinOptions {
+                modules: twice.as_ptr(),
+                module_count: 2,
+                ..get_options()
+            },
+            "slot 4 is given two modules",
         ),
         (
-            CHIP.to_owned(),
-            WIRING.to_owned(),
-            Some(r#"{"sed": 7}"#),
-            "unknown field",
+            RfqTwinOptions {
+                module_count: 1,
+                ..get_options()
+            },
+            "'modules' is null",
         ),
         (
-            CHIP.to_owned(),
-            WIRING.to_owned(),
-            Some("["),
-            "not those of a twin",
+            RfqTwinOptions {
+                cluster: cluster.as_ptr(),
+                ..get_options()
+            },
+            "other",
+        ),
+        (
+            RfqTwinOptions {
+                idn: idn.as_ptr(),
+                ..get_options()
+            },
+            "control character",
         ),
     ];
-    for (chip, wiring, options, expected) in cases {
-        let (status, twin) = start(&chip, &wiring, options);
+    for (options, expected) in cases {
+        let (status, twin) = start(&chip, &wiring, Some(&options));
+
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT, "{expected}");
         assert!(twin.is_null());
         let message = get_last_error();
+        assert!(message.starts_with("invalid input: "), "{message:?}");
         assert!(message.contains(expected), "{message:?} lacks {expected:?}");
     }
+    // A chip and a wiring that are each right may not fit each other.
+    let mut lonely = chip.to_json();
+    lonely["transmons"].as_object_mut().unwrap().remove("q1");
+    lonely["resonators"].as_object_mut().unwrap().remove("q1");
+    lonely["couplers"] = Value::Object(Default::default());
+    let lonely = read_chip(&lonely.to_string(), JSON).unwrap();
+    let (status, twin) = start(&lonely, &wiring, None);
+    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+    assert!(twin.is_null());
+    assert!(
+        get_last_error().contains("which the chip lacks"),
+        "{}",
+        get_last_error()
+    );
 }
 
 #[test]
 fn null_pointers_are_invalid_input_not_a_crash() {
-    let chip = CString::new(CHIP).unwrap();
-    let mut twin = ptr::null_mut();
+    let chip = read_chip(CHIP, TOML).unwrap();
+    let mut twin = ptr::dangling_mut();
     let mut json = ptr::null_mut();
     // SAFETY: every pointer is null or valid for its call.
     unsafe {
-        let status = rfq_twin_start(chip.as_ptr(), ptr::null(), ptr::null(), &mut twin);
+        let status = rfq_twin_start(chip.0, ptr::null(), ptr::null(), &mut twin);
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        assert!(twin.is_null());
         assert!(get_last_error().contains("'wiring' is null"));
-        let status = rfq_twin_start(chip.as_ptr(), chip.as_ptr(), ptr::null(), ptr::null_mut());
+        let status = rfq_twin_start(chip.0, ptr::null(), ptr::null(), ptr::null_mut());
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
         let status = rfq_twin_get_addresses(ptr::null(), &mut json);
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        let status = rfq_twin_chip_to_json(ptr::null(), &mut json);
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        let status = rfq_twin_chip_read(ptr::null(), TOML, &mut ptr::null_mut());
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
         rfq_twin_stop(ptr::null_mut());
+        rfq_twin_chip_free(ptr::null_mut());
+        rfq_twin_wiring_free(ptr::null_mut());
         rfq_twin_free_string(ptr::null_mut());
     }
 }
 
-fn read(
-    read: unsafe extern "C" fn(*const c_char, i32, *mut *mut c_char) -> RfqTwinStatus,
-    text: &str,
-    format: i32,
-) -> Result<Value, String> {
-    let text = CString::new(text).unwrap();
-    let mut json: *mut c_char = ptr::null_mut();
-    // SAFETY: `text` is a C string, and `json` a local the callee may write to.
-    let status = unsafe { read(text.as_ptr(), format, &mut json) };
-    if status != RfqTwinStatus::RFQ_TWIN_OK {
-        assert!(json.is_null());
-        return Err(get_last_error());
-    }
-    // SAFETY: the library returned a zero-terminated string, freed once below.
-    let text = unsafe { CStr::from_ptr(json) }.to_str().unwrap().to_owned();
-    // SAFETY: as above.
-    unsafe { rfq_twin_free_string(json) };
-    Ok(serde_json::from_str(&text).unwrap())
-}
-
-fn check(
-    check: unsafe extern "C" fn(*const c_char) -> RfqTwinStatus,
-    json: &str,
-) -> Result<(), String> {
-    let json = CString::new(json).unwrap();
-    // SAFETY: `json` is a C string.
-    match unsafe { check(json.as_ptr()) } {
-        RfqTwinStatus::RFQ_TWIN_OK => Ok(()),
-        _ => Err(get_last_error()),
-    }
-}
-
 #[test]
-fn a_chip_and_a_wiring_are_read_as_json_with_every_attribute_and_checked() {
-    let chip = read(rfq_twin_read_chip, CHIP, RFQ_TWIN_FORMAT_TOML).unwrap();
+fn a_chip_and_a_wiring_are_written_as_json_with_every_attribute() {
+    let chip = read_chip(CHIP, TOML).unwrap().to_json();
     assert_eq!(chip["flux_phase_bins"], Value::Null);
     assert_eq!(chip["transmons"]["q0"]["phase_direction"], "behind");
     let coupler = chip["couplers"]
@@ -188,54 +304,54 @@ fn a_chip_and_a_wiring_are_read_as_json_with_every_attribute_and_checked() {
         .next()
         .unwrap();
     assert_eq!(coupler["asymmetry"], 0.0);
-    let wiring = read(rfq_twin_read_wiring, WIRING, RFQ_TWIN_FORMAT_TOML).unwrap();
+    let wiring = read_wiring(WIRING, TOML).unwrap().to_json();
     assert_eq!(wiring["feedlines"][0]["delay"], 100);
     assert_eq!(wiring["feedlines"][0]["source"]["gain"], 0.0);
 
-    // What was read is what is checked, and reads again as itself.
-    check(rfq_twin_check_chip, &chip.to_string()).unwrap();
-    check(rfq_twin_check_wiring, &wiring.to_string()).unwrap();
-    let again = read(rfq_twin_read_chip, &chip.to_string(), RFQ_TWIN_FORMAT_JSON).unwrap();
-    assert_eq!(again, chip);
+    // What was written reads again as itself.
+    assert_eq!(read_chip(&chip.to_string(), JSON).unwrap().to_json(), chip);
+    assert_eq!(
+        read_wiring(&wiring.to_string(), JSON).unwrap().to_json(),
+        wiring
+    );
 }
 
 #[test]
-fn a_chip_or_a_wiring_that_is_wrong_is_refused_where_it_is_read_or_checked() {
-    let chip = read(rfq_twin_read_chip, CHIP, RFQ_TWIN_FORMAT_TOML).unwrap();
+fn a_chip_or_a_wiring_that_is_wrong_is_never_read() {
+    let chip = read_chip(CHIP, TOML).unwrap().to_json();
+    let refused = |chip: &Value| read_chip(&chip.to_string(), JSON).err().unwrap();
     let mut misspelled = chip.clone();
     misspelled["transmons"]["q0"]["frequncy"] = 1.into();
-    assert!(
-        check(rfq_twin_check_chip, &misspelled.to_string())
-            .unwrap_err()
-            .contains("unknown field")
-    );
+    assert!(refused(&misspelled).contains("unknown field"));
     let mut typed = chip.clone();
     typed["transmons"]["q0"]["t1"] = "60e-6".into();
-    assert!(check(rfq_twin_check_chip, &typed.to_string()).is_err());
-    let mut ranged = chip;
+    assert!(refused(&typed).contains("invalid type"));
+    let mut ranged = chip.clone();
     ranged["flux_phase_bins"] = 3.into();
+    assert!(refused(&ranged).contains("flux_phase_bins"));
+    // A value that is 0 because it was left out is refused, not taken.
+    let mut unset = chip;
+    unset["resonators"]["q0"]["dispersive_shift"] = 0.into();
+    assert!(refused(&unset).contains("dispersive_shift"));
+
+    let message = read_wiring(r#"{"drives": {}, "feedlines": [], "tone": 1}"#, JSON)
+        .err()
+        .unwrap();
+    assert!(message.starts_with("invalid input: "), "{message}");
+    assert!(message.contains("unknown field"), "{message}");
+    assert!(read_chip("noise_seed = -1", TOML).is_err());
     assert!(
-        check(rfq_twin_check_chip, &ranged.to_string())
-            .unwrap_err()
-            .contains("flux_phase_bins")
-    );
-    assert!(
-        check(
-            rfq_twin_check_wiring,
-            r#"{"drives": {}, "feedlines": [], "tone": 1}"#
-        )
-        .unwrap_err()
-        .contains("unknown field")
-    );
-    assert!(
-        read(rfq_twin_read_chip, CHIP, 7)
-            .unwrap_err()
-            .contains("the format is 7")
-    );
-    assert!(read(rfq_twin_read_chip, "noise_seed = -1", RFQ_TWIN_FORMAT_TOML).is_err());
-    assert!(
-        read(rfq_twin_read_wiring, "drives = {}\nfeedlines = [{transmons = [], source = {component = 'c', slot = 1, index = 0}, sink = {component = 'c', slot = 1, index = 0}}]", RFQ_TWIN_FORMAT_TOML)
+        read_wiring("drives = {}\nfeedlines = [{transmons = [], source = {component = 'c', slot = 1, index = 0}, sink = {component = 'c', slot = 1, index = 0}}]", TOML)
             .unwrap_err()
             .contains("at least one transmon")
     );
+    assert!(
+        read_wiring(
+            "drives = {q0 = {component = 'cluster', slot = 0, index = 0}}\nfeedlines = []",
+            TOML
+        )
+        .unwrap_err()
+        .contains("slot 0")
+    );
+    assert!(read_chip("{", RfqFormat::RFQ_FORMAT_YAML).is_err());
 }

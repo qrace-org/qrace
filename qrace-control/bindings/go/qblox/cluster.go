@@ -14,12 +14,11 @@
 package qblox
 
 import (
-	"encoding/json"
 	"sync"
 	"time"
 
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // Cluster is an open connection to a cluster. It is safe for use by several goroutines; calls
@@ -75,15 +74,12 @@ func (c *Cluster) CheckErrorQueue() error {
 // UploadSequence replaces the sequence of a sequencer: its program, waveforms, weights and
 // acquisitions.
 func (c *Cluster) UploadSequence(slot, sequencer uint32, sequence Sequence) error {
-	sequenceJSON, err := json.Marshal(sequence)
+	sequenceJSON, err := input.Marshal("sequence", sequence)
 	if err != nil {
-		return &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the sequence cannot be written as JSON: " + err.Error(),
-		}
+		return err
 	}
 	return c.run(func(handle *ffi.QbloxCluster) error {
-		return handle.UploadSequence(slot, sequencer, string(sequenceJSON))
+		return handle.UploadSequence(slot, sequencer, sequenceJSON)
 	})
 }
 
@@ -152,16 +148,16 @@ func (c *Cluster) GetAcquisitions(slot, sequencer uint32) (map[string]Acquisitio
 // waveforms, weights and acquisitions. It fails with rfqontrol.InvalidInput if the cluster does
 // not have the modules the instructions were compiled for.
 func (c *Cluster) Prepare(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, text string) error {
-		return handle.Prepare(text)
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.Prepare(read)
 	})
 }
 
 // Start starts the sequencers of prepared instructions together. Anything still running on the
 // cluster is stopped first, and what the sequencers acquired before is cleared.
 func (c *Cluster) Start(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, text string) error {
-		return handle.Start(text)
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.Start(read)
 	})
 }
 
@@ -169,37 +165,36 @@ func (c *Cluster) Start(instructions ClusterInstructions) error {
 // rfqontrol.Timeout if one is still running after timeout, and with rfqontrol.Instrument if one
 // stopped on an error.
 func (c *Cluster) WaitDone(instructions ClusterInstructions, timeout time.Duration) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, text string) error {
-		return handle.WaitDone(text, toMilliseconds(timeout))
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.WaitDone(read, toMilliseconds(timeout))
 	})
 }
 
 // GetResults fetches what a run of the instructions measured, by acquisition label. Call it
 // after WaitDone.
 func (c *Cluster) GetResults(instructions ClusterInstructions) (map[string]AcquisitionResult, error) {
-	var text string
-	err := c.runInstructions(instructions, func(handle *ffi.QbloxCluster, instructionsJSON string) error {
+	var read []ffi.Result
+	err := c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
 		var err error
-		text, err = handle.GetResults(instructionsJSON)
+		read, err = handle.GetResults(document)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return readJSON[map[string]AcquisitionResult](text)
+	results := make(map[string]AcquisitionResult, len(read))
+	for _, result := range read {
+		results[result.Label] = newResult(result)
+	}
+	return results, nil
 }
 
+// runInstructions runs a call that takes the library's instructions.
 func (c *Cluster) runInstructions(
-	instructions ClusterInstructions, action func(handle *ffi.QbloxCluster, text string) error,
+	instructions ClusterInstructions,
+	action func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error,
 ) error {
-	instructionsJSON, err := json.Marshal(instructions)
-	if err != nil {
-		return &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the instructions cannot be written as JSON: " + err.Error(),
-		}
-	}
-	return c.run(func(handle *ffi.QbloxCluster) error { return action(handle, string(instructionsJSON)) })
+	return c.run(func(handle *ffi.QbloxCluster) error { return action(handle, instructions.document()) })
 }
 
 func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
@@ -223,26 +218,11 @@ func query[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (string, err
 	if err != nil {
 		return result, err
 	}
-	return readJSON[T](text)
-}
-
-// readJSON reads JSON the library returned into a T.
-func readJSON[T any](text string) (T, error) {
-	var result T
-	if err := json.Unmarshal([]byte(text), &result); err != nil {
-		return result, &rfqontrol.Error{
-			Kind:    rfqontrol.Internal,
-			Message: "internal error: the library returned JSON that cannot be read: " + err.Error(),
-		}
-	}
-	return result, nil
+	return input.Decode[T]([]byte(text))
 }
 
 func closedError() error {
-	return &rfqontrol.Error{
-		Kind:    rfqontrol.InvalidInput,
-		Message: "invalid input: the cluster is closed",
-	}
+	return input.Invalid("the cluster is closed")
 }
 
 // toMilliseconds clamps a duration to what the C ABI's 32-bit milliseconds can hold.

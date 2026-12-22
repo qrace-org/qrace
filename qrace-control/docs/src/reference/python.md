@@ -47,7 +47,7 @@ Timeouts are seconds, as floats, and default to 10.
 | `close()` | Nothing. Closing twice does nothing. |
 | `get_identity()` | An `Identity`: `manufacturer`, `model`, `serial`, `firmware_version`, `scpi_version` (a `ScpiVersion`). |
 | `get_modules()` | A mapping from slot, an `int`, to a `Module`: `slot`, `model`, `is_rf`. |
-| `upload_sequence(slot, sequencer, sequence)` | Nothing. `sequence` is a `Sequence`: `program`, and `waveforms`, `weights` (each a `Waveform` of `data` and `index`) and `acquisitions` (each an `AcquisitionSpec` of `num_bins` and `index`) by name. `Sequence.from_dict` reads the layout of a sequence file. |
+| `upload_sequence(slot, sequencer, sequence)` | Nothing. `sequence` is a `Sequence`: `program`, and `waveforms`, `weights` (each a `Waveform` of `data` and `index`) and `acquisitions` (each an `AcquisitionSpec` of `num_bins` and `index`) by name. `Sequence.from_json` and `Sequence.from_file` read a sequence file. |
 | `arm_sequencer`, `start_sequencer`, `stop_sequencer` | Nothing. |
 | `start_all_sequencers()`, `stop_all_sequencers()` | Nothing. Start every armed sequencer together; stop every sequencer. |
 | `delete_acquisition_data(slot, sequencer)` | Nothing. Clears what a sequencer acquired, keeping its acquisitions. |
@@ -68,10 +68,24 @@ Timeouts are seconds, as floats, and default to 10.
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
 | `get_results(instructions)` | A mapping by acquisition label to an `AcquisitionResult`: `protocol` (an `AcquisitionProtocol`), `bin_mode` (a `BinMode`), `repetitions` and `values`: a tuple of `complex`, of `float` for a thresholded acquisition, a count of triggers or a `Timetag` (nanoseconds), of tuples of `float` for a `TimetagTrace`, or a `Distribution` of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
 
-What a cluster answers, and what it is given, are frozen classes that have checked themselves: a
-`Sequence` or an `AcquisitionResult` of the wrong types raises `TypeError` where it is made, and a
-`Sequence` that no module could take (a program that is not ASCII, a name a cluster cannot hold, a
-sample outside -1 to 1) raises `RfqontrolError` of the kind `ErrorKind.INVALID_INPUT` there too.
+## Types
+
+What a cluster answers and is given, a chip and its wiring, and a ramp are rfqontrol's own Rust
+types, as frozen classes made by keyword, `Waveform(data=[0.5] * 4, index=0)`, with an attribute for
+each field. Each is checked by Rust where it is made, so none that is wrong exists:
+
+- A value of the wrong Python type, or a keyword the class does not have, raises `TypeError`.
+- A value Rust refuses, such as a sample outside -1 to 1, a negative index or a NaN gain, raises
+  `RfqontrolError` of the kind `ErrorKind.INVALID_INPUT`.
+
+`to_dict()` gives the plain values of one, with an enum as its value, and `from_dict(data)` reads
+them back; anything wrong in what it reads, a type included, is an `RfqontrolError` of the kind
+`ErrorKind.INVALID_INPUT`. `replace(**changes)` is a copy with some fields changed, checked again.
+Two are equal if their fields are, NaN equal to NaN, and hash alike if they are equal; they pickle
+and copy.
+
+The enums, such as `SequencerState`, `ModuleParameter` and `Span`, are `enum.Enum` classes made from
+the Rust ones. A field or an argument takes a member, not its name; `from_dict` takes its value.
 
 ## Configurations, schedules and instructions
 
@@ -83,11 +97,21 @@ not dicts or text: `rfqontrol.qblox.HardwareConfig`, `rfqontrol.DeviceConfig`, `
 extension, `.json`, `.yaml` or `.yml`), and is read once, there: an attribute it does not have, one
 of the wrong type or one out of its range raises `RfqontrolError` of the kind
 `ErrorKind.INVALID_INPUT`, so none that is wrong exists to be compiled. It cannot change; `to_dict()`
-gives its plain values, for what a caller wants to inspect or to edit and read again. A function
-that takes one has nothing left to check, and a string or a dict where one is wanted is a
-`TypeError`. They are the formats of qblox-scheduler, which has hundreds of attributes, so they hold
-what they read as a whole and do not have a class for each attribute, as the [twin](./twin.md)'s
-chip has.
+gives its plain values and `to_json()` its JSON, for what a caller wants to inspect or to edit and
+read again. A function that takes one has nothing left to check, and a string or a dict where one is
+wanted is a `TypeError`. They are the formats of qblox-scheduler, which has hundreds of attributes, so
+they hold what they read as a whole and do not have a class for each attribute, as the
+[twin](./twin.md)'s chip has. They are equal if what they write is, hash alike, and pickle.
+
+What a caller needs of them are attributes:
+
+| Type | Has |
+| --- | --- |
+| `DeviceConfig` | `name`, `scheduling_strategy` (a `SchedulingStrategy`), `elements` (the names of its qubits). `DeviceConfig(name="chip")` is one of no qubits, for a schedule of pulses alone. |
+| `Schedule` | `name`, `repetitions`, and `with_repetitions(n)`: a copy run `n` times. |
+| `TimedSchedule` | `name`, `repetitions`, `clocks`, `duration` (seconds until its last operation ends), `operations` (each a `TimedOperation` with `time` and `duration`) and `with_repetitions(n)`. |
+| `CompiledInstructions` | `clusters`, each cluster's `ClusterInstructions` by name, the same objects on each access, and `generic`. |
+| `ClusterInstructions` | `repetitions`. |
 
 ## Run a program
 
@@ -141,11 +165,10 @@ An input that is an array is given a list, with a list in it for each dimension 
 seconds: `rfqontrol.compile(program, device, hardware, time_step=1e-9)`. It is a number: `True` is a
 `TypeError`.
 
-`rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree), a dict of nodes
-as the package `openqasm3` has them, and `rfqontrol.convert_to_schedule(program)` the
-[`Schedule`](./schedule.md) the program is, to be run once: edit `schedule.to_dict()["repetitions"]`
-and read it with `Schedule.from_dict` before compiling it. `examples/run_program.py` runs a program file and counts
-what each bit measured, and `examples/run_two_qubits.py` first sets the flux biases on an SPI rack.
+`rfqontrol.convert_to_schedule(program, repetitions=1024)` returns the [`Schedule`](./schedule.md)
+the program is, run once if `repetitions` is not given; `schedule.with_repetitions(n)` is a copy run
+`n` times. `examples/run_program.py` runs a program file and counts what each bit measured, and
+`examples/run_two_qubits.py` first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
 
@@ -208,14 +231,22 @@ with Twin.start(chip, wiring, seed=7) as twin:
     print(twin.rack_addresses)  # {"spi": "socket://127.0.0.1:..."}
 ```
 
-A chip and a wiring are typed, frozen classes: `Chip`, `Transmon`, `Resonator`, `Coupler`,
-`Wiring`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`, made with the attributes the
-[twin](./twin.md) reads, so a chip can be written in Python as well as read from a file. A class
-that is made has been checked: an attribute it does not have, or of the wrong type, raises
-`TypeError`, and a value out of its range raises `RfqontrolError` of the kind `ErrorKind.INVALID_INPUT`, so
-no chip with a misspelled name or a t2 above twice its t1 exists to be started. `Chip.from_toml`,
-`from_json`, `from_yaml` and `from_file`, and `Wiring`'s, check as they read, and `from_dict` and
-`to_dict` take and give plain values. `PhaseDirection`, `ModuleType` and `TextFormat` are enums.
+A chip and a wiring are [types](#types) of the twin's Rust ones: `Chip`, `Transmon`, `Resonator`,
+`Coupler`, `Wiring`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`, made with the attributes the
+[twin](./twin.md) reads, so a chip can be written in Python as well as read from a file, and no chip
+with a misspelled name or a t2 above twice its t1 exists to be started:
+
+```python
+from rfqontrol.twin import Chip, Resonator, Transmon
+
+transmon = Transmon(frequency=4.8e9, anharmonicity=-230e6, rabi_frequency=25e6, t1=60e-6, t2=50e-6)
+resonator = Resonator(frequency=6.5e9, dispersive_shift=-1e6, bare_frequency=6.502e9,
+                      critical_amplitude=0.5, internal_quality=1e6, coupling_quality=2e4)
+chip = Chip(transmons={"q0": transmon}, resonators={"q0": resonator}, flux_phase_bins=64)
+```
+
+`Chip.from_toml`, `from_json`, `from_yaml` and `from_file` (by its extension, `.toml`, `.json`,
+`.yaml` or `.yml`), and `Wiring`'s, check as they read. `PhaseDirection` and `ModuleType` are enums.
 
 `Twin.start` takes the keywords `cluster`, `port`, `seed`, `modules` (a `ModuleType` by slot) and
 `idn`. A chip and a wiring that do not fit, or an option that is refused, raise `RfqontrolError` of
@@ -285,8 +316,10 @@ Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is an `rfqontro
 `TIMEOUT`, `PROTOCOL`, `INSTRUMENT`, `UNSUPPORTED`, `INVALID_INPUT`, `STOPPED` or `INTERNAL`.
 Its `line` and `column` are where in the text of a program the failure is, from 1, or `None`.
 An argument of the wrong type raises `TypeError`, as in any Python call: so does a dict or text
-where a `Schedule`, a configuration or instructions are wanted. `Cluster()` raises
-it too: a cluster is made with `Cluster.connect`.
+where a `Schedule`, a configuration or instructions are wanted, and the name of a member where an
+enum is. An argument out of its range, such as `repetitions=0`, raises `RfqontrolError` of the kind
+`INVALID_INPUT`. `Cluster()` raises `TypeError`: a cluster is made with `Cluster.connect`. An
+`RfqontrolError` pickles with its kind and place.
 
 Calls release the interpreter lock while they wait for the cluster. Several threads may share a
 `Cluster`; their calls run one at a time.

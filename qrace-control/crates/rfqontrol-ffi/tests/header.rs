@@ -45,3 +45,31 @@ fn the_header_matches_the_source() {
         "{HEADER_PATH} is out of date; run `{UPDATE_VARIABLE}=1 cargo test -p rfqontrol-ffi --test header`"
     );
 }
+
+/// `RfqFormat` is written by hand in the headers of both libraries, so that a program can include
+/// both: each must have it as the other does, and as the Rust source does.
+#[test]
+fn the_format_is_defined_alike_in_both_headers_and_the_source() {
+    use rfqontrol_ffi::RfqFormat;
+
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let get_block = |path: &Path| {
+        let header = fs::read_to_string(path).unwrap();
+        let start = header.find("#ifndef RFQ_FORMAT_DEFINED").unwrap();
+        let end = start + header[start..].find("#endif").unwrap();
+        header[start..end].to_owned()
+    };
+    let block = get_block(&crate_dir.join(HEADER_PATH));
+    assert_eq!(
+        block,
+        get_block(&crate_dir.join("../rfqontrol-twin-ffi/include/rfqontrol_twin.h"))
+    );
+    for (name, value) in [
+        ("RFQ_FORMAT_JSON", RfqFormat::RFQ_FORMAT_JSON),
+        ("RFQ_FORMAT_YAML", RfqFormat::RFQ_FORMAT_YAML),
+        ("RFQ_FORMAT_TOML", RfqFormat::RFQ_FORMAT_TOML),
+    ] {
+        let line = format!("{name} = {},", value as i32);
+        assert!(block.contains(&line), "{block} lacks {line}");
+    }
+}

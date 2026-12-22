@@ -24,15 +24,6 @@ import (
 // configuration, or if either is the zero value, and with rfqontrol.Unsupported if it needs
 // what rfqontrol does not do yet.
 func CompileToDevice(schedule Schedule, deviceConfig DeviceConfig) (TimedSchedule, error) {
-	if _, err := marshalDocument(schedule.json); err != nil {
-		return TimedSchedule{}, err
-	}
-	if _, err := marshalDocument(deviceConfig.json); err != nil {
-		return TimedSchedule{}, err
-	}
-	text, err := ffi.CompileToDevice(schedule.json, deviceConfig.json)
-	if err != nil {
-		return TimedSchedule{}, err
-	}
-	return TimedSchedule{text}, nil
+	timed, err := ffi.CompileToDevice(schedule.Document(), deviceConfig.Document())
+	return TimedSchedule{timed}, err
 }

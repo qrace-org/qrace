@@ -19,17 +19,19 @@
 
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 
-// The text of a chip or a wiring is JSON.
-#define RFQ_TWIN_FORMAT_JSON 0
-
-// The text of a chip or a wiring is YAML.
-#define RFQ_TWIN_FORMAT_YAML 1
-
-// The text of a chip or a wiring is TOML.
-#define RFQ_TWIN_FORMAT_TOML 2
+#ifndef RFQ_FORMAT_DEFINED
+#define RFQ_FORMAT_DEFINED
+/* How the text of a document is written. Defined alike in rfqontrol.h and rfqontrol_twin.h. */
+typedef enum RfqFormat {
+  RFQ_FORMAT_JSON = 0,
+  RFQ_FORMAT_YAML = 1,
+  RFQ_FORMAT_TOML = 2,
+} RfqFormat;
+#endif
 
 // What a call came to. Anything but `RFQ_TWIN_OK` is a failure.
 enum RfqTwinStatus
@@ -54,65 +56,119 @@ typedef int32_t RfqTwinStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+// The type of a module of a twin's cluster.
+typedef enum RfqTwinModuleType {
+  RFQ_TWIN_QCM = 0,
+  RFQ_TWIN_QCM_RF = 1,
+  RFQ_TWIN_QRM = 2,
+  RFQ_TWIN_QRM_RF = 3,
+  RFQ_TWIN_QTM = 4,
+} RfqTwinModuleType;
+
 // A running twin: its cluster and SPI racks, until `rfq_twin_stop`.
 typedef struct RfqTwin RfqTwin;
+
+// A chip, checked: each value in its range, and its names matching.
+typedef struct RfqTwinChip RfqTwinChip;
+
+// How the instruments are wired to a chip, checked as far as it can be without the chip and the
+// cluster, which starting a twin checks.
+typedef struct RfqTwinWiring RfqTwinWiring;
+
+// A module of a twin's cluster, in a slot.
+typedef struct RfqTwinModule {
+  uint32_t slot;
+  enum RfqTwinModuleType module_type;
+} RfqTwinModule;
+
+// How a twin is started. Zeros and nulls are the defaults.
+typedef struct RfqTwinOptions {
+  // The name the wiring gives the cluster; `cluster` if null.
+  const char *cluster;
+  // The cluster's local port; 0 picks a free one.
+  uint16_t port;
+  // What the noise starts from, in place of the chip's `noise_seed`; the chip's if null.
+  const uint64_t *seed;
+  // `module_count` modules, each in a slot the wiring would give another module. Each other
+  // slot the wiring names gets the module it needs.
+  const struct RfqTwinModule *modules;
+  size_t module_count;
+  // The answer to `*IDN?`; that of a cluster if null.
+  const char *idn;
+} RfqTwinOptions;
 
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
 
-// Starts a twin on free local ports, from the text of its chip and its wiring, and writes its
-// handle to `*twin`, or null if it fails.
+// Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no
+// others, each of its type and in its range, and that its names match.
 //
-// `options` is null or a JSON object, each field of which may be left out: `format` of the text
-// (`json`, `yaml` or `toml`, the default), `cluster`, the name the wiring gives the cluster
-// (`cluster`), `port`, the cluster's (0, a free one), `seed`, what the noise starts from in place
-// of the chip's `noise_seed`, `modules`, a type (`qcm`, `qcm-rf`, `qrm`, `qrm-rf`, `qtm`) by slot
-// for slots the wiring would give another, and `idn`, the answer to `*IDN?`.
+// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
 //
 // # Safety
 //
-// `chip` and `wiring` must be zero-terminated strings, and `options` null or one. `twin` must
-// point to memory a pointer can be written to.
-RfqTwinStatus rfq_twin_start(const char *chip,
-                             const char *wiring,
-                             const char *options,
+// `text` must be a zero-terminated string, `format` one of `RfqFormat`, and `chip` must point to
+// memory a pointer can be written to.
+RfqTwinStatus rfq_twin_chip_read(const char *text, RfqFormat format, struct RfqTwinChip **chip);
+
+// Writes a chip to `*json`, every attribute of it set. Free it with `rfq_twin_free_string`.
+//
+// # Safety
+//
+// `chip` must be a handle of a chip, and `json` must point to memory a pointer can be written to.
+RfqTwinStatus rfq_twin_chip_to_json(const struct RfqTwinChip *chip, char **json);
+
+// Frees a chip. Passing null does nothing.
+//
+// # Safety
+//
+// `chip` must be null or a handle that was not freed before.
+void rfq_twin_chip_free(struct RfqTwinChip *chip);
+
+// Reads a wiring from text of a format, as `rfq_twin_chip_read` reads a chip. Its values are
+// checked as far as they can be without the chip and the cluster, which starting a twin checks.
+// Free it with `rfq_twin_wiring_free`.
+//
+// # Safety
+//
+// As for `rfq_twin_chip_read`.
+RfqTwinStatus rfq_twin_wiring_read(const char *text,
+                                   RfqFormat format,
+                                   struct RfqTwinWiring **wiring);
+
+// Writes a wiring to `*json`. Free it with `rfq_twin_free_string`.
+//
+// # Safety
+//
+// `wiring` must be a handle of a wiring, and `json` must point to memory a pointer can be written
+// to.
+RfqTwinStatus rfq_twin_wiring_to_json(const struct RfqTwinWiring *wiring, char **json);
+
+// Frees a wiring. Passing null does nothing.
+//
+// # Safety
+//
+// `wiring` must be null or a handle that was not freed before.
+void rfq_twin_wiring_free(struct RfqTwinWiring *wiring);
+
+// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
+// writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
+// be freed once it returns.
+//
+// `options` is null for the defaults. A chip and a wiring that do not fit each other, or a module
+// that does not fit the wiring, are `RFQ_TWIN_INVALID_INPUT`.
+//
+// # Safety
+//
+// `chip` and `wiring` must be handles of their types. `options` must be null or point to options
+// whose strings are null or zero-terminated, whose `seed` is null or points to a number, whose
+// `modules` points to `module_count` modules, and whose module types are each one of
+// `RfqTwinModuleType`. `twin` must point to memory a pointer can be written to.
+RfqTwinStatus rfq_twin_start(const struct RfqTwinChip *chip,
+                             const struct RfqTwinWiring *wiring,
+                             const struct RfqTwinOptions *options,
                              struct RfqTwin **twin);
-
-// Reads the text of a chip, in a format (`RFQ_TWIN_FORMAT_*`), and writes it to `*json` as the
-// JSON a chip is checked and started from, every attribute of it set. The chip is checked as it is
-// read. Free the string with `rfq_twin_free_string`.
-//
-// # Safety
-//
-// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
-// to.
-RfqTwinStatus rfq_twin_read_chip(const char *text, int format, char **json);
-
-// Reads the text of a wiring, as `rfq_twin_read_chip` reads a chip's. Its values are checked as
-// far as they can be without the chip and the cluster, which starting a twin checks.
-//
-// # Safety
-//
-// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
-// to.
-RfqTwinStatus rfq_twin_read_wiring(const char *text, int format, char **json);
-
-// Checks the JSON of a chip: that it has the attributes of a chip and no others, each of its type,
-// and each value in its range.
-//
-// # Safety
-//
-// `chip` must be a zero-terminated string.
-RfqTwinStatus rfq_twin_check_chip(const char *chip);
-
-// Checks the JSON of a wiring, as `rfq_twin_check_chip` checks a chip's, as far as it can be
-// without the chip and the cluster.
-//
-// # Safety
-//
-// `wiring` must be a zero-terminated string.
-RfqTwinStatus rfq_twin_check_wiring(const char *wiring);
 
 // Writes the twin's addresses to `*json`: `cluster`, the cluster's as `HOST:PORT`, and `racks`,
 // each SPI rack's by name as `socket://HOST:PORT`, which a program connects to as to real

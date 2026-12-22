@@ -17,11 +17,7 @@ use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use rfqontrol::Error;
 
-use crate::enums::ErrorKind;
-
-const KIND_ATTRIBUTE: &str = "kind";
-const LINE_ATTRIBUTE: &str = "line";
-const COLUMN_ATTRIBUTE: &str = "column";
+use crate::enums::{ErrorKind, to_member};
 
 create_exception!(
     rfqontrol,
@@ -46,14 +42,21 @@ pub(crate) fn get_invalid_input_err(message: &str) -> PyErr {
     )
 }
 
+/// An error of the kind 'invalid_input' of an error of the twin.
+pub(crate) fn get_twin_err(error: rfqontrol_twin::Error) -> PyErr {
+    get_invalid_input_err(&error.to_string())
+}
+
 fn get_py_err(kind: ErrorKind, message: &str, place: Option<(u32, u32)>) -> PyErr {
     let error = RfqontrolError::new_err(message.to_owned());
     Python::attach(|py| {
         // An exception without its kind or its place is still the right exception.
         let value = error.value(py);
-        let _ = value.setattr(KIND_ATTRIBUTE, kind);
-        let _ = value.setattr(LINE_ATTRIBUTE, place.map(|(line, _)| line));
-        let _ = value.setattr(COLUMN_ATTRIBUTE, place.map(|(_, column)| column));
+        if let Ok(kind) = to_member(py, kind) {
+            let _ = value.setattr("kind", kind);
+        }
+        let _ = value.setattr("line", place.map(|(line, _)| line));
+        let _ = value.setattr("column", place.map(|(_, column)| column));
     });
     error
 }

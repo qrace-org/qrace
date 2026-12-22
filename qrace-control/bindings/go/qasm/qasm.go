@@ -14,8 +14,6 @@
 package qasm
 
 import (
-	"encoding/json"
-
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
@@ -35,18 +33,14 @@ type Options struct {
 	TimeStep float64 `json:"time_step,omitempty"`
 }
 
-// JSON is the options as the JSON text the library takes.
+// Document has the library read the options. Options that are the zero value are none.
 //
-// It fails with rfqontrol.InvalidInput if an input is not a value JSON has.
-func (options Options) JSON() (string, error) {
-	text, err := json.Marshal(options)
-	if err != nil {
-		return "", &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the options cannot be written: " + err.Error(),
-		}
+// It fails with rfqontrol.InvalidInput if an input is not a value an input takes.
+func (options Options) Document() (ffi.Document[ffi.ConversionOptions], error) {
+	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 {
+		return ffi.Document[ffi.ConversionOptions]{}, nil
 	}
-	return string(text), nil
+	return ffi.New[ffi.ConversionOptions](options)
 }
 
 // Parse parses an OpenQASM 3 program and returns its syntax tree as JSON text, in the shape
@@ -55,9 +49,6 @@ func (options Options) JSON() (string, error) {
 // It fails with rfqontrol.InvalidInput, naming the line and the column, if the text is not a
 // program.
 func Parse(program string) (string, error) {
-	if err := ffi.CheckTexts("program", program); err != nil {
-		return "", err
-	}
 	return ffi.QasmParse(program)
 }
 
@@ -68,14 +59,7 @@ func Parse(program string) (string, error) {
 // rfqontrol.Unsupported if it has what is not converted yet. Either names the line and the
 // column.
 func ConvertToSchedule(program string) (schedule.Schedule, error) {
-	if err := ffi.CheckTexts("program", program); err != nil {
-		return schedule.Schedule{}, err
-	}
-	text, err := ffi.ConvertToSchedule(program)
-	if err != nil {
-		return schedule.Schedule{}, err
-	}
-	return schedule.ParseSchedule(text)
+	return ConvertToScheduleWith(program, Options{})
 }
 
 // ConvertToScheduleWith converts an OpenQASM 3 program as ConvertToSchedule does, with the
@@ -84,16 +68,17 @@ func ConvertToSchedule(program string) (schedule.Schedule, error) {
 // It fails with rfqontrol.InvalidInput too if an input of the program is given no value, a
 // value is given for an input it does not have, or it includes a file that is not given.
 func ConvertToScheduleWith(program string, options Options) (schedule.Schedule, error) {
-	if err := ffi.CheckTexts("program", program); err != nil {
-		return schedule.Schedule{}, err
-	}
-	given, err := options.JSON()
+	given, err := options.Document()
 	if err != nil {
 		return schedule.Schedule{}, err
 	}
-	text, err := ffi.ConvertToScheduleWith(program, given)
+	converted, err := ffi.ConvertToSchedule(program, given)
 	if err != nil {
 		return schedule.Schedule{}, err
 	}
-	return schedule.ParseSchedule(text)
+	text, err := converted.JSON()
+	if err != nil {
+		return schedule.Schedule{}, err
+	}
+	return schedule.ParseSchedule(text, rfqontrol.JSON)
 }

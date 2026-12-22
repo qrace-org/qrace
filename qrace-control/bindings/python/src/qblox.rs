@@ -10,36 +10,302 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Qblox clusters from Python.
+//! Qblox clusters from Python: what a cluster is given and answers, as Rust's types.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, PoisonError};
+use std::hash::{DefaultHasher, Hash};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyComplex, PyDict, PyList};
+use pyo3::types::PyMapping;
 use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
-    AcquisitionProtocol, AcquisitionResult, AcquisitionValues, ChannelMap, Cluster as RustCluster,
-    ModuleParameter as RustModuleParameter, Sequence, compile as compile_schedule,
-    join_bits as join_register_bits,
+    Acquisition as RustAcquisition, AcquisitionData as RustAcquisitionData,
+    AcquisitionResult as RustAcquisitionResult, AcquisitionSpec as RustAcquisitionSpec,
+    AcquisitionValues, Bins as RustBins, ChannelMap, Cluster as RustCluster,
+    Identity as RustIdentity, Integration as RustIntegration, Module as RustModule,
+    Scope as RustScope, ScopePath as RustScopePath, ScpiVersion as RustScpiVersion,
+    Sequence as RustSequence, SequencerStatus as RustSequencerStatus, Waveform as RustWaveform,
+    compile as compile_schedule, join_bits as join_register_bits,
 };
 use rfqontrol::schedule::Complex64;
 use serde_json::{Map, Value};
 
-use crate::configs::{ClusterInstructions, CompiledInstructions, HardwareConfig, TimedSchedule};
+use crate::documents::{ClusterInstructions, CompiledInstructions, HardwareConfig, TimedSchedule};
 use crate::enums::ModuleParameter;
 use crate::error::{get_invalid_input_err, to_py_err};
+use crate::record::{Field, Place, get_argument, record};
 
 const DEFAULT_TIMEOUT: f64 = 10.0;
+
+record! {
+    /// Samples a program plays, or integrates an input against.
+    Waveform(RustWaveform) in "rfqontrol.qblox" {
+        data,
+        index = None,
+    }
+    check |waveform| waveform.check("the waveform").map_err(|error| to_py_err(&error));
+}
+
+record! {
+    /// Room for what a program acquires.
+    AcquisitionSpec(RustAcquisitionSpec) in "rfqontrol.qblox" {
+        num_bins,
+        index = None,
+    }
+}
+
+record! {
+    /// What one sequencer runs, as in the sequence files of qblox-instruments.
+    Sequence(RustSequence) in "rfqontrol.qblox" {
+        program,
+        waveforms = Default::default(),
+        weights = Default::default(),
+        acquisitions = Default::default(),
+    }
+    check |sequence| sequence.check().map_err(|error| to_py_err(&error));
+    reader from_json(text: &str) => |py, text| read_sequence(py, text);
+    reader from_file(path: PathBuf) => |py, path: PathBuf| read_sequence_file(py, &path);
+}
+
+/// A sequence of the JSON of a sequence file, read as `from_dict` reads its plain values.
+fn read_sequence(py: Python<'_>, text: &str) -> PyResult<RustSequence> {
+    let value: Value = serde_json::from_str(text)
+        .map_err(|error| get_invalid_input_err(&format!("not a sequence: {error}")))?;
+    let data = pythonize(py, &value)?;
+    Sequence::build(Some(&data), None, &Place::new("Sequence", true))
+}
+
+/// A sequence of a sequence file of JSON.
+fn read_sequence_file(py: Python<'_>, path: &Path) -> PyResult<RustSequence> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| get_invalid_input_err(&format!("{}: {error}", path.display())))?;
+    read_sequence(py, &text)
+}
+
+record! {
+    /// The version of the SCPI command set a cluster's firmware speaks.
+    ScpiVersion(RustScpiVersion) in "rfqontrol.qblox" { major, minor }
+}
+
+record! {
+    /// A cluster's answer to `*IDN?`.
+    Identity(RustIdentity) in "rfqontrol.qblox" {
+        manufacturer,
+        model,
+        serial,
+        firmware_version,
+        scpi_version,
+    }
+}
+
+record! {
+    /// A module in one of a cluster's slots.
+    Module(RustModule) in "rfqontrol.qblox" { slot, model, is_rf }
+}
+
+record! {
+    /// A sequencer's status.
+    SequencerStatus(RustSequencerStatus) in "rfqontrol.qblox" {
+        status,
+        state,
+        exit_code,
+        info_flags,
+        warn_flags,
+        err_flags,
+        log,
+    }
+}
+
+record! {
+    /// The raw input of one path.
+    ScopePath(RustScopePath) in "rfqontrol.qblox" { data, is_out_of_range, avg_cnt }
+}
+
+record! {
+    /// The raw input traces.
+    Scope(RustScope) in "rfqontrol.qblox" { path0, path1 }
+}
+
+record! {
+    /// The integrated input of each path, averaged over the bin's acquisitions.
+    Integration(RustIntegration) in "rfqontrol.qblox" { path0, path1 }
+}
+
+record! {
+    /// One entry per bin. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
+    Bins(RustBins) in "rfqontrol.qblox" { integration, threshold, avg_cnt }
+}
+
+record! {
+    /// What one acquisition of a sequencer holds: its scope traces and its bins.
+    AcquisitionData(RustAcquisitionData) in "rfqontrol.qblox" { scope, bins }
+}
+
+record! {
+    /// One named acquisition of a sequencer.
+    Acquisition(RustAcquisition) in "rfqontrol.qblox" { index, acquisition }
+}
+
+/// How many repetitions counted each number of triggers.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Counts {
+    counts: Vec<u32>,
+    occurrences: Vec<u32>,
+}
+
+record! {
+    /// How many repetitions counted each number of triggers; a count that none had is left out.
+    Distribution(Counts) in "rfqontrol.qblox" { counts, occurrences }
+    check |distribution| check_distribution(distribution);
+}
+
+fn check_distribution(distribution: &Counts) -> PyResult<()> {
+    let (counts, occurrences) = (distribution.counts.len(), distribution.occurrences.len());
+    if counts != occurrences {
+        return Err(get_invalid_input_err(&format!(
+            "a distribution has {counts} counts and {occurrences} occurrences; one of each"
+        )));
+    }
+    Ok(())
+}
+
+impl Field for AcquisitionValues {
+    /// Values of the shape they have in Python; what the protocol makes of them is up to the
+    /// result, which reads them as Rust does.
+    fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
+        if value.is_instance_of::<Distribution>()
+            || (place.is_read() && value.is_instance_of::<PyMapping>())
+        {
+            let Counts {
+                counts,
+                occurrences,
+            } = Counts::from_py(value, place)?;
+            return Ok(Self::Distribution {
+                counts,
+                occurrences,
+            });
+        }
+        if let Ok(traces) = Vec::<Vec<f64>>::from_py(value, place)
+            && !traces.is_empty()
+        {
+            return Ok(Self::TimeTraces(traces));
+        }
+        if let Ok(values) = Vec::<f64>::from_py(value, place) {
+            return Ok(Self::Thresholded(values));
+        }
+        Vec::<Complex64>::from_py(value, place)
+            .map(Self::Iq)
+            .map_err(|_| place.get_type_err("a sequence of numbers, or a Distribution", value))
+    }
+
+    fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        match self {
+            Self::Iq(points) => points.to_object(py),
+            Self::Thresholded(values) | Self::Counts(values) | Self::Times(values) => {
+                values.to_object(py)
+            }
+            Self::TimeTraces(traces) => traces.to_object(py),
+            Self::Distribution {
+                counts,
+                occurrences,
+            } => Counts {
+                counts: counts.clone(),
+                occurrences: occurrences.clone(),
+            }
+            .to_object(py),
+        }
+    }
+
+    fn to_plain<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        match self {
+            Self::Iq(points) => points.to_plain(py),
+            Self::Thresholded(values) | Self::Counts(values) | Self::Times(values) => {
+                values.to_plain(py)
+            }
+            Self::TimeTraces(traces) => traces.to_plain(py),
+            Self::Distribution {
+                counts,
+                occurrences,
+            } => Counts {
+                counts: counts.clone(),
+                occurrences: occurrences.clone(),
+            }
+            .to_plain(py),
+        }
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Iq(a), Self::Iq(b)) => a.is_same(b),
+            (Self::Thresholded(a), Self::Thresholded(b))
+            | (Self::Counts(a), Self::Counts(b))
+            | (Self::Times(a), Self::Times(b)) => a.is_same(b),
+            (Self::TimeTraces(a), Self::TimeTraces(b)) => a.is_same(b),
+            (
+                Self::Distribution {
+                    counts,
+                    occurrences,
+                },
+                Self::Distribution {
+                    counts: other_counts,
+                    occurrences: other_occurrences,
+                },
+            ) => counts == other_counts && occurrences == other_occurrences,
+            _ => false,
+        }
+    }
+
+    fn hash_into(&self, state: &mut DefaultHasher) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Iq(points) => points.hash_into(state),
+            Self::Thresholded(values) | Self::Counts(values) | Self::Times(values) => {
+                values.hash_into(state);
+            }
+            Self::TimeTraces(traces) => traces.hash_into(state),
+            Self::Distribution {
+                counts,
+                occurrences,
+            } => {
+                counts.hash(state);
+                occurrences.hash(state);
+            }
+        }
+    }
+}
+
+/// Puts the values of a result in the form Rust reads them in for its protocol, as from JSON.
+fn read_values(result: &mut RustAcquisitionResult) -> PyResult<()> {
+    let get_error = |error: serde_json::Error| {
+        get_invalid_input_err(&format!(
+            "the values of the result do not fit its protocol: {error}"
+        ))
+    };
+    let value = serde_json::to_value(&*result).map_err(get_error)?;
+    *result = serde_json::from_value(value).map_err(get_error)?;
+    Ok(())
+}
+
+record! {
+    /// What the acquisitions of one label measured. A value nothing was acquired for is NaN.
+    AcquisitionResult(RustAcquisitionResult) in "rfqontrol.qblox" {
+        protocol,
+        bin_mode,
+        repetitions,
+        values,
+    }
+    check |result| read_values(result);
+}
 
 /// An open connection to a Qblox cluster.
 ///
 /// Calls from several threads run one at a time. Close it when done, or use it in a `with`
 /// statement.
-#[pyclass(name = "_Cluster", module = "rfqontrol.qblox")]
+#[pyclass(module = "rfqontrol.qblox")]
 pub(crate) struct Cluster {
     cluster: Mutex<Option<RustCluster>>,
 }
@@ -76,17 +342,16 @@ impl Cluster {
         self.close(py);
     }
 
-    /// What the cluster said it is when it was connected to: `manufacturer`, `model`,
-    /// `serial`, `firmware_version` and `scpi_version`.
+    /// What the cluster said it is when it was connected to.
     fn get_identity<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        let identity = self.run(py, |cluster| Ok(cluster.get_identity().clone()))?;
-        Ok(pythonize(py, &identity)?)
+        self.run(py, |cluster| Ok(cluster.get_identity().clone()))?
+            .to_object(py)
     }
 
     /// The modules that were in the cluster when it was connected to, by slot.
     fn get_modules<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        let modules = self.run(py, |cluster| Ok(cluster.get_modules().clone()))?;
-        Ok(pythonize(py, &modules)?)
+        self.run(py, |cluster| Ok(cluster.get_modules().clone()))?
+            .to_object(py)
     }
 
     /// Empties the cluster's error queue, raising if it held anything.
@@ -94,24 +359,23 @@ impl Cluster {
         self.run(py, RustCluster::check_error_queue)
     }
 
-    /// Replaces the sequence of a sequencer. `sequence` is a dict in the layout of a
-    /// qblox-instruments sequence file: `program`, `waveforms`, `weights`, `acquisitions`.
+    /// Replaces the sequence of a sequencer.
     fn upload_sequence(
         &self,
         py: Python<'_>,
         slot: i64,
         sequencer: i64,
-        sequence: &Bound<'_, PyAny>,
+        sequence: &Bound<'_, Sequence>,
     ) -> PyResult<()> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let sequence: Sequence = depythonize(sequence)
-            .map_err(|error| get_invalid_input_err(&format!("not a sequence: {error}")))?;
+        let sequence = &sequence.get().inner;
         self.run(py, |cluster| {
-            cluster.upload_sequence(slot, sequencer, &sequence)
+            cluster.upload_sequence(slot, sequencer, sequence)
         })
     }
 
-    /// Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
+    /// Readies a sequencer to start. What it acquired before is kept until
+    /// `delete_acquisition_data`.
     fn arm_sequencer(&self, py: Python<'_>, slot: i64, sequencer: i64) -> PyResult<()> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         self.run(py, |cluster| cluster.arm_sequencer(slot, sequencer))
@@ -162,8 +426,7 @@ impl Cluster {
         })
     }
 
-    /// A sequencer's `status`, `state`, `exit_code`, `info_flags`, `warn_flags`, `err_flags`
-    /// and `log`.
+    /// A sequencer's status.
     fn get_sequencer_status<'py>(
         &self,
         py: Python<'py>,
@@ -171,12 +434,12 @@ impl Cluster {
         sequencer: i64,
     ) -> PyResult<Bound<'py, PyAny>> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let status = self.run(py, |cluster| cluster.get_sequencer_status(slot, sequencer))?;
-        Ok(pythonize(py, &status)?)
+        self.run(py, |cluster| cluster.get_sequencer_status(slot, sequencer))?
+            .to_object(py)
     }
 
     /// Waits until a sequencer is no longer running, and returns its status then. Raises with
-    /// kind 'timeout' if it is still running after `timeout` seconds (10 by default).
+    /// kind `TIMEOUT` if it is still running after `timeout` seconds (10 by default).
     #[pyo3(signature = (slot, sequencer, timeout=DEFAULT_TIMEOUT))]
     fn wait_for_sequencer<'py>(
         &self,
@@ -187,14 +450,14 @@ impl Cluster {
     ) -> PyResult<Bound<'py, PyAny>> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let timeout = get_duration(timeout)?;
-        let status = self.run(py, |cluster| {
+        self.run(py, |cluster| {
             cluster.wait_for_sequencer(slot, sequencer, timeout)
-        })?;
-        Ok(pythonize(py, &status)?)
+        })?
+        .to_object(py)
     }
 
-    /// Everything a sequencer acquired, by acquisition name, in the layout qblox-instruments
-    /// returns. A bin nothing was acquired into is NaN.
+    /// Everything a sequencer acquired, by acquisition name. A bin nothing was acquired into
+    /// is NaN.
     fn get_acquisitions<'py>(
         &self,
         py: Python<'py>,
@@ -202,13 +465,12 @@ impl Cluster {
         sequencer: i64,
     ) -> PyResult<Bound<'py, PyAny>> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let acquisitions = self.run(py, |cluster| cluster.get_acquisitions(slot, sequencer))?;
-        Ok(pythonize(py, &acquisitions)?)
+        self.run(py, |cluster| cluster.get_acquisitions(slot, sequencer))?
+            .to_object(py)
     }
 
     /// Sets the cluster up to run instructions: its settings, and each sequencer's program,
-    /// waveforms, weights and acquisitions. `instructions` is one cluster's entry of what
-    /// `compile` returned.
+    /// waveforms, weights and acquisitions.
     fn prepare(
         &self,
         py: Python<'_>,
@@ -239,69 +501,30 @@ impl Cluster {
         self.run(py, |cluster| cluster.wait_done(instructions, timeout))
     }
 
-    /// What a run of the instructions measured, by acquisition label. Each is a dict of
-    /// `protocol`, `bin_mode`, `repetitions` and `values`: complex numbers, or floats for a
-    /// thresholded acquisition, a count of triggers and a time tag (nanoseconds), or a list of
-    /// floats for each window of a trace of time tags. A value nothing was acquired for is
-    /// NaN. The values of a distribution of counts are a dict of `counts` and
-    /// `occurrences`, two lists of ints. Call it after `wait_done`.
+    /// What a run of the instructions measured, by acquisition label. Call it after `wait_done`.
     fn get_results<'py>(
         &self,
         py: Python<'py>,
         instructions: &Bound<'py, ClusterInstructions>,
-    ) -> PyResult<Bound<'py, PyDict>> {
+    ) -> PyResult<Bound<'py, PyAny>> {
         let instructions = &instructions.get().inner;
-        let results = self.run(py, |cluster| cluster.get_results(instructions))?;
-        let by_label = PyDict::new(py);
-        for (label, result) in results {
-            let entry = PyDict::new(py);
-            entry.set_item("protocol", pythonize(py, &result.protocol)?)?;
-            entry.set_item("bin_mode", pythonize(py, &result.bin_mode)?)?;
-            entry.set_item("repetitions", result.repetitions)?;
-            match result.values {
-                AcquisitionValues::Iq(points) => {
-                    let points = points
-                        .iter()
-                        .map(|point| PyComplex::from_doubles(py, point.re, point.im));
-                    entry.set_item("values", PyList::new(py, points)?)?;
-                }
-                AcquisitionValues::Thresholded(values)
-                | AcquisitionValues::Counts(values)
-                | AcquisitionValues::Times(values) => {
-                    entry.set_item("values", values)?;
-                }
-                AcquisitionValues::TimeTraces(traces) => {
-                    entry.set_item("values", traces)?;
-                }
-                AcquisitionValues::Distribution {
-                    counts,
-                    occurrences,
-                } => {
-                    let distribution = PyDict::new(py);
-                    distribution.set_item("counts", counts)?;
-                    distribution.set_item("occurrences", occurrences)?;
-                    entry.set_item("values", distribution)?;
-                }
-            }
-            by_label.set_item(label, entry)?;
-        }
-        Ok(by_label)
+        self.run(py, |cluster| cluster.get_results(instructions))?
+            .to_object(py)
     }
 
     /// Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
-    fn set_reference_source(&self, py: Python<'_>, is_internal: bool) -> PyResult<()> {
+    fn set_reference_source(&self, py: Python<'_>, is_internal: &Bound<'_, PyAny>) -> PyResult<()> {
+        let is_internal: bool = get_argument(is_internal, "is_internal")?;
         self.run(py, |cluster| cluster.set_reference_source(is_internal))
     }
 
-    /// Sets a setting of a module that is one number.
-    ///
-    /// `parameter` is a `ModuleParameter`, in the unit its own documentation gives. `index` says which
-    /// output, input or oscillator of the module.
+    /// Sets a setting of a module that is one number. `index` says which output, input or
+    /// oscillator of the module.
     fn set_module_parameter(
         &self,
         py: Python<'_>,
         slot: i64,
-        parameter: ModuleParameter,
+        parameter: &Bound<'_, PyAny>,
         index: i64,
         value: f64,
     ) -> PyResult<()> {
@@ -317,7 +540,7 @@ impl Cluster {
         &self,
         py: Python<'_>,
         slot: i64,
-        parameter: ModuleParameter,
+        parameter: &Bound<'_, PyAny>,
         index: i64,
     ) -> PyResult<f64> {
         let slot = get_index("slot", slot)?;
@@ -325,7 +548,7 @@ impl Cluster {
         self.run(py, |cluster| cluster.get_module_parameter(slot, parameter))
     }
 
-    /// The whole configuration of a sequencer, as the cluster keeps it.
+    /// The whole configuration of a sequencer, as the cluster keeps it: its own JSON.
     fn get_sequencer_config<'py>(
         &self,
         py: Python<'py>,
@@ -337,10 +560,8 @@ impl Cluster {
         Ok(pythonize(py, &config)?)
     }
 
-    /// Sets some values of a sequencer's configuration and leaves the rest as it is.
-    ///
-    /// `changes` is a dict: each key is a JSON pointer into the configuration, such as
-    /// '/awg/0/nco/freq_hz', and its value is what to put there.
+    /// Sets some values of a sequencer's configuration and leaves the rest as it is. Each key
+    /// of `changes` is a JSON pointer into the configuration, such as '/awg/0/nco/freq_hz'.
     fn update_sequencer_config(
         &self,
         py: Python<'_>,
@@ -351,28 +572,23 @@ impl Cluster {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
         let changes = get_changes(changes)?;
         self.run(py, |cluster| {
-            let changes: Vec<(&str, Value)> = changes
-                .iter()
-                .map(|(pointer, value)| (pointer.as_str(), value.clone()))
-                .collect();
-            cluster.update_sequencer_config(slot, sequencer, &changes)
+            cluster.update_sequencer_config(slot, sequencer, &get_pairs(&changes))
         })
     }
 
-    /// The outputs a sequencer's paths are connected to: two lists, those of path 0 (I) and
-    /// those of path 1 (Q).
-    fn get_channel_map(
+    /// The outputs a sequencer's paths are connected to: those of path 0 (I) and of path 1 (Q).
+    fn get_channel_map<'py>(
         &self,
-        py: Python<'_>,
+        py: Python<'py>,
         slot: i64,
         sequencer: i64,
-    ) -> PyResult<(Vec<u32>, Vec<u32>)> {
+    ) -> PyResult<Bound<'py, PyAny>> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let [path0, path1] = self.run(py, |cluster| cluster.get_channel_map(slot, sequencer))?;
-        Ok((path0, path1))
+        let map = self.run(py, |cluster| cluster.get_channel_map(slot, sequencer))?;
+        map.to_vec().to_object(py)
     }
 
-    /// Connects a sequencer's paths to the module's outputs; `([], [])` disconnects it.
+    /// Connects a sequencer's paths to the module's outputs; `((), ())` disconnects it.
     fn set_channel_map(
         &self,
         py: Python<'_>,
@@ -381,22 +597,22 @@ impl Cluster {
         channel_map: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let map = get_channel_map(channel_map)?;
+        let map = get_argument(channel_map, "channel_map")?;
         self.run(py, |cluster| cluster.set_channel_map(slot, sequencer, &map))
     }
 
     /// The inputs a sequencer's acquisition paths are connected to. Readout modules only.
-    fn get_acquisition_channel_map(
+    fn get_acquisition_channel_map<'py>(
         &self,
-        py: Python<'_>,
+        py: Python<'py>,
         slot: i64,
         sequencer: i64,
-    ) -> PyResult<(Vec<u32>, Vec<u32>)> {
+    ) -> PyResult<Bound<'py, PyAny>> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let [path0, path1] = self.run(py, |cluster| {
+        let map = self.run(py, |cluster| {
             cluster.get_acquisition_channel_map(slot, sequencer)
         })?;
-        Ok((path0, path1))
+        map.to_vec().to_object(py)
     }
 
     /// Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
@@ -408,13 +624,13 @@ impl Cluster {
         channel_map: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
         let (slot, sequencer) = get_sequencer_address(slot, sequencer)?;
-        let map = get_channel_map(channel_map)?;
+        let map: ChannelMap = get_argument(channel_map, "channel_map")?;
         self.run(py, |cluster| {
             cluster.set_acquisition_channel_map(slot, sequencer, &map)
         })
     }
 
-    /// The configuration of a readout module's scope, which records raw input.
+    /// The configuration of a readout module's scope, which records raw input: its own JSON.
     fn get_scope_config<'py>(&self, py: Python<'py>, slot: i64) -> PyResult<Bound<'py, PyAny>> {
         let slot = get_index("slot", slot)?;
         let config = self.run(py, |cluster| cluster.get_scope_config(slot))?;
@@ -431,15 +647,11 @@ impl Cluster {
         let slot = get_index("slot", slot)?;
         let changes = get_changes(changes)?;
         self.run(py, |cluster| {
-            let changes: Vec<(&str, Value)> = changes
-                .iter()
-                .map(|(pointer, value)| (pointer.as_str(), value.clone()))
-                .collect();
-            cluster.update_scope_config(slot, &changes)
+            cluster.update_scope_config(slot, &get_pairs(&changes))
         })
     }
 
-    /// The configuration of a channel of a QTM.
+    /// The configuration of a channel of a QTM: its own JSON.
     fn get_io_channel_config<'py>(
         &self,
         py: Python<'py>,
@@ -453,8 +665,7 @@ impl Cluster {
     }
 
     /// Sets some values of the configuration of a channel of a QTM and leaves the rest as it
-    /// is. `changes` is a dict from the name of a value, such as 'out_mode', to what to set it
-    /// to.
+    /// is. Each key of `changes` is the name of a value, such as 'out_mode'.
     fn update_io_channel_config(
         &self,
         py: Python<'_>,
@@ -466,11 +677,7 @@ impl Cluster {
         let channel = get_index("channel", channel)?;
         let changes = get_changes(changes)?;
         self.run(py, |cluster| {
-            let changes: Vec<(&str, Value)> = changes
-                .iter()
-                .map(|(name, value)| (name.as_str(), value.clone()))
-                .collect();
-            cluster.update_io_channel_config(slot, channel, &changes)
+            cluster.update_io_channel_config(slot, channel, &get_pairs(&changes))
         })
     }
 
@@ -491,23 +698,30 @@ impl Cluster {
     }
 }
 
-fn get_module_parameter(parameter: ModuleParameter, index: i64) -> PyResult<RustModuleParameter> {
+fn get_module_parameter(
+    parameter: &Bound<'_, PyAny>,
+    index: i64,
+) -> PyResult<rfqontrol::qblox::ModuleParameter> {
+    let parameter: ModuleParameter = get_argument(parameter, "parameter")?;
     let index = get_index("number of an output, an input or an oscillator", index)?;
     Ok(parameter.at(index))
 }
 
+/// The changes to a configuration of the instrument's own, open-ended JSON: a dict of where to
+/// what, which the instrument refuses if it has no such setting.
 fn get_changes(changes: &Bound<'_, PyAny>) -> PyResult<Map<String, Value>> {
+    if !changes.is_instance_of::<PyMapping>() {
+        return Err(Place::argument("changes").get_type_err("a mapping", changes));
+    }
     depythonize(changes).map_err(|error| {
         get_invalid_input_err(&format!("not a dict of settings and their values: {error}"))
     })
 }
 
-fn get_channel_map(channel_map: &Bound<'_, PyAny>) -> PyResult<ChannelMap> {
-    depythonize(channel_map).map_err(|error| {
-        get_invalid_input_err(&format!(
-            "not two lists of channels, such as ([0], [1]): {error}"
-        ))
-    })
+fn get_pairs(changes: &Map<String, Value>) -> Vec<(&str, Value)> {
+    (changes.iter())
+        .map(|(key, value)| (key.as_str(), value.clone()))
+        .collect()
 }
 
 /// Compiles a timed schedule for the Qblox clusters of a hardware configuration. Returns each
@@ -519,85 +733,18 @@ pub(crate) fn compile(
     hardware_config: &Bound<'_, HardwareConfig>,
 ) -> PyResult<CompiledInstructions> {
     let (schedule, hardware) = (&schedule.get().inner, &hardware_config.get().inner);
-    py.detach(|| compile_schedule(schedule, hardware))
-        .map(CompiledInstructions::from)
-        .map_err(|error| to_py_err(&error))
+    let compiled = py
+        .detach(|| compile_schedule(schedule, hardware))
+        .map_err(|error| to_py_err(&error))?;
+    CompiledInstructions::new(py, compiled)
 }
 
 /// Joins the bits of a register into one number for each repetition: bit `k` of the number is
 /// what `register[k]` was measured as. A bit that was not measured into is 0.
-///
-/// `results` is what `Cluster.get_results` returned. `register` is the name of a register of
-/// bits, or of one bit. Returns a list of ints, one for each repetition.
 #[pyfunction]
 pub(crate) fn join_bits(results: &Bound<'_, PyAny>, register: &str) -> PyResult<Vec<u64>> {
-    let Ok(results) = results.cast::<PyDict>() else {
-        return Err(PyTypeError::new_err(format!(
-            "'results' must be a dict, not {}",
-            results.get_type().name()?
-        )));
-    };
-    let mut by_label = BTreeMap::new();
-    for (label, entry) in results.iter() {
-        let get_error = |name: &str| {
-            get_invalid_input_err(&format!(
-                "'results' is not what 'Cluster.get_results' returns: {name}"
-            ))
-        };
-        let label: String = label
-            .extract()
-            .map_err(|_| get_error("a label is not a str"))?;
-        let entry = entry
-            .cast::<PyDict>()
-            .map_err(|_| get_error(&format!("'{label}' is not a dict")))?;
-        let get = |name: &str| {
-            entry
-                .get_item(name)?
-                .ok_or_else(|| get_error(&format!("'{label}' has no '{name}'")))
-        };
-        let get_wrong = |name: &str| get_error(&format!("the '{name}' of '{label}' is wrong"));
-        let protocol: AcquisitionProtocol =
-            depythonize(&get("protocol")?).map_err(|_| get_wrong("protocol"))?;
-        let values = get("values")?;
-        let values = if let Ok(distribution) = values.cast::<PyDict>() {
-            let get_list = |name: &str| -> PyResult<Vec<u32>> {
-                distribution
-                    .get_item(name)?
-                    .ok_or_else(|| get_wrong("values"))?
-                    .extract()
-                    .map_err(|_| get_wrong("values"))
-            };
-            AcquisitionValues::Distribution {
-                counts: get_list("counts")?,
-                occurrences: get_list("occurrences")?,
-            }
-        } else if let Ok(numbers) = values.extract::<Vec<f64>>() {
-            if protocol == AcquisitionProtocol::TriggerCount {
-                AcquisitionValues::Counts(numbers)
-            } else {
-                AcquisitionValues::Thresholded(numbers)
-            }
-        } else {
-            AcquisitionValues::Iq(
-                values
-                    .extract::<Vec<Bound<'_, PyComplex>>>()
-                    .map_err(|_| get_wrong("values"))?
-                    .iter()
-                    .map(|point| Complex64::new(point.real(), point.imag()))
-                    .collect(),
-            )
-        };
-        let result = AcquisitionResult {
-            protocol,
-            bin_mode: depythonize(&get("bin_mode")?).map_err(|_| get_wrong("bin_mode"))?,
-            repetitions: get("repetitions")?
-                .extract()
-                .map_err(|_| get_wrong("repetitions"))?,
-            values,
-        };
-        by_label.insert(label, result);
-    }
-    join_register_bits(&by_label, register).map_err(|error| to_py_err(&error))
+    let results: BTreeMap<String, RustAcquisitionResult> = get_argument(results, "results")?;
+    join_register_bits(&results, register).map_err(|error| to_py_err(&error))
 }
 
 impl Cluster {
@@ -619,7 +766,7 @@ impl Cluster {
     }
 
     /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<RustCluster>> {
+    fn lock(&self) -> MutexGuard<'_, Option<RustCluster>> {
         self.cluster.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -643,14 +790,4 @@ fn get_duration(seconds: f64) -> PyResult<Duration> {
             "{seconds} is not a timeout: it is a number of seconds, zero or more"
         ))
     })
-}
-
-/// Checks a sequence, as `Cluster.upload_sequence` does before it sends anything: its program, the
-/// names it holds and its samples. `sequence` is a dict of `program`, `waveforms`, `weights` and
-/// `acquisitions`.
-#[pyfunction]
-pub(crate) fn check_sequence(sequence: &Bound<'_, PyAny>) -> PyResult<()> {
-    let sequence: Sequence = depythonize(sequence)
-        .map_err(|error| get_invalid_input_err(&format!("not a sequence: {error}")))?;
-    sequence.check().map_err(|error| to_py_err(&error))
 }

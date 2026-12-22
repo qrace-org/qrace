@@ -14,6 +14,7 @@ package qblox_test
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -71,6 +72,16 @@ func compile(t *testing.T) qblox.ClusterInstructions {
 	return instructions
 }
 
+// viewOf is what instructions hold.
+func viewOf(t *testing.T, instructions qblox.ClusterInstructions) qblox.ClusterView {
+	t.Helper()
+	view, err := instructions.View()
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+	return view
+}
+
 func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
 	markers := `{"name": "markers", "repetitions": 2, "operations": [
         {"time": 0, "name": "MarkerPulse", "duration": 1e-6, "port": "q0:switch"}]}`
@@ -86,7 +97,7 @@ func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
-	sequencer := compiled.Clusters[clusterName].Modules[qcmSlot].Sequencers[0]
+	sequencer := viewOf(t, compiled.Clusters[clusterName]).Modules[qcmSlot].Sequencers[0]
 	if sequencer.Settings.ChannelName != "digital_output_1" || sequencer.Settings.NcoEn {
 		t.Errorf("settings %+v", sequencer.Settings)
 	}
@@ -102,7 +113,7 @@ func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
 }
 
 func TestAScheduleCompilesToInstructionsBySlotAndSequencer(t *testing.T) {
-	instructions := compile(t)
+	instructions := viewOf(t, compile(t))
 
 	if instructions.Settings.ReferenceSource != "internal" {
 		t.Errorf("reference source %q", instructions.Settings.ReferenceSource)
@@ -142,7 +153,7 @@ func TestAYAMLConfigurationCompilesToWhatAJSONOneCompilesTo(t *testing.T) {
 		t.Fatalf("Compile: %v", err)
 	}
 
-	if !reflect.DeepEqual(fromYAML.Clusters[clusterName], compile(t)) {
+	if !reflect.DeepEqual(viewOf(t, fromYAML.Clusters[clusterName]), viewOf(t, compile(t))) {
 		t.Errorf("the instructions differ")
 	}
 }
@@ -150,12 +161,12 @@ func TestAYAMLConfigurationCompilesToWhatAJSONOneCompilesTo(t *testing.T) {
 // What the library returned and what the Go types write back must be the same JSON, or
 // settings would be lost on the way to the cluster.
 func TestInstructionsKeepEveryFieldThroughTheGoTypes(t *testing.T) {
-	instructions := compile(t)
+	instructions := viewOf(t, compile(t))
 	written, err := json.Marshal(instructions)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	var reread qblox.ClusterInstructions
+	var reread qblox.ClusterView
 	if err := json.Unmarshal(written, &reread); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
@@ -183,7 +194,7 @@ func TestInstructionsKeepEveryFieldThroughTheGoTypes(t *testing.T) {
 
 // The control sequencer has no weights or acquisitions; they are written as {} all the same.
 func TestInstructionsAreWrittenAsTheOtherLanguagesWriteThem(t *testing.T) {
-	written, err := json.Marshal(compile(t).Modules[qcmSlot].Sequencers[sequencer].Sequence)
+	written, err := json.Marshal(viewOf(t, compile(t)).Modules[qcmSlot].Sequencers[sequencer].Sequence)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -203,7 +214,7 @@ func TestTextWithAZeroByteIsInvalidInput(t *testing.T) {
 	_, err := compileTexts(schedule+"\x00", hardwareConfig)
 
 	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-	if !strings.Contains(rfqError.Message, "timed schedule") || rfqError.Kind.String() != "invalid input" {
+	if rfqError.Message != "invalid input: 'schedule.TimedSchedule' holds a zero byte" {
 		t.Errorf("%v: %s", rfqError.Kind, rfqError.Message)
 	}
 }
@@ -285,7 +296,7 @@ func TestAPortThroughAMixerSetsItsLocalOscillator(t *testing.T) {
 	if !reflect.DeepEqual(compiled.Generic, wanted) || len(compiled.Clusters) != 1 {
 		t.Errorf("generic %v, with %d clusters", compiled.Generic, len(compiled.Clusters))
 	}
-	frequency := compiled.Clusters[clusterName].Modules[qcmSlot].Sequencers[0].Settings.ModulationFreq
+	frequency := viewOf(t, compiled.Clusters[clusterName]).Modules[qcmSlot].Sequencers[0].Settings.ModulationFreq
 	if frequency == nil || *frequency != 5e7 {
 		t.Errorf("modulation frequency %v", frequency)
 	}
@@ -297,7 +308,7 @@ func TestAPortThroughAMixerSetsItsLocalOscillator(t *testing.T) {
 	if err := json.Unmarshal(written, &read); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
-	if !reflect.DeepEqual(read, compiled) {
+	if !sameInstructions(t, read, compiled) {
 		t.Errorf("read back as %+v", read)
 	}
 	if plain, err := compileTexts(schedule, hardwareConfig); err != nil || len(plain.Generic) != 0 {
@@ -322,7 +333,7 @@ func TestAMixerThatTheModuleCalibratesIsCompiledIntoTheSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
-	module := compiled.Clusters[clusterName].Modules[qcmSlot]
+	module := viewOf(t, compiled.Clusters[clusterName]).Modules[qcmSlot]
 	if module.Settings.Out0LoFreqCalTypeDefault != "off" || module.Settings.Out1LoFreqCalTypeDefault != "on_lo_freq_change" {
 		t.Errorf("module settings %+v", module.Settings)
 	}
@@ -333,11 +344,17 @@ func TestAMixerThatTheModuleCalibratesIsCompiledIntoTheSettings(t *testing.T) {
 
 func TestInstructionsForASlotWithoutAModuleAreInvalidInput(t *testing.T) {
 	cluster := connect(t)
-	instructions := compile(t)
-	instructions.Modules[emptySlot] = instructions.Modules[qcmSlot]
-	delete(instructions.Modules, qcmSlot)
+	view := viewOf(t, compile(t))
+	modules := maps.Clone(view.Modules)
+	modules[emptySlot] = modules[qcmSlot]
+	delete(modules, qcmSlot)
+	view.Modules = modules
+	instructions, err := qblox.NewClusterInstructions(view)
+	if err != nil {
+		t.Fatalf("NewClusterInstructions: %v", err)
+	}
 
-	err := cluster.Prepare(instructions)
+	err = cluster.Prepare(instructions)
 
 	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
 	if !strings.Contains(rfqError.Message, "slot 7") {

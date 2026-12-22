@@ -12,110 +12,146 @@
 
 //! OpenQASM 3 programs from Python.
 
-use pyo3::exceptions::PyTypeError;
+use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hash};
+
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict};
-use pythonize::pythonize;
-use rfqontrol::qasm::parse as parse_program;
-use rfqontrol::schedule::{ConversionOptions, convert_to_schedule_with as convert_program};
+use pyo3::types::{PyBool, PyFloat, PyInt, PyList};
+use rfqontrol::qasm::parse;
+use rfqontrol::schedule::{ConversionOptions, Input, convert_to_schedule_with};
 
-use crate::configs::{CompiledInstructions, DeviceConfig, HardwareConfig, Schedule};
-use crate::error::{get_invalid_input_err, to_py_err};
-use crate::text::get_json_text;
+use crate::documents::{CompiledInstructions, DeviceConfig, HardwareConfig, Schedule};
+use crate::error::to_py_err;
+use crate::record::{Field, Place, get_argument};
 
-/// Parses an OpenQASM 3 program.
-///
-/// Returns the syntax tree, in the shape of the package `openqasm3`: each node a dict with
-/// its type under `node`.
-#[pyfunction]
-pub(crate) fn parse<'py>(py: Python<'py>, program: &str) -> PyResult<Bound<'py, PyAny>> {
-    let tree = py
-        .detach(|| parse_program(program))
-        .map_err(|error| to_py_err(&error))?;
-    Ok(pythonize(py, &tree)?)
+/// The value of an input: a bool, an int, a float, or a list of these for an array.
+impl Field for Input {
+    fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
+        if let Ok(value) = value.cast::<PyBool>() {
+            return Ok(Self::Bool(value.is_true()));
+        }
+        if value.is_instance_of::<PyInt>() {
+            return i64::from_py(value, place).map(Self::Integer);
+        }
+        if value.is_instance_of::<PyFloat>() {
+            return f64::from_py(value, place).map(Self::Float);
+        }
+        Vec::from_py(value, place)
+            .map(Self::Array)
+            .map_err(|_| place.get_type_err("a bool, an int, a float or a list of these", value))
+    }
+
+    fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        match self {
+            Self::Bool(value) => value.to_object(py),
+            Self::Integer(value) => value.to_object(py),
+            Self::Float(value) => value.to_object(py),
+            Self::Array(values) => {
+                let items = (values.iter())
+                    .map(|value| value.to_object(py))
+                    .collect::<PyResult<Vec<_>>>()?;
+                Ok(PyList::new(py, items)?.into_any())
+            }
+        }
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Bool(a), Self::Bool(b)) => a == b,
+            (Self::Integer(a), Self::Integer(b)) => a == b,
+            (Self::Float(a), Self::Float(b)) => a.is_same(b),
+            (Self::Array(a), Self::Array(b)) => a.is_same(b),
+            _ => false,
+        }
+    }
+
+    fn hash_into(&self, state: &mut DefaultHasher) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Bool(value) => value.hash(state),
+            Self::Integer(value) => value.hash(state),
+            Self::Float(value) => value.hash_into(state),
+            Self::Array(values) => values.hash_into(state),
+        }
+    }
 }
 
-/// What a program is given: the values of its inputs, the files it includes and the time
-/// step, any of which may be `None`.
+/// What a program is given: the values of its inputs, the files it includes and the time step.
 fn get_options(
-    py: Python<'_>,
-    inputs: Option<&Bound<'_, PyDict>>,
-    includes: Option<&Bound<'_, PyDict>>,
+    inputs: Option<&Bound<'_, PyAny>>,
+    includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
-) -> PyResult<String> {
-    let options = PyDict::new(py);
+) -> PyResult<ConversionOptions> {
+    let mut options = ConversionOptions::default();
     if let Some(inputs) = inputs {
-        options.set_item("inputs", inputs)?;
+        options.inputs = get_argument::<BTreeMap<String, Input>>(inputs, "inputs")?;
     }
     if let Some(includes) = includes {
-        options.set_item("includes", includes)?;
+        options.includes = get_argument(includes, "includes")?;
     }
-    if let Some(time_step) = time_step {
-        // True is the number 1 to Python, and is no length of time.
-        if time_step.is_instance_of::<PyBool>() {
-            return Err(PyTypeError::new_err(
-                "'time_step' is a number of seconds, not a bool",
-            ));
-        }
-        let seconds: f64 = time_step.extract()?;
-        if !seconds.is_finite() {
-            let message = "the time step is a number of seconds above 0";
-            return Err(get_invalid_input_err(message));
-        }
-        options.set_item("time_step", seconds)?;
-    }
-    get_json_text(options.as_any(), "inputs, includes and time_step", false)
+    options.time_step = time_step
+        .map(|time_step| get_argument(time_step, "time_step"))
+        .transpose()?;
+    Ok(options)
 }
 
-/// Converts an OpenQASM 3 program to a schedule of gates that is run once.
+/// Converts an OpenQASM 3 program to a schedule of gates, run `repetitions` times.
 ///
 /// `inputs` is the value of each `input` of the program, by name: a number, `True` or
-/// `False`, a duration as a number of seconds, and a list of these for an array. `includes` is the text of each file the
-/// program includes, by the name it is included as. `time_step` is how long `1dt` is, in
-/// seconds. Returns the schedule, for `compile_to_device`.
+/// `False`, a duration as a number of seconds, and a list of these for an array. `includes` is
+/// the text of each file the program includes, by the name it is included as. `time_step` is
+/// how long `1dt` is, in seconds.
 #[pyfunction]
-#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None))]
-pub(crate) fn convert_to_schedule<'py>(
-    py: Python<'py>,
+#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, repetitions=None))]
+pub(crate) fn convert_to_schedule(
+    py: Python<'_>,
     program: &str,
-    inputs: Option<&Bound<'py, PyDict>>,
-    includes: Option<&Bound<'py, PyDict>>,
+    inputs: Option<&Bound<'_, PyAny>>,
+    includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
+    repetitions: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Schedule> {
-    let options = get_options(py, inputs, includes, time_step)?;
+    let options = get_options(inputs, includes, time_step)?;
+    let repetitions: Option<u32> = (repetitions)
+        .map(|repetitions| get_argument(repetitions, "repetitions"))
+        .transpose()?;
     py.detach(|| {
-        let options = ConversionOptions::from_json(&options)?;
-        convert_program(&parse_program(program)?, &options)
+        let mut schedule = convert_to_schedule_with(&parse(program)?, &options)?;
+        if let Some(repetitions) = repetitions {
+            schedule.repetitions = repetitions;
+            schedule.check()?;
+        }
+        Ok(schedule)
     })
-    .map(Schedule::from)
+    .map(|inner| Schedule { inner })
     .map_err(|error| to_py_err(&error))
 }
 
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times, for the
 /// device and the hardware configuration. `inputs`, `includes` and `time_step` are as for
 /// `convert_to_schedule`.
-///
-/// It is `rfqontrol.compile`; the timed schedule compiler of `rfqontrol.qblox` has the name here.
 // The arguments are those of the Python function, which takes the last three by name.
 #[expect(clippy::too_many_arguments)]
 #[pyfunction(name = "compile_program")]
-#[pyo3(signature = (program, device_config, hardware_config, repetitions=1, *, inputs=None, includes=None, time_step=None))]
-pub(crate) fn compile<'py>(
-    py: Python<'py>,
+#[pyo3(signature = (program, device_config, hardware_config, repetitions=None, *, inputs=None, includes=None, time_step=None))]
+pub(crate) fn compile(
+    py: Python<'_>,
     program: &str,
-    device_config: &Bound<'py, DeviceConfig>,
-    hardware_config: &Bound<'py, HardwareConfig>,
-    repetitions: u32,
-    inputs: Option<&Bound<'py, PyDict>>,
-    includes: Option<&Bound<'py, PyDict>>,
+    device_config: &Bound<'_, DeviceConfig>,
+    hardware_config: &Bound<'_, HardwareConfig>,
+    repetitions: Option<&Bound<'_, PyAny>>,
+    inputs: Option<&Bound<'_, PyAny>>,
+    includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<CompiledInstructions> {
     let (device, hardware) = (&device_config.get().inner, &hardware_config.get().inner);
-    let options = get_options(py, inputs, includes, time_step)?;
-    py.detach(|| {
-        let options = ConversionOptions::from_json(&options)?;
-        rfqontrol::compile_with(program, repetitions, device, hardware, &options)
-    })
-    .map(CompiledInstructions::from)
-    .map_err(|error| to_py_err(&error))
+    let repetitions: u32 = (repetitions)
+        .map(|repetitions| get_argument(repetitions, "repetitions"))
+        .transpose()?
+        .unwrap_or(1);
+    let options = get_options(inputs, includes, time_step)?;
+    let compiled = py
+        .detach(|| rfqontrol::compile_with(program, repetitions, device, hardware, &options))
+        .map_err(|error| to_py_err(&error))?;
+    CompiledInstructions::new(py, compiled)
 }

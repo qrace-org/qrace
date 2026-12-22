@@ -38,11 +38,7 @@ func TestResultsComeBackByAcquisitionLabel(t *testing.T) {
 		t.Fatalf("WaitDone: %v", err)
 	}
 
-	results, err := cluster.GetResults(instructions)
-
-	if err != nil {
-		t.Fatalf("GetResults: %v", err)
-	}
+	results := getResults(t, cluster, instructions)
 	result, ok := results["m0"]
 	if !ok || len(results) != 1 {
 		t.Fatalf("results %+v", results)
@@ -148,7 +144,7 @@ func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
 		t.Fatalf("Compile: %v", err)
 	}
 	instructions := compiled.Clusters[clusterName]
-	counting := instructions.Modules[qrmSlot].Sequencers[0]
+	counting := viewOf(t, instructions).Modules[qrmSlot].Sequencers[0]
 	settings := counting.Settings
 	if settings.TtlAcqInputSelect == nil || *settings.TtlAcqInputSelect != 1 ||
 		settings.TtlAcqThreshold == nil || *settings.TtlAcqThreshold != 0.4 ||
@@ -176,11 +172,7 @@ func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
 		t.Fatalf("WaitDone: %v", err)
 	}
 
-	results, err := cluster.GetResults(instructions)
-
-	if err != nil {
-		t.Fatalf("GetResults: %v", err)
-	}
+	results := getResults(t, cluster, instructions)
 	// The emulator counts no triggers.
 	all := results["all"]
 	if all.Protocol != qblox.TriggerCount || !reflect.DeepEqual(all.Counts, []float64{0}) || all.Thresholded != nil {

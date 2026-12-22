@@ -10,196 +10,223 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Schedules of gates through the C ABI.
+//! Documents, and schedules of gates, through the C ABI.
 
-use std::ffi::{CStr, CString, c_char};
+mod common;
+
 use std::ptr;
 
-use rfqontrol_ffi::{
-    RfqStatus, rfq_compile_to_device, rfq_free_string, rfq_last_error_message, rfq_qblox_compile,
-    rfq_read_device_config, rfq_read_hardware_config, rfq_read_schedule, rfq_read_timed_schedule,
-};
+use common::*;
+use rfqontrol_ffi::*;
 use serde_json::Value;
 
 const GATES: &str = include_str!("../../rfqontrol/examples/data/gates.json");
 const DEVICE: &str = include_str!("../../rfqontrol/examples/data/device_config.yaml");
 const HARDWARE: &str = include_str!("../../rfqontrol/examples/data/hardware_config.json");
 
-fn get_last_error() -> String {
-    // SAFETY: the library returns a valid C string that lives until its next call.
-    unsafe { CStr::from_ptr(rfq_last_error_message()) }
-        .to_str()
-        .unwrap()
-        .to_owned()
-}
-
-/// Reads and frees a JSON string the library returned.
-fn take_json(json: *mut c_char) -> Value {
-    assert!(!json.is_null());
-    // SAFETY: `json` was just returned by the library and is freed exactly once below.
-    let value = serde_json::from_str(unsafe { CStr::from_ptr(json) }.to_str().unwrap()).unwrap();
-    // SAFETY: as above.
-    unsafe { rfq_free_string(json) };
-    value
-}
-
-fn compile_to_device(schedule: &str, device: &str) -> (RfqStatus, *mut c_char) {
-    let schedule = CString::new(schedule).unwrap();
-    let device = CString::new(device).unwrap();
-    let mut json = ptr::null_mut();
-    // SAFETY: both strings are zero-terminated and `json` can be written to.
-    let status = unsafe { rfq_compile_to_device(schedule.as_ptr(), device.as_ptr(), &mut json) };
-    (status, json)
+fn compile_to_device(
+    schedule: &Handle<RfqSchedule>,
+    device: &Handle<RfqDeviceConfig>,
+) -> Outcome<RfqTimedSchedule> {
+    let mut timed = ptr::dangling_mut();
+    // SAFETY: both handles are live, and `timed` can be written to.
+    let status = unsafe { rfq_compile_to_device(schedule.get(), device.get(), &mut timed) };
+    take(status, timed)
 }
 
 #[test]
 fn gates_compile_to_a_timed_schedule_the_qblox_compiler_takes() {
-    let (status, json) = compile_to_device(GATES, DEVICE);
+    let timed = compile_to_device(&schedule(GATES), &device(DEVICE, YAML)).unwrap();
 
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let timed = take_json(json);
-    assert_eq!(timed["repetitions"], 1024);
-    assert_eq!(timed["clocks"]["q0.ro"], 7.2e9);
-    let operations = timed["operations"].as_array().unwrap();
+    let written = timed.to_json();
+    assert_eq!(written["repetitions"], 1024);
+    assert_eq!(written["clocks"]["q0.ro"], 7.2e9);
+    let operations = written["operations"].as_array().unwrap();
     assert_eq!(operations.len(), 8);
     assert_eq!(operations[2]["name"], "DRAGPulse");
     assert_eq!(operations[2]["amplitude"], 0.125);
     assert_eq!(operations[7]["acq_label"], "q0");
 
-    let timed = CString::new(timed.to_string()).unwrap();
-    let hardware = CString::new(HARDWARE).unwrap();
-    let mut json = ptr::null_mut();
-    // SAFETY: both strings are zero-terminated and `json` can be written to.
-    let status = unsafe { rfq_qblox_compile(timed.as_ptr(), hardware.as_ptr(), &mut json) };
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let compiled = take_json(json);
+    let hardware = hardware(HARDWARE, JSON);
+    let mut compiled = ptr::dangling_mut();
+    // SAFETY: both handles are live, and `compiled` can be written to.
+    let status = unsafe { rfq_qblox_compile(timed.get(), hardware.get(), &mut compiled) };
+    let compiled = take(status, compiled).unwrap().to_json();
     let program = &compiled["cluster0"]["modules"]["4"]["sequencers"]["0"]["sequence"]["program"];
     assert!(program.as_str().unwrap().contains("acquire"), "{program}");
 }
 
 #[test]
-fn what_cannot_be_compiled_fails_with_its_status_and_leaves_no_string() {
+fn what_cannot_be_compiled_fails_with_its_status_and_leaves_no_handle() {
     let cases = [
         (
             GATES.replace("\"qubit\": \"q0\"", "\"qubit\": \"q9\""),
-            DEVICE.to_owned(),
             RfqStatus::RFQ_INVALID_INPUT,
             "'q9'",
-        ),
-        (
-            GATES.replace("X90", "X91"),
-            DEVICE.to_owned(),
-            RfqStatus::RFQ_INVALID_INPUT,
-            "X91",
         ),
         (
             GATES.replace(
                 "\"acq_label\"",
                 "\"acq_protocol\": \"LongTimeTrace\", \"acq_label\"",
             ),
-            DEVICE.to_owned(),
             RfqStatus::RFQ_UNSUPPORTED,
             "LongTimeTrace",
         ),
-        (
-            GATES.to_owned(),
-            "elements: [".to_owned(),
-            RfqStatus::RFQ_INVALID_INPUT,
-            "device configuration",
-        ),
     ];
-    for (schedule, device, expected_status, expected_text) in cases {
-        let (status, json) = compile_to_device(&schedule, &device);
+    let device = device(DEVICE, YAML);
+    for (gates, expected_status, expected_text) in cases {
+        let (status, message) = compile_to_device(&schedule(&gates), &device).err().unwrap();
 
-        assert_eq!(status, expected_status, "{}", get_last_error());
-        assert!(json.is_null());
-        assert!(
-            get_last_error().contains(expected_text),
-            "{}",
-            get_last_error()
-        );
+        assert_eq!(status, expected_status, "{message}");
+        assert!(message.contains(expected_text), "{message}");
     }
 }
 
 #[test]
-fn a_null_pointer_is_invalid_input() {
-    let schedule = CString::new(GATES).unwrap();
-    let mut json = ptr::null_mut();
+fn a_null_pointer_is_invalid_input_and_an_output_is_nulled() {
+    let gates = schedule(GATES);
+    let mut timed = ptr::dangling_mut();
 
     // SAFETY: a null pointer is what the call is given on purpose; the others are valid.
-    let status = unsafe { rfq_compile_to_device(schedule.as_ptr(), ptr::null(), &mut json) };
+    let status = unsafe { rfq_compile_to_device(gates.get(), ptr::null(), &mut timed) };
 
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(timed.is_null());
     assert!(
-        get_last_error().contains("device_config"),
+        get_last_error().contains("'device' is null"),
         "{}",
         get_last_error()
     );
+    let device = device(DEVICE, YAML);
     // SAFETY: as above.
-    let status =
-        unsafe { rfq_compile_to_device(schedule.as_ptr(), schedule.as_ptr(), ptr::null_mut()) };
+    let status = unsafe { rfq_compile_to_device(gates.get(), device.get(), ptr::null_mut()) };
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
 }
 
-type Reader = unsafe extern "C" fn(*const c_char, *mut *mut c_char) -> RfqStatus;
-
-fn read(reader: Reader, text: &str) -> (RfqStatus, *mut c_char) {
-    let text = CString::new(text).unwrap();
-    let mut json = ptr::null_mut();
-    // SAFETY: the string is zero-terminated and `json` can be written to.
-    let status = unsafe { reader(text.as_ptr(), &mut json) };
-    (status, json)
-}
-
 #[test]
-fn a_document_that_is_read_is_written_back_as_the_json_the_compile_functions_take() {
-    let (status, json) = read(rfq_read_schedule, GATES);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let gates = take_json(json).to_string();
-    let (status, json) = read(rfq_read_device_config, DEVICE);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let device = take_json(json).to_string();
-    let (status, json) = compile_to_device(&gates, &device);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    let timed = take_json(json).to_string();
-
-    let (status, json) = read(rfq_read_timed_schedule, &timed);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+fn a_document_is_read_from_either_format_and_written_back_as_json() {
+    let from_yaml = hardware(&yaml_of(HARDWARE), YAML).to_json();
+    assert_eq!(from_yaml, hardware(HARDWARE, JSON).to_json());
+    assert!(from_yaml["connectivity"].is_object());
+    let device_json = device(DEVICE, YAML).to_json();
     assert_eq!(
-        take_json(json),
-        serde_json::from_str::<Value>(&timed).unwrap()
+        device(&device_json.to_string(), JSON).to_json(),
+        device_json
     );
-    let (status, json) = read(rfq_read_hardware_config, HARDWARE);
-    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-    assert!(take_json(json)["connectivity"].is_object());
+
+    let gates = schedule(GATES);
+    assert_eq!(
+        schedule(&gates.to_json().to_string()).to_json(),
+        gates.to_json()
+    );
+    let compiled = compile_to_device(&gates, &device(DEVICE, YAML)).unwrap();
+    assert_eq!(
+        timed(&compiled.to_json().to_string()).to_json(),
+        compiled.to_json()
+    );
+}
+
+fn yaml_of(json: &str) -> String {
+    // JSON is YAML too, as long as it is not read as JSON.
+    format!("# a hardware configuration\n{json}")
 }
 
 #[test]
-fn a_document_that_is_wrong_is_refused_and_leaves_no_string() {
-    let readers: [(Reader, &str, &str); 4] = [
+fn a_document_that_is_wrong_is_refused_and_leaves_no_handle() {
+    let unknown = GATES.replace("X90", "X91");
+    let cases = [
         (
-            rfq_read_schedule,
-            r#"{"name": "s", "repetitions": 1, "colocks": {}}"#,
+            read(rfq_schedule_read, &unknown, JSON).err(),
+            "no operation named 'X91'",
+        ),
+        (
+            read(
+                rfq_schedule_read,
+                r#"{"name": "s", "repetitions": 1, "colocks": {}}"#,
+                JSON,
+            )
+            .err(),
             "colocks",
         ),
-        (rfq_read_timed_schedule, "[1]", "timed schedule"),
         (
-            rfq_read_hardware_config,
-            r#"{"hardware_description": 3}"#,
+            read(rfq_timed_schedule_read, "[1]", JSON).err(),
+            "timed schedule",
+        ),
+        (
+            read(
+                rfq_hardware_config_read,
+                r#"{"hardware_description": 3}"#,
+                JSON,
+            )
+            .err(),
             "hardware",
         ),
-        (rfq_read_device_config, "elements: 3", "device"),
+        (
+            read(rfq_device_config_read, "elements: 3", YAML).err(),
+            "device",
+        ),
+        (
+            read(
+                rfq_hardware_config_read,
+                HARDWARE,
+                RfqFormat::RFQ_FORMAT_TOML,
+            )
+            .err(),
+            "a hardware configuration is read from JSON or YAML, not from TOML",
+        ),
+        (
+            read(rfq_schedule_read, GATES, YAML).err(),
+            "a schedule is read from JSON, not from YAML",
+        ),
+        (
+            read(rfq_conversion_options_read, r#"{"time_steps": 1}"#, JSON).err(),
+            "time_steps",
+        ),
     ];
-    for (reader, text, message) in readers {
-        let (status, json) = read(reader, text);
+    for (failure, message) in cases {
+        let (status, text) = failure.expect("the document was read");
 
         assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{text}");
-        assert!(json.is_null());
-        assert!(get_last_error().contains(message), "{}", get_last_error());
+        assert!(text.contains(message), "{text}");
     }
-    for reader in [rfq_read_schedule, rfq_read_hardware_config] {
-        // SAFETY: a null pointer is what the call is given on purpose.
-        let status = unsafe { reader(ptr::null(), ptr::null_mut()) };
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    let mut config = ptr::dangling_mut();
+    // SAFETY: null pointers are what the calls are given on purpose.
+    unsafe {
+        assert_eq!(
+            rfq_hardware_config_read(ptr::null(), JSON, &mut config),
+            RfqStatus::RFQ_INVALID_INPUT
+        );
+        assert!(config.is_null());
+        let text = c"{}".as_ptr();
+        assert_eq!(
+            rfq_schedule_read(text, JSON, ptr::null_mut()),
+            RfqStatus::RFQ_INVALID_INPUT
+        );
+        let mut json = ptr::null_mut();
+        assert_eq!(
+            rfq_schedule_to_json(ptr::null(), &mut json),
+            RfqStatus::RFQ_INVALID_INPUT
+        );
+        rfq_schedule_free(ptr::null_mut());
+        rfq_hardware_config_free(ptr::null_mut());
     }
+}
+
+#[test]
+fn a_document_is_checked_for_its_ranges_when_it_is_read() {
+    let mut config: Value = serde_json::from_str(HARDWARE).unwrap();
+    let modules = &mut config["hardware_description"]["cluster0"]["modules"];
+    let module = modules.as_object_mut().unwrap().remove("4").unwrap();
+    modules["99"] = module;
+    let (status, message) = read(rfq_hardware_config_read, &config.to_string(), JSON)
+        .err()
+        .unwrap();
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(message.contains("slot 99"), "{message}");
+
+    let never = GATES.replace("\"repetitions\": 1024", "\"repetitions\": 0");
+    assert_ne!(never, GATES);
+    let (status, message) = read(rfq_schedule_read, &never, JSON).err().unwrap();
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(message.contains("repetitions"), "{message}");
 }

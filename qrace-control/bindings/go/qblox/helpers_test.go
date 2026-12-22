@@ -13,42 +13,85 @@
 package qblox_test
 
 import (
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
 	sched "github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
+
+// formatOf is the format of the text of a document in these tests: JSON if it is an object.
+func formatOf(text string) rfqontrol.Format {
+	if strings.HasPrefix(strings.TrimSpace(text), "{") {
+		return rfqontrol.JSON
+	}
+	return rfqontrol.YAML
+}
 
 // compileTexts compiles the JSON text of a timed schedule for the JSON or YAML text of a
 // hardware configuration, as the typed documents the library takes: what cannot be read is the
 // error of reading it.
 func compileTexts(timed, hardware string) (qblox.CompiledInstructions, error) {
-	schedule, err := sched.ParseTimedSchedule(timed)
+	schedule, err := sched.ParseTimedSchedule(timed, rfqontrol.JSON)
 	if err != nil {
 		return qblox.CompiledInstructions{}, err
 	}
-	config, err := qblox.ParseHardwareConfig(hardware)
+	config, err := qblox.ParseHardwareConfig(hardware, formatOf(hardware))
 	if err != nil {
 		return qblox.CompiledInstructions{}, err
 	}
 	return qblox.Compile(schedule, config)
 }
 
-func compileProgramTexts(
-	program, device, hardware string, repetitions uint32,
-) (qblox.CompiledInstructions, error) {
-	return compileProgramTextsWith(program, device, hardware, repetitions, qasm.Options{})
+// sameInstructions is whether the library writes two compiled instructions alike.
+func sameInstructions(t *testing.T, a, b qblox.CompiledInstructions) bool {
+	t.Helper()
+	first, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(first) == string(second)
 }
 
-func compileProgramTextsWith(
-	program, device, hardware string, repetitions uint32, options qasm.Options,
-) (qblox.CompiledInstructions, error) {
-	deviceConfig, err := sched.ParseDeviceConfig(device)
+// getResults gets the results of a run, and checks that they are what the library writes of
+// them in JSON.
+func getResults(t *testing.T, cluster *qblox.Cluster, instructions qblox.ClusterInstructions) map[string]qblox.AcquisitionResult {
+	t.Helper()
+	results, err := cluster.GetResults(instructions)
 	if err != nil {
-		return qblox.CompiledInstructions{}, err
+		t.Fatalf("GetResults: %v", err)
 	}
-	config, err := qblox.ParseHardwareConfig(hardware)
+	fromJSON, err := qblox.GetResultsFromJSON(cluster, instructions)
 	if err != nil {
-		return qblox.CompiledInstructions{}, err
+		t.Fatalf("GetResultsFromJSON: %v", err)
 	}
-	return qblox.CompileProgramWith(program, deviceConfig, config, repetitions, options)
+	// Written, as NaN cannot be compared.
+	written, err := json.Marshal(results)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := json.Marshal(fromJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != string(expected) || !reflect.DeepEqual(nilFields(results), nilFields(fromJSON)) {
+		t.Errorf("the results are\n%s\nand from JSON\n%s", written, expected)
+	}
+	return results
+}
+
+// nilFields is which slices of each result are nil.
+func nilFields(results map[string]qblox.AcquisitionResult) map[string][6]bool {
+	fields := map[string][6]bool{}
+	for label, r := range results {
+		fields[label] = [6]bool{r.IQ == nil, r.Thresholded == nil, r.Counts == nil, r.Distribution == nil, r.Times == nil, r.TimeTraces == nil}
+	}
+	return fields
 }

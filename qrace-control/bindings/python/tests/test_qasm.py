@@ -22,7 +22,6 @@ from rfqontrol import (
     Schedule,
     compile_to_device,
     convert_to_schedule,
-    parse,
 )
 from rfqontrol.qblox import Cluster, HardwareConfig
 
@@ -34,23 +33,6 @@ FEEDBACK = (DATA / "feedback.qasm").read_text()
 DEVICE = DeviceConfig.from_file(DATA / "device_config.yaml")
 HARDWARE = HardwareConfig.from_file(DATA / "hardware_config.json")
 SHOTS = 16
-
-
-def test_a_program_is_parsed_to_its_syntax_tree():
-    tree = parse(PROGRAM)
-
-    assert tree["version"] == "3"
-    assert [statement["node"] for statement in tree["statements"]] == [
-        "Include",
-        "QubitDeclaration",
-        "ClassicalDeclaration",
-        "QuantumReset",
-        "QuantumGate",
-        "QuantumMeasurementStatement",
-    ]
-    gate = tree["statements"][4]
-    assert gate["name"]["name"] == "h"
-    assert gate["span"]["start_line"] == 9
 
 
 def test_a_program_is_converted_to_a_schedule():
@@ -152,7 +134,7 @@ def test_dt_is_as_long_as_the_time_step_that_is_given():
             convert_to_schedule(program, time_step=time_step)
         assert raised.value.kind == ErrorKind.INVALID_INPUT
     # True is the number 1 to Python, and is no length of time.
-    with pytest.raises(TypeError, match="'time_step' is a number of seconds, not a bool"):
+    with pytest.raises(TypeError, match="'time_step' must be a number, not bool"):
         convert_to_schedule(program, time_step=True)
 
 
@@ -187,8 +169,6 @@ def test_a_program_is_given_its_inputs_and_the_files_it_includes():
         ({}, {}, "the input 'theta' is given no value", (1, 13)),
         ({"theta": 1.0, "phi": 2.0}, {"a.inc": ""}, "the program has no input 'phi'", (None, None)),
         ({"theta": True}, {}, "the value of the input 'theta' is true or false", (1, 13)),
-        ({"theta": "1"}, {}, "the value of the input 'theta' is not a number, true or false", (None, None)),
-        ({"theta": None}, {}, "the value of the input 'theta' is not a number, true or false", (None, None)),
         ({"theta": 1.0}, {}, "the file 'a.inc' is included and was not given", (1, 20)),
         ({"theta": 1.0}, {"a.inc": "foo $0;"}, "in 'a.inc', line 1, column 1: there is no gate", (1, 20)),
     ],
@@ -205,11 +185,6 @@ def test_what_a_program_is_given_wrongly_is_refused(inputs, includes, text, plac
 
 
 def test_a_program_with_calibrations_is_converted_to_pulses():
-    tree = parse(CALIBRATED)
-    # The body of a calibration is statements, with the types of OpenPulse.
-    port = tree["statements"][1]["body"][0]
-    assert (port["node"], port["type"]["node"]) == ("ClassicalDeclaration", "PortType")
-
     schedule = convert_to_schedule(CALIBRATED).to_dict()
 
     assert schedule["clocks"] == {"q0.01": 5.1e9, "q0.ro": 7.2e9}
@@ -394,17 +369,18 @@ def test_an_error_of_a_wrong_argument_has_no_place():
 
 def test_arguments_of_the_wrong_type_are_type_errors():
     with pytest.raises(TypeError):
-        parse(3)
-    with pytest.raises(TypeError):
         convert_to_schedule(None)
     with pytest.raises(TypeError):
         rfqontrol.compile(PROGRAM, 3, HARDWARE)
     with pytest.raises(TypeError):
         rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions="many")
-    with pytest.raises((OverflowError, TypeError)):
-        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=-1)
-    with pytest.raises(RfqontrolError, match="repetitions"):
-        rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=0)
+    for value in ("1", None, object()):
+        with pytest.raises(TypeError, match="'inputs'\\['theta'\\] must be a bool, an int, a float"):
+            convert_to_schedule("input float theta;", inputs={"theta": value})
+    for repetitions in (-1, 0):
+        with pytest.raises(RfqontrolError, match="repetitions") as raised:
+            rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=repetitions)
+        assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def test_an_input_that_is_an_array_is_given_a_list():

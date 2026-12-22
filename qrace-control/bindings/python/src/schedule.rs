@@ -15,7 +15,7 @@
 use pyo3::prelude::*;
 use rfqontrol::schedule::compile_to_device as compile_schedule;
 
-use crate::configs::{DeviceConfig, Schedule, TimedSchedule};
+use crate::documents::{DeviceConfig, Schedule, TimedSchedule};
 use crate::error::to_py_err;
 
 /// Compiles a schedule of gates and pulse-level operations to a timed schedule, for the device
@@ -28,6 +28,6 @@ pub(crate) fn compile_to_device(
 ) -> PyResult<TimedSchedule> {
     let (schedule, device) = (&schedule.get().inner, &device_config.get().inner);
     py.detach(|| compile_schedule(schedule, device))
-        .map(TimedSchedule::from)
+        .map(|inner| TimedSchedule { inner })
         .map_err(|error| to_py_err(&error))
 }

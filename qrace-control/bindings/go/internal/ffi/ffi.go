@@ -26,14 +26,12 @@ package ffi
 import "C"
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"unsafe"
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // QbloxCluster is an open handle. It is not safe for use by several goroutines at once.
@@ -152,75 +150,6 @@ func (c *QbloxCluster) GetAcquisitions(slot, sequencer uint32) (string, error) {
 	})
 }
 
-// CheckTexts fails with rfqontrol.InvalidInput if a text holds a zero byte: a C string ends
-// at its first one, so the rest of the text would be cut off. It takes names and texts in turn.
-func CheckTexts(namesAndTexts ...string) error {
-	for index := 0; index+1 < len(namesAndTexts); index += 2 {
-		if strings.ContainsRune(namesAndTexts[index+1], 0) {
-			return &rfqontrol.Error{
-				Kind:    rfqontrol.InvalidInput,
-				Message: "invalid input: '" + namesAndTexts[index] + "' holds a zero byte",
-			}
-		}
-	}
-	return nil
-}
-
-// Document is what the library reads and checks as a whole, and writes back as the JSON that
-// the compile functions take.
-type Document int
-
-const (
-	HardwareConfig Document = iota
-	DeviceConfig
-	Schedule
-	TimedSchedule
-)
-
-// ReadDocument has the library check the text of a document, JSON or, but for a schedule,
-// YAML, and returns it as the JSON the compile functions take.
-func ReadDocument(document Document, text string) (string, error) {
-	cText, textErr := newText(
-		[]string{"hardware configuration", "device configuration", "schedule", "timed schedule"}[document], text,
-	)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cText))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		switch document {
-		case HardwareConfig:
-			return C.rfq_read_hardware_config(cText, json)
-		case DeviceConfig:
-			return C.rfq_read_device_config(cText, json)
-		case Schedule:
-			return C.rfq_read_schedule(cText, json)
-		default:
-			return C.rfq_read_timed_schedule(cText, json)
-		}
-	})
-}
-
-// ReadTextFile reads a file whose extension is one of those given, such as ".json".
-func ReadTextFile(path string, extensions ...string) (string, error) {
-	extension := strings.ToLower(filepath.Ext(path))
-	for _, allowed := range extensions {
-		if extension == allowed {
-			text, err := os.ReadFile(path)
-			if err != nil {
-				return "", &rfqontrol.Error{Kind: rfqontrol.InvalidInput, Message: "invalid input: " + err.Error()}
-			}
-			return string(text), nil
-		}
-	}
-	return "", &rfqontrol.Error{
-		Kind: rfqontrol.InvalidInput,
-		Message: fmt.Sprintf(
-			"invalid input: %s: %q is none of %s", path, filepath.Ext(path), strings.Join(extensions, ", "),
-		),
-	}
-}
-
 func QasmParse(program string) (string, error) {
 	cProgram, textErr := newText("program", program)
 	if textErr != nil {
@@ -229,156 +158,6 @@ func QasmParse(program string) (string, error) {
 	defer C.free(unsafe.Pointer(cProgram))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qasm_parse(cProgram, json)
-	})
-}
-
-func ConvertToSchedule(program string) (string, error) {
-	cProgram, textErr := newText("program", program)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cProgram))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_convert_to_schedule(cProgram, json)
-	})
-}
-
-func Compile(program, deviceConfig, hardwareConfig string, repetitions uint32) (string, error) {
-	cProgram, textErr := newText("program", program)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cProgram))
-	cDevice, textErr := newText("deviceConfig", deviceConfig)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cDevice))
-	cHardware, textErr := newText("hardwareConfig", hardwareConfig)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cHardware))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_compile(cProgram, cDevice, cHardware, C.uint32_t(repetitions), json)
-	})
-}
-
-func ConvertToScheduleWith(program, options string) (string, error) {
-	cProgram, textErr := newText("program", program)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cProgram))
-	cOptions, textErr := newText("options", options)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cOptions))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_convert_to_schedule_with(cProgram, cOptions, json)
-	})
-}
-
-func CompileWith(
-	program, deviceConfig, hardwareConfig string, repetitions uint32, options string,
-) (string, error) {
-	cProgram, textErr := newText("program", program)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cProgram))
-	cDevice, textErr := newText("deviceConfig", deviceConfig)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cDevice))
-	cHardware, textErr := newText("hardwareConfig", hardwareConfig)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cHardware))
-	cOptions, textErr := newText("options", options)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cOptions))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_compile_with(
-			cProgram, cDevice, cHardware, C.uint32_t(repetitions), cOptions, json,
-		)
-	})
-}
-
-func QbloxCompile(scheduleJSON, hardwareConfig string) (string, error) {
-	cSchedule, textErr := newText("scheduleJSON", scheduleJSON)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cSchedule))
-	cConfig, textErr := newText("hardwareConfig", hardwareConfig)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cConfig))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_compile(cSchedule, cConfig, json)
-	})
-}
-
-func CompileToDevice(scheduleJSON, deviceConfig string) (string, error) {
-	cSchedule, textErr := newText("scheduleJSON", scheduleJSON)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cSchedule))
-	cDevice, textErr := newText("deviceConfig", deviceConfig)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cDevice))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_compile_to_device(cSchedule, cDevice, json)
-	})
-}
-
-func (c *QbloxCluster) Prepare(instructionsJSON string) error {
-	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cInstructions))
-	return call(func() C.RfqStatus { return C.rfq_qblox_prepare(c.handle, cInstructions) })
-}
-
-func (c *QbloxCluster) Start(instructionsJSON string) error {
-	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cInstructions))
-	return call(func() C.RfqStatus { return C.rfq_qblox_start(c.handle, cInstructions) })
-}
-
-func (c *QbloxCluster) WaitDone(instructionsJSON string, timeoutMs uint32) error {
-	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cInstructions))
-	return call(func() C.RfqStatus {
-		return C.rfq_qblox_wait_done(c.handle, cInstructions, C.uint32_t(timeoutMs))
-	})
-}
-
-func (c *QbloxCluster) GetResults(instructionsJSON string) (string, error) {
-	cInstructions, textErr := newText("instructionsJSON", instructionsJSON)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cInstructions))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_results(c.handle, cInstructions, json)
 	})
 }
 
@@ -732,10 +511,7 @@ func (c *QbloxCluster) UpdateScopeConfig(slot uint32, changesJSON string) error 
 // newText copies text for C, refusing a zero byte, where C would end it early.
 func newText(name, text string) (*C.char, error) {
 	if strings.ContainsRune(text, 0) {
-		return nil, &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: fmt.Sprintf("'%s' holds a zero byte", name),
-		}
+		return nil, input.Invalid("'%s' holds a zero byte", name)
 	}
 	return C.CString(text), nil
 }

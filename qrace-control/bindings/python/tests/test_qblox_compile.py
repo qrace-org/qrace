@@ -414,11 +414,11 @@ def test_the_bits_of_a_register_are_one_number_for_each_repetition():
 
 
 def test_what_is_not_results_is_not_joined():
-    with pytest.raises(TypeError, match="results must be a Mapping, not list"):
+    with pytest.raises(TypeError, match="'results' must be a mapping, not list"):
         join_bits([], "c")
     with pytest.raises(TypeError):
         join_bits({}, 1)
-    with pytest.raises(TypeError, match="must be a AcquisitionResult, not dict"):
+    with pytest.raises(TypeError, match="'results'\\['c'\\] must be AcquisitionResult, not dict"):
         join_bits({"c": {"protocol": "ThresholdedIQIntegration"}}, "c")
 
 
@@ -465,7 +465,7 @@ def test_instructions_survive_being_saved_as_json(address):
     [
         (lambda schedule: schedule.update(repetitions=0), ErrorKind.INVALID_INPUT, "repetitions"),
         (lambda schedule: schedule["operations"][0].update(port="q9:mw"), ErrorKind.INVALID_INPUT, "q9:mw"),
-        (lambda schedule: schedule["operations"][0].update(amplitude=float("nan")), ErrorKind.INVALID_INPUT, "schedule"),
+        (lambda schedule: schedule["operations"][0].update(amplitude=float("nan")), ErrorKind.INVALID_INPUT, "TimedSchedule"),
         (
             lambda schedule: schedule["operations"].append(
                 {

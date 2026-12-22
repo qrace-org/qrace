@@ -52,9 +52,10 @@ def run(arguments: list[str]) -> None:
     address, schedule_path, config_path, *device_path = arguments
     if device_path:
         timed = compile_to_device(Schedule.from_file(schedule_path), DeviceConfig.from_file(device_path[0]))
-        for operation in timed.to_dict()["operations"]:
-            fields = {key: value for key, value in operation.items() if key != "time"}
-            print(f"{operation['time'] * 1e9:>12.1f} ns  {fields}")
+        for operation in timed.operations:
+            fields = {key: value for key, value in operation.to_dict().items() if key != "time"}
+            print(f"{operation.time * 1e9:>12.1f} ns  {fields}")
+        print(f"{timed.duration * 1e9:>12.1f} ns  the end")
 
     if not device_path:
         timed = TimedSchedule.from_file(schedule_path)

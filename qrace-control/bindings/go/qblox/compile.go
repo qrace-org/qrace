@@ -14,85 +14,45 @@ package qblox
 
 import (
 	"encoding/json"
+	"sync"
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
-// HardwareConfig is a qblox-scheduler hardware configuration. It is checked by the library where
-// it is made, so that none that is wrong exists to be compiled for: an attribute it does not
-// have, one of the wrong type and one out of its range are rfqontrol.InvalidInput. It cannot
-// change. The zero value is not a configuration, and is refused where one is wanted.
-//
-// It holds what it read, and is not a struct for each of the attributes of the format.
-type HardwareConfig struct{ json string }
+type hardwareDocument = ffi.Document[ffi.HardwareConfig]
 
-// ParseHardwareConfig reads the text of a hardware configuration, JSON or YAML.
-func ParseHardwareConfig(text string) (HardwareConfig, error) {
-	checked, err := ffi.ReadDocument(ffi.HardwareConfig, text)
-	return HardwareConfig{checked}, err
+// HardwareConfig is a qblox-scheduler hardware configuration, held by the library. It is checked
+// where it is made, so that none that is wrong exists to be compiled for: an attribute it does
+// not have, one of the wrong type and one out of its range are rfqontrol.InvalidInput. It cannot
+// change. The zero value holds none, and is refused where one is wanted.
+//
+// It is the format of qblox-scheduler, which has hundreds of attributes, so it is not a struct for
+// each of them. Its JSON method and MarshalJSON write it as the library does; UnmarshalJSON reads
+// and checks one.
+type HardwareConfig struct{ hardwareDocument }
+
+// ParseHardwareConfig reads the text of a hardware configuration, rfqontrol.JSON or
+// rfqontrol.YAML.
+func ParseHardwareConfig(text string, format rfqontrol.Format) (HardwareConfig, error) {
+	document, err := ffi.Parse[ffi.HardwareConfig](text, format)
+	return HardwareConfig{document}, err
 }
 
 // ReadHardwareConfig reads a hardware configuration from a file ending in .json, .yaml or .yml.
 func ReadHardwareConfig(path string) (HardwareConfig, error) {
-	text, err := ffi.ReadTextFile(path, ".json", ".yaml", ".yml")
-	if err != nil {
-		return HardwareConfig{}, err
-	}
-	return ParseHardwareConfig(text)
+	document, err := ffi.Read[ffi.HardwareConfig](path)
+	return HardwareConfig{document}, err
 }
 
 // NewHardwareConfig makes a hardware configuration of a value that marshals to its JSON, such
 // as a map.
 func NewHardwareConfig(value any) (HardwareConfig, error) {
-	text, err := json.Marshal(value)
-	if err != nil {
-		return HardwareConfig{}, &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the value cannot be written as JSON: " + err.Error(),
-		}
-	}
-	return ParseHardwareConfig(string(text))
-}
-
-// JSON is the configuration as JSON, or "" for the zero value.
-func (config HardwareConfig) JSON() string { return config.json }
-
-// MarshalJSON writes the configuration; the zero value is an error.
-func (config HardwareConfig) MarshalJSON() ([]byte, error) {
-	if err := config.check(); err != nil {
-		return nil, err
-	}
-	return []byte(config.json), nil
-}
-
-// UnmarshalJSON reads and checks a configuration.
-func (config *HardwareConfig) UnmarshalJSON(text []byte) error {
-	read, err := ParseHardwareConfig(string(text))
-	*config = read
-	return err
-}
-
-func (config HardwareConfig) check() error {
-	if config.json == "" {
-		return &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the zero HardwareConfig is not a configuration: make one with Parse, Read or New",
-		}
-	}
-	return nil
-}
-
-func checkSet(name string, document interface{ JSON() string }) error {
-	if document.JSON() == "" {
-		return &rfqontrol.Error{
-			Kind:    rfqontrol.InvalidInput,
-			Message: "invalid input: the zero " + name + " is not a document: make one with Parse, Read or New",
-		}
-	}
-	return nil
+	document, err := ffi.New[ffi.HardwareConfig](value)
+	return HardwareConfig{document}, err
 }
 
 // Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
@@ -103,17 +63,7 @@ func checkSet(name string, document interface{ JSON() string }) error {
 // either is the zero value, and with rfqontrol.Unsupported if it needs what rfqontrol does not
 // do yet.
 func Compile(timed schedule.TimedSchedule, hardwareConfig HardwareConfig) (CompiledInstructions, error) {
-	if err := checkSet("TimedSchedule", timed); err != nil {
-		return CompiledInstructions{}, err
-	}
-	if err := hardwareConfig.check(); err != nil {
-		return CompiledInstructions{}, err
-	}
-	text, err := ffi.QbloxCompile(timed.JSON(), hardwareConfig.JSON())
-	if err != nil {
-		return CompiledInstructions{}, err
-	}
-	return readJSON[CompiledInstructions](text)
+	return readCompiled(ffi.QbloxCompile(timed.Document(), hardwareConfig.Document()))
 }
 
 // CompileProgram compiles an OpenQASM 3 program for the Qblox clusters of a hardware
@@ -139,24 +89,44 @@ func CompileProgramWith(
 	repetitions uint32,
 	options qasm.Options,
 ) (CompiledInstructions, error) {
-	if err := ffi.CheckTexts("program", program); err != nil {
-		return CompiledInstructions{}, err
-	}
-	if err := checkSet("DeviceConfig", deviceConfig); err != nil {
-		return CompiledInstructions{}, err
-	}
-	if err := hardwareConfig.check(); err != nil {
-		return CompiledInstructions{}, err
-	}
-	given, err := options.JSON()
+	given, err := options.Document()
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
-	text, err := ffi.CompileWith(program, deviceConfig.JSON(), hardwareConfig.JSON(), repetitions, given)
+	return readCompiled(ffi.Compile(
+		program, deviceConfig.Document(), hardwareConfig.Document(), repetitions, given,
+	))
+}
+
+// readCompiled has each cluster's instructions held by the library, as compiled.
+func readCompiled(compiled ffi.Document[ffi.CompiledInstructions], err error) (CompiledInstructions, error) {
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
-	return readJSON[CompiledInstructions](text)
+	namesJSON, err := ffi.ClusterNames(compiled)
+	if err != nil {
+		return CompiledInstructions{}, err
+	}
+	names, err := input.Decode[[]string]([]byte(namesJSON))
+	if err != nil {
+		return CompiledInstructions{}, err
+	}
+	genericJSON, err := ffi.Generic(compiled)
+	if err != nil {
+		return CompiledInstructions{}, err
+	}
+	read := CompiledInstructions{Clusters: make(map[string]ClusterInstructions, len(names))}
+	if read.Generic, err = input.Decode[map[string]float64]([]byte(genericJSON)); err != nil {
+		return CompiledInstructions{}, err
+	}
+	for _, name := range names {
+		document, err := ffi.Cluster(compiled, name)
+		if err != nil {
+			return CompiledInstructions{}, err
+		}
+		read.Clusters[name] = newInstructions(document)
+	}
+	return read, nil
 }
 
 // CompiledInstructions is everything needed to run a schedule.
@@ -185,7 +155,8 @@ func (compiled CompiledInstructions) MarshalJSON() ([]byte, error) {
 	return json.Marshal(written)
 }
 
-// UnmarshalJSON reads the instructions as the library writes them.
+// UnmarshalJSON reads the instructions as the library writes them, each cluster's read and
+// checked by the library.
 func (compiled *CompiledInstructions) UnmarshalJSON(text []byte) error {
 	var entries map[string]json.RawMessage
 	if err := json.Unmarshal(text, &entries); err != nil {
@@ -197,13 +168,13 @@ func (compiled *CompiledInstructions) UnmarshalJSON(text []byte) error {
 	}
 	for name, entry := range entries {
 		if name == genericName {
-			if err := json.Unmarshal(entry, &read.Generic); err != nil {
+			if err := input.DecodeInto(entry, &read.Generic); err != nil {
 				return err
 			}
 			continue
 		}
 		var cluster ClusterInstructions
-		if err := json.Unmarshal(entry, &cluster); err != nil {
+		if err := cluster.UnmarshalJSON(entry); err != nil {
 			return err
 		}
 		read.Clusters[name] = cluster
@@ -212,8 +183,95 @@ func (compiled *CompiledInstructions) UnmarshalJSON(text []byte) error {
 	return nil
 }
 
-// ClusterInstructions is everything one cluster needs to run a schedule.
-type ClusterInstructions struct {
+// ClusterInstructions is everything one cluster needs to run a schedule, held by the library,
+// which the Cluster's Prepare, Start, WaitDone and GetResults take as it is. It is made by
+// compiling, or by ParseClusterInstructions, ReadClusterInstructions or NewClusterInstructions,
+// which check it. It cannot change; View shows what it holds. The zero value holds none.
+type ClusterInstructions struct{ state *instructionsState }
+
+type instructionsState struct {
+	document ffi.Document[ffi.ClusterInstructions]
+	once     sync.Once
+	view     ClusterView
+	err      error
+}
+
+func newInstructions(document ffi.Document[ffi.ClusterInstructions]) ClusterInstructions {
+	return ClusterInstructions{&instructionsState{document: document}}
+}
+
+// ParseClusterInstructions reads one cluster's instructions from JSON, as JSON writes them.
+func ParseClusterInstructions(text string, format rfqontrol.Format) (ClusterInstructions, error) {
+	document, err := ffi.Parse[ffi.ClusterInstructions](text, format)
+	if err != nil {
+		return ClusterInstructions{}, err
+	}
+	return newInstructions(document), nil
+}
+
+// ReadClusterInstructions reads one cluster's instructions from a file ending in .json.
+func ReadClusterInstructions(path string) (ClusterInstructions, error) {
+	document, err := ffi.Read[ffi.ClusterInstructions](path)
+	if err != nil {
+		return ClusterInstructions{}, err
+	}
+	return newInstructions(document), nil
+}
+
+// NewClusterInstructions makes instructions of a view: of a View that was changed, say. The
+// library reads and checks it as it does a file.
+func NewClusterInstructions(view ClusterView) (ClusterInstructions, error) {
+	document, err := ffi.New[ffi.ClusterInstructions](view)
+	if err != nil {
+		return ClusterInstructions{}, err
+	}
+	return newInstructions(document), nil
+}
+
+// View is what the instructions hold, as Go types. It is read from the library once, the first
+// time it is asked for, and every copy of the instructions shares it: change it only to make
+// new instructions with NewClusterInstructions, which does not change these.
+func (instructions ClusterInstructions) View() (ClusterView, error) {
+	state := instructions.state
+	if state == nil {
+		return ClusterView{}, input.Invalid("the zero qblox.ClusterInstructions holds none")
+	}
+	state.once.Do(func() {
+		var text string
+		if text, state.err = state.document.JSON(); state.err == nil {
+			state.view, state.err = input.Decode[ClusterView]([]byte(text))
+		}
+	})
+	return state.view, state.err
+}
+
+// JSON is the instructions as the library writes them.
+func (instructions ClusterInstructions) JSON() (string, error) {
+	return instructions.document().JSON()
+}
+
+// MarshalJSON writes the instructions as the library does.
+func (instructions ClusterInstructions) MarshalJSON() ([]byte, error) {
+	return instructions.document().MarshalJSON()
+}
+
+// UnmarshalJSON has the library read and check instructions.
+func (instructions *ClusterInstructions) UnmarshalJSON(text []byte) error {
+	read, err := ParseClusterInstructions(string(text), rfqontrol.JSON)
+	*instructions = read
+	return err
+}
+
+// document is the library's instructions; the zero Document for the zero value.
+func (instructions ClusterInstructions) document() ffi.Document[ffi.ClusterInstructions] {
+	if instructions.state == nil {
+		return ffi.Document[ffi.ClusterInstructions]{}
+	}
+	return instructions.state.document
+}
+
+// ClusterView is what one cluster's instructions hold.
+type ClusterView struct {
 	// Repetitions is how many times the schedule is run.
 	Repetitions uint32          `json:"repetitions"`
 	Settings    ClusterSettings `json:"settings"`
@@ -222,13 +280,11 @@ type ClusterInstructions struct {
 }
 
 type ClusterSettings struct {
-	// ReferenceSource is "internal" or "external".
-	ReferenceSource string `json:"reference_source"`
+	ReferenceSource ReferenceSource `json:"reference_source"`
 }
 
 type ModuleInstructions struct {
-	// InstrumentType is "QCM", "QRM", "QCM_RF" or "QRM_RF".
-	InstrumentType string         `json:"instrument_type"`
+	InstrumentType ModuleType     `json:"instrument_type"`
 	Settings       ModuleSettings `json:"settings"`
 	// Sequencers is by sequencer index.
 	Sequencers map[uint32]SequencerInstructions `json:"sequencers"`
@@ -251,10 +307,9 @@ type ModuleSettings struct {
 	Out0Att *int64   `json:"out0_att"`
 	Out1Att *int64   `json:"out1_att"`
 	In0Att  *int64   `json:"in0_att"`
-	// When the module calibrates the leakage of the local oscillator of an output by itself:
-	// "off", "on_lo_freq_change" or "on_lo_interm_freq_change".
-	Out0LoFreqCalTypeDefault string `json:"out0_lo_freq_cal_type_default"`
-	Out1LoFreqCalTypeDefault string `json:"out1_lo_freq_cal_type_default"`
+	// When the module calibrates the leakage of the local oscillator of an output by itself.
+	Out0LoFreqCalTypeDefault LoCalibration `json:"out0_lo_freq_cal_type_default"`
+	Out1LoFreqCalTypeDefault LoCalibration `json:"out1_lo_freq_cal_type_default"`
 }
 
 type SequencerInstructions struct {
@@ -288,8 +343,8 @@ type SequencerSettings struct {
 	MixerCorrPhaseOffsetDegree *float64 `json:"mixer_corr_phase_offset_degree"`
 	MixerCorrGainRatio         *float64 `json:"mixer_corr_gain_ratio"`
 	// AutoSidebandCal is when the module calibrates the unwanted sideband of the sequencer by
-	// itself: "off" or "on_interm_freq_change".
-	AutoSidebandCal string `json:"auto_sideband_cal"`
+	// itself.
+	AutoSidebandCal SidebandCalibration `json:"auto_sideband_cal"`
 	// IntegrationLengthAcq is in nanoseconds.
 	IntegrationLengthAcq    *uint32  `json:"integration_length_acq"`
 	ThresholdedAcqThreshold *float64 `json:"thresholded_acq_threshold"`
@@ -322,17 +377,16 @@ type SequencerSettings struct {
 type TimetagSettings struct {
 	// AnalogThreshold is the volts above which an input is high.
 	AnalogThreshold *float64 `json:"analog_threshold"`
-	// TimeSource is which trigger of a window is its time tag: "first", "second" or "last".
-	TimeSource *string `json:"time_source"`
-	// TimeRef is what the time is counted from: "start", "end", "first", "timestamp" or
-	// "port".
-	TimeRef *string `json:"time_ref"`
+	// TimeSource is which trigger of a window is its time tag.
+	TimeSource *TimeSource `json:"time_source"`
+	// TimeRef is what the time is counted from.
+	TimeRef *TimeRef `json:"time_ref"`
 	// TimeRefChannel is the channel whose first trigger the time is counted from, for the
 	// TimeRef "port".
 	TimeRefChannel *uint32 `json:"time_ref_channel"`
 	// ScopeTraceType is what the scope of the channel records, if the sequencer acquires a
-	// trace: "scope" for the level of the input, "timetag" for the times of the triggers.
-	ScopeTraceType *string `json:"scope_trace_type"`
+	// trace.
+	ScopeTraceType *ScopeTraceType `json:"scope_trace_type"`
 	// TraceAcqDuration is the nanoseconds a Trace lasts.
 	TraceAcqDuration *uint32 `json:"trace_acq_duration"`
 	// The address a trigger is sent to when a count is below the low threshold, and when it
@@ -355,18 +409,14 @@ type TriggerReadSettings struct {
 
 // AcquisitionMapping says where an acquisition of the schedule is on its sequencer.
 type AcquisitionMapping struct {
-	AcqLabel string `json:"acq_label"`
-	// Protocol is "SSBIntegrationComplex", "NumericalSeparatedWeightedIntegration",
-	// "ThresholdedIQIntegration", "Trace", "TriggerCount" or "ThresholdedTriggerCount".
-	Protocol string `json:"protocol"`
+	AcqLabel string              `json:"acq_label"`
+	Protocol AcquisitionProtocol `json:"protocol"`
 	// QbloxAcqIndex is the acquisition's index on the sequencer, and its name there as text.
-	QbloxAcqIndex uint32 `json:"qblox_acq_index"`
-	// BinMode is "average", "append" or, for a distribution of counts of triggers,
-	// "distribution".
-	BinMode string `json:"bin_mode"`
+	QbloxAcqIndex uint32  `json:"qblox_acq_index"`
+	BinMode       BinMode `json:"bin_mode"`
 	// QbloxAcqBin is the bin of the first repetition; a trace has no bins.
 	QbloxAcqBin uint32 `json:"qblox_acq_bin"`
-	// BinsPerRepetition is, in "append" mode, how far apart the bins of successive
+	// BinsPerRepetition is, in BinModeAppend, how far apart the bins of successive
 	// repetitions are. It is 0 otherwise.
 	BinsPerRepetition uint32 `json:"bins_per_repetition"`
 	// CountThreshold is, of a ThresholdedTriggerCount, what count is a 1. It is nil otherwise.
@@ -376,7 +426,92 @@ type AcquisitionMapping struct {
 // CountThreshold is the count of triggers that a thresholded count is 1 for.
 type CountThreshold struct {
 	Threshold uint32 `json:"threshold"`
-	// Condition is "greater_than_equal_to" if 1 is that many triggers or more, and
-	// "less_than" if it is fewer.
-	Condition string `json:"condition"`
+	// Condition is whether 1 is that many triggers or more, or fewer.
+	Condition TriggerCondition `json:"condition"`
 }
+
+// ReferenceSource is where a cluster takes its 10 MHz reference from.
+type ReferenceSource string
+
+const (
+	ReferenceInternal ReferenceSource = "internal"
+	ReferenceExternal ReferenceSource = "external"
+)
+
+// ModuleType is the type of a module of a cluster, as a hardware configuration names it.
+type ModuleType string
+
+const (
+	ModuleQCM   ModuleType = "QCM"
+	ModuleQRM   ModuleType = "QRM"
+	ModuleQCMRF ModuleType = "QCM_RF"
+	ModuleQRMRF ModuleType = "QRM_RF"
+	// ModuleQRC is a module rfqontrol does not compile for.
+	ModuleQRC ModuleType = "QRC"
+	ModuleQTM ModuleType = "QTM"
+	// ModuleQSM is a module rfqontrol does not compile for.
+	ModuleQSM ModuleType = "QSM"
+)
+
+// LoCalibration is when a module calibrates the leakage of the local oscillator of an output by
+// itself, as it is prepared. It then sets the offsets of that output.
+type LoCalibration string
+
+const (
+	LoCalibrationOff                  LoCalibration = "off"
+	LoCalibrationOnLoFreqChange       LoCalibration = "on_lo_freq_change"
+	LoCalibrationOnLoIntermFreqChange LoCalibration = "on_lo_interm_freq_change"
+)
+
+// SidebandCalibration is when a module calibrates the unwanted sideband of a sequencer by
+// itself, as it is prepared. It then sets the mixer corrections of the sequencer.
+type SidebandCalibration string
+
+const (
+	SidebandCalibrationOff                SidebandCalibration = "off"
+	SidebandCalibrationOnIntermFreqChange SidebandCalibration = "on_interm_freq_change"
+)
+
+// TimeSource is which trigger of a window a time tag is the time of.
+type TimeSource string
+
+const (
+	TimeSourceFirst  TimeSource = "first"
+	TimeSourceSecond TimeSource = "second"
+	TimeSourceLast   TimeSource = "last"
+)
+
+// TimeRef is what the time of a time tag is counted from.
+type TimeRef string
+
+const (
+	// TimeRefStart is the start of the window.
+	TimeRefStart TimeRef = "start"
+	// TimeRefEnd is the end of the window.
+	TimeRefEnd TimeRef = "end"
+	// TimeRefFirst is the first trigger of the window.
+	TimeRefFirst TimeRef = "first"
+	// TimeRefTimestamp is the last Timestamp operation on the port.
+	TimeRefTimestamp TimeRef = "timestamp"
+	// TimeRefPort is the first trigger on another channel, TimeRefChannel.
+	TimeRefPort TimeRef = "port"
+)
+
+// ScopeTraceType is what the scope of a channel of a QTM records.
+type ScopeTraceType string
+
+const (
+	// ScopeTraceScope is the level of the input, a sample each nanosecond.
+	ScopeTraceScope ScopeTraceType = "scope"
+	// ScopeTraceTimetag is the times of the triggers.
+	ScopeTraceTimetag ScopeTraceType = "timetag"
+)
+
+// TriggerCondition is whether a thresholded count of triggers is 1 for fewer triggers than its
+// threshold, or for as many or more.
+type TriggerCondition string
+
+const (
+	TriggerLessThan           TriggerCondition = "less_than"
+	TriggerGreaterThanEqualTo TriggerCondition = "greater_than_equal_to"
+)

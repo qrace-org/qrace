@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -155,18 +156,18 @@ func TestAChipOrAWiringThatIsWrongIsNeverRead(t *testing.T) {
 		"tone = 1\n":                        "unknown field",
 		"[transmons.q0]\nfrequency = 'x'\n": "invalid type",
 	} {
-		_, err := twin.ParseChip(text, twin.TOML)
+		_, err := twin.ParseChip(text, rfqontrol.TOML)
 		requireInvalid(t, err, message)
 	}
-	_, err := twin.ParseChip(`{"transmons": {}, "resonators": {}, "flux_phase_bins": 3}`, twin.JSON)
+	_, err := twin.ParseChip(`{"transmons": {}, "resonators": {}, "flux_phase_bins": 3}`, rfqontrol.JSON)
 	requireInvalid(t, err, "flux_phase_bins of the chip is 3")
-	_, err = twin.ParseWiring("drives = {}\nbogus = 1\n", twin.TOML)
+	_, err = twin.ParseWiring("drives = {}\nbogus = 1\n", rfqontrol.TOML)
 	requireInvalid(t, err, "unknown field")
-	_, err = twin.ParseChip("", twin.Format(9))
+	_, err = twin.ParseChip("", rfqontrol.Format(9))
 	requireInvalid(t, err, "the format is 9")
 	_, err = twin.ReadChip(filepath.Join(t.TempDir(), "chip.ini"))
 	requireInvalid(t, err, "none of .json")
-	_, err = twin.ParseChip("a\x00b", twin.TOML)
+	_, err = twin.ParseChip("a\x00b", rfqontrol.TOML)
 	requireInvalid(t, err, "zero byte")
 }
 
@@ -196,64 +197,164 @@ func TestAChipAndAWiringAreValidatedWhereTheyAreMade(t *testing.T) {
 	requireInvalid(t, wiring.Validate(), "delay below 0")
 }
 
-// A chip and a wiring that Rust writes are read into the Go types without an attribute left over,
-// and the types write what Rust reads again.
-func TestTheTypesHaveTheAttributesOfTheLibrariesAndNoMore(t *testing.T) {
-	for _, name := range []string{"pair", "deep"} {
-		chipFile, wiringFile := "pair_chip.toml", "pair_wiring.toml"
-		if name == "deep" {
-			chipFile, wiringFile = "deep/chip.toml", "deep/wiring.toml"
-		}
-		chip, err := twin.ReadChip(data(chipFile))
-		if err != nil {
-			t.Fatalf("ReadChip: %v", err)
-		}
-		wiring, err := twin.ReadWiring(data(wiringFile))
-		if err != nil {
-			t.Fatalf("ReadWiring: %v", err)
-		}
-		for _, value := range []any{chip, wiring} {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				t.Fatalf("Marshal: %v", err)
-			}
-			switch value.(type) {
-			case twin.Chip:
-				again, err := twin.ParseChip(string(encoded), twin.JSON)
-				if err != nil || !reflect.DeepEqual(again, chip) {
-					t.Errorf("%s: a chip is not read again as itself: %v", name, err)
-				}
-			case twin.Wiring:
-				again, err := twin.ParseWiring(string(encoded), twin.JSON)
-				if err != nil || !reflect.DeepEqual(again, wiring) {
-					t.Errorf("%s: a wiring is not read again as itself: %v", name, err)
-				}
-			}
-		}
+// A field left at its zero value is not taken as a value that was given: where 0 means nothing,
+// the chip or the wiring is refused, and Start refuses it as Validate does.
+func TestAFieldLeftAtZeroIsRefused(t *testing.T) {
+	for name, change := range map[string]func(chip *twin.Chip){
+		"dispersive_shift": func(chip *twin.Chip) {
+			resonator := chip.Resonators["q0"]
+			resonator.DispersiveShift = 0
+			chip.Resonators["q0"] = resonator
+		},
+		"resonator q0": func(chip *twin.Chip) { chip.Resonators["q0"] = twin.Resonator{} },
+		"anharmonicity of coupler": func(chip *twin.Chip) {
+			chip.Couplers[firstKey(chip.Couplers)] = zeroCoupler(chip, func(coupler *twin.Coupler) { coupler.Anharmonicity = 0 })
+		},
+		"couplings": func(chip *twin.Chip) {
+			chip.Couplers[firstKey(chip.Couplers)] = zeroCoupler(chip, func(coupler *twin.Coupler) { coupler.Couplings = [2]float64{} })
+		},
+		"flux_per_amplitude": func(chip *twin.Chip) {
+			chip.Couplers[firstKey(chip.Couplers)] = zeroCoupler(chip, func(coupler *twin.Coupler) { coupler.FluxPerAmplitude = 0 })
+		},
+	} {
+		chip := readChip(t)
+		change(&chip)
+		requireInvalid(t, chip.Validate(), name)
 	}
-	// Each attribute of each type, set, is one the library has.
+
+	for name, change := range map[string]func(wiring *twin.Wiring){
+		"slot 0": func(wiring *twin.Wiring) {
+			drive := wiring.Drives["q0"]
+			drive.Slot = 0
+			wiring.Drives["q0"] = drive
+		},
+		"names no cluster": func(wiring *twin.Wiring) { wiring.Feedlines[0].Source.Component = "" },
+		"drive line":       func(wiring *twin.Wiring) { wiring.Drives["q0"] = twin.Connector{} },
+	} {
+		wiring := readWiring(t)
+		change(&wiring)
+		requireInvalid(t, wiring.Validate(), name)
+		_, err := twin.Start(readChip(t), wiring, twin.Options{})
+		requireInvalid(t, err, name)
+	}
+
+	chip := readChip(t)
+	chip.Resonators["q0"] = twin.Resonator{}
+	_, err := twin.Start(chip, readWiring(t), twin.Options{})
+	requireInvalid(t, err, "resonator q0")
+}
+
+func firstKey[V any](values map[string]V) string {
+	for key := range values {
+		return key
+	}
+	return ""
+}
+
+// zeroCoupler is the first coupler of a chip, with a change.
+func zeroCoupler(chip *twin.Chip, change func(coupler *twin.Coupler)) twin.Coupler {
+	coupler := chip.Couplers[firstKey(chip.Couplers)]
+	change(&coupler)
+	return coupler
+}
+
+// A chip and a wiring that Rust writes are read into the Go types with nothing left over, and
+// the Go types write back what Rust wrote: an attribute renamed, added or of another type on
+// either side shows up as a difference.
+func TestTheTypesHaveTheAttributesOfTheLibrariesAndNoMore(t *testing.T) {
+	for _, files := range [][2]string{{"pair_chip.toml", "pair_wiring.toml"}, {"deep/chip.toml", "deep/wiring.toml"}} {
+		chipText, err := os.ReadFile(data(files[0]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wiringText, err := os.ReadFile(data(files[1]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		chipJSON, err := twin.ChipJSON(string(chipText), rfqontrol.TOML)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wiringJSON, err := twin.WiringJSON(string(wiringText), rfqontrol.TOML)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chip, err := twin.ParseChip(string(chipText), rfqontrol.TOML)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wiring, err := twin.ParseWiring(string(wiringText), rfqontrol.TOML)
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireSameJSON(t, files[0], chip, chipJSON)
+		requireSameJSON(t, files[1], wiring, wiringJSON)
+	}
+
+	// Each attribute of each type, set, is one the library has, of the type it has: Rust writes
+	// back what Go wrote.
 	chip := twin.Chip{
-		Transmons:     map[string]twin.Transmon{"q0": {Frequency: 1, Anharmonicity: -1, RabiFrequency: 1, T1: 1, T2: 1, PhaseDirection: twin.PhaseAhead}},
-		Resonators:    map[string]twin.Resonator{"q0": {Frequency: 1, DispersiveShift: 1, BareFrequency: 1, CriticalAmplitude: 1, InternalQuality: 1, CouplingQuality: 1}},
-		Couplers:      map[string]twin.Coupler{"c": {Transmons: [2]string{"q0", "q0"}, MaxFrequency: 1, Asymmetry: 0.5, Anharmonicity: -1, Couplings: [2]float64{1, 1}, DirectCoupling: 1, T1: ptr(1.0), T2: ptr(1.0), FluxOffset: 1, FluxPerCurrent: 1, FluxPerAmplitude: 1}},
+		Transmons: map[string]twin.Transmon{
+			"q0": {Frequency: 5e9, Anharmonicity: -2e8, RabiFrequency: 1e7, T1: 1e-4, T2: 1e-4, PhaseDirection: twin.PhaseAhead},
+			"q1": {Frequency: 5.1e9, Anharmonicity: -2e8, RabiFrequency: 1e7, T1: 1e-4, T2: 1e-4, PhaseDirection: twin.PhaseBehind},
+		},
+		Resonators: map[string]twin.Resonator{
+			"q0": {Frequency: 7e9, DispersiveShift: -1e6, BareFrequency: 7.001e9, CriticalAmplitude: 0.1, InternalQuality: 1e5, CouplingQuality: 1e4},
+			"q1": {Frequency: 7.1e9, DispersiveShift: -1e6, BareFrequency: 7.101e9, CriticalAmplitude: 0.1, InternalQuality: 1e5, CouplingQuality: 1e4},
+		},
+		Couplers: map[string]twin.Coupler{"c": {
+			Transmons: [2]string{"q0", "q1"}, MaxFrequency: 8e9, Asymmetry: 0.5, Anharmonicity: -1e8,
+			Couplings: [2]float64{8e7, 8e7}, DirectCoupling: 1e6, T1: ptr(1e-5), T2: ptr(1e-5),
+			FluxOffset: 0.1, FluxPerCurrent: 1e3, FluxPerAmplitude: 0.25,
+		}},
 		StaticZZ:      ptr(false),
 		NoiseSeed:     ptr(uint64(1)),
 		FluxPhaseBins: ptr(uint32(64)),
 	}
-	encoded, _ := json.Marshal(chip)
-	if _, err := twin.ParseChip(string(encoded), twin.JSON); err != nil && strings.Contains(err.Error(), "unknown field") {
-		t.Errorf("a Go attribute the library lacks: %v", err)
+	encoded, err := json.Marshal(chip)
+	if err != nil {
+		t.Fatal(err)
 	}
-	connector := twin.Connector{Component: "c", Slot: 1, Index: 1, Gain: 1}
+	written, err := twin.ChipJSON(string(encoded), rfqontrol.JSON)
+	if err != nil {
+		t.Fatalf("a chip with every attribute set: %v", err)
+	}
+	requireSameJSON(t, "every attribute of a chip", chip, written)
+
+	connector := twin.Connector{Component: "cluster", Slot: 2, Index: 1, Gain: -3}
 	wiring := twin.Wiring{
 		Drives:    map[string]twin.Connector{"q0": connector},
 		Feedlines: []twin.Feedline{{Transmons: []string{"q0"}, Source: connector, Sink: connector, Noise: 1, Delay: 1}},
 		Fluxes:    map[string]twin.FluxLine{"c": {Port: connector, MixerFrequency: ptr(1.0)}},
-		Biases:    map[string]twin.BiasLine{"c": {Component: "s", Module: 1, Dac: 1, Resistance: ptr(1.0)}},
+		Biases:    map[string]twin.BiasLine{"c": {Component: "spi", Module: 1, Dac: 1, Resistance: ptr(1.0)}},
 	}
-	encoded, _ = json.Marshal(wiring)
-	if _, err := twin.ParseWiring(string(encoded), twin.JSON); err != nil && strings.Contains(err.Error(), "unknown field") {
-		t.Errorf("a Go attribute the library lacks: %v", err)
+	encoded, err = json.Marshal(wiring)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err = twin.WiringJSON(string(encoded), rfqontrol.JSON)
+	if err != nil {
+		t.Fatalf("a wiring with every attribute set: %v", err)
+	}
+	requireSameJSON(t, "every attribute of a wiring", wiring, written)
+}
+
+// requireSameJSON fails unless Go writes value as the JSON that Rust wrote.
+func requireSameJSON(t *testing.T, name string, value any, written string) {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fromGo, fromRust any
+	if err := json.Unmarshal(encoded, &fromGo); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(written), &fromRust); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(fromGo, fromRust) {
+		t.Errorf("%s: Rust writes\n%s\nand Go\n%s", name, written, encoded)
 	}
 }
 
