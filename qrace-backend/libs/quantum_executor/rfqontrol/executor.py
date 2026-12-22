@@ -38,6 +38,7 @@ from ..base.quantum_job.dtos import MeasRet, NativeQobjConfig
 from ..base.quantum_job.typing import QExperimentResult
 from ..utils.instruments import CLUSTER_INSTRUMENT_TYPE, QuantifyMetadata
 from ..utils.logger import ExperimentLogger
+from .defcals import add_pulse_calibration
 from .device import get_ahead_qubits, get_device
 from .program import Program, get_program
 from .twin import get_chip, get_modules, get_wiring
@@ -218,6 +219,24 @@ class RfqontrolExecutor(QuantumExecutor):
             results,
             compiled.program.labels,
             is_averaged=native_config.meas_return == MeasRet.AVERAGED,
+        )
+
+    def add_pulse_calibration(
+        self, calibration: DeviceCalibration
+    ) -> DeviceCalibration:
+        """Adds to the calibration the frames the device's pulse-level jobs may play on and
+        its gates' defcals, each playing what its gate plays; none if its backend config
+        sets no pulse limits, as it then takes no pulse-level jobs
+
+        Args:
+            calibration: the device's calibration, of this executor's backend config
+
+        Returns:
+            the calibration, with the frames and defcals where the device takes
+            pulse-level jobs
+        """
+        return add_pulse_calibration(
+            calibration, self.backend_config, self.hardware_config
         )
 
     def recalibrate(self, **kwargs) -> DeviceCalibration | None:

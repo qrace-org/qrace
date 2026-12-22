@@ -251,3 +251,107 @@ def _get_program(executor: RfqontrolExecutor, body: str):
         executor._frame_frequencies,
         1e-9,
     )
+
+
+@pytest.mark.parametrize("phase_direction", [None, "ahead"])
+@pytest.mark.parametrize(
+    "statement", ["x $0;", "sx $1;", "rz(0.3) $0;", "cz $0, $1;", "cz $1, $0;"]
+)
+def test_a_published_defcal_plays_what_its_gate_plays(
+    tmp_path, statement, phase_direction
+):
+    """The same pulses at the same times, also where a shift moves the carrier ahead,
+    whose gates' and cal blocks' shifts are negated, though not the CZ's corrections"""
+    from libs.quantum_executor.rfqontrol.defcals import get_pulse_calibration
+
+    seed_file = tmp_path / "seed.toml"
+    seed_file.write_text(toml.dumps(toml.load(get_fixture_path("sim_2q.seed.toml"))))
+    device = get_chip_executor(
+        tmp_path,
+        seed_file,
+        phase_direction=phase_direction,
+        calibrator="none",
+        executor_type="rfqontrol",
+    )
+    try:
+        _, defcals = get_pulse_calibration(
+            device.backend_config, device.hardware_config
+        )
+        programs = "\n".join(defcal.program for defcal in defcals)
+
+        by_gate = _get_timed_operations(device, statement)
+        by_defcal = _get_timed_operations(
+            device, f'defcalgrammar "openpulse";\n{programs}\n{statement}'
+        )
+    finally:
+        device.close()
+
+    assert by_defcal == by_gate
+
+
+def test_a_device_publishes_its_frames_and_its_gates_defcals(executor):
+    """Where its backend config sets pulse limits, as it then takes pulse-level jobs"""
+    from libs.device_parameters import DeviceCalibration
+    from libs.quantum_executor.rfqontrol.defcals import add_pulse_calibration
+
+    calibration = DeviceCalibration.from_config(executor.backend_config)
+    assert executor.add_pulse_calibration(calibration) == calibration
+    limits = toml.load(get_fixture_path("backend_config.toml"))["pulse_limits"]
+    backend_config = executor.backend_config.model_validate(
+        {**executor.backend_config.model_dump(), "pulse_limits": limits}
+    )
+
+    calibration = add_pulse_calibration(
+        calibration, backend_config, executor.hardware_config
+    )
+
+    assert [frame.name for frame in calibration.frames] == [
+        "q12_drive",
+        "q12_q13_coupler",
+        "q12_readout",
+        "q13_drive",
+        "q13_readout",
+    ]
+    assert sorted((d.gate, tuple(d.qubits)) for d in calibration.defcals) == [
+        ("cz", (0, 1)),
+        ("cz", (1, 0)),
+        ("rz", (0,)),
+        ("rz", (1,)),
+        ("sx", (0,)),
+        ("sx", (1,)),
+        ("x", (0,)),
+        ("x", (1,)),
+    ]
+
+
+def _get_timed_operations(executor: RfqontrolExecutor, body: str):
+    """Gets the operations rfqontrol times of a circuit that measures both qubits after
+    the body, but the idles, each with its time, port, clock, phase shift and samples"""
+    import rfqontrol
+
+    from libs.quantum_executor.base.qasm import to_native_circuit
+
+    qasm = get_qasm(body + "\nc[0] = measure $0;\nc[1] = measure $1;", num_clbits=2)
+    circuit = to_native_circuit(QasmCircuit(name="t", qasm=qasm, num_clbits=2), dt=1e-9)
+    program = get_program(
+        circuit,
+        executor._device,
+        executor.backend_config.device_config.qubit_numbers,
+        executor._ahead,
+        executor._frame_frequencies,
+        1e-9,
+    )
+    schedule = rfqontrol.convert_to_schedule(program.text, time_step=1e-9)
+    timed = rfqontrol.compile_to_device(schedule, {"elements": {}, "edges": {}})
+    return [
+        (
+            operation["name"],
+            operation["time"],
+            operation.get("port"),
+            operation.get("clock"),
+            operation.get("phase_shift"),
+            str(operation.get("samples")),
+        )
+        for operation in timed["operations"]
+        if operation["name"] != "IdlePulse"
+    ]

@@ -25,17 +25,20 @@ from .device import (
     RELAXATION_DURATION,
     RESET_DURATION,
     TIMEGRID,
-    Coupler,
     Device,
     Qubit,
     get_element_name,
+)
+from .waveforms import (
+    SAMPLE_TIME,
+    format_samples,
+    get_drag_samples,
+    get_soft_square_samples,
 )
 
 # the bits the program measures into, and those its blocks capture into
 MEASURED = "m"
 CAPTURED = "p"
-# rfqontrol plays a waveform of samples at one a nanosecond
-SAMPLE_TIME = 1e-9
 
 
 @dataclass(frozen=True)
@@ -256,16 +259,13 @@ class _Writer:
     def _add_rxy_defcal(self, index: int) -> None:
         qubit_id, qubit = self._get_qubit(index)
         drive = self._drive(qubit)
-        # qblox-scheduler's DRAG pulse spans DRAG_NR_SIGMA standard deviations each side
-        sigma = qubit.duration / 8
-        pulse = (
-            f"drag({_number(qubit.amp180)}, {_duration(qubit.duration)}, "
-            f"{_duration(sigma)}, {_number(qubit.beta)})"
-        )
+        # the samples the published x plays, so that a job's copy of it plays the same
+        samples = format_samples(get_drag_samples(qubit))
         self.defcals.setdefault(
             f"rxy {index}",
             f"defcal rxy(float theta, float phi) ${index} {{\n"
-            f"    play({drive}, phase_shift(scale({pulse}, theta / pi), phi));\n"
+            f"    waveform pi_pulse = {samples};\n"
+            f"    play({drive}, phase_shift(scale(pi_pulse, theta / pi), phi));\n"
             f"}}\n",
         )
 
@@ -318,7 +318,8 @@ class _Writer:
         if coupler.duration > 0:
             if coupler.wait > 0:
                 body.append(f"delay[{_duration(coupler.wait)}] {flux};")
-            body.append(f"waveform square = {_get_soft_square(coupler)};")
+            square = format_samples(get_soft_square_samples(coupler))
+            body.append(f"waveform square = {square};")
             body.append(f"play({flux}, square);")
             if coupler.wait > 0:
                 body.append(f"delay[{_duration(coupler.wait)}] {flux};")
@@ -450,29 +451,6 @@ class _Writer:
             self.captured += 1
             return [f"barrier {frame}, {acquisition};", statement]
         raise UnsupportedCircuitError(f"{type(op).__name__} is not supported")
-
-
-def _get_soft_square(coupler: Coupler) -> str:
-    """Gets qblox-scheduler's soft square pulse of the coupler's CZ, a square convolved
-    with a Hann window of half its samples, as a waveform of a sample a nanosecond"""
-    count = int(round(coupler.duration / SAMPLE_TIME))
-    samples = [coupler.amplitude] * count
-    if count > 1:
-        width = count // 2
-        # scipy's symmetric Hann window
-        window = (
-            [0.5 - 0.5 * math.cos(2 * math.pi * k / (width - 1)) for k in range(width)]
-            if width > 1
-            else [1.0]
-        )
-        total = sum(window)
-        full = [0.0] * (count + width - 1)
-        for i, sample in enumerate(samples):
-            for k, weight in enumerate(window):
-                full[i + k] += sample * weight
-        start = (width - 1) // 2
-        samples = [value / total for value in full[start : start + count]]
-    return "{" + ", ".join(_number(sample) for sample in samples) + "}"
 
 
 def _number(value: float) -> str:

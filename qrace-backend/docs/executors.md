@@ -119,9 +119,9 @@ out as a measurement of the frame's qubit).
 Both are checked at upload. The limits are checked again before the job runs.
 
 **Published `defcal`s.** A device that takes pulse-level jobs publishes its frames, and its
-`x`, `sx`, `rz` and `cz` as `defcal`s, with its calibration (`quantify/defcals.py`). Each is
-the gate compiled on the device and written out as samples, delays and phase shifts, so a job
-that copies one plays exactly what the gate plays. `measure` is not published, as jobs may
+`x`, `sx`, `rz` and `cz` as `defcal`s, with its calibration (`quantify/defcals.py`, or
+`rfqontrol/defcals.py`). Each is the gate's pulses written out as samples, delays and phase
+shifts, so a job that copies one plays exactly what the gate plays. `measure` is not published, as jobs may
 not define it.
 
 **Phase directions.** A phase shift moves a drive's carrier ahead or behind, as the device
@@ -183,7 +183,8 @@ metadata, for the clusters' addresses.
 **Compiling.** `rfqontrol/program.py` writes each circuit as an OpenQASM 3 program on the
 device's qubits, declared as `q[i]` in the circuit's order. Each native gate is done by a
 `defcal` of the pulses the quantify executor plays for it, from the same calibration
-(`rfqontrol/device.py`): `rxy` a DRAG pulse, `rz` a phase shift, negated where the carrier
+(`rfqontrol/device.py`): `rxy` the samples of qblox-scheduler's DRAG pulse
+(`rfqontrol/waveforms.py`), which the published `x` and `sx` give, `rz` a phase shift, negated where the carrier
 goes ahead, `cz` the coupler's soft square pulse and its phase corrections, `measure` the
 readout pulse and a `capture_v1`. A shot starts with 500 µs idle; a reset is 300 µs idle. A
 `cal` block plays on the frames of its gates, its waveforms as samples a nanosecond apart, so

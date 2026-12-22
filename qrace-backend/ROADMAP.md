@@ -45,8 +45,6 @@ quantify executor gives on the simulated chip. Left of it:
   populations between readings, so a qubit read while its entangled partner is still played
   loses the correlation: a Bell pair read a gate apart comes out uniform. The barrier hides
   it for a circuit's last measurements; the twin is to keep the state a reading leaves.
-- **Published `defcal`s.** `add_pulse_calibration` publishes none yet; it is to publish the
-  program's `defcal`s, as the quantify executor publishes its gates as samples.
 - **Packaging.** `pkg/build.sh` is to build rfqontrol's wheel from the commit `uv.lock` pins,
   as `pkg/build-bragi.sh` builds bragi's, and the release to ship it; both CI pipelines then
   need Rust.
