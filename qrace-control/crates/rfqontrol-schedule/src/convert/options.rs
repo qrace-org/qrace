@@ -184,19 +184,14 @@ impl Converter<'_> {
         identifier: &Identifier,
     ) -> Result<()> {
         let name = &identifier.name;
-        if keyword == IOKeyword::Input {
-            self.check_is_at_top(span, "an 'input' declaration")?;
-        }
+        let what = match keyword {
+            IOKeyword::Input => "an 'input' declaration",
+            IOKeyword::Output => "an 'output' declaration",
+        };
+        self.check_is_at_top(span, what)?;
         self.check_is_new(identifier)?;
         if keyword == IOKeyword::Output {
-            let ClassicalTypeKind::BitType { size } = &classical_type.kind else {
-                let message = "an 'output' that is not of bits is not converted yet";
-                return Err(get_error(ErrorKind::Unsupported, span, message));
-            };
-            self.registers
-                .add_bits(identifier, size.as_deref(), &self.variables)?;
-            self.variables.add_bits(name);
-            return Ok(());
+            return self.add_output(classical_type, identifier);
         }
         let Some(input) = self.options.inputs.get(name) else {
             let message = format!("the input '{name}' is given no value");

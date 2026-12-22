@@ -954,10 +954,6 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
             "line 1, column 15: 'switch' in a gate definition is not converted yet",
         ),
         (
-            "output float theta;",
-            "line 1, column 1: an 'output' that is not of bits is not converted yet",
-        ),
-        (
             "extern f(int) -> int;",
             "line 1, column 1: 'extern' is not converted yet",
         ),
@@ -967,8 +963,8 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
              program, or write ns, us, ms or s",
         ),
         (
-            "qubit q; rx(popcount(3)) q;",
-            "line 1, column 13: the function 'popcount' is not evaluated",
+            "qubit q; rx(rotl(3, 1)) q;",
+            "line 1, column 13: the function 'rotl' is not evaluated",
         ),
         (
             "qubit q; { const int q = 1; }",

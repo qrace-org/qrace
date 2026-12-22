@@ -16,9 +16,9 @@ mod utils;
 
 use std::collections::BTreeMap;
 
-use rfqontrol::qblox::{AcquisitionValues, Cluster, CompiledInstructions, HardwareConfig};
-use rfqontrol::schedule::QuantumDevice;
-use rfqontrol::{ErrorKind, compile};
+use rfqontrol::qblox::{AcquisitionValues, BinMode, Cluster, CompiledInstructions, HardwareConfig};
+use rfqontrol::schedule::{ConversionOptions, OutputValues, QuantumDevice};
+use rfqontrol::{ErrorKind, compile, compute_outputs};
 use rfqontrol_emulator::qblox::{ClusterConfig, ModuleType, RawBin};
 use utils::{TIMEOUT, start_emulator};
 
@@ -81,6 +81,66 @@ fn a_program_runs_and_its_bit_comes_back_for_every_shot() {
         results["c"].values,
         AcquisitionValues::Thresholded(shots.map(f64::from).to_vec())
     );
+}
+
+#[test]
+fn a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_shot() {
+    let program = "OPENQASM 3; qubit q; bit c; output int ones; ones = 0;
+        output bit[2] both; for int i in [0:1] { c = measure q; ones += int(c); both[i] = c; }
+        output float share; share = ones / 2.0; output bool any; any = ones > 0;";
+    let compiled = compile(program, SHOTS, &get_device(), &get_hardware()).unwrap();
+    let instructions = &compiled.clusters["cluster0"];
+    let emulator = start_emulator(&ClusterConfig {
+        modules: BTreeMap::from([(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)]),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster.prepare(instructions).unwrap();
+    // Two acquisitions in each shot, one after the other.
+    let measured: [u32; 16] = [0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0];
+    let bins = measured.map(|threshold| RawBin {
+        is_valid: true,
+        path0: 0,
+        path1: 0,
+        threshold,
+        avg_cnt: 1,
+    });
+    emulator.set_next_bins(QRM_SLOT, 0, "0", bins.to_vec());
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let mut results = cluster.get_results(instructions).unwrap();
+    let options = ConversionOptions::default();
+
+    let outputs = compute_outputs(program, &results, SHOTS, &options).unwrap();
+
+    let AcquisitionValues::Thresholded(bits) = &results["c"].values else {
+        panic!("{:?}", results["c"]);
+    };
+    let shots = bits.chunks(2);
+    let ones: Vec<i64> = shots
+        .clone()
+        .map(|shot| (shot[0] + shot[1]) as i64)
+        .collect();
+    assert_eq!(ones, [0, 1, 1, 2, 0, 2, 1, 1]);
+    assert_eq!(outputs["ones"].values, OutputValues::Int(ones.clone()));
+    assert_eq!(
+        outputs["both"].values,
+        OutputValues::Bool(bits.iter().map(|bit| *bit == 1.0).collect())
+    );
+    assert_eq!(outputs["both"].shape, [2]);
+    let share = ones.iter().map(|ones| *ones as f64 / 2.0).collect();
+    assert_eq!(outputs["share"].values, OutputValues::Float(share));
+    let any = ones.iter().map(|ones| *ones > 0).collect();
+    assert_eq!(outputs["any"].values, OutputValues::Bool(any));
+
+    // An average over the shots has no bit of each, and other numbers of shots do not fit.
+    let refused = compute_outputs(program, &results, SHOTS + 1, &options).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::InvalidInput, "{refused}");
+    results.get_mut("c").unwrap().bin_mode = BinMode::Average;
+    let refused = compute_outputs(program, &results, SHOTS, &options).unwrap_err();
+    assert!(refused.message.contains("averaged"), "{refused}");
+    let refused = compute_outputs(program, &BTreeMap::new(), SHOTS, &options).unwrap_err();
+    assert!(refused.message.contains("no bit 'c'"), "{refused}");
 }
 
 #[test]
@@ -321,8 +381,8 @@ fn a_program_is_refused_at_the_stage_that_cannot_take_it() {
         ),
         (
             "qubit q;\noutput float t;",
-            ErrorKind::Unsupported,
-            "line 2, column 1: an 'output'",
+            ErrorKind::InvalidInput,
+            "line 2, column 14: the output 't' is given no value",
         ),
         (
             "qubit q;\nint n;\nwhile (n < 2) x q;",

@@ -504,12 +504,12 @@ fn a_value_that_makes_no_sense_is_invalid_input_with_its_place() {
 fn a_value_that_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
     let cases = [
         (
-            "qubit q; bit c; c = measure q; int n = int(c);",
-            "line 1, column 44: a value from 'c' is not converted yet: what is measured is not known before the program is run",
+            "qubit q; bit c; c = measure q; int n = int(c); rx(n) q;",
+            "line 1, column 51: a value from 'n' is not converted yet: what is measured is not known before the program is run",
         ),
         (
-            "qubit q; bit c; int n; n = c;",
-            "line 1, column 28: a value from 'c' is not converted yet: what is measured is not known before the program is run",
+            "qubit q; bit c; c = measure q; const int n = int(c);",
+            "line 1, column 50: a value from 'c' is not converted yet: what is measured is not known before the program is run",
         ),
         (
             "qubit q; bit c; while (c == 0) { c = measure q; }",

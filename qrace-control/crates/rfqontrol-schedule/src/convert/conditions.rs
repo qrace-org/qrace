@@ -349,6 +349,13 @@ impl Converter<'_> {
     fn check_is_played(&self, span: Span, played: &Played) -> Result<()> {
         let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
         for bit in &played.bits {
+            if self.computation.bits.contains_key(bit) {
+                let message = format!(
+                    "an 'if' on '{bit}', which is worked out from what is measured, is not \
+                     converted yet: a cluster plays on what is measured itself"
+                );
+                return Err(unsupported(&message));
+            }
             let Some(measured) = self.measured.get(bit) else {
                 let message = format!(
                     "an 'if' on '{bit}', which was given no value and nothing was measured into"

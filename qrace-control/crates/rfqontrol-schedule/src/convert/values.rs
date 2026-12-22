@@ -64,7 +64,7 @@ impl Value {
 /// The type a constant or a variable is declared with. A whole number has its width in bits,
 /// if it was given one; a `float` and an `angle` are both a float of 64 bits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Type {
+pub(super) enum Type {
     Int(Option<u32>),
     Uint(Option<u32>),
     Float,
@@ -77,6 +77,9 @@ struct Variable {
     kind: Type,
     /// None until the variable is given a value.
     value: Option<Value>,
+    /// The node of the value of one that is worked out from what is measured, which has no
+    /// `value` then.
+    computed: Option<usize>,
     is_constant: bool,
     /// Whether a `cal` declared it: a calibration sees it, where it sees no other variable.
     is_of_calibration: bool,
@@ -330,6 +333,7 @@ impl Variables {
         let variable = Variable {
             kind,
             value,
+            computed: None,
             is_constant,
             is_of_calibration: self.sees_only_constants,
         };
@@ -382,8 +386,48 @@ impl Variables {
         let scopes = self.scopes.iter_mut().rev();
         if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
             variable.value = Some(value);
+            variable.computed = None;
         }
         Ok(())
+    }
+
+    /// Declares a variable whose value is worked out from what is measured, at `node`.
+    pub(super) fn add_computed(
+        &mut self,
+        kind: Type,
+        identifier: &Identifier,
+        node: usize,
+    ) -> Result<()> {
+        self.add(kind, identifier, None, "variable", false)?;
+        self.set_computed(&identifier.name, node);
+        Ok(())
+    }
+
+    /// Gives a variable a value that is worked out from what is measured, at `node`.
+    pub(super) fn set_computed(&mut self, name: &str, node: usize) {
+        let scopes = self.scopes.iter_mut().rev();
+        if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
+            variable.value = None;
+            variable.computed = Some(node);
+        }
+    }
+
+    /// The node of a variable whose value is worked out from what is measured.
+    pub(super) fn get_computed(&self, name: &str) -> Option<usize> {
+        self.get_seen(name).and_then(|variable| variable.computed)
+    }
+
+    /// The type of a variable that may be given a value.
+    pub(super) fn get_assignable_type(&self, identifier: &Identifier) -> Result<Type> {
+        self.get_assignable(identifier)
+            .map(|variable| variable.kind)
+    }
+
+    /// The type and the value of a variable, or the node of one that is worked out from
+    /// what is measured.
+    pub(super) fn get_state(&self, name: &str) -> Option<(Option<Value>, Option<usize>)> {
+        let variable = self.get_seen(name)?;
+        Some((variable.value, variable.computed))
     }
 
     /// The variable of a name, which is not a constant.
@@ -412,7 +456,7 @@ impl Variables {
     }
 
     /// The type a declaration or a cast names; none for one that is not evaluated.
-    fn get_type(&self, classical_type: &ClassicalType) -> Result<Option<Type>> {
+    pub(super) fn get_type(&self, classical_type: &ClassicalType) -> Result<Option<Type>> {
         Ok(Some(match &classical_type.kind {
             ClassicalTypeKind::IntType { size } => Type::Int(self.get_width(size.as_deref())?),
             ClassicalTypeKind::UintType { size } => Type::Uint(self.get_width(size.as_deref())?),
@@ -426,7 +470,7 @@ impl Variables {
     }
 
     /// The width in bits that an `int` or a `uint` is given, if any.
-    fn get_width(&self, size: Option<&Expression>) -> Result<Option<u32>> {
+    pub(super) fn get_width(&self, size: Option<&Expression>) -> Result<Option<u32>> {
         let Some(size) = size else {
             return Ok(None);
         };
@@ -525,6 +569,9 @@ impl Variables {
         let Some((variable, place)) = self.get_bit_place(name, expression.span, &indexes)? else {
             return Ok(None);
         };
+        if variable.computed.is_some() {
+            return Err(get_not_known(name, expression.span));
+        }
         let Some(Value::Integer(number)) = variable.value else {
             let message = format!("'{name}' has no value yet");
             return Err(get_error(
@@ -660,6 +707,7 @@ impl Variables {
             let variable = Variable {
                 kind: Type::Float,
                 value: Some(value),
+                computed: None,
                 is_constant: true,
                 is_of_calibration: false,
             };
@@ -745,33 +793,17 @@ impl Variables {
                             .get_result(span)
                             .ok_or_else(|| self.get_unknown(name, span));
                     };
+                    if variable.computed.is_some() {
+                        return Err(get_not_known(name, span));
+                    }
                     variable
                         .value
                         .ok_or_else(|| invalid(&format!("'{name}' has no value yet")))?
                 }
             },
             ExpressionKind::UnaryExpression { op, expression } => {
-                match (op, self.get_value(expression)?) {
-                    (UnaryOperator::Negate, Value::Integer(value)) => Value::Integer(
-                        value
-                            .checked_neg()
-                            .ok_or_else(|| invalid("the number is too large"))?,
-                    ),
-                    (UnaryOperator::Negate, Value::Float(value)) => Value::Float(-value),
-                    (UnaryOperator::Negate, Value::Duration(value)) => Value::Duration(-value),
-                    (UnaryOperator::Negate, Value::Bool(_) | Value::Bit(_)) => {
-                        return Err(invalid("'-' takes a number or a duration"));
-                    }
-                    (UnaryOperator::Not, Value::Bool(value) | Value::Bit(value)) => {
-                        Value::Bool(!value)
-                    }
-                    (UnaryOperator::Not, _) => return Err(invalid("'!' takes true or false")),
-                    (UnaryOperator::BitNot, Value::Integer(value)) => Value::Integer(!value),
-                    (UnaryOperator::BitNot, Value::Bit(value)) => Value::Bit(!value),
-                    (UnaryOperator::BitNot, _) => {
-                        return Err(invalid("'~' takes a whole number"));
-                    }
-                }
+                get_unary(*op, self.get_value(expression)?)
+                    .map_err(|(kind, message)| get_error(kind, span, &message))?
             }
             ExpressionKind::BinaryExpression { op, lhs, rhs }
                 if matches!(op, BinaryOperator::And | BinaryOperator::Or) =>
@@ -968,14 +1000,47 @@ impl Number {
     }
 }
 
-type Refusal = (ErrorKind, String);
+pub(super) type Refusal = (ErrorKind, String);
+
+/// The error for a value that is worked out from what is measured, where it has to be known.
+pub(super) fn get_not_known(name: &str, span: Span) -> Error {
+    let message = format!(
+        "a value from '{name}' is not converted yet: what is measured is not known before the \
+         program is run"
+    );
+    get_error(ErrorKind::Unsupported, span, &message)
+}
+
+pub(super) fn get_unary(op: UnaryOperator, value: Value) -> std::result::Result<Value, Refusal> {
+    Ok(match (op, value) {
+        (UnaryOperator::Negate, Value::Integer(value)) => Value::Integer(
+            value
+                .checked_neg()
+                .ok_or_else(|| get_invalid("the number is too large"))?,
+        ),
+        (UnaryOperator::Negate, Value::Float(value)) => Value::Float(-value),
+        (UnaryOperator::Negate, Value::Duration(value)) => Value::Duration(-value),
+        (UnaryOperator::Negate, Value::Bool(_) | Value::Bit(_)) => {
+            return Err(get_invalid("'-' takes a number or a duration"));
+        }
+        (UnaryOperator::Not, Value::Bool(value) | Value::Bit(value)) => Value::Bool(!value),
+        (UnaryOperator::Not, _) => return Err(get_invalid("'!' takes true or false")),
+        (UnaryOperator::BitNot, Value::Integer(value)) => Value::Integer(!value),
+        (UnaryOperator::BitNot, Value::Bit(value)) => Value::Bit(!value),
+        (UnaryOperator::BitNot, _) => return Err(get_invalid("'~' takes a whole number")),
+    })
+}
 
 /// A value as a type. The error is what is wrong with the value, to follow what the value is
 /// called.
 ///
 /// A cast to a whole number drops the fraction, as in C, and a number that is cast to a
 /// `bool` is true unless it is 0. The widths of `float` and `angle` are not applied.
-fn get_typed(kind: Type, value: Value, is_cast: bool) -> std::result::Result<Value, String> {
+pub(super) fn get_typed(
+    kind: Type,
+    value: Value,
+    is_cast: bool,
+) -> std::result::Result<Value, String> {
     let (is_signed, width) = match (kind, value) {
         (Type::Float, Value::Bool(flag)) if is_cast => {
             return Ok(Value::Float(f64::from(u8::from(flag))));
@@ -1258,7 +1323,7 @@ pub(crate) fn is_function(name: &str) -> bool {
     FUNCTIONS.contains(&name)
 }
 
-fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, Refusal> {
+pub(super) fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, Refusal> {
     let function: fn(f64) -> f64 = match name {
         "sin" => f64::sin,
         "cos" => f64::cos,
@@ -1276,6 +1341,15 @@ fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, R
                 return Err(get_invalid("'mod' takes two whole numbers"));
             };
             return get_binary(BinaryOperator::Modulo, arguments[0], arguments[1]);
+        }
+        "popcount" => {
+            return match arguments {
+                [Value::Integer(number @ 0..)] => Ok(Value::Integer(number.count_ones().into())),
+                [Value::Bit(flag)] => Ok(Value::Integer(i64::from(*flag))),
+                _ => Err(get_invalid(
+                    "'popcount' takes bits, or a number that is not negative",
+                )),
+            };
         }
         _ if is_function(name) => {
             let message = format!("the function '{name}' is not evaluated");

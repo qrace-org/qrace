@@ -328,6 +328,7 @@ impl Converter<'_> {
             };
             if let Some(measured) = bit.and_then(|bit| self.measured.get_mut(bit)) {
                 measured.place = Some(place);
+                measured.is_captured = true;
             }
         }
         self.tracks.align(Some(&unit));
@@ -1077,6 +1078,12 @@ impl Converter<'_> {
         // The bit of a measurement that a 'defcal' does has its qubit and its number.
         if let Some(measured) = self.measured.get_mut(label) {
             measured.place = place;
+            // One capture is that of the measurement; more into the bit are acquisitions of
+            // their own.
+            if measured.is_captured {
+                measured.index = self.computation.count_acquisition(label);
+            }
+            measured.is_captured = true;
             return;
         }
         if !self.registers.has_bit_label(label) {
@@ -1091,8 +1098,11 @@ impl Converter<'_> {
             label: label.to_owned(),
             place,
             is_conditional: self.conditional_frames.is_some(),
+            index: self.computation.count_acquisition(label),
+            is_captured: true,
         };
         self.bit_values.remove(label);
+        self.computation.bits.remove(label);
         self.measured.insert(label.to_owned(), measured);
     }
 
