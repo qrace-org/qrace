@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Releases: a `v*` tag publishes the Python wheel and the C libraries as a GitLab release, and on GitHub as a
+  GitHub release with macOS builds too.
 - Schedules are built in code from typed operations: `rfqontrol.ScheduleBuilder` and `rfqontrol.operations` in
   Python, `schedule.Builder` and a struct for each operation in Go, `rfq_operation_*` and
   `rfq_schedule_builder_*` in C. Rust checks each operation when made, its placement when added and the

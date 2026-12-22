@@ -191,3 +191,36 @@ detail below it.
 - Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
   the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the supported firmware
   range, and dates the `[Unreleased]` section.
+
+### Releases
+
+1. Set the version in the workspace's `Cargo.toml` (`[workspace.package]` and `[workspace.dependencies]`), and
+   update `Cargo.lock`.
+2. Turn the changelog's `[Unreleased]` section into `## [X.Y.Z] - <date>`, under a new, empty `[Unreleased]`.
+3. Commit to `main`, tag it and push both to GitLab:
+
+   ```shell
+   git tag -a vX.Y.Z -m "rfqontrol X.Y.Z"
+   git push gitlab main vX.Y.Z
+   ```
+
+The tag's pipeline fails if the tag is not `v` followed by the version in `Cargo.toml`. It publishes, to the
+project's package registry and as a GitLab release of the tag, the wheel for Linux x86_64, the source
+distribution, and the C libraries with their headers (`rfqontrol-X.Y.Z-x86_64-linux.tar.gz`). The release's
+notes are the version's changelog section.
+
+Pushing the tag to GitHub builds the same for Linux x86_64 and macOS arm64, and attaches it to a GitHub release.
+
+Install the wheel by its URL:
+
+```shell
+pip install https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol/packages/generic/rfqontrol/X.Y.Z/rfqontrol-X.Y.Z-cp310-abi3-manylinux_2_28_x86_64.whl
+```
+
+A private project needs a token with the `read_api` scope. Download with it, then install the files:
+
+```shell
+curl --fail --location --header "PRIVATE-TOKEN: $GITLAB_TOKEN" --remote-name \
+    https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol/packages/generic/rfqontrol/X.Y.Z/rfqontrol-X.Y.Z-cp310-abi3-manylinux_2_28_x86_64.whl
+pip install ./*.whl
+```
