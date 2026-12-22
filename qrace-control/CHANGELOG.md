@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and weights, clears the flags of a sequencer, and keeps marker inversion, the external trigger input, the
   LED brightness and the predistortion filters, so a snapshot of a cluster of QCM and QRM modules leaves no
   error. Nor does one of a QTM: the emulator keeps the settings of its quads, and its inputs read low.
+- The `InstrumentCoordinator` of `qblox-scheduler` runs schedules on the emulated cluster and on the twin,
+  through that driver.
 - The twin is compared with tergite-twin's own cluster on whole programs: a Rabi oscillation, a T1 decay and
   a Ramsey fringe.
 - An OpenQASM `if` in a box, or in a gate with a duration, is converted on a bit that was measured outside it
@@ -56,6 +58,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An emulated sequencer with `sync_en` whose program has a `wait_sync` waits for every armed one with
+  `sync_en` to be started, so that sequencers started one by one, with states read in between, play together.
 - A conditional no longer counts a result sent less than 364 ns before the acquisition it plays on
   starts, such as that of the measurement before it or of the last one of the repetition before: the
   count of triggers is set back once it has been counted. A program where that takes other timing is

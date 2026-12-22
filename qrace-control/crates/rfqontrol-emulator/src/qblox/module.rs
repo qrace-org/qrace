@@ -156,13 +156,20 @@ impl Module {
         }
     }
 
-    /// The module as a run starts, with the sequencers that wait for it; `None` if none does.
-    pub(crate) fn get_setup(&self, slot: u32) -> Option<ModuleSetup> {
+    /// Whether a sequencer that synchronizes is armed and not yet started: those that wait for
+    /// one another at `wait_sync` cannot go on until it is.
+    pub(crate) fn has_awaited_sequencer(&self) -> bool {
+        self.sequencers.iter().any(Sequencer::is_awaited)
+    }
+
+    /// The module as a run starts, with the sequencers that are ready for it; `None` if none
+    /// is. While one is awaited, those that would wait for it are not.
+    pub(crate) fn get_setup(&self, slot: u32, is_any_awaited: bool) -> Option<ModuleSetup> {
         let sequencers: Vec<SequencerSetup> = self
             .sequencers
             .iter()
             .enumerate()
-            .filter(|(_, sequencer)| sequencer.is_pending)
+            .filter(|(_, sequencer)| sequencer.is_ready(is_any_awaited))
             .map(|(index, sequencer)| sequencer.get_setup(index))
             .collect();
         if sequencers.is_empty() {
@@ -189,9 +196,9 @@ impl Module {
 
     /// Takes what a run did: the states of its sequencers, what they acquired, and the trace
     /// of the scope.
-    pub(crate) fn finish_run(&mut self, result: ModuleResult) {
+    pub(crate) fn finish_run(&mut self, result: ModuleResult, is_any_awaited: bool) {
         for (index, sequencer) in self.sequencers.iter_mut().enumerate() {
-            if !sequencer.is_pending {
+            if !sequencer.is_ready(is_any_awaited) {
                 continue;
             }
             let played = result.sequencers.get(&index).cloned().unwrap_or_default();
@@ -434,7 +441,10 @@ impl Sequencer {
             CLEAR_FLAGS => self.clear_flags(),
             "ACQ:ALISt?" => Reply::Blocks(self.get_acquisition_list()),
             "STATE?" => Reply::Line(self.status.clone()),
-            "ARM" => self.set_status(ARMED_STATUS),
+            "ARM" => {
+                self.is_pending = false;
+                self.set_status(ARMED_STATUS)
+            }
             "START" if self.is_played() => {
                 self.is_pending = true;
                 self.set_status(RUNNING_STATUS)
@@ -460,6 +470,22 @@ impl Sequencer {
     fn is_played(&self) -> bool {
         let is_empty = self.program.instructions.is_empty();
         self.is_analog && !is_empty && get_unplayed_mnemonic(&self.program).is_none()
+    }
+
+    fn is_awaited(&self) -> bool {
+        self.status == ARMED_STATUS && self.settings.is_synchronized()
+    }
+
+    /// Whether it was started and can play: one that synchronizes does not get past its
+    /// `wait_sync` while another is awaited.
+    fn is_ready(&self, is_any_awaited: bool) -> bool {
+        let waits = is_any_awaited && self.settings.is_synchronized() && self.has_wait_sync();
+        self.is_pending && !waits
+    }
+
+    fn has_wait_sync(&self) -> bool {
+        let mut instructions = self.program.instructions.iter();
+        instructions.any(|instruction| instruction.mnemonic == "wait_sync")
     }
 
     fn get_setup(&self, index: usize) -> SequencerSetup {

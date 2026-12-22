@@ -401,6 +401,11 @@ impl SequencerSettings {
         Some(Reply::None)
     }
 
+    /// Whether the sequencer takes part in the synchronization of `wait_sync`.
+    pub(crate) fn is_synchronized(&self) -> bool {
+        is_set(&self.config["seq_proc"]["sync_en"])
+    }
+
     /// Writes what a run needs of the settings into the setup of the sequencer.
     pub(crate) fn fill_setup(&self, setup: &mut SequencerSetup) {
         let (awg, acquiring) = (&self.config["awg"][0], &self.config["acq"][0]);

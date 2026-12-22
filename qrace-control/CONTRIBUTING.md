@@ -62,12 +62,20 @@ RFQONTROL_TEST_QBLOX_ADDRESS=127.0.0.1:5026 cargo test -p rfqontrol --test qblox
     --test qblox_parameters --test qblox_run -- --test-threads=1
 ```
 
-The driver of `qblox-instruments` is run against the emulator, on ports 25002 and 25004, by a test of the
+The driver of `qblox-instruments` is run against the emulator, on ports 25002, 25004 and 25006, by a test of the
 Python bindings that is skipped where that package is not installed. After `cargo build --release`:
 
 ```shell
 uv run --no-project --python 3.12 --with qblox-instruments==1.4.2 --with pytest \
     python -m pytest bindings/python/tests/test_qblox_instruments.py
+```
+
+`qblox-scheduler` is run on top of that driver, on the emulator and on the twin, by a script that takes the
+same ports. After `cargo build --release`:
+
+```shell
+uv run --no-project --python 3.12 --with qblox-scheduler==1.1.1 --with qblox-instruments==1.4.2 \
+    tests/reference/qblox_scheduler_run.py
 ```
 
 The Qblox compiler is compared with `qblox-scheduler` on the fixtures in `crates/rfqontrol-qblox/tests/fixtures`.

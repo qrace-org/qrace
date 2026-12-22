@@ -317,11 +317,14 @@ impl State {
         }
     }
 
-    /// Plays every sequencer that was started since the last run, all from one start.
+    /// Plays every sequencer that was started since the last run, all from one start. One that
+    /// synchronizes waits at its `wait_sync`, as running, until every armed one that does so
+    /// has been started.
     fn run_pending(&mut self) {
+        let is_any_awaited = self.modules.values().any(Module::has_awaited_sequencer);
         let modules = self.modules.iter();
         let setups: Vec<_> = modules
-            .filter_map(|(slot, module)| module.get_setup(*slot))
+            .filter_map(|(slot, module)| module.get_setup(*slot, is_any_awaited))
             .collect();
         if setups.is_empty() {
             return;
@@ -330,7 +333,7 @@ impl State {
         self.errors.extend(self.link.take_errors());
         for (slot, module) in &mut self.modules {
             if let Some(result) = results.remove(slot) {
-                module.finish_run(result);
+                module.finish_run(result, is_any_awaited);
             }
         }
     }

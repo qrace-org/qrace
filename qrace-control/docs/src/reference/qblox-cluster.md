@@ -251,6 +251,30 @@ net-zero pulse, and plays none of them. Until they are set, the LEDs are `HIGH`,
 delay, is not enabled and has address 1. No trigger is counted by the trigger monitor, and no filter delays
 an output. The status of the clock is an empty object.
 
+### qblox-scheduler
+
+On top of the driver, the `InstrumentCoordinator` of `qblox-scheduler` 1.1.1 runs a schedule on the emulator,
+or on [the twin](./twin.md), with a `ClusterComponent` of the `Cluster`:
+
+```python
+coordinator = InstrumentCoordinator("coordinator")
+coordinator.add_component(ClusterComponent(cluster))
+coordinator.prepare(SerialCompiler("compiler").compile(schedule, device.generate_compilation_config()))
+coordinator.start()
+acquisitions = coordinator.retrieve_acquisition()
+```
+
+`tests/reference/qblox_scheduler_run.py` runs loops of the instrument, traces and a conditional reset of
+schedules of pulses so, with versions 1.3.1 and 1.4.2 of `qblox-instruments`.
+
+The coordinator starts the sequencers module by module and reads states in between. So, as a cluster does
+with its SYNQ network, a sequencer that was started with `sync_en` and whose program has a `wait_sync`
+stays `RUNNING`, without playing, while another with `sync_en` is armed and not yet started. They then play
+from one start.
+
+`retrieve_hardware_logs` does not work: the logs of a cluster are files that are not read over SCPI, and the
+emulator has no IP configuration to say where they are.
+
 ## The protocol
 
 Commands are lines of text over TCP port 5025, ending in a line feed. Answers end in a carriage
