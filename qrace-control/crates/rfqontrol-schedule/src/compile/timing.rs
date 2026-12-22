@@ -29,7 +29,8 @@ const TOLERANCE: f64 = 1e-11;
 /// An item starts as soon as what it is placed against allows, or as late as it allows in a
 /// block that is late. If one would start before the start of its block, the whole block is
 /// moved so that it does not; in a late block that is given a length, so that the last ends with
-/// the block.
+/// the block. In a block that is in order, each item is then moved as late as what follows it
+/// allows.
 pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     block.pass_duration = set_pass_times(block)?;
     // Added up pass by pass, as the passes themselves are placed.
@@ -96,6 +97,16 @@ fn set_pass_times(block: &mut Block) -> Result<f64> {
     let end = ends.fold(0.0_f64, |end, (item, duration)| {
         end.max(item.time + duration)
     });
+    let length = get_length(block, end)?;
+    if block.is_in_order {
+        set_late_times(block, &placements, &durations, length)?;
+    }
+    Ok(length)
+}
+
+/// How long a pass of the block lasts, its operations ending at `end`: its given length, if it
+/// has one. In a block that is late, the items are moved to end with it.
+fn get_length(block: &mut Block, end: f64) -> Result<f64> {
     let Some(given) = block.duration else {
         return Ok(end);
     };
@@ -121,6 +132,125 @@ fn set_pass_times(block: &mut Block) -> Result<f64> {
         )));
     }
     Ok(given)
+}
+
+/// Moves each item of a block that is in order, timed as soon as possible, as late as what is
+/// placed after it allows, within the `length` of the block: an item that nothing is placed
+/// after ends with the block, which is no longer for it.
+///
+/// A placement only says what an item follows, except one that names the point of the item
+/// it places: the two items then stay where they are against each other, and move as one. So
+/// does an item against the start of the block, which then stays where it is. A placement
+/// against the start of the first item, which starts the block, holds nothing back: it is a
+/// placement against the start of the block, which is what a converted program means by it.
+fn set_late_times(
+    block: &mut Block,
+    placements: &[Vec<Placement>],
+    durations: &[f64],
+    length: f64,
+) -> Result<()> {
+    let count = block.items.len();
+    let soon: Vec<f64> = block.items.iter().map(|item| item.time).collect();
+    // The items that move as one, each named by the first of them.
+    let mut groups: Vec<usize> = (0..count).collect();
+    let mut is_pinned = vec![false; count];
+    for (index, of_item) in placements.iter().enumerate() {
+        for placement in of_item.iter().filter(|placement| placement.is_exact) {
+            match placement.reference {
+                Some(reference) => {
+                    let (first, second) = (find(&mut groups, index), find(&mut groups, reference));
+                    groups[first.max(second)] = first.min(second);
+                }
+                None => is_pinned[index] = true,
+            }
+        }
+    }
+    let group_of: Vec<usize> = (0..count).map(|index| find(&mut groups, index)).collect();
+    // Where each group starts as soon as possible, and the latest it may start.
+    let mut firsts = vec![f64::INFINITY; count];
+    for (index, &group) in group_of.iter().enumerate() {
+        firsts[group] = firsts[group].min(soon[index]);
+    }
+    let get_offset = |index: usize| soon[index] - firsts[group_of[index]];
+    let mut latest = vec![f64::INFINITY; count];
+    for (index, &group) in group_of.iter().enumerate() {
+        latest[group] = latest[group].min(length - durations[index] - get_offset(index));
+    }
+    for (index, &group) in group_of.iter().enumerate() {
+        if is_pinned[index] {
+            latest[group] = firsts[group];
+        }
+    }
+    let starts_block =
+        matches!(placements.first().map(Vec::as_slice), Some([only]) if only.reference.is_none());
+    // Each a group that starts no later than another, by as much as it must.
+    let mut orders = Vec::new();
+    for (index, of_item) in placements.iter().enumerate().rev() {
+        for placement in of_item {
+            let Some(reference) = placement.reference else {
+                continue;
+            };
+            let is_start_of_block =
+                starts_block && reference == 0 && placement.ref_pt == ReferencePoint::Start;
+            if placement.is_exact || is_start_of_block || group_of[reference] == group_of[index] {
+                continue;
+            }
+            let point = get_offset(reference) + get_point(placement.ref_pt, durations[reference]);
+            let new_point = get_offset(index) + get_point(placement.ref_pt_new, durations[index]);
+            let gap = new_point - point - placement.rel_time;
+            orders.push((group_of[reference], group_of[index], gap));
+        }
+    }
+    // Pushed back from the end, until each order is kept: as many rounds as there are groups
+    // at most, as each round settles one more of them at least.
+    let mut rounds = 0;
+    loop {
+        let mut is_settled = true;
+        for &(earlier, later, gap) in &orders {
+            let bound = latest[later] + gap;
+            if bound < latest[earlier] {
+                latest[earlier] = bound;
+                is_settled = false;
+            }
+        }
+        if is_settled {
+            break;
+        }
+        rounds += 1;
+        if rounds > count {
+            return Err(get_error(format!(
+                "operations of {} are placed against each other so that they cannot all be \
+                 placed as late as possible",
+                get_schedule_name(&block.name)
+            )));
+        }
+    }
+    for (index, item) in block.items.iter_mut().enumerate() {
+        let group = group_of[index];
+        // A group that cannot move stays where it is to the last bit.
+        if latest[group] > firsts[group] {
+            item.time = latest[group] + get_offset(index);
+        }
+    }
+    Ok(())
+}
+
+/// The first item of the group an item is in, with the way to it made shorter.
+fn find(groups: &mut [usize], mut index: usize) -> usize {
+    while groups[index] != index {
+        groups[index] = groups[groups[index]];
+        index = groups[index];
+    }
+    index
+}
+
+/// Seconds from the start of an item that lasts `duration` to one of its points.
+fn get_point(point: ReferencePoint, duration: f64) -> f64 {
+    match point {
+        ReferencePoint::Start => 0.0,
+        ReferencePoint::Center => duration / 2.0,
+        ReferencePoint::End => duration,
+    }
 }
 
 /// The arithmetic is qblox-scheduler's, term by term, so that the times are the same to the
@@ -151,6 +281,8 @@ struct Placement {
     ref_pt: ReferencePoint,
     ref_pt_new: ReferencePoint,
     rel_time: f64,
+    /// Whether it names the point of the item it places.
+    is_exact: bool,
 }
 
 /// For each item, the places it may go: its own first.
@@ -190,6 +322,7 @@ fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
             ref_pt: item.ref_pt,
             ref_pt_new: item.ref_pt_new,
             rel_time: item.rel_time,
+            is_exact: item.is_exact,
         }];
         for constraint in &item.more {
             of_item.push(Placement {
@@ -197,6 +330,7 @@ fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
                 ref_pt: constraint.ref_pt,
                 ref_pt_new: constraint.ref_pt_new,
                 rel_time: constraint.rel_time,
+                is_exact: constraint.is_exact,
             });
         }
         placements.push(of_item);

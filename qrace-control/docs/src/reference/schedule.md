@@ -272,9 +272,46 @@ that is 1.
 
 ## As late as possible
 
-With `scheduling_strategy: alap` in the [device configuration](./device-configuration.md), an
-operation ends when the one added after it starts, and the last one at the end of the schedule. What
-is left out of a place then means the other end:
+With `scheduling_strategy: alap` in the [device configuration](./device-configuration.md), each
+operation goes as late as what is placed after it allows. A schedule is read one of two ways, each
+schedule inside it on its own.
+
+### In order
+
+A schedule in which an operation is placed against one before it, by `ref_op` or
+`timing_constraints`, is in order, as [a converted program](./openqasm.md#what-is-done-when) is.
+Each placement then says what an operation follows, and by at least its `rel_time`. The schedule is
+timed as soon as possible, and each operation is then moved as late as those placed after it allow.
+One that nothing is placed after ends with the schedule, which is as long as it is as soon as
+possible.
+
+So a gate ends where the next on any of its qubits starts, and each qubit's last gate ends with the
+circuit, as in qiskit's ALAP scheduling:
+
+```qasm
+rx(pi) $2;
+reset $0;
+c[0] = measure $0;
+c[2] = measure $2;
+```
+
+The `rx` is done right before the measurement of qubit 2, which ends with that of qubit 0, and not at
+the start, beside the 200 µs reset in which it would decay.
+
+- A placement that names its own point, `ref_pt_new`, is kept: the two operations stay where they
+  are against each other as soon as possible, and move as one. One against the start of the
+  schedule then does not move.
+- A placement against the start of the first operation, which starts the schedule, is one against
+  the start of the schedule. It does not hold the first operation back.
+- A gap that a `rel_time` asks for is a gap of at least that much. A `delay`, which is an operation,
+  keeps its length.
+- What a gate is made of, and a loop, is placed as it always is.
+
+### Against the next
+
+Otherwise operations are placed as qblox-scheduler places them: an operation ends when the one added
+after it starts, and the last one at the end of the schedule. What is left out of a place then means
+the other end:
 
 | Field | If left out |
 | --- | --- |
@@ -294,8 +331,8 @@ the next operation is a negative `rel_time`:
   strategies differ where a schedule has operations on several qubits, or a given `duration`: its
   operations then end with it.
 - An operation is placed in one place: `timing_constraints` is `Unsupported`.
-- An operation placed against one added before it, by `ref_op`, closes a circle unless the ones
-  between them are placed elsewhere, and is `InvalidInput`.
+- A schedule that places an operation against one before it and another against one after it is
+  `Unsupported`: which of the two an operation with no `ref_op` is placed against cannot be told.
 - What a gate is made of, such as the pulse and the acquisition of a `Measure`, is placed as it
   always is.
 
@@ -317,6 +354,9 @@ Timed schedules equal those of `qblox-scheduler` 1.1.1 to the last bit, except t
 - The first place of an operation is `ref_op` and the fields beside it; `qblox-scheduler` keeps all in
   `timing_constraints`.
 - A qubit named twice in one gate is refused.
+- As late as possible, a schedule [in order](#in-order), which places an operation against one before
+  it, is compiled. `qblox-scheduler` 1.1.1 refuses it, as a circular reference, or for its
+  `timing_constraints`.
 - As late as possible, operations on more than one port are compiled: gates on two qubits, or a
   gate and a `Measure` of one. `qblox-scheduler` 1.1.1 refuses them there, as a circular reference,
   so those times have no reference to compare with. It compiles a `Measure` on its own, with the

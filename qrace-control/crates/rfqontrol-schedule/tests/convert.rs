@@ -298,7 +298,13 @@ fn a_gate_on_a_register_is_the_gate_on_each_of_its_qubits() {
     let gates: Vec<Value> = (0..operations.len() - 1)
         .map(|index| {
             let mut gate = as_json(index);
-            for key in ["label", "ref_op", "ref_pt", "timing_constraints"] {
+            for key in [
+                "label",
+                "ref_op",
+                "ref_pt",
+                "ref_pt_new",
+                "timing_constraints",
+            ] {
                 gate.as_object_mut().unwrap().remove(key);
             }
             gate
@@ -328,7 +334,8 @@ fn a_gate_on_a_register_is_the_gate_on_each_of_its_qubits() {
         ]
     );
 
-    // A measurement of a register is one unit: all of it starts at the same time.
+    // A measurement of a register is one unit: all of it starts at the same time, however the
+    // schedule is compiled.
     let Operation::Schedule(inner) = &operations[13].operation else {
         panic!("{:?}", operations[13]);
     };
@@ -343,7 +350,10 @@ fn a_gate_on_a_register_is_the_gate_on_each_of_its_qubits() {
         assert_eq!(other.label, None);
         assert_eq!(other.ref_op.as_deref(), Some("0"));
         assert_eq!(other.ref_pt, Some(ReferencePoint::Start));
-        assert_eq!((other.ref_pt_new, other.rel_time), (None, 0.0));
+        assert_eq!(
+            (other.ref_pt_new, other.rel_time),
+            (Some(ReferencePoint::Start), 0.0)
+        );
     }
     let labels: Vec<(String, String)> = inner
         .operations

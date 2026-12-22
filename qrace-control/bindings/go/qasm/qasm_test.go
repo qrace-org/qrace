@@ -524,3 +524,52 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 		}
 	}
 }
+
+func TestAProgramCompiledAsLateAsPossibleDoesEachGateRightBeforeTheNextOnItsQubit(t *testing.T) {
+	device, err := os.ReadFile("../../../tests/reference/devices/two_qubits.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := "bit[2] c; rx(pi) $1; reset $0; c[0] = measure $0; c[1] = measure $1;"
+	converted, err := convertToSchedule(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startOf := func(deviceText, name, port string) float64 {
+		t.Helper()
+		text, err := compileToDeviceTexts(converted, deviceText)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var timed struct {
+			Operations []struct {
+				Name string  `json:"name"`
+				Port string  `json:"port"`
+				Time float64 `json:"time"`
+			} `json:"operations"`
+		}
+		if err := json.Unmarshal([]byte(text), &timed); err != nil {
+			t.Fatal(err)
+		}
+		for _, operation := range timed.Operations {
+			if operation.Name == name && operation.Port == port {
+				return math.Round(operation.Time * 1e9)
+			}
+		}
+		t.Fatalf("no %s on %s in %s", name, port, text)
+		return 0
+	}
+	late := strings.ReplaceAll(string(device), `"asap"`, `"alap"`)
+
+	// The rx is not done at the start, beside the 200 µs reset of q0, but right before the
+	// measurement of q1, which ends with that of q0.
+	if start := startOf(string(device), "DRAGPulse", "q1:mw"); start != 0 {
+		t.Errorf("as soon as possible the rx starts at %v ns", start)
+	}
+	if start := startOf(late, "DRAGPulse", "q1:mw"); start != 200_280 {
+		t.Errorf("as late as possible the rx starts at %v ns", start)
+	}
+	if start := startOf(late, "SquarePulse", "q1:res"); start != 200_300 {
+		t.Errorf("as late as possible the measurement of q1 starts at %v ns", start)
+	}
+}

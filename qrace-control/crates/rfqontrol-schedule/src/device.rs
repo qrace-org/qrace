@@ -100,6 +100,32 @@ pub enum SchedulingStrategy {
     /// Each operation as soon as what it is placed against allows.
     #[default]
     Asap,
+    /// Each operation as late as what is placed after it allows, read one of two ways for
+    /// each schedule, nested ones included.
+    ///
+    /// In order, as a [converted](crate::convert_to_schedule) program places its operations:
+    /// some operation is placed against one before it. A placement then says what an operation
+    /// follows, by at least its `rel_time`. The schedule is timed as soon as possible, and each
+    /// operation then moved as late as those placed after it allow; one that nothing is placed
+    /// after ends with the schedule, which is as long as it is as soon as possible. So a gate
+    /// ends where the next on any of its qubits or bits starts, and each qubit's last ends
+    /// with the circuit, as in qiskit's ALAP.
+    ///
+    /// - A placement that names its own point, `ref_pt_new`, is kept as it is as soon as
+    ///   possible: the two operations move as one. The converter names it within a `cal` or
+    ///   the body of a `defcal`, so that its pulses keep their times against each other, and in
+    ///   a measurement of a register, which starts together.
+    /// - A placement against the start of the first operation, which starts the schedule, is a
+    ///   placement against the start of the schedule: it holds the first operation back in
+    ///   nothing.
+    ///
+    /// Otherwise as qblox-scheduler places them: each operation against the one after it, and
+    /// the last against the end of the schedule; `ref_pt` is `start` and `ref_pt_new` `end`
+    /// if left out. An operation is placed in one place there: `timing_constraints` is
+    /// `Unsupported`, and so is a schedule that places one operation against one before it and
+    /// another against one after it.
+    ///
+    /// What a gate is made of is placed as it always is.
     Alap,
 }
 

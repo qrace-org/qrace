@@ -12,6 +12,8 @@
 
 //! Every gate as the pulse-level operations the device configuration has for it.
 
+use std::collections::BTreeMap;
+
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use serde_json::Value;
@@ -92,8 +94,10 @@ struct Acquisition<'a> {
 }
 
 pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<Block> {
-    // As late as possible, an operation ends where the one after it starts.
-    let is_late = device.scheduling_strategy == SchedulingStrategy::Alap;
+    let is_alap = device.scheduling_strategy == SchedulingStrategy::Alap;
+    let is_in_order = is_alap && is_in_order(schedule)?;
+    // As late as possible and not in order, an operation ends where the one after it starts.
+    let is_late = is_alap && !is_in_order;
     let (ref_pt, ref_pt_new) = if is_late {
         (ReferencePoint::Start, ReferencePoint::End)
     } else {
@@ -111,7 +115,8 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
                 ErrorKind::Unsupported,
                 format!(
                     "an operation of {} has 'timing_constraints': with the scheduling strategy \
-                     'alap' an operation is placed in one place",
+                     'alap' an operation that is placed against the one after it is placed in \
+                     one place",
                     get_schedule_name(&schedule.name)
                 ),
             ));
@@ -122,6 +127,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
             ref_pt: schedulable.ref_pt.unwrap_or(ref_pt),
             ref_pt_new: schedulable.ref_pt_new.unwrap_or(ref_pt_new),
             rel_time: schedulable.rel_time,
+            is_exact: schedulable.ref_pt_new.is_some(),
             more: schedulable
                 .timing_constraints
                 .iter()
@@ -130,6 +136,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
                     ref_pt: constraint.ref_pt.unwrap_or(ref_pt),
                     ref_pt_new: constraint.ref_pt_new.unwrap_or(ref_pt_new),
                     rel_time: constraint.rel_time,
+                    is_exact: constraint.ref_pt_new.is_some(),
                 })
                 .collect(),
             node,
@@ -139,12 +146,57 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
     Ok(Block {
         duration: schedule.duration,
         is_late,
+        is_in_order,
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
         name: schedule.name.clone(),
         items,
     })
+}
+
+/// Whether a schedule is in order, as late as possible: an operation of it is placed against
+/// one before it, as a converted program places each against what it follows. Otherwise each
+/// is placed against the one after it, as qblox-scheduler places them.
+///
+/// Fails with `Unsupported` if an operation is placed against one before it and another
+/// against one after it: which of the two a placement that names no operation is against
+/// cannot be told.
+fn is_in_order(schedule: &Schedule) -> Result<bool> {
+    let mut positions = BTreeMap::new();
+    for (index, schedulable) in schedule.operations.iter().enumerate() {
+        if let Some(label) = &schedulable.label {
+            // A label twice is refused when the times are set.
+            positions.entry(label.as_str()).or_insert(index);
+        }
+    }
+    let (mut has_earlier, mut has_later) = (false, false);
+    for (index, schedulable) in schedule.operations.iter().enumerate() {
+        let constraints = schedulable.timing_constraints.iter();
+        let references = schedulable
+            .ref_op
+            .iter()
+            .chain(constraints.filter_map(|constraint| constraint.ref_schedulable.as_ref()));
+        for label in references {
+            match positions.get(label.as_str()) {
+                Some(&position) if position < index => has_earlier = true,
+                Some(&position) if position > index => has_later = true,
+                _ => {}
+            }
+        }
+    }
+    if has_earlier && has_later {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "an operation of {} is placed against one before it and another against one \
+                 after it: with the scheduling strategy 'alap' a schedule places each operation \
+                 either against the one after it, or in order against what it follows",
+                get_schedule_name(&schedule.name)
+            ),
+        ));
+    }
+    Ok(has_earlier)
 }
 
 fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
@@ -207,6 +259,7 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
         Operation::Loop(operation) => Node::Block(Block {
             duration: None,
             is_late: false,
+            is_in_order: false,
             repetitions: check_repetitions("a LoopOperation".to_owned(), operation.repetitions)?,
             pass_duration: 0.0,
             is_realtime: operation.strategy == Some(LoopStrategy::Realtime),
@@ -275,6 +328,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             Ok(Node::Block(Block {
                 duration: None,
                 is_late: false,
+                is_in_order: false,
                 repetitions: 1,
                 pass_duration: 0.0,
                 is_realtime: false,
@@ -311,6 +365,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             Ok(Node::Block(Block {
                 duration: None,
                 is_late: false,
+                is_in_order: false,
                 repetitions: 1,
                 pass_duration: 0.0,
                 is_realtime: false,
@@ -414,6 +469,7 @@ fn get_on_each(
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        is_in_order: false,
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
@@ -464,6 +520,7 @@ fn get_hadamard(target: &Target) -> Result<Node> {
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        is_in_order: false,
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
@@ -531,6 +588,7 @@ fn get_controlled_z(
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        is_in_order: false,
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
@@ -648,6 +706,7 @@ fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
     Ok(Node::Block(Block {
         duration: None,
         is_late: false,
+        is_in_order: false,
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,

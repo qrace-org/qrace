@@ -29,6 +29,17 @@ pub(super) struct Tracks {
     before: Vec<Vec<usize>>,
     /// Whether anything was on every qubit and bit.
     is_on_all: bool,
+    /// The calibration whose operations are being added, if one is.
+    unit: Option<Unit>,
+}
+
+/// The operations of a `cal` or of the body of a `defcal`, which keep their times against
+/// each other however the schedule is compiled.
+struct Unit {
+    /// The position in the schedule of its first operation.
+    start: usize,
+    /// By what each starts after, the first of its operations that starts after nothing of it.
+    firsts: BTreeMap<Vec<usize>, usize>,
 }
 
 /// How many operations back it is looked whether one already waits for another. Looking no
@@ -46,6 +57,11 @@ impl Tracks {
     ///
     /// An operation that follows the one before it is left as it is. Another is placed against
     /// the label of what it follows, which is that operation's position in the schedule.
+    ///
+    /// In a calibration, an operation names its own point where it is placed against another of
+    /// the calibration, and one that starts after nothing of it is placed against the first
+    /// that starts when it does: they keep their times against each other, which compiling as
+    /// late as possible then does not change.
     pub(super) fn add(
         &mut self,
         schedule: &mut Schedule,
@@ -55,33 +71,57 @@ impl Tracks {
         let index = schedule.operations.len();
         let before = self.get_needed(self.get_last(busy));
         let mut schedulable = Schedulable::new(operation);
-        let mut get_label = |position: usize| {
-            schedule.operations[position]
-                .label
-                .get_or_insert_with(|| position.to_string())
-                .clone()
-        };
-        match before.as_slice() {
-            // The first operation starts the schedule, and so does one on what was not used.
-            [] if index == 0 => {}
-            [] => {
-                schedulable.ref_op = Some(get_label(0));
-                schedulable.ref_pt = Some(ReferencePoint::Start);
+        match &mut self.unit {
+            // What it follows in the calibration it stays as far from as it starts.
+            Some(unit) if before.iter().any(|&position| position >= unit.start) => {
+                place(schedule, &mut schedulable, &before, index, Some(unit.start));
             }
-            [only] if only + 1 == index => {}
-            [first, rest @ ..] => {
-                schedulable.ref_op = Some(get_label(*first));
-                for position in rest {
-                    schedulable.timing_constraints.push(TimingConstraint {
-                        ref_schedulable: Some(get_label(*position)),
-                        ..TimingConstraint::default()
-                    });
+            Some(unit) => match unit.firsts.get(&before) {
+                // It starts with the first that starts when it does, and stays with it.
+                Some(&first) => {
+                    schedulable.ref_op = Some(get_label(schedule, first));
+                    schedulable.ref_pt = Some(ReferencePoint::Start);
+                    schedulable.ref_pt_new = Some(ReferencePoint::Start);
+                    for &position in &before {
+                        schedulable.timing_constraints.push(TimingConstraint {
+                            ref_schedulable: Some(get_label(schedule, position)),
+                            ..TimingConstraint::default()
+                        });
+                    }
                 }
-            }
+                None => {
+                    unit.firsts.insert(before.clone(), index);
+                    place(schedule, &mut schedulable, &before, index, None);
+                }
+            },
+            None => place(schedule, &mut schedulable, &before, index, None),
         }
         schedule.operations.push(schedulable);
         self.before.push(before);
         self.set_last(busy, vec![index]);
+    }
+
+    /// Begins a calibration, unless one is begun already: its operations, from the next one
+    /// added to the schedule at `start`, keep their times against each other. Says whether it
+    /// began one, which [`Tracks::close_unit`] ends.
+    pub(super) fn open_unit(&mut self, start: usize) -> bool {
+        if self.unit.is_some() {
+            return false;
+        }
+        self.unit = Some(Unit {
+            start,
+            firsts: BTreeMap::new(),
+        });
+        true
+    }
+
+    pub(super) fn close_unit(&mut self) {
+        self.unit = None;
+    }
+
+    /// Whether a calibration is being added: what is added in a schedule inside it is of it too.
+    pub(super) fn is_in_unit(&self) -> bool {
+        self.unit.is_some()
     }
 
     /// Makes what comes next on `name` wait for what `other` is busy with, too.
@@ -177,4 +217,53 @@ impl Tracks {
             }
         }
     }
+}
+
+/// Places an operation that starts at `index` against what it starts after: one that follows
+/// the one before it alone is left as it is, and another is placed against the label of what
+/// it follows, which is that operation's position in the schedule.
+///
+/// From the position `exact_from` on, if it is given, it is placed against each by label, and
+/// names its own point: it then stays as far from it however the schedule is compiled.
+fn place(
+    schedule: &mut Schedule,
+    schedulable: &mut Schedulable,
+    before: &[usize],
+    index: usize,
+    exact_from: Option<usize>,
+) {
+    let get_point = |position: usize| {
+        exact_from
+            .filter(|&start| position >= start)
+            .map(|_| ReferencePoint::Start)
+    };
+    match before {
+        // The first operation starts the schedule, and so does one on what was not used.
+        [] if index == 0 => {}
+        [] => {
+            schedulable.ref_op = Some(get_label(schedule, 0));
+            schedulable.ref_pt = Some(ReferencePoint::Start);
+        }
+        [only] if only + 1 == index && get_point(*only).is_none() => {}
+        [first, rest @ ..] => {
+            schedulable.ref_op = Some(get_label(schedule, *first));
+            schedulable.ref_pt_new = get_point(*first);
+            for &position in rest {
+                schedulable.timing_constraints.push(TimingConstraint {
+                    ref_schedulable: Some(get_label(schedule, position)),
+                    ref_pt_new: get_point(position),
+                    ..TimingConstraint::default()
+                });
+            }
+        }
+    }
+}
+
+/// The label of the operation at a position of the schedule, which is the position: given to
+/// it if it has none.
+pub(super) fn get_label(schedule: &mut Schedule, position: usize) -> String {
+    schedule.operations[position]
+        .label
+        .get_or_insert_with(|| position.to_string())
+        .clone()
 }

@@ -35,9 +35,13 @@ struct Block {
     name: String,
     /// How long the block lasts, if it is given a length.
     duration: Option<f64>,
-    /// Whether each item goes as late as what it is placed against allows. What a gate is
-    /// made of never does.
+    /// Whether each item goes as late as what it is placed against allows, as qblox-scheduler
+    /// places it: against the item after it. What a gate is made of never does.
     is_late: bool,
+    /// Whether the items, placed in order against what they follow, are timed as soon as
+    /// possible and then each moved as late as what follows it allows: as late as possible, a
+    /// schedule that places an operation against one before it, as a converted program does.
+    is_in_order: bool,
     /// How many times the items are done, one pass after the other.
     repetitions: u32,
     /// How long one pass lasts, in seconds; set by the timing pass.
@@ -53,6 +57,9 @@ struct Item {
     ref_pt: ReferencePoint,
     ref_pt_new: ReferencePoint,
     rel_time: f64,
+    /// Whether it names its own point: it then stays where it is against what it is placed
+    /// against when the items are moved late in order.
+    is_exact: bool,
     /// More places the item may go; it starts at the latest of them all.
     more: Vec<Constraint>,
     node: Node,
@@ -67,6 +74,8 @@ struct Constraint {
     ref_pt: ReferencePoint,
     ref_pt_new: ReferencePoint,
     rel_time: f64,
+    /// Whether it names the point of the item it places.
+    is_exact: bool,
 }
 
 /// The item another is placed against.
@@ -102,6 +111,7 @@ impl Item {
             ref_pt: ReferencePoint::End,
             ref_pt_new: ReferencePoint::Start,
             rel_time: 0.0,
+            is_exact: false,
             more: Vec::new(),
             node,
             time: 0.0,

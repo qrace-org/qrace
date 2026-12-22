@@ -48,7 +48,13 @@ fn get_operations(body: &str) -> Vec<Value> {
         .iter()
         .map(|operation| {
             let mut operation = operation.clone();
-            for key in ["label", "ref_op", "ref_pt", "timing_constraints"] {
+            for key in [
+                "label",
+                "ref_op",
+                "ref_pt",
+                "ref_pt_new",
+                "timing_constraints",
+            ] {
                 operation.as_object_mut().unwrap().remove(key);
             }
             operation

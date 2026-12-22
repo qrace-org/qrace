@@ -333,6 +333,10 @@ impl Converter<'_> {
         let mut inner = Schedule::new(&name, 1);
         inner.duration = Some(seconds);
         let mut tracks = Tracks::default();
+        // What a calibration does in it is of the calibration too.
+        if self.tracks.is_in_unit() {
+            tracks.open_unit(0);
+        }
         // What holds the length: every operation of the body that starts it starts with this.
         if seconds > 0.0 {
             let idle = PulseOperation::IdlePulse { duration: seconds };

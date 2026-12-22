@@ -425,3 +425,43 @@ def test_a_program_plays_on_a_bit_that_was_measured_in_a_box():
     assert conditional["feedback_trigger_label"] == "q0"
     drive = instructions.to_dict()["modules"][2]["sequencers"][0]["sequence"]["program"]
     assert "set_cond 1,1,0,4" in drive
+
+
+def test_a_program_compiled_as_late_as_possible_does_each_gate_right_before_the_next_on_its_qubit():
+    device_json = (Path(__file__).resolve().parents[3] / "tests/reference/devices/two_qubits.json").read_text()
+    soon = DeviceConfig.from_json(device_json)
+    late = DeviceConfig.from_json(device_json.replace('"asap"', '"alap"'))
+    assert late.scheduling_strategy == rfqontrol.SchedulingStrategy.ALAP
+    schedule = convert_to_schedule("bit[2] c; rx(pi) $1; reset $0; c[0] = measure $0; c[1] = measure $1;")
+
+    def get_starts(device):
+        operations = compile_to_device(schedule, device).to_dict()["operations"]
+        return {(operation["name"], operation.get("port")): round(operation["time"] * 1e9) for operation in operations}
+
+    # The rx is not done at the start, beside the 200 µs reset of the other qubit, but right
+    # before the measurement of its own, which ends with that of q0 (2.1 µs; that of q1 is 1.8 µs).
+    assert get_starts(soon)[("DRAGPulse", "q1:mw")] == 0
+    starts = get_starts(late)
+    assert starts[("DRAGPulse", "q1:mw")] == 200_280
+    assert starts[("SquarePulse", "q1:res")] == 200_300
+    assert starts[("SquarePulse", "q0:res")] == 200_000
+
+
+def test_a_calibration_compiled_as_late_as_possible_keeps_its_times():
+    device_json = (Path(__file__).resolve().parents[3] / "tests/reference/devices/two_qubits.json").read_text()
+    late = DeviceConfig.from_json(device_json.replace('"asap"', '"alap"'))
+    program = """defcalgrammar "openpulse";
+        cal { port q0_mw; port q0_res;
+              frame q0_01 = newframe(q0_mw, 5.1e9, 0.0); frame q0_ro = newframe(q0_res, 7.2e9, 0.0); }
+        defcal pulses $0 {
+            play(q0_01, constant(0.1, 100ns)); delay[20ns] q0_ro; play(q0_ro, constant(0.1, 40ns));
+        }
+        reset $1;
+        pulses $0;"""
+
+    operations = compile_to_device(convert_to_schedule(program), late).to_dict()["operations"]
+
+    # The pulses move as one, to end with the reset: the one on the readout still 20 ns after
+    # the one on the drive starts.
+    starts = {operation.get("port"): round(operation["time"] * 1e9) for operation in operations}
+    assert (starts["q0:mw"], starts["q0:res"]) == (199_900, 199_920)

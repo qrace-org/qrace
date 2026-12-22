@@ -295,11 +295,13 @@ fn an_if_on_a_measured_bit_is_a_conditional_on_the_qubit_that_was_measured() {
                 "name": "Measure", "qubits": ["q0"], "acq_label": "c",
                 "acq_protocol": "ThresholdedIQIntegration",
                 "average_segment_repetitions": false, "feedback_trigger_label": "q0",
+                "label": "0",
             },
             {
                 "name": "ConditionalOperation", "feedback_trigger_label": "q0",
-                // What the cluster takes to send the result to every module.
-                "rel_time": 364e-9,
+                // What the cluster takes to send the result to every module, after what it
+                // follows, named so that the gap is after it however the schedule is compiled.
+                "ref_op": "0", "rel_time": 364e-9,
                 "body": {"name": "Schedule", "schedule": {
                     "name": "if at line 1, column 36", "repetitions": 1,
                     "operations": [

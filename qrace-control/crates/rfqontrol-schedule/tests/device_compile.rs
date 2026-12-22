@@ -520,23 +520,72 @@ fn as_late_as_possible_a_schedule_of_a_given_length_ends_with_its_operations() {
 }
 
 #[test]
-fn as_late_as_possible_an_operation_is_placed_in_one_place_and_not_against_one_before_it() {
+fn as_late_as_possible_an_operation_placed_against_the_next_is_placed_in_one_place() {
     let late = get_late_device();
-    let twice = r#"[{"name": "X", "qubit": "q0", "label": "a"}, {"name": "Y", "qubit": "q0",
-        "timing_constraints": [{"ref_schedulable": "a"}]}]"#;
+    let twice = r#"[{"name": "X", "qubit": "q0", "timing_constraints": [{"ref_schedulable": "b"}]},
+        {"name": "Y", "qubit": "q0", "label": "b"}]"#;
     let error = compile_with(twice, &late).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
     assert_eq!(
         error.message,
         "an operation of the schedule 'test' has 'timing_constraints': with the scheduling \
-         strategy 'alap' an operation is placed in one place"
+         strategy 'alap' an operation that is placed against the one after it is placed in one \
+         place"
     );
 
     // The first is placed against the second, which is placed against the first.
-    let before = r#"[{"name": "X", "qubit": "q0", "label": "a"},
+    let circle = r#"[{"name": "X", "qubit": "q0", "ref_op": "b", "label": "a"},
+        {"name": "Y", "qubit": "q0", "label": "b", "ref_op": "c"},
+        {"name": "Y", "qubit": "q0", "label": "c", "ref_op": "a", "ref_pt": "end"}]"#;
+    assert!(compile_with(circle, &late).is_err());
+}
+
+#[test]
+fn as_late_as_possible_a_schedule_in_order_is_timed_soon_and_then_each_moved_late() {
+    let late = get_late_device();
+    // The X is placed against the pulse before it, as a converted program places what
+    // follows another: in order. Against its start, which is the start of the schedule.
+    let in_order = r#"[{"name": "IdlePulse", "duration": 2e-7, "label": "b"},
+        {"name": "X", "qubit": "q0", "label": "a", "ref_op": "b", "ref_pt": "start"},
         {"name": "Y", "qubit": "q0", "ref_op": "a"}]"#;
-    assert_refused(compile_with(before, &late), &["in a circle"]);
-    assert!(compile(before).is_ok());
+
+    assert_eq!(
+        get_times(&compile(in_order).unwrap()),
+        [(0, "idle"), (0, "drag"), (40, "drag")]
+    );
+    // Each ends where what follows it starts, the last with the schedule, which is as long.
+    assert_eq!(
+        get_times(&compile_with(in_order, &late).unwrap()),
+        [(0, "idle"), (120, "drag"), (160, "drag")]
+    );
+
+    // One that names its own point stays where it is against what it is placed against.
+    let exact = in_order.replace(
+        r#""ref_pt": "start""#,
+        r#""ref_pt": "start", "ref_pt_new": "start""#,
+    );
+    assert_eq!(
+        get_times(&compile_with(&exact, &late).unwrap()),
+        [(0, "idle"), (0, "drag"), (160, "drag")]
+    );
+}
+
+#[test]
+fn as_late_as_possible_an_operation_is_placed_against_the_next_or_in_order_and_not_both() {
+    let mixed = r#"[{"name": "X", "qubit": "q0", "label": "a"},
+        {"name": "Y", "qubit": "q0", "ref_op": "c"},
+        {"name": "Y", "qubit": "q0", "label": "c", "ref_op": "a"}]"#;
+
+    let error = compile_with(mixed, &get_late_device()).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Unsupported, "{error}");
+    assert!(
+        error
+            .message
+            .contains("placed against one before it and another against one after it"),
+        "{error}"
+    );
+    assert!(compile(mixed).is_ok());
 }
 
 #[test]

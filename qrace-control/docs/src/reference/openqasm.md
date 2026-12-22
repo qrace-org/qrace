@@ -100,6 +100,28 @@ In the schedule, a `reset` and a `measure` that no bit keeps name all their qubi
 a `measure` of a register into bits is a schedule of its own, named after its line and column. An operation that others are placed against has its position in the program as its `label`,
 and is placed with `ref_op` and [`timing_constraints`](./schedule.md#placing-an-operation).
 
+Compiled [as late as possible](./schedule.md#in-order), with `scheduling_strategy: alap`, each
+statement is done as late as those after it on its qubits and bits let it: it ends as the next on
+any of them starts, and each qubit's last ends with the circuit. The circuit is as long as it is as
+soon as possible, and what is written stays in order on each qubit:
+
+- A `barrier` lines its qubits up: no statement after it on one of them starts before all before it
+  on any of them have ended.
+- A mid-circuit `measure` ends as the next statement on its qubit or its bit starts; one with
+  nothing after it ends with the circuit. An `if` on what is measured still starts 364 ns after the
+  measurement at least.
+- A `delay` keeps its length, and so does a `box`, in which what it holds goes as late as it can.
+- The pulses of a `cal` or of the body of a `defcal` keep their times against each other: those
+  that start together and those that follow one another in it move as one. A `defcal` holds its
+  qubits and frames, as soon as possible or not; a `cal` holds each frame for what is on it.
+- The qubits of a `measure` of a register into bits start together.
+
+So that this can be told from the schedule, an operation of a `cal` or a `defcal` that is placed
+against another of it names its own point, `ref_pt_new`, and so do those of a `measure` of a
+register; one that starts when the first of the calibration does is placed against that one. A
+conditional is placed against what it follows by `ref_op`. None of it changes a time as soon as
+possible.
+
 ## Gates
 
 The gates on one qubit of `stdgates.inc` and of `qelib1.inc`, the library of OpenQASM 2, and the

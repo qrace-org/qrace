@@ -78,6 +78,11 @@ const MAX_DEPTH: usize = 64;
 /// them at once. A measurement into a bit is kept for each repetition, under the bit's name:
 /// `c`, or `c[0]` in a register.
 ///
+/// Compiled as late as possible, the schedule is [in order](crate::device::SchedulingStrategy::Alap):
+/// each gate ends as the next on any of its qubits starts, and each qubit's last with the
+/// circuit. The pulses of a `cal` or of the body of a `defcal`, and the measurements of a
+/// register, are placed so that they keep their times against each other.
+///
 /// Variables, loops, branches and subroutines are worked out here: the schedule has the
 /// operations they come to. What depends on a measurement is not known by then, and is
 /// `Unsupported`.
@@ -1402,7 +1407,8 @@ impl Converter<'_> {
     }
 
     /// Adds gates that start at the same time, when all of `busy` are free; what is added next
-    /// on any of them starts when all the gates have ended.
+    /// on any of them starts when all the gates have ended. Each names its own point, so that
+    /// they start together however the schedule is compiled.
     fn add_together(&mut self, span: Span, busy: &[String], mut gates: Vec<GateOperation>) {
         if gates.len() == 1 {
             self.tracks
@@ -1418,6 +1424,7 @@ impl Converter<'_> {
             } else {
                 schedulable.ref_op = Some(FIRST_LABEL.to_owned());
                 schedulable.ref_pt = Some(ReferencePoint::Start);
+                schedulable.ref_pt_new = Some(ReferencePoint::Start);
             }
         }
         self.tracks

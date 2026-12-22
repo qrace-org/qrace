@@ -514,7 +514,11 @@ impl Converter<'_> {
             calls: self.frames.len(),
         });
         let allowed = self.registers.set_allows_hardware(true);
+        let is_opened = self.tracks.open_unit(self.schedule.operations.len());
         let result = self.add_statements(body);
+        if is_opened {
+            self.tracks.close_unit();
+        }
         self.registers.set_allows_hardware(allowed);
         self.pulses.bodies.pop();
         // A `return` of the body ends the body alone.

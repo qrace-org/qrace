@@ -282,6 +282,10 @@ impl Converter<'_> {
         );
         let outer = std::mem::replace(&mut self.schedule, Schedule::new(&name, 1));
         let outer_tracks = std::mem::take(&mut self.tracks);
+        // What a calibration does in it is of the calibration too.
+        if outer_tracks.is_in_unit() {
+            self.tracks.open_unit(0);
+        }
         let outer_id = self.enter_schedule();
         self.segment = Some(Segment {
             outer,
@@ -326,6 +330,13 @@ impl Converter<'_> {
         let conditional = ConditionalOperation::on(inner, &labels, played.operator);
         self.tracks
             .add(&mut self.schedule, busy.as_deref(), conditional);
+        // Placed against what it follows by name, which says what the gap is from however the
+        // schedule is compiled.
+        let position = self.schedule.operations.len() - 1;
+        if position > 0 && self.schedule.operations[position].ref_op.is_none() {
+            let label = tracks::get_label(&mut self.schedule, position - 1);
+            self.schedule.operations[position].ref_op = Some(label);
+        }
         if let Some(added) = self.schedule.operations.last_mut() {
             added.rel_time = TRIGGER_DELAY;
             for constraint in &mut added.timing_constraints {
