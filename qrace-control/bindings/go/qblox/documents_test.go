@@ -53,14 +53,6 @@ func TestAHardwareConfigIsReadFromTextOfEitherFormatAndFromAFile(t *testing.T) {
 	if err != nil || jsonOf(t, fromFile) != jsonOf(t, fromJSON) {
 		t.Errorf("a file is read as %v, error %v", fromFile, err)
 	}
-	var config map[string]any
-	if err := json.Unmarshal([]byte(hardwareConfig), &config); err != nil {
-		t.Fatal(err)
-	}
-	fromValue, err := qblox.NewHardwareConfig(config)
-	if err != nil || jsonOf(t, fromValue) != jsonOf(t, fromJSON) {
-		t.Errorf("a map is read as %v, error %v", fromValue, err)
-	}
 }
 
 func TestAHardwareConfigThatIsWrongIsNeverMade(t *testing.T) {

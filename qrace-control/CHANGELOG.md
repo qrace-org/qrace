@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Schedules are built in code from typed operations: `rfqontrol.ScheduleBuilder` and `rfqontrol.operations` in
+  Python, `schedule.Builder` and a struct for each operation in Go, `rfq_operation_*` and
+  `rfq_schedule_builder_*` in C. Rust checks each operation when made, its placement when added and the
+  schedule when built.
+- Go: `schedule.NewDeviceConfig(name, strategy)` makes a device configuration of no qubits, with
+  `schedule.ASAP` or `schedule.ALAP`.
 - As late as possible, a schedule that places an operation against one before it, as a converted program does,
   is compiled in order instead of refused: timed as soon as possible, then each operation moved as late as what
   is placed after it allows, the last on each qubit ending with the schedule, as in qiskit's ALAP. A placement
@@ -285,6 +291,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Reading a schedule checks each of its operations (qubits, durations, ports, clocks, samples, loop
+  repetitions, conditional labels) and that every label an operation is placed against exists: a wrong one
+  fails where it is read, naming the operation, not when it is compiled.
+- C ABI and Go: sequences, sequencer status, acquisitions, channel maps, cluster identity and modules,
+  compiled-instruction names, module parameters, SPI module types and spans, and the twin's chip, wiring and
+  addresses cross as typed structs and handles, not JSON. Go's `qblox.NewSequence` makes a checked
+  `Sequence`, program inputs are `qasm.Input` values, and `ModuleParameter` is a number, 0 refused.
+- Removed: Go's `NewHardwareConfig`, `NewSchedule` and `NewTimedSchedule`, which took any value that
+  marshals to JSON, and `NewDeviceConfig(value)`; in C, `rfq_conversion_options_read` and `_to_json`,
+  `rfq_results_to_json` and `rfq_compiled_instructions_get_names`.
 - Twin: a stretch between readings is kept for each dressed state it is played on, and played on a mixture as
   the sum over its states, in place of folding populations that settle. A program repeating its pulses costs a
   play for each state its readings find (a recalibration about 15% more), and a run played again replays a shot

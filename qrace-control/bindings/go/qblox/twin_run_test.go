@@ -13,11 +13,13 @@
 package qblox_test
 
 import (
+	"encoding/json"
 	"math"
 	"path/filepath"
 	"testing"
 	"time"
 
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
 	sched "github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
@@ -104,7 +106,11 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 	}
 	var timed sched.TimedSchedule
 	timeStep("read schedule", func() (err error) {
-		timed, err = sched.NewTimedSchedule(heavySchedule(repetitions, readouts, 8000))
+		text, err := json.Marshal(heavySchedule(repetitions, readouts, 8000))
+		if err != nil {
+			return err
+		}
+		timed, err = sched.ParseTimedSchedule(string(text), rfqontrol.JSON)
 		return err
 	})
 	var compiled qblox.CompiledInstructions

@@ -31,14 +31,16 @@ func TestSchedulesAndDeviceConfigsAreReadFromTextFilesAndValues(t *testing.T) {
 	if err != nil || jsonOf(t, fromFile) != jsonOf(t, fromText) {
 		t.Errorf("a file is read as %v, error %v", jsonOf(t, fromFile), err)
 	}
-	var value map[string]any
-	if err := json.Unmarshal([]byte(readFile(t, "gates.json")), &value); err != nil {
-		t.Fatal(err)
+	for strategy, want := range map[schedule.SchedulingStrategy]string{
+		schedule.ASAP: `"asap"`, schedule.ALAP: `"alap"`,
+	} {
+		made, err := schedule.NewDeviceConfig("device", strategy)
+		if err != nil || !strings.Contains(jsonOf(t, made), `"scheduling_strategy":`+want) {
+			t.Errorf("a device config of %d is %v, error %v", strategy, jsonOf(t, made), err)
+		}
 	}
-	fromValue, err := schedule.NewSchedule(value)
-	if err != nil || jsonOf(t, fromValue) != jsonOf(t, fromText) {
-		t.Errorf("a map is read as %v, error %v", jsonOf(t, fromValue), err)
-	}
+	_, err = schedule.NewDeviceConfig("device", 7)
+	requireKind(t, err, rfqontrol.InvalidInput)
 	device, err := schedule.ReadDeviceConfig(dataFolder + "device_config.yaml")
 	if err != nil {
 		t.Fatal(err)

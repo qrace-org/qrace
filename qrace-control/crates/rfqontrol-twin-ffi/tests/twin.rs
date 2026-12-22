@@ -454,16 +454,18 @@ fn a_chip_is_made_of_values_checked_and_read_back() {
         t2: 1.0,
         ..transmon
     };
+    // The arrays outlive the values that point into them.
+    let (slow, twice, once, resonators) = ([slow], [transmon, transmon], [transmon], [resonator]);
     let cases = [
         (
-            get_chip_values(&[slow], &[resonator]),
+            get_chip_values(&slow, &resonators),
             "longer than twice its t1",
         ),
         (
-            get_chip_values(&[transmon, transmon], &[resonator]),
+            get_chip_values(&twice, &resonators),
             "two transmons are named q0",
         ),
-        (get_chip_values(&[transmon], &[]), "the same names"),
+        (get_chip_values(&once, &[]), "the same names"),
     ];
     for (values, expected) in cases {
         let message = new_chip(&values).unwrap_err();

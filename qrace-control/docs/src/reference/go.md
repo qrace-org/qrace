@@ -211,11 +211,11 @@ if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
 
 A hardware configuration, a device configuration, a schedule and a timed schedule are types of their
 own, not strings: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and
-`schedule.TimedSchedule`. Each is made by `Parse...(text, format)`, with `format` one of
+`schedule.TimedSchedule`. Each is read by `Parse...(text, format)`, with `format` one of
 `rfqontrol.JSON`, `rfqontrol.YAML` and `rfqontrol.TOML` (JSON, or JSON and YAML for the two
-configurations), `Read...(path)` (by the file's extension: `.json`, and `.yaml` or `.yml` for the
-configurations) or `New...(value)` (a value that marshals to its JSON, such as a map, or a struct of
-your own). The library reads and checks it once, there, and holds it: an attribute it does not have,
+configurations) or `Read...(path)` (by the file's extension: `.json`, and `.yaml` or `.yml` for the
+configurations). `schedule.NewDeviceConfig(name, schedule.ALAP)` makes a device configuration of no
+qubits, as a converted program's needs, and a `schedule.Builder` builds a schedule in code. The library reads and checks it once, there, and holds it: an attribute it does not have,
 one of the wrong type or one out of its range is an `rfqontrol.InvalidInput`, so none that is wrong
 exists to be compiled, and compiling does not read it again. It cannot change, `JSON()` gives its
 JSON, and it is written and read with `encoding/json`, read being checked too. The library's copy is

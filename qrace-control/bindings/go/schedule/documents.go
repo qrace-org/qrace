@@ -13,6 +13,8 @@
 package schedule
 
 import (
+	"fmt"
+
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
@@ -48,9 +50,28 @@ func ReadDeviceConfig(path string) (DeviceConfig, error) {
 	return DeviceConfig{document}, err
 }
 
-// NewDeviceConfig makes a device configuration of a value that marshals to its JSON.
-func NewDeviceConfig(value any) (DeviceConfig, error) {
-	document, err := ffi.New[ffi.DeviceConfig](value)
+// SchedulingStrategy is whether a device schedules each operation as soon or as late as it can.
+// 0 is ASAP.
+type SchedulingStrategy uint32
+
+const (
+	ASAP SchedulingStrategy = iota
+	ALAP
+)
+
+// NewDeviceConfig makes the configuration of a device of no qubits: one that compiles
+// schedules of pulses and of the gates their own calibrations play, as a converted program's
+// are. A strategy that is neither ASAP nor ALAP is rfqontrol.InvalidInput.
+func NewDeviceConfig(name string, strategy SchedulingStrategy) (DeviceConfig, error) {
+	names := map[SchedulingStrategy]string{ASAP: "asap", ALAP: "alap"}
+	strategyName, ok := names[strategy]
+	if !ok {
+		strategyName = fmt.Sprintf("strategy %d", strategy)
+	}
+	document, err := ffi.New[ffi.DeviceConfig](map[string]any{
+		"name": name, "elements": map[string]any{}, "edges": map[string]any{},
+		"scheduling_strategy": strategyName,
+	})
 	return DeviceConfig{document}, err
 }
 
@@ -76,12 +97,6 @@ func ReadSchedule(path string) (Schedule, error) {
 	return Schedule{document}, err
 }
 
-// NewSchedule makes a schedule of a value that marshals to its JSON.
-func NewSchedule(value any) (Schedule, error) {
-	document, err := ffi.New[ffi.Schedule](value)
-	return Schedule{document}, err
-}
-
 // TimedSchedule is a schedule whose operations each have a time, the one a hardware
 // configuration is compiled for.
 type TimedSchedule struct{ timedDocument }
@@ -95,11 +110,5 @@ func ParseTimedSchedule(text string, format rfqontrol.Format) (TimedSchedule, er
 // ReadTimedSchedule reads a timed schedule from a file ending in .json.
 func ReadTimedSchedule(path string) (TimedSchedule, error) {
 	document, err := ffi.Read[ffi.TimedSchedule](path)
-	return TimedSchedule{document}, err
-}
-
-// NewTimedSchedule makes a timed schedule of a value that marshals to its JSON.
-func NewTimedSchedule(value any) (TimedSchedule, error) {
-	document, err := ffi.New[ffi.TimedSchedule](value)
 	return TimedSchedule{document}, err
 }

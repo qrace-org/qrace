@@ -48,13 +48,6 @@ func ReadHardwareConfig(path string) (HardwareConfig, error) {
 	return HardwareConfig{document}, err
 }
 
-// NewHardwareConfig makes a hardware configuration of a value that marshals to its JSON, such
-// as a map.
-func NewHardwareConfig(value any) (HardwareConfig, error) {
-	document, err := ffi.New[ffi.HardwareConfig](value)
-	return HardwareConfig{document}, err
-}
-
 // Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
 // returns each cluster's instructions by cluster name, with the settings of the local
 // oscillators outside the clusters.
