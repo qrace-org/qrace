@@ -87,6 +87,7 @@ pub(crate) fn assign_sequencers(
 
     let mut sequencers = Vec::new();
     for ((cluster, slot), mut module_sequencers) in by_module {
+        add_implied_inputs(&mut module_sequencers);
         module_sequencers.sort_by_key(|sequencer| {
             (
                 sequencer.channel_measure.is_none(),
@@ -244,6 +245,36 @@ pub(crate) fn get_cluster<'a>(
             ErrorKind::InvalidInput,
             format!("'{name}' in the connectivity is not in the hardware description"),
         )),
+    }
+}
+
+/// Reads a readout module's ports through its first complex input where none of the ports in
+/// use is wired to an input alone, as qblox-scheduler does for hardware configs that wire only
+/// a readout's output: every port on a complex output gets that input, whether it acquires
+/// or not.
+fn add_implied_inputs(module_sequencers: &mut [Sequencer]) {
+    let Some(first) = module_sequencers.first() else {
+        return;
+    };
+    let is_readout = matches!(first.module_type, ModuleType::Qrm | ModuleType::QrmRf);
+    let is_input_wired = module_sequencers
+        .iter()
+        .any(|sequencer| !is_output(&sequencer.channel));
+    if !is_readout || is_input_wired {
+        return;
+    }
+    for sequencer in module_sequencers {
+        if sequencer.channel_measure.is_none()
+            && sequencer.channel.kind == ChannelKind::ComplexOutput
+        {
+            sequencer.channel_measure = Some(Channel {
+                cluster: sequencer.channel.cluster.clone(),
+                slot: sequencer.channel.slot,
+                name: "complex_input_0".to_owned(),
+                kind: ChannelKind::ComplexInput,
+                index: 0,
+            });
+        }
     }
 }
 
@@ -600,6 +631,45 @@ mod tests {
             "complex_input_0"
         );
         assert_eq!(get_connected_input_indices(&sequencers[1]), [0, 1]);
+    }
+
+    #[test]
+    fn a_readout_module_with_no_input_wired_reads_through_its_first_as_qblox_scheduler_does() {
+        // q1:res neither acquires nor is wired to an input, and gets it all the same
+        let wired_out = r#"[["cluster0.module4.complex_output_0", ["q0:res", "q1:res"]],
+            ["cluster0.module2.complex_output_0", "q0:mw"]]"#;
+        let port_clocks =
+            get_port_clocks(&[("q0:mw", "q0.01"), ("q1:res", "q1.ro"), ("q0:res", "q0.ro")]);
+
+        let sequencers = assign_sequencers(&port_clocks, &get_config(wired_out)).unwrap();
+
+        let read: Vec<(&str, Option<&str>, Vec<u32>)> = sequencers
+            .iter()
+            .map(|sequencer| {
+                (
+                    sequencer.port.as_str(),
+                    sequencer.channel_measure.as_ref().map(|c| c.name.as_str()),
+                    get_connected_input_indices(sequencer),
+                )
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("q0:mw", None, vec![]),
+                ("q0:res", Some("complex_input_0"), vec![0, 1]),
+                ("q1:res", Some("complex_input_0"), vec![0, 1]),
+            ]
+        );
+
+        // a port wired to the input alone leaves the others' unwired
+        let wired_in = r#"[["cluster0.module4.complex_output_0", "q0:res"],
+            ["cluster0.module4.complex_input_0", "q1:res"]]"#;
+        let port_clocks = get_port_clocks(&[("q0:res", "q0.ro"), ("q1:res", "q1.ro")]);
+
+        let sequencers = assign_sequencers(&port_clocks, &get_config(wired_in)).unwrap();
+
+        assert!(sequencers.iter().all(|s| s.channel_measure.is_none()));
     }
 
     #[test]

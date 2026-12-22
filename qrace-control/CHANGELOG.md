@@ -235,6 +235,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A readout module none of whose ports in use is wired to an input reads each port on a complex output
+  through its first complex input, as qblox-scheduler does for hardware configs that wire only the
+  readout's output. Its acquisitions read nothing before.
+
 - Twin and emulator: a settled shot costs a third of what it did, about 20 µs where it took 75 on a
   readout of a microsecond. The emulator keeps the envelope of a segment by what decides it, as a
   program's repetitions play the same waveforms at other times; the twin keys a stretch by a digest of

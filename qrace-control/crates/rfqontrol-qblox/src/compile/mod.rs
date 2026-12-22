@@ -1914,7 +1914,9 @@ mod tests {
                  'complex_input_0'",
             ),
             (compile_test(&on_qcm, "{}"), "a QCM has no inputs"),
-            (on_output, "the port is wired to no input"),
+            // a QRM's output alone reads through its first complex input, as in
+            // qblox-scheduler
+            (on_output, "the port is wired to 'complex_input_0'"),
             (
                 compile_counts(&short, "{}"),
                 "'c' lasts 4 ns; a count of triggers lasts 8 ns or longer",
