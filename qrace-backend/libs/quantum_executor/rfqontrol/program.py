@@ -13,7 +13,6 @@
 gates, each done by a defcal of the pulses the quantify executor plays for it, and its
 blocks of pulses, on the frames of the hardware config's ports and clocks"""
 
-import itertools
 import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Set, Tuple
@@ -82,8 +81,9 @@ def get_program(
     Every shot starts idle for the transmons to relax. A gate is done by a defcal of the
     pulses the quantify executor plays for it; a phase shift on the drive of a qubit whose
     carrier it moves ahead is negated, as there. The measurements of a run of them start
-    together, as the quantify executor's schedule, as late as possible, starts them. A
-    measurement and a capture are each kept under a bit of their own, every shot.
+    together, as the quantify executor's schedule, as late as possible, starts them, but
+    one into a bit that one before it measures into follows it. A measurement and a capture
+    are each kept under a bit of their own, every shot.
 
     Args:
         circuit: the circuit, as the backend parsed it
@@ -107,12 +107,21 @@ def get_program(
     for index, gate in enumerate(gate_list):
         is_first = index == 0 or not isinstance(gate_list[index - 1], gates.Measure)
         if isinstance(gate, gates.Measure) and is_first:
-            run = itertools.takewhile(
-                lambda later: isinstance(later, gates.Measure), gate_list[index:]
-            )
-            writer.align({measure.qubit for measure in run})
+            writer.align({measure.qubit for measure in _get_run(gate_list[index:])})
         writer.add(gate)
     return writer.get_program(circuit.num_qubits)
+
+
+def _get_run(gate_list: List[gates.Gate]) -> List[gates.Measure]:
+    """Gets the measurements that start together at the head of a list of gates: those up
+    to the next gate that is not one, or to one into a bit that one before it measures into,
+    which follows it"""
+    run: List[gates.Measure] = []
+    for gate in gate_list:
+        if not isinstance(gate, gates.Measure) or gate.clbit in {m.clbit for m in run}:
+            break
+        run.append(gate)
+    return run
 
 
 class _Writer:
@@ -138,6 +147,8 @@ class _Writer:
         # the label of each acquisition, by its channel
         self.labels: Dict[int, str] = {}
         self.measured = 0
+        # the qubit last measured into each bit, which a measurement into it follows
+        self.bit_qubits: Dict[int, int] = {}
         self.captured = 0
         # the frames whose frequency a block changes, which each shot starts at its own
         self.retuned: Dict[str, float] = {}
@@ -195,6 +206,8 @@ class _Writer:
             self._add_cz_defcal(gate.control, gate.target)
             self.statements.append(f"cz q[{gate.control}], q[{gate.target}];")
         elif isinstance(gate, gates.Measure):
+            self.align({self.bit_qubits.get(gate.clbit, gate.qubit), gate.qubit})
+            self.bit_qubits[gate.clbit] = gate.qubit
             self._add_measure_defcal(gate.qubit)
             self.labels[gate.channel] = f"{MEASURED}[{self.measured}]"
             self.statements.append(

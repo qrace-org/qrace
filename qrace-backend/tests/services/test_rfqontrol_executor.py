@@ -371,3 +371,98 @@ def _get_timed_operations(executor: RfqontrolExecutor, body: str):
         for operation in operations
         if operation["name"] != "IdlePulse"
     ]
+
+
+def test_each_shot_starts_after_the_qubits_relax(executor):
+    """The first operation of a shot waits RELAXATION_DURATION, so that a shot does not
+    start in the state the last one left"""
+    from libs.quantum_executor.rfqontrol.device import RELAXATION_DURATION
+
+    (pulse, _) = _get_played(executor, "c[0] = measure $0;", relaxed=False)
+
+    assert pulse[2] == pytest.approx(RELAXATION_DURATION * 1e9)
+
+
+def test_a_barrier_lines_its_qubits_up_on_rfqontrol(executor):
+    first, second, third = _get_played(executor, "x $0;\nbarrier $0, $1;\nx $1;\nx $1;")
+
+    assert [time for _, _, time, _ in (first, second, third)] == [0, 28, 56]
+
+
+def test_measurements_of_one_qubit_follow_each_other_on_rfqontrol(executor):
+    played = _get_played(executor, "c[0] = measure $0;\nc[1] = measure $0;")
+
+    first_end, _ = [
+        time + duration for name, _, time, duration in played if name == "IQIntegration"
+    ]
+    _, second_start = [time for name, _, time, _ in played if name == "SquarePulse"]
+    assert second_start == first_end
+
+
+def test_two_measurements_into_one_bit_keep_their_order(executor):
+    """A measurement holds its bit, as on the quantify executor"""
+    played = _get_played(executor, "c[0] = measure $0;\nc[0] = measure $1;")
+
+    (q12_end,) = [
+        time + duration
+        for name, port, time, duration in played
+        if name == "IQIntegration" and port == "q12:res"
+    ]
+    (q13_start,) = [
+        time
+        for name, port, time, _ in played
+        if name == "SquarePulse" and port == "q13:res"
+    ]
+    assert q13_start == q12_end
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("delay[1ns] $0;\nx $0;", 0),
+        ("delay[7ns] $0;\nx $0;", 8),
+        ("delay[1us] $0;\ndelay[1us] $0;\nx $0;", 2000),
+        ("reset $0;\nx $0;", 300_000),
+        ("rz(0.5) $0;\nx $0;", 4),
+    ],
+)
+def test_waits_are_on_the_4ns_grid_and_follow_each_other(executor, body, expected):
+    """A delay is rounded to 4 ns, a reset waits 300 us, and an rz plays nothing but
+    takes one 4 ns interval"""
+    (pulse,) = _get_played(executor, body)
+
+    assert pulse[:3] == ("NumericalPulse", "q12:mw", expected)
+
+
+def _get_played(executor: RfqontrolExecutor, body: str, relaxed: bool = True):
+    """Gets what rfqontrol plays of a circuit on two bits, but its idles and phase
+    shifts: each operation's name, port, and its start and duration in ns, from the end
+    of the shot's relaxation if relaxed"""
+    import rfqontrol
+
+    from libs.quantum_executor.base.qasm import to_native_circuit
+    from libs.quantum_executor.rfqontrol.device import RELAXATION_DURATION
+
+    qasm = get_qasm(body, num_clbits=2)
+    circuit = to_native_circuit(QasmCircuit(name="t", qasm=qasm, num_clbits=2), dt=1e-9)
+    program = get_program(
+        circuit,
+        executor._device,
+        executor.backend_config.device_config.qubit_numbers,
+        executor._ahead,
+        executor._frame_frequencies,
+        1e-9,
+    )
+    schedule = rfqontrol.convert_to_schedule(program.text, time_step=1e-9)
+    timed = rfqontrol.compile_to_device(schedule, executor._device_config)
+    start = RELAXATION_DURATION if relaxed else 0.0
+    return [
+        (
+            operation.to_dict()["name"],
+            operation.to_dict().get("port"),
+            round((operation.time - start) * 1e9),
+            round(operation.duration * 1e9),
+        )
+        for operation in timed.operations
+        if operation.to_dict()["name"] not in ("IdlePulse", "ShiftClockPhase")
+    ]

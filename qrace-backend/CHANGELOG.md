@@ -26,6 +26,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Fixed
 
+- Fixed two measurements into one bit on the rfqontrol executor: they started together; the second now
+  follows the first, as on the quantify executor.
 - Fixed `set_phase` in a `cal` block on the quantify executor: it sets the frame's phase, as OpenPulse says,
   undoing the `rz`s, CZ phase corrections and shifts before it. It reset the clock's phase instead, which also
   dropped the phase the carrier had turned through since the shot began.
