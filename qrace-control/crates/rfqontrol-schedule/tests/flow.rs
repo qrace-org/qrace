@@ -821,3 +821,18 @@ fn what_is_not_worked_out_while_converting_is_unsupported_with_its_place() {
         assert!(text.contains(message), "{program}: {text}");
     }
 }
+
+/// A bit worked out from measured bits is given as an output, but a cluster cannot play on it.
+#[test]
+fn an_if_on_a_bit_worked_out_from_measured_bits_is_refused() {
+    let program = r#"OPENQASM 3;
+qubit[2] q;
+bit[2] c;
+bit d;
+c = measure q;
+d = c[0] ^ c[1];
+if (d) x q[0];
+"#;
+    let (kind, text) = get_refusal(program);
+    assert_eq!(kind, ErrorKind::Unsupported, "{text}");
+}
