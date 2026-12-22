@@ -23,6 +23,7 @@
 mod answers;
 mod documents;
 mod error;
+mod operations;
 mod qasm;
 mod qblox;
 mod results;
@@ -34,6 +35,7 @@ mod text;
 pub use answers::*;
 pub use documents::*;
 pub use error::{RfqStatus, rfq_last_error_column, rfq_last_error_line, rfq_last_error_message};
+pub use operations::*;
 pub use qasm::*;
 pub use qblox::*;
 pub use results::*;

@@ -89,6 +89,8 @@ document!(
     rfq_compiled_instructions_to_json
 );
 document!(RfqResults, rfq_results_free);
+document!(RfqOperation, rfq_operation_free);
+document!(RfqScheduleBuilder, rfq_schedule_builder_free);
 document!(
     RfqClusterInstructions,
     rfq_cluster_instructions_free,

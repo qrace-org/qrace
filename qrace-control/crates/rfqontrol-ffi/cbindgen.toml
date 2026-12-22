@@ -34,7 +34,18 @@ typedef enum RfqFormat {
 #endif"""
 
 [export]
-include = ["RfqModuleParameter"]
+include = [
+  "RfqModuleParameter",
+  "RfqReferencePoint",
+  "RfqLoopStrategy",
+  "RfqTriggerOperator",
+  "RfqTriggerCondition",
+  "RfqTimeSource",
+  "RfqTimeRef",
+  "RfqInterpolation",
+  "RfqGate",
+  "RfqOverrideKind",
+]
 exclude = ["RfqFormat"]
 
 [enum]

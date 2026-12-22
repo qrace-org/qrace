@@ -31,6 +31,7 @@ use pyo3::types::{
     PyBool, PyBytes, PyComplex, PyDict, PyInt, PyList, PyMapping, PyString, PyTuple,
 };
 use rfqontrol::schedule::Complex64;
+use serde_json::{Number, Value};
 
 use crate::error::get_invalid_input_err;
 
@@ -694,5 +695,74 @@ impl<K: Field + Ord, V: Field> Field for BTreeMap<K, V> {
             key.hash_into(state);
             value.hash_into(state);
         }
+    }
+}
+
+impl<T: Field> Field for Box<T> {
+    fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
+        T::from_py(value, place).map(Box::new)
+    }
+
+    fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        (**self).to_object(py)
+    }
+
+    fn to_plain<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        (**self).to_plain(py)
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        (**self).is_same(other)
+    }
+
+    fn hash_into(&self, state: &mut DefaultHasher) {
+        (**self).hash_into(state);
+    }
+}
+
+/// A value a device configuration has, which a gate overrides: a number, text or a bool.
+impl Field for Value {
+    fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
+        let expected = "a float, an int, a str or a bool";
+        if let Ok(flag) = value.cast::<PyBool>() {
+            return Ok(Self::Bool(flag.is_true()));
+        }
+        if value.is_instance_of::<PyInt>() {
+            let number: i64 = value
+                .extract()
+                .map_err(|_| place.get_value_err(&format!("is {value}, which is too large")))?;
+            return Ok(Self::from(number));
+        }
+        if let Ok(text) = value.cast::<PyString>() {
+            return Ok(Self::String(text.to_str()?.to_owned()));
+        }
+        let number = f64::from_py(value, place).map_err(|_| place.get_type_err(expected, value))?;
+        Number::from_f64(number)
+            .map(Self::Number)
+            .ok_or_else(|| place.get_value_err(&format!("is {number}, and must be a number")))
+    }
+
+    fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        Ok(match self {
+            Self::Bool(flag) => PyBool::new(py, *flag).to_owned().into_any(),
+            Self::Number(number) => match number.as_i64() {
+                Some(whole) => whole.into_pyobject(py)?.into_any(),
+                None => number
+                    .as_f64()
+                    .unwrap_or(f64::NAN)
+                    .into_pyobject(py)?
+                    .into_any(),
+            },
+            Self::String(text) => PyString::new(py, text).into_any(),
+            other => PyString::new(py, &other.to_string()).into_any(),
+        })
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        self == other
+    }
+
+    fn hash_into(&self, state: &mut DefaultHasher) {
+        self.to_string().hash(state);
     }
 }

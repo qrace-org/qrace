@@ -21,7 +21,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::gate::{GATE_NAMES, GateOperation};
-use crate::pulse::{PulseOperation, TriggerOperator};
+use crate::pulse::{
+    PulseOperation, TriggerOperator, get_acq_label, get_clock, get_duration, get_number_not_finite,
+    get_port, get_window_fault,
+};
 
 const NESTED_SCHEDULE: &str = "Schedule";
 const LOOP: &str = "LoopOperation";
@@ -226,7 +229,9 @@ impl Schedule {
     }
 
     /// Checks what the schedule holds, whatever device it is compiled for: that it runs at
-    /// least once, and that its times, its length and its clocks' frequencies are numbers.
+    /// least once, that its times, its length and its clocks' frequencies are numbers, that each
+    /// operation is one ([`Operation::check`]), and that no two operations have one label and
+    /// each label an operation is placed against is one of them.
     ///
     /// # Errors
     ///
@@ -248,13 +253,39 @@ impl Schedule {
                 "clock '{clock}' is at {frequency} Hz; it must be a number"
             ));
         }
-        if let Some((index, schedulable)) = (self.operations.iter().enumerate())
-            .find(|(_, schedulable)| !schedulable.rel_time.is_finite())
-        {
-            return get_error(format!(
-                "operation {index} starts {} s after its reference; it must be a number",
-                schedulable.rel_time
-            ));
+        let mut labels = BTreeMap::new();
+        for (index, schedulable) in self.operations.iter().enumerate() {
+            schedulable.check().map_err(|fault| {
+                Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "operation {index} of {} {fault}",
+                        get_schedule_name(&self.name)
+                    ),
+                )
+            })?;
+            if let Some(label) = &schedulable.label
+                && labels.insert(label.as_str(), index).is_some()
+            {
+                return get_error(format!(
+                    "two operations of {} have the label '{label}'",
+                    get_schedule_name(&self.name)
+                ));
+            }
+        }
+        let references = (self.operations.iter()).flat_map(|schedulable| {
+            let constraints = schedulable.timing_constraints.iter();
+            (schedulable.ref_op.iter())
+                .chain(constraints.filter_map(|c| c.ref_schedulable.as_ref()))
+        });
+        for reference in references {
+            if !labels.contains_key(reference.as_str()) {
+                return get_error(format!(
+                    "an operation of {} is placed against '{reference}', a label no operation \
+                     of it has",
+                    get_schedule_name(&self.name)
+                ));
+            }
         }
         Ok(())
     }
@@ -279,6 +310,204 @@ impl Schedulable {
             operation: operation.into(),
         }
     }
+
+    /// Checks where the operation goes and the operation: a fault, as the end of a sentence
+    /// that starts with what the operation is, if there is one.
+    pub fn check(&self) -> std::result::Result<(), String> {
+        if !self.rel_time.is_finite() {
+            return Err(format!(
+                "starts {} s after its reference; it must be a number",
+                self.rel_time
+            ));
+        }
+        let labels = [&self.label, &self.ref_op].into_iter().flatten();
+        let constraints = self.timing_constraints.iter();
+        if (labels.chain(
+            constraints
+                .clone()
+                .filter_map(|c| c.ref_schedulable.as_ref()),
+        ))
+        .any(String::is_empty)
+        {
+            return Err("has an empty label; leave one out instead".to_owned());
+        }
+        if let Some(constraint) = constraints.clone().find(|c| !c.rel_time.is_finite()) {
+            return Err(format!(
+                "has a timing constraint {} s after its reference; it must be a number",
+                constraint.rel_time
+            ));
+        }
+        self.operation.check()
+    }
+}
+
+impl Operation {
+    /// Checks the operation, whatever device it is compiled for: that its numbers are
+    /// numbers, its durations not negative, the qubits, ports, clocks and labels it names not
+    /// empty, and what it is made of each an operation too. A fault is the end of a sentence
+    /// that starts with what the operation is.
+    pub fn check(&self) -> std::result::Result<(), String> {
+        match self {
+            Self::Gate(gate) => check_gate(gate),
+            Self::Pulse(pulse) => check_pulse(pulse),
+            Self::Schedule(schedule) => schedule.check().map_err(|error| {
+                let name = get_schedule_name(&schedule.name);
+                format!("is {name}, which cannot be: {}", error.message)
+            }),
+            Self::Loop(operation) => {
+                if operation.repetitions == 0 {
+                    return Err(
+                        "is a LoopOperation with 'repetitions' 0; a LoopOperation is done \
+                                at least once"
+                            .to_owned(),
+                    );
+                }
+                (operation.body.check())
+                    .map_err(|fault| format!("is a LoopOperation whose body {fault}"))
+            }
+            Self::Conditional(operation) => {
+                if operation.feedback_trigger_label.is_empty() {
+                    return Err(
+                        "is a ConditionalOperation with no 'feedback_trigger_label': it is \
+                                the one of the measurement it is done after"
+                            .to_owned(),
+                    );
+                }
+                let others = &operation.other_feedback_trigger_labels;
+                if others.iter().any(String::is_empty) {
+                    return Err("is a ConditionalOperation with an empty label among its \
+                                'other_feedback_trigger_labels'"
+                        .to_owned());
+                }
+                let labels: Vec<&String> = std::iter::once(&operation.feedback_trigger_label)
+                    .chain(others)
+                    .collect();
+                if let Some((_, label)) = (labels.iter().enumerate())
+                    .find(|(index, label)| labels[..*index].contains(label))
+                {
+                    return Err(format!(
+                        "is a ConditionalOperation with the label '{label}' twice"
+                    ));
+                }
+                (operation.body.check())
+                    .map_err(|fault| format!("is a ConditionalOperation whose body {fault}"))
+            }
+        }
+    }
+}
+
+fn check_gate(gate: &GateOperation) -> std::result::Result<(), String> {
+    let name = gate.get_name();
+    let (qubits, angles): (Vec<&String>, Vec<(&str, f64)>) = match gate {
+        GateOperation::Rxy {
+            theta, phi, qubit, ..
+        } => (vec![qubit], vec![("theta", *theta), ("phi", *phi)]),
+        GateOperation::Rz { theta, qubit, .. } => (vec![qubit], vec![("theta", *theta)]),
+        GateOperation::X(gate)
+        | GateOperation::Y(gate)
+        | GateOperation::X90(gate)
+        | GateOperation::Y90(gate)
+        | GateOperation::Z(gate)
+        | GateOperation::Z90(gate)
+        | GateOperation::S(gate)
+        | GateOperation::SDagger(gate)
+        | GateOperation::T(gate)
+        | GateOperation::TDagger(gate) => (vec![&gate.qubit], Vec::new()),
+        GateOperation::H(gate) | GateOperation::Reset(gate) => {
+            (gate.qubits.iter().collect(), Vec::new())
+        }
+        GateOperation::Cz(gate) | GateOperation::Cnot(gate) => {
+            (vec![&gate.control, &gate.target], Vec::new())
+        }
+        GateOperation::Measure { qubits, .. } => (qubits.iter().collect(), Vec::new()),
+        GateOperation::ConditionalReset { qubit, .. } => (vec![qubit], Vec::new()),
+    };
+    if qubits.is_empty() {
+        return Err(format!("is the gate {name} on no qubits"));
+    }
+    if qubits.iter().any(|qubit| qubit.is_empty()) {
+        return Err(format!("is the gate {name} on a qubit with an empty name"));
+    }
+    if let Some(qubit) = (qubits.iter().enumerate())
+        .find(|(index, qubit)| qubits[..*index].contains(qubit))
+        .map(|(_, qubit)| qubit)
+    {
+        return Err(format!("is the gate {name} on the qubit '{qubit}' twice"));
+    }
+    if let Some((angle, value)) = angles.iter().find(|(_, value)| !value.is_finite()) {
+        return Err(format!(
+            "is the gate {name} with a '{angle}' of {value}; it must be a number"
+        ));
+    }
+    let labels = match gate {
+        GateOperation::Measure {
+            acq_label,
+            acq_protocol,
+            feedback_trigger_label,
+            ..
+        } => vec![acq_label, acq_protocol, feedback_trigger_label],
+        GateOperation::ConditionalReset { acq_label, .. } => vec![acq_label],
+        _ => Vec::new(),
+    };
+    if labels.into_iter().flatten().any(String::is_empty) {
+        return Err(format!(
+            "is the gate {name} with an empty label or protocol; leave one out instead"
+        ));
+    }
+    Ok(())
+}
+
+fn check_pulse(pulse: &PulseOperation) -> std::result::Result<(), String> {
+    let name = get_pulse_name(pulse);
+    if matches!(
+        pulse,
+        PulseOperation::LoopOperation { .. } | PulseOperation::ConditionalOperation { .. }
+    ) {
+        return Err(format!(
+            "is the {name} with 'operations', which is of a timed schedule: in a schedule it has \
+             a 'body'"
+        ));
+    }
+    if let Some(field) = get_number_not_finite(pulse) {
+        return Err(format!("is the {name} whose '{field}' is not a number"));
+    }
+    let duration = get_duration(pulse);
+    if duration < 0.0 {
+        return Err(format!(
+            "is the {name} that lasts {duration} s; a duration is zero or more"
+        ));
+    }
+    if let Some(fault) = get_window_fault(pulse) {
+        return Err(format!("is the {name} that {fault}"));
+    }
+    let names = [
+        ("port", get_port(pulse)),
+        ("clock", get_clock(pulse)),
+        ("acq_label", get_acq_label(pulse)),
+    ];
+    if let Some((field, _)) = names.iter().find(|(_, value)| *value == Some("")) {
+        return Err(format!("is the {name} with an empty '{field}'"));
+    }
+    if let PulseOperation::NumericalPulse {
+        samples, t_samples, ..
+    } = pulse
+        && samples.len() != t_samples.len()
+    {
+        return Err(format!(
+            "is the {name} with {} samples and {} times; each sample has a time",
+            samples.len(),
+            t_samples.len()
+        ));
+    }
+    Ok(())
+}
+
+/// The name of a pulse-level operation, as it is written in a schedule.
+fn get_pulse_name(pulse: &PulseOperation) -> String {
+    serde_json::to_value(pulse)
+        .ok()
+        .and_then(|value| value.get("name")?.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "pulse-level operation".to_owned())
 }
 
 impl From<GateOperation> for Operation {
@@ -422,6 +651,15 @@ impl<'de> Deserialize<'de> for Operation {
 #[serde(deny_unknown_fields)]
 struct NestedSchedule {
     schedule: Schedule,
+}
+
+/// What a schedule is called in an error: by its name, if it has one.
+fn get_schedule_name(name: &str) -> String {
+    if name.is_empty() {
+        "the schedule".to_owned()
+    } else {
+        format!("the schedule '{name}'")
+    }
 }
 
 fn get_one() -> u32 {

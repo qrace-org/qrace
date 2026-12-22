@@ -16,6 +16,9 @@
 for a Qblox cluster, which a `rfqontrol.qblox.Cluster` runs. Each stage is a function of its own:
 `convert_to_schedule`, `compile_to_device` and `rfqontrol.qblox.compile`.
 
+A schedule is also built in code: a `ScheduleBuilder` places the operations of
+`rfqontrol.operations`, each against another, and builds a `Schedule`.
+
 Every type here is rfqontrol's own Rust type. What is made or read is checked there, so a value
 of the wrong type or an unknown keyword is a `TypeError`, and a value out of range, or anything
 wrong in what is read, is an `RfqontrolError` of the kind `INVALID_INPUT`.
@@ -24,9 +27,12 @@ wrong in what is read, is an `RfqontrolError` of the kind `INVALID_INPUT`.
 from rfqontrol._native import (
     DeviceConfig,
     ErrorKind,
+    ReferencePoint,
     RfqontrolError,
     Schedule,
+    ScheduleBuilder,
     SchedulingStrategy,
+    TimingConstraint,
     compile_to_device,
     convert_to_schedule,
 )
@@ -35,9 +41,12 @@ from rfqontrol._native import compile_program as compile
 __all__ = [
     "DeviceConfig",
     "ErrorKind",
+    "ReferencePoint",
     "RfqontrolError",
     "Schedule",
+    "ScheduleBuilder",
     "SchedulingStrategy",
+    "TimingConstraint",
     "compile",
     "compile_to_device",
     "convert_to_schedule",

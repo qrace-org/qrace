@@ -113,6 +113,41 @@ What a caller needs of them are attributes:
 | `CompiledInstructions` | `clusters`, each cluster's `ClusterInstructions` by name, the same objects on each access, and `generic`. |
 | `ClusterInstructions` | `repetitions`. |
 
+## Build a schedule
+
+A schedule is built in code with `rfqontrol.ScheduleBuilder` and the operation classes of
+`rfqontrol.operations`, which are qblox-scheduler's: the gates (`X`, `Rxy`, `CZ`, `Measure`,
+`Reset`, ...), the pulse-level operations (`SquarePulse`, `DRAGPulse`, `NumericalPulse`,
+`SetClockFrequency`, `ThresholdedIQIntegration`, `Timetag`, ...), `LoopOperation` and
+`ConditionalOperation`. Each is a frozen class made by keyword, as the records are, and Rust checks
+it when it is made: a field it does not have or one of the wrong type is a `TypeError`, a value it
+cannot have, such as a negative duration or an empty port, `ErrorKind.INVALID_INPUT`. The fields and
+their units are qblox-scheduler's: seconds, degrees, hertz, and amplitudes as fractions of full scale;
+a clock that can be left out is `cl0.baseband`, or `digital` on a digital port.
+
+```python
+from rfqontrol import ReferencePoint, ScheduleBuilder, TimingConstraint
+from rfqontrol.operations import H, LoopOperation, Measure, Reset, SquarePulse, X
+
+builder = ScheduleBuilder(name="ramsey", repetitions=1024, clocks={"q0.01": 5.1e9})
+builder.add(Reset(qubits=("q0",)))
+builder.add(H(qubits=("q0",)), label="h")
+builder.add(SquarePulse(amplitude=0.25, duration=20e-9, port="q0:mw"),
+            rel_time=40e-9, ref_op="h", ref_pt=ReferencePoint.END)
+builder.add(LoopOperation(body=X(qubit="q0"), repetitions=4))
+builder.add(Measure(qubits=("q0",), acq_label="m0"),
+            timing_constraints=(TimingConstraint(rel_time=1e-6),))
+schedule = builder.build()  # an rfqontrol.Schedule
+```
+
+`add(operation, *, label, rel_time, ref_op, ref_pt, ref_pt_new, timing_constraints)` places an
+operation, by default where the one before it ends; a label another operation has is refused there.
+An operation may also be a `Schedule`, done as one, and the body of a loop or a conditional operation
+is any operation. `build()` checks the schedule, such as that each label an operation is placed
+against is one an operation has, and returns a `Schedule`; the builder can be added to and built
+again. A schedule read with `Schedule.from_dict` is checked as fully: each of its operations as
+these classes are.
+
 ## Run a program
 
 `rfqontrol.compile(program, device_config, hardware_config, repetitions=1)` compiles an

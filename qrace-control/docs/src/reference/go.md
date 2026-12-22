@@ -226,6 +226,49 @@ every attribute. What stays loose is the instrument's own open-ended JSON: the s
 IO channel configurations and their changes, which are `map[string]any`, and the syntax tree of
 `qasm.Parse`.
 
+## Build a schedule
+
+A schedule is built in code with a `schedule.Builder` and the operation structs of the `schedule`
+package, which are qblox-scheduler's: the gates (`X`, `Rxy`, `CZ`, `Measure`, `Reset`, ...), the
+pulse-level operations (`SquarePulse`, `DRAGPulse`, `NumericalPulse`, `SetClockFrequency`,
+`ThresholdedIQIntegration`, `Timetag`, ...), `LoopOperation` and `ConditionalOperation`. The library
+checks each when it is added, or when `schedule.NewOperation` makes an `Operation` of it to add to
+several schedules, and the schedule when it is built: a value an operation cannot have is an
+`rfqontrol.InvalidInput`. Text that is optional is none when it is empty, a pointer that is nil is
+qblox-scheduler's default, and an enum that is 0 is its default; text that is required, such as a
+port, is refused when it is empty, so that a field left out is never taken for a value.
+
+```go
+builder, err := schedule.NewBuilder("ramsey", 1024)
+if err != nil {
+	return err
+}
+steps := []struct {
+	spec      schedule.Spec
+	placement schedule.Placement
+}{
+	{schedule.Reset{Qubits: []string{"q0"}}, schedule.Placement{}},
+	{schedule.H{Qubits: []string{"q0"}}, schedule.Placement{Label: "h"}},
+	{schedule.SquarePulse{Amplitude: 0.25, Duration: 20e-9, Port: "q0:mw"},
+		schedule.Placement{RelTime: 40e-9, RefOp: "h", RefPt: schedule.End}},
+	{schedule.LoopOperation{Body: schedule.X{Qubit: "q0"}, Repetitions: 4}, schedule.Placement{}},
+	{schedule.Measure{Qubits: []string{"q0"}, AcqLabel: "m0"}, schedule.Placement{}},
+}
+for _, step := range steps {
+	if err := builder.AddAt(step.spec, step.placement); err != nil {
+		return err
+	}
+}
+ramsey, err := builder.Build() // a schedule.Schedule
+```
+
+`Add(spec)` places an operation where the one before it ends, and `AddAt(spec, placement)` where a
+`Placement` says; a label another operation has is refused there. `SetClock` and `SetDuration` set
+the schedule's clocks and length. An operation may also be a `Schedule`, done as one, and the body of
+a loop or a conditional operation is any of them. `Build` checks that each label an operation is
+placed against is one an operation has; the builder can be added to and built again, and is safe for
+use by several goroutines.
+
 ## Compile a schedule
 
 `qblox.Compile(timed, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md), a

@@ -190,7 +190,7 @@ fn a_phase_correction_the_edge_does_not_set_is_zero() {
 fn a_gate_on_two_qubits_that_cannot_be_done_is_refused() {
     assert_refused(
         compile(r#"[{"name": "CZ", "qC": "q0", "qT": "q0"}]"#),
-        &["CZ is on 'q0' twice"],
+        &["the gate CZ on the qubit 'q0' twice"],
     );
     assert_refused(
         compile(r#"[{"name": "CNOT", "qC": "q0", "qT": "q7"}]"#),

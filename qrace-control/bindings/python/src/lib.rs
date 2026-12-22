@@ -19,6 +19,7 @@
 mod documents;
 mod enums;
 mod error;
+mod operations;
 mod qasm;
 mod qblox;
 mod record;
@@ -42,6 +43,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<documents::TimedOperation>()?;
     module.add_class::<documents::ClusterInstructions>()?;
     module.add_class::<documents::CompiledInstructions>()?;
+    operations::add_classes(module)?;
     module.add_class::<qblox::Cluster>()?;
     module.add_class::<qblox::Waveform>()?;
     module.add_class::<qblox::AcquisitionSpec>()?;

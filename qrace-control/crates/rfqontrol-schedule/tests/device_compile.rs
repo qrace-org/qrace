@@ -828,14 +828,17 @@ fn a_loop_that_cannot_be_done_is_refused() {
         compile(
             r#"[{"name": "LoopOperation", "repetitions": 0, "body": {"name": "X", "qubit": "q0"}}]"#,
         ),
-        &["a LoopOperation is done at least once; 'repetitions' is 0"],
+        &["a LoopOperation is done at least once", "'repetitions' 0"],
     );
     assert_refused(
         compile(
             r#"[{"name": "Schedule", "schedule": {"name": "inner", "repetitions": 0,
             "operations": [{"name": "X", "qubit": "q0"}]}}]"#,
         ),
-        &["the schedule 'inner' is done at least once; 'repetitions' is 0"],
+        &[
+            "the schedule 'inner'",
+            "run at least once; 'repetitions' is 0",
+        ],
     );
     // Too long to write out, and refused before it is.
     let long = r#"[{"name": "LoopOperation", "repetitions": 4000000000, "body":
@@ -1099,7 +1102,7 @@ fn a_conditional_that_cannot_be_is_refused() {
         ),
         (
             conditional(&format!(r#""body": {x}, "feedback_trigger_label": """#)),
-            &["ConditionalOperation has no 'feedback_trigger_label'"][..],
+            &["ConditionalOperation with no 'feedback_trigger_label'"][..],
         ),
         (
             conditional(r#""feedback_trigger_label": "q0""#),

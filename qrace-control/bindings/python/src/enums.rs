@@ -24,6 +24,10 @@ use rfqontrol::qblox::{
     SequencerStatuses,
 };
 use rfqontrol::schedule::device::SchedulingStrategy;
+use rfqontrol::schedule::{
+    Interpolation, LoopStrategy, ReferencePoint, TimeRef, TimeSource, TriggerCondition,
+    TriggerOperator,
+};
 use rfqontrol::spirack::{ModuleType as SpiModuleType, Span};
 use rfqontrol_emulator::qblox::ModuleType as ClusterModuleType;
 use rfqontrol_twin::PhaseDirection;
@@ -355,6 +359,75 @@ py_enum! {
     }
 }
 
+py_enum! {
+    /// A point of an operation that another is placed against.
+    ReferencePoint as "ReferencePoint" in "rfqontrol", value = get_serde_value, {
+        Start = "START",
+        Center = "CENTER",
+        End = "END",
+    }
+}
+
+py_enum! {
+    /// How a loop is run. What is acquired is the same either way: each pass has its own.
+    LoopStrategy as "LoopStrategy" in "rfqontrol.operations", value = get_serde_value, {
+        Realtime = "REALTIME",
+        Unrolled = "UNROLLED",
+    }
+}
+
+py_enum! {
+    /// Which of the measurements a `ConditionalOperation` is on came to 1 for it to be done.
+    TriggerOperator as "TriggerOperator" in "rfqontrol.operations", value = get_serde_value, {
+        Or = "OR",
+        Nor = "NOR",
+        And = "AND",
+        Nand = "NAND",
+        Xor = "XOR",
+        Xnor = "XNOR",
+    }
+}
+
+py_enum! {
+    /// The counts of triggers that a thresholded count is 1 for.
+    TriggerCondition as "TriggerCondition" in "rfqontrol.operations", value = get_serde_value, {
+        LessThan = "LESS_THAN",
+        GreaterThanEqualTo = "GREATER_THAN_EQUAL_TO",
+    }
+}
+
+py_enum! {
+    /// The trigger of a window whose time a time tag is.
+    TimeSource as "TimeSource" in "rfqontrol.operations", value = get_serde_value, {
+        First = "FIRST",
+        Second = "SECOND",
+        Last = "LAST",
+    }
+}
+
+py_enum! {
+    /// What the time of a time tag is counted from.
+    TimeRef as "TimeRef" in "rfqontrol.operations", value = get_serde_value, {
+        Start = "START",
+        End = "END",
+        First = "FIRST",
+        Timestamp = "TIMESTAMP",
+        Port = "PORT",
+    }
+}
+
+py_enum! {
+    /// How a numerical pulse's samples become samples on the instrument's time grid.
+    Interpolation as "Interpolation" in "rfqontrol.operations", value = get_serde_value, {
+        Linear = "LINEAR",
+        Nearest = "NEAREST",
+        Zero = "ZERO",
+        Slinear = "SLINEAR",
+        Quadratic = "QUADRATIC",
+        Cubic = "CUBIC",
+    }
+}
+
 /// Adds every enum to the module, by its Python name.
 pub(crate) fn add_enums(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
@@ -369,5 +442,12 @@ pub(crate) fn add_enums(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("AcquisitionProtocol", get_class::<AcquisitionProtocol>(py)?)?;
     module.add("BinMode", get_class::<BinMode>(py)?)?;
     module.add("SchedulingStrategy", get_class::<SchedulingStrategy>(py)?)?;
+    module.add("ReferencePoint", get_class::<ReferencePoint>(py)?)?;
+    module.add("LoopStrategy", get_class::<LoopStrategy>(py)?)?;
+    module.add("TriggerOperator", get_class::<TriggerOperator>(py)?)?;
+    module.add("TriggerCondition", get_class::<TriggerCondition>(py)?)?;
+    module.add("TimeSource", get_class::<TimeSource>(py)?)?;
+    module.add("TimeRef", get_class::<TimeRef>(py)?)?;
+    module.add("Interpolation", get_class::<Interpolation>(py)?)?;
     Ok(())
 }

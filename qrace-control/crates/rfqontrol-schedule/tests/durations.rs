@@ -15,8 +15,8 @@
 use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_qasm::parse;
 use rfqontrol_schedule::{
-    ConversionOptions, QuantumDevice, Schedule, compile_to_device, convert_to_schedule,
-    convert_to_schedule_with,
+    ConversionOptions, GateOperation, QuantumDevice, QubitGate, Schedule, compile_to_device,
+    convert_to_schedule, convert_to_schedule_with,
 };
 use serde_json::Value;
 
@@ -318,12 +318,21 @@ fn a_box_that_is_too_short_for_its_operations_is_invalid_input() {
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}: {error}");
         assert_eq!(error.message, message, "{program}");
     }
-    // A schedule that is given a length that is none.
-    let schedule = Schedule::from_json(
-        r#"{"operations": [{"name": "Schedule", "schedule": {"name": "inner", "duration": -1e-9,
-            "operations": [{"name": "X", "qubit": "q0"}]}}]}"#,
-    )
-    .unwrap();
+    // A schedule that is given a length that is none: refused when it is read, and compiling
+    // one made in code refuses it too.
+    let text = r#"{"operations": [{"name": "Schedule", "schedule": {"name": "inner", "duration": -1e-9,
+            "operations": [{"name": "X", "qubit": "q0"}]}}]}"#;
+    let error = Schedule::from_json(text).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    assert!(
+        error.message.contains("the schedule 'inner'") && error.message.contains("-0.000000001 s"),
+        "{error}"
+    );
+    let mut inner = Schedule::new("inner", 1);
+    inner.duration = Some(-1e-9);
+    inner.add(GateOperation::X(QubitGate::new("q0")));
+    let mut schedule = Schedule::new("", 1);
+    schedule.add(inner);
     let error = compile_to_device(&schedule, &device).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
     assert_eq!(
