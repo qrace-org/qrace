@@ -23,24 +23,38 @@ import (
 	"github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go/twin"
 )
 
+var chip = filepath.Join("..", "..", "..", "crates", "rfqontrol-tuner", "tests", "chips", "two_transmons")
+
 func read(t *testing.T, name string) string {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "crates", "rfqontrol-tuner", "tests", "chips", "two_transmons", name)
-	text, err := os.ReadFile(path)
+	text, err := os.ReadFile(filepath.Join(chip, name))
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
 	return string(text)
 }
 
+func start(t *testing.T, options twin.Options) (*twin.Twin, error) {
+	t.Helper()
+	chipOfTwin, err := twin.ReadChip(filepath.Join(chip, "chip.toml"))
+	if err != nil {
+		t.Fatalf("ReadChip: %v", err)
+	}
+	wiring, err := twin.ParseWiring(read(t, "wiring.toml"), tuner.TOML)
+	if err != nil {
+		t.Fatalf("ParseWiring: %v", err)
+	}
+	return twin.Start(chipOfTwin, wiring, options)
+}
+
 func TestATwinGivesItsAddressesUntilItStops(t *testing.T) {
 	seed := uint64(7)
-	started, err := twin.Start(read(t, "chip.toml"), read(t, "wiring.toml"), twin.Options{Cluster: "cluster0", Seed: &seed})
+	started, err := start(t, twin.Options{Cluster: "cluster0", Seed: &seed})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	addresses, err := started.Addresses()
-	if err != nil || !strings.Contains(addresses.Cluster, ":") {
+	if err != nil || !strings.Contains(addresses.Cluster, ":") || len(addresses.Racks) != 1 {
 		t.Fatalf("Addresses: %+v, %v", addresses, err)
 	}
 	for name, port := range addresses.Racks {
@@ -57,11 +71,23 @@ func TestATwinGivesItsAddressesUntilItStops(t *testing.T) {
 	}
 }
 
-func TestATwinOfAChipThatCannotBeUsedIsInvalidInput(t *testing.T) {
-	_, err := twin.Start("not a chip", read(t, "wiring.toml"), twin.Options{})
-	if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
-		t.Errorf("Start: %v", err)
+func TestATwinThatCannotBeStartedIsInvalidInput(t *testing.T) {
+	invalid := func(name string, err error) {
+		t.Helper()
+		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
+	_, err := twin.ParseChip("not a chip", tuner.TOML)
+	invalid("chip", err)
+	_, err = twin.NewWiring(map[string]any{"drives": 5})
+	invalid("wiring", err)
+	_, err = twin.Start(twin.Chip{}, twin.Wiring{}, twin.Options{})
+	invalid("zero values", err)
+	_, err = start(t, twin.Options{Modules: map[uint32]twin.ModuleType{2: "qxm"}})
+	invalid("module type", err)
+	_, err = start(t, twin.Options{Cluster: "no_such_cluster"})
+	invalid("cluster", err)
 }
 
 func TestANilTwinIsStopped(t *testing.T) {

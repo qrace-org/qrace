@@ -241,18 +241,21 @@ and rfqontrol lacks is added there, for every caller.
 
 ## C ABI
 
-The rules are rfqontrol's: text and numbers cross the boundary, not structs; stateful things are opaque
-handles; every function returns a status code, and the last error's message is read by a separate function;
-the library frees what it allocates; no panic crosses.
+The rules are rfqontrol's: what a caller gives is read and checked once, into an opaque handle or a C struct,
+and no function takes JSON a caller assembles; stateful things and what a run gives are opaque handles, read
+through getters that fill C structs and arrays; every function returns a status code, and the last error's
+message is read by a separate function; the library frees what it allocates; no panic crosses.
 
 ```c
-RfqTunerStatus rfq_tuner_open(const char *session_json, RfqTunerSession **session);
+RfqTunerStatus rfq_tuner_device_config_read(const char *text, RfqFormat format, RfqTunerDeviceConfig **config);
+RfqTunerStatus rfq_tuner_open(const RfqTunerSessionConfig *config, RfqTunerSession **session);
 RfqTunerStatus rfq_tuner_tune(const RfqTunerSession *session, const char *target,
                               RfqTunerProgress on_progress, void *context);
-RfqTunerStatus rfq_tuner_run_node(const RfqTunerSession *session, const char *node, char **fits_json);
-RfqTunerStatus rfq_tuner_analyse(const char *node, const char *dataset_path, const char *element,
-                                 char **fits_json);
-RfqTunerStatus rfq_tuner_get_results(const RfqTunerSession *session, char **json);
+RfqTunerStatus rfq_tuner_run_node(const RfqTunerSession *session, const char *node, RfqTunerRun **run);
+RfqTunerStatus rfq_tuner_run_get(const RfqTunerRun *run, size_t index, RfqTunerOutcome *outcome);
+RfqTunerStatus rfq_tuner_analyse(const char *node, const RfqTunerDataset *dataset, const char *element,
+                                 RfqTunerFits **fits);
+RfqTunerStatus rfq_tuner_get_device_state(const RfqTunerSession *session, RfqTunerDeviceState **state);
 RfqTunerStatus rfq_tuner_get_device_file(const RfqTunerSession *session, char **openpulse);
 void rfq_tuner_stop(const RfqTunerSession *session);
 void rfq_tuner_close(RfqTunerSession *session);
@@ -270,9 +273,12 @@ void rfq_tuner_free_string(char *text);
 - **`librfqontrol_tuner_ffi` is its own library**, beside `librfqontrol_ffi`. A caller that needs both loads both.
 
 Wrappers follow rfqontrol's: Python with PyO3, Go with cgo, adding their language's idioms and no behaviour.
-Python's binds the Rust crate, Go's the C ABI. A dataset is numpy arrays in Python and slices in Go, a fit a
-value and its error; structured values cross the boundary as the C ABI's JSON. Each can start rfqontrol's
-twin, for tests and for a caller with no instrument: the C ABI has it behind its `twin` feature.
+Python's binds the Rust crate, Go's the C ABI. A configuration is a type of each language, which Rust reads
+and checks as it is made; a dataset is numpy arrays in Python and slices in Go, a fit a value and its error.
+Python's takes rfqontrol's own hardware configuration and uses rfqontrol's own twin, from rfqontrol's Python
+package. Go's cannot import rfqontrol's Go module, whose packages link libraries inside rfqontrol's checkout,
+so the C ABI reads the hardware configuration, and a twin's chip and wiring behind its `twin` feature, itself;
+rfqontrol's Go values marshal to what it reads.
 
 ## Behaviour as a library
 

@@ -87,16 +87,3 @@ func (e *Error) Is(target error) bool {
 	other, ok := target.(*Error)
 	return ok && other.Kind == e.Kind
 }
-
-// kindsByName are the kinds as the C ABI names them in a node's fits.
-var kindsByName = map[string]ErrorKind{
-	"Connection":     Connection,
-	"Timeout":        Timeout,
-	"Protocol":       Protocol,
-	"Instrument":     Instrument,
-	"Unsupported":    Unsupported,
-	"InvalidInput":   InvalidInput,
-	"Stopped":        Stopped,
-	"Io":             IO,
-	"AnalysisFailed": AnalysisFailed,
-}

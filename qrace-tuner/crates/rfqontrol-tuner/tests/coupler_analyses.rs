@@ -401,9 +401,8 @@ dac_name = "dac2"
 ramp_rate = 1e-3
 max_current = 2e-3
 "#;
-    let config = SpiConfig::from_toml(text, "/dev/null").unwrap();
+    let config = SpiConfig::from_toml(text).unwrap();
 
-    assert_eq!(config.port, "/dev/null");
     let dac = &config.dacs["q06_q07"];
     assert_eq!((dac.module, dac.dac), (4, 1));
     assert_eq!(
@@ -430,7 +429,7 @@ fn an_spi_configuration_that_cannot_be_used_is_invalid_input() {
         "spi_module_number = 1\ndac_name = \"dac0\"\nmax_current = -1e-3",
         "dac_name = \"dac0\"",
     ] {
-        let error = SpiConfig::from_toml(&format!("[c]\n{section}"), "/dev/null").unwrap_err();
+        let error = SpiConfig::from_toml(&format!("[c]\n{section}")).unwrap_err();
         assert_eq!(error.kind, ErrorKind::InvalidInput, "{section}: {error}");
     }
 }

@@ -13,7 +13,7 @@
 package tuner
 
 /*
-#include <stdlib.h>
+#include "rfqontrol_tuner.h"
 */
 import "C"
 
@@ -26,7 +26,7 @@ import (
 // handle of its tuning. A file that exports to C may only declare in its preamble, so it is here.
 //
 //export rfqTunerGoProgress
-func rfqTunerGoProgress(event *C.char, context unsafe.Pointer) {
+func rfqTunerGoProgress(event *C.RfqTunerEvent, context unsafe.Pointer) {
 	state := (*(*cgo.Handle)(context)).Value().(*tuning)
-	state.report(C.GoString(event))
+	state.report(event)
 }

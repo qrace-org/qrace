@@ -16,12 +16,24 @@ from __future__ import annotations
 
 import signal
 import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
 import pytest
-from conftest import read
-from rfqontrol_tuner import Fit, Progress, Session, TunerError
+from conftest import CHIP, read
+from rfqontrol_tuner import (
+    DeviceConfig,
+    DeviceState,
+    ErrorKind,
+    Event,
+    Fit,
+    Progress,
+    Session,
+    SpiConfig,
+    Status,
+    TunerError,
+)
 
 
 def test_a_qubit_is_tuned_and_each_node_is_told_as_it_starts_and_ends(
@@ -34,15 +46,17 @@ def test_a_qubit_is_tuned_and_each_node_is_told_as_it_starts_and_ends(
 
     assert list(runs) == ["resonator_spectroscopy", "qubit_01_spectroscopy", "rabi_oscillations"]
     assert [(event.event, event.node) for event in events] == [
-        (event, node) for node in runs for event in ("started", "finished")
+        (event, node) for node in runs for event in (Event.STARTED, Event.FINISHED)
     ]
     assert all(event.elements == ("q06",) for event in events)
     assert events[-1].run.fits == runs["rabi_oscillations"].fits
     frequency = runs["qubit_01_spectroscopy"].fits["q06"]["frequency"]
     assert isinstance(frequency, Fit) and 3e9 < frequency.value < 7e9
-    state = session.results
-    assert state["transmons"]["q06"]["clock_freqs"]["f01"] == pytest.approx(frequency.value)
-    assert state["cs"]["q06"]["rabi_oscillations"] == "calibrated"
+    state = session.device_state
+    assert isinstance(state, DeviceState)
+    assert state.transmons["q06"]["clock_freqs"]["f01"] == pytest.approx(frequency.value)
+    assert state.statuses["q06"]["rabi_oscillations"] is Status.CALIBRATED
+    assert state.to_dict()["cs"]["q06"]["rabi_oscillations"] == "calibrated"
     assert "defcal" in session.device_file
 
 
@@ -67,9 +81,9 @@ def test_nodes_given_run_in_their_order_calibrated_or_not(
     nodes = [run.node for run in runs]
     assert nodes == ["resonator_spectroscopy", "qubit_01_spectroscopy", "resonator_spectroscopy"]
     assert [(event.event, event.node) for event in events] == [
-        (event, node) for node in nodes for event in ("started", "finished")
+        (event, node) for node in nodes for event in (Event.STARTED, Event.FINISHED)
     ]
-    assert session.results["cs"]["q06"]["qubit_01_spectroscopy"] == "calibrated"
+    assert session.device_state.statuses["q06"]["qubit_01_spectroscopy"] is Status.CALIBRATED
 
 
 def test_nodes_that_cannot_be_run_are_refused(open_session: Callable[..., Session]) -> None:
@@ -79,8 +93,8 @@ def test_nodes_that_cannot_be_run_are_refused(open_session: Callable[..., Sessio
         session.run_nodes("resonator_spectroscopy")
     with pytest.raises(TunerError) as raised:
         session.run_nodes(["resonator_spectroscopy", "no_such_node"])
-    assert raised.value.kind == "invalid_input"
-    assert session.results["cs"].get("q06", {}) == {}
+    assert raised.value.kind is ErrorKind.INVALID_INPUT
+    assert session.device_state.statuses.get("q06", {}) == {}
 
 
 def test_a_run_gives_its_dataset_as_arrays_over_its_axes(
@@ -102,12 +116,12 @@ def test_an_element_that_is_not_calibrated_gives_why(open_session: Callable[...,
     device = read("device_config.toml").replace(
         "q06 = { VNA_frequency = 6.5006e9 }", "q06 = { VNA_frequency = 6.52e9 }"
     )
-    session = open_session(qubits=["q06", "q07"], device_config=device)
+    session = open_session(qubits=["q06", "q07"], device_config=DeviceConfig.from_toml(device))
 
     run = session.run_node("resonator_spectroscopy")
 
     assert list(run.fits) == ["q07"]
-    assert run.failures["q06"].kind == "analysis_failed"
+    assert run.failures["q06"].kind is ErrorKind.ANALYSIS_FAILED
     assert str(run.failures["q06"])
 
 
@@ -134,7 +148,7 @@ def test_a_stopped_tune_s_error_has_the_runs_of_the_nodes_that_ended(
     with pytest.raises(TunerError) as raised:
         session.tune("rabi_oscillations", lambda event: session.stop())
 
-    assert raised.value.kind == "stopped"
+    assert raised.value.kind is ErrorKind.STOPPED
     assert list(raised.value.runs) == ["resonator_spectroscopy"]
     assert raised.value.runs["resonator_spectroscopy"].dataset["yq06"].values.size > 1
 
@@ -143,12 +157,15 @@ def test_an_interrupt_stops_a_tune_and_a_node_runs_to_its_end(
     open_session: Callable[..., Session],
 ) -> None:
     session = open_session()
-    timer = threading.Timer(0.2, signal.raise_signal, (signal.SIGINT,))
 
-    timer.start()
+    def interrupt(event: Progress) -> None:
+        if event.event is Event.STARTED and event.node == "resonator_spectroscopy":
+            signal.raise_signal(signal.SIGINT)
+            # The thread that waits on the tune takes the interrupt while this one sleeps.
+            time.sleep(0.2)
+
     with pytest.raises(KeyboardInterrupt) as raised:
-        session.tune("rabi_oscillations")
-    timer.join()
+        session.tune("rabi_oscillations", interrupt)
 
     assert list(raised.value.runs) == ["resonator_spectroscopy"]
     timer = threading.Timer(0.1, signal.raise_signal, (signal.SIGINT,))
@@ -156,7 +173,7 @@ def test_an_interrupt_stops_a_tune_and_a_node_runs_to_its_end(
     with pytest.raises(KeyboardInterrupt):
         session.run_node("qubit_01_spectroscopy")
     timer.join()
-    assert session.results["cs"]["q06"]["qubit_01_spectroscopy"] == "calibrated"
+    assert session.device_state.statuses["q06"]["qubit_01_spectroscopy"] is Status.CALIBRATED
 
 
 def test_a_stop_from_the_progress_callback_ends_the_tune_after_its_node(
@@ -166,16 +183,16 @@ def test_a_stop_from_the_progress_callback_ends_the_tune_after_its_node(
     finished: list[str] = []
 
     def stop(event: Progress) -> None:
-        if event.event == "finished":
+        if event.event is Event.FINISHED:
             finished.append(event.node)
             session.stop()
 
     with pytest.raises(TunerError) as raised:
         session.tune("rabi_oscillations", stop)
-    assert raised.value.kind == "stopped"
+    assert raised.value.kind is ErrorKind.STOPPED
     assert finished == ["resonator_spectroscopy"]
-    assert "readout" in session.results["transmons"]["q06"]["clock_freqs"]
-    assert "qubit_01_spectroscopy" not in session.results["cs"]["q06"]
+    assert "readout" in session.device_state.transmons["q06"]["clock_freqs"]
+    assert "qubit_01_spectroscopy" not in session.device_state.statuses["q06"]
 
 
 def test_a_call_to_the_session_from_its_progress_callback_is_refused(
@@ -184,11 +201,11 @@ def test_a_call_to_the_session_from_its_progress_callback_is_refused(
     session = open_session()
 
     def call_again(_event: Progress) -> None:
-        session.results  # noqa: B018
+        session.device_state  # noqa: B018
 
     with pytest.raises(TunerError) as raised:
         session.tune("resonator_spectroscopy", call_again)
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind is ErrorKind.INVALID_INPUT
     assert "progress called back" in str(raised.value)
 
 
@@ -204,35 +221,56 @@ def test_a_stop_from_another_thread_ends_a_tune(open_session: Callable[..., Sess
     with pytest.raises(TunerError) as raised:
         session.tune("rabi_oscillations", report)
     stopper.join()
-    assert raised.value.kind == "stopped"
+    assert raised.value.kind is ErrorKind.STOPPED
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"qubits": "q06"},
+        {"qubits": None},
+        {"qubits": [6]},
+        {"couplers": None},
+        {"clusters": None},
+        {"clusters": {"cluster0": 5}},
+        {"device_config": None},
+        {"device_config": read("device_config.toml")},
+        {"node_config": {}},
+        {"hardware_config": read("hardware.json")},
+        {"hardware_config": {}},
+        {"hardware_config": 5},
+        {"start": "{}"},
+        {"start": {}},
+        {"spi_config": read("spi_config.toml")},
+        {"spi_port": 5},
+        {"output": 5},
+        {"timeout": "1"},
+        {"depends_on": 5},
+        {"depends_on": {"t1": "rabi_oscillations"}},
+        {"no_such_argument": 1},
+    ],
+)
+def test_an_argument_of_the_wrong_type_is_a_type_error(
+    open_session: Callable[..., Session], arguments: dict
+) -> None:
+    with pytest.raises(TypeError):
+        open_session(**arguments)
 
 
 @pytest.mark.parametrize(
     "arguments",
     [
         {"qubits": ["q99"]},
-        {"qubits": "q06"},
-        {"qubits": None},
-        {"qubits": [6]},
-        {"couplers": None},
-        {"clusters": None},
-        {"device_config": None},
-        {"hardware_config": "{bad json"},
-        {"hardware_config": ""},
-        {"hardware_config": 5},
-        {"start": "{bad"},
-        {"start": "[]"},
+        {"qubits": []},
+        {"clusters": {}},
         {"output": ""},
-        {"output": 5},
         {"timeout": 0},
         {"timeout": -1},
         {"timeout": float("nan")},
         {"timeout": float("inf")},
         {"timeout": 1e300},
-        {"timeout": True},
-        {"timeout": "1"},
-        {"depends_on": 5},
-        {"depends_on": {"t1": "rabi_oscillations"}},
+        {"spi_port": "socket://127.0.0.1:1"},
+        {"depends_on": {"no_such_node": ["t1"]}},
     ],
 )
 def test_a_configuration_that_cannot_be_used_is_invalid_input(
@@ -240,7 +278,20 @@ def test_a_configuration_that_cannot_be_used_is_invalid_input(
 ) -> None:
     with pytest.raises(TunerError) as raised:
         open_session(**arguments)
-    assert raised.value.kind == "invalid_input", raised.value
+    assert raised.value.kind is ErrorKind.INVALID_INPUT, raised.value
+
+
+def test_a_session_starts_from_an_earlier_one_s_device_state(
+    open_session: Callable[..., Session],
+) -> None:
+    first = open_session()
+    first.tune("resonator_spectroscopy")
+    state = first.device_state
+
+    second = open_session(start=DeviceState.from_json(state.to_json()))
+
+    assert second.device_state == state
+    assert list(second.tune("resonator_spectroscopy")) == []
 
 
 def test_an_output_that_cannot_be_written_is_refused_when_the_session_opens(
@@ -250,7 +301,7 @@ def test_an_output_that_cannot_be_written_is_refused_when_the_session_opens(
 
     with pytest.raises(TunerError) as raised:
         open_session(output=tmp_path / "file" / "run")
-    assert raised.value.kind == "io"
+    assert raised.value.kind is ErrorKind.IO
 
 
 def test_a_closed_session_refuses_calls(open_session: Callable[..., Session]) -> None:
@@ -260,7 +311,7 @@ def test_a_closed_session_refuses_calls(open_session: Callable[..., Session]) ->
 
     with pytest.raises(TunerError, match="closed") as raised:
         session.run_node("resonator_spectroscopy")
-    assert raised.value.kind == "invalid_input"
+    assert raised.value.kind is ErrorKind.INVALID_INPUT
 
 
 def test_a_session_closes_at_the_end_of_a_with_block(open_session: Callable[..., Session]) -> None:
@@ -275,7 +326,7 @@ def test_a_coupler_s_crossings_are_found(open_session: Callable[..., Session], t
     session = open_session(
         qubits=["q06", "q07"],
         couplers=["q06_q07"],
-        spi_config=read("spi_config.toml"),
+        spi_config=SpiConfig.from_file(CHIP / "spi_config.toml"),
         spi_port=twin.rack_addresses["spi"],
     )
     nodes: list[str] = []
@@ -286,7 +337,7 @@ def test_a_coupler_s_crossings_are_found(open_session: Callable[..., Session], t
     run = runs["resonator_spectroscopy_vs_current"]
     assert list(run.fits) == ["q06_q07"]
     assert run.fits["q06_q07"]["control_resonator_crossing_points[]"].value >= 1
-    coupler = session.results["couplers"]["q06_q07"]
+    coupler = session.device_state.couplers["q06_q07"]
     assert coupler["control_resonator_crossing_points"]
     assert coupler["target_resonator_crossing_points"]
     variable = run.dataset["yq06_q07_q06"]

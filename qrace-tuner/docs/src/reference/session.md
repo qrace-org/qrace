@@ -4,21 +4,24 @@ A `Session` runs nodes through rfqontrol and keeps what they find.
 
 ```rust
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::path::Path;
 
 use rfqontrol::qblox::HardwareConfig;
 use rfqontrol_tuner::{DeviceConfig, NodeConfig, Session, SessionConfig};
 
 let config = SessionConfig {
     qubits: vec!["q06".into(), "q07".into()],
-    device: DeviceConfig::from_toml(&std::fs::read_to_string("device_config.toml")?)?,
-    nodes: NodeConfig::from_toml(&std::fs::read_to_string("node_config.toml")?)?,
+    couplers: Vec::new(),
+    spi: None,
+    spi_port: None,
+    device: DeviceConfig::read(Path::new("device_config.toml"))?,
+    nodes: NodeConfig::read(Path::new("node_config.toml"))?,
     hardware: HardwareConfig::from_json(&std::fs::read_to_string("hardware.json")?)?,
     clusters: BTreeMap::from([("cluster0".into(), "192.168.0.2".into())]),
     start: None,
     depends_on: BTreeMap::new(),
     output: Some("runs/today".into()),
-    timeout: Duration::from_secs(60),
+    timeout: SessionConfig::DEFAULT_TIMEOUT,
 };
 let mut session = Session::open(config)?;
 let run = session.run_node("resonator_spectroscopy")?;
@@ -126,7 +129,10 @@ session.tune_with("ramsey_correction", |progress| match progress {
 let device_file = session.get_device_file()?;
 ```
 
-`SessionConfig::from_json` reads a session's configuration from the JSON of [the C ABI](c-abi.md).
+`DeviceConfig`, `NodeConfig` and `SpiConfig` are read with `from_toml`, `parse(text, Format)` of TOML or
+JSON, or `read(path)` by its extension, and refused there if anything in them is wrong; each serialises as
+it is read, so its JSON reads back as itself. [The C ABI](c-abi.md) and the wrappers take a session's
+configuration as these, read once in Rust.
 
 ## A caller's own nodes
 
@@ -172,14 +178,15 @@ configuration may have a section for a caller's node.
 | --- | --- |
 | `qubits` | The qubits to tune. The device file numbers them from 0 in this order. |
 | `couplers` | The couplers to tune, each between two of the qubits. |
-| `spi` | tergite-tuner's `spi_config.toml`, and the SPI rack's port: needed with couplers. |
+| `spi` | tergite-tuner's `spi_config.toml`: needed with couplers, with `spi_port`. |
+| `spi_port` | The SPI rack's serial port, or `socket://HOST:PORT` for an emulated one: given with `spi`. |
 | `device` | tergite-tuner's `device_config.toml`: what is known of each element before tuning. |
 | `nodes` | tergite-tuner's `node_config.toml`: values laid over the device state while a node runs. |
 | `hardware` | qblox-scheduler's hardware configuration, which rfqontrol compiles for. |
 | `clusters` | The address of each cluster of the hardware configuration, by its name. |
 | `start` | An earlier run's results, laid over the device configuration. |
 | `depends_on` | Changes to what a node runs after, by its name: see [A caller's own nodes](#a-callers-own-nodes). |
-| `output` | The run's folder. Nothing is written without one. |
+| `output` | The run's folder. Nothing is written without one; an empty path is refused. |
 | `timeout` | How long a cluster may take to answer, and a program to run beyond how long it plays: a program of 1024 shots of 0.5 ms is waited for 0.5 s and the timeout. |
 
 `open` connects to every cluster, and to the SPI rack if there are couplers. It refuses a qubit the device
@@ -236,8 +243,8 @@ Each coupler's section names the S4g module and DAC that bias it, as tergite-tun
 and not used. tergite-tuner ramps each current at 40 µA/s in steps of 1 µA, and refuses one beyond
 ±3.1 mA: `ramp_rate`, `ramp_max_step` and `max_current`, in amperes, change them, `max_current` up to an
 S4g's 50 mA and `ramp_max_step` up to `max_current`. A field it does not know is `InvalidInput`, where
-tergite-tuner ignores it, so that a misspelt one is not. The rack's span is left as it is. `SpiConfig::from_toml` reads it with the rack's port: a serial port, or `socket://HOST:PORT` for
-the twin's.
+tergite-tuner ignores it, so that a misspelt one is not. The rack's span is left as it is. `SpiConfig::from_toml` reads it; the rack's port, a serial port or `socket://HOST:PORT` for
+the twin's, is the session's `spi_port`.
 
 ### The node configuration
 
@@ -297,7 +304,7 @@ together.
   `_error`, when it has one. An element whose analysis fails, because its fit does not know what it
   measured, gets the status `not_calibrated` and keeps the values it had.
 - The state changes only once the run's folder is written: a run that cannot write it changes nothing.
-- `DeviceState::from_json` reads a `results.json`, for the `start` of a later session.
+- `DeviceState::from_json`, `parse` and `read` read a `results.json`, for the `start` of a later session.
 
 ## The device file
 

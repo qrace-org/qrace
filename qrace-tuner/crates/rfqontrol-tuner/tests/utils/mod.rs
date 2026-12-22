@@ -71,12 +71,14 @@ impl TestChip {
     pub fn get_session_config(&self, qubits: &[&str]) -> SessionConfig {
         let (address, racks) = self.twin.get_addresses();
         // A chip with couplers has one rack, and tergite-tuner's SPI configuration of it.
-        let spi = (racks.values().next())
-            .map(|port| SpiConfig::from_toml(&self.read("spi_config.toml"), port).unwrap());
+        let spi_port = racks.values().next().cloned();
+        let spi = (spi_port.as_ref())
+            .map(|_| SpiConfig::from_toml(&self.read("spi_config.toml")).unwrap());
         SessionConfig {
             qubits: qubits.iter().map(|qubit| qubit.to_string()).collect(),
             couplers: Vec::new(),
             spi,
+            spi_port,
             device: DeviceConfig::from_toml(&self.read("device_config.toml")).unwrap(),
             nodes: NodeConfig::from_toml(&self.read("node_config.toml")).unwrap(),
             hardware: HardwareConfig::from_json(&self.read("hardware.json")).unwrap(),

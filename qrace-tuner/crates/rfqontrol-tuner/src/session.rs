@@ -215,6 +215,11 @@ impl Session {
         check_roles(&config, &state)?;
         // A folder that cannot be written is found before anything is measured.
         if let Some(folder) = &config.output {
+            if folder.as_os_str().is_empty() {
+                return Err(Error::invalid_input(
+                    "the output is an empty path: give a folder, or none",
+                ));
+            }
             fs::create_dir_all(folder).map_err(|error| {
                 Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
             })?;
@@ -1597,6 +1602,11 @@ fn check_roles(config: &SessionConfig, state: &DeviceState) -> Result<(), Error>
 }
 
 fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
+    if config.spi.is_some() != config.spi_port.is_some() {
+        return Err(Error::invalid_input(
+            "the session gives one of an SPI configuration and an SPI rack's port: give both, or neither",
+        ));
+    }
     if config.couplers.is_empty() {
         return Ok(());
     }
@@ -1605,6 +1615,7 @@ fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
             "the session has couplers and no SPI configuration: give one",
         ));
     };
+
     for (index, coupler) in config.couplers.iter().enumerate() {
         if config.couplers[..index].contains(coupler) {
             return Err(Error::invalid_input(format!("{coupler} is named twice")));
@@ -1659,7 +1670,8 @@ fn connect_rack(
             parked.push((dac, current));
         }
     }
-    let mut rack = SpiRack::connect(&spi.port, config.timeout)?;
+    let port = config.spi_port.as_deref().unwrap_or_default();
+    let mut rack = SpiRack::connect(port, config.timeout)?;
     let dacs: Vec<&SpiDac> = (config.couplers.iter())
         .filter_map(|coupler| spi.dacs.get(coupler))
         .collect();

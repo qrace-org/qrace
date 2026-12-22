@@ -43,15 +43,27 @@ func main() {
 }
 
 func run(folder, qubit, target string) error {
-	read := func(name string) string {
-		text, err := os.ReadFile(filepath.Join(folder, name))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(2)
-		}
-		return string(text)
+	chip, err := twin.ReadChip(filepath.Join(folder, "chip.toml"))
+	if err != nil {
+		return err
 	}
-	started, err := twin.Start(read("chip.toml"), read("wiring.toml"), twin.Options{Cluster: cluster})
+	wiring, err := twin.ReadWiring(filepath.Join(folder, "wiring.toml"))
+	if err != nil {
+		return err
+	}
+	deviceConfig, err := tuner.ReadDeviceConfig(filepath.Join(folder, "device_config.toml"))
+	if err != nil {
+		return err
+	}
+	nodeConfig, err := tuner.ReadNodeConfig(filepath.Join(folder, "node_config.toml"))
+	if err != nil {
+		return err
+	}
+	hardwareConfig, err := tuner.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
+	if err != nil {
+		return err
+	}
+	started, err := twin.Start(chip, wiring, twin.Options{Cluster: cluster})
 	if err != nil {
 		return err
 	}
@@ -62,9 +74,9 @@ func run(folder, qubit, target string) error {
 	}
 	session, err := tuner.Open(tuner.Config{
 		Qubits:         []string{qubit},
-		DeviceConfig:   read("device_config.toml"),
-		NodeConfig:     read("node_config.toml"),
-		HardwareConfig: []byte(read("hardware.json")),
+		DeviceConfig:   deviceConfig,
+		NodeConfig:     nodeConfig,
+		HardwareConfig: hardwareConfig,
 		Clusters:       map[string]string{cluster: addresses.Cluster},
 	})
 	if err != nil {
@@ -84,7 +96,7 @@ func run(folder, qubit, target string) error {
 }
 
 func report(event tuner.Progress) {
-	if event.Event == "started" {
+	if event.Event == tuner.Started {
 		fmt.Printf("%s: %v\n", event.Node, event.Elements)
 		return
 	}

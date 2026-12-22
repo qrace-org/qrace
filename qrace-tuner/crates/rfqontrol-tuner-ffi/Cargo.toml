@@ -13,6 +13,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 twin = ["dep:rfqontrol-twin"]
 
 [dependencies]
+rfqontrol.workspace = true
 rfqontrol-tuner.workspace = true
 rfqontrol-twin = { workspace = true, optional = true }
 serde.workspace = true
@@ -20,7 +21,6 @@ serde_json.workspace = true
 
 [dev-dependencies]
 cbindgen.workspace = true
-rfqontrol.workspace = true
 rfqontrol-twin.workspace = true
 tempfile.workspace = true
 

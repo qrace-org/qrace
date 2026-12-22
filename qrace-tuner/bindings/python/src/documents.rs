@@ -1,0 +1,207 @@
+// This code is part of rfqontrol-tuner.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The configurations a session is opened with, and device states, as classes that hold what Rust read.
+//!
+//! Each is read from TOML, JSON, a dict or a file, and refused there if it is not what it says: anything
+//! wrong in it is a `TunerError` of the kind `INVALID_INPUT`, and a file that cannot be read one of the kind
+//! `IO`. What is read cannot change, so a session that takes one has nothing left to check. Two are equal if
+//! what they hold is.
+
+use std::path::PathBuf;
+
+use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyMapping, PyTuple, PyType};
+use pythonize::{depythonize, pythonize};
+use rfqontrol_tuner::{
+    DeviceConfig as RustDeviceConfig, DeviceState as RustDeviceState, Error, Format,
+    NodeConfig as RustNodeConfig, SpiConfig as RustSpiConfig,
+};
+
+use crate::enums::get_status;
+use crate::error::{get_invalid_input_err, to_py_err};
+
+/// Makes a class that holds a document of a Rust type, and its readers.
+macro_rules! document {
+    (
+        $(#[$attribute:meta])*
+        $class:ident($rust:ty), $what:literal,
+        { $($extra:tt)* }
+    ) => {
+        $(#[$attribute])*
+        #[pyclass(module = "rfqontrol_tuner", frozen)]
+        pub(crate) struct $class {
+            pub(crate) inner: $rust,
+        }
+
+        #[pymethods]
+        impl $class {
+            /// Reads TOML text, as tergite-tuner writes its files.
+            #[classmethod]
+            fn from_toml(_class: &Bound<'_, PyType>, py: Python<'_>, text: &str) -> PyResult<Self> {
+                parse(py, text, Format::Toml, <$rust>::parse)
+            }
+
+            /// Reads JSON text, as `to_json` writes it.
+            #[classmethod]
+            fn from_json(_class: &Bound<'_, PyType>, py: Python<'_>, text: &str) -> PyResult<Self> {
+                parse(py, text, Format::Json, <$rust>::parse)
+            }
+
+            /// Reads a dict of plain values, as `to_dict` gives them.
+            #[classmethod]
+            fn from_dict(_class: &Bound<'_, PyType>, data: &Bound<'_, PyAny>) -> PyResult<Self> {
+                if !data.is_instance_of::<PyMapping>() {
+                    let found = data.get_type().name()?;
+                    return Err(pyo3::exceptions::PyTypeError::new_err(format!(
+                        "{}.from_dict takes a mapping, not {found}",
+                        stringify!($class)
+                    )));
+                }
+                let inner: $rust = depythonize(data).map_err(|error| {
+                    get_invalid_input_err(format!("{} is not valid: {error}", $what))
+                })?;
+                Ok(Self { inner })
+            }
+
+            /// Reads a file of TOML or JSON, by its extension.
+            #[classmethod]
+            fn from_file(_class: &Bound<'_, PyType>, py: Python<'_>, path: PathBuf) -> PyResult<Self> {
+                let inner = py.detach(|| <$rust>::read(&path)).map_err(|error| to_py_err(&error))?;
+                Ok(Self { inner })
+            }
+
+            /// Its plain values: dicts, lists, numbers and text.
+            fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+                Ok(pythonize(py, &self.inner)?)
+            }
+
+            /// JSON text, which `from_json` reads.
+            fn to_json(&self) -> PyResult<String> {
+                serde_json::to_string(&self.inner)
+                    .map_err(|error| get_invalid_input_err(error.to_string()))
+            }
+
+            fn __eq__(&self, other: &Bound<'_, PyAny>) -> bool {
+                other
+                    .cast::<Self>()
+                    .is_ok_and(|other| other.get().inner == self.inner)
+            }
+
+            fn __repr__(&self) -> String {
+                format!("<{}>", stringify!($class))
+            }
+
+            fn __reduce__<'py>(
+                slf: &Bound<'py, Self>,
+            ) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyTuple>)> {
+                let reader = slf.get_type().getattr("from_json")?;
+                Ok((reader, PyTuple::new(slf.py(), [slf.get().to_json()?])?))
+            }
+
+            $($extra)*
+        }
+    };
+}
+
+document!(
+    /// tergite-tuner's `device_config.toml`: what is known of each resonator, qubit and coupler before
+    /// tuning. It holds each element with its `all` section under it.
+    DeviceConfig(RustDeviceConfig),
+    "the device configuration",
+    {
+        /// The device's name.
+        #[getter]
+        fn name(&self) -> &str {
+            &self.inner.name
+        }
+    }
+);
+
+document!(
+    /// tergite-tuner's `node_config.toml`: values laid over the device state while a node runs, by node,
+    /// then by element or `all`.
+    NodeConfig(RustNodeConfig),
+    "the node configuration",
+    {}
+);
+
+document!(
+    /// tergite-tuner's `spi_config.toml`: the DAC of an SPI rack that biases each coupler, and how its
+    /// current may change.
+    SpiConfig(RustSpiConfig),
+    "the SPI configuration",
+    {}
+);
+
+document!(
+    /// The device state, as tergite-tuner's `results.json`: each element's values, and its status per node.
+    /// A session gives it, and a later one may start from it.
+    DeviceState(RustDeviceState),
+    "the results",
+    {
+        /// Each qubit's values, by name, nested by the segments of their paths.
+        #[getter]
+        fn transmons<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+            Ok(pythonize(py, &self.inner.transmons)?)
+        }
+
+        /// Each coupler's values, by name.
+        #[getter]
+        fn couplers<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+            Ok(pythonize(py, &self.inner.couplers)?)
+        }
+
+        /// Each element's `Status` for each node it was run for.
+        #[getter]
+        fn statuses<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+            let statuses = PyDict::new(py);
+            for (element, nodes) in &self.inner.cs {
+                let by_node = PyDict::new(py);
+                for (node, status) in nodes {
+                    by_node.set_item(node, get_status(py, *status)?)?;
+                }
+                statuses.set_item(element, by_node)?;
+            }
+            Ok(statuses)
+        }
+    }
+);
+
+/// Reads text of a document in a format.
+fn parse<T: From<R>, R: Send>(
+    py: Python<'_>,
+    text: &str,
+    format: Format,
+    parse: fn(&str, Format) -> Result<R, Error>,
+) -> PyResult<T> {
+    py.detach(|| parse(text, format))
+        .map(T::from)
+        .map_err(|error| to_py_err(&error))
+}
+
+macro_rules! from_inner {
+    ($($class:ident($rust:ty)),*) => {$(
+        impl From<$rust> for $class {
+            fn from(inner: $rust) -> Self {
+                Self { inner }
+            }
+        }
+    )*};
+}
+
+from_inner!(
+    DeviceConfig(RustDeviceConfig),
+    NodeConfig(RustNodeConfig),
+    SpiConfig(RustSpiConfig),
+    DeviceState(RustDeviceState)
+);

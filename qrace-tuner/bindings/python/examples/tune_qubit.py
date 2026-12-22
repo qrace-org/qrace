@@ -22,14 +22,16 @@ test chip to ramsey_correction.
 import sys
 from pathlib import Path
 
-from rfqontrol_tuner import Progress, Session, Twin
+from rfqontrol.qblox import HardwareConfig
+from rfqontrol.twin import Chip, Twin, Wiring
+from rfqontrol_tuner import DeviceConfig, Event, NodeConfig, Progress, Session
 
 CHIP = Path(__file__).resolve().parents[3] / "crates/rfqontrol-tuner/tests/chips/two_transmons"
 CLUSTER = "cluster0"
 
 
 def report(event: Progress) -> None:
-    if event.event == "started":
+    if event.event is Event.STARTED:
         print(f"{event.node}: {', '.join(event.elements)}")
         return
     for element, fits in event.run.fits.items():
@@ -44,20 +46,20 @@ def main() -> None:
     qubit = sys.argv[2] if len(sys.argv) > 2 else "q06"
     target = sys.argv[3] if len(sys.argv) > 3 else "ramsey_correction"
 
-    def read(name: str) -> str:
-        return (folder / name).read_text()
-
+    chip = Chip.from_file(folder / "chip.toml")
+    wiring = Wiring.from_file(folder / "wiring.toml")
     with (
-        Twin.start(read("chip.toml"), read("wiring.toml"), cluster=CLUSTER) as twin,
+        Twin.start(chip, wiring, cluster=CLUSTER) as twin,
         Session.open(
             qubits=[qubit],
-            device_config=read("device_config.toml"),
-            node_config=read("node_config.toml"),
-            hardware_config=read("hardware.json"),
+            device_config=DeviceConfig.from_file(folder / "device_config.toml"),
+            node_config=NodeConfig.from_file(folder / "node_config.toml"),
+            hardware_config=HardwareConfig.from_file(folder / "hardware.json"),
             clusters={CLUSTER: twin.cluster_address},
         ) as session,
     ):
         session.tune(target, report)
+        print(session.device_state.to_json())
         print(session.device_file)
 
 

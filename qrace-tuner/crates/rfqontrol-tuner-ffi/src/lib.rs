@@ -9,13 +9,19 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
-//! The C ABI of rfqontrol-tuner. Its rules are rfqontrol's: text and numbers cross, not structs; a
-//! session is an opaque handle; every function returns a status, and the last error's message is read
-//! apart; the library frees what it allocates; no panic crosses.
 
+//! The C ABI of rfqontrol-tuner. Its rules are rfqontrol's: a configuration is a handle, read from text and
+//! checked once; what a session is opened with is a struct of handles, names and numbers; what a node found
+//! and measured is a handle read in place; every function returns a status, and the last error's message
+//! is read apart; the library frees what it allocates; no panic crosses.
+
+mod documents;
+mod runs;
 #[cfg(feature = "twin")]
 mod twin;
 
+pub use documents::*;
+pub use runs::*;
 #[cfg(feature = "twin")]
 pub use twin::*;
 
@@ -24,16 +30,13 @@ use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ops::{Deref, DerefMut};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
-use std::ptr;
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
+use std::time::Duration;
+use std::{ptr, slice};
 
-use rfqontrol_tuner::fit::dataset::{self, Dataset, Values};
-use rfqontrol_tuner::{
-    Error, ErrorKind, Fits, NodeRun, Progress, Session, SessionConfig, Stopper, nodes,
-};
-use serde_json::{Value, json};
+use rfqontrol_tuner::{Error, ErrorKind, Progress, Session, SessionConfig, Stopper};
 
 thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
@@ -74,13 +77,83 @@ pub struct RfqTunerSession {
     /// The thread in a call on the session, so that a call it makes again, from a progress callback, is
     /// refused rather than waiting on itself.
     holder: Mutex<Option<ThreadId>>,
-    /// The dataset of each node's last run in the session.
-    datasets: Mutex<BTreeMap<String, Dataset>>,
 }
 
-/// Told, with `context`, as each node of a tune starts and ends: `event` is JSON, valid during the call.
+/// A cluster of the hardware configuration, by its name there, and its address, `HOST` or `HOST:PORT`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTunerCluster {
+    pub name: *const c_char,
+    pub address: *const c_char,
+}
+
+/// The nodes a node runs after, in place of those it runs after in the graph.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTunerDependency {
+    pub node: *const c_char,
+    pub nodes: *const *const c_char,
+    pub node_count: usize,
+}
+
+/// What a session is opened with. A null pointer, with a count of 0, or a timeout of 0 leaves a field out;
+/// `qubits`, `device_config`, `hardware_config` and `clusters` are needed. The handles are copied: they may
+/// be freed once `rfq_tuner_open` returns.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTunerSessionConfig {
+    /// The qubits to tune, numbered from 0 in this order in the device file.
+    pub qubits: *const *const c_char,
+    pub qubit_count: usize,
+    /// The couplers to tune, each of two of the qubits; with couplers, `spi_config` and `spi_port` are
+    /// needed.
+    pub couplers: *const *const c_char,
+    pub coupler_count: usize,
+    pub device_config: *const RfqTunerDeviceConfig,
+    pub node_config: *const RfqTunerNodeConfig,
+    pub hardware_config: *const RfqTunerHardwareConfig,
+    /// The address of each cluster of the hardware configuration.
+    pub clusters: *const RfqTunerCluster,
+    pub cluster_count: usize,
+    pub spi_config: *const RfqTunerSpiConfig,
+    /// The SPI rack's serial port, or `socket://HOST:PORT`; given with `spi_config`.
+    pub spi_port: *const c_char,
+    /// An earlier run's device state, laid over the device configuration.
+    pub start: *const RfqTunerDeviceState,
+    /// The run's folder; nothing is written without one.
+    pub output: *const c_char,
+    /// How long a cluster may take to answer, and to run a program beyond how long it plays: 60,000 if 0.
+    pub timeout_ms: u64,
+    pub depends_on: *const RfqTunerDependency,
+    pub depends_on_count: usize,
+}
+
+/// Whether a node of a tune is starting or has ended.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types)]
+pub enum RfqTunerEventKind {
+    RFQ_TUNER_STARTED = 0,
+    RFQ_TUNER_FINISHED = 1,
+}
+
+/// A node of a tune starting, for its elements, or ending, with its run. Its pointers are valid during the
+/// call it is passed to.
+#[repr(C)]
+#[derive(Debug)]
+pub struct RfqTunerEvent {
+    pub kind: RfqTunerEventKind,
+    pub node: *const c_char,
+    /// The qubits or couplers the node runs for, or ran for.
+    pub elements: *const *const c_char,
+    pub element_count: usize,
+    /// What the node found and measured, once it has ended; null as it starts.
+    pub run: *const RfqTunerRun,
+}
+
+/// Told, with `context`, as each node of a tune starts and ends.
 pub type RfqTunerProgress =
-    Option<unsafe extern "C" fn(event: *const c_char, context: *mut c_void)>;
+    Option<unsafe extern "C" fn(event: *const RfqTunerEvent, context: *mut c_void)>;
 
 /// The reason the calling thread's last call failed. It is never null, and the library owns it: do not free
 /// it. It is valid until the thread next calls the library, and a call that succeeds leaves it as it was.
@@ -103,34 +176,31 @@ pub unsafe extern "C" fn rfq_tuner_free_string(text: *mut c_char) {
     drop(unsafe { CString::from_raw(text) });
 }
 
-/// Opens a session from its JSON, connecting to each cluster: see `SessionConfig::from_json`. The session is
-/// the caller's, to close with `rfq_tuner_close`.
+/// Opens a session, connecting to each cluster, and to the SPI rack with couplers. The session is the
+/// caller's, to close with `rfq_tuner_close`.
 ///
 /// # Safety
 ///
-/// `session_json` is a zero-terminated string; `session` can be written to.
+/// `config` points to a configuration whose strings are null or zero-terminated, whose arrays hold as many
+/// items as their counts say, and whose handles are null or live handles of their types; `session` can be
+/// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_open(
-    session_json: *const c_char,
+    config: *const RfqTunerSessionConfig,
     session: *mut *mut RfqTunerSession,
 ) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `session` is null or can be written to.
-        unsafe { clear_output(session, "session") }?;
-        // SAFETY: the caller guarantees `session_json` is null or a zero-terminated string.
-        let config = SessionConfig::from_json(unsafe { get_text(session_json, "session_json") }?)?;
-        let opened = Session::open(config)?;
-        let stopper = opened.get_stopper();
-        let handle = Box::new(RfqTunerSession {
-            session: Mutex::new(opened),
-            stopper,
-            holder: Mutex::new(None),
-            datasets: Mutex::new(BTreeMap::new()),
-        });
-        // SAFETY: `session` is not null, and the caller guarantees it can be written to.
-        unsafe { *session = Box::into_raw(handle) };
-        Ok(())
-    })
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(session, "session", || {
+            let config = get_session_config(get(config, "config")?)?;
+            let opened = Session::open(config)?;
+            Ok(RfqTunerSession {
+                stopper: opened.get_stopper(),
+                session: Mutex::new(opened),
+                holder: Mutex::new(None),
+            })
+        })
+    }
 }
 
 /// Closes a session and frees it. Null is ignored.
@@ -140,16 +210,12 @@ pub unsafe extern "C" fn rfq_tuner_open(
 /// `session` is null, or a session `rfq_tuner_open` gave that is not yet closed and is not in use.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_close(session: *mut RfqTunerSession) {
-    if session.is_null() {
-        return;
-    }
-    // SAFETY: the caller guarantees `session` came from `Box::into_raw` in `rfq_tuner_open`.
-    let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(session) })));
+    // SAFETY: as the caller guarantees.
+    unsafe { free(session) }
 }
 
 /// Runs `target` and the nodes it depends on, for each element not yet calibrated for them. `on_progress`,
-/// if not null, is told with `context` as each node starts, `{"event": "started", "node", "elements"}`,
-/// and ends, `{"event": "finished", "node", "fits"}`, on the calling thread.
+/// if not null, is told with `context` as each node starts and ends, on the calling thread.
 ///
 /// # Safety
 ///
@@ -164,222 +230,139 @@ pub unsafe extern "C" fn rfq_tuner_tune(
 ) -> RfqTunerStatus {
     run(|| {
         // SAFETY: the caller guarantees `session` is null or an open session.
-        let handle = unsafe { get_session(session) }?;
+        let handle = unsafe { get(session, "session") }?;
         // SAFETY: the caller guarantees `target` is null or a zero-terminated string.
         let target = unsafe { get_text(target, "target") }?;
         let mut session = lock(handle)?;
         session.tune_with(target, |progress| {
             // SAFETY: the caller guarantees `on_progress` may be called with `context` during this call.
-            unsafe { report(handle, progress, on_progress, context) }
+            unsafe { report(progress, on_progress, context) }
         })?;
         Ok(())
     })
 }
 
-/// Runs the nodes `nodes_json` names, a JSON array such as `["qubit_spectroscopy_vs_current",
-/// "coupler_dc_spectroscopy"]`, in that order, each for every qubit or coupler, calibrated or not, whatever
+/// Runs `node_count` nodes, in the order given, each for every qubit or coupler, calibrated or not, whatever
 /// they depend on; one that fails a node is not run for the nodes after it. `on_progress` is as
 /// `rfq_tuner_tune`'s.
 ///
 /// # Safety
 ///
-/// `session` is an open session; `nodes_json` is a zero-terminated string; `on_progress` is null or a
-/// function that may be called with `context` while this call lasts.
+/// `session` is an open session; `nodes` points to `node_count` zero-terminated strings; `on_progress` is
+/// null or a function that may be called with `context` while this call lasts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_run_nodes(
     session: *const RfqTunerSession,
-    nodes_json: *const c_char,
+    nodes: *const *const c_char,
+    node_count: usize,
     on_progress: RfqTunerProgress,
     context: *mut c_void,
 ) -> RfqTunerStatus {
     run(|| {
         // SAFETY: the caller guarantees `session` is null or an open session.
-        let handle = unsafe { get_session(session) }?;
-        // SAFETY: the caller guarantees `nodes_json` is null or a zero-terminated string.
-        let nodes_json = unsafe { get_text(nodes_json, "nodes_json") }?;
-        let nodes: Vec<String> = serde_json::from_str(nodes_json).map_err(|error| {
-            Error::invalid_input(format!(
-                "nodes_json is not a JSON array of node names: {error}"
-            ))
-        })?;
+        let handle = unsafe { get(session, "session") }?;
+        // SAFETY: the caller guarantees `nodes` points to `node_count` strings.
+        let nodes = unsafe { get_texts(nodes, node_count, "nodes") }?;
         let nodes: Vec<&str> = nodes.iter().map(String::as_str).collect();
         let mut session = lock(handle)?;
         session.run_nodes_with(&nodes, |progress| {
             // SAFETY: the caller guarantees `on_progress` may be called with `context` during this call.
-            unsafe { report(handle, progress, on_progress, context) }
+            unsafe { report(progress, on_progress, context) }
         })?;
         Ok(())
     })
 }
 
-/// Keeps a finished node's dataset, and tells `on_progress`, if not null, of `progress` as JSON.
+/// Tells `on_progress`, if not null, of `progress`.
 ///
 /// # Safety
 ///
 /// `on_progress` is null or a function that may be called with `context`.
-unsafe fn report(
-    handle: &RfqTunerSession,
-    progress: Progress<'_>,
-    on_progress: RfqTunerProgress,
-    context: *mut c_void,
-) {
-    if let Progress::Finished { node, run } = &progress {
-        keep_dataset(handle, node, &run.dataset);
-    }
+unsafe fn report(progress: Progress<'_>, on_progress: RfqTunerProgress, context: *mut c_void) {
     let Some(on_progress) = on_progress else {
         return;
     };
-    let event = match progress {
-        Progress::Started { node, elements } => {
-            json!({"event": "started", "node": node, "elements": elements})
-        }
+    let (kind, node, elements, run) = match progress {
+        Progress::Started { node, elements } => (
+            RfqTunerEventKind::RFQ_TUNER_STARTED,
+            node,
+            elements.to_vec(),
+            None,
+        ),
         Progress::Finished { node, run } => {
-            json!({"event": "finished", "node": node, "fits": get_run_json(run)})
+            let elements = run.fits.keys().cloned().collect();
+            (
+                RfqTunerEventKind::RFQ_TUNER_FINISHED,
+                node,
+                elements,
+                Some(RfqTunerRun::new(node, run)),
+            )
         }
     };
-    if let Ok(event) = CString::new(event.to_string()) {
-        // SAFETY: the caller guarantees `on_progress` may be called with `context`.
-        unsafe { on_progress(event.as_ptr(), context) };
-    }
+    // A name that holds a zero byte cannot be told: no session takes one.
+    let (Ok(node), Ok(elements)) = (CString::new(node), get_c_strings(&elements)) else {
+        return;
+    };
+    let pointers: Vec<*const c_char> = elements.iter().map(|element| element.as_ptr()).collect();
+    let run = match run {
+        Some(Ok(run)) => Some(run),
+        Some(Err(_)) => return,
+        None => None,
+    };
+    let event = RfqTunerEvent {
+        kind,
+        node: node.as_ptr(),
+        elements: get_start(&pointers),
+        element_count: pointers.len(),
+        run: run
+            .as_ref()
+            .map_or(ptr::null(), |run| run as *const RfqTunerRun),
+    };
+    // SAFETY: the caller guarantees `on_progress` may be called with `context`; `event` outlives the call.
+    unsafe { on_progress(&event, context) };
 }
 
-/// Runs one node for every qubit, or every coupler, calibrated or not, and gives each one's fits as JSON:
-/// `{"q06": {"fits": {"frequency": {"value": 6.5e9, "error": null}}}}`, or `{"q06": {"error":
-/// {"kind": "AnalysisFailed", "message": "..."}}}` for one that failed. A list is a fit `name[]`, its
-/// length, and a fit `name[i]` of each item. The text is the caller's, to free with `rfq_tuner_free_string`.
+/// Runs one node for every qubit, or every coupler, calibrated or not, and gives its run: each element's
+/// fits or failure, and its dataset. The run is the caller's, to free with `rfq_tuner_run_free`.
 ///
 /// # Safety
 ///
-/// `session` is an open session; `node` is a zero-terminated string; `fits_json` can be written to.
+/// `session` is an open session; `node` is a zero-terminated string; `run` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_run_node(
     session: *const RfqTunerSession,
     node: *const c_char,
-    fits_json: *mut *mut c_char,
+    run: *mut *mut RfqTunerRun,
 ) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `fits_json` is null or can be written to.
-        unsafe { clear_output(fits_json, "fits_json") }?;
-        // SAFETY: the caller guarantees `session` is null or an open session.
-        let handle = unsafe { get_session(session) }?;
-        // SAFETY: the caller guarantees `node` is null or a zero-terminated string.
-        let node = unsafe { get_text(node, "node") }?;
-        let run = lock(handle)?.run_node(node)?;
-        keep_dataset(handle, node, &run.dataset);
-        // SAFETY: the caller guarantees `fits_json` is null or can be written to.
-        unsafe { set_text(fits_json, "fits_json", &get_run_json(&run).to_string()) }
-    })
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(run, "run", || {
+            let handle = get(session, "session")?;
+            let node = get_text(node, "node")?;
+            let ran = lock(handle)?.run_node(node)?;
+            RfqTunerRun::new(node, &ran)
+        })
+    }
 }
 
-/// Analyses a recorded dataset, the folder at `dataset_path`, for one element, with no instrument, and
-/// gives its fits as JSON: `{"frequency": {"value": 6.5e9, "error": null}}`. The text is the caller's, to
-/// free with `rfq_tuner_free_string`.
+/// The device state: each element's values, and its status per node, which a later session may start from.
+/// It is the caller's, to free with `rfq_tuner_device_state_free`.
 ///
 /// # Safety
 ///
-/// `node`, `dataset_path` and `element` are zero-terminated strings; `fits_json` can be written to.
+/// `session` is an open session; `state` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_analyse(
-    node: *const c_char,
-    dataset_path: *const c_char,
-    element: *const c_char,
-    fits_json: *mut *mut c_char,
-) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `fits_json` is null or can be written to.
-        unsafe { clear_output(fits_json, "fits_json") }?;
-        // SAFETY: the caller guarantees each is null or a zero-terminated string.
-        let [node, path, element] = unsafe {
-            [
-                get_text(node, "node")?,
-                get_text(dataset_path, "dataset_path")?,
-                get_text(element, "element")?,
-            ]
-        };
-        let fits = nodes::analyse(node, &dataset::read(Path::new(path))?, element)?;
-        // SAFETY: the caller guarantees `fits_json` is null or can be written to.
-        unsafe { set_text(fits_json, "fits_json", &get_fits_json(&fits).to_string()) }
-    })
-}
-
-/// The dataset of `node`'s last run in the session, by `rfq_tuner_run_node` or `rfq_tuner_tune`, as JSON:
-/// `{"attributes": {...}, "axes": {"frequencies": {"values": [...], "attributes": {...}}}, "variables":
-/// {"yq06": {"axes": ["frequencies"], "real": [...], "imag": [...], "attributes": {...}}}}`. A variable's
-/// values are in C order, the last axis varying fastest; a real variable has no `imag`. A number that is not
-/// finite is the string `"NaN"`, `"Infinity"` or `"-Infinity"`. The text is the caller's, to free with
-/// `rfq_tuner_free_string`.
-///
-/// # Safety
-///
-/// `session` is an open session; `node` is a zero-terminated string; `dataset_json` can be written to.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_get_dataset(
+pub unsafe extern "C" fn rfq_tuner_get_device_state(
     session: *const RfqTunerSession,
-    node: *const c_char,
-    dataset_json: *mut *mut c_char,
+    state: *mut *mut RfqTunerDeviceState,
 ) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
-        unsafe { clear_output(dataset_json, "dataset_json") }?;
-        // SAFETY: the caller guarantees `session` is null or an open session.
-        let handle = unsafe { get_session(session) }?;
-        // SAFETY: the caller guarantees `node` is null or a zero-terminated string.
-        let node = unsafe { get_text(node, "node") }?;
-        let text = {
-            let datasets =
-                (handle.datasets.lock()).unwrap_or_else(|poisoned| poisoned.into_inner());
-            let dataset = datasets.get(node).ok_or_else(|| {
-                Error::invalid_input(format!("{node} has not run in this session"))
-            })?;
-            get_dataset_json(dataset).to_string()
-        };
-        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
-        unsafe { set_text(dataset_json, "dataset_json", &text) }
-    })
-}
-
-/// The dataset recorded in the folder at `dataset_path`, as JSON, as `rfq_tuner_get_dataset` gives it.
-/// The text is the caller's, to free with `rfq_tuner_free_string`.
-///
-/// # Safety
-///
-/// `dataset_path` is a zero-terminated string; `dataset_json` can be written to.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_read_dataset(
-    dataset_path: *const c_char,
-    dataset_json: *mut *mut c_char,
-) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
-        unsafe { clear_output(dataset_json, "dataset_json") }?;
-        // SAFETY: the caller guarantees `dataset_path` is null or a zero-terminated string.
-        let path = unsafe { get_text(dataset_path, "dataset_path") }?;
-        let text = get_dataset_json(&dataset::read(Path::new(path))?).to_string();
-        // SAFETY: the caller guarantees `dataset_json` is null or can be written to.
-        unsafe { set_text(dataset_json, "dataset_json", &text) }
-    })
-}
-
-/// The device state as tergite-tuner's `results.json`. The text is the caller's, to free with
-/// `rfq_tuner_free_string`.
-///
-/// # Safety
-///
-/// `session` is an open session; `json` can be written to.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_tuner_get_results(
-    session: *const RfqTunerSession,
-    json: *mut *mut c_char,
-) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `json` is null or can be written to.
-        unsafe { clear_output(json, "json") }?;
-        // SAFETY: the caller guarantees `session` is null or an open session.
-        let handle = unsafe { get_session(session) }?;
-        let results = lock(handle)?.get_state().to_json();
-        // SAFETY: the caller guarantees `json` is null or can be written to.
-        unsafe { set_text(json, "json", &results) }
-    })
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(state, "state", || {
+            let handle = get(session, "session")?;
+            Ok(RfqTunerDeviceState(lock(handle)?.get_state().clone()))
+        })
+    }
 }
 
 /// The device file of the device as calibrated: OpenPulse that a program includes as `device.inc` to
@@ -398,7 +381,7 @@ pub unsafe extern "C" fn rfq_tuner_get_device_file(
         // SAFETY: the caller guarantees `openpulse` is null or can be written to.
         unsafe { clear_output(openpulse, "openpulse") }?;
         // SAFETY: the caller guarantees `session` is null or an open session.
-        let handle = unsafe { get_session(session) }?;
+        let handle = unsafe { get(session, "session") }?;
         let text = lock(handle)?.get_device_file()?;
         // SAFETY: the caller guarantees `openpulse` is null or can be written to.
         unsafe { set_text(openpulse, "openpulse", &text) }
@@ -416,12 +399,105 @@ pub unsafe extern "C" fn rfq_tuner_get_device_file(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_stop(session: *const RfqTunerSession) {
     // SAFETY: the caller guarantees `session` is null or an open session.
-    if let Ok(handle) = unsafe { get_session(session) } {
+    if let Ok(handle) = unsafe { get(session, "session") } {
         handle.stopper.stop();
     }
 }
 
-fn run(action: impl FnOnce() -> Result<(), Error>) -> RfqTunerStatus {
+/// The session's configuration of the C ABI's, its handles' documents copied.
+///
+/// # Safety
+///
+/// As `rfq_tuner_open` requires of `config`.
+unsafe fn get_session_config(config: &RfqTunerSessionConfig) -> Result<SessionConfig, Error> {
+    // SAFETY: the caller guarantees each array holds as many items as its count says, each string is null
+    // or zero-terminated, and each handle null or live.
+    unsafe {
+        let device = get(config.device_config, "device_config")?;
+        let hardware = get(config.hardware_config, "hardware_config")?;
+        let nodes = config.node_config.as_ref();
+        let spi = config.spi_config.as_ref();
+        let start = config.start.as_ref();
+        let output = get_optional_text(config.output, "output")?;
+        Ok(SessionConfig {
+            qubits: get_texts(config.qubits, config.qubit_count, "qubits")?,
+            couplers: get_texts(config.couplers, config.coupler_count, "couplers")?,
+            spi: spi.map(|spi| spi.0.clone()),
+            spi_port: get_optional_text(config.spi_port, "spi_port")?.map(str::to_owned),
+            device: device.0.clone(),
+            nodes: nodes.map(|nodes| nodes.0.clone()).unwrap_or_default(),
+            hardware: hardware.0.clone(),
+            clusters: get_clusters(config.clusters, config.cluster_count)?,
+            start: start.map(|start| start.0.clone()),
+            output: output.map(PathBuf::from),
+            timeout: match config.timeout_ms {
+                0 => SessionConfig::DEFAULT_TIMEOUT,
+                milliseconds => Duration::from_millis(milliseconds),
+            },
+            depends_on: get_dependencies(config.depends_on, config.depends_on_count)?,
+        })
+    }
+}
+
+/// # Safety
+///
+/// `clusters` is null or points to `count` clusters whose strings are null or zero-terminated.
+unsafe fn get_clusters(
+    clusters: *const RfqTunerCluster,
+    count: usize,
+) -> Result<BTreeMap<String, String>, Error> {
+    // SAFETY: as the caller guarantees.
+    let clusters = unsafe { get_slice(clusters, count, "clusters") }?;
+    let mut addresses = BTreeMap::new();
+    for cluster in clusters {
+        // SAFETY: as the caller guarantees.
+        let (name, address) = unsafe {
+            (
+                get_text(cluster.name, "a cluster's name")?,
+                get_text(cluster.address, "a cluster's address")?,
+            )
+        };
+        if addresses
+            .insert(name.to_owned(), address.to_owned())
+            .is_some()
+        {
+            return Err(Error::invalid_input(format!(
+                "the cluster {name} is given twice"
+            )));
+        }
+    }
+    Ok(addresses)
+}
+
+/// # Safety
+///
+/// `dependencies` is null or points to `count` dependencies whose strings are null or zero-terminated, and
+/// whose arrays hold as many as their counts say.
+unsafe fn get_dependencies(
+    dependencies: *const RfqTunerDependency,
+    count: usize,
+) -> Result<BTreeMap<String, Vec<String>>, Error> {
+    // SAFETY: as the caller guarantees.
+    let dependencies = unsafe { get_slice(dependencies, count, "depends_on") }?;
+    let mut depends_on = BTreeMap::new();
+    for dependency in dependencies {
+        // SAFETY: as the caller guarantees.
+        let (node, nodes) = unsafe {
+            (
+                get_text(dependency.node, "a node of depends_on")?,
+                get_texts(dependency.nodes, dependency.node_count, "depends_on")?,
+            )
+        };
+        if depends_on.insert(node.to_owned(), nodes).is_some() {
+            return Err(Error::invalid_input(format!(
+                "depends_on gives {node} twice"
+            )));
+        }
+    }
+    Ok(depends_on)
+}
+
+pub(crate) fn run(action: impl FnOnce() -> Result<(), Error>) -> RfqTunerStatus {
     match catch_unwind(AssertUnwindSafe(action)) {
         Ok(Ok(())) => RfqTunerStatus::RFQ_TUNER_OK,
         Ok(Err(error)) => {
@@ -435,7 +511,7 @@ fn run(action: impl FnOnce() -> Result<(), Error>) -> RfqTunerStatus {
     }
 }
 
-fn get_status(kind: ErrorKind) -> RfqTunerStatus {
+pub(crate) fn get_status(kind: ErrorKind) -> RfqTunerStatus {
     match kind {
         ErrorKind::Connection => RfqTunerStatus::RFQ_TUNER_CONNECTION_ERROR,
         ErrorKind::Timeout => RfqTunerStatus::RFQ_TUNER_TIMEOUT,
@@ -456,21 +532,130 @@ fn set_last_error_message(message: &str) {
     LAST_ERROR_MESSAGE.with(|last| *last.borrow_mut() = message);
 }
 
-fn get_null_error(name: &str) -> Error {
+pub(crate) fn get_null_error(name: &str) -> Error {
     Error::invalid_input(format!("'{name}' is null"))
+}
+
+/// Makes a value, and writes it boxed to `*output`, or null if it cannot be made.
+///
+/// # Safety
+///
+/// `output` is null or can be written to.
+pub(crate) unsafe fn put<T>(
+    output: *mut *mut T,
+    name: &str,
+    make: impl FnOnce() -> Result<T, Error>,
+) -> RfqTunerStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `output` is null or can be written to.
+        unsafe { clear_output(output, name) }?;
+        let value = Box::into_raw(Box::new(make()?));
+        // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+        unsafe { *output = value };
+        Ok(())
+    })
+}
+
+/// Borrows what a handle holds.
+///
+/// # Safety
+///
+/// `handle` is null or a live handle that outlives `'a`.
+pub(crate) unsafe fn get<'a, H>(handle: *const H, name: &str) -> Result<&'a H, Error> {
+    // SAFETY: as the caller guarantees.
+    unsafe { handle.as_ref() }.ok_or_else(|| get_null_error(name))
+}
+
+/// Frees a handle the library boxed. Null is ignored.
+///
+/// # Safety
+///
+/// `handle` is null or a handle that was boxed by this library and not freed before.
+pub(crate) unsafe fn free<H>(handle: *mut H) {
+    if handle.is_null() {
+        return;
+    }
+    // SAFETY: as the caller guarantees.
+    let handle = unsafe { Box::from_raw(handle) };
+    // A session closes its connections as it drops, and nothing may unwind into the caller.
+    let _ = catch_unwind(AssertUnwindSafe(move || drop(handle)));
+}
+
+/// Writes a value to `*output`.
+///
+/// # Safety
+///
+/// `output` is null or can be written to.
+pub(crate) unsafe fn write<T>(output: *mut T, name: &str, value: T) -> Result<(), Error> {
+    if output.is_null() {
+        return Err(get_null_error(name));
+    }
+    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+    unsafe { output.write(value) };
+    Ok(())
 }
 
 /// # Safety
 ///
 /// `text` is null or a zero-terminated string that outlives `'a`.
-unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a str, Error> {
+pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a str, Error> {
+    // SAFETY: as the caller guarantees.
+    unsafe { get_optional_text(text, name) }?.ok_or_else(|| get_null_error(name))
+}
+
+/// A string the caller may pass, or not, as null.
+///
+/// # Safety
+///
+/// `text` is null or a zero-terminated string that outlives `'a`.
+pub(crate) unsafe fn get_optional_text<'a>(
+    text: *const c_char,
+    name: &str,
+) -> Result<Option<&'a str>, Error> {
     if text.is_null() {
-        return Err(get_null_error(name));
+        return Ok(None);
     }
     // SAFETY: `text` is not null, and the caller guarantees it is a zero-terminated string.
-    unsafe { CStr::from_ptr(text) }
-        .to_str()
+    let text = unsafe { CStr::from_ptr(text) };
+    text.to_str()
+        .map(Some)
         .map_err(|_| Error::invalid_input(format!("'{name}' is not UTF-8 text")))
+}
+
+/// The items of an array the caller passes: none if it is null with a count of 0.
+///
+/// # Safety
+///
+/// `items` is null or points to `count` items that outlive `'a`.
+pub(crate) unsafe fn get_slice<'a, T>(
+    items: *const T,
+    count: usize,
+    name: &str,
+) -> Result<&'a [T], Error> {
+    match (items.is_null(), count) {
+        (_, 0) => Ok(&[]),
+        (true, _) => Err(get_null_error(name)),
+        // SAFETY: as the caller guarantees.
+        (false, _) => Ok(unsafe { slice::from_raw_parts(items, count) }),
+    }
+}
+
+/// The strings of an array the caller passes.
+///
+/// # Safety
+///
+/// `texts` is null or points to `count` pointers, each null or a zero-terminated string.
+pub(crate) unsafe fn get_texts(
+    texts: *const *const c_char,
+    count: usize,
+    name: &str,
+) -> Result<Vec<String>, Error> {
+    // SAFETY: as the caller guarantees.
+    let texts = unsafe { get_slice(texts, count, name) }?;
+    (texts.iter())
+        // SAFETY: as the caller guarantees.
+        .map(|text| unsafe { get_text(*text, name) }.map(str::to_owned))
+        .collect()
 }
 
 /// Sets `output` to null, so that it is null if the call fails.
@@ -478,35 +663,40 @@ unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a str, Error
 /// # Safety
 ///
 /// `output` is null or can be written to.
-unsafe fn clear_output<T>(output: *mut *mut T, name: &str) -> Result<(), Error> {
-    if output.is_null() {
-        return Err(get_null_error(name));
-    }
-    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
-    unsafe { *output = ptr::null_mut() };
-    Ok(())
+pub(crate) unsafe fn clear_output<T>(output: *mut *mut T, name: &str) -> Result<(), Error> {
+    // SAFETY: as the caller guarantees.
+    unsafe { write(output, name, ptr::null_mut()) }
 }
 
 /// # Safety
 ///
 /// `output` is null or can be written to.
-unsafe fn set_text(output: *mut *mut c_char, name: &str, text: &str) -> Result<(), Error> {
-    if output.is_null() {
-        return Err(get_null_error(name));
-    }
-    let text = CString::new(text)
-        .map_err(|_| Error::new(ErrorKind::Protocol, "the result holds a zero byte"))?;
-    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
-    unsafe { *output = text.into_raw() };
-    Ok(())
+pub(crate) unsafe fn set_text(
+    output: *mut *mut c_char,
+    name: &str,
+    text: &str,
+) -> Result<(), Error> {
+    let text = get_c_string(text)?;
+    // SAFETY: as the caller guarantees.
+    unsafe { write(output, name, text.into_raw()) }
 }
 
-/// # Safety
-///
-/// `session` is null or an open session that outlives `'a`.
-unsafe fn get_session<'a>(session: *const RfqTunerSession) -> Result<&'a RfqTunerSession, Error> {
-    // SAFETY: the caller guarantees `session` is null or an open session.
-    unsafe { session.as_ref() }.ok_or_else(|| get_null_error("session"))
+/// Text for C, which ends at a zero byte, so cannot hold one.
+pub(crate) fn get_c_string(text: &str) -> Result<CString, Error> {
+    CString::new(text).map_err(|_| Error::invalid_input(format!("{text:?} holds a zero byte")))
+}
+
+pub(crate) fn get_c_strings(texts: &[String]) -> Result<Vec<CString>, Error> {
+    texts.iter().map(|text| get_c_string(text)).collect()
+}
+
+/// A pointer to the start of an array, or null if it is empty.
+pub(crate) fn get_start<T>(values: &[T]) -> *const T {
+    if values.is_empty() {
+        ptr::null()
+    } else {
+        values.as_ptr()
+    }
 }
 
 /// The session, for one call at a time: a call from another thread waits, and one from the thread in a
@@ -552,79 +742,5 @@ impl DerefMut for Held<'_> {
 impl Drop for Held<'_> {
     fn drop(&mut self) {
         *get_holder(self.handle) = None;
-    }
-}
-
-fn get_run_json(run: &NodeRun) -> Value {
-    let get = |fits: &Result<Fits, Error>| match fits {
-        Ok(fits) => json!({"fits": get_fits_json(fits)}),
-        Err(error) => {
-            json!({"error": {"kind": format!("{:?}", error.kind), "message": error.message}})
-        }
-    };
-    Value::Object(
-        run.fits
-            .iter()
-            .map(|(qubit, fits)| (qubit.clone(), get(fits)))
-            .collect(),
-    )
-}
-
-fn keep_dataset(handle: &RfqTunerSession, node: &str, dataset: &Dataset) {
-    let mut datasets = (handle.datasets.lock()).unwrap_or_else(|poisoned| poisoned.into_inner());
-    datasets.insert(node.to_owned(), dataset.clone());
-}
-
-fn get_dataset_json(dataset: &Dataset) -> Value {
-    let axes: serde_json::Map<String, Value> = (dataset.axes.iter())
-        .map(|(name, axis)| {
-            let axis = json!({"values": get_numbers(&axis.values), "attributes": axis.attributes});
-            (name.clone(), axis)
-        })
-        .collect();
-    let variables: serde_json::Map<String, Value> = (dataset.variables.iter())
-        .map(|(name, variable)| {
-            let mut entry = json!({"axes": variable.axes, "attributes": variable.attributes});
-            match &variable.values {
-                Values::Real(values) => entry["real"] = get_numbers(values),
-                Values::Complex(values) => {
-                    let real: Vec<f64> = values.iter().map(|value| value.re).collect();
-                    let imag: Vec<f64> = values.iter().map(|value| value.im).collect();
-                    entry["real"] = get_numbers(&real);
-                    entry["imag"] = get_numbers(&imag);
-                }
-            }
-            (name.clone(), entry)
-        })
-        .collect();
-    json!({"attributes": dataset.attributes, "axes": axes, "variables": variables})
-}
-
-/// A fit's value and error, `{"value": 6.5e9, "error": null}`, each a number as `get_number` gives it.
-fn get_fits_json(fits: &Fits) -> Value {
-    let fits: serde_json::Map<String, Value> = (fits.iter())
-        .map(|(name, fit)| {
-            let error = fit.error.map_or(Value::Null, get_number);
-            (
-                name.clone(),
-                json!({"value": get_number(fit.value), "error": error}),
-            )
-        })
-        .collect();
-    Value::Object(fits)
-}
-
-fn get_numbers(values: &[f64]) -> Value {
-    Value::Array(values.iter().copied().map(get_number).collect())
-}
-
-/// A number as JSON, which has none that is not finite: those are the strings `"NaN"`, `"Infinity"` and
-/// `"-Infinity"`.
-fn get_number(value: f64) -> Value {
-    match value {
-        value if value.is_nan() => json!("NaN"),
-        f64::INFINITY => json!("Infinity"),
-        f64::NEG_INFINITY => json!("-Infinity"),
-        value => json!(value),
     }
 }

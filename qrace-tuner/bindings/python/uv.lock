@@ -306,12 +306,18 @@ wheels = [
 ]
 
 [[package]]
+name = "rfqontrol"
+version = "2026.12.0"
+source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=935ba3db51377a518ae179a706b9bf19c1ba9150#935ba3db51377a518ae179a706b9bf19c1ba9150" }
+
+[[package]]
 name = "rfqontrol-tuner"
 source = { editable = "." }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "rfqontrol" },
 ]
 
 [package.dev-dependencies]
@@ -320,7 +326,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "numpy", specifier = ">=1.24" }]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "rfqontrol", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=935ba3db51377a518ae179a706b9bf19c1ba9150" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]

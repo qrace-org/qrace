@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from dataclasses import dataclass, field
 from typing import Any
@@ -59,22 +58,22 @@ class Dataset:
 
 def read_dataset(path: str | os.PathLike[str]) -> Dataset:
     """Reads the dataset recorded in the folder at `path`, as a session with an output writes it."""
-    return to_dataset(_native.read_dataset(os.fspath(path)))
+    return to_dataset(_native.read_dataset(path))
 
 
-def to_dataset(data: tuple[str, dict[str, Any], dict[str, Any]]) -> Dataset:
-    """The dataset of the native module's tuple: attributes as JSON, and arrays as their bytes.
+def to_dataset(data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]) -> Dataset:
+    """The dataset of the native module's tuple: attributes as dicts, and arrays as their bytes.
 
     The arrays are read-only views of those bytes.
     """
     attributes, axes_data, variables_data = data
     axes = {
-        name: Axis(np.frombuffer(values, dtype="<f8"), json.loads(axis_attributes))
+        name: Axis(np.frombuffer(values, dtype="<f8"), axis_attributes)
         for name, (values, axis_attributes) in axes_data.items()
     }
     variables = {}
     for name, (variable_axes, values, is_complex, variable_attributes) in variables_data.items():
         shape = tuple(len(axes[axis].values) for axis in variable_axes)
         array = np.frombuffer(values, dtype="<c16" if is_complex else "<f8").reshape(shape)
-        variables[name] = Variable(tuple(variable_axes), array, json.loads(variable_attributes))
-    return Dataset(axes, variables, json.loads(attributes))
+        variables[name] = Variable(tuple(variable_axes), array, variable_attributes)
+    return Dataset(axes, variables, attributes)

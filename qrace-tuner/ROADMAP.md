@@ -39,7 +39,9 @@ Answers these prototypes wait on. None is a prototype.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates
   through rfqontrol's own transmon element. Needed by prototype 4.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
-- The Go module path, and how the wrappers are packaged: as rfqontrol answers them.
+- The Go module path, and how the wrappers are packaged: as rfqontrol answers them. Once rfqontrol's Go
+  module is published and links a library it can find, the tuner's Go takes its `qblox.HardwareConfig`,
+  `twin.Chip` and `twin.Wiring` themselves, as the Python package takes rfqontrol's.
 - How each node's pulses are compared with tergite-tuner's, as timed schedules: its schedules made in Python
   and rfqontrol's of the same program, as fixtures, made with the quantify-scheduler in tergite-tuner's
   environment. Its `drag` gives the DRAG pulse the device file plays; the rest is not compared yet.

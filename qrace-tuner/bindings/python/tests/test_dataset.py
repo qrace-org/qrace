@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""Datasets recorded earlier, and the twin itself."""
+"""Datasets recorded earlier, read and analysed with no instrument."""
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ import json
 
 import numpy as np
 import pytest
-from conftest import CLUSTER, DATA, read
-from rfqontrol_tuner import TunerError, Twin, analyse, read_dataset
+from conftest import DATA
+from rfqontrol_tuner import ErrorKind, TunerError, analyse, read_dataset
 
 RESONATOR = DATA / "resonator_spectroscopy/20240904-151511-375"
 
@@ -60,35 +60,18 @@ def test_a_recorded_dataset_is_analysed_with_no_instrument() -> None:
 def test_a_missing_dataset_is_an_io_error(tmp_path) -> None:
     with pytest.raises(TunerError) as raised:
         read_dataset(tmp_path / "missing")
-    assert raised.value.kind == "io"
+    assert raised.value.kind is ErrorKind.IO
 
 
-def test_a_twin_gives_its_addresses_until_it_stops() -> None:
-    twin = Twin.start(read("chip.toml"), read("wiring.toml"), cluster=CLUSTER, seed=7)
-    host, port = twin.cluster_address.rsplit(":", 1)
-    assert host and int(port) > 0
-    assert all(port.startswith("socket://") for port in twin.rack_addresses.values())
+def test_a_dataset_s_attributes_are_dicts() -> None:
+    dataset = read_dataset(RESONATOR)
 
-    twin.stop()
-    twin.stop()
-    with pytest.raises(TunerError, match="stopped"):
-        twin.cluster_address  # noqa: B018
+    assert isinstance(dataset.attributes, dict)
+    assert all(isinstance(axis.attributes, dict) for axis in dataset.axes.values())
 
 
-@pytest.mark.parametrize(
-    "arguments",
-    [
-        {"chip": "not a chip"},
-        {"chip": None},
-        {"port": -1},
-        {"port": "1"},
-        {"seed": True},
-        {"modules": {"a": "qcm"}},
-    ],
-)
-def test_a_twin_that_cannot_be_started_is_invalid_input(arguments: dict) -> None:
-    given = {"chip": read("chip.toml"), "wiring": read("wiring.toml"), **arguments}
-
-    with pytest.raises(TunerError) as raised:
-        Twin.start(given.pop("chip"), given.pop("wiring"), **given)
-    assert raised.value.kind == "invalid_input", raised.value
+def test_a_path_that_is_not_one_is_a_type_error() -> None:
+    with pytest.raises(TypeError):
+        read_dataset(5)
+    with pytest.raises(TypeError):
+        analyse("resonator_spectroscopy", RESONATOR, 6)

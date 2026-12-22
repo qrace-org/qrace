@@ -19,7 +19,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rfqontrol_tuner import Session, Twin
+from rfqontrol.qblox import HardwareConfig
+from rfqontrol.twin import Chip, Twin, Wiring
+from rfqontrol_tuner import DeviceConfig, NodeConfig, Session
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 CHIP = REPOSITORY / "crates/rfqontrol-tuner/tests/chips/two_transmons"
@@ -29,8 +31,10 @@ CLUSTER = "cluster0"
 
 @pytest.fixture
 def twin() -> Iterator[Twin]:
-    """The twin of the two-transmon test chip, stopped when the test ends."""
-    with Twin.start(read("chip.toml"), read("wiring.toml"), cluster=CLUSTER) as started:
+    """rfqontrol's twin of the two-transmon test chip, stopped when the test ends."""
+    chip = Chip.from_file(CHIP / "chip.toml")
+    wiring = Wiring.from_file(CHIP / "wiring.toml")
+    with Twin.start(chip, wiring, cluster=CLUSTER) as started:
         yield started
 
 
@@ -42,9 +46,9 @@ def open_session(twin: Twin) -> Iterator[Callable[..., Session]]:
     def open_one(**arguments: Any) -> Session:
         fields: dict[str, Any] = {
             "qubits": ["q06"],
-            "device_config": read("device_config.toml"),
-            "node_config": read("node_config.toml"),
-            "hardware_config": read("hardware.json"),
+            "device_config": DeviceConfig.from_file(CHIP / "device_config.toml"),
+            "node_config": NodeConfig.from_file(CHIP / "node_config.toml"),
+            "hardware_config": HardwareConfig.from_file(CHIP / "hardware.json"),
             "clusters": {CLUSTER: twin.cluster_address},
         }
         session = Session.open(**{**fields, **arguments})

@@ -163,9 +163,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   leave it out, as Chalmers' papers give none.
 - rfqontrol at 935ba3d, whose Python, Go and C take its own types, checked once in Rust, and whose twin's
   results do not depend on the machine.
+- Python, Go and C take the tuner's own types, checked once in Rust, and no text or JSON a caller
+  assembles. `DeviceConfig`, `NodeConfig`, `SpiConfig` and `DeviceState` are read from TOML, JSON, a dict
+  or a file, and refused there; a session takes them, rfqontrol's hardware configuration, and its other
+  fields typed. `SessionConfig::from_json` is gone, and `SpiConfig`'s port is the session's `spi_port`.
+- The C ABI reads each document into a handle, `rfq_tuner_X_read(text, format, &handle)`, opens a session
+  from an `RfqTunerSessionConfig`, names `rfq_tuner_run_nodes`' nodes as an array, and gives a run, its
+  fits, its dataset and the device state as handles read through getters that fill C structs and arrays,
+  NaN and the infinities as they are. A progress callback gets an `RfqTunerEvent` with the finished node's
+  run. The twin's chip and wiring are handles, its options a struct, and its addresses read by getters.
+  `rfq_tuner_get_results`, `rfq_tuner_get_dataset`, `rfq_tuner_read_dataset` and
+  `rfq_tuner_twin_get_addresses` are gone: `rfq_tuner_get_device_state`, a run's dataset,
+  `rfq_tuner_dataset_read` and the twin's getters give what they gave.
+- Python's package takes `rfqontrol.qblox.HardwareConfig` and depends on rfqontrol's Python package, whose
+  `rfqontrol.twin.Twin` replaces its own `Twin`. `Session.results` is `Session.device_state`, a
+  `DeviceState`; `TunerError.kind`, `Progress.event` and a status are the enums `ErrorKind`, `Event` and
+  `Status`. A value of the wrong type is a `TypeError`.
+- Go's `Config` takes `DeviceConfig`, `NodeConfig`, `SPIConfig`, `HardwareConfig` and `DeviceState`
+  handles, made with `Parse`, `Read` or `New` of a value that marshals to their JSON, such as rfqontrol's
+  own. `Session.DeviceState` replaces `Results` and `ResultsJSON`, `Progress.Event` is an `Event`, a
+  finished node's run comes with its dataset, and `twin.Start` takes a `twin.Chip`, a `twin.Wiring` and
+  `ModuleType`s.
 
 ### Fixed
 
+- A Rust `SessionConfig` whose output was an empty path wrote `results.json` where it ran: one is now
+  `InvalidInput`.
 - A fitted parameter bounded both ways, in the middle of its bounds, had no error: the step of the Jacobian
   the errors come from, relative to its internal value near 0, left a value such as a frequency in GHz
   unchanged. A resonator's dip in 2 then failed after a coupler was parked elsewhere.

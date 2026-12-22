@@ -12,18 +12,23 @@
  * that they have been altered from the originals.
  */
 
-/* Tunes the qubits of a session to a node, and prints how it goes and what it found.
+/* Tunes a qubit of a chip to a node, and prints how it goes and what it found.
  *
- *     tune session.json ramsey_correction
+ *     tune CHIP_FOLDER q06 cluster0=127.0.0.1:5025 ramsey_correction
  *
- * session.json is the session's JSON: see rfq_tuner_open. */
+ * The chip folder holds device_config.toml, node_config.toml and hardware.json, as the test chips do; the
+ * cluster is the hardware configuration's, at the address given. */
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "rfqontrol_tuner.h"
 
-static char *read_file(const char *path) {
+/* The text of a file in a folder, or NULL; the caller frees it. */
+static char *read_file(const char *folder, const char *name) {
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
     FILE *file = fopen(path, "rb");
     if (file == NULL) {
         return NULL;
@@ -39,38 +44,105 @@ static char *read_file(const char *path) {
     return text;
 }
 
-static void on_progress(const char *event, void *context) {
-    int *nodes = context;
-    *nodes += 1;
-    printf("progress %s\n", event);
+/* Reads a document of the chip folder into a handle, with the function that reads its type. */
+#define READ_DOCUMENT(reader, folder, name, format, handle)                    \
+    do {                                                                       \
+        char *text = read_file(folder, name);                                  \
+        if (text == NULL) {                                                    \
+            fprintf(stderr, "cannot read %s/%s\n", folder, name);              \
+            return 2;                                                          \
+        }                                                                      \
+        RfqTunerStatus read_status = reader(text, format, &handle);            \
+        free(text);                                                            \
+        if (read_status != RFQ_TUNER_OK) {                                     \
+            fprintf(stderr, "%s: %s\n", name, rfq_tuner_last_error_message()); \
+            return 1;                                                          \
+        }                                                                      \
+    } while (0)
+
+static void print_fits(const char *node, const RfqTunerRun *run) {
+    size_t count = 0;
+    rfq_tuner_run_get_count(run, &count);
+    for (size_t index = 0; index < count; index++) {
+        RfqTunerOutcome outcome;
+        rfq_tuner_run_get(run, index, &outcome);
+        if (outcome.status != RFQ_TUNER_OK) {
+            printf("%s %s not calibrated: %s\n", node, outcome.element, outcome.message);
+            continue;
+        }
+        size_t fit_count = 0;
+        rfq_tuner_fits_get_count(outcome.fits, &fit_count);
+        for (size_t fit_index = 0; fit_index < fit_count; fit_index++) {
+            RfqTunerFit fit;
+            rfq_tuner_fits_get(outcome.fits, fit_index, &fit);
+            printf("%s %s %s = %g\n", node, outcome.element, fit.name, fit.value);
+        }
+    }
+}
+
+static void on_progress(const RfqTunerEvent *event, void *context) {
+    int *events = context;
+    *events += 1;
+    if (event->kind == RFQ_TUNER_STARTED) {
+        printf("started %s for %zu elements\n", event->node, event->element_count);
+    } else {
+        print_fits(event->node, event->run);
+    }
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "usage: %s session.json target\n", argv[0]);
+    if (argc != 5) {
+        fprintf(stderr, "usage: %s CHIP_FOLDER QUBIT CLUSTER=ADDRESS TARGET\n", argv[0]);
         return 2;
     }
-    char *session_json = read_file(argv[1]);
-    if (session_json == NULL) {
-        fprintf(stderr, "cannot read %s\n", argv[1]);
+    const char *folder = argv[1];
+    char *cluster_name = argv[3];
+    char *address = strchr(cluster_name, '=');
+    if (address == NULL) {
+        fprintf(stderr, "the cluster is NAME=ADDRESS\n");
         return 2;
     }
+    *address++ = '\0';
+
+    RfqTunerDeviceConfig *device = NULL;
+    RfqTunerNodeConfig *nodes = NULL;
+    RfqTunerHardwareConfig *hardware = NULL;
+    READ_DOCUMENT(rfq_tuner_device_config_read, folder, "device_config.toml", RFQ_FORMAT_TOML, device);
+    READ_DOCUMENT(rfq_tuner_node_config_read, folder, "node_config.toml", RFQ_FORMAT_TOML, nodes);
+    READ_DOCUMENT(rfq_tuner_hardware_config_read, folder, "hardware.json", RFQ_FORMAT_JSON, hardware);
+
+    const char *qubits[] = {argv[2]};
+    RfqTunerCluster clusters[] = {{cluster_name, address}};
+    RfqTunerSessionConfig config = {0};
+    config.qubits = qubits;
+    config.qubit_count = 1;
+    config.device_config = device;
+    config.node_config = nodes;
+    config.hardware_config = hardware;
+    config.clusters = clusters;
+    config.cluster_count = 1;
 
     RfqTunerSession *session = NULL;
-    RfqTunerStatus status = rfq_tuner_open(session_json, &session);
-    free(session_json);
+    RfqTunerStatus status = rfq_tuner_open(&config, &session);
+    /* The session holds copies of the documents. */
+    rfq_tuner_device_config_free(device);
+    rfq_tuner_node_config_free(nodes);
+    rfq_tuner_hardware_config_free(hardware);
     if (status != RFQ_TUNER_OK) {
         fprintf(stderr, "open: %s\n", rfq_tuner_last_error_message());
         return 1;
     }
 
     int events = 0;
+    RfqTunerDeviceState *state = NULL;
     char *results = NULL;
     char *device_file = NULL;
-    if (rfq_tuner_tune(session, argv[2], on_progress, &events) != RFQ_TUNER_OK ||
-        rfq_tuner_get_results(session, &results) != RFQ_TUNER_OK ||
+    if (rfq_tuner_tune(session, argv[4], on_progress, &events) != RFQ_TUNER_OK ||
+        rfq_tuner_get_device_state(session, &state) != RFQ_TUNER_OK ||
+        rfq_tuner_device_state_to_json(state, &results) != RFQ_TUNER_OK ||
         rfq_tuner_get_device_file(session, &device_file) != RFQ_TUNER_OK) {
         fprintf(stderr, "tune: %s\n", rfq_tuner_last_error_message());
+        rfq_tuner_device_state_free(state);
         rfq_tuner_close(session);
         return 1;
     }
@@ -79,6 +151,7 @@ int main(int argc, char **argv) {
     printf("device file\n%s", device_file);
     rfq_tuner_free_string(results);
     rfq_tuner_free_string(device_file);
+    rfq_tuner_device_state_free(state);
     rfq_tuner_close(session);
     return 0;
 }

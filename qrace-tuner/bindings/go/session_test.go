@@ -13,9 +13,11 @@
 package tuner_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -41,6 +43,14 @@ func read(t *testing.T, name string) string {
 	return string(text)
 }
 
+// must is what a call gives; a call that fails panics, which fails the test.
+func must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
 // config starts the twin of the two-transmon test chip, and gives a session's configuration of
 // its q06.
 func config(t *testing.T) tuner.Config {
@@ -52,20 +62,16 @@ func config(t *testing.T) tuner.Config {
 // configWithRacks is config, with the twin's SPI racks by name.
 func configWithRacks(t *testing.T) (tuner.Config, map[string]string) {
 	t.Helper()
-	started, err := twin.Start(read(t, "chip.toml"), read(t, "wiring.toml"), twin.Options{Cluster: cluster})
-	if err != nil {
-		t.Fatalf("Start: %v", err)
-	}
+	chipOfTwin := must(twin.ReadChip(filepath.Join(chip, "chip.toml")))
+	wiring := must(twin.ReadWiring(filepath.Join(chip, "wiring.toml")))
+	started := must(twin.Start(chipOfTwin, wiring, twin.Options{Cluster: cluster}))
 	t.Cleanup(started.Stop)
-	addresses, err := started.Addresses()
-	if err != nil {
-		t.Fatalf("Addresses: %v", err)
-	}
+	addresses := must(started.Addresses())
 	return tuner.Config{
 		Qubits:         []string{"q06"},
-		DeviceConfig:   read(t, "device_config.toml"),
-		NodeConfig:     read(t, "node_config.toml"),
-		HardwareConfig: []byte(read(t, "hardware.json")),
+		DeviceConfig:   must(tuner.ReadDeviceConfig(filepath.Join(chip, "device_config.toml"))),
+		NodeConfig:     must(tuner.ReadNodeConfig(filepath.Join(chip, "node_config.toml"))),
+		HardwareConfig: must(tuner.ReadHardwareConfig(filepath.Join(chip, "hardware.json"))),
 		Clusters:       map[string]string{cluster: addresses.Cluster},
 	}, addresses.Racks
 }
@@ -128,7 +134,7 @@ func TestAQubitIsTunedAndEachNodeIsToldAsItStartsAndEnds(t *testing.T) {
 			t.Errorf("run %d: %+v", i, runs[i])
 		}
 		started, finished := events[2*i], events[2*i+1]
-		if started.Event != "started" || finished.Event != "finished" || started.Node != node || finished.Node != node {
+		if started.Event != tuner.Started || finished.Event != tuner.Finished || started.Node != node || finished.Node != node {
 			t.Errorf("events of %s: %+v, %+v", node, started, finished)
 		}
 		if strings.Join(finished.Elements, ",") != "q06" || finished.Run != runs[i] {
@@ -139,13 +145,10 @@ func TestAQubitIsTunedAndEachNodeIsToldAsItStartsAndEnds(t *testing.T) {
 	if frequency < 3e9 || frequency > 7e9 {
 		t.Errorf("frequency %g", frequency)
 	}
-	results, err := session.Results()
-	if err != nil {
-		t.Fatalf("Results: %v", err)
-	}
-	clocks := results.Transmons["q06"]["clock_freqs"].(map[string]any)
-	if clocks["f01"] != frequency || results.Statuses["q06"]["rabi_oscillations"] != "calibrated" {
-		t.Errorf("results: %+v", results)
+	state := must(session.DeviceState())
+	clocks := state.Transmons()["q06"]["clock_freqs"].(map[string]any)
+	if clocks["f01"] != frequency || state.Statuses()["q06"]["rabi_oscillations"] != tuner.Calibrated {
+		t.Errorf("device state: %+v, %+v", state.Transmons(), state.Statuses())
 	}
 	deviceFile, err := session.DeviceFile()
 	if err != nil || !strings.Contains(deviceFile, "defcal") {
@@ -178,8 +181,9 @@ func TestARunGivesItsDatasetOverItsAxes(t *testing.T) {
 func TestAnElementThatIsNotCalibratedGivesWhy(t *testing.T) {
 	config := config(t)
 	config.Qubits = []string{"q06", "q07"}
-	config.DeviceConfig = strings.Replace(config.DeviceConfig,
+	device := strings.Replace(read(t, "device_config.toml"),
 		"q06 = { VNA_frequency = 6.5006e9 }", "q06 = { VNA_frequency = 6.52e9 }", 1)
+	config.DeviceConfig = must(tuner.ParseDeviceConfig(device, tuner.TOML))
 
 	run, err := open(t, config).RunNode("resonator_spectroscopy")
 
@@ -199,7 +203,7 @@ func TestAStopFromTheProgressCallbackEndsTheTuneAfterItsNode(t *testing.T) {
 	session := open(t, config(t))
 
 	runs, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
-		if event.Event == "finished" {
+		if event.Event == tuner.Finished {
 			session.Stop()
 		}
 	})
@@ -234,7 +238,7 @@ func TestACallToTheSessionFromItsProgressCallbackIsRefused(t *testing.T) {
 
 	_, err := session.Tune("resonator_spectroscopy", func(tuner.Progress) {
 		if refused == nil {
-			_, refused = session.ResultsJSON()
+			_, refused = session.DeviceState()
 		}
 	})
 
@@ -271,10 +275,15 @@ func TestAPanicInTheProgressCallbackStopsTheTuneAndGoesOn(t *testing.T) {
 func TestAConfigurationThatCannotBeUsedIsInvalidInput(t *testing.T) {
 	good := config(t)
 	for name, change := range map[string]func(*tuner.Config){
-		"unknown qubit":    func(c *tuner.Config) { c.Qubits = []string{"q99"} },
-		"negative timeout": func(c *tuner.Config) { c.Timeout = -time.Second },
-		"hardware":         func(c *tuner.Config) { c.HardwareConfig = []byte("{not json") },
-		"zero byte":        func(c *tuner.Config) { c.DeviceConfig += "\x00" },
+		"unknown qubit":      func(c *tuner.Config) { c.Qubits = []string{"q99"} },
+		"no qubit":           func(c *tuner.Config) { c.Qubits = nil },
+		"negative timeout":   func(c *tuner.Config) { c.Timeout = -time.Second },
+		"no hardware":        func(c *tuner.Config) { c.HardwareConfig = tuner.HardwareConfig{} },
+		"no device":          func(c *tuner.Config) { c.DeviceConfig = tuner.DeviceConfig{} },
+		"zero byte":          func(c *tuner.Config) { c.Qubits = []string{"q06\x00"} },
+		"no cluster":         func(c *tuner.Config) { c.Clusters = nil },
+		"SPI port, no SPI":   func(c *tuner.Config) { c.SPIPort = "socket://127.0.0.1:1" },
+		"unknown dependency": func(c *tuner.Config) { c.DependsOn = map[string][]string{"no_such_node": {"t1"}} },
 	} {
 		config := good
 		change(&config)
@@ -294,12 +303,12 @@ func TestACallFromTheProgressCallbackWhileAnotherGoroutineClosesIsRefused(t *tes
 	go func() {
 		defer close(done)
 		_, _ = session.Tune("resonator_spectroscopy", func(event tuner.Progress) {
-			if event.Event != "finished" {
+			if event.Event != tuner.Finished {
 				return
 			}
 			go session.Close()
 			time.Sleep(200 * time.Millisecond)
-			_, refused = session.Results()
+			_, refused = session.DeviceState()
 		})
 	}()
 
@@ -328,7 +337,7 @@ func TestACloseFromTheProgressCallbackClosesTheSessionAsTheTuneReturns(t *testin
 	session := open(t, config(t))
 
 	_, err := session.Tune("rabi_oscillations", func(event tuner.Progress) {
-		if event.Event == "finished" {
+		if event.Event == tuner.Finished {
 			session.Stop()
 			session.Close()
 		}
@@ -337,8 +346,8 @@ func TestACloseFromTheProgressCallbackClosesTheSessionAsTheTuneReturns(t *testin
 	if !errors.Is(err, &tuner.Error{Kind: tuner.Stopped}) {
 		t.Errorf("Tune: %v", err)
 	}
-	if _, err := session.Results(); err == nil || !strings.Contains(err.Error(), "closed") {
-		t.Errorf("Results: %v", err)
+	if _, err := session.DeviceState(); err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Errorf("DeviceState: %v", err)
 	}
 }
 
@@ -349,8 +358,7 @@ func TestANilSessionIsClosed(t *testing.T) {
 	for name, call := range map[string]func() error{
 		"RunNode":     func() error { _, err := session.RunNode("t1"); return err },
 		"Tune":        func() error { _, err := session.Tune("t1", nil); return err },
-		"Results":     func() error { _, err := session.Results(); return err },
-		"ResultsJSON": func() error { _, err := session.ResultsJSON(); return err },
+		"DeviceState": func() error { _, err := session.DeviceState(); return err },
 		"DeviceFile":  func() error { _, err := session.DeviceFile(); return err },
 	} {
 		if err := call(); !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
@@ -408,7 +416,7 @@ func TestACouplersCrossingsAreFound(t *testing.T) {
 	config, racks := configWithRacks(t)
 	config.Qubits = []string{"q06", "q07"}
 	config.Couplers = []string{"q06_q07"}
-	config.SPIConfig = read(t, "spi_config.toml")
+	config.SPIConfig = must(tuner.ReadSPIConfig(filepath.Join(chip, "spi_config.toml")))
 	config.SPIPort = racks["spi"]
 	session := open(t, config)
 
@@ -428,11 +436,73 @@ func TestACouplersCrossingsAreFound(t *testing.T) {
 	if variable.Axes[0] != "dc_currentsq06_q07_q06" || variable.Shape[0] != len(runs[1].Dataset.Axes[variable.Axes[0]].Values) {
 		t.Errorf("variable: axes %v, shape %v", variable.Axes, variable.Shape)
 	}
-	results, err := session.Results()
-	if err != nil {
-		t.Fatalf("Results: %v", err)
+	state := must(session.DeviceState())
+	if state.Couplers()["q06_q07"]["control_resonator_crossing_points"] == nil {
+		t.Errorf("device state: %+v", state.Couplers())
 	}
-	if results.Couplers["q06_q07"]["control_resonator_crossing_points"] == nil {
-		t.Errorf("results: %+v", results.Couplers)
+}
+
+func TestASessionStartsFromAnEarlierOnesDeviceState(t *testing.T) {
+	config := config(t)
+	first := open(t, config)
+	if _, err := first.Tune("resonator_spectroscopy", nil); err != nil {
+		t.Fatalf("Tune: %v", err)
 	}
+	state := must(first.DeviceState())
+	text := must(state.JSON())
+	config.Start = must(tuner.ParseDeviceState(text, tuner.JSON))
+
+	second := open(t, config)
+	runs, err := second.Tune("resonator_spectroscopy", nil)
+
+	if err != nil || len(runs) != 0 {
+		t.Errorf("Tune: %v, %v", runs, err)
+	}
+	if again := must(must(second.DeviceState()).JSON()); again != text {
+		t.Errorf("the device state %s is not %s", again, text)
+	}
+}
+
+func TestADocumentIsCheckedAsItIsMadeAndWrittenAsJSON(t *testing.T) {
+	device := must(tuner.ReadDeviceConfig(filepath.Join(chip, "device_config.toml")))
+	text := must(device.JSON())
+	var value map[string]any
+	if err := json.Unmarshal([]byte(text), &value); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	var written any
+	if err := json.Unmarshal([]byte(must(must(tuner.NewDeviceConfig(value)).JSON())), &written); err != nil || !reflect.DeepEqual(written, any(value)) {
+		t.Errorf("a device configuration is not written as it was read: %v, %v", written, err)
+	}
+	marshalled, err := json.Marshal(struct{ Device tuner.DeviceConfig }{device})
+	if err != nil || !strings.Contains(string(marshalled), "two_transmons") {
+		t.Errorf("Marshal: %s, %v", marshalled, err)
+	}
+	state := must(tuner.NewDeviceState(map[string]any{"cs": map[string]any{"q06": map[string]any{"t1": "not_calibrated"}}}))
+	if state.Statuses()["q06"]["t1"] != tuner.NotCalibrated {
+		t.Errorf("statuses: %v", state.Statuses())
+	}
+
+	for name, err := range map[string]error{
+		"device":     second(tuner.ParseDeviceConfig("[device]\nname = 5", tuner.TOML)),
+		"YAML":       second(tuner.ParseDeviceConfig("device: {}", tuner.YAML)),
+		"node":       second(tuner.ParseNodeConfig("t1 = 5", tuner.TOML)),
+		"SPI":        second(tuner.ParseSPIConfig("[c]\nspi_module_number = 16\ndac_name = \"dac0\"", tuner.TOML)),
+		"hardware":   second(tuner.ParseHardwareConfig("{}", tuner.TOML)),
+		"state":      second(tuner.NewDeviceState(map[string]any{"cs": map[string]any{"q06": map[string]any{"t1": "done"}}})),
+		"format":     second(tuner.ParseNodeConfig("", tuner.Format(7))),
+		"extension":  second(tuner.ReadNodeConfig("node_config.ini")),
+		"unmarshals": second(tuner.NewNodeConfig(func() {})),
+	} {
+		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := (tuner.DeviceConfig{}).JSON(); !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
+		t.Errorf("the zero value: %v", err)
+	}
+}
+
+func second[T any](_ T, err error) error {
+	return err
 }

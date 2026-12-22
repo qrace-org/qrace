@@ -13,21 +13,70 @@
 //! What the caller supplies: tergite-tuner's device and node configurations, and the session.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rfqontrol::qblox::HardwareConfig;
-use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Error;
 use crate::state::{DeviceState, Record, merge};
+use crate::{Error, ErrorKind};
 
 /// The section of a configuration whose values every element of its kind takes, under its own.
 const ALL: &str = "all";
 
+/// How the text of a configuration, or of a device state, is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Json,
+    Toml,
+}
+
+impl Format {
+    /// The format a file's extension names: `.json` or `.toml`.
+    pub fn from_path(path: &Path) -> Result<Self, Error> {
+        let extension = (path.extension())
+            .and_then(|extension| extension.to_str())
+            .map(str::to_ascii_lowercase);
+        match extension.as_deref() {
+            Some("json") => Ok(Self::Json),
+            Some("toml") => Ok(Self::Toml),
+            _ => Err(Error::invalid_input(format!(
+                "{}: the file must end in .json or .toml",
+                path.display()
+            ))),
+        }
+    }
+}
+
+/// Reads the text of a document, `what`, refusing what is not one.
+pub(crate) fn parse<T: DeserializeOwned>(
+    text: &str,
+    format: Format,
+    what: &str,
+) -> Result<T, Error> {
+    let message = match format {
+        Format::Json => serde_json::from_str(text).map_err(|error| error.to_string()),
+        Format::Toml => toml::from_str(text).map_err(|error| error.to_string()),
+    };
+    message.map_err(|error| Error::invalid_input(format!("{what} is not valid: {error}")))
+}
+
+/// Reads a file of a document, `what`, in the format its extension names.
+pub(crate) fn read<T: DeserializeOwned>(path: &Path, what: &str) -> Result<T, Error> {
+    let format = Format::from_path(path)?;
+    let text = fs::read_to_string(path)
+        .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", path.display())))?;
+    parse(&text, format, &format!("{}: {what}", path.display()))
+}
+
 /// tergite-tuner's `device_config.toml`: what is known of each resonator, qubit and coupler before tuning.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// It is written as it is read, each element with its `all` section under it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "DeviceConfigFile", into = "DeviceConfigFile")]
 pub struct DeviceConfig {
     pub name: String,
     /// By qubit, each with the values of `[device.resonator.all]` under its own.
@@ -38,17 +87,20 @@ pub struct DeviceConfig {
 
 /// tergite-tuner's `node_config.toml`: values laid over the device state while a node runs, by node, then
 /// by element or `all`.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct NodeConfig {
     pub nodes: BTreeMap<String, BTreeMap<String, Record>>,
 }
 
-/// tergite-tuner's `spi_config.toml`: where each coupler's current comes from, by coupler, and the rack's
-/// port.
-#[derive(Debug, Clone, PartialEq)]
+/// tergite-tuner's `spi_config.toml`: where each coupler's current comes from, by coupler. A field it does
+/// not know is refused, where tergite-tuner ignores it, so that a misspelt one is not.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(
+    try_from = "BTreeMap<String, SpiDacFile>",
+    into = "BTreeMap<String, SpiDacFile>"
+)]
 pub struct SpiConfig {
-    /// The rack's serial port, or `socket://HOST:PORT` for an emulated one.
-    pub port: String,
     pub dacs: BTreeMap<String, SpiDac>,
 }
 
@@ -78,85 +130,152 @@ const S4G_MAX_CURRENT: f64 = 50e-3;
 /// The addresses of a rack's modules.
 const MODULE_ADDRESSES: std::ops::RangeInclusive<u8> = 1..=15;
 
-#[derive(Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpiDacFile {
     spi_module_number: u8,
     dac_name: String,
-    #[serde(default, rename = "edge_group")]
+    #[serde(default, rename = "edge_group", skip_serializing)]
     _edge_group: Option<Value>,
     ramp_rate: Option<f64>,
     ramp_max_step: Option<f64>,
     max_current: Option<f64>,
 }
 
-impl SpiConfig {
-    /// The configuration from tergite-tuner's `spi_config.toml`, a section for each coupler, and the rack's
-    /// `port`. A field it does not know is refused, where tergite-tuner ignores it, so that a misspelt one is
-    /// not.
-    pub fn from_toml(text: &str, port: &str) -> Result<Self, Error> {
-        let sections: BTreeMap<String, SpiDacFile> = toml::from_str(text).map_err(|error| {
-            Error::invalid_input(format!("the SPI configuration is not valid: {error}"))
-        })?;
-        let dacs = (sections.into_iter())
-            .map(|(coupler, section)| {
-                let invalid = |what: String| {
-                    Error::invalid_input(format!("the SPI configuration of {coupler}: {what}"))
-                };
-                if !MODULE_ADDRESSES.contains(&section.spi_module_number) {
-                    return Err(invalid(format!(
-                        "spi_module_number is {}, not an address from 1 to 15",
-                        section.spi_module_number
-                    )));
-                }
-                let dac = (DAC_NAMES.iter())
-                    .position(|name| *name == section.dac_name)
-                    .map(|dac| dac as u8)
-                    .ok_or_else(|| {
-                        invalid(format!(
-                            "dac_name is {:?}, not dac0, dac1, dac2 or dac3",
-                            section.dac_name
-                        ))
-                    })?;
-                let get_positive = |value: Option<f64>, name: &str, default: f64| {
-                    let value = value.unwrap_or(default);
-                    if value.is_finite() && value > 0.0 {
-                        Ok(value)
-                    } else {
-                        Err(invalid(format!("{name} is {value}: give a number above 0")))
-                    }
-                };
-                let dac = SpiDac {
-                    module: section.spi_module_number,
-                    dac,
-                    ramp_rate: get_positive(section.ramp_rate, "ramp_rate", RAMP_RATE)?,
-                    ramp_max_step: get_positive(
-                        section.ramp_max_step,
-                        "ramp_max_step",
-                        RAMP_MAX_STEP,
-                    )?,
-                    max_current: get_positive(section.max_current, "max_current", MAX_CURRENT)?,
-                };
-                if dac.max_current > S4G_MAX_CURRENT {
-                    return Err(invalid(format!(
-                        "max_current is {} A: give at most an S4g's {S4G_MAX_CURRENT} A",
-                        dac.max_current
-                    )));
-                }
-                if dac.ramp_max_step > dac.max_current {
-                    return Err(invalid(format!(
-                        "ramp_max_step is {} A, more than max_current, {} A: give at most it",
-                        dac.ramp_max_step, dac.max_current
-                    )));
-                }
-                Ok((coupler, dac))
-            })
-            .collect::<Result<BTreeMap<_, _>, Error>>()?;
-        Ok(Self {
-            port: port.to_string(),
-            dacs,
-        })
+impl DeviceConfig {
+    pub fn from_toml(text: &str) -> Result<Self, Error> {
+        Self::parse(text, Format::Toml)
     }
+
+    pub fn parse(text: &str, format: Format) -> Result<Self, Error> {
+        parse(text, format, "the device configuration")
+    }
+
+    /// Reads a file of JSON or TOML, by its extension.
+    pub fn read(path: &Path) -> Result<Self, Error> {
+        read(path, "the device configuration")
+    }
+}
+
+impl NodeConfig {
+    pub fn from_toml(text: &str) -> Result<Self, Error> {
+        Self::parse(text, Format::Toml)
+    }
+
+    pub fn parse(text: &str, format: Format) -> Result<Self, Error> {
+        parse(text, format, "the node configuration")
+    }
+
+    /// Reads a file of JSON or TOML, by its extension.
+    pub fn read(path: &Path) -> Result<Self, Error> {
+        read(path, "the node configuration")
+    }
+
+    /// What `node` lays over `element`: its `all` section, and the element's own over that.
+    pub fn get_overrides(&self, node: &str, element: &str) -> Record {
+        let mut overrides = Record::new();
+        if let Some(sections) = self.nodes.get(node) {
+            for section in [ALL, element] {
+                if let Some(record) = sections.get(section) {
+                    merge(&mut overrides, record);
+                }
+            }
+        }
+        overrides
+    }
+}
+
+impl SpiConfig {
+    /// The configuration from tergite-tuner's `spi_config.toml`, a section for each coupler.
+    pub fn from_toml(text: &str) -> Result<Self, Error> {
+        Self::parse(text, Format::Toml)
+    }
+
+    pub fn parse(text: &str, format: Format) -> Result<Self, Error> {
+        parse(text, format, "the SPI configuration")
+    }
+
+    /// Reads a file of JSON or TOML, by its extension.
+    pub fn read(path: &Path) -> Result<Self, Error> {
+        read(path, "the SPI configuration")
+    }
+}
+
+impl TryFrom<BTreeMap<String, SpiDacFile>> for SpiConfig {
+    type Error = Error;
+
+    fn try_from(sections: BTreeMap<String, SpiDacFile>) -> Result<Self, Error> {
+        let dacs = (sections.into_iter())
+            .map(|(coupler, section)| Ok((coupler.clone(), get_dac(&coupler, section)?)))
+            .collect::<Result<_, Error>>()?;
+        Ok(Self { dacs })
+    }
+}
+
+impl From<SpiConfig> for BTreeMap<String, SpiDacFile> {
+    fn from(config: SpiConfig) -> Self {
+        (config.dacs.into_iter())
+            .map(|(coupler, dac)| {
+                let section = SpiDacFile {
+                    spi_module_number: dac.module,
+                    dac_name: DAC_NAMES[usize::from(dac.dac)].to_string(),
+                    _edge_group: None,
+                    ramp_rate: Some(dac.ramp_rate),
+                    ramp_max_step: Some(dac.ramp_max_step),
+                    max_current: Some(dac.max_current),
+                };
+                (coupler, section)
+            })
+            .collect()
+    }
+}
+
+/// A coupler's DAC from its section, with tergite-tuner's ramp and limit where it gives none.
+fn get_dac(coupler: &str, section: SpiDacFile) -> Result<SpiDac, Error> {
+    let invalid = |what: String| Error::invalid_input(format!("{coupler}: {what}"));
+    if !MODULE_ADDRESSES.contains(&section.spi_module_number) {
+        return Err(invalid(format!(
+            "spi_module_number is {}, not an address from 1 to 15",
+            section.spi_module_number
+        )));
+    }
+    let dac = (DAC_NAMES.iter())
+        .position(|name| *name == section.dac_name)
+        .map(|dac| dac as u8)
+        .ok_or_else(|| {
+            invalid(format!(
+                "dac_name is {:?}, not dac0, dac1, dac2 or dac3",
+                section.dac_name
+            ))
+        })?;
+    let get_positive = |value: Option<f64>, name: &str, default: f64| {
+        let value = value.unwrap_or(default);
+        if value.is_finite() && value > 0.0 {
+            Ok(value)
+        } else {
+            Err(invalid(format!("{name} is {value}: give a number above 0")))
+        }
+    };
+    let dac = SpiDac {
+        module: section.spi_module_number,
+        dac,
+        ramp_rate: get_positive(section.ramp_rate, "ramp_rate", RAMP_RATE)?,
+        ramp_max_step: get_positive(section.ramp_max_step, "ramp_max_step", RAMP_MAX_STEP)?,
+        max_current: get_positive(section.max_current, "max_current", MAX_CURRENT)?,
+    };
+    if dac.max_current > S4G_MAX_CURRENT {
+        return Err(invalid(format!(
+            "max_current is {} A: give at most an S4g's {S4G_MAX_CURRENT} A",
+            dac.max_current
+        )));
+    }
+    if dac.ramp_max_step > dac.max_current {
+        return Err(invalid(format!(
+            "ramp_max_step is {} A, more than max_current, {} A: give at most it",
+            dac.ramp_max_step, dac.max_current
+        )));
+    }
+    Ok(dac)
 }
 
 /// What a session needs: which qubits, the configurations, and where the instruments are.
@@ -168,6 +287,8 @@ pub struct SessionConfig {
     pub couplers: Vec<String>,
     /// Where the couplers' currents come from; needed only with couplers.
     pub spi: Option<SpiConfig>,
+    /// The SPI rack's serial port, or `socket://HOST:PORT` for an emulated one; given with `spi`.
+    pub spi_port: Option<String>,
     pub device: DeviceConfig,
     pub nodes: NodeConfig,
     /// qblox-scheduler's hardware configuration, as rfqontrol reads it.
@@ -184,102 +305,26 @@ pub struct SessionConfig {
     pub depends_on: BTreeMap<String, Vec<String>>,
 }
 
-/// How long a cluster may take to answer, and to run a program beyond how long it plays, when a session's
-/// JSON does not say.
-const DEFAULT_TIMEOUT_MS: u64 = 60_000;
-
-/// A session's configuration as JSON, for a caller in another language.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SessionConfigJson {
-    qubits: Vec<String>,
-    #[serde(default)]
-    couplers: Vec<String>,
-    #[serde(default)]
-    spi_config: Option<String>,
-    #[serde(default)]
-    spi_port: Option<String>,
-    device_config: String,
-    #[serde(default)]
-    node_config: String,
-    hardware_config: Value,
-    clusters: BTreeMap<String, String>,
-    #[serde(default)]
-    start: Option<Value>,
-    #[serde(default)]
-    output: Option<PathBuf>,
-    #[serde(default)]
-    timeout_ms: Option<u64>,
-    #[serde(default)]
-    depends_on: BTreeMap<String, Vec<String>>,
-}
-
 impl SessionConfig {
-    /// A session from JSON: `qubits`, `device_config` and `node_config` as the text of tergite-tuner's TOML
-    /// files, `hardware_config` as qblox-scheduler's, `clusters` by name, and optionally `start`, an earlier
-    /// `results.json`, `output`, a folder, `timeout_ms`, 60,000 if left out, `depends_on`, the nodes each
-    /// named node runs after, and `couplers`, with `spi_config`, the text of tergite-tuner's
-    /// `spi_config.toml`, and `spi_port`, the rack's.
-    pub fn from_json(text: &str) -> Result<Self, Error> {
-        let json: SessionConfigJson = serde_json::from_str(text)
-            .map_err(|error| Error::invalid_input(format!("the session: {error}")))?;
-        let start = match json.start {
-            Some(start @ Value::Object(_)) => Some(DeviceState::from_json(&start.to_string())?),
-            Some(Value::Null) | None => None,
-            Some(other) => {
-                return Err(Error::invalid_input(format!(
-                    "the session's start is {other}, not the object of a results.json"
-                )));
-            }
-        };
-        if json
-            .output
-            .as_ref()
-            .is_some_and(|folder| folder.as_os_str().is_empty())
-        {
-            return Err(Error::invalid_input(
-                "the session's output is empty: give a folder, or leave it out",
-            ));
-        }
-        let spi = match (json.spi_config, json.spi_port) {
-            (Some(text), Some(port)) => Some(SpiConfig::from_toml(&text, &port)?),
-            (None, None) => None,
-            _ => {
-                return Err(Error::invalid_input(
-                    "the session gives one of spi_config and spi_port: give both, or neither",
-                ));
-            }
-        };
-        Ok(Self {
-            qubits: json.qubits,
-            couplers: json.couplers,
-            spi,
-            device: DeviceConfig::from_toml(&json.device_config)?,
-            nodes: NodeConfig::from_toml(&json.node_config)?,
-            hardware: HardwareConfig::from_json(&json.hardware_config.to_string())?,
-            clusters: json.clusters,
-            start,
-            output: json.output,
-            timeout: Duration::from_millis(json.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),
-            depends_on: json.depends_on,
-        })
-    }
+    /// How long a cluster may take to answer, and to run a program beyond how long it plays, unless a
+    /// caller says.
+    pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeviceConfigFile {
     device: DeviceSection,
-    #[serde(default, rename = "layout")]
+    #[serde(default, rename = "layout", skip_serializing)]
     _layout: Value,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeviceSection {
     #[serde(default)]
     name: String,
-    #[serde(default, rename = "owner")]
+    #[serde(default, rename = "owner", skip_serializing)]
     _owner: Value,
     #[serde(default)]
     resonator: BTreeMap<String, Record>,
@@ -289,11 +334,8 @@ struct DeviceSection {
     coupler: BTreeMap<String, Record>,
 }
 
-impl DeviceConfig {
-    pub fn from_toml(text: &str) -> Result<Self, Error> {
-        let file: DeviceConfigFile = toml::from_str(text).map_err(|error| {
-            Error::invalid_input(format!("the device configuration is not valid: {error}"))
-        })?;
+impl From<DeviceConfigFile> for DeviceConfig {
+    fn from(file: DeviceConfigFile) -> Self {
         let DeviceSection {
             name,
             resonator,
@@ -301,34 +343,28 @@ impl DeviceConfig {
             coupler,
             ..
         } = file.device;
-        Ok(Self {
+        Self {
             name,
             resonators: get_elements(resonator),
             qubits: get_elements(qubit),
             couplers: get_elements(coupler),
-        })
+        }
     }
 }
 
-impl NodeConfig {
-    pub fn from_toml(text: &str) -> Result<Self, Error> {
-        let nodes = toml::from_str(text).map_err(|error| {
-            Error::invalid_input(format!("the node configuration is not valid: {error}"))
-        })?;
-        Ok(Self { nodes })
-    }
-
-    /// What `node` lays over `element`: its `all` section, and the element's own over that.
-    pub fn get_overrides(&self, node: &str, element: &str) -> Record {
-        let mut overrides = Record::new();
-        if let Some(sections) = self.nodes.get(node) {
-            for section in [ALL, element] {
-                if let Some(record) = sections.get(section) {
-                    merge(&mut overrides, record);
-                }
-            }
+impl From<DeviceConfig> for DeviceConfigFile {
+    fn from(config: DeviceConfig) -> Self {
+        let device = DeviceSection {
+            name: config.name,
+            _owner: Value::Null,
+            resonator: config.resonators,
+            qubit: config.qubits,
+            coupler: config.couplers,
+        };
+        Self {
+            device,
+            _layout: Value::Null,
         }
-        overrides
     }
 }
 
@@ -350,7 +386,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::ErrorKind;
 
     #[test]
     fn a_device_configuration_gives_each_element_its_all_section_under_its_own() {
@@ -386,7 +421,7 @@ mod tests {
     fn a_device_configuration_with_an_unknown_section_is_refused() {
         let error = DeviceConfig::from_toml("[device]\n[device.resonators]\nq0 = {}").unwrap_err();
 
-        assert_eq!(error.kind, crate::ErrorKind::InvalidInput);
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
     }
 
     #[test]
@@ -411,72 +446,38 @@ mod tests {
         assert!(config.get_overrides("punchout", "q0").is_empty());
     }
 
-    fn get_session_json() -> serde_json::Value {
-        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/chips/two_transmons/");
-        let read = |file: &str| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
-        json!({
-            "qubits": ["q06"],
-            "device_config": read("device_config.toml"),
-            "hardware_config": serde_json::from_str::<Value>(&read("hardware.json")).unwrap(),
-            "clusters": {"cluster0": "127.0.0.1:5025"},
-        })
+    #[test]
+    fn a_configuration_is_written_as_it_is_read_and_read_again_alike() {
+        let device = DeviceConfig::from_toml(
+            "[device]\nname = \"chip\"\n[device.qubit.all]\nmeasure.pulse_amp = 0.1\n[device.qubit.q0]\n",
+        )
+        .unwrap();
+        let text = serde_json::to_string(&device).unwrap();
+        assert_eq!(DeviceConfig::parse(&text, Format::Json).unwrap(), device);
+        assert_eq!(device.qubits["q0"]["measure"], json!({"pulse_amp": 0.1}));
+
+        let spi =
+            SpiConfig::from_toml("[c]\nspi_module_number = 2\ndac_name = \"dac3\"\nedge_group = 1")
+                .unwrap();
+        let text = serde_json::to_string(&spi).unwrap();
+        assert_eq!(SpiConfig::parse(&text, Format::Json).unwrap(), spi);
+        assert_eq!((spi.dacs["c"].module, spi.dacs["c"].dac), (2, 3));
     }
 
     #[test]
-    fn a_session_from_json_reads_each_file_as_its_text_and_takes_defaults() {
-        let mut json = get_session_json();
-        let config = SessionConfig::from_json(&json.to_string()).unwrap();
-        assert_eq!(config.qubits, ["q06"]);
-        assert!(config.device.qubits.contains_key("q06"));
-        assert!(config.nodes.nodes.is_empty());
-        assert_eq!(config.timeout, Duration::from_millis(DEFAULT_TIMEOUT_MS));
-        assert!(config.start.is_none() && config.output.is_none());
-        assert!(config.depends_on.is_empty());
-
-        json["start"] = json!({"transmons": {"q06": {"rxy": {"amp180": 0.5}}}, "cs": {}});
-        json["output"] = json!("run");
-        json["timeout_ms"] = json!(5);
-        json["depends_on"] = json!({"t1": ["rabi_oscillations"]});
-        let config = SessionConfig::from_json(&json.to_string()).unwrap();
-        assert_eq!(config.depends_on["t1"], ["rabi_oscillations"]);
-        let start = config.start.unwrap();
-        assert_eq!(start.transmons["q06"]["rxy"]["amp180"], json!(0.5));
-        assert_eq!(config.output, Some(PathBuf::from("run")));
-        assert_eq!(config.timeout, Duration::from_millis(5));
-    }
-
-    #[test]
-    fn a_session_s_start_is_an_object_and_its_output_a_folder() {
-        let mut json = get_session_json();
-        json["start"] = json!(null);
-        assert!(
-            SessionConfig::from_json(&json.to_string())
-                .unwrap()
-                .start
-                .is_none()
+    fn a_file_is_read_in_the_format_its_extension_names() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("node_config.json");
+        fs::write(&path, r#"{"t1": {"all": {"reset": {"duration": 1e-4}}}}"#).unwrap();
+        let config = NodeConfig::read(&path).unwrap();
+        assert_eq!(
+            config.get_overrides("t1", "q0")["reset"],
+            json!({"duration": 1e-4})
         );
-        for start in [json!([]), json!("{}"), json!(5)] {
-            json["start"] = start;
-            let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
-            assert_eq!(error.kind, ErrorKind::InvalidInput);
-            assert!(error.message.contains("results.json"), "{error}");
-        }
-        json["start"] = json!(null);
-        json["output"] = json!("");
-        let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
-        assert!(error.message.contains("output is empty"), "{error}");
-    }
 
-    #[test]
-    fn a_session_from_json_refuses_a_field_it_does_not_know_or_lacks_one_it_needs() {
-        let mut json = get_session_json();
-        json["timeout"] = json!(5);
-        let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
-        assert!(error.message.contains("timeout"), "{error}");
-        let mut json = get_session_json();
-        json.as_object_mut().unwrap().remove("clusters");
-        let error = SessionConfig::from_json(&json.to_string()).unwrap_err();
-        assert_eq!(error.kind, crate::ErrorKind::InvalidInput);
-        assert!(error.message.contains("clusters"), "{error}");
+        let error = NodeConfig::read(&folder.path().join("node_config.yaml")).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        let error = NodeConfig::read(&folder.path().join("missing.toml")).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Io);
     }
 }

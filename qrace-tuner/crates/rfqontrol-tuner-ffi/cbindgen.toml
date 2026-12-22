@@ -1,6 +1,7 @@
 language = "C"
 include_guard = "RFQONTROL_TUNER_H"
 cpp_compat = true
+usize_is_size_t = true
 documentation_style = "c99"
 line_length = 100
 header = """
@@ -20,11 +21,24 @@ header = """
 
 /* Generated from the Rust source by cbindgen. Do not edit: see CONTRIBUTING.md. */"""
 
+after_includes = """
+
+#ifndef RFQ_FORMAT_DEFINED
+#define RFQ_FORMAT_DEFINED
+/* How the text of a document is written. Defined alike in rfqontrol.h and rfqontrol_twin.h. */
+typedef enum RfqFormat {
+  RFQ_FORMAT_JSON = 0,
+  RFQ_FORMAT_YAML = 1,
+  RFQ_FORMAT_TOML = 2,
+} RfqFormat;
+#endif"""
+
 [enum]
 prefix_with_name = false
 
 [export]
 include = ["RfqTunerStatus"]
+exclude = ["RfqFormat"]
 
 [defines]
 "feature = twin" = "RFQ_TUNER_TWIN"

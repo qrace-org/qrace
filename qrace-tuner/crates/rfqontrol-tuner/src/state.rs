@@ -14,11 +14,13 @@
 //! tergite-tuner's shape.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Error;
+use crate::config::{Format, parse, read};
 
 /// An element's values, nested by the segments of their paths: `clock_freqs:readout` is
 /// `{"clock_freqs": {"readout": ...}}`.
@@ -51,8 +53,16 @@ pub enum Status {
 impl DeviceState {
     /// A state read from a `results.json` a run wrote.
     pub fn from_json(text: &str) -> Result<Self, Error> {
-        serde_json::from_str(text)
-            .map_err(|error| Error::invalid_input(format!("the results are not valid: {error}")))
+        Self::parse(text, Format::Json)
+    }
+
+    pub fn parse(text: &str, format: Format) -> Result<Self, Error> {
+        parse(text, format, "the results")
+    }
+
+    /// Reads a file of JSON, as `results.json`, or TOML, by its extension.
+    pub fn read(path: &Path) -> Result<Self, Error> {
+        read(path, "the results")
     }
 
     pub fn to_json(&self) -> String {
