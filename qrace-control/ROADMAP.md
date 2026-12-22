@@ -62,9 +62,6 @@ Answers these prototypes wait on. None is a prototype.
 
 ## Later
 
-- Run the twin's measurements through tergite-twin's own cluster as well, program for program. Its chip is
-  compared sample for sample, but its instruments need `qblox-instruments` older than 1.4, which the
-  references here are not.
 - What the [Qblox compiler](docs/src/reference/qblox-compiler.md#not-supported-yet) lists as not supported
   yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
   `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
