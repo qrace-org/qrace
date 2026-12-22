@@ -537,7 +537,7 @@ macro_rules! whole_numbers {
     )*};
 }
 
-whole_numbers!(u8, u16, u32, u64, i32, i64);
+whole_numbers!(u8, u16, u32, u64, usize, i32, i64);
 
 impl<T: Field> Field for Option<T> {
     fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {

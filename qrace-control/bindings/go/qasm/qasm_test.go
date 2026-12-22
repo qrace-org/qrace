@@ -503,7 +503,7 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	}{
 		{"syntax", "qubit q;\nh q", rfqontrol.InvalidInput, "line 2, column 4: expected ';'", 2, 4},
 		{"unknown gate", "qubit q;\nfoo q;", rfqontrol.InvalidInput, "line 2, column 1: there is no gate named 'foo'", 2, 1},
-		{"output", "qubit q;\noutput float t;", rfqontrol.Unsupported, "line 2, column 1: an 'output'", 2, 1},
+		{"output", "qubit q;\noutput float t;", rfqontrol.InvalidInput, "the output 't' is given no value", 2, 14},
 		{"no value", "qubit q; int n; rx(n) q;", rfqontrol.InvalidInput, "'n' has no value yet", 1, 20},
 		// What the program asks of the device is found after it is converted: it has no place.
 		{"no such element", "qubit[2] q; x q[1];", rfqontrol.InvalidInput, "'q1'", 0, 0},

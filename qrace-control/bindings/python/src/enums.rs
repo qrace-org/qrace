@@ -23,6 +23,7 @@ use rfqontrol::qblox::{
     AcquisitionProtocol, BinMode, ModuleParameter as RustModuleParameter, SequencerStates,
     SequencerStatuses,
 };
+use rfqontrol::schedule::OutputType;
 use rfqontrol::schedule::device::SchedulingStrategy;
 use rfqontrol::schedule::{
     Interpolation, LoopStrategy, ReferencePoint, TimeRef, TimeSource, TriggerCondition,
@@ -352,6 +353,19 @@ py_enum! {
 }
 
 py_enum! {
+    /// The type an `output` of a program is declared with, or the type of its elements. An
+    /// angle is in radians.
+    OutputType as "OutputType" in "rfqontrol", value = get_serde_value, {
+        Bool = "BOOL",
+        Int = "INT",
+        Uint = "UINT",
+        Float = "FLOAT",
+        Angle = "ANGLE",
+        Bit = "BIT",
+    }
+}
+
+py_enum! {
     /// How a device places the operations of a schedule in time.
     SchedulingStrategy as "SchedulingStrategy" in "rfqontrol", value = get_serde_value, {
         Asap = "ASAP",
@@ -441,6 +455,7 @@ pub(crate) fn add_enums(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SequencerState", get_class::<SequencerStates>(py)?)?;
     module.add("AcquisitionProtocol", get_class::<AcquisitionProtocol>(py)?)?;
     module.add("BinMode", get_class::<BinMode>(py)?)?;
+    module.add("OutputType", get_class::<OutputType>(py)?)?;
     module.add("SchedulingStrategy", get_class::<SchedulingStrategy>(py)?)?;
     module.add("ReferencePoint", get_class::<ReferencePoint>(py)?)?;
     module.add("LoopStrategy", get_class::<LoopStrategy>(py)?)?;

@@ -138,6 +138,10 @@ For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and `qblox.JoinB
 is one `uint64` for each repetition, with `c[0]` as its lowest bit: see
 [the bits of a register](./qblox-compiler.md#the-bits-of-a-register).
 
+`qblox.ComputeOutputs(program, results, 1024, qasm.Options{})` is a map by name of an `Output` for
+each [`output`](./openqasm.md#outputs) of the program: `Type`, `Width`, `Shape`, and its values,
+repetition by repetition, in `Bools`, `Ints` or `Floats`.
+
 `qblox.CompileProgramWith` and `qasm.ConvertToScheduleWith` also take a `qasm.Options`: the values
 of the program's [inputs](./openqasm.md#inputs), the text of the
 [files it includes](./openqasm.md#included-files) and the length of

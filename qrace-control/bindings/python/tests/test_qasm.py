@@ -20,7 +20,9 @@ from rfqontrol import (
     ErrorKind,
     RfqontrolError,
     Schedule,
+    OutputType,
     compile_to_device,
+    compute_outputs,
     convert_to_schedule,
 )
 from rfqontrol.qblox import Cluster, HardwareConfig
@@ -340,7 +342,7 @@ def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
             "line 2, column 1: there is no gate named 'foo'",
             (2, 1),
         ),
-        ("qubit q;\noutput float t;", ErrorKind.UNSUPPORTED, "line 2, column 1: an 'output'", (2, 1)),
+        ("qubit q;\noutput float t;", ErrorKind.INVALID_INPUT, "the output 't' is given no value", (2, 14)),
         ("qubit q; extern f(int) -> int;", ErrorKind.UNSUPPORTED, "'extern' is not converted yet", (1, 10)),
         ("qubit q; int n; rx(n) q;", ErrorKind.INVALID_INPUT, "'n' has no value yet", (1, 20)),
         # What the program asks of the device is found after it is converted: it has no place.
@@ -465,3 +467,34 @@ def test_a_calibration_compiled_as_late_as_possible_keeps_its_times():
     # the one on the drive starts.
     starts = {operation.get("port"): round(operation["time"] * 1e9) for operation in operations}
     assert (starts["q0:mw"], starts["q0:res"]) == (199_900, 199_920)
+
+
+def test_a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_shot(start_emulator):
+    address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
+    program = """
+        qubit q; bit c; c = measure q;
+        output int[8] sign; sign = 1 - 2 * int(c);
+        output float angle_; angle_ = pi * float(int(c));
+        output array[uint, 2] pair; pair[0] = int(c); pair[1] = 2;
+        output bit copy; copy = c;
+    """
+    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.start(instructions)
+        cluster.wait_done(instructions, TIMEOUT)
+        results = cluster.get_results(instructions)
+    bits = [int(value) for value in results["c"].values]
+
+    outputs = compute_outputs(program, results, SHOTS)
+
+    assert outputs["sign"].kind is OutputType.INT
+    assert outputs["sign"].width == 8
+    assert outputs["sign"].values == tuple(1 - 2 * bit for bit in bits)
+    assert outputs["angle_"].values == tuple(math.pi * bit for bit in bits)
+    assert outputs["pair"].shape == (2,)
+    assert outputs["pair"].values == tuple(value for bit in bits for value in (bit, 2))
+    assert outputs["copy"].values == tuple(bool(bit) for bit in bits)
+    with pytest.raises(RfqontrolError, match="no bit 'c'") as raised:
+        compute_outputs(program, {}, SHOTS)
+    assert raised.value.kind is ErrorKind.INVALID_INPUT

@@ -574,6 +574,9 @@ The values of a distribution are how many repetitions counted each number of tri
 counted three. A count that no repetition had is left out, and so are the repetitions that
 counted none.
 
+The `output` variables of an OpenQASM program are worked out from these, repetition by repetition,
+by `compute_outputs`: see [Outputs](./openqasm.md#outputs).
+
 ### The bits of a register
 
 `join_bits(&results, "c")` joins the bits of a register of an

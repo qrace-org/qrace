@@ -257,7 +257,7 @@ has at most 64 modifiers.
 | `include "stdgates.inc";`, `include "qelib1.inc";` | Nothing: the gates are known. |
 | `include "mygates.inc";` | The statements of the file, which is given with the program. See [Included files](#included-files). |
 | `input float theta;` | Declares a constant of the value the program is given. See [Inputs](#inputs). |
-| `output bit[2] c;` | Declares bits, as `bit[2] c;` does. |
+| `output bit[2] c;`, `output int n;` | Declares bits or a variable, whose value after a run is worked out for each repetition. See [Outputs](#outputs). |
 | `qubit`, `qreg`, `bit`, `creg` | Declare qubits and bits. |
 | `const` | Declares a constant of type `float`, `angle`, `int`, `uint`, `bool` or `duration`. One declared in a block ends with the block, and hides one of the same name outside it. |
 | `int n = 3;`, `n += 1;` | Declares a variable, and gives it a value. See [Variables](#variables). |
@@ -302,8 +302,9 @@ for int i in [0:3] {
 
 What is measured is not known before the program is run. An `if` or a `switch` on bits that
 qubits were measured into is [played by the cluster](#an-if-on-what-is-measured). A `while` on
-them, and a value worked out of them, are `Unsupported`: a cluster does not loop on a result, so
-write each pass out, in an `if` on what the pass before it measured. A bit that was
+them is `Unsupported`: a cluster does not loop on a result, so write each pass out, in an `if` on
+what the pass before it measured. A value worked out of them is for [the outputs](#outputs) alone:
+a gate, a delay, an index, a loop or a constant that takes one is `Unsupported`. A bit that was
 [given a value](#bits) is known, and is worked out as a variable is.
 
 ### An if on what is measured
@@ -423,7 +424,7 @@ known while the program is converted, as a variable is; one that a qubit was mea
   the other is given something else. One that is given a bit that was measured into is
   [played on](#an-if-on-what-is-measured) as that one is; the two are one result to a cluster, and
   the results have it under the bit that was measured into. What is worked out of a measured bit,
-  `d = !c;`, is `Unsupported`.
+  `d = !c;`, is for [the outputs](#outputs): an `if` on such a bit is `Unsupported`.
 - A bit is read as `true` or `false` and as the number 0 or 1, and a register or a part of one as a
   whole number that is not negative. A string of bits is read as the number it writes. `bit(value)`
   and `bit[n](value)` cast to them, from a whole number that fits: `bit(5)` and `bit[3](9)` are
@@ -589,9 +590,49 @@ let compiled = rfqontrol::compile_with(&program, 1024, &device, &hardware, &opti
   does not declare. An input that is declared after the `end` of a program is still one of its
   inputs, also in a file that is included after it.
 - The schedule has the operations the values come to. A program is compiled again for other values.
-- `output` of bits declares them. Every bit that is measured into is in the results, whether or not
-  it is an `output`. An `output` of another type is `Unsupported`: the results hold what a cluster
-  measures, and have no place for a value that the program works out.
+
+## Outputs
+
+A cluster computes nothing, so what a program declares as `output` is worked out on the host after
+a run, for each repetition, from the bits that were measured in it.
+
+```qasm
+qubit[3] q;
+bit[3] c = measure q;
+output int[8] ones;
+ones = popcount(c);
+output bool parity;
+parity = bool(c[0] ^ c[1] ^ c[2]);
+```
+
+```rust
+let results = cluster.get_results(instructions)?;
+let outputs = rfqontrol::compute_outputs(&program, &results, 1024, &options)?;
+let ones = &outputs["ones"].values; // OutputValues::Int, one for each repetition
+```
+
+- An `output` is bits, a `bool`, an `int`, a `uint`, a `float`, an `angle` in radians, or an array
+  of these. It is declared at the top of a program, and its value is the one it has at the end.
+- `compute_outputs` takes the program, the results of all the clusters that ran it, the
+  repetitions it was compiled for and the same [inputs](#inputs), and gives an `OutputResult` for
+  each output by name: `kind`, `width` of an `int` or a `uint`, `shape` (empty for one value, the
+  size of a register of bits, the dimensions of an array) and `values`, which are `Bool`, `Int` or
+  `Float`, repetition by repetition, the elements of each in the order of their indexes and bit 0
+  first.
+- Variables, bits and elements of arrays may be worked out of measured bits, with operators, casts,
+  [the functions](#angles-and-durations) and indexes that are known, and given to one another.
+  What does not depend on a measurement is a constant, the same in every repetition. A bit that is
+  measured into again gives each use of it what it held then.
+- A value is what it would be if the program worked it out while it is converted: a whole number
+  that does not fit its type, a division by zero and the like are `InvalidInput`, which names the
+  repetition. A wrong type is refused when the program is converted.
+- A bit of an output that was given no value and not measured into is 0. An output of another type,
+  or an element of one, that was given no value is `InvalidInput`.
+- The bits of each repetition are needed: a result that is averaged over them is `InvalidInput`.
+- These are `Unsupported`: an assignment in an `if` on what is measured; an output that depends on
+  a bit that was measured in one; a whole array, or a subroutine's return value, that is worked out
+  of measured bits; and an index that is worked out of measured bits.
+- Every bit that is measured into is in the results, whether or not it is an `output`.
 
 ## Included files
 
@@ -686,7 +727,8 @@ a variable are expressions:
   declares. Those six names are the language's: nothing a program declares has one of them;
 - `+`, `-`, `*`, `/`, `%` and `**`. As in C, dividing two whole numbers gives a whole number: `1/2` is
   0, and `pi/2` or `1.0/2` is not. `%` and `mod` take whole numbers;
-- `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`, `ceiling`, `mod`;
+- `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`, `ceiling`, `mod`,
+  `popcount`;
 - `float(...)`, `angle(...)`, `int(...)` and `uint(...)` of a number. A cast to a whole number drops
   the fraction, as in C;
 - durations, which add and subtract, and multiply and divide by a number;
@@ -963,7 +1005,8 @@ These are `Unsupported`:
 - a `while` on what is measured, a `for` over bits, and an `if` or a `switch` on what is measured
   that [a cluster does not play on](#an-if-on-what-is-measured);
 - `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
-- an `output` that is not of bits, and [some of what subroutines do](#subroutines);
+- an `output` of a `duration` or a `complex`, [some of what outputs take](#outputs), and
+  [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`;
 - a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
   outside it;

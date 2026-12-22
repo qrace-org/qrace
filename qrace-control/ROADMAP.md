@@ -80,8 +80,6 @@ Answers these prototypes wait on. None is a prototype.
 - `stretch`, `durationof` and `get_phase`: how long a gate takes and what phase a frame has are known when
   the schedule is compiled for a device, which is after the program is converted. They need durations and
   phases that are worked out there, which a schedule has no place for yet.
-- An `output` that is not of bits: the results hold what a cluster measures, and have no place yet for a
-  value that a program works out.
 - A loop that the instrument runs over the points of a sweep, with the amplitude, frequency, phase or wait of
   each pass in a register. A `for` of a program is written out, one acquisition after another, so a long sweep
   is compiled in parts: `rfqontrol-tuner` does so.

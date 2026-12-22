@@ -114,7 +114,7 @@ pub unsafe extern "C" fn rfq_compile(
 /// # Safety
 ///
 /// `options` must be null or a handle of conversion options.
-unsafe fn get_options(options: *const RfqConversionOptions) -> ConversionOptions {
+pub(crate) unsafe fn get_options(options: *const RfqConversionOptions) -> ConversionOptions {
     // SAFETY: as the caller guarantees.
     let options = unsafe { options.as_ref() };
     options.map(|options| options.0.clone()).unwrap_or_default()
