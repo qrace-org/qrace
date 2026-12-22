@@ -25,6 +25,7 @@
 use std::collections::HashMap;
 use std::f64::consts::TAU;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nalgebra::{DMatrix, SymmetricEigen};
 use num_complex::Complex64;
@@ -49,14 +50,19 @@ const MAX_EXACT_STATES: usize = 10;
 /// The loss of a stepped pulse is applied around each chunk of its unitary, this long in ns.
 const DAMPING_CHUNK: usize = 1;
 /// How often a sample of stepped pulses is stepped through before its unitary is taken as a
-/// function of its phase.
+/// function of its phase, on one thread; more threads build the function sooner, so the sample
+/// waits for fewer, but for `MIN_TABLE_AFTER`.
 const TABLE_AFTER: usize = 64;
+const MIN_TABLE_AFTER: usize = 8;
 /// The fewest and most phases a sample's unitary is stepped through at to take it as a function
 /// of its phase, the count doubling until it is known.
 const TABLE_PHASES: std::ops::RangeInclusive<usize> = 16..=512;
 /// How far, entry by entry, a sample's unitary taken as a function of its phase may be from
 /// stepping through it, halfway between the phases it is known at.
 const TABLE_TOLERANCE: f64 = 1e-10;
+/// The smallest Fourier coefficient of a sample's unitary that is kept: far below the tolerance
+/// the function is taken within.
+const MIN_COEFFICIENT: f64 = 1e-14;
 /// The smallest element of a superoperator of loss that is kept: far below what a population
 /// is told apart by.
 const MIN_ELEMENT: f64 = 1e-18;
@@ -90,8 +96,11 @@ struct Fourier {
     columns: usize,
     /// The frequency of each entry's first coefficient; the others follow, one up each.
     lowest: i64,
-    /// The entries, by their index in the matrix, and the coefficients of each.
-    entries: Vec<(usize, Vec<Complex64>)>,
+    /// The entries, by their index in the matrix, how many frequencies above `lowest` the first
+    /// of their coefficients that matters is, and those coefficients.
+    entries: Vec<(usize, usize, Vec<Complex64>)>,
+    /// How many frequencies there are from the lowest to the highest.
+    frequencies: usize,
 }
 
 impl Fourier {
@@ -102,6 +111,9 @@ impl Fourier {
         let count = values.len();
         let (rows, columns) = values[0].shape();
         let lowest = -((count / 2) as i64);
+        let roots: Vec<Complex64> = (0..count)
+            .map(|index| Complex64::cis(TAU * index as f64 / count as f64))
+            .collect();
         let entries = (0..rows * columns)
             .filter(|entry| values.iter().any(|value| value[*entry] != Complex64::ZERO))
             .map(|entry| {
@@ -110,8 +122,8 @@ impl Fourier {
                         let frequency = lowest + offset;
                         (values.iter().enumerate())
                             .map(|(index, value)| {
-                                let turns = -(frequency * index as i64) as f64 / count as f64;
-                                value[entry] * Complex64::cis(TAU * turns)
+                                let root = (-(frequency * index as i64)).rem_euclid(count as i64);
+                                value[entry] * roots[root as usize]
                             })
                             .sum::<Complex64>()
                             / count as f64
@@ -121,7 +133,12 @@ impl Fourier {
                     coefficients[0] /= 2.0;
                     coefficients.push(coefficients[0]);
                 }
-                (entry, coefficients)
+                // The coefficients of the highest frequencies of a smooth function are far
+                // below what a matrix is told apart by.
+                let matters = |coefficient: &Complex64| coefficient.norm() > MIN_COEFFICIENT;
+                let first = coefficients.iter().position(matters).unwrap_or(0);
+                let last = coefficients.iter().rposition(matters).unwrap_or(0);
+                (entry, first, coefficients[first..=last].to_vec())
             })
             .collect();
         Self {
@@ -129,17 +146,18 @@ impl Fourier {
             columns,
             lowest,
             entries,
+            frequencies: count + usize::from(count.is_multiple_of(2)),
         }
     }
 
     /// The matrix at a phase in turns.
     fn get(&self, phase: f64) -> Matrix {
-        let Some((_, first)) = self.entries.first() else {
+        if self.entries.is_empty() {
             return Matrix::zeros(self.rows, self.columns);
-        };
+        }
         let step = Complex64::cis(TAU * phase);
         let mut turn = Complex64::cis(TAU * self.lowest as f64 * phase);
-        let turns: Vec<Complex64> = (0..first.len())
+        let turns: Vec<Complex64> = (0..self.frequencies)
             .map(|_| {
                 let this = turn;
                 turn *= step;
@@ -147,8 +165,10 @@ impl Fourier {
             })
             .collect();
         let mut matrix = Matrix::zeros(self.rows, self.columns);
-        for (entry, coefficients) in &self.entries {
-            matrix[*entry] = coefficients.iter().zip(&turns).map(|(c, t)| c * t).sum();
+        for (entry, first, coefficients) in &self.entries {
+            matrix[*entry] = (coefficients.iter().zip(&turns[*first..]))
+                .map(|(c, t)| c * t)
+                .sum();
         }
         matrix
     }
@@ -218,6 +238,9 @@ pub(crate) struct Cell {
     tones: HashMap<ToneKey, Played>,
     pulses: HashMap<PulsesKey, Vec<(f64, Matrix)>>,
     samples: HashMap<SampleKey, SampleTable>,
+    /// How often a sample is stepped through before its unitary is taken as a function of its
+    /// phase.
+    table_after: usize,
 }
 
 impl Cell {
@@ -289,6 +312,7 @@ impl Cell {
             tones: HashMap::new(),
             pulses: HashMap::new(),
             samples: HashMap::new(),
+            table_after: (TABLE_AFTER / get_threads()).max(MIN_TABLE_AFTER),
         };
         let bare = cell.fit_bare(transmons, &statics);
         let fluxes = cell.fluxes.clone();
@@ -540,7 +564,6 @@ impl Cell {
         stop: i64,
     ) -> Option<Vec<(f64, Matrix)>> {
         let steps = self.get_steps(pulses);
-        let size = self.get_size();
         let mut samples = Vec::with_capacity((stop - start) as usize);
         for time in start..stop {
             let mut played: Vec<InSample> = (pulses.iter())
@@ -583,13 +606,19 @@ impl Cell {
                     .collect(),
             );
             let unitary = self.get_sample(key, &played, phase.rem_euclid(1.0));
-            samples.push(self.get_turned_unitary(&unitary, turn));
+            samples.push(if turn == 0.0 {
+                unitary
+            } else {
+                self.get_turned_unitary(&unitary, turn)
+            });
         }
         let chunks = (samples.chunks(DAMPING_CHUNK))
             .map(|chunk| {
-                let unitary =
-                    (chunk.iter()).fold(Matrix::identity(size, size), |net, sample| sample * net);
-                (chunk.len() as f64 * SAMPLE, unitary)
+                let mut net = chunk[0].clone();
+                for sample in &chunk[1..] {
+                    net = sample * net;
+                }
+                (chunk.len() as f64 * SAMPLE, net)
             })
             .collect();
         Some(chunks)
@@ -632,7 +661,7 @@ impl Cell {
             Some(SampleTable::Seen(seen)) => *seen + 1,
             None => 1,
         };
-        let table = if seen < TABLE_AFTER {
+        let table = if seen < self.table_after {
             SampleTable::Seen(seen)
         } else {
             self.get_table(key.0, played)
@@ -670,20 +699,19 @@ impl Cell {
     fn get_table(&self, steps: usize, played: &[InSample]) -> SampleTable {
         let mut count = *TABLE_PHASES.start();
         while count <= *TABLE_PHASES.end() {
-            let samples: Vec<Matrix> = (0..count)
-                .map(|index| self.step_sample(steps, played, index as f64 / count as f64))
-                .collect();
+            let samples = get_mapped(count, |index| {
+                self.step_sample(steps, played, index as f64 / count as f64)
+            });
             let fourier = Fourier::new(&samples);
-            let is_smooth = (0..count).all(|index| {
+            let errors = get_mapped(count, |index| {
                 let phase = (index as f64 + 0.5) / count as f64;
                 let stepped = self.step_sample(steps, played, phase);
                 (fourier.get(phase) - stepped)
                     .iter()
                     .map(|entry| entry.norm())
                     .fold(0.0, f64::max)
-                    < TABLE_TOLERANCE
             });
-            if is_smooth {
+            if errors.iter().all(|error| *error < TABLE_TOLERANCE) {
                 return SampleTable::Smooth(fourier);
             }
             count *= 2;
@@ -1229,6 +1257,43 @@ impl<S: nalgebra::StorageMut<Complex64, nalgebra::Dyn, nalgebra::U1>> ScaleCompl
     }
 }
 
+/// How many threads the work of a table is shared among.
+fn get_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
+}
+
+/// The results of a function of each index below a count, in order, from as many threads as
+/// there are cores.
+fn get_mapped<T: Send>(count: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let threads = get_threads().min(count);
+    if threads <= 1 {
+        return (0..count).map(work).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut results: Vec<(usize, T)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        if index >= count {
+                            return done;
+                        }
+                        done.push((index, work(index)));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("a worker of a table panicked"))
+            .collect()
+    });
+    results.sort_by_key(|(index, _)| *index);
+    results.into_iter().map(|(_, result)| result).collect()
+}
+
 /// The Lindblad superoperator, the Hamiltonian in Hz, on density matrices flattened by rows.
 fn get_liouvillian(hamiltonian: &Matrix, collapses: &[DMatrix<f64>]) -> Matrix {
     let size = hamiltonian.nrows();
@@ -1305,25 +1370,28 @@ fn get_turned_by(states: &States, unitary: &Matrix, totals: &[usize]) -> States 
             .map(|total| (0..size).filter(|index| totals[*index] == total).collect())
             .filter(|block: &Vec<usize>| !block.is_empty())
             .collect();
-        let parts: Vec<Matrix> = blocks
-            .iter()
-            .map(|block| {
-                Matrix::from_fn(block.len(), block.len(), |row, column| {
-                    unitary[(block[row], block[column])]
-                })
-            })
-            .collect();
-        let adjoints: Vec<Matrix> = parts.iter().map(Matrix::adjoint).collect();
+        let widest = blocks.iter().map(Vec::len).max().unwrap_or_default();
+        let mut middle = vec![Complex64::ZERO; widest * widest];
         for (column, state) in states.column_iter().enumerate() {
-            for (rows, (part, _)) in blocks.iter().zip(parts.iter().zip(&adjoints)) {
-                for (others, adjoint) in blocks.iter().zip(&adjoints) {
-                    let density = Matrix::from_fn(rows.len(), others.len(), |row, other| {
-                        state[rows[row] * size + others[other]]
-                    });
-                    let moved = part * density * adjoint;
-                    for (row, index) in rows.iter().enumerate() {
+            for rows in &blocks {
+                for others in &blocks {
+                    // The block of the state, times the adjoint of the unitary's block of its
+                    // columns: `middle[row][other] = sum(state[row][k] * conj(U[other][k]))`.
+                    for (row, first) in rows.iter().enumerate() {
                         for (other, second) in others.iter().enumerate() {
-                            turned[(index * size + second, column)] = moved[(row, other)];
+                            middle[row * others.len() + other] = (others.iter())
+                                .map(|k| state[first * size + k] * unitary[(*second, *k)].conj())
+                                .sum();
+                        }
+                    }
+                    // Then the unitary's block of the rows times that.
+                    for first in rows {
+                        for (other, second) in others.iter().enumerate() {
+                            turned[(first * size + second, column)] = (rows.iter().enumerate())
+                                .map(|(row, k)| {
+                                    unitary[(*first, *k)] * middle[row * others.len() + other]
+                                })
+                                .sum();
                         }
                     }
                 }
@@ -1657,6 +1725,8 @@ mod tests {
             ..get_coupler(["q0", "q1"])
         };
         let mut cell = Cell::new(&transmons, &[("c".to_owned(), coupler, 0.25)], &[]).unwrap();
+        // The same on any number of cores: a sample is a table after as many plays as on one.
+        cell.table_after = TABLE_AFTER;
         let envelope: Vec<Complex64> = (0..200)
             .map(|index: i32| {
                 let ramp = f64::from(index.min(199 - index).min(4) + 1) / 5.0;
@@ -1691,6 +1761,40 @@ mod tests {
             .filter(|played| matches!(played, SampleTable::Smooth(_)))
             .count();
         assert_eq!(smooth, 1);
+    }
+
+    #[test]
+    fn work_shared_among_threads_comes_back_in_order() {
+        let squares = get_mapped(1000, |index| index * index);
+        assert_eq!(
+            squares,
+            (0..1000).map(|index| index * index).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_fourier_sum_keeps_only_the_coefficients_that_matter() {
+        let get = |phase: f64| {
+            let mut matrix = Matrix::zeros(2, 2);
+            matrix[(0, 0)] = Complex64::cis(TAU * 3.0 * phase) * 0.5 + Complex64::new(0.25, 0.0);
+            matrix[(1, 1)] = Complex64::new((TAU * phase).cos(), 0.0);
+            matrix
+        };
+        let count = 64;
+        let values: Vec<Matrix> = (0..count)
+            .map(|index| get(f64::from(index) / f64::from(count)))
+            .collect();
+        let fourier = Fourier::new(&values);
+        // Entries that are zero are left out, and the others keep the few coefficients they have.
+        assert_eq!(fourier.entries.len(), 2);
+        assert!(fourier.entries.iter().all(|(.., kept)| kept.len() <= 7));
+        for phase in [0.0, 0.123_456_789, 0.5, 0.987_654_321] {
+            assert!(
+                (fourier.get(phase) - get(phase))
+                    .iter()
+                    .all(|entry| entry.norm() < 1e-13)
+            );
+        }
     }
 
     #[test]

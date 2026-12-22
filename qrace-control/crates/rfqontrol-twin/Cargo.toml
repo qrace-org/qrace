@@ -29,3 +29,7 @@ harness = false
 [[bench]]
 name = "shots"
 harness = false
+
+[[bench]]
+name = "deep"
+harness = false

@@ -1,0 +1,31 @@
+[[feedlines]]
+transmons = [ "q12", "q13",]
+delay = 0
+noise = 0.0067
+
+[feedlines.source]
+component = "clusterA"
+slot = 17
+index = 0
+[feedlines.sink]
+component = "clusterA"
+slot = 17
+index = 0
+
+[drives.q12]
+component = "clusterA"
+slot = 7
+index = 0
+
+[drives.q13]
+component = "clusterA"
+slot = 8
+index = 0
+
+[fluxes.q12_q13]
+mixer_frequency = 4400000000.0
+
+[fluxes.q12_q13.port]
+component = "clusterA"
+slot = 11
+index = 1

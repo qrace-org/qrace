@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: `cargo bench -p rfqontrol-twin --bench deep` runs a program of 20 CZs between Hadamards on the
+  two-qubit simulated chip of tergite-backend, with and without barriers, twice each, and says what the
+  first run and the second cost a shot.
 - Twin: `cargo bench -p rfqontrol-twin --bench shots` times qubit spectroscopy and a Rabi oscillation
   at 200 and at 1024 shots, and says what a point and a shot cost.
 - Twin: the repetitions of a program are folded once they settle. A stretch between readings played on
@@ -234,6 +237,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   measured, by acquisition label, as IQ points or thresholded values.
 
 ### Fixed
+
+- Twin: a new program with many CZs costs about a third as much on its first run. Sample tables are
+  built on all cores and sooner (a sample's table is taken after 64 sightings on one core, fewer on
+  more), a table's Fourier fit and sums keep only the coefficients above 1e-14, and a step through a
+  sample no longer clones its unitary, folds a chunk against the identity or allocates for each block
+  of a state. On the 20-CZ program of tergite-backend's two-qubit chip, 100 shots take 15 s where they
+  took 39 s, and a shot whose phases have not run before takes about 100 ms where it took 180. Readings
+  are unchanged. A shot is still played sample by sample while its phases are new, so a first run costs
+  more than a settled one, which replays what it has played.
 
 - A readout module none of whose ports in use is wired to an input reads each port on a complex output
   through its first complex input, as qblox-scheduler does for hardware configs that wire only the

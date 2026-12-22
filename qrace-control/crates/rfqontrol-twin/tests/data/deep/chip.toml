@@ -1,0 +1,44 @@
+static_zz = true
+noise_seed = 1
+
+[transmons.q12]
+frequency = 4511600000.0
+anharmonicity = -210000000.0
+rabi_frequency = 162000000.0
+t1 = 6e-5
+t2 = 5e-5
+phase_direction = "behind"
+
+[transmons.q13]
+frequency = 5200300000.0
+anharmonicity = -200000000.0
+rabi_frequency = 160000000.0
+t1 = 6e-5
+t2 = 5e-5
+phase_direction = "behind"
+
+[resonators.q12]
+frequency = 7260100000.0
+dispersive_shift = -500000.0
+bare_frequency = 7258100000.0
+critical_amplitude = 0.4
+internal_quality = 60000.0
+coupling_quality = 20000.0
+
+[resonators.q13]
+frequency = 7200200000.0
+dispersive_shift = -450000.0
+bare_frequency = 7198200000.0
+critical_amplitude = 0.4
+internal_quality = 60000.0
+coupling_quality = 20000.0
+
+[couplers.q12_q13]
+transmons = [ "q12", "q13",]
+couplings = [ 100000000.0, 100000000.0,]
+max_frequency = 7500000000.0
+anharmonicity = -150000000.0
+asymmetry = 0.0
+flux_offset = 0.25
+flux_per_current = 100.0
+flux_per_amplitude = 0.2
