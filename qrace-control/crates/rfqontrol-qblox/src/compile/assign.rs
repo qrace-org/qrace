@@ -39,6 +39,10 @@ pub(crate) struct Sequencer {
     pub(crate) channel_measure: Option<Channel>,
     /// The local oscillator outside the cluster that the port is wired through, if it is.
     pub(crate) local_oscillator: Option<String>,
+    /// What the description of the output's channel says of its local oscillator.
+    pub(crate) mix_lo: bool,
+    /// Hertz.
+    pub(crate) downconverter_freq: Option<f64>,
 }
 
 /// Gives each port and clock in use a sequencer, as qblox-scheduler numbers them: within a
@@ -69,6 +73,9 @@ pub(crate) fn assign_sequencers(
         }
         check_channels(module_type, &channel, channel_measure.as_ref())?;
         check_module_options(module, &channel, channel_measure.as_ref())?;
+        let description = module.channels.get(&channel.name).and_then(Option::as_ref);
+        let mix_lo = description.is_none_or(|description| description.mix_lo);
+        let downconverter_freq = description.and_then(|description| description.downconverter_freq);
         by_module
             .entry((channel.cluster.clone(), channel.slot))
             .or_default()
@@ -82,6 +89,8 @@ pub(crate) fn assign_sequencers(
                 channel,
                 channel_measure,
                 local_oscillator,
+                mix_lo,
+                downconverter_freq,
             });
     }
 
@@ -549,13 +558,6 @@ fn check_module_options(
             ),
         )
     };
-    if module
-        .rf_output_on
-        .as_ref()
-        .is_some_and(|value| !value.is_boolean())
-    {
-        return Err(get_unsupported("rf_output_on: auto"));
-    }
     for channel in [Some(channel), channel_measure].into_iter().flatten() {
         let Some(Some(description)) = module.channels.get(&channel.name) else {
             continue;
@@ -563,11 +565,20 @@ fn check_module_options(
         if description.marker_debug_mode_enable {
             return Err(get_unsupported("marker_debug_mode_enable"));
         }
-        if !description.mix_lo {
-            return Err(get_unsupported("mix_lo: false"));
-        }
-        if description.downconverter_freq.is_some() {
-            return Err(get_unsupported("downconverter_freq"));
+        if description.downconverter_freq.is_some()
+            && !matches!(
+                channel.kind,
+                ChannelKind::ComplexOutput | ChannelKind::ComplexInput
+            )
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the channel '{}' of the module in slot {} sets 'downconverter_freq', which \
+                     is of a complex channel",
+                    channel.name, channel.slot
+                ),
+            ));
         }
         if description.distortion_correction_latency_compensation != 0 {
             return Err(get_unsupported(

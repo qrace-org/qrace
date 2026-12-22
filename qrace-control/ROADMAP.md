@@ -66,9 +66,7 @@ Answers these prototypes wait on. None is a prototype.
   compared sample for sample, but its instruments need `qblox-instruments` older than 1.4, which the
   references here are not.
 - What the [Qblox compiler](docs/src/reference/qblox-compiler.md#not-supported-yet) lists as not supported
-  yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
-  `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
-  interpolations of a `NumericalPulse`.
+  yet and no prototype names: the QRC, the QSM and optical modulators.
 - A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
   result to play on that is acquired in a conditional, and a loop in a conditional. Each turns on when a
   cluster counts a result and when it forgets one. The emulator plays what the documentation says of

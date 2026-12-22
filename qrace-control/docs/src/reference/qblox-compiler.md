@@ -111,6 +111,100 @@ The file `qblox-scheduler` reads, as JSON or YAML: `HardwareConfig::from_json`, 
 | `output_att`, `input_att` | decibels | RF modules. |
 | `sequencer_options` | `init_offset_awg_path_I`, `init_offset_awg_path_Q`, `init_gain_awg_path_I`, `init_gain_awg_path_Q`, `ttl_acq_threshold` | The sequencer's offsets and gains before the program changes them. On a QRM, what a real input rises above to be a trigger that is [counted](#counting-triggers), between -1 and 1 of its full scale. |
 | `nco_prop_delay_comp` | nanoseconds | Compensates the delay between output and input. |
+| [`crosstalk`](#crosstalk) | by port and clock, then by the one it reaches | Compensated in the pulses. |
+| [`distortion_corrections`](#distortion-corrections) | a filter | Run on the waveforms when compiling. |
+
+- A module and its channels take options of their own in `hardware_description`:
+  [`rf_output_on`](#switching-rf-outputs) of an RF module, and
+  [`mix_lo` and `downconverter_freq`](#mix_lo-and-downconverter_freq) of a channel.
+
+### Switching RF outputs
+
+`rf_output_on` of a QCM_RF or a QRM_RF is `true`, the default, `false` or `"auto"`. With
+`"auto"` the marker that switches an output on is set for its pulses, as `qblox-scheduler` does:
+
+```json
+"modules": {"2": {"instrument_type": "QCM_RF", "rf_output_on": "auto"}}
+```
+
+- The output is on from 15 ns before a pulse to its end. Pulses of one port that are 35 ns or
+  less apart share one span, from 15 ns before the first to the end of the last.
+- A pulse starts 15 ns or later into the schedule, or into the body of the loop or conditional it
+  is in, and is not the last operation listed there: add an `IdlePulse` after it.
+- The pulses of a port that share a span are listed in the order of their times. Otherwise
+  `qblox-scheduler` leaves the earlier one without its output on, which is `InvalidInput` here.
+- An `rf_output_on` of `"auto"` on a module that is not an RF one is `InvalidInput`.
+- With `false` or `"auto"`, a [`MarkerPulse`](#marker-pulses) on a port of an RF output switches
+  the output on.
+- `compiler_options.retime_allowed`, with which `qblox-scheduler` moves operations to make room,
+  is `Unsupported`.
+
+### `mix_lo` and `downconverter_freq`
+
+```json
+"modules": {"2": {"instrument_type": "QCM", "complex_output_0": {"mix_lo": false, "downconverter_freq": 9e9}}}
+```
+
+- `downconverter_freq` is that of a downconverter after a complex output. The frequencies are
+  compiled for `downconverter_freq` less the clock's frequency, which is not below 0.
+- With `mix_lo: false` the [local oscillator](#external-local-oscillators) of a baseband module is
+  at the clock's frequency, whatever `lo_freq` says, and the sequencer at the `interm_freq`,
+  which is needed.
+- An RF module mixes whatever `mix_lo` says. A baseband module with no local oscillator reads
+  neither option.
+- A `SetClockFrequency` shifts the modulation by its frequency less the clock's own, not by what a
+  downconverter makes of it, as in `qblox-scheduler`.
+
+### Crosstalk
+
+`crosstalk` says how much of what is played on one port and clock reaches another:
+
+```json
+"crosstalk": {
+  "q0:fl-cl0.baseband": {"q1:fl-cl0.baseband": 0.1},
+  "q1:fl-cl0.baseband": {"q0:fl-cl0.baseband": -0.08}
+}
+```
+
+- A value is a number, or a complex one such as `"0.1-0.02j"`. The matrix of them, with 1 from
+  each port and clock to itself, is inverted. A pulse asked for on one port and clock is played
+  on each with its amplitude times the entry of the inverse.
+- Every port and clock that a pulse is on is named. One that only compensates takes a sequencer,
+  and its clock has a frequency.
+- Offsets held by the program are compensated with their pulse; markers are not.
+- A pulse in a `LoopOperation` or a `ConditionalOperation` is `Unsupported`:
+  `qblox-scheduler` plays it uncompensated.
+- Unlike `qblox-scheduler`, each pulse is scaled once: it scales pulses that are equal again for
+  each time they are played. It also drops path Q of complex numerical samples, which is kept
+  here.
+
+### Distortion corrections
+
+A software correction names a filter that each waveform of a port and clock goes through:
+
+```json
+"distortion_corrections": {
+  "q0:fl-cl0.baseband": {
+    "filter_func": "scipy.signal.lfilter",
+    "input_var_name": "x",
+    "kwargs": {"b": [1.05, -0.98], "a": [1, -0.93]},
+    "clipping_values": [-0.55, 0.55],
+    "sampling_rate": 1e9
+  }
+}
+```
+
+- `filter_func` is `scipy.signal.lfilter`, with `b` and `a`, or `scipy.signal.sosfilt`, with
+  `sos`. The filter starts at rest for each pulse. Another function is `Unsupported`.
+- A pulse is sampled at `sampling_rate` (1 GHz by default), filtered, clipped to
+  `clipping_values` if given, and played as a `NumericalPulse` of what came out.
+- Pulses that overlap are added before the filter. Of a square pulse of 100 ns or more, held by
+  an offset, only the short pulse that ends it is filtered, as in `qblox-scheduler`.
+- A ramp longer than 2 µs is `Unsupported`.
+- Unlike `qblox-scheduler`, a corrected pulse keeps its `phase`.
+- Corrections by the filters of the module's outputs (`exp0_coeffs` to `exp3_coeffs`,
+  `fir_coeffs`, `ihp_coeffs`, one set or two) are `Unsupported`, as is
+  `distortion_correction_latency_compensation`.
 
 ### Automatic mixer calibration
 
@@ -270,8 +364,11 @@ set_mrk 0 # set markers to 0 (default, marker pulse)
 
 - The port and clock have a sequencer that sets markers and plays nothing: no output of the
   module is connected to it, and it is not modulated, whatever its clock. A pulse, an offset or
-  an acquisition on such a port is `InvalidInput`, and so is a `MarkerPulse` on any other.
-- On an RF module the markers that switch its outputs on stay as they are.
+  an acquisition on such a port is `InvalidInput`, and so is a `MarkerPulse` on any other but an
+  RF output that it switches.
+- On an RF module the markers that switch its outputs on stay as they are. On one whose
+  [`rf_output_on`](#switching-rf-outputs) is not `true`, a `MarkerPulse` on a port of an output
+  switches that output on.
 - The marker pulses of a port are one after the other: one that starts while another lasts is
   `InvalidInput`. One may follow another at once, or 4 ns or more later.
 - A marker that goes low as the schedule ends does so as the next repetition starts, and stays
@@ -523,15 +620,14 @@ The compiler refuses what a cluster cannot do, with `InvalidInput`:
 
 These fail with `Unsupported`:
 
-- `NumericalPulse` interpolation other than `linear`.
 - A ramp longer than 2 µs in a `ConditionalOperation`, or with anything else on its port and
   clock while it plays. One that overlaps another pulse is added to it, sample by sample, and
   is not played in parts.
-- Optical modulators.
-- QRC and QSM modules.
-- `rf_output_on: auto`, `mix_lo: false`, `downconverter_freq`.
-- `crosstalk`, `distortion_corrections`, and the hardware options of modules that are not
-  supported.
+- Optical modulators, QRC and QSM modules, and their hardware options: there is no
+  documentation of them to follow.
+- [Distortion corrections](#distortion-corrections) by hardware filters or by another function,
+  `distortion_correction_latency_compensation`, and `compiler_options.retime_allowed`.
+- A pulse in a loop or a conditional with [`crosstalk`](#crosstalk).
 - An acquisition with a `feedback_trigger_label` in a `ConditionalOperation`.
 - A `ConditionalOperation` on a result acquired in another `LoopOperation` than it is in, or in
   none: it plays on a result of its own loop, or of a loop that is written out.

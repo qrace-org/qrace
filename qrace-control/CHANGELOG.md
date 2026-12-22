@@ -14,12 +14,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A transmon of the twin's chip takes a `frequency_drift`: its frequency takes a step of a random walk as each
   run starts, over the time the chip played.
 - A twin's wiring takes `crosstalk`: a drive line that also reaches another transmon, with a gain and a phase.
+- Qblox compiler: `rf_output_on: "auto"`, `mix_lo: false`, `downconverter_freq`, `crosstalk`, software
+  `distortion_corrections` (`scipy.signal.lfilter` and `sosfilt`), and the `nearest`, `zero`, `slinear`,
+  `quadratic` and `cubic` interpolations of a `NumericalPulse`, compiled as `qblox-scheduler` does. Where it
+  scales equal pulses more than once or drops a phase or path Q, rfqontrol does not.
 
 ### Changed
 
 - A power that is not a whole number of gates on two qubits, such as `pow(0.5) @ swap`, is converted by a KAK
   decomposition to at most three `CNOT`, as few as its matrix takes, instead of gates with controls: the root
   of a `swap` is three `CNOT` instead of eight. With a further control it is converted as before.
+- Rust: `rf_output_on`, `crosstalk` and `distortion_corrections` of `HardwareConfig` are typed.
 
 ## [2026.12.0] - 2026-12-22
 

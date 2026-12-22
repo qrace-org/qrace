@@ -1,0 +1,172 @@
+{
+  "timed_schedule": {
+    "name": "rf_output_auto",
+    "repetitions": 4,
+    "clocks": {
+      "q0.01": 5000000000.0,
+      "q1.01": 5100000000.0,
+      "q0.ro": 7000000000.0
+    },
+    "operations": [
+      {
+        "time": 0,
+        "name": "IdlePulse",
+        "duration": 2e-07
+      },
+      {
+        "time": 2e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.4,
+        "duration": 2e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 2.2e-07,
+        "name": "DRAGPulse",
+        "amplitude": 0.3,
+        "beta": 1e-10,
+        "phase": 30,
+        "duration": 2e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 2.7e-07,
+        "name": "GaussPulse",
+        "amplitude": 0.2,
+        "duration": 2e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 3e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.4,
+        "duration": 2e-07,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 4e-07,
+        "name": "SoftSquarePulse",
+        "amplitude": 0.4,
+        "duration": 4e-08,
+        "port": "q1:mw",
+        "clock": "q1.01"
+      },
+      {
+        "time": 7e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.25,
+        "duration": 8e-08,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 7.8e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.25,
+        "duration": 2.2e-07,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 8e-07,
+        "name": "IQIntegration",
+        "duration": 3e-07,
+        "acq_label": "m0",
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 1.2e-06,
+        "name": "LoopOperation",
+        "repetitions": 3,
+        "pass_duration": 2e-07,
+        "operations": [
+          {
+            "time": 1.22e-06,
+            "name": "SquarePulse",
+            "amplitude": 0.1,
+            "duration": 2e-08,
+            "port": "q0:mw",
+            "clock": "q0.01"
+          },
+          {
+            "time": 1.3e-06,
+            "name": "RampPulse",
+            "amplitude": 0.1,
+            "duration": 4e-08,
+            "port": "q0:mw",
+            "clock": "q0.01"
+          },
+          {
+            "time": 1.36e-06,
+            "name": "ShiftClockPhase",
+            "phase_shift": 10,
+            "clock": "q0.01"
+          }
+        ]
+      },
+      {
+        "time": 2e-06,
+        "name": "IdlePulse",
+        "duration": 4e-09
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM_RF",
+            "rf_output_on": "auto"
+          },
+          "4": {
+            "instrument_type": "QRM_RF",
+            "rf_output_on": "auto"
+          }
+        }
+      }
+    },
+    "hardware_options": {
+      "modulation_frequencies": {
+        "q0:mw-q0.01": {
+          "interm_freq": 50000000.0
+        },
+        "q1:mw-q1.01": {
+          "interm_freq": 60000000.0
+        },
+        "q0:res-q0.ro": {
+          "interm_freq": 30000000.0
+        }
+      }
+    },
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module2.complex_output_0",
+          "q0:mw"
+        ],
+        [
+          "cluster0.module2.complex_output_1",
+          "q1:mw"
+        ],
+        [
+          "cluster0.module4.complex_output_0",
+          "q0:res"
+        ],
+        [
+          "cluster0.module4.complex_input_0",
+          "q0:res"
+        ]
+      ]
+    }
+  }
+}

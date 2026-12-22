@@ -81,7 +81,8 @@ Fields in brackets may be left out.
   value. If false, each repetition keeps its own.
 - `weights_a` and `weights_b` are real numbers between -1 and 1 for the two paths, spread evenly
   over the duration: one per nanosecond if there is no duration. Give both or neither.
-- `interpolation` is `linear` unless given.
+- `interpolation` is `linear` (the default), `slinear`, `nearest`, `zero`, `quadratic` or `cubic`, as
+  `scipy.interpolate.interp1d` means them; `quadratic` takes 3 samples or more and `cubic` 4.
 - The `clock` of a `MarkerPulse`, a `Timestamp`, a `Timetag` and a `TimetagTrace` is `digital`
   unless given: a channel that is not modulated. It needs no frequency.
 - A `Timestamp`, a `Timetag` and a `TimetagTrace` compile for a

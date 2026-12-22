@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// One entry of `hardware_description`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,7 +96,7 @@ pub struct ModuleDescription {
     pub instrument_type: ModuleType,
     /// For RF modules, whether the outputs are switched on: `true`, `false`, or `"auto"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rf_output_on: Option<serde_json::Value>,
+    pub rf_output_on: Option<RfOutputMode>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub sequence_to_file: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,6 +104,48 @@ pub struct ModuleDescription {
     /// By channel name, such as `complex_output_0`.
     #[serde(flatten)]
     pub channels: BTreeMap<String, Option<ChannelDescription>>,
+}
+
+/// When the outputs of an RF module are switched on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RfOutputMode {
+    /// Throughout: `true`, and what a module is left at.
+    #[default]
+    On,
+    /// Never: `false`.
+    Off,
+    /// While a pulse plays: `"auto"`.
+    Auto,
+}
+
+impl Serialize for RfOutputMode {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::On => serializer.serialize_bool(true),
+            Self::Off => serializer.serialize_bool(false),
+            Self::Auto => serializer.serialize_str("auto"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for RfOutputMode {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Flag(bool),
+            Text(String),
+        }
+
+        match Raw::deserialize(deserializer) {
+            Ok(Raw::Flag(true)) => Ok(Self::On),
+            Ok(Raw::Flag(false)) => Ok(Self::Off),
+            Ok(Raw::Text(text)) if text == "auto" => Ok(Self::Auto),
+            _ => Err(serde::de::Error::custom(
+                "'rf_output_on' is true, false or \"auto\"",
+            )),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -145,9 +187,12 @@ impl fmt::Display for ModuleType {
 pub struct ChannelDescription {
     #[serde(default, skip_serializing_if = "is_false")]
     pub marker_debug_mode_enable: bool,
-    /// Whether the output is mixed with the module's local oscillator.
+    /// Whether the output is mixed with a local oscillator. Without, the oscillator is at the
+    /// clock's frequency. It is read for a baseband module's local oscillator only.
     #[serde(default = "get_true_flag")]
     pub mix_lo: bool,
+    /// Hertz, of a downconverter after the output: what is compiled for is this less the
+    /// clock's frequency.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downconverter_freq: Option<f64>,
     #[serde(default)]

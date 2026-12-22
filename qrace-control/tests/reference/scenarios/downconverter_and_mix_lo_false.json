@@ -1,0 +1,138 @@
+{
+  "timed_schedule": {
+    "name": "downconverter_and_mix_lo_false",
+    "repetitions": 4,
+    "clocks": {
+      "q0.01": 4900000000.0,
+      "q1.01": 5100000000.0,
+      "q0.ro": 7000000000.0
+    },
+    "operations": [
+      {
+        "time": 0,
+        "name": "SquarePulse",
+        "amplitude": 0.4,
+        "duration": 4e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 0,
+        "name": "SquarePulse",
+        "amplitude": 0.4,
+        "duration": 4e-08,
+        "port": "q1:mw",
+        "clock": "q1.01"
+      },
+      {
+        "time": 1e-07,
+        "name": "SetClockFrequency",
+        "clock": "q0.01",
+        "frequency": 4910000000.0
+      },
+      {
+        "time": 1.2e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.4,
+        "duration": 4e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 2e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.25,
+        "duration": 3e-07,
+        "port": "q0:res",
+        "clock": "q0.ro"
+      },
+      {
+        "time": 3e-07,
+        "name": "IQIntegration",
+        "duration": 3e-07,
+        "acq_label": "m0",
+        "port": "q0:res",
+        "clock": "q0.ro"
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM",
+            "complex_output_0": {
+              "mix_lo": false,
+              "downconverter_freq": 9000000000.0
+            }
+          },
+          "4": {
+            "instrument_type": "QRM_RF",
+            "complex_output_0": {
+              "mix_lo": false,
+              "downconverter_freq": 11500000000.0
+            }
+          },
+          "6": {
+            "instrument_type": "QCM_RF",
+            "complex_output_0": {
+              "downconverter_freq": 10000000000.0
+            }
+          }
+        }
+      },
+      "lo0": {
+        "instrument_type": "LocalOscillator"
+      },
+      "iq0": {
+        "instrument_type": "IQMixer"
+      }
+    },
+    "hardware_options": {
+      "modulation_frequencies": {
+        "q0:mw-q0.01": {
+          "interm_freq": 50000000.0
+        },
+        "q1:mw-q1.01": {
+          "interm_freq": 60000000.0
+        },
+        "q0:res-q0.ro": {
+          "interm_freq": 30000000.0
+        }
+      }
+    },
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module2.complex_output_0",
+          "iq0.if"
+        ],
+        [
+          "lo0.output",
+          "iq0.lo"
+        ],
+        [
+          "iq0.rf",
+          "q0:mw"
+        ],
+        [
+          "cluster0.module6.complex_output_0",
+          "q1:mw"
+        ],
+        [
+          "cluster0.module4.complex_output_0",
+          "q0:res"
+        ],
+        [
+          "cluster0.module4.complex_input_0",
+          "q0:res"
+        ]
+      ]
+    }
+  }
+}
