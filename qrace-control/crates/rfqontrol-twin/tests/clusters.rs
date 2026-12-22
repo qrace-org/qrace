@@ -115,11 +115,7 @@ fn arm(clusters: &mut BTreeMap<&'static str, Cluster>, compiled: &CompiledInstru
     for (name, cluster) in clusters {
         let instructions = &compiled.clusters[*name];
         cluster.prepare(instructions).unwrap();
-        for (slot, module) in &instructions.modules {
-            for index in module.sequencers.keys() {
-                cluster.arm_sequencer(*slot, *index).unwrap();
-            }
-        }
+        cluster.arm(instructions).unwrap();
     }
 }
 

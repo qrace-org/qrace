@@ -201,11 +201,20 @@ func (c *Cluster) Prepare(instructions ClusterInstructions) error {
 	})
 }
 
-// Start starts the sequencers of prepared instructions together. Anything still running on the
-// cluster is stopped first, and what the sequencers acquired before is cleared.
+// Start starts the sequencers of prepared instructions together: Arm, then StartAllSequencers.
 func (c *Cluster) Start(instructions ClusterInstructions) error {
 	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
 		return handle.Start(read)
+	})
+}
+
+// Arm arms the sequencers of prepared instructions, to be started by StartAllSequencers.
+// Anything still running on the cluster is stopped first, and what the sequencers acquired
+// before is cleared. Clusters joined by SYNQ play together when each is armed before any is
+// started.
+func (c *Cluster) Arm(instructions ClusterInstructions) error {
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.Arm(read)
 	})
 }
 

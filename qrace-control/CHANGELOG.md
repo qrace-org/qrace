@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `Cluster::arm` (`arm`, `rfq_qblox_arm`, `Arm`) arms the sequencers of instructions without starting them,
+  so that clusters joined by SYNQ are each armed before any is started.
 - A twin of several clusters: a wiring puts lines on modules of more than one, and its `synq` names those
   joined by SYNQ cables: once each takes the external reference, their sequencers wait for the armed ones
   of one another, as those of one cluster do. The others play on their own. The emulator

@@ -2054,8 +2054,13 @@ class Cluster:
         """Sets the cluster up to run instructions: its settings, and each sequencer's program,
         waveforms, weights and acquisitions."""
     def start(self, instructions: ClusterInstructions) -> None:
-        """Starts the sequencers of prepared instructions together. Anything still running on the
-        cluster is stopped first, and what the sequencers acquired before is cleared."""
+        """Starts the sequencers of prepared instructions together: `arm`, then
+        `start_all_sequencers`."""
+    def arm(self, instructions: ClusterInstructions) -> None:
+        """Arms the sequencers of prepared instructions, to be started by `start_all_sequencers`.
+        Anything still running on the cluster is stopped first, and what the sequencers
+        acquired before is cleared. Clusters joined by SYNQ play together when each is armed
+        before any is started."""
     def wait_done(self, instructions: ClusterInstructions, timeout: float = 10.0) -> None:
         """Waits until every sequencer of the instructions has stopped. Raises if one is still
         running after `timeout` seconds, or stopped on an error."""

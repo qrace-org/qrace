@@ -339,6 +339,12 @@ func (c *QbloxCluster) Start(instructions Document[ClusterInstructions]) error {
 	})
 }
 
+func (c *QbloxCluster) Arm(instructions Document[ClusterInstructions]) error {
+	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
+		return C.rfq_qblox_arm(cluster, i)
+	})
+}
+
 func (c *QbloxCluster) WaitDone(instructions Document[ClusterInstructions], timeoutMs uint32) error {
 	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
 		return C.rfq_qblox_wait_done(cluster, i, C.uint32_t(timeoutMs))

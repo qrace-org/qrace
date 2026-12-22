@@ -480,11 +480,20 @@ impl Cluster {
         self.run(py, |cluster| cluster.prepare(instructions))
     }
 
-    /// Starts the sequencers of prepared instructions together. Anything still running on the
-    /// cluster is stopped first, and what the sequencers acquired before is cleared.
+    /// Starts the sequencers of prepared instructions together: `arm`, then
+    /// `start_all_sequencers`.
     fn start(&self, py: Python<'_>, instructions: &Bound<'_, ClusterInstructions>) -> PyResult<()> {
         let instructions = &instructions.get().inner;
         self.run(py, |cluster| cluster.start(instructions))
+    }
+
+    /// Arms the sequencers of prepared instructions, to be started by `start_all_sequencers`.
+    /// Anything still running on the cluster is stopped first, and what the sequencers
+    /// acquired before is cleared. Clusters joined by SYNQ play together when each is armed
+    /// before any is started.
+    fn arm(&self, py: Python<'_>, instructions: &Bound<'_, ClusterInstructions>) -> PyResult<()> {
+        let instructions = &instructions.get().inner;
+        self.run(py, |cluster| cluster.arm(instructions))
     }
 
     /// Waits until every sequencer of the instructions has stopped. Raises if one is still

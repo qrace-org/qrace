@@ -114,8 +114,8 @@ twin models that:
   and not yet started, as [within one cluster](./qblox-cluster.md#qblox-scheduler). They then play from one
   start. One that is stopped, or was never armed, holds no one up.
 - So every cluster is armed before any is started: one started while another is not yet armed plays on
-  its own. `Cluster::start` of rfqontrol arms and starts one cluster, so call `arm_sequencer` on each,
-  then `start_all_sequencers` on each.
+  its own. `Cluster::start` of rfqontrol arms and starts one cluster, so call `arm` with each
+  cluster's instructions, then `start_all_sequencers` on each.
 - Every other cluster plays on its own, as soon as it is asked anything: one `synq` does not name, one on
   its own clock, or one with no started sequencer that has `sync_en` and a `wait_sync`. Its run is one of its own, which
   starts the chip in its ground state: on real instruments, such clusters start milliseconds apart, at

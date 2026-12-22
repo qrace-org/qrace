@@ -1672,14 +1672,25 @@ RfqStatus rfq_qblox_compile(const struct RfqTimedSchedule *schedule,
 RfqStatus rfq_qblox_prepare(struct RfqQbloxCluster *cluster,
                             const struct RfqClusterInstructions *instructions);
 
-// Starts the sequencers of prepared instructions together. Anything still running on the
-// cluster is stopped first, and what the sequencers acquired before is cleared.
+// Starts the sequencers of prepared instructions together: `rfq_qblox_arm`, then
+// `rfq_qblox_start_all_sequencers`.
 //
 // # Safety
 //
 // `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
 RfqStatus rfq_qblox_start(struct RfqQbloxCluster *cluster,
                           const struct RfqClusterInstructions *instructions);
+
+// Arms the sequencers of prepared instructions, to be started by
+// `rfq_qblox_start_all_sequencers`. Anything still running on the cluster is stopped first,
+// and what the sequencers acquired before is cleared. Clusters joined by SYNQ play together
+// when each is armed before any is started.
+//
+// # Safety
+//
+// `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
+RfqStatus rfq_qblox_arm(struct RfqQbloxCluster *cluster,
+                        const struct RfqClusterInstructions *instructions);
 
 // Waits until every sequencer of the instructions has stopped. Fails with `RFQ_TIMEOUT`
 // if one is still running after `timeout_ms`, and with `RFQ_INSTRUMENT_ERROR` if one stopped

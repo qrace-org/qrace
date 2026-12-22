@@ -219,6 +219,28 @@ func TestTextWithAZeroByteIsInvalidInput(t *testing.T) {
 	}
 }
 
+func TestInstructionsArmedWaitToBeStarted(t *testing.T) {
+	cluster := connect(t)
+	instructions := compile(t)
+
+	if err := cluster.Prepare(instructions); err != nil {
+		t.Fatalf("Prepare: %v", err)
+	}
+	if err := cluster.Arm(instructions); err != nil {
+		t.Fatalf("Arm: %v", err)
+	}
+	status, err := cluster.GetSequencerStatus(qrmSlot, sequencer)
+	if err != nil || status.State != qblox.StateArmed {
+		t.Errorf("armed: state %q, error %v", status.State, err)
+	}
+	if err := cluster.StartAllSequencers(); err != nil {
+		t.Fatalf("StartAllSequencers: %v", err)
+	}
+	if err := cluster.WaitDone(instructions, timeout); err != nil {
+		t.Fatalf("WaitDone: %v", err)
+	}
+}
+
 func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
 	cluster := connect(t)
 	instructions := compile(t)

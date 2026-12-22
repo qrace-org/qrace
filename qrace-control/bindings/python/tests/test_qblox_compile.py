@@ -191,6 +191,21 @@ def test_compiled_instructions_are_prepared_started_and_acquired(address):
     assert len(acquisitions["0"].acquisition.bins.avg_cnt) == 1
 
 
+def test_instructions_armed_wait_to_be_started(address):
+    instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
+
+    with Cluster.connect(address, timeout=TIMEOUT) as cluster:
+        cluster.prepare(instructions)
+        cluster.arm(instructions)
+        armed = cluster.get_sequencer_status(QRM_SLOT, SEQUENCER).state.value
+        cluster.start_all_sequencers()
+        cluster.wait_done(instructions, timeout=TIMEOUT)
+        acquisitions = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)
+
+    assert armed == "ARMED"
+    assert len(acquisitions["0"].acquisition.bins.avg_cnt) == 1
+
+
 def test_results_come_back_by_acquisition_label(address):
     instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
 

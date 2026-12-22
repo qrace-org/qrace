@@ -457,8 +457,8 @@ pub unsafe extern "C" fn rfq_qblox_prepare(
     }))
 }
 
-/// Starts the sequencers of prepared instructions together. Anything still running on the
-/// cluster is stopped first, and what the sequencers acquired before is cleared.
+/// Starts the sequencers of prepared instructions together: `rfq_qblox_arm`, then
+/// `rfq_qblox_start_all_sequencers`.
 ///
 /// # Safety
 ///
@@ -473,6 +473,27 @@ pub unsafe extern "C" fn rfq_qblox_start(
         let instructions = &unsafe { get(instructions, "instructions") }?.0;
         // SAFETY: the caller guarantees `cluster` is an open handle.
         unsafe { get_cluster_mut(cluster) }?.start(instructions)
+    }))
+}
+
+/// Arms the sequencers of prepared instructions, to be started by
+/// `rfq_qblox_start_all_sequencers`. Anything still running on the cluster is stopped first,
+/// and what the sequencers acquired before is cleared. Clusters joined by SYNQ play together
+/// when each is armed before any is started.
+///
+/// # Safety
+///
+/// `cluster` must be an open handle, and `instructions` a handle of a cluster's instructions.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_arm(
+    cluster: *mut RfqQbloxCluster,
+    instructions: *const RfqClusterInstructions,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `instructions` is a handle of a cluster's instructions.
+        let instructions = &unsafe { get(instructions, "instructions") }?.0;
+        // SAFETY: the caller guarantees `cluster` is an open handle.
+        unsafe { get_cluster_mut(cluster) }?.arm(instructions)
     }))
 }
 

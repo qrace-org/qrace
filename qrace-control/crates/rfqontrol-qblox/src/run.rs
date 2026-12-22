@@ -77,9 +77,20 @@ impl Cluster {
         Ok(())
     }
 
-    /// Starts the sequencers of prepared instructions together. Anything still running on the
-    /// cluster is stopped first, and what the sequencers acquired before is cleared.
+    /// Starts the sequencers of prepared instructions together: [`Cluster::arm`], then
+    /// [`Cluster::start_all_sequencers`].
     pub fn start(&mut self, instructions: &ClusterInstructions) -> Result<()> {
+        self.arm(instructions)?;
+        self.start_all_sequencers()
+    }
+
+    /// Arms the sequencers of prepared instructions, to be started by
+    /// [`Cluster::start_all_sequencers`]. Anything still running on the cluster is stopped
+    /// first, and what the sequencers acquired before is cleared.
+    ///
+    /// Clusters joined by SYNQ play together when each is armed before any is started: a
+    /// sequencer waits at its `wait_sync` for those that are armed.
+    pub fn arm(&mut self, instructions: &ClusterInstructions) -> Result<()> {
         self.stop_all_sequencers()?;
         for (slot, module) in &instructions.modules {
             for (index, sequencer) in &module.sequencers {
@@ -89,7 +100,7 @@ impl Cluster {
                 self.arm_sequencer(*slot, *index)?;
             }
         }
-        self.start_all_sequencers()
+        Ok(())
     }
 
     /// Waits until every sequencer of the instructions has stopped, then moves a recorded trace
