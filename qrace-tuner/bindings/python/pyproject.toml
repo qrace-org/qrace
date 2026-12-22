@@ -22,7 +22,7 @@ dev = ["pytest>=8"]
 # rfqontrol's Python package, at the commit the Rust crates are built with (the root Cargo.toml),
 # until it is published: a session takes its hardware configuration, and tests use its twin.
 [tool.uv.sources]
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0ce8d4bfe94c5aa19b1e64504b2ee756123534be", subdirectory = "bindings/python" }
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "6a88382baba527df236d55057011705a44213e29", subdirectory = "bindings/python" }
 
 [tool.maturin]
 module-name = "rfqontrol_tuner._native"
