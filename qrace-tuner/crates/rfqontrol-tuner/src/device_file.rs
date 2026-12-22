@@ -17,6 +17,7 @@
 use std::fmt::Write;
 
 use crate::Error;
+use crate::config::{CZ_MIXER_FREQUENCY, get_cz_mixer_frequency};
 use crate::state::{Record, get_number, get_value};
 
 /// What a node's program includes the device file as.
@@ -73,8 +74,9 @@ const CZ_DURATION: &str = "cz_pulse_duration";
 const CZ_PHASE_CONTROL: &str = "cz_dynamic_control";
 const CZ_PHASE_TARGET: &str = "cz_dynamic_target";
 /// Every value the device file reads of a coupler.
-pub const COUPLER_FIELDS: [&str; 5] = [
+pub const COUPLER_FIELDS: [&str; 6] = [
     CZ_FREQUENCY,
+    CZ_MIXER_FREQUENCY,
     CZ_AMPLITUDE,
     CZ_DURATION,
     CZ_PHASE_CONTROL,
@@ -85,7 +87,8 @@ pub const COUPLER_FIELDS: [&str; 5] = [
 const CZ_SIGMA: f64 = 5.0;
 /// The shortest CZ pulse, in ns: its rise and its fall.
 pub const MIN_CZ: f64 = 4.0 * CZ_SIGMA;
-/// The highest frequency a sequencer's oscillator plays, in Hz: a CZ's flux pulse is at most this.
+/// The highest frequency a sequencer's oscillator plays, in Hz: the most of a CZ's flux pulse from a
+/// baseband output.
 const MAX_CZ_FREQUENCY: f64 = 500e6;
 /// The largest turn of a qubit's frame a CZ takes, in degrees: a whole turn either way.
 const MAX_CZ_PHASE: f64 = 360.0;
@@ -205,7 +208,15 @@ pub fn get_device_file_with(
         write_frames(&mut text, index, qubit, record, bit.as_ref())?;
     }
     for (index, coupler) in couplers.iter().enumerate() {
-        let frequency = get_cz_frequency(coupler)?.unwrap_or(0.0);
+        let mixer = get_cz_mixer_frequency(coupler.record, coupler.name)?;
+        let frequency = match get_cz_frequency(coupler)? {
+            Some(frequency) => get_cz_frame_frequency(mixer, frequency),
+            // The compiler takes the sequencer's modulation from this, whatever a program sets later, so
+            // behind a mixer it must be near the frequencies to come: where the qubits put the transition.
+            None => mixer.map_or(0.0, |mixer| {
+                mixer - get_cz_transition(coupler, qubits).unwrap_or(0.0)
+            }),
+        };
         let name = coupler.name;
         let _ = write!(
             text,
@@ -224,28 +235,59 @@ pub fn get_device_file_with(
     Ok(text)
 }
 
-/// A coupler's gates on its control and target qubit: `set_cz_frequency`, `cz_pulse` of an amplitude and a
-/// duration at the frequency, and `cz`, the pulse of its record with each qubit's phase turned by its
-/// correction, once its record has them.
-/// A coupler's CZ frequency, if it has one: above 0 and at most what a sequencer plays.
+/// The frequency of a coupler's CZ frame for the coupler to see `frequency`: `frequency` itself, or, where
+/// a mixer of a local oscillator at `mixer` brings the flux line's output down, what it brings down to it.
+fn get_cz_frame_frequency(mixer: Option<f64>, frequency: f64) -> f64 {
+    mixer.map_or(frequency, |mixer| mixer - frequency)
+}
+
+/// Where a coupler with no CZ frequency yet has its CZ, if its qubits have their frequencies: between |11>
+/// and |20> of its control and target, or |02> where its `cz_phase_path` is `via_02`, around which
+/// `cz_parametrization` sweeps.
+fn get_cz_transition(coupler: &Coupler, qubits: &[(String, Record)]) -> Option<f64> {
+    let via_02 =
+        get_value(coupler.record, "cz_phase_path").and_then(|path| path.as_str()) == Some("via_02");
+    let (excited, doubled) = match via_02 {
+        true => (coupler.control, coupler.target),
+        false => (coupler.target, coupler.control),
+    };
+    let get = |qubit: usize, field| get_value(&qubits.get(qubit)?.1, field)?.as_f64();
+    Some((get(excited, DRIVE_FREQUENCY)? - get(doubled, DRIVE_FREQUENCY_12)?).abs())
+}
+
+/// A coupler's CZ frequency, if it has one, as the coupler sees it: above 0, and below its mixer's frequency
+/// or, without one, at most what a sequencer plays.
 fn get_cz_frequency(coupler: &Coupler) -> Result<Option<f64>, Error> {
     if get_value(coupler.record, CZ_FREQUENCY).is_none() {
         return Ok(None);
     }
     let frequency = get_number(coupler.record, coupler.name, CZ_FREQUENCY)?;
-    if !(frequency > 0.0 && frequency <= MAX_CZ_FREQUENCY) {
-        return Err(Error::invalid_input(format!(
-            "{} {CZ_FREQUENCY} is {frequency} Hz: give one above 0 and at most {MAX_CZ_FREQUENCY} Hz, the \
-             highest a sequencer plays",
-            coupler.name
-        )));
+    let name = coupler.name;
+    match get_cz_mixer_frequency(coupler.record, name)? {
+        // What a sequencer reaches is then the mixer's frequency less this, from its module's local
+        // oscillator, which the compiler checks.
+        Some(mixer) if !(frequency > 0.0 && frequency < mixer) => {
+            return Err(Error::invalid_input(format!(
+                "{name} {CZ_FREQUENCY} is {frequency} Hz: give one above 0 and below \
+                 {CZ_MIXER_FREQUENCY}, {mixer} Hz"
+            )));
+        }
+        None if !(frequency > 0.0 && frequency <= MAX_CZ_FREQUENCY) => {
+            return Err(Error::invalid_input(format!(
+                "{name} {CZ_FREQUENCY} is {frequency} Hz: give one above 0 and at most \
+                 {MAX_CZ_FREQUENCY} Hz, the highest a sequencer plays"
+            )));
+        }
+        _ => {}
     }
     Ok(Some(frequency))
 }
 
-/// Writes a coupler's gates: `set_cz_frequency` and `cz_pulse` for the nodes, on its control and target in
-/// that order, and, once calibrated, `cz`, on both orders, as a CZ is symmetric. `cz` sets its frame's
-/// frequency, so that it plays at the CZ's whatever played on the frame before.
+/// Writes a coupler's gates: `set_cz_frequency` and `cz_pulse`, of an amplitude and a duration at the
+/// frequency, for the nodes, on its control and target in that order, and, once its record has them, `cz`, the
+/// pulse of its record with each qubit's phase turned by its correction, on both orders, as a CZ is
+/// symmetric. `cz` sets its frame's frequency, so that it plays at the CZ's whatever played on the frame
+/// before.
 fn write_cz(
     text: &mut String,
     index: usize,
@@ -270,9 +312,14 @@ fn write_cz(
             "play({frame}, gaussian_square({amplitude}, {length}, {length} - {MIN_CZ:?}ns, {CZ_SIGMA:?}ns));"
         )
     };
+    let mixer = get_cz_mixer_frequency(record, name)?;
+    let played = mixer.map_or_else(
+        || "frequency".to_string(),
+        |mixer| format!("{mixer:?} - frequency"),
+    );
     let _ = write!(
         text,
-        "defcal set_cz_frequency(float frequency) {qubits} {{ set_frequency({frame}, frequency); }}\n\
+        "defcal set_cz_frequency(float frequency) {qubits} {{ set_frequency({frame}, {played}); }}\n\
          defcal cz_pulse(float amplitude, duration length) {qubits} {{ {} }}\n",
         pulse("amplitude", "length")
     );
@@ -294,7 +341,7 @@ fn write_cz(
             "{name} {CZ_DURATION} is shorter than a CZ's rise and fall, {MIN_CZ} ns"
         )));
     }
-    let frequency = get_cz_frequency(coupler)?.unwrap_or_default();
+    let frequency = get_cz_frame_frequency(mixer, get_cz_frequency(coupler)?.unwrap_or_default());
     let mut body = format!(
         "set_frequency({frame}, {frequency:?}); {}",
         pulse(&format!("{amplitude:?}"), &duration)
@@ -624,6 +671,76 @@ mod tests {
     }
 
     #[test]
+    fn a_coupler_with_a_mixer_has_its_cz_frame_at_the_mixers_frequency_less_the_couplers() {
+        let qubits = [
+            ("q06".to_string(), get_record()),
+            ("q07".to_string(), get_record()),
+        ];
+        let uncalibrated = get_coupler_record(json!({"cz_mixer_frequency": 4.4e9}));
+        let coupler = Coupler {
+            name: "q06_q07",
+            record: &uncalibrated,
+            control: 1,
+            target: 0,
+        };
+
+        let text = get_device_file_with(&qubits, &[coupler], Readout::Iq).unwrap();
+
+        assert!(
+            text.contains("newframe(c0_fl, 4400000000.0, 0.0)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, 4400000000.0 - frequency); }"),
+            "{text}"
+        );
+
+        // With the qubits' frequencies, the frame starts at the transition: here |11> to |20> of q07, the
+        // control, then |02> of q06.
+        let mut qubits_12 = qubits.clone();
+        for ((_, record), (f01, f12)) in
+            (qubits_12.iter_mut()).zip([(4.8e9, 4.55e9), (5.3e9, 5.05e9)])
+        {
+            crate::state::set_value(record, DRIVE_FREQUENCY, json!(f01));
+            crate::state::set_value(record, DRIVE_FREQUENCY_12, json!(f12));
+        }
+        for (path, frame) in [("via_20", "4150000000.0"), ("via_02", "3650000000.0")] {
+            let record =
+                get_coupler_record(json!({"cz_mixer_frequency": 4.4e9, "cz_phase_path": path}));
+            let coupler = Coupler {
+                record: &record,
+                ..coupler
+            };
+            let text = get_device_file_with(&qubits_12, &[coupler], Readout::Iq).unwrap();
+            assert!(
+                text.contains(&format!("newframe(c0_fl, {frame}, 0.0)")),
+                "{path}: {text}"
+            );
+        }
+
+        // Above what a sequencer plays, which a mixer's output is not held to.
+        let calibrated = get_coupler_record(json!({
+            "cz_mixer_frequency": 4.4e9, "cz_pulse_frequency": 6e8, "cz_pulse_amplitude": 0.15,
+            "cz_pulse_duration": 3.16e-7,
+        }));
+        let coupler = Coupler {
+            record: &calibrated,
+            ..coupler
+        };
+
+        let text = get_device_file_with(&qubits, &[coupler], Readout::Iq).unwrap();
+
+        assert!(
+            text.contains("newframe(c0_fl, 3800000000.0, 0.0)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("defcal cz $1, $0 { set_frequency(c0_cz, 3800000000.0); play("),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn a_cz_that_cannot_be_played_is_invalid_input() {
         let qubits = [
             ("q06".to_string(), get_record()),
@@ -635,6 +752,9 @@ mod tests {
             json!({"cz_pulse_frequency": -8.3e7, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 3e-7}),
             json!({"cz_pulse_frequency": 3e9, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 3e-7}),
             json!({"cz_pulse_frequency": 3e9}),
+            json!({"cz_mixer_frequency": 4.4e9, "cz_pulse_frequency": 4.4e9}),
+            json!({"cz_mixer_frequency": 4.4e9, "cz_pulse_frequency": -8.3e7}),
+            json!({"cz_mixer_frequency": 0}),
             json!({"cz_pulse_frequency": 8.3e7, "cz_pulse_amplitude": 0.1, "cz_pulse_duration": 3e-7,
                    "cz_dynamic_control": 1e30}),
         ];

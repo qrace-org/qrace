@@ -22,8 +22,11 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::state::{DeviceState, Record, merge};
+use crate::state::{DeviceState, Record, get_number, get_value, merge};
 use crate::{Error, ErrorKind};
+
+/// A coupler's field of the local oscillator, in Hz, of the mixer that brings its flux line's output down.
+pub(crate) const CZ_MIXER_FREQUENCY: &str = "cz_mixer_frequency";
 
 /// The section of a configuration whose values every element of its kind takes, under its own.
 const ALL: &str = "all";
@@ -76,7 +79,7 @@ pub(crate) fn read<T: DeserializeOwned>(path: &Path, what: &str) -> Result<T, Er
 /// tergite-tuner's `device_config.toml`: what is known of each resonator, qubit and coupler before tuning.
 /// It is written as it is read, each element with its `all` section under it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "DeviceConfigFile", into = "DeviceConfigFile")]
+#[serde(try_from = "DeviceConfigFile", into = "DeviceConfigFile")]
 pub struct DeviceConfig {
     pub name: String,
     /// By qubit, each with the values of `[device.resonator.all]` under its own.
@@ -334,8 +337,10 @@ struct DeviceSection {
     coupler: BTreeMap<String, Record>,
 }
 
-impl From<DeviceConfigFile> for DeviceConfig {
-    fn from(file: DeviceConfigFile) -> Self {
+impl TryFrom<DeviceConfigFile> for DeviceConfig {
+    type Error = Error;
+
+    fn try_from(file: DeviceConfigFile) -> Result<Self, Error> {
         let DeviceSection {
             name,
             resonator,
@@ -343,13 +348,31 @@ impl From<DeviceConfigFile> for DeviceConfig {
             coupler,
             ..
         } = file.device;
-        Self {
+        let couplers = get_elements(coupler);
+        for (name, record) in &couplers {
+            get_cz_mixer_frequency(record, name)?;
+        }
+        Ok(Self {
             name,
             resonators: get_elements(resonator),
             qubits: get_elements(qubit),
-            couplers: get_elements(coupler),
-        }
+            couplers,
+        })
     }
+}
+
+/// A coupler's `cz_mixer_frequency`, if it has one: a finite number above 0.
+pub(crate) fn get_cz_mixer_frequency(record: &Record, coupler: &str) -> Result<Option<f64>, Error> {
+    if get_value(record, CZ_MIXER_FREQUENCY).is_none() {
+        return Ok(None);
+    }
+    let frequency = get_number(record, coupler, CZ_MIXER_FREQUENCY)?;
+    if !(frequency.is_finite() && frequency > 0.0) {
+        return Err(Error::invalid_input(format!(
+            "{coupler} {CZ_MIXER_FREQUENCY} is {frequency} Hz: give a number above 0"
+        )));
+    }
+    Ok(Some(frequency))
 }
 
 impl From<DeviceConfig> for DeviceConfigFile {
@@ -422,6 +445,21 @@ mod tests {
         let error = DeviceConfig::from_toml("[device]\n[device.resonators]\nq0 = {}").unwrap_err();
 
         assert_eq!(error.kind, ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn a_couplers_mixer_frequency_is_a_finite_number_above_0() {
+        let parse = |value: &str| {
+            DeviceConfig::from_toml(&format!("[device.coupler.c]\ncz_mixer_frequency = {value}"))
+        };
+
+        let config = parse("4.4e9").unwrap();
+        assert_eq!(config.couplers["c"]["cz_mixer_frequency"], json!(4.4e9));
+        for value in ["0", "-4.4e9", "inf", "nan", "\"4.4e9\""] {
+            let error = parse(value).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+            assert!(error.message.contains("cz_mixer_frequency"), "{error}");
+        }
     }
 
     #[test]

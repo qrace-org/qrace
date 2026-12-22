@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A coupler's `cz_mixer_frequency`, for a flux line on an RF output that a mixer brings down, as on Tergite's
+  chips: its CZ's frame plays at that less the frequency the coupler sees.
 - Datasets: variables over named axes, read and written as a `.npy` file for each with a `dataset.json`.
 - Least squares as lmfit's `leastsq`, with bounds and each parameter's error, restarted until the
   chi-square stops falling.
