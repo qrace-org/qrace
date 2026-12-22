@@ -224,9 +224,9 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 
 The executor and its calibrators are the only parts that import a control stack, so they are
 the only parts that change to run a device on another. [ROADMAP.md](ROADMAP.md) plans a
-calibrator interface that every executor shares, an extra for each executor, calibrator and
-simulated chip with only what it needs, and an executor and calibrator on rfqontrol and
-rfqontrol-tuner, beside the quantify ones.
+calibrator interface that every executor shares, an extra for each control stack, which
+moves qblox-scheduler and what only it needs out of the core, and an executor and calibrator
+on rfqontrol and rfqontrol-tuner, beside the quantify ones.
 
 ## Further reading
 

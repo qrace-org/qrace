@@ -46,34 +46,41 @@ its interface lives in the quantify executor
   to start, naming both, as one whose calibrator is not installed does now.
 - The element classes stay the quantify executor's affair: it asks its calibrator for them.
 
-## 2. An extra for each part, with only what it needs
+## 2. Extras for each control stack
 
-The core backend installs no control stack, and no extra installs another's. A device
-installs the extras of its executor, its calibrator and, if simulated, its chip:
+The core backend installs no control stack, so a device on rfqontrol installs nothing it does
+not use. Each extra installs one stack, with its calibrator:
 
 | Extra | Installs | Is for |
 | --- | --- | --- |
-| `quantify` | qblox-scheduler, qblox-instruments, and networkx at the version they need | `BCC_EXECUTOR_TYPE=quantify` |
-| `quantify-twin` | tergite-twin and threadpoolctl | a `[simulator.chip]` on the quantify executor |
-| `tuner` | tergite-tuner | `BCC_CALIBRATOR=tuner` |
-| `bragi` | bragi-quantum | `BCC_CALIBRATOR=bragi` |
-| `rfqontrol` | rfqontrol | `BCC_EXECUTOR_TYPE=rfqontrol` |
-| `rfqontrol-twin` | rfqontrol-twin | a `[simulator.chip]` on the rfqontrol executor |
-| `rfqontrol-tuner` | rfqontrol-tuner | `BCC_CALIBRATOR=rfqontrol` |
+| `quantify` | what the core requires now for quantify alone (below) | `BCC_EXECUTOR_TYPE=quantify`, with `BCC_CALIBRATOR=none` |
+| `tuner` | `quantify`, and tergite-tuner | `BCC_CALIBRATOR=tuner` |
+| `bragi` | `quantify`, and bragi-quantum | `BCC_CALIBRATOR=bragi` |
+| `rfqontrol` | rfqontrol, rfqontrol-tuner and rfqontrol-twin | `BCC_EXECUTOR_TYPE=rfqontrol` and `BCC_CALIBRATOR=rfqontrol` or `none` |
 
-So a real device on quantify recalibrated by tergite-tuner installs
-`--extra quantify --extra tuner`, and a simulated one on rfqontrol
-`--extra rfqontrol --extra rfqontrol-twin --extra rfqontrol-tuner`: a real device installs no
-twin, and an rfqontrol device nothing of qblox-scheduler's.
+These are required now, and only the quantify executor imports them, so they move from the
+core's dependencies to `quantify`:
 
-- Keep in the core what parses and checks a job at upload (`openpulse`), and what keeps its
-  results (`numpy`, `h5py`, `xarray`), as the API needs them whatever the executor.
-- Move what the core imports from qblox-scheduler out of it: `base/executor.py` and
-  `utils/logger.py` import it now.
-- A device whose executor, calibrator or chip is not installed refuses to start, naming the
-  extra; so does one that pairs a calibrator with an executor it does not run on.
+| Package | Why quantify needs it |
+| --- | --- |
+| `qblox-scheduler` | compiles the schedules |
+| `qblox-instruments` | drives the clusters |
+| `tergite-twin` | the simulated chip |
+| `threadpoolctl` | keeps the simulated chip's BLAS to one thread |
+| `networkx` | pinned at the version qblox-scheduler can use |
+| `pandas`, `tabulate` | `utils/logger.py`'s tables of a compiled schedule |
+| `pyyaml` | reads `quantify-metadata.yml` |
+
+- The core keeps what parses and checks a job at upload (`openpulse`), what keeps its results
+  (`numpy`, `h5py`, `xarray`), and what reads the device's settings (`toml`), as the API
+  needs them whatever the executor.
+- `base/executor.py` and `utils/logger.py` import qblox-scheduler, and move out of the core:
+  the base executor's types become the core's own, and the schedule logger moves into the
+  quantify executor.
+- A device whose executor or calibrator is not installed refuses to start, naming the extra.
 - The API never imports an executor, so it starts without any.
 - `pkg/build.sh` exports every extra, so the installers hold both stacks.
+- A test checks that the core imports with no extra installed.
 
 ## 3. An rfqontrol executor
 
