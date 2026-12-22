@@ -197,9 +197,15 @@ phase of half a turn is π, so the root of `z` is `s` however the `z` is written
 number as any other: `1/3` is 0, as a division of whole numbers is, and `1/3.0` a third. One
 gate on one qubit, with or without controls, is one such gate to the power. Anything else, such as
 `pow(0.5) @ swap` or a power of a gate that a `gate` defines, is worked out as a matrix on at most
-5 qubits, and done as gates on one qubit with the other qubits as controls: correct, and not the
-fewest gates there are. The root of a `swap` is eight `CNOT`, and a gate that mixes every state of
-three qubits is some two hundred.
+5 qubits.
+
+A matrix on two qubits is done as the fewest `CNOT` that do it but for a phase, with gates on one
+qubit between them: its KAK (Cartan) decomposition. That is none if it is a gate on each qubit, one
+if it is as far from that as a `CNOT` is, two for such as `pow(0.5) @ rxx(θ)`, and three at most, as
+for `pow(0.5) @ swap`. A larger matrix, and one on two qubits with a further control, is done as
+gates on one qubit with the other qubits as controls: correct, and not the fewest gates there are.
+`ctrl @ pow(0.5) @ swap` is such a gate, and a gate that mixes every state of three qubits is some
+two hundred `CNOT`.
 
 What a statement is worked out as is made shorter where it can be: gates on one qubit that follow
 one another are one `Rxy` and one `Rz`, and a `CNOT` or a `CZ` that is done twice is left out. So

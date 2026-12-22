@@ -13,12 +13,15 @@
 //! Gates on several qubits to a power that is not a whole number.
 //!
 //! The gates are worked out as one matrix. Its power is the matrix with the same eigenvectors
-//! and each eigenvalue to the power; and a matrix is done as gates on one qubit, each with
-//! every other qubit as a control: one for each pair of states that it mixes.
+//! and each eigenvalue to the power. A matrix on two qubits is kept as it is, for
+//! [`two_qubits`](crate::convert::two_qubits) to take apart once it is known whether it has
+//! controls; a larger one is done as gates on one qubit, each with every other qubit as a
+//! control: one for each pair of states that it mixes.
 
 use num_complex::Complex64;
 
 use crate::convert::expand::{Applied, Basic};
+use crate::convert::two_qubits::TwoQubitMatrix;
 use crate::convert::unitary::Matrix;
 
 /// The most qubits the gates are on. A matrix of that many is a few hundred gates on one qubit
@@ -55,10 +58,15 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Result<Vec<Applied>
         let (controls, target) = match gate {
             Applied::Gate {
                 controls, target, ..
-            } => (controls, Some(target)),
+            } => (controls, Some(std::slice::from_ref(target))),
             Applied::Phase { controls, .. } => (controls, None),
+            Applied::TwoQubit {
+                controls,
+                qubits: pair,
+                ..
+            } => (controls, Some(pair.as_slice())),
         };
-        for qubit in controls.iter().chain(target) {
+        for qubit in controls.iter().chain(target.into_iter().flatten()) {
             if !qubits.contains(&qubit) {
                 qubits.push(qubit);
             }
@@ -91,7 +99,21 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Result<Vec<Applied>
                 .sum();
         }
     }
+    if let [first, second] = qubits.as_slice() {
+        let entry = |row: usize| std::array::from_fn(|column| power[row][column]);
+        return Ok(vec![Applied::TwoQubit {
+            matrix: Box::new(std::array::from_fn(entry)),
+            controls: Vec::new(),
+            qubits: [(*first).clone(), (*second).clone()],
+        }]);
+    }
     Ok(get_gates(power, &qubits))
+}
+
+/// A matrix on two qubits as gates on one qubit that each have the other as a control.
+pub(crate) fn get_gates_of(matrix: &TwoQubitMatrix, qubits: &[String; 2]) -> Vec<Applied> {
+    let matrix = matrix.iter().map(|row| row.to_vec()).collect();
+    get_gates(matrix, &[&qubits[0], &qubits[1]])
 }
 
 fn get_identity(size: usize) -> Unitary {
@@ -136,6 +158,27 @@ fn get_unitary(gates: &[Applied], qubits: &[&String]) -> Unitary {
                     }
                 }
             }
+            Applied::TwoQubit {
+                matrix,
+                controls,
+                qubits,
+            } => {
+                let mask = controls.iter().map(get_bit).sum::<usize>();
+                let (first, second) = (get_bit(&qubits[0]), get_bit(&qubits[1]));
+                for low in 0..unitary.len() {
+                    if low & (first | second) != 0 || low & mask != mask {
+                        continue;
+                    }
+                    let rows = [low, low | first, low | second, low | first | second];
+                    for column in 0..unitary.len() {
+                        let before = rows.map(|row| unitary[row][column]);
+                        for (row, entries) in rows.iter().zip(matrix.iter()) {
+                            let terms = entries.iter().zip(&before);
+                            unitary[*row][column] = terms.map(|(a, b)| a * b).sum();
+                        }
+                    }
+                }
+            }
         }
     }
     unitary
@@ -167,7 +210,7 @@ fn get_in_basis(basis: &Unitary, matrix: &Unitary) -> Unitary {
 /// and columns at a time, and gives the turns as one matrix: its columns are the eigenvectors.
 ///
 /// A part that is exactly zero is left alone, so states that are not mixed stay apart.
-fn make_diagonal(matrix: &mut Unitary) -> Unitary {
+pub(crate) fn make_diagonal(matrix: &mut Unitary) -> Unitary {
     let size = matrix.len();
     let mut vectors = get_identity(size);
     for _ in 0..MAX_SWEEPS {

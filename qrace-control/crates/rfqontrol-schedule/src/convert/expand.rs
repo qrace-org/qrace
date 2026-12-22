@@ -14,6 +14,8 @@
 //! and a gate on several qubits are worked out as, and how each becomes gates of a schedule.
 
 use crate::convert::gates;
+use crate::convert::power;
+use crate::convert::two_qubits::{self, Step, TwoQubitMatrix};
 use crate::convert::unitary::{self, Matrix};
 use crate::gate::{GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 
@@ -84,6 +86,12 @@ pub(crate) enum Applied {
     },
     /// `gphase`: with no control it changes nothing that is measured.
     Phase { angle: f64, controls: Vec<String> },
+    /// A matrix on two qubits, with its phase, that is done if every control qubit is 1.
+    TwoQubit {
+        matrix: Box<TwoQubitMatrix>,
+        controls: Vec<String>,
+        qubits: [String; 2],
+    },
 }
 
 impl Basic {
@@ -167,6 +175,15 @@ impl Applied {
                 angle,
                 controls: add(controls),
             },
+            Self::TwoQubit {
+                matrix,
+                controls,
+                qubits,
+            } => Self::TwoQubit {
+                matrix,
+                controls: add(controls),
+                qubits,
+            },
         }
     }
 
@@ -184,6 +201,15 @@ impl Applied {
             Self::Phase { angle, controls } => Self::Phase {
                 angle: -angle,
                 controls: controls.clone(),
+            },
+            Self::TwoQubit {
+                matrix,
+                controls,
+                qubits,
+            } => Self::TwoQubit {
+                matrix: Box::new(two_qubits::get_inverse(matrix)),
+                controls: controls.clone(),
+                qubits: qubits.clone(),
             },
         }
     }
@@ -322,8 +348,14 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Option<Vec<Applied>
         Applied::Gate {
             controls, target, ..
         } => Some((controls.clone(), target.clone())),
-        Applied::Phase { .. } => None,
+        Applied::Phase { .. } | Applied::TwoQubit { .. } => None,
     };
+    if gates
+        .iter()
+        .any(|gate| matches!(gate, Applied::TwoQubit { .. }))
+    {
+        return None;
+    }
     let Some((controls, target)) = gates.iter().find_map(get_place) else {
         // Phases only: a power of a phase is the phase times the exponent.
         let scaled = gates.iter().map(|gate| match gate {
@@ -331,7 +363,7 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Option<Vec<Applied>
                 angle: angle * exponent,
                 controls: controls.clone(),
             },
-            gate @ Applied::Gate { .. } => gate.clone(),
+            gate => gate.clone(),
         });
         return Some(scaled.collect());
     };
@@ -398,6 +430,11 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
             controls,
             target,
         } => (basic, controls, target),
+        Applied::TwoQubit {
+            matrix,
+            controls,
+            qubits,
+        } => return add_two_qubit_gate(matrix, controls, qubits, placed, limit),
     };
     match controls.as_slice() {
         [] => add_gate(basic, target, placed),
@@ -427,6 +464,36 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
                 )
                 && add_flip(rest, last, spare, true, placed, limit)
                 && add_gates(&get_gate(root, rest), placed, limit);
+        }
+    }
+    placed.len() <= limit
+}
+
+/// A matrix on two qubits: with no control, as at most three `CNOT` and gates on one qubit;
+/// with controls, as gates on one qubit that each have the other qubit as a control too.
+fn add_two_qubit_gate(
+    matrix: &TwoQubitMatrix,
+    controls: &[String],
+    qubits: &[String; 2],
+    placed: &mut Vec<Placed>,
+    limit: usize,
+) -> bool {
+    let steps = controls
+        .is_empty()
+        .then(|| two_qubits::decompose(matrix))
+        .flatten();
+    let Some(steps) = steps else {
+        let gates = power::get_gates_of(matrix, qubits);
+        return gates
+            .into_iter()
+            .all(|gate| add_gates(&gate.get_controlled(controls), placed, limit));
+    };
+    for step in steps {
+        match step {
+            Step::Local { qubit, matrix } => {
+                add_gate(&Basic::Matrix(matrix), &qubits[qubit], placed);
+            }
+            Step::Cnot { control, target } => add_cnot(&qubits[control], &qubits[target], placed),
         }
     }
     placed.len() <= limit
