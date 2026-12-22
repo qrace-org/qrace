@@ -124,9 +124,10 @@ BCC_ENV_FILE="$PWD/loke.env:$PWD/thor.env" bcc start
 
 The deb and the macOS installer install `build/bcc`: uv's build of Python, with the
 dependencies `uv.lock` pins and the backend's wheel installed into it, and a `bcc` script
-that runs it. It builds for the machine's own OS and architecture, in a minute or two, and
-needs git to have access to Next Labs' copy of bragi-quantum, whose wheels it leaves in
-`build/bragi`.
+that runs it. It builds for the machine's own OS and architecture, in a few minutes, and
+needs git to have access to Next Labs' copies of bragi-quantum and rfqontrol, and Rust
+(`pkg/build-linux.sh` installs it in a container). It leaves bragi-quantum's wheels in
+`build/bragi` and rfqontrol's in `build/rfqontrol`.
 
 ```shell
 pkg/build.sh
@@ -144,7 +145,9 @@ install, some 400 MB. qblox-scheduler imports some of them all the same, which t
 fails `tests/test_packaging.py`, and needs its name there.
 
 CI builds both packages on every `v*` tag, installs each, smoke-tests a device on clusters
-and simulated ones, and attaches them to the release with bragi-quantum's wheels. GitHub's
-builds read bragi-quantum with the `BRAGI_DEPLOY_TOKEN` secret, a deploy token of its project
-with the `read_repository` scope and the username `tergite-backend`; GitLab's, with their job
-token.
+and simulated ones, and attaches them to the release with bragi-quantum's wheels and
+rfqontrol's wheel of each platform. GitHub's builds read bragi-quantum with the
+`BRAGI_DEPLOY_TOKEN` secret, and rfqontrol with `RFQONTROL_DEPLOY_TOKEN`, each a deploy token
+of its project with the `read_repository` scope and the username `tergite-backend`; GitLab's,
+with their job token, which each project's CI/CD settings must allow. The macOS runner gets
+Rust through rustup the first time, in its home folder.

@@ -45,9 +45,6 @@ quantify executor gives on the simulated chip. Left of it:
   populations between readings, so a qubit read while its entangled partner is still played
   loses the correlation: a Bell pair read a gate apart comes out uniform. The barrier hides
   it for a circuit's last measurements; the twin is to keep the state a reading leaves.
-- **Packaging.** `pkg/build.sh` is to build rfqontrol's wheel from the commit `uv.lock` pins,
-  as `pkg/build-bragi.sh` builds bragi's, and the release to ship it; both CI pipelines then
-  need Rust.
 - **Tests.** The behaviours [docs/how_circuits_run.md](docs/how_circuits_run.md) lists, on
   both executors.
 

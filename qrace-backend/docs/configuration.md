@@ -87,8 +87,17 @@ The calibrator runs on the device's own cluster, instrument coordinator and quan
 and leaves them open. Every calibrator implements `Calibrator`, in
 `libs/quantum_executor/base/calibrator.py`, on the hardware of the executors it runs on.
 
-From a checkout, the `rfqontrol` extra installs rfqontrol from git, with uv only and with
-access to Next Labs' copy of it; it builds with Rust. The installers do not hold it yet.
+The installers hold rfqontrol. It is not on PyPI yet, so each release also ships its wheel
+for Linux (amd64) and macOS (Apple silicon), built from the commit that release pins, which
+pip installs beside the backend:
+
+```shell
+pip install rfqontrol \
+  --find-links https://github.com/tergite/tergite-backend/releases/expanded_assets/v<version>
+```
+
+From a checkout, the `rfqontrol` extra installs it from git, with uv only, with access to Next
+Labs' copy of it, and with Rust, which it builds with.
 
 The installers hold both calibrators. bragi-quantum is not on PyPI yet, so each release also
 ships its wheels, built from the commit that release pins, which pip installs beside the

@@ -15,6 +15,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   compiles each circuit, gate-level or pulse-level, as an OpenQASM 3 program whose `defcal`s play the
   quantify executor's pulses, runs it with rfqontrol's driver, and saves its acquisitions as the quantify
   executor does. A simulated device runs it on rfqontrol's twin of its chip. It has no calibrator yet.
+- Added rfqontrol to the installers, and its wheels for Linux and macOS to each release, built from the
+  commit `uv.lock` pins by `pkg/build-rfqontrol.sh`; building them needs Rust. GitLab CI runs the
+  rfqontrol executor's tests.
 - Added the rfqontrol executor's published frames and `defcal`s, of `x`, `sx`, `rz` and `cz`: the samples and
   phase shifts its gates play, so that a job's copy of one plays what the gate plays.
 

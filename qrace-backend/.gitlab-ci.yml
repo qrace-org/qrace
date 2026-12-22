@@ -21,8 +21,9 @@ variables:
     # Ensure uv uses the project-local venv for easier sourcing
     - export UV_PROJECT_ENVIRONMENT="$CI_PROJECT_DIR/.venv"
 
-# lets git, and so uv, read bragi-quantum, a private project of this GitLab that allows this
-# one's job token; for the job alone, as a shell runner keeps its git config between jobs
+# lets git, and so uv, read bragi-quantum and rfqontrol, private projects of this GitLab that
+# allow this one's job token; for the job alone, as a shell runner keeps its git config
+# between jobs
 .read_bragi: &read_bragi
   - export GIT_CONFIG_COUNT=1
   - export GIT_CONFIG_KEY_0="url.https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/.insteadOf"
@@ -80,9 +81,34 @@ bragi-tests:
       - .cache/uv
       - .venv
 
+# Rust, which rfqontrol's wheel is built with, where the image or the runner has none; a
+# shell runner keeps it in its home folder between builds
+.install_rust: &install_rust
+  - export PATH="$HOME/.cargo/bin:$PATH"
+  - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+
+# The rfqontrol executor, which builds rfqontrol from the commit uv.lock pins, and the tests
+# that check it plays as the quantify executor does
+rfqontrol-tests:
+  stage: tests
+  <<: *setup_venv
+  variables:
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+  script:
+    - *read_bragi
+    - *install_rust
+    - uv sync --dev --extra tuner --extra rfqontrol
+    - source .venv/bin/activate
+    - pytest tests/services/test_rfqontrol_executor.py tests/services/test_quantum_executor.py tests/test_settings.py tests/test_packaging.py
+  cache:
+    key: "uv-cache-rfqontrol-$CI_COMMIT_REF_SLUG"
+    paths:
+      - .cache/uv
+      - .venv
+
 # On a v* tag, as .github/workflows/release.yml does on GitHub: the deb for amd64 and the macOS
 # installer of bcc, each built on its platform, as the Python they ship and some wheels are the
-# platform's, and bragi-quantum's wheels, uploaded to this project's package registry and
+# platform's, bragi-quantum's wheels, and rfqontrol's wheel of each platform, uploaded to this project's package registry and
 # linked from the release.
 .package: &package
   stage: package
@@ -123,7 +149,7 @@ package linux:
     - apt-get update -qq
     - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ./dist/*.deb
     - pkg/smoke-test.sh
-    - pkg/publish.sh dist/*.deb build/bragi/*.whl
+    - pkg/publish.sh dist/*.deb build/bragi/*.whl build/rfqontrol/*.whl
 
 # A Mac with uv, registered with the shell executor and tagged macos, whose home folder keeps
 # uv's cache between builds; only where PUBLISH_MACOS_ARM64 is
@@ -138,9 +164,10 @@ package macos:
   script:
     - export VERSION=${CI_COMMIT_TAG#v}
     - *read_bragi
+    - *install_rust
     - pkg/build.sh
     - pkg/macos/build.sh
-    - pkg/publish.sh dist/*.pkg
+    - pkg/publish.sh dist/*.pkg build/rfqontrol/*.whl
 
 release:
   stage: release
