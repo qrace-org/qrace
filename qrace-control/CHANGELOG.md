@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: a chip's `flux_phase_bins` rounds the carrier phase of a flux pulse to that many bins a turn
+  and plays the pulse at a bin as one superoperator of its cell, its loss applied around each 20 ns,
+  kept for the shots whose phases fall in the bin, as tergite-twin plays them at 64. A program of 20
+  CZs between Hadamards then costs about 14 ms a shot on its first run at 1000 shots, where exact
+  stepping costs 100, and a different program of the same CZs about as little. Rounding to 64 bins
+  moves a population by about 1e-3 on that program (one draw in 400 reads another level); 256 less.
+  The drives' phases are never rounded. Off by default, and for a cell of more than 24 states.
 - Twin: `cargo bench -p rfqontrol-twin --bench deep` runs a program of 20 CZs between Hadamards on the
   two-qubit simulated chip of tergite-backend, with and without barriers, twice each, and says what the
   first run and the second cost a shot.

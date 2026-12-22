@@ -122,6 +122,11 @@ pub struct Chip {
     /// each time; fresh for each twin if none.
     #[serde(default)]
     pub noise_seed: Option<u64>,
+    /// How many bins a turn of a flux pulse's carrier phase is rounded to, so that the pulses of
+    /// shots whose phases run on share what they play: 64 puts a population off by about 1e-3 on a
+    /// CZ benchmark. A cell of more than 24 states keeps its phases. Exact if none.
+    #[serde(default)]
+    pub flux_phase_bins: Option<u32>,
 }
 
 impl Chip {
@@ -154,6 +159,14 @@ impl Chip {
     ///
     /// A value is out of its range, or the names do not match.
     pub fn check(&self) -> Result<()> {
+        if let Some(bins) = self.flux_phase_bins
+            && !(4..=1 << 20).contains(&bins)
+        {
+            return Err(Error::new(format!(
+                "the flux_phase_bins of the chip is {bins}, and must be from 4 to {}",
+                1 << 20
+            )));
+        }
         for (name, transmon) in &self.transmons {
             let positive = [
                 ("frequency", transmon.frequency),
@@ -378,6 +391,17 @@ pub(crate) mod tests {
         assert_eq!(transmon.phase_direction, PhaseDirection::Behind);
         assert_eq!(chip.resonators["q0"].coupling_quality, 2e4);
         assert_eq!(chip.noise_seed, Some(0));
+        assert_eq!(chip.flux_phase_bins, None);
+    }
+
+    #[test]
+    fn a_chip_rounds_the_phases_of_its_flux_pulses_to_a_sane_number_of_bins() {
+        let with = |bins: &str| format!("flux_phase_bins = {bins}\n{CHIP}");
+        assert_eq!(get_chip(&with("64")).unwrap().flux_phase_bins, Some(64));
+        for bins in ["0", "3", "2000000"] {
+            let message = get_chip(&with(bins)).unwrap_err().to_string();
+            assert!(message.contains("flux_phase_bins"), "{message}");
+        }
     }
 
     #[test]

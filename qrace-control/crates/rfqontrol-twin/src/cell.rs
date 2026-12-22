@@ -66,6 +66,12 @@ const MIN_COEFFICIENT: f64 = 1e-14;
 /// The smallest element of a superoperator of loss that is kept: far below what a population
 /// is told apart by.
 const MIN_ELEMENT: f64 = 1e-18;
+/// A flux pulse folded into one superoperator has its loss applied around each chunk of its
+/// unitary this long in ns, which is far longer than a nanosecond to keep a fold cheap.
+const FLUX_CHUNK: usize = 20;
+/// A cell of more states than this does not fold flux pulses: a fold is a matrix of the square
+/// of its states on each side.
+const MAX_FOLDED_STATES: usize = 24;
 
 type Matrix = DMatrix<Complex64>;
 /// Density matrices flattened by rows, one a column.
@@ -85,6 +91,9 @@ type PulsesKey = (i64, Vec<(usize, i64, Vec<[u64; 2]>, u64, u64)>);
 /// What tells a sample of stepped pulses apart, but for their phases: the steps it is played
 /// in, and each pulse's mode, its value's bits and its frequency's, by mode.
 type SampleKey = (usize, Vec<(usize, [u64; 2], u64)>);
+/// What tells a folded flux pulse apart: its mode, the digest of its samples, its frequency's
+/// bits and the bin of its phase.
+type FoldKey = (usize, [u64; 2], u64, usize);
 /// A pulse within a sample: its mode, value, frequency in Hz, and phase in turns at the sample's
 /// start, of its carrier on a flux line and against the cell's frame on a drive line.
 type InSample = (usize, Complex64, f64, f64);
@@ -238,6 +247,10 @@ pub(crate) struct Cell {
     tones: HashMap<ToneKey, Played>,
     pulses: HashMap<PulsesKey, Vec<(f64, Matrix)>>,
     samples: HashMap<SampleKey, SampleTable>,
+    /// How many bins a turn of a flux pulse's carrier phase is rounded to, if it is.
+    flux_bins: Option<usize>,
+    /// The flux pulses, each at a bin of its phase, as one superoperator of the cell's states.
+    folds: HashMap<FoldKey, Arc<Matrix>>,
     /// How often a sample is stepped through before its unitary is taken as a function of its
     /// phase.
     table_after: usize,
@@ -312,6 +325,8 @@ impl Cell {
             tones: HashMap::new(),
             pulses: HashMap::new(),
             samples: HashMap::new(),
+            flux_bins: None,
+            folds: HashMap::new(),
             table_after: (TABLE_AFTER / get_threads()).max(MIN_TABLE_AFTER),
         };
         let bare = cell.fit_bare(transmons, &statics);
@@ -322,6 +337,29 @@ impl Cell {
             (0..size).all(|column| row == column || cell.hamiltonian[(row, column)] == 0.0)
         });
         Ok(cell)
+    }
+
+    /// Rounds a flux pulse's carrier phase to a number of bins a turn, and plays each pulse at a
+    /// bin as one superoperator kept for the pulses that repeat it, whose phases run on from
+    /// shot to shot. A cell of more than `MAX_FOLDED_STATES` states plays them as it did.
+    pub(crate) fn set_flux_bins(&mut self, bins: Option<u32>) {
+        self.flux_bins = bins
+            .filter(|_| self.get_size() <= MAX_FOLDED_STATES)
+            .map(|bins| bins.max(1) as usize);
+        self.folds.clear();
+    }
+
+    /// A flux pulse's carrier phase in turns as the cell plays it, in its bin if it rounds them.
+    pub(crate) fn get_flux_phase(&self, phase: f64) -> f64 {
+        match self.flux_bins {
+            Some(bins) => self.get_flux_bin(phase) as f64 / bins as f64,
+            None => phase,
+        }
+    }
+
+    fn get_flux_bin(&self, phase: f64) -> usize {
+        let bins = self.flux_bins.unwrap_or(1);
+        (phase.rem_euclid(1.0) * bins as f64).round() as usize % bins
     }
 
     /// Its basis: each mode's level in each state.
@@ -423,7 +461,14 @@ impl Cell {
         start: i64,
         stop: i64,
     ) -> States {
-        if let Some(chunks) = self.get_sampled_unitaries(pulses, start, stop) {
+        if let [pulse] = pulses
+            && self.flux_bins.is_some()
+            && self.is_coupler(pulse.mode)
+            && let Some(fold) = self.get_folded(pulse, stop - start)
+        {
+            return &*fold * states;
+        }
+        if let Some(chunks) = self.get_sampled_unitaries(pulses, start, stop, DAMPING_CHUNK) {
             let chunks: Vec<(f64, &Matrix)> = chunks
                 .iter()
                 .map(|(length, unitary)| (*length, unitary))
@@ -562,6 +607,7 @@ impl Cell {
         pulses: &[Pulse],
         start: i64,
         stop: i64,
+        chunk: usize,
     ) -> Option<Vec<(f64, Matrix)>> {
         let steps = self.get_steps(pulses);
         let mut samples = Vec::with_capacity((stop - start) as usize);
@@ -612,7 +658,7 @@ impl Cell {
                 self.get_turned_unitary(&unitary, turn)
             });
         }
-        let chunks = (samples.chunks(DAMPING_CHUNK))
+        let chunks = (samples.chunks(chunk))
             .map(|chunk| {
                 let mut net = chunk[0].clone();
                 for sample in &chunk[1..] {
@@ -622,6 +668,62 @@ impl Cell {
             })
             .collect();
         Some(chunks)
+    }
+
+    /// A flux pulse as one superoperator of the cell's states, its carrier phase rounded to a bin,
+    /// its loss applied around each chunk of `FLUX_CHUNK` ns: kept for the pulses that repeat it.
+    fn get_folded(&mut self, pulse: &Pulse, length: i64) -> Option<Arc<Matrix>> {
+        let bin = self.get_flux_bin(pulse.phase);
+        let key = (
+            pulse.mode,
+            get_digest(pulse.envelope),
+            pulse.frequency.to_bits(),
+            bin,
+        );
+        if let Some(fold) = self.folds.get(&key) {
+            return Some(Arc::clone(fold));
+        }
+        let rounded = Pulse {
+            start: 0,
+            phase: self.get_flux_phase(pulse.phase),
+            ..*pulse
+        };
+        let chunks = self.get_sampled_unitaries(&[rounded], 0, length, FLUX_CHUNK)?;
+        let mut dampings = Vec::with_capacity(chunks.len() + 1);
+        dampings.push(self.get_damping(chunks.first()?.0 / 2.0));
+        for (index, (length, _)) in chunks.iter().enumerate() {
+            let next = chunks.get(index + 1).map_or(0.0, |(next, _)| *next);
+            dampings.push(self.get_damping((length + next) / 2.0));
+        }
+        let size = self.get_size();
+        let elements = size * size;
+        let totals = &self.totals;
+        let width = elements.div_ceil(get_threads() * 2).max(1);
+        let parts = get_mapped(elements.div_ceil(width), |part| {
+            let first = part * width;
+            let last = (first + width).min(elements);
+            let columns = States::from_fn(elements, last - first, |row, column| {
+                if row == first + column {
+                    Complex64::ONE
+                } else {
+                    Complex64::ZERO
+                }
+            });
+            let mut states = apply_sparse(&dampings[0], &columns);
+            for (index, (_, unitary)) in chunks.iter().enumerate() {
+                states = get_turned_by(&states, unitary, totals);
+                states = apply_sparse(&dampings[index + 1], &states);
+            }
+            states
+        });
+        let mut fold = Matrix::zeros(elements, elements);
+        for (part, columns) in parts.iter().enumerate() {
+            fold.columns_mut(part * width, columns.ncols())
+                .copy_from(columns);
+        }
+        let fold = Arc::new(fold);
+        keep(&mut self.folds, key, Arc::clone(&fold));
+        Some(fold)
     }
 
     /// How many steps a sample of pulses is played in: as many as the pulse whose frequency
@@ -1761,6 +1863,63 @@ mod tests {
             .filter(|played| matches!(played, SampleTable::Smooth(_)))
             .count();
         assert_eq!(smooth, 1);
+    }
+
+    #[test]
+    fn a_folded_flux_pulse_plays_as_stepping_through_it_within_its_bin() {
+        let transmons = [
+            ("q0".to_owned(), get_transmon(4.8e9, 50e-6, 60e-6)),
+            ("q1".to_owned(), get_transmon(5.1e9, 50e-6, 60e-6)),
+        ];
+        let coupler = Coupler {
+            max_frequency: 7.3e9,
+            anharmonicity: -75e6,
+            couplings: [77e6, 80e6],
+            flux_offset: 0.25,
+            flux_per_amplitude: 0.25,
+            ..get_coupler(["q0", "q1"])
+        };
+        let mut cell = Cell::new(&transmons, &[("c".to_owned(), coupler, 0.25)], &[]).unwrap();
+        let envelope: Vec<Complex64> = (0..200)
+            .map(|index: i32| {
+                let ramp = f64::from(index.min(199 - index).min(4) + 1) / 5.0;
+                Complex64::new(0.2 * ramp, 0.0)
+            })
+            .collect();
+        let size = cell.get_size();
+        let dressed = cell.get_mixture(&DMatrix::identity(size, size));
+        let get_pulse = |phase| Pulse {
+            mode: 2,
+            start: 0,
+            envelope: &envelope,
+            frequency: 182e6,
+            phase,
+        };
+        let phases = [0.0, 0.123_456_789, 0.5, 0.987_654_321, 0.3 + 1.0 / 128.0];
+        for phase in phases {
+            cell.set_flux_bins(None);
+            let exact = cell.play_stepped(&dressed, &[get_pulse(phase)], 0, 200);
+            let exact = cell.get_populations(&exact);
+            cell.set_flux_bins(Some(64));
+            let rounded = cell.get_flux_phase(phase);
+            assert!((rounded - phase).abs() <= 1.0 / 128.0 + 1e-12);
+            let folded = cell.play_stepped(&dressed, &[get_pulse(phase)], 0, 200);
+            let folded = cell.get_populations(&folded);
+            cell.set_flux_bins(None);
+            let at_bin = cell.play_stepped(&dressed, &[get_pulse(rounded)], 0, 200);
+            let at_bin = cell.get_populations(&at_bin);
+            // Of its loss in chunks of 20 ns, and then of its phase in its bin.
+            assert!((&at_bin - &folded).abs().max() < 2e-4, "{at_bin} {folded}");
+            assert!((&exact - &folded).abs().max() < 1e-3, "{exact} {folded}");
+        }
+        // Two pulses at one bin are one fold; a bin is not another's.
+        cell.set_flux_bins(Some(64));
+        let size = cell.folds.len();
+        cell.play_stepped(&dressed, &[get_pulse(0.5 + 1.0 / 256.0)], 0, 200);
+        cell.play_stepped(&dressed, &[get_pulse(0.5 - 1.0 / 256.0)], 0, 200);
+        assert_eq!(cell.folds.len(), size + 1);
+        cell.play_stepped(&dressed, &[get_pulse(0.5 + 1.0 / 64.0)], 0, 200);
+        assert_eq!(cell.folds.len(), size + 2);
     }
 
     #[test]

@@ -764,7 +764,7 @@ fn get_stretch_key(cell: &Cell, pulses: &[Pulse], from: i64, to: i64) -> Stretch
         .iter()
         .map(|pulse| {
             let turns = if cell.is_coupler(pulse.mode) {
-                pulse.phase
+                cell.get_flux_phase(pulse.phase)
             } else {
                 let group = if cell.is_each_number_kept() {
                     pulse.mode

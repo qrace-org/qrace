@@ -177,7 +177,8 @@ impl TwinChip {
                     ))
                 })
                 .collect::<Result<Vec<_>>>()?;
-            let cell = Cell::new(&shifted, &couplers, &energies)?;
+            let mut cell = Cell::new(&shifted, &couplers, &energies)?;
+            cell.set_flux_bins(self.chip.flux_phase_bins);
             self.cells.insert(
                 key.clone(),
                 KeptCell {

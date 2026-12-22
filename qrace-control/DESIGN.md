@@ -278,6 +278,11 @@ but each of their samples does the same as a function of one phase: the carrier'
 drive's against the first's, the first's a turn of the frame, which keeps the number of excitations.
 Once a sample repeats, its unitary is kept as a Fourier sum over that phase, known within 1e-10 of
 stepping through it, and a flat CZ is summed rather than stepped.
+A chip can round a flux pulse's carrier phase to bins (`flux_phase_bins`, as tergite-twin does at 64), and
+then the pulse at a bin is played as one superoperator of the cell, its loss applied around each 20 ns of
+it, which is kept for every shot whose phase falls in the bin. That costs about 1e-3 in populations
+over a CZ benchmark, of which the bin's width is most; a drive's phase is never rounded, as 20 rounds of
+a drive's phase at 64 bins are off by 2e-2.
 `cargo bench -p rfqontrol-twin` measures a recalibration of a coupled pair.
 
 It is started four ways, each giving the addresses of its clusters and racks, which a program then connects
