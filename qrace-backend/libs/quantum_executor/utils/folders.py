@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 
-def gen_tuid() -> str:
+def generate_tuid() -> str:
     """Generates a time-based unique identifier, a TUID, as quantify-core does
 
     Returns:

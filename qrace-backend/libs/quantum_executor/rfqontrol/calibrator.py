@@ -65,6 +65,8 @@ BENCHMARKING_NODES = ("randomized_benchmarking",)
 _CZ_MIXER_FREQUENCY = 4.4e9
 # a DRAG pulse is this many of its sigmas long, as the tuner's
 _DRAG_SIGMAS = 8
+# the coupler's fields of the phases the CZ leaves on its control and target, in degrees
+_PHASES = ("cz_dynamic_control", "cz_dynamic_target")
 
 
 class RfqontrolTunerCalibrator(Calibrator[CalibrationHardware]):
@@ -334,7 +336,3 @@ def _get_coupler(
         ),
         pulse_type=CalibrationValue.from_scalar("wacqt_cz"),
     )
-
-
-# the coupler's fields of the phases the CZ leaves on its control and target, in degrees
-_PHASES = ("cz_dynamic_control", "cz_dynamic_target")

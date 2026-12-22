@@ -197,7 +197,7 @@ class _Phases:
     shifted: Dict[str, float]
     cz: Mapping[str, Tuple[float, float]]
 
-    def shift(self, clock: str, degrees: float) -> None:
+    def add_shift(self, clock: str, degrees: float) -> None:
         """Keeps a shift of the clock"""
         if not math.isnan(degrees):
             self.shifted[clock] = self.shifted.get(clock, 0.0) + degrees
@@ -247,8 +247,8 @@ def _get_operations(
         cz = _get_cz(gate, element_names, edge_names)
         parent_name, child_name = cz.data["gate_info"]["device_elements"]
         parent, child = phases.cz.get(f"{parent_name}_{child_name}", (0.0, 0.0))
-        phases.shift(f"{parent_name}.01", parent)
-        phases.shift(f"{child_name}.01", child)
+        phases.add_shift(f"{parent_name}.01", parent)
+        phases.add_shift(f"{child_name}.01", child)
         return [cz]
     if not isinstance(gate, (gates.Measure, gates.Reset, gates.Rxy, gates.Rz)):
         return []
@@ -269,7 +269,7 @@ def _get_operations(
                 qubit=element,
             )
         ]
-    phases.shift(f"{element}.01", sign * math.degrees(gate.theta))
+    phases.add_shift(f"{element}.01", sign * math.degrees(gate.theta))
     # a Qblox sequencer updates a clock's phase at most once per grid interval
     return [
         Rz(theta=sign * math.degrees(gate.theta), qubit=element),
@@ -376,7 +376,7 @@ def _get_frame_operations(
     sign = -1 if _is_ahead(op.frame, ahead_elements) else 1
     if isinstance(op, gates.ShiftPhase):
         degrees = sign * math.degrees(op.phase)
-        phases.shift(clock, degrees)
+        phases.add_shift(clock, degrees)
         shift = ShiftClockPhase(phase_shift=degrees, clock=clock)
         return [(shift, QBLOX_TIMEGRID_INTERVAL)]
     if isinstance(op, gates.SetPhase):

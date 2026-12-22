@@ -108,8 +108,8 @@ class RfqontrolExecutor(QuantumExecutor):
         calib_spi_conf: Optional[Path] = None,
         calib_seed_file: Optional[Path] = None,
         calibrator: CalibratorName = "none",
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         """
         Args:
             quantify_config_file: the clusters' hardware config, qblox-scheduler's, which
@@ -158,7 +158,7 @@ class RfqontrolExecutor(QuantumExecutor):
         self._rack = self._get_rack()
         self._biases: Dict[str, BiasLine] = {}
         self._twin = self._start_twin()
-        self._park_couplers()
+        self._set_parking_currents()
         self._addresses = self._get_addresses()
         self._apply_calibration()
 
@@ -197,7 +197,7 @@ class RfqontrolExecutor(QuantumExecutor):
                 self._frame_frequencies,
                 general.dt,
             )
-            compiled = self._compile(program, native_config.shots)
+            compiled = self._get_compiled(program, native_config.shots)
             experiments.append(
                 CircuitExperiment(
                     name=get_experiment_name(circuit.name, idx + 1),
@@ -273,7 +273,7 @@ class RfqontrolExecutor(QuantumExecutor):
             calibration, self.backend_config, self.hardware_config
         )
 
-    def recalibrate(self, **kwargs) -> DeviceCalibration | None:
+    def recalibrate(self, **kwargs: Any) -> DeviceCalibration | None:
         """Recalibrates the device with its calibrator, on its clusters or twin, and
         keeps the calibration in the seed file and for the jobs after it
 
@@ -301,7 +301,7 @@ class RfqontrolExecutor(QuantumExecutor):
         self._apply_calibration()
         return calibration
 
-    def close(self):
+    def close(self) -> None:
         """Stops the twin of a simulated chip"""
         if self._twin is not None:
             self._twin.stop()
@@ -315,7 +315,7 @@ class RfqontrolExecutor(QuantumExecutor):
         )
         self._frame_frequencies = get_calibrated_frame_frequencies(self.backend_config)
 
-    def _compile(self, program: Program, shots: int) -> CompiledProgram:
+    def _get_compiled(self, program: Program, shots: int) -> CompiledProgram:
         """Compiles a program to each cluster's instructions
 
         Raises:
@@ -363,7 +363,7 @@ class RfqontrolExecutor(QuantumExecutor):
             modules=get_modules(conf.modules or {}),
         )
 
-    def _park_couplers(self) -> None:
+    def _set_parking_currents(self) -> None:
         """Sets each coupler the twin biases to the parking current of its calibration, as
         a real rack keeps it from the recalibration before; the twin's starts at 0 A"""
         if self._twin is None or self._rack is None or not self._biases:

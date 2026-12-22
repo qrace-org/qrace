@@ -48,7 +48,7 @@ class ModuleConfig(BaseModel):
     # Additional module-specific fields can be provided.
 
     @field_validator("instrument_type")
-    def validate_module_instrument_type(cls, v):
+    def validate_module_instrument_type(cls, v: str) -> str:
         """Accepts only the known module types
 
         Args:
@@ -95,7 +95,7 @@ class InstrumentConfig(BaseModel):
     )
 
     @field_validator("instrument_type")
-    def validate_instrument_type(cls, v):
+    def validate_instrument_type(cls, v: str) -> str:
         """Accepts only the known top-level instrument types
 
         Args:

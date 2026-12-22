@@ -35,7 +35,7 @@ from libs.quantum_executor.base.quantum_job import (
 )
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig, QuantumJob
 from libs.quantum_executor.base.quantum_job.typing import QExperimentResult
-from libs.quantum_executor.utils.folders import create_exp_folder, gen_tuid
+from libs.quantum_executor.utils.folders import create_exp_folder, generate_tuid
 from libs.quantum_executor.utils.logger import ExperimentLogger
 from utils.exc import UnsupportedCircuitError
 
@@ -172,7 +172,7 @@ def create_experiment_folder(executor: QuantumExecutor) -> Tuple[str, Path]:
     Returns:
         the experiments' TUID, and their folder
     """
-    tuid = gen_tuid()
+    tuid = generate_tuid()
     return tuid, Path(create_exp_folder(tuid=tuid, datadir=executor.data_dir))
 
 
@@ -206,7 +206,7 @@ def preprocess_circuits(
         params, n_qubits=executor.backend_config.general_config.num_qubits
     )
     expt_metadata = CircuitExptMetadata(
-        native_config=native_config, tuid=tuid or gen_tuid(), params=params
+        native_config=native_config, tuid=tuid or generate_tuid(), params=params
     )
     tuid = expt_metadata.tuid
     create_exp_folder(tuid=tuid, name=expt_metadata.tag, datadir=executor.data_dir)

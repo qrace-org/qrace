@@ -167,7 +167,7 @@ class _Writer:
             if clock is not None:
                 lines.append(f"    @rfqontrol.clock {clock}")
             lines.append(
-                f"    frame {name} = newframe({port}, {_number(frequency)}, 0.0);"
+                f"    frame {name} = newframe({port}, {_format_number(frequency)}, 0.0);"
             )
         if self.captured:
             lines.append(f"    bit[{self.captured}] {CAPTURED};")
@@ -180,9 +180,9 @@ class _Writer:
         if self.retuned:
             lines.append("cal {")
             for name, frequency in self.retuned.items():
-                lines.append(f"    set_frequency({name}, {_number(frequency)});")
+                lines.append(f"    set_frequency({name}, {_format_number(frequency)});")
             lines.append("}")
-        lines.append(f"delay[{_duration(RELAXATION_DURATION)}];")
+        lines.append(f"delay[{_format_duration(RELAXATION_DURATION)}];")
         lines += self.statements
         missing = sorted(set(range(len(self.labels))) - set(self.labels))
         if missing:
@@ -197,11 +197,11 @@ class _Writer:
         if isinstance(gate, gates.Rxy):
             self._add_rxy_defcal(gate.qubit)
             self.statements.append(
-                f"rxy({_number(gate.theta)}, {_number(gate.phi)}) q[{gate.qubit}];"
+                f"rxy({_format_number(gate.theta)}, {_format_number(gate.phi)}) q[{gate.qubit}];"
             )
         elif isinstance(gate, gates.Rz):
             self._add_rz_defcal(gate.qubit)
-            self.statements.append(f"rz({_number(gate.theta)}) q[{gate.qubit}];")
+            self.statements.append(f"rz({_format_number(gate.theta)}) q[{gate.qubit}];")
         elif isinstance(gate, gates.CZ):
             self._add_cz_defcal(gate.control, gate.target)
             self.statements.append(f"cz q[{gate.control}], q[{gate.target}];")
@@ -216,13 +216,15 @@ class _Writer:
             self.measured += 1
         elif isinstance(gate, gates.Reset):
             self.statements.append(
-                f"delay[{_duration(RESET_DURATION)}] q[{gate.qubit}];"
+                f"delay[{_format_duration(RESET_DURATION)}] q[{gate.qubit}];"
             )
         elif isinstance(gate, gates.Delay):
             duration = round(gate.duration / TIMEGRID) * TIMEGRID
             if duration > 0:
                 for qubit in gate.qubits:
-                    self.statements.append(f"delay[{_duration(duration)}] q[{qubit}];")
+                    self.statements.append(
+                        f"delay[{_format_duration(duration)}] q[{qubit}];"
+                    )
         elif isinstance(gate, gates.Barrier):
             qubits = ", ".join(f"q[{qubit}]" for qubit in gate.qubits)
             self.statements.append(f"barrier {qubits};" if qubits else "barrier q;")
@@ -251,10 +253,10 @@ class _Writer:
             )
         return qubit_id, qubit
 
-    def _drive(self, qubit: Qubit) -> str:
+    def _get_drive_frame(self, qubit: Qubit) -> str:
         return self.frames.add(f"{qubit.name}_01", f"{qubit.name}_mw", qubit.frequency)
 
-    def _readout(self, qubit: Qubit) -> Tuple[str, str]:
+    def _get_readout_frames(self, qubit: Qubit) -> Tuple[str, str]:
         readout = self.frames.add(
             f"{qubit.name}_ro", f"{qubit.name}_res", qubit.readout_frequency
         )
@@ -271,7 +273,7 @@ class _Writer:
 
     def _add_rxy_defcal(self, index: int) -> None:
         qubit_id, qubit = self._get_qubit(index)
-        drive = self._drive(qubit)
+        drive = self._get_drive_frame(qubit)
         # the samples the published x plays, so that a job's copy of it plays the same
         samples = format_samples(get_drag_samples(qubit))
         self.defcals.setdefault(
@@ -284,31 +286,31 @@ class _Writer:
 
     def _add_rz_defcal(self, index: int) -> None:
         qubit_id, qubit = self._get_qubit(index)
-        drive = self._drive(qubit)
+        drive = self._get_drive_frame(qubit)
         self.defcals.setdefault(
             f"rz {index}",
             f"defcal rz(float theta) ${index} {{\n"
             f"    shift_phase({drive}, {self._sign(qubit_id)} * theta);\n"
-            f"    delay[{_duration(TIMEGRID)}] {drive};\n"
+            f"    delay[{_format_duration(TIMEGRID)}] {drive};\n"
             f"}}\n",
         )
 
     def _add_measure_defcal(self, index: int) -> None:
         _, qubit = self._get_qubit(index, is_read=True)
-        readout, acquisition = self._readout(qubit)
+        readout, acquisition = self._get_readout_frames(qubit)
         delay = (
-            f"    delay[{_duration(qubit.acq_delay)}] {acquisition};\n"
+            f"    delay[{_format_duration(qubit.acq_delay)}] {acquisition};\n"
             if qubit.acq_delay > 0
             else ""
         )
         self.defcals.setdefault(
             f"measure {index}",
             f"defcal measure ${index} -> bit {{\n"
-            f"    play({readout}, constant({_number(qubit.readout_amplitude)}, "
-            f"{_duration(qubit.readout_duration)}));\n"
+            f"    play({readout}, constant({_format_number(qubit.readout_amplitude)}, "
+            f"{_format_duration(qubit.readout_duration)}));\n"
             f"{delay}"
             f"    return capture_v1({acquisition}, "
-            f"{_duration(qubit.integration_time)});\n"
+            f"{_format_duration(qubit.integration_time)});\n"
             f"}}\n",
         )
 
@@ -321,8 +323,8 @@ class _Writer:
                 f"qubits {control_qubit.name} and {target_qubit.name} have no coupler"
             )
         drives = {
-            control_id: self._drive(control_qubit),
-            target_id: self._drive(target_qubit),
+            control_id: self._get_drive_frame(control_qubit),
+            target_id: self._get_drive_frame(target_qubit),
         }
         flux = self.frames.add(
             f"{coupler.name}_cz", f"{coupler.name}_fl", coupler.frequency
@@ -330,20 +332,20 @@ class _Writer:
         body = []
         if coupler.duration > 0:
             if coupler.wait > 0:
-                body.append(f"delay[{_duration(coupler.wait)}] {flux};")
+                body.append(f"delay[{_format_duration(coupler.wait)}] {flux};")
             square = format_samples(get_soft_square_samples(coupler))
             body.append(f"waveform square = {square};")
             body.append(f"play({flux}, square);")
             if coupler.wait > 0:
-                body.append(f"delay[{_duration(coupler.wait)}] {flux};")
+                body.append(f"delay[{_format_duration(coupler.wait)}] {flux};")
         body.append(f"barrier {flux}, {drives[control_id]}, {drives[target_id]};")
         for qubit_id, phase in (
             (coupler.parent, coupler.parent_phase),
             (coupler.child, coupler.child_phase),
         ):
-            body.append(f"shift_phase({drives[qubit_id]}, {_number(phase)});")
+            body.append(f"shift_phase({drives[qubit_id]}, {_format_number(phase)});")
         for drive in drives.values():
-            body.append(f"delay[{_duration(TIMEGRID)}] {drive};")
+            body.append(f"delay[{_format_duration(TIMEGRID)}] {drive};")
         lines = "".join(f"    {line}\n" for line in body)
         self.defcals.setdefault(
             f"cz {control} {target}",
@@ -413,7 +415,7 @@ class _Writer:
     def _get_block_statements(self, op: gates.PulseOperation, frame: str) -> List[str]:
         """Gets the statements of a block's operation on a frame, which hold the frame as
         long as the quantify executor's do"""
-        grid = f"delay[{_duration(TIMEGRID)}] {frame};"
+        grid = f"delay[{_format_duration(TIMEGRID)}] {frame};"
         is_ahead_drive = (
             op.frame.kind == "drive" and op.frame.qubit_ids[0] in self.ahead
         )
@@ -426,17 +428,19 @@ class _Writer:
                 )
             first = complex(op.samples[0]) if len(op.samples) else 0j
             if len(op.samples) and all(sample == first for sample in op.samples):
-                level = _complex(first) if first.imag else _number(first.real)
-                duration = _duration(len(op.samples) * SAMPLE_TIME)
+                level = (
+                    _format_complex(first) if first.imag else _format_number(first.real)
+                )
+                duration = _format_duration(len(op.samples) * SAMPLE_TIME)
                 return [f"play({frame}, constant({level}, {duration}));"]
             self.waveforms += 1
             name = f"w{self.waveforms}"
-            samples = ", ".join(_complex(sample) for sample in op.samples)
+            samples = ", ".join(_format_complex(sample) for sample in op.samples)
             return [f"waveform {name} = {{{samples}}};", f"play({frame}, {name});"]
         if isinstance(op, gates.ShiftPhase):
-            return [f"shift_phase({frame}, {_number(sign * op.phase)});", grid]
+            return [f"shift_phase({frame}, {_format_number(sign * op.phase)});", grid]
         if isinstance(op, gates.SetPhase):
-            return [f"set_phase({frame}, {_number(sign * op.phase)});", grid]
+            return [f"set_phase({frame}, {_format_number(sign * op.phase)});", grid]
         if isinstance(op, (gates.ShiftFrequency, gates.SetFrequency)):
             port, frequency, _ = self.frames.declared[frame]
             self.retuned.setdefault(frame, frequency)
@@ -445,9 +449,9 @@ class _Writer:
                 if isinstance(op, gates.ShiftFrequency)
                 else "set_frequency"
             )
-            return [f"{verb}({frame}, {_number(op.frequency)});", grid]
+            return [f"{verb}({frame}, {_format_number(op.frequency)});", grid]
         if isinstance(op, gates.FrameDelay):
-            return [f"delay[{_duration(op.duration)}] {frame};"]
+            return [f"delay[{_format_duration(op.duration)}] {frame};"]
         if isinstance(op, gates.Capture):
             qubit = get_element_name(op.frame.qubit_ids[0])
             port, frequency, _ = self.frames.declared[frame]
@@ -459,27 +463,27 @@ class _Writer:
             self.labels[op.channel] = f"{CAPTURED}[{self.captured}]"
             statement = (
                 f"{CAPTURED}[{self.captured}] = capture_v1({acquisition}, "
-                f"{_duration(math.ceil(round(op.duration / TIMEGRID, 9)) * TIMEGRID)});"
+                f"{_format_duration(math.ceil(round(op.duration / TIMEGRID, 9)) * TIMEGRID)});"
             )
             self.captured += 1
             return [f"barrier {frame}, {acquisition};", statement]
         raise UnsupportedCircuitError(f"{type(op).__name__} is not supported")
 
 
-def _number(value: float) -> str:
+def _format_number(value: float) -> str:
     """A number as the program writes it"""
     return repr(float(value))
 
 
-def _complex(value: complex) -> str:
+def _format_complex(value: complex) -> str:
     """A complex sample as the program writes it"""
     value = complex(value)
     if value.imag == 0:
-        return _number(value.real)
+        return _format_number(value.real)
     sign = "-" if math.copysign(1.0, value.imag) < 0 else "+"
-    return f"{_number(value.real)} {sign} {_number(abs(value.imag))}im"
+    return f"{_format_number(value.real)} {sign} {_format_number(abs(value.imag))}im"
 
 
-def _duration(seconds: float) -> str:
+def _format_duration(seconds: float) -> str:
     """A duration as the program writes it, in nanoseconds"""
     return f"{seconds * 1e9:.6f}".rstrip("0").rstrip(".") + "ns"

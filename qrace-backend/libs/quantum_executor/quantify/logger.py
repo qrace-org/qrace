@@ -18,7 +18,7 @@
 tables and Q1ASM programs"""
 
 from pathlib import Path
-from typing import Dict, Optional, Union
+from typing import Any, Dict, Optional, Union
 
 import pandas as pd
 import tabulate
@@ -46,7 +46,7 @@ class Line:
 class QuantifyExperimentLogger(ExperimentLogger):
     """Logs an experiment's messages, schedules and Q1ASM programs to its folder"""
 
-    def __init__(self, tuid: str, /, **kwargs):
+    def __init__(self, tuid: str, /, **kwargs: Any) -> None:
         """Initialize the logger for the ongoing experiment; see ExperimentLogger"""
         super().__init__(tuid, **kwargs)
         self.last_timing_table = pd.DataFrame()
@@ -81,7 +81,9 @@ class QuantifyExperimentLogger(ExperimentLogger):
 
         return program_set
 
-    def log_schedule(self, schedule: Union["TimeableSchedule", "CompiledSchedule"], /):
+    def log_schedule(
+        self, schedule: Union["TimeableSchedule", "CompiledSchedule"], /
+    ) -> None:
         """Log the timing table for a Quantify schedule.
         When the current schedule has changed operations since the last one logged, the entire
         current timing table is logged. If they are identical, it is not logged again.
@@ -155,7 +157,7 @@ class QuantifyExperimentLogger(ExperimentLogger):
         fstr += "\n"
         return fstr
 
-    def log_Q1ASM_programs(self, compiled_schedule: "CompiledSchedule", /):
+    def log_Q1ASM_programs(self, compiled_schedule: "CompiledSchedule", /) -> None:
         """Log the Q1ASM programs of all sequencers of all instruments of all instruments
         as specified by a given compiled Quantify schedule.
         A delta is computed with the last compiled schedule and only the changed sequencing
