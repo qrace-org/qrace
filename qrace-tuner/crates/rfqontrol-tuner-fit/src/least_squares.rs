@@ -14,6 +14,10 @@
 //! with bounds kept by lmfit's change of variables, and each parameter's error from the covariance scaled by
 //! the reduced chi-square.
 //!
+//! Unlike lmfit, the covariance is of the parameters themselves, not of the change of variables: that has no
+//! slope on a bound, so a parameter the data hardly know, which the fit leaves on its bound, would have a
+//! column of rounding there, and leave every error unknown.
+//!
 //! Unlike lmfit, a fit that converges is started again from where it stopped, until its chi-square stops
 //! falling: in a flat valley, such as a resonator's with the amplitude's slope free, MINPACK stops short of
 //! the minimum.
@@ -204,27 +208,40 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
     }
 
     /// The Jacobian by forward differences, as MINPACK's `lmdif`: each step relative to the internal value.
-    /// For the errors, `bounded_step` makes the step of a parameter bounded both ways at least the step of
-    /// an internal value of 1: inside it is an angle, near 0 in the middle of its bounds, and a step relative
-    /// to that would leave a value such as a frequency in GHz unchanged by the rounding, and its column 0.
-    fn get_jacobian(&self, bounded_step: bool) -> DMatrix<f64> {
-        let step = f64::EPSILON.sqrt();
+    fn get_jacobian(&self) -> DMatrix<f64> {
         let residuals = self.get_residuals();
         let mut jacobian = DMatrix::zeros(residuals.len(), self.internal.len());
         for column in 0..self.internal.len() {
             let mut internal = self.internal.clone();
-            let parameter = &self.parameters[self.varying[column]];
-            let scale = match bounded_step && parameter.min.is_finite() && parameter.max.is_finite()
-            {
-                true => internal[column].abs().max(1.0),
-                false => internal[column].abs(),
-            };
-            let delta = match step * scale {
-                0.0 => step,
-                delta => delta,
-            };
+            let delta = get_step(internal[column].abs());
             internal[column] += delta;
             let shifted = self.get_residuals_at(&internal);
+            jacobian.set_column(column, &((shifted - &residuals) / delta));
+        }
+        jacobian
+    }
+
+    /// The Jacobian in the varying parameters themselves, for the errors, by forward differences. Each step
+    /// is relative to the value, or to half the range of a parameter bounded both ways where that is
+    /// larger: a value near 0, such as a slope, then still moves the residuals by more than the rounding.
+    /// A step that would cross the upper bound is taken back from it instead.
+    fn get_external_jacobian(&self) -> DMatrix<f64> {
+        let values = self.get_values(&self.internal);
+        let residuals = DVector::from_vec((self.residuals)(&values));
+        let mut jacobian = DMatrix::zeros(residuals.len(), self.varying.len());
+        for (column, &index) in self.varying.iter().enumerate() {
+            let Parameter { min, max, .. } = self.parameters[index];
+            let half_range = match min.is_finite() && max.is_finite() {
+                true => (max - min) / 2.0,
+                false => 0.0,
+            };
+            let mut delta = get_step(values[index].abs().max(half_range));
+            if values[index] + delta > max {
+                delta = -delta;
+            }
+            let mut shifted = values.clone();
+            shifted[index] += delta;
+            let shifted = DVector::from_vec((self.residuals)(&shifted));
             jacobian.set_column(column, &((shifted - &residuals) / delta));
         }
         jacobian
@@ -249,7 +266,7 @@ impl<F: Fn(&[f64]) -> Vec<f64>> LeastSquaresProblem<f64, Dyn, Dyn> for Problem<'
     }
 
     fn jacobian(&self) -> Option<DMatrix<f64>> {
-        Some(self.get_jacobian(false)).filter(|jacobian| jacobian.iter().all(|d| d.is_finite()))
+        Some(self.get_jacobian()).filter(|jacobian| jacobian.iter().all(|d| d.is_finite()))
     }
 }
 
@@ -298,14 +315,13 @@ fn from_internal(parameter: &Parameter, internal: f64) -> f64 {
     }
 }
 
-/// The derivative of `from_internal`, which carries the covariance out of the internal variables.
-fn get_gradient(parameter: &Parameter, internal: f64) -> f64 {
-    let Parameter { min, max, .. } = *parameter;
-    match (min.is_finite(), max.is_finite()) {
-        (true, true) => internal.cos() * (max - min) / 2.0,
-        (true, false) => internal / (internal * internal + 1.0).sqrt(),
-        (false, true) => -internal / (internal * internal + 1.0).sqrt(),
-        (false, false) => 1.0,
+/// A forward difference's step for a value of `scale`, as MINPACK's: the square root of the machine's
+/// precision, relative to it, or absolute at 0.
+fn get_step(scale: f64) -> f64 {
+    let step = f64::EPSILON.sqrt();
+    match step * scale {
+        0.0 => step,
+        delta => delta,
     }
 }
 
@@ -350,7 +366,7 @@ fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
     problem: &Problem<'_, F>,
     reduced_chi_square: f64,
 ) -> Option<Vec<f64>> {
-    let mut jacobian = problem.get_jacobian(true);
+    let mut jacobian = problem.get_external_jacobian();
     // Each column scaled to unit length, and the inverse scaled back: the same covariance, but one that
     // parameters of very different scales, such as a phase's slope and offset over a frequency in GHz, do
     // not leave to the rounding.
@@ -369,11 +385,8 @@ fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
             covariance[(row, column)] /= norms[row] * norms[column];
         }
     }
-    let errors: Vec<f64> = (problem.varying.iter().enumerate())
-        .map(|(position, &index)| {
-            let gradient = get_gradient(&problem.parameters[index], problem.internal[position]);
-            (covariance[(position, position)] * reduced_chi_square).sqrt() * gradient.abs()
-        })
+    let errors: Vec<f64> = (0..norms.len())
+        .map(|position| (covariance[(position, position)] * reduced_chi_square).sqrt())
         .collect();
     errors
         .iter()
@@ -418,6 +431,37 @@ mod tests {
         );
     }
 
+    /// A line and a curvature the data hardly know, which the fit leaves on its bound, where the change of
+    /// variables has no slope: every error is still known, the curvature's larger than its range.
+    #[test]
+    fn a_parameter_on_its_bound_leaves_the_errors_known() {
+        let xs: Vec<f64> = (0..21).map(|i| f64::from(i) / 20.0).collect();
+        let measured: Vec<f64> = (xs.iter().enumerate())
+            .map(|(i, x)| 0.3 + 2.0 * x + 1e-3 * (f64::from(i as u32) * 2.4).sin())
+            .collect();
+        let residuals = |values: &[f64]| -> Vec<f64> {
+            (xs.iter().zip(&measured))
+                .map(|(x, measured)| {
+                    values[0] + values[1] * x + 1e-4 * values[2] * x * x - measured
+                })
+                .collect()
+        };
+        let parameters = [
+            Parameter::new("offset", 0.3),
+            Parameter::new("slope", 2.0),
+            Parameter::bounded("curvature", 0.0, -1.0, 1.0),
+        ];
+        let mut problem = Problem::new(&parameters, &residuals);
+        problem.internal[2] = std::f64::consts::FRAC_PI_2;
+        assert_eq!(problem.get_values(&problem.internal)[2], 1.0);
+
+        let errors = get_errors(&problem, 1e-6).expect("errors");
+
+        assert!(errors[0] > 0.0 && errors[0] < 1e-2, "{errors:?}");
+        assert!(errors[1] > 0.0 && errors[1] < 1e-1, "{errors:?}");
+        assert!(errors[2] > 2.0, "{errors:?}");
+    }
+
     #[test]
     fn a_bounded_value_survives_the_change_of_variables() {
         for (min, max) in [(-2.0, 3.0), (-2.0, f64::INFINITY), (f64::NEG_INFINITY, 3.0)] {
@@ -439,18 +483,5 @@ mod tests {
             1e-3
         );
         assert_eq!(get_start(&Parameter::new("p", 3.0)), 3.0);
-    }
-
-    #[test]
-    fn the_gradient_is_the_derivative_of_the_change_of_variables() {
-        for (min, max) in [(-2.0, 3.0), (-2.0, f64::INFINITY), (f64::NEG_INFINITY, 3.0)] {
-            let parameter = Parameter::bounded("p", 0.7, min, max);
-            let internal = to_internal(&parameter, 0.7);
-            let step = 1e-6;
-            let difference = (from_internal(&parameter, internal + step)
-                - from_internal(&parameter, internal - step))
-                / (2.0 * step);
-            assert!((get_gradient(&parameter, internal) - difference).abs() < 1e-8);
-        }
     }
 }

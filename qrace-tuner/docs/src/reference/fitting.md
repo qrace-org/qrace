@@ -30,9 +30,11 @@ offset.vary = false;
 - **Bounds** by lmfit's change of variables: a parameter bounded on both sides is the sine of a free one, and
   one bounded on a side a hyperbola. A start outside its bounds is moved to the nearest, and a start on a
   bound a thousandth of the range inside it, since the change of variables has no slope there.
-- **Errors** from the covariance at the minimum, carried out of the change of variables and scaled by the
-  reduced chi-square. A parameter's error is `None` where the covariance is singular, and for a parameter
-  that does not vary.
+- **Errors** from the covariance at the minimum, scaled by the reduced chi-square. Unlike lmfit's, it is the
+  covariance of the parameters themselves, not of the change of variables, which has no slope on a bound: a
+  parameter the data hardly know, which the fit leaves on its bound, then still has an error, and so do the
+  others. A parameter's error is `None` where the covariance is singular, and for a parameter that does not
+  vary.
 - **Restarts**, which lmfit does not do: a fit that converges is started again from where it stopped,
   until its chi-square stops falling. In a flat valley MINPACK stops short of the minimum, and the restarts
   find a lower one. The restarts together evaluate the residuals about as often as one fit may.

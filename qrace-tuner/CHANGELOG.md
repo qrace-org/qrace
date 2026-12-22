@@ -191,6 +191,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A fit's errors are of its parameters themselves, not of lmfit's change of variables, which has no slope on
+  a bound: a resonator's amplitude slope `alpha`, which the data hardly know, ended on its bound so near it,
+  depending on the noise, that every error was unknown, and a valid dip failed, as one of the twin's did.
 - A Rust `SessionConfig` whose output was an empty path wrote `results.json` where it ran: one is now
   `InvalidInput`.
 - A fitted parameter bounded both ways, in the middle of its bounds, had no error: the step of the Jacobian

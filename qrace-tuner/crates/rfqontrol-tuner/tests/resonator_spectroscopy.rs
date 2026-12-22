@@ -68,6 +68,44 @@ fn the_dips_tergite_tuner_recorded_are_found_where_it_found_them() {
     assert_eq!(count, 12);
 }
 
+/// Dips the twin measured, each with the qubit excited, in `resonator_spectroscopy_1` of `named_qubits` at
+/// noise seed 29. The data hardly know the amplitude's slope `alpha`, which the fit leaves on its bound of
+/// 1: zeta's so near it that the change of variables had no slope there, and every error was unknown. Each
+/// is found within a twentieth of its linewidth of where the twin's chip puts it, as the tuning test
+/// checks, and knows its frequency and width.
+#[test]
+fn the_twins_dips_whose_slope_the_fit_leaves_on_its_bound_are_found() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/resonator_spectroscopy_twin");
+    let mut count = 0;
+    for entry in fs::read_dir(root).unwrap() {
+        let folder = entry.unwrap().path();
+        let dataset = dataset::read(&folder).unwrap();
+        let expected: Value =
+            serde_json::from_str(&fs::read_to_string(folder.join("expected.json")).unwrap())
+                .unwrap();
+        for (qubit, expected) in expected.as_object().unwrap() {
+            let fits = nodes::analyse(NODE, &dataset, qubit)
+                .unwrap_or_else(|error| panic!("{qubit}: {error:?}"));
+            let dip = expected["dip"].as_f64().unwrap();
+            let linewidth = fits["fr"].value / fits["Ql"].value;
+            assert!(
+                (fits["frequency"].value - dip).abs() < 0.05 * linewidth,
+                "{qubit}: {} against {dip}",
+                fits["frequency"].value
+            );
+            for name in ["fr", "Ql", "Qe"] {
+                assert!(
+                    fits[name].error.is_some_and(|error| error > 0.0),
+                    "{qubit} {name}: {:?}",
+                    fits[name]
+                );
+            }
+            count += 1;
+        }
+    }
+    assert_eq!(count, 2);
+}
+
 #[test]
 fn made_up_dips_of_other_widths_depths_and_noise_are_found() {
     let mut random = StdRng::seed_from_u64(7);
