@@ -26,6 +26,7 @@ mod pulses;
 mod registers;
 mod subroutines;
 mod tracks;
+mod two_qubits;
 mod unitary;
 mod values;
 

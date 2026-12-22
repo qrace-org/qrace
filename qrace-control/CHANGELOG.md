@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- A power that is not a whole number of gates on two qubits, such as `pow(0.5) @ swap`, is converted by a KAK
+  decomposition to at most three `CNOT`, as few as its matrix takes, instead of gates with controls: the root
+  of a `swap` is three `CNOT` instead of eight. With a further control it is converted as before.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added

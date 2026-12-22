@@ -87,7 +87,7 @@ def test_a_gate_of_the_old_library_and_a_gate_with_many_controls_are_few_gates()
     assert count('include "qelib1.inc"; qubit[5] q; c4x q[0], q[1], q[2], q[3], q[4];') == 58
     assert count("qubit[2] q; rzz(0.7) q[0], q[1];") == 2
     # A root of a gate on two qubits, and what the library makes in one rotation.
-    assert 0 < count("qubit[2] q; pow(0.5) @ swap q[0], q[1];") <= 8
+    assert count("qubit[2] q; pow(0.5) @ swap q[0], q[1];") == 3
     root = convert_to_schedule("qubit q; pow(0.5) @ x q;").to_dict()["operations"]
     assert [operation["name"] for operation in root] == ["Rxy"]
     assert root[0]["theta"] == pytest.approx(90.0)

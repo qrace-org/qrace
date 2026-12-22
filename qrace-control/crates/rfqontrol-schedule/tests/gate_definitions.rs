@@ -1064,9 +1064,49 @@ fn a_power_that_is_not_whole_of_gates_on_several_qubits_is_done_as_its_matrix() 
     let thirds = "pow(1 / 3.0) @ rxx(0.7) q[0], q[1];".repeat(3);
     let actual = run(&convert(&format!("qubit[2] q;\n{thirds}")), 2);
     assert!(is_same(&actual, &get_two_qubit_rotation(0.7, true)));
-    // The root of a swap mixes two states alone, and is few gates.
-    let count = count_two_qubit_gates("qubit[2] q;\npow(0.5) @ swap q[0], q[1];");
-    assert!(count <= 8, "{count}");
+}
+
+#[test]
+fn a_matrix_on_two_qubits_is_the_fewest_cnots_it_takes() {
+    let definitions = "gate turns a, b { rx(0.2) a; ry(0.4) b; }\n\
+                       gate flips a, b { x a; h b; }\n\
+                       gate phases a, b { cz a, b; s a; t b; }\n\
+                       gate tangle a, b { U(0.3, 0.5, 0.7) a; cx a, b; ry(0.9) b; rx(0.4) a; cx b, a; rz(1.1) a; }\n";
+    let cases = [
+        ("pow(0.5) @ turns q[0], q[1];", 0),
+        // The principal root of two flips is not a root of each: it takes one `CNOT`.
+        ("pow(0.5) @ flips q[0], q[1];", 1),
+        // Controlled phases.
+        ("pow(0.5) @ phases q[0], q[1];", 2),
+        ("pow(0.5) @ tangle q[0], q[1];", 3),
+        ("pow(0.5) @ swap q[0], q[1];", 3),
+        ("inv @ pow(0.3) @ swap q[1], q[0];", 3),
+        // Half of a whole turn of an interaction is the interaction by half the angle.
+        ("pow(0.5) @ rxx(0.7) q[0], q[1];", 2),
+    ];
+    for (statement, count) in cases {
+        let program = format!("{definitions}qubit[2] q;\n{statement}");
+        assert_eq!(count_two_qubit_gates(&program), count, "{statement}");
+    }
+    // Twice the root is the gate, whichever way round its qubits are.
+    for gate in ["turns", "flips", "phases", "tangle"] {
+        for operands in ["q[0], q[1]", "q[1], q[0]"] {
+            let root = format!("pow(0.5) @ {gate} {operands};\n");
+            let actual = run(
+                &convert(&format!("{definitions}qubit[2] q;\n{root}{root}")),
+                2,
+            );
+            let expected = run(
+                &convert(&format!("{definitions}qubit[2] q;\n{gate} {operands};")),
+                2,
+            );
+            assert!(is_same(&actual, &expected), "{gate} {operands}");
+        }
+    }
+    // A power of a power.
+    let root = "pow(0.5) @ pow(0.5) @ swap q[0], q[1];".repeat(4);
+    let swap: Vec<Gate> = vec![(&[0], 1, X), (&[1], 0, X), (&[0], 1, X)];
+    assert_does(&format!("qubit[2] q;\n{root}"), 2, &swap);
 }
 
 #[test]
