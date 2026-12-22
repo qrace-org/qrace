@@ -138,6 +138,31 @@ each with its `time` from the start of the schedule, and is done `repetitions` t
 - A loop of a [schedule](./schedule.md#loops) has a `body` instead, and is this operation only with
   the strategy `realtime`: any other is written out as the operations of its passes.
 
+#### Parameters that step
+
+A `SteppedOperation` in a `LoopOperation` is its `operation` with one parameter that is `step` more
+in each pass than in the one before. The `operation` has the value of the first pass:
+
+```json
+{"time": 1e-6, "name": "SteppedOperation", "step": 0.01,
+ "operation": {"name": "SquarePulse", "amplitude": 0.0, "duration": 20e-9, "port": "q0:mw", "clock": "q0.01"}}
+```
+
+| `operation` | What steps | `step` is in |
+| --- | --- | --- |
+| `SquarePulse` of a real amplitude, `DRAGPulse`, `GaussPulse`, `SoftSquarePulse`, `RampPulse` | `amplitude` | full scale |
+| `SetClockFrequency` with a `frequency` | `frequency` | Hz |
+| `ShiftClockPhase` | `phase_shift` | degrees |
+| `IdlePulse` | `duration` | seconds |
+
+- It is one of the operations of the loop itself, not of a loop or a conditional inside it.
+  Anywhere else it is `InvalidInput`, as are another `operation`, an amplitude that leaves -1 to 1
+  and a duration that becomes negative.
+- A delay that steps stretches its pass: what starts as it ends or later starts as much later, and
+  the loop lasts what its passes take together. Nothing else of the loop is during it.
+- The times in the loop are those of its first pass.
+- A loop with the strategy `unrolled` writes out the values of each pass.
+
 The five acquisitions that count triggers and record their times are compiled for a device, which
 leaves them as they are. A QRM [counts triggers](./qblox-compiler.md#counting-triggers), and a
 [QTM](./qblox-compiler.md#the-qtm) counts them and records their times.

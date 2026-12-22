@@ -263,7 +263,7 @@ has at most 64 modifiers.
 | `int n = 3;`, `n += 1;` | Declares a variable, and gives it a value. See [Variables](#variables). |
 | `array[float, 3] a = {0.1, 0.2, 0.3};` | Declares an array. See [Arrays](#arrays). |
 | `let pair = q[0:1];` | Another name for qubits or bits. See [Aliases](#aliases). |
-| `for int i in [0:3] { ... }` | The statements inside, once for each value, with `i` as a constant. See [Loops and branches](#loops-and-branches). |
+| `for int i in [0:3] { ... }` | The statements inside, once for each value, with `i` as a constant, or a [loop of the instrument](#sweeps). See [Loops and branches](#loops-and-branches). |
 | `while (n < 3) { ... }` | The statements inside, for as long as the condition holds. |
 | `if (n > 2) { ... } else { ... }` | The statements of the side the condition picks. |
 | `switch (n) { case 0 { ... } default { ... } }` | The statements of the case that has the value. |
@@ -273,7 +273,8 @@ has at most 64 modifiers.
 ## Loops and branches
 
 A `for`, a `while`, an `if` and a `switch` are worked out while the program is converted: the
-schedule has the operations they come to, and no loop or branch of its own.
+schedule has the operations they come to, and no loop or branch of its own, but for a
+[`for` that is a sweep](#sweeps).
 
 ```qasm
 qubit[4] q;
@@ -305,6 +306,35 @@ qubits were measured into is [played by the cluster](#an-if-on-what-is-measured)
 them, and a value worked out of them, are `Unsupported`: a cluster does not loop on a result, so
 write each pass out, in an `if` on what the pass before it measured. A bit that was
 [given a value](#bits) is known, and is worked out as a variable is.
+
+### Sweeps
+
+A `for` over a range is a [`LoopOperation`](./schedule.md#a-loop-the-instrument-runs) that the
+instrument runs, if its passes are alike but for values that grow by as much from each pass to the
+next:
+
+```qasm
+for int i in [0:100] {
+    delay[i * 40ns + 20ns] $0;
+    sx $0;
+    c = measure $0;
+    delay[200us] $0;
+}
+```
+
+- What may step: the amplitude of a waveform, the frequency of `set_frequency` or
+  `shift_frequency`, the angle of `shift_phase`, and the duration of a `delay`, as a calibration
+  or a gate comes to them. They step as [the timed schedule does](./timed-schedule.md#parameters-that-step).
+- The schedule, and its results, are those of the loop written out.
+- It is written out if anything else differs between passes, a value does not step linearly, a
+  delay is under 8 ns in a pass or steps by part of a nanosecond, a frequency steps by part of a
+  quarter of a hertz, the passes are not done one after the other, or what a pass ends with takes no
+  time, such as `rz`.
+- It is also written out in a `box`, a gate with a duration or a calibration, in an `if` on what
+  is measured, if it has a `break`, and if an `if` is on a bit that it measured.
+- With the option `loop_strategy` `unrolled` every loop is written out. `rfqontrol::compile` also
+  writes them out if a loop is more than the [Qblox compiler](./qblox-compiler.md#parameters-in-registers)
+  can do.
 
 ### An if on what is measured
 

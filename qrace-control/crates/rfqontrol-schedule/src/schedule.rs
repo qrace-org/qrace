@@ -25,6 +25,7 @@ use crate::pulse::{
     PulseOperation, TriggerOperator, get_acq_label, get_clock, get_duration, get_number_not_finite,
     get_port, get_window_fault,
 };
+use crate::stepped::get_stepped_fault;
 
 const NESTED_SCHEDULE: &str = "Schedule";
 const LOOP: &str = "LoopOperation";
@@ -467,6 +468,12 @@ fn check_pulse(pulse: &PulseOperation) -> std::result::Result<(), String> {
             "is the {name} with 'operations', which is of a timed schedule: in a schedule it has \
              a 'body'"
         ));
+    }
+    if let PulseOperation::SteppedOperation { step, operation } = pulse {
+        if let Some(fault) = get_stepped_fault(*step, operation) {
+            return Err(format!("is the {name} that {fault}"));
+        }
+        return check_pulse(operation);
     }
     if let Some(field) = get_number_not_finite(pulse) {
         return Err(format!("is the {name} whose '{field}' is not a number"));

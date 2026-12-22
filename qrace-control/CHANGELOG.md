@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Loops that the instrument runs over the points of a sweep: a `SteppedOperation` in a `LoopOperation` steps
+  the amplitude of a pulse, a frequency, a phase shift or a delay from pass to pass, and the Qblox compiler
+  keeps it in registers. In Python, Go and C too.
 - A transmon of the twin's chip takes a `residual_population`: the population of |1> its bath leaves it
   in. A run starts it there, and it relaxes there in its `t1`.
 - A transmon of the twin's chip takes a `frequency_drift`: its frequency takes a step of a random walk as each
@@ -28,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- An OpenQASM `for` over a range whose passes differ only in what such a loop can step is converted to one,
+  instead of written out, so that a long sweep is a short program. `ConversionOptions.loop_strategy`
+  `unrolled` writes every loop out.
+- Rust: `PulseOperation` has a variant `SteppedOperation`.
 - A power that is not a whole number of gates on two qubits, such as `pow(0.5) @ swap`, is converted by a KAK
   decomposition to at most three `CNOT`, as few as its matrix takes, instead of gates with controls: the root
   of a `swap` is three `CNOT` instead of eight. With a further control it is converted as before.

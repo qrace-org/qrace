@@ -80,6 +80,9 @@ struct OpenLoop {
     start: i64,
     /// When the first acquisition in it starts, and how far from the one before it must be.
     first_acquisition: Option<(i64, i64)>,
+    /// Nanoseconds that the delays so far in a pass are longer in the first pass than in the
+    /// shortest.
+    shrink: i64,
 }
 
 /// What a loop is for, which is what registers it has.
@@ -264,13 +267,27 @@ impl Program {
         Ok(())
     }
 
-    pub(crate) fn emit(&mut self, instruction: &str, args: &[String], comment: &str) {
+    /// Writes an instruction, and returns the position of its line.
+    pub(crate) fn emit(&mut self, instruction: &str, args: &[String], comment: &str) -> usize {
         self.lines.push(Line {
             label: String::new(),
             instruction: instruction.to_owned(),
             args: args.to_vec(),
             comment: comment.to_owned(),
         });
+        self.lines.len() - 1
+    }
+
+    /// Replaces an argument of the instruction of a line that is written.
+    pub(crate) fn set_argument(&mut self, line: usize, index: usize, value: String) {
+        if let Some(arg) = (self.lines.get_mut(line)).and_then(|line| line.args.get_mut(index)) {
+            *arg = value;
+        }
+    }
+
+    /// A number that no label has yet.
+    pub(crate) fn get_new_label(&self) -> usize {
+        self.lines.len()
     }
 
     pub(crate) fn emit_blank_line(&mut self) {
@@ -431,6 +448,7 @@ impl Program {
             kind,
             start: self.get_elapsed_time(),
             first_acquisition: None,
+            shrink: 0,
         });
         self.elapsed.push(0);
         Ok(())
@@ -448,9 +466,21 @@ impl Program {
         for open_loop in &mut self.open_loops {
             open_loop
                 .first_acquisition
-                .get_or_insert((time, min_distance));
+                .get_or_insert((time - open_loop.shrink, min_distance));
         }
         Ok(())
+    }
+
+    /// Notes that a delay is as much as `shrink` shorter in another pass than in the first:
+    /// what is after it is then that much closer to what is before it.
+    pub(crate) fn shorten(&mut self, shrink: i64) {
+        for open_loop in &mut self.open_loops {
+            open_loop.shrink += shrink;
+        }
+        let times = [&mut self.time_last_pulse, &mut self.time_last_acquisition];
+        for time in times.into_iter().flatten() {
+            *time += shrink;
+        }
     }
 
     /// Closes the innermost loop.
@@ -459,6 +489,12 @@ impl Program {
     /// back, so that every repetition writes the same ones. A loop in the schedule counts
     /// on: each of its passes has bins of its own.
     pub(crate) fn end_loop(&mut self) -> Result<()> {
+        self.end_stretched_loop(0)
+    }
+
+    /// Closes the innermost loop, whose passes last `extra` nanoseconds more in all than as
+    /// many of the first do.
+    pub(crate) fn end_stretched_loop(&mut self, extra: i64) -> Result<()> {
         let Some(open_loop) = self.open_loops.pop() else {
             return Ok(());
         };
@@ -503,12 +539,12 @@ impl Program {
             self.emit_arithmetic("add", *register, *count);
         }
         let body_time = self.elapsed.pop().unwrap_or_default();
-        self.add_elapsed_time(body_time * i64::from(open_loop.repetitions));
+        self.add_elapsed_time(body_time * i64::from(open_loop.repetitions) + extra);
         if is_repetition {
             return Ok(());
         }
         // What was last done in the first pass is last done in the last one.
-        let later_passes = body_time * (i64::from(open_loop.repetitions) - 1);
+        let later_passes = body_time * (i64::from(open_loop.repetitions) - 1) + extra;
         if let (Some(last), Some((first, min_distance))) =
             (self.time_last_acquisition, open_loop.first_acquisition)
         {
@@ -550,7 +586,7 @@ impl Program {
         text
     }
 
-    fn emit_label(&mut self, label: &str) {
+    pub(crate) fn emit_label(&mut self, label: &str) {
         self.lines.push(Line {
             label: format!("{label}:"),
             instruction: String::new(),

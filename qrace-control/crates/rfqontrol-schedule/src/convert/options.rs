@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use super::tracks::Tracks;
 use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, Place, get_error};
 use crate::pulse::PulseOperation;
-use crate::schedule::Schedule;
+use crate::schedule::{LoopStrategy, Schedule};
 
 /// What a program is given when it is converted. It is made with `default()` and then given
 /// its fields, as more may be added.
@@ -46,6 +46,11 @@ pub struct ConversionOptions {
     /// program that uses `dt` is `Unsupported` without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_step: Option<f64>,
+    /// How a `for` over a range is converted whose passes differ only in what a loop of the
+    /// instrument can step. It is such a loop unless this is `Unrolled`, which writes every
+    /// loop out, pass after pass.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loop_strategy: Option<LoopStrategy>,
 }
 
 impl ConversionOptions {

@@ -42,6 +42,16 @@ pub struct TestCluster {
     _emulator: Option<ClusterEmulator>,
 }
 
+impl TestCluster {
+    /// A cluster that is already listening.
+    pub fn at(address: String) -> Self {
+        Self {
+            address,
+            _emulator: None,
+        }
+    }
+}
+
 pub fn start_cluster() -> TestCluster {
     if let Ok(address) = env::var(ADDRESS_VARIABLE) {
         return TestCluster {

@@ -21,6 +21,7 @@ use crate::pulse::{
     BASEBAND_CLOCK, DIGITAL_CLOCK, HARDWARE_BUFFER_TIME, PulseOperation, TriggerOperator,
     get_clock, get_duration, get_number_not_finite, get_window_fault,
 };
+use crate::stepped::{get_pass_fault, get_stepped_fault, get_stretch};
 
 /// What to play and acquire, and when. It names no instrument.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -221,9 +222,23 @@ fn check_nested(
                 )));
             }
             let end = timed.time + pass_duration;
+            let shortest = pass_duration + get_stretch(operations) * f64::from(repetitions - 1);
+            if shortest < NANOSECOND - TIME_TOLERANCE {
+                return Err(get_error(&format!(
+                    "the last pass of {name}, a LoopOperation, lasts {shortest} s; a pass \
+                     takes a nanosecond or more"
+                )));
+            }
             for (inner_index, inner) in operations.iter().enumerate() {
                 let inner_name = format!("operation {inner_index} of {name}");
-                check_nested(schedule, inner, &inner_name, is_in_conditional)?;
+                if let PulseOperation::SteppedOperation { step, operation } = &inner.operation {
+                    check_stepped(schedule, inner, *step, operation, *repetitions, &inner_name)?;
+                    if matches!(**operation, PulseOperation::IdlePulse { .. }) {
+                        check_delay_is_alone(operations, inner_index, &inner_name)?;
+                    }
+                } else {
+                    check_nested(schedule, inner, &inner_name, is_in_conditional)?;
+                }
                 let inner_end = inner.time + get_duration(&inner.operation);
                 if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
                     return Err(get_error(&format!(
@@ -234,9 +249,59 @@ fn check_nested(
                 }
             }
         }
+        PulseOperation::SteppedOperation { .. } => {
+            return Err(get_error(&format!(
+                "{name} is a SteppedOperation that is in no LoopOperation: what it steps with \
+                 is the pass of the loop it is directly in"
+            )));
+        }
         _ => check_operation(schedule, timed, name)?,
     }
     Ok(())
+}
+
+/// Checks an operation of a loop of which a parameter steps, in the first and the last pass.
+fn check_stepped(
+    schedule: &TimedSchedule,
+    timed: &TimedOperation,
+    step: f64,
+    operation: &PulseOperation,
+    repetitions: u32,
+    name: &str,
+) -> Result<()> {
+    if let Some(fault) = get_stepped_fault(step, operation) {
+        return Err(get_error(&format!(
+            "{name} is a SteppedOperation that {fault}"
+        )));
+    }
+    check_operation(schedule, timed, name)?;
+    for pass in [0, repetitions.saturating_sub(1)] {
+        if let Some(fault) = get_pass_fault(&timed.operation, pass) {
+            return Err(get_error(&format!("{name} {fault}")));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that nothing is done during a delay that steps: what is after it moves with it.
+fn check_delay_is_alone(operations: &[TimedOperation], delay: usize, name: &str) -> Result<()> {
+    let Some(timed) = operations.get(delay) else {
+        return Ok(());
+    };
+    let end = timed.time + get_duration(&timed.operation);
+    let is_apart = |other: &TimedOperation| {
+        other.time + get_duration(&other.operation) <= timed.time + TIME_TOLERANCE
+            || other.time >= end - TIME_TOLERANCE
+    };
+    let other =
+        (operations.iter().enumerate()).find(|(index, other)| *index != delay && !is_apart(other));
+    match other {
+        Some((other, _)) => Err(get_error(&format!(
+            "{name} is a delay that steps, and operation {other} of its loop is done during it; \
+             nothing is, as what is after the delay moves with it"
+        ))),
+        None => Ok(()),
+    }
 }
 
 /// Checks one operation, whatever it is in.

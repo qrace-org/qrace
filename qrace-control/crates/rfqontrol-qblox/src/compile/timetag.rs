@@ -106,6 +106,12 @@ pub(super) fn check_operations(sequencer: &Sequencer, operations: &[Operation]) 
                     pulse.name
                 ));
             }
+            OperationKind::SteppedShiftPhase { .. } => {
+                return refuse("its phase is shifted, and a QTM has no oscillator".to_owned());
+            }
+            OperationKind::SteppedFrequency { .. } => {
+                return refuse("its frequency is set, and a QTM has no oscillator".to_owned());
+            }
             OperationKind::ShiftPhase { degrees } if *degrees != 0.0 => {
                 return refuse("its phase is shifted, and a QTM has no oscillator".to_owned());
             }

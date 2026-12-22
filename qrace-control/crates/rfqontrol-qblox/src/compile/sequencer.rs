@@ -33,6 +33,7 @@ use super::operations::{
 };
 use super::program::{LoopKind, MIN_TIME_BETWEEN_OPERATIONS, Program};
 use super::settings::{MAX_NCO_FREQUENCY, Modulation};
+use super::stepped::{self, Step};
 use super::timetag;
 use super::waveforms::{
     MAX_SAMPLE_SIZE_WAVEFORMS, Shape, WaveformStore, check_is_interpolable, get_samples,
@@ -281,6 +282,14 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
     })
 }
 
+/// The gain of each path of a pulse.
+fn get_gains(pulse: &Pulse) -> Result<[f64; 2]> {
+    match get_pulse_data(pulse, &mut WaveformStore::default())? {
+        Data::Pulse { gain_i, gain_q, .. } => Ok([gain_i, gain_q]),
+        _ => Ok([0.0, 0.0]),
+    }
+}
+
 /// Samples a pulse and stores its waveforms.
 fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> {
     let sample_count = usize::try_from(pulse.duration).unwrap_or_default();
@@ -361,6 +370,7 @@ fn check_markers(
             }
             OperationKind::Pulse(_)
             | OperationKind::Offset { .. }
+            | OperationKind::SteppedOffset { .. }
             | OperationKind::VariableOffset { .. }
             | OperationKind::Acquisition(_) => {}
             _ => continue,
@@ -983,13 +993,18 @@ fn write_program(
         )),
     )?;
 
-    for (operation, data) in operations.iter().zip(data) {
+    // The registers of what steps in each loop that is open.
+    let mut stepped: Vec<OpenSteps> = Vec::new();
+    for (position, (operation, data)) in operations.iter().zip(data).enumerate() {
         let wait = operation.time - program.get_elapsed_time();
         if wait > 0 {
             program
                 .auto_wait(wait, true, None)
                 .map_err(|error| get_error(sequencer, error.message))?;
-        } else if wait < 0 && operation.kind != OperationKind::Idle {
+        } else if wait < 0
+            && operation.kind != OperationKind::Idle
+            && !matches!(operation.kind, OperationKind::SteppedWait { .. })
+        {
             if let Some(message) = get_short_fault(operations, operation.time) {
                 return Err(get_error(sequencer, message));
             }
@@ -1009,8 +1024,22 @@ fn write_program(
                 ),
             ));
         }
-        write_operation(&mut program, input, operation, data, groups)
-            .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
+        write_stepped(
+            &mut program,
+            input,
+            operations,
+            position,
+            data,
+            &mut stepped,
+        )
+        .and_then(|is_written| {
+            if is_written {
+                Ok(())
+            } else {
+                write_operation(&mut program, input, operation, data, groups)
+            }
+        })
+        .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
     }
     program.emit("stop", &[], "");
 
@@ -1034,6 +1063,243 @@ fn write_program(
     Ok(program.get_text())
 }
 
+/// The registers of the parameters that step in a loop that is open.
+struct OpenSteps {
+    passes: u32,
+    registers: Vec<stepped::Registers>,
+}
+
+/// Writes what the operation at `position` does about parameters that step, and says whether
+/// that is all it is.
+fn write_stepped(
+    program: &mut Program,
+    input: &SequencerInput,
+    operations: &[Operation],
+    position: usize,
+    data: &Data,
+    open: &mut Vec<OpenSteps>,
+) -> Result<bool> {
+    let operation = &operations[position];
+    let slot = match &operation.kind {
+        OperationKind::RepeatBegin {
+            repetitions, steps, ..
+        } => {
+            let registers = steps
+                .iter()
+                .enumerate()
+                .map(|(slot, step)| {
+                    write_step(
+                        program,
+                        input,
+                        operations,
+                        position,
+                        slot,
+                        step,
+                        *repetitions,
+                    )
+                })
+                .collect::<Result<Vec<_>>>()?;
+            open.push(OpenSteps {
+                passes: *repetitions,
+                registers,
+            });
+            // The loop itself is written as any other.
+            return Ok(false);
+        }
+        OperationKind::RepeatEnd => {
+            let Some(closed) = open.pop() else {
+                return Ok(false);
+            };
+            let mut extra = 0;
+            for registers in &closed.registers {
+                registers.emit_step(program);
+                extra += registers.get_extra_time(closed.passes);
+            }
+            program.end_stretched_loop(extra)?;
+            for registers in closed.registers.iter().rev() {
+                registers.free(program);
+            }
+            return Ok(true);
+        }
+        OperationKind::Pulse(Pulse {
+            step: Some(slot), ..
+        })
+        | OperationKind::SteppedOffset { slot }
+        | OperationKind::SteppedShiftPhase { slot, .. }
+        | OperationKind::SteppedFrequency { slot }
+        | OperationKind::SteppedWait { slot, .. } => *slot,
+        _ => return Ok(false),
+    };
+    let in_no_loop = || Error::new(ErrorKind::InvalidInput, "a parameter steps in no loop");
+    let open = open.last().ok_or_else(in_no_loop)?;
+    let registers = open.registers.get(slot).ok_or_else(in_no_loop)?;
+    match (&operation.kind, data) {
+        (OperationKind::SteppedOffset { .. }, _) => registers.emit_offset(program)?,
+        (OperationKind::SteppedShiftPhase { degrees, .. }, _) => {
+            registers.emit_phase(program, get_phase_steps(*degrees))?;
+        }
+        (OperationKind::SteppedFrequency { .. }, _) => registers.emit_frequency(program)?,
+        (OperationKind::SteppedWait { duration, .. }, _) => {
+            let end = operation.time + duration;
+            let first = end - program.get_elapsed_time();
+            let least = registers.emit_wait(program, first, open.passes)?;
+            program.add_elapsed_time(first);
+            program.shorten(first - least);
+        }
+        (
+            OperationKind::Pulse(pulse),
+            Data::Pulse {
+                index_i, index_q, ..
+            },
+        ) => {
+            check_pulse_distance(program)?;
+            let name = pulse.name;
+            match (index_i.or(*index_q), index_q.or(*index_i)) {
+                (Some(first), Some(second)) => {
+                    registers.emit_gain(program, name)?;
+                    emit_play(program, first, second, pulse);
+                }
+                _ => emit_silent(program, name),
+            }
+            program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+/// Gives the registers of a step of the loop that opens at `position` their first values.
+fn write_step(
+    program: &mut Program,
+    input: &SequencerInput,
+    operations: &[Operation],
+    position: usize,
+    slot: usize,
+    step: &Step,
+    passes: u32,
+) -> Result<stepped::Registers> {
+    match *step {
+        Step::Gain { first, step, full } => {
+            // The gain of each path for an amplitude of 1, from that of the largest.
+            let mut depth = 0;
+            let mut shape = None;
+            for operation in &operations[position + 1..] {
+                match &operation.kind {
+                    OperationKind::RepeatBegin { .. } => depth += 1,
+                    OperationKind::RepeatEnd if depth == 0 => break,
+                    OperationKind::RepeatEnd => depth -= 1,
+                    OperationKind::Pulse(pulse) if depth == 0 && pulse.step == Some(slot) => {
+                        shape = Some(pulse);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            let gains = shape.map_or(Ok([0.0, 0.0]), get_gains)?;
+            let values = gains.map(|gain| {
+                let per_amplitude = gain / full * FULL_SCALE;
+                (first * per_amplitude, step * per_amplitude)
+            });
+            stepped::Registers::gain(program, values, passes)
+        }
+        Step::Frequency { first, step } => {
+            let steps_of_step = step * NCO_FREQUENCY_STEPS_PER_HERTZ;
+            if (steps_of_step - steps_of_step.round()).abs() > 1e-6 {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "a frequency steps by {step} Hz; it steps by whole quarters of a hertz"
+                    ),
+                ));
+            }
+            let last = first + step * f64::from(passes.saturating_sub(1));
+            get_frequency_steps(input, Some(last))?;
+            let start = get_frequency_steps(input, Some(first))?;
+            stepped::Registers::frequency(program, start, to_integer(steps_of_step))
+        }
+        Step::Phase { first, step } => {
+            stepped::Registers::phase(program, get_phase_steps(first), get_phase_steps(step))
+        }
+        Step::Wait { step } => stepped::Registers::wait(program, step),
+    }
+}
+
+/// Degrees as steps of 1e-9 turns, less than a turn.
+fn get_phase_steps(degrees: f64) -> u32 {
+    let steps = to_integer(degrees.rem_euclid(360.0) * NCO_PHASE_STEPS_PER_DEGREE);
+    u32::try_from(steps.rem_euclid(1_000_000_000)).unwrap_or_default()
+}
+
+/// What `set_freq` takes the clock of the sequencer to a frequency with, or back to its own.
+fn get_frequency_steps(input: &SequencerInput, frequency: Option<f64>) -> Result<i64> {
+    let clock = &input.sequencer.clock;
+    let (Some(modulation_freq), Some(clock_frequency)) = (
+        input.modulation.modulation_freq,
+        input.schedule.clocks.get(clock),
+    ) else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("the frequency of the clock '{clock}' is set, and it has none to start from"),
+        ));
+    };
+    let new_frequency = frequency.map_or(modulation_freq, |new| {
+        modulation_freq + new - clock_frequency
+    });
+    if !is_within(new_frequency, MAX_NCO_FREQUENCY) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "setting the clock '{clock}' to {} takes the sequencer to {new_frequency} Hz; \
+                 it reaches -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz",
+                frequency.map_or_else(
+                    || "its own frequency".to_owned(),
+                    |frequency| format!("{frequency} Hz")
+                )
+            ),
+        ));
+    }
+    Ok(to_integer(new_frequency * NCO_FREQUENCY_STEPS_PER_HERTZ))
+}
+
+fn check_pulse_distance(program: &mut Program) -> Result<()> {
+    let elapsed_time = program.get_elapsed_time();
+    if let Some(last) = program.time_last_pulse
+        && elapsed_time - last < MIN_TIME_BETWEEN_OPERATIONS
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a pulse starts at {} ns and the one before it at {} ns; pulses start \
+                 {MIN_TIME_BETWEEN_OPERATIONS} ns apart or more",
+                elapsed_time - MIN_TIME_BETWEEN_OPERATIONS,
+                last - MIN_TIME_BETWEEN_OPERATIONS
+            ),
+        ));
+    }
+    program.time_last_pulse = Some(elapsed_time);
+    Ok(())
+}
+
+fn emit_play(program: &mut Program, first: u32, second: u32, pulse: &Pulse) {
+    program.emit(
+        "play",
+        &[
+            first.to_string(),
+            second.to_string(),
+            MIN_TIME_BETWEEN_OPERATIONS.to_string(),
+        ],
+        &format!("play {} ({} ns)", pulse.name, pulse.duration),
+    );
+}
+
+fn emit_silent(program: &mut Program, name: &str) {
+    program.emit(
+        "upd_param",
+        &[MIN_TIME_BETWEEN_OPERATIONS.to_string()],
+        &format!("{name} has too low amplitude to be played, updating parameters instead"),
+    );
+}
+
 fn write_operation(
     program: &mut Program,
     input: &SequencerInput,
@@ -1050,6 +1316,7 @@ fn write_operation(
             OperationKind::RepeatBegin {
                 repetitions,
                 is_swept,
+                ..
             },
             _,
         ) => {
@@ -1087,7 +1354,9 @@ fn write_operation(
         }
         // A QTM has no oscillator to set back.
         (OperationKind::ResetPhase, _) if timetag::is_timetag(input.sequencer) => {}
-        (OperationKind::ResetPhase, _) => program.emit("reset_ph", &[], ""),
+        (OperationKind::ResetPhase, _) => {
+            program.emit("reset_ph", &[], "");
+        }
         (OperationKind::Timestamp, _) => {
             program.emit("set_time_ref", &[], "count time tags from here");
         }
@@ -1103,35 +1372,7 @@ fn write_operation(
             }
         }
         (OperationKind::SetFrequency { frequency }, _) => {
-            let clock = &input.sequencer.clock;
-            let (Some(modulation_freq), Some(clock_frequency)) = (
-                input.modulation.modulation_freq,
-                input.schedule.clocks.get(clock),
-            ) else {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "the frequency of the clock '{clock}' is set, and it has none to start from"
-                    ),
-                ));
-            };
-            let new_frequency = frequency.map_or(modulation_freq, |new| {
-                modulation_freq + new - clock_frequency
-            });
-            if !is_within(new_frequency, MAX_NCO_FREQUENCY) {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "setting the clock '{clock}' to {} takes the sequencer to {new_frequency} Hz; \
-                         it reaches -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz",
-                        frequency.map_or_else(
-                            || "its own frequency".to_owned(),
-                            |frequency| format!("{frequency} Hz")
-                        )
-                    ),
-                ));
-            }
-            let steps = to_integer(new_frequency * NCO_FREQUENCY_STEPS_PER_HERTZ);
+            let steps = get_frequency_steps(input, *frequency)?;
             program.emit("set_freq", &[steps.to_string()], "Update NCO frequency");
         }
         (OperationKind::Offset { path_i, path_q }, _) => {
@@ -1164,42 +1405,15 @@ fn write_operation(
                 index_q,
             },
         ) => {
-            if let Some(last) = program.time_last_pulse
-                && elapsed_time - last < MIN_TIME_BETWEEN_OPERATIONS
-            {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "a pulse starts at {} ns and the one before it at {} ns; pulses start \
-                         {MIN_TIME_BETWEEN_OPERATIONS} ns apart or more",
-                        elapsed_time - MIN_TIME_BETWEEN_OPERATIONS,
-                        last - MIN_TIME_BETWEEN_OPERATIONS
-                    ),
-                ));
-            }
-            program.time_last_pulse = Some(elapsed_time);
+            check_pulse_distance(program)?;
             let name = pulse.name;
             match (index_i.or(*index_q), index_q.or(*index_i)) {
                 (Some(first), Some(second)) => {
                     let gains = [get_steps(*gain_i, "gain")?, get_steps(*gain_q, "gain")?];
                     program.emit("set_awg_gain", &gains, &format!("setting gain for {name}"));
-                    program.emit(
-                        "play",
-                        &[
-                            first.to_string(),
-                            second.to_string(),
-                            MIN_TIME_BETWEEN_OPERATIONS.to_string(),
-                        ],
-                        &format!("play {name} ({} ns)", pulse.duration),
-                    );
+                    emit_play(program, first, second, pulse);
                 }
-                _ => program.emit(
-                    "upd_param",
-                    &[MIN_TIME_BETWEEN_OPERATIONS.to_string()],
-                    &format!(
-                        "{name} has too low amplitude to be played, updating parameters instead"
-                    ),
-                ),
+                _ => emit_silent(program, name),
             }
             program.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
         }
@@ -1221,6 +1435,15 @@ fn write_operation(
             } else {
                 write_acquisition(program, acquisition, *weights, group, *index)?;
             }
+        }
+        (
+            OperationKind::SteppedOffset { .. }
+            | OperationKind::SteppedShiftPhase { .. }
+            | OperationKind::SteppedFrequency { .. }
+            | OperationKind::SteppedWait { .. },
+            _,
+        ) => {
+            debug_assert!(false, "{operation:?} is written as it steps");
         }
         (OperationKind::Pulse(_) | OperationKind::Acquisition(_), _) => {
             // Data is generated for every pulse and acquisition before the program is written.

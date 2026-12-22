@@ -24,6 +24,7 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use crate::device::QuantumDevice;
 use crate::pulse::{PulseOperation, TriggerOperator};
 use crate::schedule::{ReferencePoint, Schedule};
+use crate::stepped::set_pass;
 use crate::timed::{TimedOperation, TimedSchedule, check_timed_schedule};
 
 const NANOSECONDS_PER_SECOND: f64 = 1e9;
@@ -48,6 +49,8 @@ struct Block {
     pass_duration: f64,
     /// Whether the instrument runs the passes: the timed schedule then has one.
     is_realtime: bool,
+    /// Whether it is of a `LoopOperation`, whose pass a `SteppedOperation` in it steps with.
+    is_loop: bool,
     items: Vec<Item>,
 }
 
@@ -194,13 +197,13 @@ fn set_phases(operations: &mut Vec<TimedOperation>) -> Result<()> {
                 ..
             } => match get_loop_phases(operations) {
                 Ok((shifts, loop_unknown)) => {
-                    for (clock, (is_reset, phase_shift)) in shifts {
-                        if is_reset {
+                    for (clock, shift) in shifts {
+                        let phase_shift = shift.over(*repetitions);
+                        if shift.is_reset {
                             unknown.remove(&clock);
                             phases.insert(clock, phase_shift);
                         } else {
-                            *phases.entry(clock).or_default() +=
-                                phase_shift * f64::from(*repetitions);
+                            *phases.entry(clock).or_default() += phase_shift;
                         }
                     }
                     unknown.extend(loop_unknown);
@@ -273,8 +276,31 @@ fn add_conditional_phases(
     Ok(())
 }
 
-/// The shift of each clock, and whether it is since a reset.
-type PhaseShifts = BTreeMap<String, (bool, f64)>;
+/// What a pass of a loop shifts the phase of a clock by.
+#[derive(Debug, Clone, Copy, Default)]
+struct PhaseShift {
+    /// Whether the pass resets the phase, and the shift is what it is since.
+    is_reset: bool,
+    /// The shift in the first pass.
+    first: f64,
+    /// What the shift of each pass is more than that of the one before it.
+    step: f64,
+}
+
+impl PhaseShift {
+    /// The shift over all the passes: that of the last one, if each resets the phase.
+    fn over(self, repetitions: u32) -> f64 {
+        let passes = f64::from(repetitions);
+        if self.is_reset {
+            self.first + self.step * (passes - 1.0)
+        } else {
+            self.first * passes + self.step * (passes * (passes - 1.0) / 2.0)
+        }
+    }
+}
+
+/// The shift of each clock that a pass shifts.
+type PhaseShifts = BTreeMap<String, PhaseShift>;
 
 /// What one pass of a loop does to the phase of each clock it shifts: whether it resets it,
 /// and the shift since that, or over the whole pass. With them, the clocks whose phase after
@@ -288,11 +314,22 @@ fn get_loop_phases(operations: &[TimedOperation]) -> Result<(PhaseShifts, BTreeS
     for timed in operations {
         match &timed.operation {
             PulseOperation::ShiftClockPhase { phase_shift, clock } => {
-                shifts.entry(clock.clone()).or_default().1 += phase_shift;
+                shifts.entry(clock.clone()).or_default().first += phase_shift;
+            }
+            PulseOperation::SteppedOperation { step, operation } => {
+                if let PulseOperation::ShiftClockPhase { phase_shift, clock } = &**operation {
+                    let shift = shifts.entry(clock.clone()).or_default();
+                    shift.first += phase_shift;
+                    shift.step += step;
+                }
             }
             PulseOperation::ResetClockPhase { clock } => {
                 unknown.remove(clock);
-                shifts.insert(clock.clone(), (true, 0.0));
+                let shift = PhaseShift {
+                    is_reset: true,
+                    ..PhaseShift::default()
+                };
+                shifts.insert(clock.clone(), shift);
             }
             PulseOperation::ConditionalOperation { operations, .. } => {
                 add_conditional_phases(operations, &mut unknown)?;
@@ -313,12 +350,18 @@ fn get_loop_phases(operations: &[TimedOperation]) -> Result<(PhaseShifts, BTreeS
                 ..
             } => {
                 let (inner_shifts, inner_unknown) = get_loop_phases(operations)?;
-                for (clock, (is_reset, phase_shift)) in inner_shifts {
-                    if is_reset {
+                for (clock, inner_shift) in inner_shifts {
+                    let phase_shift = inner_shift.over(*repetitions);
+                    if inner_shift.is_reset {
                         unknown.remove(&clock);
-                        shifts.insert(clock, (true, phase_shift));
+                        let shift = PhaseShift {
+                            is_reset: true,
+                            first: phase_shift,
+                            step: 0.0,
+                        };
+                        shifts.insert(clock, shift);
                     } else {
-                        shifts.entry(clock).or_default().1 += phase_shift * f64::from(*repetitions);
+                        shifts.entry(clock).or_default().first += phase_shift;
                     }
                 }
                 unknown.extend(inner_unknown);
@@ -354,13 +397,41 @@ fn add_operations(block: &Block, start: f64, operations: &mut Vec<TimedOperation
     // Each pass starts where the one before it ends, added up as qblox-scheduler adds it, so
     // that the times are the same to the last bit.
     let mut offset = 0.0;
-    for _ in 0..block.repetitions {
+    let stretch = get_block_stretch(block);
+    for pass in 0..block.repetitions {
         let start = start + offset;
-        offset += block.pass_duration;
+        offset += block.pass_duration + stretch * f64::from(pass);
+        let first = operations.len();
         for item in &block.items {
             add_node_operations(&item.node, start + item.time, operations);
         }
+        if block.is_loop {
+            set_pass(&mut operations[first..], pass);
+        }
     }
+}
+
+/// How much longer each pass of a block is than the one before it: what the delays that step
+/// in it grow by. None for a block that is no loop.
+fn get_block_stretch(block: &Block) -> f64 {
+    fn add(node: &Node) -> f64 {
+        match node {
+            Node::Operation(PulseOperation::SteppedOperation { step, operation })
+                if matches!(**operation, PulseOperation::IdlePulse { .. }) =>
+            {
+                *step
+            }
+            // A schedule in the loop is part of its pass; a loop in it has passes of its own.
+            Node::Block(inner) if !inner.is_loop => {
+                inner.items.iter().map(|item| add(&item.node)).sum()
+            }
+            _ => 0.0,
+        }
+    }
+    if !block.is_loop {
+        return 0.0;
+    }
+    block.items.iter().map(|item| add(&item.node)).sum()
 }
 
 /// Adds the operations of a node that starts at `time`.

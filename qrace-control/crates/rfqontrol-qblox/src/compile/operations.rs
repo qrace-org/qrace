@@ -20,7 +20,7 @@
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
     BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, PulseOperation, TimeRef, TimeSource, TimedOperation,
-    TimedSchedule, TriggerOperator, get_duration,
+    TimedSchedule, TriggerOperator, get_duration, get_operation_of_pass,
 };
 
 use super::crosstalk::Crosstalk;
@@ -28,6 +28,7 @@ use super::feedback::Feedback;
 use super::instructions::{AcquisitionProtocol, CountThreshold};
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::stack::{SourcePulse, stack_pulses};
+use super::stepped::{MAX_STEPPED_PASSES, Step};
 use super::time::to_grid_time;
 use super::waveforms::Shape;
 
@@ -111,8 +112,29 @@ pub(crate) enum OperationKind {
         /// Whether the loop has a variable that counts its passes, as qblox-scheduler gives
         /// the loop of a ramp.
         is_swept: bool,
+        /// The parameters that step from one pass to the next. What steps names one of the
+        /// loop it is directly in by its position here.
+        steps: Vec<Step>,
     },
     RepeatEnd,
+    /// Sets the offsets to what the gain of a step is in the pass.
+    SteppedOffset {
+        slot: usize,
+    },
+    /// Shifts the phase by what a step is in the pass, and `degrees` more.
+    SteppedShiftPhase {
+        slot: usize,
+        degrees: f64,
+    },
+    SteppedFrequency {
+        slot: usize,
+    },
+    /// Waits as long as a delay of `duration` nanoseconds in the first pass, and as much more
+    /// in each pass after as its step grows by.
+    SteppedWait {
+        slot: usize,
+        duration: i64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -125,6 +147,8 @@ pub(crate) struct Pulse {
     pub(crate) shape: Shape,
     /// Degrees the clock is shifted by while the pulse plays.
     pub(crate) phase: f64,
+    /// The step whose gain it is played with, if its amplitude steps.
+    pub(crate) step: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -467,23 +491,30 @@ fn get_loop(
     };
     let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
     let pass = to_grid_time(*pass_duration, &format!("the time a pass of {name} takes"))?;
-    let end = i64::from(*repetitions)
-        .checked_mul(pass)
-        .and_then(|duration| duration.checked_add(start))
-        .ok_or_else(|| {
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!("{name} lasts longer than can be counted in nanoseconds"),
-            )
-        })?;
+    let duration = to_grid_time(
+        get_duration(&timed.operation),
+        &format!("the duration of {name}"),
+    )?;
+    let end = duration.checked_add(start).ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("{name} lasts longer than can be counted in nanoseconds"),
+        )
+    })?;
 
+    let mut steps = Vec::new();
+    // When the pulses that step start and end, and when the delays that step start.
+    let mut stepped_spans = Vec::new();
+    let mut waits = Vec::new();
     let leaves: Vec<(usize, String, &TimedOperation, Complex64)> = inner_operations
         .iter()
         .enumerate()
         .filter(|(_, inner)| {
             !matches!(
                 inner.operation,
-                PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
+                PulseOperation::ConditionalOperation { .. }
+                    | PulseOperation::LoopOperation { .. }
+                    | PulseOperation::SteppedOperation { .. }
             )
         })
         .map(|(index, inner)| (index, format!("operation {index} of {name}"), inner, ONE))
@@ -538,6 +569,32 @@ fn get_loop(
         if is_stacked && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
             continue;
         }
+        if let PulseOperation::SteppedOperation { step, operation } = &inner.operation {
+            let stepped = get_stepped(
+                inner,
+                *step,
+                operation,
+                *repetitions,
+                &mut steps,
+                &inner_name,
+                port,
+                clock,
+            )?;
+            match stepped {
+                Stepped::Wait(wait) => waits.push(wait),
+                Stepped::Operations(inner_start, duration, converted) => {
+                    if !converted.is_empty() {
+                        other_spans.push((inner_start, inner_start + duration, Some(index)));
+                        if duration > 0 {
+                            stepped_spans.push((inner_start, inner_start + duration, index));
+                        }
+                    }
+                    blocks.add(index, inner_start, inner_start + duration, &converted);
+                    body.extend(converted);
+                }
+            }
+            continue;
+        }
         let (inner_start, duration, converted) =
             convert_timed(inner, &inner_name, port, clock, ONE)?;
         if !converted.is_empty() {
@@ -547,6 +604,7 @@ fn get_loop(
         body.extend(converted);
     }
     check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, &parent)?;
+    check_stepped_pulses_are_alone(&stepped_spans, inner_operations, port, clock, &parent)?;
     blocks.check_are_alone(port, clock, &parent)?;
     if body
         .iter()
@@ -554,6 +612,8 @@ fn get_loop(
     {
         return Ok((start, end, Vec::new()));
     }
+    // A delay that steps comes after what else is at its time.
+    body.extend(waits);
 
     let mut operations = Vec::with_capacity(body.len() + 2);
     operations.push(Operation {
@@ -561,6 +621,7 @@ fn get_loop(
         kind: OperationKind::RepeatBegin {
             repetitions: *repetitions,
             is_swept: false,
+            steps,
         },
     });
     operations.extend(sort_operations(body));
@@ -569,6 +630,168 @@ fn get_loop(
         kind: OperationKind::RepeatEnd,
     });
     Ok((start, end, operations))
+}
+
+/// What an operation of which a parameter steps is in a sequencer's loop.
+enum Stepped {
+    /// A wait that steps, which every port and clock of the loop has.
+    Wait(Operation),
+    /// When it starts, how long it lasts, and what it is on this port and clock.
+    Operations(i64, i64, Vec<Operation>),
+}
+
+/// An operation of a loop of which a parameter steps, with its step added to `steps` if it is
+/// this port and clock's.
+#[allow(clippy::too_many_arguments)]
+fn get_stepped(
+    timed: &TimedOperation,
+    step: f64,
+    operation: &PulseOperation,
+    repetitions: u32,
+    steps: &mut Vec<Step>,
+    name: &str,
+    port: &str,
+    clock: &str,
+) -> Result<Stepped> {
+    let at_pass = |pass: u32| TimedOperation {
+        time: timed.time,
+        operation: get_operation_of_pass(&timed.operation, pass),
+    };
+    let invalid = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    if let PulseOperation::IdlePulse { duration } = operation {
+        let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+        let duration = to_grid_time(*duration, &format!("the duration of {name}"))?;
+        let step = to_grid_time(step.abs(), &format!("the step of {name}"))?
+            * if step < 0.0 { -1 } else { 1 };
+        steps.push(Step::Wait { step });
+        return Ok(Stepped::Wait(Operation {
+            time: start,
+            kind: OperationKind::SteppedWait {
+                slot: steps.len() - 1,
+                duration,
+            },
+        }));
+    }
+    if step == 0.0 {
+        let (start, duration, converted) = convert_timed(&at_pass(0), name, port, clock, ONE)?;
+        return Ok(Stepped::Operations(start, duration, converted));
+    }
+    let last = repetitions.saturating_sub(1);
+    let get_amplitude = |pass: u32| match get_operation_of_pass(&timed.operation, pass) {
+        PulseOperation::SquarePulse { amplitude, .. } => Some(amplitude.re),
+        PulseOperation::DragPulse { amplitude, .. }
+        | PulseOperation::GaussPulse { amplitude, .. }
+        | PulseOperation::SoftSquarePulse { amplitude, .. }
+        | PulseOperation::RampPulse { amplitude, .. } => Some(amplitude),
+        _ => None,
+    };
+    // The waveforms are those of the pass with the largest amplitude.
+    let (largest, amplitude) = match (get_amplitude(0), get_amplitude(last)) {
+        (Some(first), Some(end)) if end.abs() > first.abs() => (last, Some(end)),
+        (first, _) => (0, first),
+    };
+    let (start, duration, mut converted) =
+        convert_timed(&at_pass(largest), name, port, clock, ONE)?;
+    if converted.is_empty() {
+        return Ok(Stepped::Operations(start, duration, converted));
+    }
+    let slot = steps.len();
+    if let Some(full) = amplitude {
+        if has_repeat(&converted) {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "{name}: the amplitude of a ramp longer than {RAMP_STITCHING_DURATION} ns \
+                     steps, which is not implemented"
+                ),
+            ));
+        }
+        let first = get_amplitude(0).unwrap_or_default();
+        if repetitions > MAX_STEPPED_PASSES {
+            return Err(invalid(format!(
+                "{name}: an amplitude steps over {repetitions} passes; it steps over \
+                 {MAX_STEPPED_PASSES} or less"
+            )));
+        }
+        steps.push(Step::Gain { first, step, full });
+        for converted in &mut converted {
+            match &mut converted.kind {
+                OperationKind::Pulse(pulse) => pulse.step = Some(slot),
+                OperationKind::Offset { path_i, path_q } if *path_i != 0.0 || *path_q != 0.0 => {
+                    converted.kind = OperationKind::SteppedOffset { slot };
+                }
+                _ => {}
+            }
+        }
+    } else {
+        for converted in &mut converted {
+            match converted.kind {
+                OperationKind::SetFrequency { .. } => {
+                    let PulseOperation::SetClockFrequency {
+                        frequency: Some(first),
+                        ..
+                    } = *operation
+                    else {
+                        continue;
+                    };
+                    steps.push(Step::Frequency { first, step });
+                    converted.kind = OperationKind::SteppedFrequency { slot };
+                }
+                OperationKind::ShiftPhase { degrees } => {
+                    if repetitions > MAX_STEPPED_PASSES {
+                        return Err(invalid(format!(
+                            "{name}: a phase shift steps over {repetitions} passes; it steps \
+                             over {MAX_STEPPED_PASSES} or less"
+                        )));
+                    }
+                    steps.push(Step::Phase {
+                        first: degrees,
+                        step,
+                    });
+                    converted.kind = OperationKind::SteppedShiftPhase { slot, degrees: 0.0 };
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(Stepped::Operations(start, duration, converted))
+}
+
+/// Checks that no other pulse of the port and clock plays while one whose amplitude steps
+/// does: pulses that overlap are added as samples, which a gain in a register cannot be.
+fn check_stepped_pulses_are_alone(
+    stepped: &[(i64, i64, usize)],
+    operations: &[TimedOperation],
+    port: &str,
+    clock: &str,
+    parent: &str,
+) -> Result<()> {
+    for &(start, end, index) in stepped {
+        for (other_index, other) in operations.iter().enumerate() {
+            let operation = match &other.operation {
+                PulseOperation::SteppedOperation { operation, .. } => operation,
+                operation => operation,
+            };
+            if other_index == index || get_pulse_shape(operation, port, clock)?.is_none() {
+                continue;
+            }
+            let other_start =
+                SCHEDULE_START + to_grid_time(other.time, "the time of an operation")?;
+            let other_end = other_start
+                + to_grid_time(get_duration(operation), "the duration of an operation")?;
+            if other_start < end && start < other_end {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "operation {other_index}{parent} overlaps operation {index}{parent}, a \
+                         pulse whose amplitude steps, on port '{port}' and clock '{clock}', \
+                         which is not implemented"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// What a loop of the program repeats at one level of a schedule, and what else its port and
@@ -751,6 +974,9 @@ pub(crate) fn is_parameter(kind: &OperationKind) -> bool {
             | OperationKind::ShiftPhase { .. }
             | OperationKind::SetFrequency { .. }
             | OperationKind::Offset { .. }
+            | OperationKind::SteppedOffset { .. }
+            | OperationKind::SteppedShiftPhase { .. }
+            | OperationKind::SteppedFrequency { .. }
             | OperationKind::Markers { .. }
             | OperationKind::Timestamp
     )
@@ -931,6 +1157,7 @@ fn convert(
             duration_seconds,
             shape,
             phase,
+            step: None,
         })
     };
     if let Some((name, shape, phase)) = get_pulse_shape(operation, port, clock)? {
@@ -1360,6 +1587,7 @@ fn get_long_square_pulse(
             duration_seconds: MIN_TIME_BETWEEN_OPERATIONS as f64 * 1e-9,
             shape: Shape::Square { amplitude },
             phase: 0.0,
+            step: None,
         }),
     ));
     if phase != 0.0 {
@@ -1383,6 +1611,7 @@ fn get_long_ramp_pulse(amplitude: f64, phase: f64, start: i64, duration: i64) ->
             duration_seconds: duration as f64 * 1e-9,
             shape: Shape::Ramp { amplitude },
             phase: 0.0,
+            step: None,
         })
     };
     let whole_parts = (duration - 1) / RAMP_STITCHING_DURATION;
@@ -1404,6 +1633,7 @@ fn get_long_ramp_pulse(amplitude: f64, phase: f64, start: i64, duration: i64) ->
             OperationKind::RepeatBegin {
                 repetitions: u32::try_from(whole_parts).unwrap_or(u32::MAX),
                 is_swept: true,
+                steps: Vec::new(),
             },
         ),
         at(start, OperationKind::VariableOffset { variable }),
@@ -1496,21 +1726,37 @@ fn wrap_pulses_with_phase_shifts(operations: &mut Vec<Operation>) -> Result<()> 
     Ok(())
 }
 
-/// Adds up phase shifts that follow one another at the same time.
+/// Adds up phase shifts that follow one another at the same time: one that steps takes in
+/// those that do not.
 fn combine_phase_shifts(operations: Vec<Operation>) -> Vec<Operation> {
     let mut combined: Vec<Operation> = Vec::with_capacity(operations.len());
     for operation in operations {
-        if let OperationKind::ShiftPhase { degrees } = operation.kind
-            && let Some(Operation {
-                time,
-                kind: OperationKind::ShiftPhase { degrees: total },
-            }) = combined.last_mut()
-            && *time == operation.time
+        if let Some(last) = combined.last_mut()
+            && last.time == operation.time
         {
-            *total += degrees;
-        } else {
-            combined.push(operation);
+            match (&mut last.kind, &operation.kind) {
+                (
+                    OperationKind::ShiftPhase { degrees: total }
+                    | OperationKind::SteppedShiftPhase { degrees: total, .. },
+                    OperationKind::ShiftPhase { degrees },
+                ) => {
+                    *total += degrees;
+                    continue;
+                }
+                (
+                    OperationKind::ShiftPhase { degrees: total },
+                    OperationKind::SteppedShiftPhase { slot, degrees },
+                ) => {
+                    last.kind = OperationKind::SteppedShiftPhase {
+                        slot: *slot,
+                        degrees: *total + degrees,
+                    };
+                    continue;
+                }
+                _ => {}
+            }
         }
+        combined.push(operation);
     }
     combined
 }
@@ -1521,10 +1767,12 @@ fn check_time_between_nco_updates(operations: &[Operation], clock: &str) -> Resu
     let mut last_phase_update: Option<i64> = None;
     for operation in operations {
         let (last_update, what) = match operation.kind {
-            OperationKind::SetFrequency { .. } => (&mut last_frequency_update, "frequency"),
-            OperationKind::ShiftPhase { .. } | OperationKind::ResetPhase => {
-                (&mut last_phase_update, "phase")
+            OperationKind::SetFrequency { .. } | OperationKind::SteppedFrequency { .. } => {
+                (&mut last_frequency_update, "frequency")
             }
+            OperationKind::ShiftPhase { .. }
+            | OperationKind::SteppedShiftPhase { .. }
+            | OperationKind::ResetPhase => (&mut last_phase_update, "phase"),
             _ => continue,
         };
         if let Some(last) = *last_update
@@ -1609,7 +1857,12 @@ fn insert_parameter_update(operations: &mut Vec<Operation>, index: usize, time: 
     let mut loop_start = None;
     for position in index..operations.len() {
         let operation = &operations[position];
-        if matches!(operation.kind, OperationKind::RepeatBegin { .. }) && operation.time == time {
+        // Nor is it after a delay that steps and starts at this time.
+        let is_barrier = matches!(
+            operation.kind,
+            OperationKind::RepeatBegin { .. } | OperationKind::SteppedWait { .. }
+        );
+        if is_barrier && operation.time == time {
             loop_start.get_or_insert(position);
         }
         // A loop's end is not part of what it repeats: an update goes before it.
@@ -1698,6 +1951,10 @@ mod tests {
                         format!("repeat {repetitions}")
                     }
                     OperationKind::RepeatEnd => "end repeat".to_owned(),
+                    OperationKind::SteppedOffset { .. } => "stepped offset".to_owned(),
+                    OperationKind::SteppedShiftPhase { .. } => "stepped shift".to_owned(),
+                    OperationKind::SteppedFrequency { .. } => "stepped frequency".to_owned(),
+                    OperationKind::SteppedWait { .. } => "stepped wait".to_owned(),
                 };
                 (operation.time, kind)
             })

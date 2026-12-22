@@ -224,6 +224,8 @@ is as long a program as one of two.
 
 - The times and the results are those of the loop written out: every pass of a measurement has a
   value of its own.
+- A [`SteppedOperation`](./timed-schedule.md#parameters-that-step) in its body steps an amplitude,
+  a frequency, a phase or a delay from pass to pass.
 - `"strategy": "unrolled"` is the loop written out, as is no strategy.
 - A loop of one pass is written out. One in a loop that is written out is a loop in each pass of
   that one.

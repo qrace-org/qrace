@@ -25,11 +25,13 @@ mod power;
 mod pulses;
 mod registers;
 mod subroutines;
+mod sweeps;
 mod tracks;
 mod two_qubits;
 mod unitary;
 mod values;
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -42,7 +44,7 @@ use rfqontrol_qasm::ast::{
 
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
-use crate::schedule::{Operation, ReferencePoint, Schedule};
+use crate::schedule::{LoopStrategy, Operation, ReferencePoint, Schedule};
 use conditions::{Played, Segment};
 use expand::Applied;
 use flow::Jump;
@@ -130,6 +132,7 @@ pub fn convert_to_schedule_with(
         conditions: Vec::new(),
         segment: None,
         options,
+        has_to_write_out: Cell::new(false),
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
         file: None,
@@ -137,8 +140,15 @@ pub fn convert_to_schedule_with(
     converter.check_time_step()?;
     converter.variables.set_time_step(options.time_step);
     options::check_are_at_top(&program.statements)?;
-    converter.add_statements(&program.statements)?;
-    converter.check_inputs()?;
+    let converted = converter
+        .add_statements(&program.statements)
+        .and_then(|()| converter.check_inputs());
+    if converter.has_to_write_out.get() {
+        let mut options = options.clone();
+        options.loop_strategy = Some(LoopStrategy::Unrolled);
+        return convert_to_schedule_with(program, &options);
+    }
+    converted?;
     Ok(converter.schedule)
 }
 
@@ -205,6 +215,9 @@ struct Converter<'a> {
     segment: Option<Segment>,
     /// What the program was given.
     options: &'a ConversionOptions,
+    /// Whether an `if` is on what was measured in a loop: the program is then converted
+    /// again with its loops written out.
+    has_to_write_out: Cell<bool>,
     /// The names of the inputs the program declared so far.
     used_inputs: BTreeSet<String>,
     /// The files that include one another that the statement that is converted is in.
