@@ -434,6 +434,41 @@ def test_waits_are_on_the_4ns_grid_and_follow_each_other(executor, body, expecte
     assert pulse[:3] == ("NumericalPulse", "q12:mw", expected)
 
 
+def test_a_reset_of_one_qubit_leaves_no_other_idle_on_rfqontrol(executor):
+    """Each gate runs as late as the next on its qubits lets it, so q12's rotation waits
+    out q13's reset instead of holding its state through it"""
+    rotation, first_measure, second_measure = [
+        (name, port, time)
+        for name, port, time, _ in _get_played(
+            executor, "x $0;\nreset $1;\nc[0] = measure $0;\nc[1] = measure $1;"
+        )
+        if name != "IQIntegration"
+    ]
+
+    assert first_measure[2] == second_measure[2] == 300_000
+    assert rotation == ("NumericalPulse", "q12:mw", 300_000 - 28)
+
+
+def test_each_qubits_last_gate_ends_with_the_circuit_on_rfqontrol(executor):
+    ((name, port, time, duration),) = _get_played(executor, "x $0;\ndelay[1us] $1;")
+
+    assert (name, port) == ("NumericalPulse", "q12:mw")
+    assert time + duration == 1000
+
+
+def test_a_gate_ends_where_the_next_on_its_qubits_starts_on_rfqontrol(executor):
+    """A CZ, its waits and phase corrections included, runs between the gates around it"""
+    played = _get_played(executor, "x $0;\ncz $0, $1;\nx $1;")
+
+    before, after = [entry for entry in played if entry[1] in ("q12:mw", "q13:mw")]
+    flux = [entry for entry in played if entry[1] not in ("q12:mw", "q13:mw")]
+    assert before[2] + before[3] <= min(time for _, _, time, _ in flux)
+    assert max(time + duration for _, _, time, duration in flux) <= after[2]
+    assert after[2] + after[3] == max(
+        time + duration for _, _, time, duration in played
+    )
+
+
 def _get_played(executor: RfqontrolExecutor, body: str, relaxed: bool = True):
     """Gets what rfqontrol plays of a circuit on two bits, but its idles and phase
     shifts: each operation's name, port, and its start and duration in ns, from the end

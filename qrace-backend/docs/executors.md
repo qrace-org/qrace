@@ -188,9 +188,10 @@ device's qubits, declared as `q[i]` in the circuit's order. Each native gate is 
 goes ahead, `cz` the coupler's soft square pulse and its phase corrections, `measure` the
 readout pulse and a `capture_v1`. A shot starts with 500 µs idle; a reset is 300 µs idle. A
 `cal` block plays on the frames of its gates, its waveforms as samples a nanosecond apart, so
-a pulse-level job needs a `dt` of 1 ns. rfqontrol times the program as soon as possible, but
-the measurements of a run of them start together, as the quantify executor's schedule, as
-late as possible, starts them. A job's duration is its compiled shot's, times the shots.
+a pulse-level job needs a `dt` of 1 ns. rfqontrol times the program as late as possible, as
+qblox-scheduler times the quantify executor's, and [how circuits run](how_circuits_run.md)
+holds on both: the measurements of a run of them start together, and one into a bit that one
+before it measures into follows it. A job's duration is its compiled shot's, times the shots.
 
 **Running.** rfqontrol's driver uploads each cluster's program, starts them, waits for them
 and reads the acquisitions, which are saved as the quantify executor's are: a variable per

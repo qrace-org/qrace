@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Mapping, Optional
 import numpy as np
 import rfqontrol
 import xarray
-from rfqontrol import DeviceConfig
+from rfqontrol import DeviceConfig, SchedulingStrategy
 from rfqontrol.qblox import (
     AcquisitionResult,
     Cluster,
@@ -126,7 +126,10 @@ class RfqontrolExecutor(QuantumExecutor):
         self.hardware_config = _get_hardware_config(quantify_config_file)
         # read once, and checked there, for rfqontrol to compile with
         self._hardware_config = HardwareConfig.from_dict(self.hardware_config)
-        self._device_config = DeviceConfig(name=backend_config.general_config.name)
+        self._device_config = DeviceConfig(
+            name=backend_config.general_config.name,
+            scheduling_strategy=SchedulingStrategy.ALAP,
+        )
         self.metadata = QuantifyMetadata.from_yaml(quantify_metadata_file)
         self._clusters = {
             name: conf
@@ -276,8 +279,7 @@ class RfqontrolExecutor(QuantumExecutor):
         Raises:
             UnsupportedCircuitError: rfqontrol refuses the program
         """
-        # as soon as possible, as the device config's default: rfqontrol's as late as
-        # possible takes no program's placements
+        # as late as possible, as qblox-scheduler compiles the quantify executor's jobs
         try:
             schedule = rfqontrol.convert_to_schedule(
                 program.text,

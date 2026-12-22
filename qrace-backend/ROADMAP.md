@@ -36,17 +36,11 @@ own with `BCC_EXECUTOR_TYPE`.
 
 `RfqontrolExecutor` runs gate-level and pulse-level jobs, on clusters or on rfqontrol's twin,
 as [docs/executors.md](docs/executors.md#the-rfqontrol-executor) says, with the counts the
-quantify executor gives on the simulated chip. Left of it:
+quantify executor gives on the simulated chip, timed as late as possible as the quantify
+executor's, and tested against [docs/how_circuits_run.md](docs/how_circuits_run.md). Left of it:
 
-- **As late as possible.** rfqontrol's `alap` refuses the placements its OpenQASM converter
-  writes, so programs run as soon as possible, their measurements aligned by a barrier.
-  rfqontrol is to schedule a program as late as possible, as qblox-scheduler does.
-- **Readings that do not start together.** rfqontrol's twin keeps only a coupled group's
-  populations between readings, so a qubit read while its entangled partner is still played
-  loses the correlation: a Bell pair read a gate apart comes out uniform. The barrier hides
-  it for a circuit's last measurements; the twin is to keep the state a reading leaves.
-- **Tests.** The behaviours [docs/how_circuits_run.md](docs/how_circuits_run.md) lists, on
-  both executors.
+- **Real hardware.** Its runs on clusters are checked against an emulator only; section 3
+  runs it on a device.
 
 ## 2. An rfqontrol-tuner calibrator
 

@@ -34,6 +34,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Changed
 
+- The rfqontrol executor times a program as late as possible, as the quantify executor does: a gate ends as the
+  next on its qubits starts, and each qubit's last gate ends with the circuit.
 - Changed the core backend to install no control stack: qblox-scheduler, qblox-instruments,
   tergite-twin and what only they need moved to the new `quantify` extra, which `tuner` and
   `bragi` install too. A device whose executor is not installed refuses to start, naming the
