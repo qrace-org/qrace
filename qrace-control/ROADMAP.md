@@ -84,4 +84,7 @@ Answers these prototypes wait on. None is a prototype.
   corrections then cancel.
 - Presto, only if IMP publishes its wire protocol: it is reached only through IMP's own Python package,
   which is not public, and rfqontrol does not depend on Python or on that package.
-- Other controllers.
+- Other controllers, reached over a published protocol with no Python or private package on the host. QICK
+  fits, through a server of its own on the board; Tabor Proteus does not: a task table of stored segments,
+  with no phase or frequency set per pulse and no sweep on the instrument, and a manual that is not to be
+  used beyond operating and evaluating it.
