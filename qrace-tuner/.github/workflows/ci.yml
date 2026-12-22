@@ -30,4 +30,15 @@ jobs:
           test -z "$missing" || { echo "No licence header in: $missing"; exit 1; }
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+
+  # The two slowest test files each run in a job of their own, beside the rest.
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [parking, searches, rest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: scripts/test.sh ${{ matrix.tests }}

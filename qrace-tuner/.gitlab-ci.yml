@@ -24,7 +24,21 @@ checks:
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --all-targets -- -D warnings
-    - cargo test
+
+# The tests take over an hour on one runner of few cores: the two slowest files each run in a
+# job of their own, beside the rest.
+tests:
+  stage: check
+  image: rust:latest
+  timeout: 90m
+  parallel:
+    matrix:
+      - TESTS: [parking, searches, rest]
+  before_script:
+    - !reference [.rfqontrol-over-https, before_script]
+  script:
+    - echo "$(nproc) cores"
+    - scripts/test.sh "$TESTS"
 
 # The jobs below make a release, on a tag v<version>.
 .release-tags:

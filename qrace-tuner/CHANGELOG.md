@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- CI runs the tests in three jobs side by side, `parking.rs`, `searches.rs` and the rest, with
+  `scripts/test.sh`: on one runner of few cores they took over the hour a job may run.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added
