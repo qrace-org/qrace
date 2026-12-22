@@ -326,3 +326,25 @@ fn twins_of_one_seed_read_the_same_runs_the_same_and_each_run_anew() {
     assert_eq!([first.clone(), second.clone()], read_twice());
     assert_ne!(first, second);
 }
+
+/// A transmon whose bath excites it is read in |1> about as often as its residual population,
+/// though nothing drives it.
+#[test]
+fn a_residual_population_is_read_without_a_drive() {
+    let step = format!("play(q0_01, constant({PI_AMPLITUDE} * i, {PULSE_DURATION}ns));");
+    let program = get_program(2, 4.8e9, READOUT_FREQUENCY, &step);
+    let excited_at_rest = |residual_population: f64| {
+        let mut chip = get_chip();
+        chip.transmons.get_mut("q0").unwrap().residual_population = residual_population;
+        run(&start(chip), &program)
+    };
+
+    let cold = excited_at_rest(0.0);
+    let warm = excited_at_rest(0.2);
+
+    // From the ground state of the cold chip towards its excited state.
+    let span = cold[1] - cold[0];
+    let excited = ((warm[0] - cold[0]) * span.conj()).re / span.norm_sqr();
+    // 0.19 of |1> and 0.05 of |2> at rest, over 200 shots.
+    assert!((0.12..0.35).contains(&excited), "{excited} excited at rest");
+}

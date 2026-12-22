@@ -103,7 +103,8 @@ type Dressed = DMatrix<Complex64>;
 struct Group {
     transmons: Vec<String>,
     couplers: Vec<String>,
-    /// In its ground state before the first reading.
+    /// At rest, undriven, before the first reading: in its ground state but for its transmons'
+    /// residual populations.
     state: Option<Dressed>,
     time: i64,
     /// The times they were read at before they were grouped so, which are played again.
@@ -481,8 +482,7 @@ impl Twin {
         let kept = self
             .chip
             .get_cell(&group.transmons, &group.couplers, &self.run.active)?;
-        let size = kept.cell.get_size();
-        let before = get_group_state(group, size);
+        let before = get_group_state(group, &kept.cell);
         let frame = kept.cell.get_frame_frequency();
         let mut played = Vec::new();
         for (name, tones, is_flux) in &lines {
@@ -732,12 +732,17 @@ fn get_level(levels: &[(String, usize)], name: &str) -> usize {
         .map_or(0, |(_, level)| *level)
 }
 
-/// A group's state at its last reading: its ground state before the first.
-fn get_group_state(group: &Group, size: usize) -> Dressed {
+/// A group's state at its last reading: the state its cell rests in before the first.
+fn get_group_state(group: &Group, cell: &Cell) -> Dressed {
     group.state.clone().unwrap_or_else(|| {
-        let mut ground = Dressed::zeros(size, size);
-        ground[(0, 0)] = Complex64::ONE;
-        ground
+        let populations = cell.get_resting_populations();
+        Dressed::from_fn(populations.len(), populations.len(), |row, column| {
+            if row == column {
+                Complex64::new(populations[row], 0.0)
+            } else {
+                Complex64::ZERO
+            }
+        })
     })
 }
 

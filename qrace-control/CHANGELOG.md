@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A transmon of the twin's chip takes a `residual_population`: the population of |1> its bath leaves it
+  in. A run starts it there, and it relaxes there in its `t1`.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added

@@ -103,7 +103,7 @@ Answers these prototypes wait on. None is a prototype.
   played; with a coupler that plays, the phase between two lines changes the populations, so the fold has
   to follow it, as a map of populations over that phase.
 - Come closer to a real chip in the twin, each off unless the chip's file asks for it: crosstalk between
-  lines, a residual excited population, mixers with leakage and an image, and parameters that drift.
+  lines, mixers with leakage and an image, and parameters that drift.
 - Play clusters together in the twin only when they share a reference clock or a trigger.
 - Presto: ask IMP for the licence and the wire protocol before anything else.
 - Other controllers.

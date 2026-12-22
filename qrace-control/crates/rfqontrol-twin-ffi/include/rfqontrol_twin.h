@@ -135,6 +135,8 @@ typedef struct RfqTwinTransmon {
   // The dephasing time, in seconds: at most twice `t1`.
   double t2;
   enum RfqTwinPhaseDirection phase_direction;
+  // The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5.
+  double residual_population;
 } RfqTwinTransmon;
 
 // A transmon's readout resonator, by the name of its transmon.

@@ -419,6 +419,7 @@ fn a_chip_is_made_of_values_checked_and_read_back() {
         t1: 60e-6,
         t2: 50e-6,
         phase_direction: RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD,
+        residual_population: 0.02,
     };
     let resonator = RfqTwinResonator {
         name: name.as_ptr(),

@@ -2135,6 +2135,7 @@ class Transmon:
         t1: float,
         t2: float,
         phase_direction: PhaseDirection = PhaseDirection.BEHIND,
+        residual_population: float = 0.0,
     ) -> None: ...
     @property
     def frequency(self) -> float:
@@ -2154,6 +2155,9 @@ class Transmon:
     @property
     def phase_direction(self) -> PhaseDirection:
         """Where its drive's carrier goes by a positive phase shift."""
+    @property
+    def residual_population(self) -> float:
+        """The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5."""
     @classmethod
     def from_dict(cls, data: abc.Mapping[str, Any]) -> "Transmon": ...
     def to_dict(self) -> dict[str, Any]: ...

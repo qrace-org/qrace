@@ -63,6 +63,9 @@ type Transmon struct {
 	// PhaseDirection is where its drive's carrier goes by a positive phase shift; PhaseBehind if
 	// left empty.
 	PhaseDirection PhaseDirection `json:"phase_direction,omitempty"`
+	// ResidualPopulation is the population of |1> that it relaxes to, as its bath excites it, from 0
+	// up to 0.5.
+	ResidualPopulation float64 `json:"residual_population,omitempty"`
 }
 
 // Resonator is a transmon's readout resonator, a hanger on its feedline.

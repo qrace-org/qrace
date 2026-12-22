@@ -236,6 +236,9 @@ pub(crate) struct Cell {
     frame_frequency: f64,
     is_each_number_kept: bool,
     collapses: Vec<DMatrix<f64>>,
+    /// Of each mode, the ratio of the populations of each level and the one below it that its
+    /// bath leaves it in: 0 for one that relaxes to its ground state.
+    ratios: Vec<f64>,
     /// The elements of a flattened density matrix, by how many more excitations their row
     /// has than their column.
     differences: Vec<Vec<usize>>,
@@ -308,6 +311,13 @@ impl Cell {
                 .sum::<f64>()
                 / transmons.len() as f64,
             collapses: get_collapses(transmons, couplers, &lowerings),
+            ratios: transmons
+                .iter()
+                .map(|(_, transmon)| {
+                    transmon.residual_population / (1.0 - transmon.residual_population)
+                })
+                .chain(couplers.iter().map(|_| 0.0))
+                .collect(),
             modes,
             basis,
             totals,
@@ -413,6 +423,31 @@ impl Cell {
     /// Its dressed states, a column each, in the basis.
     pub(crate) fn get_dressed(&self) -> &DMatrix<f64> {
         &self.dressed
+    }
+
+    /// The populations of its dressed states that it rests in, undriven, as its baths leave each
+    /// mode: its ground state but for the transmons that their bath excites. A level's population
+    /// is the one below's times the mode's ratio, as a bath at a temperature leaves it.
+    pub(crate) fn get_resting_populations(&self) -> Vec<f64> {
+        let weights: Vec<f64> = self
+            .basis
+            .iter()
+            .map(|levels| {
+                levels
+                    .iter()
+                    .zip(&self.ratios)
+                    .map(|(level, ratio)| {
+                        if *level == 0 {
+                            1.0
+                        } else {
+                            ratio.powi(*level as i32)
+                        }
+                    })
+                    .product()
+            })
+            .collect();
+        let total: f64 = weights.iter().sum();
+        weights.iter().map(|weight| weight / total).collect()
     }
 
     /// Its ground state.
@@ -1250,7 +1285,9 @@ fn get_differences(totals: &[usize]) -> Vec<Vec<usize>> {
         .collect()
 }
 
-/// The collapse operators of each mode's relaxation and pure dephasing.
+/// The collapse operators of each mode's relaxation, its excitation by its bath, and its pure
+/// dephasing. A transmon's residual population p splits its relaxation rate 1/t1 into (1 - p)/t1
+/// down and p/t1 up, so that t1 is still the time it relaxes in.
 fn get_collapses(
     transmons: &[(String, Transmon)],
     couplers: &[(String, Coupler, f64)],
@@ -1258,20 +1295,23 @@ fn get_collapses(
 ) -> Vec<DMatrix<f64>> {
     let times = transmons
         .iter()
-        .map(|(_, transmon)| Some((transmon.t1, transmon.t2)))
+        .map(|(_, transmon)| Some((transmon.t1, transmon.t2, transmon.residual_population)))
         .chain(
             couplers
                 .iter()
-                .map(|(_, coupler, _)| coupler.t1.zip(coupler.t2)),
+                .map(|(_, coupler, _)| coupler.t1.zip(coupler.t2).map(|(t1, t2)| (t1, t2, 0.0))),
         );
     let mut collapses = Vec::new();
     for (lowering, times) in lowerings.iter().zip(times) {
-        let Some((t1, t2)) = times else {
+        let Some((t1, t2, residual)) = times else {
             continue;
         };
         let number = lowering.transpose() * lowering;
         let dephasing = 1.0 / t2 - 1.0 / (2.0 * t1);
-        collapses.push(lowering * (1.0 / t1).sqrt());
+        collapses.push(lowering * ((1.0 - residual) / t1).sqrt());
+        if residual > 0.0 {
+            collapses.push(lowering.transpose() * (residual / t1).sqrt());
+        }
         if dephasing > 0.0 {
             collapses.push(number * (2.0 * dephasing).sqrt());
         }
@@ -1636,11 +1676,47 @@ mod tests {
             t1,
             t2,
             phase_direction: Default::default(),
+            residual_population: 0.0,
         }
     }
 
     fn get_cell(t1: f64, t2: f64) -> Cell {
         Cell::new(&[("q0".into(), get_transmon(4.8e9, t1, t2))], &[], &[]).unwrap()
+    }
+
+    #[test]
+    fn a_transmon_relaxes_to_its_residual_population_in_its_t1() {
+        let transmon = Transmon {
+            residual_population: 0.05,
+            ..get_transmon(4.8e9, 20e-6, 30e-6)
+        };
+        let mut cell = Cell::new(&[("q0".into(), transmon)], &[], &[]).unwrap();
+        let size = cell.get_size();
+        let resting = cell.get_resting_populations();
+        let excited = |states: &States| states[(size + 1, 0)].re;
+        assert!(
+            (resting[1] - 0.05 / 0.95 / (1.0 + 0.05 / 0.95 + (0.05f64 / 0.95).powi(2))).abs()
+                < 1e-12
+        );
+
+        let ground = cell.get_ground_state();
+        // After t1, |1> has come 1 - 1/e of the way to where it rests.
+        let once = cell.idle(&ground, 20_000);
+        let expected = resting[1] * (1.0 - (-1.0f64).exp());
+        assert!(
+            (excited(&once) - expected).abs() < 2e-3,
+            "{}",
+            excited(&once)
+        );
+        let rested = cell.idle(&ground, 400_000);
+        for (level, population) in resting.iter().enumerate() {
+            let element = level * size + level;
+            assert!((rested[(element, 0)].re - population).abs() < 1e-9);
+        }
+        let trace: f64 = (0..size)
+            .map(|level| rested[(level * size + level, 0)].re)
+            .sum();
+        assert!((trace - 1.0).abs() < 1e-12);
     }
 
     /// A square pulse that turns the transmon by half a turn: 20 ns at 1/(2 x 25 MHz x 20 ns).

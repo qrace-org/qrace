@@ -38,6 +38,7 @@ record! {
         t1,
         t2,
         phase_direction = Default::default(),
+        residual_population = Default::default(),
     }
     check |transmon| transmon.check("the transmon").map_err(get_twin_err);
 }

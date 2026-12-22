@@ -49,6 +49,10 @@ pub struct Transmon {
     pub t2: f64,
     #[serde(default)]
     pub phase_direction: PhaseDirection,
+    /// The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5;
+    /// 0 if left out.
+    #[serde(default)]
+    pub residual_population: f64,
 }
 
 /// A transmon's readout resonator, a hanger on its feedline. Its dip moves with its transmon's
@@ -233,6 +237,12 @@ impl Transmon {
             return Err(Error::new(format!(
                 "the t2 of {owner}, {}, is longer than twice its t1, {}",
                 self.t2, self.t1
+            )));
+        }
+        if !(0.0..0.5).contains(&self.residual_population) {
+            return Err(Error::new(format!(
+                "the residual_population of {owner} is {}, and must be from 0 up to 0.5",
+                self.residual_population
             )));
         }
         Ok(())
