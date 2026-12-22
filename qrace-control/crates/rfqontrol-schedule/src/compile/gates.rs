@@ -250,6 +250,7 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
             }
         }
         Operation::Pulse(pulse) => Node::Operation(pulse.clone()),
+        Operation::Deferred(operation) => Node::Deferred(operation.clone()),
         Operation::Gate(gate) => get_gate_node(gate, device)?,
         Operation::Schedule(inner) => {
             let mut block = get_block(inner, device)?;

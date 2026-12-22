@@ -1015,6 +1015,64 @@ RfqStatus rfq_operation_set_clock_phase(double phase,
                                         const char *clock,
                                         struct RfqOperation **operation);
 
+// Makes a wait of `duration` seconds and of each of the `count` stretches times its factor,
+// which compiling for a device solves.
+//
+// # Safety
+//
+// `names` and `factors` must be null or point to `count` of them, the names zero-terminated
+// strings, and `operation` point to memory a pointer can be written to.
+RfqStatus rfq_operation_stretch_delay(double duration,
+                                      const char *const *names,
+                                      const double *factors,
+                                      size_t count,
+                                      struct RfqOperation **operation);
+
+// Makes a point where lines meet, which the lines with a stretch end at.
+//
+// # Safety
+//
+// `operation` must point to memory a pointer can be written to.
+RfqStatus rfq_operation_synchronize(struct RfqOperation **operation);
+
+// Makes a reading of the phase a clock has by then, under a name.
+//
+// # Safety
+//
+// `clock` and `reading` must be zero-terminated strings, and `operation` point to memory a
+// pointer can be written to.
+RfqStatus rfq_operation_read_clock_phase(const char *clock,
+                                         const char *reading,
+                                         struct RfqOperation **operation);
+
+// Makes a shift of the phase of a clock by `phase_shift` degrees and by each of the `count`
+// readings times its factor.
+//
+// # Safety
+//
+// `clock` must be a zero-terminated string, `names` and `factors` null or point to `count` of
+// them, the names zero-terminated strings, and `operation` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_shift_clock_phase_by_readings(double phase_shift,
+                                                      const char *clock,
+                                                      const char *const *names,
+                                                      const double *factors,
+                                                      size_t count,
+                                                      struct RfqOperation **operation);
+
+// Makes a setting of the phase of a clock to `phase` degrees and each of the `count`
+// readings times its factor.
+//
+// # Safety
+//
+// As for `rfq_operation_shift_clock_phase_by_readings`.
+RfqStatus rfq_operation_set_clock_phase_by_readings(double phase,
+                                                    const char *clock,
+                                                    const char *const *names,
+                                                    const double *factors,
+                                                    size_t count,
+                                                    struct RfqOperation **operation);
+
 // Makes a reset of the phase of a clock to 0.
 //
 // # Safety

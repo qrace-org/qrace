@@ -208,11 +208,6 @@ fn a_stretch_aligns_the_qubits_of_a_box() {
 fn a_stretch_that_cannot_be_solved_exactly_is_refused() {
     let cases: &[(&str, ErrorKind, &str)] = &[
         (
-            "qubit q; stretch a; delay[a] q;",
-            ErrorKind::Unsupported,
-            "a 'delay' with a stretch in it is converted in a 'box'",
-        ),
-        (
             "qubit q; stretch a; box[20ns] { delay[a] q; x q; }",
             ErrorKind::InvalidInput,
             "a stretch of the box would be -20 ns",
@@ -282,28 +277,215 @@ fn get_phase_is_what_the_frame_was_shifted_to() {
     assert_eq!(shifts, [90.0, 45.0, -135.0, 90.0]);
 }
 
+const FRAME: &str = "cal { port p; @rfqontrol.clock q0.01\n frame f = newframe(p, 5e9, 0); }";
+
 #[test]
-fn get_phase_of_a_clock_that_something_else_shifts_is_refused() {
-    const FRAME: &str = "cal { port p; @rfqontrol.clock q0.01\n frame f = newframe(p, 5e9, 0); }";
-    for gate in ["rz(0.5) $0;", "h $0;"] {
-        let program = format!("{FRAME}\n cal {{ shift_phase(f, get_phase(f) + 1.0); }}\n {gate}");
-        assert_refused(
-            &program,
-            None,
-            ErrorKind::Unsupported,
-            "a gate that is done as the device configuration says shifts or resets it",
+fn get_phase_of_a_clock_that_gates_shift_is_read_when_the_schedule_is_timed() {
+    // An rz of 90 degrees is a virtual Z that leaves the phase at 270; half of that is
+    // shifted on.
+    let program = format!(
+        "{FRAME}\n rz(pi / 2) $0;
+         cal {{ barrier f, $0; shift_phase(f, get_phase(f) / 2); play(f, constant(0.1, 16ns)); }}"
+    );
+    assert_eq!(
+        get_times(&program, ONE_QUBIT),
+        [
+            "0 ShiftClockPhase  -90",
+            "0 ShiftClockPhase  135",
+            "0 SquarePulse p"
+        ]
+    );
+    // Read where it is, and put on later: through a variable, in a sum, and by 'set_phase'.
+    let program = format!(
+        "{FRAME}\n rz(pi / 2) $0;
+         cal {{ barrier f, $0; float a = get_phase(f); delay[20ns] f, $0; }}
+         rz(pi / 4) $0;
+         cal {{ barrier f, $0; shift_phase(f, -a + pi); delay[20ns] f, $0;
+                set_phase(f, 2 * a); }}"
+    );
+    assert_eq!(
+        get_times(&program, ONE_QUBIT),
+        [
+            // To 270, which is read.
+            "0 ShiftClockPhase  -90",
+            // To 225, shifted by -270 + 180 to 135.
+            "20 ShiftClockPhase  -45",
+            "20 ShiftClockPhase  -90",
+            // Set to 540, which is 180.
+            "40 ShiftClockPhase  45"
+        ]
+    );
+    // Two frames on one clock, in the order of time.
+    assert_eq!(
+        get_times(
+            "cal { port p; port r; @rfqontrol.clock c\n frame f = newframe(p, 5e9, 0);
+             @rfqontrol.clock c\n frame g = newframe(r, 5e9, 0);
+             shift_phase(f, pi / 2); barrier f, g; shift_phase(g, pi / 4); barrier f, g;
+             shift_phase(f, get_phase(f)); }",
+            ONE_QUBIT
+        ),
+        [
+            "0 ShiftClockPhase  90",
+            "0 ShiftClockPhase  45",
+            "0 ShiftClockPhase  135"
+        ]
+    );
+}
+
+#[test]
+fn what_cannot_take_a_phase_that_is_read_later_is_refused() {
+    for (use_of, part) in [
+        (
+            "play(f, constant(0.1 * get_phase(f), 16ns));",
+            "read when the schedule is compiled",
+        ),
+        (
+            "if (get_phase(f) > 1.0) { play(f, constant(0.1, 16ns)); }",
+            "read when the schedule",
+        ),
+        (
+            "shift_phase(f, get_phase(f) * get_phase(f));",
+            "by known numbers",
+        ),
+        (
+            "float a = get_phase(f); int i = int(a);",
+            "read when the schedule is compiled",
+        ),
+        ("float a = get_phase(f); a = 1.0;", "declare another"),
+    ] {
+        let program = format!("{FRAME}\n rz(0.5) $0;\n cal {{ {use_of} }}");
+        assert_refused(&program, Some(ONE_QUBIT), ErrorKind::Unsupported, part);
+    }
+    // What an 'if' on what is measured shifts is not known when the schedule is compiled.
+    let program = format!(
+        "{FRAME}\n bit c = measure $0;
+         if (c) {{ rz(1.0) $0; }}
+         cal {{ barrier f, $0; shift_phase(f, get_phase(f)); }}"
+    );
+    let schedule = try_convert(&program, Some(ONE_QUBIT)).unwrap();
+    let error = compile_to_device(&schedule, &get_device(ONE_QUBIT)).expect_err(&program);
+    assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+    assert!(
+        error.to_string().contains("follows a ConditionalOperation"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_stretch_outside_a_box_aligns_between_barriers() {
+    // Dynamical decoupling of one qubit while another does three gates.
+    let program = "qubit[2] q; stretch a;
+        barrier q; x q[0]; x q[0]; x q[0];
+        delay[a] q[1]; x q[1]; delay[2 * a] q[1]; x q[1]; delay[a] q[1];
+        barrier q; y q[1];";
+    let times = get_times(program, TWO_QUBITS);
+    assert_eq!(
+        times,
+        [
+            "0 DRAGPulse q0:mw",
+            "20 DRAGPulse q1:mw",
+            "40 DRAGPulse q0:mw",
+            "80 DRAGPulse q0:mw",
+            "80 DRAGPulse q1:mw",
+            "120 DRAGPulse q1:mw"
+        ]
+    );
+    // Each region between barriers is filled on its own, with a stretch of its own, and the
+    // end of the program is where the last lines end.
+    assert_eq!(
+        get_times(
+            "qubit[2] q; stretch a; stretch b;
+             x q[0]; x q[0]; delay[a] q[1]; x q[1];
+             barrier q;
+             x q[0]; x q[0]; x q[0]; delay[b] q[1]; x q[1];",
+            TWO_QUBITS
+        ),
+        [
+            "0 DRAGPulse q0:mw",
+            "40 DRAGPulse q0:mw",
+            "60 DRAGPulse q1:mw",
+            "80 DRAGPulse q0:mw",
+            "120 DRAGPulse q0:mw",
+            "160 DRAGPulse q0:mw",
+            "180 DRAGPulse q1:mw"
+        ]
+    );
+    // A stretch that a box solved is that long outside it, where its line fills too.
+    assert_eq!(
+        get_times(
+            "qubit[2] q; stretch a; box[100ns] { delay[a] q[0]; x q[0]; }
+             delay[a] q[1]; x q[1]; x q[1];",
+            TWO_QUBITS
+        ),
+        [
+            "60 DRAGPulse q0:mw",
+            "60 DRAGPulse q1:mw",
+            "80 DRAGPulse q1:mw"
+        ]
+    );
+    // A gate on both qubits is where their lines meet.
+    let times = get_times(
+        "qubit[2] q; stretch a; x q[0]; x q[0]; delay[a] q[1]; x q[1]; cz q[0], q[1];",
+        TWO_QUBITS,
+    );
+    assert_eq!(times[2], "60 DRAGPulse q1:mw", "{times:?}");
+}
+
+#[test]
+fn a_stretch_outside_a_box_that_cannot_be_solved_is_refused() {
+    for (program, kind, part) in [
+        (
+            "qubit[2] q; stretch a; x q[0]; delay[10ns - a] q[1]; x q[1]; barrier q;",
+            ErrorKind::InvalidInput,
+            "would be -10 ns",
+        ),
+        // One stretch cannot be two lengths.
+        (
+            "qubit[2] q; stretch a;
+             x q[0]; x q[0]; delay[a] q[1]; barrier q; x q[0]; delay[a] q[1]; barrier q;",
+            ErrorKind::InvalidInput,
+            "cannot all be made to end together",
+        ),
+    ] {
+        let schedule = try_convert(program, Some(TWO_QUBITS)).unwrap();
+        let error = compile_to_device(&schedule, &get_device(TWO_QUBITS)).expect_err(program);
+        assert_eq!(error.kind, kind, "{program}: {error}");
+        assert!(error.to_string().contains(part), "{program}: {error}");
+    }
+    assert_refused(
+        "qubit q; stretch a; duration d = durationof({ delay[a] q; });",
+        Some(ONE_QUBIT),
+        ErrorKind::Unsupported,
+        "outside a 'box'",
+    );
+    assert_refused(
+        "qubit q; stretch a; bit c = measure q; if (c) { delay[a] q; }",
+        Some(ONE_QUBIT),
+        ErrorKind::Unsupported,
+        "in an 'if' on what is measured",
+    );
+}
+
+#[test]
+fn what_is_left_for_compiling_is_read_back_from_json() {
+    let program = format!(
+        "{FRAME}\n qubit[2] q; stretch a; x q[0]; delay[a] q[1]; barrier q; rz(1.0) $0;
+         cal {{ shift_phase(f, get_phase(f)); set_phase(f, get_phase(f)); }}"
+    );
+    let program = program.replace("$0", "q[0]");
+    let schedule = try_convert(&program, Some(TWO_QUBITS)).unwrap();
+    let text = serde_json::to_string(&schedule).unwrap();
+    for name in [
+        "StretchDelay",
+        "Synchronize",
+        "ReadClockPhase",
+        "ShiftClockPhaseByReadings",
+        "SetClockPhaseByReadings",
+    ] {
+        assert!(
+            text.contains(&format!("\"name\":\"{name}\"")),
+            "{name}: {text}"
         );
     }
-    // A gate that shifts no phase does not.
-    let program = format!("{FRAME}\n x $0;\n cal {{ shift_phase(f, get_phase(f)); }}");
-    try_convert(&program, None).unwrap();
-
-    assert_refused(
-        "cal { port p; port r; @rfqontrol.clock c\n frame f = newframe(p, 5e9, 0);
-         @rfqontrol.clock c\n frame g = newframe(r, 5e9, 0);
-         shift_phase(f, 1.0); shift_phase(g, 1.0); shift_phase(f, get_phase(f)); }",
-        None,
-        ErrorKind::Unsupported,
-        "more than one frame changes it",
-    );
+    assert_eq!(Schedule::from_json(&text).unwrap(), schedule);
 }

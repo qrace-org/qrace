@@ -26,8 +26,8 @@ use pyo3::types::PyMapping;
 use pythonize::{depythonize, pythonize};
 use rfqontrol::schedule::{
     BASEBAND_CLOCK, Complex64, ConditionalOperation as RustConditional, DIGITAL_CLOCK,
-    DeviceOverrides, GateOperation, Interpolation, LoopOperation as RustLoop, LoopStrategy,
-    Operation, PulseOperation, QubitGate, QubitsGate, ReferencePoint, Schedulable,
+    DeferredOperation, DeviceOverrides, GateOperation, Interpolation, LoopOperation as RustLoop,
+    LoopStrategy, Operation, PulseOperation, QubitGate, QubitsGate, ReferencePoint, Schedulable,
     Schedule as RustSchedule, TimeRef, TimeSource, TimingConstraint as RustTimingConstraint,
     TriggerCondition, TriggerOperator, TwoQubitGate,
 };
@@ -91,6 +91,8 @@ macro_rules! operation {
             $(pub(crate) $field: $type,)*
         }
 
+        // A class with no fields reads none.
+        #[allow(unused_variables)]
         impl $fields {
             pub(crate) fn to_operation(&self) -> Operation {
                 let $self_ = self;
@@ -233,6 +235,51 @@ operation! {
     ResetClockPhase(ResetClockPhaseFields) = Pulse(PulseOperation::ResetClockPhase {
         clock: String,
     })
+}
+
+operation! {
+    /// A wait of `duration` seconds and of each stretch, by its name, times its factor,
+    /// which compiling for a device solves. An extension of rfqontrol.
+    StretchDelay(StretchDelayFields) = Deferred(DeferredOperation::StretchDelay {
+        duration: f64,
+        stretches: BTreeMap<String, f64>,
+    })
+}
+
+operation! {
+    /// A point where lines meet, which the lines with a stretch end at. An extension of
+    /// rfqontrol.
+    Synchronize(SynchronizeFields) = Deferred(DeferredOperation::Synchronize {})
+}
+
+operation! {
+    /// Keeps the phase a clock has by then under a name. An extension of rfqontrol.
+    ReadClockPhase(ReadClockPhaseFields) = Deferred(DeferredOperation::ReadClockPhase {
+        clock: String,
+        reading: String,
+    })
+}
+
+operation! {
+    /// Shifts the phase of a clock by `phase_shift` degrees and by each reading times its
+    /// factor. An extension of rfqontrol.
+    ShiftClockPhaseByReadings(ShiftByReadingsFields) =
+        Deferred(DeferredOperation::ShiftClockPhaseByReadings {
+            clock: String,
+            phase_shift: f64,
+            readings: BTreeMap<String, f64>,
+        })
+}
+
+operation! {
+    /// Sets the phase of a clock to `phase` degrees and each reading times its factor. An
+    /// extension of rfqontrol.
+    SetClockPhaseByReadings(SetByReadingsFields) =
+        Deferred(DeferredOperation::SetClockPhaseByReadings {
+            clock: String,
+            phase: f64,
+            readings: BTreeMap<String, f64>,
+        })
 }
 
 operation! {
@@ -588,6 +635,11 @@ classes! {
     SetClockPhase(SetClockPhaseFields),
     ResetClockPhase(ResetClockPhaseFields),
     SetClockFrequency(SetClockFrequencyFields),
+    StretchDelay(StretchDelayFields),
+    Synchronize(SynchronizeFields),
+    ReadClockPhase(ReadClockPhaseFields),
+    ShiftClockPhaseByReadings(ShiftByReadingsFields),
+    SetClockPhaseByReadings(SetByReadingsFields),
     IQIntegration(IqIntegrationFields),
     ThresholdedIQIntegration(ThresholdedIqIntegrationFields),
     Trace(TraceFields),

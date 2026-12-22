@@ -266,3 +266,26 @@ func ExampleBuilder() {
 	fmt.Println(err)
 	// Output: <nil>
 }
+
+func TestWhatIsLeftForCompilingIsBuilt(t *testing.T) {
+	builder, err := schedule.NewBuilder("", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, operation := range []schedule.Spec{
+		schedule.StretchDelay{Duration: 20e-9, Stretches: map[string]float64{"a": 2}},
+		schedule.Synchronize{},
+		schedule.ReadClockPhase{Clock: "q0.01", Reading: "r"},
+		schedule.ShiftClockPhaseByReadings{
+			PhaseShift: 90, Clock: "q0.01", Readings: map[string]float64{"r": 0.5},
+		},
+		schedule.SetClockPhaseByReadings{Clock: "q0.01", Readings: map[string]float64{"r": 1}},
+	} {
+		if err := builder.Add(operation); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := builder.Build(); err != nil {
+		t.Fatal(err)
+	}
+}

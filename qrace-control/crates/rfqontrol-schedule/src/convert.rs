@@ -55,7 +55,7 @@ pub use outputs::{OutputResult, OutputType, OutputValues, Outputs};
 use pulses::Pulses;
 use registers::Registers;
 use subroutines::{Frame, Subroutine};
-use timing::{Recorded, Stretches};
+use timing::{Delay, Recorded, Stretches};
 use tracks::Tracks;
 use values::{Number, Value, Variables};
 
@@ -123,7 +123,24 @@ pub fn convert_to_schedule_with(
     convert(program, options).map(|(schedule, _)| schedule)
 }
 
+/// What a program turns out to need as it is converted, and is converted again with.
+#[derive(Default)]
+struct Needs {
+    /// A `Synchronize` wherever lines meet: it has a stretch outside a box.
+    has_syncs: bool,
+    /// The clocks whose `get_phase` is read when the schedule is compiled for a device.
+    deferred_clocks: BTreeSet<String>,
+}
+
 fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, Outputs)> {
+    convert_with(program, options, &Needs::default())
+}
+
+fn convert_with(
+    program: &Program,
+    options: &ConversionOptions,
+    needs: &Needs,
+) -> Result<(Schedule, Outputs)> {
     let mut converter = Converter {
         schedule: Schedule::new("", 1),
         registers: Registers::default(),
@@ -160,7 +177,13 @@ fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, 
         stretches: Stretches::default(),
         recorder: None,
         phase_reads: BTreeMap::new(),
+        deferred_clocks: needs.deferred_clocks.clone(),
+        readings: 0,
+        needs_syncs: Cell::new(false),
     };
+    if needs.has_syncs {
+        converter.tracks.keep_syncs();
+    }
     converter.check_time_step()?;
     converter.stretches.note(&program.statements);
     converter.variables.set_time_step(options.time_step);
@@ -171,11 +194,33 @@ fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, 
     if converter.has_to_write_out.get() {
         let mut options = options.clone();
         options.loop_strategy = Some(LoopStrategy::Unrolled);
-        return convert(program, &options);
+        return convert_with(program, &options, needs);
+    }
+    // The passes of a loop the instrument runs are alike, and these may not be.
+    let get_unrolled = || {
+        let mut options = options.clone();
+        options.loop_strategy = Some(LoopStrategy::Unrolled);
+        options
+    };
+    if converter.needs_syncs.get() && !needs.has_syncs {
+        let needs = Needs {
+            has_syncs: true,
+            deferred_clocks: needs.deferred_clocks.clone(),
+        };
+        return convert_with(program, &get_unrolled(), &needs);
     }
     converted?;
-    converter.check_phase_reads()?;
+    let deferred_clocks = converter.check_phase_reads()?;
+    if !deferred_clocks.is_empty() {
+        let needs = Needs {
+            has_syncs: needs.has_syncs,
+            deferred_clocks: &needs.deferred_clocks | &deferred_clocks,
+        };
+        return convert_with(program, &get_unrolled(), &needs);
+    }
+    converter.tracks.add_all_syncs(&mut converter.schedule);
     converter.set_late_labels();
+    converter.set_solved_stretches()?;
     let outputs = converter.get_outputs()?;
     Ok((converter.schedule, outputs))
 }
@@ -263,6 +308,12 @@ struct Converter<'a> {
     recorder: Option<Vec<Recorded>>,
     /// Where the phase of each clock was read with `get_phase`.
     phase_reads: BTreeMap<String, Span>,
+    /// The clocks whose phase is read as the schedule is compiled for a device.
+    deferred_clocks: BTreeSet<String>,
+    /// The number of the next phase that is read so.
+    readings: usize,
+    /// Whether a stretch was found outside a box.
+    needs_syncs: Cell<bool>,
 }
 
 /// A measurement of a qubit into a bit.
@@ -459,7 +510,9 @@ impl Converter<'_> {
                     Some(ast::Value::Expression(value)) => Some(value),
                     _ => None,
                 };
-                if self.add_stretch(classical_type, identifier, value)? {
+                if self.add_stretch(classical_type, identifier, value)?
+                    || self.add_read_phase(classical_type, identifier, value)?
+                {
                     return Ok(());
                 }
                 let ClassicalTypeKind::BitType { size } = &classical_type.kind else {
@@ -527,7 +580,9 @@ impl Converter<'_> {
                     let message = "a constant is not a measurement";
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
                 };
-                if self.add_stretch(classical_type, identifier, Some(value))? {
+                if self.add_stretch(classical_type, identifier, Some(value))?
+                    || self.add_read_phase(classical_type, identifier, Some(value))?
+                {
                     return Ok(());
                 }
                 self.check_is_new(identifier)?;
@@ -618,7 +673,15 @@ impl Converter<'_> {
                 Ok(())
             }
             StatementKind::DelayInstruction { duration, qubits } => {
-                let duration = self.get_delay(duration)?;
+                let duration = match self.get_delay(duration)? {
+                    Delay::Waited(seconds) => seconds,
+                    Delay::Stretched(delay) => {
+                        let qubits = self.get_all_qubits(qubits)?;
+                        self.tracks
+                            .add(&mut self.schedule, qubits.as_deref(), delay);
+                        return Ok(());
+                    }
+                };
                 let qubits = self.get_all_qubits(qubits)?;
                 if duration > 0.0 {
                     let idle = PulseOperation::IdlePulse { duration };
@@ -632,7 +695,7 @@ impl Converter<'_> {
             }
             StatementKind::QuantumBarrier { qubits } => {
                 let qubits = self.get_all_qubits(qubits)?;
-                self.tracks.align(qubits.as_deref());
+                self.tracks.barrier(qubits.as_deref());
                 Ok(())
             }
             StatementKind::QuantumNop { operands } => self.get_all_qubits(operands).map(|_| ()),
@@ -764,6 +827,13 @@ impl Converter<'_> {
             Operand::IndexedIdentifier(indexed) => &indexed.name,
         };
         let name = &identifier.name;
+        if self.variables.has_phase(name) {
+            let message = format!(
+                "'{name}' has a phase that is read when the schedule is compiled, and a new \
+                 value for it is not converted: declare another"
+            );
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
+        }
         if self.variables.has_stretchy(name) {
             let message = format!(
                 "'{name}' has a stretch in it, and a new value for it is not converted: declare \

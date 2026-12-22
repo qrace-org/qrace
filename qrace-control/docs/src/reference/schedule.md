@@ -162,6 +162,45 @@ device makes it the `ShiftClockPhase` from the phase the clock has by then: the 
 before it, those of gates too, since the schedule started or the phase was last reset. One that sets
 the phase the clock already has is left out. `set_phase` of a calibration is converted to it.
 
+## What is worked out when compiling
+
+These are extensions of rfqontrol, for what is known only once the gates have their pulses. Converting
+an OpenQASM program makes them for a [stretch outside a box](./openqasm.md#stretches) and for some
+[`get_phase`](./openqasm.md#get_phase), and they can be written by hand. A timed schedule has none.
+
+| Operation | Fields | What it is |
+| --- | --- | --- |
+| `StretchDelay` | `duration`, [`stretches`] | A wait of `duration` seconds and of each stretch in `stretches`, by name, times its factor. |
+| `Synchronize` | | A point where lines meet. It lasts no time and plays nothing. |
+| `ReadClockPhase` | `clock`, `reading` | Keeps the phase the clock has by then, from 0 to 360 degrees, under the name `reading`. |
+| `ShiftClockPhaseByReadings` | `clock`, `readings`, [`phase_shift`] | Shifts the phase by `phase_shift` degrees and by each reading in `readings`, by name, times its factor. |
+| `SetClockPhaseByReadings` | `clock`, `readings`, [`phase`] | The same, as a `SetClockPhase`. |
+
+**Stretches.** A line is what is placed one after another between two `Synchronize`, or between one and
+the start or the end of its schedule. It starts as soon as what is before it allows, and ends at the next
+`Synchronize`, which is as soon as every line into it allows with nothing waited for a stretch. Every line
+with a `StretchDelay` in it ends exactly there, one with no `stretches` too. A stretch has one value in
+the whole schedule; those the lines leave open are equal where they are in one line. Lengths that do not
+fit, or a negative stretch or delay, are `InvalidInput`; a stretch that is not determined, and delays with
+a stretch side by side between two `Synchronize`, are `Unsupported`.
+
+```json
+{"operations": [
+  {"name": "X", "qubit": "q0"},
+  {"name": "Synchronize", "label": "start"},
+  {"name": "X", "qubit": "q0", "ref_op": "start"},
+  {"name": "X", "qubit": "q0", "label": "last"},
+  {"name": "StretchDelay", "duration": 0, "stretches": {"a": 1}, "ref_op": "start"},
+  {"name": "X", "qubit": "q1"},
+  {"name": "Synchronize", "timing_constraints": [{"ref_schedulable": "last"}]}
+]}
+```
+
+**Phases.** A reading is taken, and used, in the order of time, and at the same time in the order the
+operations are written. A reading is used after it is taken: one that is not there is `InvalidInput`, as
+is one of a clock whose phase a `ConditionalOperation` shifted. In a `ConditionalOperation`, and in a loop
+the instrument runs, these are `Unsupported`.
+
 ## A schedule inside a schedule
 
 ```json

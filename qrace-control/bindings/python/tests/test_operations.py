@@ -42,6 +42,11 @@ from rfqontrol.operations import (
     Rxy,
     Rz,
     SetClockPhase,
+    ReadClockPhase,
+    SetClockPhaseByReadings,
+    ShiftClockPhaseByReadings,
+    StretchDelay,
+    Synchronize,
     SquarePulse,
     SteppedOperation,
     ThresholdedIQIntegration,
@@ -268,3 +273,22 @@ def test_a_schedule_read_from_a_dict_has_its_operations_checked():
     with pytest.raises(RfqontrolError) as error:
         Schedule.from_dict(text)
     assert_invalid(error, "operation 0 of the schedule 'test'", "empty name")
+
+
+def test_what_is_left_for_compiling_goes_through_a_schedule():
+    operations = [
+        StretchDelay(duration=20e-9, stretches={"a": 2.0}),
+        Synchronize(),
+        ReadClockPhase(clock="q0.01", reading="r"),
+        ShiftClockPhaseByReadings(clock="q0.01", phase_shift=90, readings={"r": 0.5}),
+        SetClockPhaseByReadings(clock="q0.01", phase=0, readings={"r": 1.0}),
+    ]
+    builder = ScheduleBuilder()
+    for operation in operations:
+        builder.add(operation)
+    schedule = builder.build()
+
+    again = Schedule.from_json(schedule.to_json())
+    written = json.loads(again.to_json())["operations"]
+    assert [item["name"] for item in written] == [type(operation).__name__ for operation in operations]
+    assert [type(operation).from_dict({k: v for k, v in item.items() if k != "name"}) for operation, item in zip(operations, written)] == operations

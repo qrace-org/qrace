@@ -23,10 +23,10 @@ use std::collections::BTreeMap;
 use std::ffi::c_char;
 
 use rfqontrol::schedule::{
-    BASEBAND_CLOCK, Complex64, ConditionalOperation, DIGITAL_CLOCK, DeviceOverrides, GateOperation,
-    Interpolation, LoopOperation, LoopStrategy, Operation, PulseOperation, QubitGate, QubitsGate,
-    ReferencePoint, Schedulable, Schedule, TimeRef, TimeSource, TimingConstraint, TriggerCondition,
-    TriggerOperator, TwoQubitGate,
+    BASEBAND_CLOCK, Complex64, ConditionalOperation, DIGITAL_CLOCK, DeferredOperation,
+    DeviceOverrides, GateOperation, Interpolation, LoopOperation, LoopStrategy, Operation,
+    PulseOperation, QubitGate, QubitsGate, ReferencePoint, Schedulable, Schedule, TimeRef,
+    TimeSource, TimingConstraint, TriggerCondition, TriggerOperator, TwoQubitGate,
 };
 use rfqontrol::{Error, ErrorKind, Result};
 use serde_json::{Number, Value};
@@ -288,6 +288,33 @@ unsafe fn get_strings(
         // SAFETY: as the caller guarantees.
         .map(|&text| unsafe { get_string(text, name) })
         .collect()
+}
+
+/// Names and the factor of each.
+///
+/// # Safety
+///
+/// `names` and `factors` must be null or point to `count` of them, the names zero-terminated
+/// strings.
+unsafe fn get_terms(
+    names: *const *const c_char,
+    factors: *const f64,
+    count: usize,
+    name: &str,
+) -> Result<BTreeMap<String, f64>> {
+    // SAFETY: as the caller guarantees.
+    let names = unsafe { get_strings(names, count, name) }?;
+    // SAFETY: as the caller guarantees.
+    let factors = unsafe { get_array(factors, count, "factors") }?;
+    let mut terms = BTreeMap::new();
+    for (term, &factor) in names.into_iter().zip(factors) {
+        if terms.insert(term.clone(), factor).is_some() {
+            return Err(get_invalid(format!(
+                "'{term}' is given twice among the {name}"
+            )));
+        }
+    }
+    Ok(terms)
 }
 
 /// The overrides of a gate.
@@ -876,6 +903,129 @@ pub unsafe extern "C" fn rfq_operation_set_clock_phase(
         make(operation, || {
             let clock = get_string(clock, "clock")?;
             Ok(PulseOperation::SetClockPhase { phase, clock }.into())
+        })
+    }
+}
+
+/// Makes a wait of `duration` seconds and of each of the `count` stretches times its factor,
+/// which compiling for a device solves.
+///
+/// # Safety
+///
+/// `names` and `factors` must be null or point to `count` of them, the names zero-terminated
+/// strings, and `operation` point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_stretch_delay(
+    duration: f64,
+    names: *const *const c_char,
+    factors: *const f64,
+    count: usize,
+    operation: *mut *mut RfqOperation,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        make(operation, || {
+            let stretches = get_terms(names, factors, count, "stretches")?;
+            Ok(DeferredOperation::StretchDelay {
+                duration,
+                stretches,
+            }
+            .into())
+        })
+    }
+}
+
+/// Makes a point where lines meet, which the lines with a stretch end at.
+///
+/// # Safety
+///
+/// `operation` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_synchronize(operation: *mut *mut RfqOperation) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { make(operation, || Ok(DeferredOperation::Synchronize {}.into())) }
+}
+
+/// Makes a reading of the phase a clock has by then, under a name.
+///
+/// # Safety
+///
+/// `clock` and `reading` must be zero-terminated strings, and `operation` point to memory a
+/// pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_read_clock_phase(
+    clock: *const c_char,
+    reading: *const c_char,
+    operation: *mut *mut RfqOperation,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        make(operation, || {
+            let clock = get_string(clock, "clock")?;
+            let reading = get_string(reading, "reading")?;
+            Ok(DeferredOperation::ReadClockPhase { clock, reading }.into())
+        })
+    }
+}
+
+/// Makes a shift of the phase of a clock by `phase_shift` degrees and by each of the `count`
+/// readings times its factor.
+///
+/// # Safety
+///
+/// `clock` must be a zero-terminated string, `names` and `factors` null or point to `count` of
+/// them, the names zero-terminated strings, and `operation` point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_shift_clock_phase_by_readings(
+    phase_shift: f64,
+    clock: *const c_char,
+    names: *const *const c_char,
+    factors: *const f64,
+    count: usize,
+    operation: *mut *mut RfqOperation,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        make(operation, || {
+            let clock = get_string(clock, "clock")?;
+            let readings = get_terms(names, factors, count, "readings")?;
+            Ok(DeferredOperation::ShiftClockPhaseByReadings {
+                clock,
+                phase_shift,
+                readings,
+            }
+            .into())
+        })
+    }
+}
+
+/// Makes a setting of the phase of a clock to `phase` degrees and each of the `count`
+/// readings times its factor.
+///
+/// # Safety
+///
+/// As for `rfq_operation_shift_clock_phase_by_readings`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_set_clock_phase_by_readings(
+    phase: f64,
+    clock: *const c_char,
+    names: *const *const c_char,
+    factors: *const f64,
+    count: usize,
+    operation: *mut *mut RfqOperation,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        make(operation, || {
+            let clock = get_string(clock, "clock")?;
+            let readings = get_terms(names, factors, count, "readings")?;
+            Ok(DeferredOperation::SetClockPhaseByReadings {
+                clock,
+                phase,
+                readings,
+            }
+            .into())
         })
     }
 }

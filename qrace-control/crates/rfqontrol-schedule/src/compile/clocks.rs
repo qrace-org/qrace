@@ -103,49 +103,66 @@ fn add_device_clocks(
         while let Node::Conditional { body, .. } = node {
             node = body;
         }
-        let operation = match node {
+        match node {
             Node::Block(inner) => {
                 add_device_clocks(inner, device_clocks, clocks)?;
                 continue;
             }
-            Node::Operation(operation) => operation,
-            Node::Conditional { .. } => unreachable!("unwrapped above"),
-        };
-        let Some(clock) = get_clock(operation) else {
-            continue;
-        };
-        if clock == BASEBAND_CLOCK || clock == DIGITAL_CLOCK || clocks.contains_key(clock) {
-            continue;
-        }
-        match device_clocks.get(clock) {
-            Some(DeviceClock {
-                frequency: Some(frequency),
-                ..
-            }) => {
-                clocks.insert(clock.to_owned(), *frequency);
+            Node::Operation(operation) => {
+                if let Some(clock) = get_clock(operation) {
+                    add_clock(clock, device_clocks, clocks)?;
+                }
+                continue;
             }
-            Some(DeviceClock {
-                frequency: None,
-                path,
-            }) => {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "an operation is on the clock '{clock}', whose frequency is not set: \
+            Node::Deferred(operation) => {
+                if let Some(clock) = operation.get_clock() {
+                    add_clock(clock, device_clocks, clocks)?;
+                }
+                continue;
+            }
+            Node::Conditional { .. } => unreachable!("unwrapped above"),
+        }
+    }
+    Ok(())
+}
+
+/// Adds the frequency of a clock an operation is on, unless it is there.
+fn add_clock(
+    clock: &str,
+    device_clocks: &BTreeMap<String, DeviceClock>,
+    clocks: &mut BTreeMap<String, f64>,
+) -> Result<()> {
+    if clock == BASEBAND_CLOCK || clock == DIGITAL_CLOCK || clocks.contains_key(clock) {
+        return Ok(());
+    }
+    match device_clocks.get(clock) {
+        Some(DeviceClock {
+            frequency: Some(frequency),
+            ..
+        }) => {
+            clocks.insert(clock.to_owned(), *frequency);
+        }
+        Some(DeviceClock {
+            frequency: None,
+            path,
+        }) => {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "an operation is on the clock '{clock}', whose frequency is not set: \
                          set {path} in the device configuration, or '{clock}' in the \
                          schedule's 'clocks'"
-                    ),
-                ));
-            }
-            None => {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "an operation is on the clock '{clock}', which neither the schedule's \
+                ),
+            ));
+        }
+        None => {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "an operation is on the clock '{clock}', which neither the schedule's \
                          'clocks' nor the device configuration has"
-                    ),
-                ));
-            }
+                ),
+            ));
         }
     }
     Ok(())
