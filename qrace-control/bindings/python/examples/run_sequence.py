@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster
+from rfqontrol.qblox import Cluster, Sequence
 
 TIMEOUT = 10.0
 USAGE = "usage: run_sequence.py <address> <slot> <sequencer> <sequence file>"
@@ -41,30 +41,32 @@ def run(arguments: list[str]) -> None:
         raise ValueError(USAGE)
     address, slot, sequencer, path = arguments
     slot, sequencer = int(slot), int(sequencer)
-    sequence = json.loads(Path(path).read_text())
+    sequence = Sequence.from_dict(json.loads(Path(path).read_text()))
 
     with Cluster.connect(address, TIMEOUT) as cluster:
         identity = cluster.get_identity()
         modules = cluster.get_modules()
         print(
-            f"Connected to {identity['manufacturer']} {identity['model']} "
-            f"(firmware {identity['firmware_version']})"
+            f"Connected to {identity.manufacturer} {identity.model} "
+            f"(firmware {identity.firmware_version})"
         )
         for module in modules.values():
-            print(f"  slot {module['slot']}: {module['model']}")
+            print(f"  slot {module.slot}: {module.model}")
 
         cluster.upload_sequence(slot, sequencer, sequence)
         cluster.arm_sequencer(slot, sequencer)
         cluster.start_sequencer(slot, sequencer)
         status = cluster.wait_for_sequencer(slot, sequencer, TIMEOUT)
-        flags = status["info_flags"] + status["warn_flags"] + status["err_flags"]
+        flags = status.info_flags + status.warn_flags + status.err_flags
         print(
-            f"Sequencer {sequencer} in slot {slot}: {status['state']} ({status['status']}), "
+            f"Sequencer {sequencer} in slot {slot}: {status.state.name} ({status.status.name}), "
             f"flags: {', '.join(flags)}"
         )
 
-        if modules[slot]["model"] == "cluster_qrm":
-            acquisitions = replace_nan(cluster.get_acquisitions(slot, sequencer))
+        if modules[slot].model == "cluster_qrm":
+            acquisitions = replace_nan(
+                {name: acquisition.to_dict() for name, acquisition in cluster.get_acquisitions(slot, sequencer).items()}
+            )
             print(json.dumps(acquisitions, indent=2))
 
 
@@ -72,7 +74,7 @@ def replace_nan(value):
     """JSON has no NaN; a bin nothing was acquired into is printed as null."""
     if isinstance(value, dict):
         return {key: replace_nan(item) for key, item in value.items()}
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         return [replace_nan(item) for item in value]
     if isinstance(value, float) and math.isnan(value):
         return None

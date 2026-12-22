@@ -17,7 +17,8 @@ import math
 import pytest
 
 from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.qblox import Cluster, compile
+from helpers import as_hardware, as_timed
+from rfqontrol.qblox import Cluster, ClusterInstructions, compile
 
 TIMEOUT = 5.0
 QRM_SLOT = 4
@@ -47,7 +48,11 @@ def get_schedule(*operations: dict) -> dict:
     return {"name": "timed", "repetitions": 2, "operations": list(operations)}
 
 
-def run(cluster: Cluster, instructions: dict) -> dict:
+def build(schedule: dict, hardware: dict):
+    return compile(as_timed(schedule), as_hardware(hardware))
+
+
+def run(cluster: Cluster, instructions: ClusterInstructions):
     cluster.prepare(instructions)
     cluster.start(instructions)
     cluster.wait_done(instructions, TIMEOUT)
@@ -61,7 +66,7 @@ def test_a_schedule_for_a_qtm_is_compiled_for_its_channels():
          "time_source": "last", "time_ref": "end"},
     )
 
-    module = compile(schedule, HARDWARE)["cluster0"]["modules"][QTM_SLOT]
+    module = build(schedule, HARDWARE).clusters["cluster0"].to_dict()["modules"][QTM_SLOT]
 
     assert module["instrument_type"] == "QTM"
     assert sorted(module["sequencers"]) == [0, INPUT_CHANNEL]
@@ -78,19 +83,19 @@ def test_times_and_counts_come_back(start_emulator):
         {"time": 0, "name": "TriggerCount", "duration": 1e-6, "port": "qe0:ref", "clock": "digital",
          "acq_label": "clicks"},
     )
-    instructions = compile(schedule, HARDWARE)["cluster0"]
+    instructions = build(schedule, HARDWARE).clusters["cluster0"]
 
     with Cluster.connect(start_emulator(*MODULES), TIMEOUT) as cluster:
         results = run(cluster, instructions)
         config = cluster.get_io_channel_config(QTM_SLOT, INPUT_CHANNEL)
 
     # The emulator acquires nothing: a time for each repetition, without a value.
-    assert results["arrival"]["protocol"] == "Timetag"
-    assert results["arrival"]["repetitions"] == 2
-    assert len(results["arrival"]["values"]) == 2
-    assert all(math.isnan(time) for time in results["arrival"]["values"])
-    assert results["clicks"]["protocol"] == "TriggerCount"
-    assert len(results["clicks"]["values"]) == 1
+    assert results["arrival"].protocol.value == "Timetag"
+    assert results["arrival"].repetitions == 2
+    assert len(results["arrival"].values) == 2
+    assert all(math.isnan(time) for time in results["arrival"].values)
+    assert results["clicks"].protocol.value == "TriggerCount"
+    assert len(results["clicks"].values) == 1
     assert config["out_mode"] == "disabled"
     assert config["in_threshold_primary"] == 0.5
 
@@ -99,14 +104,14 @@ def test_a_trace_of_times_is_a_list_for_each_window(start_emulator):
     schedule = get_schedule(
         {"time": 0, "name": "TimetagTrace", "duration": 1e-6, "port": "qe0:in", "acq_label": "trace"},
     )
-    instructions = compile(schedule, HARDWARE)["cluster0"]
+    instructions = build(schedule, HARDWARE).clusters["cluster0"]
 
     with Cluster.connect(start_emulator(*MODULES), TIMEOUT) as cluster:
         results = run(cluster, instructions)
         config = cluster.get_io_channel_config(QTM_SLOT, INPUT_CHANNEL)
 
-    assert results["trace"]["protocol"] == "TimetagTrace"
-    assert results["trace"]["values"] == [[], []]
+    assert results["trace"].protocol.value == "TimetagTrace"
+    assert results["trace"].values == ((), ())
     assert config["scope_mode"] == "timetags-windowed"
 
 
@@ -145,6 +150,6 @@ def test_what_needs_a_qtm_is_refused_on_another_module():
     )
 
     with pytest.raises(RfqontrolError, match="needs a QTM") as raised:
-        compile(schedule, hardware)
+        build(schedule, hardware)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT

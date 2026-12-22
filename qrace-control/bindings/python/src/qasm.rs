@@ -17,11 +17,9 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict};
 use pythonize::pythonize;
 use rfqontrol::qasm::parse as parse_program;
-use rfqontrol::qblox::HardwareConfig;
-use rfqontrol::schedule::{
-    ConversionOptions, QuantumDevice, convert_to_schedule_with as convert_program,
-};
+use rfqontrol::schedule::{ConversionOptions, convert_to_schedule_with as convert_program};
 
+use crate::configs::{CompiledInstructions, DeviceConfig, HardwareConfig, Schedule};
 use crate::error::{get_invalid_input_err, to_py_err};
 use crate::text::get_json_text;
 
@@ -83,22 +81,19 @@ pub(crate) fn convert_to_schedule<'py>(
     inputs: Option<&Bound<'py, PyDict>>,
     includes: Option<&Bound<'py, PyDict>>,
     time_step: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Bound<'py, PyAny>> {
+) -> PyResult<Schedule> {
     let options = get_options(py, inputs, includes, time_step)?;
-    let schedule = py
-        .detach(|| {
-            let options = ConversionOptions::from_json(&options)?;
-            convert_program(&parse_program(program)?, &options)
-        })
-        .map_err(|error| to_py_err(&error))?;
-    Ok(pythonize(py, &schedule)?)
+    py.detach(|| {
+        let options = ConversionOptions::from_json(&options)?;
+        convert_program(&parse_program(program)?, &options)
+    })
+    .map(Schedule::from)
+    .map_err(|error| to_py_err(&error))
 }
 
-/// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
-///
-/// `device_config` and `hardware_config` are qblox-scheduler's configurations: each a dict,
-/// or the text of a JSON or YAML file. `inputs`, `includes` and `time_step` are as for
-/// `convert_to_schedule`. Returns the instructions of each cluster, by its name.
+/// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times, for the
+/// device and the hardware configuration. `inputs`, `includes` and `time_step` are as for
+/// `convert_to_schedule`.
 ///
 /// It is `rfqontrol.compile`; the timed schedule compiler of `rfqontrol.qblox` has the name here.
 // The arguments are those of the Python function, which takes the last three by name.
@@ -108,23 +103,19 @@ pub(crate) fn convert_to_schedule<'py>(
 pub(crate) fn compile<'py>(
     py: Python<'py>,
     program: &str,
-    device_config: &Bound<'py, PyAny>,
-    hardware_config: &Bound<'py, PyAny>,
+    device_config: &Bound<'py, DeviceConfig>,
+    hardware_config: &Bound<'py, HardwareConfig>,
     repetitions: u32,
     inputs: Option<&Bound<'py, PyDict>>,
     includes: Option<&Bound<'py, PyDict>>,
     time_step: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Bound<'py, PyAny>> {
-    let device_config = get_json_text(device_config, "device_config", true)?;
-    let hardware_config = get_json_text(hardware_config, "hardware_config", false)?;
+) -> PyResult<CompiledInstructions> {
+    let (device, hardware) = (&device_config.get().inner, &hardware_config.get().inner);
     let options = get_options(py, inputs, includes, time_step)?;
-    let compiled = py
-        .detach(|| {
-            let device = QuantumDevice::from_json_or_yaml(&device_config)?;
-            let hardware = HardwareConfig::from_json_or_yaml(&hardware_config)?;
-            let options = ConversionOptions::from_json(&options)?;
-            rfqontrol::compile_with(program, repetitions, &device, &hardware, &options)
-        })
-        .map_err(|error| to_py_err(&error))?;
-    Ok(pythonize(py, &compiled)?)
+    py.detach(|| {
+        let options = ConversionOptions::from_json(&options)?;
+        rfqontrol::compile_with(program, repetitions, device, hardware, &options)
+    })
+    .map(CompiledInstructions::from)
+    .map_err(|error| to_py_err(&error))
 }

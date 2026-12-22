@@ -13,7 +13,8 @@
 from types import TracebackType
 from collections.abc import Sequence
 import enum
-from typing import Any, final
+import os
+from typing import Any, Self, final
 
 class ErrorKind(enum.Enum):
     """What kind of failure an `RfqontrolError` is."""
@@ -92,19 +93,72 @@ class RfqontrolError(Exception):
     column: int | None
     """The column of that line, from 1 and in characters."""
 
-class Cluster:
-    """An open connection to a Qblox cluster."""
+class _Document:
+    """A value read once, from a dict, JSON, YAML or a file, and refused there if it is not what it
+    says: an attribute it does not have, one of the wrong type, one out of its range. It cannot
+    change."""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Reads a dict of plain values, as `to_dict` gives them."""
+
+    @classmethod
+    def from_json(cls, text: str) -> Self:
+        """Reads JSON text."""
+
+    @classmethod
+    def from_file(cls, path: str | os.PathLike[str]) -> Self:
+        """Reads a file by its extension: `.json`, and for a configuration `.yaml` or `.yml`."""
+
+    def to_dict(self) -> dict[str, Any]:
+        """The plain values it was read from: dicts, lists, numbers and text."""
+
+@final
+class HardwareConfig(_Document):
+    """A qblox-scheduler hardware configuration (`QbloxHardwareCompilationConfig`)."""
+
+    @classmethod
+    def from_yaml(cls, text: str) -> Self:
+        """Reads YAML text; the tags qblox-scheduler writes for its Python classes are ignored."""
+
+@final
+class DeviceConfig(_Document):
+    """A qblox-scheduler device configuration: the qubits and what it takes to do a gate on each."""
+
+    @classmethod
+    def from_yaml(cls, text: str) -> Self:
+        """Reads YAML text."""
+
+@final
+class Schedule(_Document):
+    """A schedule of gates and pulse-level operations, without times."""
+
+@final
+class TimedSchedule(_Document):
+    """What to play and acquire, and when. It names no instrument."""
+
+@final
+class ClusterInstructions(_Document):
+    """What one cluster is set up and run with."""
+
+@final
+class CompiledInstructions(_Document):
+    """Everything needed to run a schedule."""
+
+    @property
+    def clusters(self) -> dict[str, ClusterInstructions]:
+        """Each cluster's instructions, by the cluster's name."""
+
+    @property
+    def generic(self) -> dict[str, float]:
+        """What to set the local oscillators outside the clusters to, which rfqontrol does not drive."""
+
+class _Cluster:
+    """The connection that `rfqontrol.qblox.Cluster` wraps in types."""
 
     @staticmethod
-    def connect(address: str, timeout: float = 10.0) -> "Cluster": ...
+    def connect(address: str, timeout: float = 10.0) -> "_Cluster": ...
     def close(self) -> None: ...
-    def __enter__(self) -> "Cluster": ...
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None: ...
     def get_identity(self) -> dict[str, Any]: ...
     def get_modules(self) -> dict[int, dict[str, Any]]: ...
     def check_error_queue(self) -> None: ...
@@ -117,56 +171,41 @@ class Cluster:
     def delete_acquisition_data(self, slot: int, sequencer: int) -> None: ...
     def store_scope_acquisition(self, slot: int, sequencer: int, name: str) -> None: ...
     def get_sequencer_status(self, slot: int, sequencer: int) -> dict[str, Any]: ...
-    def wait_for_sequencer(
-        self, slot: int, sequencer: int, timeout: float = 10.0
-    ) -> dict[str, Any]: ...
+    def wait_for_sequencer(self, slot: int, sequencer: int, timeout: float = 10.0) -> dict[str, Any]: ...
     def get_acquisitions(self, slot: int, sequencer: int) -> dict[str, dict[str, Any]]: ...
-    def prepare(self, instructions: dict[str, Any] | str) -> None: ...
-    def start(self, instructions: dict[str, Any] | str) -> None: ...
-    def wait_done(self, instructions: dict[str, Any] | str, timeout: float = 10.0) -> None: ...
-    def get_results(self, instructions: dict[str, Any] | str) -> dict[str, dict[str, Any]]: ...
+    def prepare(self, instructions: ClusterInstructions) -> None: ...
+    def start(self, instructions: ClusterInstructions) -> None: ...
+    def wait_done(self, instructions: ClusterInstructions, timeout: float = 10.0) -> None: ...
+    def get_results(self, instructions: ClusterInstructions) -> dict[str, dict[str, Any]]: ...
     def set_reference_source(self, is_internal: bool) -> None: ...
     def set_module_parameter(
         self, slot: int, parameter: ModuleParameter, index: int, value: float
     ) -> None: ...
     def get_module_parameter(self, slot: int, parameter: ModuleParameter, index: int) -> float: ...
     def get_sequencer_config(self, slot: int, sequencer: int) -> dict[str, Any]: ...
-    def update_sequencer_config(
-        self, slot: int, sequencer: int, changes: dict[str, Any]
-    ) -> None: ...
+    def update_sequencer_config(self, slot: int, sequencer: int, changes: dict[str, Any]) -> None: ...
     def get_channel_map(self, slot: int, sequencer: int) -> tuple[list[int], list[int]]: ...
-    def set_channel_map(
-        self, slot: int, sequencer: int, channel_map: Sequence[Sequence[int]]
-    ) -> None: ...
-    def get_acquisition_channel_map(
-        self, slot: int, sequencer: int
-    ) -> tuple[list[int], list[int]]: ...
+    def set_channel_map(self, slot: int, sequencer: int, channel_map: Sequence[Sequence[int]]) -> None: ...
+    def get_acquisition_channel_map(self, slot: int, sequencer: int) -> tuple[list[int], list[int]]: ...
     def set_acquisition_channel_map(
         self, slot: int, sequencer: int, channel_map: Sequence[Sequence[int]]
     ) -> None: ...
     def get_scope_config(self, slot: int) -> dict[str, Any]: ...
     def update_scope_config(self, slot: int, changes: dict[str, Any]) -> None: ...
     def get_io_channel_config(self, slot: int, channel: int) -> dict[str, Any]: ...
-    def update_io_channel_config(
-        self, slot: int, channel: int, changes: dict[str, Any]
-    ) -> None: ...
+    def update_io_channel_config(self, slot: int, channel: int, changes: dict[str, Any]) -> None: ...
     def get_io_channel_scope_data(self, slot: int, channel: int) -> list[Any]: ...
 
-def compile(
-    schedule: dict[str, Any] | str, hardware_config: dict[str, Any] | str
-) -> dict[str, dict[str, Any]]:
+def compile(schedule: TimedSchedule, hardware_config: HardwareConfig) -> CompiledInstructions:
     """Compiles a timed schedule for the Qblox clusters of a hardware configuration."""
 
-def join_bits(results: dict[str, dict[str, Any]], register: str) -> list[int]:
-    """Joins the bits of a register into one number for each repetition."""
-
-def compile_to_device(
-    schedule: dict[str, Any] | str, device_config: dict[str, Any] | str
-) -> dict[str, Any]:
+def check_sequence(sequence: dict[str, Any]) -> None: ...
+def join_bits(results: dict[str, dict[str, Any]], register: str) -> list[int]: ...
+def compile_to_device(schedule: Schedule, device_config: DeviceConfig) -> TimedSchedule:
     """Compiles a schedule of gates and pulse-level operations to a timed schedule."""
 
 def parse(program: str) -> dict[str, Any]:
-    """Parses an OpenQASM 3 program to its syntax tree."""
+    """Parses an OpenQASM 3 program to its syntax tree: each node a dict with its type under `node`."""
 
 def convert_to_schedule(
     program: str,
@@ -174,7 +213,7 @@ def convert_to_schedule(
     inputs: dict[str, bool | int | float | list[Any]] | None = None,
     includes: dict[str, str] | None = None,
     time_step: float | None = None,
-) -> dict[str, Any]:
+) -> Schedule:
     """Converts an OpenQASM 3 program to a schedule of gates that is run once.
 
     `inputs` is the value of each `input` of the program, by name; an array is a list, with a
@@ -185,14 +224,14 @@ def convert_to_schedule(
 
 def compile_program(
     program: str,
-    device_config: dict[str, Any] | str,
-    hardware_config: dict[str, Any] | str,
+    device_config: DeviceConfig,
+    hardware_config: HardwareConfig,
     repetitions: int = 1,
     *,
     inputs: dict[str, bool | int | float | list[Any]] | None = None,
     includes: dict[str, str] | None = None,
     time_step: float | None = None,
-) -> dict[str, dict[str, Any]]:
+) -> CompiledInstructions:
     """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 
     `inputs`, `includes` and `time_step` are as for `convert_to_schedule`.

@@ -5,12 +5,12 @@ The Python wrapper is in `bindings/python`. It binds the Rust API with PyO3 and 
 
 ```python
 from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster
+from rfqontrol.qblox import Cluster, Sequence, Waveform
 
-sequence = {
-    "program": "play 0, 0, 100\nstop",
-    "waveforms": {"block": {"data": [0.5] * 100, "index": 0}},
-}
+sequence = Sequence(
+    program="play 0, 0, 100\nstop",
+    waveforms={"block": Waveform(data=(0.5,) * 100, index=0)},
+)
 
 try:
     with Cluster.connect("192.168.0.2", timeout=10.0) as cluster:
@@ -18,7 +18,7 @@ try:
         cluster.arm_sequencer(2, 0)
         cluster.start_sequencer(2, 0)
         status = cluster.wait_for_sequencer(2, 0, timeout=10.0)
-        print(status["state"])
+        print(status.state)  # a SequencerState, such as SequencerState.STOPPED
 except RfqontrolError as error:
     print(error.kind, error)  # an ErrorKind, such as ErrorKind.TIMEOUT
 ```
@@ -45,55 +45,77 @@ Timeouts are seconds, as floats, and default to 10.
 | --- | --- |
 | `Cluster.connect(address, timeout=10.0)` | A `Cluster`; also a context manager that closes itself. |
 | `close()` | Nothing. Closing twice does nothing. |
-| `get_identity()` | A dict: `manufacturer`, `model`, `serial`, `firmware_version`, `scpi_version`. |
-| `get_modules()` | A dict from slot, an `int`, to `{"slot", "model", "is_rf"}`. |
-| `upload_sequence(slot, sequencer, sequence)` | Nothing. `sequence` is a dict in the layout of a sequence file. |
+| `get_identity()` | An `Identity`: `manufacturer`, `model`, `serial`, `firmware_version`, `scpi_version` (a `ScpiVersion`). |
+| `get_modules()` | A mapping from slot, an `int`, to a `Module`: `slot`, `model`, `is_rf`. |
+| `upload_sequence(slot, sequencer, sequence)` | Nothing. `sequence` is a `Sequence`: `program`, and `waveforms`, `weights` (each a `Waveform` of `data` and `index`) and `acquisitions` (each an `AcquisitionSpec` of `num_bins` and `index`) by name. `Sequence.from_dict` reads the layout of a sequence file. |
 | `arm_sequencer`, `start_sequencer`, `stop_sequencer` | Nothing. |
 | `start_all_sequencers()`, `stop_all_sequencers()` | Nothing. Start every armed sequencer together; stop every sequencer. |
 | `delete_acquisition_data(slot, sequencer)` | Nothing. Clears what a sequencer acquired, keeping its acquisitions. |
 | `store_scope_acquisition(slot, sequencer, name)` | Nothing. Moves the trace the module's scope recorded into an acquisition. |
-| `get_sequencer_status(slot, sequencer)` | A dict: `status`, `state`, `exit_code`, `info_flags`, `warn_flags`, `err_flags`, `log`. |
+| `get_sequencer_status(slot, sequencer)` | A `SequencerStatus`: `status` (a `SequencerStatuses`), `state` (a `SequencerState`), `exit_code`, `info_flags`, `warn_flags`, `err_flags`, `log`. |
 | `wait_for_sequencer(slot, sequencer, timeout=10.0)` | The status once the sequencer is no longer running. |
-| `get_acquisitions(slot, sequencer)` | A dict by acquisition name, as `qblox-instruments` returns it. Empty bins are NaN. |
+| `get_acquisitions(slot, sequencer)` | A mapping by acquisition name to an `Acquisition`: `index`, and `acquisition.scope` and `acquisition.bins` (`integration.path0`, `integration.path1`, `threshold`, `avg_cnt`), as `qblox-instruments` returns them. Empty bins are NaN. |
 | `check_error_queue()` | Nothing; raises if the queue held anything. |
 | `set_reference_source(is_internal)` | Nothing. |
 | `set_module_parameter(slot, parameter, index, value)`, `get_module_parameter(slot, parameter, index)` | Nothing, and a `float`. `parameter` is a `rfqontrol.qblox.ModuleParameter`: `OUTPUT_ATTENUATION`, `INPUT_ATTENUATION`, `INPUT_GAIN`, `DAC_OFFSET`, `OUTPUT_AMPLIFIER_OFFSET`, `INPUT_OFFSET`, `LO_FREQUENCY` or `LO_ENABLED`. |
-| `get_sequencer_config(slot, sequencer)`, `get_scope_config(slot)` | A dict, as the cluster keeps it. |
+| `get_sequencer_config(slot, sequencer)`, `get_scope_config(slot)` | A dict, as the cluster keeps it: the instrument's own JSON, and the one place a dict stays, as its settings are open-ended. |
 | `update_sequencer_config(slot, sequencer, changes)`, `update_scope_config(slot, changes)` | Nothing. `changes` is a dict from JSON pointer to value: `{"/awg/0/nco/freq_hz": 50e6}`. |
 | `get_io_channel_config(slot, channel)`, `update_io_channel_config(slot, channel, changes)` | The configuration of a channel of a [QTM](./qblox-compiler.md#the-qtm), a dict; `changes` is a dict from the name of a value to what to set it to: `{"out_mode": "high"}`. |
 | `get_io_channel_scope_data(slot, channel)` | A list: what the scope of a channel of a QTM recorded since it was last read. |
-| `get_channel_map(slot, sequencer)`, `get_acquisition_channel_map(slot, sequencer)` | A tuple of two lists: the channels of path 0 and of path 1. |
-| `set_channel_map(slot, sequencer, channel_map)`, `set_acquisition_channel_map(slot, sequencer, channel_map)` | Nothing. `channel_map` is two lists, `([0], [1])`. |
-| `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is one cluster's entry of what `compile` returned. |
+| `get_channel_map(slot, sequencer)`, `get_acquisition_channel_map(slot, sequencer)` | A tuple of two tuples: the channels of path 0 and of path 1. |
+| `set_channel_map(slot, sequencer, channel_map)`, `set_acquisition_channel_map(slot, sequencer, channel_map)` | Nothing. `channel_map` is two sequences of whole numbers, `([0], [1])`. |
+| `prepare(instructions)`, `start(instructions)` | Nothing. `instructions` is a `ClusterInstructions`: one cluster's entry of what `compile` returned. |
 | `wait_done(instructions, timeout=10.0)` | Nothing; raises if a sequencer is still running, or stopped on an error. |
-| `get_results(instructions)` | A dict by acquisition label: `protocol`, `bin_mode`, `repetitions` and `values`: a list of `complex`, of `float` for a thresholded acquisition, a count of triggers or a `Timetag` (nanoseconds), of lists of `float` for a `TimetagTrace`, or a dict of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
+| `get_results(instructions)` | A mapping by acquisition label to an `AcquisitionResult`: `protocol` (an `AcquisitionProtocol`), `bin_mode` (a `BinMode`), `repetitions` and `values`: a tuple of `complex`, of `float` for a thresholded acquisition, a count of triggers or a `Timetag` (nanoseconds), of tuples of `float` for a `TimetagTrace`, or a `Distribution` of `counts` and `occurrences` for a distribution of counts. See [Results](./qblox-compiler.md#results). |
+
+What a cluster answers, and what it is given, are frozen classes that have checked themselves: a
+`Sequence` or an `AcquisitionResult` of the wrong types raises `TypeError` where it is made, and a
+`Sequence` that no module could take (a program that is not ASCII, a name a cluster cannot hold, a
+sample outside -1 to 1) raises `RfqontrolError` of the kind `ErrorKind.INVALID_INPUT` there too.
+
+## Configurations, schedules and instructions
+
+A hardware configuration, a device configuration, a schedule and instructions are types of their own,
+not dicts or text: `rfqontrol.qblox.HardwareConfig`, `rfqontrol.DeviceConfig`, `rfqontrol.Schedule`,
+`rfqontrol.qblox.TimedSchedule`, `rfqontrol.qblox.ClusterInstructions` and
+`rfqontrol.qblox.CompiledInstructions`. Each is made by `from_dict(data)`, `from_json(text)` or
+`from_file(path)` (and `from_yaml(text)` for the two configurations; a file is read by its
+extension, `.json`, `.yaml` or `.yml`), and is read once, there: an attribute it does not have, one
+of the wrong type or one out of its range raises `RfqontrolError` of the kind
+`ErrorKind.INVALID_INPUT`, so none that is wrong exists to be compiled. It cannot change; `to_dict()`
+gives its plain values, for what a caller wants to inspect or to edit and read again. A function
+that takes one has nothing left to check, and a string or a dict where one is wanted is a
+`TypeError`. They are the formats of qblox-scheduler, which has hundreds of attributes, so they hold
+what they read as a whole and do not have a class for each attribute, as the [twin](./twin.md)'s
+chip has.
 
 ## Run a program
 
 `rfqontrol.compile(program, device_config, hardware_config, repetitions=1)` compiles an
-[OpenQASM 3](./openqasm.md) program for the clusters of a hardware configuration. Each configuration
-is a dict, or the text of a JSON or YAML file.
+[OpenQASM 3](./openqasm.md) program (text, as it is written) for the clusters of a hardware
+configuration, with a `DeviceConfig` and a `HardwareConfig`.
 
 ```python
 from pathlib import Path
 
 import rfqontrol
-from rfqontrol.qblox import Cluster
+from rfqontrol import DeviceConfig
+from rfqontrol.qblox import Cluster, HardwareConfig
 
 compiled = rfqontrol.compile(
     Path("program.qasm").read_text(),
-    Path("device.yaml").read_text(),
-    Path("hardware.yaml").read_text(),
+    DeviceConfig.from_file("device.yaml"),
+    HardwareConfig.from_file("hardware.yaml"),
     repetitions=1024,
 )
-instructions = compiled["cluster0"]  # by cluster name
+instructions = compiled.clusters["cluster0"]  # by cluster name
 
 with Cluster.connect("192.168.0.2") as cluster:
     cluster.prepare(instructions)
     cluster.start(instructions)
     cluster.wait_done(instructions)
     results = cluster.get_results(instructions)
-bits = results["c"]["values"]  # 0.0 or 1.0 for every repetition
+bits = results["c"].values  # 0.0 or 1.0 for every repetition
 ```
 
 For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and
@@ -119,9 +141,10 @@ An input that is an array is given a list, with a list in it for each dimension 
 seconds: `rfqontrol.compile(program, device, hardware, time_step=1e-9)`. It is a number: `True` is a
 `TypeError`.
 
-`rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree) and
-`rfqontrol.convert_to_schedule(program)` the [schedule](./schedule.md) the program is, to be run once:
-set its `"repetitions"` before compiling it. `examples/run_program.py` runs a program file and counts
+`rfqontrol.parse(program)` returns the [syntax tree](./openqasm.md#the-syntax-tree), a dict of nodes
+as the package `openqasm3` has them, and `rfqontrol.convert_to_schedule(program)` the
+[`Schedule`](./schedule.md) the program is, to be run once: edit `schedule.to_dict()["repetitions"]`
+and read it with `Schedule.from_dict` before compiling it. `examples/run_program.py` runs a program file and counts
 what each bit measured, and `examples/run_two_qubits.py` first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
@@ -203,42 +226,42 @@ the kind `ErrorKind.INVALID_INPUT`, and an instrument that cannot listen, as on 
 
 `rfqontrol.qblox.compile(schedule, hardware_config)` compiles a
 [timed schedule](./timed-schedule.md) for the clusters of a
-[hardware configuration](./qblox-compiler.md#hardware-configuration). Each argument is a dict, or
-the text of a file: JSON for the schedule, JSON or YAML for the configuration. The result is a dict
-by cluster name, with the settings of
-[external local oscillators](./qblox-compiler.md#external-local-oscillators) under `"generic"` if
-there are any.
+[hardware configuration](./qblox-compiler.md#hardware-configuration), a `TimedSchedule` and a
+`HardwareConfig`. The result is a `CompiledInstructions`: `clusters`, each cluster's
+`ClusterInstructions` by name, and `generic`, the settings of
+[external local oscillators](./qblox-compiler.md#external-local-oscillators), empty if there are none.
 
 ```python
 from pathlib import Path
 
-from rfqontrol.qblox import Cluster, compile
+from rfqontrol.qblox import Cluster, HardwareConfig, TimedSchedule, compile
 
-compiled = compile(Path("schedule.json").read_text(), Path("hardware.yaml").read_text())
-instructions = compiled["cluster0"]  # by cluster name
+compiled = compile(TimedSchedule.from_file("schedule.json"), HardwareConfig.from_file("hardware.yaml"))
+instructions = compiled.clusters["cluster0"]  # by cluster name
 
 with Cluster.connect("192.168.0.2") as cluster:
     cluster.prepare(instructions)  # settings, programs, waveforms
     cluster.start(instructions)  # all sequencers together
     cluster.wait_done(instructions)
     for label, result in cluster.get_results(instructions).items():
-        print(label, result["values"])
+        print(label, result.values)
 ```
 
-`compile` returns [the instructions](./qblox-compiler.md#compiled-instructions) as dicts, with
-slots and sequencer indices as `int` keys. They survive `json.dumps` and `json.loads`: `prepare`,
-`start`, `wait_done` and `get_results` take the dict, its JSON text, or what the text loads to.
+`compile` returns [the instructions](./qblox-compiler.md#compiled-instructions) as types:
+`instructions.to_dict()` gives them as dicts, with slots and sequencer indices as `int` keys, which
+survive `json.dumps` and `json.loads`; `ClusterInstructions.from_json` and `from_dict` read them
+again, and refuse what is not instructions.
 
 `rfqontrol.compile_to_device(schedule, device_config)` compiles a [schedule](./schedule.md) of gates
-to a timed schedule with a [device configuration](./device-configuration.md). Each argument is a dict,
-or the text of a file: JSON for the schedule, JSON or YAML for the configuration. A device
-configuration read with `json.load` may have `nan` where a value is not set.
+to a `TimedSchedule` with a [device configuration](./device-configuration.md): a `Schedule` and a
+`DeviceConfig`. A device configuration read with `json.load` and made with `DeviceConfig.from_dict`
+may have `nan` where a value is not set.
 
 ```python
-from rfqontrol import compile_to_device
+from rfqontrol import DeviceConfig, Schedule, compile_to_device
 
-timed = compile_to_device(Path("gates.json").read_text(), Path("device.yaml").read_text())
-compiled = compile(timed, Path("hardware.yaml").read_text())
+timed = compile_to_device(Schedule.from_file("gates.json"), DeviceConfig.from_file("device.yaml"))
+compiled = compile(timed, HardwareConfig.from_file("hardware.yaml"))
 ```
 
 `examples/run_schedule.py` compiles and runs a schedule file and prints what it measured. With a
@@ -247,22 +270,22 @@ device configuration as its last argument, the schedule is one of gates.
 A sequence with an acquisition, and what `get_acquisitions` returns for it:
 
 ```python
-sequence = {
-    "program": "move 0, R0\nacquire 0, R0, 100\nstop",
-    "acquisitions": {"readout": {"num_bins": 10, "index": 0}},
-}
+sequence = Sequence(
+    program="move 0, R0\nacquire 0, R0, 100\nstop",
+    acquisitions={"readout": AcquisitionSpec(num_bins=10, index=0)},
+)
 # ...
 acquisitions = cluster.get_acquisitions(4, 0)
-bins = acquisitions["readout"]["acquisition"]["bins"]
-bins["integration"]["path0"]  # ten floats
-bins["avg_cnt"]               # ten ints
+bins = acquisitions["readout"].acquisition.bins
+bins.integration.path0  # ten floats
+bins.avg_cnt            # ten ints
 ```
 
 Every failing call raises `rfqontrol.RfqontrolError`. Its `kind` is an `rfqontrol.ErrorKind`: `CONNECTION`,
 `TIMEOUT`, `PROTOCOL`, `INSTRUMENT`, `UNSUPPORTED`, `INVALID_INPUT`, `STOPPED` or `INTERNAL`.
 Its `line` and `column` are where in the text of a program the failure is, from 1, or `None`.
-An argument of the wrong type raises `TypeError`, as in any Python call: so does a schedule or a
-configuration that is neither a dict nor text. `Cluster()` raises
+An argument of the wrong type raises `TypeError`, as in any Python call: so does a dict or text
+where a `Schedule`, a configuration or instructions are wanted. `Cluster()` raises
 it too: a cluster is made with `Cluster.connect`.
 
 Calls release the interpreter lock while they wait for the cluster. Several threads may share a

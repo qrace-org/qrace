@@ -18,7 +18,18 @@ import threading
 import pytest
 
 from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.qblox import Cluster, ModuleParameter
+from rfqontrol.qblox import (
+    AcquisitionSpec,
+    Cluster,
+    Module,
+    ModuleParameter,
+    ScopePath,
+    ScpiVersion,
+    Sequence,
+    SequencerState,
+    SequencerStatuses,
+    Waveform,
+)
 
 TIMEOUT = 5.0
 QCM_SLOT = 2
@@ -26,8 +37,8 @@ QRM_SLOT = 4
 EMPTY_SLOT = 7
 SEQUENCER = 0
 BIN_COUNT = 10
-ACQUIRING_SEQUENCE = {
-    "program": """
+ACQUIRING_SEQUENCE = Sequence(
+    program="""
               move    0, R0     # bin
               move    10, R1    # bins left
               move    0, R2     # weight
@@ -38,13 +49,13 @@ ACQUIRING_SEQUENCE = {
               loop    R1, @shot
               stop
     """,
-    "waveforms": {"block": {"data": [0.5] * 4, "index": 0}},
-    "weights": {"flat": {"data": [1.0] * 4, "index": 0}},
-    "acquisitions": {
-        "averaged": {"num_bins": BIN_COUNT, "index": 0},
-        "single": {"num_bins": 1, "index": 1},
+    waveforms={"block": Waveform(data=(0.5,) * 4, index=0)},
+    weights={"flat": Waveform(data=(1.0,) * 4, index=0)},
+    acquisitions={
+        "averaged": AcquisitionSpec(num_bins=BIN_COUNT, index=0),
+        "single": AcquisitionSpec(num_bins=1, index=1),
     },
-}
+)
 
 
 def test_connecting_identifies_the_cluster_and_its_modules(address):
@@ -52,12 +63,12 @@ def test_connecting_identifies_the_cluster_and_its_modules(address):
         identity = cluster.get_identity()
         modules = cluster.get_modules()
 
-    assert identity["manufacturer"] == "Qblox"
-    assert identity["model"] == "Cluster MM"
-    assert identity["scpi_version"] == {"major": 1, "minor": 2}
-    assert identity["firmware_version"]
-    assert modules[QCM_SLOT] == {"slot": QCM_SLOT, "model": "cluster_qcm", "is_rf": False}
-    assert modules[QRM_SLOT]["model"] == "cluster_qrm"
+    assert identity.manufacturer == "Qblox"
+    assert identity.model == "Cluster MM"
+    assert identity.scpi_version == ScpiVersion(major=1, minor=2)
+    assert identity.firmware_version
+    assert modules[QCM_SLOT] == Module(slot=QCM_SLOT, model="cluster_qcm", is_rf=False)
+    assert modules[QRM_SLOT].model == "cluster_qrm"
     assert EMPTY_SLOT not in modules
 
 
@@ -72,25 +83,23 @@ def test_a_sequence_runs_and_its_acquisitions_come_back(address):
         cluster.stop_sequencer(QRM_SLOT, SEQUENCER)
         cluster.check_error_queue()
 
-    assert (armed["state"], armed["status"]) == ("ARMED", "OKAY")
-    assert (stopped["state"], stopped["status"]) == ("STOPPED", "OKAY")
-    assert stopped["err_flags"] == []
+    assert (armed.state, armed.status) == (SequencerState.ARMED, SequencerStatuses.OKAY)
+    assert (stopped.state, stopped.status) == (SequencerState.STOPPED, SequencerStatuses.OKAY)
+    assert stopped.err_flags == ()
     assert sorted(acquisitions) == ["averaged", "single"]
-    bins = acquisitions["averaged"]["acquisition"]["bins"]
-    assert len(bins["integration"]["path0"]) == BIN_COUNT
-    assert len(bins["integration"]["path1"]) == BIN_COUNT
-    assert len(bins["threshold"]) == BIN_COUNT
+    bins = acquisitions["averaged"].acquisition.bins
+    assert len(bins.integration.path0) == BIN_COUNT
+    assert len(bins.integration.path1) == BIN_COUNT
+    assert len(bins.threshold) == BIN_COUNT
     # Nothing is connected to the input: each bin holds one acquisition of silence.
-    assert bins["avg_cnt"] == [1] * BIN_COUNT
-    assert bins["integration"]["path0"][0] == 0.0
+    assert bins.avg_cnt == (1,) * BIN_COUNT
+    assert bins.integration.path0[0] == 0.0
     # Nothing was acquired into the other, and an empty bin must not read as a measured zero.
-    assert math.isnan(acquisitions["single"]["acquisition"]["bins"]["integration"]["path0"][0])
-    assert acquisitions["single"]["index"] == 1
-    assert acquisitions["single"]["acquisition"]["scope"]["path0"] == {
-        "data": [],
-        "out-of-range": False,
-        "avg_cnt": 0,
-    }
+    assert math.isnan(acquisitions["single"].acquisition.bins.integration.path0[0])
+    assert acquisitions["single"].index == 1
+    assert acquisitions["single"].acquisition.scope.path0 == ScopePath(
+        data=(), is_out_of_range=False, avg_cnt=0
+    )
 
 
 def test_every_sequencer_is_started_and_stopped_and_a_scope_kept(address):
@@ -108,40 +117,65 @@ def test_every_sequencer_is_started_and_stopped_and_a_scope_kept(address):
         stopped = cluster.get_sequencer_status(QRM_SLOT, SEQUENCER)
         cluster.check_error_queue()
 
-    assert len(stored["single"]["acquisition"]["scope"]["path0"]["data"]) == 16384
-    assert deleted["averaged"]["acquisition"]["bins"]["avg_cnt"] == [0] * BIN_COUNT
-    assert stopped["state"] == "STOPPED"
+    assert len(stored["single"].acquisition.scope.path0.data) == 16384
+    assert deleted["averaged"].acquisition.bins.avg_cnt == (0,) * BIN_COUNT
+    assert stopped.state == SequencerState.STOPPED
 
 
 def test_a_sequence_needs_only_a_program(address):
     with Cluster.connect(address, TIMEOUT) as cluster:
-        cluster.upload_sequence(QCM_SLOT, SEQUENCER, {"program": "wait 100\nstop"})
+        cluster.upload_sequence(QCM_SLOT, SEQUENCER, Sequence(program="wait 100\nstop"))
 
 
 def test_a_program_that_does_not_assemble_is_an_instrument_error(address):
     with Cluster.connect(address, TIMEOUT) as cluster:
         with pytest.raises(RfqontrolError, match="fly") as raised:
-            cluster.upload_sequence(QCM_SLOT, SEQUENCER, {"program": "fly R0\nstop"})
+            cluster.upload_sequence(QCM_SLOT, SEQUENCER, Sequence(program="fly R0\nstop"))
 
         assert raised.value.kind == ErrorKind.INSTRUMENT
         cluster.check_error_queue()
 
 
 @pytest.mark.parametrize(
-    "sequence",
+    "fields",
     [
         pytest.param({}, id="no program"),
         pytest.param({"program": 3}, id="program is not text"),
-        pytest.param("stop", id="not a dict"),
-        pytest.param({"program": "stop", "waveforms": {"a": {"data": "x"}}}, id="bad samples"),
+        pytest.param({"program": "stop", "waveforms": {"a": {"data": "x"}}}, id="not a waveform"),
+        pytest.param({"program": "stop", "bogus": 1}, id="no such attribute"),
     ],
 )
-def test_something_that_is_no_sequence_is_invalid_input(address, sequence):
-    with Cluster.connect(address, TIMEOUT) as cluster:
-        with pytest.raises(RfqontrolError, match="not a sequence") as raised:
-            cluster.upload_sequence(QCM_SLOT, SEQUENCER, sequence)
+def test_something_that_is_no_sequence_never_exists(fields):
+    with pytest.raises(TypeError):
+        Sequence(**fields)
+    with pytest.raises(TypeError):
+        Waveform(data=("x",))
+    with pytest.raises(TypeError):
+        Waveform(data=1.0)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({"program": "stop\u00e9"}, id="program is not ascii"),
+        pytest.param({"program": "stop", "waveforms": {"a": Waveform(data=(2.0,))}}, id="sample too large"),
+        pytest.param({"program": "stop", "waveforms": {"a": Waveform(data=(math.nan,))}}, id="sample is nan"),
+        pytest.param({"program": "stop", "acquisitions": {'a"b': AcquisitionSpec(num_bins=1)}}, id="bad name"),
+        pytest.param({"program": "stop", "weights": {"": Waveform(data=(0.5,))}}, id="no name"),
+    ],
+)
+def test_a_sequence_out_of_range_is_refused_where_it_is_made(fields):
+    with pytest.raises(RfqontrolError) as raised:
+        Sequence(**fields)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
+
+
+def test_something_that_is_no_sequence_is_not_uploaded(address):
+    with Cluster.connect(address, TIMEOUT) as cluster:
+        for sequence in ({"program": "stop"}, "stop", None):
+            with pytest.raises(TypeError):
+                cluster.upload_sequence(QCM_SLOT, SEQUENCER, sequence)
 
 
 def test_a_slot_without_a_module_is_invalid_input(address):
@@ -211,7 +245,7 @@ def test_threads_may_share_a_cluster(address):
     def work(cluster: Cluster, sequencer: int) -> None:
         try:
             for _ in range(20):
-                assert cluster.get_sequencer_status(QCM_SLOT, sequencer)["state"] == "IDLE"
+                assert cluster.get_sequencer_status(QCM_SLOT, sequencer).state == SequencerState.IDLE
         except BaseException as error:  # noqa: BLE001 - reported by the test thread below
             failures.append(error)
 
@@ -240,20 +274,20 @@ def test_a_sequencer_configuration_is_updated_in_part(address):
         with pytest.raises(RfqontrolError, match="has no setting '/awg/0/nco/frequency'") as raised:
             cluster.update_sequencer_config(2, 0, {"/awg/0/nco/frequency": 1.0})
         assert raised.value.kind == ErrorKind.INVALID_INPUT
-        with pytest.raises(RfqontrolError, match="not a dict of settings and their values"):
+        with pytest.raises(TypeError, match="changes must be a Mapping"):
             cluster.update_sequencer_config(2, 0, [1, 2])
 
 
 def test_channel_maps_are_set_and_read_back(address):
     with Cluster.connect(address) as cluster:
         cluster.set_channel_map(2, 0, ([0], [1]))
-        assert cluster.get_channel_map(2, 0) == ([0], [1])
+        assert cluster.get_channel_map(2, 0) == ((0,), (1,))
         # An empty map disconnects the sequencer.
         cluster.set_channel_map(2, 0, [[], []])
-        assert cluster.get_channel_map(2, 0) == ([], [])
+        assert cluster.get_channel_map(2, 0) == ((), ())
 
         cluster.set_acquisition_channel_map(4, 0, ([1], [0]))
-        assert cluster.get_acquisition_channel_map(4, 0) == ([1], [0])
+        assert cluster.get_acquisition_channel_map(4, 0) == ((1,), (0,))
 
         with pytest.raises(RfqontrolError, match="not two lists of channels") as raised:
             cluster.set_channel_map(2, 0, [[0]])

@@ -36,6 +36,32 @@ pub struct Sequence {
     pub acquisitions: BTreeMap<String, AcquisitionSpec>,
 }
 
+impl Sequence {
+    /// Refuses a sequence that no module could take: a program that is not ASCII or too long, a
+    /// name a cluster cannot hold, a sample that is not a number from -1 to 1.
+    pub fn check(&self) -> Result<()> {
+        get_clean_program(&self.program)?;
+        let waveforms = self.waveforms.iter().map(|entry| ("waveform", entry));
+        for (what, (name, waveform)) in waveforms.chain(self.weights.iter().map(|e| ("weight", e)))
+        {
+            check_name(name)?;
+            if let Some(sample) = waveform
+                .data
+                .iter()
+                .find(|sample| !(-1.0..=1.0).contains(*sample))
+            {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("the {what} '{name}' has a sample of {sample}, outside -1 to 1"),
+                ));
+            }
+        }
+        self.acquisitions
+            .keys()
+            .try_for_each(|name| check_name(name))
+    }
+}
+
 /// Samples a program plays, or integrates an input against.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Waveform {
@@ -173,6 +199,53 @@ mod tests {
         assert_eq!(sequence.waveforms["gauss"].data, [0.0, 0.5]);
         assert_eq!(sequence.waveforms["gauss"].index, Some(0));
         assert_eq!(sequence.acquisitions["single"].num_bins, 1);
+    }
+
+    #[test]
+    fn a_sequence_that_no_module_could_take_is_refused_by_check() {
+        let waveform = |sample: f64| Waveform {
+            data: vec![0.5, sample],
+            index: None,
+        };
+        let sequence = |change: &dyn Fn(&mut Sequence)| {
+            let mut sequence = Sequence {
+                program: "stop".to_owned(),
+                ..Sequence::default()
+            };
+            change(&mut sequence);
+            sequence.check()
+        };
+
+        assert!(sequence(&|_| ()).is_ok());
+        assert!(sequence(&|s| s.program = "stop\u{e9}".to_owned()).is_err());
+        assert!(
+            sequence(&|s| {
+                s.waveforms.insert("a".into(), waveform(1.0));
+            })
+            .is_ok()
+        );
+        let error = sequence(&|s| {
+            s.weights.insert("w".into(), waveform(1.5));
+        })
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("the weight 'w' has a sample of 1.5")
+        );
+        assert!(
+            sequence(&|s| {
+                s.waveforms.insert("a".into(), waveform(f64::NAN));
+            })
+            .is_err()
+        );
+        assert!(
+            sequence(&|s| {
+                s.acquisitions
+                    .insert("a,b".into(), AcquisitionSpec::default());
+            })
+            .is_err()
+        );
     }
 
     #[test]

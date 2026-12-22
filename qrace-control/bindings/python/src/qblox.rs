@@ -23,15 +23,15 @@ use pythonize::{depythonize, pythonize};
 use rfqontrol::Result;
 use rfqontrol::qblox::{
     AcquisitionProtocol, AcquisitionResult, AcquisitionValues, ChannelMap, Cluster as RustCluster,
-    ClusterInstructions, HardwareConfig, ModuleParameter as RustModuleParameter, Sequence,
-    compile as compile_schedule, join_bits as join_register_bits,
+    ModuleParameter as RustModuleParameter, Sequence, compile as compile_schedule,
+    join_bits as join_register_bits,
 };
-use rfqontrol::schedule::{Complex64, TimedSchedule};
+use rfqontrol::schedule::Complex64;
 use serde_json::{Map, Value};
 
+use crate::configs::{ClusterInstructions, CompiledInstructions, HardwareConfig, TimedSchedule};
 use crate::enums::ModuleParameter;
 use crate::error::{get_invalid_input_err, to_py_err};
-use crate::text::get_json_text;
 
 const DEFAULT_TIMEOUT: f64 = 10.0;
 
@@ -39,7 +39,7 @@ const DEFAULT_TIMEOUT: f64 = 10.0;
 ///
 /// Calls from several threads run one at a time. Close it when done, or use it in a `with`
 /// statement.
-#[pyclass(module = "rfqontrol.qblox")]
+#[pyclass(name = "_Cluster", module = "rfqontrol.qblox")]
 pub(crate) struct Cluster {
     cluster: Mutex<Option<RustCluster>>,
 }
@@ -209,16 +209,20 @@ impl Cluster {
     /// Sets the cluster up to run instructions: its settings, and each sequencer's program,
     /// waveforms, weights and acquisitions. `instructions` is one cluster's entry of what
     /// `compile` returned.
-    fn prepare(&self, py: Python<'_>, instructions: &Bound<'_, PyAny>) -> PyResult<()> {
-        let instructions = get_instructions(instructions)?;
-        self.run(py, |cluster| cluster.prepare(&instructions))
+    fn prepare(
+        &self,
+        py: Python<'_>,
+        instructions: &Bound<'_, ClusterInstructions>,
+    ) -> PyResult<()> {
+        let instructions = &instructions.get().inner;
+        self.run(py, |cluster| cluster.prepare(instructions))
     }
 
     /// Starts the sequencers of prepared instructions together. Anything still running on the
     /// cluster is stopped first, and what the sequencers acquired before is cleared.
-    fn start(&self, py: Python<'_>, instructions: &Bound<'_, PyAny>) -> PyResult<()> {
-        let instructions = get_instructions(instructions)?;
-        self.run(py, |cluster| cluster.start(&instructions))
+    fn start(&self, py: Python<'_>, instructions: &Bound<'_, ClusterInstructions>) -> PyResult<()> {
+        let instructions = &instructions.get().inner;
+        self.run(py, |cluster| cluster.start(instructions))
     }
 
     /// Waits until every sequencer of the instructions has stopped. Raises if one is still
@@ -227,12 +231,12 @@ impl Cluster {
     fn wait_done(
         &self,
         py: Python<'_>,
-        instructions: &Bound<'_, PyAny>,
+        instructions: &Bound<'_, ClusterInstructions>,
         timeout: f64,
     ) -> PyResult<()> {
-        let instructions = get_instructions(instructions)?;
+        let instructions = &instructions.get().inner;
         let timeout = get_duration(timeout)?;
-        self.run(py, |cluster| cluster.wait_done(&instructions, timeout))
+        self.run(py, |cluster| cluster.wait_done(instructions, timeout))
     }
 
     /// What a run of the instructions measured, by acquisition label. Each is a dict of
@@ -244,10 +248,10 @@ impl Cluster {
     fn get_results<'py>(
         &self,
         py: Python<'py>,
-        instructions: &Bound<'py, PyAny>,
+        instructions: &Bound<'py, ClusterInstructions>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let instructions = get_instructions(instructions)?;
-        let results = self.run(py, |cluster| cluster.get_results(&instructions))?;
+        let instructions = &instructions.get().inner;
+        let results = self.run(py, |cluster| cluster.get_results(instructions))?;
         let by_label = PyDict::new(py);
         for (label, result) in results {
             let entry = PyDict::new(py);
@@ -506,27 +510,18 @@ fn get_channel_map(channel_map: &Bound<'_, PyAny>) -> PyResult<ChannelMap> {
     })
 }
 
-/// Compiles a timed schedule for the Qblox clusters of a hardware configuration.
-///
-/// `schedule` is a dict, or JSON text, with `name`, `repetitions`, `clocks` and `operations`.
-/// `hardware_config` is a qblox-scheduler hardware configuration: a dict, or the text of a JSON
-/// or YAML file. Returns each cluster's instructions by cluster name, for `Cluster.prepare`.
+/// Compiles a timed schedule for the Qblox clusters of a hardware configuration. Returns each
+/// cluster's instructions, for `Cluster.prepare`.
 #[pyfunction]
-pub(crate) fn compile<'py>(
-    py: Python<'py>,
-    schedule: &Bound<'py, PyAny>,
-    hardware_config: &Bound<'py, PyAny>,
-) -> PyResult<Bound<'py, PyAny>> {
-    let schedule = get_json_text(schedule, "schedule", false)?;
-    let hardware_config = get_json_text(hardware_config, "hardware_config", false)?;
-    let compiled = py
-        .detach(|| {
-            let schedule = TimedSchedule::from_json(&schedule)?;
-            let hardware_config = HardwareConfig::from_json_or_yaml(&hardware_config)?;
-            compile_schedule(&schedule, &hardware_config)
-        })
-        .map_err(|error| to_py_err(&error))?;
-    Ok(pythonize(py, &compiled)?)
+pub(crate) fn compile(
+    py: Python<'_>,
+    schedule: &Bound<'_, TimedSchedule>,
+    hardware_config: &Bound<'_, HardwareConfig>,
+) -> PyResult<CompiledInstructions> {
+    let (schedule, hardware) = (&schedule.get().inner, &hardware_config.get().inner);
+    py.detach(|| compile_schedule(schedule, hardware))
+        .map(CompiledInstructions::from)
+        .map_err(|error| to_py_err(&error))
 }
 
 /// Joins the bits of a register into one number for each repetition: bit `k` of the number is
@@ -605,16 +600,6 @@ pub(crate) fn join_bits(results: &Bound<'_, PyAny>, register: &str) -> PyResult<
     join_register_bits(&by_label, register).map_err(|error| to_py_err(&error))
 }
 
-/// One cluster's instructions, from the dict `compile` returned or from its JSON text.
-fn get_instructions(instructions: &Bound<'_, PyAny>) -> PyResult<ClusterInstructions> {
-    let text = get_json_text(instructions, "instructions", false)?;
-    serde_json::from_str(&text).map_err(|error| {
-        get_invalid_input_err(&format!(
-            "'instructions' is not a cluster's instructions: {error}"
-        ))
-    })
-}
-
 impl Cluster {
     /// Runs `action` on the open cluster, without holding the interpreter lock meanwhile.
     fn run<T: Send>(
@@ -658,4 +643,14 @@ fn get_duration(seconds: f64) -> PyResult<Duration> {
             "{seconds} is not a timeout: it is a number of seconds, zero or more"
         ))
     })
+}
+
+/// Checks a sequence, as `Cluster.upload_sequence` does before it sends anything: its program, the
+/// names it holds and its samples. `sequence` is a dict of `program`, `waveforms`, `weights` and
+/// `acquisitions`.
+#[pyfunction]
+pub(crate) fn check_sequence(sequence: &Bound<'_, PyAny>) -> PyResult<()> {
+    let sequence: Sequence = depythonize(sequence)
+        .map_err(|error| get_invalid_input_err(&format!("not a sequence: {error}")))?;
+    sequence.check().map_err(|error| to_py_err(&error))
 }

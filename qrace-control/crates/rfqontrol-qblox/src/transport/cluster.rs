@@ -102,6 +102,7 @@ impl Cluster {
         sequencer: u32,
         sequence: &Sequence,
     ) -> Result<()> {
+        sequence.check()?;
         let module = self.get_module(slot)?.clone();
         check_fits_module(&module, sequence)?;
         let prefix = get_sequencer_prefix(slot, sequencer);

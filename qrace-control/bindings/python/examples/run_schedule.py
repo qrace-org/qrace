@@ -26,10 +26,9 @@ schedule of gates:
 """
 
 import sys
-from pathlib import Path
 
-from rfqontrol import RfqontrolError, compile_to_device
-from rfqontrol.qblox import Cluster, compile
+from rfqontrol import DeviceConfig, RfqontrolError, Schedule, compile_to_device
+from rfqontrol.qblox import Cluster, HardwareConfig, TimedSchedule, compile
 
 TIMEOUT = 10.0
 USAGE = (
@@ -51,18 +50,19 @@ def run(arguments: list[str]) -> None:
     if len(arguments) not in (3, 4):
         raise ValueError(USAGE)
     address, schedule_path, config_path, *device_path = arguments
-    schedule = Path(schedule_path).read_text()
     if device_path:
-        schedule = compile_to_device(schedule, Path(device_path[0]).read_text())
-        for operation in schedule["operations"]:
+        timed = compile_to_device(Schedule.from_file(schedule_path), DeviceConfig.from_file(device_path[0]))
+        for operation in timed.to_dict()["operations"]:
             fields = {key: value for key, value in operation.items() if key != "time"}
             print(f"{operation['time'] * 1e9:>12.1f} ns  {fields}")
 
-    compiled = compile(schedule, Path(config_path).read_text())
-    if len(compiled) != 1:
+    if not device_path:
+        timed = TimedSchedule.from_file(schedule_path)
+    compiled = compile(timed, HardwareConfig.from_file(config_path))
+    if len(compiled.clusters) != 1:
         raise ValueError("this example runs a schedule that uses exactly one cluster")
-    ((name, instructions),) = compiled.items()
-    for slot, module in instructions["modules"].items():
+    ((name, instructions),) = compiled.clusters.items()
+    for slot, module in instructions.to_dict()["modules"].items():
         for index, sequencer in module["sequencers"].items():
             settings = sequencer["settings"]
             lines = len(sequencer["sequence"]["program"].splitlines())
@@ -77,7 +77,7 @@ def run(arguments: list[str]) -> None:
         cluster.wait_done(instructions, TIMEOUT)
         # A value nothing was acquired for is NaN.
         for label, result in cluster.get_results(instructions).items():
-            print(f"{label}: {result['values']}")
+            print(f"{label}: {result.values}")
 
 
 if __name__ == "__main__":

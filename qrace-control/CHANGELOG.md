@@ -9,6 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Python: `HardwareConfig`, `DeviceConfig`, `Schedule`, `TimedSchedule`, `ClusterInstructions` and
+  `CompiledInstructions` are types, made by `from_dict`, `from_json`, `from_file` (and `from_yaml` for the
+  two configurations), read once there: an attribute they lack, one of the wrong type or out of range is an
+  `invalid_input` error, so none that is wrong exists to be compiled. They hold what they read whole, as
+  the formats are qblox-scheduler's and large; `to_dict()` gives the plain values.
+- Python: a cluster answers with frozen classes, not dicts: `Identity`, `Module`, `SequencerStatus`,
+  `Acquisition`, `AcquisitionResult` and the classes in them, with the enums `SequencerState`,
+  `SequencerStatuses`, `AcquisitionProtocol` and `BinMode`. `Sequence`, `Waveform` and
+  `AcquisitionSpec` are what `upload_sequence` takes, checked where they are made.
+- Qblox: `Sequence::check` refuses a program that is not ASCII, a name a cluster cannot hold and a
+  waveform or weight sample outside -1 to 1, and `Cluster::upload_sequence` calls it first.
+
 - Twin: Python and Go build a twin from a typed chip and a typed wiring, not from text. Python has
   frozen dataclasses `Chip`, `Transmon`, `Resonator`, `Coupler`, `Wiring`, `Connector`, `Feedline`,
   `FluxLine` and `BiasLine`, and enums `PhaseDirection`, `ModuleType` and `TextFormat`; Go has the
@@ -255,6 +267,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Python (breaking): `compile`, `compile_to_device`, `compile_program` and `convert_to_schedule` take and
+  return the types above, not dicts or text, and `Cluster` takes a `Sequence` and a `ClusterInstructions`
+  and returns the classes above. `join_bits` takes `AcquisitionResult`s. `Cluster.connect` is the only
+  way to make a `Cluster`. What stays a dict is the instrument's own open-ended JSON: the sequencer,
+  scope and IO channel configurations and their changes, and the syntax tree of `parse`.
 - Twin, breaking: `rfqontrol.twin.Twin.start(chip_text, wiring_text, format=...)` is now
   `Twin.start(chip, wiring, ...)` with a `Chip` and a `Wiring`, and `modules` takes `ModuleType`s; Go's
   `twin.Start(chipText, wiringText, Options{Format})` is `twin.Start(chip, wiring, Options)` with a

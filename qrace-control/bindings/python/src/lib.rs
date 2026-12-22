@@ -12,6 +12,7 @@
 
 //! The Python wrapper of rfqontrol: `rfqontrol._native`, re-exported by the Python package.
 
+mod configs;
 mod enums;
 mod error;
 mod qasm;
@@ -34,6 +35,12 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<enums::ModuleType>()?;
     module.add_class::<enums::Span>()?;
     module.add_class::<enums::Ramp>()?;
+    module.add_class::<configs::HardwareConfig>()?;
+    module.add_class::<configs::DeviceConfig>()?;
+    module.add_class::<configs::Schedule>()?;
+    module.add_class::<configs::TimedSchedule>()?;
+    module.add_class::<configs::ClusterInstructions>()?;
+    module.add_class::<configs::CompiledInstructions>()?;
     module.add_class::<qblox::Cluster>()?;
     module.add_class::<spirack::SpiRack>()?;
     module.add_class::<twin::Twin>()?;
@@ -49,6 +56,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(twin::check_wiring, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::join_bits, module)?)?;
+    module.add_function(wrap_pyfunction!(qblox::check_sequence, module)?)?;
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::parse, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::convert_to_schedule, module)?)?;

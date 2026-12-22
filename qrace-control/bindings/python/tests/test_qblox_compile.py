@@ -16,8 +16,20 @@ import math
 
 import pytest
 
+from helpers import as_hardware, as_timed
 from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.qblox import Cluster, compile, join_bits
+from rfqontrol.qblox import (
+    AcquisitionProtocol,
+    AcquisitionResult,
+    BinMode,
+    Cluster,
+    ClusterInstructions,
+    Distribution,
+    HardwareConfig,
+    TimedSchedule,
+    compile,
+    join_bits,
+)
 
 TIMEOUT = 5.0
 QCM_SLOT = 2
@@ -91,11 +103,15 @@ connectivity:
 """
 
 
-def test_a_schedule_compiles_to_instructions_by_cluster_slot_and_sequencer():
-    compiled = compile(SCHEDULE, HARDWARE_CONFIG)
+def build(schedule, config):
+    return compile(as_timed(schedule), as_hardware(config))
 
-    assert list(compiled) == ["cluster0"]
-    modules = compiled["cluster0"]["modules"]
+
+def test_a_schedule_compiles_to_instructions_by_cluster_slot_and_sequencer():
+    compiled = build(SCHEDULE, HARDWARE_CONFIG)
+
+    assert list(compiled.clusters) == ["cluster0"]
+    modules = compiled.clusters["cluster0"].to_dict()["modules"]
     assert sorted(modules) == [QCM_SLOT, QRM_SLOT]
     control = modules[QCM_SLOT]["sequencers"][SEQUENCER]
     assert control["settings"]["port"] == "q0:mw"
@@ -122,11 +138,11 @@ def test_a_port_through_a_mixer_sets_its_local_oscillator():
         },
     }
 
-    compiled = compile(schedule, config)
+    compiled = build(schedule, config)
 
-    assert sorted(compiled) == ["cluster0", "generic"]
-    assert compiled["generic"] == {"lo0.frequency": 5.05e9, "lo0.power": 20.0}
-    settings = compiled["cluster0"]["modules"][QCM_SLOT]["sequencers"][SEQUENCER]["settings"]
+    assert sorted(compiled.clusters) == ["cluster0"]
+    assert compiled.generic == {"lo0.frequency": 5.05e9, "lo0.power": 20.0}
+    settings = compiled.clusters["cluster0"].to_dict()["modules"][QCM_SLOT]["sequencers"][SEQUENCER]["settings"]
     assert settings["modulation_freq"] == 5e7
 
 
@@ -145,7 +161,7 @@ def test_a_mixer_that_the_module_calibrates_is_compiled_into_the_settings():
         "connectivity": {"graph": [["cluster0.module2.complex_output_1", "q0:mw"]]},
     }
 
-    module = compile(schedule, config)["cluster0"]["modules"][QCM_SLOT]
+    module = build(schedule, config).clusters["cluster0"].to_dict()["modules"][QCM_SLOT]
 
     assert module["settings"]["out0_lo_freq_cal_type_default"] == "off"
     assert module["settings"]["out1_lo_freq_cal_type_default"] == "on_lo_freq_change"
@@ -153,14 +169,14 @@ def test_a_mixer_that_the_module_calibrates_is_compiled_into_the_settings():
 
 
 def test_text_compiles_to_what_dicts_compile_to():
-    from_dicts = compile(SCHEDULE, HARDWARE_CONFIG)
+    from_dicts = build(SCHEDULE, HARDWARE_CONFIG)
 
-    assert compile(json.dumps(SCHEDULE), json.dumps(HARDWARE_CONFIG)) == from_dicts
-    assert compile(SCHEDULE, HARDWARE_CONFIG_YAML) == from_dicts
+    assert build(json.dumps(SCHEDULE), json.dumps(HARDWARE_CONFIG)) == from_dicts
+    assert build(SCHEDULE, HARDWARE_CONFIG_YAML) == from_dicts
 
 
 def test_compiled_instructions_are_prepared_started_and_acquired(address):
-    instructions = compile(SCHEDULE, HARDWARE_CONFIG)["cluster0"]
+    instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         cluster.prepare(instructions)
@@ -168,15 +184,15 @@ def test_compiled_instructions_are_prepared_started_and_acquired(address):
         cluster.wait_done(instructions, timeout=TIMEOUT)
 
         for slot in (QCM_SLOT, QRM_SLOT):
-            assert cluster.get_sequencer_status(slot, SEQUENCER)["state"] == "STOPPED"
+            assert cluster.get_sequencer_status(slot, SEQUENCER).state.value == "STOPPED"
         acquisitions = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)
 
     assert list(acquisitions) == ["0"]
-    assert len(acquisitions["0"]["acquisition"]["bins"]["avg_cnt"]) == 1
+    assert len(acquisitions["0"].acquisition.bins.avg_cnt) == 1
 
 
 def test_results_come_back_by_acquisition_label(address):
-    instructions = compile(SCHEDULE, HARDWARE_CONFIG)["cluster0"]
+    instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         cluster.prepare(instructions)
@@ -186,11 +202,11 @@ def test_results_come_back_by_acquisition_label(address):
 
     assert list(results) == ["m0"]
     result = results["m0"]
-    assert result["protocol"] == "SSBIntegrationComplex"
-    assert result["bin_mode"] == "average"
-    assert result["repetitions"] == 1
+    assert result.protocol.value == "SSBIntegrationComplex"
+    assert result.bin_mode.value == "average"
+    assert result.repetitions == 1
     # Nothing is connected to the input: one point, of silence.
-    (point,) = result["values"]
+    (point,) = result.values
     assert isinstance(point, complex)
     assert point == 0
 
@@ -206,7 +222,7 @@ def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
         "port": "q0:res",
         "clock": "q0.ro",
     }
-    instructions = compile(schedule, HARDWARE_CONFIG)["cluster0"]
+    instructions = build(schedule, HARDWARE_CONFIG).clusters["cluster0"]
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         cluster.prepare(instructions)
@@ -214,11 +230,11 @@ def test_appended_and_thresholded_results_have_a_value_per_repetition(address):
         cluster.wait_done(instructions, timeout=TIMEOUT)
         result = cluster.get_results(instructions)["state"]
 
-    assert result["protocol"] == "ThresholdedIQIntegration"
-    assert result["bin_mode"] == "append"
-    assert result["repetitions"] == schedule["repetitions"]
-    assert len(result["values"]) == schedule["repetitions"]
-    assert all(isinstance(value, float) and value == 0.0 for value in result["values"])
+    assert result.protocol.value == "ThresholdedIQIntegration"
+    assert result.bin_mode.value == "append"
+    assert result.repetitions == schedule["repetitions"]
+    assert len(result.values) == schedule["repetitions"]
+    assert all(isinstance(value, float) and value == 0.0 for value in result.values)
 
 
 COUNT_SCHEDULE = {
@@ -260,7 +276,7 @@ COUNT_CONFIG = {
 
 
 def test_counts_of_triggers_are_compiled_for_the_real_input_of_their_port():
-    sequencers = compile(COUNT_SCHEDULE, COUNT_CONFIG)["cluster0"]["modules"][QRM_SLOT]["sequencers"]
+    sequencers = build(COUNT_SCHEDULE, COUNT_CONFIG).clusters["cluster0"].to_dict()["modules"][QRM_SLOT]["sequencers"]
 
     counting, spreading = sequencers[0], sequencers[1]
     settings = counting["settings"]
@@ -284,7 +300,7 @@ def test_counts_of_triggers_are_compiled_for_the_real_input_of_their_port():
 
 
 def test_counts_come_back_as_numbers_and_a_distribution_as_counts_and_occurrences(address):
-    instructions = compile(COUNT_SCHEDULE, COUNT_CONFIG)["cluster0"]
+    instructions = build(COUNT_SCHEDULE, COUNT_CONFIG).clusters["cluster0"]
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         cluster.prepare(instructions)
@@ -296,13 +312,13 @@ def test_counts_come_back_as_numbers_and_a_distribution_as_counts_and_occurrence
     assert ttl == {"auto_bin_incr_en": False, "in": 1, "threshold": 0.4}
     assert sorted(results) == ["all", "few", "spread"]
     # The emulator counts no triggers.
-    assert results["all"]["protocol"] == "TriggerCount"
-    assert results["all"]["values"] == [0.0]
+    assert results["all"].protocol == AcquisitionProtocol.TRIGGER_COUNT
+    assert results["all"].values == (0.0,)
     # Fewer than 3 in each of 4 repetitions.
-    assert results["few"]["repetitions"] == 4
-    assert results["few"]["values"] == [1.0, 1.0, 1.0, 1.0]
-    assert results["spread"]["bin_mode"] == "distribution"
-    assert results["spread"]["values"] == {"counts": [], "occurrences": []}
+    assert results["few"].repetitions == 4
+    assert results["few"].values == (1.0, 1.0, 1.0, 1.0)
+    assert results["spread"].bin_mode == BinMode.DISTRIBUTION
+    assert results["spread"].values == Distribution(counts=(), occurrences=())
     # Only bits are joined, but results of every kind are read.
     with pytest.raises(RfqontrolError, match="'all' is not a bit"):
         join_bits(results, "all")
@@ -321,9 +337,9 @@ def test_a_marker_pulse_sets_the_marker_of_its_digital_output(address):
     }
     config = copy.deepcopy(HARDWARE_CONFIG)
     config["connectivity"]["graph"] = [["cluster0.module2.digital_output_1", "q0:switch"]]
-    instructions = compile(schedule, config)["cluster0"]
+    instructions = build(schedule, config).clusters["cluster0"]
 
-    sequencer = instructions["modules"][QCM_SLOT]["sequencers"][SEQUENCER]
+    sequencer = instructions.to_dict()["modules"][QCM_SLOT]["sequencers"][SEQUENCER]
     assert sequencer["settings"]["channel_name"] == "digital_output_1"
     assert sequencer["settings"]["nco_en"] is False
     lines = [line.split("#")[0].strip() for line in sequencer["sequence"]["program"].splitlines()]
@@ -343,37 +359,37 @@ def test_a_marker_pulse_sets_the_marker_of_its_digital_output(address):
         cluster.start(instructions)
         cluster.wait_done(instructions, timeout=TIMEOUT)
         # The marker is the program's: no output plays the sequencer.
-        assert cluster.get_channel_map(QCM_SLOT, SEQUENCER) == ([], [])
+        assert cluster.get_channel_map(QCM_SLOT, SEQUENCER) == ((), ())
 
     config["connectivity"]["graph"] = [["cluster0.module2.complex_output_0", "q0:switch"]]
     with pytest.raises(RfqontrolError, match="a MarkerPulse is for a port on a digital output") as raised:
-        compile(schedule, config)
+        build(schedule, config)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
 
 
 def get_bit(values, repetitions):
-    return {
-        "protocol": "ThresholdedIQIntegration",
-        "bin_mode": "append",
-        "repetitions": repetitions,
-        "values": values,
-    }
+    return AcquisitionResult(
+        protocol=AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION,
+        bin_mode=BinMode.APPEND,
+        repetitions=repetitions,
+        values=values,
+    )
 
 
 def test_the_bits_of_a_register_are_one_number_for_each_repetition():
     results = {
-        "c[0]": get_bit([1.0, 0.0, 1.0], 3),
-        "c[2]": get_bit([0.0, 1.0, 1.0], 3),
-        "c[63]": get_bit([0.0, 0.0, 1.0], 3),
+        "c[0]": get_bit((1.0, 0.0, 1.0), 3),
+        "c[2]": get_bit((0.0, 1.0, 1.0,), 3),
+        "c[63]": get_bit((0.0, 0.0, 1.0,), 3),
         # Measured into twice in each repetition: the last is what the bit ends as.
-        "twice": get_bit([0.0, 1.0, 1.0, 0.0, 1.0, 1.0], 3),
-        "d": get_bit([1.0, math.nan, 1.0], 3),
-        "iq": {
-            "protocol": "SSBIntegrationComplex",
-            "bin_mode": "average",
-            "repetitions": 1,
-            "values": [0.5 + 0.25j],
-        },
+        "twice": get_bit((0.0, 1.0, 1.0, 0.0, 1.0, 1.0,), 3),
+        "d": get_bit((1.0, math.nan, 1.0,), 3),
+        "iq": AcquisitionResult(
+            protocol=AcquisitionProtocol.SSB_INTEGRATION_COMPLEX,
+            bin_mode=BinMode.AVERAGE,
+            repetitions=1,
+            values=(0.5 + 0.25j,),
+        ),
     }
 
     assert join_bits(results, "c") == [1, 4, 2**63 + 5]
@@ -398,36 +414,49 @@ def test_the_bits_of_a_register_are_one_number_for_each_repetition():
 
 
 def test_what_is_not_results_is_not_joined():
-    with pytest.raises(TypeError, match="'results' must be a dict, not list"):
+    with pytest.raises(TypeError, match="results must be a Mapping, not list"):
         join_bits([], "c")
     with pytest.raises(TypeError):
         join_bits({}, 1)
-    for results, what in [
-        ({1: get_bit([1.0], 1)}, "a label is not a str"),
-        ({"c": 1}, "'c' is not a dict"),
-        ({"c": {"protocol": "ThresholdedIQIntegration"}}, "'c' has no 'values'"),
-        ({"c": get_bit("10", 1)}, "the 'values' of 'c' is wrong"),
-        ({"c": get_bit([1.0], -1)}, "the 'repetitions' of 'c' is wrong"),
-        ({"c": get_bit([1.0], 1) | {"bin_mode": "sum"}}, "the 'bin_mode' of 'c' is wrong"),
-        ({"c": get_bit([1.0], 1) | {"protocol": 3}}, "the 'protocol' of 'c' is wrong"),
-    ]:
-        with pytest.raises(RfqontrolError) as raised:
-            join_bits(results, "c")
-        assert raised.value.kind == ErrorKind.INVALID_INPUT
-        assert str(raised.value) == (
-            f"invalid input: 'results' is not what 'Cluster.get_results' returns: {what}"
-        )
+    with pytest.raises(TypeError, match="must be a AcquisitionResult, not dict"):
+        join_bits({"c": {"protocol": "ThresholdedIQIntegration"}}, "c")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"values": "10"},
+        {"values": (1, "x")},
+        {"repetitions": 1.5},
+        {"repetitions": True},
+        {"bin_mode": "sum"},
+        {"protocol": 3},
+        {"protocol": "ThresholdedIQIntegration"},
+    ],
+)
+def test_results_of_the_wrong_types_never_exist(change):
+    fields = {
+        "protocol": AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION,
+        "bin_mode": BinMode.APPEND,
+        "repetitions": 1,
+        "values": (1.0,),
+    }
+
+    with pytest.raises(TypeError):
+        AcquisitionResult(**(fields | change))
 
 
 def test_instructions_survive_being_saved_as_json(address):
-    saved = json.dumps(compile(SCHEDULE, HARDWARE_CONFIG)["cluster0"])
+    instructions = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"]
+    saved = json.dumps(instructions.to_dict())
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         # Slots are text in JSON; both the text and what it loads to are accepted.
-        cluster.prepare(saved)
-        cluster.prepare(json.loads(saved))
+        cluster.prepare(ClusterInstructions.from_json(saved))
+        cluster.prepare(ClusterInstructions.from_dict(json.loads(saved)))
+        cluster.prepare(ClusterInstructions.from_dict(instructions.to_dict()))
 
-        config_ok = cluster.get_sequencer_status(QRM_SLOT, SEQUENCER)["status"] == "OKAY"
+        config_ok = cluster.get_sequencer_status(QRM_SLOT, SEQUENCER).status.value == "OKAY"
     assert config_ok
 
 
@@ -459,7 +488,7 @@ def test_a_schedule_that_cannot_be_compiled_raises_with_its_kind(change, kind, t
     change(schedule)
 
     with pytest.raises(RfqontrolError) as raised:
-        compile(schedule, HARDWARE_CONFIG)
+        build(schedule, HARDWARE_CONFIG)
 
     assert raised.value.kind == kind
     assert text in str(raised.value)
@@ -471,20 +500,23 @@ def test_messages_name_things_as_the_files_do():
     schedule["operations"][2]["clock"] = "q0.01"
 
     with pytest.raises(RfqontrolError) as raised:
-        compile(schedule, HARDWARE_CONFIG)
+        build(schedule, HARDWARE_CONFIG)
 
     assert "a QCM has no inputs" in str(raised.value)
 
 
-@pytest.mark.parametrize("value", [None, 3, ["a"], b"{}"])
-def test_what_is_neither_a_dict_nor_text_is_a_type_error(value):
-    with pytest.raises(TypeError, match="'schedule' must be a dict or str"):
-        compile(value, HARDWARE_CONFIG)
+@pytest.mark.parametrize("value", [None, 3, ["a"], b"{}", "{}", SCHEDULE])
+def test_what_is_not_a_timed_schedule_or_a_hardware_config_is_a_type_error(value):
+    with pytest.raises(TypeError):
+        compile(value, as_hardware(HARDWARE_CONFIG))
+    with pytest.raises(TypeError):
+        compile(as_timed(SCHEDULE), value)
 
 
 def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):
-    instructions = compile(SCHEDULE, HARDWARE_CONFIG)["cluster0"]
-    instructions["modules"][QCM_SLOT + 1] = instructions["modules"].pop(QCM_SLOT)
+    data = build(SCHEDULE, HARDWARE_CONFIG).clusters["cluster0"].to_dict()
+    data["modules"][QCM_SLOT + 1] = data["modules"].pop(QCM_SLOT)
+    instructions = ClusterInstructions.from_dict(data)
 
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         with pytest.raises(RfqontrolError) as raised:
@@ -494,11 +526,11 @@ def test_instructions_for_a_slot_without_a_module_are_invalid_input(address):
     assert "slot 3" in str(raised.value)
 
 
-def test_what_are_not_instructions_are_invalid_input(address):
+def test_what_are_not_instructions_are_never_made_and_never_run(address):
+    with pytest.raises(RfqontrolError, match="not a cluster's instructions") as raised:
+        ClusterInstructions.from_dict({"modules": 3})
+    assert raised.value.kind == ErrorKind.INVALID_INPUT
     with Cluster.connect(address, timeout=TIMEOUT) as cluster:
         for call in (cluster.prepare, cluster.start, cluster.wait_done, cluster.get_results):
-            with pytest.raises(RfqontrolError) as raised:
+            with pytest.raises(TypeError):
                 call({"modules": 3})
-
-            assert raised.value.kind == ErrorKind.INVALID_INPUT
-            assert "'instructions'" in str(raised.value)

@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from rfqontrol import ErrorKind, RfqontrolError
-from rfqontrol.qblox import Cluster
+from rfqontrol.qblox import AcquisitionSpec, Cluster, Sequence, Waveform
 from rfqontrol.spirack import SpiRack
 from rfqontrol.twin import Chip, ModuleType, Twin, Wiring
 
@@ -27,12 +27,12 @@ TIMEOUT = 5.0
 QRM_SLOT = 4
 SEQUENCER = 0
 PULSE_LENGTH = 1200
-READOUT = {
+READOUT = Sequence(
     # The second marker switches the output of a QRM-RF on.
-    "program": "set_mrk 2\nplay 0,0,4\nacquire 0,0,1200\nstop",
-    "waveforms": {"block": {"data": [0.5] * PULSE_LENGTH, "index": 0}},
-    "acquisitions": {"readout": {"num_bins": 1, "index": 0}},
-}
+    program="set_mrk 2\nplay 0,0,4\nacquire 0,0,1200\nstop",
+    waveforms={"block": Waveform(data=(0.5,) * PULSE_LENGTH, index=0)},
+    acquisitions={"readout": AcquisitionSpec(num_bins=1, index=0)},
+)
 
 
 def read(twin: Twin) -> complex:
@@ -41,8 +41,8 @@ def read(twin: Twin) -> complex:
         cluster.arm_sequencer(QRM_SLOT, SEQUENCER)
         cluster.start_sequencer(QRM_SLOT, SEQUENCER)
         cluster.wait_for_sequencer(QRM_SLOT, SEQUENCER, TIMEOUT)
-        bins = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)["readout"]["acquisition"]["bins"]
-    return complex(bins["integration"]["path0"][0], bins["integration"]["path1"][0])
+        bins = cluster.get_acquisitions(QRM_SLOT, SEQUENCER)["readout"].acquisition.bins
+    return complex(bins.integration.path0[0], bins.integration.path1[0])
 
 
 def test_a_program_runs_on_a_twin():

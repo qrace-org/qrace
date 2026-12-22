@@ -27,8 +27,8 @@ import sys
 from pathlib import Path
 
 import rfqontrol
-from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster
+from rfqontrol import DeviceConfig, RfqontrolError
+from rfqontrol.qblox import AcquisitionProtocol, Cluster, HardwareConfig
 from rfqontrol.spirack import Ramp, SpiModuleType, SpiRack
 
 CLUSTER_TIMEOUT = 10.0
@@ -65,13 +65,13 @@ def run(arguments: list[str]) -> None:
     # Compile first: a program that cannot run changes no bias.
     compiled = rfqontrol.compile(
         Path(program_path).read_text(),
-        Path(device_path).read_text(),
-        Path(hardware_path).read_text(),
+        DeviceConfig.from_file(device_path),
+        HardwareConfig.from_file(hardware_path),
         repetitions=SHOTS,
     )
-    if len(compiled) != 1:
+    if len(compiled.clusters) != 1:
         raise ValueError("this example runs a program that uses exactly one cluster")
-    ((name, instructions),) = compiled.items()
+    ((name, instructions),) = compiled.clusters.items()
 
     # Reach the cluster next: one that is not there changes no bias either.
     with Cluster.connect(address, CLUSTER_TIMEOUT) as cluster:
@@ -82,11 +82,11 @@ def run(arguments: list[str]) -> None:
         cluster.start(instructions)
         cluster.wait_done(instructions, CLUSTER_TIMEOUT)
         for label, result in cluster.get_results(instructions).items():
-            if result["protocol"] != "ThresholdedIQIntegration":
+            if result.protocol != AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION:
                 print(f"{label}: not a bit")
                 continue
             # A bit is 0 or 1 in each shot; a shot nothing was acquired in is NaN.
-            values = result["values"]
+            values = result.values
             zeros, ones = values.count(0.0), values.count(1.0)
             missing = len(values) - zeros - ones
             print(f"{label}: {zeros} zeros, {ones} ones, {missing} not measured")

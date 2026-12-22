@@ -15,16 +15,24 @@ from pathlib import Path
 
 import pytest
 import rfqontrol
-from rfqontrol import ErrorKind, RfqontrolError, compile_to_device, convert_to_schedule, parse
-from rfqontrol.qblox import Cluster
+from rfqontrol import (
+    DeviceConfig,
+    ErrorKind,
+    RfqontrolError,
+    Schedule,
+    compile_to_device,
+    convert_to_schedule,
+    parse,
+)
+from rfqontrol.qblox import Cluster, HardwareConfig
 
 TIMEOUT = 5.0
 DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
 PROGRAM = (DATA / "program.qasm").read_text()
 CALIBRATED = (DATA / "calibrated.qasm").read_text()
 FEEDBACK = (DATA / "feedback.qasm").read_text()
-DEVICE = (DATA / "device_config.yaml").read_text()
-HARDWARE = (DATA / "hardware_config.json").read_text()
+DEVICE = DeviceConfig.from_file(DATA / "device_config.yaml")
+HARDWARE = HardwareConfig.from_file(DATA / "hardware_config.json")
 SHOTS = 16
 
 
@@ -46,7 +54,7 @@ def test_a_program_is_parsed_to_its_syntax_tree():
 
 
 def test_a_program_is_converted_to_a_schedule():
-    schedule = convert_to_schedule(PROGRAM)
+    schedule = convert_to_schedule(PROGRAM).to_dict()
 
     assert schedule["repetitions"] == 1
     assert schedule["operations"] == [
@@ -62,7 +70,7 @@ def test_a_program_is_converted_to_a_schedule():
     ]
     # The schedule is one the next stage takes, once it says how often to run.
     schedule["repetitions"] = SHOTS
-    timed = compile_to_device(schedule, DEVICE)
+    timed = compile_to_device(Schedule.from_dict(schedule), DEVICE).to_dict()
     assert timed["repetitions"] == SHOTS
     assert timed["operations"][-1]["name"] == "ThresholdedIQIntegration"
 
@@ -89,7 +97,7 @@ def test_a_program_that_computes_is_converted_as_the_one_written_out():
 
 def test_a_gate_of_the_old_library_and_a_gate_with_many_controls_are_few_gates():
     def count(program):
-        operations = convert_to_schedule(program)["operations"]
+        operations = convert_to_schedule(program).to_dict()["operations"]
         return sum(operation["name"] == "CNOT" for operation in operations)
 
     qubits = ", ".join(f"q[{index}]" for index in range(9))
@@ -98,19 +106,19 @@ def test_a_gate_of_the_old_library_and_a_gate_with_many_controls_are_few_gates()
     assert count("qubit[2] q; rzz(0.7) q[0], q[1];") == 2
     # A root of a gate on two qubits, and what the library makes in one rotation.
     assert 0 < count("qubit[2] q; pow(0.5) @ swap q[0], q[1];") <= 8
-    root = convert_to_schedule("qubit q; pow(0.5) @ x q;")["operations"]
+    root = convert_to_schedule("qubit q; pow(0.5) @ x q;").to_dict()["operations"]
     assert [operation["name"] for operation in root] == ["Rxy"]
     assert root[0]["theta"] == pytest.approx(90.0)
     assert root[0]["phi"] == pytest.approx(0.0)
 
 
 def test_a_box_and_a_gate_of_a_given_length_are_schedules_of_that_length():
-    schedule = convert_to_schedule("qubit q;\nbox[100ns] { x q; }\ny[60ns] q;")
+    schedule = convert_to_schedule("qubit q;\nbox[100ns] { x q; }\ny[60ns] q;").to_dict()
 
     box, gate = (operation["schedule"] for operation in schedule["operations"])
     assert (box["name"], box["duration"]) == ("box at line 2, column 1", 100e-9)
     assert (gate["name"], gate["duration"]) == ("gate at line 3, column 1", 60e-9)
-    timed = compile_to_device(schedule, DEVICE)
+    timed = compile_to_device(Schedule.from_dict(schedule), DEVICE).to_dict()
     starts = [
         round(operation["time"] * 1e9)
         for operation in timed["operations"]
@@ -127,9 +135,9 @@ def test_a_box_and_a_gate_of_a_given_length_are_schedules_of_that_length():
 def test_dt_is_as_long_as_the_time_step_that_is_given():
     program = "qubit q; delay[25dt] q; x q;"
 
-    schedule = convert_to_schedule(program, time_step=4e-9)
+    schedule = convert_to_schedule(program, time_step=4e-9).to_dict()
 
-    assert schedule == convert_to_schedule("qubit q; delay[100ns] q; x q;")
+    assert schedule == convert_to_schedule("qubit q; delay[100ns] q; x q;").to_dict()
     compiled = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS, time_step=4e-9)
     assert compiled == rfqontrol.compile("qubit q; delay[100ns] q; x q;", DEVICE, HARDWARE, SHOTS)
     with pytest.raises(RfqontrolError) as raised:
@@ -163,10 +171,10 @@ def test_a_program_is_given_its_inputs_and_the_files_it_includes():
     includes = {"mygates.inc": "gate turn(a) q { rx(a) q; }"}
     inputs = {"theta": math.pi / 2, "n": 3, "flip": True, "wait": 40e-9}
 
-    schedule = convert_to_schedule(program, inputs=inputs, includes=includes)
+    schedule = convert_to_schedule(program, inputs=inputs, includes=includes).to_dict()
 
     written = "qubit[4] q; rx(pi / 2) q[3]; x q[0]; delay[40ns] q[0];"
-    assert schedule == convert_to_schedule(written)
+    assert schedule == convert_to_schedule(written).to_dict()
 
     one_qubit = "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
     compiled = rfqontrol.compile(one_qubit, DEVICE, HARDWARE, SHOTS, inputs={"theta": math.pi})
@@ -202,7 +210,7 @@ def test_a_program_with_calibrations_is_converted_to_pulses():
     port = tree["statements"][1]["body"][0]
     assert (port["node"], port["type"]["node"]) == ("ClassicalDeclaration", "PortType")
 
-    schedule = convert_to_schedule(CALIBRATED)
+    schedule = convert_to_schedule(CALIBRATED).to_dict()
 
     assert schedule["clocks"] == {"q0.01": 5.1e9, "q0.ro": 7.2e9}
     assert [operation["name"] for operation in schedule["operations"]] == [
@@ -224,7 +232,7 @@ def test_a_program_with_calibrations_is_converted_to_pulses():
         "label": "1",
     }
     compiled = rfqontrol.compile(CALIBRATED, DEVICE, HARDWARE, repetitions=SHOTS)
-    readout = compiled["cluster0"]["modules"][4]["sequencers"][0]
+    readout = compiled.clusters["cluster0"].to_dict()["modules"][4]["sequencers"][0]
     assert readout["acq_hardware_mapping"][0]["acq_label"] == "c"
 
 
@@ -255,7 +263,7 @@ def test_a_calibration_that_computes_its_pulses_compiles_as_the_one_written_out(
             play(q0_01, constant(0.1, 20ns));
         }"""
 
-    schedule = convert_to_schedule(computed)
+    schedule = convert_to_schedule(computed).to_dict()
 
     names = [operation["name"] for operation in schedule["operations"]]
     assert names == ["Rz", "SetClockPhase"] + ["SquarePulse"] * 4
@@ -264,20 +272,20 @@ def test_a_calibration_that_computes_its_pulses_compiles_as_the_one_written_out(
 
 
 def test_a_program_is_compiled_in_one_call_as_in_its_stages():
-    schedule = convert_to_schedule(PROGRAM)
+    schedule = convert_to_schedule(PROGRAM).to_dict()
     schedule["repetitions"] = SHOTS
-    in_stages = rfqontrol.qblox.compile(compile_to_device(schedule, DEVICE), HARDWARE)
+    in_stages = rfqontrol.qblox.compile(compile_to_device(Schedule.from_dict(schedule), DEVICE), HARDWARE)
 
     compiled = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, repetitions=SHOTS)
 
     assert compiled == in_stages
-    assert compiled["cluster0"]["repetitions"] == SHOTS
-    assert rfqontrol.compile(PROGRAM, DEVICE, HARDWARE)["cluster0"]["repetitions"] == 1
+    assert compiled.clusters["cluster0"].to_dict()["repetitions"] == SHOTS
+    assert rfqontrol.compile(PROGRAM, DEVICE, HARDWARE).clusters["cluster0"].to_dict()["repetitions"] == 1
 
 
 def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
     address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
-    instructions = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, SHOTS)["cluster0"]
+    instructions = rfqontrol.compile(PROGRAM, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
 
     with Cluster.connect(address, TIMEOUT) as cluster:
         cluster.prepare(instructions)
@@ -286,16 +294,16 @@ def test_a_program_runs_and_a_value_comes_back_for_every_shot(start_emulator):
         results = cluster.get_results(instructions)
 
     assert list(results) == ["c"]
-    assert results["c"]["protocol"] == "ThresholdedIQIntegration"
-    assert results["c"]["bin_mode"] == "append"
-    assert len(results["c"]["values"]) == SHOTS
+    assert results["c"].protocol.value == "ThresholdedIQIntegration"
+    assert results["c"].bin_mode.value == "append"
+    assert len(results["c"].values) == SHOTS
 
 
 def test_a_program_plays_on_what_it_measured(start_emulator):
     address = start_emulator("--module", "2=qcm-rf", "--module", "4=qrm-rf")
-    schedule = convert_to_schedule(FEEDBACK)
+    schedule = convert_to_schedule(FEEDBACK).to_dict()
 
-    instructions = rfqontrol.compile(FEEDBACK, DEVICE, HARDWARE, SHOTS)["cluster0"]
+    instructions = rfqontrol.compile(FEEDBACK, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
     with Cluster.connect(address, TIMEOUT) as cluster:
         cluster.prepare(instructions)
         cluster.start(instructions)
@@ -312,8 +320,8 @@ def test_a_program_plays_on_what_it_measured(start_emulator):
     assert [op["name"] for op in conditional["body"]["schedule"]["operations"]] == ["X"]
     assert schedule["operations"][2]["feedback_trigger_label"] == "q0"
     assert "feedback_trigger_label" not in schedule["operations"][4]
-    drive = instructions["modules"][2]["sequencers"][0]
-    readout = instructions["modules"][4]["sequencers"][0]
+    drive = instructions.to_dict()["modules"][2]["sequencers"][0]
+    readout = instructions.to_dict()["modules"][4]["sequencers"][0]
     program = drive["sequence"]["program"]
     for line in ("set_latch_en 1,4", "latch_rst", "set_cond 1,1,0,4", "set_cond 0,0,0,0"):
         assert program.count(line) == 1, program
@@ -324,20 +332,20 @@ def test_a_program_plays_on_what_it_measured(start_emulator):
     assert sent["acq"][0]["th_acq_trg_map"] == {"en": True, "addr": 1, "inv": False}
     assert counted["seq_proc"]["trg"][0]["count_threshold"] == 1
     assert list(results) == ["c[0]", "c[1]"]
-    assert len(results["c[1]"]["values"]) == SHOTS
+    assert len(results["c[1]"].values) == SHOTS
 
 
 def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
     program = "qubit q; bit c; c = measure q; if (!c) { x q; } else { y q; }"
 
-    schedule = convert_to_schedule(program)
-    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS)["cluster0"]
+    schedule = convert_to_schedule(program).to_dict()
+    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
 
     conditionals = schedule["operations"][1:]
     assert [op["name"] for op in conditionals] == ["ConditionalOperation"] * 2
     assert conditionals[0]["feedback_trigger_operator"] == "nor"
     assert "feedback_trigger_operator" not in conditionals[1]
-    drive = instructions["modules"][2]["sequencers"][0]["sequence"]["program"]
+    drive = instructions.to_dict()["modules"][2]["sequencers"][0]["sequence"]["program"]
     lines = [line.split("#")[0].strip() for line in drive.splitlines()]
     assert [line for line in lines if line.startswith("set_cond 1,")] == [
         "set_cond 1,1,1,4",
@@ -402,7 +410,7 @@ def test_arguments_of_the_wrong_type_are_type_errors():
 def test_an_input_that_is_an_array_is_given_a_list():
     program = "input array[int, 2, 2] places; qubit[4] q; x q[places[1, 0]];"
 
-    schedule = convert_to_schedule(program, inputs={"places": [[0, 1], [3, 2]]})
+    schedule = convert_to_schedule(program, inputs={"places": [[0, 1], [3, 2]]}).to_dict()
 
     assert schedule["operations"] == [{"name": "X", "qubit": "q3"}]
     with pytest.raises(RfqontrolError, match="the input 'places' has 2 here, and is given 1") as raised:
@@ -422,7 +430,7 @@ cal {
 }
 """
 
-    schedule = convert_to_schedule(program)
+    schedule = convert_to_schedule(program).to_dict()
 
     assert [op["name"] for op in schedule["operations"]] == ["SquarePulse"]
     assert schedule["operations"][0]["port"] == "q0:mw"
@@ -434,10 +442,10 @@ cal {
 def test_a_program_plays_on_a_bit_that_was_measured_in_a_box():
     program = "qubit q; bit[2] c; c[1] = 1; box[2us] { c[0] = measure q; } if (c == 3) x q;"
 
-    conditional = convert_to_schedule(program)["operations"][1]
-    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS)["cluster0"]
+    conditional = convert_to_schedule(program).to_dict()["operations"][1]
+    instructions = rfqontrol.compile(program, DEVICE, HARDWARE, SHOTS).clusters["cluster0"]
 
     assert conditional["name"] == "ConditionalOperation"
     assert conditional["feedback_trigger_label"] == "q0"
-    drive = instructions["modules"][2]["sequencers"][0]["sequence"]["program"]
+    drive = instructions.to_dict()["modules"][2]["sequencers"][0]["sequence"]["program"]
     assert "set_cond 1,1,0,4" in drive
