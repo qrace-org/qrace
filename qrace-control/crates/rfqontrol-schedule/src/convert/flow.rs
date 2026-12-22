@@ -19,11 +19,12 @@ use rfqontrol_qasm::ast::{
     IndexItem, RangeDefinition, SetDeclaration, Span, Statement,
 };
 
+use super::sweeps::LOOPED;
 use super::values::Value;
 use super::{Converter, Place, get_error};
 use crate::gate::GateOperation;
 use crate::pulse::PulseOperation;
-use crate::schedule::Operation;
+use crate::schedule::{LoopStrategy, Operation};
 
 /// The most times the bodies of the loops of a program are run, all loops together.
 const MAX_RUNS: u64 = 1_000_000;
@@ -60,7 +61,10 @@ impl Converter<'_> {
             return Ok(());
         }
         let values = self.get_loop_values(span, set)?;
+        // Where each pass is in the schedule, of a loop that the instrument may run.
+        let mut passes = self.can_loop(set).then(Vec::new);
         for value in values {
+            let start = self.schedule.operations.len();
             self.count_run(span)?;
             self.open_block();
             let variable = self.check_is_new(identifier);
@@ -71,10 +75,31 @@ impl Converter<'_> {
             let goes_on = variable.and_then(|()| self.run_body(block));
             self.close_block();
             if !goes_on? {
+                passes = None;
                 break;
             }
+            if let Some(passes) = &mut passes {
+                passes.push(start..self.schedule.operations.len());
+            }
+        }
+        if let Some(passes) = passes
+            && !self.has_ended
+        {
+            self.make_loop(&passes);
         }
         Ok(())
+    }
+
+    /// Whether the passes of a `for` over a set, where the statements are converted, may be
+    /// a loop that the instrument runs: one over a range, outside everything that is a
+    /// schedule of its own or keeps the times of its operations.
+    fn can_loop(&self, set: &SetDeclaration) -> bool {
+        matches!(set, SetDeclaration::RangeDefinition(_))
+            && self.options.loop_strategy != Some(LoopStrategy::Unrolled)
+            && self.conditional_frames.is_none()
+            && self.timed_depth == 0
+            && self.pulses.bodies.is_empty()
+            && !self.tracks.is_in_unit()
     }
 
     /// Runs the body of a `while` for as long as its condition holds.
@@ -146,6 +171,11 @@ impl Converter<'_> {
     /// Makes the `Measure` at a place send its result under a label. One in a box that what
     /// is added to is not in is left for [`Converter::set_late_labels`].
     pub(super) fn set_feedback_trigger_label(&mut self, place: Place, label: &str) {
+        // A measurement in a loop cannot be played on outside it: the loop is written out.
+        if place.schedule_id == LOOPED {
+            self.has_to_write_out.set(true);
+            return;
+        }
         let Some(path) = self.get_path(place) else {
             self.late_labels.push((place, label.to_owned()));
             return;

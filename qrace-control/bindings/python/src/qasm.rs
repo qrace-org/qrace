@@ -81,6 +81,7 @@ pub(crate) fn get_options(
     inputs: Option<&Bound<'_, PyAny>>,
     includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
+    loop_strategy: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<ConversionOptions> {
     let mut options = ConversionOptions::default();
     if let Some(inputs) = inputs {
@@ -92,6 +93,9 @@ pub(crate) fn get_options(
     options.time_step = time_step
         .map(|time_step| get_argument(time_step, "time_step"))
         .transpose()?;
+    options.loop_strategy = loop_strategy
+        .map(|strategy| get_argument(strategy, "loop_strategy"))
+        .transpose()?;
     Ok(options)
 }
 
@@ -100,18 +104,21 @@ pub(crate) fn get_options(
 /// `inputs` is the value of each `input` of the program, by name: a number, `True` or
 /// `False`, a duration as a number of seconds, and a list of these for an array. `includes` is
 /// the text of each file the program includes, by the name it is included as. `time_step` is
-/// how long `1dt` is, in seconds.
+/// how long `1dt` is, in seconds. A `for` over a range that the instrument can run is a
+/// `LoopOperation` of the schedule; with the `loop_strategy` `LoopStrategy.UNROLLED` every loop
+/// is written out.
 #[pyfunction]
-#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, repetitions=None))]
+#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, loop_strategy=None, repetitions=None))]
 pub(crate) fn convert_to_schedule(
     py: Python<'_>,
     program: &str,
     inputs: Option<&Bound<'_, PyAny>>,
     includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
+    loop_strategy: Option<&Bound<'_, PyAny>>,
     repetitions: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Schedule> {
-    let options = get_options(inputs, includes, time_step)?;
+    let options = get_options(inputs, includes, time_step, loop_strategy)?;
     let repetitions: Option<u32> = (repetitions)
         .map(|repetitions| get_argument(repetitions, "repetitions"))
         .transpose()?;
@@ -128,12 +135,12 @@ pub(crate) fn convert_to_schedule(
 }
 
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times, for the
-/// device and the hardware configuration. `inputs`, `includes` and `time_step` are as for
-/// `convert_to_schedule`.
+/// device and the hardware configuration. `inputs`, `includes`, `time_step` and
+/// `loop_strategy` are as for `convert_to_schedule`.
 // The arguments are those of the Python function, which takes the last three by name.
 #[expect(clippy::too_many_arguments)]
 #[pyfunction(name = "compile_program")]
-#[pyo3(signature = (program, device_config, hardware_config, repetitions=None, *, inputs=None, includes=None, time_step=None))]
+#[pyo3(signature = (program, device_config, hardware_config, repetitions=None, *, inputs=None, includes=None, time_step=None, loop_strategy=None))]
 pub(crate) fn compile(
     py: Python<'_>,
     program: &str,
@@ -143,13 +150,14 @@ pub(crate) fn compile(
     inputs: Option<&Bound<'_, PyAny>>,
     includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
+    loop_strategy: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<CompiledInstructions> {
     let (device, hardware) = (&device_config.get().inner, &hardware_config.get().inner);
     let repetitions: u32 = (repetitions)
         .map(|repetitions| get_argument(repetitions, "repetitions"))
         .transpose()?
         .unwrap_or(1);
-    let options = get_options(inputs, includes, time_step)?;
+    let options = get_options(inputs, includes, time_step, loop_strategy)?;
     let compiled = py
         .detach(|| rfqontrol::compile_with(program, repetitions, device, hardware, &options))
         .map_err(|error| to_py_err(&error))?;

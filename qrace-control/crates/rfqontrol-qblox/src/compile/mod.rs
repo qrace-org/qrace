@@ -26,6 +26,7 @@ mod program;
 mod sequencer;
 mod settings;
 mod stack;
+mod stepped;
 mod switches;
 mod time;
 mod timetag;

@@ -79,7 +79,30 @@ pub fn compile_with(
     options: &schedule::ConversionOptions,
 ) -> Result<qblox::CompiledInstructions> {
     let tree = qasm::parse(program)?;
-    let mut schedule = schedule::convert_to_schedule_with(&tree, options)?;
+    let converted = schedule::convert_to_schedule_with(&tree, options)?;
+    let has_loop = converted
+        .operations
+        .iter()
+        .any(|operation| matches!(operation.operation, schedule::Operation::Loop(_)));
+    let compiled = compile_converted(converted, repetitions, device, hardware);
+    // A loop has limits that the same written out does not: a pulse with crosstalk in it is
+    // one. It is then written out.
+    if compiled.is_err() && has_loop {
+        let mut options = options.clone();
+        options.loop_strategy = Some(schedule::LoopStrategy::Unrolled);
+        let converted = schedule::convert_to_schedule_with(&tree, &options)?;
+        return compile_converted(converted, repetitions, device, hardware);
+    }
+    compiled
+}
+
+/// Compiles the schedule that a program was converted to.
+fn compile_converted(
+    mut schedule: schedule::Schedule,
+    repetitions: u32,
+    device: &schedule::QuantumDevice,
+    hardware: &qblox::HardwareConfig,
+) -> Result<qblox::CompiledInstructions> {
     if schedule.operations.is_empty() {
         return Err(Error::new(
             ErrorKind::InvalidInput,

@@ -101,6 +101,22 @@ impl Tracks {
         self.set_last(busy, vec![index]);
     }
 
+    /// The operations that the one at a position starts after.
+    pub(super) fn get_before(&self, position: usize) -> &[usize] {
+        self.before.get(position).map_or(&[], Vec::as_slice)
+    }
+
+    /// Makes one operation at `start` of all those from there on, which it has in place of.
+    pub(super) fn join_from(&mut self, start: usize) {
+        self.before.truncate(start + 1);
+        for positions in (self.last.values_mut()).chain(std::iter::once(&mut self.others)) {
+            for position in positions.iter_mut() {
+                *position = (*position).min(start);
+            }
+            positions.dedup();
+        }
+    }
+
     /// Begins a calibration, unless one is begun already: its operations, from the next one
     /// added to the schedule at `start`, keep their times against each other. Says whether it
     /// began one, which [`Tracks::close_unit`] ends.

@@ -25,6 +25,7 @@ mod gate;
 mod label;
 mod pulse;
 mod schedule;
+mod stepped;
 mod timed;
 
 pub use compile::compile_to_device;
@@ -45,4 +46,5 @@ pub use schedule::{
     ConditionalOperation, LoopOperation, LoopStrategy, Operation, ReferencePoint, Schedulable,
     Schedule, TimingConstraint,
 };
+pub use stepped::get_operation_of_pass;
 pub use timed::{TimedOperation, TimedSchedule, check_timed_schedule};

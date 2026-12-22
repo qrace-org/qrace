@@ -23,6 +23,7 @@ use rfqontrol_qasm::ast::{
     Statement, UnaryOperator,
 };
 
+use super::sweeps::LOOPED;
 use super::tracks::{self, Tracks};
 use super::values::{self, Value};
 use super::{Converter, get_error};
@@ -431,6 +432,13 @@ impl Converter<'_> {
                      other capture"
                 );
                 return Err(unsupported(&message));
+            }
+            // A measurement in a loop cannot be played on outside it.
+            if measured
+                .place
+                .is_some_and(|place| place.schedule_id == LOOPED)
+            {
+                self.has_to_write_out.set(true);
             }
             if self.last_measurements.get(qubit) != Some(&measured.number) {
                 let message = format!(

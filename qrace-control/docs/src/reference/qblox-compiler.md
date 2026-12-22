@@ -351,6 +351,29 @@ that does nothing in it waits for as long.
   it in the same pass of that loop, as active reset in every pass does. One on a result acquired
   outside its loop, or in a loop it is not in, is `Unsupported`.
 
+#### Parameters in registers
+
+A [parameter that steps](./timed-schedule.md#parameters-that-step) is kept in registers, set before
+the loop and changed at the end of each pass:
+
+| What steps | In each pass |
+| --- | --- |
+| The amplitude of a pulse | `asr R,16,Rx` for each path, `set_awg_gain Rx,Ry`, `play`, and `add` |
+| The amplitude of a long square pulse | the same with `set_awg_offs` |
+| A frequency | `set_freq R`, in quarters of a hertz, and `add` |
+| A phase shift | `set_ph_delta R`, of a billion steps in a turn, and `add`, wrapped at a turn |
+| A delay | `wait R`; a wait that becomes longer than 65535 ns is several `wait`s in a loop |
+
+- A gain is kept as 32 bits of which the upper 16 are the gain, so that each pass has the gain it
+  has written out, or one step of 1/32768 from it.
+- A frequency step is a whole number of quarters of a hertz, or `InvalidInput`.
+- A delay that steps waits 4 ns or more in every pass, after what else takes its time.
+- An amplitude or a phase steps over at most 65536 passes.
+- A pulse with a stepped amplitude overlaps no other on its port and clock, and is not filtered by
+  a [distortion correction](#distortion-corrections). A `RampPulse` longer than 2 µs has no stepped
+  amplitude. These are `Unsupported`.
+- The [QTM](#the-qtm) has no stepped phase or frequency.
+
 ### Marker pulses
 
 A `MarkerPulse` on a port that is wired to a digital output sets the marker for as long as it

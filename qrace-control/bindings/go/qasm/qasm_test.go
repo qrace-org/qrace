@@ -23,6 +23,7 @@ import (
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 const (
@@ -142,6 +143,21 @@ func TestAGateOfTheOldLibraryAndAGateWithManyControlsAreFewGates(t *testing.T) {
 		if flips := strings.Count(schedule, `"name":"CNOT"`); flips != c.flips {
 			t.Errorf("%s is %d CNOT, not %d", c.program, flips, c.flips)
 		}
+	}
+}
+
+func TestASweepIsALoopUnlessLoopsAreWrittenOut(t *testing.T) {
+	program := "qubit q; for int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }"
+	looped, err := convertToSchedule(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := convertToScheduleWith(program, qasm.Options{LoopStrategy: schedule.Unrolled})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(looped, `"SteppedOperation"`) || strings.Contains(written, `"LoopOperation"`) {
+		t.Errorf("the loop is %s, written out %s", looped, written)
 	}
 }
 

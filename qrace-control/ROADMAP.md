@@ -79,9 +79,6 @@ Answers these prototypes wait on. None is a prototype.
 - `stretch`, `durationof` and `get_phase`: how long a gate takes and what phase a frame has are known when
   the schedule is compiled for a device, which is after the program is converted. They need durations and
   phases that are worked out there, which a schedule has no place for yet.
-- A loop that the instrument runs over the points of a sweep, with the amplitude, frequency, phase or wait of
-  each pass in a register. A `for` of a program is written out, one acquisition after another, so a long sweep
-  is compiled in parts: `rfqontrol-tuner` does so.
 - Play the mixer corrections of a sequencer, `corr_gain_ratio` and `corr_phase_offset_degree`, and the
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published. With them, the twin's mixers could leak their local oscillator and play an image, which the

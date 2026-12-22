@@ -150,6 +150,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
+        is_loop: false,
         name: schedule.name.clone(),
         items,
     })
@@ -263,6 +264,7 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
             repetitions: check_repetitions("a LoopOperation".to_owned(), operation.repetitions)?,
             pass_duration: 0.0,
             is_realtime: operation.strategy == Some(LoopStrategy::Realtime),
+            is_loop: true,
             name: "LoopOperation".to_owned(),
             items: vec![Item::new(get_node(&operation.body, device)?)],
         }),
@@ -332,6 +334,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 repetitions: 1,
                 pass_duration: 0.0,
                 is_realtime: false,
+                is_loop: false,
                 name: name.to_owned(),
                 items: vec![
                     Item::new(get_hadamard()?),
@@ -369,6 +372,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 repetitions: 1,
                 pass_duration: 0.0,
                 is_realtime: false,
+                is_loop: false,
                 name: "conditional_reset".to_owned(),
                 items: vec![
                     Item::new(measurement),
@@ -473,6 +477,7 @@ fn get_on_each(
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
+        is_loop: false,
         name: format!("{gate} on {}", qubits.join(", ")),
         items,
     }))
@@ -524,6 +529,7 @@ fn get_hadamard(target: &Target) -> Result<Node> {
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
+        is_loop: false,
         name: "Hadamard".to_owned(),
         items: vec![
             Item::new(get_fixed_phase_shift(target, 180.0)?),
@@ -592,6 +598,7 @@ fn get_controlled_z(
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
+        is_loop: false,
         name: "SquarePulse".to_owned(),
         items: vec![
             Item::new(Node::Operation(square)),
@@ -710,6 +717,7 @@ fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
+        is_loop: false,
         name: "dispersive_measurement".to_owned(),
         items,
     }))

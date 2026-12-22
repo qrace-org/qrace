@@ -18,6 +18,7 @@ use num_complex::Complex64;
 use serde::{Deserialize, Serialize};
 
 use crate::complex;
+use crate::stepped::{get_loop_duration, get_stretch};
 use crate::timed::TimedOperation;
 
 /// The clock of a signal with no carrier.
@@ -250,6 +251,16 @@ pub enum PulseOperation {
         /// What the first pass does, at times from the start of the schedule.
         operations: Vec<TimedOperation>,
     },
+    /// An operation of which a parameter steps from one pass of the loop it is in to the
+    /// next: in pass `n`, counted from 0, it is the operation's own value plus `n` times
+    /// `step`. The parameter is the amplitude of a pulse, the frequency of a
+    /// `SetClockFrequency`, the `phase_shift` of a `ShiftClockPhase` or the duration of an
+    /// `IdlePulse`; a delay that steps moves what is after it in the pass, and the pass lasts
+    /// that much longer.
+    SteppedOperation {
+        step: f64,
+        operation: Box<PulseOperation>,
+    },
     /// Records the time of one trigger on an input.
     Timetag {
         duration: f64,
@@ -416,6 +427,9 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
     let is_optional = |value: &Option<f64>| value.is_none_or(f64::is_finite);
     let are_real = |values: &Option<Vec<f64>>| values.iter().flatten().all(is_real);
     let numbers: Vec<(&'static str, bool)> = match operation {
+        PulseOperation::SteppedOperation { step, operation } => {
+            return get_number_not_finite(operation).or((!step.is_finite()).then_some("step"));
+        }
         PulseOperation::IdlePulse { duration }
         | PulseOperation::Trace { duration, .. }
         | PulseOperation::ThresholdedTriggerCount { duration, .. }
@@ -585,8 +599,9 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
         PulseOperation::LoopOperation {
             repetitions,
             pass_duration,
-            ..
-        } => pass_duration * f64::from(*repetitions),
+            operations,
+        } => get_loop_duration(*pass_duration, get_stretch(operations), *repetitions),
+        PulseOperation::SteppedOperation { operation, .. } => get_duration(operation),
         PulseOperation::NumericalPulse { t_samples, .. } => {
             match (t_samples.first(), t_samples.last()) {
                 (Some(first), Some(last)) => last - first,
@@ -616,6 +631,7 @@ pub fn get_duration(operation: &PulseOperation) -> f64 {
 /// The port an operation plays on or acquires from, if it has one.
 pub fn get_port(operation: &PulseOperation) -> Option<&str> {
     match operation {
+        PulseOperation::SteppedOperation { operation, .. } => get_port(operation),
         PulseOperation::SquarePulse { port, .. }
         | PulseOperation::DragPulse { port, .. }
         | PulseOperation::GaussPulse { port, .. }
@@ -646,6 +662,7 @@ pub fn get_port(operation: &PulseOperation) -> Option<&str> {
 /// The clock an operation is on, if it has one.
 pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
     match operation {
+        PulseOperation::SteppedOperation { operation, .. } => get_clock(operation),
         PulseOperation::SquarePulse { clock, .. }
         | PulseOperation::DragPulse { clock, .. }
         | PulseOperation::GaussPulse { clock, .. }

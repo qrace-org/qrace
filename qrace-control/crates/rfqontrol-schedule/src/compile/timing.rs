@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use super::{Block, Node, Reference, get_schedule_name};
+use super::{Block, Node, Reference, get_block_stretch, get_schedule_name};
 use crate::pulse::{HARDWARE_BUFFER_TIME, get_duration};
 use crate::schedule::ReferencePoint;
 
@@ -34,7 +34,10 @@ const TOLERANCE: f64 = 1e-11;
 pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     block.pass_duration = set_pass_times(block)?;
     // Added up pass by pass, as the passes themselves are placed.
-    Ok((0..block.repetitions).fold(0.0, |duration, _| duration + block.pass_duration))
+    let stretch = get_block_stretch(block);
+    Ok((0..block.repetitions).fold(0.0, |duration, pass| {
+        duration + (block.pass_duration + stretch * f64::from(pass))
+    }))
 }
 
 /// Sets the times of what a node is made of, and returns how long the node lasts.

@@ -1191,6 +1191,20 @@ RfqStatus rfq_operation_timestamp(const char *port,
 RfqStatus rfq_operation_schedule(const struct RfqSchedule *schedule,
                                  struct RfqOperation **operation);
 
+// Makes a pulse of which a parameter steps each pass of the loop it is in: what `operation`
+// is given in the first pass, and `step` more in each pass after it. The parameter is the
+// amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
+// `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds. `operation` is
+// copied.
+//
+// # Safety
+//
+// `operation` must be a handle of an operation, and `stepped` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_stepped(const struct RfqOperation *operation,
+                                double step,
+                                struct RfqOperation **stepped);
+
 // Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
 // an `RfqLoopStrategy`, says. The body is copied.
 //
@@ -1443,6 +1457,16 @@ RfqStatus rfq_conversion_options_add_include(struct RfqConversionOptions *option
 // `options` must be a handle of conversion options nothing else is using.
 RfqStatus rfq_conversion_options_set_time_step(struct RfqConversionOptions *options,
                                                double time_step);
+
+// Says how a `for` over a range is converted whose passes differ only in what a loop of the
+// instrument can step: `strategy` is an `RfqLoopStrategy`. It is such a loop unless the
+// strategy is `RFQ_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options nothing else is using.
+RfqStatus rfq_conversion_options_set_loop_strategy(struct RfqConversionOptions *options,
+                                                   uint32_t strategy);
 
 // Frees conversion options. Passing null does nothing.
 //

@@ -41,6 +41,14 @@ pub(crate) fn correct_distortion(
                 .to_owned(),
         ));
     }
+    if operations.iter().any(
+        |operation| matches!(&operation.kind, OperationKind::Pulse(pulse) if pulse.step.is_some()),
+    ) {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "a distortion correction of a pulse whose amplitude steps in a loop".to_owned(),
+        ));
+    }
     for operation in operations {
         if let OperationKind::Pulse(pulse) = &mut operation.kind {
             correct_pulse(pulse, correction)?;

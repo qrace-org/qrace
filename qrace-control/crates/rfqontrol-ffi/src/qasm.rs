@@ -16,13 +16,14 @@ use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 
 use rfqontrol::qasm::parse;
-use rfqontrol::schedule::{ConversionOptions, Input, convert_to_schedule_with};
+use rfqontrol::schedule::{ConversionOptions, Input, LoopStrategy, convert_to_schedule_with};
 use rfqontrol::{Error, ErrorKind, Result, compile_with};
 
 use crate::documents::{
     RfqCompiledInstructions, RfqDeviceConfig, RfqHardwareConfig, RfqSchedule, free, get, put,
 };
 use crate::error::{RfqStatus, run};
+use crate::operations::get_variant;
 use crate::text::{get_array, get_null_error, get_text, set_json};
 
 /// The most dimensions an array input is given with.
@@ -265,6 +266,27 @@ pub unsafe extern "C" fn rfq_conversion_options_set_time_step(
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_options_mut(options) }?.time_step = Some(time_step);
+        Ok(())
+    }))
+}
+
+/// Says how a `for` over a range is converted whose passes differ only in what a loop of the
+/// instrument can step: `strategy` is an `RfqLoopStrategy`. It is such a loop unless the
+/// strategy is `RFQ_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
+///
+/// # Safety
+///
+/// `options` must be a handle of conversion options nothing else is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_conversion_options_set_loop_strategy(
+    options: *mut RfqConversionOptions,
+    strategy: u32,
+) -> RfqStatus {
+    let strategies = [LoopStrategy::Realtime, LoopStrategy::Unrolled];
+    run(AssertUnwindSafe(|| {
+        let strategy = get_variant(strategy, "strategy", &strategies)?;
+        // SAFETY: as the caller guarantees.
+        unsafe { get_options_mut(options) }?.loop_strategy = strategy;
         Ok(())
     }))
 }
