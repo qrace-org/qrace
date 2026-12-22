@@ -142,11 +142,46 @@ pub(crate) struct SequencerSettings {
     acquisition_channel_map: Value,
 }
 
+/// Four channels of a QTM that share settings. The defaults are those of the dummy cluster of
+/// `qblox-instruments`.
+#[derive(Clone)]
+pub(crate) struct Quad {
+    config: Value,
+}
+
 /// A channel of a QTM: its configuration, and what its scope gives when it is read.
 #[derive(Clone)]
 pub(crate) struct IoChannel {
     config: Value,
     pub(crate) scope_data: Value,
+}
+
+impl Quad {
+    pub(crate) fn new() -> Self {
+        Self {
+            config: json!({
+                "timetag_oversampling": "disabled",
+                "tdc_latency": 0.0,
+                "channel_combine": "fan-out",
+            }),
+        }
+    }
+
+    pub(crate) fn handle(
+        &mut self,
+        command: &str,
+        block: Option<&[u8]>,
+        errors: &mut Vec<String>,
+    ) -> Option<Reply> {
+        match command {
+            "CONFig?" => Some(get_json_reply(&self.config)),
+            "CONFig" => {
+                set_json(&mut self.config, block, errors);
+                Some(Reply::None)
+            }
+            _ => None,
+        }
+    }
 }
 
 impl IoChannel {
@@ -191,6 +226,8 @@ impl IoChannel {
                 set_json(&mut self.config, block, errors);
                 Some(Reply::None)
             }
+            // Nothing drives an emulated channel, so its input reads low.
+            "STATus?" => Some(get_json_reply(&json!({"io_monitor": 0}))),
             // The scope gives what it recorded once.
             "SCOpe:DATA?" => Some(get_json_reply(&self.scope_data.take())).inspect(|_| {
                 self.scope_data = json!([]);

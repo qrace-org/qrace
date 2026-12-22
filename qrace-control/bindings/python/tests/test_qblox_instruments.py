@@ -13,7 +13,7 @@
 """The driver of `qblox-instruments` against the emulator.
 
 Skipped where `qblox-instruments` is not installed: it is no dependency of rfqontrol. The
-emulator takes the ports 25002 and 25004 of the local machine, which have to be free.
+emulator takes the ports 25002, 25004 and 25006 of the local machine, which have to be free.
 """
 
 import inspect
@@ -25,6 +25,7 @@ qblox_instruments = pytest.importorskip("qblox_instruments")
 
 QCM_SLOT = 2
 QRM_SLOT = 4
+QTM_SLOT = 6
 TIMEOUT_MINUTES = 1
 SEQUENCE = {
     # Plays a block on the output that the cable takes to the input, and acquires it.
@@ -52,11 +53,26 @@ def cluster(start_emulator: Callable[..., str]) -> Iterator["qblox_instruments.C
         *("--cable", f"{QRM_SLOT}.0={QRM_SLOT}.0"),
         *("--cable", f"{QRM_SLOT}.1={QRM_SLOT}.1"),
     )
+    cluster = connect(address)
+    yield cluster
+    cluster.close()
+
+
+def connect(address: str) -> "qblox_instruments.Cluster":
+    """A driver connected to the emulated cluster at `address`."""
     host, port = address.rsplit(":", 1)
     # Newer versions of the driver take `ports`, and warn about `port`.
     parameters = inspect.signature(qblox_instruments.Cluster.__init__).parameters
     where = {"ports" if "ports" in parameters else "port": int(port)}
-    cluster = qblox_instruments.Cluster("emulated", host, **where)
+    return qblox_instruments.Cluster("emulated", host, **where)
+
+
+@pytest.fixture
+def timetag_cluster(
+    start_emulator: Callable[..., str],
+) -> Iterator["qblox_instruments.Cluster"]:
+    """A driver connected to an emulated cluster of one QTM."""
+    cluster = connect(start_emulator("--module-ports", "--module", f"{QTM_SLOT}=qtm"))
     yield cluster
     cluster.close()
 
@@ -151,6 +167,52 @@ def test_it_keeps_the_settings_it_does_not_play(cluster) -> None:
     assert qcm.out1_fir_config() == "bypassed"
     assert qcm.out0_exp0_amplitude() == 0.0
     assert_no_errors(cluster)
+
+
+def test_a_snapshot_of_a_qtm_reads_every_parameter(
+    timetag_cluster, caplog: pytest.LogCaptureFixture
+) -> None:
+    snapshot = timetag_cluster.snapshot(update=True)
+
+    # The driver only logs a parameter it could not read.
+    assert "Could not update parameter" not in caplog.text
+    module = snapshot["submodules"][f"module{QTM_SLOT}"]["submodules"]
+    assert module["io_channel7"]["parameters"]["mode"]["value"] == "input"
+    assert module["quad1"]["parameters"]["timetag_oversampling"]["value"] == "disabled"
+    assert_no_errors(timetag_cluster)
+
+
+def test_it_keeps_the_settings_of_a_qtm(timetag_cluster) -> None:
+    module = timetag_cluster.get_connected_modules()[QTM_SLOT]
+    channel, quad = module.io_channel3, module.quad1
+    settings = {
+        channel.mode: "force_on",
+        channel.analog_threshold: 0.5,
+        channel.binned_acq_time_source: "last",
+        channel.binned_acq_time_ref: "end",
+        channel.binned_acq_count_source: "combined",
+        channel.binned_acq_on_invalid_count: "discard",
+        channel.binned_acq_threshold_source: "thresh1",
+        channel.forward_trigger_en: True,
+        channel.forward_trigger_mode: "rising",
+        channel.forward_trigger_address: 5,
+        channel.scope_trigger_mode: "external",
+        channel.scope_mode: "timetags",
+        channel.thresholded_acq_trigger_en: True,
+        channel.thresholded_acq_trigger_address_high: 2,
+        quad.timetag_oversampling: "x4",
+        quad.input_fan_out: False,
+        module.sequencer3.sync_en: True,
+    }
+    for parameter, value in settings.items():
+        parameter(value)
+
+    assert {parameter: parameter() for parameter in settings} == settings
+    # Nothing drives the input, and no other channel or quad has changed.
+    assert not channel.is_above_threshold()
+    assert module.io_channel2.mode() == "input"
+    assert module.quad0.input_fan_out()
+    assert_no_errors(timetag_cluster)
 
 
 def test_it_arms_and_starts_every_module_at_once(cluster) -> None:

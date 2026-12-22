@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   also lists its modules, gives its system status and the maximum output attenuation, gives back waveforms
   and weights, clears the flags of a sequencer, and keeps marker inversion, the external trigger input, the
   LED brightness and the predistortion filters, so a snapshot of a cluster of QCM and QRM modules leaves no
-  error.
+  error. Nor does one of a QTM: the emulator keeps the settings of its quads, and its inputs read low.
 - The twin is compared with tergite-twin's own cluster on whole programs: a Rabi oscillation, a T1 decay and
   a Ramsey fringe.
 - An OpenQASM `if` in a box, or in a gate with a duration, is converted on a bit that was measured outside it

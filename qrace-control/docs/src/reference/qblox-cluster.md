@@ -214,8 +214,8 @@ A test may still set what an acquisition holds after the next start, with
 `ClusterEmulator::set_next_bins`: what is set takes the place of what is played, as it is, and is
 forgotten after that start.
 
-A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers and
-eight channels, and keeps the configuration of each channel.
+A module is `qcm`, `qcm-rf`, `qrm`, `qrm-rf` or `qtm`. An emulated QTM has eight sequencers, eight
+channels and two quads, and keeps the configuration of each channel and quad.
 
 In Rust tests, `rfqontrol_emulator::qblox::ClusterEmulator::start` runs one on a free port.
 
@@ -240,8 +240,10 @@ a module needs no `SLOT<s>:`, and each port has an error queue of its own.
 
 With versions 1.3.1 and 1.4.2 of `qblox-instruments` the driver reads the identity and the modules, sets and
 reads settings of sequencers, uploads sequences and reads their waveforms and weights back, arms, starts and
-stops, reads states, acquisitions and the assembler log, and takes a snapshot of the `Cluster` of QCM and
-QRM modules. A QTM has not been made to work through the driver: a snapshot of a cluster with one fails.
+stops, reads states, acquisitions and the assembler log, and takes a snapshot of a `Cluster` of QCM, QRM and QTM
+modules. Of a QTM it keeps what the channels and quads are told; a quad is at first not oversampled and fans
+its inputs out, as on the dummy cluster of `qblox-instruments`, and every input reads low, since nothing
+drives it.
 
 The emulator keeps the external trigger input, the LED brightness and the predistortion filters, with the
 net-zero pulse, and plays none of them. Until they are set, the LEDs are `HIGH`, every filter state is

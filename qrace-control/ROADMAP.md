@@ -83,8 +83,8 @@ Answers these prototypes wait on. None is a prototype.
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published. With them, the twin's mixers could leak their local oscillator and play an image, which the
   corrections then cancel.
-- What is left to do with the driver of `qblox-instruments` against the emulator: a QTM through it, of which
-  a snapshot fails, and `qblox-scheduler` on top of it, to run a schedule on the twin from the Python stack.
+- `qblox-scheduler` on top of the driver of `qblox-instruments`, to run a schedule on the twin from the
+  Python stack.
 - A twin of several clusters, played together only when they share a reference clock or a trigger: it puts
   a chip behind one cluster now.
 - Presto: ask IMP for the licence and the wire protocol before anything else.

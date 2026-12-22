@@ -23,12 +23,13 @@ use serde_json::Value;
 
 use super::settings::{
     INPUT_ATTENUATION, INPUT_GAIN, IoChannel, LO_FREQUENCY, ModuleSettings, OUTPUT_ATTENUATION,
-    SequencerSettings,
+    Quad, SequencerSettings,
 };
 
 const SEQUENCER_COUNT: usize = 6;
 /// A QTM has a sequencer for each of its channels.
 const TIMETAG_CHANNEL_COUNT: usize = 8;
+const QUAD_COUNT: usize = TIMETAG_CHANNEL_COUNT / 4;
 const IDLE_STATUS: &str = "OKAY;IDLE;;;;";
 const ARMED_STATUS: &str = "OKAY;ARMED;;;;";
 const RUNNING_STATUS: &str = "OKAY;RUNNING;;;;";
@@ -96,6 +97,8 @@ pub(crate) struct Module {
     sequencers: Vec<Sequencer>,
     /// The channels of a QTM; none on another module.
     io_channels: Vec<IoChannel>,
+    /// The quads of a QTM; none on another module.
+    quads: Vec<Quad>,
     /// What the scope recorded in the last run that acquired.
     scope: Option<ScopeTrace>,
 }
@@ -143,6 +146,10 @@ impl Module {
             sequencers: vec![Sequencer::new(module_type); get_sequencer_count(module_type)],
             io_channels: match module_type {
                 ModuleType::Qtm => vec![IoChannel::new(); TIMETAG_CHANNEL_COUNT],
+                _ => Vec::new(),
+            },
+            quads: match module_type {
+                ModuleType::Qtm => vec![Quad::new(); QUAD_COUNT],
                 _ => Vec::new(),
             },
             scope: None,
@@ -236,6 +243,19 @@ impl Module {
                 return get_default_reply(header);
             };
             return channel
+                .handle(command, block, errors)
+                .unwrap_or_else(|| get_unknown_reply(header, errors));
+        }
+        if let Some(command) = header.strip_prefix("QUAD#:") {
+            let index = numbers.first().copied().unwrap_or_default() as usize;
+            let Some(quad) = self.quads.get_mut(index) else {
+                errors.push(match self.module_type {
+                    ModuleType::Qtm => format!("Quad index {index} is out of range."),
+                    _ => "This module has no quads.".to_owned(),
+                });
+                return get_default_reply(header);
+            };
+            return quad
                 .handle(command, block, errors)
                 .unwrap_or_else(|| get_unknown_reply(header, errors));
         }
@@ -829,6 +849,29 @@ fn get_bin_records(bins: &[RawBin]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_qtm_has_two_quads_and_an_input_that_reads_low() {
+        let mut qtm = Module::new(ModuleType::Qtm);
+        let mut errors = Vec::new();
+        let mut ask = |header: &str, index: u32, errors: &mut Vec<String>| match qtm.handle(
+            header,
+            &[index],
+            &[],
+            None,
+            errors,
+        ) {
+            Reply::Blocks(blocks) => String::from_utf8_lossy(&blocks).into_owned(),
+            Reply::Line(line) => line,
+            Reply::None => String::new(),
+        };
+
+        assert!(ask("QUAD#:CONFig?", 1, &mut errors).contains("timetag_oversampling"));
+        assert!(ask("IO:CHANnel#:STATus?", 7, &mut errors).ends_with(r#"{"io_monitor":0}"#));
+        ask("QUAD#:CONFig?", 2, &mut errors);
+
+        assert_eq!(errors, ["Quad index 2 is out of range."]);
+    }
 
     #[test]
     fn a_refused_program_leaves_the_one_before_it_and_a_log() {
