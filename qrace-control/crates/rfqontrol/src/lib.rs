@@ -79,7 +79,10 @@ pub fn compile_with(
     options: &schedule::ConversionOptions,
 ) -> Result<qblox::CompiledInstructions> {
     let tree = qasm::parse(program)?;
-    let converted = schedule::convert_to_schedule_with(&tree, options)?;
+    // What a gate takes, for a `durationof` or a `stretch`, is what this device makes of it.
+    let mut options = options.clone();
+    options.device = Some(device.clone());
+    let converted = schedule::convert_to_schedule_with(&tree, &options)?;
     let has_loop = converted
         .operations
         .iter()
@@ -88,7 +91,6 @@ pub fn compile_with(
     // A loop has limits that the same written out does not: a pulse with crosstalk in it is
     // one. It is then written out.
     if compiled.is_err() && has_loop {
-        let mut options = options.clone();
         options.loop_strategy = Some(schedule::LoopStrategy::Unrolled);
         let converted = schedule::convert_to_schedule_with(&tree, &options)?;
         return compile_converted(converted, repetitions, device, hardware);

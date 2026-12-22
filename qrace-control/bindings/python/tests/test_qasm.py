@@ -26,7 +26,13 @@ from rfqontrol import (
     convert_to_schedule,
 )
 from rfqontrol.operations import LoopStrategy
-from rfqontrol.qblox import Cluster, HardwareConfig
+from rfqontrol.qblox import (
+    AcquisitionProtocol,
+    AcquisitionResult,
+    BinMode,
+    Cluster,
+    HardwareConfig,
+)
 
 TIMEOUT = 5.0
 DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
@@ -509,3 +515,28 @@ def test_a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_sho
     with pytest.raises(RfqontrolError, match="no bit 'c'") as raised:
         compute_outputs(program, {}, SHOTS)
     assert raised.value.kind is ErrorKind.INVALID_INPUT
+
+
+def test_a_duration_of_a_gate_is_converted_for_a_device() -> None:
+    program = (
+        "qubit q; bit c; output int n; "
+        "delay[durationof({ x q; })] q; n = 1; c = measure q;"
+    )
+
+    schedule = convert_to_schedule(program, device=DEVICE)
+    assert "IdlePulse" in str(schedule.to_dict())
+    with pytest.raises(RfqontrolError, match="without the device") as raised:
+        convert_to_schedule(program)
+    assert raised.value.kind is ErrorKind.UNSUPPORTED
+
+    results = {
+        "c": AcquisitionResult(
+            protocol=AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION,
+            bin_mode=BinMode.APPEND,
+            repetitions=1,
+            values=[0.0],
+        )
+    }
+    assert compute_outputs(program, results, 1, device=DEVICE)["n"].values == (1,)
+    with pytest.raises(RfqontrolError, match="without the device"):
+        compute_outputs(program, results, 1)

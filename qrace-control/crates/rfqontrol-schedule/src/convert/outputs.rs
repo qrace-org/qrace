@@ -125,7 +125,7 @@ enum Node {
 }
 
 /// What is worked out from what is measured while a program is converted.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Computation {
     nodes: Vec<(Node, Span)>,
     /// A value of the type of each node, to refuse what has the wrong type before a run.
@@ -137,6 +137,7 @@ pub(super) struct Computation {
     declared: Vec<Declared>,
 }
 
+#[derive(Clone)]
 struct Declared {
     identifier: Identifier,
     kind: OutputType,

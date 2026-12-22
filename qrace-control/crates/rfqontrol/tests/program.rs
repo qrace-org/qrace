@@ -352,6 +352,34 @@ fn a_program_that_computes_its_gates_compiles_as_the_one_written_out() {
 }
 
 #[test]
+fn a_program_with_stretches_and_durations_compiles_as_the_one_written_out() {
+    // An x takes 20 ns: the stretch centres it in the box, and the wait after it is as long
+    // as two of them.
+    let computed = "qubit q; bit c; stretch a;
+        box[200ns] { delay[a] q; x q; delay[a] q; }
+        delay[durationof({ x q; x q; })] q;
+        c = measure q;";
+    let written = "qubit q; bit c;
+        box[200ns] { delay[90ns] q; x q; delay[90ns] q; }
+        delay[40ns] q;
+        c = measure q;";
+    let (device, hardware) = (get_device(), get_hardware());
+
+    let computed = compile(computed, SHOTS, &device, &hardware);
+    let computed = computed.unwrap_or_else(|error| panic!("{error}"));
+    let written = compile(written, SHOTS, &device, &hardware);
+    let written = written.unwrap_or_else(|error| panic!("{error}"));
+
+    for slot in [QCM_SLOT, QRM_SLOT] {
+        let get_program = |compiled: &CompiledInstructions| {
+            let module = &compiled.clusters["cluster0"].modules[&slot];
+            module.sequencers[&0].sequence.program.clone()
+        };
+        assert_eq!(get_program(&computed), get_program(&written));
+    }
+}
+
+#[test]
 fn a_calibration_that_computes_its_pulses_compiles_as_the_one_written_out() {
     let frames = "defcalgrammar \"openpulse\";
         cal { port q0_mw; frame q0_01 = newframe(q0_mw, 5.1e9, 0.0); }";

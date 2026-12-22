@@ -21,7 +21,7 @@
 //! the clock outright, which is also how two frames are on one port and clock.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
@@ -334,7 +334,7 @@ fn is_same_angle(lhs: f64, rhs: f64) -> bool {
     (lhs - rhs).abs() <= 1e-9 * lhs.abs().max(rhs.abs()).max(1.0)
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Scope {
     ports: BTreeMap<String, String>,
     frames: BTreeMap<String, Frame>,
@@ -352,7 +352,7 @@ pub(super) struct Body {
 }
 
 /// What the calibrations of a program have declared so far.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Pulses {
     /// What every calibration sees, then what the body of the `defcal` in use declared.
     scopes: Vec<Scope>,
@@ -362,6 +362,12 @@ pub(super) struct Pulses {
     /// For each clock, in degrees: the phase its frame was made with, and what the program
     /// has shifted it by since the schedule started.
     pub(super) phases: BTreeMap<String, f64>,
+    /// For each clock, in degrees: what its phase is by now, as `get_phase` reads it.
+    pub(super) current_phases: BTreeMap<String, f64>,
+    /// The frames that have changed the phase of each clock.
+    pub(super) phase_frames: BTreeMap<String, BTreeSet<String>>,
+    /// The clocks whose phase is changed in an `if` on what is measured.
+    pub(super) conditional_phases: BTreeSet<String>,
     /// The qubit each name of the `defcal` in use stands for.
     pub(super) qubits: BTreeMap<String, String>,
     /// The frames the calibration in hand has put an operation on.
@@ -388,6 +394,9 @@ impl Default for Pulses {
             calibrations: Vec::new(),
             frequencies: BTreeMap::new(),
             phases: BTreeMap::new(),
+            current_phases: BTreeMap::new(),
+            phase_frames: BTreeMap::new(),
+            conditional_phases: BTreeSet::new(),
             qubits: BTreeMap::new(),
             used: Vec::new(),
             start: None,

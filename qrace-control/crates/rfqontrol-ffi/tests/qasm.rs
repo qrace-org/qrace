@@ -659,3 +659,53 @@ fn outputs_are_worked_out_from_the_bits_of_each_repetition() {
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
     assert!(outputs.is_null());
 }
+
+#[test]
+fn a_duration_of_a_gate_is_converted_for_a_device() {
+    let program = "qubit q; bit c; output int n; delay[durationof({ x q; })] q; n = 1; \
+                   c = measure q;";
+    let device = common::device(DEVICE, YAML);
+    let options = new_options();
+    // SAFETY: both handles are live.
+    let status = unsafe { rfq_conversion_options_set_device(options.0, device.get()) };
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert!(convert(program, Some(&options)).is_ok());
+    let Err((status, message)) = convert(program, None) else {
+        panic!("converted without the device");
+    };
+    assert_eq!(status, RfqStatus::RFQ_UNSUPPORTED, "{message}");
+
+    let text = CString::new(program).unwrap();
+    let values = [0.0];
+    let result = RfqAcquisitionResult {
+        label: c"c".as_ptr(),
+        protocol: RfqAcquisitionProtocol::RFQ_THRESHOLDED_IQ_INTEGRATION,
+        bin_mode: RfqBinMode::RFQ_BIN_MODE_APPEND,
+        repetitions: 1,
+        kind: RfqValuesKind::RFQ_VALUES_THRESHOLDED,
+        values: values.as_ptr(),
+        imaginary: ptr::null(),
+        length: values.len(),
+        counts: ptr::null(),
+        occurrences: ptr::null(),
+        distribution_length: 0,
+        trace_ends: ptr::null(),
+        trace_count: 0,
+    };
+    let compute = |options: *const RfqConversionOptions| {
+        let mut outputs = ptr::null_mut();
+        // SAFETY: the program and the result outlive the call, `options` is null or live, and
+        // `outputs` can be written to.
+        let status =
+            unsafe { rfq_compute_outputs(text.as_ptr(), options, &result, 1, 1, &mut outputs) };
+        // SAFETY: the handle is null or one that was just made.
+        unsafe { rfq_outputs_free(outputs) };
+        status
+    };
+    assert_eq!(compute(options.get()), RfqStatus::RFQ_OK);
+    assert_eq!(compute(ptr::null()), RfqStatus::RFQ_UNSUPPORTED);
+
+    // SAFETY: the handle is live, and a null device is refused.
+    let status = unsafe { rfq_conversion_options_set_device(options.0, ptr::null()) };
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+}

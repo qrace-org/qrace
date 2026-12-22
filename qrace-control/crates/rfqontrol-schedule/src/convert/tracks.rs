@@ -18,7 +18,7 @@ use std::ops::Not;
 use crate::schedule::{Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint};
 
 /// What each qubit and bit is busy with.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Tracks {
     /// By qubit or bit, the operations of the schedule that end before the next on it starts.
     last: BTreeMap<String, Vec<usize>>,
@@ -35,6 +35,7 @@ pub(super) struct Tracks {
 
 /// The operations of a `cal` or of the body of a `defcal`, which keep their times against
 /// each other however the schedule is compiled.
+#[derive(Clone)]
 struct Unit {
     /// The position in the schedule of its first operation.
     start: usize,

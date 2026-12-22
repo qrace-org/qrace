@@ -1593,6 +1593,7 @@ def convert_to_schedule(
     time_step: float | None = None,
     loop_strategy: LoopStrategy | None = None,
     repetitions: int | None = None,
+    device: DeviceConfig | None = None,
 ) -> Schedule:
     """Converts an OpenQASM 3 program to a schedule of gates, run `repetitions` times (once if
     None).
@@ -1602,7 +1603,8 @@ def convert_to_schedule(
     `includes` is the text of each file the program includes, by the name it is included as.
     `time_step` is how long `1dt` is, in seconds. A `for` over a range that the instrument
     can run is a `LoopOperation` of the schedule; with the `loop_strategy`
-    `LoopStrategy.UNROLLED` every loop is written out.
+    `LoopStrategy.UNROLLED` every loop is written out. `device` is the device the program is
+    for, which says how long its gates take: a `durationof` or a `stretch` of them needs it.
     """
 
 def compile_program(
@@ -1660,12 +1662,14 @@ def compute_outputs(
     includes: abc.Mapping[str, str] | None = None,
     time_step: float | None = None,
     loop_strategy: LoopStrategy | None = None,
+    device: DeviceConfig | None = None,
 ) -> dict[str, OutputResult]:
     """Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
 
     `results` are those of all the clusters that ran the program, `repetitions` is what it was
     compiled for, and `inputs`, `includes`, `time_step` and `loop_strategy` are those it was
-    compiled with.
+    compiled with. `device` is the device it was compiled for, which a program with a
+    `durationof` or a `stretch` of its gates needs.
     """
 
 def compile_to_device(schedule: Schedule, device_config: DeviceConfig) -> TimedSchedule:

@@ -859,6 +859,10 @@ impl Converter<'_> {
                     phase: degrees,
                     clock: frame.clock.clone(),
                 };
+                self.note_phase(&frame);
+                self.pulses
+                    .current_phases
+                    .insert(frame.clock.clone(), degrees);
                 self.add_on_frame(&frame, None, set);
             }
             ("set_frequency" | "shift_frequency", [frame, frequency]) => {
@@ -919,17 +923,13 @@ impl Converter<'_> {
         if self.pulses.bodies.is_empty() || !FRAME_READS.contains(&name) {
             return Ok(None);
         }
-        if name == "get_phase" {
-            let message = "'get_phase' is not converted yet: the phase of a frame is known when \
-                           the schedule is compiled for a device, which does its gates";
-            return Err(get_error(ErrorKind::Unsupported, span, message));
-        }
         let [frame] = arguments else {
             let message = format!("'{name}' takes a frame");
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         };
         let frame = self.get_frame(frame)?;
         let read = match name {
+            "get_phase" => self.get_phase(span, &frame)?,
             "get_scale" => self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0),
             _ => self
                 .pulses
@@ -950,6 +950,12 @@ impl Converter<'_> {
             phase_shift: degrees,
             clock: frame.clock.clone(),
         };
+        self.note_phase(frame);
+        *self
+            .pulses
+            .current_phases
+            .entry(frame.clock.clone())
+            .or_default() += degrees;
         self.add_on_frame(frame, None, shift);
     }
 
@@ -1220,7 +1226,7 @@ fn is_type_of_calibration(classical_type: &ClassicalType) -> bool {
 }
 
 /// Adds the statements of a body and of every block in it, whether or not it is run.
-fn add_all_statements<'a>(body: &'a [Statement], all: &mut Vec<&'a Statement>) {
+pub(super) fn add_all_statements<'a>(body: &'a [Statement], all: &mut Vec<&'a Statement>) {
     for statement in body {
         all.push(statement);
         match &statement.kind {

@@ -30,7 +30,7 @@ use crate::text::{get_array, get_null_error, get_text, set_json};
 const MAX_DIMENSIONS: usize = 32;
 
 /// What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
-/// it includes and how long `1dt` is.
+/// it includes, how long `1dt` is and the device whose gates are timed.
 pub struct RfqConversionOptions(ConversionOptions);
 
 /// Parses an OpenQASM 3 program.
@@ -266,6 +266,27 @@ pub unsafe extern "C" fn rfq_conversion_options_set_time_step(
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         unsafe { get_options_mut(options) }?.time_step = Some(time_step);
+        Ok(())
+    }))
+}
+
+/// Gives the device the program is for, which says how long its gates take: a `durationof` or a
+/// `stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`
+/// uses the device it compiles for, whatever is given here. The options keep a copy.
+///
+/// # Safety
+///
+/// `options` must be a handle of conversion options nothing else is using, and `device` a handle
+/// of a device configuration.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_conversion_options_set_device(
+    options: *mut RfqConversionOptions,
+    device: *const RfqDeviceConfig,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as the caller guarantees.
+        let (options, device) = unsafe { (get_options_mut(options)?, get(device, "device")?) };
+        options.device = Some(device.0.clone());
         Ok(())
     }))
 }

@@ -1063,11 +1063,6 @@ fn what_is_not_converted_yet_in_a_calibration_is_unsupported_with_its_place() {
             "defcal ccx $0, $1, $2 { }\nqubit[4] q;\nccx q[0], q[1], q[{2, 3}];",
             "line 3, column 1: 'ccx' has a 'defcal' for some of the qubits it is on here and not for 'q0', 'q1' and 'q3'; apply it to those in a statement of their own",
         ),
-        // The phase of a frame is not known before the device does the gates.
-        (
-            "cal { port p; frame f = newframe(p, 1e9, 0); shift_phase(f, get_phase(f)); }",
-            "line 1, column 61: 'get_phase' is not converted yet",
-        ),
         (
             "cal { port p; frame f = newframe(p, 1e9, 0); }\nfloat s = get_scale(f);",
             "line 2, column 11: 'get_scale' is not converted yet here",

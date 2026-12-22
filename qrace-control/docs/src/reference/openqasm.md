@@ -441,7 +441,8 @@ an index that names a variable takes the value it has by then.
   and `n[-1]` the highest, which is the sign of an `int`. Several bits at once, `n[0:1]`, are
   `Unsupported`.
 
-Variables of other types, such as `complex` and `stretch`, are `Unsupported`.
+Variables of other types, such as `complex`, are `Unsupported`; for `stretch`, see
+[Stretches](#stretches).
 
 ### Bits
 
@@ -744,6 +745,64 @@ A box that is on no qubit, such as one with no statement in it, is nothing.
 A gate with a duration in a gate definition is a box wherever the defined gate is used. Such a
 definition is done gate by gate, so a power of it that is not a whole number is `Unsupported`.
 
+### durationof
+
+`durationof({ ... })` is how long the block takes, run on its own: the statements in it are not
+done, and it changes nothing, not a frame or a bit. It is a `duration` like any other:
+`const duration d = durationof({ x q; });`, `delay[d / 2] q;`, `for int i in [1:int(d / 4ns)]`. The
+block has gates, delays, barriers, measurements, resets, boxes, `for` loops and calls.
+
+How long a gate takes is what compiling the block for the device makes of it. `compile` has the
+device. A program that is only converted, or whose [outputs](#outputs) are computed, is given it:
+`ConversionOptions::device` in Rust, `device=` of `convert_to_schedule` and `compute_outputs` in
+Python, `rfq_conversion_options_set_device` in C and `qasm.Options.Device` in Go. Without it a
+block of pulses and delays is timed, and a gate that the device does is `Unsupported`.
+
+### Stretches
+
+```qasm
+qubit[2] q;
+stretch a;
+box[200ns] {
+    delay[a] q[0]; x q[0]; delay[a] q[0];   // x in the middle of the box
+}
+box {
+    stretch b;
+    delay[b] q[0]; x q[0];                  // ends with the longer line
+    x q[1]; x q[1]; x q[1];
+}
+```
+
+A `stretch` is a length that is solved so that a box is filled. It is used in the `delay`s of a
+box, alone or in an expression of known durations and factors: `delay[2 * a] q;`,
+`delay[a - durationof({ x q; }) / 2] q;`. A `duration` or a `stretch` may be declared as such an
+expression, `stretch c = 20ns + a;`, which is then another name for it.
+
+The box is cut where all of its qubits are synchronized, by a `barrier` or a statement on all of
+them. Between two cuts, the statements on the same qubits make a line, and every line with a
+stretch in it fills its cut: in a box with a duration, what the other cuts leave of it, and in one
+without, as long as the longest line. A line with no stretch is no longer than that. Stretches that
+this does not decide are the same length where they are in one line, so their factors weigh them:
+`delay[a] q; x q; delay[2 * b] q;` waits one part before the gate and two after it. A stretch has
+one value in the whole program.
+
+An instrument plays whole nanoseconds, and a stretch is not rounded to them: a delay of 113 1/3 ns
+is refused by the compiler for the hardware, as any other is.
+
+These are refused:
+
+- a `delay` with a stretch outside a `box`, such as one that aligns gates between two barriers of
+  the program; put them in a box;
+- a stretch as the duration of a box or a gate, in a calibration, or given a new value;
+- a box whose statements between two cuts are on qubits that only partly agree, such as
+  `cz q[0], q[1];` beside a `delay` on `q[0]` alone in a box of three qubits;
+- stretches that more than one choice of lengths would fill the box with, such as different ones on
+  both sides of a cut in a box with a duration;
+- lengths that do not fit: a negative stretch or delay, or lines that cannot end together
+  (`InvalidInput`);
+- an `if` on what is measured in the box, a frame or a bit that different qubits of it use, a `cal`
+  in it, and a box without a duration that has a stretch in another with one.
+
 ### The unit dt
 
 `dt` is the time step of the hardware, which a program does not say. It is given with the program,
@@ -894,6 +953,7 @@ as a cluster plays it: its ends are moved to zero.
 | `set_scale(frame, factor);` | What is played on the frame after it has its amplitude times the factor. |
 | `shift_scale(frame, change);` | The same, with the scale the frame has by then plus the change. |
 | `get_frequency(frame)` | The frequency the clock of the frame has by then, in hertz. |
+| `get_phase(frame)` | The phase the clock of the frame has by then, in radians. See below. |
 | `get_scale(frame)` | The scale the frame has by then: 1 until it is set. |
 | `delay[100ns] frame;` | `IdlePulse` that holds the frames it names. It may name qubits too. |
 | `barrier frame;` | What follows on the frames and qubits it names waits for all of them. |
@@ -903,13 +963,20 @@ the gates that the device configuration does by a shift, such as an `rz` with no
 corrections of a `cz`. "Before it" is by when each is done, not by where it is written: a
 `set_phase` at the start of a schedule counts no gate that is done later, wherever the gate is in
 the program. A phase that is set to what the clock already has, or to a whole turn from it, is left
-out, and a shift is the shorter way round. `get_phase` is `Unsupported`: the phase is known when the
-schedule is compiled for a device, which is after the program is converted.
+out, and a shift is the shorter way round.
+
+`get_phase(frame)` is the phase its clock has by then, in radians from 0 to a turn: the phase the
+frame was made with, and every `shift_phase` and `set_phase` since. It is read while the program is
+converted, so it is `Unsupported` where something else changes the phase of the clock anywhere in
+the program, as which is done first is known only when the schedule is timed: a gate that the
+device configuration does with a shift or a reset of that clock (a virtual Z such as `rz` or `h`,
+a `cz`, a `measure` for the readout clock), a second frame on the same clock, or a change in an
+`if` on what is measured.
 
 The scale of a frame is of the frame, not of its clock: two frames on one clock have a scale each.
 A scale stays until it is set again: one that the body of a `defcal` sets is there after the gate,
 in later gates and calibrations. It is of what is played, not of the weights of a capture.
-`get_frequency` and `get_scale` are read in a statement of a `cal` or of the body of a `defcal`.
+`get_phase`, `get_frequency` and `get_scale` are read in a statement of a `cal` or of the body of a `defcal`.
 
 ### What else a calibration has
 
@@ -1032,7 +1099,7 @@ says what `x` is, and not what `negctrl @ x` is.
 ### Not converted in a calibration
 
 These are `Unsupported`: a subroutine that is defined in a calibration; `input` and `include`;
-`get_phase`; a `cal` in a block; and a `defcal` that returns what is not a capture.
+a `cal` in a block; and a `defcal` that returns what is not a capture.
 
 ## Not converted yet
 
@@ -1048,8 +1115,7 @@ These are `Unsupported`:
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`;
 - a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
   outside it;
-- `stretch` and `durationof`: how long a gate takes is known when the schedule is compiled for a
-  device, which is after the program is converted;
+- [some uses of `stretch`](#stretches);
 - versions of OpenQASM other than 3.0 and 3.1.
 
 ## The syntax tree

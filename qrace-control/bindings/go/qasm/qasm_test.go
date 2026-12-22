@@ -17,6 +17,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -598,5 +599,39 @@ func TestAProgramCompiledAsLateAsPossibleDoesEachGateRightBeforeTheNextOnItsQubi
 	}
 	if start := startOf(late, "SquarePulse", "q1:res"); start != 200_300 {
 		t.Errorf("as late as possible the measurement of q1 starts at %v ns", start)
+	}
+}
+
+func TestADurationOfAGateIsConvertedForADevice(t *testing.T) {
+	program := "qubit q; bit c; output int n; delay[durationof({ x q; })] q; n = 1; c = measure q;"
+	results := map[string]qblox.AcquisitionResult{"c": {
+		Protocol: qblox.ThresholdedIQIntegration, BinMode: qblox.BinModeAppend,
+		Repetitions: 1, Thresholded: []float64{0},
+	}}
+	device, err := schedule.ReadDeviceConfig("../../../crates/rfqontrol/examples/data/device_config.yaml")
+	if err != nil {
+		t.Fatalf("ReadDeviceConfig: %v", err)
+	}
+	given := qasm.Options{Device: device}
+
+	if _, err := qasm.ConvertToScheduleWith(program, given); err != nil {
+		t.Fatalf("ConvertToScheduleWith: %v", err)
+	}
+	outputs, err := qblox.ComputeOutputs(program, results, 1, given)
+	if err != nil {
+		t.Fatalf("ComputeOutputs: %v", err)
+	}
+	if !reflect.DeepEqual(outputs["n"].Ints, []int64{1}) {
+		t.Errorf("outputs %+v", outputs)
+	}
+
+	var refused *rfqontrol.Error
+	_, err = qasm.ConvertToSchedule(program)
+	if !errors.As(err, &refused) || refused.Kind != rfqontrol.Unsupported {
+		t.Errorf("converted without the device: %v", err)
+	}
+	_, err = qblox.ComputeOutputs(program, results, 1, qasm.Options{})
+	if !errors.As(err, &refused) || refused.Kind != rfqontrol.Unsupported {
+		t.Errorf("outputs without the device: %v", err)
 	}
 }

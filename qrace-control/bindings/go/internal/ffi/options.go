@@ -119,3 +119,16 @@ func (o *ConversionOptions) SetTimeStep(seconds float64) error {
 		return C.rfq_conversion_options_set_time_step(o.pointer, C.double(seconds))
 	})
 }
+
+// SetDevice gives the device the program is for, which says how long its gates take.
+func (o *ConversionOptions) SetDevice(device Document[DeviceConfig]) error {
+	h, err := device.get()
+	if err != nil {
+		return err
+	}
+	defer runtime.KeepAlive(o)
+	defer runtime.KeepAlive(h)
+	return call(func() C.RfqStatus {
+		return C.rfq_conversion_options_set_device(o.pointer, (*C.RfqDeviceConfig)(h.pointer))
+	})
+}

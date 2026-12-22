@@ -31,7 +31,7 @@ const HARDWARE_PREFIX: char = '$';
 ///
 /// Qubits are numbered in the order they are declared, and qubit `n` is the device element
 /// `q<n>`, as the hardware qubit `$n` is.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Registers {
     qubits: BTreeMap<String, Register>,
     bits: BTreeMap<String, Option<u32>>,

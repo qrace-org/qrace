@@ -503,11 +503,6 @@ fn the_frequency_of_a_frame_is_read() {
 
     let cases: &[(&str, ErrorKind, &str)] = &[
         (
-            "cal { shift_phase(f, get_phase(f)); }",
-            ErrorKind::Unsupported,
-            "line 7, column 22: 'get_phase' is not converted yet: the phase of a frame is known when the schedule is compiled for a device, which does its gates",
-        ),
-        (
             "float s = get_scale(f);",
             ErrorKind::Unsupported,
             "line 7, column 11: 'get_scale' is not converted yet here: what a frame is at is read in a statement of a 'cal' or of the body of a 'defcal'",
