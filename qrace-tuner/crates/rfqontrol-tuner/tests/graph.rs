@@ -38,14 +38,13 @@ input array[float, elements, offsets_points] offsets;
 input array[float, elements, amplitudes_points] amplitudes;
 
 qubit[elements] q;
-bit[elements * points] measured;
 
 for int row in [0:offsets_points - 1] {
     for int point in [0:amplitudes_points - 1] {
         for int element in [0:elements - 1] {
             reset q[element];
             drive(offsets[element, row] + amplitudes[element, point]) q[element];
-            measured[element * points + row * amplitudes_points + point] = measure q[element];
+            measure q[element];
         }
     }
 }
