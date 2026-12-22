@@ -115,7 +115,6 @@ class QuantumExecutor(abc.ABC):
         """
         pass
 
-    @abc.abstractmethod
     def create_logger(self, tuid: str) -> ExperimentLogger:
         """Creates the logger of an experiment, in its folder in the executor's data
 
@@ -127,6 +126,7 @@ class QuantumExecutor(abc.ABC):
         """
         return ExperimentLogger(tuid, datadir=self.data_dir)
 
+    @abc.abstractmethod
     def recalibrate(self, **kwargs) -> DeviceCalibration | None:
         """Recalibrates the executor
 
