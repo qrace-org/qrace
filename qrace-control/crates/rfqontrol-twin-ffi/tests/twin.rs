@@ -137,12 +137,28 @@ fn get_options() -> RfqTwinOptions {
     }
 }
 
-fn get_addresses(twin: *const RfqTwin) -> Value {
-    let mut json: *mut c_char = ptr::null_mut();
-    // SAFETY: `twin` is running, and `json` a local the callee may write to.
-    let status = unsafe { rfq_twin_get_addresses(twin, &mut json) };
+fn get_string(text: *const c_char) -> String {
+    // SAFETY: the library returns a zero-terminated string it owns.
+    unsafe { CStr::from_ptr(text) }.to_str().unwrap().to_owned()
+}
+
+/// The addresses of a running twin: the cluster's, and each rack's by name.
+fn get_addresses(twin: *const RfqTwin) -> (String, Vec<(String, String)>) {
+    let mut addresses = RfqTwinAddresses {
+        cluster: ptr::null(),
+        racks: ptr::null(),
+        rack_count: 0,
+    };
+    // SAFETY: `twin` is running, and `addresses` a local the callee may write to.
+    let status = unsafe { rfq_twin_get_addresses(twin, &mut addresses) };
     assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
-    take_json(json)
+    // SAFETY: the library gives `rack_count` racks, which last until the twin is stopped.
+    let racks = unsafe { std::slice::from_raw_parts(addresses.racks, addresses.rack_count) };
+    let racks = racks
+        .iter()
+        .map(|rack| (get_string(rack.name), get_string(rack.address)))
+        .collect();
+    (get_string(addresses.cluster), racks)
 }
 
 #[test]
@@ -167,15 +183,15 @@ fn a_twin_is_started_read_and_stopped() {
     // The twin keeps copies: what it was started from may be freed.
     drop((chip, wiring));
 
-    let addresses = get_addresses(twin);
-    let address = addresses["cluster"].as_str().unwrap().to_owned();
+    let (address, racks) = get_addresses(twin);
     let cluster = Cluster::connect(&address, TIMEOUT).unwrap();
     let modules = cluster.get_modules();
     assert_eq!(modules.keys().copied().collect::<Vec<_>>(), [2, 4, 6]);
     assert!(modules[&4].is_rf);
     assert!(!modules[&6].is_rf);
-    let rack = addresses["racks"]["spi"].as_str().unwrap();
-    SpiRack::connect(rack, TIMEOUT).unwrap();
+    assert_eq!(racks.len(), 1);
+    assert_eq!(racks[0].0, "spi");
+    SpiRack::connect(&racks[0].1, TIMEOUT).unwrap();
     drop(cluster);
 
     // SAFETY: `twin` is running and not used again.
@@ -279,11 +295,16 @@ fn null_pointers_are_invalid_input_not_a_crash() {
         assert!(get_last_error().contains("'wiring' is null"));
         let status = rfq_twin_start(chip.0, ptr::null(), ptr::null(), ptr::null_mut());
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
-        let status = rfq_twin_get_addresses(ptr::null(), &mut json);
+        let status = rfq_twin_get_addresses(ptr::null(), ptr::null_mut());
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
         let status = rfq_twin_chip_to_json(ptr::null(), &mut json);
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
         let status = rfq_twin_chip_read(ptr::null(), TOML, &mut ptr::null_mut());
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        let status = rfq_twin_chip_new(ptr::null(), &mut ptr::null_mut());
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        assert!(get_last_error().contains("'values' is null"));
+        let status = rfq_twin_wiring_get_values(ptr::null(), ptr::null_mut());
         assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
         rfq_twin_stop(ptr::null_mut());
         rfq_twin_chip_free(ptr::null_mut());
@@ -354,4 +375,98 @@ fn a_chip_or_a_wiring_that_is_wrong_is_never_read() {
         .contains("slot 0")
     );
     assert!(read_chip("{", RfqFormat::RFQ_FORMAT_YAML).is_err());
+}
+
+/// The values of a chip with a transmon and its resonator, each right.
+fn get_chip_values(
+    transmons: &[RfqTwinTransmon],
+    resonators: &[RfqTwinResonator],
+) -> RfqTwinChipValues {
+    RfqTwinChipValues {
+        transmons: transmons.as_ptr(),
+        transmon_count: transmons.len(),
+        resonators: resonators.as_ptr(),
+        resonator_count: resonators.len(),
+        couplers: ptr::null(),
+        coupler_count: 0,
+        static_zz: ptr::null(),
+        noise_seed: ptr::null(),
+        flux_phase_bins: ptr::null(),
+    }
+}
+
+fn new_chip(values: &RfqTwinChipValues) -> Result<Chip, String> {
+    let mut handle = ptr::dangling_mut();
+    // SAFETY: the arrays and strings of `values` live through the call, and `handle` is a local
+    // the callee may write to.
+    let status = unsafe { rfq_twin_chip_new(values, &mut handle) };
+    if status == RfqTwinStatus::RFQ_TWIN_OK {
+        Ok(Chip(handle))
+    } else {
+        assert!(handle.is_null());
+        Err(get_last_error())
+    }
+}
+
+#[test]
+fn a_chip_is_made_of_values_checked_and_read_back() {
+    let name = CString::new("q0").unwrap();
+    let transmon = RfqTwinTransmon {
+        name: name.as_ptr(),
+        frequency: 4.8e9,
+        anharmonicity: -230e6,
+        rabi_frequency: 25e6,
+        t1: 60e-6,
+        t2: 50e-6,
+        phase_direction: RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD,
+    };
+    let resonator = RfqTwinResonator {
+        name: name.as_ptr(),
+        frequency: 6.5e9,
+        dispersive_shift: -1e6,
+        bare_frequency: 6.502e9,
+        critical_amplitude: 0.5,
+        internal_quality: 1e6,
+        coupling_quality: 2e4,
+    };
+    let chip = new_chip(&get_chip_values(&[transmon], &[resonator])).unwrap();
+
+    let mut values = get_chip_values(&[], &[]);
+    // SAFETY: the chip is live, and `values` can be written to.
+    let status = unsafe { rfq_twin_chip_get_values(chip.0, &mut values) };
+    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    assert_eq!(values.transmon_count, 1);
+    // SAFETY: the values point into the chip, which is live.
+    unsafe {
+        let read = *values.transmons;
+        assert_eq!(get_string(read.name), "q0");
+        assert_eq!((read.frequency, read.t2), (4.8e9, 50e-6));
+        assert_eq!(
+            read.phase_direction,
+            RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD
+        );
+        assert!(*values.static_zz);
+    }
+    assert!(values.couplers.is_null());
+    assert!(values.noise_seed.is_null());
+
+    let slow = RfqTwinTransmon {
+        t2: 1.0,
+        ..transmon
+    };
+    let cases = [
+        (
+            get_chip_values(&[slow], &[resonator]),
+            "longer than twice its t1",
+        ),
+        (
+            get_chip_values(&[transmon, transmon], &[resonator]),
+            "two transmons are named q0",
+        ),
+        (get_chip_values(&[transmon], &[]), "the same names"),
+    ];
+    for (values, expected) in cases {
+        let message = new_chip(&values).unwrap_err();
+        assert!(message.contains(expected), "{message:?} lacks {expected:?}");
+    }
 }

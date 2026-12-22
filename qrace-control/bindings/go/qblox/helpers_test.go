@@ -14,7 +14,6 @@ package qblox_test
 
 import (
 	"encoding/json"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -60,38 +59,12 @@ func sameInstructions(t *testing.T, a, b qblox.CompiledInstructions) bool {
 	return string(first) == string(second)
 }
 
-// getResults gets the results of a run, and checks that they are what the library writes of
-// them in JSON.
+// getResults gets the results of a run.
 func getResults(t *testing.T, cluster *qblox.Cluster, instructions qblox.ClusterInstructions) map[string]qblox.AcquisitionResult {
 	t.Helper()
 	results, err := cluster.GetResults(instructions)
 	if err != nil {
 		t.Fatalf("GetResults: %v", err)
 	}
-	fromJSON, err := qblox.GetResultsFromJSON(cluster, instructions)
-	if err != nil {
-		t.Fatalf("GetResultsFromJSON: %v", err)
-	}
-	// Written, as NaN cannot be compared.
-	written, err := json.Marshal(results)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected, err := json.Marshal(fromJSON)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(written) != string(expected) || !reflect.DeepEqual(nilFields(results), nilFields(fromJSON)) {
-		t.Errorf("the results are\n%s\nand from JSON\n%s", written, expected)
-	}
 	return results
-}
-
-// nilFields is which slices of each result are nil.
-func nilFields(results map[string]qblox.AcquisitionResult) map[string][6]bool {
-	fields := map[string][6]bool{}
-	for label, r := range results {
-		fields[label] = [6]bool{r.IQ == nil, r.Thresholded == nil, r.Counts == nil, r.Distribution == nil, r.Times == nil, r.TimeTraces == nil}
-	}
-	return fields
 }

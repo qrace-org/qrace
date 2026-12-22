@@ -34,6 +34,7 @@ typedef enum RfqFormat {
 #endif"""
 
 [export]
+include = ["RfqModuleParameter"]
 exclude = ["RfqFormat"]
 
 [enum]

@@ -119,8 +119,8 @@ func TestAModuleParameterIsSetAndReadBack(t *testing.T) {
 	if err := cluster.SetModuleParameter(qrmSlot, qblox.InputGain, 0, 6.5); !isInvalidInput(err) {
 		t.Errorf("a fraction of a decibel gave %v", err)
 	}
-	_, err := cluster.GetModuleParameter(qcmSlot, "volume", 0)
-	if !isInvalidInput(err) || !strings.Contains(err.Error(), "a module has no parameter 'volume'") {
+	_, err := cluster.GetModuleParameter(qcmSlot, qblox.ModuleParameter(0), 0)
+	if !isInvalidInput(err) || !strings.Contains(err.Error(), "a module has no parameter 0") {
 		t.Errorf("a parameter that is not one gave %v", err)
 	}
 	if err := cluster.SetModuleParameter(emptySlot, qblox.DacOffset, 0, 0); !isInvalidInput(err) {

@@ -499,7 +499,7 @@ for number in join_bits(&results, "c")? {
   every repetition (the emulator measures nothing, so its bits are NaN), or if a result of that
   name is not a bit: it is averaged, or measured with another protocol.
 
-It is `rfq_qblox_join_bits(results_json, register, &json)` in C, `rfqontrol.qblox.join_bits` in
+It is `rfq_qblox_join_bits(results, count, register, &numbers)` in C, `rfqontrol.qblox.join_bits` in
 Python and `qblox.JoinBits` in Go. All take what `get_results` returned.
 
 ## Limits

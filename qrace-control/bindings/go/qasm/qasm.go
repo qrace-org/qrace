@@ -14,37 +14,123 @@
 package qasm
 
 import (
-	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+	"maps"
+	"slices"
+
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 // Options is what a program is given when it is converted.
 type Options struct {
-	// Inputs is the value of each input of the program, by its name: a whole number, a
-	// float or a bool, or a slice of these for an array, with a slice in it for each
-	// dimension after the first. A duration is a number of seconds.
-	Inputs map[string]any `json:"inputs,omitempty"`
+	// Inputs is the value of each input of the program, by its name.
+	Inputs map[string]Input
 	// Includes is the text of each file the program includes, by the name it is included
 	// as. The gate libraries stdgates.inc and qelib1.inc are known without being given.
-	Includes map[string]string `json:"includes,omitempty"`
+	Includes map[string]string
 	// TimeStep is how long 1dt is, in seconds: the time step of the hardware the program
 	// is for. At 0, a program that uses dt is rfqontrol.Unsupported.
-	TimeStep float64 `json:"time_step,omitempty"`
+	TimeStep float64
 }
 
-// Document has the library read the options. Options that are the zero value are none.
+type inputKind int
+
+const (
+	noInput inputKind = iota
+	boolInput
+	intInput
+	floatInput
+)
+
+// Input is the value of an input of a program: a bool, a whole number or a float, or an array
+// of one of these. A duration is a number of seconds. Make one with Bool, Int, Float, Bools,
+// Ints or Floats; the zero value holds none, and is refused.
+type Input struct {
+	kind     inputKind
+	bools    []bool
+	integers []int64
+	floats   []float64
+	// dimensions are those of an array, and none for a single value.
+	dimensions []int
+}
+
+// Bool is an input that is a bool.
+func Bool(value bool) Input { return Input{kind: boolInput, bools: []bool{value}} }
+
+// Int is an input that is a whole number.
+func Int(value int64) Input { return Input{kind: intInput, integers: []int64{value}} }
+
+// Float is an input that is a number.
+func Float(value float64) Input { return Input{kind: floatInput, floats: []float64{value}} }
+
+// Bools is an input that is an array of bools. With no dimensions it has one, of all the
+// values. With several, the values are those of the array one after the other, the last
+// dimension varying fastest.
+func Bools(values []bool, dimensions ...int) Input {
+	return Input{kind: boolInput, bools: slices.Clone(values), dimensions: getDimensions(len(values), dimensions)}
+}
+
+// Ints is an input that is an array of whole numbers, shaped as Bools are.
+func Ints(values []int64, dimensions ...int) Input {
+	return Input{kind: intInput, integers: slices.Clone(values), dimensions: getDimensions(len(values), dimensions)}
+}
+
+// Floats is an input that is an array of numbers, shaped as Bools are.
+func Floats(values []float64, dimensions ...int) Input {
+	return Input{kind: floatInput, floats: slices.Clone(values), dimensions: getDimensions(len(values), dimensions)}
+}
+
+func getDimensions(length int, dimensions []int) []int {
+	if len(dimensions) == 0 {
+		return []int{length}
+	}
+	return slices.Clone(dimensions)
+}
+
+// Build gives the library the options, which checks them. Options that are the zero value are
+// none, and nil.
 //
 // It fails with rfqontrol.InvalidInput if an input is not a value an input takes.
-func (options Options) Document() (ffi.Document[ffi.ConversionOptions], error) {
+func (options Options) Build() (*ffi.ConversionOptions, error) {
 	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 {
-		return ffi.Document[ffi.ConversionOptions]{}, nil
+		return nil, nil
 	}
-	return ffi.New[ffi.ConversionOptions](options)
+	built, err := ffi.NewConversionOptions()
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(options.Inputs)) {
+		switch value := options.Inputs[name]; value.kind {
+		case boolInput:
+			err = built.AddBools(name, value.bools, value.dimensions)
+		case intInput:
+			err = built.AddIntegers(name, value.integers, value.dimensions)
+		case floatInput:
+			err = built.AddFloats(name, value.floats, value.dimensions)
+		default:
+			err = input.Invalid("the input '%s' holds no value: make one with qasm.Bool, Int or Float", name)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(options.Includes)) {
+		if err := built.AddInclude(name, options.Includes[name]); err != nil {
+			return nil, err
+		}
+	}
+	if options.TimeStep != 0 {
+		if err := built.SetTimeStep(options.TimeStep); err != nil {
+			return nil, err
+		}
+	}
+	return built, nil
 }
 
 // Parse parses an OpenQASM 3 program and returns its syntax tree as JSON text, in the shape
-// of the Python package openqasm3: each node an object with its type under "node".
+// of the Python package openqasm3: each node an object with its type under "node". It is text,
+// not Go types, as the tree is open-ended and has dozens of types of node.
 //
 // It fails with rfqontrol.InvalidInput, naming the line and the column, if the text is not a
 // program.
@@ -68,7 +154,7 @@ func ConvertToSchedule(program string) (schedule.Schedule, error) {
 // It fails with rfqontrol.InvalidInput too if an input of the program is given no value, a
 // value is given for an input it does not have, or it includes a file that is not given.
 func ConvertToScheduleWith(program string, options Options) (schedule.Schedule, error) {
-	given, err := options.Document()
+	given, err := options.Build()
 	if err != nil {
 		return schedule.Schedule{}, err
 	}
@@ -76,9 +162,5 @@ func ConvertToScheduleWith(program string, options Options) (schedule.Schedule, 
 	if err != nil {
 		return schedule.Schedule{}, err
 	}
-	text, err := converted.JSON()
-	if err != nil {
-		return schedule.Schedule{}, err
-	}
-	return schedule.ParseSchedule(text, rfqontrol.JSON)
+	return schedule.FromDocument(converted), nil
 }

@@ -94,11 +94,10 @@ func Start(chip Chip, wiring Wiring, settings Options) (*Twin, error) {
 	return started, nil
 }
 
-// cOptions are options in C memory, as the library takes them: a C struct may not point to Go
-// memory.
+// cOptions are options in C memory, as the library takes them.
 type cOptions struct {
+	cMemory
 	options *C.RfqTwinOptions
-	frees   []unsafe.Pointer
 }
 
 func newOptions(settings Options) (*cOptions, error) {
@@ -106,22 +105,11 @@ func newOptions(settings Options) (*cOptions, error) {
 		QCM: C.RFQ_TWIN_QCM, QCMRF: C.RFQ_TWIN_QCM_RF, QRM: C.RFQ_TWIN_QRM, QRMRF: C.RFQ_TWIN_QRM_RF, QTM: C.RFQ_TWIN_QTM,
 	}
 	made := &cOptions{}
-	allocate := func(size C.size_t) unsafe.Pointer {
-		memory := C.calloc(1, size)
-		made.frees = append(made.frees, memory)
-		return memory
-	}
-	made.options = (*C.RfqTwinOptions)(allocate(C.sizeof_RfqTwinOptions))
+	made.options = (*C.RfqTwinOptions)(made.allocate(C.sizeof_RfqTwinOptions))
 	made.options.port = C.uint16_t(settings.Port)
-	if settings.Seed != nil {
-		made.options.seed = (*C.uint64_t)(allocate(C.sizeof_uint64_t))
-		*made.options.seed = C.uint64_t(*settings.Seed)
-	}
+	made.options.seed = made.uint64(settings.Seed)
 	if len(settings.Modules) > 0 {
-		modules := unsafe.Slice(
-			(*C.RfqTwinModule)(allocate(C.size_t(len(settings.Modules))*C.sizeof_RfqTwinModule)),
-			len(settings.Modules),
-		)
+		modules := newArray[C.RfqTwinModule](&made.cMemory, len(settings.Modules))
 		index := 0
 		for slot, name := range settings.Modules {
 			moduleType, ok := types[name]
@@ -142,21 +130,14 @@ func newOptions(settings Options) (*cOptions, error) {
 		if text.value == "" {
 			continue
 		}
-		cText, err := newText(text.name, text.value)
+		cText, err := made.text(text.name, text.value)
 		if err != nil {
 			made.free()
 			return nil, err
 		}
-		made.frees = append(made.frees, unsafe.Pointer(cText))
 		*text.target = cText
 	}
 	return made, nil
-}
-
-func (o *cOptions) free() {
-	for _, memory := range o.frees {
-		C.free(memory)
-	}
 }
 
 // Addresses returns where its instruments listen.
@@ -166,9 +147,15 @@ func (t *Twin) Addresses() (Addresses, error) {
 	if t.handle == nil {
 		return Addresses{}, input.Invalid("the twin is stopped")
 	}
-	return parse[Addresses](getText(func(json **C.char) C.RfqTwinStatus {
-		return C.rfq_twin_get_addresses(t.handle, json)
-	}))
+	var addresses C.RfqTwinAddresses
+	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_get_addresses(t.handle, &addresses) }); err != nil {
+		return Addresses{}, err
+	}
+	read := Addresses{Cluster: C.GoString(addresses.cluster), Racks: map[string]string{}}
+	for _, rack := range unsafe.Slice(addresses.racks, addresses.rack_count) {
+		read.Racks[C.GoString(rack.name)] = C.GoString(rack.address)
+	}
+	return read, nil
 }
 
 // Stop stops its instruments. Stopping twice, or a nil twin, does nothing. A twin that is not

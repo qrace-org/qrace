@@ -12,7 +12,6 @@
 
 //! Qblox SPI racks across the C ABI.
 
-use std::collections::BTreeMap;
 use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 use std::ptr;
@@ -22,7 +21,62 @@ use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
 use rfqontrol::{Error, ErrorKind, Result};
 
 use crate::error::{RfqStatus, run};
-use crate::text::{get_null_error, get_text, set_json, set_text};
+use crate::text::{get_null_error, get_text, set_text};
+
+/// The most modules an SPI rack holds: they are at the addresses 1 to 15.
+pub const RFQ_SPI_MAX_MODULES: usize = 15;
+
+/// The type of a module of an SPI rack.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+pub enum RfqSpiModuleType {
+    /// Four current sources.
+    RFQ_SPI_S4G = 0,
+    /// Sixteen voltage sources.
+    RFQ_SPI_D5A = 1,
+}
+
+/// The range of a DAC. Its 18 bits are spread over the span, so a narrower span has finer
+/// steps.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+pub enum RfqSpan {
+    /// 0 to 50 mA, on an S4g.
+    RFQ_SPAN_MAX_UNI = 0,
+    /// -50 to 50 mA, on an S4g.
+    RFQ_SPAN_MAX_BI = 1,
+    /// -25 to 25 mA, on an S4g.
+    RFQ_SPAN_MIN_BI = 2,
+    /// 0 to 4 V, on a D5a.
+    RFQ_SPAN_4V_UNI = 3,
+    /// -4 to 4 V, on a D5a.
+    RFQ_SPAN_4V_BI = 4,
+    /// 0 to 8 V, on a D5a.
+    RFQ_SPAN_8V_UNI = 5,
+    /// -8 to 8 V, on a D5a.
+    RFQ_SPAN_8V_BI = 6,
+    /// -2 to 2 V, on a D5a.
+    RFQ_SPAN_2V_BI = 7,
+}
+
+/// A module that was added to an SPI rack, at its address.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqSpiModule {
+    pub address: u8,
+    pub module_type: RfqSpiModuleType,
+}
+
+/// The modules that were added to an SPI rack: the first `count` of `modules`, in the order of
+/// their addresses.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqSpiModules {
+    pub count: usize,
+    pub modules: [RfqSpiModule; RFQ_SPI_MAX_MODULES],
+}
 
 /// An open connection to an SPI rack. It is used by one thread at a time.
 pub struct RfqSpiRack {
@@ -160,46 +214,67 @@ pub unsafe extern "C" fn rfq_spi_rack_get_battery_voltages(
     }))
 }
 
-/// Says that the module at `address`, 1 to 15, is of `module_type`, `S4g` or `D5a`, and reads
-/// its DACs. Nothing they output changes. A module is added before its DACs are used.
+/// Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
+/// Nothing they output changes. A module is added before its DACs are used.
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `module_type` must be a zero-terminated string.
+/// `rack` must be an open handle. `module_type` must be one of `RfqSpiModuleType`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_spi_rack_add_spi_module(
     rack: *mut RfqSpiRack,
     address: u8,
-    module_type: *const c_char,
+    module_type: RfqSpiModuleType,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
-        // SAFETY: the caller guarantees `module_type` is a zero-terminated string.
-        let module_type = ModuleType::from_name(unsafe { get_text(module_type, "module_type") }?)?;
+        let module_type = match module_type {
+            RfqSpiModuleType::RFQ_SPI_S4G => ModuleType::S4g,
+            RfqSpiModuleType::RFQ_SPI_D5A => ModuleType::D5a,
+        };
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.add_spi_module(address, module_type)
     }))
 }
 
-/// Writes the modules that were added to `*json`: an object from address to `S4g` or `D5a`.
-/// Free it with `rfq_free_string`.
+/// Writes the modules that were added to `*modules`.
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `json` must point to memory a pointer can be written to.
+/// `rack` must be an open handle. `modules` must point to memory an `RfqSpiModules` can be
+/// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_spi_rack_get_modules(
     rack: *mut RfqSpiRack,
-    json: *mut *mut c_char,
+    modules: *mut RfqSpiModules,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
+        if modules.is_null() {
+            return Err(get_null_error("modules"));
+        }
         // SAFETY: the caller guarantees `rack` is an open handle.
-        let modules: BTreeMap<u8, &str> = unsafe { get_rack(rack) }?
-            .get_modules()
-            .into_iter()
-            .map(|(address, module_type)| (address, module_type.get_name()))
-            .collect();
-        // SAFETY: the caller guarantees `json` can be written to.
-        unsafe { set_json(json, "json", &modules) }
+        let added = unsafe { get_rack(rack) }?.get_modules();
+        let none = RfqSpiModule {
+            address: 0,
+            module_type: RfqSpiModuleType::RFQ_SPI_S4G,
+        };
+        let mut written = RfqSpiModules {
+            count: added.len(),
+            modules: [none; RFQ_SPI_MAX_MODULES],
+        };
+        // A rack takes modules at 15 addresses only, so each has its place.
+        for (module, (address, module_type)) in written.modules.iter_mut().zip(added) {
+            let module_type = match module_type {
+                ModuleType::S4g => RfqSpiModuleType::RFQ_SPI_S4G,
+                ModuleType::D5a => RfqSpiModuleType::RFQ_SPI_D5A,
+            };
+            *module = RfqSpiModule {
+                address,
+                module_type,
+            };
+        }
+        // SAFETY: `modules` is not null, and the caller guarantees it can be written to.
+        unsafe { modules.write(written) };
+        Ok(())
     }))
 }
 
@@ -286,48 +361,55 @@ pub unsafe extern "C" fn rfq_spi_rack_get_voltage(
     }))
 }
 
-/// Changes the span of a DAC to `span`, such as `range_max_bi` or `range_4V_bi`, keeping what
-/// it outputs. Fails if the span does not hold that.
+/// Changes the span of a DAC to `span`, keeping what it outputs. Fails if the span does not
+/// hold that.
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `span` must be a zero-terminated string.
+/// `rack` must be an open handle. `span` must be one of `RfqSpan`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_spi_rack_set_span(
     rack: *mut RfqSpiRack,
     module: u8,
     dac: u8,
-    span: *const c_char,
+    span: RfqSpan,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
-        // SAFETY: the caller guarantees `span` is a zero-terminated string.
-        let span = Span::from_name(unsafe { get_text(span, "span") }?)?;
         // SAFETY: the caller guarantees `rack` is an open handle.
-        unsafe { get_rack(rack) }?.set_span(module, dac, span)
+        unsafe { get_rack(rack) }?.set_span(module, dac, get_span(span))
     }))
 }
 
-/// Writes the name of the span of a DAC to `*text`, as plain text. Free it with
-/// `rfq_free_string`.
+/// Writes the span of a DAC to `*span`.
 ///
 /// # Safety
 ///
-/// `rack` must be an open handle. `text` must point to memory a pointer can be written to.
+/// `rack` must be an open handle. `span` must point to memory an `RfqSpan` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_spi_rack_get_span(
     rack: *mut RfqSpiRack,
     module: u8,
     dac: u8,
-    text: *mut *mut c_char,
+    span: *mut RfqSpan,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
-        if text.is_null() {
-            return Err(get_null_error("text"));
+        if span.is_null() {
+            return Err(get_null_error("span"));
         }
         // SAFETY: the caller guarantees `rack` is an open handle.
-        let span = unsafe { get_rack(rack) }?.get_span(module, dac)?;
-        // SAFETY: the caller guarantees `text` can be written to.
-        unsafe { set_text(text, "text", span.get_name()) }
+        let value = match unsafe { get_rack(rack) }?.get_span(module, dac)? {
+            Span::RangeMaxUni => RfqSpan::RFQ_SPAN_MAX_UNI,
+            Span::RangeMaxBi => RfqSpan::RFQ_SPAN_MAX_BI,
+            Span::RangeMinBi => RfqSpan::RFQ_SPAN_MIN_BI,
+            Span::Range4VUni => RfqSpan::RFQ_SPAN_4V_UNI,
+            Span::Range4VBi => RfqSpan::RFQ_SPAN_4V_BI,
+            Span::Range8VUni => RfqSpan::RFQ_SPAN_8V_UNI,
+            Span::Range8VBi => RfqSpan::RFQ_SPAN_8V_BI,
+            Span::Range2VBi => RfqSpan::RFQ_SPAN_2V_BI,
+        };
+        // SAFETY: `span` is not null, and the caller guarantees it can be written to.
+        unsafe { span.write(value) };
+        Ok(())
     }))
 }
 
@@ -535,6 +617,19 @@ unsafe fn get_rack<'a>(rack: *mut RfqSpiRack) -> Result<&'a mut SpiRack> {
     unsafe { rack.as_mut() }
         .map(|handle| &mut handle.rack)
         .ok_or_else(|| get_null_error("rack"))
+}
+
+fn get_span(span: RfqSpan) -> Span {
+    match span {
+        RfqSpan::RFQ_SPAN_MAX_UNI => Span::RangeMaxUni,
+        RfqSpan::RFQ_SPAN_MAX_BI => Span::RangeMaxBi,
+        RfqSpan::RFQ_SPAN_MIN_BI => Span::RangeMinBi,
+        RfqSpan::RFQ_SPAN_4V_UNI => Span::Range4VUni,
+        RfqSpan::RFQ_SPAN_4V_BI => Span::Range4VBi,
+        RfqSpan::RFQ_SPAN_8V_UNI => Span::Range8VUni,
+        RfqSpan::RFQ_SPAN_8V_BI => Span::Range8VBi,
+        RfqSpan::RFQ_SPAN_2V_BI => Span::Range2VBi,
+    }
 }
 
 fn check_is_not_null(output: *mut f64, name: &str) -> Result<()> {

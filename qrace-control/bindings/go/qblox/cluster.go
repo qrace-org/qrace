@@ -53,16 +53,30 @@ func (c *Cluster) Close() {
 
 // GetIdentity returns what the cluster said it is when it was connected to.
 func (c *Cluster) GetIdentity() (Identity, error) {
-	return query[Identity](c, func(handle *ffi.QbloxCluster) (string, error) {
-		return handle.GetIdentity()
-	})
+	read, err := get(c, (*ffi.QbloxCluster).GetIdentity)
+	if err != nil {
+		return Identity{}, err
+	}
+	return Identity{
+		Manufacturer:    read.Manufacturer,
+		Model:           read.Model,
+		Serial:          read.Serial,
+		FirmwareVersion: read.FirmwareVersion,
+		ScpiVersion:     ScpiVersion{Major: read.ScpiMajor, Minor: read.ScpiMinor},
+	}, nil
 }
 
 // GetModules returns the modules that were in the cluster when it was connected to, by slot.
 func (c *Cluster) GetModules() (map[uint32]Module, error) {
-	return query[map[uint32]Module](c, func(handle *ffi.QbloxCluster) (string, error) {
-		return handle.GetModules()
-	})
+	read, err := get(c, (*ffi.QbloxCluster).GetModules)
+	if err != nil {
+		return nil, err
+	}
+	modules := make(map[uint32]Module, len(read))
+	for _, module := range read {
+		modules[module.Slot] = Module{Slot: module.Slot, Model: module.Model, IsRF: module.IsRF}
+	}
+	return modules, nil
 }
 
 // CheckErrorQueue empties the cluster's error queue, failing with rfqontrol.Instrument if it
@@ -72,14 +86,10 @@ func (c *Cluster) CheckErrorQueue() error {
 }
 
 // UploadSequence replaces the sequence of a sequencer: its program, waveforms, weights and
-// acquisitions.
+// acquisitions. It fails with rfqontrol.InvalidInput for the zero Sequence.
 func (c *Cluster) UploadSequence(slot, sequencer uint32, sequence Sequence) error {
-	sequenceJSON, err := input.Marshal("sequence", sequence)
-	if err != nil {
-		return err
-	}
 	return c.run(func(handle *ffi.QbloxCluster) error {
-		return handle.UploadSequence(slot, sequencer, sequenceJSON)
+		return handle.UploadSequence(slot, sequencer, sequence.handle)
 	})
 }
 
@@ -124,24 +134,62 @@ func (c *Cluster) StoreScopeAcquisition(slot, sequencer uint32, name string) err
 
 // GetSequencerStatus returns a sequencer's status, state and flags.
 func (c *Cluster) GetSequencerStatus(slot, sequencer uint32) (SequencerStatus, error) {
-	return query[SequencerStatus](c, func(handle *ffi.QbloxCluster) (string, error) {
+	return newStatus(get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
 		return handle.GetSequencerStatus(slot, sequencer)
-	})
+	}))
 }
 
 // WaitForSequencer waits until a sequencer is no longer running, and returns its status then.
 // It fails with rfqontrol.Timeout if the sequencer is still running after timeout.
 func (c *Cluster) WaitForSequencer(slot, sequencer uint32, timeout time.Duration) (SequencerStatus, error) {
-	return query[SequencerStatus](c, func(handle *ffi.QbloxCluster) (string, error) {
+	return newStatus(get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
 		return handle.WaitForSequencer(slot, sequencer, toMilliseconds(timeout))
-	})
+	}))
+}
+
+// newStatus is a status as the library gave it.
+func newStatus(read ffi.SequencerStatus, err error) (SequencerStatus, error) {
+	return SequencerStatus{
+		Status:    SequencerStatuses(read.Status),
+		State:     SequencerStates(read.State),
+		ExitCode:  read.ExitCode,
+		InfoFlags: read.InfoFlags,
+		WarnFlags: read.WarnFlags,
+		ErrFlags:  read.ErrFlags,
+		Log:       read.Log,
+	}, err
 }
 
 // GetAcquisitions fetches everything a sequencer acquired, by acquisition name.
 func (c *Cluster) GetAcquisitions(slot, sequencer uint32) (map[string]Acquisition, error) {
-	return query[map[string]Acquisition](c, func(handle *ffi.QbloxCluster) (string, error) {
+	read, err := get(c, func(handle *ffi.QbloxCluster) ([]ffi.Acquisition, error) {
 		return handle.GetAcquisitions(slot, sequencer)
 	})
+	if err != nil {
+		return nil, err
+	}
+	acquisitions := make(map[string]Acquisition, len(read))
+	for _, entry := range read {
+		acquisitions[entry.Name] = newAcquisition(entry)
+	}
+	return acquisitions, nil
+}
+
+func newAcquisition(read ffi.Acquisition) Acquisition {
+	getPath := func(path ffi.ScopePath) ScopePath {
+		return ScopePath{Data: path.Data, IsOutOfRange: path.IsOutOfRange, AvgCnt: path.AvgCnt}
+	}
+	return Acquisition{
+		Index: read.Index,
+		Acquisition: AcquisitionData{
+			Scope: Scope{Path0: getPath(read.ScopePath0), Path1: getPath(read.ScopePath1)},
+			Bins: Bins{
+				Integration: Integration{Path0: read.IntegrationPath0, Path1: read.IntegrationPath1},
+				Threshold:   read.Threshold,
+				AvgCnt:      read.AvgCnt,
+			},
+		},
+	}
 }
 
 // Prepare sets the cluster up to run instructions: its settings, and each sequencer's program,
@@ -206,17 +254,24 @@ func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
 	return action(c.handle)
 }
 
-// query runs a call that returns JSON and reads the JSON into a T.
-func query[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (string, error)) (T, error) {
+// get runs a call of the cluster that returns a value.
+func get[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (T, error)) (T, error) {
 	var result T
-	var text string
 	err := c.run(func(handle *ffi.QbloxCluster) error {
 		var err error
-		text, err = action(handle)
+		result, err = action(handle)
 		return err
 	})
+	return result, err
+}
+
+// query runs a call that returns JSON and reads the JSON into a T. It is for what has no fixed
+// shape: the configurations a cluster keeps, and the scope of a channel of a QTM.
+func query[T any](c *Cluster, action func(handle *ffi.QbloxCluster) (string, error)) (T, error) {
+	text, err := get(c, action)
 	if err != nil {
-		return result, err
+		var none T
+		return none, err
 	}
 	return input.Decode[T]([]byte(text))
 }

@@ -41,16 +41,25 @@ pub fn take_json(json: *mut c_char) -> Value {
     value
 }
 
-/// A type of handle: how it is freed and written.
+/// A type of handle: how it is freed.
 pub trait Document: Sized {
     const FREE: unsafe extern "C" fn(*mut Self);
+}
+
+/// A type of handle that is written as JSON.
+pub trait Written: Document {
     const TO_JSON: unsafe extern "C" fn(*const Self, *mut *mut c_char) -> RfqStatus;
 }
 
 macro_rules! document {
-    ($type:ty, $free:ident, $to_json:ident) => {
+    ($type:ty, $free:ident) => {
         impl Document for $type {
             const FREE: unsafe extern "C" fn(*mut Self) = $free;
+        }
+    };
+    ($type:ty, $free:ident, $to_json:ident) => {
+        document!($type, $free);
+        impl Written for $type {
             const TO_JSON: unsafe extern "C" fn(*const Self, *mut *mut c_char) -> RfqStatus =
                 $to_json;
         }
@@ -73,17 +82,13 @@ document!(
     rfq_timed_schedule_free,
     rfq_timed_schedule_to_json
 );
-document!(
-    RfqConversionOptions,
-    rfq_conversion_options_free,
-    rfq_conversion_options_to_json
-);
+document!(RfqConversionOptions, rfq_conversion_options_free);
 document!(
     RfqCompiledInstructions,
     rfq_compiled_instructions_free,
     rfq_compiled_instructions_to_json
 );
-document!(RfqResults, rfq_results_free, rfq_results_to_json);
+document!(RfqResults, rfq_results_free);
 document!(
     RfqClusterInstructions,
     rfq_cluster_instructions_free,
@@ -99,7 +104,10 @@ impl<H: Document> Handle<H> {
     }
 
     /// What the handle holds, as the library writes it.
-    pub fn to_json(&self) -> Value {
+    pub fn to_json(&self) -> Value
+    where
+        H: Written,
+    {
         let mut json = ptr::null_mut();
         // SAFETY: the handle is live, and `json` can be written to.
         let status = unsafe { H::TO_JSON(self.0, &mut json) };
@@ -154,10 +162,6 @@ pub fn schedule(text: &str) -> Handle<RfqSchedule> {
 
 pub fn timed(text: &str) -> Handle<RfqTimedSchedule> {
     read(rfq_timed_schedule_read, text, JSON).unwrap()
-}
-
-pub fn options(text: &str) -> Outcome<RfqConversionOptions> {
-    read(rfq_conversion_options_read, text, JSON)
 }
 
 pub fn instructions(text: &str) -> Outcome<RfqClusterInstructions> {

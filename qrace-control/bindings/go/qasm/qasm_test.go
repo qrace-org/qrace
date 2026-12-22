@@ -203,7 +203,9 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 		if (flip) x q[0];
 		delay[wait] q[0];`
 	options := qasm.Options{
-		Inputs:   map[string]any{"theta": math.Pi / 2, "n": 3, "flip": true, "wait": 40e-9},
+		Inputs: map[string]qasm.Input{
+			"theta": qasm.Float(math.Pi / 2), "n": qasm.Int(3), "flip": qasm.Bool(true), "wait": qasm.Float(40e-9),
+		},
 		Includes: map[string]string{"mygates.inc": "gate turn(a) q { rx(a) q; }"},
 	}
 
@@ -220,8 +222,8 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 	}
 
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
-	// An array is given as a slice, with a slice in it for each dimension after the first.
-	places := qasm.Options{Inputs: map[string]any{"places": [][]int{{0, 1}, {3, 2}}}}
+	// An array is given its values one after the other, and its dimensions.
+	places := qasm.Options{Inputs: map[string]qasm.Input{"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)}}
 	indexed, err := convertToScheduleWith(
 		"input array[int, 2, 2] places; qubit[4] q; x q[places[1, 0]];", places)
 	if err != nil {
@@ -231,7 +233,7 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 		t.Errorf("the schedule is %s", indexed)
 	}
 	oneQubit := "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
-	given := qasm.Options{Inputs: map[string]any{"theta": math.Pi}}
+	given := qasm.Options{Inputs: map[string]qasm.Input{"theta": qasm.Float(math.Pi)}}
 	compiled, err := compileProgramWith(oneQubit, device, hardware, shots, given)
 	if err != nil {
 		t.Fatal(err)
@@ -257,27 +259,36 @@ func TestWhatAProgramIsGivenWronglyIsRefused(t *testing.T) {
 		{
 			"no such input",
 			qasm.Options{
-				Inputs:   map[string]any{"theta": 1.0, "phi": 2.0},
+				Inputs:   map[string]qasm.Input{"theta": qasm.Float(1), "phi": qasm.Float(2)},
 				Includes: map[string]string{"a.inc": ""},
 			},
 			"the program has no input 'phi'", 0, 0,
 		},
 		{
-			"wrong type", qasm.Options{Inputs: map[string]any{"theta": "1"}},
-			"the value of the input 'theta' is not a number, true or false", 0, 0,
+			"no value in an input", qasm.Options{Inputs: map[string]qasm.Input{"theta": {}}},
+			"the input 'theta' holds no value", 0, 0,
 		},
 		{
-			"not a value", qasm.Options{Inputs: map[string]any{"theta": math.NaN()}},
-			"the conversion options cannot be written as JSON", 0, 0,
+			"not a number", qasm.Options{Inputs: map[string]qasm.Input{"theta": qasm.Float(math.NaN())}},
+			"a value of an input is not a number", 0, 0,
 		},
 		{
-			"no file", qasm.Options{Inputs: map[string]any{"theta": 1.0}},
+			"not an array of the dimensions",
+			qasm.Options{Inputs: map[string]qasm.Input{"theta": qasm.Ints([]int64{1, 2, 3}, 2, 2)}},
+			"has 3 values, which are not an array of the dimensions [2, 2]", 0, 0,
+		},
+		{
+			"an empty array", qasm.Options{Inputs: map[string]qasm.Input{"theta": qasm.Floats(nil)}},
+			"has 0 values, which are not an array of the dimensions [0]", 0, 0,
+		},
+		{
+			"no file", qasm.Options{Inputs: map[string]qasm.Input{"theta": qasm.Float(1)}},
 			"the file 'a.inc' is included and was not given", 1, 20,
 		},
 		{
 			"bad file",
 			qasm.Options{
-				Inputs:   map[string]any{"theta": 1.0},
+				Inputs:   map[string]qasm.Input{"theta": qasm.Float(1)},
 				Includes: map[string]string{"a.inc": "foo $0;"},
 			},
 			"in 'a.inc', line 1, column 1: there is no gate", 1, 20,

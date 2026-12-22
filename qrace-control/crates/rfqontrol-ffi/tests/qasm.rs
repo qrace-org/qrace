@@ -14,7 +14,7 @@
 
 mod common;
 
-use std::ffi::{CString, c_char};
+use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
 use common::*;
@@ -69,6 +69,89 @@ fn compile(
         )
     };
     take(status, compiled)
+}
+
+fn new_options() -> Handle<RfqConversionOptions> {
+    let mut options = ptr::dangling_mut();
+    // SAFETY: `options` can be written to.
+    let status = unsafe { rfq_conversion_options_new(&mut options) };
+    take(status, options).unwrap()
+}
+
+fn get_status(status: RfqStatus) -> Result<(), (RfqStatus, String)> {
+    match status {
+        RfqStatus::RFQ_OK => Ok(()),
+        status => Err((status, get_last_error())),
+    }
+}
+
+fn add_floats(
+    options: &Handle<RfqConversionOptions>,
+    name: &str,
+    values: &[f64],
+    dimensions: &[usize],
+) -> Result<(), (RfqStatus, String)> {
+    let name = CString::new(name).unwrap();
+    // SAFETY: the handle is live, the name zero-terminated and the arrays have their lengths.
+    get_status(unsafe {
+        rfq_conversion_options_add_floats(
+            options.0,
+            name.as_ptr(),
+            values.as_ptr(),
+            values.len(),
+            dimensions.as_ptr(),
+            dimensions.len(),
+        )
+    })
+}
+
+fn add_integers(
+    options: &Handle<RfqConversionOptions>,
+    name: &str,
+    values: &[i64],
+    dimensions: &[usize],
+) -> Result<(), (RfqStatus, String)> {
+    let name = CString::new(name).unwrap();
+    // SAFETY: as in `add_floats`.
+    get_status(unsafe {
+        rfq_conversion_options_add_integers(
+            options.0,
+            name.as_ptr(),
+            values.as_ptr(),
+            values.len(),
+            dimensions.as_ptr(),
+            dimensions.len(),
+        )
+    })
+}
+
+fn add_bool(options: &Handle<RfqConversionOptions>, name: &str, value: bool) {
+    let name = CString::new(name).unwrap();
+    // SAFETY: as in `add_floats`; a null array of no dimensions is allowed.
+    let status = unsafe {
+        rfq_conversion_options_add_bools(options.0, name.as_ptr(), &value, 1, ptr::null(), 0)
+    };
+    get_status(status).unwrap();
+}
+
+fn add_include(
+    options: &Handle<RfqConversionOptions>,
+    name: &str,
+    text: &str,
+) -> Result<(), (RfqStatus, String)> {
+    let (name, text) = (CString::new(name).unwrap(), CString::new(text).unwrap());
+    // SAFETY: the handle is live and both strings are zero-terminated.
+    get_status(unsafe {
+        rfq_conversion_options_add_include(options.0, name.as_ptr(), text.as_ptr())
+    })
+}
+
+fn with_time_step(time_step: f64) -> Handle<RfqConversionOptions> {
+    let options = new_options();
+    // SAFETY: the handle is live.
+    let status = unsafe { rfq_conversion_options_set_time_step(options.0, time_step) };
+    get_status(status).unwrap();
+    options
 }
 
 fn get_schedule(program: &str) -> Value {
@@ -184,18 +267,26 @@ fn a_program_is_compiled_to_instructions_in_one_call() {
     );
 
     // The names to ask for, and no local oscillators outside the clusters.
-    for (get, expected) in [
-        (
-            rfq_compiled_instructions_get_names as unsafe extern "C" fn(_, _) -> _,
-            serde_json::json!(["cluster0"]),
-        ),
-        (rfq_compiled_instructions_get_generic, serde_json::json!({})),
-    ] {
-        let mut json: *mut c_char = ptr::null_mut();
-        // SAFETY: the handle is live and `json` can be written to.
-        assert_eq!(unsafe { get(compiled.get(), &mut json) }, RfqStatus::RFQ_OK);
-        assert_eq!(take_json(json), expected);
+    let (mut count, mut generic_count) = (0, usize::MAX);
+    let mut first: *const c_char = ptr::null();
+    // SAFETY: the handle is live, and each output can be written to.
+    unsafe {
+        let status = rfq_compiled_instructions_get_name_count(compiled.get(), &mut count);
+        assert_eq!(status, RfqStatus::RFQ_OK);
+        let status = rfq_compiled_instructions_get_name(compiled.get(), 0, &mut first);
+        assert_eq!(status, RfqStatus::RFQ_OK);
+        assert_eq!(CStr::from_ptr(first).to_str().unwrap(), "cluster0");
+        let status = rfq_compiled_instructions_get_name(compiled.get(), 1, &mut first);
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        let status =
+            rfq_compiled_instructions_get_generic_count(compiled.get(), &mut generic_count);
+        assert_eq!(status, RfqStatus::RFQ_OK);
+        let mut value = 0.0;
+        let status =
+            rfq_compiled_instructions_get_generic(compiled.get(), 0, &mut first, &mut value);
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
     }
+    assert_eq!((count, generic_count), (1, 0));
 
     let name = CString::new("cluster9").unwrap();
     let mut instructions = ptr::dangling_mut();
@@ -337,7 +428,7 @@ fn a_null_pointer_is_invalid_input() {
 fn dt_is_as_long_as_the_time_step_that_is_given() {
     let program = "qubit q; box[50dt] { x q; } delay[25dt] q; x q;";
 
-    let schedule = convert(program, Some(&options(r#"{"time_step": 4e-9}"#).unwrap())).unwrap();
+    let schedule = convert(program, Some(&with_time_step(4e-9))).unwrap();
 
     let written = "qubit q; box[200ns] { x q; } delay[100ns] q; x q;";
     let schedule = schedule.to_json();
@@ -350,7 +441,7 @@ fn dt_is_as_long_as_the_time_step_that_is_given() {
         message.contains("the unit 'dt' has no length here"),
         "{message}"
     );
-    let zero = options(r#"{"time_step": 0}"#).unwrap();
+    let zero = with_time_step(0.0);
     let (status, message) = convert(program, Some(&zero)).err().unwrap();
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
     assert!(
@@ -364,13 +455,12 @@ fn a_program_is_given_its_inputs_and_the_files_it_includes() {
     let program = "include \"mygates.inc\";\ninput angle theta; input int n; input bool flip;\n\
                    input duration wait;\nqubit[4] q;\nturn(theta) q[n];\nif (flip) x q[0];\n\
                    delay[wait] q[0];";
-    let given = options(
-        r#"{
-        "inputs": {"theta": 1.5707963267948966, "n": 3, "flip": true, "wait": 40e-9},
-        "includes": {"mygates.inc": "gate turn(a) q { rx(a) q; }"}
-    }"#,
-    )
-    .unwrap();
+    let given = new_options();
+    add_floats(&given, "theta", &[std::f64::consts::FRAC_PI_2], &[]).unwrap();
+    add_integers(&given, "n", &[3], &[]).unwrap();
+    add_bool(&given, "flip", true);
+    add_floats(&given, "wait", &[40e-9], &[]).unwrap();
+    add_include(&given, "mygates.inc", "gate turn(a) q { rx(a) q; }").unwrap();
 
     let schedule = convert(program, Some(&given)).unwrap();
 
@@ -379,52 +469,125 @@ fn a_program_is_given_its_inputs_and_the_files_it_includes() {
 
     // The same in one call, down to the instructions.
     let one_qubit = "input float theta; qubit q; bit c; rx(theta) q; c = measure q;";
-    let given = options(r#"{"inputs": {"theta": 3.141592653589793}}"#).unwrap();
+    let given = new_options();
+    add_floats(&given, "theta", &[std::f64::consts::PI], &[]).unwrap();
     let compiled = compile(one_qubit, DEVICE, 100, Some(&given)).unwrap();
     let expected = compile("qubit q; bit c; x q; c = measure q;", DEVICE, 100, None).unwrap();
     assert_eq!(compiled.to_json(), expected.to_json());
 }
 
 #[test]
+fn an_array_is_given_by_its_values_and_its_dimensions() {
+    let program = "input array[int, 2, 2] places; qubit[4] q; x q[places[1, 0]];";
+    let given = new_options();
+    add_integers(&given, "places", &[0, 1, 3, 2], &[2, 2]).unwrap();
+
+    let schedule = convert(program, Some(&given)).unwrap();
+
+    let expected = get_schedule("qubit[4] q; x q[3];");
+    assert_eq!(schedule.to_json(), expected);
+}
+
+#[test]
 fn what_a_program_is_given_wrongly_fails_with_its_place() {
     let program = "input float theta;\ninclude \"a.inc\";";
+    let get_options = |names: &[&str], include: Option<&str>| {
+        let options = new_options();
+        for name in names {
+            add_floats(&options, name, &[1.0], &[]).unwrap();
+        }
+        if let Some(text) = include {
+            add_include(&options, "a.inc", text).unwrap();
+        }
+        options
+    };
     let cases = [
-        ("{}", "the input 'theta' is given no value", (1, 13)),
         (
-            r#"{"inputs": {"theta": 1.0, "phi": 2.0}, "includes": {"a.inc": ""}}"#,
+            get_options(&[], None),
+            "the input 'theta' is given no value",
+            (1, 13),
+        ),
+        (
+            get_options(&["theta", "phi"], Some("")),
             "the program has no input 'phi'",
             (0, 0),
         ),
         (
-            r#"{"inputs": {"theta": 1.0}}"#,
+            get_options(&["theta"], None),
             "the file 'a.inc' is included and was not given",
             (2, 1),
         ),
         (
-            r#"{"inputs": {"theta": 1.0}, "includes": {"a.inc": "foo $0;"}}"#,
+            get_options(&["theta"], Some("foo $0;")),
             "in 'a.inc', line 1, column 1: there is no gate named 'foo'",
             (2, 1),
         ),
     ];
     for (given, text, place) in cases {
-        let (status, message) = convert(program, Some(&options(given).unwrap()))
-            .err()
-            .unwrap();
+        let (status, message) = convert(program, Some(&given)).err().unwrap();
 
         assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{message}");
         assert!(message.contains(text), "{message}");
         assert_eq!((rfq_last_error_line(), rfq_last_error_column()), place);
     }
-    // Options that are not options are never read.
-    for (given, text) in [
+}
+
+#[test]
+fn a_value_that_cannot_be_given_is_refused_as_it_is_given() {
+    let options = get_given_options();
+    let cases = [
         (
-            r#"{"inputs": {"theta": "1"}}"#,
-            "the value of the input 'theta' is not a number, true or false",
+            add_floats(&options, "given", &[1.0], &[]),
+            "the input 'given' is given twice",
         ),
-        ("", "the conversion options cannot be read"),
-    ] {
-        let (status, message) = options(given).err().unwrap();
+        (
+            add_include(&options, "a.inc", ""),
+            "the file 'a.inc' is given twice",
+        ),
+        (
+            add_floats(&options, "theta", &[f64::NAN], &[]),
+            "a value of an input is not a number",
+        ),
+        (
+            add_floats(&options, "theta", &[1.0, 2.0], &[]),
+            "has 2 values, which are not an array of the dimensions []",
+        ),
+        (
+            add_integers(&options, "theta", &[1, 2, 3], &[2, 2]),
+            "has 3 values, which are not an array of the dimensions [2, 2]",
+        ),
+        (
+            add_integers(&options, "theta", &[], &[0]),
+            "each at least 1",
+        ),
+    ];
+    for (result, text) in cases {
+        let (status, message) = result.unwrap_err();
+
         assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{message}");
         assert!(message.contains(text), "{message}");
     }
+    // SAFETY: null pointers are what the calls are given on purpose.
+    unsafe {
+        let status = rfq_conversion_options_new(ptr::null_mut());
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        let status = rfq_conversion_options_set_time_step(ptr::null_mut(), 1e-9);
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        let status = rfq_conversion_options_add_floats(
+            options.0,
+            c"x".as_ptr(),
+            ptr::null(),
+            1,
+            ptr::null(),
+            0,
+        );
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    }
+}
+
+fn get_given_options() -> Handle<RfqConversionOptions> {
+    let options = new_options();
+    add_floats(&options, "given", &[1.0], &[]).unwrap();
+    add_include(&options, "a.inc", "").unwrap();
+    options
 }

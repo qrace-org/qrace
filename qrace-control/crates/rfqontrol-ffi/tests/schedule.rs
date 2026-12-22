@@ -178,10 +178,6 @@ fn a_document_that_is_wrong_is_refused_and_leaves_no_handle() {
             read(rfq_schedule_read, GATES, YAML).err(),
             "a schedule is read from JSON, not from YAML",
         ),
-        (
-            read(rfq_conversion_options_read, r#"{"time_steps": 1}"#, JSON).err(),
-            "time_steps",
-        ),
     ];
     for (failure, message) in cases {
         let (status, text) = failure.expect("the document was read");

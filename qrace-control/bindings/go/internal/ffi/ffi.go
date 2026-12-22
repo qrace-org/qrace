@@ -61,31 +61,8 @@ func (c *QbloxCluster) Close() {
 	c.handle = nil
 }
 
-func (c *QbloxCluster) GetIdentity() (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_identity(c.handle, json)
-	})
-}
-
-func (c *QbloxCluster) GetModules() (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_modules(c.handle, json)
-	})
-}
-
 func (c *QbloxCluster) CheckErrorQueue() error {
 	return call(func() C.RfqStatus { return C.rfq_qblox_check_error_queue(c.handle) })
-}
-
-func (c *QbloxCluster) UploadSequence(slot, sequencer uint32, sequenceJSON string) error {
-	cSequence, textErr := newText("sequenceJSON", sequenceJSON)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cSequence))
-	return call(func() C.RfqStatus {
-		return C.rfq_qblox_upload_sequence(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cSequence)
-	})
 }
 
 func (c *QbloxCluster) ArmSequencer(slot, sequencer uint32) error {
@@ -131,25 +108,6 @@ func (c *QbloxCluster) StoreScopeAcquisition(slot, sequencer uint32, name string
 	})
 }
 
-func (c *QbloxCluster) GetSequencerStatus(slot, sequencer uint32) (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_sequencer_status(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
-	})
-}
-
-func (c *QbloxCluster) WaitForSequencer(slot, sequencer, timeoutMs uint32) (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_wait_for_sequencer(
-			c.handle, C.uint32_t(slot), C.uint32_t(sequencer), C.uint32_t(timeoutMs), json)
-	})
-}
-
-func (c *QbloxCluster) GetAcquisitions(slot, sequencer uint32) (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_acquisitions(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
-	})
-}
-
 func QasmParse(program string) (string, error) {
 	cProgram, textErr := newText("program", program)
 	if textErr != nil {
@@ -158,22 +116,6 @@ func QasmParse(program string) (string, error) {
 	defer C.free(unsafe.Pointer(cProgram))
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qasm_parse(cProgram, json)
-	})
-}
-
-func QbloxJoinBits(resultsJSON, register string) (string, error) {
-	cResults, textErr := newText("resultsJSON", resultsJSON)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cResults))
-	cRegister, textErr := newText("register", register)
-	if textErr != nil {
-		return "", textErr
-	}
-	defer C.free(unsafe.Pointer(cRegister))
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_join_bits(cResults, cRegister, json)
 	})
 }
 
@@ -224,21 +166,52 @@ func (r *SpiRack) GetBatteryVoltages() (float64, float64, error) {
 	return float64(positive), float64(negative), err
 }
 
-func (r *SpiRack) AddSpiModule(address uint8, moduleType string) error {
-	cType, textErr := newText("moduleType", moduleType)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cType))
+// SpiModuleType is an RfqSpiModuleType.
+type SpiModuleType uint32
+
+const (
+	SpiS4g SpiModuleType = C.RFQ_SPI_S4G
+	SpiD5a SpiModuleType = C.RFQ_SPI_D5A
+)
+
+// Span is an RfqSpan.
+type Span uint32
+
+const (
+	SpanMaxUni Span = C.RFQ_SPAN_MAX_UNI
+	SpanMaxBi  Span = C.RFQ_SPAN_MAX_BI
+	SpanMinBi  Span = C.RFQ_SPAN_MIN_BI
+	Span4VUni  Span = C.RFQ_SPAN_4V_UNI
+	Span4VBi   Span = C.RFQ_SPAN_4V_BI
+	Span8VUni  Span = C.RFQ_SPAN_8V_UNI
+	Span8VBi   Span = C.RFQ_SPAN_8V_BI
+	Span2VBi   Span = C.RFQ_SPAN_2V_BI
+)
+
+// SpiModule is a module that was added to a rack, at its address.
+type SpiModule struct {
+	Address uint8
+	Type    SpiModuleType
+}
+
+func (r *SpiRack) AddSpiModule(address uint8, moduleType SpiModuleType) error {
 	return call(func() C.RfqStatus {
-		return C.rfq_spi_rack_add_spi_module(r.handle, C.uint8_t(address), cType)
+		return C.rfq_spi_rack_add_spi_module(r.handle, C.uint8_t(address), uint32(moduleType))
 	})
 }
 
-func (r *SpiRack) GetModules() (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_spi_rack_get_modules(r.handle, json)
-	})
+// GetModules returns the modules that were added, in the order of their addresses.
+func (r *SpiRack) GetModules() ([]SpiModule, error) {
+	var added C.RfqSpiModules
+	if err := call(func() C.RfqStatus { return C.rfq_spi_rack_get_modules(r.handle, &added) }); err != nil {
+		return nil, err
+	}
+	modules := make([]SpiModule, added.count)
+	for index := range modules {
+		module := added.modules[index]
+		modules[index] = SpiModule{Address: uint8(module.address), Type: SpiModuleType(module.module_type)}
+	}
+	return modules, nil
 }
 
 func (r *SpiRack) SetCurrent(module, dac uint8, current float64) error {
@@ -269,21 +242,18 @@ func (r *SpiRack) GetVoltage(module, dac uint8) (float64, error) {
 	return float64(voltage), err
 }
 
-func (r *SpiRack) SetSpan(module, dac uint8, span string) error {
-	cSpan, textErr := newText("span", span)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cSpan))
+func (r *SpiRack) SetSpan(module, dac uint8, span Span) error {
 	return call(func() C.RfqStatus {
-		return C.rfq_spi_rack_set_span(r.handle, C.uint8_t(module), C.uint8_t(dac), cSpan)
+		return C.rfq_spi_rack_set_span(r.handle, C.uint8_t(module), C.uint8_t(dac), uint32(span))
 	})
 }
 
-func (r *SpiRack) GetSpan(module, dac uint8) (string, error) {
-	return callForJSON(func(text **C.char) C.RfqStatus {
-		return C.rfq_spi_rack_get_span(r.handle, C.uint8_t(module), C.uint8_t(dac), text)
+func (r *SpiRack) GetSpan(module, dac uint8) (Span, error) {
+	var span uint32
+	err := call(func() C.RfqStatus {
+		return C.rfq_spi_rack_get_span(r.handle, C.uint8_t(module), C.uint8_t(dac), &span)
 	})
+	return Span(span), err
 }
 
 func (r *SpiRack) GetStepsize(module, dac uint8) (float64, error) {
@@ -389,34 +359,6 @@ func (c *QbloxCluster) SetReferenceSource(isInternal bool) error {
 	})
 }
 
-func (c *QbloxCluster) SetModuleParameter(slot uint32, parameter string, index uint32, value float64) error {
-	cParameter, textErr := newText("parameter", parameter)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cParameter))
-	return call(func() C.RfqStatus {
-		return C.rfq_qblox_set_module_parameter(
-			c.handle, C.uint32_t(slot), cParameter, C.uint32_t(index), C.double(value),
-		)
-	})
-}
-
-func (c *QbloxCluster) GetModuleParameter(slot uint32, parameter string, index uint32) (float64, error) {
-	cParameter, textErr := newText("parameter", parameter)
-	if textErr != nil {
-		return 0, textErr
-	}
-	defer C.free(unsafe.Pointer(cParameter))
-	var value C.double
-	err := call(func() C.RfqStatus {
-		return C.rfq_qblox_get_module_parameter(
-			c.handle, C.uint32_t(slot), cParameter, C.uint32_t(index), &value,
-		)
-	})
-	return float64(value), err
-}
-
 func (c *QbloxCluster) GetSequencerConfig(slot, sequencer uint32) (string, error) {
 	return callForJSON(func(json **C.char) C.RfqStatus {
 		return C.rfq_qblox_get_sequencer_config(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
@@ -431,40 +373,6 @@ func (c *QbloxCluster) UpdateSequencerConfig(slot, sequencer uint32, changesJSON
 	defer C.free(unsafe.Pointer(cChanges))
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_update_sequencer_config(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cChanges)
-	})
-}
-
-func (c *QbloxCluster) GetChannelMap(slot, sequencer uint32) (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
-	})
-}
-
-func (c *QbloxCluster) SetChannelMap(slot, sequencer uint32, mapJSON string) error {
-	cMap, textErr := newText("mapJSON", mapJSON)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cMap))
-	return call(func() C.RfqStatus {
-		return C.rfq_qblox_set_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cMap)
-	})
-}
-
-func (c *QbloxCluster) GetAcquisitionChannelMap(slot, sequencer uint32) (string, error) {
-	return callForJSON(func(json **C.char) C.RfqStatus {
-		return C.rfq_qblox_get_acquisition_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), json)
-	})
-}
-
-func (c *QbloxCluster) SetAcquisitionChannelMap(slot, sequencer uint32, mapJSON string) error {
-	cMap, textErr := newText("mapJSON", mapJSON)
-	if textErr != nil {
-		return textErr
-	}
-	defer C.free(unsafe.Pointer(cMap))
-	return call(func() C.RfqStatus {
-		return C.rfq_qblox_set_acquisition_channel_map(c.handle, C.uint32_t(slot), C.uint32_t(sequencer), cMap)
 	})
 }
 

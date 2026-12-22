@@ -14,7 +14,6 @@ package qblox
 
 import (
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
@@ -33,7 +32,7 @@ func CompileJSON(timed schedule.TimedSchedule, hardware HardwareConfig) (string,
 func CompileProgramJSON(
 	program string, device schedule.DeviceConfig, hardware HardwareConfig, repetitions uint32,
 ) (string, error) {
-	options, _ := qasm.Options{}.Document()
+	options, _ := qasm.Options{}.Build()
 	compiled, err := ffi.Compile(program, device.Document(), hardware.Document(), repetitions, options)
 	if err != nil {
 		return "", err
@@ -45,23 +44,4 @@ func CompileProgramJSON(
 func ReadInstructions(view ClusterView) error {
 	_, err := NewClusterInstructions(view)
 	return err
-}
-
-// DecodeResults decodes results as their UnmarshalJSON does.
-func DecodeResults(text string) (map[string]AcquisitionResult, error) {
-	return input.Decode[map[string]AcquisitionResult]([]byte(text))
-}
-
-// GetResultsFromJSON is what GetResults returns, read from the JSON the library writes of it.
-func GetResultsFromJSON(c *Cluster, instructions ClusterInstructions) (map[string]AcquisitionResult, error) {
-	var text string
-	err := c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
-		var err error
-		text, err = handle.GetResultsJSON(document)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return DecodeResults(text)
 }

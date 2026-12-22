@@ -13,34 +13,33 @@
 package qblox
 
 import (
-	"encoding/json"
-
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
-// ModuleParameter names a setting of a module that is one number.
-type ModuleParameter string
+// ModuleParameter is a setting of a module that is one number. The zero value is none, and is
+// refused.
+type ModuleParameter uint32
 
 const (
 	// OutputAttenuation is in decibels, a whole even number. RF modules only.
-	OutputAttenuation ModuleParameter = "output_attenuation"
+	OutputAttenuation = ModuleParameter(ffi.OutputAttenuation)
 	// InputAttenuation is in decibels, a whole even number. RF readout modules only.
-	InputAttenuation ModuleParameter = "input_attenuation"
+	InputAttenuation = ModuleParameter(ffi.InputAttenuation)
 	// InputGain is in decibels, a whole number. Baseband readout modules only.
-	InputGain ModuleParameter = "input_gain"
+	InputGain = ModuleParameter(ffi.InputGain)
 	// DacOffset is in volts, on a baseband module's output.
-	DacOffset ModuleParameter = "dac_offset"
+	DacOffset = ModuleParameter(ffi.DacOffset)
 	// OutputAmplifierOffset is in millivolts, on one path of an RF module's output: index 0
 	// and 1 are output 0.
-	OutputAmplifierOffset ModuleParameter = "output_amplifier_offset"
+	OutputAmplifierOffset = ModuleParameter(ffi.OutputAmplifierOffset)
 	// InputOffset is in volts, on a readout module's input.
-	InputOffset ModuleParameter = "input_offset"
+	InputOffset = ModuleParameter(ffi.InputOffset)
 	// LoFrequency is in hertz, a whole number. RF modules only. A control module has
 	// oscillator 0 for output 0 and 1 for output 1; a readout module has only oscillator 1.
-	LoFrequency ModuleParameter = "lo_frequency"
+	LoFrequency = ModuleParameter(ffi.LoFrequency)
 	// LoEnabled is 1 if the local oscillator is on, else 0. RF modules only.
-	LoEnabled ModuleParameter = "lo_enabled"
+	LoEnabled = ModuleParameter(ffi.LoEnabled)
 )
 
 // ChannelMap is the outputs, or the inputs, a sequencer's paths are connected to: those of
@@ -58,7 +57,7 @@ func (c *Cluster) SetReferenceSource(isInternal bool) error {
 // oscillator of the module.
 func (c *Cluster) SetModuleParameter(slot uint32, parameter ModuleParameter, index uint32, value float64) error {
 	return c.run(func(handle *ffi.QbloxCluster) error {
-		return handle.SetModuleParameter(slot, string(parameter), index, value)
+		return handle.SetModuleParameter(slot, uint32(parameter), index, value)
 	})
 }
 
@@ -67,13 +66,15 @@ func (c *Cluster) GetModuleParameter(slot uint32, parameter ModuleParameter, ind
 	var value float64
 	err := c.run(func(handle *ffi.QbloxCluster) error {
 		var err error
-		value, err = handle.GetModuleParameter(slot, string(parameter), index)
+		value, err = handle.GetModuleParameter(slot, uint32(parameter), index)
 		return err
 	})
 	return value, err
 }
 
 // GetSequencerConfig returns the whole configuration of a sequencer, as the cluster keeps it.
+// Its attributes depend on the module and its firmware, so it is a map, as the changes to it
+// are.
 func (c *Cluster) GetSequencerConfig(slot, sequencer uint32) (map[string]any, error) {
 	return query[map[string]any](c, func(handle *ffi.QbloxCluster) (string, error) {
 		return handle.GetSequencerConfig(slot, sequencer)
@@ -95,8 +96,9 @@ func (c *Cluster) UpdateSequencerConfig(slot, sequencer uint32, changes map[stri
 
 // GetChannelMap returns the outputs a sequencer's paths are connected to.
 func (c *Cluster) GetChannelMap(slot, sequencer uint32) (ChannelMap, error) {
-	return query[ChannelMap](c, func(handle *ffi.QbloxCluster) (string, error) {
-		return handle.GetChannelMap(slot, sequencer)
+	return get(c, func(handle *ffi.QbloxCluster) (ChannelMap, error) {
+		paths, err := handle.GetChannelMap(slot, sequencer)
+		return ChannelMap(paths), err
 	})
 }
 
@@ -104,15 +106,16 @@ func (c *Cluster) GetChannelMap(slot, sequencer uint32) (ChannelMap, error) {
 // disconnects it.
 func (c *Cluster) SetChannelMap(slot, sequencer uint32, channelMap ChannelMap) error {
 	return c.run(func(handle *ffi.QbloxCluster) error {
-		return handle.SetChannelMap(slot, sequencer, writeChannelMap(channelMap))
+		return handle.SetChannelMap(slot, sequencer, channelMap)
 	})
 }
 
 // GetAcquisitionChannelMap returns the inputs a sequencer's acquisition paths are connected
 // to. Readout modules only.
 func (c *Cluster) GetAcquisitionChannelMap(slot, sequencer uint32) (ChannelMap, error) {
-	return query[ChannelMap](c, func(handle *ffi.QbloxCluster) (string, error) {
-		return handle.GetAcquisitionChannelMap(slot, sequencer)
+	return get(c, func(handle *ffi.QbloxCluster) (ChannelMap, error) {
+		paths, err := handle.GetAcquisitionChannelMap(slot, sequencer)
+		return ChannelMap(paths), err
 	})
 }
 
@@ -120,7 +123,7 @@ func (c *Cluster) GetAcquisitionChannelMap(slot, sequencer uint32) (ChannelMap, 
 // Readout modules only.
 func (c *Cluster) SetAcquisitionChannelMap(slot, sequencer uint32, channelMap ChannelMap) error {
 	return c.run(func(handle *ffi.QbloxCluster) error {
-		return handle.SetAcquisitionChannelMap(slot, sequencer, writeChannelMap(channelMap))
+		return handle.SetAcquisitionChannelMap(slot, sequencer, channelMap)
 	})
 }
 
@@ -169,19 +172,6 @@ func (c *Cluster) GetIOChannelScopeData(slot, channel uint32) ([]any, error) {
 	return query[[]any](c, func(handle *ffi.QbloxCluster) (string, error) {
 		return handle.GetIOChannelScopeData(slot, channel)
 	})
-}
-
-// writeChannelMap writes a channel map as JSON; a path with no channels is an empty list.
-func writeChannelMap(channelMap ChannelMap) string {
-	paths := [2][]uint32{{}, {}}
-	for index, channels := range channelMap {
-		if channels != nil {
-			paths[index] = channels
-		}
-	}
-	// Lists of numbers are always written.
-	text, _ := json.Marshal(paths)
-	return string(text)
 }
 
 func writeJSON(what string, value any) (string, error) {

@@ -89,7 +89,7 @@ func CompileProgramWith(
 	repetitions uint32,
 	options qasm.Options,
 ) (CompiledInstructions, error) {
-	given, err := options.Document()
+	given, err := options.Build()
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
@@ -103,20 +103,12 @@ func readCompiled(compiled ffi.Document[ffi.CompiledInstructions], err error) (C
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
-	namesJSON, err := ffi.ClusterNames(compiled)
-	if err != nil {
-		return CompiledInstructions{}, err
-	}
-	names, err := input.Decode[[]string]([]byte(namesJSON))
-	if err != nil {
-		return CompiledInstructions{}, err
-	}
-	genericJSON, err := ffi.Generic(compiled)
+	names, err := ffi.ClusterNames(compiled)
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
 	read := CompiledInstructions{Clusters: make(map[string]ClusterInstructions, len(names))}
-	if read.Generic, err = input.Decode[map[string]float64]([]byte(genericJSON)); err != nil {
+	if read.Generic, err = ffi.Generic(compiled); err != nil {
 		return CompiledInstructions{}, err
 	}
 	for _, name := range names {
@@ -270,7 +262,8 @@ func (instructions ClusterInstructions) document() ffi.Document[ffi.ClusterInstr
 	return instructions.state.document
 }
 
-// ClusterView is what one cluster's instructions hold.
+// ClusterView is what one cluster's instructions hold. It is a view of them: it is read from
+// the library's JSON of the instructions, once.
 type ClusterView struct {
 	// Repetitions is how many times the schedule is run.
 	Repetitions uint32          `json:"repetitions"`
@@ -314,7 +307,7 @@ type ModuleSettings struct {
 
 type SequencerInstructions struct {
 	Settings SequencerSettings `json:"settings"`
-	Sequence Sequence          `json:"sequence"`
+	Sequence SequenceView      `json:"sequence"`
 	// AcqHardwareMapping says where each acquisition of the schedule is on the sequencer.
 	AcqHardwareMapping []AcquisitionMapping `json:"acq_hardware_mapping"`
 }

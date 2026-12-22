@@ -117,14 +117,15 @@ func parseNumber(text string) (uint32, error) {
 	return uint32(number), nil
 }
 
+// readSequence reads a sequence file of qblox-instruments.
 func readSequence(path string) (qblox.Sequence, error) {
-	var sequence qblox.Sequence
+	var file qblox.SequenceView
 	text, err := os.ReadFile(path)
 	if err != nil {
-		return sequence, fmt.Errorf("invalid input: could not read '%s': %w", path, err)
+		return qblox.Sequence{}, fmt.Errorf("invalid input: could not read '%s': %w", path, err)
 	}
-	if err := json.Unmarshal(text, &sequence); err != nil {
-		return sequence, fmt.Errorf("invalid input: '%s' is not a sequence file: %w", path, err)
+	if err := json.Unmarshal(text, &file); err != nil {
+		return qblox.Sequence{}, fmt.Errorf("invalid input: '%s' is not a sequence file: %w", path, err)
 	}
-	return sequence, nil
+	return qblox.NewSequence(file.Program, file.Waveforms, file.Weights, file.Acquisitions)
 }

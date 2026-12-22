@@ -186,8 +186,8 @@ type Wiring struct {
 	Biases map[string]BiasLine `json:"biases"`
 }
 
-// MarshalJSON writes a chip as the library reads it and writes it: a map that is nil is empty,
-// not null, which is what a Go value of one is not told apart from.
+// MarshalJSON writes a chip as a file of one holds it, which ParseChip reads: a map that is nil
+// is empty, not null, which is what a Go value of one is not told apart from.
 func (c Chip) MarshalJSON() ([]byte, error) {
 	type plain Chip
 	c.Transmons = getMap(c.Transmons)
@@ -196,7 +196,7 @@ func (c Chip) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(c))
 }
 
-// MarshalJSON writes a wiring as the library reads it, as Chip.MarshalJSON writes a chip.
+// MarshalJSON writes a wiring as a file of one holds it, as Chip.MarshalJSON writes a chip.
 func (w Wiring) MarshalJSON() ([]byte, error) {
 	type plain Wiring
 	w.Drives = getMap(w.Drives)
@@ -243,42 +243,22 @@ func (w Wiring) Validate() error {
 // ParseChip reads a chip from text of a format. The text may hold no attribute that a Chip does
 // not, and every value must be in its range.
 func ParseChip(text string, format rfqontrol.Format) (Chip, error) {
-	return parse[Chip](chipJSON(text, format))
+	chip, err := readChip(text, format)
+	if err != nil {
+		return Chip{}, err
+	}
+	defer C.rfq_twin_chip_free(chip)
+	return getChip(chip)
 }
 
 // ParseWiring reads a wiring from text of a format, as ParseChip does a chip.
 func ParseWiring(text string, format rfqontrol.Format) (Wiring, error) {
-	return parse[Wiring](wiringJSON(text, format))
-}
-
-// parse reads the JSON the library wrote of what it read into a T, refusing an attribute that T
-// lacks, so that a Go type that has fallen behind the library's is found, not ignored.
-func parse[T any](text string, err error) (T, error) {
-	if err != nil {
-		var value T
-		return value, err
-	}
-	return input.Decode[T]([]byte(text))
-}
-
-// chipJSON has the library read a chip and write it as JSON.
-func chipJSON(text string, format rfqontrol.Format) (string, error) {
-	chip, err := readChip(text, format)
-	if err != nil {
-		return "", err
-	}
-	defer C.rfq_twin_chip_free(chip)
-	return getText(func(json **C.char) C.RfqTwinStatus { return C.rfq_twin_chip_to_json(chip, json) })
-}
-
-// wiringJSON has the library read a wiring and write it as JSON.
-func wiringJSON(text string, format rfqontrol.Format) (string, error) {
 	wiring, err := readWiring(text, format)
 	if err != nil {
-		return "", err
+		return Wiring{}, err
 	}
 	defer C.rfq_twin_wiring_free(wiring)
-	return getText(func(json **C.char) C.RfqTwinStatus { return C.rfq_twin_wiring_to_json(wiring, json) })
+	return getWiring(wiring)
 }
 
 // ReadChip reads a chip from a file of JSON, YAML or TOML, by its extension.
@@ -297,24 +277,6 @@ func ReadWiring(path string) (Wiring, error) {
 		return Wiring{}, err
 	}
 	return ParseWiring(text, format)
-}
-
-// newChip has the library read and check a chip. Free it with rfq_twin_chip_free.
-func newChip(chip Chip) (*C.RfqTwinChip, error) {
-	text, err := input.Marshal("chip", chip)
-	if err != nil {
-		return nil, err
-	}
-	return readChip(text, rfqontrol.JSON)
-}
-
-// newWiring has the library read and check a wiring. Free it with rfq_twin_wiring_free.
-func newWiring(wiring Wiring) (*C.RfqTwinWiring, error) {
-	text, err := input.Marshal("wiring", wiring)
-	if err != nil {
-		return nil, err
-	}
-	return readWiring(text, rfqontrol.JSON)
 }
 
 func readChip(text string, format rfqontrol.Format) (*C.RfqTwinChip, error) {
@@ -352,14 +314,4 @@ func withText(text string, format rfqontrol.Format, action func(*C.char, C.RfqFo
 	}
 	defer C.free(unsafe.Pointer(cText))
 	return call(func() C.RfqTwinStatus { return action(cText, cFormat) })
-}
-
-// getText runs a call that writes text, and frees the library's copy of it.
-func getText(action func(text **C.char) C.RfqTwinStatus) (string, error) {
-	var text *C.char
-	if err := call(func() C.RfqTwinStatus { return action(&text) }); err != nil {
-		return "", err
-	}
-	defer C.rfq_twin_free_string(text)
-	return C.GoString(text), nil
 }

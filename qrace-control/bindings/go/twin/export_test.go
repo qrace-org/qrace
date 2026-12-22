@@ -12,9 +12,22 @@
 
 package twin
 
-// ChipJSON and WiringJSON are the JSON the library writes of a chip and a wiring it read, before
-// Go reads it.
-var (
-	ChipJSON   = chipJSON
-	WiringJSON = wiringJSON
-)
+// RoundTripChip has the library make a chip of a Go one, and reads it back.
+func RoundTripChip(chip Chip) (Chip, error) {
+	made, err := newChip(chip)
+	if err != nil {
+		return Chip{}, err
+	}
+	defer freeChip(made)
+	return getChip(made)
+}
+
+// RoundTripWiring does the same for a wiring.
+func RoundTripWiring(wiring Wiring) (Wiring, error) {
+	made, err := newWiring(wiring)
+	if err != nil {
+		return Wiring{}, err
+	}
+	defer freeWiring(made)
+	return getWiring(made)
+}

@@ -93,6 +93,26 @@ func TestTheBitsOfARegisterAreOneNumberForEachRepetition(t *testing.T) {
 	}
 }
 
+func TestResultsThatDoNotFitTheirProtocolAreRefusedByJoinBits(t *testing.T) {
+	bit := func(protocol qblox.AcquisitionProtocol, mode qblox.BinMode) map[string]qblox.AcquisitionResult {
+		return map[string]qblox.AcquisitionResult{"c": {
+			Protocol: protocol, BinMode: mode, Repetitions: 1, Thresholded: []float64{1},
+		}}
+	}
+	for message, results := range map[string]map[string]qblox.AcquisitionResult{
+		"invalid input: the result 'c' has no protocol ''":      {"c": {}},
+		"invalid input: the result 'c' has no bin mode 'twice'": bit(qblox.ThresholdedIQIntegration, "twice"),
+		"invalid input: 'c' has 0 values for 1 repetitions": {"c": {
+			Protocol: qblox.ThresholdedIQIntegration, BinMode: qblox.BinModeAppend, Repetitions: 1,
+		}},
+	} {
+		_, err := qblox.JoinBits(results, "c")
+		if !isInvalidInput(err) || err.Error() != message {
+			t.Errorf("%q: %v", message, err)
+		}
+	}
+}
+
 func TestAResultIsReadFromTheLibrarysJSON(t *testing.T) {
 	text := `{
         "a": {"protocol": "SSBIntegrationComplex", "bin_mode": "append", "repetitions": 2, "values": [[0.5, -0.25], [null, 1]]},

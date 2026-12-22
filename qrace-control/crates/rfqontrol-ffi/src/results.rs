@@ -17,12 +17,16 @@ use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
-use rfqontrol::qblox::{AcquisitionProtocol, AcquisitionResult, AcquisitionValues, BinMode};
+use rfqontrol::qblox::{
+    AcquisitionProtocol, AcquisitionResult, AcquisitionValues, BinMode, join_bits,
+};
+use rfqontrol::schedule::Complex64;
 use rfqontrol::{Error, ErrorKind};
 
-use crate::documents::{free, get};
+use crate::answers::get_index_error;
+use crate::documents::{free, get, put};
 use crate::error::{RfqStatus, run};
-use crate::text::{get_null_error, set_json};
+use crate::text::{get_array, get_null_error, get_text};
 
 /// How an acquisition was made.
 #[repr(C)]
@@ -98,7 +102,6 @@ pub struct RfqAcquisitionResult {
 
 /// What a run measured, by acquisition label, from `rfq_qblox_get_results`.
 pub struct RfqResults {
-    pub(crate) results: BTreeMap<String, AcquisitionResult>,
     entries: Vec<Entry>,
 }
 
@@ -122,7 +125,7 @@ impl RfqResults {
             .iter()
             .map(|(label, result)| get_entry(label, result))
             .collect::<Result<_, _>>()?;
-        Ok(Self { results, entries })
+        Ok(Self { entries })
     }
 }
 
@@ -202,7 +205,7 @@ fn get_protocol(protocol: AcquisitionProtocol) -> RfqAcquisitionProtocol {
 }
 
 /// A pointer to the start of an array, or null if it is empty.
-fn get_start<T>(values: &[T]) -> *const T {
+pub(crate) fn get_start<T>(values: &[T]) -> *const T {
     if values.is_empty() {
         ptr::null()
     } else {
@@ -252,11 +255,10 @@ pub unsafe extern "C" fn rfq_results_get(
         if result.is_null() {
             return Err(get_null_error("result"));
         }
-        let entry = results.entries.get(index).ok_or_else(|| {
-            let count = results.entries.len();
-            let message = format!("the index is {index}, and the results hold {count}");
-            Error::new(ErrorKind::InvalidInput, message)
-        })?;
+        let entry = results
+            .entries
+            .get(index)
+            .ok_or_else(|| get_index_error(index, "results hold", results.entries.len()))?;
         let written = RfqAcquisitionResult {
             label: entry.label.as_ptr(),
             protocol: entry.protocol,
@@ -278,27 +280,6 @@ pub unsafe extern "C" fn rfq_results_get(
     }))
 }
 
-/// Writes the results to `*json`, as `rfq_qblox_join_bits` takes them: an object from
-/// acquisition label to `protocol`, `bin_mode`, `repetitions` and `values`. Free it with
-/// `rfq_free_string`.
-///
-/// # Safety
-///
-/// `results` must be a handle from `rfq_qblox_get_results`, and `json` must point to memory a
-/// pointer can be written to.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_results_to_json(
-    results: *const RfqResults,
-    json: *mut *mut c_char,
-) -> RfqStatus {
-    run(AssertUnwindSafe(|| {
-        // SAFETY: as the caller guarantees.
-        let results = unsafe { get(results, "results") }?;
-        // SAFETY: as the caller guarantees.
-        unsafe { set_json(json, "json", &results.results) }
-    }))
-}
-
 /// Frees results. Passing null does nothing.
 ///
 /// # Safety
@@ -308,4 +289,204 @@ pub unsafe extern "C" fn rfq_results_to_json(
 pub unsafe extern "C" fn rfq_results_free(results: *mut RfqResults) {
     // SAFETY: as the caller guarantees.
     unsafe { free(results) }
+}
+
+/// The numbers `rfq_qblox_join_bits` made.
+pub struct RfqNumbers(Vec<u64>);
+
+/// An `RfqAcquisitionResult` as a caller wrote it: its enums are read as numbers, so that one
+/// that is none of theirs is refused.
+#[repr(C)]
+struct GivenResult {
+    label: *const c_char,
+    protocol: u32,
+    bin_mode: u32,
+    repetitions: u32,
+    kind: u32,
+    values: *const f64,
+    imaginary: *const f64,
+    length: usize,
+    counts: *const u32,
+    occurrences: *const u32,
+    distribution_length: usize,
+    trace_ends: *const usize,
+    trace_count: usize,
+}
+
+const _: () = assert!(size_of::<GivenResult>() == size_of::<RfqAcquisitionResult>());
+
+/// Joins the bits of a register into one number for each repetition: bit `k` of the number is
+/// what `register[k]` was measured as.
+///
+/// `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
+/// them; arrays a kind of values does not use may be null. `register` is the name of a register of
+/// bits, or of one bit. On success `*numbers` is a handle, which `rfq_numbers_get` reads, to free
+/// with `rfq_numbers_free`; on failure it is null. A result whose enums are none of theirs, whose
+/// kind of values its protocol and bin mode do not have, or whose label is given twice is
+/// `RFQ_INVALID_INPUT`, as is what is not a bit of the register.
+///
+/// # Safety
+///
+/// `results` must be an array of `count` results, whose labels are zero-terminated strings and
+/// whose arrays have their lengths. `register` must be a zero-terminated string, and `numbers`
+/// must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qblox_join_bits(
+    results: *const RfqAcquisitionResult,
+    count: usize,
+    register: *const c_char,
+    numbers: *mut *mut RfqNumbers,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(numbers, "numbers", || {
+            let given = get_array(results.cast::<GivenResult>(), count, "results")?;
+            let register = get_text(register, "register")?;
+            let mut results = BTreeMap::new();
+            for result in given {
+                let label = get_text(result.label, "label")?;
+                let read = read_result(label, result)?;
+                if results.insert(label.to_owned(), read).is_some() {
+                    let message = format!("the result '{label}' is given twice");
+                    return Err(Error::new(ErrorKind::InvalidInput, message));
+                }
+            }
+            join_bits(&results, register).map(RfqNumbers)
+        })
+    }
+}
+
+/// # Safety
+///
+/// The arrays of `given` must have its lengths.
+unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionResult, Error> {
+    use AcquisitionProtocol as Protocol;
+    let refuse = |fault: String| {
+        let message = format!("the result '{label}' {fault}");
+        Error::new(ErrorKind::InvalidInput, message)
+    };
+    let protocols = [
+        Protocol::SsbIntegrationComplex,
+        Protocol::NumericalSeparatedWeightedIntegration,
+        Protocol::ThresholdedIqIntegration,
+        Protocol::Trace,
+        Protocol::TriggerCount,
+        Protocol::ThresholdedTriggerCount,
+        Protocol::Timetag,
+        Protocol::TimetagTrace,
+    ];
+    // In the order of the values of their enums.
+    let protocol = *protocols
+        .get(given.protocol as usize)
+        .ok_or_else(|| refuse(format!("has no protocol {}", given.protocol)))?;
+    let bin_mode = *[BinMode::Average, BinMode::Append, BinMode::Distribution]
+        .get(given.bin_mode as usize)
+        .ok_or_else(|| refuse(format!("has no bin mode {}", given.bin_mode)))?;
+    let kind = given.kind;
+    let is_kind = |expected: RfqValuesKind| kind == expected as u32;
+    let is_distribution = bin_mode == BinMode::Distribution;
+    let fits = match protocol {
+        _ if is_distribution => is_kind(RfqValuesKind::RFQ_VALUES_DISTRIBUTION),
+        Protocol::SsbIntegrationComplex | Protocol::NumericalSeparatedWeightedIntegration => {
+            is_kind(RfqValuesKind::RFQ_VALUES_IQ)
+        }
+        // A QTM's trace is the level of its input each nanosecond.
+        Protocol::Trace => {
+            is_kind(RfqValuesKind::RFQ_VALUES_IQ) || is_kind(RfqValuesKind::RFQ_VALUES_THRESHOLDED)
+        }
+        Protocol::ThresholdedIqIntegration | Protocol::ThresholdedTriggerCount => {
+            is_kind(RfqValuesKind::RFQ_VALUES_THRESHOLDED)
+        }
+        Protocol::TriggerCount => is_kind(RfqValuesKind::RFQ_VALUES_COUNTS),
+        Protocol::Timetag => is_kind(RfqValuesKind::RFQ_VALUES_TIMES),
+        Protocol::TimetagTrace => is_kind(RfqValuesKind::RFQ_VALUES_TIME_TRACES),
+    };
+    if !fits {
+        return Err(refuse(format!(
+            "has values of kind {kind}, which its protocol and bin mode do not have"
+        )));
+    }
+    // SAFETY: as the caller guarantees.
+    let numbers = || unsafe { get_array(given.values, given.length, "values") };
+    let values = if is_kind(RfqValuesKind::RFQ_VALUES_DISTRIBUTION) {
+        let length = given.distribution_length;
+        // SAFETY: as the caller guarantees.
+        unsafe {
+            AcquisitionValues::Distribution {
+                counts: get_array(given.counts, length, "counts")?.to_vec(),
+                occurrences: get_array(given.occurrences, length, "occurrences")?.to_vec(),
+            }
+        }
+    } else if is_kind(RfqValuesKind::RFQ_VALUES_IQ) {
+        // SAFETY: as the caller guarantees.
+        let imaginary = unsafe { get_array(given.imaginary, given.length, "imaginary") }?;
+        let points = numbers()?.iter().zip(imaginary);
+        AcquisitionValues::Iq(points.map(|(i, q)| Complex64::new(*i, *q)).collect())
+    } else if is_kind(RfqValuesKind::RFQ_VALUES_THRESHOLDED) {
+        AcquisitionValues::Thresholded(numbers()?.to_vec())
+    } else if is_kind(RfqValuesKind::RFQ_VALUES_COUNTS) {
+        AcquisitionValues::Counts(numbers()?.to_vec())
+    } else if is_kind(RfqValuesKind::RFQ_VALUES_TIMES) {
+        AcquisitionValues::Times(numbers()?.to_vec())
+    } else {
+        let numbers = numbers()?;
+        // SAFETY: as the caller guarantees.
+        let ends = unsafe { get_array(given.trace_ends, given.trace_count, "trace_ends") }?;
+        let mut start = 0;
+        let traces = ends.iter().map(|&end| {
+            let trace = numbers.get(start..end).ok_or_else(|| {
+                refuse(format!(
+                    "has a time trace that ends at {end}, outside its values"
+                ))
+            })?;
+            start = end;
+            Ok(trace.to_vec())
+        });
+        AcquisitionValues::TimeTraces(traces.collect::<Result<_, Error>>()?)
+    };
+    Ok(AcquisitionResult {
+        protocol,
+        bin_mode,
+        repetitions: given.repetitions,
+        values,
+    })
+}
+
+/// Writes to `*values` the numbers, and to `*length` how many there are. The array is valid until
+/// the numbers are freed, and null if there are none.
+///
+/// # Safety
+///
+/// `numbers` must be a handle from `rfq_qblox_join_bits`, and `values` and `length` must point to
+/// memory a pointer and a `size_t` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_numbers_get(
+    numbers: *const RfqNumbers,
+    values: *mut *const u64,
+    length: *mut usize,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as the caller guarantees.
+        let numbers = unsafe { get(numbers, "numbers") }?;
+        if values.is_null() || length.is_null() {
+            return Err(get_null_error("values' or 'length"));
+        }
+        // SAFETY: neither is null, and the caller guarantees they can be written to.
+        unsafe {
+            values.write(get_start(&numbers.0));
+            length.write(numbers.0.len());
+        }
+        Ok(())
+    }))
+}
+
+/// Frees numbers. Passing null does nothing.
+///
+/// # Safety
+///
+/// `numbers` must be null or a handle that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_numbers_free(numbers: *mut RfqNumbers) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(numbers) }
 }

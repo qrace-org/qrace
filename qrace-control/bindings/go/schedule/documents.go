@@ -58,6 +58,12 @@ func NewDeviceConfig(value any) (DeviceConfig, error) {
 // operations.
 type Schedule struct{ scheduleDocument }
 
+// FromDocument is the schedule of a document the library holds, for the packages of rfqontrol
+// that make one; only they can name its type.
+func FromDocument(document ffi.Document[ffi.Schedule]) Schedule {
+	return Schedule{document}
+}
+
 // ParseSchedule reads the text of a schedule, rfqontrol.JSON.
 func ParseSchedule(text string, format rfqontrol.Format) (Schedule, error) {
 	document, err := ffi.Parse[ffi.Schedule](text, format)

@@ -13,7 +13,6 @@
 package qblox_test
 
 import (
-	"encoding/json"
 	"math"
 	"path/filepath"
 	"testing"
@@ -60,7 +59,7 @@ func heavySchedule(repetitions, readouts, samples int) map[string]any {
 }
 
 // TestTheCostOfAHeavyRunOnTheTwin times each step of a run with tens of thousands of bins and a
-// trace, on the twin, and what reading the results as JSON would add. -v shows the times.
+// trace, on the twin. -v shows the times.
 func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow")
@@ -116,13 +115,6 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 	timeStep("wait done", func() error { return cluster.WaitDone(instructions, 10*time.Minute) })
 	var results map[string]qblox.AcquisitionResult
 	timeStep("get results", func() (err error) { results, err = cluster.GetResults(instructions); return err })
-	// What reading them as JSON took, before they were arrays.
-	text, err := json.Marshal(results)
-	if err != nil {
-		t.Fatal(err)
-	}
-	timeStep("the same from JSON (Go)", func() (err error) { _, err = qblox.DecodeResults(string(text)); return err })
-
 	if m := results["m"]; len(m.IQ) != repetitions*readouts || m.Repetitions != repetitions {
 		t.Errorf("m holds %d values of %d repetitions", len(m.IQ), m.Repetitions)
 	}
@@ -130,9 +122,9 @@ func TestTheCostOfAHeavyRunOnTheTwin(t *testing.T) {
 		t.Errorf("the trace holds %d values", len(trace.IQ))
 	}
 	for _, name := range []string{
-		"read schedule", "compile", "prepare", "start", "wait done", "get results", "the same from JSON (Go)",
+		"read schedule", "compile", "prepare", "start", "wait done", "get results",
 	} {
 		t.Logf("%-24s %v", name, steps[name])
 	}
-	t.Logf("%d bins and a trace of %d points; %d bytes as JSON", len(results["m"].IQ), len(results["trace"].IQ), len(text))
+	t.Logf("%d bins and a trace of %d points", len(results["m"].IQ), len(results["trace"].IQ))
 }

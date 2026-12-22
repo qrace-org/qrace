@@ -37,7 +37,6 @@ const (
 	deviceConfig
 	schedule
 	timedSchedule
-	conversionOptions
 	compiledInstructions
 	clusterInstructions
 )
@@ -48,7 +47,6 @@ type (
 	DeviceConfig         struct{}
 	Schedule             struct{}
 	TimedSchedule        struct{}
-	ConversionOptions    struct{}
 	CompiledInstructions struct{}
 	ClusterInstructions  struct{}
 )
@@ -57,14 +55,13 @@ func (HardwareConfig) kind() kind       { return hardwareConfig }
 func (DeviceConfig) kind() kind         { return deviceConfig }
 func (Schedule) kind() kind             { return schedule }
 func (TimedSchedule) kind() kind        { return timedSchedule }
-func (ConversionOptions) kind() kind    { return conversionOptions }
 func (CompiledInstructions) kind() kind { return compiledInstructions }
 func (ClusterInstructions) kind() kind  { return clusterInstructions }
 
 // names are what the Go types that hold each kind are called.
 var names = [...]string{
 	"qblox.HardwareConfig", "schedule.DeviceConfig", "schedule.Schedule", "schedule.TimedSchedule",
-	"conversion options", "compiled instructions", "qblox.ClusterInstructions",
+	"compiled instructions", "qblox.ClusterInstructions",
 }
 
 // Document is a document the library has read and checked, which cannot change. Its zero value
@@ -149,14 +146,6 @@ func (d Document[K]) get() (*handle, error) {
 	return d.handle, nil
 }
 
-// pointer is the library's pointer, or nil for the zero value, which the library takes as none.
-func (d Document[K]) pointer() unsafe.Pointer {
-	if d.handle == nil {
-		return nil
-	}
-	return d.handle.pointer
-}
-
 // produce runs a call that writes a handle, and holds what it wrote.
 func produce[K Kind](action func(output *unsafe.Pointer) C.RfqStatus) (Document[K], error) {
 	var k K
@@ -191,8 +180,6 @@ func read(k kind, text *C.char, format C.RfqFormat, output *unsafe.Pointer) C.Rf
 		return C.rfq_schedule_read(text, format, (**C.RfqSchedule)(unsafe.Pointer(output)))
 	case timedSchedule:
 		return C.rfq_timed_schedule_read(text, format, (**C.RfqTimedSchedule)(unsafe.Pointer(output)))
-	case conversionOptions:
-		return C.rfq_conversion_options_read(text, format, (**C.RfqConversionOptions)(unsafe.Pointer(output)))
 	case clusterInstructions:
 		return C.rfq_cluster_instructions_read(text, format, (**C.RfqClusterInstructions)(unsafe.Pointer(output)))
 	}
@@ -209,8 +196,6 @@ func toJSON(h *handle, json **C.char) C.RfqStatus {
 		return C.rfq_schedule_to_json((*C.RfqSchedule)(h.pointer), json)
 	case timedSchedule:
 		return C.rfq_timed_schedule_to_json((*C.RfqTimedSchedule)(h.pointer), json)
-	case conversionOptions:
-		return C.rfq_conversion_options_to_json((*C.RfqConversionOptions)(h.pointer), json)
 	case compiledInstructions:
 		return C.rfq_compiled_instructions_to_json((*C.RfqCompiledInstructions)(h.pointer), json)
 	default:
@@ -228,8 +213,6 @@ func free(h handle) {
 		C.rfq_schedule_free((*C.RfqSchedule)(h.pointer))
 	case timedSchedule:
 		C.rfq_timed_schedule_free((*C.RfqTimedSchedule)(h.pointer))
-	case conversionOptions:
-		C.rfq_conversion_options_free((*C.RfqConversionOptions)(h.pointer))
 	case compiledInstructions:
 		C.rfq_compiled_instructions_free((*C.RfqCompiledInstructions)(h.pointer))
 	default:
@@ -279,30 +262,29 @@ func CompileToDevice(gates Document[Schedule], device Document[DeviceConfig]) (D
 	})
 }
 
-// ConvertToSchedule converts an OpenQASM 3 program to a schedule. Options that are the zero
-// value are none.
-func ConvertToSchedule(program string, options Document[ConversionOptions]) (Document[Schedule], error) {
+// ConvertToSchedule converts an OpenQASM 3 program to a schedule. Options that are nil are
+// none.
+func ConvertToSchedule(program string, options *ConversionOptions) (Document[Schedule], error) {
 	cProgram, err := newText("program", program)
 	if err != nil {
 		return Document[Schedule]{}, err
 	}
 	defer C.free(unsafe.Pointer(cProgram))
-	defer runtime.KeepAlive(options.handle)
+	defer runtime.KeepAlive(options)
 	return produce[Schedule](func(output *unsafe.Pointer) C.RfqStatus {
 		return C.rfq_convert_to_schedule(
-			cProgram, (*C.RfqConversionOptions)(options.pointer()), (**C.RfqSchedule)(unsafe.Pointer(output)),
+			cProgram, options.get(), (**C.RfqSchedule)(unsafe.Pointer(output)),
 		)
 	})
 }
 
-// Compile compiles an OpenQASM 3 program to instructions. Options that are the zero value are
-// none.
+// Compile compiles an OpenQASM 3 program to instructions. Options that are nil are none.
 func Compile(
 	program string,
 	device Document[DeviceConfig],
 	hardware Document[HardwareConfig],
 	repetitions uint32,
-	options Document[ConversionOptions],
+	options *ConversionOptions,
 ) (Document[CompiledInstructions], error) {
 	deviceHandle, err := device.get()
 	if err != nil {
@@ -319,14 +301,14 @@ func Compile(
 	defer C.free(unsafe.Pointer(cProgram))
 	defer runtime.KeepAlive(deviceHandle)
 	defer runtime.KeepAlive(hardwareHandle)
-	defer runtime.KeepAlive(options.handle)
+	defer runtime.KeepAlive(options)
 	return produce[CompiledInstructions](func(output *unsafe.Pointer) C.RfqStatus {
 		return C.rfq_compile(
 			cProgram,
 			(*C.RfqDeviceConfig)(deviceHandle.pointer),
 			(*C.RfqHardwareConfig)(hardwareHandle.pointer),
 			C.uint32_t(repetitions),
-			(*C.RfqConversionOptions)(options.pointer()),
+			options.get(),
 			(**C.RfqCompiledInstructions)(unsafe.Pointer(output)),
 		)
 	})
@@ -437,19 +419,6 @@ func (c *QbloxCluster) GetResults(instructions Document[ClusterInstructions]) ([
 	return read, nil
 }
 
-// GetResultsJSON is what a run of instructions measured, as the library writes it in JSON.
-func (c *QbloxCluster) GetResultsJSON(instructions Document[ClusterInstructions]) (string, error) {
-	var results *C.RfqResults
-	err := c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
-		return C.rfq_qblox_get_results(cluster, i, &results)
-	})
-	if err != nil {
-		return "", err
-	}
-	defer C.rfq_results_free(results)
-	return callForJSON(func(json **C.char) C.RfqStatus { return C.rfq_results_to_json(results, json) })
-}
-
 func getResult(result *C.RfqAcquisitionResult) Result {
 	read := Result{
 		Label:       C.GoString(result.label),
@@ -490,18 +459,58 @@ func getSlice[T any, P any](start *P, length int) []T {
 	return unsafe.Slice((*T)(unsafe.Pointer(start)), length)
 }
 
-// ClusterNames are the names of the clusters that instructions were compiled for, as JSON.
-func ClusterNames(compiled Document[CompiledInstructions]) (string, error) {
-	return compiledJSON(compiled, func(compiled *C.RfqCompiledInstructions, json **C.char) C.RfqStatus {
-		return C.rfq_compiled_instructions_get_names(compiled, json)
-	})
+// ClusterNames are the names of the clusters that instructions were compiled for.
+func ClusterNames(compiled Document[CompiledInstructions]) ([]string, error) {
+	h, err := compiled.get()
+	if err != nil {
+		return nil, err
+	}
+	defer runtime.KeepAlive(h)
+	pointer := (*C.RfqCompiledInstructions)(h.pointer)
+	var count C.size_t
+	if err := call(func() C.RfqStatus { return C.rfq_compiled_instructions_get_name_count(pointer, &count) }); err != nil {
+		return nil, err
+	}
+	names := make([]string, count)
+	for index := range names {
+		var name *C.char
+		err := call(func() C.RfqStatus {
+			return C.rfq_compiled_instructions_get_name(pointer, C.size_t(index), &name)
+		})
+		if err != nil {
+			return nil, err
+		}
+		names[index] = C.GoString(name)
+	}
+	return names, nil
 }
 
-// Generic is what to set the local oscillators outside the clusters to, as JSON.
-func Generic(compiled Document[CompiledInstructions]) (string, error) {
-	return compiledJSON(compiled, func(compiled *C.RfqCompiledInstructions, json **C.char) C.RfqStatus {
-		return C.rfq_compiled_instructions_get_generic(compiled, json)
-	})
+// Generic is what to set the local oscillators outside the clusters to.
+func Generic(compiled Document[CompiledInstructions]) (map[string]float64, error) {
+	h, err := compiled.get()
+	if err != nil {
+		return nil, err
+	}
+	defer runtime.KeepAlive(h)
+	pointer := (*C.RfqCompiledInstructions)(h.pointer)
+	var count C.size_t
+	err = call(func() C.RfqStatus { return C.rfq_compiled_instructions_get_generic_count(pointer, &count) })
+	if err != nil {
+		return nil, err
+	}
+	generic := make(map[string]float64, count)
+	for index := range int(count) {
+		var name *C.char
+		var value C.double
+		err := call(func() C.RfqStatus {
+			return C.rfq_compiled_instructions_get_generic(pointer, C.size_t(index), &name, &value)
+		})
+		if err != nil {
+			return nil, err
+		}
+		generic[C.GoString(name)] = float64(value)
+	}
+	return generic, nil
 }
 
 // Cluster is the instructions of the cluster of a name.
@@ -521,15 +530,4 @@ func Cluster(compiled Document[CompiledInstructions], name string) (Document[Clu
 			(*C.RfqCompiledInstructions)(h.pointer), cName, (**C.RfqClusterInstructions)(unsafe.Pointer(output)),
 		)
 	})
-}
-
-func compiledJSON(
-	compiled Document[CompiledInstructions], action func(*C.RfqCompiledInstructions, **C.char) C.RfqStatus,
-) (string, error) {
-	h, err := compiled.get()
-	if err != nil {
-		return "", err
-	}
-	defer runtime.KeepAlive(h)
-	return callForJSON(func(json **C.char) C.RfqStatus { return action((*C.RfqCompiledInstructions)(h.pointer), json) })
 }

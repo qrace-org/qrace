@@ -16,18 +16,19 @@
 //! one that is wrong. The compile functions take handles and return them. A handle is freed with
 //! the `_free` function of its type, and written back as JSON with its `_to_json` function.
 
-use std::ffi::c_char;
+use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
 use rfqontrol::qblox::{ClusterInstructions, CompiledInstructions, HardwareConfig};
-use rfqontrol::schedule::{ConversionOptions, QuantumDevice, Schedule, TimedSchedule};
+use rfqontrol::schedule::{QuantumDevice, Schedule, TimedSchedule};
 use rfqontrol::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::answers::get_index_error;
 use crate::error::{RfqStatus, run};
-use crate::text::{get_null_error, get_text, set_json};
+use crate::text::{get_c_string, get_null_error, get_text, set_json};
 
 /// How the text of a document is written. Defined alike in `rfqontrol_twin.h`.
 #[repr(C)]
@@ -51,12 +52,33 @@ pub struct RfqSchedule(pub(crate) Schedule);
 /// A schedule whose operations each have a time, checked.
 pub struct RfqTimedSchedule(pub(crate) TimedSchedule);
 
-/// What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
-/// it includes and how long `1dt` is.
-pub struct RfqConversionOptions(pub(crate) ConversionOptions);
-
 /// The instructions of each cluster, by name, and the settings of the instruments outside them.
-pub struct RfqCompiledInstructions(pub(crate) CompiledInstructions);
+pub struct RfqCompiledInstructions {
+    pub(crate) compiled: CompiledInstructions,
+    /// The names of the clusters, and the generic settings, as the getters hand them out.
+    names: Vec<CString>,
+    generic: Vec<(CString, f64)>,
+}
+
+impl RfqCompiledInstructions {
+    pub(crate) fn new(compiled: CompiledInstructions) -> Result<Self> {
+        let names = compiled
+            .clusters
+            .keys()
+            .map(|name| get_c_string(name))
+            .collect::<Result<_>>()?;
+        let generic = compiled
+            .generic
+            .iter()
+            .map(|(name, value)| Ok((get_c_string(name)?, *value)))
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            compiled,
+            names,
+            generic,
+        })
+    }
+}
 
 /// What one cluster runs.
 pub struct RfqClusterInstructions(pub(crate) ClusterInstructions);
@@ -274,57 +296,6 @@ pub unsafe extern "C" fn rfq_timed_schedule_free(schedule: *mut RfqTimedSchedule
     unsafe { free(schedule) }
 }
 
-/// Reads conversion options from JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc":
-/// "gate ..."}, "time_step": 1e-9}`, any of which may be left out. An input is a number, `true`
-/// or `false`, or a list of these for an array; a duration is a number of seconds. `time_step` is
-/// how long `1dt` is, in seconds. Free it with `rfq_conversion_options_free`.
-///
-/// # Safety
-///
-/// As for `rfq_hardware_config_read`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_read(
-    text: *const c_char,
-    format: RfqFormat,
-    options: *mut *mut RfqConversionOptions,
-) -> RfqStatus {
-    // SAFETY: as the caller guarantees.
-    unsafe {
-        read(text, options, "options", |text| {
-            Ok(RfqConversionOptions(match format {
-                RfqFormat::RFQ_FORMAT_JSON => ConversionOptions::from_json(text)?,
-                _ => return Err(get_format_error("conversion options", "JSON", format)),
-            }))
-        })
-    }
-}
-
-/// Writes conversion options to `*json`. Free it with `rfq_free_string`.
-///
-/// # Safety
-///
-/// `options` must be a handle of conversion options, and `json` must point to memory a pointer can
-/// be written to.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_to_json(
-    options: *const RfqConversionOptions,
-    json: *mut *mut c_char,
-) -> RfqStatus {
-    // SAFETY: as the caller guarantees.
-    unsafe { to_json(options, "options", json, |options| &options.0) }
-}
-
-/// Frees conversion options. Passing null does nothing.
-///
-/// # Safety
-///
-/// `options` must be null or a handle that was not freed before.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_conversion_options_free(options: *mut RfqConversionOptions) {
-    // SAFETY: as the caller guarantees.
-    unsafe { free(options) }
-}
-
 /// Writes compiled instructions to `*json`: an object from cluster name to that cluster's
 /// instructions, and beside them, under `generic`, what to set the local oscillators outside the
 /// clusters to, if any. Free it with `rfq_free_string`.
@@ -339,7 +310,7 @@ pub unsafe extern "C" fn rfq_compiled_instructions_to_json(
     json: *mut *mut c_char,
 ) -> RfqStatus {
     // SAFETY: as the caller guarantees.
-    unsafe { to_json(compiled, "compiled", json, |compiled| &compiled.0) }
+    unsafe { to_json(compiled, "compiled", json, |compiled| &compiled.compiled) }
 }
 
 /// Writes to `*instructions` a handle of the instructions of the cluster `name`, which
@@ -361,8 +332,8 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_cluster(
         put(instructions, "instructions", || {
             let compiled = get(compiled, "compiled")?;
             let name = get_text(name, "name")?;
-            let cluster = compiled.0.clusters.get(name).ok_or_else(|| {
-                let names: Vec<&String> = compiled.0.clusters.keys().collect();
+            let cluster = compiled.compiled.clusters.get(name).ok_or_else(|| {
+                let names: Vec<&String> = compiled.compiled.clusters.keys().collect();
                 let message = format!("no cluster '{name}' was compiled for; there are {names:?}");
                 Error::new(ErrorKind::InvalidInput, message)
             })?;
@@ -371,41 +342,109 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_cluster(
     }
 }
 
-/// Writes to `*json` the names of the clusters that were compiled for, a JSON list of strings,
-/// which `rfq_compiled_instructions_get_cluster` takes. Free it with `rfq_free_string`.
+/// Writes to `*count` how many clusters were compiled for.
 ///
 /// # Safety
 ///
-/// `compiled` must be a handle of compiled instructions, and `json` must point to memory a
-/// pointer can be written to.
+/// `compiled` must be a handle of compiled instructions, and `count` must point to memory a
+/// `size_t` can be written to.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_compiled_instructions_get_names(
+pub unsafe extern "C" fn rfq_compiled_instructions_get_name_count(
     compiled: *const RfqCompiledInstructions,
-    json: *mut *mut c_char,
+    count: *mut usize,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let compiled = unsafe { get(compiled, "compiled") }?;
-        let names: Vec<&String> = compiled.0.clusters.keys().collect();
-        // SAFETY: as the caller guarantees.
-        unsafe { set_json(json, "json", &names) }
+        if count.is_null() {
+            return Err(get_null_error("count"));
+        }
+        // SAFETY: `count` is not null, and the caller guarantees it can be written to.
+        unsafe { count.write(compiled.names.len()) };
+        Ok(())
     }))
 }
 
-/// Writes to `*json` what to set the local oscillators outside the clusters to: a JSON object
-/// from `lo0.frequency`, in hertz, or `lo0.power` to a number, empty if there are none. Free it
-/// with `rfq_free_string`.
+/// Writes to `*name` the name of the cluster at `index`, from 0, which
+/// `rfq_compiled_instructions_get_cluster` takes. The string is valid until the instructions are
+/// freed.
 ///
 /// # Safety
 ///
-/// As for `rfq_compiled_instructions_get_names`.
+/// `compiled` must be a handle of compiled instructions, and `name` must point to memory a pointer
+/// can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_compiled_instructions_get_name(
+    compiled: *const RfqCompiledInstructions,
+    index: usize,
+    name: *mut *const c_char,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as the caller guarantees.
+        let compiled = unsafe { get(compiled, "compiled") }?;
+        if name.is_null() {
+            return Err(get_null_error("name"));
+        }
+        let found = (compiled.names.get(index))
+            .ok_or_else(|| get_index_error(index, "clusters number", compiled.names.len()))?;
+        // SAFETY: `name` is not null, and the caller guarantees it can be written to.
+        unsafe { name.write(found.as_ptr()) };
+        Ok(())
+    }))
+}
+
+/// Writes to `*count` how many settings there are of the local oscillators outside the clusters.
+///
+/// # Safety
+///
+/// As for `rfq_compiled_instructions_get_name_count`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_compiled_instructions_get_generic_count(
+    compiled: *const RfqCompiledInstructions,
+    count: *mut usize,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as the caller guarantees.
+        let compiled = unsafe { get(compiled, "compiled") }?;
+        if count.is_null() {
+            return Err(get_null_error("count"));
+        }
+        // SAFETY: `count` is not null, and the caller guarantees it can be written to.
+        unsafe { count.write(compiled.generic.len()) };
+        Ok(())
+    }))
+}
+
+/// Writes the setting at `index`, from 0, of the local oscillators outside the clusters: to
+/// `*name` what is set, `lo0.frequency`, in hertz, or `lo0.power`, and to `*value` what to set it
+/// to. The string is valid until the instructions are freed.
+///
+/// # Safety
+///
+/// `compiled` must be a handle of compiled instructions, and `name` and `value` must point to
+/// memory a pointer and a double can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_compiled_instructions_get_generic(
     compiled: *const RfqCompiledInstructions,
-    json: *mut *mut c_char,
+    index: usize,
+    name: *mut *const c_char,
+    value: *mut f64,
 ) -> RfqStatus {
-    // SAFETY: as the caller guarantees.
-    unsafe { to_json(compiled, "compiled", json, |compiled| &compiled.0.generic) }
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as the caller guarantees.
+        let compiled = unsafe { get(compiled, "compiled") }?;
+        if name.is_null() || value.is_null() {
+            return Err(get_null_error("name' or 'value"));
+        }
+        let (found, number) = (compiled.generic.get(index))
+            .ok_or_else(|| get_index_error(index, "settings number", compiled.generic.len()))?;
+        // SAFETY: neither is null, and the caller guarantees they can be written to.
+        unsafe {
+            name.write(found.as_ptr());
+            value.write(*number);
+        }
+        Ok(())
+    }))
 }
 
 /// Frees compiled instructions. Passing null does nothing.

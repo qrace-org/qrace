@@ -15,6 +15,8 @@ package qblox
 import (
 	"encoding/json"
 	"math"
+
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 )
 
 // Identity is a cluster's answer to *IDN?.
@@ -41,8 +43,43 @@ type Module struct {
 	IsRF  bool   `json:"is_rf"`
 }
 
-// Sequence is what one sequencer runs, in the layout of qblox-instruments' sequence files.
-type Sequence struct {
+// Sequence is what one sequencer runs: its program, waveforms, weights and acquisitions, held
+// by the library and checked as NewSequence makes it. It cannot change. The zero value holds
+// none, and is refused where one is wanted.
+type Sequence struct{ handle *ffi.Sequence }
+
+// NewSequence makes a sequence of a Q1ASM program, its waveforms and weights by name, and room
+// for what it acquires by name. A map that is nil holds nothing.
+//
+// It fails with rfqontrol.InvalidInput if the program is not ASCII or too long, a name is one a
+// cluster cannot hold, or a sample is outside -1 to 1.
+func NewSequence(
+	program string, waveforms, weights map[string]Waveform, acquisitions map[string]AcquisitionSpec,
+) (Sequence, error) {
+	handle, err := ffi.NewSequence(
+		program, getEntries(waveforms, newWaveform), getEntries(weights, newWaveform),
+		getEntries(acquisitions, func(spec AcquisitionSpec) ffi.AcquisitionSpec {
+			return ffi.AcquisitionSpec{NumBins: spec.NumBins, Index: spec.Index}
+		}),
+	)
+	return Sequence{handle}, err
+}
+
+func newWaveform(waveform Waveform) ffi.Waveform {
+	return ffi.Waveform{Data: waveform.Data, Index: waveform.Index}
+}
+
+func getEntries[T, U any](entries map[string]T, convert func(T) U) map[string]U {
+	converted := make(map[string]U, len(entries))
+	for name, entry := range entries {
+		converted[name] = convert(entry)
+	}
+	return converted
+}
+
+// SequenceView is what a sequencer of compiled instructions runs, in the layout of
+// qblox-instruments' sequence files. NewSequence makes a Sequence of its fields.
+type SequenceView struct {
 	// Program is Q1ASM source.
 	Program      string                     `json:"program"`
 	Waveforms    map[string]Waveform        `json:"waveforms"`
@@ -51,14 +88,9 @@ type Sequence struct {
 }
 
 // MarshalJSON writes every field, an empty one as {}, as the other languages do.
-func (s Sequence) MarshalJSON() ([]byte, error) {
-	type fields struct {
-		Program      string                     `json:"program"`
-		Waveforms    map[string]Waveform        `json:"waveforms"`
-		Weights      map[string]Waveform        `json:"weights"`
-		Acquisitions map[string]AcquisitionSpec `json:"acquisitions"`
-	}
-	written := fields{s.Program, s.Waveforms, s.Weights, s.Acquisitions}
+func (s SequenceView) MarshalJSON() ([]byte, error) {
+	type fields SequenceView
+	written := fields(s)
 	if written.Waveforms == nil {
 		written.Waveforms = map[string]Waveform{}
 	}

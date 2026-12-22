@@ -204,7 +204,7 @@ func TestInstructionsAreWrittenAsTheOtherLanguagesWriteThem(t *testing.T) {
 			t.Errorf("no %s in %s", field, written)
 		}
 	}
-	empty, err := json.Marshal(qblox.Sequence{Program: "stop"})
+	empty, err := json.Marshal(qblox.SequenceView{Program: "stop"})
 	if err != nil || string(empty) != `{"program":"stop","waveforms":{},"weights":{},"acquisitions":{}}` {
 		t.Errorf("an empty sequence is written as %s, error %v", empty, err)
 	}

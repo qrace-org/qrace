@@ -50,6 +50,32 @@ pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a
     })
 }
 
+/// Borrows an array the caller passed in. A null one of no elements is empty.
+///
+/// # Safety
+///
+/// `values` must be null or point to `length` values that outlive `'a`.
+pub(crate) unsafe fn get_array<'a, T>(
+    values: *const T,
+    length: usize,
+    name: &str,
+) -> Result<&'a [T]> {
+    if length == 0 {
+        return Ok(&[]);
+    }
+    if values.is_null() {
+        return Err(get_null_error(name));
+    }
+    // SAFETY: `values` is not null, and the caller guarantees it points to `length` values.
+    Ok(unsafe { std::slice::from_raw_parts(values, length) })
+}
+
+/// A string this library hands out, which cannot hold the zero byte that would end it early.
+pub(crate) fn get_c_string(text: &str) -> Result<CString> {
+    CString::new(text)
+        .map_err(|_| Error::new(ErrorKind::Protocol, format!("{text:?} holds a zero byte")))
+}
+
 /// Hands `value` to the caller as a JSON string, which `rfq_free_string` frees.
 ///
 /// # Safety

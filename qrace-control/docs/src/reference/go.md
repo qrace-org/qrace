@@ -21,9 +21,14 @@ func main() {
 	defer cluster.Close()
 
 	index := uint32(0)
-	sequence := qblox.Sequence{
-		Program:   "play 0, 0, 4\nstop",
-		Waveforms: map[string]qblox.Waveform{"block": {Data: []float64{0.5, 0.5, 0.5, 0.5}, Index: &index}},
+	sequence, err := qblox.NewSequence(
+		"play 0, 0, 4\nstop",
+		map[string]qblox.Waveform{"block": {Data: []float64{0.5, 0.5, 0.5, 0.5}, Index: &index}},
+		nil, // weights
+		nil, // acquisitions
+	)
+	if err != nil {
+		log.Fatal(err)
 	}
 	if err := cluster.UploadSequence(2, 0, sequence); err != nil { // slot 2, sequencer 0
 		log.Fatal(err)
@@ -89,16 +94,18 @@ err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
 | --- | --- |
 | `Identity` | `Manufacturer`, `Model`, `Serial`, `FirmwareVersion`, `ScpiVersion` (`Major`, `Minor`) |
 | `Module` | `Slot`, `Model`, `IsRF`; `GetModules` returns them by slot |
-| `Sequence` | `Program`, `Waveforms`, `Weights`, `Acquisitions` |
+| `Sequence` | Made by `NewSequence(program, waveforms, weights, acquisitions)`, which checks it; the zero value is refused |
+| `SequenceView` | `Program`, `Waveforms`, `Weights`, `Acquisitions`: what compiled instructions hold, and the layout of a sequence file |
 | `Waveform` | `Data`, `Index` |
 | `AcquisitionSpec` | `NumBins`, `Index` |
 | `SequencerStatus` | `Status`, `State`, `ExitCode`, `InfoFlags`, `WarnFlags`, `ErrFlags`, `Log` |
-| `ModuleParameter` | A name: `OutputAttenuation`, `InputAttenuation`, `InputGain`, `DacOffset`, `OutputAmplifierOffset`, `InputOffset`, `LoFrequency`, `LoEnabled` |
+| `ModuleParameter` | An enum: `OutputAttenuation`, `InputAttenuation`, `InputGain`, `DacOffset`, `OutputAmplifierOffset`, `InputOffset`, `LoFrequency`, `LoEnabled` |
 | `ChannelMap` | Two lists of channels: those of path 0, then those of path 1 |
 | `Acquisition` | `Index`, `Acquisition.Scope.Path0` and `.Path1` (`Data`, `IsOutOfRange`, `AvgCnt`), `Acquisition.Bins` (`Integration.Path0` and `.Path1`, `Threshold`, `AvgCnt`) |
 
 - `SequencerStatus.Status` is a `qblox.SequencerStatuses` (`StatusOkay`, `StatusWarning`, `StatusError`) and `.State` a `qblox.SequencerStates` (`StateIdle`, `StateArmed`, `StateRunning`, `StateQ1Stopped`, `StateStopped`).
 - In an acquisition, a bin nothing was acquired into is NaN.
+- The statuses, identity, modules, acquisitions, channel maps and results cross from the library as values and arrays. Only `GetSequencerConfig`, `GetScopeConfig`, `GetIOChannelConfig`, their `Update...` methods, `GetIOChannelScopeData` and `qasm.Parse` cross as JSON: they have no fixed shape.
 - `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
 
 ## Run a program
@@ -138,15 +145,17 @@ of the program's [inputs](./openqasm.md#inputs), the text of the
 
 ```go
 options := qasm.Options{
-	Inputs:   map[string]any{"theta": 0.5, "count": 3},
+	Inputs:   map[string]qasm.Input{"theta": qasm.Float(0.5), "count": qasm.Int(3)},
 	Includes: map[string]string{"mygates.inc": string(gates)},
 	TimeStep: 1e-9, // how long 1dt is, in seconds; 0 for none
 }
 compiled, err := qblox.CompileProgramWith(string(program), device, hardware, 1024, options)
 ```
 
-An input that is an array is given a slice, with a slice in it for each dimension after the first:
-`"places": []int{3, 1, 2}`. A `[]byte` is not one: it is written as a string, and refused.
+An input is made with `qasm.Bool`, `qasm.Int` or `qasm.Float` (a duration is a number of seconds),
+and an array with `qasm.Bools`, `qasm.Ints` or `qasm.Floats`, given its values with the last
+dimension varying fastest, and its dimensions if it has more than one:
+`"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)`. The zero `qasm.Input` holds none, and is refused.
 
 In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
@@ -175,8 +184,8 @@ if err := rack.SetCurrent(2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amp
 current, err := rack.GetCurrent(2, 0)
 ```
 
-Its methods are those of the Rust `SpiRack`. A span is a `spirack.Span`, such as
-`spirack.RangeMaxBi`, and a ramp a `*spirack.Ramp`, nil for none. A `SpiRack` is safe for use by
+Its methods are those of the Rust `SpiRack`. A module's type is a `spirack.ModuleType`, `S4g` or
+`D5a`, a span a `spirack.Span`, such as `spirack.RangeMaxBi`, and a ramp a `*spirack.Ramp`, nil for none. A `SpiRack` is safe for use by
 several goroutines, whose calls are made one at a time: a ramp makes the others wait, `Close`
 among them. `Connect` takes the serial port of the rack, or the `socket://host:port` of an
 [emulated one](./spi-rack.md#the-emulator).

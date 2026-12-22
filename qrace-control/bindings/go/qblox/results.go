@@ -14,7 +14,9 @@ package qblox
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
@@ -246,15 +248,44 @@ func getPointers(numbers []float64) []*float64 {
 // results is what GetResults returned. register is the name of a register of bits, or of one
 // bit.
 func JoinBits(results map[string]AcquisitionResult, register string) ([]uint64, error) {
-	resultsJSON, err := input.Marshal("results", results)
-	if err != nil {
-		return nil, err
+	given := make([]ffi.Result, 0, len(results))
+	for _, label := range slices.Sorted(maps.Keys(results)) {
+		given = append(given, writeResult(label, results[label]))
 	}
-	text, err := ffi.QbloxJoinBits(resultsJSON, register)
-	if err != nil {
-		return nil, err
+	return ffi.QbloxJoinBits(given, register)
+}
+
+// writeResult is a result as the library takes it: the values are those of the field its
+// protocol and bin mode have, which newResult set.
+func writeResult(label string, result AcquisitionResult) ffi.Result {
+	written := ffi.Result{
+		Label:       label,
+		Protocol:    string(result.Protocol),
+		BinMode:     string(result.BinMode),
+		Repetitions: result.Repetitions,
 	}
-	return input.Decode[[]uint64]([]byte(text))
+	switch {
+	case result.BinMode == BinModeDistribution:
+		written.Kind = ffi.ValuesDistribution
+		if result.Distribution != nil {
+			written.Counts, written.Occurrences = result.Distribution.Counts, result.Distribution.Occurrences
+		}
+	case result.Protocol == ThresholdedIQIntegration || result.Protocol == ThresholdedTriggerCount:
+		written.Kind, written.Values = ffi.ValuesThresholded, result.Thresholded
+	case result.Protocol == TriggerCount:
+		written.Kind, written.Values = ffi.ValuesCounts, result.Counts
+	case result.Protocol == Timetag:
+		written.Kind, written.Values = ffi.ValuesTimes, result.Times
+	case result.Protocol == TimetagTrace:
+		written.Kind = ffi.ValuesTimeTraces
+		for _, trace := range result.TimeTraces {
+			written.Values = append(written.Values, trace...)
+			written.TraceEnds = append(written.TraceEnds, len(written.Values))
+		}
+	default:
+		written.Kind, written.IQ = ffi.ValuesIQ, result.IQ
+	}
+	return written
 }
 
 // A number that is not finite is null in JSON.

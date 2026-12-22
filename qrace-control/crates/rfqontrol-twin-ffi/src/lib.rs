@@ -14,10 +14,13 @@
 //! from another language for its tests.
 //!
 //! It follows the rules of `rfqontrol-ffi`: a chip and a wiring cross the boundary as opaque
-//! handles, each read from text and checked as it is read, and the options of a twin as a struct.
+//! handles, each made of values or read from text and checked as it is, and their values and the
+//! options of a twin as structs.
 //! Every function returns an [`RfqTwinStatus`]; when it is not `RFQ_TWIN_OK`,
 //! [`rfq_twin_last_error_message`] says why. No panic leaves the library. It is a library of its
 //! own, with names of its own, so that a program can link it beside `rfqontrol-ffi`.
+
+mod values;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -27,7 +30,9 @@ use std::{ptr, slice};
 
 use rfqontrol_twin::{Chip, Emulators, Format, Options, Twin, Wiring};
 use serde::Serialize;
-use serde_json::json;
+
+pub use crate::values::*;
+use crate::values::{ChipView, Names, WiringView, get_start};
 
 thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
@@ -59,11 +64,31 @@ pub enum RfqFormat {
 }
 
 /// A chip, checked: each value in its range, and its names matching.
-pub struct RfqTwinChip(Chip);
+pub struct RfqTwinChip {
+    chip: Chip,
+    view: ChipView,
+}
+
+impl RfqTwinChip {
+    fn new(chip: Chip) -> Result<Self, Failure> {
+        let view = ChipView::new(&chip)?;
+        Ok(Self { chip, view })
+    }
+}
 
 /// How the instruments are wired to a chip, checked as far as it can be without the chip and the
 /// cluster, which starting a twin checks.
-pub struct RfqTwinWiring(Wiring);
+pub struct RfqTwinWiring {
+    wiring: Wiring,
+    view: WiringView,
+}
+
+impl RfqTwinWiring {
+    fn new(wiring: Wiring) -> Result<Self, Failure> {
+        let view = WiringView::new(&wiring)?;
+        Ok(Self { wiring, view })
+    }
+}
 
 /// The type of a module of a twin's cluster.
 #[repr(C)]
@@ -103,9 +128,56 @@ pub struct RfqTwinOptions {
     pub idn: *const c_char,
 }
 
+/// Where an SPI rack of a twin listens.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTwinRack {
+    pub name: *const c_char,
+    /// `socket://HOST:PORT`.
+    pub address: *const c_char,
+}
+
+/// Where a twin's instruments listen, which a program connects to as to real instruments.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTwinAddresses {
+    /// The cluster's, as `HOST:PORT`.
+    pub cluster: *const c_char,
+    /// `rack_count` racks, in the order of their names.
+    pub racks: *const RfqTwinRack,
+    pub rack_count: usize,
+}
+
 /// A running twin: its cluster and SPI racks, until `rfq_twin_stop`.
 pub struct RfqTwin {
-    emulators: Emulators,
+    _emulators: Emulators,
+    /// What `cluster` and `racks` point to.
+    _names: Names,
+    cluster: *const c_char,
+    racks: Vec<RfqTwinRack>,
+}
+
+impl RfqTwin {
+    fn new(emulators: Emulators) -> Result<Self, Failure> {
+        let (cluster, racks) = emulators.get_addresses();
+        let mut names = Names::default();
+        let cluster = names.add(&cluster)?;
+        let racks = racks
+            .iter()
+            .map(|(name, address)| {
+                Ok(RfqTwinRack {
+                    name: names.add(name)?,
+                    address: names.add(address)?,
+                })
+            })
+            .collect::<Result<_, Failure>>()?;
+        Ok(Self {
+            _emulators: emulators,
+            _names: names,
+            cluster,
+            racks,
+        })
+    }
 }
 
 type Failure = (RfqTwinStatus, String);
@@ -130,7 +202,7 @@ pub unsafe extern "C" fn rfq_twin_chip_read(
         put(chip, "chip", || {
             let text = get_text(text, "text")?;
             let chip = Chip::parse(text, get_format(format)).map_err(invalid)?;
-            Ok(RfqTwinChip(chip))
+            RfqTwinChip::new(chip)
         })
     }
 }
@@ -147,7 +219,7 @@ pub unsafe extern "C" fn rfq_twin_chip_to_json(
 ) -> RfqTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { put_json(json, &get(chip, "chip")?.0) }
+        unsafe { put_json(json, &get(chip, "chip")?.chip) }
     }))
 }
 
@@ -181,7 +253,7 @@ pub unsafe extern "C" fn rfq_twin_wiring_read(
             let text = get_text(text, "text")?;
             let wiring = Wiring::parse(text, get_format(format)).map_err(invalid)?;
             wiring.check_values().map_err(invalid)?;
-            Ok(RfqTwinWiring(wiring))
+            RfqTwinWiring::new(wiring)
         })
     }
 }
@@ -199,7 +271,7 @@ pub unsafe extern "C" fn rfq_twin_wiring_to_json(
 ) -> RfqTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { put_json(json, &get(wiring, "wiring")?.0) }
+        unsafe { put_json(json, &get(wiring, "wiring")?.wiring) }
     }))
 }
 
@@ -242,38 +314,45 @@ pub unsafe extern "C" fn rfq_twin_start(
                 Some(options) => get_options(options)?,
                 None => Options::default(),
             };
-            let emulators = Twin::start_with_options(chip.0.clone(), wiring.0.clone(), &options)
-                .map_err(|error| {
-                    if error.is_listening() {
-                        listening(error)
-                    } else {
-                        invalid(error)
-                    }
-                })?;
-            Ok(RfqTwin { emulators })
+            let emulators =
+                Twin::start_with_options(chip.chip.clone(), wiring.wiring.clone(), &options)
+                    .map_err(|error| {
+                        if error.is_listening() {
+                            listening(error)
+                        } else {
+                            invalid(error)
+                        }
+                    })?;
+            RfqTwin::new(emulators)
         })
     }
 }
 
-/// Writes the twin's addresses to `*json`: `cluster`, the cluster's as `HOST:PORT`, and `racks`,
-/// each SPI rack's by name as `socket://HOST:PORT`, which a program connects to as to real
-/// instruments. Free it with `rfq_twin_free_string`.
+/// Writes the twin's addresses to `*addresses`. Its pointers are valid until the twin is stopped.
 ///
 /// # Safety
 ///
-/// `twin` must be a handle of a running twin. `json` must point to memory a pointer can be
-/// written to.
+/// `twin` must be a handle of a running twin. `addresses` must point to memory an
+/// `RfqTwinAddresses` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_twin_get_addresses(
     twin: *const RfqTwin,
-    json: *mut *mut c_char,
+    addresses: *mut RfqTwinAddresses,
 ) -> RfqTwinStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees `twin` is null or a handle of a running twin.
         let twin = unsafe { get(twin, "twin") }?;
-        let (cluster, racks) = twin.emulators.get_addresses();
-        // SAFETY: the caller guarantees `json` can be written to.
-        unsafe { put_json(json, &json!({"cluster": cluster, "racks": racks})) }
+        if addresses.is_null() {
+            return Err(get_null_failure("addresses"));
+        }
+        let written = RfqTwinAddresses {
+            cluster: twin.cluster,
+            racks: get_start(&twin.racks),
+            rack_count: twin.racks.len(),
+        };
+        // SAFETY: `addresses` is not null, and the caller guarantees it can be written to.
+        unsafe { addresses.write(written) };
+        Ok(())
     }))
 }
 
@@ -407,20 +486,30 @@ unsafe fn get_optional_text<'a>(
     Ok(Some(text))
 }
 
+/// Borrows an array the caller passed in, which may be null if it holds nothing.
+///
+/// # Safety
+///
+/// `values` must be null or point to `count` values that outlive `'a`.
+unsafe fn get_array<'a, T>(values: *const T, count: usize, name: &str) -> Result<&'a [T], Failure> {
+    if count == 0 {
+        return Ok(&[]);
+    }
+    if values.is_null() {
+        return Err(get_null_failure(name));
+    }
+    // SAFETY: `values` is not null, and the caller guarantees it points to `count` values.
+    Ok(unsafe { slice::from_raw_parts(values, count) })
+}
+
 /// The options of the twin crate, from those of the C ABI.
 ///
 /// # Safety
 ///
 /// As `rfq_twin_start` requires of `options`.
 unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
-    let modules = if options.module_count == 0 {
-        &[]
-    } else if options.modules.is_null() {
-        return Err(get_null_failure("modules"));
-    } else {
-        // SAFETY: the caller guarantees `modules` points to `module_count` modules.
-        unsafe { slice::from_raw_parts(options.modules, options.module_count) }
-    };
+    // SAFETY: the caller guarantees `modules` points to `module_count` modules.
+    let modules = unsafe { get_array(options.modules, options.module_count, "modules") }?;
     let mut given = BTreeMap::new();
     for module in modules {
         let name = match module.module_type {

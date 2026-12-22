@@ -33,6 +33,9 @@ typedef enum RfqFormat {
 } RfqFormat;
 #endif
 
+// The most modules an SPI rack holds: they are at the addresses 1 to 15.
+#define RFQ_SPI_MAX_MODULES 15
+
 // What a call came to. Anything but `RFQ_OK` is a failure.
 enum RfqStatus
 #if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
@@ -64,6 +67,23 @@ typedef enum RfqStatus RfqStatus;
 typedef int32_t RfqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
+
+// How bad a sequencer's flags are.
+typedef enum RfqSequencerStatuses {
+  RFQ_SEQUENCER_STATUS_OKAY = 0,
+  RFQ_SEQUENCER_STATUS_WARNING = 1,
+  RFQ_SEQUENCER_STATUS_ERROR = 2,
+} RfqSequencerStatuses;
+
+// Where a sequencer is in a run.
+typedef enum RfqSequencerStates {
+  RFQ_SEQUENCER_STATE_IDLE = 0,
+  RFQ_SEQUENCER_STATE_ARMED = 1,
+  RFQ_SEQUENCER_STATE_RUNNING = 2,
+  // The program has ended; the real-time part is still finishing.
+  RFQ_SEQUENCER_STATE_Q1_STOPPED = 3,
+  RFQ_SEQUENCER_STATE_STOPPED = 4,
+} RfqSequencerStates;
 
 // How an acquisition was made.
 typedef enum RfqAcquisitionProtocol {
@@ -101,6 +121,62 @@ typedef enum RfqValuesKind {
   RFQ_VALUES_TIME_TRACES = 5,
 } RfqValuesKind;
 
+// The type of a module of an SPI rack.
+typedef enum RfqSpiModuleType {
+  // Four current sources.
+  RFQ_SPI_S4G = 0,
+  // Sixteen voltage sources.
+  RFQ_SPI_D5A = 1,
+} RfqSpiModuleType;
+
+// The range of a DAC. Its 18 bits are spread over the span, so a narrower span has finer
+// steps.
+typedef enum RfqSpan {
+  // 0 to 50 mA, on an S4g.
+  RFQ_SPAN_MAX_UNI = 0,
+  // -50 to 50 mA, on an S4g.
+  RFQ_SPAN_MAX_BI = 1,
+  // -25 to 25 mA, on an S4g.
+  RFQ_SPAN_MIN_BI = 2,
+  // 0 to 4 V, on a D5a.
+  RFQ_SPAN_4V_UNI = 3,
+  // -4 to 4 V, on a D5a.
+  RFQ_SPAN_4V_BI = 4,
+  // 0 to 8 V, on a D5a.
+  RFQ_SPAN_8V_UNI = 5,
+  // -8 to 8 V, on a D5a.
+  RFQ_SPAN_8V_BI = 6,
+  // -2 to 2 V, on a D5a.
+  RFQ_SPAN_2V_BI = 7,
+} RfqSpan;
+
+// A setting of a module that is one number. The index says which output, input or oscillator.
+typedef enum RfqModuleParameter {
+  // Decibels, a whole even number. RF modules only.
+  RFQ_OUTPUT_ATTENUATION = 1,
+  // Decibels, a whole even number. RF readout modules only.
+  RFQ_INPUT_ATTENUATION = 2,
+  // Decibels, a whole number. Baseband readout modules only.
+  RFQ_INPUT_GAIN = 3,
+  // Volts, on a baseband module's output.
+  RFQ_DAC_OFFSET = 4,
+  // Millivolts, on one path of an RF module's output: index 0 and 1 are output 0.
+  RFQ_OUTPUT_AMPLIFIER_OFFSET = 5,
+  // Volts, on a readout module's input.
+  RFQ_INPUT_OFFSET = 6,
+  // Hertz, a whole number. RF modules only. A control module has oscillator 0 for output 0
+  // and 1 for output 1; a readout module has only oscillator 1.
+  RFQ_LO_FREQUENCY = 7,
+  // 1 if the local oscillator is on, else 0. RF modules only.
+  RFQ_LO_ENABLED = 8,
+} RfqModuleParameter;
+
+// What a sequencer acquired, by name, from `rfq_qblox_get_acquisitions`.
+typedef struct RfqAcquisitions RfqAcquisitions;
+
+// A channel map a cluster answered with, from `rfq_qblox_get_channel_map`.
+typedef struct RfqChannels RfqChannels;
+
 // What one cluster runs.
 typedef struct RfqClusterInstructions RfqClusterInstructions;
 
@@ -117,6 +193,9 @@ typedef struct RfqDeviceConfig RfqDeviceConfig;
 // A qblox-scheduler hardware configuration, checked.
 typedef struct RfqHardwareConfig RfqHardwareConfig;
 
+// The numbers `rfq_qblox_join_bits` made.
+typedef struct RfqNumbers RfqNumbers;
+
 // An open connection to a Qblox cluster. Use it from one thread at a time.
 typedef struct RfqQbloxCluster RfqQbloxCluster;
 
@@ -130,11 +209,92 @@ typedef struct RfqResults RfqResults;
 // A schedule of gates and pulse-level operations, checked.
 typedef struct RfqSchedule RfqSchedule;
 
+// What one sequencer runs, checked.
+typedef struct RfqSequence RfqSequence;
+
+// What a sequencer answered, from `rfq_qblox_get_sequencer_status`.
+typedef struct RfqSequencerReport RfqSequencerReport;
+
 // An open connection to an SPI rack. It is used by one thread at a time.
 typedef struct RfqSpiRack RfqSpiRack;
 
 // A schedule whose operations each have a time, checked.
 typedef struct RfqTimedSchedule RfqTimedSchedule;
+
+// A sequencer's status. Its pointers are into an `RfqSequencerReport`, and valid until that is
+// freed; a list of no flags is null, with a count of 0.
+typedef struct RfqSequencerStatus {
+  enum RfqSequencerStatuses status;
+  enum RfqSequencerStates state;
+  // Zero on firmware that reports none.
+  int32_t exit_code;
+  const char *const *info_flags;
+  size_t info_flag_count;
+  const char *const *warn_flags;
+  size_t warn_flag_count;
+  const char *const *err_flags;
+  size_t err_flag_count;
+  // Zero-terminated, and empty if there is nothing in it.
+  const char *log;
+} RfqSequencerStatus;
+
+// The raw input of one path: samples between -1 and 1, averaged over `avg_cnt` traces.
+typedef struct RfqScopePath {
+  const double *data;
+  size_t length;
+  bool is_out_of_range;
+  uint32_t avg_cnt;
+} RfqScopePath;
+
+// One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
+// into an `RfqAcquisitions`, and valid until that is freed; an empty array is null, with a length
+// of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
+typedef struct RfqAcquisition {
+  // Zero-terminated.
+  const char *name;
+  uint32_t index;
+  struct RfqScopePath scope_path0;
+  struct RfqScopePath scope_path1;
+  // The integrated input of each path, one value per bin.
+  const double *integration_path0;
+  size_t integration_path0_length;
+  const double *integration_path1;
+  size_t integration_path1_length;
+  const double *threshold;
+  size_t threshold_length;
+  const uint32_t *avg_cnt;
+  size_t avg_cnt_length;
+} RfqAcquisition;
+
+// The outputs, or the inputs, a sequencer's paths are connected to: those of path 0 (I) and
+// those of path 1 (Q). A list of none may be null, with a length of 0.
+typedef struct RfqChannelMap {
+  const uint32_t *path0;
+  size_t path0_length;
+  const uint32_t *path1;
+  size_t path1_length;
+} RfqChannelMap;
+
+// A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
+typedef struct RfqIdentity {
+  const char *manufacturer;
+  const char *model;
+  // Null if the cluster did not report it.
+  const char *serial;
+  // Null if the cluster did not report it.
+  const char *firmware_version;
+  // The version of the SCPI command set the firmware speaks.
+  uint32_t scpi_major;
+  uint32_t scpi_minor;
+} RfqIdentity;
+
+// A module in one of a cluster's slots.
+typedef struct RfqModule {
+  uint32_t slot;
+  // As the cluster names it, e.g. `cluster_qcm`; the cluster handle's, valid until it is closed.
+  const char *model;
+  bool is_rf;
+} RfqModule;
 
 // What one acquisition label measured. Its pointers are into an `RfqResults`, and valid until
 // that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
@@ -161,9 +321,101 @@ typedef struct RfqAcquisitionResult {
   size_t trace_count;
 } RfqAcquisitionResult;
 
+// A waveform or a weight of a sequence, by name.
+typedef struct RfqWaveform {
+  // Zero-terminated.
+  const char *name;
+  // The samples, each between -1 and 1; null if `length` is 0.
+  const double *data;
+  size_t length;
+  // The number the program refers to it by, or null for the cluster to pick one.
+  const uint32_t *index;
+} RfqWaveform;
+
+// Room for what a program acquires, by name.
+typedef struct RfqAcquisitionSpec {
+  // Zero-terminated.
+  const char *name;
+  uint32_t num_bins;
+  // The number the program refers to it by, or null for the cluster to pick one.
+  const uint32_t *index;
+} RfqAcquisitionSpec;
+
+// A module that was added to an SPI rack, at its address.
+typedef struct RfqSpiModule {
+  uint8_t address;
+  enum RfqSpiModuleType module_type;
+} RfqSpiModule;
+
+// The modules that were added to an SPI rack: the first `count` of `modules`, in the order of
+// their addresses.
+typedef struct RfqSpiModules {
+  size_t count;
+  struct RfqSpiModule modules[RFQ_SPI_MAX_MODULES];
+} RfqSpiModules;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+
+// Writes to `*status` the status a report holds. Its pointers are valid until the report is
+// freed.
+//
+// # Safety
+//
+// `report` must be a handle of a sequencer's report, and `status` must point to memory an
+// `RfqSequencerStatus` can be written to.
+RfqStatus rfq_sequencer_report_get(const struct RfqSequencerReport *report,
+                                   struct RfqSequencerStatus *status);
+
+// Frees a sequencer's report. Passing null does nothing.
+//
+// # Safety
+//
+// `report` must be null or a handle that was not freed before.
+void rfq_sequencer_report_free(struct RfqSequencerReport *report);
+
+// Writes to `*count` how many acquisitions there are.
+//
+// # Safety
+//
+// `acquisitions` must be a handle from `rfq_qblox_get_acquisitions`, and `count` must point to
+// memory a `size_t` can be written to.
+RfqStatus rfq_acquisitions_get_count(const struct RfqAcquisitions *acquisitions, size_t *count);
+
+// Writes to `*acquisition` the acquisition at `index`, from 0, in the order of the names as
+// strings. Its pointers are valid until the acquisitions are freed.
+//
+// # Safety
+//
+// `acquisitions` must be a handle from `rfq_qblox_get_acquisitions`, and `acquisition` must point
+// to memory an `RfqAcquisition` can be written to.
+RfqStatus rfq_acquisitions_get(const struct RfqAcquisitions *acquisitions,
+                               size_t index,
+                               struct RfqAcquisition *acquisition);
+
+// Frees acquisitions. Passing null does nothing.
+//
+// # Safety
+//
+// `acquisitions` must be null or a handle that was not freed before.
+void rfq_acquisitions_free(struct RfqAcquisitions *acquisitions);
+
+// Writes to `*map` the channel map a handle holds. Its pointers are valid until the handle is
+// freed.
+//
+// # Safety
+//
+// `channels` must be a handle of a channel map, and `map` must point to memory an
+// `RfqChannelMap` can be written to.
+RfqStatus rfq_channels_get(const struct RfqChannels *channels, struct RfqChannelMap *map);
+
+// Frees a channel map. Passing null does nothing.
+//
+// # Safety
+//
+// `channels` must be null or a handle that was not freed before.
+void rfq_channels_free(struct RfqChannels *channels);
 
 // Reads a hardware configuration from JSON or YAML text.
 //
@@ -266,33 +518,6 @@ RfqStatus rfq_timed_schedule_to_json(const struct RfqTimedSchedule *schedule, ch
 // `schedule` must be null or a handle that was not freed before.
 void rfq_timed_schedule_free(struct RfqTimedSchedule *schedule);
 
-// Reads conversion options from JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc":
-// "gate ..."}, "time_step": 1e-9}`, any of which may be left out. An input is a number, `true`
-// or `false`, or a list of these for an array; a duration is a number of seconds. `time_step` is
-// how long `1dt` is, in seconds. Free it with `rfq_conversion_options_free`.
-//
-// # Safety
-//
-// As for `rfq_hardware_config_read`.
-RfqStatus rfq_conversion_options_read(const char *text,
-                                      RfqFormat format,
-                                      struct RfqConversionOptions **options);
-
-// Writes conversion options to `*json`. Free it with `rfq_free_string`.
-//
-// # Safety
-//
-// `options` must be a handle of conversion options, and `json` must point to memory a pointer can
-// be written to.
-RfqStatus rfq_conversion_options_to_json(const struct RfqConversionOptions *options, char **json);
-
-// Frees conversion options. Passing null does nothing.
-//
-// # Safety
-//
-// `options` must be null or a handle that was not freed before.
-void rfq_conversion_options_free(struct RfqConversionOptions *options);
-
 // Writes compiled instructions to `*json`: an object from cluster name to that cluster's
 // instructions, and beside them, under `generic`, what to set the local oscillators outside the
 // clusters to, if any. Free it with `rfq_free_string`.
@@ -316,25 +541,47 @@ RfqStatus rfq_compiled_instructions_get_cluster(const struct RfqCompiledInstruct
                                                 const char *name,
                                                 struct RfqClusterInstructions **instructions);
 
-// Writes to `*json` the names of the clusters that were compiled for, a JSON list of strings,
-// which `rfq_compiled_instructions_get_cluster` takes. Free it with `rfq_free_string`.
+// Writes to `*count` how many clusters were compiled for.
 //
 // # Safety
 //
-// `compiled` must be a handle of compiled instructions, and `json` must point to memory a
-// pointer can be written to.
-RfqStatus rfq_compiled_instructions_get_names(const struct RfqCompiledInstructions *compiled,
-                                              char **json);
+// `compiled` must be a handle of compiled instructions, and `count` must point to memory a
+// `size_t` can be written to.
+RfqStatus rfq_compiled_instructions_get_name_count(const struct RfqCompiledInstructions *compiled,
+                                                   size_t *count);
 
-// Writes to `*json` what to set the local oscillators outside the clusters to: a JSON object
-// from `lo0.frequency`, in hertz, or `lo0.power` to a number, empty if there are none. Free it
-// with `rfq_free_string`.
+// Writes to `*name` the name of the cluster at `index`, from 0, which
+// `rfq_compiled_instructions_get_cluster` takes. The string is valid until the instructions are
+// freed.
 //
 // # Safety
 //
-// As for `rfq_compiled_instructions_get_names`.
+// `compiled` must be a handle of compiled instructions, and `name` must point to memory a pointer
+// can be written to.
+RfqStatus rfq_compiled_instructions_get_name(const struct RfqCompiledInstructions *compiled,
+                                             size_t index,
+                                             const char **name);
+
+// Writes to `*count` how many settings there are of the local oscillators outside the clusters.
+//
+// # Safety
+//
+// As for `rfq_compiled_instructions_get_name_count`.
+RfqStatus rfq_compiled_instructions_get_generic_count(const struct RfqCompiledInstructions *compiled,
+                                                      size_t *count);
+
+// Writes the setting at `index`, from 0, of the local oscillators outside the clusters: to
+// `*name` what is set, `lo0.frequency`, in hertz, or `lo0.power`, and to `*value` what to set it
+// to. The string is valid until the instructions are freed.
+//
+// # Safety
+//
+// `compiled` must be a handle of compiled instructions, and `name` and `value` must point to
+// memory a pointer and a double can be written to.
 RfqStatus rfq_compiled_instructions_get_generic(const struct RfqCompiledInstructions *compiled,
-                                                char **json);
+                                                size_t index,
+                                                const char **name,
+                                                double *value);
 
 // Frees compiled instructions. Passing null does nothing.
 //
@@ -428,6 +675,88 @@ RfqStatus rfq_compile(const char *qasm,
                       const struct RfqConversionOptions *options,
                       struct RfqCompiledInstructions **compiled);
 
+// Makes conversion options with nothing in them, to be given what a program takes with the
+// functions below. On success `*options` is a handle to free with `rfq_conversion_options_free`;
+// on failure it is null.
+//
+// # Safety
+//
+// `options` must point to memory a pointer can be written to.
+RfqStatus rfq_conversion_options_new(struct RfqConversionOptions **options);
+
+// Gives an `input` of the program that is a `bool`, or an array of them.
+//
+// With no dimensions, `dimension_count` 0, the input is the one value of `values`. Else it is an
+// array of those dimensions, each at least 1, whose values are given one after the other, the
+// last dimension varying fastest, and `count` of them is the product of the dimensions. A name
+// that was given before is `RFQ_INVALID_INPUT`.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options nothing else is using, `name` a
+// zero-terminated string, `values` an array of `count` values and `dimensions` one of
+// `dimension_count`.
+RfqStatus rfq_conversion_options_add_bools(struct RfqConversionOptions *options,
+                                           const char *name,
+                                           const bool *values,
+                                           size_t count,
+                                           const size_t *dimensions,
+                                           size_t dimension_count);
+
+// Gives an `input` of the program that is a whole number, or an array of them, as
+// `rfq_conversion_options_add_bools` does a `bool`.
+//
+// # Safety
+//
+// As for `rfq_conversion_options_add_bools`.
+RfqStatus rfq_conversion_options_add_integers(struct RfqConversionOptions *options,
+                                              const char *name,
+                                              const int64_t *values,
+                                              size_t count,
+                                              const size_t *dimensions,
+                                              size_t dimension_count);
+
+// Gives an `input` of the program that is a number, a duration in seconds among them, or an
+// array of them, as `rfq_conversion_options_add_bools` does a `bool`. A value that is not finite
+// is `RFQ_INVALID_INPUT`.
+//
+// # Safety
+//
+// As for `rfq_conversion_options_add_bools`.
+RfqStatus rfq_conversion_options_add_floats(struct RfqConversionOptions *options,
+                                            const char *name,
+                                            const double *values,
+                                            size_t count,
+                                            const size_t *dimensions,
+                                            size_t dimension_count);
+
+// Gives the text of a file the program includes, by the name it is included as. A name that was
+// given before is `RFQ_INVALID_INPUT`.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options nothing else is using, and `name` and `text`
+// zero-terminated strings.
+RfqStatus rfq_conversion_options_add_include(struct RfqConversionOptions *options,
+                                             const char *name,
+                                             const char *text);
+
+// Says how long `1dt` is, in seconds. What is not above 0 is refused by what converts with the
+// options.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options nothing else is using.
+RfqStatus rfq_conversion_options_set_time_step(struct RfqConversionOptions *options,
+                                               double time_step);
+
+// Frees conversion options. Passing null does nothing.
+//
+// # Safety
+//
+// `options` must be null or a handle that was not freed before.
+void rfq_conversion_options_free(struct RfqConversionOptions *options);
+
 // Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to 5025).
 //
 // `timeout_ms` bounds the connection attempt and every later exchange with the cluster.
@@ -448,21 +777,33 @@ RfqStatus rfq_qblox_connect(const char *address,
 // `cluster` must be null or a handle from `rfq_qblox_connect` that was not closed before.
 void rfq_qblox_close(struct RfqQbloxCluster *cluster);
 
-// Writes the cluster's identity to `*json`: `manufacturer`, `model`, `serial`,
-// `firmware_version` and `scpi_version` (`major`, `minor`). Free it with `rfq_free_string`.
+// Writes to `*identity` what the cluster said it is when it was connected to. Its strings are
+// valid until the cluster is closed.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
-RfqStatus rfq_qblox_get_identity(const struct RfqQbloxCluster *cluster, char **json);
+// `cluster` must be an open handle. `identity` must point to memory an `RfqIdentity` can be
+// written to.
+RfqStatus rfq_qblox_get_identity(const struct RfqQbloxCluster *cluster,
+                                 struct RfqIdentity *identity);
 
-// Writes the cluster's modules to `*json`: an object from slot to `slot`, `model` and `is_rf`.
-// Free it with `rfq_free_string`.
+// Writes to `*count` how many modules were in the cluster when it was connected to.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
-RfqStatus rfq_qblox_get_modules(const struct RfqQbloxCluster *cluster, char **json);
+// `cluster` must be an open handle. `count` must point to memory a `size_t` can be written to.
+RfqStatus rfq_qblox_get_module_count(const struct RfqQbloxCluster *cluster, size_t *count);
+
+// Writes to `*module` the module at `index`, from 0, in the order of the slots. Its strings are
+// valid until the cluster is closed.
+//
+// # Safety
+//
+// `cluster` must be an open handle. `module` must point to memory an `RfqModule` can be written
+// to.
+RfqStatus rfq_qblox_get_module(const struct RfqQbloxCluster *cluster,
+                               size_t index,
+                               struct RfqModule *module);
 
 // Empties the cluster's error queue. Fails with `RFQ_INSTRUMENT_ERROR` if it held anything.
 //
@@ -471,16 +812,15 @@ RfqStatus rfq_qblox_get_modules(const struct RfqQbloxCluster *cluster, char **js
 // `cluster` must be an open handle.
 RfqStatus rfq_qblox_check_error_queue(struct RfqQbloxCluster *cluster);
 
-// Replaces the sequence of a sequencer. `sequence_json` has the layout of a qblox-instruments
-// sequence file: `program`, `waveforms`, `weights` and `acquisitions`.
+// Replaces the sequence of a sequencer.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `sequence_json` must be a zero-terminated string.
+// `cluster` must be an open handle, and `sequence` a handle from `rfq_sequence_new`.
 RfqStatus rfq_qblox_upload_sequence(struct RfqQbloxCluster *cluster,
                                     uint32_t slot,
                                     uint32_t sequencer,
-                                    const char *sequence_json);
+                                    const struct RfqSequence *sequence);
 
 // Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
 //
@@ -543,42 +883,43 @@ RfqStatus rfq_qblox_store_scope_acquisition(struct RfqQbloxCluster *cluster,
                                             uint32_t sequencer,
                                             const char *name);
 
-// Writes a sequencer's status to `*json`: `status` (`OKAY`, `WARNING`, `ERROR`), `state`
-// (`IDLE`, `ARMED`, `RUNNING`, `Q1_STOPPED`, `STOPPED`), `exit_code`, `info_flags`,
-// `warn_flags`, `err_flags` and `log`. Free it with `rfq_free_string`.
+// Writes to `*report` a handle of a sequencer's status, state and flags, which
+// `rfq_sequencer_report_get` reads. Free it with `rfq_sequencer_report_free`; on failure it is
+// null.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+// `cluster` must be an open handle. `report` must point to memory a pointer can be written to.
 RfqStatus rfq_qblox_get_sequencer_status(struct RfqQbloxCluster *cluster,
                                          uint32_t slot,
                                          uint32_t sequencer,
-                                         char **json);
+                                         struct RfqSequencerReport **report);
 
-// Waits until a sequencer is no longer running, then writes its status to `*json` as
+// Waits until a sequencer is no longer running, then writes its status to `*report` as
 // `rfq_qblox_get_sequencer_status` does. Fails with `RFQ_TIMEOUT` if it is still running after
 // `timeout_ms`.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+// `cluster` must be an open handle. `report` must point to memory a pointer can be written to.
 RfqStatus rfq_qblox_wait_for_sequencer(struct RfqQbloxCluster *cluster,
                                        uint32_t slot,
                                        uint32_t sequencer,
                                        uint32_t timeout_ms,
-                                       char **json);
+                                       struct RfqSequencerReport **report);
 
-// Writes everything a sequencer acquired to `*json`, by acquisition name, in the layout
-// qblox-instruments returns. A bin nothing was acquired into is `null`. Free it with
-// `rfq_free_string`.
+// Writes to `*acquisitions` a handle of everything a sequencer acquired, by acquisition name,
+// which `rfq_acquisitions_get_count` and `rfq_acquisitions_get` read as arrays. Free it with
+// `rfq_acquisitions_free`; on failure it is null.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+// `cluster` must be an open handle. `acquisitions` must point to memory a pointer can be written
+// to.
 RfqStatus rfq_qblox_get_acquisitions(struct RfqQbloxCluster *cluster,
                                      uint32_t slot,
                                      uint32_t sequencer,
-                                     char **json);
+                                     struct RfqAcquisitions **acquisitions);
 
 // Compiles a timed schedule for the Qblox clusters of a hardware configuration.
 //
@@ -634,19 +975,6 @@ RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
                                 const struct RfqClusterInstructions *instructions,
                                 struct RfqResults **results);
 
-// Joins the bits of a register into one number for each repetition: bit `k` of the number is
-// what `register[k]` was measured as.
-//
-// `results_json` is what `rfq_qblox_get_results` returned. `register` is the name of a
-// register of bits, or of one bit. `*json` becomes an array of whole numbers, one for each
-// repetition. Free it with `rfq_free_string`.
-//
-// # Safety
-//
-// `results_json` and `register` must be zero-terminated strings. `json` must point to memory
-// a pointer can be written to.
-RfqStatus rfq_qblox_join_bits(const char *results_json, const char *register_, char **json);
-
 // Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
 //
 // # Safety
@@ -654,19 +982,15 @@ RfqStatus rfq_qblox_join_bits(const char *results_json, const char *register_, c
 // `cluster` must be an open handle.
 RfqStatus rfq_qblox_set_reference_source(struct RfqQbloxCluster *cluster, bool is_internal);
 
-// Sets a setting of a module that is one number.
-//
-// `parameter` is `output_attenuation` or `input_attenuation` (decibels), `input_gain`
-// (decibels), `dac_offset` or `input_offset` (volts), `output_amplifier_offset` (millivolts),
-// `lo_frequency` (hertz) or `lo_enabled` (1 or 0). `index` says which output, input or
-// oscillator of the module.
+// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
+// `index` says which output, input or oscillator of the module.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `parameter` must be a zero-terminated string.
+// `cluster` must be an open handle.
 RfqStatus rfq_qblox_set_module_parameter(struct RfqQbloxCluster *cluster,
                                          uint32_t slot,
-                                         const char *parameter,
+                                         uint32_t parameter,
                                          uint32_t index,
                                          double value);
 
@@ -675,11 +999,10 @@ RfqStatus rfq_qblox_set_module_parameter(struct RfqQbloxCluster *cluster,
 //
 // # Safety
 //
-// `cluster` must be an open handle. `parameter` must be a zero-terminated string. `value` must
-// point to memory a double can be written to.
+// `cluster` must be an open handle. `value` must point to memory a double can be written to.
 RfqStatus rfq_qblox_get_module_parameter(struct RfqQbloxCluster *cluster,
                                          uint32_t slot,
-                                         const char *parameter,
+                                         uint32_t parameter,
                                          uint32_t index,
                                          double *value);
 
@@ -708,48 +1031,47 @@ RfqStatus rfq_qblox_update_sequencer_config(struct RfqQbloxCluster *cluster,
                                             uint32_t sequencer,
                                             const char *changes_json);
 
-// Writes to `*json` the outputs a sequencer's paths are connected to: two lists, those of
-// path 0 (I) and those of path 1 (Q), such as `[[0], [1]]`. Free it with `rfq_free_string`.
+// Writes to `*channels` a handle of the outputs a sequencer's paths are connected to, which
+// `rfq_channels_get` reads. Free it with `rfq_channels_free`; on failure it is null.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+// `cluster` must be an open handle. `channels` must point to memory a pointer can be written to.
 RfqStatus rfq_qblox_get_channel_map(struct RfqQbloxCluster *cluster,
                                     uint32_t slot,
                                     uint32_t sequencer,
-                                    char **json);
+                                    struct RfqChannels **channels);
 
-// Connects a sequencer's paths to the module's outputs; `[[], []]` disconnects it.
-// `map_json` is as `rfq_qblox_get_channel_map` writes it.
+// Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `map_json` must be a zero-terminated string.
+// `cluster` must be an open handle. `map` must point to a map whose lists have their lengths.
 RfqStatus rfq_qblox_set_channel_map(struct RfqQbloxCluster *cluster,
                                     uint32_t slot,
                                     uint32_t sequencer,
-                                    const char *map_json);
+                                    const struct RfqChannelMap *map);
 
-// Writes to `*json` the inputs a sequencer's acquisition paths are connected to, as
+// Writes to `*channels` the inputs a sequencer's acquisition paths are connected to, as
 // `rfq_qblox_get_channel_map` does for outputs. Readout modules only.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `json` must point to memory a pointer can be written to.
+// `cluster` must be an open handle. `channels` must point to memory a pointer can be written to.
 RfqStatus rfq_qblox_get_acquisition_channel_map(struct RfqQbloxCluster *cluster,
                                                 uint32_t slot,
                                                 uint32_t sequencer,
-                                                char **json);
+                                                struct RfqChannels **channels);
 
 // Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
 //
 // # Safety
 //
-// `cluster` must be an open handle. `map_json` must be a zero-terminated string.
+// As for `rfq_qblox_set_channel_map`.
 RfqStatus rfq_qblox_set_acquisition_channel_map(struct RfqQbloxCluster *cluster,
                                                 uint32_t slot,
                                                 uint32_t sequencer,
-                                                const char *map_json);
+                                                const struct RfqChannelMap *map);
 
 // Writes to `*json` the configuration of a readout module's scope, which records raw input.
 // Free it with `rfq_free_string`. Fails with `RFQ_INVALID_INPUT` on a module that does not
@@ -824,22 +1146,50 @@ RfqStatus rfq_results_get(const struct RfqResults *results,
                           size_t index,
                           struct RfqAcquisitionResult *result);
 
-// Writes the results to `*json`, as `rfq_qblox_join_bits` takes them: an object from
-// acquisition label to `protocol`, `bin_mode`, `repetitions` and `values`. Free it with
-// `rfq_free_string`.
-//
-// # Safety
-//
-// `results` must be a handle from `rfq_qblox_get_results`, and `json` must point to memory a
-// pointer can be written to.
-RfqStatus rfq_results_to_json(const struct RfqResults *results, char **json);
-
 // Frees results. Passing null does nothing.
 //
 // # Safety
 //
 // `results` must be null or a handle that was not freed before.
 void rfq_results_free(struct RfqResults *results);
+
+// Joins the bits of a register into one number for each repetition: bit `k` of the number is
+// what `register[k]` was measured as.
+//
+// `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
+// them; arrays a kind of values does not use may be null. `register` is the name of a register of
+// bits, or of one bit. On success `*numbers` is a handle, which `rfq_numbers_get` reads, to free
+// with `rfq_numbers_free`; on failure it is null. A result whose enums are none of theirs, whose
+// kind of values its protocol and bin mode do not have, or whose label is given twice is
+// `RFQ_INVALID_INPUT`, as is what is not a bit of the register.
+//
+// # Safety
+//
+// `results` must be an array of `count` results, whose labels are zero-terminated strings and
+// whose arrays have their lengths. `register` must be a zero-terminated string, and `numbers`
+// must point to memory a pointer can be written to.
+RfqStatus rfq_qblox_join_bits(const struct RfqAcquisitionResult *results,
+                              size_t count,
+                              const char *register_,
+                              struct RfqNumbers **numbers);
+
+// Writes to `*values` the numbers, and to `*length` how many there are. The array is valid until
+// the numbers are freed, and null if there are none.
+//
+// # Safety
+//
+// `numbers` must be a handle from `rfq_qblox_join_bits`, and `values` and `length` must point to
+// memory a pointer and a `size_t` can be written to.
+RfqStatus rfq_numbers_get(const struct RfqNumbers *numbers,
+                          const uint64_t **values,
+                          size_t *length);
+
+// Frees numbers. Passing null does nothing.
+//
+// # Safety
+//
+// `numbers` must be null or a handle that was not freed before.
+void rfq_numbers_free(struct RfqNumbers *numbers);
 
 // Compiles a schedule of gates and pulse-level operations to a timed schedule, which
 // `rfq_qblox_compile` takes.
@@ -853,6 +1203,36 @@ void rfq_results_free(struct RfqResults *results);
 RfqStatus rfq_compile_to_device(const struct RfqSchedule *schedule,
                                 const struct RfqDeviceConfig *device,
                                 struct RfqTimedSchedule **timed);
+
+// Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
+// `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
+// null.
+//
+// On success `*sequence` is a handle to free with `rfq_sequence_free`; on failure it is null. A
+// program that is not ASCII or too long, a name a cluster cannot hold or that is given twice, and
+// a sample outside -1 to 1 are `RFQ_INVALID_INPUT`.
+//
+// # Safety
+//
+// `program` must be a zero-terminated string. `waveforms`, `weights` and `acquisitions` must be
+// arrays of their counts, whose names are zero-terminated strings, whose data are arrays of their
+// lengths and whose indices are null or point to a number. `sequence` must point to memory a
+// pointer can be written to.
+RfqStatus rfq_sequence_new(const char *program,
+                           const struct RfqWaveform *waveforms,
+                           size_t waveform_count,
+                           const struct RfqWaveform *weights,
+                           size_t weight_count,
+                           const struct RfqAcquisitionSpec *acquisitions,
+                           size_t acquisition_count,
+                           struct RfqSequence **sequence);
+
+// Frees a sequence. Passing null does nothing.
+//
+// # Safety
+//
+// `sequence` must be null or a handle that was not freed before.
+void rfq_sequence_free(struct RfqSequence *sequence);
 
 // Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and
 // unlocks the rack. A port that starts with `socket://`, as `socket://127.0.0.1:5026` does, is
@@ -901,23 +1281,23 @@ RfqStatus rfq_spi_rack_get_battery_voltages(struct RfqSpiRack *rack,
                                             double *positive,
                                             double *negative);
 
-// Says that the module at `address`, 1 to 15, is of `module_type`, `S4g` or `D5a`, and reads
-// its DACs. Nothing they output changes. A module is added before its DACs are used.
+// Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
+// Nothing they output changes. A module is added before its DACs are used.
 //
 // # Safety
 //
-// `rack` must be an open handle. `module_type` must be a zero-terminated string.
+// `rack` must be an open handle. `module_type` must be one of `RfqSpiModuleType`.
 RfqStatus rfq_spi_rack_add_spi_module(struct RfqSpiRack *rack,
                                       uint8_t address,
-                                      const char *module_type);
+                                      enum RfqSpiModuleType module_type);
 
-// Writes the modules that were added to `*json`: an object from address to `S4g` or `D5a`.
-// Free it with `rfq_free_string`.
+// Writes the modules that were added to `*modules`.
 //
 // # Safety
 //
-// `rack` must be an open handle. `json` must point to memory a pointer can be written to.
-RfqStatus rfq_spi_rack_get_modules(struct RfqSpiRack *rack, char **json);
+// `rack` must be an open handle. `modules` must point to memory an `RfqSpiModules` can be
+// written to.
+RfqStatus rfq_spi_rack_get_modules(struct RfqSpiRack *rack, struct RfqSpiModules *modules);
 
 // Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It
 // must be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is
@@ -962,24 +1342,26 @@ RfqStatus rfq_spi_rack_get_voltage(struct RfqSpiRack *rack,
                                    uint8_t dac,
                                    double *voltage);
 
-// Changes the span of a DAC to `span`, such as `range_max_bi` or `range_4V_bi`, keeping what
-// it outputs. Fails if the span does not hold that.
+// Changes the span of a DAC to `span`, keeping what it outputs. Fails if the span does not
+// hold that.
 //
 // # Safety
 //
-// `rack` must be an open handle. `span` must be a zero-terminated string.
+// `rack` must be an open handle. `span` must be one of `RfqSpan`.
 RfqStatus rfq_spi_rack_set_span(struct RfqSpiRack *rack,
                                 uint8_t module,
                                 uint8_t dac,
-                                const char *span);
+                                enum RfqSpan span);
 
-// Writes the name of the span of a DAC to `*text`, as plain text. Free it with
-// `rfq_free_string`.
+// Writes the span of a DAC to `*span`.
 //
 // # Safety
 //
-// `rack` must be an open handle. `text` must point to memory a pointer can be written to.
-RfqStatus rfq_spi_rack_get_span(struct RfqSpiRack *rack, uint8_t module, uint8_t dac, char **text);
+// `rack` must be an open handle. `span` must point to memory an `RfqSpan` can be written to.
+RfqStatus rfq_spi_rack_get_span(struct RfqSpiRack *rack,
+                                uint8_t module,
+                                uint8_t dac,
+                                enum RfqSpan *span);
 
 // Writes the smallest change a DAC makes in its span, in amperes or volts, to `*stepsize`.
 //

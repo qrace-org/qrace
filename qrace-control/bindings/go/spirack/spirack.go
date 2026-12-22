@@ -15,6 +15,7 @@
 package spirack
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -53,6 +54,16 @@ const (
 	Range8VBi Span = "range_8V_bi"
 	// Range2VBi is -2 to 2 V, on a D5a.
 	Range2VBi Span = "range_2V_bi"
+)
+
+// The types and the spans as the library numbers them.
+var (
+	moduleTypes = [...]ModuleType{ffi.SpiS4g: S4g, ffi.SpiD5a: D5a}
+	spans       = [...]Span{
+		ffi.SpanMaxUni: RangeMaxUni, ffi.SpanMaxBi: RangeMaxBi, ffi.SpanMinBi: RangeMinBi,
+		ffi.Span4VUni: Range4VUni, ffi.Span4VBi: Range4VBi,
+		ffi.Span8VUni: Range8VUni, ffi.Span8VBi: Range8VBi, ffi.Span2VBi: Range2VBi,
+	}
 )
 
 // Ramp is how a DAC goes to a new value in steps rather than at once.
@@ -158,24 +169,36 @@ func (r *SpiRack) GetBatteryVoltages() (positive, negative float64, err error) {
 }
 
 // AddSpiModule says that the module at an address, 1 to 15, is of a type, and reads its DACs.
-// Nothing they output changes.
+// Nothing they output changes. A type is S4g or D5a, in any case.
 //
 // The address is set by switches on the module. A rack cannot tell what is at an address, or
 // whether anything is: this fails only if what answers is not what a module of the type could
 // answer.
 func (r *SpiRack) AddSpiModule(address uint8, moduleType ModuleType) error {
-	return r.run(func(handle *ffi.SpiRack) error {
-		return handle.AddSpiModule(address, string(moduleType))
-	})
+	for code, name := range moduleTypes {
+		if strings.EqualFold(string(moduleType), string(name)) {
+			return r.run(func(handle *ffi.SpiRack) error {
+				return handle.AddSpiModule(address, ffi.SpiModuleType(code))
+			})
+		}
+	}
+	return input.Invalid("%q is not a module type; there are S4g and D5a", moduleType)
 }
 
 // GetModules returns the modules that were added, by address.
 func (r *SpiRack) GetModules() (map[uint8]ModuleType, error) {
-	text, err := query(r, func(handle *ffi.SpiRack) (string, error) { return handle.GetModules() })
+	added, err := query(r, func(handle *ffi.SpiRack) ([]ffi.SpiModule, error) { return handle.GetModules() })
 	if err != nil {
 		return nil, err
 	}
-	return input.Decode[map[uint8]ModuleType]([]byte(text))
+	modules := make(map[uint8]ModuleType, len(added))
+	for _, module := range added {
+		if int(module.Type) >= len(moduleTypes) {
+			return nil, input.Internal("the library returned the module type %d", module.Type)
+		}
+		modules[module.Address] = moduleTypes[module.Type]
+	}
+	return modules, nil
 }
 
 // SetCurrent sets the current a DAC of an S4g outputs, in amperes.
@@ -205,17 +228,30 @@ func (r *SpiRack) GetVoltage(module, dac uint8) (float64, error) {
 }
 
 // SetSpan changes the span of a DAC, keeping what it outputs: the span and the value change
-// at the same moment, and the value moves by at most half a step of the new span.
+// at the same moment, and the value moves by at most half a step of the new span. A span is
+// one of the constants, in any case.
 //
 // It fails if the new span does not hold what the DAC outputs.
 func (r *SpiRack) SetSpan(module, dac uint8, span Span) error {
-	return r.run(func(handle *ffi.SpiRack) error { return handle.SetSpan(module, dac, string(span)) })
+	for code, name := range spans {
+		if strings.EqualFold(string(span), string(name)) {
+			return r.run(func(handle *ffi.SpiRack) error { return handle.SetSpan(module, dac, ffi.Span(code)) })
+		}
+	}
+	return input.Invalid("%q is not a span; an S4g has range_max_uni, range_max_bi, range_min_bi and "+
+		"a D5a has range_4V_uni, range_4V_bi, range_8V_uni, range_8V_bi, range_2V_bi", span)
 }
 
 // GetSpan reads the span of a DAC.
 func (r *SpiRack) GetSpan(module, dac uint8) (Span, error) {
-	span, err := query(r, func(handle *ffi.SpiRack) (string, error) { return handle.GetSpan(module, dac) })
-	return Span(span), err
+	code, err := query(r, func(handle *ffi.SpiRack) (ffi.Span, error) { return handle.GetSpan(module, dac) })
+	if err != nil {
+		return "", err
+	}
+	if int(code) >= len(spans) {
+		return "", input.Internal("the library returned the span %d", code)
+	}
+	return spans[code], nil
 }
 
 // GetStepsize returns the smallest change a DAC makes in its span, in amperes or volts.

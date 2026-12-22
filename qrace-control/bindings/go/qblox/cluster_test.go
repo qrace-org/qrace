@@ -14,6 +14,7 @@ package qblox_test
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -48,8 +49,7 @@ func index(value uint32) *uint32 {
 }
 
 func acquiringSequence() qblox.Sequence {
-	return qblox.Sequence{
-		Program: `
+	sequence, err := qblox.NewSequence(`
                   move    0, R0     # bin
                   move    10, R1    # bins left
                   move    0, R2     # weight
@@ -59,13 +59,17 @@ func acquiringSequence() qblox.Sequence {
                   wait    1000
                   loop    R1, @shot
                   stop`,
-		Waveforms: map[string]qblox.Waveform{"block": {Data: []float64{0.5, 0.5, 0.5, 0.5}, Index: index(0)}},
-		Weights:   map[string]qblox.Waveform{"flat": {Data: []float64{1, 1, 1, 1}, Index: index(0)}},
-		Acquisitions: map[string]qblox.AcquisitionSpec{
+		map[string]qblox.Waveform{"block": {Data: []float64{0.5, 0.5, 0.5, 0.5}, Index: index(0)}},
+		map[string]qblox.Waveform{"flat": {Data: []float64{1, 1, 1, 1}, Index: index(0)}},
+		map[string]qblox.AcquisitionSpec{
 			"averaged": {NumBins: binCount, Index: index(0)},
 			"single":   {NumBins: 1, Index: index(1)},
 		},
+	)
+	if err != nil {
+		panic(err)
 	}
+	return sequence
 }
 
 func requireKind(t *testing.T, err error, kind rfqontrol.ErrorKind) *rfqontrol.Error {
@@ -226,7 +230,11 @@ func TestANameWithAZeroByteOrAControlCharacterIsInvalidInput(t *testing.T) {
 func TestAProgramThatDoesNotAssembleIsAnInstrumentError(t *testing.T) {
 	cluster := connect(t)
 
-	err := cluster.UploadSequence(qcmSlot, sequencer, qblox.Sequence{Program: "fly R0\nstop"})
+	sequence, err := qblox.NewSequence("fly R0\nstop", nil, nil, nil)
+	if err != nil {
+		t.Fatalf("NewSequence: %v", err)
+	}
+	err = cluster.UploadSequence(qcmSlot, sequencer, sequence)
 
 	rfqError := requireKind(t, err, rfqontrol.Instrument)
 	if !strings.Contains(rfqError.Message, "fly") {
@@ -247,6 +255,34 @@ func TestInvalidInputIsReported(t *testing.T) {
 	requireKind(t, cluster.UploadSequence(qcmSlot, sequencer, acquiringSequence()), rfqontrol.InvalidInput)
 	_, err := cluster.GetAcquisitions(qcmSlot, sequencer)
 	requireKind(t, err, rfqontrol.InvalidInput)
+}
+
+func TestASequenceIsCheckedAsItIsMade(t *testing.T) {
+	sample := func(value float64) map[string]qblox.Waveform {
+		return map[string]qblox.Waveform{"block": {Data: []float64{value}}}
+	}
+	for message, make := range map[string]func() (qblox.Sequence, error){
+		"a sample of 2": func() (qblox.Sequence, error) { return qblox.NewSequence("stop", sample(2), nil, nil) },
+		"a sample of NaN": func() (qblox.Sequence, error) {
+			return qblox.NewSequence("stop", nil, sample(math.NaN()), nil)
+		},
+		"ASCII": func() (qblox.Sequence, error) { return qblox.NewSequence("stop # ✓", nil, nil, nil) },
+		"cannot name": func() (qblox.Sequence, error) {
+			return qblox.NewSequence("stop", nil, nil, map[string]qblox.AcquisitionSpec{"a,b": {NumBins: 1}})
+		},
+		"zero byte": func() (qblox.Sequence, error) { return qblox.NewSequence("stop\x00", nil, nil, nil) },
+	} {
+		_, err := make()
+		if rfqError := requireKind(t, err, rfqontrol.InvalidInput); !strings.Contains(rfqError.Message, message) {
+			t.Errorf("%q: %v", message, err)
+		}
+	}
+
+	cluster := connect(t)
+	err := cluster.UploadSequence(qcmSlot, sequencer, qblox.Sequence{})
+	if rfqError := requireKind(t, err, rfqontrol.InvalidInput); !strings.Contains(rfqError.Message, "NewSequence") {
+		t.Errorf("the zero Sequence: %v", err)
+	}
 }
 
 func TestConnectFailures(t *testing.T) {

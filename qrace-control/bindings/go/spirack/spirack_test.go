@@ -116,6 +116,37 @@ func TestASpanChangesAndKeepsTheValue(t *testing.T) {
 	}
 }
 
+func TestATypeAndASpanAreNamedInAnyCase(t *testing.T) {
+	rack := connect(t)
+	check(t, rack.AddSpiModule(9, "s4G"))
+	check(t, rack.SetSpan(d5a, 0, "RANGE_4v_BI"))
+
+	span, err := rack.GetSpan(d5a, 0)
+	check(t, err)
+	modules, err := rack.GetModules()
+	check(t, err)
+	if span != spirack.Range4VBi || modules[9] != spirack.S4g {
+		t.Errorf("span %v, modules %v", span, modules)
+	}
+}
+
+func TestEverySpanIsReadBackAsItIsSet(t *testing.T) {
+	rack := connect(t)
+	for module, spans := range map[uint8][]spirack.Span{
+		s4g: {spirack.RangeMaxUni, spirack.RangeMaxBi, spirack.RangeMinBi},
+		d5a: {spirack.Range4VUni, spirack.Range4VBi, spirack.Range8VUni, spirack.Range8VBi, spirack.Range2VBi},
+	} {
+		for _, span := range spans {
+			check(t, rack.SetSpan(module, 0, span))
+			read, err := rack.GetSpan(module, 0)
+			check(t, err)
+			if read != span {
+				t.Errorf("set %v and read %v", span, read)
+			}
+		}
+	}
+}
+
 func TestARampTakesItsTime(t *testing.T) {
 	rack := connect(t)
 	ramp := spirack.Ramp{Rate: 10, MaxStep: 0.1}
@@ -250,7 +281,7 @@ func TestWhatCannotBeDoneIsInvalidInput(t *testing.T) {
 		{"no such dac", func() error { return rack.SetVoltage(d5a, 16, 0) },
 			"invalid input: a D5a has dacs 0 to 15, not 16"},
 		{"no such type", func() error { return rack.AddSpiModule(5, "S5k") },
-			"invalid input: 'S5k' is not a module type; there are S4g and D5a"},
+			`invalid input: "S5k" is not a module type; there are S4g and D5a`},
 		{"added twice", func() error { return rack.AddSpiModule(s4g, spirack.S4g) },
 			"invalid input: module 2 was already added, as an S4g"},
 		{"another module's span", func() error { return rack.SetSpan(s4g, 0, spirack.Range4VBi) },
@@ -259,8 +290,8 @@ func TestWhatCannotBeDoneIsInvalidInput(t *testing.T) {
 			"invalid input: the 'rate' of a ramp is above 0, not 0"},
 		{"not a number", func() error { return rack.SetCurrent(s4g, 0, math.NaN()) },
 			"invalid input: NaN A is outside the span of dac 0 of module 2, 'range_max_bi', which is -0.05 A to 0.05 A"},
-		{"a zero byte", func() error { return rack.SetSpan(s4g, 0, "range\x00") },
-			"invalid input: 'span' holds a zero byte"},
+		{"no such span", func() error { return rack.SetSpan(s4g, 0, "wide") },
+			`invalid input: "wide" is not a span; an S4g has range_max_uni, range_max_bi, range_min_bi and a D5a has range_4V_uni, range_4V_bi, range_8V_uni, range_8V_bi, range_2V_bi`},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {

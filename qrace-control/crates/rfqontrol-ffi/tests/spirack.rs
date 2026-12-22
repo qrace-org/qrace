@@ -22,18 +22,21 @@ use std::time::{Duration, Instant};
 
 use rfqontrol_emulator::spirack::{DacState, ModuleType, RackConfig, RackEmulator};
 use rfqontrol_ffi::{
-    RfqRampControl, RfqSpiRack, RfqStatus, rfq_free_string, rfq_last_error_message,
-    rfq_ramp_control_free, rfq_ramp_control_is_ramping, rfq_ramp_control_stop,
-    rfq_spi_rack_add_spi_module, rfq_spi_rack_clear_ramp, rfq_spi_rack_close, rfq_spi_rack_connect,
-    rfq_spi_rack_get_battery_voltages, rfq_spi_rack_get_current, rfq_spi_rack_get_firmware_version,
-    rfq_spi_rack_get_modules, rfq_spi_rack_get_ramp, rfq_spi_rack_get_ramp_control,
-    rfq_spi_rack_get_span, rfq_spi_rack_get_stepsize, rfq_spi_rack_get_temperature,
-    rfq_spi_rack_get_voltage, rfq_spi_rack_set_current, rfq_spi_rack_set_dacs_zero,
-    rfq_spi_rack_set_ramp, rfq_spi_rack_set_span, rfq_spi_rack_set_voltage,
+    RfqRampControl, RfqSpan, RfqSpiModule, RfqSpiModuleType, RfqSpiModules, RfqSpiRack, RfqStatus,
+    rfq_free_string, rfq_last_error_message, rfq_ramp_control_free, rfq_ramp_control_is_ramping,
+    rfq_ramp_control_stop, rfq_spi_rack_add_spi_module, rfq_spi_rack_clear_ramp,
+    rfq_spi_rack_close, rfq_spi_rack_connect, rfq_spi_rack_get_battery_voltages,
+    rfq_spi_rack_get_current, rfq_spi_rack_get_firmware_version, rfq_spi_rack_get_modules,
+    rfq_spi_rack_get_ramp, rfq_spi_rack_get_ramp_control, rfq_spi_rack_get_span,
+    rfq_spi_rack_get_stepsize, rfq_spi_rack_get_temperature, rfq_spi_rack_get_voltage,
+    rfq_spi_rack_set_current, rfq_spi_rack_set_dacs_zero, rfq_spi_rack_set_ramp,
+    rfq_spi_rack_set_span, rfq_spi_rack_set_voltage,
 };
 
 const S4G: u8 = 2;
 const D5A: u8 = 4;
+const S4G_TYPE: RfqSpiModuleType = RfqSpiModuleType::RFQ_SPI_S4G;
+const D5A_TYPE: RfqSpiModuleType = RfqSpiModuleType::RFQ_SPI_D5A;
 const TIMEOUT_MS: u32 = 5000;
 
 /// An emulated rack and an open handle to it, with both modules added.
@@ -51,11 +54,9 @@ impl TestRack {
         let emulator = RackEmulator::start(&config).expect("a pseudo-terminal");
         let (status, handle) = connect(emulator.get_port());
         assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
-        for (address, module_type) in [(S4G, "S4g"), (D5A, "D5a")] {
-            let module_type = CString::new(module_type).unwrap();
-            // SAFETY: the handle is open and the string is zero-terminated.
-            let status =
-                unsafe { rfq_spi_rack_add_spi_module(handle, address, module_type.as_ptr()) };
+        for (address, module_type) in [(S4G, S4G_TYPE), (D5A, D5A_TYPE)] {
+            // SAFETY: the handle is open.
+            let status = unsafe { rfq_spi_rack_add_spi_module(handle, address, module_type) };
             assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
         }
         Self { emulator, handle }
@@ -99,17 +100,23 @@ fn take_text(text: *mut c_char) -> String {
 fn a_current_and_a_voltage_are_set_and_read_back() {
     let rack = TestRack::new();
     let (mut current, mut voltage, mut stepsize) = (f64::NAN, f64::NAN, f64::NAN);
-    let (mut span, mut modules) = (ptr::null_mut(), ptr::null_mut());
-    let new_span = CString::new("range_2V_bi").unwrap();
+    let mut span = RfqSpan::RFQ_SPAN_MAX_UNI;
+    let none = RfqSpiModule {
+        address: 0,
+        module_type: S4G_TYPE,
+    };
+    let mut modules = RfqSpiModules {
+        count: 0,
+        modules: [none; 15],
+    };
 
-    // SAFETY: the handle is open, the string is zero-terminated and every output can be
-    // written to.
+    // SAFETY: the handle is open and every output can be written to.
     let statuses = unsafe {
         [
             rfq_spi_rack_set_current(rack.handle, S4G, 1, 12.5e-3),
             rfq_spi_rack_get_current(rack.handle, S4G, 1, &mut current),
             rfq_spi_rack_set_voltage(rack.handle, D5A, 9, -1.0),
-            rfq_spi_rack_set_span(rack.handle, D5A, 9, new_span.as_ptr()),
+            rfq_spi_rack_set_span(rack.handle, D5A, 9, RfqSpan::RFQ_SPAN_2V_BI),
             rfq_spi_rack_get_voltage(rack.handle, D5A, 9, &mut voltage),
             rfq_spi_rack_get_span(rack.handle, D5A, 9, &mut span),
             rfq_spi_rack_get_stepsize(rack.handle, D5A, 9, &mut stepsize),
@@ -120,9 +127,13 @@ fn a_current_and_a_voltage_are_set_and_read_back() {
     assert_eq!(statuses, [RfqStatus::RFQ_OK; 8], "{}", get_last_error());
     assert!((current - 12.5e-3).abs() < 1e-12, "{current}");
     assert_eq!(voltage, -1.0);
-    assert_eq!(take_text(span), "range_2V_bi");
+    assert_eq!(span, RfqSpan::RFQ_SPAN_2V_BI);
     assert_eq!(stepsize, 4.0 / 262_144.0);
-    assert_eq!(take_text(modules), r#"{"2":"S4g","4":"D5a"}"#);
+    let added: Vec<_> = modules.modules[..modules.count]
+        .iter()
+        .map(|module| (module.address, module.module_type))
+        .collect();
+    assert_eq!(added, [(S4G, S4G_TYPE), (D5A, D5A_TYPE)]);
     assert_eq!(
         rack.emulator.get_dac(S4G, 1).map(|dac| dac.code),
         Some(5 << 15)
@@ -265,22 +276,21 @@ fn a_ramp_is_stopped_from_another_thread() {
 #[test]
 fn what_cannot_be_done_is_invalid_input() {
     let rack = TestRack::new();
-    let (bad_type, bad_span) = (CString::new("S5k").unwrap(), CString::new("wide").unwrap());
     let mut value = f64::NAN;
 
-    // SAFETY: the handle is open, the strings are zero-terminated and `value` can be written
-    // to; a null output is refused before it is used.
+    // SAFETY: the handle is open and `value` can be written to; a null output is refused
+    // before it is used.
     let statuses = unsafe {
         [
             rfq_spi_rack_set_current(rack.handle, S4G, 0, 0.06),
             rfq_spi_rack_set_voltage(rack.handle, S4G, 0, 0.0),
             rfq_spi_rack_get_current(rack.handle, 9, 0, &mut value),
-            rfq_spi_rack_add_spi_module(rack.handle, 5, bad_type.as_ptr()),
-            rfq_spi_rack_set_span(rack.handle, S4G, 0, bad_span.as_ptr()),
+            rfq_spi_rack_add_spi_module(rack.handle, 16, S4G_TYPE),
+            rfq_spi_rack_set_span(rack.handle, S4G, 0, RfqSpan::RFQ_SPAN_4V_BI),
             rfq_spi_rack_get_voltage(rack.handle, D5A, 0, ptr::null_mut()),
             rfq_spi_rack_get_span(rack.handle, D5A, 0, ptr::null_mut()),
             rfq_spi_rack_set_dacs_zero(ptr::null_mut()),
-            rfq_spi_rack_add_spi_module(rack.handle, 5, ptr::null()),
+            rfq_spi_rack_get_modules(rack.handle, ptr::null_mut()),
             rfq_spi_rack_set_ramp(rack.handle, S4G, 0, 0.0, 1e-3),
         ]
     };
