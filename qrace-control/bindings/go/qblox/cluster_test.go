@@ -131,10 +131,10 @@ func TestASequenceRunsAndItsAcquisitionsComeBack(t *testing.T) {
 		t.Fatalf("GetAcquisitions: %v", err)
 	}
 
-	if armed.State != "ARMED" || armed.Status != "OKAY" {
+	if armed.State != qblox.StateArmed || armed.Status != qblox.StatusOkay {
 		t.Errorf("unexpected status after arming: %+v", armed)
 	}
-	if stopped.State != "STOPPED" || stopped.Status != "OKAY" || len(stopped.ErrFlags) != 0 {
+	if stopped.State != qblox.StateStopped || stopped.Status != qblox.StatusOkay || len(stopped.ErrFlags) != 0 {
 		t.Errorf("unexpected status after running: %+v", stopped)
 	}
 	if len(acquisitions) != 2 {
@@ -208,7 +208,7 @@ func TestEverySequencerIsStartedAndStoppedAndAScopeKept(t *testing.T) {
 			break
 		}
 	}
-	if stopped.State != "STOPPED" {
+	if stopped.State != qblox.StateStopped {
 		t.Errorf("expected STOPPED, got %+v", stopped)
 	}
 }

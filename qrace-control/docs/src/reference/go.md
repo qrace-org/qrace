@@ -97,7 +97,7 @@ err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
 | `ChannelMap` | Two lists of channels: those of path 0, then those of path 1 |
 | `Acquisition` | `Index`, `Acquisition.Scope.Path0` and `.Path1` (`Data`, `IsOutOfRange`, `AvgCnt`), `Acquisition.Bins` (`Integration.Path0` and `.Path1`, `Threshold`, `AvgCnt`) |
 
-- `SequencerStatus.Status` and `.State` are strings: `"OKAY"`, `"STOPPED"` and so on.
+- `SequencerStatus.Status` is a `qblox.SequencerStatuses` (`StatusOkay`, `StatusWarning`, `StatusError`) and `.State` a `qblox.SequencerState` (`StateIdle`, `StateArmed`, `StateRunning`, `StateQ1Stopped`, `StateStopped`).
 - In an acquisition, a bin nothing was acquired into is NaN.
 - `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
 

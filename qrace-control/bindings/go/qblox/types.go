@@ -86,17 +86,36 @@ type AcquisitionSpec struct {
 	Index *uint32 `json:"index,omitempty"`
 }
 
+// SequencerStatuses is how bad a sequencer's flags are.
+type SequencerStatuses string
+
+const (
+	StatusOkay    SequencerStatuses = "OKAY"
+	StatusWarning SequencerStatuses = "WARNING"
+	StatusError   SequencerStatuses = "ERROR"
+)
+
+// SequencerState is where a sequencer is in a run.
+type SequencerState string
+
+const (
+	StateIdle    SequencerState = "IDLE"
+	StateArmed   SequencerState = "ARMED"
+	StateRunning SequencerState = "RUNNING"
+	// StateQ1Stopped is when the program has ended and the real-time part is still finishing.
+	StateQ1Stopped SequencerState = "Q1_STOPPED"
+	StateStopped   SequencerState = "STOPPED"
+)
+
 // SequencerStatus is a sequencer's answer to STATE?.
 type SequencerStatus struct {
-	// Status is "OKAY", "WARNING" or "ERROR".
-	Status string `json:"status"`
-	// State is "IDLE", "ARMED", "RUNNING", "Q1_STOPPED" or "STOPPED".
-	State     string   `json:"state"`
-	ExitCode  int32    `json:"exit_code"`
-	InfoFlags []string `json:"info_flags"`
-	WarnFlags []string `json:"warn_flags"`
-	ErrFlags  []string `json:"err_flags"`
-	Log       string   `json:"log"`
+	Status    SequencerStatuses `json:"status"`
+	State     SequencerState    `json:"state"`
+	ExitCode  int32             `json:"exit_code"`
+	InfoFlags []string          `json:"info_flags"`
+	WarnFlags []string          `json:"warn_flags"`
+	ErrFlags  []string          `json:"err_flags"`
+	Log       string            `json:"log"`
 }
 
 // Acquisition is one named acquisition of a sequencer, in the layout qblox-instruments returns.

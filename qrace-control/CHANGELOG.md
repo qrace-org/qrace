@@ -271,6 +271,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Go (breaking): `SequencerStatus.Status` and `.State` are `qblox.SequencerStatuses` and
+  `qblox.SequencerState`, string types with constants, not plain strings.
 - Go (breaking): `qblox.Compile`, `qblox.CompileProgram`, `qblox.CompileProgramWith` and
   `schedule.CompileToDevice` take and return those types, not JSON or YAML text, and
   `qasm.ConvertToSchedule` and `ConvertToScheduleWith` return a `schedule.Schedule`.

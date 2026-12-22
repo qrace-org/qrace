@@ -224,7 +224,7 @@ func TestCompiledInstructionsArePreparedStartedAndAcquired(t *testing.T) {
 
 	for _, slot := range []uint32{qcmSlot, qrmSlot} {
 		status, err := cluster.GetSequencerStatus(slot, sequencer)
-		if err != nil || status.State != "STOPPED" {
+		if err != nil || status.State != qblox.StateStopped {
 			t.Errorf("slot %d: state %q, error %v", slot, status.State, err)
 		}
 	}
