@@ -65,8 +65,6 @@ Answers these prototypes wait on. None is a prototype.
 - Run the twin's measurements through tergite-twin's own cluster as well, program for program. Its chip is
   compared sample for sample, but its instruments need `qblox-instruments` older than 1.4, which the
   references here are not.
-- An input that counts triggers on a feedline's input: the twin reads its transmons there as at an
-  acquisition.
 - What the [Qblox compiler](docs/src/reference/qblox-compiler.md#not-supported-yet) lists as not supported
   yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
   `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
@@ -102,6 +100,7 @@ Answers these prototypes wait on. None is a prototype.
   to follow it, as a map of populations over that phase.
 - Come closer to a real chip in the twin, each off unless the chip's file asks for it: mixers with leakage
   and an image, and parameters that drift.
-- Play clusters together in the twin only when they share a reference clock or a trigger.
+- A twin of several clusters, played together only when they share a reference clock or a trigger: it puts
+  a chip behind one cluster now.
 - Presto: ask IMP for the licence and the wire protocol before anything else.
 - Other controllers.
