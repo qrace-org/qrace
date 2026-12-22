@@ -25,11 +25,13 @@ use serde::{Deserialize, Serialize};
 pub use connectivity::{Channel, ChannelKind, Connectivity, get_channel};
 pub use description::{
     ChannelDescription, ClusterDescription, InstrumentDescription, LocalOscillatorDescription,
-    ModuleDescription, ModuleType, ReferenceSource,
+    ModuleDescription, ModuleType, ReferenceSource, RfOutputMode,
 };
 pub use options::{
-    DigitizationThresholds, HardwareOptions, InputGain, LoCalibration, MixerCorrections,
-    ModulationFrequencies, SequencerOptions, SidebandCalibration,
+    CrosstalkValue, DigitizationThresholds, DistortionCorrection, DistortionFilter,
+    HardwareDistortionCorrection, HardwareFilters, HardwareOptions, InputGain, LoCalibration,
+    MixerCorrections, ModulationFrequencies, SequencerOptions, SidebandCalibration,
+    SoftwareDistortionCorrection,
 };
 
 const SUPPORTED_CONFIG_TYPE: &str = "QbloxHardwareCompilationConfig";
@@ -51,9 +53,20 @@ pub struct HardwareConfig {
     #[serde(default)]
     pub hardware_options: HardwareOptions,
     pub connectivity: Connectivity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compiler_options: Option<CompilerOptions>,
     /// Read so that a file that has it is not refused; rfqontrol has no such options.
     #[serde(default, skip_serializing)]
     compilation_passes: Option<serde_json::Value>,
+}
+
+/// What qblox-scheduler's compiler is told.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompilerOptions {
+    /// Whether operations are moved to make room to switch an output on and off.
+    #[serde(default)]
+    pub retime_allowed: bool,
 }
 
 impl HardwareConfig {
@@ -92,7 +105,36 @@ impl HardwareConfig {
                 )));
             }
         }
+        for (name, instrument) in &self.hardware_description {
+            let InstrumentDescription::Cluster(cluster) = instrument else {
+                continue;
+            };
+            for (slot, module) in &cluster.modules {
+                for (channel, description) in &module.channels {
+                    if let Some(frequency) = description
+                        .as_ref()
+                        .and_then(|description| description.downconverter_freq)
+                        && !(frequency.is_finite() && frequency >= 0.0)
+                    {
+                        return Err(get_range_error(format!(
+                            "the downconverter_freq of '{channel}' in slot {slot} of '{name}' \
+                             is {frequency} Hz; it must be 0 or more"
+                        )));
+                    }
+                }
+            }
+        }
         let options = &self.hardware_options;
+        for (key, row) in &options.crosstalk {
+            if let Some((other, _)) = row
+                .iter()
+                .find(|(_, value)| !(value.0.re.is_finite() && value.0.im.is_finite()))
+            {
+                return Err(get_range_error(format!(
+                    "the crosstalk of '{key}' to '{other}' is not a number"
+                )));
+            }
+        }
         for (key, frequencies) in &options.modulation_frequencies {
             if let Some(frequency) = frequencies.interm_freq
                 && !(frequency.is_finite() && frequency.abs() <= MAX_NCO_FREQUENCY)
@@ -272,7 +314,7 @@ connectivity:
         };
         assert_eq!(cluster.reference_source, ReferenceSource::Internal);
         assert_eq!(cluster.modules[&2].instrument_type, ModuleType::QcmRf);
-        assert_eq!(cluster.modules[&2].rf_output_on, Some(false.into()));
+        assert_eq!(cluster.modules[&2].rf_output_on, Some(RfOutputMode::Off));
         assert_eq!(cluster.modules[&4].instrument_type, ModuleType::Qrm);
         let channel = cluster.modules[&4].channels["complex_output_0"]
             .as_ref()

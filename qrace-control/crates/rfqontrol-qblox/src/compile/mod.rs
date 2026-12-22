@@ -17,6 +17,8 @@
 //! package, which is under the BSD 3-Clause licence; see `NOTICE`.
 
 mod assign;
+mod crosstalk;
+mod distortion;
 mod feedback;
 mod instructions;
 mod operations;
@@ -24,11 +26,12 @@ mod program;
 mod sequencer;
 mod settings;
 mod stack;
+mod switches;
 mod time;
 mod timetag;
 mod waveforms;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
@@ -42,8 +45,12 @@ pub use instructions::{
     SequencerInstructions, SequencerSettings, TimetagSettings, TriggerReadSettings,
 };
 
-use crate::config::{HardwareConfig, HardwareOptions, InstrumentDescription, ModuleType};
-use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock, is_digital};
+use crate::config::{
+    DistortionCorrection, DistortionFilter, HardwareConfig, HardwareOptions, InstrumentDescription,
+    ModuleType, RfOutputMode,
+};
+use assign::{Sequencer, assign_sequencers, get_cluster, get_port_clock, is_digital, is_rf};
+use crosstalk::Crosstalk;
 use feedback::{Feedback, get_feedback};
 use instructions::GENERIC_NAME;
 use sequencer::{SequencerInput, compile_sequencer};
@@ -68,7 +75,23 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     check_timed_schedule(schedule)?;
     config.check()?;
     check_config(config)?;
-    let port_clocks = get_port_clocks(schedule)?;
+    let mut port_clocks = get_port_clocks(schedule)?;
+    let crosstalk = Crosstalk::new(&config.hardware_options)?;
+    crosstalk.add_port_clocks(schedule, &mut port_clocks)?;
+    for (port, clock) in &port_clocks {
+        if ![BASEBAND_CLOCK, DIGITAL_CLOCK].contains(&clock.as_str())
+            && !crosstalk.is_empty()
+            && !schedule.clocks.contains_key(clock)
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the crosstalk is compensated on port '{port}' and clock '{clock}', which \
+                     has no frequency in the schedule"
+                ),
+            ));
+        }
+    }
     check_acquisition_labels(schedule)?;
     let mut feedback = get_feedback(schedule, &port_clocks)?;
     let sequencers = assign_sequencers(&port_clocks, config)?;
@@ -79,6 +102,8 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     {
         feedback.set_sends_one_trigger(&sequencer.port, &sequencer.clock);
     }
+    let switched = add_output_switches(schedule, config, &sequencers)?;
+    let schedule = switched.as_ref().unwrap_or(schedule);
     let latencies = get_latency_corrections(&port_clocks, &config.hardware_options)?;
     let lo_frequencies =
         get_local_oscillator_frequencies(&sequencers, &config.hardware_options, &schedule.clocks)?;
@@ -97,6 +122,7 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
             &latencies,
             &feedback,
             &lo_frequencies,
+            &crosstalk,
         )?;
         clusters
             .entry(first.cluster.clone())
@@ -121,6 +147,44 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
         ));
     }
     Ok(CompiledInstructions { clusters, generic })
+}
+
+/// The schedule with the markers of `rf_output_on: auto` added; none if nothing asks for them.
+fn add_output_switches(
+    schedule: &TimedSchedule,
+    config: &HardwareConfig,
+    sequencers: &[Sequencer],
+) -> Result<Option<TimedSchedule>> {
+    let mut automatic = BTreeSet::new();
+    for sequencer in sequencers {
+        let mode = get_rf_output_mode(config, sequencer)?;
+        if mode == RfOutputMode::Auto && !is_digital(sequencer) {
+            automatic.insert((sequencer.port.clone(), sequencer.clock.clone()));
+        }
+    }
+    if automatic.is_empty() {
+        return Ok(None);
+    }
+    switches::add_output_switches(schedule, &automatic).map(Some)
+}
+
+/// The `rf_output_on` of the module a sequencer is on.
+fn get_rf_output_mode(config: &HardwareConfig, sequencer: &Sequencer) -> Result<RfOutputMode> {
+    let mode = get_cluster(config, &sequencer.cluster)?
+        .modules
+        .get(&sequencer.slot)
+        .and_then(|module| module.rf_output_on)
+        .unwrap_or_default();
+    if mode == RfOutputMode::Auto && !is_rf(sequencer.module_type) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the module in slot {} of '{}' is a {}; 'rf_output_on' is of an RF module",
+                sequencer.slot, sequencer.cluster, sequencer.module_type
+            ),
+        ));
+    }
+    Ok(mode)
 }
 
 /// What the local oscillators outside the clusters are set to: `<name>.<what>` and a number.
@@ -162,16 +226,11 @@ fn compile_module(
     latencies: &BTreeMap<String, i64>,
     feedback: &Feedback,
     lo_frequencies: &BTreeMap<String, f64>,
+    crosstalk: &Crosstalk,
 ) -> Result<ModuleInstructions> {
     let first = &sequencers[0];
     let options = &config.hardware_options;
-    let description = get_cluster(config, &first.cluster)?
-        .modules
-        .get(&first.slot);
-    let is_rf_output_on = description
-        .and_then(|module| module.rf_output_on.as_ref())
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(true);
+    let rf_output_mode = get_rf_output_mode(config, first)?;
     let mut settings = get_module_settings(first.module_type, sequencers, options)?;
 
     let mut compiled = BTreeMap::new();
@@ -208,8 +267,9 @@ fn compile_module(
             options,
             modulation,
             latency: latencies.get(&key).copied().unwrap_or_default(),
-            is_rf_output_on,
+            rf_output_mode,
             feedback,
+            crosstalk,
         })?;
         bin_count += instructions
             .sequence
@@ -434,15 +494,28 @@ fn check_config(config: &HardwareConfig) -> Result<()> {
         ))
     };
     let options = &config.hardware_options;
+    if config
+        .compiler_options
+        .is_some_and(|options| options.retime_allowed)
+    {
+        return get_unsupported("compiler_options.retime_allowed");
+    }
+    for (key, correction) in &options.distortion_corrections {
+        match correction {
+            DistortionCorrection::Hardware(_) => {
+                return get_unsupported(&format!(
+                    "a hardware distortion correction, of the filters of a module's outputs, \
+                     for '{key}'"
+                ));
+            }
+            DistortionCorrection::Software(software) => {
+                if let DistortionFilter::Other { filter_func, .. } = &software.filter {
+                    return Err(distortion::get_unsupported_filter(filter_func));
+                }
+            }
+        }
+    }
     let unimplemented_options = [
-        ("crosstalk", options.crosstalk.is_some()),
-        (
-            "distortion_corrections",
-            options
-                .distortion_corrections
-                .as_ref()
-                .is_some_and(|map| !map.is_empty()),
-        ),
         (
             "net_zero_pulse_parameters",
             options
@@ -2640,8 +2713,10 @@ mod tests {
     #[test]
     fn options_that_are_not_implemented_are_unsupported() {
         let cases = [
-            r#"{"crosstalk": {"q0:mw-q0.01": {}}}"#,
-            r#"{"distortion_corrections": {"q0:mw-q0.01": {"filter_func": "x"}}}"#,
+            r#"{"distortion_corrections": {"q0:mw-q0.01": {"filter_func": "x",
+                "input_var_name": "y", "kwargs": {}}}}"#,
+            r#"{"distortion_corrections": {"q0:mw-q0.01": {"exp0_coeffs": {"time_constant": 1e-8,
+                "amplitude": 0.1}}}}"#,
             r#"{"sequencer_options": {"q0:mw-q0.01": {"qasm_isa_version": [2, 0]}}}"#,
         ];
         for options in cases {

@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Qblox compiler: `rf_output_on: "auto"`, `mix_lo: false`, `downconverter_freq`, `crosstalk`, software
+  `distortion_corrections` (`scipy.signal.lfilter` and `sosfilt`), and the `nearest`, `zero`, `slinear`,
+  `quadratic` and `cubic` interpolations of a `NumericalPulse`, compiled as `qblox-scheduler` does. Where it
+  scales equal pulses more than once or drops a phase or path Q, rfqontrol does not.
+
+### Changed
+
+- Rust: `rf_output_on`, `crosstalk` and `distortion_corrections` of `HardwareConfig` are typed.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added

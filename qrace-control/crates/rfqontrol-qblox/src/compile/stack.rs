@@ -91,7 +91,7 @@ pub(crate) fn stack_pulses(
             let (amplitude, phase) = add_squares(&squares);
             let operation = PulseOperation::SquarePulse {
                 amplitude,
-                duration: (end - start) as f64 * NANOSECOND,
+                duration: (end - start) as f64 / SAMPLING_RATE,
                 port: port.to_owned(),
                 clock: clock.to_owned(),
                 phase,

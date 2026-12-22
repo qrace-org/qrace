@@ -21,6 +21,8 @@ use super::assign::{
     Sequencer, get_connected_input_indices, get_connected_output_indices, get_input,
     get_port_clock, has_acquisitions, is_digital, is_rf,
 };
+use super::crosstalk::Crosstalk;
+use super::distortion::correct_distortion;
 use super::feedback::Feedback;
 use super::instructions::{
     AcquisitionMapping, AcquisitionProtocol, BinMode, SequencerInstructions, SequencerSettings,
@@ -37,7 +39,8 @@ use super::waveforms::{
     interpolate, normalize,
 };
 use crate::config::{
-    ChannelKind, HardwareConfig, HardwareOptions, ModuleType, SequencerOptions, SidebandCalibration,
+    ChannelKind, DistortionCorrection, HardwareConfig, HardwareOptions, ModuleType, RfOutputMode,
+    SequencerOptions, SidebandCalibration,
 };
 use crate::transport::{AcquisitionSpec, Sequence};
 
@@ -69,9 +72,10 @@ pub(crate) struct SequencerInput<'a> {
     pub(crate) modulation: Modulation,
     /// Nanoseconds the sequencer starts after the earliest one.
     pub(crate) latency: i64,
-    /// Whether an RF module's outputs are switched on.
-    pub(crate) is_rf_output_on: bool,
+    /// When an RF module's outputs are switched on.
+    pub(crate) rf_output_mode: RfOutputMode,
     pub(crate) feedback: &'a Feedback,
+    pub(crate) crosstalk: &'a Crosstalk,
 }
 
 /// What generating an operation's data gives, for writing its instructions.
@@ -105,12 +109,20 @@ struct Group {
 
 pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstructions> {
     let sequencer = input.sequencer;
-    let operations = get_operations(
+    let mut operations = get_operations(
         input.schedule,
         &sequencer.port,
         &sequencer.clock,
         input.feedback,
+        input.crosstalk,
     )?;
+    let key = get_port_clock(&sequencer.port, &sequencer.clock);
+    if let Some(DistortionCorrection::Software(correction)) =
+        input.options.distortion_corrections.get(&key)
+    {
+        correct_distortion(&mut operations, correction)
+            .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
+    }
     let acquisitions: Vec<&Acquisition> = operations
         .iter()
         .filter_map(|operation| match &operation.kind {
@@ -130,7 +142,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             ));
         }
         check_counts(sequencer, &acquisitions)?;
-        check_markers(sequencer, &operations)?;
+        check_markers(sequencer, &operations, input.rf_output_mode)?;
     }
 
     // Those with a bin for each time they are done share the first acquisition; a trace and
@@ -306,23 +318,38 @@ fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> 
 /// amplitude that has an imaginary part, so not one with samples that have one.
 fn has_path_q_output(operations: &[Operation]) -> bool {
     operations.iter().any(|operation| match &operation.kind {
-        OperationKind::Pulse(pulse) => match &pulse.shape {
-            Shape::Square { amplitude } | Shape::Numerical { amplitude, .. } => amplitude.im != 0.0,
-            Shape::Drag { amplitude, .. } => *amplitude != 0.0,
-            Shape::Ramp { .. } | Shape::SoftSquare { .. } => false,
-        },
+        OperationKind::Pulse(pulse) => has_path_q(&pulse.shape),
         OperationKind::Offset { path_q, .. } => *path_q != 0.0,
         _ => false,
     })
 }
 
+fn has_path_q(shape: &Shape) -> bool {
+    match shape {
+        Shape::Square { amplitude } | Shape::Numerical { amplitude, .. } => amplitude.im != 0.0,
+        Shape::Drag { amplitude, .. } => *amplitude != 0.0,
+        Shape::Ramp { .. } | Shape::SoftSquare { .. } => false,
+        Shape::Scaled { factor, shape } => factor.im != 0.0 || has_path_q(shape),
+    }
+}
+
 /// Checks that a digital output holds its marker high and does nothing else, and that no
 /// other channel is asked to.
-fn check_markers(sequencer: &Sequencer, operations: &[Operation]) -> Result<()> {
+fn check_markers(
+    sequencer: &Sequencer,
+    operations: &[Operation],
+    mode: RfOutputMode,
+) -> Result<()> {
     let channel = &sequencer.channel.name;
     for operation in operations {
         match &operation.kind {
             OperationKind::Markers { .. } if is_digital(sequencer) => continue,
+            // The marker of an output that is not on throughout switches it on.
+            OperationKind::Markers { .. }
+                if mode != RfOutputMode::On && get_output_switches(sequencer) != 0 =>
+            {
+                continue;
+            }
             OperationKind::Markers { .. } => {
                 return Err(get_error(
                     sequencer,
@@ -352,8 +379,12 @@ fn check_markers(sequencer: &Sequencer, operations: &[Operation]) -> Result<()> 
     Ok(())
 }
 
-/// The bit of the markers that a digital output is.
+/// The bit of the markers that a marker pulse sets: that of a digital output, or the switch of
+/// an RF output.
 fn get_marker(sequencer: &Sequencer) -> u32 {
+    if !is_digital(sequencer) {
+        return get_output_switches(sequencer);
+    }
     let index = sequencer.channel.index;
     match sequencer.module_type {
         // Bits 0 and 1 switch the outputs on; bit 3 is digital output 0, and bit 2 output 1.
@@ -606,7 +637,7 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
             .map(|channel| channel.name.clone()),
         connected_output_indices: get_connected_output_indices(sequencer),
         connected_input_indices: get_connected_input_indices(sequencer),
-        default_markers: get_default_markers(sequencer, input.is_rf_output_on),
+        default_markers: get_default_markers(sequencer, input.rf_output_mode),
         nco_en: input.modulation.nco_en,
         modulation_freq: input.modulation.modulation_freq,
         init_offset_awg_path_i: get_fraction(
@@ -651,8 +682,17 @@ fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> {
 }
 
 /// The markers that switch on the output of an RF module the sequencer plays on.
-fn get_default_markers(sequencer: &Sequencer, is_rf_output_on: bool) -> u32 {
-    if !is_rf(sequencer.module_type) || !is_rf_output_on {
+fn get_default_markers(sequencer: &Sequencer, mode: RfOutputMode) -> u32 {
+    if mode == RfOutputMode::On {
+        get_output_switches(sequencer)
+    } else {
+        0
+    }
+}
+
+/// The markers that are the switches of the outputs of an RF module a sequencer plays on.
+fn get_output_switches(sequencer: &Sequencer) -> u32 {
+    if !is_rf(sequencer.module_type) {
         return 0;
     }
     match (
@@ -909,7 +949,7 @@ fn write_program(
     if is_timetag {
         timetag::write_thresholds(&mut program, settings);
     } else {
-        let markers = get_default_markers(sequencer, input.is_rf_output_on);
+        let markers = get_default_markers(sequencer, input.rf_output_mode);
         program.emit(
             "set_mrk",
             &[markers.to_string()],
@@ -1099,7 +1139,7 @@ fn write_operation(
             program.emit("set_awg_offs", &args, "setting offset for VoltageOffset");
         }
         (OperationKind::Markers { is_on, .. }, _) => {
-            let default = get_default_markers(input.sequencer, input.is_rf_output_on);
+            let default = get_default_markers(input.sequencer, input.rf_output_mode);
             let (markers, what) = if *is_on {
                 (default | get_marker(input.sequencer), "marker pulse")
             } else {

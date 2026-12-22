@@ -1,0 +1,692 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "numerical_interpolations",
+  "repetitions": 4,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0.0,
+    "name": "NumericalPulse",
+    "samples": [
+     0.1,
+     0.5,
+     -0.2,
+     0.3,
+     0.6,
+     0.0
+    ],
+    "t_samples": [
+     0,
+     6e-09,
+     1.5e-08,
+     1.8e-08,
+     3e-08,
+     4.2e-08
+    ],
+    "interpolation": "linear",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 1e-07,
+    "name": "NumericalPulse",
+    "samples": [
+     0.1,
+     0.5,
+     -0.2,
+     0.3,
+     0.6,
+     0.0
+    ],
+    "t_samples": [
+     0,
+     6e-09,
+     1.5e-08,
+     1.8e-08,
+     3e-08,
+     4.2e-08
+    ],
+    "interpolation": "slinear",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 2e-07,
+    "name": "NumericalPulse",
+    "samples": [
+     0.1,
+     0.5,
+     -0.2,
+     0.3,
+     0.6,
+     0.0
+    ],
+    "t_samples": [
+     0,
+     6e-09,
+     1.5e-08,
+     1.8e-08,
+     3e-08,
+     4.2e-08
+    ],
+    "interpolation": "nearest",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 3e-07,
+    "name": "NumericalPulse",
+    "samples": [
+     0.1,
+     0.5,
+     -0.2,
+     0.3,
+     0.6,
+     0.0
+    ],
+    "t_samples": [
+     0,
+     6e-09,
+     1.5e-08,
+     1.8e-08,
+     3e-08,
+     4.2e-08
+    ],
+    "interpolation": "zero",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 4e-07,
+    "name": "NumericalPulse",
+    "samples": [
+     0.1,
+     0.5,
+     -0.2,
+     0.3,
+     0.6,
+     0.0
+    ],
+    "t_samples": [
+     0,
+     6e-09,
+     1.5e-08,
+     1.8e-08,
+     3e-08,
+     4.2e-08
+    ],
+    "interpolation": "quadratic",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 5e-07,
+    "name": "NumericalPulse",
+    "samples": [
+     0.1,
+     0.5,
+     -0.2,
+     0.3,
+     0.6,
+     0.0
+    ],
+    "t_samples": [
+     0,
+     6e-09,
+     1.5e-08,
+     1.8e-08,
+     3e-08,
+     4.2e-08
+    ],
+    "interpolation": "cubic",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   },
+   {
+    "time": 6e-07,
+    "name": "NumericalPulse",
+    "samples": [
+     [
+      0.1,
+      0.3
+     ],
+     [
+      0.5,
+      -0.2
+     ],
+     [
+      0.2,
+      0.1
+     ],
+     [
+      0.0,
+      0.4
+     ],
+     [
+      0.3,
+      0.0
+     ]
+    ],
+    "t_samples": [
+     0,
+     5e-09,
+     9e-09,
+     1.6e-08,
+     2.3e-08
+    ],
+    "interpolation": "cubic",
+    "port": "q0:fl",
+    "clock": "cl0.baseband"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:fl"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module2": {
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "complex_output_0",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       0,
+       1
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 4,R0 # iterator for loop with label loop3\nloop3:   \n wait 4 # auto generated wait (4 ns)\n set_awg_gain 19661,0 # setting gain for NumericalPulse\n play 0,0,100 # play NumericalPulse (42 ns)\n set_awg_gain 19661,0 # setting gain for NumericalPulse\n play 0,0,100 # play NumericalPulse (42 ns)\n set_awg_gain 19661,0 # setting gain for NumericalPulse\n play 1,1,100 # play NumericalPulse (42 ns)\n set_awg_gain 19661,0 # setting gain for NumericalPulse\n play 2,2,100 # play NumericalPulse (42 ns)\n set_awg_gain 24113,0 # setting gain for NumericalPulse\n play 3,3,100 # play NumericalPulse (42 ns)\n set_awg_gain 26538,0 # setting gain for NumericalPulse\n play 4,4,100 # play NumericalPulse (42 ns)\n set_awg_gain 17266,13107 # setting gain for NumericalPulse\n play 5,6,23 # play NumericalPulse (23 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
+       "waveforms": {
+        "0": {
+         "data": [
+          0.16666666666666669,
+          0.27777777777777785,
+          0.3888888888888889,
+          0.5,
+          0.6111111111111112,
+          0.7222222222222223,
+          0.8333333333333334,
+          0.7037037037037038,
+          0.5740740740740741,
+          0.44444444444444453,
+          0.3148148148148147,
+          0.1851851851851852,
+          0.05555555555555541,
+          -0.0740740740740743,
+          -0.20370370370370383,
+          -0.33333333333333337,
+          -0.05555555555555494,
+          0.22222222222222254,
+          0.5,
+          0.5416666666666667,
+          0.5833333333333334,
+          0.625,
+          0.6666666666666666,
+          0.7083333333333335,
+          0.75,
+          0.7916666666666666,
+          0.8333333333333336,
+          0.8750000000000001,
+          0.9166666666666667,
+          0.9583333333333335,
+          1.0,
+          0.9166666666666666,
+          0.8333333333333329,
+          0.75,
+          0.6666666666666665,
+          0.5833333333333329,
+          0.5,
+          0.41666666666666646,
+          0.333333333333333,
+          0.25,
+          0.1666666666666665,
+          0.08333333333333297
+         ],
+         "index": 0
+        },
+        "1": {
+         "data": [
+          0.16666666666666669,
+          0.16666666666666669,
+          0.16666666666666669,
+          0.16666666666666669,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+         ],
+         "index": 1
+        },
+        "2": {
+         "data": [
+          0.16666666666666669,
+          0.16666666666666669,
+          0.16666666666666669,
+          0.16666666666666669,
+          0.16666666666666669,
+          0.16666666666666669,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          0.8333333333333334,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          -0.33333333333333337,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ],
+         "index": 2
+        },
+        "3": {
+         "data": [
+          0.13589159771200093,
+          0.3425853937460537,
+          0.5028394307563522,
+          0.6166537087428964,
+          0.6840282277056867,
+          0.7049629876447225,
+          0.6794579885600046,
+          0.6075132304515324,
+          0.48912871331930585,
+          0.32430443716332563,
+          0.11304040198359065,
+          -0.12777335562918943,
+          -0.296796616130764,
+          -0.3771393429304244,
+          -0.3688015360281703,
+          -0.271783195424002,
+          -0.08608432111791878,
+          0.17233061628296847,
+          0.40767479313600274,
+          0.6039837388340754,
+          0.761257453377185,
+          0.8794959367653323,
+          0.9586991889985174,
+          0.9988672100767398,
+          1.0,
+          0.9795501337957051,
+          0.9549701864912618,
+          0.9262601580866702,
+          0.89342004858193,
+          0.8564498579770418,
+          0.8153495862720055,
+          0.7701192334668205,
+          0.7207587995614873,
+          0.6672682845560063,
+          0.6096476884503764,
+          0.5478970112445982,
+          0.4820162529386721,
+          0.41200541353259734,
+          0.3378644930263743,
+          0.25959349142000343,
+          0.17719240871348374,
+          0.09066124490681572
+         ],
+         "index": 3
+        },
+        "4": {
+         "data": [
+          0.12347598593369055,
+          0.438649060422704,
+          0.6408621947100318,
+          0.7449786187869725,
+          0.7658615626448243,
+          0.7183742562748847,
+          0.6173799296684527,
+          0.477741812816827,
+          0.3143231357113046,
+          0.14198712834318503,
+          -0.024402979296234004,
+          -0.16998395721565418,
+          -0.2798925754237772,
+          -0.33926560392930516,
+          -0.3332398127409388,
+          -0.2469519718673809,
+          -0.07560137690904913,
+          0.14536257416676937,
+          0.37042795780107146,
+          0.5621361327207955,
+          0.7152415867966391,
+          0.8325520901852402,
+          0.9168754130432383,
+          0.9710193255272723,
+          0.9977915977939796,
+          1.0,
+          0.9804523023019718,
+          0.9419562748565333,
+          0.8873196878203233,
+          0.8193503113499803,
+          0.7408559156021433,
+          0.6546442707334504,
+          0.5635231469005403,
+          0.47030031426005237,
+          0.377783542968624,
+          0.28878060318289456,
+          0.206099265059503,
+          0.13254729875508697,
+          0.07093247442628567,
+          0.024062562229737988,
+          -0.005254667677918091,
+          -0.014211445140043582
+         ],
+         "index": 4
+        },
+        "5": {
+         "data": [
+          0.18978466141045225,
+          0.5878151391442552,
+          0.8410950793106673,
+          0.9712736451743589,
+          1.0,
+          0.9489233070522611,
+          0.8396927295958116,
+          0.6939574308953224,
+          0.5333665742154633,
+          0.37956932282090444,
+          0.250390527366171,
+          0.14835778806520908,
+          0.07217439252181908,
+          0.020543628339802347,
+          -0.007831216877040336,
+          -0.014246855524908083,
+          0.0,
+          0.03361263730148484,
+          0.08529434398334727,
+          0.15374840764938846,
+          0.237678115903409,
+          0.33578675634920985,
+          0.44677761659059206
+         ],
+         "index": 5
+        },
+        "6": {
+         "data": [
+          0.7499999999999999,
+          0.15328407224958923,
+          -0.24152298850574716,
+          -0.4629720853858785,
+          -0.5396141215106733,
+          -0.5,
+          -0.3726806239737272,
+          -0.18620689655172407,
+          0.030870279146141356,
+          0.25,
+          0.4471704198920949,
+          0.6165259207131129,
+          0.7567499413558529,
+          0.866525920713113,
+          0.9445372976776919,
+          0.9894675111423881,
+          1.0,
+          0.9748182031433263,
+          0.9126055594651656,
+          0.8120455078583159,
+          0.671821487215576,
+          0.4906169364297446,
+          0.26711529439362014
+         ],
+         "index": 6
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": null,
+      "thresholded_acq_threshold": null,
+      "thresholded_acq_rotation": null,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     }
+    },
+    "settings": {
+     "offset_ch0_path_I": null,
+     "offset_ch0_path_Q": null,
+     "offset_ch1_path_I": null,
+     "offset_ch1_path_Q": null,
+     "out0_lo_freq_cal_type_default": "off",
+     "out1_lo_freq_cal_type_default": "off",
+     "in0_gain": null,
+     "in1_gain": null,
+     "distortion_corrections": [
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      }
+     ],
+     "net_zero_pulse_settings": {}
+    },
+    "repetitions": 1
+   },
+   "acq_labels_data": {},
+   "repetitions": 1
+  }
+ }
+}

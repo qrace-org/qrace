@@ -275,10 +275,19 @@ pub(crate) fn get_local_oscillator_frequencies(
                 sequencer.clock
             )));
         };
+        let clock_frequency = get_downconverted(sequencer, clock_frequency, &key)?;
         let given = options.modulation_frequencies.get(&key);
         let lo_freq = given.and_then(|frequencies| frequencies.lo_freq);
         let interm_freq = given.and_then(|frequencies| frequencies.interm_freq);
+        // Without mixing, the oscillator is at the clock's frequency, whatever 'lo_freq' says.
+        if !sequencer.mix_lo && interm_freq.is_none() {
+            return Err(get_error(format!(
+                "'{key}' has 'mix_lo: false' and no 'interm_freq' in 'modulation_frequencies', \
+                 which it then needs"
+            )));
+        }
         let frequency = match (lo_freq, interm_freq) {
+            _ if !sequencer.mix_lo => clock_frequency,
             (None, None) => {
                 unset.entry(oscillator).or_insert(key);
                 continue;
@@ -354,8 +363,13 @@ pub(crate) fn assign_frequencies(
         .as_ref()
         .and_then(|oscillator| lo_frequencies.get(oscillator));
     if let Some(lo_frequency) = lo_frequency {
-        // The mixer adds the frequency of its oscillator to that of the sequencer.
-        let interm_freq = clock_frequency - lo_frequency;
+        let clock_frequency = get_downconverted(sequencer, clock_frequency, &key)?;
+        // The mixer adds the frequency of its oscillator to that of the sequencer. Without
+        // mixing, the oscillator is at the clock's frequency and the sequencer keeps its own.
+        let interm_freq = match interm_freq {
+            Some(interm_freq) if !sequencer.mix_lo => interm_freq,
+            _ => clock_frequency - lo_frequency,
+        };
         check_nco_frequency(interm_freq, &key)?;
         return Ok(Modulation {
             nco_en,
@@ -390,6 +404,8 @@ pub(crate) fn assign_frequencies(
         });
     }
 
+    // An RF module mixes with its oscillator whatever 'mix_lo' says.
+    let clock_frequency = get_downconverted(sequencer, clock_frequency, &key)?;
     let output = sequencer.channel.index;
     let lo_freq = if output == 0 {
         module_settings.lo0_freq
@@ -427,6 +443,24 @@ pub(crate) fn assign_frequencies(
         nco_en,
         modulation_freq: Some(interm_freq),
     })
+}
+
+/// What is compiled for a clock: its frequency, or behind a downconverter the difference of
+/// the downconverter's and the clock's.
+fn get_downconverted(sequencer: &Sequencer, clock_frequency: f64, key: &str) -> Result<f64> {
+    let Some(downconverter_freq) = sequencer.downconverter_freq else {
+        return Ok(clock_frequency);
+    };
+    if downconverter_freq < clock_frequency {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "'{key}' has a 'downconverter_freq' of {downconverter_freq} Hz, which is below \
+                 its clock's {clock_frequency} Hz"
+            ),
+        ));
+    }
+    Ok(downconverter_freq - clock_frequency)
 }
 
 /// Checks a frequency is one a sequencer's oscillator reaches.

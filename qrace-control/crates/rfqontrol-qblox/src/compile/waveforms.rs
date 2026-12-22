@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_schedule::Complex64;
+use rfqontrol_schedule::{Complex64, Interpolation};
 
 use crate::transport::Waveform;
 
@@ -55,7 +55,36 @@ pub(crate) enum Shape {
         samples: Vec<Complex64>,
         t_samples: Vec<f64>,
         amplitude: Complex64,
+        interpolation: Interpolation,
     },
+    /// A shape of which each sample is multiplied by a factor, as crosstalk compensation
+    /// does.
+    Scaled {
+        factor: Complex64,
+        shape: Box<Shape>,
+    },
+}
+
+impl Shape {
+    /// The shape with each of its samples multiplied by a factor.
+    pub(crate) fn scaled_by(self, factor: Complex64) -> Self {
+        if factor == Complex64::new(1.0, 0.0) {
+            return self;
+        }
+        let is_real = factor.im == 0.0;
+        match self {
+            Self::Square { amplitude } => Self::Square {
+                amplitude: amplitude * factor,
+            },
+            Self::Ramp { amplitude } if is_real => Self::Ramp {
+                amplitude: amplitude * factor.re,
+            },
+            shape => Self::Scaled {
+                factor,
+                shape: Box::new(shape),
+            },
+        }
+    }
 }
 
 /// A pulse as a sequencer plays it: a waveform per path, each with its largest sample at 1,
@@ -119,6 +148,16 @@ pub(crate) fn get_samples(
     let times: Vec<f64> = (0..sample_count)
         .map(|index| index as f64 / SAMPLING_RATE)
         .collect();
+    get_samples_at(shape, duration, &times)
+}
+
+/// Samples a shape at times counted from its start, in seconds, which are evenly spaced.
+pub(crate) fn get_samples_at(
+    shape: &Shape,
+    duration: f64,
+    times: &[f64],
+) -> Result<Vec<Complex64>> {
+    let sample_count = times.len();
     match shape {
         Shape::Square { amplitude } => Ok(vec![*amplitude; sample_count]),
         Shape::Drag {
@@ -127,7 +166,7 @@ pub(crate) fn get_samples(
             sigma,
             phase,
         } => Ok(get_drag_samples(
-            &times, duration, *amplitude, *beta, *sigma, *phase,
+            times, duration, *amplitude, *beta, *sigma, *phase,
         )),
         Shape::Ramp { amplitude } => Ok(times
             .iter()
@@ -143,7 +182,12 @@ pub(crate) fn get_samples(
             samples,
             t_samples,
             amplitude,
-        } => get_numerical_samples(&times, samples, t_samples, *amplitude),
+            interpolation,
+        } => get_numerical_samples(times, samples, t_samples, *amplitude, *interpolation),
+        Shape::Scaled { factor, shape } => Ok(get_samples_at(shape, duration, times)?
+            .into_iter()
+            .map(|sample| sample * factor)
+            .collect()),
     }
 }
 
@@ -162,6 +206,134 @@ pub(crate) fn interpolate(times: &[f64], t_samples: &[f64], samples: &[f64]) -> 
             slope * (time - t_samples[lower]) + samples[lower]
         })
         .collect()
+}
+
+/// The samples an interpolation takes at least: one more than the degree of its pieces.
+fn get_least_sample_count(interpolation: Interpolation) -> usize {
+    match interpolation {
+        Interpolation::Quadratic => 3,
+        Interpolation::Cubic => 4,
+        Interpolation::Linear
+        | Interpolation::Slinear
+        | Interpolation::Nearest
+        | Interpolation::Zero => 2,
+    }
+}
+
+/// Samples values given at `t_samples` at other times, as `scipy.interpolate.interp1d` does
+/// when it extrapolates.
+fn interpolate_as(
+    times: &[f64],
+    t_samples: &[f64],
+    samples: &[f64],
+    interpolation: Interpolation,
+) -> Vec<f64> {
+    match interpolation {
+        Interpolation::Linear | Interpolation::Slinear => interpolate(times, t_samples, samples),
+        // The sample before or at the time.
+        Interpolation::Zero => times
+            .iter()
+            .map(|time| {
+                let after = t_samples.partition_point(|t_sample| t_sample <= time);
+                samples[after.saturating_sub(1)]
+            })
+            .collect(),
+        // Half way between two samples is the earlier one's.
+        Interpolation::Nearest => {
+            let middles: Vec<f64> = t_samples
+                .windows(2)
+                .map(|pair| pair[0] + (pair[1] - pair[0]) / 2.0)
+                .collect();
+            times
+                .iter()
+                .map(|time| samples[middles.partition_point(|middle| middle < time)])
+                .collect()
+        }
+        Interpolation::Quadratic => interpolate_spline(times, t_samples, samples, 2),
+        Interpolation::Cubic => interpolate_spline(times, t_samples, samples, 3),
+    }
+}
+
+/// The spline through the samples whose pieces are of a degree of 2 or 3, with the knots that
+/// `scipy.interpolate.make_interp_spline` gives it: not-a-knot ends for a cubic one, knots
+/// half way between the samples for a quadratic one. Times outside continue the end pieces.
+fn interpolate_spline(times: &[f64], x: &[f64], y: &[f64], degree: usize) -> Vec<f64> {
+    let count = x.len();
+    let inner: Vec<f64> = if degree == 2 {
+        (1..count - 2).map(|i| (x[i] + x[i + 1]) / 2.0).collect()
+    } else {
+        x[2..count - 2].to_vec()
+    };
+    let mut knots = vec![x[0]; degree + 1];
+    knots.extend(inner);
+    knots.extend(vec![x[count - 1]; degree + 1]);
+
+    // The coefficients solve a banded system, one row per sample. The matrix of B-splines at
+    // increasing points is totally positive, so it is solved without pivoting.
+    let mut rows: Vec<Vec<f64>> = Vec::with_capacity(count);
+    let mut starts = Vec::with_capacity(count);
+    for &point in x {
+        let (start, basis) = get_basis(&knots, degree, count, point);
+        starts.push(start);
+        rows.push(basis);
+    }
+    let mut coefficients = y.to_vec();
+    // `rows[row][column - starts[row]]` is the entry of a column.
+    for pivot in 0..count {
+        let diagonal = rows[pivot][pivot - starts[pivot]];
+        for row in pivot + 1..(pivot + degree + 1).min(count) {
+            if starts[row] > pivot {
+                continue;
+            }
+            let factor = rows[row][pivot - starts[row]] / diagonal;
+            for column in pivot..(starts[pivot] + degree + 1).min(starts[row] + degree + 1) {
+                rows[row][column - starts[row]] -= factor * rows[pivot][column - starts[pivot]];
+            }
+            coefficients[row] -= factor * coefficients[pivot];
+        }
+    }
+    for row in (0..count).rev() {
+        let mut value = coefficients[row];
+        for column in row + 1..(starts[row] + degree + 1).min(count) {
+            value -= rows[row][column - starts[row]] * coefficients[column];
+        }
+        coefficients[row] = value / rows[row][row - starts[row]];
+    }
+
+    times
+        .iter()
+        .map(|&time| {
+            let (start, basis) = get_basis(&knots, degree, count, time);
+            basis
+                .iter()
+                .zip(&coefficients[start..])
+                .map(|(basis, coefficient)| basis * coefficient)
+                .sum()
+        })
+        .collect()
+}
+
+/// The B-splines that are not zero in the knot interval of a point, or the end interval for
+/// one outside: the number of the first, and the values of the `degree + 1` of them.
+fn get_basis(knots: &[f64], degree: usize, count: usize, point: f64) -> (usize, Vec<f64>) {
+    let interval = knots
+        .partition_point(|knot| *knot <= point)
+        .saturating_sub(1)
+        .clamp(degree, count - 1);
+    // Cox-de Boor, one degree at a time.
+    let mut basis = vec![1.0];
+    for order in 1..=degree {
+        let mut next = vec![0.0; order + 1];
+        for (position, value) in basis.iter().enumerate() {
+            let right = knots[interval + position + 1];
+            let left = knots[interval + position + 1 - order];
+            let share = value / (right - left);
+            next[position] += (right - point) * share;
+            next[position + 1] += (point - left) * share;
+        }
+        basis = next;
+    }
+    (interval - degree, basis)
 }
 
 /// Checks that samples and their times can be interpolated.
@@ -313,8 +485,16 @@ fn get_numerical_samples(
     samples: &[Complex64],
     t_samples: &[f64],
     amplitude: Complex64,
+    interpolation: Interpolation,
 ) -> Result<Vec<Complex64>> {
     check_is_interpolable(t_samples, samples.len(), "a numerical pulse")?;
+    let least = get_least_sample_count(interpolation);
+    if samples.len() < least {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("'{interpolation}' interpolation takes {least} samples or more"),
+        ));
+    }
     let spacing = t_samples[1] - t_samples[0];
     let starts_late = times
         .first()
@@ -329,7 +509,7 @@ fn get_numerical_samples(
         ));
     }
     let real: Vec<f64> = samples.iter().map(|sample| sample.re).collect();
-    let real = interpolate(times, t_samples, &real);
+    let real = interpolate_as(times, t_samples, &real, interpolation);
     let is_real = samples.iter().all(|sample| sample.im == 0.0) && amplitude.im == 0.0;
     if is_real {
         return Ok(real
@@ -338,7 +518,7 @@ fn get_numerical_samples(
             .collect());
     }
     let imaginary: Vec<f64> = samples.iter().map(|sample| sample.im).collect();
-    let imaginary = interpolate(times, t_samples, &imaginary);
+    let imaginary = interpolate_as(times, t_samples, &imaginary, interpolation);
     Ok(real
         .iter()
         .zip(&imaginary)
@@ -437,6 +617,88 @@ mod tests {
         for (value, expected) in values.iter().zip([0.0, 0.1, 0.2, 0.3, 0.4, 0.5]) {
             assert_close(*value, expected);
         }
+    }
+
+    #[test]
+    fn samples_are_interpolated_as_scipy_does() {
+        let t_samples = [0.0, 1.0, 2.5, 3.0, 5.0, 7.0];
+        let samples = [0.1, 0.5, -0.2, 0.3, 0.8, 0.0];
+        // Before the first sample, at and between samples, and after the last one.
+        let times = [-1.0, 0.0, 0.5, 1.75, 2.75, 6.0, 7.0, 8.0];
+
+        // `scipy.interpolate.interp1d(t_samples, samples, kind, fill_value="extrapolate")`.
+        for (interpolation, expected) in [
+            (
+                Interpolation::Nearest,
+                [0.1, 0.1, 0.1, 0.5, -0.2, 0.8, 0.0, 0.0],
+            ),
+            (
+                Interpolation::Zero,
+                [0.1, 0.1, 0.1, 0.5, -0.2, 0.8, 0.0, 0.0],
+            ),
+            (
+                Interpolation::Slinear,
+                [-0.3, 0.1, 0.3, 0.15, 0.05, 0.4, 0.0, -0.4],
+            ),
+            (
+                Interpolation::Quadratic,
+                [
+                    -1.528_061_571_993,
+                    0.1,
+                    0.453_507_696_499,
+                    -0.005_915_406_62,
+                    0.027_404_304_591,
+                    0.522_095_082_414,
+                    0.0,
+                    -0.766_285_247_242,
+                ],
+            ),
+            (
+                Interpolation::Cubic,
+                [
+                    -4.008_139_534_884,
+                    0.1,
+                    0.602_009_966_777,
+                    -0.078_957_122_093,
+                    0.023_329_007_475,
+                    0.382_446_013_289,
+                    0.0,
+                    0.012_769_933_555,
+                ],
+            ),
+        ] {
+            let values = interpolate_as(&times, &t_samples, &samples, interpolation);
+
+            for (value, expected) in values.iter().zip(expected) {
+                assert!(
+                    (value - expected).abs() < 1e-9,
+                    "{interpolation}: {values:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_spline_of_as_few_samples_as_its_degree_takes_is_one_polynomial() {
+        let times = [-1.0, 0.5, 1.75];
+
+        let quadratic = interpolate_as(
+            &times,
+            &[0.0, 1.0, 2.5],
+            &[0.1, 0.5, -0.2],
+            Interpolation::Quadratic,
+        );
+        let cubic = interpolate_as(
+            &times,
+            &[0.0, 1.0, 2.5, 3.0],
+            &[0.1, 0.5, -0.2, 0.3],
+            Interpolation::Cubic,
+        );
+
+        assert_close(quadratic[0], -0.993_333_333_333_333_3);
+        assert_close(quadratic[1], 0.386_666_666_666_666_6);
+        assert_close(cubic[0], -3.513_333_333_333_332_8);
+        assert_close(cubic[1], 0.566_666_666_666_666_5);
     }
 
     #[test]

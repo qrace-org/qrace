@@ -19,10 +19,11 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
-    BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, Interpolation, PulseOperation, TimeRef, TimeSource,
-    TimedOperation, TimedSchedule, TriggerOperator, get_duration,
+    BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, PulseOperation, TimeRef, TimeSource, TimedOperation,
+    TimedSchedule, TriggerOperator, get_duration,
 };
 
+use super::crosstalk::Crosstalk;
 use super::feedback::Feedback;
 use super::instructions::{AcquisitionProtocol, CountThreshold};
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
@@ -32,6 +33,7 @@ use super::waveforms::Shape;
 
 /// Nanoseconds the loop idles before the schedule starts.
 const SCHEDULE_START: i64 = 4;
+const ONE: Complex64 = Complex64::new(1.0, 0.0);
 /// A square pulse this long, in nanoseconds, or longer is played as an offset.
 const PULSE_STITCHING_DURATION: i64 = 100;
 /// A ramp longer than this, in nanoseconds, is played in parts this long.
@@ -203,6 +205,7 @@ pub(crate) fn get_operations(
     port: &str,
     clock: &str,
     feedback: &Feedback,
+    crosstalk: &Crosstalk,
 ) -> Result<Vec<Operation>> {
     let mut operations = vec![Operation {
         time: 0,
@@ -233,18 +236,18 @@ pub(crate) fn get_operations(
             kind: OperationKind::LatchReset,
         });
     }
+    // What this port and clock play, with what compensates the crosstalk of others.
+    let listed = crosstalk.get_operations(&schedule.operations, port, clock);
     // Pulses that overlap are added to one another; those of a conditional among themselves.
-    let outside: Vec<(usize, String, &TimedOperation)> = schedule
-        .operations
+    let outside: Vec<(usize, String, &TimedOperation, Complex64)> = listed
         .iter()
-        .enumerate()
-        .filter(|(_, timed)| {
+        .filter(|(_, timed, _)| {
             !matches!(
                 timed.operation,
                 PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
             )
         })
-        .map(|(index, timed)| (index, format!("operation {index}"), timed))
+        .map(|(index, timed, factor)| (*index, format!("operation {index}"), timed, *factor))
         .collect();
     let stacked = get_stacked_pulses(&outside, port, clock)?;
     let is_stacked = stacked.is_some();
@@ -253,7 +256,8 @@ pub(crate) fn get_operations(
         blocks.others.push((start, end, Some(index)));
         operations.extend(converted);
     }
-    for (index, timed) in schedule.operations.iter().enumerate() {
+    for (index, timed, factor) in &listed {
+        let (index, factor) = (*index, *factor);
         let name = format!("operation {index}");
         if matches!(timed.operation, PulseOperation::LoopOperation { .. }) {
             let (start, end, converted) = get_loop(timed, &name, port, clock, feedback)?;
@@ -276,7 +280,7 @@ pub(crate) fn get_operations(
         if is_stacked && get_pulse_shape(&timed.operation, port, clock)?.is_some() {
             continue;
         }
-        let (start, duration, converted) = convert_timed(timed, &name, port, clock)?;
+        let (start, duration, converted) = convert_timed(timed, &name, port, clock, factor)?;
         if !converted.is_empty() {
             other_spans.push((start, start + duration, Some(index)));
         }
@@ -386,19 +390,22 @@ fn get_conditional(
         return Ok(None);
     };
     let labels = std::iter::once(feedback_trigger_label).chain(other_feedback_trigger_labels);
-    let inside: Vec<(usize, String, &TimedOperation)> = inner_operations
+    let inside: Vec<(usize, String, &TimedOperation, Complex64)> = inner_operations
         .iter()
         .enumerate()
-        .map(|(inner_index, inner)| (index, format!("operation {inner_index} of {name}"), inner))
+        .map(|(inner_index, inner)| {
+            let inner_name = format!("operation {inner_index} of {name}");
+            (index, inner_name, inner, ONE)
+        })
         .collect();
     // The pulses of a conditional that overlap are added to one another.
     let stacked = get_stacked_pulses(&inside, port, clock)?;
     let mut body = Vec::new();
-    for (_, inner_name, inner) in &inside {
+    for (_, inner_name, inner, _) in &inside {
         if stacked.is_some() && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
             continue;
         }
-        let (_, _, converted) = convert_timed(inner, inner_name, port, clock)?;
+        let (_, _, converted) = convert_timed(inner, inner_name, port, clock, ONE)?;
         if has_repeat(&converted) {
             return Err(Error::new(
                 ErrorKind::Unsupported,
@@ -470,7 +477,7 @@ fn get_loop(
             )
         })?;
 
-    let leaves: Vec<(usize, String, &TimedOperation)> = inner_operations
+    let leaves: Vec<(usize, String, &TimedOperation, Complex64)> = inner_operations
         .iter()
         .enumerate()
         .filter(|(_, inner)| {
@@ -479,7 +486,7 @@ fn get_loop(
                 PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
             )
         })
-        .map(|(index, inner)| (index, format!("operation {index} of {name}"), inner))
+        .map(|(index, inner)| (index, format!("operation {index} of {name}"), inner, ONE))
         .collect();
     let stacked = get_stacked_pulses(&leaves, port, clock)?;
     let is_stacked = stacked.is_some();
@@ -531,7 +538,8 @@ fn get_loop(
         if is_stacked && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
             continue;
         }
-        let (inner_start, duration, converted) = convert_timed(inner, &inner_name, port, clock)?;
+        let (inner_start, duration, converted) =
+            convert_timed(inner, &inner_name, port, clock, ONE)?;
         if !converted.is_empty() {
             other_spans.push((inner_start, inner_start + duration, Some(index)));
         }
@@ -665,6 +673,7 @@ fn convert_timed(
     name: &str,
     port: &str,
     clock: &str,
+    factor: Complex64,
 ) -> Result<(i64, i64, Vec<Operation>)> {
     let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
     let duration_seconds = get_duration(&timed.operation);
@@ -676,6 +685,7 @@ fn convert_timed(
         start,
         duration,
         duration_seconds,
+        factor,
     )
     .map_err(|error| Error::new(error.kind, format!("{name}: {}", error.message)))?;
     Ok((start, duration, converted))
@@ -836,19 +846,11 @@ fn get_pulse_shape(
             port,
             clock,
         } if is_here(port, clock) => {
-            if *interpolation != Interpolation::Linear {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!(
-                        "a numerical pulse with '{interpolation}' interpolation; only 'linear' \
-                         is supported"
-                    ),
-                ));
-            }
             let shape = Shape::Numerical {
                 samples: samples.clone(),
                 t_samples: t_samples.clone(),
                 amplitude: *amplitude,
+                interpolation: *interpolation,
             };
             ("NumericalPulse", shape, *phase)
         }
@@ -863,12 +865,12 @@ fn get_pulse_shape(
 /// sequencer it is. None if no two overlap.
 #[allow(clippy::type_complexity)]
 fn get_stacked_pulses(
-    timed_operations: &[(usize, String, &TimedOperation)],
+    timed_operations: &[(usize, String, &TimedOperation, Complex64)],
     port: &str,
     clock: &str,
 ) -> Result<Option<Vec<(i64, i64, usize, Vec<Operation>)>>> {
     let mut pulses = Vec::new();
-    for (index, name, timed) in timed_operations {
+    for (index, name, timed, factor) in timed_operations {
         let shape = get_pulse_shape(&timed.operation, port, clock)
             .map_err(|error| Error::new(error.kind, format!("{name}: {}", error.message)))?;
         let Some((_, shape, phase)) = shape else {
@@ -881,7 +883,7 @@ fn get_stacked_pulses(
             start: to_grid_time(timed.time, &format!("the time of {name}"))?,
             duration: to_grid_time(duration_seconds, &format!("the duration of {name}"))?,
             duration_seconds,
-            shape,
+            shape: shape.scaled_by(*factor),
             phase,
         });
     }
@@ -894,7 +896,8 @@ fn get_stacked_pulses(
             "what plays on port '{port}' and clock '{clock}' from {} ns on, of pulses that overlap",
             (pulse.timed.time * 1e9).round()
         );
-        let (start, duration, mut converted) = convert_timed(&pulse.timed, &name, port, clock)?;
+        let (start, duration, mut converted) =
+            convert_timed(&pulse.timed, &name, port, clock, ONE)?;
         if pulse.is_numerical {
             for operation in &mut converted {
                 if let OperationKind::Pulse(played) = &mut operation.kind {
@@ -915,6 +918,7 @@ fn convert(
     start: i64,
     duration: i64,
     duration_seconds: f64,
+    factor: Complex64,
 ) -> Result<Vec<Operation>> {
     let at = |time: i64, kind: OperationKind| Operation { time, kind };
     let is_here = |operation_port: &str, operation_clock: &str| {
@@ -930,7 +934,7 @@ fn convert(
         })
     };
     if let Some((name, shape, phase)) = get_pulse_shape(operation, port, clock)? {
-        return match shape {
+        return match shape.scaled_by(factor) {
             Shape::Square { amplitude } if duration >= PULSE_STITCHING_DURATION => {
                 Ok(get_long_square_pulse(amplitude, phase, start, duration))
             }
@@ -1660,7 +1664,7 @@ mod tests {
             r#"{{"name": "test", "repetitions": 3, "clocks": {{"q0.01": 5e7, "q0.12": 6e7}}, "operations": [{operations}]}}"#
         ))?;
         let feedback = get_feedback(&schedule, &[(PORT.to_owned(), CLOCK.to_owned())])?;
-        get_operations(&schedule, PORT, CLOCK, &feedback)
+        get_operations(&schedule, PORT, CLOCK, &feedback, &Crosstalk::default())
     }
 
     /// Each operation's time, and a word for its kind.
@@ -1833,8 +1837,14 @@ mod tests {
         )
         .unwrap();
 
-        let operations =
-            get_operations(&schedule, "q0:fl", BASEBAND_CLOCK, &Feedback::default()).unwrap();
+        let operations = get_operations(
+            &schedule,
+            "q0:fl",
+            BASEBAND_CLOCK,
+            &Feedback::default(),
+            &Crosstalk::default(),
+        )
+        .unwrap();
 
         assert_eq!(
             summarize(&operations),
@@ -2007,8 +2017,6 @@ mod tests {
             // A phase shifted as the ramp starts, and listed after it.
             r#"{"time": 0, "name": "RampPulse", "amplitude": 0.5, "duration": 4.1e-6, "port": "q0:mw", "clock": "q0.01"},
                {"time": 0, "name": "ShiftClockPhase", "phase_shift": 90, "clock": "q0.01"}"#,
-            r#"{"time": 0, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8],
-                "interpolation": "cubic", "port": "q0:mw", "clock": "q0.01"}"#,
         ];
         for case in cases {
             let error = get_test_operations(case).unwrap_err();

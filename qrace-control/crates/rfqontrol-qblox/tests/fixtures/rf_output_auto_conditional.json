@@ -1,0 +1,118 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "rf_output_auto_conditional",
+  "repetitions": 64,
+  "clocks": {
+   "q0.01": 5000000000.0,
+   "q0.ro": 7000000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "IdlePulse",
+    "duration": 1e-07
+   },
+   {
+    "time": 1e-07,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 1e-06,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 2e-07,
+    "name": "ThresholdedIQIntegration",
+    "duration": 8e-07,
+    "acq_label": "m0",
+    "acq_rotation": 33.3,
+    "acq_threshold": 0.012,
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "feedback_trigger_label": "q0",
+    "average_segment_repetitions": false
+   },
+   {
+    "time": 1.4e-06,
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "duration": 4.4000000000000004e-08,
+    "operations": [
+     {
+      "time": 1.4e-06,
+      "name": "DRAGPulse",
+      "amplitude": 0.4,
+      "beta": 1e-10,
+      "duration": 4e-08,
+      "port": "q0:mw",
+      "clock": "q0.01"
+     }
+    ]
+   },
+   {
+    "time": 1.5e-06,
+    "name": "DRAGPulse",
+    "amplitude": 0.2,
+    "beta": 1e-10,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 1.8e-06,
+    "name": "IdlePulse",
+    "duration": 1e-07
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM_RF",
+      "rf_output_on": "auto"
+     },
+     "4": {
+      "instrument_type": "QRM_RF",
+      "rf_output_on": "auto"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ },
+ "error": "RuntimeError: no space to insert RF switch toggle in schedule: 14.999999999999998 ns rise time required, but operation starts at 0.0 ns"
+}

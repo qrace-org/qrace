@@ -68,9 +68,7 @@ Answers these prototypes wait on. None is a prototype.
 - An input that counts triggers on a feedline's input: the twin reads its transmons there as at an
   acquisition.
 - What the [Qblox compiler](docs/src/reference/qblox-compiler.md#not-supported-yet) lists as not supported
-  yet and no prototype names: the QRC and the QSM, `rf_output_on: auto`, `mix_lo: false`,
-  `downconverter_freq`, `crosstalk`, `distortion_corrections`, optical modulators, and other
-  interpolations of a `NumericalPulse`.
+  yet and no prototype names: the QRC, the QSM and optical modulators.
 - A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
   result to play on that is acquired in a conditional, and a loop in a conditional. Each turns on when a
   cluster counts a result and when it forgets one. The emulator plays what the documentation says of
