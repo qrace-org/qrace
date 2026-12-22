@@ -58,6 +58,10 @@ per interval.
 
 ## A phase shift moves a qubit's carrier ahead or behind
 
+A `set_phase` in a `cal` block sets the frame's phase, as OpenPulse says: it undoes the `rz`s, the CZs' phase
+corrections and the `shift_phase`s on the frame before it in the shot. It does not reset the carrier, which keeps the
+phase it has turned through since the shot began.
+
 On the clusters, a positive phase shift moves some qubits' carriers ahead and others' behind. A device's config says
 which, as its [`phase_directions`](configuration.md#phase-directions). Where it is ahead, the backend negates the
 shifts of `rz`, and of `shift_phase` and `set_phase` in a `cal` block on the qubit's drive frame, so that they turn as

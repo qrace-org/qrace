@@ -73,9 +73,6 @@ whether the quantify executor stays.
 
 ## Open questions
 
-- **`set_phase`.** rfqontrol sets a frame's phase as OpenPulse says, which undoes the
-  shifts before it. The quantify executor resets the NCO's phase, which also drops what the
-  carrier has turned through since the shot began. Which does a pulse-level job mean?
 - **Checks at upload.** Should the upload's checks call rfqontrol's parser, so that
   `openpulse` goes too? Then the API imports rfqontrol, and the core installs it.
 - **Another language.** The rest of the backend is a web service that waits on SQL and the

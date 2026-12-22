@@ -106,6 +106,14 @@ class TunerCouplerEdge(ExtendedCompositeSquareEdge):
         self.cz.parent_phase_correction = cz.parent_phase
         self.cz.child_phase_correction = cz.child_phase
 
+    def get_phase_corrections(self) -> Tuple[float, float]:
+        """Gets the phase corrections of the parent and child transmons after the CZ
+
+        Returns:
+            the parent's and the child's, in degrees
+        """
+        return self.cz.parent_phase_correction, self.cz.child_phase_correction
+
     def generate_edge_config(self) -> Dict[str, Dict[str, OperationCompilationConfig]]:
         """Gets the compilation config of this edge's operations, its CZ the backend's
 

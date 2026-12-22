@@ -201,13 +201,8 @@ the metadata's one cluster, as the quantify executor wires tergite-twin's, and r
 twin's cluster. The twin's first run builds the CZ's unitaries, some 20 s; a shot takes
 about 5 ms after that.
 
-**Where it differs.**
-
-- A `set_phase` in a `cal` block sets the frame's phase, as OpenPulse says, so it undoes the
-  `rz`s and shifts before it. The quantify executor resets the NCO's phase instead, which also
-  drops the phase the carrier has turned through since the shot began.
-- A readout module with no input wired reads through its first input, as qblox-scheduler
-  takes it.
+A readout module with no input wired reads through its first input, as qblox-scheduler
+takes it.
 
 ## Adding an executor
 

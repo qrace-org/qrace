@@ -76,6 +76,44 @@ def test_the_chip_ends_in_the_states_the_quantify_executor_leaves_it_in(
         assert share == pytest.approx(expected.get(outcome, 0.0), abs=0.1)
 
 
+# a set_phase sets the frame's phase, undoing the rz and the CZ's phase correction
+_SET_PHASES = [
+    ("sx $0;\nrz(pi) $0;\ncal { set_phase(q12_drive, 0); }\nsx $0;", {"10": 1.0}),
+    ("sx $0;\ncal { set_phase(q12_drive, pi); }\nsx $0;", {"00": 1.0}),
+    (
+        "x $1;\nh $0;\ncz $0, $1;\ncal { set_phase(q12_drive, 0); }\nh $0;",
+        {"01": 1.0},
+    ),
+]
+
+
+@pytest.mark.parametrize("body, expected", _SET_PHASES)
+def test_a_set_phase_sets_the_frame_to_it_as_openpulse_says(
+    executor, mocker, body, expected
+):
+    shares = get_outcome_shares(executor, body, mocker)
+
+    for outcome, share in shares.items():
+        assert share == pytest.approx(expected.get(outcome, 0.0), abs=0.15)
+
+
+@pytest.mark.parametrize("body, expected", _SET_PHASES)
+def test_a_set_phase_sets_the_frame_to_it_on_the_quantify_executor_too(
+    tmp_path, mocker, body, expected
+):
+    seed_file = tmp_path / "seed.toml"
+    seed_file.write_text(toml.dumps(toml.load(get_fixture_path("sim_2q.seed.toml"))))
+    quantify = get_chip_executor(tmp_path, seed_file, calibrator="none")
+
+    try:
+        shares = get_outcome_shares(quantify, body, mocker)
+    finally:
+        quantify.close()
+
+    for outcome, share in shares.items():
+        assert share == pytest.approx(expected.get(outcome, 0.0), abs=0.15)
+
+
 @pytest.mark.parametrize(
     "meas_return, expected_dims, expected_shape",
     [

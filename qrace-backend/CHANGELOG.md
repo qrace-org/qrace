@@ -16,6 +16,12 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   quantify executor's pulses, runs it with rfqontrol's driver, and saves its acquisitions as the quantify
   executor does. A simulated device runs it on rfqontrol's twin of its chip. It has no calibrator yet.
 
+### Fixed
+
+- Fixed `set_phase` in a `cal` block on the quantify executor: it sets the frame's phase, as OpenPulse says,
+  undoing the `rz`s, CZ phase corrections and shifts before it. It reset the clock's phase instead, which also
+  dropped the phase the carrier had turned through since the shot began.
+
 ### Changed
 
 - Changed the core backend to install no control stack: qblox-scheduler, qblox-instruments,
