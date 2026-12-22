@@ -2484,6 +2484,15 @@ version = "2026.12.0"
 source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=0ce8d4bfe94c5aa19b1e64504b2ee756123534be#0ce8d4bfe94c5aa19b1e64504b2ee756123534be" }
 
 [[package]]
+name = "rfqontrol-tuner"
+version = "2026.12.0"
+source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=a14b838400cf30b05f3c0873927ec120452f62d5#a14b838400cf30b05f3c0873927ec120452f62d5" }
+dependencies = [
+    { name = "numpy" },
+    { name = "rfqontrol" },
+]
+
+[[package]]
 name = "rich"
 version = "15.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2885,6 +2894,11 @@ rfqontrol = [
     { name = "pyyaml" },
     { name = "rfqontrol" },
 ]
+rfqontrol-tuner = [
+    { name = "pyyaml" },
+    { name = "rfqontrol" },
+    { name = "rfqontrol-tuner" },
+]
 tuner = [
     { name = "networkx" },
     { name = "pandas" },
@@ -2932,11 +2946,13 @@ requires-dist = [
     { name = "qblox-instruments", marker = "extra == 'quantify'", specifier = "~=1.3.1" },
     { name = "qblox-scheduler", marker = "extra == 'quantify'", specifier = "==1.0.0b6" },
     { name = "rfqontrol", marker = "extra == 'rfqontrol'", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=0ce8d4bfe94c5aa19b1e64504b2ee756123534be" },
+    { name = "rfqontrol-tuner", marker = "extra == 'rfqontrol-tuner'", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=a14b838400cf30b05f3c0873927ec120452f62d5" },
     { name = "sqlmodel", specifier = "~=0.0.24" },
     { name = "starlette", specifier = "~=1.6" },
     { name = "tabulate", marker = "extra == 'quantify'", specifier = ">=0.9.0" },
     { name = "tergite-backend", extras = ["quantify"], marker = "extra == 'bragi'" },
     { name = "tergite-backend", extras = ["quantify"], marker = "extra == 'tuner'" },
+    { name = "tergite-backend", extras = ["rfqontrol"], marker = "extra == 'rfqontrol-tuner'" },
     { name = "tergite-tuner", marker = "extra == 'tuner'", specifier = "~=2026.12.1" },
     { name = "tergite-twin", marker = "extra == 'quantify'", specifier = "~=2026.12.5" },
     { name = "threadpoolctl", marker = "extra == 'quantify'", specifier = ">=3.5" },
@@ -2945,7 +2961,7 @@ requires-dist = [
     { name = "websockets", specifier = "~=16.0" },
     { name = "xarray" },
 ]
-provides-extras = ["quantify", "tuner", "bragi", "rfqontrol"]
+provides-extras = ["quantify", "tuner", "bragi", "rfqontrol", "rfqontrol-tuner"]
 
 [package.metadata.requires-dev]
 dev = [

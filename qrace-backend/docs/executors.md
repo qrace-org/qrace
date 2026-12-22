@@ -12,8 +12,8 @@ of its name:
   chip behind dummy clusters (see [below](#the-simulated-chip)).
 - `RfqontrolExecutor` (`libs/quantum_executor/rfqontrol/`), `rfqontrol`, compiles each
   circuit as an OpenQASM 3 program with rfqontrol and runs it with rfqontrol's own driver,
-  or on rfqontrol's twin of a simulated chip (see [below](#the-rfqontrol-executor)). It does
-  not recalibrate yet; what is left of it is in [ROADMAP.md](../ROADMAP.md).
+  or on rfqontrol's twin of a simulated chip (see [below](#the-rfqontrol-executor)). It
+  recalibrates with rfqontrol-tuner; what is left of it is in [ROADMAP.md](../ROADMAP.md).
 
 ## What an executor does
 
@@ -207,6 +207,13 @@ a shot of 20 CZs takes some 15 ms, as on tergite-twin.
 
 A readout module with no input wired reads through its first input, as qblox-scheduler
 takes it.
+
+**Recalibration.** With `BCC_CALIBRATOR=rfqontrol-tuner`, the executor recalibrates with
+rfqontrol-tuner on its clusters' addresses, or its twin's, from tergite-tuner's configs (see
+[Calibrators](configuration.md#calibrators)), and keeps the calibration in the seed file and
+for the jobs after it. The twin emulates the SPI rack the metadata lists, its DACs those of
+the SPI config, so that the tuner sets the couplers' currents on the chip as on a real rack;
+on real clusters, it sets them on the metadata's rack unless it is a dummy.
 
 ## Adding an executor
 

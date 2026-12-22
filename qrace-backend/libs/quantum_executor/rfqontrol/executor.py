@@ -17,10 +17,11 @@ import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import numpy as np
 import rfqontrol
+import toml
 import xarray
 from rfqontrol import DeviceConfig, SchedulingStrategy
 from rfqontrol.qblox import (
@@ -34,7 +35,12 @@ from rfqontrol.twin import Twin
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from utils.exc import UnsupportedCircuitError
 
-from ..base.calibrator import CalibrationFiles, CalibratorName, get_calibrator
+from ..base.calibrator import (
+    CalibrationFiles,
+    CalibratorName,
+    get_calibrator,
+    save_calibration_seed,
+)
 from ..base.circuits import CircuitExperiment, QasmCircuit
 from ..base.executor import QuantumExecutor
 from ..base.pulse_limits import get_calibrated_frame_frequencies
@@ -42,13 +48,23 @@ from ..base.qasm import to_native_circuit
 from ..base.quantum_job import get_experiment_name
 from ..base.quantum_job.dtos import MeasRet, NativeQobjConfig
 from ..base.quantum_job.typing import QExperimentResult
-from ..utils.instruments import CLUSTER_INSTRUMENT_TYPE, QuantifyMetadata
+from ..utils.instruments import (
+    CLUSTER_INSTRUMENT_TYPE,
+    SPI_RACK_INSTRUMENT_TYPE,
+    InstrumentConfig,
+    QuantifyMetadata,
+)
 from ..utils.logger import ExperimentLogger
 from .defcals import add_pulse_calibration
 from .device import get_ahead_qubits, get_device
+from .hardware import CalibrationHardware
 from .program import Program, get_program
-from .twin import get_chip, get_modules, get_wiring
+from .twin import get_biases, get_chip, get_modules, get_wiring
 
+# how long, in seconds, the twin may take to answer a program beyond how long it plays: it
+# simulates each shot, which takes far longer than the shot, as the CZ's benchmarking's
+# sequences of many two-qubit Cliffords do
+_TWIN_TIMEOUT = 1800.0
 # the executor's type, as BCC_EXECUTOR_TYPE names it
 EXECUTOR_TYPE = "rfqontrol"
 # how long a cluster may take to answer, and to finish beyond what its program plays
@@ -113,6 +129,8 @@ class RfqontrolExecutor(QuantumExecutor):
             RfqontrolError: the twin cannot start, or a cluster cannot be reached
         """
         super().__init__(data_dir=data_dir, backend_config=backend_config)
+        self.calib_seed_file = Path(calib_seed_file or "")
+        self._spi_config_file = Path(calib_spi_conf or "")
         self._calibrator = get_calibrator(
             calibrator,
             CalibrationFiles(
@@ -136,6 +154,7 @@ class RfqontrolExecutor(QuantumExecutor):
             for name, conf in self.metadata.root.items()
             if conf.instrument_type == CLUSTER_INSTRUMENT_TYPE
         }
+        self._rack = self._get_rack()
         self._twin = self._start_twin()
         self._addresses = self._get_addresses()
         self._apply_calibration()
@@ -252,12 +271,32 @@ class RfqontrolExecutor(QuantumExecutor):
         )
 
     def recalibrate(self, **kwargs) -> DeviceCalibration | None:
-        """Recalibrates the device with its calibrator
+        """Recalibrates the device with its calibrator, on its clusters or twin, and
+        keeps the calibration in the seed file and for the jobs after it
 
         Returns:
-            none: no calibrator runs on rfqontrol yet
+            the new calibration; none if the device has no calibrator
         """
-        return None
+        if self._calibrator is None:
+            return None
+        calibration = self._calibrator.recalibrate(
+            CalibrationHardware(
+                backend_config=self.backend_config,
+                hardware_config=self._hardware_config,
+                clusters=self._addresses,
+                spi_port=self._get_spi_port(),
+                data_dir=Path(self.data_dir),
+                timeout=None if self._twin is None else _TWIN_TIMEOUT,
+            )
+        )
+        logging.info(f"calibration complete. Saving to {self.calib_seed_file}...")
+        save_calibration_seed(calibration, self.calib_seed_file)
+        # so that the jobs after it run on it, not on the calibration it began with
+        self.backend_config = self.backend_config.model_copy(
+            update={"calibration_config": calibration.to_calibration_config()}
+        )
+        self._apply_calibration()
+        return calibration
 
     def close(self):
         """Stops the twin of a simulated chip"""
@@ -312,12 +351,37 @@ class RfqontrolExecutor(QuantumExecutor):
                 f"metadata lists {len(self._clusters)}"
             )
         ((name, conf),) = self._clusters.items()
+        biases = (
+            get_biases(toml.load(self._spi_config_file), self._rack[0])
+            if self._rack is not None and self._spi_config_file.is_file()
+            else None
+        )
         return Twin.start(
             get_chip(simulator.chip, self.hardware_config),
-            get_wiring(simulator.chip, self.hardware_config, name),
+            get_wiring(simulator.chip, self.hardware_config, name, biases),
             cluster=name,
             modules=get_modules(conf.modules or {}),
         )
+
+    def _get_rack(self) -> Optional[Tuple[str, InstrumentConfig]]:
+        """Gets the SPI rack the metadata lists, by its name, if it lists one"""
+        racks = [
+            (name, conf)
+            for name, conf in self.metadata.root.items()
+            if conf.instrument_type == SPI_RACK_INSTRUMENT_TYPE
+        ]
+        return racks[0] if racks else None
+
+    def _get_spi_port(self) -> Optional[str]:
+        """Gets the port of the SPI rack that sets the couplers' currents: the twin's
+        emulated rack for a simulated chip, else the metadata's real one; none if there
+        is none, or it is a dummy"""
+        if self._rack is None:
+            return None
+        name, conf = self._rack
+        if self._twin is not None:
+            return self._twin.rack_addresses.get(name)
+        return None if conf.is_dummy else conf.port
 
     def _get_addresses(self) -> Dict[str, str]:
         """Gets each cluster's address: the twin's for a simulated chip, else its own"""

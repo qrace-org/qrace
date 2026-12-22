@@ -129,7 +129,11 @@ def get_chip_executor(
             backend_config_file, seed_file=seed_file
         ),
         data_dir=directory / "data",
-        calib_node_conf=get_fixture_path("chip_node_config.toml"),
+        calib_node_conf=get_fixture_path(
+            "chip_node_config.rfqontrol-tuner.toml"
+            if calibrator == "rfqontrol-tuner"
+            else "chip_node_config.toml"
+        ),
         calib_device_conf=get_fixture_path("chip_calib_device_config.toml"),
         calib_spi_conf=TEST_CALIBRATION_SPI_CONFIG_FILE,
         calib_seed_file=seed_file,

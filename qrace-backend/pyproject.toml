@@ -94,6 +94,8 @@ rfqontrol = [
     # quantify-metadata.yml
     "pyyaml~=6.0.2",
 ]
+# the calibrator that recalibrates with rfqontrol-tuner, on the rfqontrol executor
+rfqontrol-tuner = ["tergite-backend[rfqontrol]", "rfqontrol-tuner"]
 
 [dependency-groups]
 dev = [
@@ -129,6 +131,7 @@ Changelog = "https://github.com/tergite/tergite-backend/blob/main/CHANGELOG.md"
 bragi-quantum = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/chalmersnextlabs-quantum/bragi-quantum.git", tag = "v1.1.0+nextlabs.4" }
 # until its wheels ship with each release; built from its Python bindings, with Rust
 rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", subdirectory = "bindings/python", rev = "0ce8d4bfe94c5aa19b1e64504b2ee756123534be" }
+rfqontrol-tuner = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git", subdirectory = "bindings/python", rev = "a14b838400cf30b05f3c0873927ec120452f62d5" }
 
 [tool.uv]
 # qblox-scheduler caps pyqt5-qt5 at 5.15.2 on Windows, which uv would otherwise take on

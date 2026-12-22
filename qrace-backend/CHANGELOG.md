@@ -23,6 +23,13 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   exactly.
 - Added the rfqontrol executor's published frames and `defcal`s, of `x`, `sx`, `rz` and `cz`: the samples and
   phase shifts its gates play, so that a job's copy of one plays what the gate plays.
+- Added the rfqontrol-tuner calibrator, `BCC_CALIBRATOR=rfqontrol-tuner`, installed by the `rfqontrol-tuner`
+  extra, on the rfqontrol executor. It reads tergite-tuner's device and SPI configs, and a node config of
+  rfqontrol-tuner's nodes, runs tergite-tuner's nodes of a recalibration, and keeps its results beside the
+  seed for the next. A simulated chip's twin emulates the metadata's SPI rack, so the tuner parks its couplers
+  on the chip. A coupler's `cz_mixer_frequency`, 4.4 GHz, says its CZ plays through the mixer tergite-tuner
+  assumes. On the twin, a recalibration from rough guesses, CZ included, takes 7.5 minutes, where
+  tergite-tuner's takes 17 on fewer points.
 
 ### Fixed
 

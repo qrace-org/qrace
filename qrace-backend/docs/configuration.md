@@ -73,18 +73,32 @@ A device recalibrates with the calibrator `BCC_CALIBRATOR` names, which the back
 of the same name installs with the executor it runs on; the core backend installs no
 calibrator and no executor. The quantify executor is the `quantify` extra, and `tuner` and
 `bragi` install it too; both calibrators run on it alone. The rfqontrol executor,
-`BCC_EXECUTOR_TYPE=rfqontrol`, is the `rfqontrol` extra, and has no calibrator yet:
+`BCC_EXECUTOR_TYPE=rfqontrol`, is the `rfqontrol` extra, and `rfqontrol-tuner` installs it
+too, whose calibrator runs on it alone:
 
 | `BCC_CALIBRATOR` | Install | Recalibrates with |
 | --- | --- | --- |
 | `tuner` (default) | `pip install "tergite-backend[tuner]"` | tergite-tuner, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE`, `BCC_CALIBRATION_SPI_CONFIG_FILE` and `BCC_CALIBRATION_NODE_CONFIG_FILE` |
 | `bragi` | `uv sync --extra bragi` | bragi-quantum, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE` |
+| `rfqontrol-tuner` | `uv sync --extra rfqontrol-tuner` | rfqontrol-tuner, from tergite-tuner's three files, as `tuner` |
 | `none` | `pip install "tergite-backend[quantify]"`, or `[rfqontrol]` | nothing: the device keeps its seed's calibration |
 
 A device whose executor or calibrator is not installed refuses to start, naming the extra to
 install, and so does one whose calibrator does not run on its executor.
 The calibrator runs on the device's own cluster, instrument coordinator and quantum device,
-and leaves them open. Every calibrator implements `Calibrator`, in
+and leaves them open; rfqontrol-tuner on the rfqontrol executor's clusters or twin.
+
+rfqontrol-tuner reads tergite-tuner's device and SPI configs as they are. Its node config
+names only rfqontrol-tuner's nodes, as it refuses any other, and gives each sweep's range,
+which tergite-tuner has its own of: `tests/fixtures/chip_node_config.rfqontrol-tuner.toml` is
+the simulated chip's. It runs tergite-tuner's nodes of a recalibration, from the device config's
+guesses the first time and from the last recalibration's results after, which it keeps beside
+the seed as `<seed>.rfqontrol-tuner.json`. A coupler whose CZ plays through a mixer, as
+tergite-tuner assumes of every one, has its frequency in the device config,
+`cz_mixer_frequency = 4.4e9`, which tergite-tuner keeps and does not use. The benchmarking
+runs last, so that a qubit whose fit fails it still has its couplers calibrated. It recalibrates the couplers where an SPI rack sets
+their currents: a simulated chip's twin emulates the rack the metadata lists, its DACs those of
+the SPI config. Without one, the couplers keep their calibration. Every calibrator implements `Calibrator`, in
 `libs/quantum_executor/base/calibrator.py`, on the hardware of the executors it runs on.
 
 The installers hold rfqontrol. It is not on PyPI yet, so each release also ships its wheel

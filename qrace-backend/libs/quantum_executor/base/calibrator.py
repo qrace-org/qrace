@@ -19,10 +19,12 @@ from os import PathLike
 from pathlib import Path
 from typing import Any, Generic, Literal, Mapping, Optional, Tuple, TypeVar
 
+import toml
+
 from libs.device_parameters import DeviceCalibration
 
 # the calibrator a device recalibrates with; none never recalibrates it
-CalibratorName = Literal["tuner", "bragi", "none"]
+CalibratorName = Literal["tuner", "bragi", "rfqontrol-tuner", "none"]
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,9 @@ _CALIBRATORS = {
     ),
     "bragi": _Entry(
         "libs.quantum_executor.quantify.calibrators.bragi", "bragi", ("quantify",)
+    ),
+    "rfqontrol-tuner": _Entry(
+        "libs.quantum_executor.rfqontrol.calibrator", "rfqontrol-tuner", ("rfqontrol",)
     ),
 }
 
@@ -154,3 +159,19 @@ def check_files_exist(owner: str, *files: Path | PathLike[str]) -> None:
     for file in files:
         if not Path(file).exists():
             raise FileNotFoundError(f"{owner}'s config {file} not found")
+
+
+def save_calibration_seed(calibration: DeviceCalibration, file: Path) -> None:
+    """Writes the calibration to the seed file, which the backend config is read with
+
+    Args:
+        calibration: the device's calibration
+        file: the seed file
+    """
+    seed = {
+        "calibration_config": calibration.to_calibration_config().model_dump(
+            mode="json"
+        )
+    }
+    with open(file, "w") as seed_file:
+        toml.dump(seed, seed_file)

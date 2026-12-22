@@ -17,6 +17,7 @@ import re
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from rfqontrol.twin import (
+    BiasLine,
     Chip,
     Connector,
     Coupler,
@@ -109,7 +110,10 @@ def get_chip(
 
 
 def get_wiring(
-    chip: ChipConfig, hardware_config: Mapping[str, Any], cluster: str
+    chip: ChipConfig,
+    hardware_config: Mapping[str, Any],
+    cluster: str,
+    biases: Optional[Mapping[str, BiasLine]] = None,
 ) -> Wiring:
     """Gets the cluster's wiring to the chip: the outputs the hardware config connects to
     its qubits' drive lines, its couplers' flux lines, through the CZ mixer, and its
@@ -119,6 +123,8 @@ def get_wiring(
         chip: the chip's true parameters
         hardware_config: the device's hardware config
         cluster: the name of the cluster
+        biases: the SPI rack's DAC that biases each coupler, of those of the chip; none
+            leaves each at its flux offset
 
     Returns:
         the wiring of the chip's qubits and couplers alone, which rfqontrol has checked
@@ -150,7 +156,38 @@ def get_wiring(
             )
             for (slot, index), transmons in sorted(feedlines.items())
         ],
+        biases={
+            name: bias for name, bias in (biases or {}).items() if name in chip.couplers
+        },
     )
+
+
+def get_biases(spi_config: Mapping[str, Any], rack: str) -> Dict[str, BiasLine]:
+    """Gets the DAC of the SPI rack that biases each coupler, as tergite-tuner's SPI
+    config gives them, which the twin emulates the rack's S4g modules of
+
+    Args:
+        spi_config: tergite-tuner's SPI config: each coupler's spi_module_number and
+            dac_name, as dac0 to dac3
+        rack: the rack's name
+
+    Returns:
+        each coupler's DAC, by its name
+
+    Raises:
+        ValueError: {coupler}'s dac_name {name} is not dac0 to dac3
+    """
+    biases = {}
+    for coupler, dac in spi_config.items():
+        match = re.fullmatch(r"dac([0-3])", str(dac["dac_name"]))
+        if match is None:
+            raise ValueError(
+                f"{coupler}'s dac_name {dac['dac_name']} is not dac0 to dac3"
+            )
+        biases[coupler] = BiasLine(
+            component=rack, module=int(dac["spi_module_number"]), dac=int(match[1])
+        )
+    return biases
 
 
 def get_modules(modules: Mapping[str, Any]) -> Dict[int, ModuleType]:

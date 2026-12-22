@@ -236,7 +236,7 @@ class ExecutorOptions:
         calibration_node_config: the configuration file for the nodes during calibration
         calibration_device_config: the configuration file for the entire devices during calibration
         calibration_spi_config: the configuration file for the spi during calibration
-        calibrator: what recalibrates the device: tuner, bragi or none
+        calibrator: what recalibrates the device: tuner, bragi, rfqontrol-tuner or none
     """
 
     executor_type: str
@@ -251,7 +251,7 @@ class ExecutorOptions:
     calibration_device_config: Optional[PathLike[str]] = None
     calibration_spi_config: Optional[PathLike[str]] = None
     calibration_seed_file: Optional[PathLike[str]] = None
-    calibrator: Literal["tuner", "bragi", "none"] = "tuner"
+    calibrator: Literal["tuner", "bragi", "rfqontrol-tuner", "none"] = "tuner"
 
 
 _STAGE_VERBOSE_NAME_MAP: Dict[Stage, str] = {

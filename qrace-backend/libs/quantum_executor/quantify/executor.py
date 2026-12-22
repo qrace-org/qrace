@@ -29,7 +29,6 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import qblox_instruments
-import toml
 import xarray as xr
 from qblox_scheduler.analysis.data_handling import OutputDirectoryManager
 from qblox_scheduler.backends.graph_compilation import SerialCompiler
@@ -47,6 +46,7 @@ from libs.quantum_executor.base.calibrator import (
     CalibrationFiles,
     CalibratorName,
     get_calibrator,
+    save_calibration_seed,
 )
 from libs.quantum_executor.base.circuits import CircuitExperiment, QasmCircuit
 from libs.quantum_executor.base.executor import QuantumExecutor
@@ -202,7 +202,7 @@ class QuantifyExecutor(QuantumExecutor):
         )
         if isinstance(results, DeviceCalibration):
             logging.info(f"calibration complete. Saving to {self.calib_seed_file}...")
-            _save_calibration_seed(results, self.calib_seed_file)
+            save_calibration_seed(results, self.calib_seed_file)
             # so that the jobs after it run on it, not on the calibration it began with
             self.backend_config = self.backend_config.model_copy(
                 update={"calibration_config": results.to_calibration_config()}
@@ -364,17 +364,6 @@ class QuantifyExecutor(QuantumExecutor):
                 if Instrument.is_valid(instrument):
                     instrument.close()
         cls._non_gc_instruments.clear()
-
-
-def _save_calibration_seed(calibration: DeviceCalibration, file: Path) -> None:
-    """Writes the calibration to the seed file, which the backend config is read with"""
-    seed = {
-        "calibration_config": calibration.to_calibration_config().model_dump(
-            mode="json"
-        )
-    }
-    with open(file, "w") as seed_file:
-        toml.dump(seed, seed_file)
 
 
 def _create_clusters(

@@ -42,17 +42,16 @@ executor's, and tested against [docs/how_circuits_run.md](docs/how_circuits_run.
 - **Real hardware.** Its runs on clusters are checked against an emulator only; section 3
   runs it on a device.
 
-## 2. An rfqontrol-tuner calibrator
+## 2. What is left of the rfqontrol-tuner calibrator
 
-`BCC_CALIBRATOR=rfqontrol` recalibrates with rfqontrol-tuner, on the rfqontrol executor's
-instruments or twin.
+`BCC_CALIBRATOR=rfqontrol-tuner` recalibrates the simulated chip on the rfqontrol executor's
+twin, as [docs/configuration.md](docs/configuration.md#calibrators) says. Left of it:
 
-- It reads the files tergite-tuner does: the device config, the SPI config and the node
-  config (`BCC_CALIBRATION_*_FILE`), and the seed's calibration.
-- Its results become a `DeviceCalibration`, with each coupler's CZ and parking current.
-- It needs rfqontrol-tuner to tune a real chip first, its prototype 15.
-- Each release ships rfqontrol-tuner's wheel, as rfqontrol's; from a checkout, its extra
-  installs it from git.
+- **A real chip.** rfqontrol-tuner has tuned twins only: its prototype 15.
+- **Wheels.** Each release ships rfqontrol-tuner's wheel, as rfqontrol's; until then, its
+  extra installs it from git, with Rust.
+- **Currents at start-up.** The twin's rack starts at 0 A; a coupler parked elsewhere is
+  parked again only by the next recalibration. A real rack keeps its currents.
 
 ## 3. A real device on rfqontrol
 
