@@ -214,6 +214,8 @@ macro_rules! record {
             pub(crate) inner: $rust,
         }
 
+        // A class with no fields uses none of what one with fields is made of.
+        #[allow(unused_variables, unused_imports)]
         impl $class {
             const FIELDS: &'static [&'static str] = &[$(stringify!($field)),*];
 
@@ -291,6 +293,8 @@ macro_rules! record {
         }
 
         #[pyo3::pymethods]
+        // As above.
+        #[allow(unused_variables, unused_imports)]
         impl $class {
             #[new]
             #[pyo3(signature = (**fields))]

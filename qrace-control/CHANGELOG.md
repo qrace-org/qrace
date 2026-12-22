@@ -18,8 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenQASM `durationof`, as long as compiling its block for the device makes it
   (`ConversionOptions::device`, which `compile_with` sets; `device` of `convert_to_schedule` and
   `compute_outputs` in Python, `rfq_conversion_options_set_device` in C, `qasm.Options.Device` in Go).
-- OpenQASM `stretch` in the delays of a `box`, solved so that its lines fill it.
-- OpenPulse `get_phase`, of a clock that only its own frame changes the phase of.
+- OpenQASM `stretch` in delays: in a `box`, solved so that its lines fill it; outside one, solved when
+  the schedule is compiled for a device, so that lines end together between barriers.
+- OpenPulse `get_phase`. Of a clock that device gates or a second frame also change, it is read when the
+  schedule is compiled, and `shift_phase` and `set_phase` take it.
+- The schedule operations `StretchDelay`, `Synchronize`, `ReadClockPhase`, `ShiftClockPhaseByReadings`
+  and `SetClockPhaseByReadings` (`Operation::Deferred`), which compiling for a device resolves. In
+  Python, Go and C too.
 - An `output` of a `bool`, an `int`, a `uint`, a `float`, an `angle`, bits or an array of these is
   worked out on the host, for each repetition, from the measured bits: `compute_outputs` in Rust and
   Python, `rfq_compute_outputs` in C and `qblox.ComputeOutputs` in Go. Variables and bits may be given

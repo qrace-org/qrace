@@ -74,7 +74,8 @@ Fields in brackets may be left out.
 
 - A `clock` left out is `cl0.baseband`: a signal with no carrier.
 - A timed schedule has no `SetClockPhase`: compiling for a device makes each the `ShiftClockPhase`
-  it comes to.
+  it comes to. It has none of the operations that are
+  [worked out when compiling](./schedule.md#what-is-worked-out-when-compiling).
 - `acq_label` names an acquisition's results. Acquisitions that share a label are numbered in the
   order they come.
 - `average_segment_repetitions` is true unless given: the repetitions are averaged into one

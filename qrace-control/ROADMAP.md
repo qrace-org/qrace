@@ -76,8 +76,6 @@ Answers these prototypes wait on. None is a prototype.
 - A condition, or those of an `if` in another, that is none of the six operators a cluster takes on a set of
   results, such as `a && !b`. A sequencer can invert what it counts at an address, which would make some of
   them one, but for all its conditionals at once.
-- `stretch` outside a `box`, aligning gates between barriers of the program, and `get_phase` of a clock
-  that gates of the device shift: both need times that are known when the whole schedule is timed.
 - Play the mixer corrections of a sequencer, `corr_gain_ratio` and `corr_phase_offset_degree`, and the
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published. With them, the twin's mixers could leak their local oscillator and play an image, which the

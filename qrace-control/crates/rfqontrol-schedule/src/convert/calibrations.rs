@@ -37,6 +37,7 @@ use super::{
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
+use crate::schedule::Operation;
 
 const GRAMMAR: &str = "openpulse";
 const MEASURE: &str = "measure";
@@ -847,11 +848,17 @@ impl Converter<'_> {
             }
             ("shift_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
+                if let Some(phase) = self.get_phase_sum(angle)? {
+                    return self.add_phase_of_reads(angle.span, &frame, phase, false);
+                }
                 let degrees = self.variables.get_angle(angle)?.to_degrees();
                 self.add_phase_shift(&frame, degrees);
             }
             ("set_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
+                if let Some(phase) = self.get_phase_sum(angle)? {
+                    return self.add_phase_of_reads(angle.span, &frame, phase, true);
+                }
                 let degrees = self.variables.get_angle(angle)?.to_degrees();
                 // The carrier runs on: the phase is set by a shift from what it is by then,
                 // which is known when the gates before it are pulses.
@@ -929,6 +936,10 @@ impl Converter<'_> {
         };
         let frame = self.get_frame(frame)?;
         let read = match name {
+            "get_phase" if self.deferred_clocks.contains(&frame.clock) => {
+                self.read_phase(span, &frame)?;
+                return Ok(None);
+            }
             "get_phase" => self.get_phase(span, &frame)?,
             "get_scale" => self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0),
             _ => self
@@ -1162,7 +1173,12 @@ impl Converter<'_> {
     }
 
     /// Adds an operation that keeps a frame busy, and a bit with it if one is given.
-    fn add_on_frame(&mut self, frame: &Frame, bit: Option<&str>, operation: PulseOperation) {
+    pub(super) fn add_on_frame(
+        &mut self,
+        frame: &Frame,
+        bit: Option<&str>,
+        operation: impl Into<Operation>,
+    ) {
         let track = frame.track.clone();
         let mut busy = vec![track.clone()];
         busy.extend(bit.map(tracks::get_bit_name));

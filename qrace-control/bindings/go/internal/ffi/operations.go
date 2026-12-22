@@ -20,6 +20,7 @@ import "C"
 
 import (
 	"runtime"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -502,6 +503,63 @@ func ShiftClockPhase(shift float64, clock string) (Operation, error) {
 func SetClockPhase(phase float64, clock string) (Operation, error) {
 	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
 		return C.rfq_operation_set_clock_phase(C.double(phase), a.text("clock", clock), out)
+	})
+}
+
+// terms is names and the factor of each for C, in the order of the names.
+func (a *args) terms(name string, terms map[string]float64) (**C.char, *C.double, C.size_t) {
+	names := make([]string, 0, len(terms))
+	for term := range terms {
+		names = append(names, term)
+	}
+	slices.Sort(names)
+	factors := make([]float64, len(names))
+	for index, term := range names {
+		factors[index] = terms[term]
+	}
+	texts, count := a.texts(name, names)
+	return texts, a.numbers(factors), count
+}
+
+// StretchDelay makes a wait that compiling for a device solves.
+func StretchDelay(duration float64, stretches map[string]float64) (Operation, error) {
+	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+		names, factors, count := a.terms("stretches", stretches)
+		return C.rfq_operation_stretch_delay(C.double(duration), names, factors, count, out)
+	})
+}
+
+// Synchronize makes a point where lines meet.
+func Synchronize() (Operation, error) {
+	return makeOperation(func(_ *args, out **C.RfqOperation) C.RfqStatus {
+		return C.rfq_operation_synchronize(out)
+	})
+}
+
+// ReadClockPhase makes a reading of the phase of a clock.
+func ReadClockPhase(clock, reading string) (Operation, error) {
+	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+		return C.rfq_operation_read_clock_phase(a.text("clock", clock), a.text("reading", reading), out)
+	})
+}
+
+// ShiftClockPhaseByReadings makes a shift of the phase of a clock by what was read.
+func ShiftClockPhaseByReadings(shift float64, clock string, readings map[string]float64) (Operation, error) {
+	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+		names, factors, count := a.terms("readings", readings)
+		return C.rfq_operation_shift_clock_phase_by_readings(
+			C.double(shift), a.text("clock", clock), names, factors, count, out,
+		)
+	})
+}
+
+// SetClockPhaseByReadings makes a setting of the phase of a clock by what was read.
+func SetClockPhaseByReadings(phase float64, clock string, readings map[string]float64) (Operation, error) {
+	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
+		names, factors, count := a.terms("readings", readings)
+		return C.rfq_operation_set_clock_phase_by_readings(
+			C.double(phase), a.text("clock", clock), names, factors, count, out,
+		)
 	})
 }
 

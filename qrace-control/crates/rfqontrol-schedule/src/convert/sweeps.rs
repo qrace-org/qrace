@@ -154,7 +154,10 @@ impl Converter<'_> {
             let is_known = match &schedulable.operation {
                 Operation::Gate(_) => true,
                 Operation::Pulse(pulse) => !matches!(pulse, PulseOperation::SetClockPhase { .. }),
-                Operation::Schedule(_) | Operation::Loop(_) | Operation::Conditional(_) => false,
+                Operation::Schedule(_)
+                | Operation::Loop(_)
+                | Operation::Conditional(_)
+                | Operation::Deferred(_) => false,
             };
             if !is_known {
                 return false;
@@ -295,6 +298,9 @@ fn takes_time(operation: &Operation) -> bool {
             get_duration(operation) > 0.0
         }
         Operation::Pulse(pulse) => get_duration(pulse) > 0.0,
-        Operation::Schedule(_) | Operation::Loop(_) | Operation::Conditional(_) => false,
+        Operation::Schedule(_)
+        | Operation::Loop(_)
+        | Operation::Conditional(_)
+        | Operation::Deferred(_) => false,
     }
 }

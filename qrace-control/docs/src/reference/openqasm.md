@@ -249,7 +249,7 @@ has at most 64 modifiers.
 | `delay[100ns] q;` | An `IdlePulse` of that length, which holds the qubits it names, or every qubit if it names none. The units are `ns`, `us` or `µs` (the micro sign, U+00B5), `ms` and `s`. A Qblox cluster takes whole nanoseconds; the compiler for the hardware checks that, and its error names the operation, not the line. |
 | `c = measure q;`, `measure q -> c;`, `bit c = measure q;` | `Measure`, kept under the name of the bit. |
 | `measure q;` | `Measure` that no bit keeps: averaged, under the label of the device configuration. |
-| `barrier q;` | No operation: what follows on its qubits waits for all of them. |
+| `barrier q;` | No operation: what follows on its qubits waits for all of them. A `Synchronize` in a program with a [stretch](#stretches) outside a box. |
 | `nop`, `pragma`, annotations | Nothing. |
 | `{ ... }`, `box { ... }` | The statements inside. |
 | `box[100ns] { ... }`, `x[100ns] q;` | The statements inside, or the gate, as a schedule of that length. See [Boxes and gates of a given length](#boxes-and-gates-of-a-given-length). |
@@ -773,10 +773,13 @@ box {
 }
 ```
 
-A `stretch` is a length that is solved so that a box is filled. It is used in the `delay`s of a
-box, alone or in an expression of known durations and factors: `delay[2 * a] q;`,
-`delay[a - durationof({ x q; }) / 2] q;`. A `duration` or a `stretch` may be declared as such an
-expression, `stretch c = 20ns + a;`, which is then another name for it.
+A `stretch` is a length that is solved so that lines end together: those of a box fill it, and those
+outside a box meet where the program synchronizes. It is used in `delay`s, alone or in an expression of
+known durations and factors: `delay[2 * a] q;`, `delay[a - durationof({ x q; }) / 2] q;`. A `duration`
+or a `stretch` may be declared as such an expression, `stretch c = 20ns + a;`, which is then another name
+for it.
+
+#### In a box
 
 The box is cut where all of its qubits are synchronized, by a `barrier` or a statement on all of
 them. Between two cuts, the statements on the same qubits make a line, and every line with a
@@ -789,19 +792,41 @@ one value in the whole program.
 An instrument plays whole nanoseconds, and a stretch is not rounded to them: a delay of 113 1/3 ns
 is refused by the compiler for the hardware, as any other is.
 
-These are refused:
+#### Outside a box
 
-- a `delay` with a stretch outside a `box`, such as one that aligns gates between two barriers of
-  the program; put them in a box;
-- a stretch as the duration of a box or a gate, in a calibration, or given a new value;
+```qasm
+qubit[2] q;
+stretch a;
+barrier q;
+x q[0]; x q[0]; x q[0];
+delay[a] q[1]; x q[1]; delay[2 * a] q[1]; x q[1]; delay[a] q[1];   // two echoes, spread evenly
+barrier q;
+```
+
+Outside a box, a line is what is on a qubit between two synchronizations of it: a `barrier`, a statement
+on it and other qubits, such as a `cz`, or the start or the end of the program. These are solved when the
+schedule is compiled for a device, once every gate has its length: converting makes a
+[`StretchDelay`](./schedule.md#what-is-worked-out-when-compiling) of each such delay and a `Synchronize`
+of each point where lines meet, and needs no device. A synchronization is as soon as every line into it
+allows with nothing waited for a stretch, and every line with a stretch ends exactly there. Stretches that
+this does not decide are the same length where they are in one line. A stretch that a box solved has that
+length outside it, and its line ends at the synchronization too. A program with such a stretch has its
+loops written out.
+
+#### What is refused
+
+- a stretch as the duration of a box or a gate, in a calibration, or given a new value: these are not
+  converted yet;
 - a box whose statements between two cuts are on qubits that only partly agree, such as
   `cz q[0], q[1];` beside a `delay` on `q[0]` alone in a box of three qubits;
-- stretches that more than one choice of lengths would fill the box with, such as different ones on
-  both sides of a cut in a box with a duration;
+- stretches that more than one choice of lengths would fit, such as different ones on both sides of a
+  cut in a box with a duration;
 - lengths that do not fit: a negative stretch or delay, or lines that cannot end together
   (`InvalidInput`);
-- an `if` on what is measured in the box, a frame or a bit that different qubits of it use, a `cal`
-  in it, and a box without a duration that has a stretch in another with one.
+- in a box: an `if` on what is measured, a frame or a bit that different qubits of it use, a `cal`, and a
+  box without a duration that has a stretch in another with one;
+- outside a box: a delay with a stretch in an `if` on what is measured, or in a `durationof`, and delays
+  with a stretch side by side on two frames of a qubit between two synchronizations.
 
 ### The unit dt
 
@@ -965,13 +990,36 @@ corrections of a `cz`. "Before it" is by when each is done, not by where it is w
 the program. A phase that is set to what the clock already has, or to a whole turn from it, is left
 out, and a shift is the shorter way round.
 
+#### get_phase
+
 `get_phase(frame)` is the phase its clock has by then, in radians from 0 to a turn: the phase the
 frame was made with, and every `shift_phase` and `set_phase` since. It is read while the program is
-converted, so it is `Unsupported` where something else changes the phase of the clock anywhere in
-the program, as which is done first is known only when the schedule is timed: a gate that the
-device configuration does with a shift or a reset of that clock (a virtual Z such as `rz` or `h`,
-a `cz`, a `measure` for the readout clock), a second frame on the same clock, or a change in an
-`if` on what is measured.
+converted where only one frame changes the phase of the clock: it is then a number like any other.
+
+Where a gate that the device configuration does shifts or resets the clock (a virtual Z such as `rz` or
+`h`, a `cz`, a `measure` for the readout clock), anywhere in the program, or where a second frame changes
+it, the phase is known only once the schedule is timed. It is then read when compiling for a device,
+[in the order of time](./schedule.md#what-is-worked-out-when-compiling), as a `set_phase` is done:
+`barrier f, $0;` orders a frame after a gate. Such a phase is what `shift_phase` and `set_phase` take,
+added to, taken from, and multiplied and divided by known numbers, and a `float` or an `angle` may be
+declared from it for them:
+
+```qasm
+rz(pi / 2) $0;
+cal {
+    barrier f, $0;
+    float a = get_phase(f);
+    shift_phase(f, pi - a / 2);
+}
+```
+
+Its other uses are `Unsupported`: in a waveform, an angle of a gate, a condition, a duration, a frequency,
+a scale, a new value of a variable, or an argument of a subroutine or of a gate. So is reading it, or
+putting it on a frame, in an `if` on what is measured. A clock that an `if` on what is measured changes on a
+frame is `Unsupported` for `get_phase`, and one that a gate in such an `if` shifts is `InvalidInput` when
+compiled, as its phase depends on what is measured.
+
+#### Scales
 
 The scale of a frame is of the frame, not of its clock: two frames on one clock have a scale each.
 A scale stays until it is set again: one that the body of a `defcal` sets is there after the gate,
@@ -1115,7 +1163,7 @@ These are `Unsupported`:
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`;
 - a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
   outside it;
-- [some uses of `stretch`](#stretches);
+- [some uses of `stretch`](#stretches) and [of `get_phase`](#get_phase);
 - versions of OpenQASM other than 3.0 and 3.1.
 
 ## The syntax tree

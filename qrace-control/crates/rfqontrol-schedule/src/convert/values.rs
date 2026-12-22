@@ -52,6 +52,33 @@ pub(crate) enum Value {
     Bit(bool),
 }
 
+/// What a phase that is read as the schedule is compiled can be used in.
+const PHASE_USES: &str = "it is what 'shift_phase' and 'set_phase' take, added to and \
+                          multiplied by known numbers, and a 'float' or an 'angle' declared \
+                          from it for them";
+
+/// A phase that has in it what is read as the schedule is compiled: `radians`, and each
+/// reading times its factor.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct PhaseSum {
+    pub(crate) radians: f64,
+    pub(crate) readings: BTreeMap<String, f64>,
+}
+
+impl PhaseSum {
+    pub(crate) fn add(mut self, other: &Self, factor: f64) -> Self {
+        self.radians += factor * other.radians;
+        for (reading, times) in &other.readings {
+            *self.readings.entry(reading.clone()).or_default() += factor * times;
+        }
+        self
+    }
+
+    pub(crate) fn get_scaled(&self, factor: f64) -> Self {
+        Self::default().add(self, factor)
+    }
+}
+
 impl Value {
     /// What a condition on the value comes to: a bit that is 1 holds, as `true` does.
     pub(crate) fn get_flag(self) -> Option<bool> {
@@ -94,6 +121,10 @@ pub(crate) struct Variables {
     scopes: Vec<BTreeMap<String, Variable>>,
     /// The durations with a stretch in them of each of the scopes.
     stretchy: Vec<BTreeMap<String, Linear>>,
+    /// The variables of each of the scopes that have a phase which is read later.
+    phases: Vec<BTreeMap<String, PhaseSum>>,
+    /// The reading of each `get_phase` that is read later, by where the call is.
+    readings: Vec<(Span, String)>,
     /// The arrays of each of the scopes.
     arrays: Vec<BTreeMap<String, Array>>,
     /// The names that are declared and not seen here: a gate definition, a calibration and a
@@ -117,6 +148,8 @@ impl Default for Variables {
         Self {
             scopes: vec![BTreeMap::new()],
             stretchy: vec![BTreeMap::new()],
+            phases: vec![BTreeMap::new()],
+            readings: Vec::new(),
             arrays: vec![BTreeMap::new()],
             hidden: Vec::new(),
             subroutines: Vec::new(),
@@ -138,6 +171,10 @@ impl Variables {
                 .stretchy
                 .last()
                 .is_some_and(|scope| scope.contains_key(name))
+            || self
+                .phases
+                .last()
+                .is_some_and(|scope| scope.contains_key(name))
             || is_array.is_some_and(|arrays| arrays.contains_key(name))
     }
 
@@ -149,6 +186,7 @@ impl Variables {
         self.scopes.push(BTreeMap::new());
         self.arrays.push(BTreeMap::new());
         self.stretchy.push(BTreeMap::new());
+        self.phases.push(BTreeMap::new());
     }
 
     pub(crate) fn close_block(&mut self) {
@@ -156,6 +194,7 @@ impl Variables {
             self.scopes.pop();
             self.arrays.pop();
             self.stretchy.pop();
+            self.phases.pop();
         }
     }
 
@@ -181,6 +220,62 @@ impl Variables {
 
     pub(crate) fn has_stretchy(&self, name: &str) -> bool {
         self.get_stretchy(name).is_some()
+    }
+
+    /// Declares a variable of a phase that is read later, which is checked to be new
+    /// already.
+    pub(crate) fn add_phase_variable(&mut self, name: &str, sum: PhaseSum) {
+        if let Some(scope) = self.phases.last_mut() {
+            scope.insert(name.to_owned(), sum);
+        }
+    }
+
+    /// The phase that is read later that a name is of here, if it is of one.
+    pub(crate) fn get_phase_variable(&self, name: &str) -> Option<&PhaseSum> {
+        for (phases, variables) in self.phases.iter().zip(&self.scopes).rev() {
+            if let Some(sum) = phases.get(name) {
+                return Some(sum);
+            }
+            if variables.contains_key(name) {
+                return None;
+            }
+        }
+        None
+    }
+
+    pub(crate) fn has_phase(&self, name: &str) -> bool {
+        self.get_phase_variable(name).is_some()
+    }
+
+    /// Keeps that the `get_phase` at `span` is read later, under `reading`.
+    pub(crate) fn set_reading(&mut self, span: Span, reading: String) {
+        self.clear_result(span);
+        self.readings.push((span, reading));
+    }
+
+    pub(crate) fn get_reading(&self, span: Span) -> Option<&str> {
+        let reading = self.readings.iter().find(|(read, _)| *read == span);
+        reading.map(|(_, name)| name.as_str())
+    }
+
+    /// Whether an expression has in it a phase that is read later.
+    pub(crate) fn mentions_phase(&self, expression: &Expression) -> bool {
+        match &expression.kind {
+            ExpressionKind::Identifier { name } => self.has_phase(name),
+            ExpressionKind::BinaryExpression { lhs, rhs, .. }
+            | ExpressionKind::Concatenation { lhs, rhs } => {
+                self.mentions_phase(lhs) || self.mentions_phase(rhs)
+            }
+            ExpressionKind::UnaryExpression { expression, .. } => self.mentions_phase(expression),
+            ExpressionKind::Cast { argument, .. } => self.mentions_phase(argument),
+            ExpressionKind::FunctionCall { arguments, .. } => {
+                self.get_reading(expression.span).is_some()
+                    || arguments
+                        .iter()
+                        .any(|argument| self.mentions_phase(argument))
+            }
+            _ => false,
+        }
     }
 
     /// Declares `const <type> <identifier> = <value>;`.
@@ -271,6 +366,7 @@ impl Variables {
     /// Forgets what was kept for the expression at `span`.
     pub(crate) fn clear_result(&mut self, span: Span) {
         self.results.retain(|(called, _)| *called != span);
+        self.readings.retain(|(read, _)| *read != span);
     }
 
     /// What was kept for the expression at `span`: what a call returned, or what bits are.
@@ -733,6 +829,7 @@ impl Variables {
         }
         hidden.extend(self.arrays.iter().flat_map(|arrays| arrays.keys().cloned()));
         hidden.extend(self.stretchy.iter().flat_map(|scope| scope.keys().cloned()));
+        hidden.extend(self.phases.iter().flat_map(|scope| scope.keys().cloned()));
         let arrays = match sees_calibrations {
             true => self.get_arrays_of_calibration(),
             false => BTreeMap::new(),
@@ -751,6 +848,8 @@ impl Variables {
         Self {
             scopes: vec![program, angles.into_iter().map(get_angle).collect()],
             stretchy: vec![BTreeMap::new(), BTreeMap::new()],
+            phases: vec![BTreeMap::new(), BTreeMap::new()],
+            readings: Vec::new(),
             arrays: vec![arrays, BTreeMap::new()],
             hidden,
             subroutines: self.subroutines.clone(),
@@ -861,6 +960,12 @@ impl Variables {
                     .map_err(|(kind, message)| get_error(kind, span, &message))?
             }
             ExpressionKind::FunctionCall { name, .. } if FRAME_READS.contains(&&*name.name) => {
+                if self.get_reading(span).is_some() {
+                    let message = format!(
+                        "this 'get_phase' is read when the schedule is compiled: {PHASE_USES}"
+                    );
+                    return Err(get_error(ErrorKind::Unsupported, span, &message));
+                }
                 let Some(value) = self.get_result(span) else {
                     let message = format!(
                         "'{}' is not converted yet here: what a frame is at is read in a \
@@ -982,10 +1087,16 @@ impl Variables {
     }
 
     fn get_unknown(&self, name: &str, span: Span) -> Error {
+        if self.has_phase(name) {
+            let message = format!(
+                "'{name}' has a phase that is read when the schedule is compiled: {PHASE_USES}"
+            );
+            return get_error(ErrorKind::Unsupported, span, &message);
+        }
         if self.has_stretchy(name) {
             let message = format!(
-                "'{name}' has a stretch in it: only a 'delay' in a 'box' takes it, added to \
-                 and multiplied by known numbers"
+                "'{name}' has a stretch in it: only a 'delay' takes it, added to and \
+                 multiplied by known numbers"
             );
             return get_error(ErrorKind::Unsupported, span, &message);
         }

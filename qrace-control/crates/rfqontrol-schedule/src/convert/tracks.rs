@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 use std::ops::Not;
 
+use crate::deferred::DeferredOperation;
 use crate::schedule::{Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint};
 
 /// What each qubit and bit is busy with.
@@ -31,6 +32,10 @@ pub(super) struct Tracks {
     is_on_all: bool,
     /// The calibration whose operations are being added, if one is.
     unit: Option<Unit>,
+    /// Where lines meet, if the schedule says so with a `Synchronize`: it does where a
+    /// program has a stretch outside a box. Each is what one is still to be added on: it is
+    /// added when something else is, on any of the same, or at the end.
+    syncs: Option<Vec<Option<Vec<String>>>>,
 }
 
 /// The operations of a `cal` or of the body of a `defcal`, which keep their times against
@@ -68,6 +73,67 @@ impl Tracks {
         schedule: &mut Schedule,
         busy: Option<&[String]>,
         operation: impl Into<Operation>,
+    ) {
+        // What is on several qubits is where their lines meet, before it and after it.
+        let is_on_several = is_on_several(busy);
+        if is_on_several {
+            self.note_sync(busy);
+        }
+        self.add_syncs(schedule, busy);
+        self.add_operation(schedule, busy, operation.into());
+        if is_on_several {
+            self.note_sync(busy);
+        }
+    }
+
+    /// Says where lines meet from here on, as a `Synchronize` in the schedule.
+    pub(super) fn keep_syncs(&mut self) {
+        self.syncs = Some(Vec::new());
+    }
+
+    /// Makes what comes next on any of `qubits` wait for all of them, as a `barrier` does,
+    /// which is where their lines meet.
+    pub(super) fn barrier(&mut self, qubits: Option<&[String]>) {
+        self.align(qubits);
+        self.note_sync(qubits);
+    }
+
+    /// Adds every `Synchronize` that is still to be added.
+    pub(super) fn add_all_syncs(&mut self, schedule: &mut Schedule) {
+        self.add_syncs(schedule, None);
+    }
+
+    fn note_sync(&mut self, qubits: Option<&[String]>) {
+        if let Some(syncs) = &mut self.syncs {
+            let sync = qubits.map(<[String]>::to_vec);
+            if !syncs.contains(&sync) {
+                syncs.push(sync);
+            }
+        }
+    }
+
+    /// Adds each `Synchronize` still to be added on any of `busy`, before what is on them.
+    fn add_syncs(&mut self, schedule: &mut Schedule, busy: Option<&[String]>) {
+        let Some(syncs) = &mut self.syncs else {
+            return;
+        };
+        let is_on = |sync: &Option<Vec<String>>| match (sync, busy) {
+            (Some(sync), Some(busy)) => sync.iter().any(|name| busy.contains(name)),
+            _ => true,
+        };
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(syncs).into_iter().partition(is_on);
+        *syncs = later;
+        for sync in due {
+            let point = DeferredOperation::Synchronize {};
+            self.add_operation(schedule, sync.as_deref(), point.into());
+        }
+    }
+
+    fn add_operation(
+        &mut self,
+        schedule: &mut Schedule,
+        busy: Option<&[String]>,
+        operation: Operation,
     ) {
         let index = schedule.operations.len();
         let before = self.get_needed(self.get_last(busy));
@@ -165,6 +231,9 @@ impl Tracks {
     pub(super) fn align(&mut self, qubits: Option<&[String]>) {
         let last = self.get_needed(self.get_last(qubits));
         self.set_last(qubits, last);
+        if qubits.is_some() && is_on_several(qubits) {
+            self.note_sync(qubits);
+        }
     }
 
     /// The operations that end before the next on all of `busy` starts, in the order they were
@@ -234,6 +303,16 @@ impl Tracks {
             }
         }
     }
+}
+
+/// Whether something is on more than one qubit: a bit and a frame have a space in their
+/// names, and no qubit does.
+fn is_on_several(busy: Option<&[String]>) -> bool {
+    busy.is_none_or(|busy| {
+        let mut qubits = busy.iter().filter(|name| !name.contains(' '));
+        let first = qubits.next();
+        qubits.any(|name| Some(name) != first)
+    })
 }
 
 /// Places an operation that starts at `index` against what it starts after: one that follows

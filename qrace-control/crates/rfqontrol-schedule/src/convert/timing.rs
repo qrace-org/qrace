@@ -28,16 +28,15 @@ use rfqontrol_qasm::ast::{
 
 use super::calibrations::add_all_statements;
 use super::pulses::Frame;
-use super::values::Value;
+use super::values::{PhaseSum, Value};
 use super::{Converter, get_error};
-use crate::compile::compile_to_device;
+use crate::compile::compile_to_time;
+use crate::deferred::DeferredOperation;
 use crate::device::{QuantumDevice, SchedulingStrategy};
 use crate::gate::GateOperation;
+use crate::linear::{TOLERANCE_NS, solve_shared};
 use crate::pulse::get_duration;
 use crate::schedule::{Operation, Schedule};
-
-/// Below this many nanoseconds a length is nothing.
-const TOLERANCE_NS: f64 = 1e-5;
 
 /// The stretches of a program.
 #[derive(Clone, Default)]
@@ -50,6 +49,18 @@ pub(super) struct Stretches {
     values: BTreeMap<usize, f64>,
     /// Whether a box whose stretches are solved is being converted.
     is_filling: bool,
+    /// Whether statements are converted apart to know how long they take.
+    is_measuring: bool,
+    /// What each stretch is called in the schedule, by its number.
+    names: BTreeMap<usize, String>,
+}
+
+/// How long a `delay` is.
+pub(super) enum Delay {
+    /// Seconds.
+    Waited(f64),
+    /// One with a stretch outside a box, which is solved as the schedule is compiled.
+    Stretched(DeferredOperation),
 }
 
 impl Stretches {
@@ -187,6 +198,7 @@ impl Converter<'_> {
         let mut fork = self.fork();
         fork.recorder = None;
         fork.stretches.is_filling = false;
+        fork.stretches.is_measuring = true;
         fork.conditional_frames = None;
         fork.conditions.clear();
         fork.segment = None;
@@ -201,7 +213,7 @@ impl Converter<'_> {
             return Ok((0.0, touched));
         }
         let timed = match &self.options.device {
-            Some(device) => compile_to_device(&fork.schedule, device)
+            Some(device) => compile_to_time(&fork.schedule, device)
                 .map_err(|error| get_error(error.kind, span, &error.message))?,
             None => {
                 let device = QuantumDevice {
@@ -213,7 +225,7 @@ impl Converter<'_> {
                     hardware_config: None,
                     scheduling_strategy: SchedulingStrategy::default(),
                 };
-                compile_to_device(&fork.schedule, &device).map_err(|error| {
+                compile_to_time(&fork.schedule, &device).map_err(|error| {
                     let message = format!(
                         "how long this takes is not known without the device configuration \
                          (compile the program, or set 'ConversionOptions::device'): {}",
@@ -268,6 +280,13 @@ impl Converter<'_> {
             (None, None) => {
                 let stretch = self.stretches.next;
                 self.stretches.next += 1;
+                let name = &identifier.name;
+                let is_taken = self.stretches.names.values().any(|taken| taken == name);
+                let name = match is_taken {
+                    true => format!("{name}.{stretch}"),
+                    false => name.clone(),
+                };
+                self.stretches.names.insert(stretch, name);
                 Linear {
                     constant: 0.0,
                     terms: BTreeMap::from([(stretch, 1.0)]),
@@ -359,32 +378,95 @@ impl Converter<'_> {
         }
     }
 
-    /// How long a `delay` is, in seconds.
-    pub(super) fn get_delay(&self, expression: &Expression) -> Result<f64> {
+    /// How long a `delay` is, or what it waits if that is solved later.
+    pub(super) fn get_delay(&mut self, expression: &Expression) -> Result<Delay> {
         let Some(length) = self.get_linear(expression)? else {
-            return self.variables.get_duration(expression);
+            return Ok(Delay::Waited(self.variables.get_duration(expression)?));
         };
         let span = expression.span;
-        let unsupported = || {
-            let message = "a 'delay' with a stretch in it is converted in a 'box', which says \
-                           what the stretch fills";
-            get_error(ErrorKind::Unsupported, span, message)
-        };
+        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
         if !self.stretches.is_filling {
-            return Err(unsupported());
+            if length.terms.is_empty() {
+                return Ok(Delay::Waited(get_waited(span, length.constant)?));
+            }
+            if self.stretches.is_measuring {
+                return Err(unsupported(
+                    "how long a 'delay' with a stretch outside a 'box' takes is not known \
+                     apart from the program it is in",
+                ));
+            }
+            if self.conditional_frames.is_some() {
+                return Err(unsupported(
+                    "a 'delay' with a stretch in an 'if' on what is measured is not converted",
+                ));
+            }
+            self.needs_syncs.set(true);
+            let stretches = length
+                .terms
+                .iter()
+                .map(|(stretch, factor)| (self.get_stretch_name(*stretch), *factor))
+                .collect();
+            return Ok(Delay::Stretched(DeferredOperation::StretchDelay {
+                duration: length.constant,
+                stretches,
+            }));
         }
         let mut seconds = length.constant;
         for (stretch, coefficient) in &length.terms {
-            seconds += coefficient * self.stretches.values.get(stretch).ok_or_else(unsupported)?;
+            let value = self.stretches.values.get(stretch).ok_or_else(|| {
+                unsupported("a stretch of this 'delay' is not solved by the 'box' it is in")
+            })?;
+            seconds += coefficient * value;
         }
-        if seconds * 1e9 < -TOLERANCE_NS {
-            let message = format!(
-                "the delay comes to {} ns, and a duration cannot be negative",
-                seconds * 1e9
-            );
-            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        Ok(Delay::Waited(get_waited(span, seconds)?))
+    }
+
+    fn get_stretch_name(&self, stretch: usize) -> String {
+        self.stretches
+            .names
+            .get(&stretch)
+            .cloned()
+            .unwrap_or_else(|| format!(".{stretch}"))
+    }
+
+    /// Puts into each delay outside a box what a box solved its stretches to: a stretch has
+    /// one value in the whole program.
+    pub(super) fn set_solved_stretches(&mut self) -> Result<()> {
+        if !self.needs_syncs.get() {
+            return Ok(());
         }
-        Ok(get_rounded(seconds.max(0.0)))
+        let solved: BTreeMap<String, f64> = self
+            .stretches
+            .values
+            .iter()
+            .map(|(&stretch, &value)| (self.get_stretch_name(stretch), value))
+            .collect();
+        for schedulable in &mut self.schedule.operations {
+            let Operation::Deferred(DeferredOperation::StretchDelay {
+                duration,
+                stretches,
+            }) = &mut schedulable.operation
+            else {
+                continue;
+            };
+            stretches.retain(|name, factor| {
+                let value = solved.get(name);
+                *duration += value.map_or(0.0, |value| *factor * value);
+                value.is_none()
+            });
+            if stretches.is_empty() {
+                if *duration * 1e9 < -TOLERANCE_NS {
+                    let message = format!(
+                        "a delay with a stretch comes to {} ns, and a duration cannot be \
+                         negative",
+                        *duration * 1e9
+                    );
+                    return Err(Error::new(ErrorKind::InvalidInput, message));
+                }
+                *duration = get_rounded(duration.max(0.0));
+            }
+        }
+        Ok(())
     }
 
     /// Records a statement of a box whose stretches are being solved, and converts it if
@@ -546,31 +628,180 @@ impl Converter<'_> {
         }
     }
 
-    /// Refuses a `get_phase` whose clock has a phase that is not only what the frame it was
-    /// read of did to it: when that is done is then not known here.
-    pub(super) fn check_phase_reads(&self) -> Result<()> {
+    /// Reads the phase of the clock of a frame as the schedule is compiled: where the
+    /// frame is by now.
+    pub(super) fn read_phase(&mut self, span: Span, frame: &Frame) -> Result<()> {
+        if self.conditional_frames.is_some() {
+            let message = "a 'get_phase' that is read when the schedule is compiled is not \
+                           converted in an 'if' on what is measured: read it before the 'if'";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        }
+        self.phase_reads.entry(frame.clock.clone()).or_insert(span);
+        let reading = format!("{}#{}", frame.clock, self.readings);
+        self.readings += 1;
+        let read = DeferredOperation::ReadClockPhase {
+            clock: frame.clock.clone(),
+            reading: reading.clone(),
+        };
+        self.add_on_frame(frame, None, read);
+        self.variables.set_reading(span, reading);
+        Ok(())
+    }
+
+    /// What an expression with a phase that is read later comes to; none for one without.
+    pub(super) fn get_phase_sum(&self, expression: &Expression) -> Result<Option<PhaseSum>> {
+        if !self.variables.mentions_phase(expression) {
+            return Ok(None);
+        }
+        let span = expression.span;
+        let unsupported = || {
+            let message = "a 'get_phase' that is read when the schedule is compiled is added \
+                           to, taken from, and multiplied and divided by known numbers";
+            get_error(ErrorKind::Unsupported, span, message)
+        };
+        let get_sum = |expression: &Expression| -> Result<PhaseSum> {
+            if let Some(sum) = self.get_phase_sum(expression)? {
+                return Ok(sum);
+            }
+            Ok(PhaseSum {
+                radians: self.variables.get_angle(expression)?,
+                readings: BTreeMap::new(),
+            })
+        };
+        let get_factor = |expression: &Expression| -> Result<f64> {
+            if self.variables.mentions_phase(expression) {
+                return Err(unsupported());
+            }
+            match self.variables.get_value(expression)? {
+                Value::Integer(number) => Ok(number as f64),
+                Value::Float(number) if number.is_finite() => Ok(number),
+                _ => Err(unsupported()),
+            }
+        };
+        let sum = match &expression.kind {
+            ExpressionKind::Identifier { name } => self
+                .variables
+                .get_phase_variable(name)
+                .cloned()
+                .ok_or_else(unsupported)?,
+            ExpressionKind::FunctionCall { .. } => PhaseSum {
+                radians: 0.0,
+                readings: BTreeMap::from([(
+                    self.variables
+                        .get_reading(span)
+                        .ok_or_else(unsupported)?
+                        .to_owned(),
+                    1.0,
+                )]),
+            },
+            ExpressionKind::UnaryExpression {
+                op: UnaryOperator::Negate,
+                expression,
+            } => get_sum(expression)?.get_scaled(-1.0),
+            ExpressionKind::BinaryExpression { op, lhs, rhs } => match op {
+                BinaryOperator::Add => get_sum(lhs)?.add(&get_sum(rhs)?, 1.0),
+                BinaryOperator::Subtract => get_sum(lhs)?.add(&get_sum(rhs)?, -1.0),
+                BinaryOperator::Multiply if self.variables.mentions_phase(lhs) => {
+                    get_sum(lhs)?.get_scaled(get_factor(rhs)?)
+                }
+                BinaryOperator::Multiply => get_sum(rhs)?.get_scaled(get_factor(lhs)?),
+                BinaryOperator::Divide => {
+                    let divisor = get_factor(rhs)?;
+                    if divisor == 0.0 {
+                        let message = "a phase is not divided by zero";
+                        return Err(get_error(ErrorKind::InvalidInput, span, message));
+                    }
+                    get_sum(lhs)?.get_scaled(1.0 / divisor)
+                }
+                _ => return Err(unsupported()),
+            },
+            _ => return Err(unsupported()),
+        };
+        Ok(Some(sum))
+    }
+
+    /// Declares a `float` or an `angle` of a phase that is read later, and says whether the
+    /// declaration was one.
+    pub(super) fn add_read_phase(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: Option<&Expression>,
+    ) -> Result<bool> {
+        let Some(value) = value.filter(|value| self.variables.mentions_phase(value)) else {
+            return Ok(false);
+        };
+        if !matches!(
+            classical_type.kind,
+            ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. }
+        ) {
+            return Ok(false);
+        }
+        let Some(sum) = self.get_phase_sum(value)? else {
+            return Ok(false);
+        };
+        self.check_is_new(identifier)?;
+        self.variables.add_phase_variable(&identifier.name, sum);
+        Ok(true)
+    }
+
+    /// Shifts or sets the phase of the clock of a frame by what is read later.
+    pub(super) fn add_phase_of_reads(
+        &mut self,
+        span: Span,
+        frame: &Frame,
+        sum: PhaseSum,
+        is_set: bool,
+    ) -> Result<()> {
+        if self.conditional_frames.is_some() {
+            let message = "a phase that is read when the schedule is compiled is not put on a \
+                           frame in an 'if' on what is measured";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        }
+        let clock = frame.clock.clone();
+        let readings = sum.readings;
+        let degrees = sum.radians.to_degrees();
+        let operation = match is_set {
+            true => DeferredOperation::SetClockPhaseByReadings {
+                clock,
+                phase: degrees,
+                readings,
+            },
+            false => DeferredOperation::ShiftClockPhaseByReadings {
+                clock,
+                phase_shift: degrees,
+                readings,
+            },
+        };
+        self.note_phase(frame);
+        self.add_on_frame(frame, None, operation);
+        Ok(())
+    }
+
+    /// Refuses a `get_phase` of a clock that an `if` on what is measured changes, and gives
+    /// the clocks whose phase is known only when the schedule is timed and is not read then
+    /// yet: what a gate of the device shifts or resets, or more than one frame changes.
+    pub(super) fn check_phase_reads(&self) -> Result<BTreeSet<String>> {
+        let mut deferred = BTreeSet::new();
         if self.phase_reads.is_empty() {
-            return Ok(());
+            return Ok(deferred);
         }
         let mut by_device = BTreeSet::new();
         add_device_shifts(&self.schedule, &mut by_device);
         for (clock, &span) in &self.phase_reads {
-            let reason = if by_device.contains(clock) {
-                "a gate that is done as the device configuration says shifts or resets it: a \
-                 virtual Z, a 'cz' or a measurement, wherever it is in the program"
-            } else if self.pulses.conditional_phases.contains(clock) {
-                "it is changed in an 'if' on what is measured"
-            } else if self.pulses.phase_frames.get(clock).map_or(0, BTreeSet::len) > 1 {
-                "more than one frame changes it, and which does so first is known when the \
-                 schedule is timed"
-            } else {
-                continue;
-            };
-            let message =
-                format!("'get_phase' of a frame on the clock '{clock}' is not converted: {reason}");
-            return Err(get_error(ErrorKind::Unsupported, span, &message));
+            if self.pulses.conditional_phases.contains(clock) {
+                let message = format!(
+                    "'get_phase' of a frame on the clock '{clock}' is not converted: it is \
+                     changed in an 'if' on what is measured"
+                );
+                return Err(get_error(ErrorKind::Unsupported, span, &message));
+            }
+            let is_shared = self.pulses.phase_frames.get(clock).map_or(0, BTreeSet::len) > 1;
+            if (by_device.contains(clock) || is_shared) && !self.deferred_clocks.contains(clock) {
+                deferred.insert(clock.clone());
+            }
         }
-        Ok(())
+        Ok(deferred)
     }
 }
 
@@ -613,8 +844,20 @@ fn add_operation_shifts(operation: &Operation, clocks: &mut BTreeSet<String>) {
         Operation::Schedule(schedule) => add_device_shifts(schedule, clocks),
         Operation::Loop(operation) => add_operation_shifts(&operation.body, clocks),
         Operation::Conditional(operation) => add_operation_shifts(&operation.body, clocks),
-        Operation::Pulse(_) => {}
+        Operation::Pulse(_) | Operation::Deferred(_) => {}
     }
+}
+
+/// What a `delay` waits, whose stretches come to `seconds`.
+fn get_waited(span: Span, seconds: f64) -> Result<f64> {
+    if seconds * 1e9 < -TOLERANCE_NS {
+        let message = format!(
+            "the delay comes to {} ns, and a duration cannot be negative",
+            seconds * 1e9
+        );
+        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+    }
+    Ok(get_rounded(seconds.max(0.0)))
 }
 
 /// A number of seconds to the attosecond, as a duration in `dt` is.
@@ -783,24 +1026,7 @@ fn solve(
 
     let none = "no lengths of the stretches fill the box: what is on its qubits cannot all be \
                 made to end together";
-    let mut solution = reduce(&equations, unknowns).ok_or_else(|| invalid(none))?;
-    if solution.iter().any(Option::is_none) {
-        // What is open is shared equally by the stretches of a line.
-        for columns in &shared {
-            let open: Vec<usize> = columns
-                .iter()
-                .copied()
-                .filter(|&column| solution[column].is_none())
-                .collect();
-            for pair in open.windows(2) {
-                let mut equation = vec![0.0; unknowns + 1];
-                equation[pair[0]] = 1.0;
-                equation[pair[1]] = -1.0;
-                equations.push(equation);
-            }
-        }
-        solution = reduce(&equations, unknowns).ok_or_else(|| invalid(none))?;
-    }
+    let solution = solve_shared(equations, unknowns, &shared).ok_or_else(|| invalid(none))?;
     let Some(solution) = solution.into_iter().collect::<Option<Vec<f64>>>() else {
         return Err(unsupported(
             span,
@@ -844,46 +1070,4 @@ fn solve(
     }
     let total = seconds.unwrap_or_else(|| get_rounded(total * 1e-9));
     Ok((total, values))
-}
-
-/// What the linear equations, each the factors of the unknowns and then what they add up to,
-/// make of each unknown: none of one they leave open. None at all if they contradict.
-fn reduce(equations: &[Vec<f64>], unknowns: usize) -> Option<Vec<Option<f64>>> {
-    let mut rows = equations.to_vec();
-    let mut pivots = Vec::new();
-    for column in 0..unknowns {
-        let rank = pivots.len();
-        let largest = (rank..rows.len())
-            .max_by(|&a, &b| rows[a][column].abs().total_cmp(&rows[b][column].abs()));
-        let Some(largest) = largest.filter(|&row| rows[row][column].abs() > 1e-9) else {
-            continue;
-        };
-        rows.swap(rank, largest);
-        let factor = rows[rank][column];
-        rows[rank].iter_mut().for_each(|value| *value /= factor);
-        let pivot = rows[rank].clone();
-        for (index, row) in rows.iter_mut().enumerate() {
-            let times = row[column];
-            if index != rank && times != 0.0 {
-                for (value, of_pivot) in row.iter_mut().zip(&pivot) {
-                    *value -= times * of_pivot;
-                }
-            }
-        }
-        pivots.push(column);
-    }
-    if rows[pivots.len()..]
-        .iter()
-        .any(|row| row[unknowns].abs() > TOLERANCE_NS)
-    {
-        return None;
-    }
-    let mut solution = vec![None; unknowns];
-    for (row, &column) in rows.iter().zip(&pivots) {
-        let is_open = (0..unknowns).any(|other| other != column && row[other].abs() > 1e-9);
-        if !is_open {
-            solution[column] = Some(row[unknowns]);
-        }
-    }
-    Some(solution)
 }

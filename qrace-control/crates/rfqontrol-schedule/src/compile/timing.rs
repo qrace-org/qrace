@@ -44,6 +44,8 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
 fn set_node_times(node: &mut Node) -> Result<f64> {
     Ok(match node {
         Node::Operation(operation) => get_duration(operation),
+        // A delay with a stretch is solved, and is a pulse, before the times are set.
+        Node::Deferred(_) => 0.0,
         Node::Block(inner) => set_times(inner)?,
         Node::Conditional { body, duration, .. } => {
             *duration = set_node_times(body)? + HARDWARE_BUFFER_TIME;
@@ -258,7 +260,7 @@ fn get_point(point: ReferencePoint, duration: f64) -> f64 {
 
 /// The arithmetic is qblox-scheduler's, term by term, so that the times are the same to the
 /// last bit.
-fn get_start(
+pub(super) fn get_start(
     placement: &Placement,
     reference_time: f64,
     reference_duration: f64,
@@ -278,18 +280,18 @@ fn get_start(
 }
 
 /// A place an item may go, with the item it is placed against found.
-struct Placement {
+pub(super) struct Placement {
     /// The index of the item it is placed against; none for the start of the block.
-    reference: Option<usize>,
-    ref_pt: ReferencePoint,
+    pub(super) reference: Option<usize>,
+    pub(super) ref_pt: ReferencePoint,
     ref_pt_new: ReferencePoint,
     rel_time: f64,
     /// Whether it names the point of the item it places.
-    is_exact: bool,
+    pub(super) is_exact: bool,
 }
 
 /// For each item, the places it may go: its own first.
-fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
+pub(super) fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
     let mut labels = BTreeMap::new();
     for (index, item) in block.items.iter().enumerate() {
         if let Some(label) = &item.label
@@ -342,7 +344,7 @@ fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
 }
 
 /// The items, each after all it is placed against; none if that cannot be.
-fn get_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
+pub(super) fn get_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
     let mut followers = vec![Vec::new(); placements.len()];
     let mut waiting = vec![0_usize; placements.len()];
     for (index, of_item) in placements.iter().enumerate() {

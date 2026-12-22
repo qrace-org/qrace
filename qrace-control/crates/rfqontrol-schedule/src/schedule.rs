@@ -20,6 +20,7 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
+use crate::deferred::{DEFERRED_NAMES, DeferredOperation};
 use crate::gate::{GATE_NAMES, GateOperation};
 use crate::pulse::{
     PulseOperation, TriggerOperator, get_acq_label, get_clock, get_duration, get_number_not_finite,
@@ -117,6 +118,8 @@ pub enum Operation {
     Schedule(Box<Schedule>),
     Loop(LoopOperation),
     Conditional(ConditionalOperation),
+    /// What compiling for a device works out.
+    Deferred(DeferredOperation),
 }
 
 /// An operation that is done only if the last measurement with the same
@@ -351,6 +354,7 @@ impl Operation {
         match self {
             Self::Gate(gate) => check_gate(gate),
             Self::Pulse(pulse) => check_pulse(pulse),
+            Self::Deferred(operation) => operation.check(),
             Self::Schedule(schedule) => schedule.check().map_err(|error| {
                 let name = get_schedule_name(&schedule.name);
                 format!("is {name}, which cannot be: {}", error.message)
@@ -523,6 +527,12 @@ impl From<GateOperation> for Operation {
     }
 }
 
+impl From<DeferredOperation> for Operation {
+    fn from(operation: DeferredOperation) -> Self {
+        Self::Deferred(operation)
+    }
+}
+
 impl From<PulseOperation> for Operation {
     fn from(pulse: PulseOperation) -> Self {
         Self::Pulse(pulse)
@@ -552,6 +562,7 @@ impl Serialize for Operation {
         match self {
             Self::Gate(gate) => gate.serialize(serializer),
             Self::Pulse(pulse) => pulse.serialize(serializer),
+            Self::Deferred(operation) => operation.serialize(serializer),
             Self::Schedule(schedule) => {
                 let mut map = serializer.serialize_map(Some(2))?;
                 map.serialize_entry("name", NESTED_SCHEDULE)?;
@@ -604,6 +615,11 @@ impl<'de> Deserialize<'de> for Operation {
         if GATE_NAMES.contains(&name.as_str()) {
             return serde_json::from_value(Value::Object(fields))
                 .map(Self::Gate)
+                .map_err(get_error);
+        }
+        if DEFERRED_NAMES.contains(&name.as_str()) {
+            return serde_json::from_value(Value::Object(fields))
+                .map(Self::Deferred)
                 .map_err(get_error);
         }
         if name == NESTED_SCHEDULE {
