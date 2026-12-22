@@ -22,10 +22,21 @@ control and target qubit:
 | `cz_pulse(amplitude, length)` | A pulse of the amplitude and length at the frame: a Gaussian square, rising and falling over 10 ns each with a sigma of 5 ns. |
 | `cz` | The coupler's calibrated pulse, at its frequency, whatever the frame played before, then each qubit's frame turned by its local phase. On either order of the qubits, as a CZ is symmetric. Only once the coupler has `cz_pulse_frequency`, `cz_pulse_amplitude` and `cz_pulse_duration`. |
 
-The flux line is a baseband output, a QCM's, whose NCO is the frame's frequency. tergite-tuner plays a
-`SoftSquarePulse` through a QCM-RF downconverted from 4.4 GHz; OpenPulse has no soft square, so the Gaussian
-square stands in for it. OpenPulse cannot reset a frame's phase, so the pulse's carrier phase runs on from
-shot to shot, as tergite-tuner's does: a swap there and back does not depend on it.
+The flux line is a baseband output, a QCM's, whose NCO is the frame's frequency, or an RF output, a
+QCM-RF's, brought down by an external mixer, as tergite-tuner's on Tergite's chips, downconverted from
+4.4 GHz. For the latter, give the coupler the mixer's local oscillator as `cz_mixer_frequency`. Every
+frequency in the configurations, the sweeps and the results, `cz_pulse_frequency` among them, stays what the
+coupler sees; the frame plays at `cz_mixer_frequency` less it, the lower sideband, and the hardware
+configuration's local oscillator of the output must be within 500 MHz of that. Before a coupler has
+`cz_pulse_frequency`, its frame starts where its qubits' frequencies put the transition, as the compiler
+takes the sequencer's modulation from where the frame starts; with a qubit's `f01` or `f12` unknown, at
+`cz_mixer_frequency` itself.
+
+tergite-tuner plays a `SoftSquarePulse`; OpenPulse has no soft square, so the Gaussian square stands in for
+it. OpenPulse cannot reset a frame's phase, so the pulse's carrier phase runs on from shot to shot, as
+tergite-tuner's does: a swap there and back does not depend on it. Nor does it depend on the lower sideband
+turning the carrier's phase the other way: `cz_phase` and the local phases are measured on the qubits'
+frames, around the pulse as played.
 
 ## What they measure
 

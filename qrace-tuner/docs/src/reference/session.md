@@ -226,6 +226,9 @@ A coupler's `control_qubit` and `target_qubit` are two of the session's qubits. 
 amperes, is where `open` ramps it. `cz_phase_path`, `via_20` or `via_02`, says which qubit goes to 2 in the
 CZ, the control or the target; `via_20` if left out. `cz_half_duration`, in seconds, the time the CZ takes
 |11> to |20> or |02>, a chip's, has no default and is needed by `cz_parametrization` and `cz_chevron`.
+`cz_mixer_frequency`, in hertz, above 0, is for a flux line on an RF output that a mixer brings down: the
+mixer's local oscillator, such as 4.4e9 on Tergite's chips. Leave it out for a flux line on a baseband
+output. See [The gates](../nodes/cz.md#the-gates).
 
 `[device.<kind>.all]` is laid under each element of its kind that has a section of its own. A section other
 than `resonator`, `qubit` and `coupler` under `[device]` is refused; `[layout]` is read and not used.
@@ -394,7 +397,17 @@ defcal cz $0, $1 { ... }
 
 | Gate | Needs |
 | --- | --- |
-| `cz` | the coupler's `cz_pulse_frequency`, above 0 and at most 500 MHz, the most a sequencer plays; `cz_pulse_amplitude` and `cz_pulse_duration`, of at least 20 ns; and `cz_dynamic_control` and `cz_dynamic_target`, in degrees within a turn either way, if it has them |
+| `cz` | the coupler's `cz_pulse_frequency`, above 0 and at most 500 MHz, the most a sequencer plays, or, with a `cz_mixer_frequency`, below it; `cz_pulse_amplitude` and `cz_pulse_duration`, of at least 20 ns; and `cz_dynamic_control` and `cz_dynamic_target`, in degrees within a turn either way, if it has them |
+
+For a coupler with a `cz_mixer_frequency`, each frequency of its CZ's frame is that less the frequency the
+coupler sees: with 4.4e9 and a `cz_pulse_frequency` of 489.6e6,
+
+```qasm
+    frame c0_cz = newframe(c0_fl, 3910400000.0, 0.0);
+
+defcal set_cz_frequency(float frequency) $1, $0 { set_frequency(c0_cz, 4400000000.0 - frequency); }
+defcal cz $1, $0 { set_frequency(c0_cz, 3910400000.0); ... }
+```
 
 Ports and clocks have qblox-scheduler's names: `<qubit>:res`, `<qubit>:mw`, `<qubit>.ro`, `<qubit>.01` and
 `<qubit>.12`.
