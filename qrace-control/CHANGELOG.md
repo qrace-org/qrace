@@ -285,6 +285,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Twin: a stretch between readings is kept for each dressed state it is played on, and played on a mixture as
+  the sum over its states, in place of folding populations that settle. A program repeating its pulses costs a
+  play for each state its readings find (a recalibration about 15% more), and a run played again replays a shot
+  unless the reading before it found the same state.
 - The OpenQASM converter names `ref_pt_new` for an operation of a `cal` or `defcal` placed against another of
   it, so that a calibration's pulses keep their times as late as possible, and does the same for the
   measurements of a register; a conditional is placed against what it follows by `ref_op`. Times as soon as
@@ -303,6 +307,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Twin: a reading leaves the shot in the state it finds, so transmons played together keep their correlation
+  when read one after the other: a Bell pair whose qubits are read apart, on one feedline or two, reads 00 or
+  11, where it read all four alike. The transmons not read are left in levels drawn from their distribution
+  given those read; over the shots this is the mixture a measurement leaves, as before.
 - A hardware configuration and a schedule are checked when read, not only when compiled: a module
   outside slots 1 to 20, an `interm_freq` beyond ±500 MHz, an `lo_freq`, attenuation or latency out of
   range, a schedule run 0 times or a time that is not a number is an `invalid_input` error.
