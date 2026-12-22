@@ -130,8 +130,8 @@ Changelog = "https://github.com/tergite/tergite-backend/blob/main/CHANGELOG.md"
 # until a release of it is on PyPI; uv takes the members of its workspace from the same commit
 bragi-quantum = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/chalmersnextlabs-quantum/bragi-quantum.git", tag = "v1.1.0+nextlabs.4" }
 # until its wheels ship with each release; built from its Python bindings, with Rust
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", subdirectory = "bindings/python", rev = "0ce8d4bfe94c5aa19b1e64504b2ee756123534be" }
-rfqontrol-tuner = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git", subdirectory = "bindings/python", rev = "a14b838400cf30b05f3c0873927ec120452f62d5" }
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", subdirectory = "bindings/python", rev = "6a88382baba527df236d55057011705a44213e29" }
+rfqontrol-tuner = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git", subdirectory = "bindings/python", rev = "fdeb5332b470efe50205eb7bc13e44606dd56280" }
 
 [tool.uv]
 # qblox-scheduler caps pyqt5-qt5 at 5.15.2 on Windows, which uv would otherwise take on

@@ -77,30 +77,32 @@ def test_the_chip_ends_in_the_states_the_quantify_executor_leaves_it_in(
         assert share == pytest.approx(expected.get(outcome, 0.0), abs=0.1)
 
 
-# a set_phase sets the frame's phase, undoing the rz and the CZ's phase correction
+# a set_phase sets the frame's phase, undoing the rz and the CZ's phase correction; the
+# seed's CZ leaves some 10% of shots in 11 on either twin, so its share is known less well
 _SET_PHASES = [
-    ("sx $0;\nrz(pi) $0;\ncal { set_phase(q12_drive, 0); }\nsx $0;", {"10": 1.0}),
-    ("sx $0;\ncal { set_phase(q12_drive, pi); }\nsx $0;", {"00": 1.0}),
+    ("sx $0;\nrz(pi) $0;\ncal { set_phase(q12_drive, 0); }\nsx $0;", {"10": 1.0}, 0.15),
+    ("sx $0;\ncal { set_phase(q12_drive, pi); }\nsx $0;", {"00": 1.0}, 0.15),
     (
         "x $1;\nh $0;\ncz $0, $1;\ncal { set_phase(q12_drive, 0); }\nh $0;",
         {"01": 1.0},
+        0.2,
     ),
 ]
 
 
-@pytest.mark.parametrize("body, expected", _SET_PHASES)
+@pytest.mark.parametrize("body, expected, tolerance", _SET_PHASES)
 def test_a_set_phase_sets_the_frame_to_it_as_openpulse_says(
-    executor, mocker, body, expected
+    executor, mocker, body, expected, tolerance
 ):
     shares = get_outcome_shares(executor, body, mocker)
 
     for outcome, share in shares.items():
-        assert share == pytest.approx(expected.get(outcome, 0.0), abs=0.15)
+        assert share == pytest.approx(expected.get(outcome, 0.0), abs=tolerance)
 
 
-@pytest.mark.parametrize("body, expected", _SET_PHASES)
+@pytest.mark.parametrize("body, expected, tolerance", _SET_PHASES)
 def test_a_set_phase_sets_the_frame_to_it_on_the_quantify_executor_too(
-    tmp_path, mocker, body, expected
+    tmp_path, mocker, body, expected, tolerance
 ):
     seed_file = tmp_path / "seed.toml"
     seed_file.write_text(toml.dumps(toml.load(get_fixture_path("sim_2q.seed.toml"))))
@@ -112,7 +114,7 @@ def test_a_set_phase_sets_the_frame_to_it_on_the_quantify_executor_too(
         quantify.close()
 
     for outcome, share in shares.items():
-        assert share == pytest.approx(expected.get(outcome, 0.0), abs=0.15)
+        assert share == pytest.approx(expected.get(outcome, 0.0), abs=tolerance)
 
 
 @pytest.mark.parametrize(
