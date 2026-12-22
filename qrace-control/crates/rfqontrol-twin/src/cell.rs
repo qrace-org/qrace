@@ -1677,6 +1677,7 @@ mod tests {
             t2,
             phase_direction: Default::default(),
             residual_population: 0.0,
+            frequency_drift: 0.0,
         }
     }
 

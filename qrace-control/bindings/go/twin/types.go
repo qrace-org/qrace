@@ -66,6 +66,9 @@ type Transmon struct {
 	// ResidualPopulation is the population of |1> that it relaxes to, as its bath excites it, from 0
 	// up to 0.5.
 	ResidualPopulation float64 `json:"residual_population,omitempty"`
+	// FrequencyDrift is how far its frequency wanders, in Hz over the square root of a second the
+	// chip plays.
+	FrequencyDrift float64 `json:"frequency_drift,omitempty"`
 }
 
 // Resonator is a transmon's readout resonator, a hanger on its feedline.

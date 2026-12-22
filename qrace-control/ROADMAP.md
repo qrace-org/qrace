@@ -91,15 +91,14 @@ Answers these prototypes wait on. None is a prototype.
   is compiled in parts: `rfqontrol-tuner` does so.
 - Play the mixer corrections of a sequencer, `corr_gain_ratio` and `corr_phase_offset_degree`, and the
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
-  not published.
+  not published. With them, the twin's mixers could leak their local oscillator and play an image, which the
+  corrections then cancel.
 - Run the driver of `qblox-instruments` against the emulator: from 1.0 it opens a connection of its own to
   each module, on a port that the cluster's address resolves to, and the emulator listens on one port.
 - Fold the shots of a run in the twin whose phases differ from shot to shot, as a program that does not
   reset its NCOs plays them: shots that play alike are folded once they settle, but these are each
   played; with a coupler that plays, the phase between two lines changes the populations, so the fold has
   to follow it, as a map of populations over that phase.
-- Come closer to a real chip in the twin, each off unless the chip's file asks for it: mixers with leakage
-  and an image, and parameters that drift.
 - A twin of several clusters, played together only when they share a reference clock or a trigger: it puts
   a chip behind one cluster now.
 - Presto: ask IMP for the licence and the wire protocol before anything else.

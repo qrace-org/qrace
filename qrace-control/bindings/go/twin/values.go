@@ -161,6 +161,7 @@ func (m *cMemory) chip(chip Chip) (*C.RfqTwinChipValues, error) {
 			phase_direction: uint32(direction),
 
 			residual_population: C.double(transmon.ResidualPopulation),
+			frequency_drift:     C.double(transmon.FrequencyDrift),
 		}
 	}
 	resonators := newArray[C.RfqTwinResonator](m, len(chip.Resonators))
@@ -334,6 +335,7 @@ func getChip(chip *C.RfqTwinChip) (Chip, error) {
 			PhaseDirection: direction,
 
 			ResidualPopulation: float64(transmon.residual_population),
+			FrequencyDrift:     float64(transmon.frequency_drift),
 		}
 	}
 	for _, resonator := range unsafe.Slice(values.resonators, values.resonator_count) {

@@ -171,6 +171,8 @@ def test_a_class_with_the_wrong_type_or_name_is_never_made(make, expected):
         (lambda: BiasLine(component="spi", module=1, dac=0, resistance=0.0), "finite resistance above 0"),
         (lambda: Crosstalk(line="q0", transmon="q1", gain=-0.1), "gain below 0"),
         (lambda: Crosstalk(line="q0", transmon="q0", gain=0.1), "a line's to its own transmon"),
+        (lambda: Transmon(**TRANSMON, residual_population=0.5), "residual_population of the transmon is 0.5"),
+        (lambda: Transmon(**TRANSMON, frequency_drift=-1.0), "frequency_drift of the transmon is -1"),
         (lambda: get_chip(resonators={}), "must be the same names"),
         (lambda: get_chip(noise_seed=-1), "Chip.noise_seed is -1, and must be from 0 to"),
         (lambda: get_chip(flux_phase_bins=2**32), "Chip.flux_phase_bins is 4294967296"),
@@ -249,6 +251,7 @@ def test_from_dict_refuses_anything_wrong_as_invalid_input():
 
 def test_every_attribute_goes_through_its_plain_values_and_back():
     chip = get_chip(
+        transmons={"q0": Transmon(**TRANSMON, residual_population=0.02, frequency_drift=1e3), "q1": Transmon(**TRANSMON)},
         couplers={"c": Coupler(**{**COUPLER, "t1": 1e-6, "t2": 1e-6, "asymmetry": 0.1, "direct_coupling": 1e6, "flux_offset": 0.25, "flux_per_current": 2.0})},
         noise_seed=3,
         flux_phase_bins=64,

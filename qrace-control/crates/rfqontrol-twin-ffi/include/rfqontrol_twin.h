@@ -137,6 +137,8 @@ typedef struct RfqTwinTransmon {
   enum RfqTwinPhaseDirection phase_direction;
   // The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5.
   double residual_population;
+  // How far its frequency wanders, in Hz over the square root of a second the chip plays.
+  double frequency_drift;
 } RfqTwinTransmon;
 
 // A transmon's readout resonator, by the name of its transmon.

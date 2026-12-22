@@ -2136,6 +2136,7 @@ class Transmon:
         t2: float,
         phase_direction: PhaseDirection = PhaseDirection.BEHIND,
         residual_population: float = 0.0,
+        frequency_drift: float = 0.0,
     ) -> None: ...
     @property
     def frequency(self) -> float:
@@ -2158,6 +2159,9 @@ class Transmon:
     @property
     def residual_population(self) -> float:
         """The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5."""
+    @property
+    def frequency_drift(self) -> float:
+        """How far its frequency wanders, in Hz over the square root of a second the chip plays."""
     @classmethod
     def from_dict(cls, data: abc.Mapping[str, Any]) -> "Transmon": ...
     def to_dict(self) -> dict[str, Any]: ...

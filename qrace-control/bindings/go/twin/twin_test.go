@@ -266,7 +266,7 @@ func zeroCoupler(chip *twin.Chip, change func(coupler *twin.Coupler)) twin.Coupl
 func TestEveryAttributeCrossesToTheLibraryAndBack(t *testing.T) {
 	chip := twin.Chip{
 		Transmons: map[string]twin.Transmon{
-			"q0": {Frequency: 5e9, Anharmonicity: -2e8, RabiFrequency: 1e7, T1: 1e-4, T2: 1.5e-4, PhaseDirection: twin.PhaseAhead},
+			"q0": {Frequency: 5e9, Anharmonicity: -2e8, RabiFrequency: 1e7, T1: 1e-4, T2: 1.5e-4, PhaseDirection: twin.PhaseAhead, ResidualPopulation: 0.02, FrequencyDrift: 1e3},
 			"q1": {Frequency: 5.1e9, Anharmonicity: -2.1e8, RabiFrequency: 1.1e7, T1: 1.2e-4, T2: 1.3e-4, PhaseDirection: twin.PhaseBehind},
 		},
 		Resonators: map[string]twin.Resonator{

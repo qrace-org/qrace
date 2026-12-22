@@ -58,6 +58,8 @@ const MAX_STRETCH_ELEMENTS: usize = 1 << 25;
 const LEAST_COHERENCE: f64 = 1e-5;
 /// What the seed of the draws of mixtures differs from the noise seed by.
 const MIXTURE_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
+/// What the drifts of a seeded twin draw from, apart from its readings and mixtures.
+const DRIFT_SEED: u64 = 0x2545_f491_4f6c_dd1d;
 /// The codes of a DAC of an SPI rack.
 const CODES: f64 = 262_144.0;
 
@@ -124,6 +126,8 @@ struct Run {
     silenced: BTreeSet<Port>,
     /// Why, and anything else the run could not do, each once.
     errors: Vec<String>,
+    /// The latest time an input was heard until, in ns: how long the run played.
+    end: i64,
 }
 
 impl Run {
@@ -160,6 +164,12 @@ pub struct Twin {
     /// Draws which of the mixtures a state is the sum of a shot goes on in, where no reading
     /// tells: apart from `random`, so that it draws readings and noise as it did before.
     mixtures: SmallRng,
+    /// Draws how far the transmons' frequencies drift, apart from the rest.
+    drifts: SmallRng,
+    /// How far each transmon that drifts has drifted from its frequency, in Hz.
+    offsets: BTreeMap<String, f64>,
+    /// How long the chip has played since its frequencies last drifted, in ns.
+    played: i64,
 }
 
 impl Twin {
@@ -188,13 +198,24 @@ impl Twin {
             .map(|(name, rack)| (name.clone(), rack.modules.clone()))
             .collect();
         wiring.check_biases(&modules)?;
-        let (random, mixtures) = match chip.noise_seed {
+        let (random, mixtures, drifts) = match chip.noise_seed {
             Some(seed) => (
                 SmallRng::seed_from_u64(seed),
                 SmallRng::seed_from_u64(seed ^ MIXTURE_SEED),
+                SmallRng::seed_from_u64(seed ^ DRIFT_SEED),
             ),
-            None => (SmallRng::from_os_rng(), SmallRng::from_os_rng()),
+            None => (
+                SmallRng::from_os_rng(),
+                SmallRng::from_os_rng(),
+                SmallRng::from_os_rng(),
+            ),
         };
+        let offsets = chip
+            .transmons
+            .iter()
+            .filter(|(_, transmon)| transmon.frequency_drift > 0.0)
+            .map(|(name, _)| (name.clone(), 0.0))
+            .collect();
         let mut twin = Self {
             chip: TwinChip::new(chip),
             feedlines: wiring.feedlines.clone().into(),
@@ -204,6 +225,9 @@ impl Twin {
             run: Run::default(),
             random,
             mixtures,
+            drifts,
+            offsets,
+            played: 0,
         };
         twin.dress_resonators()?;
         Ok(twin)
@@ -250,6 +274,31 @@ impl Twin {
     }
 
     /// Takes the current of each coupler's bias from its rack.
+    /// Moves the frequency of each transmon that drifts by a step of a random walk over the time
+    /// the chip played since the last step: of a standard deviation of its drift times the
+    /// square root of that time in seconds.
+    fn drift(&mut self) -> Result<()> {
+        let seconds = std::mem::take(&mut self.played) as f64 * 1e-9;
+        if seconds == 0.0 {
+            return Ok(());
+        }
+        let mut is_changed = false;
+        let names: Vec<String> = self.offsets.keys().cloned().collect();
+        for name in names {
+            let drift = self.chip.get_chip().transmons[&name].frequency_drift;
+            let first: f64 = 1.0 - self.drifts.random::<f64>();
+            let second: f64 = self.drifts.random();
+            let normal = (-2.0 * first.ln()).sqrt() * (TAU * second).cos();
+            let offset = self.offsets[&name] + drift * seconds.sqrt() * normal;
+            self.offsets.insert(name.clone(), offset);
+            is_changed |= self.chip.set_drift(&name, offset);
+        }
+        if is_changed {
+            self.dress_resonators()?;
+        }
+        Ok(())
+    }
+
     fn take_currents(&mut self) -> Result<()> {
         let mut is_changed = false;
         for (coupler, line) in &self.wiring.biases {
@@ -663,8 +712,9 @@ impl Twin {
 
 impl Link for Twin {
     fn start_run(&mut self) {
+        self.played += self.run.end;
         self.run = Run::default();
-        if let Err(error) = self.take_currents() {
+        if let Err(error) = self.drift().and_then(|()| self.take_currents()) {
             self.run.add_error(&error);
         }
     }
@@ -680,6 +730,7 @@ impl Link for Twin {
         start: i64,
         stop: i64,
     ) -> Vec<Tone> {
+        self.run.end = self.run.end.max(stop);
         if self.run.silenced.contains(&input) {
             return Vec::new();
         }
@@ -1141,8 +1192,74 @@ fn get_played(tone: &Tone, from: i64) -> Option<(i64, &[Complex64])> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::path::Path;
+
+    use rfqontrol_emulator::qblox::ModuleType;
+
     use super::*;
     use crate::cell::Populations;
+
+    /// A transmon's frequency takes a random walk over the time the chip plays: its steps over a
+    /// second have its drift for their standard deviation, a seeded twin takes the same walk, and
+    /// a transmon that does not drift stays.
+    #[test]
+    fn a_frequency_drifts_by_its_drift_over_a_second_played() {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let mut chip = Chip::read(&data.join("chip.toml")).unwrap();
+        chip.transmons.get_mut("q0").unwrap().frequency_drift = 1e5;
+        chip.noise_seed = Some(5);
+        let wiring = Wiring::read(&data.join("wiring.toml")).unwrap();
+        let config = ClusterConfig {
+            port: 0,
+            idn: String::new(),
+            modules: BTreeMap::from([(2, ModuleType::QcmRf), (4, ModuleType::QrmRf)]),
+        };
+        let walk = || {
+            let mut twin = Twin::new(
+                chip.clone(),
+                wiring.clone(),
+                "cluster",
+                &config,
+                BTreeMap::new(),
+            )
+            .unwrap();
+            let mut frequencies = Vec::new();
+            for _ in 0..2000 {
+                twin.played = 250_000_000;
+                twin.drift().unwrap();
+                frequencies.push(twin.chip.get_chip().transmons["q0"].frequency);
+            }
+            frequencies
+        };
+
+        let frequencies = walk();
+
+        let steps: Vec<f64> = frequencies
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .collect();
+        let variance = steps.iter().map(|step| step * step).sum::<f64>() / steps.len() as f64;
+        // Steps of a quarter of a second: half the drift, within the spread of 2000 of them.
+        assert!(
+            (variance.sqrt() - 0.5e5).abs() < 0.05 * 0.5e5,
+            "{}",
+            variance.sqrt()
+        );
+        assert_eq!(frequencies, walk());
+        let mut twin = Twin::new(
+            chip.clone(),
+            wiring.clone(),
+            "cluster",
+            &config,
+            BTreeMap::new(),
+        )
+        .unwrap();
+        twin.drift().unwrap();
+        assert_eq!(
+            twin.chip.get_chip().transmons["q0"].frequency,
+            chip.transmons["q0"].frequency
+        );
+    }
 
     /// Plays the tones of a fixture, each on a line of a cell by name, from a time to another,
     /// and gives the populations then.

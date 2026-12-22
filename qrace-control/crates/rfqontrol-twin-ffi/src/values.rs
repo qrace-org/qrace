@@ -57,6 +57,8 @@ pub struct RfqTwinTransmon {
     pub phase_direction: RfqTwinPhaseDirection,
     /// The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5.
     pub residual_population: f64,
+    /// How far its frequency wanders, in Hz over the square root of a second the chip plays.
+    pub frequency_drift: f64,
 }
 
 /// A transmon's readout resonator, by the name of its transmon.
@@ -377,6 +379,7 @@ impl ChipView {
                 t2,
                 phase_direction,
                 residual_population,
+                frequency_drift,
             } = transmon;
             transmons.push(RfqTwinTransmon {
                 name: names.add(name)?,
@@ -390,6 +393,7 @@ impl ChipView {
                     PhaseDirection::Behind => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_BEHIND,
                 },
                 residual_population,
+                frequency_drift,
             });
         }
         let mut resonators = Vec::new();
@@ -623,6 +627,7 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
                 RfqTwinPhaseDirection::RFQ_TWIN_PHASE_BEHIND => PhaseDirection::Behind,
             },
             residual_population: transmon.residual_population,
+            frequency_drift: transmon.frequency_drift,
         };
         insert(&mut chip.transmons, name, value, "transmons")?;
     }

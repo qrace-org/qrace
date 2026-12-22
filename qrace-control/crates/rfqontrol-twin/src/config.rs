@@ -53,6 +53,10 @@ pub struct Transmon {
     /// 0 if left out.
     #[serde(default)]
     pub residual_population: f64,
+    /// How far its frequency wanders, in Hz over the square root of a second the chip plays:
+    /// the standard deviation of its change over a second. 0 if left out.
+    #[serde(default)]
+    pub frequency_drift: f64,
 }
 
 /// A transmon's readout resonator, a hanger on its feedline. Its dip moves with its transmon's
@@ -237,6 +241,12 @@ impl Transmon {
             return Err(Error::new(format!(
                 "the t2 of {owner}, {}, is longer than twice its t1, {}",
                 self.t2, self.t1
+            )));
+        }
+        if !(self.frequency_drift >= 0.0 && self.frequency_drift.is_finite()) {
+            return Err(Error::new(format!(
+                "the frequency_drift of {owner} is {}, and must be at least 0",
+                self.frequency_drift
             )));
         }
         if !(0.0..0.5).contains(&self.residual_population) {

@@ -55,6 +55,8 @@ pub(crate) struct KeptCell {
 /// A chip, and the currents through its couplers' biases.
 pub(crate) struct TwinChip {
     chip: Chip,
+    /// Each transmon's frequency as the chip's file gives it, before it drifts.
+    frequencies: BTreeMap<String, f64>,
     currents: BTreeMap<String, f64>,
     cells: HashMap<CellKey, KeptCell>,
     parked: HashMap<(String, u64), [[f64; LEVELS]; LEVELS]>,
@@ -63,6 +65,11 @@ pub(crate) struct TwinChip {
 impl TwinChip {
     pub(crate) fn new(chip: Chip) -> Self {
         Self {
+            frequencies: chip
+                .transmons
+                .iter()
+                .map(|(name, transmon)| (name.clone(), transmon.frequency))
+                .collect(),
             chip,
             currents: BTreeMap::new(),
             cells: HashMap::new(),
@@ -82,6 +89,24 @@ impl TwinChip {
         let is_changed = before.unwrap_or(0.0) != current;
         if is_changed {
             self.cells.clear();
+        }
+        is_changed
+    }
+
+    /// Moves a transmon's frequency by an offset from the one the chip's file gives it, as it
+    /// drifts; its cells are made again. Whether it changed.
+    pub(crate) fn set_drift(&mut self, transmon: &str, offset: f64) -> bool {
+        let frequency = self.frequencies[transmon] + offset;
+        let kept = self
+            .chip
+            .transmons
+            .get_mut(transmon)
+            .expect("the transmon is on the chip");
+        let is_changed = kept.frequency != frequency;
+        if is_changed {
+            kept.frequency = frequency;
+            self.cells.clear();
+            self.parked.clear();
         }
         is_changed
     }

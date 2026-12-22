@@ -121,6 +121,7 @@ missing value is refused, and so is a value out of its range.
 | `rabi_frequency` | Of a resonant drive of amplitude 1 at the chip: a square pulse of amplitude a and duration d turns the transmon by 2 × `rabi_frequency` × a × d half turns. |
 | `t1`, `t2` | Its relaxation and dephasing times; `t2` is at most twice `t1`. |
 | `phase_direction` | `"ahead"` or `"behind"`, the default: which way a phase shift of the NCO turns the carrier at the transmon. See [below](#the-direction-of-a-phase). |
+| `frequency_drift` | How far its frequency wanders, in Hz over the square root of a second, 0, the default, if it stays: as a run starts, its frequency takes a step of a random walk of that standard deviation times the square root of how long the chip played since the last step, in seconds. A seeded twin takes the same walk. Its cells are made again when it moves, so a run after a step starts without what the twin kept of the last. |
 | `residual_population` | The population of \|1⟩ it relaxes to, as its bath excites it, from 0, the default, up to 0.5. Its bath then raises it at p/`t1` and lowers it at (1 - p)/`t1`, so it still relaxes in `t1`, and each level rests at p/(1 - p) of the one below: a run starts it there, and a wait between shots leaves it there. |
 | `frequency` of a resonator | Of its dip with its transmon in \|0⟩, at a weak readout. |
 | `dispersive_shift` | How far the dip moves with the transmon in \|1⟩; twice that in \|2⟩. |
