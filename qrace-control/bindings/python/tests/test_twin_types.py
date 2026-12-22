@@ -20,6 +20,7 @@ import pytest
 from rfqontrol import ErrorKind, RfqontrolError
 from rfqontrol.twin import (
     BiasLine,
+    Crosstalk,
     Chip,
     Connector,
     Coupler,
@@ -168,6 +169,8 @@ def test_a_class_with_the_wrong_type_or_name_is_never_made(make, expected):
         (lambda: BiasLine(component="spi", module=0, dac=0), "modules are at 1 to 15"),
         (lambda: BiasLine(component="spi", module=256, dac=0), "BiasLine.module is 256"),
         (lambda: BiasLine(component="spi", module=1, dac=0, resistance=0.0), "finite resistance above 0"),
+        (lambda: Crosstalk(line="q0", transmon="q1", gain=-0.1), "gain below 0"),
+        (lambda: Crosstalk(line="q0", transmon="q0", gain=0.1), "a line's to its own transmon"),
         (lambda: get_chip(resonators={}), "must be the same names"),
         (lambda: get_chip(noise_seed=-1), "Chip.noise_seed is -1, and must be from 0 to"),
         (lambda: get_chip(flux_phase_bins=2**32), "Chip.flux_phase_bins is 4294967296"),
@@ -256,6 +259,7 @@ def test_every_attribute_goes_through_its_plain_values_and_back():
         feedlines=(Feedline(transmons=("q0",), source=get_connector(), sink=get_connector(), noise=0.01, delay=5),),
         fluxes={"c": FluxLine(port=get_connector(), mixer_frequency=4.4e9)},
         biases={"c": BiasLine(component="spi", module=2, dac=3, resistance=100.0)},
+        crosstalk=(Crosstalk(line="q0", transmon="q1", gain=0.05, phase=30.0),),
     )
 
     for value in (chip, wiring):

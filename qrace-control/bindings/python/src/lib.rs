@@ -70,6 +70,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<twin::Feedline>()?;
     module.add_class::<twin::FluxLine>()?;
     module.add_class::<twin::BiasLine>()?;
+    module.add_class::<twin::Crosstalk>()?;
     module.add_class::<twin::Wiring>()?;
     module.add_class::<twin::Twin>()?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;

@@ -2417,6 +2417,29 @@ class BiasLine:
     def __hash__(self) -> int: ...
 
 @final
+class Crosstalk:
+    """What a transmon's drive line plays that also reaches another transmon."""
+
+    def __init__(self, *, line: str, transmon: str, gain: float, phase: float = 0.0) -> None: ...
+    @property
+    def line(self) -> str:
+        """The transmon whose drive line it is."""
+    @property
+    def transmon(self) -> str:
+        """The transmon it also reaches."""
+    @property
+    def gain(self) -> float:
+        """Its amplitude at that transmon, against the line's at its own."""
+    @property
+    def phase(self) -> float:
+        """How far its carrier is ahead there of the line's at its own, in degrees."""
+    @classmethod
+    def from_dict(cls, data: abc.Mapping[str, Any]) -> "Crosstalk": ...
+    def to_dict(self) -> dict[str, Any]: ...
+    def replace(self, **changes: Any) -> "Crosstalk": ...
+    def __hash__(self) -> int: ...
+
+@final
 class Wiring:
     """How the instruments are wired to the chip."""
 
@@ -2427,6 +2450,7 @@ class Wiring:
         feedlines: abc.Sequence[Feedline],
         fluxes: abc.Mapping[str, FluxLine] = {},
         biases: abc.Mapping[str, BiasLine] = {},
+        crosstalk: abc.Sequence[Crosstalk] = (),
     ) -> None: ...
     @property
     def drives(self) -> dict[str, Connector]:
@@ -2440,6 +2464,9 @@ class Wiring:
     @property
     def biases(self) -> dict[str, BiasLine]:
         """The DC bias of each coupler, by coupler name."""
+    @property
+    def crosstalk(self) -> tuple[Crosstalk, ...]:
+        """What drive lines play that reaches other transmons."""
     @classmethod
     def from_dict(cls, data: abc.Mapping[str, Any]) -> "Wiring": ...
     @classmethod

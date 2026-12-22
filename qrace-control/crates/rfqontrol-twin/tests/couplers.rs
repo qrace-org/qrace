@@ -19,7 +19,9 @@ mod pair;
 use num_complex::Complex64;
 use serde_json::Value;
 
-use pair::{get_program, run, set_current, start};
+use rfqontrol_twin::Crosstalk;
+
+use pair::{get_program, get_wiring, run, set_current, start, start_wired};
 
 const FIXTURE: &str = include_str!("fixtures/coupler_chip.json");
 const SHOTS: u32 = 100;
@@ -82,5 +84,39 @@ fn a_cz_chevron_swaps_at_the_frequency_of_the_chip() {
     assert!(
         (found - swap).abs() <= 0.5e6,
         "the swap is at {found}, and the chip has it at {swap}"
+    );
+}
+
+/// A pulse on q0's drive line at q1's frequency turns q1 through the line's crosstalk to it as
+/// q1's own line would at the crosstalk's share of its amplitude, and leaves it be without it.
+#[test]
+fn a_drive_line_turns_the_transmon_it_crosstalks_to() {
+    let read = |emulators: &_, step: &str| {
+        run(emulators, &get_program(1, "q1", 6.6995e9, "", step), SHOTS)[0]
+    };
+    let across = "set_frequency(q0_01, 4.5e9); delay[4ns] q0_01; play(q0_01, constant(1.0, 40ns));";
+    let mut wiring = get_wiring();
+    wiring.crosstalk.push(Crosstalk {
+        line: "q0".into(),
+        transmon: "q1".into(),
+        gain: 0.5,
+        phase: 0.0,
+    });
+    let crossed = start_wired(wiring);
+    let separate = start();
+
+    let ground = read(&separate, "");
+    let own = read(&separate, "play(q1_01, constant(0.5, 40ns));");
+    let through = read(&crossed, across);
+    let apart = read(&separate, across);
+
+    let span = (own - ground).norm();
+    assert!(
+        (through - own).norm() < 0.1 * span,
+        "{through} against {own}"
+    );
+    assert!(
+        (apart - ground).norm() < 0.1 * span,
+        "{apart} against {ground}"
     );
 }

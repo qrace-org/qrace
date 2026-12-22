@@ -33,8 +33,17 @@ pub const RUN_TIMEOUT: Duration = Duration::from_secs(1800);
 pub const RESET: u32 = 300;
 
 pub fn start() -> Emulators {
+    start_wired(get_wiring())
+}
+
+/// The wiring of the pair.
+pub fn get_wiring() -> Wiring {
+    Wiring::read(&Path::new(DATA).join("pair_wiring.toml")).unwrap()
+}
+
+/// Starts the pair's chip behind a wiring.
+pub fn start_wired(wiring: Wiring) -> Emulators {
     let chip = Chip::read(&Path::new(DATA).join("pair_chip.toml")).unwrap();
-    let wiring = Wiring::read(&Path::new(DATA).join("pair_wiring.toml")).unwrap();
     let config = ClusterConfig {
         port: 0,
         idn: DEFAULT_IDN.to_owned(),

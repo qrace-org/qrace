@@ -29,7 +29,7 @@ pub mod wiring;
 pub use config::{Chip, Coupler, Format, PhaseDirection, Resonator, Transmon};
 pub use options::Options;
 pub use twin::{Dacs, Emulators, SpiRack, Twin};
-pub use wiring::{BiasLine, Connector, Feedline, FluxLine, Wiring};
+pub use wiring::{BiasLine, Connector, Crosstalk, Feedline, FluxLine, Wiring};
 
 /// Why a chip, its wiring or the twin was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]

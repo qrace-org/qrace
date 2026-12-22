@@ -19,8 +19,8 @@ use std::panic::AssertUnwindSafe;
 use std::ptr;
 
 use rfqontrol_twin::{
-    BiasLine, Chip, Connector, Coupler, Feedline, FluxLine, PhaseDirection, Resonator, Transmon,
-    Wiring,
+    BiasLine, Chip, Connector, Coupler, Crosstalk, Feedline, FluxLine, PhaseDirection, Resonator,
+    Transmon, Wiring,
 };
 
 use crate::{
@@ -190,6 +190,20 @@ pub struct RfqTwinBiasLine {
     pub resistance: *const f64,
 }
 
+/// What a transmon's drive line plays that also reaches another transmon.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTwinCrosstalk {
+    /// The transmon whose drive line it is.
+    pub line: *const c_char,
+    /// The transmon it also reaches.
+    pub transmon: *const c_char,
+    /// Its amplitude at that transmon, against the line's at its own.
+    pub gain: f64,
+    /// How far its carrier is ahead there of the line's at its own, in degrees.
+    pub phase: f64,
+}
+
 /// A wiring: each array holds its count of values, and is null if that is 0.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -202,6 +216,8 @@ pub struct RfqTwinWiringValues {
     pub flux_count: usize,
     pub biases: *const RfqTwinBiasLine,
     pub bias_count: usize,
+    pub crosstalk: *const RfqTwinCrosstalk,
+    pub crosstalk_count: usize,
 }
 
 /// Makes a chip of values, and checks it as `rfq_twin_chip_read` checks one it reads. A name given
@@ -315,6 +331,8 @@ pub unsafe extern "C" fn rfq_twin_wiring_get_values(
             flux_count: view.fluxes.len(),
             biases: get_start(&view.biases),
             bias_count: view.biases.len(),
+            crosstalk: get_start(&view.crosstalk),
+            crosstalk_count: view.crosstalk.len(),
         };
         // SAFETY: `values` is not null, and the caller guarantees it can be written to.
         unsafe { values.write(written) };
@@ -442,6 +460,7 @@ pub(crate) struct WiringView {
     feedlines: Vec<RfqTwinFeedline>,
     fluxes: Vec<RfqTwinFluxLine>,
     biases: Vec<RfqTwinBiasLine>,
+    crosstalk: Vec<RfqTwinCrosstalk>,
 }
 
 impl WiringView {
@@ -506,6 +525,21 @@ impl WiringView {
                 resistance: get_pointer(resistance),
             });
         }
+        let mut crosstalk = Vec::new();
+        for value in &wiring.crosstalk {
+            let Crosstalk {
+                line,
+                transmon,
+                gain,
+                phase,
+            } = value;
+            crosstalk.push(RfqTwinCrosstalk {
+                line: names.add(line)?,
+                transmon: names.add(transmon)?,
+                gain: *gain,
+                phase: *phase,
+            });
+        }
         Ok(Self {
             _names: names,
             _hung: hung,
@@ -513,6 +547,7 @@ impl WiringView {
             feedlines,
             fluxes,
             biases,
+            crosstalk,
         })
     }
 }
@@ -641,12 +676,13 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
 /// As `rfq_twin_wiring_new` requires of `values`.
 unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
     // SAFETY: the caller guarantees each array holds its count.
-    let (drives, feedlines, fluxes, biases) = unsafe {
+    let (drives, feedlines, fluxes, biases, crosstalk) = unsafe {
         (
             get_array(values.drives, values.drive_count, "drives")?,
             get_array(values.feedlines, values.feedline_count, "feedlines")?,
             get_array(values.fluxes, values.flux_count, "fluxes")?,
             get_array(values.biases, values.bias_count, "biases")?,
+            get_array(values.crosstalk, values.crosstalk_count, "crosstalk")?,
         )
     };
     let mut wiring = Wiring {
@@ -654,6 +690,7 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         feedlines: Vec::new(),
         fluxes: BTreeMap::new(),
         biases: BTreeMap::new(),
+        crosstalk: Vec::new(),
     };
     for drive in drives {
         // SAFETY: the caller guarantees each string is zero-terminated.
@@ -713,6 +750,21 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
             resistance,
         };
         insert(&mut wiring.biases, coupler, value, "biases")?;
+    }
+    for value in crosstalk {
+        // SAFETY: the caller guarantees each string is zero-terminated.
+        let (line, transmon) = unsafe {
+            (
+                get_text(value.line, "line")?,
+                get_text(value.transmon, "transmon")?,
+            )
+        };
+        wiring.crosstalk.push(Crosstalk {
+            line: line.to_owned(),
+            transmon: transmon.to_owned(),
+            gain: value.gain,
+            phase: value.phase,
+        });
     }
     Ok(wiring)
 }

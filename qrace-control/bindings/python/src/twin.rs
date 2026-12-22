@@ -22,8 +22,9 @@ use rfqontrol::{Error, ErrorKind};
 use rfqontrol_emulator::qblox::ModuleType;
 use rfqontrol_twin::{
     BiasLine as RustBiasLine, Chip as RustChip, Connector as RustConnector, Coupler as RustCoupler,
-    Emulators, Feedline as RustFeedline, FluxLine as RustFluxLine, Format, Options,
-    Resonator as RustResonator, Transmon as RustTransmon, Twin as RustTwin, Wiring as RustWiring,
+    Crosstalk as RustCrosstalk, Emulators, Feedline as RustFeedline, FluxLine as RustFluxLine,
+    Format, Options, Resonator as RustResonator, Transmon as RustTransmon, Twin as RustTwin,
+    Wiring as RustWiring,
 };
 
 use crate::error::{get_invalid_input_err, get_twin_err, to_py_err};
@@ -135,12 +136,24 @@ record! {
 }
 
 record! {
+    /// What a transmon's drive line plays that also reaches another transmon.
+    Crosstalk(RustCrosstalk) in "rfqontrol.twin" {
+        line,
+        transmon,
+        gain,
+        phase = Default::default(),
+    }
+    check |crosstalk| crosstalk.check().map_err(get_twin_err);
+}
+
+record! {
     /// How the instruments are wired to the chip.
     Wiring(RustWiring) in "rfqontrol.twin" {
         drives,
         feedlines,
         fluxes = Default::default(),
         biases = Default::default(),
+        crosstalk = Default::default(),
     }
     check |wiring| wiring.check_values().map_err(get_twin_err);
     reader from_toml(text: &str) => |py, text| parse(py, text, Format::Toml, parse_wiring);

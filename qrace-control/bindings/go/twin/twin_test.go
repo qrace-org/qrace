@@ -289,6 +289,7 @@ func TestEveryAttributeCrossesToTheLibraryAndBack(t *testing.T) {
 		Feedlines: []twin.Feedline{{Transmons: []string{"q1", "q0"}, Source: source, Sink: sink, Noise: 0.5, Delay: 1 << 40}},
 		Fluxes:    map[string]twin.FluxLine{"c": {Port: source, MixerFrequency: ptr(1.0)}},
 		Biases:    map[string]twin.BiasLine{"c": {Component: "spi", Module: 3, Dac: 2, Resistance: ptr(5.0)}},
+		Crosstalk: []twin.Crosstalk{{Line: "q0", Transmon: "q1", Gain: 0.05, Phase: 30}},
 	}
 	requireCrosses(t, chip, wiring)
 

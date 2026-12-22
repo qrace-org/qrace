@@ -254,6 +254,18 @@ typedef struct RfqTwinBiasLine {
   const double *resistance;
 } RfqTwinBiasLine;
 
+// What a transmon's drive line plays that also reaches another transmon.
+typedef struct RfqTwinCrosstalk {
+  // The transmon whose drive line it is.
+  const char *line;
+  // The transmon it also reaches.
+  const char *transmon;
+  // Its amplitude at that transmon, against the line's at its own.
+  double gain;
+  // How far its carrier is ahead there of the line's at its own, in degrees.
+  double phase;
+} RfqTwinCrosstalk;
+
 // A wiring: each array holds its count of values, and is null if that is 0.
 typedef struct RfqTwinWiringValues {
   const struct RfqTwinDrive *drives;
@@ -264,6 +276,8 @@ typedef struct RfqTwinWiringValues {
   size_t flux_count;
   const struct RfqTwinBiasLine *biases;
   size_t bias_count;
+  const struct RfqTwinCrosstalk *crosstalk;
+  size_t crosstalk_count;
 } RfqTwinWiringValues;
 
 #ifdef __cplusplus

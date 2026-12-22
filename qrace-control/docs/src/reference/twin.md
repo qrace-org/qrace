@@ -183,6 +183,18 @@ an output of an SPI rack to a coupler: `component` is the rack's name, `module` 
 and `dac` the output. On an S4g its current is the coupler's; on a D5a, given a `resistance` in ohms,
 its voltage over that.
 
+```toml
+[[crosstalk]]
+line = "q0"
+transmon = "q1"
+gain = 0.05
+phase = 30
+```
+
+A crosstalk takes what a transmon's drive line plays to another transmon as well: at `gain` times the
+amplitude it has at its own transmon, its carrier `phase` degrees ahead, 0 if left out. The
+transmon it reaches is then played with the line's, as a driven one.
+
 The wiring is written apart from the hardware configuration of the compiler, which the twin never reads: a
 hardware configuration that names the wrong output then drives the wrong line, as in the lab. It is checked
 against the chip and the instruments: every transmon and coupler it names is on the chip, every

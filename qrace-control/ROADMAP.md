@@ -100,8 +100,8 @@ Answers these prototypes wait on. None is a prototype.
   reset its NCOs plays them: shots that play alike are folded once they settle, but these are each
   played; with a coupler that plays, the phase between two lines changes the populations, so the fold has
   to follow it, as a map of populations over that phase.
-- Come closer to a real chip in the twin, each off unless the chip's file asks for it: crosstalk between
-  lines, mixers with leakage and an image, and parameters that drift.
+- Come closer to a real chip in the twin, each off unless the chip's file asks for it: mixers with leakage
+  and an image, and parameters that drift.
 - Play clusters together in the twin only when they share a reference clock or a trigger.
 - Presto: ask IMP for the licence and the wire protocol before anything else.
 - Other controllers.

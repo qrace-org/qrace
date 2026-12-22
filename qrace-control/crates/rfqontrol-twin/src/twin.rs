@@ -340,6 +340,14 @@ impl Twin {
                 is_changed = true;
             }
         }
+        for crosstalk in &self.wiring.crosstalk {
+            if !self.run.driven.contains(&crosstalk.transmon)
+                && outputs.is_played(self.wiring.drives[&crosstalk.line].get_port(), 0, i64::MAX)
+            {
+                self.run.driven.insert(crosstalk.transmon.clone());
+                is_changed = true;
+            }
+        }
         if !is_changed {
             return;
         }
@@ -524,17 +532,34 @@ impl Twin {
     ) -> Vec<(String, Vec<Tone>, bool)> {
         let chip = self.chip.get_chip();
         let mut lines = Vec::new();
-        for name in transmons {
-            let Some(drive) = self.wiring.drives.get(name) else {
-                continue;
-            };
+        // A drive line's tones at the chip, the way its transmon turns by a set phase.
+        let get_drive = |line: &str| {
+            let drive = &self.wiring.drives[line];
             let mut tones = get_scaled(outputs.get_tones(drive.get_port(), start, stop), drive);
-            if chip.transmons[name].phase_direction == PhaseDirection::Behind {
+            if chip.transmons[line].phase_direction == PhaseDirection::Behind {
                 for tone in &mut tones {
                     tone.phase = (tone.phase - 2.0 * tone.set_phase).rem_euclid(1.0);
                 }
             }
-            lines.push((name.clone(), tones, false));
+            tones
+        };
+        for name in transmons {
+            if self.wiring.drives.contains_key(name) {
+                lines.push((name.clone(), get_drive(name), false));
+            }
+            for crosstalk in &self.wiring.crosstalk {
+                if crosstalk.transmon != *name {
+                    continue;
+                }
+                let mut tones = get_drive(&crosstalk.line);
+                for tone in &mut tones {
+                    for sample in &mut tone.envelope {
+                        *sample *= crosstalk.gain;
+                    }
+                    tone.phase = (tone.phase + crosstalk.phase / 360.0).rem_euclid(1.0);
+                }
+                lines.push((name.clone(), tones, false));
+            }
         }
         for name in couplers {
             let Some(line) = self.wiring.fluxes.get(name) else {

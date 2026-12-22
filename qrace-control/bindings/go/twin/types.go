@@ -178,6 +178,18 @@ type BiasLine struct {
 	Resistance *float64 `json:"resistance"`
 }
 
+// Crosstalk is what a transmon's drive line plays that also reaches another transmon.
+type Crosstalk struct {
+	// Line is the transmon whose drive line it is.
+	Line string `json:"line"`
+	// Transmon is the transmon it also reaches.
+	Transmon string `json:"transmon"`
+	// Gain is its amplitude at that transmon, against the line's at its own.
+	Gain float64 `json:"gain"`
+	// Phase is how far its carrier is ahead there of the line's at its own, in degrees.
+	Phase float64 `json:"phase"`
+}
+
 // Wiring is how the instruments are wired to the chip.
 type Wiring struct {
 	// Drives is the output that drives each transmon's drive line, by transmon name.
@@ -187,6 +199,8 @@ type Wiring struct {
 	Fluxes map[string]FluxLine `json:"fluxes"`
 	// Biases is the DC bias of each coupler, by coupler name.
 	Biases map[string]BiasLine `json:"biases"`
+	// Crosstalk is what drive lines play that reaches other transmons.
+	Crosstalk []Crosstalk `json:"crosstalk,omitempty"`
 }
 
 // MarshalJSON writes a chip as a file of one holds it, which ParseChip reads: a map that is nil

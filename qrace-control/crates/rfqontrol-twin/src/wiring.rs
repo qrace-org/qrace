@@ -136,6 +136,21 @@ pub struct BiasLine {
     pub resistance: Option<f64>,
 }
 
+/// What a transmon's drive line plays that also reaches another transmon.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Crosstalk {
+    /// The transmon whose drive line it is.
+    pub line: String,
+    /// The transmon it also reaches.
+    pub transmon: String,
+    /// Its amplitude at that transmon, against the line's at its own.
+    pub gain: f64,
+    /// How far its carrier is ahead there of the line's at its own, in degrees.
+    #[serde(default)]
+    pub phase: f64,
+}
+
 /// How the instruments are wired to the chip.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -149,6 +164,31 @@ pub struct Wiring {
     /// The DC bias of each coupler, by coupler name.
     #[serde(default)]
     pub biases: BTreeMap<String, BiasLine>,
+    /// What drive lines play that reaches other transmons; none if left out.
+    #[serde(default)]
+    pub crosstalk: Vec<Crosstalk>,
+}
+
+impl Crosstalk {
+    /// Requires a gain of at least 0, a finite phase, and a transmon other than the line's.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self) -> Result<()> {
+        let owner = format!("the crosstalk from {} to {}", self.line, self.transmon);
+        if !(self.gain >= 0.0 && self.gain.is_finite()) || !self.phase.is_finite() {
+            return Err(Error::new(format!(
+                "{owner} has a gain below 0 or a phase that is not a number"
+            )));
+        }
+        if self.line == self.transmon {
+            return Err(Error::new(format!(
+                "{owner} is a line's to its own transmon"
+            )));
+        }
+        Ok(())
+    }
 }
 
 impl Feedline {
@@ -235,6 +275,16 @@ impl Wiring {
         }
         for (coupler, line) in &self.biases {
             line.check(&format!("the bias of {coupler}"))?;
+        }
+        let mut pairs = BTreeSet::new();
+        for crosstalk in &self.crosstalk {
+            crosstalk.check()?;
+            if !pairs.insert((&crosstalk.line, &crosstalk.transmon)) {
+                return Err(Error::new(format!(
+                    "the crosstalk from {} to {} is given twice",
+                    crosstalk.line, crosstalk.transmon
+                )));
+            }
         }
         Ok(())
     }
@@ -333,7 +383,17 @@ impl Wiring {
                 )));
             }
         }
-        let transmons = self.drives.keys().chain(hung);
+        for crosstalk in &self.crosstalk {
+            crosstalk.check()?;
+            if !self.drives.contains_key(&crosstalk.line) {
+                return Err(Error::new(format!(
+                    "the crosstalk from {} to {} is from a drive line the wiring lacks",
+                    crosstalk.line, crosstalk.transmon
+                )));
+            }
+        }
+        let crossed = self.crosstalk.iter().map(|crosstalk| &crosstalk.transmon);
+        let transmons = self.drives.keys().chain(hung).chain(crossed);
         for transmon in transmons {
             if !chip.transmons.contains_key(transmon) {
                 return Err(Error::new(format!(

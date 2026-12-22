@@ -291,6 +291,18 @@ func (m *cMemory) wiring(wiring Wiring) (*C.RfqTwinWiringValues, error) {
 	values.feedlines, values.feedline_count = unsafe.SliceData(feedlines), C.size_t(len(feedlines))
 	values.fluxes, values.flux_count = unsafe.SliceData(fluxes), C.size_t(len(fluxes))
 	values.biases, values.bias_count = unsafe.SliceData(biases), C.size_t(len(biases))
+	crosstalk := newArray[C.RfqTwinCrosstalk](m, len(wiring.Crosstalk))
+	for index, value := range wiring.Crosstalk {
+		if crosstalk[index].line, err = m.text("line", value.Line); err != nil {
+			return nil, err
+		}
+		if crosstalk[index].transmon, err = m.text("transmon", value.Transmon); err != nil {
+			return nil, err
+		}
+		crosstalk[index].gain = C.double(value.Gain)
+		crosstalk[index].phase = C.double(value.Phase)
+	}
+	values.crosstalk, values.crosstalk_count = unsafe.SliceData(crosstalk), C.size_t(len(crosstalk))
 	return values, nil
 }
 
@@ -402,6 +414,14 @@ func getWiring(wiring *C.RfqTwinWiring) (Wiring, error) {
 			Dac:        uint8(line.dac),
 			Resistance: copyNumber[float64](line.resistance),
 		}
+	}
+	for _, value := range unsafe.Slice(values.crosstalk, values.crosstalk_count) {
+		read.Crosstalk = append(read.Crosstalk, Crosstalk{
+			Line:     C.GoString(value.line),
+			Transmon: C.GoString(value.transmon),
+			Gain:     float64(value.gain),
+			Phase:    float64(value.phase),
+		})
 	}
 	return read, nil
 }
