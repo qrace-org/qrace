@@ -394,6 +394,11 @@ impl Cell {
             .collect()
     }
 
+    /// The level of a mode in a dressed state, by the state's index in the basis.
+    pub(crate) fn get_level(&self, index: usize, mode: usize) -> usize {
+        self.basis[index][mode]
+    }
+
     /// Its ground state.
     #[cfg(test)]
     pub(crate) fn get_ground_state(&self) -> States {

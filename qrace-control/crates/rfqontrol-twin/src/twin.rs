@@ -31,7 +31,7 @@ use rfqontrol_emulator::spirack::{
 };
 
 use crate::cell::{Cell, LEVELS, Populations, Pulse, get_digest};
-use crate::chip::{KeptCell, Stretch, StretchKey, TwinChip};
+use crate::chip::{KeptCell, StretchKey, TwinChip};
 use crate::config::{Chip, PhaseDirection};
 use crate::resonator::{DressedResonator, get_transmission};
 use crate::wiring::{Connector, Feedline, Wiring};
@@ -49,9 +49,6 @@ const LEAST_CONTRAST: f64 = 1e-3;
 const STRETCH_PHASE_BINS: f64 = 1_048_576.0;
 /// How many stretches a cell keeps before it forgets them all.
 const MAX_STRETCHES: usize = 50_000;
-/// How far populations may be from those a stretch was last played on for it to leave what it
-/// left then: as close as a pulse's tabled unitaries come to stepping through it.
-const FOLD_TOLERANCE: f64 = 1e-10;
 /// The codes of a DAC of an SPI rack.
 const CODES: f64 = 262_144.0;
 
@@ -90,7 +87,8 @@ pub struct Emulators {
 }
 
 /// The transmons played together in a run, and the couplers that join them: their populations
-/// at their last reading, and the levels each reading found.
+/// at their last reading, which leaves them in the dressed state it drew, and the levels each
+/// reading drew.
 struct Group {
     transmons: Vec<String>,
     couplers: Vec<String>,
@@ -128,10 +126,17 @@ impl Run {
 ///
 /// A run starts the chip in its ground state, its couplers at the currents of their biases.
 /// Each acquisition on a feedline's input reads the transmons on it that its tones probe: they
-/// are played up to its start, a level is drawn for each from their populations, and the readout
-/// comes back through their resonators as those levels leave them. A reading clears the coherences, as a
-/// measurement does to the ensemble. Transmons that a coupler joins are played together: by a
-/// coupler whose flux line plays in the run, and by a parked coupler between two driven ones.
+/// are played up to its start with the transmons a coupler joins them to, one dressed state of
+/// them all is drawn from their populations, and the readout comes back through their
+/// resonators in the levels it has them in. The shot is left in that state, as a measurement
+/// leaves it: the transmons read in the levels they were found in, and the others in levels
+/// drawn from their distribution given those, so that a transmon read later keeps its
+/// correlation with those read before. Between readings the twin keeps populations of dressed
+/// states, not their coherences, so this is what keeping the others' distribution gives, and
+/// over the shots it is the mixture a measurement leaves the ensemble in; a superposition of a
+/// transmon left unread does not outlast a reading of the transmons it is played with.
+/// Transmons that a coupler joins are played together: by a coupler whose flux line plays in
+/// the run, and by a parked coupler between two driven ones.
 pub struct Twin {
     chip: TwinChip,
     wiring: Wiring,
@@ -357,7 +362,8 @@ impl Twin {
     }
 
     /// Reads a group at a time: plays it there, again through the readings it had in another
-    /// group, and draws its transmons' levels.
+    /// group, each leaving it in the levels it found, and draws one of its dressed states, which
+    /// it is left in. Gives each transmon's level in that state.
     fn read_group(
         &mut self,
         outputs: &dyn Outputs,
@@ -371,12 +377,15 @@ impl Twin {
             .collect();
         for earlier in replayed {
             self.play_group(outputs, index, earlier)?;
+            self.condition_on_readings(index, earlier)?;
         }
         let group = &mut self.run.groups[index];
         group.replayed.retain(|replayed| *replayed > time);
-        let populations = self.play_group(outputs, index, time)?;
-        let drawn = self.draw(&populations);
+        self.play_group(outputs, index, time)?;
+        self.condition_on_readings(index, time)?;
         let group = &self.run.groups[index];
+        let populations = group.populations.as_ref().expect("the group is played");
+        let drawn = draw(&mut self.random, populations);
         let kept = self
             .chip
             .get_cell(&group.transmons, &group.couplers, &self.run.active)?;
@@ -386,17 +395,46 @@ impl Twin {
             .into_iter()
             .map(|(name, level)| (name.to_owned(), level))
             .collect();
-        self.run.groups[index].levels.insert(time, levels.clone());
+        let group = &mut self.run.groups[index];
+        group.levels.insert(time, levels.clone());
+        group.populations = Some(Populations::from_fn(kept.cell.get_size(), 1, |row, _| {
+            f64::from(u8::from(row == drawn))
+        }));
         Ok(levels)
     }
 
-    /// Plays a group from its last reading to a time, and gives its populations then.
-    fn play_group(
-        &mut self,
-        outputs: &dyn Outputs,
-        index: usize,
-        time: i64,
-    ) -> Result<Populations> {
+    /// Gives a group's populations the levels its transmons were read in at a time, in the
+    /// groups they were in before, where it was last played to.
+    fn condition_on_readings(&mut self, index: usize, time: i64) -> Result<()> {
+        let read: Vec<(String, usize)> = self.run.groups[index]
+            .transmons
+            .iter()
+            .filter_map(|name| {
+                let level = self.run.readings.get(name)?.get(&time)?;
+                Some((name.clone(), *level))
+            })
+            .collect();
+        self.condition(index, &read)
+    }
+
+    /// Gives a group's populations the levels some of its transmons were read in, at the time it
+    /// was last played to.
+    fn condition(&mut self, index: usize, read: &[(String, usize)]) -> Result<()> {
+        let group = &self.run.groups[index];
+        if read.is_empty() || group.populations.is_none() {
+            return Ok(());
+        }
+        let kept = self
+            .chip
+            .get_cell(&group.transmons, &group.couplers, &self.run.active)?;
+        if let Some(populations) = &mut self.run.groups[index].populations {
+            condition(&kept.cell, populations, read);
+        }
+        Ok(())
+    }
+
+    /// Plays a group from its last reading to a time.
+    fn play_group(&mut self, outputs: &dyn Outputs, index: usize, time: i64) -> Result<()> {
         let group = &self.run.groups[index];
         let from = group.time;
         let lines = self.get_lines(outputs, &group.transmons, &group.couplers, from, time);
@@ -421,9 +459,9 @@ impl Twin {
         let pulses = get_pulses(&mut played);
         let populations = play_stretch(kept, &before, &pulses, from, time);
         let group = &mut self.run.groups[index];
-        group.populations = Some(populations.clone());
+        group.populations = Some(populations);
         group.time = time;
-        Ok(populations)
+        Ok(())
     }
 
     /// The tones on the drive lines of transmons and the flux lines of couplers from `start`
@@ -468,18 +506,6 @@ impl Twin {
             lines.push((name.clone(), tones, true));
         }
         lines
-    }
-
-    fn draw(&mut self, populations: &Populations) -> usize {
-        let drawn: f64 = self.random.random();
-        let mut cumulative = 0.0;
-        for (index, population) in populations.column(0).iter().enumerate() {
-            cumulative += population;
-            if drawn < cumulative {
-                return index;
-            }
-        }
-        populations.nrows() - 1
     }
 
     /// Whether the tones a feedline's output sends tell the levels of each
@@ -667,6 +693,49 @@ fn group_populations(group: &Group, size: usize) -> Populations {
     })
 }
 
+/// Draws a dressed state from populations, by its index.
+fn draw(random: &mut SmallRng, populations: &Populations) -> usize {
+    let drawn: f64 = random.random();
+    let mut cumulative = 0.0;
+    for (index, population) in populations.column(0).iter().enumerate() {
+        cumulative += population;
+        if drawn < cumulative {
+            return index;
+        }
+    }
+    populations.nrows() - 1
+}
+
+/// Gives populations of the dressed states of a cell the levels that transmons of it were read
+/// in, as a projective measurement leaves a shot: the states in which each is in its level keep
+/// their populations, renormalised, and the others lose theirs. Populations in none of those
+/// states, which a reading cannot have drawn, are left as they were.
+fn condition(cell: &Cell, populations: &mut Populations, read: &[(String, usize)]) {
+    let modes: Vec<(usize, usize)> = read
+        .iter()
+        .filter_map(|(name, level)| Some((cell.get_mode(name)?, *level)))
+        .collect();
+    let is_kept = |index: usize| {
+        modes
+            .iter()
+            .all(|(mode, level)| cell.get_level(index, *mode) == *level)
+    };
+    let total: f64 = (0..populations.nrows())
+        .filter(|index| is_kept(*index))
+        .map(|index| populations[(index, 0)])
+        .sum();
+    if total <= 0.0 {
+        return;
+    }
+    for index in 0..populations.nrows() {
+        populations[(index, 0)] = if is_kept(index) {
+            populations[(index, 0)] / total
+        } else {
+            0.0
+        };
+    }
+}
+
 /// The value of a DAC of a module of a type: the current of an S4g, in amperes, or the voltage
 /// of a D5a, in volts. None for a span the module does not have.
 fn get_value(module_type: &RackModuleType, state: DacState) -> Option<f64> {
@@ -697,13 +766,11 @@ fn get_mixed_down(tone: Tone, mixer_frequency: f64) -> Tone {
 
 /// Plays the pulses of a stretch between readings on the mixture of dressed states the first
 /// reading left, and gives the populations at the second. What the stretch does to each dressed
-/// state is kept once the stretch has played as often as the cell has states, which working it
-/// out costs as much as.
+/// state it is played on is kept, and what it does to a mixture is the sum of what it does to
+/// its states, weighed by their populations.
 ///
-/// The repetitions of a program play the same stretch, each on what the one before left after
-/// the wait between them, which soon settles: a stretch played on populations within
-/// `FOLD_TOLERANCE` of those it was last played on leaves what it left then, as it moves no
-/// population by more than the difference. Each reading still draws its levels anew.
+/// A reading leaves one dressed state, so the repetitions of a program play each stretch on one
+/// of the few states its readings find, and each of those is played once.
 fn play_stretch(
     kept: &mut KeptCell,
     populations: &Populations,
@@ -713,43 +780,35 @@ fn play_stretch(
 ) -> Populations {
     let key = get_stretch_key(&kept.cell, pulses, from, to);
     let size = kept.cell.get_size();
-    let seen = match kept.stretches.get(&key) {
-        Some(Stretch::Map(map)) => return get_read(map, populations),
-        Some(Stretch::Seen(_, before, after)) if is_settled(before, populations) => {
-            return after.clone();
-        }
-        Some(Stretch::Seen(seen, ..)) => seen + 1,
-        None => {
-            if kept.stretches.len() >= MAX_STRETCHES {
-                kept.stretches.clear();
-            }
-            1
-        }
-    };
-    if seen < size {
-        let mixture = kept.cell.get_mixture(populations);
-        let after = play_through(&mut kept.cell, &mixture, pulses, from, to);
-        let stretch = Stretch::Seen(seen, populations.clone(), after.clone());
-        kept.stretches.insert(key, stretch);
-        return after;
+    if kept.stretches.len() >= MAX_STRETCHES && !kept.stretches.contains_key(&key) {
+        kept.stretches.clear();
     }
-    let dressed = kept.cell.get_mixture(&DMatrix::identity(size, size));
-    let map = play_through(&mut kept.cell, &dressed, pulses, from, to);
-    let read = get_read(&map, populations);
-    kept.stretches.insert(key, Stretch::Map(map));
-    read
-}
-
-/// Whether populations are those a stretch was last played on, to within `FOLD_TOLERANCE` each.
-fn is_settled(before: &Populations, populations: &Populations) -> bool {
-    before.shape() == populations.shape()
-        && (before.iter().zip(populations.iter()))
-            .all(|(before, population)| (before - population).abs() <= FOLD_TOLERANCE)
-}
-
-/// The populations a stretch leaves of a mixture, from what it does to each dressed state.
-fn get_read(map: &Populations, populations: &Populations) -> Populations {
-    let mut read = (map * populations).map(|population| population.max(0.0));
+    let stretch = kept.stretches.entry(key).or_default();
+    let mixed: Vec<usize> = (0..size)
+        .filter(|index| populations[(*index, 0)] > 0.0)
+        .collect();
+    let unplayed: Vec<usize> = mixed
+        .iter()
+        .copied()
+        .filter(|index| !stretch.contains_key(index))
+        .collect();
+    if !unplayed.is_empty() {
+        let dressed = Populations::from_fn(size, unplayed.len(), |row, column| {
+            f64::from(u8::from(row == unplayed[column]))
+        });
+        let mixture = kept.cell.get_mixture(&dressed);
+        let played = play_through(&mut kept.cell, &mixture, pulses, from, to);
+        for (column, index) in unplayed.iter().enumerate() {
+            stretch.insert(*index, played.column(column).iter().copied().collect());
+        }
+    }
+    let mut read = Populations::zeros(size, 1);
+    for index in mixed {
+        let weight = populations[(index, 0)];
+        for (row, population) in stretch[&index].iter().enumerate() {
+            read[(row, 0)] += weight * population;
+        }
+    }
     let total = read.sum();
     read /= total;
     read
@@ -1083,7 +1142,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_stretch_played_again_on_the_populations_it_left_is_folded() {
+    fn a_stretch_is_played_once_on_each_dressed_state_it_finds() {
         let mut kept = KeptCell {
             cell: get_pair_cell(true),
             stretches: std::collections::HashMap::new(),
@@ -1091,32 +1150,76 @@ pub(crate) mod tests {
         let size = kept.cell.get_size();
         let half = vec![Complex64::new(0.25, 0.0); 40];
         let pulses = [get_drive(&half, 0.0)];
-        let mut populations = Populations::zeros(size, 1);
-        (populations[(0, 0)], populations[(1, 0)]) = (0.9, 0.1);
-        let first = play_stretch(&mut kept, &populations, &pulses, 0, 100);
-        // Within the tolerance: what it left, without playing it again.
-        let mut settled = populations.clone();
-        (settled[(0, 0)], settled[(1, 0)]) = (0.9 + 1e-11, 0.1 - 1e-11);
-        let again = play_stretch(&mut kept, &settled, &pulses, 0, 100);
-        assert_eq!(again, first);
-        assert!(matches!(
-            kept.stretches.values().next(),
-            Some(Stretch::Seen(1, ..))
-        ));
-        // Further: played anew, as playing it gives.
-        let mut moved = populations.clone();
-        (moved[(0, 0)], moved[(1, 0)]) = (0.95, 0.05);
-        let played = play_stretch(&mut kept, &moved, &pulses, 0, 100);
-        let mixture = kept.cell.get_mixture(&moved);
+        let mut ground = Populations::zeros(size, 1);
+        ground[(0, 0)] = 1.0;
+        let first = play_stretch(&mut kept, &ground, &pulses, 0, 100);
+        let mixture = kept.cell.get_mixture(&ground);
         assert_eq!(
-            played,
+            first,
             play_through(&mut kept.cell, &mixture, &pulses, 0, 100)
         );
-        assert_ne!(played, first);
-        assert!(matches!(
-            kept.stretches.values().next(),
-            Some(Stretch::Seen(2, ..))
-        ));
+        // Played again on the state it was played on: what it left, without playing it again.
+        assert_eq!(play_stretch(&mut kept, &ground, &pulses, 0, 100), first);
+        let played: Vec<usize> = kept
+            .stretches
+            .values()
+            .next()
+            .unwrap()
+            .keys()
+            .copied()
+            .collect();
+        assert_eq!(played, [0]);
+        // On a mixture: the sum of what it does to each state, playing it only on the new one.
+        let mut mixed = Populations::zeros(size, 1);
+        (mixed[(0, 0)], mixed[(1, 0)]) = (0.9, 0.1);
+        let read = play_stretch(&mut kept, &mixed, &pulses, 0, 100);
+        let mixture = kept.cell.get_mixture(&mixed);
+        let through = play_through(&mut kept.cell, &mixture, &pulses, 0, 100);
+        assert!((read - through).amax() < 1e-12);
+        let played: Vec<usize> = kept
+            .stretches
+            .values()
+            .next()
+            .unwrap()
+            .keys()
+            .copied()
+            .collect();
+        assert_eq!(played, [0, 1]);
+    }
+
+    #[test]
+    fn a_reading_leaves_the_levels_it_read_and_those_they_are_found_with() {
+        let cell = get_pair_cell(false);
+        let size = cell.get_size();
+        let index = |levels: [usize; 2]| {
+            (0..size)
+                .find(|index| {
+                    let found = cell.get_levels(*index);
+                    found[0].1 == levels[0] && found[1].1 == levels[1]
+                })
+                .unwrap()
+        };
+        // Half in |00> and half in |11>.
+        let mut populations = Populations::zeros(size, 1);
+        populations[(index([0, 0]), 0)] = 0.5;
+        populations[(index([1, 1]), 0)] = 0.5;
+        let names: Vec<String> = cell
+            .get_levels(0)
+            .iter()
+            .map(|(name, _)| (*name).to_owned())
+            .collect();
+        let mut read = populations.clone();
+        condition(&cell, &mut read, &[(names[0].clone(), 1)]);
+        assert_eq!(read[(index([1, 1]), 0)], 1.0);
+        assert_eq!(read.sum(), 1.0);
+        // A level none of the states has leaves them as they were.
+        let mut read = populations.clone();
+        condition(
+            &cell,
+            &mut read,
+            &[(names[0].clone(), 1), (names[1].clone(), 0)],
+        );
+        assert_eq!(read, populations);
     }
 
     #[test]

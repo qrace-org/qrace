@@ -15,8 +15,9 @@
 //! tergite-backend compiles a circuit for its simulated 2-qubit chip, which its seed
 //! `tests/fixtures/sim_2q.seed.toml` calibrates. The flux pulses' carrier runs on from one shot to
 //! the next, so each shot plays the pulses at phases it has not played them at; the second run
-//! plays the same shots again, and costs what a shot's stretches cost once they are kept. The
-//! second program has a barrier between the drives of each round. Run with
+//! plays the same shots again, each on the state the reading before it left: kept from the first
+//! run when that reading found the same levels, and played again when not. The second program
+//! has a barrier between the drives of each round. Run with
 //! `cargo bench -p rfqontrol-twin --bench deep -- SHOTS`, 100 shots by default, and `bins=64` to
 //! round the flux pulses' carrier phases, `dump=FILE` to write the readings.
 

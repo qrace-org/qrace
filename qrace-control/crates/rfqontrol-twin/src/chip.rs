@@ -19,26 +19,19 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f64::consts::TAU;
 
-use nalgebra::DMatrix;
-
 use crate::Result;
 use crate::cell::{Cell, LEVELS, get_parked_energies, get_static_energies};
 use crate::config::{Chip, Transmon};
 use crate::flux::get_coupler_frequency;
 use crate::resonator::{DressedResonator, ParkedCoupler, get_dressed_resonator};
 
-/// What a stretch between readings does to each dressed state of a cell, once it has repeated
-/// as often as the cell has states, by what decides it.
+/// What each stretch between readings does to the dressed states of a cell it was played on, by
+/// what decides it.
 pub(crate) type Stretches = HashMap<StretchKey, Stretch>;
 
-/// A stretch between readings, as far as it is known.
-pub(crate) enum Stretch {
-    /// Played so many times, each on the mixture the reading before it left, and the last of these:
-    /// the populations it was played on, and those it left.
-    Seen(usize, DMatrix<f64>, DMatrix<f64>),
-    /// What it does to each dressed state: the populations it leaves of each, a column each.
-    Map(DMatrix<f64>),
-}
+/// What a stretch between readings does to the dressed states of a cell it was played on: the
+/// populations it leaves of each, by the state's index.
+pub(crate) type Stretch = BTreeMap<usize, Vec<f64>>;
 /// Its length, and each pulse's line, start, the digest of its samples, frequency and phase.
 pub(crate) type StretchKey = (i64, Vec<(usize, i64, [u64; 2], i64, u64)>);
 

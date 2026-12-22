@@ -199,8 +199,14 @@ as their status.
   the earliest first across the cluster. A tone probes a transmon when its resonator passes the tone
   differently, by more than 10⁻³ of the tone, in some two of its levels: a tone far from its dips
   leaves it unmeasured and played on. What their lines carried since their last reading is played on
-  the transmons read, and a level is drawn for each from its populations. A reading leaves the
-  transmon in the mixture of its levels' populations, as a measurement leaves the ensemble.
+  the transmons read and those of their cell, and one dressed state of the cell is drawn from its
+  populations: the levels the reading finds. The shot is left in that state, as a measurement leaves
+  it: the transmons read in the levels they were found in, and the others of their cell in levels
+  drawn from their distribution given those. A transmon read later, on the same feedline or another,
+  then keeps its correlation with those read before: the two qubits of a Bell pair read one after the
+  other read alike, as they do read together. Between readings the twin keeps the populations of
+  dressed states, not their coherences, so over the shots a reading leaves the mixture a measurement
+  leaves the ensemble in.
 - **A cell** is what is played together: a transmon alone, or transmons that a coupler joins. A
   coupler whose flux line plays in the run joins its transmons, and is a mode of their cell; a parked
   coupler between two transmons that are both driven in the run joins them too, by its static ZZ. A
@@ -233,16 +239,15 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 
 ### What it does not do yet
 
-- Shots that repeat are each played until they settle: a stretch between two readings played on
-  populations within 1e-10 of those it was last played on leaves what it left then, without being
-  played, as it moves no population by more than the difference, and each reading still draws anew.
-  The repetitions of a program that plays its pulses alike each shot, as one that resets its NCOs does,
-  then cost the few it takes the wait between them to settle: about four for a coupled pair whose
-  transmons and coupler decay in tens of microseconds, and many for a coupler that does not decay,
-  which only its transmons relax. What a stretch does is worked out once it has played as often as its
-  cell has dressed states, which working it out costs as much as. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a cell of
-  two transmons and a coupler that plays is worked out each shot: a CZ chevron takes three to seven
-  times as long a shot as a single transmon's measurements. Stepped pulses, a flux pulse or drives that
+- A stretch between two readings is played once on each dressed state the reading before it leaves,
+  and kept: played again on that state, it leaves what it left then without being played, and on a
+  mixture of states, the sum of what it does to each. The repetitions of a program that plays its
+  pulses alike each shot, as one that resets its NCOs does, then cost a play for each state its
+  readings find: two for a transmon read in \|0⟩ or \|1⟩, more for a coupled pair. A run played again
+  draws its readings anew, so a shot is played again unless the reading before it found what it found
+  the first time. A drive's or flux line's phase turns from shot to shot, so a stretch with pulses on a
+  cell of two transmons and a coupler that plays is worked out each shot: a CZ chevron takes three to
+  seven times as long a shot as a single transmon's measurements. Stepped pulses, a flux pulse or drives that
   overlap, are stepped through sample by sample until a sample has played 64 times alike but for its
   phases. From then on, a sample of a flux pulse alone is taken as a function of its carrier's phase at
   its start, and one of two drives as a function of the second's phase against the first's, the cell
@@ -250,8 +255,8 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
   within 1e-10 of stepping through it halfway between them, entry by entry. A CZ of 376 ns then plays
   in about 8 ms where stepping took 160. A sample of more pulses is stepped through each time.
 - An input that counts triggers on a feedline's input reads its transmons as an acquisition does.
-- A reading does not collapse a transmon to the level it found: a second reading in a shot draws again
-  from the same populations, so feedback on a reading, such as an active reset, does not work.
+- A reading clears the coherences of the cell it reads: a superposition of a transmon that is not read
+  does not outlast a reading of a transmon it is played with.
 - A chip the twin cannot play, such as a cell of more than three transmons, is an error of the run in
   the cluster's error queue, so that waiting for the run fails, and its feedline's input hears nothing.
 - A cell keeps three excitations: three of its transmons excited at once leak to none of their second
