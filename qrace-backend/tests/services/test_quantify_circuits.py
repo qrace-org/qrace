@@ -328,8 +328,8 @@ def test_the_logged_timing_table_is_of_one_shot(quantum_device, tmp_path):
     from qblox_scheduler.quantify_utils import gen_tuid
 
     from libs.quantum_executor.quantify.circuits import get_circuit_schedule
+    from libs.quantum_executor.quantify.logger import QuantifyExperimentLogger
     from libs.quantum_executor.utils.folders import create_exp_folder
-    from libs.quantum_executor.utils.logger import ExperimentLogger
 
     native_config = NativeQobjConfig.from_measurement_settings(
         meas_level=2, meas_return="single", shots=3, n_qubits=3
@@ -344,7 +344,7 @@ def test_the_logged_timing_table_is_of_one_shot(quantum_device, tmp_path):
     tuid = gen_tuid()
     create_exp_folder(tuid, datadir=str(tmp_path))
 
-    ExperimentLogger(tuid, datadir=tmp_path).log_schedule(compiled)
+    QuantifyExperimentLogger(tuid, datadir=tmp_path).log_schedule(compiled)
 
     (table,) = tmp_path.glob("*/*/compiled_schedule_expected.csv")
     assert sum("SSBIntegrationComplex" in line for line in table.open()) == 1
@@ -528,9 +528,41 @@ def test_a_cal_blocks_shifts_are_negated_where_they_move_the_carrier_ahead(
     ]
     assert got == [
         ("q12.01", pytest.approx(-math.degrees(0.5))),
-        ("q12.01", pytest.approx(-math.degrees(0.25))),
+        # to -0.25 rad from the -0.5 the shift before left it at
+        ("q12.01", pytest.approx(math.degrees(0.25))),
         ("q12.ro", pytest.approx(math.degrees(0.5))),
     ]
+
+
+def test_a_set_phase_sets_the_frame_to_it_whatever_the_gates_before_shifted_it_by(
+    calibrated_device,
+):
+    """As OpenPulse says, so that the rz and the CZ's phase correction before it are
+    undone; the clock's phase is not reset, which would also drop what the carrier has
+    turned through since the shot began"""
+    from qblox_scheduler.operations.pulse_library import ResetClockPhase
+
+    block = gates.PulseBlock(operations=(gates.SetPhase(frame=_DRIVE, phase=0.25),))
+    circuit = _get_circuit([gates.Rz(0, 0.5), gates.CZ(0, 1), block])
+    parent, _ = calibrated_device.get_edge("q12_q13").get_phase_corrections()
+
+    schedule = _get_schedule(calibrated_device, circuit)
+
+    operations = _get_all_operations(schedule)
+    assert not any(isinstance(operation, ResetClockPhase) for operation in operations)
+    *_, block_schedule = [
+        operation
+        for operation in schedule.operations.values()
+        if hasattr(operation, "operations")
+    ]
+    (shift,) = [
+        info["phase_shift"]
+        for operation in _get_all_operations(block_schedule)
+        for info in _get_pulse_infos(operation)
+        if "phase_shift" in info
+    ]
+    expected = math.degrees(0.25) - math.degrees(0.5) - parent
+    assert shift == pytest.approx((expected + 180) % 360 - 180)
 
 
 @pytest.mark.parametrize("is_q13_ahead", [False, True])
@@ -669,6 +701,10 @@ def _get_schedule(
         **_get_kwargs(quantum_device),
         frames=frames,
         ahead_elements=ahead_elements,
+        cz_phases={
+            name: quantum_device.get_edge(name).get_phase_corrections()
+            for name in quantum_device.edges
+        },
     )
 
 

@@ -4,10 +4,16 @@ The executor compiles a job's circuits into the device's native programs and run
 page is for contributors who change how circuits compile or run. What the backend does to a
 circuit that can change a job's *results* is in [how_circuits_run.md](how_circuits_run.md).
 
-`QuantifyExecutor` (`libs/quantum_executor/quantify/`) is the only executor, and
-`BCC_EXECUTOR_TYPE=quantify` the only type. It schedules with qblox-scheduler on Qblox
-clusters, real or dummy. A simulated device is a simulated chip behind dummy clusters (see
-[below](#the-simulated-chip)).
+A device runs one of two executors, as `BCC_EXECUTOR_TYPE` says, each installed by the extra
+of its name:
+
+- `QuantifyExecutor` (`libs/quantum_executor/quantify/`), `quantify`, the default, schedules
+  with qblox-scheduler on Qblox clusters, real or dummy. A simulated device is a simulated
+  chip behind dummy clusters (see [below](#the-simulated-chip)).
+- `RfqontrolExecutor` (`libs/quantum_executor/rfqontrol/`), `rfqontrol`, compiles each
+  circuit as an OpenQASM 3 program with rfqontrol and runs it with rfqontrol's own driver,
+  or on rfqontrol's twin of a simulated chip (see [below](#the-rfqontrol-executor)). It
+  recalibrates with rfqontrol-tuner; what is left of it is in [ROADMAP.md](../ROADMAP.md).
 
 ## What an executor does
 
@@ -113,9 +119,9 @@ out as a measurement of the frame's qubit).
 Both are checked at upload. The limits are checked again before the job runs.
 
 **Published `defcal`s.** A device that takes pulse-level jobs publishes its frames, and its
-`x`, `sx`, `rz` and `cz` as `defcal`s, with its calibration (`quantify/defcals.py`). Each is
-the gate compiled on the device and written out as samples, delays and phase shifts, so a job
-that copies one plays exactly what the gate plays. `measure` is not published, as jobs may
+`x`, `sx`, `rz` and `cz` as `defcal`s, with its calibration (`quantify/defcals.py`, or
+`rfqontrol/defcals.py`). Each is the gate's pulses written out as samples, delays and phase
+shifts, so a job that copies one plays exactly what the gate plays. `measure` is not published, as jobs may
 not define it.
 
 **Phase directions.** A phase shift moves a drive's carrier ahead or behind, as the device
@@ -168,9 +174,53 @@ on it, and bragi is given no rack, as [its nodes need none](configuration.md#cal
 **Phase directions.** Each qubit of the chip has its own true `phase_direction`, by default
 that of its LO, as for a device's.
 
+## The rfqontrol executor
+
+It reads the same files as the quantify executor: the backend config, the hardware config
+(`quantify-config.json`, which rfqontrol reads as qblox-scheduler's) and the quantify
+metadata, for the clusters' addresses.
+
+**Compiling.** `rfqontrol/program.py` writes each circuit as an OpenQASM 3 program on the
+device's qubits, declared as `q[i]` in the circuit's order. Each native gate is done by a
+`defcal` of the pulses the quantify executor plays for it, from the same calibration
+(`rfqontrol/device.py`): `rxy` the samples of qblox-scheduler's DRAG pulse
+(`rfqontrol/waveforms.py`), which the published `x` and `sx` give, `rz` a phase shift, negated where the carrier
+goes ahead, `cz` the coupler's soft square pulse and its phase corrections, `measure` the
+readout pulse and a `capture_v1`. A shot starts with 500 µs idle; a reset is 300 µs idle. A
+`cal` block plays on the frames of its gates, its waveforms as samples a nanosecond apart, so
+a pulse-level job needs a `dt` of 1 ns. rfqontrol times the program as late as possible, as
+qblox-scheduler times the quantify executor's, and [how circuits run](how_circuits_run.md)
+holds on both: the measurements of a run of them start together, and one into a bit that one
+before it measures into follows it. A job's duration is its compiled shot's, times the shots.
+
+**Running.** rfqontrol's driver uploads each cluster's program, starts them, waits for them
+and reads the acquisitions, which are saved as the quantify executor's are: a variable per
+channel, its points by repetition, or their mean.
+
+**Simulated devices.** For a backend config with a `[simulator.chip]` section, it starts
+rfqontrol's twin with that chip (`rfqontrol/twin.py`), wired as the hardware config connects
+the metadata's one cluster, as the quantify executor wires tergite-twin's, and runs on the
+twin's cluster. The chip and the wiring are rfqontrol's own typed objects, built from the
+parsed chip config, and the hardware config is read into rfqontrol's once, when the
+executor starts. A CZ's carrier phase is rounded to the chip's `flux_phase_bins`, so that
+a shot of 20 CZs takes some 15 ms, as on tergite-twin.
+
+A readout module with no input wired reads through its first input, as qblox-scheduler
+takes it.
+
+**Recalibration.** With `BCC_CALIBRATOR=rfqontrol-tuner`, the executor recalibrates with
+rfqontrol-tuner on its clusters' addresses, or its twin's, from tergite-tuner's configs (see
+[Calibrators](configuration.md#calibrators)), and keeps the calibration in the seed file and
+for the jobs after it. The twin emulates the SPI rack the metadata lists, its DACs those of
+the SPI config, so that the tuner sets the couplers' currents on the chip as on a real rack;
+on real clusters, it sets them on the metadata's rack unless it is a dummy. The twin's rack
+starts at 0 A, so the executor sets each coupler it biases to its calibration's parking
+current when it starts, as a real rack keeps it from the recalibration before.
+
 ## Adding an executor
 
-1. **Create the class.** Add a package beside `quantify` in `libs/quantum_executor/`, with a
+1. **Create the class.** Add a package beside `quantify` and `rfqontrol` in
+   `libs/quantum_executor/`, with a
    subclass of `QuantumExecutor` that implements the four methods above. If the backend needs
    a tune-up, such as training a discriminator, do it in the constructor and put the result
    in its `backend_config`; the heavy worker publishes that config to MSS once the executor

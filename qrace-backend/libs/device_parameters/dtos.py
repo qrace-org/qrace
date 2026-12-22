@@ -989,6 +989,23 @@ class ChipConfig(BaseModel):
     # seeds which level each shot reads and the noise on it, so that its runs repeat;
     # fresh on each start if none
     noise_seed: Optional[int] = None
+    # how many bins a turn of a flux pulse's carrier phase is rounded to on rfqontrol's
+    # twin, so that the CZs of shots whose phases run on share what they play: 64 puts a
+    # population off by about 1e-3, as tergite-twin, which always rounds to 64, does; 0
+    # plays each exactly, at some 100 ms a shot of 20 CZs
+    flux_phase_bins: int = Field(default=64, ge=0, le=1 << 20)
+
+    @field_validator("flux_phase_bins")
+    @classmethod
+    def check_flux_phase_bins(cls, value: int) -> int:
+        """Checks the bins are 0, or at least 4, as fewer move a CZ by far too much
+
+        Raises:
+            ValueError: flux_phase_bins {value} is neither 0 nor at least 4
+        """
+        if 0 < value < 4:
+            raise ValueError(f"flux_phase_bins {value} is neither 0 nor at least 4")
+        return value
 
     @model_validator(mode="after")
     def check_elements(self) -> Self:

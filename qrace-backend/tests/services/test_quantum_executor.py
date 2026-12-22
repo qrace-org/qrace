@@ -250,8 +250,22 @@ def test_an_executor_without_a_calibrator_never_recalibrates(tmp_path):
     executor._coordinator.stop()
 
 
+@pytest.mark.parametrize("executor_type", ["quantify", "rfqontrol"])
+def test_an_executor_not_installed_is_refused_naming_its_extra(mocker, executor_type):
+    from services.scheduler.utils import _init_executor
+
+    mocker.patch.dict(
+        "sys.modules", {f"libs.quantum_executor.{executor_type}.executor": None}
+    )
+
+    with pytest.raises(
+        ModuleNotFoundError, match=rf"tergite-backend\[{executor_type}\]"
+    ):
+        _init_executor(mocker.MagicMock(executor_type=executor_type))
+
+
 def test_a_calibrator_not_installed_is_refused_naming_its_extra(tmp_path, mocker):
-    from libs.quantum_executor.quantify.calibrators import (
+    from libs.quantum_executor.base.calibrator import (
         CalibrationFiles,
         get_calibrator,
     )
@@ -262,7 +276,33 @@ def test_a_calibrator_not_installed_is_refused_naming_its_extra(tmp_path, mocker
     )
 
     with pytest.raises(ModuleNotFoundError, match=r"tergite-backend\[bragi\]"):
-        get_calibrator("bragi", CalibrationFiles(*[tmp_path] * 4))
+        get_calibrator("bragi", CalibrationFiles(*[tmp_path] * 4), "quantify")
+
+
+@pytest.mark.parametrize("name", ["tuner", "bragi"])
+def test_a_calibrator_paired_with_an_executor_it_does_not_run_on_is_refused(
+    tmp_path, name
+):
+    from libs.quantum_executor.base.calibrator import (
+        CalibrationFiles,
+        get_calibrator,
+    )
+
+    with pytest.raises(
+        ValueError, match=rf"{name} runs on the quantify executor, not rfqontrol"
+    ):
+        get_calibrator(name, CalibrationFiles(*[tmp_path] * 4), "rfqontrol")
+
+
+def test_no_calibrator_is_got_for_none_whatever_the_executor(tmp_path):
+    from libs.quantum_executor.base.calibrator import (
+        CalibrationFiles,
+        get_calibrator,
+    )
+
+    assert (
+        get_calibrator("none", CalibrationFiles(*[tmp_path] * 4), "rfqontrol") is None
+    )
 
 
 def _get_calibration_kwargs(data_dir: Path) -> dict:

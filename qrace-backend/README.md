@@ -46,8 +46,9 @@ uv sync --dev --extra tuner
 source .venv/bin/activate
 ```
 
-  `--extra tuner` installs tergite-tuner, which recalibrates the device; see
-  [Calibrators](docs/configuration.md#calibrators) for the others.
+  `--extra tuner` installs the quantify executor and tergite-tuner, which recalibrates
+  the device; see [Calibrators](docs/configuration.md#calibrators) for the others.
+  `--extra rfqontrol` installs the rfqontrol executor, `BCC_EXECUTOR_TYPE=rfqontrol`.
 
 - Generate the backend's key pair. MSS checks the backend's events with its public key.
 
@@ -113,6 +114,7 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 | Document | Read it to |
 | --- | --- |
 | [DESIGN.md](./DESIGN.md) | understand how the backend is built, before changing it |
+| [ROADMAP.md](./ROADMAP.md) | see what is planned |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | run the tests and follow the code conventions |
 | [docs/configuration.md](./docs/configuration.md) | configure a device, real or simulated |
 | [docs/deployment.md](./docs/deployment.md) | install and run the backend as a service |

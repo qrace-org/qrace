@@ -38,11 +38,10 @@ from tergite_tuner.lib.utils.schedules import DOWNCONVERT_FREQUENCY
 from tergite_tuner.utils.types.enums import MeasurementMode, SPIMode
 
 from libs.device_parameters import BackendConfig, DeviceCalibration
+from libs.quantum_executor.base.calibrator import CalibrationFiles, check_files_exist
 from libs.quantum_executor.quantify.calibrators import (
-    CalibrationFiles,
     CalibrationHardware,
-    Calibrator,
-    check_files_exist,
+    QuantifyCalibrator,
 )
 from libs.quantum_executor.quantify.device import (
     CZSettings,
@@ -107,6 +106,14 @@ class TunerCouplerEdge(ExtendedCompositeSquareEdge):
         self.cz.parent_phase_correction = cz.parent_phase
         self.cz.child_phase_correction = cz.child_phase
 
+    def get_phase_corrections(self) -> Tuple[float, float]:
+        """Gets the phase corrections of the parent and child transmons after the CZ
+
+        Returns:
+            the parent's and the child's, in degrees
+        """
+        return self.cz.parent_phase_correction, self.cz.child_phase_correction
+
     def generate_edge_config(self) -> Dict[str, Dict[str, OperationCompilationConfig]]:
         """Gets the compilation config of this edge's operations, its CZ the backend's
 
@@ -132,7 +139,7 @@ class TunerCouplerEdge(ExtendedCompositeSquareEdge):
 TUNER_ELEMENTS = DeviceElements(transmon=ExtendedTransmon, edge=TunerCouplerEdge)
 
 
-class TunerCalibrator(Calibrator):
+class TunerCalibrator(QuantifyCalibrator):
     """Recalibrates the device with tergite-tuner, from its configs, on the executor's own
     cluster, coordinator and quantum device; a simulated chip as the tuner would real
     hardware, in its real cluster mode, its cluster the twin that plays on the chip"""

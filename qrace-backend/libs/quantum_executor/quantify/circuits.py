@@ -26,7 +26,6 @@ from qblox_scheduler.operations.operation import Operation
 from qblox_scheduler.operations.pulse_library import (
     IdlePulse,
     NumericalPulse,
-    ResetClockPhase,
     SetClockFrequency,
     ShiftClockPhase,
 )
@@ -62,6 +61,7 @@ def get_circuit_schedule(
     calibrated_elements: Collection[str],
     frames: Optional[DeviceFrames] = None,
     ahead_elements: Collection[str] = (),
+    cz_phases: Mapping[str, Tuple[float, float]] = {},
 ) -> TimeableSchedule:
     """Gets the gate-level schedule of the circuit, for the device's transmons: its gates'
     operations in order, each marked with the transmons and classical bits it holds, which
@@ -82,6 +82,8 @@ def get_circuit_schedule(
         ahead_elements: the transmons whose carrier a positive phase shift moves ahead,
             as get_ahead_elements gives them, on which the gates' and blocks' phase shifts
             are negated
+        cz_phases: the phase corrections of each edge's CZ, its parent's and its child's,
+            in degrees, by the edge's name, which a block's set_phase takes into account
 
     Returns:
         the schedule of the circuit, repeated for each shot
@@ -102,6 +104,9 @@ def get_circuit_schedule(
     relaxation = schedule.add(IdlePulse(duration=RELAXATION_DURATION))
     mark_holds(relaxation, element_names)
     frequencies = _reset_frame_frequencies(schedule, circuit, frames, start=relaxation)
+    # the phase each clock is shifted by so far in the shot, in degrees, as each shot
+    # starts with its clocks' phases reset
+    phases: Dict[str, float] = {}
     for gate in circuit.gates:
         holds = _get_holds(gate, element_names)
         operations = _get_operations(
@@ -113,6 +118,7 @@ def get_circuit_schedule(
             frames,
             frequencies,
             ahead_elements,
+            _Phases(phases, cz_phases),
         )
         for operation in operations:
             mark_holds(schedule.add(operation), holds)
@@ -183,6 +189,27 @@ def _get_block_holds(block: gates.PulseBlock) -> List[str]:
     return sorted(elements | clbits)
 
 
+@dataclass(frozen=True)
+class _Phases:
+    """The phase each clock is shifted by so far in a shot, in degrees, and the phase
+    corrections of each edge's CZ, which shift its transmons' clocks"""
+
+    shifted: Dict[str, float]
+    cz: Mapping[str, Tuple[float, float]]
+
+    def add_shift(self, clock: str, degrees: float) -> None:
+        """Keeps a shift of the clock"""
+        if not math.isnan(degrees):
+            self.shifted[clock] = self.shifted.get(clock, 0.0) + degrees
+
+    def set(self, clock: str, degrees: float) -> float:
+        """Keeps the clock at a phase, and gives the shift that takes it there from where
+        it is, within half a turn"""
+        shift = (degrees - self.shifted.get(clock, 0.0) + 180.0) % 360.0 - 180.0
+        self.shifted[clock] = degrees
+        return shift
+
+
 def _get_operations(
     gate: gates.Gate,
     native_config: NativeQobjConfig,
@@ -192,6 +219,7 @@ def _get_operations(
     frames: Optional[DeviceFrames],
     frequencies: Dict[gates.Frame, float],
     ahead_elements: Collection[str],
+    phases: _Phases,
 ) -> List[Operation | TimeableSchedule]:
     """Gets the quantify operations of a native gate, in order; none for a delay of no
     duration. A virtual Z is a positive phase shift, but a negative one on a transmon whose
@@ -205,7 +233,7 @@ def _get_operations(
     if isinstance(gate, gates.PulseBlock):
         return [
             _get_pulse_schedule(
-                gate, native_config, frames, frequencies, ahead_elements
+                gate, native_config, frames, frequencies, ahead_elements, phases
             )
         ]
     if isinstance(gate, gates.Delay):
@@ -216,7 +244,12 @@ def _get_operations(
     if isinstance(gate, gates.Barrier):
         return [IdlePulse(duration=0)]
     if isinstance(gate, gates.CZ):
-        return [_get_cz(gate, element_names, edge_names)]
+        cz = _get_cz(gate, element_names, edge_names)
+        parent_name, child_name = cz.data["gate_info"]["device_elements"]
+        parent, child = phases.cz.get(f"{parent_name}_{child_name}", (0.0, 0.0))
+        phases.add_shift(f"{parent_name}.01", parent)
+        phases.add_shift(f"{child_name}.01", child)
+        return [cz]
     if not isinstance(gate, (gates.Measure, gates.Reset, gates.Rxy, gates.Rz)):
         return []
 
@@ -236,6 +269,7 @@ def _get_operations(
                 qubit=element,
             )
         ]
+    phases.add_shift(f"{element}.01", sign * math.degrees(gate.theta))
     # a Qblox sequencer updates a clock's phase at most once per grid interval
     return [
         Rz(theta=sign * math.degrees(gate.theta), qubit=element),
@@ -249,6 +283,7 @@ def _get_pulse_schedule(
     frames: Optional[DeviceFrames],
     frequencies: Dict[gates.Frame, float],
     ahead_elements: Collection[str],
+    phases: _Phases,
 ) -> TimeableSchedule:
     """Gets the schedule of a pulse-level block, each frame's operations one after the
     other from its start, on the Qblox time grid; a phase or frequency update takes a grid
@@ -271,7 +306,7 @@ def _get_pulse_schedule(
         if op.frame.kind == "coupler":
             _add_coupler_clock(schedule, op.frame, frames)
         for operation, duration in _get_frame_operations(
-            op, native_config, frames, frequencies, ahead_elements
+            op, native_config, frames, frequencies, ahead_elements, phases
         ):
             at = cursors.get(op.frame, 0.0)
             if operation is not None:
@@ -322,9 +357,13 @@ def _get_frame_operations(
     frames: Optional[DeviceFrames],
     frequencies: Dict[gates.Frame, float],
     ahead_elements: Collection[str],
+    phases: _Phases,
 ) -> List[Tuple[Optional[Operation], float]]:
     """Gets the quantify operations of a pulse operation on a frame, each with the time it
-    takes of the frame, none for a wait; a frequency changed is kept in the frequencies
+    takes of the frame, none for a wait; a frequency changed is kept in the frequencies.
+    A set phase is the frame's phase, as OpenPulse says: the shift from what the gates and
+    shifts before it left it at, not a reset of the clock, which would also drop the phase
+    the carrier has turned through since the shot began
 
     Raises:
         UnsupportedCircuitError: frame {name} is not one of the device's: {names}
@@ -336,14 +375,14 @@ def _get_frame_operations(
         return [(pulse, len(op.samples) * frames.dt)]
     sign = -1 if _is_ahead(op.frame, ahead_elements) else 1
     if isinstance(op, gates.ShiftPhase):
-        shift = ShiftClockPhase(phase_shift=sign * math.degrees(op.phase), clock=clock)
+        degrees = sign * math.degrees(op.phase)
+        phases.add_shift(clock, degrees)
+        shift = ShiftClockPhase(phase_shift=degrees, clock=clock)
         return [(shift, QBLOX_TIMEGRID_INTERVAL)]
     if isinstance(op, gates.SetPhase):
-        shift = ShiftClockPhase(phase_shift=sign * math.degrees(op.phase), clock=clock)
-        return [
-            (ResetClockPhase(clock=clock), QBLOX_TIMEGRID_INTERVAL),
-            (shift, QBLOX_TIMEGRID_INTERVAL),
-        ]
+        degrees = phases.set(clock, sign * math.degrees(op.phase))
+        shift = ShiftClockPhase(phase_shift=degrees, clock=clock)
+        return [(shift, QBLOX_TIMEGRID_INTERVAL)]
     if isinstance(op, (gates.ShiftFrequency, gates.SetFrequency)):
         current = frequencies.get(op.frame, frequency)
         if isinstance(op, gates.ShiftFrequency):

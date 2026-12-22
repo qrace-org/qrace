@@ -29,7 +29,6 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import qblox_instruments
-import toml
 import xarray as xr
 from qblox_scheduler.analysis.data_handling import OutputDirectoryManager
 from qblox_scheduler.backends.graph_compilation import SerialCompiler
@@ -43,19 +42,24 @@ from tergite_twin import TergiteTwin
 from threadpoolctl import threadpool_limits
 
 from libs.device_parameters.dtos import BackendConfig
+from libs.quantum_executor.base.calibrator import (
+    CalibrationFiles,
+    CalibratorName,
+    get_calibrator,
+    save_calibration_seed,
+)
 from libs.quantum_executor.base.circuits import CircuitExperiment, QasmCircuit
 from libs.quantum_executor.base.executor import QuantumExecutor
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig
 from libs.quantum_executor.base.quantum_job.typing import QExperimentResult
 from libs.quantum_executor.quantify.calibrators import (
-    CalibrationFiles,
     CalibrationHardware,
-    CalibratorName,
-    get_calibrator,
+    QuantifyCalibrator,
 )
 from libs.quantum_executor.quantify.defcals import add_pulse_calibration
 from libs.quantum_executor.quantify.device import CORE_ELEMENTS, apply_calibration
 from libs.quantum_executor.quantify.experiments import get_circuit_experiments
+from libs.quantum_executor.quantify.logger import QuantifyExperimentLogger
 from libs.quantum_executor.quantify.scheduling import get_compilation_config
 from libs.quantum_executor.quantify.simulated_chip.twin import get_twin
 from libs.quantum_executor.quantify.utils.config import (
@@ -63,7 +67,6 @@ from libs.quantum_executor.quantify.utils.config import (
     QuantifyMetadata,
     load_quantify_config,
 )
-from libs.quantum_executor.utils.logger import ExperimentLogger
 
 from ...device_parameters import DeviceCalibration
 
@@ -113,11 +116,13 @@ class QuantifyExecutor(QuantumExecutor):
                 recalibrates it
 
         Raises:
+            ValueError: the calibrator {name} runs on the {executors} executor, not ...
             ModuleNotFoundError: the calibrator {name} needs tergite-backend[{extra}] ...
             FileNotFoundError: {owner}'s config {file} not found
         """
         self.calib_seed_file = calib_seed_file
-        self._calibrator = get_calibrator(
+        # those that run on quantify are quantify's
+        self._calibrator: Optional[QuantifyCalibrator] = get_calibrator(
             calibrator,
             CalibrationFiles(
                 seed_file=Path(calib_seed_file),
@@ -125,6 +130,7 @@ class QuantifyExecutor(QuantumExecutor):
                 spi_config=Path(calib_spi_conf),
                 node_config=Path(calib_node_conf),
             ),
+            "quantify",
         )
         self.quantify_config = load_quantify_config(quantify_config_file)
         self.quantify_metadata = QuantifyMetadata.from_yaml(quantify_metadata_file)
@@ -157,6 +163,18 @@ class QuantifyExecutor(QuantumExecutor):
         )
         self._apply_calibration()
 
+    def create_logger(self, tuid: str) -> QuantifyExperimentLogger:
+        """Creates the logger of an experiment, which also logs its schedules' timing
+        tables and Q1ASM programs
+
+        Args:
+            tuid: the experiment's TUID, whose folder exists
+
+        Returns:
+            the logger
+        """
+        return QuantifyExperimentLogger(tuid, datadir=self.data_dir)
+
     def recalibrate(self, **kwargs) -> DeviceCalibration | None:
         """Recalibrates the executor
 
@@ -184,7 +202,7 @@ class QuantifyExecutor(QuantumExecutor):
         )
         if isinstance(results, DeviceCalibration):
             logging.info(f"calibration complete. Saving to {self.calib_seed_file}...")
-            _save_calibration_seed(results, self.calib_seed_file)
+            save_calibration_seed(results, self.calib_seed_file)
             # so that the jobs after it run on it, not on the calibration it began with
             self.backend_config = self.backend_config.model_copy(
                 update={"calibration_config": results.to_calibration_config()}
@@ -239,7 +257,7 @@ class QuantifyExecutor(QuantumExecutor):
         experiment: CircuitExperiment[TimeableSchedule],
         *,
         native_config: NativeQobjConfig,
-        logger: ExperimentLogger,
+        logger: QuantifyExperimentLogger,
     ) -> QExperimentResult:
         """Compiles the experiment of a circuit and runs it on the clusters
 
@@ -346,17 +364,6 @@ class QuantifyExecutor(QuantumExecutor):
                 if Instrument.is_valid(instrument):
                     instrument.close()
         cls._non_gc_instruments.clear()
-
-
-def _save_calibration_seed(calibration: DeviceCalibration, file: Path) -> None:
-    """Writes the calibration to the seed file, which the backend config is read with"""
-    seed = {
-        "calibration_config": calibration.to_calibration_config().model_dump(
-            mode="json"
-        )
-    }
-    with open(file, "w") as seed_file:
-        toml.dump(seed, seed_file)
 
 
 def _create_clusters(

@@ -69,9 +69,9 @@ class DeviceSettings(BaseSettings):
 
     backend_settings: str = str(_ROOT_PATH / "backend_config.toml")
     calibration_seed: str = str(_ROOT_PATH / "calibration.seed.toml")
-    # what recalibrates the device: tuner, bragi, each installed by the backend's extra of
-    # its name, or none
-    calibrator: Literal["tuner", "bragi", "none"] = "tuner"
+    # what recalibrates the device: tuner, bragi, rfqontrol-tuner, each installed by the
+    # backend's extra of its name, or none
+    calibrator: Literal["tuner", "bragi", "rfqontrol-tuner", "none"] = "tuner"
     calibration_node_config_file: Path = _ROOT_PATH / "node_config.calib.toml"
     calibration_device_config_file: Path = _ROOT_PATH / "device_config.calib.toml"
     calibration_spi_config_file: Path = _ROOT_PATH / "spi_config.calib.toml"
@@ -95,8 +95,9 @@ class DeviceSettings(BaseSettings):
     private_key_file: Path = _ROOT_PATH / "private-bcc-key.pem"
     private_key_password: Optional[bytes] = None
 
-    # the only executor; a backend config with a simulator section runs it on a simulated chip
-    executor_type: Literal["quantify"] = "quantify"
+    # what runs the circuits: quantify, with qblox-scheduler, or rfqontrol; a backend config
+    # with a simulator section runs either on a simulated chip
+    executor_type: Literal["quantify", "rfqontrol"] = "quantify"
     # the cluster or other instrument set-up; see quantify-config.example.yml and
     # quantify-metadata.example.yml
     quantify_config_file: Path = _ROOT_PATH / "quantify-config.json"

@@ -18,8 +18,6 @@ from pathlib import Path
 from traceback import format_exc
 from typing import Dict, List, Optional, Tuple
 
-from qblox_scheduler.quantify_utils import TUID, gen_tuid
-
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from libs.quantum_executor.base.circuits import (
     CircuitExperiment,
@@ -37,7 +35,7 @@ from libs.quantum_executor.base.quantum_job import (
 )
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig, QuantumJob
 from libs.quantum_executor.base.quantum_job.typing import QExperimentResult
-from libs.quantum_executor.utils.folders import create_exp_folder
+from libs.quantum_executor.utils.folders import create_exp_folder, generate_tuid
 from libs.quantum_executor.utils.logger import ExperimentLogger
 from utils.exc import UnsupportedCircuitError
 
@@ -117,6 +115,17 @@ class QuantumExecutor(abc.ABC):
         """
         pass
 
+    def create_logger(self, tuid: str) -> ExperimentLogger:
+        """Creates the logger of an experiment, in its folder in the executor's data
+
+        Args:
+            tuid: the experiment's TUID, whose folder exists
+
+        Returns:
+            the logger; one of the executor's own may also log what it compiles
+        """
+        return ExperimentLogger(tuid, datadir=self.data_dir)
+
     @abc.abstractmethod
     def recalibrate(self, **kwargs) -> DeviceCalibration | None:
         """Recalibrates the executor
@@ -153,7 +162,7 @@ class QuantumExecutor(abc.ABC):
         self.close()
 
 
-def create_experiment_folder(executor: QuantumExecutor) -> Tuple[TUID, Path]:
+def create_experiment_folder(executor: QuantumExecutor) -> Tuple[str, Path]:
     """Creates the folder in the executor's data of a new job's experiments, for
     preprocess_circuits to be given its TUID
 
@@ -163,7 +172,7 @@ def create_experiment_folder(executor: QuantumExecutor) -> Tuple[TUID, Path]:
     Returns:
         the experiments' TUID, and their folder
     """
-    tuid = gen_tuid()
+    tuid = generate_tuid()
     return tuid, Path(create_exp_folder(tuid=tuid, datadir=executor.data_dir))
 
 
@@ -172,7 +181,7 @@ def preprocess_circuits(
     params: CircuitJobParams,
     job_id: str,
     results_folder: Path,
-    tuid: Optional[TUID] = None,
+    tuid: Optional[str] = None,
 ) -> Tuple[float, str]:
     """Compiles a gate-level job's circuits on the executor, but does not run them yet
 
@@ -197,11 +206,11 @@ def preprocess_circuits(
         params, n_qubits=executor.backend_config.general_config.num_qubits
     )
     expt_metadata = CircuitExptMetadata(
-        native_config=native_config, tuid=tuid or gen_tuid(), params=params
+        native_config=native_config, tuid=tuid or generate_tuid(), params=params
     )
     tuid = expt_metadata.tuid
     create_exp_folder(tuid=tuid, name=expt_metadata.tag, datadir=executor.data_dir)
-    logger = ExperimentLogger(tuid, datadir=executor.data_dir)
+    logger = executor.create_logger(tuid)
     logger.info(
         f"Preprocessing gate-level job for tuid: {tuid} (not the same as job_id)"
     )
@@ -269,7 +278,7 @@ def run_job(executor: QuantumExecutor, job_id: str, inputs_folder: Path) -> str:
                 tuid=tuid, name=expt_metadata.tag, datadir=executor.data_dir
             )
         )
-        logger = ExperimentLogger(tuid, datadir=executor.data_dir)
+        logger = executor.create_logger(tuid)
         logger.info(f"Starting job: {tuid}")
         logger.info(f"Running experiments for job id: {job_id}")
 
@@ -299,7 +308,7 @@ class CircuitExptMetadata:
     """
 
     native_config: NativeQobjConfig
-    tuid: TUID
+    tuid: str
     params: CircuitJobParams
     # the name of the experiments' folder, beside its tuid
     tag: str = ""

@@ -17,7 +17,7 @@ Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 | --- | --- | --- |
 | **API** | `api/` | The FastAPI app that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. |
 | **Workers** | `services/scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
-| **Executor** | `libs/quantum_executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them. |
+| **Executor** | `libs/quantum_executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
 
 ## How it fits in
 
@@ -220,6 +220,15 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 - **Nothing ages a waiting job.** Outside bookings, a long job waits while shorter ones
   overtake it, until `BCC_MAX_EXECUTION_QUEUE_TIME` (a day) fails it.
 
+## What is planned
+
+The executor and its calibrators are the only parts that import a control stack, so they are
+the only parts that change to run a device on another. They come from extras: the core
+installs no control stack, and a calibrator implements `Calibrator`
+(`libs/quantum_executor/base/calibrator.py`) on the hardware of the executors it runs on.
+An executor on rfqontrol runs beside the quantify one, by `BCC_EXECUTOR_TYPE`;
+[ROADMAP.md](ROADMAP.md) plans what is left of it and a calibrator on rfqontrol-tuner.
+
 ## Further reading
 
 | Page | For |
@@ -232,3 +241,4 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 | [docs/booking_and_queuing.md](docs/booking_and_queuing.md) | bookings and queueing as users see them |
 | [docs/configuration.md](docs/configuration.md) | the config files, simulated devices |
 | [docs/deployment.md](docs/deployment.md) | installing and running as a service |
+| [ROADMAP.md](ROADMAP.md) | what is planned: other control stacks than quantify |

@@ -59,10 +59,10 @@ from libs.device_parameters.dtos import (
     QubitCalibration,
     ResonatorCalibration,
 )
+from libs.quantum_executor.base.calibrator import CalibrationFiles
 from libs.quantum_executor.quantify.calibrators import (
-    CalibrationFiles,
     CalibrationHardware,
-    Calibrator,
+    QuantifyCalibrator,
 )
 from libs.quantum_executor.quantify.device import (
     DRAG_NR_SIGMA,
@@ -209,7 +209,7 @@ class BragiCouplerEdge(ExtendedCompositeSquareEdge):
 BRAGI_ELEMENTS = DeviceElements(transmon=ExtendedTransmon, edge=BragiCouplerEdge)
 
 
-class BragiCalibrator(Calibrator):
+class BragiCalibrator(QuantifyCalibrator):
     """Recalibrates the device with bragi-quantum on the executor's own cluster,
     coordinator and quantum device, which it leaves as it found them but for the
     calibration"""

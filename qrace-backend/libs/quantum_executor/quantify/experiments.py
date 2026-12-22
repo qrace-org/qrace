@@ -68,6 +68,9 @@ def get_circuit_experiments(
         backend_config.device_config.phase_directions,
     )
     compilation_config = get_compilation_config(device)
+    cz_phases = {
+        name: device.get_edge(name).get_phase_corrections() for name in edge_names
+    }
 
     experiments = []
     for idx, circuit in enumerate(circuits):
@@ -85,6 +88,7 @@ def get_circuit_experiments(
             calibrated_elements=list(device.elements),
             frames=frames,
             ahead_elements=ahead_elements,
+            cz_phases=cz_phases,
         )
         compiled = compiler.compile(schedule, config=compilation_config)
         experiments.append(

@@ -127,3 +127,48 @@ def _run_from_wheel(
         text=True,
         check=True,
     )
+
+
+# what only the executors' and calibrators' extras install, which the core never imports
+_EXTRAS_ONLY = (
+    "qblox_scheduler",
+    "qblox_instruments",
+    "tergite_twin",
+    "threadpoolctl",
+    "networkx",
+    "tabulate",
+    "yaml",
+    "tergite_tuner",
+    "bragi",
+    "rfqontrol",
+)
+
+
+def test_the_core_imports_with_no_extra_installed():
+    """Every module but the executors' own imports with no extra installed, so the API and
+    the scheduler start whichever executor a device has, or none"""
+    script = f"""
+import importlib, importlib.abc, pkgutil, sys
+
+class Blocker(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] in {_EXTRAS_ONLY!r}:
+            raise ModuleNotFoundError(f"No module named {{name!r}}", name=name)
+
+sys.meta_path.insert(0, Blocker())
+_EXECUTORS = ("libs.quantum_executor.quantify", "libs.quantum_executor.rfqontrol")
+import main, settings
+for package in ("api", "services", "utils", "libs"):
+    for module in pkgutil.walk_packages([package], prefix=package + "."):
+        if not module.name.startswith(_EXECUTORS):
+            importlib.import_module(module.name)
+print("imported")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().endswith("imported")
