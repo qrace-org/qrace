@@ -478,8 +478,8 @@ def test_instructions_survive_being_saved_as_json(address):
                     "clock": "q0.01",
                 }
             ),
-            ErrorKind.UNSUPPORTED,
-            "cubic",
+            ErrorKind.INVALID_INPUT,
+            "4 samples or more",
         ),
     ],
 )

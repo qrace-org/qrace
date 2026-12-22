@@ -258,7 +258,7 @@ func TestAScheduleThatCannotBeCompiledFailsWithItsKind(t *testing.T) {
 		{"not JSON", "not json", rfqontrol.InvalidInput, "timed schedule"},
 		{"no repetitions", strings.Replace(schedule, `"repetitions": 4`, `"repetitions": 0`, 1), rfqontrol.InvalidInput, "repetitions"},
 		{"unknown port", strings.Replace(schedule, `"port": "q0:mw"`, `"port": "q9:mw"`, 1), rfqontrol.InvalidInput, "q9:mw"},
-		{"cubic interpolation", strings.Replace(schedule, `{"time": 2e-8, "name": "SquarePulse"`, `{"time": 1e-5, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8], "interpolation": "cubic", "port": "q0:res", "clock": "q0.ro"}, {"time": 2e-8, "name": "SquarePulse"`, 1), rfqontrol.Unsupported, "cubic"},
+		{"cubic interpolation of 3 samples", strings.Replace(schedule, `{"time": 2e-8, "name": "SquarePulse"`, `{"time": 1e-5, "name": "NumericalPulse", "samples": [0, 0.5, 0], "t_samples": [0, 1e-8, 2e-8], "interpolation": "cubic", "port": "q0:res", "clock": "q0.ro"}, {"time": 2e-8, "name": "SquarePulse"`, 1), rfqontrol.InvalidInput, "4 samples or more"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
