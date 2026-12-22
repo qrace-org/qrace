@@ -82,5 +82,6 @@ Answers these prototypes wait on. None is a prototype.
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published. With them, the twin's mixers could leak their local oscillator and play an image, which the
   corrections then cancel.
-- Presto: ask IMP for the licence and the wire protocol before anything else.
+- Presto, only if IMP publishes its wire protocol: it is reached only through IMP's own Python package,
+  which is not public, and rfqontrol does not depend on Python or on that package.
 - Other controllers.
