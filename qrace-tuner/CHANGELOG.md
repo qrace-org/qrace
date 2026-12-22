@@ -161,6 +161,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tune and benchmark both chips' CZs in about 6 minutes.
 - rfqontrol at 90d0451, whose twin takes a coupler's direct coupling between its qubits. The test chips
   leave it out, as Chalmers' papers give none.
+- rfqontrol at 935ba3d, whose Python, Go and C take its own types, checked once in Rust, and whose twin's
+  results do not depend on the machine.
 
 ### Fixed
 
