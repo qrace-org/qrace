@@ -32,6 +32,10 @@ type Options struct {
 	// TimeStep is how long 1dt is, in seconds: the time step of the hardware the program
 	// is for. At 0, a program that uses dt is rfqontrol.Unsupported.
 	TimeStep float64
+	// LoopStrategy says how a for over a range is converted whose passes differ only in what
+	// a loop of the instrument can step. It is such a schedule.LoopOperation unless this is
+	// schedule.Unrolled, which writes every loop out, pass after pass.
+	LoopStrategy schedule.LoopStrategy
 }
 
 type inputKind int
@@ -93,7 +97,7 @@ func getDimensions(length int, dimensions []int) []int {
 //
 // It fails with rfqontrol.InvalidInput if an input is not a value an input takes.
 func (options Options) Build() (*ffi.ConversionOptions, error) {
-	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 {
+	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 && options.LoopStrategy == 0 {
 		return nil, nil
 	}
 	built, err := ffi.NewConversionOptions()
@@ -117,6 +121,11 @@ func (options Options) Build() (*ffi.ConversionOptions, error) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(options.Includes)) {
 		if err := built.AddInclude(name, options.Includes[name]); err != nil {
+			return nil, err
+		}
+	}
+	if options.LoopStrategy != 0 {
+		if err := built.SetLoopStrategy(uint32(options.LoopStrategy)); err != nil {
 			return nil, err
 		}
 	}

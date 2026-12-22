@@ -104,6 +104,14 @@ func (o *ConversionOptions) AddInclude(name, text string) error {
 	return call(func() C.RfqStatus { return C.rfq_conversion_options_add_include(o.pointer, cName, cText) })
 }
 
+// SetLoopStrategy says how a `for` that the instrument can run is converted.
+func (o *ConversionOptions) SetLoopStrategy(strategy uint32) error {
+	defer runtime.KeepAlive(o)
+	return call(func() C.RfqStatus {
+		return C.rfq_conversion_options_set_loop_strategy(o.pointer, C.uint32_t(strategy))
+	})
+}
+
 // SetTimeStep says how long 1dt is, in seconds.
 func (o *ConversionOptions) SetTimeStep(seconds float64) error {
 	defer runtime.KeepAlive(o)

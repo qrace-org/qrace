@@ -151,6 +151,7 @@ func TestAnOperationThatCannotBeIsRefused(t *testing.T) {
 		{"zero override", schedule.X{Qubit: "q0", Overrides: schedule.Overrides{"amp180": {}}}, "no kind"},
 		{"unknown enum", schedule.Timetag{Duration: 1e-6, Port: "q0:in", AcqLabel: "t", TimeSource: 9}, "'time_source' is 9"},
 		{"loop of none", schedule.LoopOperation{Repetitions: 2}, "nil"},
+		{"step of a gate", schedule.SteppedOperation{Operation: schedule.X{Qubit: "q0"}, Step: 0.1}, "a pulse operation"},
 		{"loop done never", schedule.LoopOperation{Body: schedule.X{Qubit: "q0"}}, "at least once"},
 		{"text with a zero byte", schedule.X{Qubit: "q\x000"}, "q"},
 	}
@@ -197,6 +198,20 @@ func TestOperationsNestAndAreReused(t *testing.T) {
 	nested := operations[1].(map[string]any)
 	if nested["name"] != "Schedule" || nested["schedule"].(map[string]any)["name"] != "inner" {
 		t.Fatalf("the nested schedule is %v", nested)
+	}
+}
+
+func TestASteppedOperationIsInALoop(t *testing.T) {
+	pulse := schedule.SquarePulse{Amplitude: 0.1, Duration: 2e-8, Port: "q0:mw", Clock: "q0.01"}
+	builder := newBuilder(t, "sweep", 1)
+	add(t, builder, schedule.LoopOperation{
+		Body:        schedule.SteppedOperation{Operation: pulse, Step: 0.05},
+		Repetitions: 4, Strategy: schedule.Realtime,
+	})
+	loop := build(t, builder)["operations"].([]any)[0].(map[string]any)
+	body := loop["body"].(map[string]any)
+	if body["name"] != "SteppedOperation" || body["step"] != 0.05 {
+		t.Fatalf("the loop is %v", loop)
 	}
 }
 

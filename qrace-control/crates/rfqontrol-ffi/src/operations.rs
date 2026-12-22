@@ -217,7 +217,7 @@ fn get_invalid(message: String) -> Error {
 }
 
 /// The variant an enum taken as a number names, in the order of its values from 1; `None` for 0.
-fn get_variant<T: Copy>(value: u32, name: &str, variants: &[T]) -> Result<Option<T>> {
+pub(crate) fn get_variant<T: Copy>(value: u32, name: &str, variants: &[T]) -> Result<Option<T>> {
     if value == 0 {
         return Ok(None);
     }
@@ -1293,6 +1293,40 @@ pub unsafe extern "C" fn rfq_operation_schedule(
     unsafe {
         make(operation, || {
             Ok(get(schedule, "schedule")?.0.clone().into())
+        })
+    }
+}
+
+/// Makes a pulse of which a parameter steps each pass of the loop it is in: what `operation`
+/// is given in the first pass, and `step` more in each pass after it. The parameter is the
+/// amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
+/// `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds. `operation` is
+/// copied.
+///
+/// # Safety
+///
+/// `operation` must be a handle of an operation, and `stepped` point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_stepped(
+    operation: *const RfqOperation,
+    step: f64,
+    stepped: *mut *mut RfqOperation,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        make(stepped, || {
+            let Operation::Pulse(pulse) = &get(operation, "operation")?.0 else {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    "a pulse operation steps, not a gate or a schedule",
+                ));
+            };
+            Ok(PulseOperation::SteppedOperation {
+                step,
+                operation: Box::new(pulse.clone()),
+            }
+            .into())
         })
     }
 }

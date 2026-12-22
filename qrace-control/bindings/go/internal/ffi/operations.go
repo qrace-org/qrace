@@ -643,6 +643,18 @@ func Timestamp(port, clock string) (Operation, error) {
 	})
 }
 
+// Stepped makes a pulse of which a parameter steps each pass of the loop it is in.
+func Stepped(operation Operation, step float64) (Operation, error) {
+	h, err := operation.get()
+	if err != nil {
+		return Operation{}, err
+	}
+	defer runtime.KeepAlive(h)
+	return makeOperation(func(_ *args, out **C.RfqOperation) C.RfqStatus {
+		return C.rfq_operation_stepped(h.pointer, C.double(step), out)
+	})
+}
+
 // Loop makes an operation that does its body a number of times.
 func Loop(body Operation, repetitions, strategy uint32) (Operation, error) {
 	h, err := body.get()

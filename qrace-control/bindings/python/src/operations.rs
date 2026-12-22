@@ -495,6 +495,17 @@ operation! {
 }
 
 operation! {
+    /// A pulse of which a parameter steps each pass of the loop it is in: what `operation` is
+    /// given in the first pass, and `step` more in each pass after it. The parameter is the
+    /// amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
+    /// `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds.
+    SteppedOperation(SteppedFields) = Pulse(PulseOperation::SteppedOperation {
+        operation: Box<PulseOperation>,
+        step: f64,
+    })
+}
+
+operation! {
     /// An operation done only if the last measurement with the `feedback_trigger_label` came to
     /// 1, or, with `other_feedback_trigger_labels`, if the measurements of all the labels did as
     /// `feedback_trigger_operator` says.
@@ -607,6 +618,7 @@ classes! {
     ConditionalReset(ConditionalResetFields),
     LoopOperation(LoopFields),
     ConditionalOperation(ConditionalFields),
+    SteppedOperation(SteppedFields),
 }
 
 /// An operation is one of the classes of this module, or a `Schedule`, which is done as one.
@@ -642,6 +654,33 @@ impl Field for Operation {
     }
 
     /// The operation as a schedule writes it, with its `name`.
+    fn to_plain<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        Ok(pythonize(py, self)?)
+    }
+
+    fn is_same(&self, other: &Self) -> bool {
+        self == other
+    }
+
+    fn hash_into(&self, state: &mut DefaultHasher) {
+        serde_json::to_string(self).unwrap_or_default().hash(state);
+    }
+}
+
+/// A pulse operation is one of the classes of this module that acts on a port or a clock, or
+/// waits.
+impl Field for PulseOperation {
+    fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
+        match Operation::from_py(value, place)? {
+            Operation::Pulse(pulse) => Ok(pulse),
+            _ => Err(place.get_type_err("a pulse operation", value)),
+        }
+    }
+
+    fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        Operation::Pulse(self.clone()).to_object(py)
+    }
+
     fn to_plain<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         Ok(pythonize(py, self)?)
     }

@@ -43,6 +43,7 @@ from rfqontrol.operations import (
     Rz,
     SetClockPhase,
     SquarePulse,
+    SteppedOperation,
     ThresholdedIQIntegration,
     Timetag,
     TimeRef,
@@ -153,6 +154,21 @@ def test_a_loop_and_a_conditional_hold_an_operation():
     assert conditional.other_feedback_trigger_labels == ("m1",)
     assert conditional.to_dict()["body"]["name"] == "LoopOperation"
     assert ConditionalOperation.from_dict(conditional.to_dict()) == conditional
+
+
+def test_a_stepped_operation_holds_a_pulse():
+    pulse = SquarePulse(amplitude=0.1, duration=2e-8, port="q0:mw", clock="q0.01")
+    stepped = SteppedOperation(operation=pulse, step=0.05)
+    loop = LoopOperation(body=stepped, repetitions=4, strategy=LoopStrategy.REALTIME)
+
+    assert stepped.operation == pulse
+    assert loop.body == stepped
+    assert LoopOperation.from_dict(loop.to_dict()) == loop
+    with pytest.raises(TypeError, match="a pulse operation"):
+        SteppedOperation(operation=X(qubit="q0"), step=0.1)  # type: ignore[arg-type]
+    with pytest.raises(RfqontrolError) as error:
+        SteppedOperation(operation=pulse, step=math.inf)
+    assert_invalid(error, "step")
 
 
 def test_a_schedule_built_in_code_is_the_one_read_from_json():

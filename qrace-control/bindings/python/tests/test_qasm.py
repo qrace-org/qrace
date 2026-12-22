@@ -23,6 +23,7 @@ from rfqontrol import (
     compile_to_device,
     convert_to_schedule,
 )
+from rfqontrol.operations import LoopStrategy
 from rfqontrol.qblox import Cluster, HardwareConfig
 
 TIMEOUT = 5.0
@@ -112,6 +113,16 @@ def test_a_box_and_a_gate_of_a_given_length_are_schedules_of_that_length():
         rfqontrol.compile("qubit q;\nbox[30ns] { x q; x q; }", DEVICE, HARDWARE, SHOTS)
     assert raised.value.kind == ErrorKind.INVALID_INPUT
     assert "is given 30 ns and its operations take" in str(raised.value)
+
+
+def test_a_sweep_is_a_loop_unless_loops_are_written_out():
+    program = "qubit q; for int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }"
+
+    looped = convert_to_schedule(program).to_dict()["operations"]
+    written = convert_to_schedule(program, loop_strategy=LoopStrategy.UNROLLED).to_dict()["operations"]
+
+    assert [operation["name"] for operation in looped] == ["LoopOperation"]
+    assert len(written) == 8
 
 
 def test_dt_is_as_long_as_the_time_step_that_is_given():

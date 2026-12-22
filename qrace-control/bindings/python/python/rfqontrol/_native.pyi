@@ -1314,6 +1314,24 @@ class LoopOperation:
     def __hash__(self) -> int: ...
 
 @final
+class SteppedOperation:
+    """A pulse of which a parameter steps each pass of the loop it is in: what `operation` is
+    given in the first pass, and `step` more in each pass after it. The parameter is the
+    amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
+    `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds."""
+
+    def __init__(self, *, operation: Operation, step: float) -> None: ...
+    @property
+    def operation(self) -> Operation: ...
+    @property
+    def step(self) -> float: ...
+    @classmethod
+    def from_dict(cls, data: abc.Mapping[str, Any]) -> "SteppedOperation": ...
+    def to_dict(self) -> dict[str, Any]: ...
+    def replace(self, **changes: Any) -> "SteppedOperation": ...
+    def __hash__(self) -> int: ...
+
+@final
 class ConditionalOperation:
     """An operation done only if the last measurement with the `feedback_trigger_label` came to 1,
     or, with `other_feedback_trigger_labels`, if the measurements of all the labels did as
@@ -1386,6 +1404,7 @@ Operation: TypeAlias = (
     | LoopOperation
     | ConditionalOperation
     | Schedule
+    | SteppedOperation
 )
 
 
@@ -1561,6 +1580,7 @@ def convert_to_schedule(
     inputs: abc.Mapping[str, bool | int | float | abc.Sequence[Any]] | None = None,
     includes: abc.Mapping[str, str] | None = None,
     time_step: float | None = None,
+    loop_strategy: LoopStrategy | None = None,
     repetitions: int | None = None,
 ) -> Schedule:
     """Converts an OpenQASM 3 program to a schedule of gates, run `repetitions` times (once if
@@ -1569,7 +1589,9 @@ def convert_to_schedule(
     `inputs` is the value of each `input` of the program, by name; an array is a list, with a
     list in it for each dimension after the first, and a duration is a number of seconds.
     `includes` is the text of each file the program includes, by the name it is included as.
-    `time_step` is how long `1dt` is, in seconds.
+    `time_step` is how long `1dt` is, in seconds. A `for` over a range that the instrument
+    can run is a `LoopOperation` of the schedule; with the `loop_strategy`
+    `LoopStrategy.UNROLLED` every loop is written out.
     """
 
 def compile_program(
@@ -1581,10 +1603,11 @@ def compile_program(
     inputs: abc.Mapping[str, bool | int | float | abc.Sequence[Any]] | None = None,
     includes: abc.Mapping[str, str] | None = None,
     time_step: float | None = None,
+    loop_strategy: LoopStrategy | None = None,
 ) -> CompiledInstructions:
     """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 
-    `inputs`, `includes` and `time_step` are as for `convert_to_schedule`.
+    `inputs`, `includes`, `time_step` and `loop_strategy` are as for `convert_to_schedule`.
     """
 
 def compile_to_device(schedule: Schedule, device_config: DeviceConfig) -> TimedSchedule:

@@ -680,6 +680,23 @@ func (o LoopOperation) operation() (ffi.Operation, error) {
 	return ffi.Loop(body, o.Repetitions, uint32(o.Strategy))
 }
 
+// SteppedOperation is a pulse of which a parameter steps each pass of the loop it is in: what
+// Operation is given in the first pass, and Step more in each pass after it. The parameter is
+// the amplitude of a pulse, the frequency of a SetClockFrequency in Hz, the shift of a
+// ShiftClockPhase in degrees, or the duration of an IdlePulse in seconds.
+type SteppedOperation struct {
+	Operation Spec
+	Step      float64
+}
+
+func (o SteppedOperation) operation() (ffi.Operation, error) {
+	operation, err := getOperation(o.Operation)
+	if err != nil {
+		return ffi.Operation{}, err
+	}
+	return ffi.Stepped(operation, o.Step)
+}
+
 // TriggerOperator is which of the measurements a ConditionalOperation is on came to 1 for it to
 // be done. 0 is TriggerOr.
 type TriggerOperator uint32
