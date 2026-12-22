@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- As late as possible, a schedule that places an operation against one before it, as a converted program does,
+  is compiled in order instead of refused: timed as soon as possible, then each operation moved as late as what
+  is placed after it allows, the last on each qubit ending with the schedule, as in qiskit's ALAP. A placement
+  that names `ref_pt_new` is kept, its two operations moving as one. A schedule placed against the next
+  operation is read as before; one that mixes the two is `Unsupported`.
 - Python: every type is rfqontrol's own Rust type as a frozen class, so one source of truth: the twin's
   `Chip`, `Transmon`, `Resonator`, `Coupler`, `Wiring`, `Connector`, `Feedline`, `FluxLine` and
   `BiasLine`; a cluster's `Sequence`, `Waveform`, `AcquisitionSpec`, `Identity`, `Module`,
@@ -280,6 +285,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The OpenQASM converter names `ref_pt_new` for an operation of a `cal` or `defcal` placed against another of
+  it, so that a calibration's pulses keep their times as late as possible, and does the same for the
+  measurements of a register; a conditional is placed against what it follows by `ref_op`. Times as soon as
+  possible do not change.
 - Breaking: Python and Go take and return the types above, not dicts, JSON or YAML text: `compile`,
   `compile_to_device`, `compile_program`, `convert_to_schedule`, the twin's `start` (Python:
   `Twin.start(chip, wiring, ...)`; Go: `twin.Start(chip, wiring, Options)`), and a cluster's calls,
