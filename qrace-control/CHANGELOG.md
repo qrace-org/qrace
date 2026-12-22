@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and weights, clears the flags of a sequencer, and keeps marker inversion, the external trigger input, the
   LED brightness and the predistortion filters, so a snapshot of a cluster of QCM and QRM modules leaves no
   error.
+- The twin is compared with tergite-twin's own cluster on whole programs: a Rabi oscillation, a T1 decay and
+  a Ramsey fringe.
 
 ### Changed
 

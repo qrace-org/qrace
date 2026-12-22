@@ -125,6 +125,16 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 --with scipy --with pydanti
     tests/reference/coupler_chip.py ../tergite-twin
 ```
 
+Whole programs are compared too: `tests/reference/twin_cluster.py` compiles those of
+`crates/rfqontrol-twin/tests/data/cluster` with rfqontrol's Python package, built from this checkout, and runs
+them on tergite-twin's own cluster. That needs the `qblox-instruments` tergite-twin takes. After changing a
+program, or the chip, wiring or configurations beside them, write the fixture again:
+
+```shell
+uv run --python 3.12 --with qblox-instruments==1.3.1 --with scipy --with pydantic --with threadpoolctl \
+    --with 'qcodes<0.57' --with ./bindings/python tests/reference/twin_cluster.py ../tergite-twin
+```
+
 ### Code structure
 
 The conventions are tergite-tuner's, so the two read alike. Code reads like an article: the overview first, the

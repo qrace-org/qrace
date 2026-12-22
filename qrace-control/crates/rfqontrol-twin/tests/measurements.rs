@@ -12,7 +12,8 @@
 
 //! A lab's first measurements of a transmon, as OpenQASM 3 programs that rfqontrol compiles and
 //! runs on a cluster with the twin behind it. Each finds a value of the chip within what its
-//! shots and its steps allow.
+//! shots and its steps allow. The programs in `tests/data/cluster` read as tergite-twin's own
+//! cluster reads them, from `tests/fixtures/twin_cluster.json`.
 
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
@@ -25,6 +26,7 @@ use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use rfqontrol::schedule::QuantumDevice;
 use rfqontrol_emulator::qblox::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, ModuleType};
 use rfqontrol_twin::{Chip, PhaseDirection, Twin, Wiring};
+use serde_json::Value;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -34,6 +36,11 @@ const READOUT_FREQUENCY: f64 = 6.4995e9;
 /// The duration of a drive pulse, in ns, and the amplitude at which it is a pi pulse.
 const PULSE_DURATION: u32 = 40;
 const PI_AMPLITUDE: f64 = 0.5;
+/// What tergite-twin's cluster reads of the programs in `tests/data/cluster`.
+const CLUSTER_FIXTURE: &str = include_str!("fixtures/twin_cluster.json");
+/// What tergite-twin's cluster scales its readings by: it writes a bin's integration times 2047
+/// squared, where a driver of qblox-instruments divides it by 2048 squared.
+const TERGITE_SCALE: f64 = (2047.0 / 2048.0) * (2047.0 / 2048.0);
 /// What lets a transmon relax between shots, in µs: five times its T1.
 const RESET: u32 = 300;
 
@@ -56,10 +63,14 @@ fn start(chip: Chip) -> ClusterEmulator {
 /// Runs a program of captures `c[0]`, `c[1]` and so on, and gives the mean of each over the
 /// shots.
 fn run(emulator: &ClusterEmulator, program: &str) -> Vec<Complex64> {
+    run_shots(emulator, program, SHOTS)
+}
+
+fn run_shots(emulator: &ClusterEmulator, program: &str, shots: u32) -> Vec<Complex64> {
     let read = |name: &str| std::fs::read_to_string(Path::new(DATA).join(name)).unwrap();
     let device = QuantumDevice::from_json_or_yaml(&read("device_config.yaml")).unwrap();
     let hardware = HardwareConfig::from_json_or_yaml(&read("hardware_config.json")).unwrap();
-    let compiled = rfqontrol::compile(program, SHOTS, &device, &hardware).unwrap();
+    let compiled = rfqontrol::compile(program, shots, &device, &hardware).unwrap();
     let instructions = &compiled.clusters["cluster"];
     let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
     cluster.prepare(instructions).unwrap();
@@ -309,6 +320,69 @@ fn a_relaxation_finds_t1() {
             .sum::<f64>();
     let found = -1.0 / slope;
     assert!((found - 60e-6).abs() < 6e-6, "T1 is {found}");
+}
+
+/// Each reading is that of tergite-twin's cluster, but for the noise: the two draw the level
+/// of every shot and the noise on it from generators of their own. A reading is between those of
+/// |0> and |1>, `population` of the way, and the two differ along and across that line by at
+/// most five standard deviations of the difference, and by about one in the mean.
+#[test]
+fn programs_read_as_on_the_cluster_of_tergite_twin() {
+    let fixture: Value = serde_json::from_str(CLUSTER_FIXTURE).unwrap();
+    let shots = u32::try_from(fixture["shots"].as_u64().unwrap()).unwrap();
+    let get_readings = |name: &str| -> Vec<Complex64> {
+        serde_json::from_value::<Vec<[f64; 2]>>(fixture["readings"][name].clone())
+            .unwrap()
+            .into_iter()
+            .map(|[re, im]| Complex64::new(re, im) / TERGITE_SCALE)
+            .collect()
+    };
+    // The Rabi oscillation starts with no drive, and has a pi pulse as its sixth step.
+    let rabi = get_readings("rabi");
+    let (ground, span) = (rabi[0], rabi[5] - rabi[0]);
+    let count = f64::from(shots);
+    let wiring = Wiring::read(&Path::new(DATA).join("wiring.toml")).unwrap();
+    // The feedline's noise is given over 1 µs, as long as each capture.
+    let readout_noise = wiring.feedlines[0].noise;
+    let emulator = start(get_chip());
+    let mut squares = Vec::new();
+    for name in ["rabi", "t1", "ramsey"] {
+        let program =
+            std::fs::read_to_string(Path::new(DATA).join(format!("cluster/{name}.qasm"))).unwrap();
+        let expected = get_readings(name);
+
+        let readings = run_shots(&emulator, &program, shots);
+
+        assert_eq!(readings.len(), expected.len());
+        for (index, (reading, expected)) in readings.iter().zip(&expected).enumerate() {
+            let get_population = |value: Complex64| ((value - ground) / span).re;
+            let population = ((get_population(*reading) + get_population(*expected)) / 2.0)
+                .clamp(1.0 / count, 1.0 - 1.0 / count);
+            // Each mean has the variance of its drawn levels along the line, and of the noise.
+            let noise = (readout_noise / span.norm()).powi(2) / count;
+            let along = 2.0 * (population * (1.0 - population) / count + noise);
+            let across = 2.0 * noise;
+            let difference = (reading - expected) / span;
+            for (part, variance) in [(difference.re, along), (difference.im, across)] {
+                let deviations = part / variance.sqrt();
+                assert!(
+                    deviations.abs() < 5.0,
+                    "{name}[{index}] is {reading}, and on tergite-twin {expected}: \
+                     {deviations:.1} standard deviations"
+                );
+                squares.push(deviations * deviations);
+            }
+        }
+    }
+    let mean = squares.iter().sum::<f64>() / squares.len() as f64;
+    eprintln!(
+        "mean square {mean:.2}, largest {:.2}",
+        squares.iter().copied().fold(0.0, f64::max).sqrt()
+    );
+    assert!(
+        mean < 2.0,
+        "the readings differ by {mean:.2} variances in the mean"
+    );
 }
 
 /// A seeded twin repeats a series of runs, and each run of the series draws its own noise.
