@@ -421,6 +421,13 @@ played by sequencers that count the triggers at that address:
   sequencer that plays it forgets its count when an acquisition it plays on starts, so a conditional
   on an earlier result than the last one its sequencers play on is `InvalidInput`. Several
   conditionals may play on one result.
+- A result is counted 364 ns after its acquisition ends, so one that is not to be played on may be
+  counted after the next acquisition has started: that of an earlier acquisition on the port, or of
+  the last one of the repetition or the pass before. A sequencer then sets its count back later, once
+  such results have been counted and before the one it plays on is. The program's timing stays as it
+  is. It is `InvalidInput` if there is no such time, when the sequencer is free for 4 ns and the
+  conditional has not started, or if a result would be counted while the conditional is played. A
+  result of the last repetition of an earlier run is not reckoned with.
 - A conditional on several labels needs each of them so. Its results are acquired at once: a
   sequencer has forgotten the first of two that are acquired one after the other.
 - A sequencer that sends results sends that of every acquisition it does: its acquisitions have one

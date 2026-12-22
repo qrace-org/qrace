@@ -83,9 +83,6 @@ Answers these prototypes wait on. None is a prototype.
 - A condition, or those of an `if` in another, that is none of the six operators a cluster takes on a set of
   results, such as `a && !b`. A sequencer can invert what it counts at an address, which would make some of
   them one, but for all its conditionals at once.
-- A result that is sent less than 364 ns before the acquisition that a conditional plays on starts is
-  counted with that one: that of an earlier measurement of the qubit, or of the last one of the repetition
-  before, where no `reset` or wait is between them. The Qblox compiler does not check this yet.
 - `stretch`, `durationof` and `get_phase`: how long a gate takes and what phase a frame has are known when
   the schedule is compiled for a device, which is after the program is converted. They need durations and
   phases that are worked out there, which a schedule has no place for yet.

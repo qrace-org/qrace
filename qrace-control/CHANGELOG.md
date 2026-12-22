@@ -24,6 +24,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   decomposition to at most three `CNOT`, as few as its matrix takes, instead of gates with controls: the root
   of a `swap` is three `CNOT` instead of eight. With a further control it is converted as before.
 
+### Fixed
+
+- A conditional no longer counts a result sent less than 364 ns before the acquisition it plays on
+  starts, such as that of the measurement before it or of the last one of the repetition before: the
+  count of triggers is set back once it has been counted. A program where that takes other timing is
+  `InvalidInput`.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added

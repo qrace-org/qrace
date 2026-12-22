@@ -82,6 +82,7 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
     let latencies = get_latency_corrections(&port_clocks, &config.hardware_options)?;
     let lo_frequencies =
         get_local_oscillator_frequencies(&sequencers, &config.hardware_options, &schedule.clocks)?;
+    feedback.place_resets(schedule, &port_clocks, &latencies)?;
 
     let mut clusters: BTreeMap<String, ClusterInstructions> = BTreeMap::new();
     // The sequencers of a module follow one another, by index.
@@ -1140,6 +1141,97 @@ mod tests {
             r#"{{"time": {time}e-9, "name": "ConditionalOperation", "duration": {duration}e-9,
                 "feedback_trigger_label": "{label}", "operations": [{operations}]}}"#
         )
+    }
+
+    /// The drive's instructions in one repetition of a schedule that is played four times.
+    fn get_repeated_drive(operations: &[String]) -> Vec<String> {
+        let schedule = TimedSchedule::from_json(&format!(
+            r#"{{"name": "test", "repetitions": 4, "clocks": {{"q0.01": 5e7, "q0.ro": 3e7}},
+                "operations": [{}]}}"#,
+            operations.join(",")
+        ));
+        let config = HardwareConfig::from_json(&CONFIG.replace("OPTIONS", "{}")).unwrap();
+        let compiled = compile(&schedule.unwrap(), &config).unwrap();
+        get_loop_body(&compiled, 2)
+    }
+
+    #[test]
+    fn a_count_is_set_back_once_the_results_that_are_not_played_on_are_counted() {
+        let readout = |time: u32| get_feedback_readout(time, "q0", "q0.ro");
+        let conditional = get_conditional(700, 24, "q0", &at(PULSE, 700));
+        let last = at(&get_acquisition("last", "q0:res", ""), 1000);
+        let get_reset = |body: Vec<String>| body[..body.len().min(4)].to_vec();
+
+        // Active reset: what is played on is the one result of a repetition.
+        let alone = get_repeated_drive(&[readout(0), conditional.clone()]);
+        // The last result of a repetition is counted 360 ns into the next, which starts 4 ns
+        // after its schedule does.
+        let followed = get_repeated_drive(&[readout(0), conditional, last]);
+
+        assert_eq!(
+            get_reset(alone),
+            [
+                "reset_ph",
+                "upd_param 8",
+                "latch_rst 696",
+                "set_cond 1,1,0,4"
+            ]
+        );
+        assert_eq!(
+            get_reset(followed),
+            [
+                "reset_ph",
+                "upd_param 368",
+                "latch_rst 336",
+                "set_cond 1,1,0,4"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_count_of_a_loop_is_set_back_after_the_result_of_the_pass_before() {
+        let pass = [
+            get_feedback_readout(0, "q0", "q0.ro"),
+            get_conditional(700, 24, "q0", &at(PULSE, 700)),
+            at(&get_acquisition("last", "q0:res", ""), 1000),
+        ];
+
+        let compiled = compile_test(&get_loop(0, 3, 1300, &pass.join(",")), "{}").unwrap();
+
+        let drive = get_loop_body(&compiled, 2);
+        let reset = drive.iter().position(|line| line.starts_with("latch_rst"));
+        assert_eq!(drive[reset.unwrap() - 1], "wait 368", "{drive:?}");
+    }
+
+    #[test]
+    fn a_result_that_would_be_counted_with_the_one_played_on_is_refused() {
+        let first = get_acquisition("first", "q0:res", "");
+        let readout = |time: u32| get_feedback_readout(time, "q0", "q0.ro");
+        let conditional =
+            |time: u32, duration: u32| get_conditional(time, duration, "q0", &at(PULSE, time));
+        let later = at(&get_acquisition("later", "q0:res", ""), 800);
+        let cases = [
+            // It is counted at 664 ns, and what plays on the second starts at 660 ns.
+            (
+                [first, readout(300), conditional(660, 24)],
+                "operation 0 sends its result to 'q0', and operation 2, a ConditionalOperation \
+                 on the result of an acquisition after it, would count it with that one. The \
+                 count is set back between the two, for which they have to be 12 ns further apart",
+            ),
+            // It is counted at 1464 ns, while the conditional is played.
+            (
+                [readout(0), conditional(700, 1000), later],
+                "operation 2 sends its result to 'q0' while operation 1, a ConditionalOperation \
+                 on an earlier one, is played, which would count it: operation 2 has to start \
+                 236 ns later",
+            ),
+        ];
+        for (operations, text) in cases {
+            let error = compile_test(&operations.join(","), "{}").unwrap_err();
+
+            assert_eq!(error.kind, ErrorKind::InvalidInput, "{error}");
+            assert!(error.to_string().contains(text), "{error}");
+        }
     }
 
     /// The instructions of one repetition, without their comments.

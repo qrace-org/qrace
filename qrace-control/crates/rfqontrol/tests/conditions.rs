@@ -43,9 +43,15 @@ const PULSE: usize = 40;
 /// A shot for each value of `c[1]` and `c[0]`.
 const SHOTS: u32 = 4;
 
+/// What `q[1]` and `q[0]` measure in a readout: of which shot, and which of its readouts.
+type Outcomes = fn(u32, usize) -> u32;
+
 /// Reads out what each shot is to measure, and counts the pulses that `q[0]` was driven with
-/// between the two readouts of a shot.
+/// between the last two readouts of a shot.
 struct Script {
+    outcomes: Outcomes,
+    /// The readouts of a shot.
+    per_shot: usize,
     /// When the readout before was.
     last: i64,
     /// How many readouts there were.
@@ -71,8 +77,8 @@ impl Link for Script {
             return Vec::new();
         }
         if start != self.last {
-            // The second readout of a shot is the one after what is played.
-            if self.readouts % 2 == 1 {
+            // The last readout of a shot is the one after what is played.
+            if self.readouts % self.per_shot == self.per_shot - 1 {
                 let samples = outputs
                     .get_tones(DRIVE, self.last, start)
                     .iter()
@@ -87,11 +93,17 @@ impl Link for Script {
             self.last = start;
             self.readouts += 1;
         }
-        let shot = (self.readouts - 1) / 2;
+        let readout = self.readouts - 1;
+        let shot = (readout / self.per_shot) as u32;
+        let outcome = (self.outcomes)(shot, readout % self.per_shot);
         let tones = READOUT_FREQUENCIES.iter().enumerate();
         tones
             .map(|(qubit, &frequency)| {
-                let amplitude = if (shot >> qubit) & 1 == 1 { 0.2 } else { -0.2 };
+                let amplitude = if (outcome >> qubit) & 1 == 1 {
+                    0.2
+                } else {
+                    -0.2
+                };
                 Tone {
                     start,
                     envelope: vec![Complex64::new(amplitude, 0.0); (stop - start) as usize],
@@ -118,13 +130,28 @@ fn get_device() -> QuantumDevice {
 }
 
 /// How many pulses `q[0]` is played in each shot between the readout of `c`, which `body`
-/// starts with, and the readout that ends the shot.
-///
-/// Each shot starts with a `reset`, so that the result of the readout that ended the one before
-/// is counted before this one sets its count back.
+/// starts with, and the readout that ends the shot. In a shot, both readouts give the number of
+/// the shot.
 fn run(body: &str) -> Vec<usize> {
-    let program =
-        format!("OPENQASM 3; qubit[2] q; bit[2] c; bit e; reset q; {body} e = measure q[0];");
+    let program = format!("{body} e = measure q[0];");
+    let (pulses, results) = play(&program, 2, |shot, _| shot);
+    // What was measured is what the script says, so the conditions were on it.
+    for (bit, shift) in [("c[0]", 0), ("c[1]", 1)] {
+        let expected = (0..SHOTS).map(|shot| f64::from((shot >> shift) & 1));
+        assert_eq!(results[bit], expected.collect::<Vec<_>>(), "{body}: {bit}");
+    }
+    pulses
+}
+
+/// Runs a program with `qubit[2] q;`, `bit[2] c;`, `bit[2] d;` and `bit e;`, whose shots have
+/// `per_shot` readouts each, and gives the pulses that `q[0]` is played between the last two of
+/// each shot, and the bits that were measured.
+fn play(
+    body: &str,
+    per_shot: usize,
+    outcomes: Outcomes,
+) -> (Vec<usize>, BTreeMap<String, Vec<f64>>) {
+    let program = format!("OPENQASM 3; qubit[2] q; bit[2] c; bit[2] d; bit e; {body}");
     let hardware = HardwareConfig::from_json_or_yaml(HARDWARE).unwrap();
     let compiled = compile(&program, SHOTS, &get_device(), &hardware)
         .unwrap_or_else(|error| panic!("{body}: {error}"));
@@ -139,6 +166,8 @@ fn run(body: &str) -> Vec<usize> {
     });
     let pulses = Arc::new(Mutex::new(Vec::new()));
     emulator.set_link(Box::new(Script {
+        outcomes,
+        per_shot,
         last: -1,
         readouts: 0,
         pulses: Arc::clone(&pulses),
@@ -148,16 +177,14 @@ fn run(body: &str) -> Vec<usize> {
     cluster.start(instructions).unwrap();
     cluster.wait_done(instructions, TIMEOUT).unwrap();
     let results = cluster.get_results(instructions).unwrap();
-    // What was measured is what the script says, so the conditions were on it.
-    for (bit, shift) in [("c[0]", 0), ("c[1]", 1)] {
-        let expected = (0..SHOTS).map(|shot| f64::from((shot >> shift) & 1));
-        assert_eq!(
-            results[bit].values,
-            AcquisitionValues::Thresholded(expected.collect()),
-            "{body}: {bit}"
-        );
-    }
-    pulses.lock().unwrap().clone()
+    let results = results
+        .into_iter()
+        .filter_map(|(label, result)| match result.values {
+            AcquisitionValues::Thresholded(values) => Some((label, values)),
+            _ => None,
+        })
+        .collect();
+    (pulses.lock().unwrap().clone(), results)
 }
 
 /// What a program plays in the shots where `c[1]` and `c[0]` are 00, 01, 10 and 11.
@@ -212,4 +239,29 @@ fn a_switch_whose_default_is_that_two_bits_differ_is_played_on_it() {
             _ => 3,
         })
     );
+}
+
+/// A result is counted 364 ns after its acquisition ends, which is after the next has started:
+/// the count is set back once it has been counted.
+#[test]
+fn an_if_is_not_played_on_the_readout_right_before_the_one_it_is_on() {
+    // `d` measures what `c` does not.
+    let (pulses, _) = play(
+        "d = measure q; c = measure q; if (c[0]) { x q[0]; } e = measure q[0];",
+        3,
+        |shot, readout| if readout == 0 { !shot } else { shot },
+    );
+    assert_eq!(pulses, get_expected(|a, _| usize::from(a)));
+}
+
+/// The readout that ends a shot is counted in the next one, which starts at once.
+#[test]
+fn an_if_is_not_played_on_the_last_readout_of_the_shot_before() {
+    // The last readout of a shot measures what the next shot does not.
+    let (pulses, _) = play(
+        "c = measure q; if (c[0]) { x q[0]; } e = measure q[0];",
+        2,
+        |shot, readout| if readout == 0 { shot } else { !(shot + 1) },
+    );
+    assert_eq!(pulses, get_expected(|a, _| usize::from(a)));
 }
