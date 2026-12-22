@@ -80,7 +80,7 @@ func TestATwinThatCannotBeStartedIsInvalidInput(t *testing.T) {
 	}
 	_, err := twin.ParseChip("not a chip", tuner.TOML)
 	invalid("chip", err)
-	_, err = twin.NewWiring(map[string]any{"drives": 5})
+	_, err = twin.ParseWiring(`{"drives": 5}`, tuner.JSON)
 	invalid("wiring", err)
 	_, err = twin.Start(twin.Chip{}, twin.Wiring{}, twin.Options{})
 	invalid("zero values", err)

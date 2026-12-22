@@ -113,9 +113,10 @@ func ReadChip(path string) (Chip, error) {
 	return ParseChip(text, format)
 }
 
-// NewChip makes a chip of a value that marshals to its JSON, such as rfqontrol's twin.Chip.
-func NewChip(value any) (Chip, error) {
-	text, err := marshal(value, "chip")
+// NewChip makes a chip of rfqontrol's own, such as its Go module's twin.Chip, which the
+// library reads and checks again.
+func NewChip(chip json.Marshaler) (Chip, error) {
+	text, err := marshal(chip, "chip")
 	if err != nil {
 		return Chip{}, err
 	}
@@ -145,9 +146,10 @@ func ReadWiring(path string) (Wiring, error) {
 	return ParseWiring(text, format)
 }
 
-// NewWiring makes a wiring of a value that marshals to its JSON, such as rfqontrol's twin.Wiring.
-func NewWiring(value any) (Wiring, error) {
-	text, err := marshal(value, "wiring")
+// NewWiring makes a wiring of rfqontrol's own, such as its Go module's twin.Wiring, which the
+// library reads and checks again.
+func NewWiring(wiring json.Marshaler) (Wiring, error) {
+	text, err := marshal(wiring, "wiring")
 	if err != nil {
 		return Wiring{}, err
 	}
@@ -301,7 +303,7 @@ func readFile(path string) (string, tuner.Format, error) {
 	return string(text), format, nil
 }
 
-func marshal(value any, name string) (string, error) {
+func marshal(value json.Marshaler, name string) (string, error) {
 	text, err := json.Marshal(value)
 	if err != nil {
 		return "", invalid("the %s cannot be written as JSON: %v", name, err)

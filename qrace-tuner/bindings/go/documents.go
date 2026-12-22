@@ -99,7 +99,7 @@ func readFile(k kind, path string) (document, error) {
 }
 
 // newDocument has the library read and check a value that marshals to the JSON of a document.
-func newDocument(k kind, value any) (document, error) {
+func newDocument(k kind, value json.Marshaler) (document, error) {
 	text, err := json.Marshal(value)
 	if err != nil {
 		return document{}, invalid("the %s cannot be written as JSON: %v", names[k], err)
@@ -110,7 +110,7 @@ func newDocument(k kind, value any) (document, error) {
 // JSON is the document as the library writes it.
 func (d document) JSON() (string, error) {
 	if d.handle == nil {
-		return "", invalid("the zero value holds no document: make one with Parse, Read or New")
+		return "", invalid("the zero value holds no document: make one with Parse or Read")
 	}
 	defer runtime.KeepAlive(d.handle)
 	var text *C.char
@@ -197,12 +197,6 @@ func ReadDeviceConfig(path string) (DeviceConfig, error) {
 	return DeviceConfig{read}, err
 }
 
-// NewDeviceConfig makes a device configuration of a value that marshals to its JSON.
-func NewDeviceConfig(value any) (DeviceConfig, error) {
-	read, err := newDocument(deviceConfigKind, value)
-	return DeviceConfig{read}, err
-}
-
 // NodeConfig is tergite-tuner's node_config.toml: values laid over the device state while a node
 // runs, by node, then by element or "all". It is checked and held as DeviceConfig is; the zero
 // value is none, which a session may be opened with.
@@ -217,12 +211,6 @@ func ParseNodeConfig(text string, format Format) (NodeConfig, error) {
 // ReadNodeConfig reads a node configuration from a file ending in .toml or .json.
 func ReadNodeConfig(path string) (NodeConfig, error) {
 	read, err := readFile(nodeConfigKind, path)
-	return NodeConfig{read}, err
-}
-
-// NewNodeConfig makes a node configuration of a value that marshals to its JSON.
-func NewNodeConfig(value any) (NodeConfig, error) {
-	read, err := newDocument(nodeConfigKind, value)
 	return NodeConfig{read}, err
 }
 
@@ -243,16 +231,10 @@ func ReadSPIConfig(path string) (SPIConfig, error) {
 	return SPIConfig{read}, err
 }
 
-// NewSPIConfig makes an SPI configuration of a value that marshals to its JSON.
-func NewSPIConfig(value any) (SPIConfig, error) {
-	read, err := newDocument(spiConfigKind, value)
-	return SPIConfig{read}, err
-}
-
 // HardwareConfig is qblox-scheduler's hardware configuration, as rfqontrol reads and checks it.
 // It is checked and held as DeviceConfig is; the zero value holds none, and Open refuses it.
 //
-// rfqontrol's own qblox.HardwareConfig marshals to the JSON NewHardwareConfig takes.
+// NewHardwareConfig takes rfqontrol's own qblox.HardwareConfig.
 type HardwareConfig struct{ document }
 
 // ParseHardwareConfig reads the text of a hardware configuration, JSON or YAML.
@@ -267,10 +249,10 @@ func ReadHardwareConfig(path string) (HardwareConfig, error) {
 	return HardwareConfig{read}, err
 }
 
-// NewHardwareConfig makes a hardware configuration of a value that marshals to its JSON, such as
-// rfqontrol's qblox.HardwareConfig or a map.
-func NewHardwareConfig(value any) (HardwareConfig, error) {
-	read, err := newDocument(hardwareConfigKind, value)
+// NewHardwareConfig makes a hardware configuration of rfqontrol's own, such as its Go module's
+// qblox.HardwareConfig, which the library reads and checks again.
+func NewHardwareConfig(config json.Marshaler) (HardwareConfig, error) {
+	read, err := newDocument(hardwareConfigKind, config)
 	return HardwareConfig{read}, err
 }
 
@@ -306,11 +288,6 @@ func ParseDeviceState(text string, format Format) (DeviceState, error) {
 // results.json of a session's output.
 func ReadDeviceState(path string) (DeviceState, error) {
 	return newState(readFile(deviceStateKind, path))
-}
-
-// NewDeviceState makes a device state of a value that marshals to its JSON.
-func NewDeviceState(value any) (DeviceState, error) {
-	return newState(newDocument(deviceStateKind, value))
 }
 
 // newState holds a device state the library made, with its values as the library writes them.

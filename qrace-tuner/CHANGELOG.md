@@ -114,6 +114,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Go: `NewHardwareConfig`, `twin.NewChip` and `twin.NewWiring` take a `json.Marshaler`, such as rfqontrol's own
+  Go values, not any value; `NewDeviceConfig`, `NewNodeConfig`, `NewSPIConfig` and `NewDeviceState` are gone, as
+  the documents are read with `Parse...` or `Read...`.
 - A qubit that `coupler_anticrossing` or `qubit_spectroscopy_vs_current` loses through to an end of the
   sweep, with no crossing found, no longer fails the coupler: its crossings found and its frequencies are
   stored, as the coupler's pull that `coupler_dc_spectroscopy` fits.

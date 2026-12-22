@@ -169,7 +169,7 @@ A coupler takes `Config.Couplers`, `SPIConfig` and `SPIPort`, the twin's being `
 
 | Name | Is |
 | --- | --- |
-| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `HardwareConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)`, `ReadX(path)` by its extension, and `NewX(value)` of a value that marshals to its JSON. They cannot change; `JSON()` and `MarshalJSON` write them. A zero value is none, which `Open` refuses where one is needed. |
+| `DeviceConfig`, `NodeConfig`, `SPIConfig`, `HardwareConfig`, `DeviceState` | The documents, held by the library, which checked them as they were made: `ParseX(text, format)` and `ReadX(path)` by its extension; `NewHardwareConfig` takes rfqontrol's own `qblox.HardwareConfig`. They cannot change; `JSON()` and `MarshalJSON` write them. A zero value is none, which `Open` refuses where one is needed. |
 | `(DeviceState).Transmons()`, `Couplers()`, `Statuses()` | Each qubit's and coupler's values, and each element's `Status` by node, `Calibrated` or `NotCalibrated`. |
 | `Open(Config)` | Opens a session. `Config`'s fields are those of [the session's configuration](c-abi.md#the-sessions-configuration); `Timeout` is a `time.Duration`. |
 | `(*Session).Tune(target, onProgress)` | Runs `target` and the nodes before it: each node's `*Run`, in the order they ran. On failure, those that ended before it. |
@@ -199,8 +199,8 @@ module does not import it. Its packages link rfqontrol's libraries by their path
 which a copy in the module cache does not have, and the module is not published at its path; the tuner's
 would only build with a `replace` to a checkout of rfqontrol at a commit nothing pins. So the tuner's library
 reads the hardware configuration, the chip and the wiring itself, as rfqontrol does, and its Go packages
-hold them as handles. rfqontrol's Go values marshal to the JSON `NewHardwareConfig`, `twin.NewChip` and
-`twin.NewWiring` take, so a program that has them passes them on, and the library checks them once.
+hold them as handles. `NewHardwareConfig`, `twin.NewChip` and `twin.NewWiring` take rfqontrol's Go values, as
+the `json.Marshaler`s they are, so a program that has them passes them on, and the library checks them again.
 
 ### The shared library
 

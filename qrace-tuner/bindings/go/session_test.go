@@ -471,28 +471,27 @@ func TestADocumentIsCheckedAsItIsMadeAndWrittenAsJSON(t *testing.T) {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 	var written any
-	if err := json.Unmarshal([]byte(must(must(tuner.NewDeviceConfig(value)).JSON())), &written); err != nil || !reflect.DeepEqual(written, any(value)) {
+	if err := json.Unmarshal([]byte(must(must(tuner.ParseDeviceConfig(text, tuner.JSON)).JSON())), &written); err != nil || !reflect.DeepEqual(written, any(value)) {
 		t.Errorf("a device configuration is not written as it was read: %v, %v", written, err)
 	}
 	marshalled, err := json.Marshal(struct{ Device tuner.DeviceConfig }{device})
 	if err != nil || !strings.Contains(string(marshalled), "two_transmons") {
 		t.Errorf("Marshal: %s, %v", marshalled, err)
 	}
-	state := must(tuner.NewDeviceState(map[string]any{"cs": map[string]any{"q06": map[string]any{"t1": "not_calibrated"}}}))
+	state := must(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "not_calibrated"}}}`, tuner.JSON))
 	if state.Statuses()["q06"]["t1"] != tuner.NotCalibrated {
 		t.Errorf("statuses: %v", state.Statuses())
 	}
 
 	for name, err := range map[string]error{
-		"device":     second(tuner.ParseDeviceConfig("[device]\nname = 5", tuner.TOML)),
-		"YAML":       second(tuner.ParseDeviceConfig("device: {}", tuner.YAML)),
-		"node":       second(tuner.ParseNodeConfig("t1 = 5", tuner.TOML)),
-		"SPI":        second(tuner.ParseSPIConfig("[c]\nspi_module_number = 16\ndac_name = \"dac0\"", tuner.TOML)),
-		"hardware":   second(tuner.ParseHardwareConfig("{}", tuner.TOML)),
-		"state":      second(tuner.NewDeviceState(map[string]any{"cs": map[string]any{"q06": map[string]any{"t1": "done"}}})),
-		"format":     second(tuner.ParseNodeConfig("", tuner.Format(7))),
-		"extension":  second(tuner.ReadNodeConfig("node_config.ini")),
-		"unmarshals": second(tuner.NewNodeConfig(func() {})),
+		"device":    second(tuner.ParseDeviceConfig("[device]\nname = 5", tuner.TOML)),
+		"YAML":      second(tuner.ParseDeviceConfig("device: {}", tuner.YAML)),
+		"node":      second(tuner.ParseNodeConfig("t1 = 5", tuner.TOML)),
+		"SPI":       second(tuner.ParseSPIConfig("[c]\nspi_module_number = 16\ndac_name = \"dac0\"", tuner.TOML)),
+		"hardware":  second(tuner.ParseHardwareConfig("{}", tuner.TOML)),
+		"state":     second(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "done"}}}`, tuner.JSON)),
+		"format":    second(tuner.ParseNodeConfig("", tuner.Format(7))),
+		"extension": second(tuner.ReadNodeConfig("node_config.ini")),
 	} {
 		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
 			t.Errorf("%s: %v", name, err)
