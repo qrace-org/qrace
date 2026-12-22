@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::message::{Reply, get_block};
 use super::module::ModuleType;
@@ -28,6 +28,39 @@ const DEGREES_PER_TURN: f64 = 360.0;
 pub(crate) const OUTPUT_ATTENUATION: &str = "AFE:ATT:OUT#";
 pub(crate) const INPUT_ATTENUATION: &str = "AFE:ATT:IN#";
 pub(crate) const INPUT_GAIN: &str = "AFE:GAIN:INAMP#";
+/// The most an output of an RF module can be attenuated, in dB, which the driver of
+/// `qblox-instruments` asks as it connects.
+const MAX_OUTPUT_ATTENUATION: &str = "60";
+const MAX_OUTPUT_ATTENUATION_QUERY: &str = "AFE:ATT:OUT#:MAX?";
+const PREDISTORTION_CONFIGURATION: &str = "PREDISTortion:CONFiguration";
+/// How long the filters of a channel delay it: nothing is filtered here, so not at all.
+const PREDISTORTION_DELAY_QUERY: &str = "PREDISTortion:CONFiguration:IO:CHANnel#:DELAY?";
+const HIGH_PASS_RESET: &str = "PREDISTortion:HIgh:PASS:FILTer:RESET";
+/// The outputs of a module have filters, and a setting of the net-zero pulse, of their own.
+const FILTERED_OUTPUT_COUNT: usize = 4;
+const IIR_STAGE_COUNT: usize = 4;
+const FILTER_STATE_COUNT: usize = 6;
+const FIR_COEFFICIENT_COUNT: usize = 32;
+/// Settings of the net-zero pulse, each of one output: named first, then its value.
+const NET_ZERO_SETTINGS: &[&str] = &[
+    "PREDISTortion:NETZero:PULSE:AMPlitude",
+    "PREDISTortion:NETZero:PULSE:SLEWRate",
+    "PREDISTortion:NETZero:PULSE:ENable",
+];
+/// Settings of the cluster that take one number, with what each is until it is set.
+const TRIGGER_INPUT_SETTINGS: &[(&str, &str)] = &[
+    ("TRG:IN:DLY", "0"),
+    ("TRG:IN:MAP:ENAble", "0"),
+    ("TRG:IN:MAP:ADDRess", "1"),
+];
+/// The counts of the triggers the cluster saw, and the address of the last: none is counted.
+const TRIGGER_MONITOR_QUERIES: [&str; 2] = ["TNN:TRG:MON:COUNT?", "TNN:TRG:MON:LAST?"];
+const TRIGGER_MONITOR_RESET: &str = "TNN:TRG:MON:COUNT:RST";
+/// How the clock of the cluster is synchronized: there is nothing to say of it.
+const TIMEKEEPING_STATUS_QUERY: &str = "TIMEkeeping:STATus?";
+const LED_BRIGHTNESS: &str = "STATus:QUEStionable:LED:BRIGHTness";
+const DEFAULT_LED_BRIGHTNESS: &str = "HIGH";
+const LED_BRIGHTNESSES: [&str; 4] = [DEFAULT_LED_BRIGHTNESS, "MEDIUM", "LOW", "OFF"];
 pub(crate) const LO_FREQUENCY: &str = "STATus:QUEStionable:FREQuency:LO#";
 /// Module settings that take one number and give it back to the same header with a `?`.
 const NUMBER_SETTINGS: &[&str] = &[
@@ -38,14 +71,67 @@ const NUMBER_SETTINGS: &[&str] = &[
     "AFE:OFFSet:IN#",
     "AFE:OFFSet:OUTAMP#",
     "LO#:ENAble",
+    "MRK#:INVert:ENAble",
     LO_FREQUENCY,
 ];
+
+/// The settings of the cluster itself: its external trigger input and its LEDs.
+#[derive(Default)]
+pub(crate) struct ClusterSettings {
+    values: BTreeMap<&'static str, String>,
+}
+
+impl ClusterSettings {
+    /// Acts on a command if it is a setting of the cluster; `None` if it is something else.
+    pub(crate) fn handle(
+        &mut self,
+        header: &str,
+        arguments: &[String],
+        errors: &mut Vec<String>,
+    ) -> Option<Reply> {
+        if TRIGGER_MONITOR_QUERIES.contains(&header) {
+            return Some(Reply::Line("0".to_owned()));
+        }
+        if header == TRIGGER_MONITOR_RESET {
+            return Some(Reply::None);
+        }
+        if header == TIMEKEEPING_STATUS_QUERY {
+            return Some(get_json_reply(&json!({})));
+        }
+        let name = header.strip_suffix('?').unwrap_or(header);
+        let trigger_input = TRIGGER_INPUT_SETTINGS.iter().copied();
+        let (name, default) = trigger_input
+            .chain([(LED_BRIGHTNESS, DEFAULT_LED_BRIGHTNESS)])
+            .find(|(setting, _)| *setting == name)?;
+        if header.ends_with('?') {
+            let value = self.values.get(name).map_or(default, String::as_str);
+            return Some(Reply::Line(value.to_owned()));
+        }
+        match arguments.first() {
+            Some(value) if name == LED_BRIGHTNESS => {
+                if LED_BRIGHTNESSES.contains(&value.as_str()) {
+                    self.values.insert(name, value.clone());
+                } else {
+                    errors.push(format!("{value} is no LED brightness."));
+                }
+            }
+            Some(value) if value.parse::<i64>().is_ok() => {
+                self.values.insert(name, value.clone());
+            }
+            _ => errors.push(format!("{name} takes a number.")),
+        }
+        Some(Reply::None)
+    }
+}
 
 /// The settings of a module that are not a sequencer's.
 #[derive(Clone)]
 pub(crate) struct ModuleSettings {
     numbers: BTreeMap<String, String>,
     scope_config: Value,
+    predistortion: Value,
+    /// What was set of the net-zero pulse, by setting and output.
+    net_zero: BTreeMap<String, String>,
 }
 
 /// The settings of one sequencer.
@@ -115,8 +201,10 @@ impl IoChannel {
 }
 
 impl ModuleSettings {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(module_type: ModuleType) -> Self {
         Self {
+            predistortion: get_default_predistortion(module_type),
+            net_zero: BTreeMap::new(),
             numbers: BTreeMap::new(),
             scope_config: json!({
                 "sel_acq": false,
@@ -137,12 +225,18 @@ impl ModuleSettings {
         errors: &mut Vec<String>,
     ) -> Option<Reply> {
         match header {
+            MAX_OUTPUT_ATTENUATION_QUERY => {
+                return Some(Reply::Line(MAX_OUTPUT_ATTENUATION.to_owned()));
+            }
             "ACQ:SCOpe:CONFiguration?" => return Some(get_json_reply(&self.scope_config)),
             "ACQ:SCOpe:CONFiguration" => {
                 set_json(&mut self.scope_config, block, errors);
                 return Some(Reply::None);
             }
             _ => {}
+        }
+        if let Some(reply) = self.handle_predistortion(header, arguments, block, errors) {
+            return Some(reply);
         }
         let name = header.strip_suffix('?').unwrap_or(header);
         if !NUMBER_SETTINGS.contains(&name) {
@@ -160,6 +254,59 @@ impl ModuleSettings {
             _ => errors.push(format!("{name} takes a number.")),
         }
         Some(Reply::None)
+    }
+
+    /// Acts on a command about the filters of the outputs, which are kept and not played.
+    fn handle_predistortion(
+        &mut self,
+        header: &str,
+        arguments: &[String],
+        block: Option<&[u8]>,
+        errors: &mut Vec<String>,
+    ) -> Option<Reply> {
+        let name = header.strip_suffix('?').unwrap_or(header);
+        let is_query = header.ends_with('?');
+        if header == PREDISTORTION_DELAY_QUERY {
+            return Some(Reply::Line("0".to_owned()));
+        }
+        // There is no filter whose memory could be cleared.
+        if header == HIGH_PASS_RESET {
+            return Some(Reply::None);
+        }
+        if name == PREDISTORTION_CONFIGURATION {
+            if is_query {
+                return Some(get_json_reply(&self.predistortion));
+            }
+            merge_json(&mut self.predistortion, block, errors);
+            return Some(Reply::None);
+        }
+        if !NET_ZERO_SETTINGS.contains(&name) {
+            return None;
+        }
+        let output = arguments
+            .first()
+            .and_then(|output| output.parse::<usize>().ok())
+            .filter(|output| *output < FILTERED_OUTPUT_COUNT);
+        let value = arguments
+            .get(1)
+            .filter(|value| value.parse::<f64>().is_ok());
+        match (output, value) {
+            (Some(output), _) if is_query => {
+                let value = self.net_zero.get(&format!("{name} {output}"));
+                let value = value.map_or("0", String::as_str);
+                return Some(Reply::Line(value.to_owned()));
+            }
+            (Some(output), Some(value)) => {
+                self.net_zero
+                    .insert(format!("{name} {output}"), value.clone());
+            }
+            _ => errors.push(format!("{header} takes an output and a number.")),
+        }
+        Some(if is_query {
+            Reply::Line("0".to_owned())
+        } else {
+            Reply::None
+        })
     }
 
     /// A number that was set, or 0: `name` is its header, with a `#` where its index stands.
@@ -259,6 +406,44 @@ impl SequencerSettings {
     }
 }
 
+/// Sets what the block names and leaves the rest: the driver writes some of the filters only.
+fn merge_json(value: &mut Value, block: Option<&[u8]>, errors: &mut Vec<String>) {
+    match serde_json::from_slice(block.unwrap_or_default()) {
+        Ok(changes) => merge(value, changes),
+        Err(error) => errors.push(format!("The configuration is not JSON: {error}.")),
+    }
+}
+
+fn merge(value: &mut Value, change: Value) {
+    match (value, change) {
+        (Value::Object(entries), Value::Object(changes)) => {
+            for (key, change) in changes {
+                merge(entries.entry(key).or_insert(Value::Null), change);
+            }
+        }
+        (value, change) => *value = change,
+    }
+}
+
+/// The filters of a module before anything is set, as the dummy cluster of
+/// `qblox-instruments` gives them: only a QCM has coefficients to set.
+fn get_default_predistortion(module_type: ModuleType) -> Value {
+    let states: Map<String, Value> = (0..FILTER_STATE_COUNT)
+        .map(|stage| (format!("stage{stage}"), json!("enabled")))
+        .collect();
+    let mut output = json!({"state": states.clone(), "markers": {"state": states}});
+    if matches!(module_type, ModuleType::Qcm | ModuleType::QcmRf) {
+        let iir: Map<String, Value> = (0..IIR_STAGE_COUNT)
+            .map(|stage| (format!("stage{stage}"), json!({"tau": 0.0, "amp": 0.0})))
+            .collect();
+        output["IIR"] = Value::Object(iir);
+        output["FIR"] = json!({"stage0": vec![0.0; FIR_COEFFICIENT_COUNT]});
+        output["bias tee"] = json!({"reset": false, "stage0": {"tau": 0.0}});
+    }
+    let outputs = (0..FILTERED_OUTPUT_COUNT).map(|index| (format!("out{index}"), output.clone()));
+    Value::Object(outputs.collect())
+}
+
 fn get_number(value: &Value) -> f64 {
     value.as_f64().unwrap_or_default()
 }
@@ -321,7 +506,7 @@ mod tests {
 
     #[test]
     fn a_number_setting_is_kept_per_index() {
-        let mut settings = ModuleSettings::new();
+        let mut settings = ModuleSettings::new(ModuleType::QcmRf);
         let mut errors = Vec::new();
 
         settings.handle("AFE:ATT:OUT#", &[1], &["12".to_owned()], None, &mut errors);
@@ -380,6 +565,48 @@ mod tests {
         assert_eq!(setup.marker_override, Some(2));
         assert_eq!(setup.outputs, [vec![0], vec![1]]);
         assert_eq!(setup.inputs, [vec![0], vec![1]]);
+    }
+
+    #[test]
+    fn a_predistortion_configuration_keeps_what_it_is_not_given() {
+        let mut settings = ModuleSettings::new(ModuleType::Qcm);
+        let change = br#"{"out1": {"state": {"stage0": "disabled"}}}"#;
+        let header = PREDISTORTION_CONFIGURATION;
+
+        settings.handle(header, &[], &[], Some(change), &mut Vec::new());
+
+        let output = &settings.predistortion["out1"];
+        assert_eq!(output["state"]["stage0"], "disabled");
+        assert_eq!(output["state"]["stage1"], "enabled");
+        assert_eq!(output["IIR"]["stage3"]["amp"], 0.0);
+    }
+
+    #[test]
+    fn a_setting_of_the_cluster_is_given_back() {
+        let mut settings = ClusterSettings::default();
+        let mut errors = Vec::new();
+        let mut ask = |header: &str, argument: &str, errors: &mut Vec<String>| {
+            let arguments = [argument.to_owned()];
+            match settings.handle(header, &arguments, errors) {
+                Some(Reply::Line(line)) => line,
+                _ => String::new(),
+            }
+        };
+
+        assert_eq!(
+            ask("STATus:QUEStionable:LED:BRIGHTness?", "", &mut errors),
+            "HIGH"
+        );
+        ask("STATus:QUEStionable:LED:BRIGHTness", "LOW", &mut errors);
+        ask("STATus:QUEStionable:LED:BRIGHTness", "DIM", &mut errors);
+        ask("TRG:IN:DLY", "78", &mut errors);
+
+        assert_eq!(
+            ask("STATus:QUEStionable:LED:BRIGHTness?", "", &mut errors),
+            "LOW"
+        );
+        assert_eq!(ask("TRG:IN:DLY?", "", &mut errors), "78");
+        assert_eq!(errors, ["DIM is no LED brightness."]);
     }
 
     #[test]

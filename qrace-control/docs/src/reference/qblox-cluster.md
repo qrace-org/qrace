@@ -219,6 +219,36 @@ eight channels, and keeps the configuration of each channel.
 
 In Rust tests, `rfqontrol_emulator::qblox::ClusterEmulator::start` runs one on a free port.
 
+### The driver of qblox-instruments
+
+The `Cluster` driver of `qblox-instruments` opens a connection of its own to each module, on port 25000
+plus its slot at the address of the cluster. `--module-ports` listens on those ports too, as does
+`ClusterEmulator::open_module_ports` in Rust:
+
+```sh
+cargo run -p rfqontrol-emulator -- qblox --port 5025 --module-ports --module 2=qcm --module 4=qrm
+```
+
+```python
+from qblox_instruments import Cluster
+
+cluster = Cluster("emulated", "127.0.0.1", port=5025)
+```
+
+The ports of the modules are fixed, so one emulator on a machine has them at a time. A command on the port of
+a module needs no `SLOT<s>:`, and each port has an error queue of its own.
+
+With versions 1.3.1 and 1.4.2 of `qblox-instruments` the driver reads the identity and the modules, sets and
+reads settings of sequencers, uploads sequences and reads their waveforms and weights back, arms, starts and
+stops, reads states, acquisitions and the assembler log, and takes a snapshot of the `Cluster` of QCM and
+QRM modules. A QTM has not been made to work through the driver: a snapshot of a cluster with one fails.
+
+The emulator keeps the external trigger input, the LED brightness and the predistortion filters, with the
+net-zero pulse, and plays none of them. Until they are set, the LEDs are `HIGH`, every filter state is
+`enabled` and every coefficient 0, as on the dummy cluster of `qblox-instruments`; the trigger input has no
+delay, is not enabled and has address 1. No trigger is counted by the trigger monitor, and no filter delays
+an output. The status of the clock is an empty object.
+
 ## The protocol
 
 Commands are lines of text over TCP port 5025, ending in a line feed. Answers end in a carriage
@@ -227,17 +257,20 @@ number of length digits, the length, then that many bytes.
 
 | Step | Commands |
 | --- | --- |
-| Identify | `*IDN?`, `*DESCribe?` |
+| Identify | `*IDN?`, `*DESCribe?`, `*MODS?`, `BP:MODules?`, `STATus:GENeral:STATE?` |
 | Error queue | `SYSTem:ERRor:COUNt?`, `SYSTem:ERRor:NEXT?` |
 | Program | `SLOT<s>:SEQuencer<q>:PROGram <block>`, then `SLOT<s>:STATus:ASSEMbler:SUCCess?` and `...:LOG?` |
 | Waveforms | `...:AWG:WLISt:WAVeform:DELete "all"`, `:NEW "<name>",<length>,0`, `:DATA "<name>",<block>`, `:INDex "<name>",<index>` |
 | Weights | The same under `...:ACQ:WLISt:WEIght` |
 | Acquisitions | `...:ACQ:ALISt:ACQuisition:DELete "all"`, `:NEW "<name>",<bins>`, `:INDex "<name>",<index>` |
-| Run | `...:ARM`, `...:START`, `...:STOP`, `...:STATE?`; `SLOT:SEQuencer:START` and `:STOP` for all |
+| Run | `...:ARM`, `...:START`, `...:STOP`, `...:STATE?`, `...:CLR:FLAGS`; `SLOT:SEQuencer:START` and `:STOP` for all, `SLOT<s>:SEQuencer:START` and `:STOP` for those of a module |
+| Read back | `...:AWG:WLISt?`, `...:ACQ:WLISt?` |
 | Results | `...:ACQ:ALISt?`, `...:ACQ:ALISt:ACQuisition:DATA "<name>"`, `:DATA:DELete "all"` |
 | Sequencer settings | `SLOT<s>:SEQuencer<q>:CONFiguration` and `?`, a JSON block; `...:CHANnelmap`, `...:ACQ:CHANnelmap` |
-| Module settings | `SLOT<s>:AFE:ATT:OUT<n>`, `:ATT:IN<n>`, `:GAIN:INAMP<n>`, `:OFFSet:DAC<n>`, `:OFFSet:OUTAMP<n>`, `SLOT<s>:STATus:QUEStionable:FREQuency:LO<n>`, `SLOT<s>:ACQ:SCOpe:CONFiguration` |
+| Module settings | `SLOT<s>:AFE:ATT:OUT<n>`, `:ATT:IN<n>`, `:GAIN:INAMP<n>`, `:OFFSet:DAC<n>`, `:OFFSet:OUTAMP<n>`, `SLOT<s>:AFE:ATT:OUT<n>:MAX?`, `SLOT<s>:MRK<n>:INVert:ENAble`, `SLOT<s>:STATus:QUEStionable:FREQuency:LO<n>`, `SLOT<s>:ACQ:SCOpe:CONFiguration` |
 | Reference | `STATus:QUEStionable:FREQuency:REFerence:SRC` |
+| Trigger input and LEDs | `TRG:IN:DLY`, `TRG:IN:MAP:ENAble`, `TRG:IN:MAP:ADDRess`, `STATus:QUEStionable:LED:BRIGHTness` |
+| Filters | `SLOT<s>:PREDISTortion:CONFiguration`, a JSON block of which what is named is set; `...:NETZero:PULSE:AMPlitude`, `:SLEWRate`, `:ENable` |
 
 Samples are 32-bit floats, least significant byte first. The program is sent without comments
 or blank lines. These commands are the same in every SCPI version up to 1.2.

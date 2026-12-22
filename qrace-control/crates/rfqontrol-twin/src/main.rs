@@ -42,6 +42,10 @@ struct Arguments {
     /// The local port to listen on; 0 picks a free one.
     #[arg(long, default_value_t = DEFAULT_PORT)]
     port: u16,
+    /// Also listen on port 25000 plus its slot for each module, as the driver of
+    /// `qblox-instruments` needs.
+    #[arg(long)]
+    module_ports: bool,
     /// A module as SLOT=TYPE, where TYPE is qcm, qcm-rf, qrm, qrm-rf or qtm. May be repeated.
     /// The slots of the wiring that are not given are a QRM-RF if a feedline reaches them, and
     /// a QCM-RF if not.
@@ -131,7 +135,13 @@ fn main() -> ExitCode {
         }
     };
     match ClusterEmulator::start(&config) {
-        Ok(emulator) => {
+        Ok(mut emulator) => {
+            if arguments.module_ports
+                && let Err(error) = emulator.open_module_ports()
+            {
+                eprintln!("could not listen on {error}");
+                return ExitCode::FAILURE;
+            }
             emulator.set_link(Box::new(twin));
             println!(
                 "Emulated Qblox cluster with a twin listening on {}",

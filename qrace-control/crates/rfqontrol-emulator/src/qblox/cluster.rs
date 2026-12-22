@@ -25,6 +25,7 @@ use super::link::{Link, Silence};
 use super::message::{Message, Reply, get_block, read_message};
 use super::module::{MixerCalibration, Module, ModuleType, RawBin};
 use super::run;
+use super::settings::ClusterSettings;
 
 /// What a cluster on firmware 1.0.0 answers to `*IDN?`.
 pub const DEFAULT_IDN: &str = "Qblox,Cluster MM,00000_000_000,osVersion=0.0.0, fwVersion=0.0.0 \
@@ -36,6 +37,17 @@ const NO_ERROR: &str = "0,\"No error\"";
 const SLOT_PREFIX: &str = "SLOT#:";
 const REFERENCE_SOURCE: &str = "STATus:QUEStionable:FREQuency:REFerence:SRC";
 const REFERENCE_SOURCE_QUERY: &str = "STATus:QUEStionable:FREQuency:REFerence:SRC?";
+/// The port of a module is this plus its slot, on the address of the cluster: where the driver
+/// of `qblox-instruments` connects for what it tells that module.
+pub const MODULE_PORT_OFFSET: u16 = 25_000;
+/// How the headers of the commands for the cluster itself start. Any other command that
+/// arrives on the port of a module is for that module.
+const SYSTEM_STATE_QUERY: &str = "STATus:GENeral:STATE?";
+/// Nothing is ever wrong with the emulated hardware.
+const SYSTEM_STATE: &str = "OKAY;";
+const MODULES_PRESENT_QUERY: &str = "BP:MODules?";
+const MODULE_LIST_QUERY: &str = "*MODS?";
+const CLUSTER_HEADER_STARTS: [&str; 3] = ["*", "SYSTem:", SLOT_PREFIX];
 
 /// What the emulated cluster is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,14 +65,19 @@ pub struct ClusterEmulator {
     address: SocketAddr,
     state: Arc<Mutex<State>>,
     is_stopping: Arc<AtomicBool>,
-    listener_thread: Option<JoinHandle<()>>,
+    /// The thread that accepts clients on each port, with the address of the port.
+    listeners: Vec<(SocketAddr, JoinHandle<()>)>,
 }
 
 struct State {
     idn: String,
     modules: BTreeMap<u32, Module>,
     errors: Vec<String>,
+    /// The error queue of the port of each module; `errors` is that of the port of the
+    /// cluster.
+    module_errors: BTreeMap<u32, Vec<String>>,
     has_internal_reference: bool,
+    settings: ClusterSettings,
     /// What joins the outputs to the inputs.
     link: Box<dyn Link>,
 }
@@ -88,22 +105,64 @@ impl ClusterEmulator {
                 .map(|(slot, module_type)| (*slot, Module::new(*module_type)))
                 .collect(),
             errors: Vec::new(),
+            module_errors: BTreeMap::new(),
             has_internal_reference: true,
+            settings: ClusterSettings::default(),
             link: Box::new(Silence),
         }));
-        let is_stopping = Arc::new(AtomicBool::new(false));
-        let listener_thread = {
-            let state = Arc::clone(&state);
-            let is_stopping = Arc::clone(&is_stopping);
-            thread::spawn(move || accept_clients(&listener, &state, &is_stopping))
-        };
-
-        Ok(Self {
+        let mut emulator = Self {
             address,
             state,
-            is_stopping,
-            listener_thread: Some(listener_thread),
-        })
+            is_stopping: Arc::new(AtomicBool::new(false)),
+            listeners: Vec::new(),
+        };
+        emulator.listen(listener, address, None);
+
+        Ok(emulator)
+    }
+
+    /// Also listens on the port of each module, [`MODULE_PORT_OFFSET`] plus its slot, which
+    /// the driver of `qblox-instruments` needs. These ports are fixed, so one emulator of the
+    /// local machine at a time has them.
+    ///
+    /// # Errors
+    ///
+    /// A port of a module is taken, or a slot is too high for its module to have one.
+    pub fn open_module_ports(&mut self) -> io::Result<()> {
+        let slots: Vec<u32> = lock(&self.state).modules.keys().copied().collect();
+        // Every port is bound before any is served, so that a failure leaves none open.
+        let mut bound = Vec::new();
+        for slot in slots {
+            let port = u16::try_from(slot)
+                .ok()
+                .and_then(|slot| MODULE_PORT_OFFSET.checked_add(slot))
+                .ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!("slot {slot} is too high for a port"),
+                    )
+                })?;
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!("port {port} of the module in slot {slot}: {error}"),
+                )
+            })?;
+            let address = listener.local_addr()?;
+            bound.push((listener, address, slot));
+        }
+        for (listener, address, slot) in bound {
+            self.listen(listener, address, Some(slot));
+        }
+        Ok(())
+    }
+
+    /// Serves the clients of one port: that of a module, or of the cluster.
+    fn listen(&mut self, listener: TcpListener, address: SocketAddr, slot: Option<u32>) {
+        let state = Arc::clone(&self.state);
+        let is_stopping = Arc::clone(&self.is_stopping);
+        let thread = thread::spawn(move || accept_clients(&listener, slot, &state, &is_stopping));
+        self.listeners.push((address, thread));
     }
 
     /// The `host:port` to connect to.
@@ -149,9 +208,9 @@ impl ClusterEmulator {
 impl Drop for ClusterEmulator {
     fn drop(&mut self) {
         self.is_stopping.store(true, Ordering::SeqCst);
-        // The listener only notices the flag once a client arrives.
-        let _ = TcpStream::connect(self.address);
-        if let Some(listener_thread) = self.listener_thread.take() {
+        for (address, listener_thread) in self.listeners.drain(..) {
+            // A listener only notices the flag once a client arrives.
+            let _ = TcpStream::connect(address);
             let _ = listener_thread.join();
         }
     }
@@ -160,6 +219,32 @@ impl Drop for ClusterEmulator {
 const ERROR_COUNT: &str = "SYSTem:ERRor:COUNt?";
 
 impl State {
+    /// Acts on a command that arrived on the port of the module in `slot`, or of the cluster.
+    /// Each port has an error queue of its own.
+    fn handle_from(&mut self, slot: Option<u32>, mut message: Message) -> Reply {
+        let Some(slot) = slot else {
+            return self.handle(&message);
+        };
+        let is_for_cluster = CLUSTER_HEADER_STARTS
+            .iter()
+            .any(|start| message.header.starts_with(start));
+        if !is_for_cluster {
+            message.header.insert_str(0, SLOT_PREFIX);
+            message.numbers.insert(0, slot);
+        }
+        self.swap_errors(slot);
+        let reply = self.handle(&message);
+        self.swap_errors(slot);
+        reply
+    }
+
+    fn swap_errors(&mut self, slot: u32) {
+        std::mem::swap(
+            &mut self.errors,
+            self.module_errors.entry(slot).or_default(),
+        );
+    }
+
     fn handle(&mut self, message: &Message) -> Reply {
         // Sequencers that are started one by one still run from one start: the run waits for
         // the first command that is not one to arm or to start, or a client's check of the
@@ -180,6 +265,18 @@ impl State {
             ERROR_COUNT => Reply::Line(self.errors.len().to_string()),
             "SYSTem:ERRor:NEXT?" if self.errors.is_empty() => Reply::Line(NO_ERROR.to_owned()),
             "SYSTem:ERRor:NEXT?" => Reply::Line(format!("0,{}", self.errors.remove(0))),
+            // A bit for each slot with a module in it, that of slot 1 the lowest.
+            MODULES_PRESENT_QUERY => {
+                let slots = self.modules.keys();
+                let mask = slots.fold(0u64, |mask, slot| {
+                    mask | 1u64.checked_shl(slot.wrapping_sub(1)).unwrap_or_default()
+                });
+                Reply::Line(mask.to_string())
+            }
+            MODULE_LIST_QUERY => {
+                Reply::Blocks(get_block(self.get_module_list().to_string().as_bytes()))
+            }
+            SYSTEM_STATE_QUERY => Reply::Line(SYSTEM_STATE.to_owned()),
             REFERENCE_SOURCE => {
                 self.has_internal_reference = message.arguments.first().is_none_or(|v| v != "0");
                 Reply::None
@@ -188,8 +285,11 @@ impl State {
                 Reply::Line(u8::from(self.has_internal_reference).to_string())
             }
             // Without a slot or a sequencer, a command is for every sequencer of every module.
-            "SLOT:SEQuencer:ARM" | "SLOT:SEQuencer:START" | "SLOT:SEQuencer:STOP" => {
-                let command = message.header.rsplit(':').next().unwrap_or_default();
+            header @ ("SLOT:SEQuencer:ARM"
+            | "SLOT:SEQuencer:START"
+            | "SLOT:SEQuencer:STOP"
+            | "SLOT:SEQuencer:CLR:FLAGS") => {
+                let command = header.trim_start_matches("SLOT:SEQuencer:");
                 for module in self.modules.values_mut() {
                     module.handle_for_all_sequencers(command);
                 }
@@ -200,6 +300,12 @@ impl State {
                 Reply::None
             }
             header => {
+                let setting = self
+                    .settings
+                    .handle(header, &message.arguments, &mut self.errors);
+                if let Some(reply) = setting {
+                    return reply;
+                }
                 self.errors
                     .push(format!("The emulator does not know the command {header}."));
                 if header.ends_with('?') {
@@ -248,6 +354,19 @@ impl State {
         )
     }
 
+    /// The modules as `*MODS?` lists them: what is in each occupied slot.
+    fn get_module_list(&self) -> Value {
+        let modules: Map<String, Value> = self
+            .modules
+            .iter()
+            .map(|(slot, module)| {
+                let description = get_module_description(module.module_type);
+                (format!("SLOT {slot}"), description)
+            })
+            .collect();
+        Value::Object(modules)
+    }
+
     fn get_description(&self) -> Value {
         let modules: Map<String, Value> = self
             .modules
@@ -263,7 +382,12 @@ impl State {
     }
 }
 
-fn accept_clients(listener: &TcpListener, state: &Arc<Mutex<State>>, is_stopping: &AtomicBool) {
+fn accept_clients(
+    listener: &TcpListener,
+    slot: Option<u32>,
+    state: &Arc<Mutex<State>>,
+    is_stopping: &AtomicBool,
+) {
     for stream in listener.incoming() {
         if is_stopping.load(Ordering::SeqCst) {
             return;
@@ -272,12 +396,12 @@ fn accept_clients(listener: &TcpListener, state: &Arc<Mutex<State>>, is_stopping
         let state = Arc::clone(state);
         thread::spawn(move || {
             // A client that goes away mid-command is not the emulator's problem.
-            let _ = serve_client(stream, &state);
+            let _ = serve_client(stream, slot, &state);
         });
     }
 }
 
-fn serve_client(stream: TcpStream, state: &Mutex<State>) -> io::Result<()> {
+fn serve_client(stream: TcpStream, slot: Option<u32>, state: &Mutex<State>) -> io::Result<()> {
     stream.set_nodelay(true)?;
     let mut writer = stream.try_clone()?;
     let mut reader = BufReader::new(stream);
@@ -285,7 +409,7 @@ fn serve_client(stream: TcpStream, state: &Mutex<State>) -> io::Result<()> {
         if message.header.is_empty() {
             continue;
         }
-        let reply = lock(state).handle(&message);
+        let reply = lock(state).handle_from(slot, message);
         match reply {
             Reply::None => {}
             Reply::Line(line) => writer.write_all(&[line.as_bytes(), RESPONSE_END].concat())?,

@@ -18,6 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `distortion_corrections` (`scipy.signal.lfilter` and `sosfilt`), and the `nearest`, `zero`, `slinear`,
   `quadratic` and `cubic` interpolations of a `NumericalPulse`, compiled as `qblox-scheduler` does. Where it
   scales equal pulses more than once or drops a phase or path Q, rfqontrol does not.
+- The `Cluster` driver of `qblox-instruments` connects to the emulated cluster and runs sequences on it, and
+  so on the twin: `--module-ports` of `rfqontrol-emulator qblox` and `rfqontrol-twin`, or
+  `ClusterEmulator::open_module_ports`, listens on port 25000 plus its slot for each module. The emulator
+  also lists its modules, gives its system status and the maximum output attenuation, gives back waveforms
+  and weights, clears the flags of a sequencer, and keeps marker inversion, the external trigger input, the
+  LED brightness and the predistortion filters, so a snapshot of a cluster of QCM and QRM modules leaves no
+  error.
 
 ### Changed
 
