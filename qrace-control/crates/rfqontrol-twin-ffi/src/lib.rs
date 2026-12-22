@@ -28,7 +28,7 @@ use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, UnwindSafe, catch_unwind};
 use std::{ptr, slice};
 
-use rfqontrol_twin::{Chip, Emulators, Format, Options, Twin, Wiring};
+use rfqontrol_twin::{Chip, ClusterOptions, Emulators, Format, Options, Twin, Wiring};
 use serde::Serialize;
 
 pub use crate::values::*;
@@ -110,6 +110,19 @@ pub struct RfqTwinModule {
     pub module_type: RfqTwinModuleType,
 }
 
+/// A further cluster of a twin of several. Zeros and nulls but for `name` are the defaults.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTwinCluster {
+    /// The name the wiring gives it.
+    pub name: *const c_char,
+    /// Its local port; 0 picks a free one.
+    pub port: u16,
+    /// `module_count` modules, as those of `RfqTwinOptions`.
+    pub modules: *const RfqTwinModule,
+    pub module_count: usize,
+}
+
 /// How a twin is started. Zeros and nulls are the defaults.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -126,6 +139,9 @@ pub struct RfqTwinOptions {
     pub module_count: usize,
     /// The answer to `*IDN?`; that of a cluster if null.
     pub idn: *const c_char,
+    /// `other_cluster_count` further clusters, besides `cluster`; none if 0.
+    pub other_clusters: *const RfqTwinCluster,
+    pub other_cluster_count: usize,
 }
 
 /// Where an SPI rack of a twin listens.
@@ -134,6 +150,15 @@ pub struct RfqTwinOptions {
 pub struct RfqTwinRack {
     pub name: *const c_char,
     /// `socket://HOST:PORT`.
+    pub address: *const c_char,
+}
+
+/// Where a further cluster of a twin of several listens.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct RfqTwinClusterAddress {
+    pub name: *const c_char,
+    /// `HOST:PORT`.
     pub address: *const c_char,
 }
 
@@ -146,20 +171,25 @@ pub struct RfqTwinAddresses {
     /// `rack_count` racks, in the order of their names.
     pub racks: *const RfqTwinRack,
     pub rack_count: usize,
+    /// `other_cluster_count` further clusters, in the order of their names.
+    pub other_clusters: *const RfqTwinClusterAddress,
+    pub other_cluster_count: usize,
 }
 
 /// A running twin: its cluster and SPI racks, until `rfq_twin_stop`.
 pub struct RfqTwin {
     _emulators: Emulators,
-    /// What `cluster` and `racks` point to.
+    /// What `cluster`, `racks` and `other_clusters` point to.
     _names: Names,
     cluster: *const c_char,
     racks: Vec<RfqTwinRack>,
+    other_clusters: Vec<RfqTwinClusterAddress>,
 }
 
 impl RfqTwin {
     fn new(emulators: Emulators) -> Result<Self, Failure> {
         let (cluster, racks) = emulators.get_addresses();
+        let others = emulators.get_other_addresses();
         let mut names = Names::default();
         let cluster = names.add(&cluster)?;
         let racks = racks
@@ -171,11 +201,21 @@ impl RfqTwin {
                 })
             })
             .collect::<Result<_, Failure>>()?;
+        let other_clusters = others
+            .iter()
+            .map(|(name, address)| {
+                Ok(RfqTwinClusterAddress {
+                    name: names.add(name)?,
+                    address: names.add(address)?,
+                })
+            })
+            .collect::<Result<_, Failure>>()?;
         Ok(Self {
             _emulators: emulators,
             _names: names,
             cluster,
             racks,
+            other_clusters,
         })
     }
 }
@@ -349,6 +389,8 @@ pub unsafe extern "C" fn rfq_twin_get_addresses(
             cluster: twin.cluster,
             racks: get_start(&twin.racks),
             rack_count: twin.racks.len(),
+            other_clusters: get_start(&twin.other_clusters),
+            other_cluster_count: twin.other_clusters.len(),
         };
         // SAFETY: `addresses` is not null, and the caller guarantees it can be written to.
         unsafe { addresses.write(written) };
@@ -509,21 +551,31 @@ unsafe fn get_array<'a, T>(values: *const T, count: usize, name: &str) -> Result
 /// As `rfq_twin_start` requires of `options`.
 unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
     // SAFETY: the caller guarantees `modules` points to `module_count` modules.
-    let modules = unsafe { get_array(options.modules, options.module_count, "modules") }?;
-    let mut given = BTreeMap::new();
-    for module in modules {
-        let name = match module.module_type {
-            RfqTwinModuleType::RFQ_TWIN_QCM => "qcm",
-            RfqTwinModuleType::RFQ_TWIN_QCM_RF => "qcm-rf",
-            RfqTwinModuleType::RFQ_TWIN_QRM => "qrm",
-            RfqTwinModuleType::RFQ_TWIN_QRM_RF => "qrm-rf",
-            RfqTwinModuleType::RFQ_TWIN_QTM => "qtm",
+    let given = unsafe { get_modules(options.modules, options.module_count) }?;
+    // SAFETY: the caller guarantees the array holds its count.
+    let others = unsafe {
+        get_array(
+            options.other_clusters,
+            options.other_cluster_count,
+            "other_clusters",
+        )
+    }?;
+    let mut other_clusters = BTreeMap::new();
+    for other in others {
+        // SAFETY: the caller guarantees the string is zero-terminated, and `modules` points to
+        // `module_count` modules.
+        let (name, modules) = unsafe {
+            (
+                get_text(other.name, "name")?,
+                get_modules(other.modules, other.module_count)?,
+            )
         };
-        if given.insert(module.slot, name.to_owned()).is_some() {
-            return Err(invalid(format!(
-                "slot {} is given two modules",
-                module.slot
-            )));
+        let value = ClusterOptions {
+            port: other.port,
+            modules,
+        };
+        if other_clusters.insert(name.to_owned(), value).is_some() {
+            return Err(invalid(format!("two clusters are named {name}")));
         }
     }
     let defaults = Options::default();
@@ -542,8 +594,39 @@ unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
         seed,
         modules: given,
         idn: idn.map_or(defaults.idn, str::to_owned),
+        other_clusters,
         ..Options::default()
     })
+}
+
+/// The type of each module by its slot.
+///
+/// # Safety
+///
+/// `modules` must be null or point to `count` modules.
+unsafe fn get_modules(
+    modules: *const RfqTwinModule,
+    count: usize,
+) -> Result<BTreeMap<u32, String>, Failure> {
+    // SAFETY: as the caller guarantees.
+    let modules = unsafe { get_array(modules, count, "modules") }?;
+    let mut given = BTreeMap::new();
+    for module in modules {
+        let name = match module.module_type {
+            RfqTwinModuleType::RFQ_TWIN_QCM => "qcm",
+            RfqTwinModuleType::RFQ_TWIN_QCM_RF => "qcm-rf",
+            RfqTwinModuleType::RFQ_TWIN_QRM => "qrm",
+            RfqTwinModuleType::RFQ_TWIN_QRM_RF => "qrm-rf",
+            RfqTwinModuleType::RFQ_TWIN_QTM => "qtm",
+        };
+        if given.insert(module.slot, name.to_owned()).is_some() {
+            return Err(invalid(format!(
+                "slot {} is given two modules",
+                module.slot
+            )));
+        }
+    }
+    Ok(given)
 }
 
 fn get_format(format: RfqFormat) -> Format {

@@ -82,7 +82,5 @@ Answers these prototypes wait on. None is a prototype.
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published. With them, the twin's mixers could leak their local oscillator and play an image, which the
   corrections then cancel.
-- A twin of several clusters, played together only when they share a reference clock or a trigger: it puts
-  a chip behind one cluster now.
 - Presto: ask IMP for the licence and the wire protocol before anything else.
 - Other controllers.

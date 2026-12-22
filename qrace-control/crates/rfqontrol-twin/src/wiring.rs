@@ -80,8 +80,12 @@ impl Connector {
         10.0_f64.powf(self.gain / DECIBELS_PER_DECADE)
     }
 
-    pub(crate) fn get_port(&self) -> Port {
+    /// The port it is on, of the twin's clusters in their order. The wiring was checked against
+    /// them, so its cluster is one of them.
+    pub(crate) fn get_port(&self, clusters: &[String]) -> Port {
+        let cluster = clusters.iter().position(|name| *name == self.component);
         Port {
+            cluster: cluster.unwrap_or_default(),
             slot: self.slot,
             index: self.index,
         }
@@ -167,6 +171,12 @@ pub struct Wiring {
     /// What drive lines play that reaches other transmons; none if left out.
     #[serde(default)]
     pub crosstalk: Vec<Crosstalk>,
+    /// The clusters that SYNQ cables join, and that are given one 10 MHz reference, by name;
+    /// none if left out. Those play from one start: see [`ClusterEmulator::start_together`].
+    ///
+    /// [`ClusterEmulator::start_together`]: rfqontrol_emulator::qblox::ClusterEmulator::start_together
+    #[serde(default)]
+    pub synq: Vec<String>,
 }
 
 impl Crosstalk {
@@ -286,6 +296,25 @@ impl Wiring {
                 )));
             }
         }
+        self.check_synq()
+    }
+
+    /// Requires `synq` to join two clusters or more, each once.
+    fn check_synq(&self) -> Result<()> {
+        let mut joined = BTreeSet::new();
+        for cluster in &self.synq {
+            if cluster.is_empty() || !joined.insert(cluster) {
+                return Err(Error::new(format!(
+                    "synq names each cluster it joins once, not {cluster:?} again or no name"
+                )));
+            }
+        }
+        if self.synq.len() == 1 {
+            return Err(Error::new(format!(
+                "synq joins two clusters or more, not {} alone",
+                self.synq[0]
+            )));
+        }
         Ok(())
     }
 
@@ -307,19 +336,25 @@ impl Wiring {
         parse_text(text, format)
     }
 
-    /// The modules given, and in each other slot it names the RF module it needs: a QRM-RF
-    /// where a feedline is, a QCM-RF for a drive or a flux line with a mixer, and a QCM for
-    /// another flux line.
-    pub fn get_modules(&self, given: &BTreeMap<u32, ModuleType>) -> BTreeMap<u32, ModuleType> {
+    /// The modules of a cluster: those given, and in each other slot of it that the wiring
+    /// names the RF module it needs: a QRM-RF where a feedline is, a QCM-RF for a drive or a flux
+    /// line with a mixer, and a QCM for another flux line.
+    pub fn get_modules(
+        &self,
+        cluster: &str,
+        given: &BTreeMap<u32, ModuleType>,
+    ) -> BTreeMap<u32, ModuleType> {
+        let is_on = |connector: &&Connector| connector.component == cluster;
         let mut modules = BTreeMap::new();
         for line in &self.feedlines {
-            modules.insert(line.source.slot, ModuleType::QrmRf);
-            modules.insert(line.sink.slot, ModuleType::QrmRf);
+            for connector in [&line.source, &line.sink].into_iter().filter(is_on) {
+                modules.insert(connector.slot, ModuleType::QrmRf);
+            }
         }
-        for drive in self.drives.values() {
+        for drive in self.drives.values().filter(is_on) {
             modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
         }
-        for line in self.fluxes.values() {
+        for line in self.fluxes.values().filter(|line| is_on(&&line.port)) {
             let module_type = if line.mixer_frequency.is_some() {
                 ModuleType::QcmRf
             } else {
@@ -331,9 +366,8 @@ impl Wiring {
         modules
     }
 
-    /// Requires what the wiring names to be there: the transmons on the chip, and the
-    /// outputs and inputs on RF modules of the cluster of that name. A transmon hangs on one
-    /// feedline at most, and an input takes one.
+    /// Requires what the wiring names to be there, as [`Wiring::check_clusters`] does, of one
+    /// cluster.
     ///
     /// # Errors
     ///
@@ -344,6 +378,29 @@ impl Wiring {
         cluster: &str,
         modules: &BTreeMap<u32, ModuleType>,
     ) -> Result<()> {
+        self.check_clusters(chip, &BTreeMap::from([(cluster, modules)]))
+    }
+
+    /// Requires what the wiring names to be there: the transmons on the chip, and the
+    /// outputs and inputs on RF modules of the clusters of those names, each given by the
+    /// modules in its slots, as is each cluster SYNQ joins. A transmon hangs on one feedline at
+    /// most, and an input takes one.
+    ///
+    /// # Errors
+    ///
+    /// The wiring and the chip or the clusters do not match.
+    pub fn check_clusters(&self, chip: &Chip, clusters: &Clusters<'_>) -> Result<()> {
+        self.check_synq()?;
+        if let Some(name) = self
+            .synq
+            .iter()
+            .find(|name| !clusters.contains_key(name.as_str()))
+        {
+            return Err(Error::new(format!(
+                "synq joins {name}, {}",
+                describe(clusters)
+            )));
+        }
         let mut hung = BTreeSet::new();
         let mut inputs = BTreeSet::new();
         for line in &self.feedlines {
@@ -355,10 +412,10 @@ impl Wiring {
                     )));
                 }
             }
-            if !inputs.insert((line.sink.slot, line.sink.index)) {
+            if !inputs.insert((&line.sink.component, line.sink.slot, line.sink.index)) {
                 return Err(Error::new(format!(
-                    "two feedlines reach input {} of slot {}",
-                    line.sink.index, line.sink.slot
+                    "two feedlines reach input {} of slot {} of {}",
+                    line.sink.index, line.sink.slot, line.sink.component
                 )));
             }
         }
@@ -370,7 +427,7 @@ impl Wiring {
             }
         }
         for (coupler, line) in &self.fluxes {
-            check_flux_line(coupler, line, cluster, modules)?;
+            check_flux_line(coupler, line, clusters)?;
         }
         let mut dacs = BTreeMap::new();
         for (coupler, line) in &self.biases {
@@ -416,14 +473,14 @@ impl Wiring {
         let mut outputs = BTreeMap::new();
         for (line, connector, is_input) in &connectors {
             if !line.starts_with("the flux line") {
-                check_connector(line, connector, *is_input, cluster, modules)?;
+                check_connector(line, connector, *is_input, clusters)?;
             }
             if !*is_input {
-                let output = (connector.slot, connector.index);
+                let output = (&connector.component, connector.slot, connector.index);
                 if let Some(other) = outputs.insert(output, line) {
                     return Err(Error::new(format!(
-                        "{other} and {line} are on one output, {} of slot {}; a line has an output of its own",
-                        connector.index, connector.slot
+                        "{other} and {line} are on one output, {} of slot {} of {}; a line has an output of its own",
+                        connector.index, connector.slot, connector.component
                     )));
                 }
             }
@@ -496,20 +553,38 @@ impl Wiring {
     }
 }
 
-fn check_flux_line(
-    coupler: &str,
-    line: &FluxLine,
-    cluster: &str,
-    modules: &BTreeMap<u32, ModuleType>,
-) -> Result<()> {
+/// The twin's clusters, by name: the module in each slot of each.
+pub type Clusters<'a> = BTreeMap<&'a str, &'a BTreeMap<u32, ModuleType>>;
+
+/// The clusters a twin has, as a refusal says them after a name it lacks.
+fn describe(clusters: &Clusters<'_>) -> String {
+    let names: Vec<&str> = clusters.keys().copied().collect();
+    match names.as_slice() {
+        [name] => format!("and the twin has one cluster, {name}"),
+        names => format!("and the twin's clusters are {}", names.join(", ")),
+    }
+}
+
+/// The modules of the cluster a connector of a line is on.
+fn get_cluster_modules<'a>(
+    line: &str,
+    connector: &Connector,
+    clusters: &Clusters<'a>,
+) -> Result<&'a BTreeMap<u32, ModuleType>> {
+    let modules = clusters.get(connector.component.as_str());
+    modules.copied().ok_or_else(|| {
+        Error::new(format!(
+            "the wiring takes {line} to {}, {}",
+            connector.component,
+            describe(clusters)
+        ))
+    })
+}
+
+fn check_flux_line(coupler: &str, line: &FluxLine, clusters: &Clusters<'_>) -> Result<()> {
     let name = format!("the flux line of {coupler}");
     let port = &line.port;
-    if port.component != cluster {
-        return Err(Error::new(format!(
-            "the wiring takes {name} to {}, and the twin has one cluster, {cluster}",
-            port.component
-        )));
-    }
+    let modules = get_cluster_modules(&name, port, clusters)?;
     let (count, is_rf) = match modules.get(&port.slot) {
         Some(ModuleType::Qcm) => (4, false),
         Some(ModuleType::QcmRf) => (2, true),
@@ -537,15 +612,9 @@ fn check_connector(
     line: &str,
     connector: &Connector,
     is_input: bool,
-    cluster: &str,
-    modules: &BTreeMap<u32, ModuleType>,
+    clusters: &Clusters<'_>,
 ) -> Result<()> {
-    if connector.component != cluster {
-        return Err(Error::new(format!(
-            "the wiring takes {line} to {}, and the twin has one cluster, {cluster}",
-            connector.component
-        )));
-    }
+    let modules = get_cluster_modules(line, connector, clusters)?;
     if !connector.gain.is_finite() {
         return Err(Error::new(format!(
             "the gain of {line} is {}, and must be a number",
@@ -646,7 +715,7 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/wiring.toml");
         let wiring = Wiring::read(Path::new(path)).unwrap();
 
-        let modules = wiring.get_modules(&BTreeMap::from([(6, ModuleType::Qcm)]));
+        let modules = wiring.get_modules("cluster", &BTreeMap::from([(6, ModuleType::Qcm)]));
         assert_eq!(
             modules,
             BTreeMap::from([
@@ -655,7 +724,7 @@ mod tests {
                 (6, ModuleType::Qcm)
             ])
         );
-        let given = wiring.get_modules(&BTreeMap::from([(2, ModuleType::QrmRf)]));
+        let given = wiring.get_modules("cluster", &BTreeMap::from([(2, ModuleType::QrmRf)]));
         assert_eq!(given[&2], ModuleType::QrmRf);
     }
 

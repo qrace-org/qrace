@@ -292,6 +292,8 @@ chip = Chip(transmons={"q0": transmon}, resonators={"q0": resonator}, flux_phase
 `idn`. A chip and a wiring that do not fit, or an option that is refused, raise `RfqontrolError` of
 the kind `ErrorKind.INVALID_INPUT`, and an instrument that cannot listen, as on a port in use, of the kind
 `ErrorKind.CONNECTION`. The twin stops at the end of the `with`, at `stop()`, or once nothing refers to it.
+`other_clusters` names the further clusters of [a twin of several](./twin.md#several-clusters), each an
+`OtherCluster`, whose addresses are `other_cluster_addresses`.
 
 ## Compile a schedule
 

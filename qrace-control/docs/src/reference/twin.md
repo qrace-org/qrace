@@ -1,6 +1,6 @@
 # Twin
 
-`rfqontrol-twin` puts a chip behind an emulated Qblox cluster and SPI racks, for tests. A program
+`rfqontrol-twin` puts a chip behind emulated Qblox clusters and SPI racks, for tests. A program
 connects to them as to real ones; what it measures is what the chip's physics gives. A calibration can then be
 run against it, and what it finds checked against the values the chip was given.
 
@@ -22,8 +22,9 @@ cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--wiring FILE` | Which output and input reaches which line of the chip. |
 | `--cluster NAME` | The name the wiring gives the cluster; `cluster` if left out. |
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
-| `--module-ports` | Also listen on port 25000 plus its slot for each module, for [the driver of `qblox-instruments`](./qblox-cluster.md#the-driver-of-qblox-instruments), and [`qblox-scheduler`](./qblox-cluster.md#qblox-scheduler) on top of it. |
-| `--module SLOT=TYPE` | A module, as for `rfqontrol-emulator`. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
+| `--module-ports` | Also listen on port 25000 plus its slot for each module of the first cluster, for [the driver of `qblox-instruments`](./qblox-cluster.md#the-driver-of-qblox-instruments), and [`qblox-scheduler`](./qblox-cluster.md#qblox-scheduler) on top of it. |
+| `--other-cluster NAME=PORT` | Another cluster the wiring names, and its local port; 0 picks a free one. May be repeated. |
+| `--module [NAME:]SLOT=TYPE` | A module, as for `rfqontrol-emulator`, of the cluster NAME, or of `--cluster`'s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
 | `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack. |
 
 Each SPI rack the wiring biases a coupler from is emulated on a TCP socket, with an S4g, or a D5a
@@ -37,7 +38,8 @@ In Rust, `Twin::start(chip, wiring, cluster, &config)` starts the cluster and th
 needs, the twin behind them, and gives their `Emulators`. `Twin::new` gives the twin, a `Link`, to
 set on a cluster with `ClusterEmulator::set_link`, given each rack as an `SpiRack`: its modules and
 what reads its DACs, an `Arc` of a `TcpRackEmulator` or a `RackEmulator`. `Chip::read` and
-`Wiring::read` read the files.
+`Wiring::read` read the files. `Twin::start_clusters` and `Twin::new_with_clusters` take several
+clusters, each a name and a `ClusterConfig`; `Emulators::others` holds all but the first.
 
 ### From another language
 
@@ -73,6 +75,55 @@ from text, each checked, into handles, which `rfq_twin_start` takes with its opt
 `RfqTwinOptions`; then `rfq_twin_get_addresses` and `rfq_twin_stop`: see
 [the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or
 `Twin::start` with a `Chip` and a `Wiring`.
+
+## Several clusters
+
+A wiring may put lines on modules of more than one cluster, each by its own name, and each cluster
+is an emulator of its own, on its own port, with its own modules. Besides `cluster`, whose name
+`--cluster` or `Options.cluster` gives, each is named to the twin: `--other-cluster` of the command,
+`other_clusters` of `Twin.start` in Python (`OtherCluster`), `OtherClusters` of the `Options` in Go,
+and of `RfqTwinOptions` in C. A line on a cluster that was not named is refused.
+
+```toml
+# The clusters daisy-chained with SYNQ cables, with one 10 MHz reference.
+synq = ["drive", "readout"]
+
+[drives.q0]
+component = "drive"
+slot = 2
+index = 0
+
+[[feedlines]]
+transmons = ["q0"]
+source = { component = "readout", slot = 4, index = 0 }
+sink = { component = "readout", slot = 4, index = 0 }
+```
+
+Qblox documents two things that make clusters play together: a
+[shared reference clock](https://docs.qblox.com/en/main/quickstart/installation/cluster/setup.html),
+fed to the `REF in` of each, with each cluster's reference source set to external; and
+[SYNQ](https://docs.qblox.com/en/main/products/architecture/cluster/synq_linq.html) cables between
+them, with `sync_en` set on every participating sequencer, whose program starts with `wait_sync`. The
+twin models that:
+
+- A cluster is synchronized when `synq` names it and it was told to take its reference from its
+  input: `ref: "external"` in the hardware configuration of rfqontrol, or
+  `Cluster.set_reference_source` with `is_internal` false. rfqontrol's default is internal.
+- A sequencer of a synchronized cluster that was started with `sync_en` and whose program has a
+  `wait_sync` stays running, without playing, while one with `sync_en` of any of those clusters is armed
+  and not yet started, as [within one cluster](./qblox-cluster.md#qblox-scheduler). They then play from one
+  start. One that is stopped, or was never armed, holds no one up.
+- So every cluster is armed before any is started: one started while another is not yet armed plays on
+  its own. `Cluster::start` of rfqontrol arms and starts one cluster, so call `arm_sequencer` on each,
+  then `start_all_sequencers` on each.
+- Every other cluster plays on its own, as soon as it is asked anything: one `synq` does not name, one on
+  its own clock, or one with no started sequencer that has `sync_en` and a `wait_sync`. Its run is one of its own, which
+  starts the chip in its ground state: on real instruments, such clusters start milliseconds apart, at
+  an offset no one knows, by when what one of them drove has relaxed. An input of one hears nothing of
+  the outputs of another.
+
+No trigger passes between clusters: a sequencer plays on a condition of the results of its own
+cluster only. An external trigger into `TRIG in` is not emulated.
 
 ## The chip
 
@@ -162,7 +213,7 @@ delay = 100
 noise = 1e-3
 ```
 
-A connector is an RF output or input of a module: `component` is the cluster's name, `slot` the module's,
+A connector is an RF output or input of a module: `component` is the name of its cluster, `slot` the module's,
 `index` the output or input, and `gain` the cable's in dB, 0 if left out. A drive takes an output to a
 transmon's drive line. A feedline takes an output past its transmons' resonators to an input, `delay`
 nanoseconds later, with `noise` the standard deviation of the I, and of the Q, that the input averages
@@ -200,7 +251,8 @@ transmon it reaches is then played with the line's, as a driven one.
 The wiring is written apart from the hardware configuration of the compiler, which the twin never reads: a
 hardware configuration that names the wrong output then drives the wrong line, as in the lab. It is checked
 against the chip and the instruments: every transmon and coupler it names is on the chip, every
-connector is an output or input of a module in its slot, from 1 to 20, that can play it, every line has
+connector is an output or input of a module in its slot, from 1 to 20, of a cluster of the twin, that
+can play it, `synq` names two or more clusters of the twin, every line has
 an output of its own, every bias is an output of its own of a module of its rack, at an address from 1
 to 15, a transmon hangs on one feedline at most, an input takes one, and every value is a number. A
 pair of transmons has one coupler, and a coupler's `transmons` and `couplings` are two each.
@@ -209,7 +261,7 @@ pair of transmons has one coupler, and a coupler's `transmons` and `couplings` a
 
 Each run starts the chip in its ground state, its couplers at the currents their biases have as the
 run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
-as their status.
+as their status, and [synchronized sequencers](#several-clusters) once all they wait for are started.
 
 - **A reading.** Each acquisition on a feedline's input reads the transmons on it that its tones probe,
   the earliest first across the cluster. A tone probes a transmon when its resonator passes the tone

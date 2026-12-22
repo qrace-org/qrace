@@ -56,7 +56,16 @@ impl Link for Recorder {
             .map(|index| (QCM_SLOT, index))
             .chain((0..2).map(|index| (QRM_SLOT, index)));
         *self.signals.lock().unwrap() = ports
-            .map(|(slot, index)| get_signal(outputs, Port { slot, index }))
+            .map(|(slot, index)| {
+                get_signal(
+                    outputs,
+                    Port {
+                        cluster: 0,
+                        slot,
+                        index,
+                    },
+                )
+            })
             .collect();
         self.cables.get_arriving(outputs, input, start, stop)
     }
@@ -136,10 +145,12 @@ fn run(instructions: &ClusterInstructions) -> (Vec<Signal>, Vec<(f64, f64)>) {
     let cables = [(0, 0), (1, 1)]
         .map(|(output, input)| Cable {
             output: Port {
+                cluster: 0,
                 slot: QCM_SLOT,
                 index: output,
             },
             input: Port {
+                cluster: 0,
                 slot: QRM_SLOT,
                 index: input,
             },

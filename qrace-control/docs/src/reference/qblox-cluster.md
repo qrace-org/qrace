@@ -270,7 +270,7 @@ schedules of pulses so, with versions 1.3.1 and 1.4.2 of `qblox-instruments`.
 The coordinator starts the sequencers module by module and reads states in between. So, as a cluster does
 with its SYNQ network, a sequencer that was started with `sync_en` and whose program has a `wait_sync`
 stays `RUNNING`, without playing, while another with `sync_en` is armed and not yet started. They then play
-from one start.
+from one start. Clusters joined by SYNQ do so together, [as the twin documents](./twin.md#several-clusters).
 
 `retrieve_hardware_logs` does not work: the logs of a cluster are files that are not read over SCPI, and the
 emulator has no IP configuration to say where they are.

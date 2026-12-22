@@ -304,6 +304,13 @@ func (m *cMemory) wiring(wiring Wiring) (*C.RfqTwinWiringValues, error) {
 		crosstalk[index].phase = C.double(value.Phase)
 	}
 	values.crosstalk, values.crosstalk_count = unsafe.SliceData(crosstalk), C.size_t(len(crosstalk))
+	synq := newArray[*C.char](m, len(wiring.SYNQ))
+	for index, cluster := range wiring.SYNQ {
+		if synq[index], err = m.text("synq", cluster); err != nil {
+			return nil, err
+		}
+	}
+	values.synq, values.synq_count = unsafe.SliceData(synq), C.size_t(len(synq))
 	return values, nil
 }
 
@@ -424,6 +431,9 @@ func getWiring(wiring *C.RfqTwinWiring) (Wiring, error) {
 			Gain:     float64(value.gain),
 			Phase:    float64(value.phase),
 		})
+	}
+	for _, cluster := range unsafe.Slice(values.synq, values.synq_count) {
+		read.SYNQ = append(read.SYNQ, C.GoString(cluster))
 	}
 	return read, nil
 }

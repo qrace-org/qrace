@@ -32,6 +32,9 @@ as they are made::
 
 A chip or a wiring in a file is read by `Chip.from_file` and `Wiring.from_file`, or from text by
 `from_toml`, `from_json` and `from_yaml`.
+
+A wiring may put lines on modules of further clusters, each named in `other_clusters` of
+`Twin.start`, and `synq` of the wiring joins those that play from one start.
 """
 
 from rfqontrol._native import (
@@ -43,6 +46,7 @@ from rfqontrol._native import (
     Feedline,
     FluxLine,
     ModuleType,
+    OtherCluster,
     PhaseDirection,
     Resonator,
     Transmon,
@@ -59,6 +63,7 @@ __all__ = [
     "Feedline",
     "FluxLine",
     "ModuleType",
+    "OtherCluster",
     "PhaseDirection",
     "Resonator",
     "Transmon",

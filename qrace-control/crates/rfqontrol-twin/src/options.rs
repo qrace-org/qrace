@@ -36,6 +36,19 @@ pub struct Options {
     pub modules: BTreeMap<u32, String>,
     /// The answer to `*IDN?`.
     pub idn: String,
+    /// The further clusters of a twin of several, by the names the wiring gives them, besides
+    /// `cluster`.
+    pub other_clusters: BTreeMap<String, ClusterOptions>,
+}
+
+/// How a further cluster of a twin is started. Every field may be left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ClusterOptions {
+    /// Its local port; 0 picks a free one.
+    pub port: u16,
+    /// A module by slot, as `modules` of [`Options`] gives those of `cluster`.
+    pub modules: BTreeMap<u32, String>,
 }
 
 impl Default for Options {
@@ -47,6 +60,7 @@ impl Default for Options {
             seed: None,
             modules: BTreeMap::new(),
             idn: DEFAULT_IDN.to_owned(),
+            other_clusters: BTreeMap::new(),
         }
     }
 }
@@ -91,20 +105,45 @@ impl Twin {
         if options.seed.is_some() {
             chip.noise_seed = options.seed;
         }
-        let mut given = BTreeMap::new();
-        for (slot, name) in &options.modules {
-            given.insert(*slot, name.parse::<ModuleType>().map_err(Error::new)?);
+        if options.other_clusters.contains_key(&options.cluster) {
+            return Err(Error::new(format!(
+                "two clusters are named {}",
+                options.cluster
+            )));
         }
-        let config = ClusterConfig {
-            port: options.port,
-            idn: options.idn.clone(),
-            modules: wiring.get_modules(&given),
-        };
-        Self::start(chip, wiring, &options.cluster, &config)
+        let others = options.other_clusters.iter();
+        let clusters = std::iter::once((&options.cluster, options.port, &options.modules))
+            .chain(others.map(|(name, other)| (name, other.port, &other.modules)));
+        let mut configs = Vec::new();
+        for (name, port, modules) in clusters {
+            let mut given = BTreeMap::new();
+            for (slot, module) in modules {
+                given.insert(*slot, module.parse::<ModuleType>().map_err(Error::new)?);
+            }
+            let config = ClusterConfig {
+                port,
+                idn: options.idn.clone(),
+                modules: wiring.get_modules(name, &given),
+            };
+            configs.push((name.as_str(), config));
+        }
+        let configs: Vec<(&str, &ClusterConfig)> = configs
+            .iter()
+            .map(|(name, config)| (*name, config))
+            .collect();
+        Self::start_clusters(chip, wiring, &configs)
     }
 }
 
 impl Emulators {
+    /// The address, `HOST:PORT`, of each further cluster of a twin of several, by name.
+    pub fn get_other_addresses(&self) -> BTreeMap<String, String> {
+        self.others
+            .iter()
+            .map(|(name, cluster)| (name.clone(), cluster.get_address()))
+            .collect()
+    }
+
     /// The address of the cluster, `HOST:PORT`, and that of each SPI rack by name,
     /// `socket://HOST:PORT`.
     pub fn get_addresses(&self) -> (String, BTreeMap<String, String>) {

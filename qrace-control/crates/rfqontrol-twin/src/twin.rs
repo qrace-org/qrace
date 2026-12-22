@@ -92,7 +92,10 @@ pub struct SpiRack {
 
 /// The emulated instruments a twin is behind.
 pub struct Emulators {
+    /// The cluster a twin of one has, or the first of several.
     pub cluster: ClusterEmulator,
+    /// The other clusters of a twin of several, by name.
+    pub others: BTreeMap<String, ClusterEmulator>,
     /// Each SPI rack the wiring biases a coupler from, by name.
     pub racks: BTreeMap<String, Arc<TcpRackEmulator>>,
 }
@@ -139,7 +142,7 @@ impl Run {
     }
 }
 
-/// A chip wired to an emulated cluster, and to SPI racks.
+/// A chip wired to emulated clusters, and to SPI racks.
 ///
 /// A run starts the chip in its ground state, its couplers at the currents of their biases.
 /// Each acquisition on a feedline's input reads the transmons on it that its tones probe: they
@@ -154,6 +157,8 @@ impl Run {
 pub struct Twin {
     chip: TwinChip,
     wiring: Wiring,
+    /// The names of its clusters, in the order their ports are numbered in.
+    clusters: Vec<String>,
     /// The wiring's feedlines, shared so that a reading can go through them as the twin changes.
     feedlines: Arc<[Feedline]>,
     racks: BTreeMap<String, SpiRack>,
@@ -186,13 +191,24 @@ impl Twin {
         config: &ClusterConfig,
         racks: BTreeMap<String, SpiRack>,
     ) -> Result<Self> {
-        if let Some(slot) = config.modules.keys().find(|slot| !SLOTS.contains(*slot)) {
-            return Err(Error::new(format!(
-                "the cluster has a module in slot {slot}; a cluster's slots are 1 to 20"
-            )));
-        }
-        chip.check()?;
-        wiring.check(&chip, cluster, &config.modules)?;
+        Self::new_with_clusters(chip, wiring, &[(cluster, config)], racks)
+    }
+
+    /// Wires a chip to clusters, each by its name and with modules in the slots given, as
+    /// [`Twin::new`] wires it to one. The twin is the [`Link`] of the clusters that
+    /// [`ClusterEmulator::start_together`] starts of those, in this order, with the clusters
+    /// that the wiring's `synq` names joined.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Twin::new`], or two clusters have one name, or there is none.
+    pub fn new_with_clusters(
+        chip: Chip,
+        wiring: Wiring,
+        clusters: &[(&str, &ClusterConfig)],
+        racks: BTreeMap<String, SpiRack>,
+    ) -> Result<Self> {
+        check_clusters(&chip, &wiring, clusters)?;
         let modules = racks
             .iter()
             .map(|(name, rack)| (name.clone(), rack.modules.clone()))
@@ -220,6 +236,10 @@ impl Twin {
             chip: TwinChip::new(chip),
             feedlines: wiring.feedlines.clone().into(),
             wiring,
+            clusters: clusters
+                .iter()
+                .map(|(name, _)| (*name).to_owned())
+                .collect(),
             racks,
             resonators: BTreeMap::new(),
             run: Run::default(),
@@ -246,8 +266,24 @@ impl Twin {
         cluster: &str,
         config: &ClusterConfig,
     ) -> Result<Emulators> {
-        chip.check()?;
-        wiring.check(&chip, cluster, &config.modules)?;
+        Self::start_clusters(chip, wiring, &[(cluster, config)])
+    }
+
+    /// Starts emulated clusters with the chip behind them, as [`Twin::start`] starts one. Each
+    /// is on the port of its config; the first is [`Emulators::cluster`] and the others are in
+    /// [`Emulators::others`]. Those the wiring's `synq` names play from one start, as
+    /// [`ClusterEmulator::start_together`] says, and every other cluster on its own.
+    ///
+    /// # Errors
+    ///
+    /// The twin is refused, as [`Twin::new_with_clusters`] refuses it, or an instrument cannot
+    /// listen.
+    pub fn start_clusters(
+        chip: Chip,
+        wiring: Wiring,
+        clusters: &[(&str, &ClusterConfig)],
+    ) -> Result<Emulators> {
+        check_clusters(&chip, &wiring, clusters)?;
         wiring.check_biases(&wiring.get_racks())?;
         let mut racks = BTreeMap::new();
         let mut emulators = BTreeMap::new();
@@ -263,12 +299,24 @@ impl Twin {
             racks.insert(name.clone(), SpiRack { modules, dacs });
             emulators.insert(name, emulator);
         }
-        let twin = Self::new(chip, wiring, cluster, config, racks)?;
-        let emulator = ClusterEmulator::start(config)
+        let synq: Vec<usize> = wiring
+            .synq
+            .iter()
+            .filter_map(|joined| clusters.iter().position(|(name, _)| name == joined))
+            .collect();
+        let twin = Self::new_with_clusters(chip, wiring, clusters, racks)?;
+        let configs: Vec<ClusterConfig> = clusters
+            .iter()
+            .map(|(_, config)| (*config).clone())
+            .collect();
+        let mut started = ClusterEmulator::start_together(&configs, &synq)
             .map_err(|error| Error::listening(format!("the cluster cannot listen: {error}")))?;
-        emulator.set_link(Box::new(twin));
+        started[0].set_link(Box::new(twin));
+        let cluster = started.remove(0);
+        let names = clusters.iter().skip(1).map(|(name, _)| (*name).to_owned());
         Ok(Emulators {
-            cluster: emulator,
+            cluster,
+            others: names.zip(started).collect(),
             racks: emulators,
         })
     }
@@ -375,7 +423,7 @@ impl Twin {
         let mut is_changed = self.run.groups.is_empty();
         for (coupler, line) in &self.wiring.fluxes {
             if !self.run.active.contains(coupler)
-                && outputs.is_played(line.port.get_port(), 0, i64::MAX)
+                && outputs.is_played(line.port.get_port(&self.clusters), 0, i64::MAX)
             {
                 self.run.active.insert(coupler.clone());
                 is_changed = true;
@@ -383,7 +431,7 @@ impl Twin {
         }
         for (transmon, drive) in &self.wiring.drives {
             if !self.run.driven.contains(transmon)
-                && outputs.is_played(drive.get_port(), 0, i64::MAX)
+                && outputs.is_played(drive.get_port(&self.clusters), 0, i64::MAX)
             {
                 self.run.driven.insert(transmon.clone());
                 is_changed = true;
@@ -391,7 +439,11 @@ impl Twin {
         }
         for crosstalk in &self.wiring.crosstalk {
             if !self.run.driven.contains(&crosstalk.transmon)
-                && outputs.is_played(self.wiring.drives[&crosstalk.line].get_port(), 0, i64::MAX)
+                && outputs.is_played(
+                    self.wiring.drives[&crosstalk.line].get_port(&self.clusters),
+                    0,
+                    i64::MAX,
+                )
             {
                 self.run.driven.insert(crosstalk.transmon.clone());
                 is_changed = true;
@@ -584,7 +636,10 @@ impl Twin {
         // A drive line's tones at the chip, the way its transmon turns by a set phase.
         let get_drive = |line: &str| {
             let drive = &self.wiring.drives[line];
-            let mut tones = get_scaled(outputs.get_tones(drive.get_port(), start, stop), drive);
+            let mut tones = get_scaled(
+                outputs.get_tones(drive.get_port(&self.clusters), start, stop),
+                drive,
+            );
             if chip.transmons[line].phase_direction == PhaseDirection::Behind {
                 for tone in &mut tones {
                     tone.phase = (tone.phase - 2.0 * tone.set_phase).rem_euclid(1.0);
@@ -615,7 +670,7 @@ impl Twin {
                 continue;
             };
             let tones = get_scaled(
-                outputs.get_tones(line.port.get_port(), start, stop),
+                outputs.get_tones(line.port.get_port(&self.clusters), start, stop),
                 &line.port,
             );
             let tones = match line.mixer_frequency {
@@ -737,11 +792,11 @@ impl Link for Twin {
         let mut arriving = Vec::new();
         let feedlines = Arc::clone(&self.feedlines);
         for line in feedlines.iter() {
-            if line.sink.get_port() != input {
+            if line.sink.get_port(&self.clusters) != input {
                 continue;
             }
             let sent = outputs.get_tones(
-                line.source.get_port(),
+                line.source.get_port(&self.clusters),
                 start - line.delay,
                 stop - line.delay,
             );
@@ -783,13 +838,34 @@ impl Link for Twin {
         let line = self
             .feedlines
             .iter()
-            .find(|line| line.sink.get_port() == input);
+            .find(|line| line.sink.get_port(&self.clusters) == input);
         line.map_or(0.0, |line| line.noise * NOISE_INTEGRATION.sqrt())
     }
 
     fn draw_normal(&mut self) -> Complex64 {
         self.get_normal()
     }
+}
+
+/// Requires clusters of names of their own, their modules in slots of a cluster, a chip, and a
+/// wiring that fits both.
+fn check_clusters(chip: &Chip, wiring: &Wiring, clusters: &[(&str, &ClusterConfig)]) -> Result<()> {
+    let mut modules = BTreeMap::new();
+    for (name, config) in clusters {
+        if let Some(slot) = config.modules.keys().find(|slot| !SLOTS.contains(*slot)) {
+            return Err(Error::new(format!(
+                "the cluster {name} has a module in slot {slot}; a cluster's slots are 1 to 20"
+            )));
+        }
+        if modules.insert(*name, &config.modules).is_some() {
+            return Err(Error::new(format!("two clusters are named {name}")));
+        }
+    }
+    if modules.is_empty() {
+        return Err(Error::new("a twin has at least one cluster"));
+    }
+    chip.check()?;
+    wiring.check_clusters(chip, &modules)
 }
 
 /// The greatest magnitude of samples.

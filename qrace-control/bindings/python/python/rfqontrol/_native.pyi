@@ -2540,6 +2540,7 @@ class Wiring:
         fluxes: abc.Mapping[str, FluxLine] = {},
         biases: abc.Mapping[str, BiasLine] = {},
         crosstalk: abc.Sequence[Crosstalk] = (),
+        synq: abc.Sequence[str] = (),
     ) -> None: ...
     @property
     def drives(self) -> dict[str, Connector]:
@@ -2556,6 +2557,9 @@ class Wiring:
     @property
     def crosstalk(self) -> tuple[Crosstalk, ...]:
         """What drive lines play that reaches other transmons."""
+    @property
+    def synq(self) -> tuple[str, ...]:
+        """The clusters that SYNQ cables join, which share their reference, by name."""
     @classmethod
     def from_dict(cls, data: abc.Mapping[str, Any]) -> "Wiring": ...
     @classmethod
@@ -2572,6 +2576,16 @@ class Wiring:
     def __hash__(self) -> int: ...
 
 @final
+class OtherCluster:
+    """How a further cluster of a twin of several is started, besides `cluster`."""
+
+    def __new__(
+        cls,
+        *,
+        port: int | None = None,
+        modules: abc.Mapping[int, ModuleType] | None = None,
+    ) -> "OtherCluster": ...
+
 class Twin:
     """A twin that runs until it is stopped: a chip behind an emulated cluster and SPI racks."""
 
@@ -2585,16 +2599,21 @@ class Twin:
         seed: int | None = None,
         modules: abc.Mapping[int, ModuleType] | None = None,
         idn: str | None = None,
+        other_clusters: abc.Mapping[str, OtherCluster] | None = None,
     ) -> "Twin":
         """Starts a twin of a chip and the wiring of the instruments to it.
 
         `cluster` is the name the wiring calls the cluster by, `port` the cluster's TCP port (any
         free one if None), `seed` seeds its noise, `modules` adds modules to the cluster by slot,
-        and `idn` is what it answers to `*IDN?`.
+        and `idn` is what it answers to `*IDN?`. `other_clusters` are the further clusters the
+        wiring names, each by its name.
         """
     @property
     def cluster_address(self) -> str:
         """The cluster's address, `HOST:PORT`, which `Cluster.connect` takes."""
+    @property
+    def other_cluster_addresses(self) -> dict[str, str]:
+        """The address, `HOST:PORT`, of each further cluster by name."""
     @property
     def rack_addresses(self) -> dict[str, str]:
         """Each SPI rack's port by name, `socket://HOST:PORT`, which `SpiRack.connect` takes."""

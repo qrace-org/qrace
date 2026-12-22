@@ -33,7 +33,8 @@ use self::network::{Network, TRIGGER_DELAY, Trigger};
 use self::output::{
     Carrier, EnvelopeCache, QUARTER_HERTZ_PER_HERTZ, SequencerOutput, get_phase_turns,
 };
-use self::setup::{ModuleSetup, SequencerSetup};
+pub(crate) use self::setup::get_module_id;
+use self::setup::{ModuleSetup, SequencerSetup, get_cluster};
 use self::timeline::{Acquisition, Timeline, TriggerSwitch};
 use super::link::{Link, Outputs, Port, Tone};
 use super::module::{ModuleType, RawBin};
@@ -128,12 +129,16 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
                 sequencer.nco_frequency,
                 sequencer.trigger_counting,
             );
-            cores.insert((module.slot, sequencer.index), core);
+            cores.insert((module.get_id(), sequencer.index), core);
         }
     }
     link.start_run();
     let envelopes = RefCell::new(EnvelopeCache::new());
-    let mut network = Network::default();
+    // The trigger network is on a cluster's backplane: no trigger passes to another cluster.
+    let mut networks = BTreeMap::<usize, Network>::new();
+    for module in modules {
+        networks.entry(module.cluster).or_default();
+    }
     let mut measurements = Measurements::new();
     let mut progressed = Progressed::default();
     let mut edges_sent_until = BTreeMap::new();
@@ -141,7 +146,7 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
     loop {
         let mut first_blocked: Option<i64> = None;
         for (key, core) in &mut cores {
-            match core.run(&network) {
+            match core.run(&networks[&get_cluster(key.0)]) {
                 Progress::Blocked(time) => {
                     first_blocked = Some(first_blocked.map_or(time, |first| first.min(time)));
                 }
@@ -172,7 +177,10 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             known_until,
             &mut edges_sent_until,
         ));
-        network.add(triggers, known_until);
+        for (cluster, network) in &mut networks {
+            let sent = triggers.iter().filter(|(from, _)| from == cluster);
+            network.add(sent.map(|(_, trigger)| *trigger).collect(), known_until);
+        }
     }
     let played = Played {
         modules,
@@ -183,19 +191,19 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
     let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
     for module in modules {
         for sequencer in &module.sequencers {
-            let key = (module.slot, sequencer.index);
+            let key = (module.get_id(), sequencer.index);
             let mut result = SequencerResult::default();
             if let Some(Some(RunError { flag, message })) = errors.remove(&key) {
                 result.error_flags.push(flag);
                 result.log = message;
             }
             flag_missing_waveforms(sequencer, played.timelines[&key], &mut result);
-            let sequencers = &mut results.entry(module.slot).or_default().sequencers;
+            let sequencers = &mut results.entry(module.get_id()).or_default().sequencers;
             sequencers.insert(sequencer.index, result);
         }
     }
     for module in modules.iter().filter(|module| is_acquiring(module)) {
-        let result = results.entry(module.slot).or_default();
+        let result = results.entry(module.get_id()).or_default();
         for sequencer in &module.sequencers {
             let acquired = result.sequencers.entry(sequencer.index).or_default();
             acquire(
@@ -228,7 +236,7 @@ fn send_counted_triggers(
     link: &mut dyn Link,
     until: i64,
     sent_until: &mut BTreeMap<(u32, usize), i64>,
-) -> Vec<Trigger> {
+) -> Vec<(usize, Trigger)> {
     let mut triggers = Vec::new();
     let last_edge = until - TRIGGER_DELAY;
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
@@ -236,7 +244,7 @@ fn send_counted_triggers(
             let Some((address, _)) = sequencer.trigger_sending else {
                 continue;
             };
-            let key = (module.slot, sequencer.index);
+            let key = (module.get_id(), sequencer.index);
             let sent = sent_until.get(&key).copied().unwrap_or(i64::MIN);
             let timeline = played.timelines[&key];
             for window in get_count_windows(timeline, i64::MAX) {
@@ -248,9 +256,9 @@ fn send_counted_triggers(
                 }
                 let edges = get_rising_edges(played, module, sequencer, link, start, stop);
                 let new = edges.into_iter().filter(|edge| *edge > sent);
-                triggers.extend(new.map(|edge| Trigger {
-                    time: edge + TRIGGER_DELAY,
-                    address,
+                triggers.extend(new.map(|edge| {
+                    let time = edge + TRIGGER_DELAY;
+                    (module.cluster, Trigger { time, address })
                 }));
             }
             sent_until.insert(key, last_edge.max(sent));
@@ -291,14 +299,14 @@ fn measure_in_order(
     let mut waiting = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
         for sequencer in &module.sequencers {
-            let output = played.get_output(module.slot, sequencer);
-            let done = progressed.measured.get(&(module.slot, sequencer.index));
+            let output = played.get_output(module.get_id(), sequencer);
+            let done = progressed.measured.get(&(module.get_id(), sequencer.index));
             let acquisitions = output.timeline.acquisitions.iter().enumerate();
             for (index, acquisition) in acquisitions.skip(done.copied().unwrap_or_default()) {
                 if acquisition.time > until {
                     break;
                 }
-                let key = (module.slot, sequencer.index, index);
+                let key = (module.get_id(), sequencer.index, index);
                 waiting.push((acquisition.time, key, module, sequencer, acquisition));
             }
         }
@@ -322,15 +330,15 @@ fn send_triggers(
     until: i64,
     measurements: &Measurements,
     progressed: &mut Progressed,
-) -> Vec<Trigger> {
+) -> Vec<(usize, Trigger)> {
     let mut triggers = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
         for sequencer in &module.sequencers {
             let Some((address, is_inverted)) = sequencer.trigger_sending else {
                 continue;
             };
-            let output = played.get_output(module.slot, sequencer);
-            let owner = (module.slot, sequencer.index);
+            let output = played.get_output(module.get_id(), sequencer);
+            let owner = (module.get_id(), sequencer.index);
             let mut done = progressed.sent.get(&owner).copied().unwrap_or_default();
             let mut is_in_turn = true;
             let acquisitions = output.timeline.acquisitions.iter().enumerate();
@@ -339,7 +347,7 @@ fn send_triggers(
                 if acquisition.time + TRIGGER_DELAY > until {
                     break;
                 }
-                let key = (module.slot, sequencer.index, index);
+                let key = (module.get_id(), sequencer.index, index);
                 let is_sent = progressed.sent_ahead.remove(&key);
                 let time = get_weights(sequencer, acquisition)
                     .map(|weights| acquisition.time + get_length(&weights) + TRIGGER_DELAY);
@@ -349,7 +357,7 @@ fn send_triggers(
                     && let (Ok(time), Some(Ok((_, is_above)))) = (time, measurements.get(&key))
                     && *is_above != is_inverted
                 {
-                    triggers.push(Trigger { time, address });
+                    triggers.push((module.cluster, Trigger { time, address }));
                 }
                 let is_done = is_sent || is_counted || time.is_err();
                 if is_in_turn && is_done {
@@ -381,15 +389,15 @@ impl Outputs for Played<'_> {
         let Some(module) = self
             .modules
             .iter()
-            .find(|module| module.slot == output.slot)
+            .find(|module| module.cluster == output.cluster && module.slot == output.slot)
         else {
             return Vec::new();
         };
         let mut tones = Vec::new();
         for sequencer in &module.sequencers {
             for carrier in get_carriers(module, sequencer, output.index) {
-                let played = self.get_output(module.slot, sequencer);
-                let key = (module.slot, sequencer.index);
+                let played = self.get_output(module.get_id(), sequencer);
+                let key = (module.get_id(), sequencer.index);
                 let mut cache = self.envelopes.borrow_mut();
                 tones.extend(played.get_cached_tones(key, start, stop, &carrier, &mut cache));
             }
@@ -401,14 +409,14 @@ impl Outputs for Played<'_> {
         let Some(module) = self
             .modules
             .iter()
-            .find(|module| module.slot == output.slot)
+            .find(|module| module.cluster == output.cluster && module.slot == output.slot)
         else {
             return false;
         };
         module.sequencers.iter().any(|sequencer| {
             !get_carriers(module, sequencer, output.index).is_empty()
                 && self
-                    .get_output(module.slot, sequencer)
+                    .get_output(module.get_id(), sequencer)
                     .is_active(start, stop)
         })
     }
@@ -493,10 +501,10 @@ fn acquire(
     measurements: &mut Measurements,
     result: &mut SequencerResult,
 ) {
-    let output = played.get_output(module.slot, sequencer);
+    let output = played.get_output(module.get_id(), sequencer);
     let mut sums: BTreeMap<u32, Vec<BinSum>> = BTreeMap::new();
     for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
-        let measured = measurements.remove(&(module.slot, sequencer.index, index));
+        let measured = measurements.remove(&(module.get_id(), sequencer.index, index));
         let measurement =
             measured.unwrap_or_else(|| measure(played, module, sequencer, link, acquisition));
         let (value, is_above) = match measurement {
@@ -607,6 +615,7 @@ fn get_rising_edges(
         return Vec::new();
     }
     let input = Port {
+        cluster: module.cluster,
         slot: module.slot,
         index: sequencer.ttl_input,
     };
@@ -652,7 +661,7 @@ fn measure(
     }
     let stop = acquisition.time + get_length(&weights);
     let received = receive(played, module, sequencer, link, acquisition.time, stop);
-    let output = played.get_output(module.slot, sequencer);
+    let output = played.get_output(module.get_id(), sequencer);
     let value = integrate(&output, &received, acquisition.time, &weights, link);
     let rotated = sequencer.rotation[0] * value.re + sequencer.rotation[1] * value.im;
     Ok((value, rotated > sequencer.threshold))
@@ -727,6 +736,7 @@ fn receive_into(
             return noise;
         }
         let input = Port {
+            cluster: module.cluster,
             slot: module.slot,
             index: 0,
         };
@@ -743,6 +753,7 @@ fn receive_into(
     for path in 0..PATH_COUNT {
         for channel in &sequencer.inputs[path] {
             let input = Port {
+                cluster: module.cluster,
                 slot: module.slot,
                 index: *channel,
             };
@@ -864,7 +875,7 @@ fn record_scope(
         .sequencers
         .iter()
         .find(|sequencer| sequencer.index == module.scope.sequencer)?;
-    let acquisitions = &played.timelines[&(module.slot, sequencer.index)].acquisitions;
+    let acquisitions = &played.timelines[&(module.get_id(), sequencer.index)].acquisitions;
     let last = acquisitions.last()?;
     let is_averaged = module.scope.is_averaged;
     let traced: &[Acquisition] = if is_averaged.contains(&true) {
@@ -985,6 +996,7 @@ mod tests {
 
     fn get_module(module_type: ModuleType, sequencer: SequencerSetup) -> ModuleSetup {
         ModuleSetup {
+            cluster: 0,
             slot: SLOT,
             module_type,
             sequencers: vec![sequencer],
@@ -998,7 +1010,11 @@ mod tests {
     }
 
     fn get_cable(index: u32, delay: i64) -> Cable {
-        let port = Port { slot: SLOT, index };
+        let port = Port {
+            cluster: 0,
+            slot: SLOT,
+            index,
+        };
         Cable {
             output: port,
             input: port,
@@ -1285,6 +1301,7 @@ mod tests {
         );
         let cable = Cable {
             output: Port {
+                cluster: 0,
                 slot: DRIVE_SLOT,
                 index: 1,
             },

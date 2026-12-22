@@ -89,6 +89,17 @@ typedef struct RfqTwinModule {
   enum RfqTwinModuleType module_type;
 } RfqTwinModule;
 
+// A further cluster of a twin of several. Zeros and nulls but for `name` are the defaults.
+typedef struct RfqTwinCluster {
+  // The name the wiring gives it.
+  const char *name;
+  // Its local port; 0 picks a free one.
+  uint16_t port;
+  // `module_count` modules, as those of `RfqTwinOptions`.
+  const struct RfqTwinModule *modules;
+  size_t module_count;
+} RfqTwinCluster;
+
 // How a twin is started. Zeros and nulls are the defaults.
 typedef struct RfqTwinOptions {
   // The name the wiring gives the cluster; `cluster` if null.
@@ -103,6 +114,9 @@ typedef struct RfqTwinOptions {
   size_t module_count;
   // The answer to `*IDN?`; that of a cluster if null.
   const char *idn;
+  // `other_cluster_count` further clusters, besides `cluster`; none if 0.
+  const struct RfqTwinCluster *other_clusters;
+  size_t other_cluster_count;
 } RfqTwinOptions;
 
 // Where an SPI rack of a twin listens.
@@ -112,6 +126,13 @@ typedef struct RfqTwinRack {
   const char *address;
 } RfqTwinRack;
 
+// Where a further cluster of a twin of several listens.
+typedef struct RfqTwinClusterAddress {
+  const char *name;
+  // `HOST:PORT`.
+  const char *address;
+} RfqTwinClusterAddress;
+
 // Where a twin's instruments listen, which a program connects to as to real instruments.
 typedef struct RfqTwinAddresses {
   // The cluster's, as `HOST:PORT`.
@@ -119,6 +140,9 @@ typedef struct RfqTwinAddresses {
   // `rack_count` racks, in the order of their names.
   const struct RfqTwinRack *racks;
   size_t rack_count;
+  // `other_cluster_count` further clusters, in the order of their names.
+  const struct RfqTwinClusterAddress *other_clusters;
+  size_t other_cluster_count;
 } RfqTwinAddresses;
 
 // A fixed-frequency transmon of a chip, by its name.
@@ -280,6 +304,9 @@ typedef struct RfqTwinWiringValues {
   size_t bias_count;
   const struct RfqTwinCrosstalk *crosstalk;
   size_t crosstalk_count;
+  // The names of the clusters that SYNQ joins, which share their reference.
+  const char *const *synq;
+  size_t synq_count;
 } RfqTwinWiringValues;
 
 #ifdef __cplusplus

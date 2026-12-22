@@ -327,7 +327,11 @@ fn parse_port(text: &str) -> Result<Port, String> {
         .split_once('.')
         .and_then(|(slot, index)| Some((slot.parse().ok()?, index.parse().ok()?)));
     let (slot, index) = numbers.ok_or_else(|| format!("'{text}' is not SLOT.INDEX"))?;
-    Ok(Port { slot, index })
+    Ok(Port {
+        cluster: 0,
+        slot,
+        index,
+    })
 }
 
 fn parse_module_type(text: &str) -> Result<ModuleType, String> {

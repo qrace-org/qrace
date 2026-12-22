@@ -26,7 +26,9 @@ package twin
 import "C"
 
 import (
+	"maps"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"unsafe"
@@ -48,6 +50,18 @@ type Options struct {
 	Modules map[uint32]ModuleType
 	// IDN is the answer to *IDN?.
 	IDN string
+	// OtherClusters are the further clusters of a twin of several, by the names the wiring gives
+	// them, besides Cluster.
+	OtherClusters map[string]ClusterOptions
+}
+
+// ClusterOptions says how a further cluster of a twin is started. Every field may be left at its
+// zero value.
+type ClusterOptions struct {
+	// Port is its local port; 0 picks a free one.
+	Port uint16
+	// Modules gives a module type by slot, as Options.Modules does those of Options.Cluster.
+	Modules map[uint32]ModuleType
 }
 
 // Addresses are where a twin's instruments listen.
@@ -56,6 +70,8 @@ type Addresses struct {
 	Cluster string `json:"cluster"`
 	// Racks are by name, each socket://HOST:PORT, which spirack.Connect takes.
 	Racks map[string]string `json:"racks"`
+	// OtherClusters are the further clusters, by name, each HOST:PORT.
+	OtherClusters map[string]string `json:"other_clusters"`
 }
 
 // Twin is a running twin. Its methods are safe for use by several goroutines at once.
@@ -101,43 +117,71 @@ type cOptions struct {
 }
 
 func newOptions(settings Options) (*cOptions, error) {
-	types := map[ModuleType]C.RfqTwinModuleType{
-		QCM: C.RFQ_TWIN_QCM, QCMRF: C.RFQ_TWIN_QCM_RF, QRM: C.RFQ_TWIN_QRM, QRMRF: C.RFQ_TWIN_QRM_RF, QTM: C.RFQ_TWIN_QTM,
-	}
 	made := &cOptions{}
-	made.options = (*C.RfqTwinOptions)(made.allocate(C.sizeof_RfqTwinOptions))
-	made.options.port = C.uint16_t(settings.Port)
-	made.options.seed = made.uint64(settings.Seed)
-	if len(settings.Modules) > 0 {
-		modules := newArray[C.RfqTwinModule](&made.cMemory, len(settings.Modules))
-		index := 0
-		for slot, name := range settings.Modules {
-			moduleType, ok := types[name]
-			if !ok {
-				made.free()
-				return nil, input.Invalid("the module %q of slot %d is not one of qcm, qcm-rf, qrm, qrm-rf and qtm", name, slot)
+	if err := made.fill(settings); err != nil {
+		made.free()
+		return nil, err
+	}
+	return made, nil
+}
+
+func (o *cOptions) fill(settings Options) error {
+	o.options = (*C.RfqTwinOptions)(o.allocate(C.sizeof_RfqTwinOptions))
+	o.options.port = C.uint16_t(settings.Port)
+	o.options.seed = o.uint64(settings.Seed)
+	var err error
+	o.options.modules, o.options.module_count, err = o.modules(settings.Modules)
+	if err != nil {
+		return err
+	}
+	if len(settings.OtherClusters) > 0 {
+		others := newArray[C.RfqTwinCluster](&o.cMemory, len(settings.OtherClusters))
+		for index, name := range slices.Sorted(maps.Keys(settings.OtherClusters)) {
+			other := &others[index]
+			if other.name, err = o.text("cluster", name); err != nil {
+				return err
 			}
-			modules[index] = C.RfqTwinModule{slot: C.uint32_t(slot), module_type: uint32(moduleType)}
-			index++
+			other.port = C.uint16_t(settings.OtherClusters[name].Port)
+			other.modules, other.module_count, err = o.modules(settings.OtherClusters[name].Modules)
+			if err != nil {
+				return err
+			}
 		}
-		made.options.modules = &modules[0]
-		made.options.module_count = C.size_t(len(modules))
+		o.options.other_clusters = unsafe.SliceData(others)
+		o.options.other_cluster_count = C.size_t(len(others))
 	}
 	for _, text := range []struct {
 		name, value string
 		target      **C.char
-	}{{"cluster", settings.Cluster, &made.options.cluster}, {"idn", settings.IDN, &made.options.idn}} {
+	}{{"cluster", settings.Cluster, &o.options.cluster}, {"idn", settings.IDN, &o.options.idn}} {
 		if text.value == "" {
 			continue
 		}
-		cText, err := made.text(text.name, text.value)
-		if err != nil {
-			made.free()
-			return nil, err
+		if *text.target, err = o.text(text.name, text.value); err != nil {
+			return err
 		}
-		*text.target = cText
 	}
-	return made, nil
+	return nil
+}
+
+// modules lays out module types by slot, in the order of the slots; null if there are none.
+func (o *cOptions) modules(given map[uint32]ModuleType) (*C.RfqTwinModule, C.size_t, error) {
+	types := map[ModuleType]C.RfqTwinModuleType{
+		QCM: C.RFQ_TWIN_QCM, QCMRF: C.RFQ_TWIN_QCM_RF, QRM: C.RFQ_TWIN_QRM, QRMRF: C.RFQ_TWIN_QRM_RF, QTM: C.RFQ_TWIN_QTM,
+	}
+	if len(given) == 0 {
+		return nil, 0, nil
+	}
+	modules := newArray[C.RfqTwinModule](&o.cMemory, len(given))
+	for index, slot := range slices.Sorted(maps.Keys(given)) {
+		name := given[slot]
+		moduleType, ok := types[name]
+		if !ok {
+			return nil, 0, input.Invalid("the module %q of slot %d is not one of qcm, qcm-rf, qrm, qrm-rf and qtm", name, slot)
+		}
+		modules[index] = C.RfqTwinModule{slot: C.uint32_t(slot), module_type: uint32(moduleType)}
+	}
+	return unsafe.SliceData(modules), C.size_t(len(modules)), nil
 }
 
 // Addresses returns where its instruments listen.
@@ -151,9 +195,16 @@ func (t *Twin) Addresses() (Addresses, error) {
 	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_get_addresses(t.handle, &addresses) }); err != nil {
 		return Addresses{}, err
 	}
-	read := Addresses{Cluster: C.GoString(addresses.cluster), Racks: map[string]string{}}
+	read := Addresses{
+		Cluster:       C.GoString(addresses.cluster),
+		Racks:         map[string]string{},
+		OtherClusters: map[string]string{},
+	}
 	for _, rack := range unsafe.Slice(addresses.racks, addresses.rack_count) {
 		read.Racks[C.GoString(rack.name)] = C.GoString(rack.address)
+	}
+	for _, cluster := range unsafe.Slice(addresses.other_clusters, addresses.other_cluster_count) {
+		read.OtherClusters[C.GoString(cluster.name)] = C.GoString(cluster.address)
 	}
 	return read, nil
 }

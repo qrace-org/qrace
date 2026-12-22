@@ -29,6 +29,9 @@ const WHOLE_TURN_STEPS: i128 = 1_000_000_000;
 /// sequencer. On a baseband module it is that of the channel, which carries one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Port {
+    /// Which of the clusters that share a [`Link`] it is on, from 0, in the order they were
+    /// started in: 0 for a cluster of its own.
+    pub cluster: usize,
     pub slot: u32,
     pub index: u32,
 }
@@ -197,7 +200,11 @@ mod tests {
     }
 
     fn get_port(index: u32) -> Port {
-        Port { slot: 4, index }
+        Port {
+            cluster: 0,
+            slot: 4,
+            index,
+        }
     }
 
     fn get_tone() -> Tone {

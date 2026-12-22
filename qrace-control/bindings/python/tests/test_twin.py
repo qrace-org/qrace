@@ -18,7 +18,7 @@ import pytest
 from rfqontrol import ErrorKind, RfqontrolError
 from rfqontrol.qblox import AcquisitionSpec, Cluster, Sequence, Waveform
 from rfqontrol.spirack import SpiRack
-from rfqontrol.twin import Chip, ModuleType, Twin, Wiring
+from rfqontrol.twin import Chip, ModuleType, OtherCluster, Twin, Wiring
 
 DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol-twin/tests/data"
 CHIP = Chip.from_file(DATA / "pair_chip.toml")
@@ -55,6 +55,20 @@ def test_a_program_runs_on_a_twin():
     # full scale on each path over the 924 ns of the integration after the feedline's delay.
     assert math.isclose(readout.real, 462, rel_tol=0.01)
     assert math.isclose(readout.imag, 462, rel_tol=0.01)
+
+
+def test_a_twin_of_two_clusters_listens_on_each():
+    plain = WIRING.to_dict()
+    for line in plain["feedlines"]:
+        line["source"]["component"] = line["sink"]["component"] = "readout"
+    wiring = Wiring.from_dict({**plain, "synq": ["cluster", "readout"]})
+    assert wiring.synq == ("cluster", "readout")
+
+    with Twin.start(CHIP, wiring, other_clusters={"readout": OtherCluster()}) as twin:
+        with Cluster.connect(twin.cluster_address, TIMEOUT) as cluster:
+            assert QRM_SLOT not in cluster.get_modules()
+        with Cluster.connect(twin.other_cluster_addresses["readout"], TIMEOUT) as cluster:
+            assert QRM_SLOT in cluster.get_modules()
 
 
 def test_a_seed_makes_twins_read_the_same():

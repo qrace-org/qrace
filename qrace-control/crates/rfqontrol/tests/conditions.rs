@@ -33,6 +33,7 @@ const FLUX_SLOT: u32 = 6;
 const READOUT_LO: f64 = 7.65e9;
 const READOUT_FREQUENCIES: [f64; 2] = [7.6e9, 7.7e9];
 const DRIVE: Port = Port {
+    cluster: 0,
     slot: QCM_SLOT,
     index: 0,
 };

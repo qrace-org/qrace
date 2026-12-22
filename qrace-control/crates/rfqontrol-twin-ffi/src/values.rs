@@ -220,6 +220,9 @@ pub struct RfqTwinWiringValues {
     pub bias_count: usize,
     pub crosstalk: *const RfqTwinCrosstalk,
     pub crosstalk_count: usize,
+    /// The names of the clusters that SYNQ joins, which share their reference.
+    pub synq: *const *const c_char,
+    pub synq_count: usize,
 }
 
 /// Makes a chip of values, and checks it as `rfq_twin_chip_read` checks one it reads. A name given
@@ -335,6 +338,8 @@ pub unsafe extern "C" fn rfq_twin_wiring_get_values(
             bias_count: view.biases.len(),
             crosstalk: get_start(&view.crosstalk),
             crosstalk_count: view.crosstalk.len(),
+            synq: get_start(&view.synq),
+            synq_count: view.synq.len(),
         };
         // SAFETY: `values` is not null, and the caller guarantees it can be written to.
         unsafe { values.write(written) };
@@ -465,6 +470,7 @@ pub(crate) struct WiringView {
     fluxes: Vec<RfqTwinFluxLine>,
     biases: Vec<RfqTwinBiasLine>,
     crosstalk: Vec<RfqTwinCrosstalk>,
+    synq: Vec<*const c_char>,
 }
 
 impl WiringView {
@@ -544,6 +550,11 @@ impl WiringView {
                 phase: *phase,
             });
         }
+        let synq = wiring
+            .synq
+            .iter()
+            .map(|cluster| names.add(cluster))
+            .collect::<Result<_, _>>()?;
         Ok(Self {
             _names: names,
             _hung: hung,
@@ -552,6 +563,7 @@ impl WiringView {
             fluxes,
             biases,
             crosstalk,
+            synq,
         })
     }
 }
@@ -696,7 +708,15 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         fluxes: BTreeMap::new(),
         biases: BTreeMap::new(),
         crosstalk: Vec::new(),
+        synq: Vec::new(),
     };
+    // SAFETY: the caller guarantees the array holds its count.
+    let synq = unsafe { get_array(values.synq, values.synq_count, "synq") }?;
+    for cluster in synq {
+        // SAFETY: the caller guarantees each string is zero-terminated.
+        let cluster = unsafe { get_text(*cluster, "synq") }?;
+        wiring.synq.push(cluster.to_owned());
+    }
     for drive in drives {
         // SAFETY: the caller guarantees each string is zero-terminated.
         let (transmon, connector) = unsafe {

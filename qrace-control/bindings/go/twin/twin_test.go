@@ -138,6 +138,32 @@ func requireInvalid(t *testing.T, err error, message string) {
 	}
 }
 
+func TestATwinOfTwoClustersListensOnEach(t *testing.T) {
+	wiring := readWiring(t)
+	for index := range wiring.Feedlines {
+		wiring.Feedlines[index].Source.Component = "readout"
+		wiring.Feedlines[index].Sink.Component = "readout"
+	}
+	wiring.SYNQ = []string{"cluster", "readout"}
+	started, err := twin.Start(readChip(t), wiring, twin.Options{OtherClusters: map[string]twin.ClusterOptions{"readout": {}}})
+	check(t, err)
+	t.Cleanup(started.Stop)
+
+	addresses, err := started.Addresses()
+
+	check(t, err)
+	for address, hasReadout := range map[string]bool{addresses.Cluster: false, addresses.OtherClusters["readout"]: true} {
+		cluster, err := qblox.Connect(address, timeout)
+		check(t, err)
+		modules, err := cluster.GetModules()
+		check(t, err)
+		if _, found := modules[qrmSlot]; found != hasReadout {
+			t.Errorf("the cluster at %s has modules %v", address, modules)
+		}
+		cluster.Close()
+	}
+}
+
 func TestATwinThatIsRefusedIsInvalidInput(t *testing.T) {
 	_, err := twin.Start(readChip(t), readWiring(t), twin.Options{Modules: map[uint32]twin.ModuleType{qrmSlot: twin.QCM}})
 	requireInvalid(t, err, "slot 4")
@@ -290,6 +316,7 @@ func TestEveryAttributeCrossesToTheLibraryAndBack(t *testing.T) {
 		Fluxes:    map[string]twin.FluxLine{"c": {Port: source, MixerFrequency: ptr(1.0)}},
 		Biases:    map[string]twin.BiasLine{"c": {Component: "spi", Module: 3, Dac: 2, Resistance: ptr(5.0)}},
 		Crosstalk: []twin.Crosstalk{{Line: "q0", Transmon: "q1", Gain: 0.05, Phase: 30}},
+		SYNQ:      []string{"cluster", "readout"},
 	}
 	requireCrosses(t, chip, wiring)
 

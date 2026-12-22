@@ -21,10 +21,10 @@ use pyo3::prelude::*;
 use rfqontrol::{Error, ErrorKind};
 use rfqontrol_emulator::qblox::ModuleType;
 use rfqontrol_twin::{
-    BiasLine as RustBiasLine, Chip as RustChip, Connector as RustConnector, Coupler as RustCoupler,
-    Crosstalk as RustCrosstalk, Emulators, Feedline as RustFeedline, FluxLine as RustFluxLine,
-    Format, Options, Resonator as RustResonator, Transmon as RustTransmon, Twin as RustTwin,
-    Wiring as RustWiring,
+    BiasLine as RustBiasLine, Chip as RustChip, ClusterOptions, Connector as RustConnector,
+    Coupler as RustCoupler, Crosstalk as RustCrosstalk, Emulators, Feedline as RustFeedline,
+    FluxLine as RustFluxLine, Format, Options, Resonator as RustResonator,
+    Transmon as RustTransmon, Twin as RustTwin, Wiring as RustWiring,
 };
 
 use crate::error::{get_invalid_input_err, get_twin_err, to_py_err};
@@ -155,6 +155,7 @@ record! {
         fluxes = Default::default(),
         biases = Default::default(),
         crosstalk = Default::default(),
+        synq = Default::default(),
     }
     check |wiring| wiring.check_values().map_err(get_twin_err);
     reader from_toml(text: &str) => |py, text| parse(py, text, Format::Toml, parse_wiring);
@@ -194,6 +195,48 @@ fn read_wiring(path: &Path) -> rfqontrol_twin::Result<RustWiring> {
     Ok(wiring)
 }
 
+/// How a further cluster of a twin of several is started, besides `cluster`.
+#[pyclass(frozen, module = "rfqontrol.twin")]
+pub(crate) struct OtherCluster {
+    inner: ClusterOptions,
+}
+
+#[pymethods]
+impl OtherCluster {
+    #[new]
+    #[pyo3(signature = (*, port=None, modules=None))]
+    fn new(
+        py: Python<'_>,
+        port: Option<&Bound<'_, PyAny>>,
+        modules: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let inner = ClusterOptions {
+            port: get_port(port)?.unwrap_or_default(),
+            modules: get_modules(py, modules)?,
+        };
+        Ok(Self { inner })
+    }
+}
+
+fn get_port(port: Option<&Bound<'_, PyAny>>) -> PyResult<Option<u16>> {
+    let port = port.map(|port| get_argument::<Option<u16>>(port, "port"));
+    Ok(port.transpose()?.flatten())
+}
+
+/// The name of each module by its slot, from the argument `modules`.
+fn get_modules(
+    py: Python<'_>,
+    modules: Option<&Bound<'_, PyAny>>,
+) -> PyResult<BTreeMap<u32, String>> {
+    let modules: BTreeMap<u32, ModuleType> = modules
+        .map(|modules| get_argument(modules, "modules"))
+        .transpose()?
+        .unwrap_or_default();
+    (modules.iter())
+        .map(|(slot, module)| Ok((*slot, get_module_name(py, *module)?)))
+        .collect()
+}
+
 /// A twin that runs until it is stopped.
 #[pyclass(module = "rfqontrol.twin")]
 pub(crate) struct Twin {
@@ -203,10 +246,10 @@ pub(crate) struct Twin {
 #[pymethods]
 impl Twin {
     /// Starts a twin of a chip and the wiring of the instruments to it.
-    // The arguments are those of the Python method, which takes the last five by name.
+    // The arguments are those of the Python method, which takes the last six by name.
     #[expect(clippy::too_many_arguments)]
     #[staticmethod]
-    #[pyo3(signature = (chip, wiring, *, cluster=None, port=None, seed=None, modules=None, idn=None))]
+    #[pyo3(signature = (chip, wiring, *, cluster=None, port=None, seed=None, modules=None, idn=None, other_clusters=None))]
     fn start(
         py: Python<'_>,
         chip: &Bound<'_, Chip>,
@@ -216,29 +259,27 @@ impl Twin {
         seed: Option<&Bound<'_, PyAny>>,
         modules: Option<&Bound<'_, PyAny>>,
         idn: Option<&Bound<'_, PyAny>>,
+        other_clusters: Option<BTreeMap<String, PyRef<'_, OtherCluster>>>,
     ) -> PyResult<Self> {
         let defaults = Options::default();
-        let modules: BTreeMap<u32, ModuleType> = (modules)
-            .map(|modules| get_argument(modules, "modules"))
-            .transpose()?
-            .unwrap_or_default();
+        let other_clusters = other_clusters
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, other)| (name, other.inner.clone()))
+            .collect();
         let options = Options {
             cluster: (cluster.map(|cluster| get_argument(cluster, "cluster")))
                 .transpose()?
                 .unwrap_or(defaults.cluster),
-            port: (port.map(|port| get_argument::<Option<u16>>(port, "port")))
-                .transpose()?
-                .flatten()
-                .unwrap_or(defaults.port),
+            port: get_port(port)?.unwrap_or(defaults.port),
             seed: (seed.map(|seed| get_argument(seed, "seed")))
                 .transpose()?
                 .flatten(),
-            modules: (modules.iter())
-                .map(|(slot, module)| Ok((*slot, get_module_name(py, *module)?)))
-                .collect::<PyResult<_>>()?,
+            modules: get_modules(py, modules)?,
             idn: (idn.map(|idn| get_argument(idn, "idn")))
                 .transpose()?
                 .unwrap_or(defaults.idn),
+            other_clusters,
             ..defaults
         };
         let chip = chip.get().inner.clone();
@@ -262,6 +303,16 @@ impl Twin {
     #[getter]
     fn cluster_address(&self) -> PyResult<String> {
         Ok(self.get_addresses()?.0)
+    }
+
+    /// The address, `HOST:PORT`, of each further cluster by name.
+    #[getter]
+    fn other_cluster_addresses(&self) -> PyResult<BTreeMap<String, String>> {
+        let emulators = self.lock();
+        let emulators = emulators
+            .as_ref()
+            .ok_or_else(|| get_invalid_input_err("the twin is stopped"))?;
+        Ok(emulators.get_other_addresses())
     }
 
     /// Each SPI rack's port by name, `socket://HOST:PORT`, which `SpiRack.connect` takes.

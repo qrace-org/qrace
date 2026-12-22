@@ -75,6 +75,8 @@ pub(crate) struct ScopeSetup {
 /// A module as it starts a run, with those of its sequencers that run.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ModuleSetup {
+    /// Which of the clusters that run together it is in, from 0.
+    pub(crate) cluster: usize,
     pub(crate) slot: u32,
     pub(crate) module_type: ModuleType,
     pub(crate) sequencers: Vec<SequencerSetup>,
@@ -91,7 +93,25 @@ pub(crate) struct ModuleSetup {
     pub(crate) scope: ScopeSetup,
 }
 
+/// The slots that the ids of one cluster's modules take.
+const CLUSTER_STRIDE: u32 = 100;
+
+/// What tells the module in a slot of a cluster apart from the modules of every cluster of a
+/// run: its slot, for a module of the first.
+pub(crate) fn get_module_id(cluster: usize, slot: u32) -> u32 {
+    cluster as u32 * CLUSTER_STRIDE + slot
+}
+
+/// The cluster of the module of an id.
+pub(crate) fn get_cluster(id: u32) -> usize {
+    (id / CLUSTER_STRIDE) as usize
+}
+
 impl ModuleSetup {
+    pub(crate) fn get_id(&self) -> u32 {
+        get_module_id(self.cluster, self.slot)
+    }
+
     pub(crate) fn is_rf(&self) -> bool {
         matches!(self.module_type, ModuleType::QcmRf | ModuleType::QrmRf)
     }

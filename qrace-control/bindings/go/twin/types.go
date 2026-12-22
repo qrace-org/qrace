@@ -204,6 +204,9 @@ type Wiring struct {
 	Biases map[string]BiasLine `json:"biases"`
 	// Crosstalk is what drive lines play that reaches other transmons.
 	Crosstalk []Crosstalk `json:"crosstalk,omitempty"`
+	// SYNQ are the clusters that SYNQ cables join, and that share their reference, by name;
+	// those play from one start.
+	SYNQ []string `json:"synq,omitempty"`
 }
 
 // MarshalJSON writes a chip as a file of one holds it, which ParseChip reads: a map that is nil

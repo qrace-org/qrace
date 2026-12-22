@@ -162,6 +162,13 @@ impl Module {
         self.sequencers.iter().any(Sequencer::is_awaited)
     }
 
+    /// Whether a sequencer that was started and can play does so from a `wait_sync`, with those
+    /// it is synchronized with.
+    pub(crate) fn has_synchronizing_sequencer(&self, is_any_awaited: bool) -> bool {
+        let mut sequencers = self.sequencers.iter();
+        sequencers.any(|sequencer| sequencer.is_ready(is_any_awaited) && sequencer.synchronizes())
+    }
+
     /// The module as a run starts, with the sequencers that are ready for it; `None` if none
     /// is. While one is awaited, those that would wait for it are not.
     pub(crate) fn get_setup(&self, slot: u32, is_any_awaited: bool) -> Option<ModuleSetup> {
@@ -182,6 +189,7 @@ impl Module {
             _ => [0, 1].map(|index| get_number(LO_FREQUENCY, index)),
         };
         Some(ModuleSetup {
+            cluster: 0,
             slot,
             module_type: self.module_type,
             sequencers,
@@ -479,13 +487,14 @@ impl Sequencer {
     /// Whether it was started and can play: one that synchronizes does not get past its
     /// `wait_sync` while another is awaited.
     fn is_ready(&self, is_any_awaited: bool) -> bool {
-        let waits = is_any_awaited && self.settings.is_synchronized() && self.has_wait_sync();
-        self.is_pending && !waits
+        self.is_pending && !(is_any_awaited && self.synchronizes())
     }
 
-    fn has_wait_sync(&self) -> bool {
+    /// Whether it has `sync_en` set and its program has a `wait_sync`.
+    fn synchronizes(&self) -> bool {
         let mut instructions = self.program.instructions.iter();
-        instructions.any(|instruction| instruction.mnemonic == "wait_sync")
+        self.settings.is_synchronized()
+            && instructions.any(|instruction| instruction.mnemonic == "wait_sync")
     }
 
     fn get_setup(&self, index: usize) -> SequencerSetup {

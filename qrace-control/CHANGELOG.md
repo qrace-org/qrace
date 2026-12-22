@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A twin of several clusters: a wiring puts lines on modules of more than one, and its `synq` names those
+  joined by SYNQ cables: once each takes the external reference, their sequencers wait for the armed ones
+  of one another, as those of one cluster do. The others play on their own. The emulator
+  starts such clusters with `ClusterEmulator::start_together`.
 - OpenQASM `durationof`, as long as compiling its block for the device makes it
   (`ConversionOptions::device`, which `compile_with` sets; `device` of `convert_to_schedule` and
   `compute_outputs` in Python, `rfq_conversion_options_set_device` in C, `qasm.Options.Device` in Go).
@@ -49,6 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `Port` of the emulator has a `cluster`, and `Wiring::get_modules` of the twin takes the cluster's name.
 - An OpenQASM `for` over a range whose passes differ only in what such a loop can step is converted to one,
   instead of written out, so that a long sweep is a short program. `ConversionOptions.loop_strategy`
   `unrolled` writes every loop out.

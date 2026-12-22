@@ -38,7 +38,11 @@ const INTEGRATION_LENGTH_SETTING: &str = "/acq/0/th_acq/non_weighed_integration_
 const SAMPLE_STEP: f64 = 1.0 / 2048.0;
 
 fn get_cable(slot: u32, index: u32, delay: i64) -> Cable {
-    let port = Port { slot, index };
+    let port = Port {
+        cluster: 0,
+        slot,
+        index,
+    };
     Cable {
         output: port,
         input: port,
@@ -155,10 +159,12 @@ fn sequencers_started_one_by_one_are_played_from_one_start() {
     let emulator = start_emulator(&get_cluster_config());
     let cable = Cable {
         output: Port {
+            cluster: 0,
             slot: QCM_SLOT,
             index: 0,
         },
         input: Port {
+            cluster: 0,
             slot: QRM_SLOT,
             index: 0,
         },
@@ -327,10 +333,12 @@ fn play_on_a_readout(amplitude: f64) -> (Vec<f64>, Vec<f64>) {
     for index in 0..2 {
         cables.push(Cable {
             output: Port {
+                cluster: 0,
                 slot: QCM_SLOT,
                 index: index + 2,
             },
             input: Port {
+                cluster: 0,
                 slot: QRM_SLOT,
                 index,
             },

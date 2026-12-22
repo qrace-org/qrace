@@ -39,6 +39,9 @@ struct Arguments {
     /// The name the wiring gives the cluster.
     #[arg(long, default_value = DEFAULT_CLUSTER)]
     cluster: String,
+    /// Another cluster the wiring names, as NAME=PORT; 0 picks a free port. May be repeated.
+    #[arg(long = "other-cluster", value_name = "NAME=PORT", value_parser = parse_rack)]
+    other_clusters: Vec<(String, u16)>,
     /// The local port to listen on; 0 picks a free one.
     #[arg(long, default_value_t = DEFAULT_PORT)]
     port: u16,
@@ -46,11 +49,11 @@ struct Arguments {
     /// `qblox-instruments` needs.
     #[arg(long)]
     module_ports: bool,
-    /// A module as SLOT=TYPE, where TYPE is qcm, qcm-rf, qrm, qrm-rf or qtm. May be repeated.
-    /// The slots of the wiring that are not given are a QRM-RF if a feedline reaches them, and
+    /// A module as SLOT=TYPE, or NAME:SLOT=TYPE of another cluster, where TYPE is qcm, qcm-rf,
+    /// qrm, qrm-rf or qtm. May be repeated. The slots of the wiring that are not given are a QRM-RF if a feedline reaches them, and
     /// a QCM-RF if not.
-    #[arg(long = "module", value_name = "SLOT=TYPE", value_parser = parse_module)]
-    modules: Vec<(u32, ModuleType)>,
+    #[arg(long = "module", value_name = "[NAME:]SLOT=TYPE", value_parser = parse_module)]
+    modules: Vec<(Option<String>, u32, ModuleType)>,
     /// The local port of an SPI rack the wiring names, as NAME=PORT; 0, a free one, if not
     /// given. May be repeated.
     #[arg(long = "rack", value_name = "NAME=PORT", value_parser = parse_rack)]
@@ -73,11 +76,41 @@ fn main() -> ExitCode {
             return ExitCode::from(USAGE_ERROR);
         }
     };
-    let config = ClusterConfig {
-        port: arguments.port,
-        idn: arguments.idn,
-        modules: wiring.get_modules(&arguments.modules.into_iter().collect()),
-    };
+    let mut others = BTreeMap::new();
+    for (name, port) in arguments.other_clusters {
+        if name == arguments.cluster || others.insert(name.clone(), port).is_some() {
+            eprintln!("error: two clusters are named {name}");
+            return ExitCode::from(USAGE_ERROR);
+        }
+    }
+    let primary = (&arguments.cluster, &arguments.port);
+    let mut configs = Vec::new();
+    for (name, port) in std::iter::once(primary).chain(&others) {
+        let is_first = *name == arguments.cluster;
+        let given = arguments.modules.iter().filter(|(of, ..)| match of {
+            Some(of) => of == name,
+            None => is_first,
+        });
+        let given = given.map(|(_, slot, module)| (*slot, *module)).collect();
+        let config = ClusterConfig {
+            port: *port,
+            idn: arguments.idn.clone(),
+            modules: wiring.get_modules(name, &given),
+        };
+        configs.push((name.clone(), config));
+    }
+    if let Some((Some(name), ..)) = arguments
+        .modules
+        .iter()
+        .find(|(of, ..)| matches!(of, Some(of) if !configs.iter().any(|(name, _)| name == of)))
+    {
+        eprintln!("error: --module names {name}, which is no cluster of the twin");
+        return ExitCode::from(USAGE_ERROR);
+    }
+    let named: Vec<(&str, &ClusterConfig)> = configs
+        .iter()
+        .map(|(name, config)| (name.as_str(), config))
+        .collect();
     let mut ports = BTreeMap::new();
     for (name, port) in arguments.racks {
         if ports.insert(name.clone(), port).is_some() {
@@ -85,8 +118,12 @@ fn main() -> ExitCode {
             return ExitCode::from(USAGE_ERROR);
         }
     }
+    let modules = named
+        .iter()
+        .map(|(name, config)| (*name, &config.modules))
+        .collect();
     let checked = wiring
-        .check(&chip, &arguments.cluster, &config.modules)
+        .check_clusters(&chip, &modules)
         .and_then(|()| wiring.check_biases(&wiring.get_racks()))
         .map_err(|error| error.to_string())
         .and_then(|()| {
@@ -127,32 +164,45 @@ fn main() -> ExitCode {
             }
         }
     }
-    let twin = match Twin::new(chip, wiring, &arguments.cluster, &config, racks) {
+    let synq: Vec<usize> = wiring
+        .synq
+        .iter()
+        .filter_map(|joined| named.iter().position(|(name, _)| name == joined))
+        .collect();
+    let twin = match Twin::new_with_clusters(chip, wiring, &named, racks) {
         Ok(twin) => twin,
         Err(error) => {
             eprintln!("error: {error}");
             return ExitCode::from(USAGE_ERROR);
         }
     };
-    match ClusterEmulator::start(&config) {
-        Ok(mut emulator) => {
+    let cluster_configs: Vec<ClusterConfig> =
+        named.iter().map(|(_, config)| (*config).clone()).collect();
+    match ClusterEmulator::start_together(&cluster_configs, &synq) {
+        Ok(mut emulators) => {
             if arguments.module_ports
-                && let Err(error) = emulator.open_module_ports()
+                && let Err(error) = emulators[0].open_module_ports()
             {
                 eprintln!("could not listen on {error}");
                 return ExitCode::FAILURE;
             }
-            emulator.set_link(Box::new(twin));
+            emulators[0].set_link(Box::new(twin));
             println!(
                 "Emulated Qblox cluster with a twin listening on {}",
-                emulator.get_address()
+                emulators[0].get_address()
             );
+            for ((name, _), emulator) in named.iter().zip(&emulators).skip(1) {
+                println!(
+                    "Emulated Qblox cluster {name} of the twin listening on {}",
+                    emulator.get_address()
+                );
+            }
             loop {
                 thread::park();
             }
         }
         Err(error) => {
-            eprintln!("could not listen on port {}: {error}", config.port);
+            eprintln!("could not listen: {error}");
             ExitCode::FAILURE
         }
     }
@@ -168,12 +218,16 @@ fn parse_rack(text: &str) -> Result<(String, u16), String> {
     Ok((name.to_owned(), port))
 }
 
-fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
+fn parse_module(text: &str) -> Result<(Option<String>, u32, ModuleType), String> {
+    let (cluster, text) = match text.split_once(':') {
+        Some((cluster, rest)) => (Some(cluster.to_owned()), rest),
+        None => (None, text),
+    };
     let (slot, module_type) = text
         .split_once('=')
         .ok_or_else(|| format!("'{text}' is not SLOT=TYPE"))?;
     let slot = slot
         .parse()
         .map_err(|_| format!("'{slot}' is not a slot number"))?;
-    Ok((slot, module_type.parse()?))
+    Ok((cluster, slot, module_type.parse()?))
 }

@@ -134,6 +134,8 @@ fn get_options() -> RfqTwinOptions {
         modules: ptr::null(),
         module_count: 0,
         idn: ptr::null(),
+        other_clusters: ptr::null(),
+        other_cluster_count: 0,
     }
 }
 
@@ -148,6 +150,8 @@ fn get_addresses(twin: *const RfqTwin) -> (String, Vec<(String, String)>) {
         cluster: ptr::null(),
         racks: ptr::null(),
         rack_count: 0,
+        other_clusters: ptr::null(),
+        other_cluster_count: 0,
     };
     // SAFETY: `twin` is running, and `addresses` a local the callee may write to.
     let status = unsafe { rfq_twin_get_addresses(twin, &mut addresses) };
@@ -197,6 +201,60 @@ fn a_twin_is_started_read_and_stopped() {
     // SAFETY: `twin` is running and not used again.
     unsafe { rfq_twin_stop(twin) };
     assert!(Cluster::connect(&address, TIMEOUT).is_err());
+}
+
+#[test]
+fn a_twin_of_two_clusters_listens_on_each() {
+    let split = WIRING.replace(
+        r#"component = "cluster", slot = 4"#,
+        r#"component = "readout", slot = 4"#,
+    );
+    let split = format!("synq = [\"cluster\", \"readout\"]\n{split}");
+    let (chip, wiring) = (
+        read_chip(CHIP, TOML).unwrap(),
+        read_wiring(&split, TOML).unwrap(),
+    );
+    assert_eq!(
+        wiring.to_json()["synq"],
+        serde_json::json!(["cluster", "readout"])
+    );
+    let name = CString::new("readout").unwrap();
+    let others = [RfqTwinCluster {
+        name: name.as_ptr(),
+        port: 0,
+        modules: ptr::null(),
+        module_count: 0,
+    }];
+    let options = RfqTwinOptions {
+        other_clusters: others.as_ptr(),
+        other_cluster_count: others.len(),
+        ..get_options()
+    };
+
+    let (status, twin) = start(&chip, &wiring, Some(&options));
+
+    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    let mut addresses = RfqTwinAddresses {
+        cluster: ptr::null(),
+        racks: ptr::null(),
+        rack_count: 0,
+        other_clusters: ptr::null(),
+        other_cluster_count: 0,
+    };
+    // SAFETY: `twin` is running, and `addresses` a local the callee may write to.
+    let status = unsafe { rfq_twin_get_addresses(twin, &mut addresses) };
+    assert_eq!(status, RfqTwinStatus::RFQ_TWIN_OK, "{}", get_last_error());
+    assert_eq!(addresses.other_cluster_count, 1);
+    // SAFETY: the library gives that many clusters, which last until the twin is stopped.
+    let readout = unsafe { &*addresses.other_clusters };
+    assert_eq!(get_string(readout.name), "readout");
+    let first = Cluster::connect(&get_string(addresses.cluster), TIMEOUT).unwrap();
+    let second = Cluster::connect(&get_string(readout.address), TIMEOUT).unwrap();
+    assert!(!first.get_modules().contains_key(&4));
+    assert!(second.get_modules()[&4].is_rf);
+    drop((first, second));
+    // SAFETY: `twin` is running and not used again.
+    unsafe { rfq_twin_stop(twin) };
 }
 
 #[test]
