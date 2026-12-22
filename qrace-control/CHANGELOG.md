@@ -325,8 +325,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Twin: a reading leaves the shot in the state it finds, so transmons played together keep their correlation
   when read one after the other: a Bell pair whose qubits are read apart, on one feedline or two, reads 00 or
-  11, where it read all four alike. The transmons not read are left in levels drawn from their distribution
-  given those read; over the shots this is the mixture a measurement leaves, as before.
+  11, where it read all four alike.
+- Twin: a reading leaves the shot as a projective measurement does, its density matrix projected onto the
+  dressed states of the levels found, so a transmon not read keeps its superposition, and its entanglement
+  with others, through a reading of one it is played with, where it lost it. A coupler is still left in its
+  level. A stretch between readings is kept for each operator |k><l| of dressed states it is played on, and
+  the wait before its first pulse is played apart, a shot going on from what it leaves, most often the
+  ground state: programs cost about as before, and a program played again far less (20 CZs: 6 ms a shot
+  on the second run, from 63).
 - A hardware configuration and a schedule are checked when read, not only when compiled: a module
   outside slots 1 to 20, an `interm_freq` beyond ±500 MHz, an `lo_freq`, attenuation or latency out of
   range, a schedule run 0 times or a time that is not a number is an `invalid_input` error.
