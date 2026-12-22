@@ -37,7 +37,9 @@ use std::f64::consts::FRAC_PI_2;
 use num_complex::Complex64;
 
 use crate::Error;
-use crate::least_squares::{self, Fitted, Parameter};
+use std::collections::BTreeMap;
+
+use crate::least_squares::{self, Fit, Fitted, Parameter};
 
 /// The model's parameters, in the order `get_s21` takes them.
 pub const PARAMETERS: [&str; 8] = ["fr", "Ql", "Qe", "A", "theta", "phi_v", "phi_0", "alpha"];
@@ -84,9 +86,15 @@ pub fn guess(frequencies: &[f64], s21: &[Complex64]) -> Result<Vec<Parameter>, E
 }
 
 /// The model fitted to `s21` from its first guess.
+///
+/// `phi_0` is thousands of radians that `phi_v f` takes back, and the two move together so closely that a
+/// fit of them can stop in the flat valley of `alpha` and `theta` short of its floor, by a few percent of
+/// chi-square, where rounding decides. So the fit goes on from there with the phase about the sweep's
+/// middle, `phi_v (f - f_c) + phi_c`, which moves along the valley further; the lower of the two is kept,
+/// the second fitted again as the model is from where it ended, for the errors of `phi_0`.
 pub fn fit(frequencies: &[f64], s21: &[Complex64]) -> Result<Fitted, Error> {
     let parameters = guess(frequencies, s21)?;
-    least_squares::fit(&parameters, |values| {
+    let residuals = |values: &[f64]| -> Vec<f64> {
         let Ok(values) = <&[f64; 8]>::try_from(values) else {
             return vec![f64::NAN; 2 * s21.len()];
         };
@@ -96,7 +104,42 @@ pub fn fit(frequencies: &[f64], s21: &[Complex64]) -> Result<Fitted, Error> {
                 [difference.re, difference.im]
             })
             .collect()
-    })
+    };
+    let direct = least_squares::fit(&parameters, residuals)?;
+    let (f_min, f_max) = get_range(frequencies);
+    let middle = (f_min + f_max) / 2.0;
+    let (phi_v, phi_0) = (5, 6);
+    debug_assert_eq!((PARAMETERS[phi_v], PARAMETERS[phi_0]), ("phi_v", "phi_0"));
+    let moved = |parameters: &[Parameter], values: &BTreeMap<String, Fit>, sign: f64| {
+        let value = |parameter: &Parameter| {
+            values
+                .get(&parameter.name)
+                .map_or(parameter.value, |fit| fit.value)
+        };
+        (parameters.iter())
+            .map(|parameter| Parameter {
+                value: match parameter.name.as_str() {
+                    "phi_0" => value(parameter) + sign * value(&parameters[phi_v]) * middle,
+                    _ => value(parameter),
+                },
+                ..parameter.clone()
+            })
+            .collect::<Vec<Parameter>>()
+    };
+    let centred = least_squares::fit(&moved(&parameters, &direct.parameters, 1.0), |values| {
+        let mut values = values.to_vec();
+        values[phi_0] -= values[phi_v] * middle;
+        residuals(&values)
+    });
+    let Ok(centred) = centred else {
+        return Ok(direct);
+    };
+    if centred.chi_square >= direct.chi_square {
+        return Ok(direct);
+    }
+    let mut fitted = least_squares::fit(&moved(&parameters, &centred.parameters, -1.0), residuals)?;
+    fitted.evaluations += direct.evaluations + centred.evaluations;
+    Ok(fitted)
 }
 
 /// The index of the smallest `|s21|`.

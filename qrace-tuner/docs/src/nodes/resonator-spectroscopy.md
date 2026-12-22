@@ -93,10 +93,10 @@ its loaded quality factor within 5%, from a `VNA_frequency` 600 kHz off.
 
 ## Compared with tergite-tuner
 
-On the 12 dips that tergite-tuner recorded, the dip's frequency is within one standard error of `fr` of
-tergite-tuner's, and the chi-square is at most 0.5% above tergite-tuner's, and lower on most. The quality
-factors can differ by several errors: lmfit stops short of the minimum in this flat valley, and this library
-goes on to a lower one.
+On the 12 dips that tergite-tuner recorded, the chi-square is at most 0.5% above tergite-tuner's, and lower
+on most: lmfit stops short of the minimum in the flat valley of `alpha` and `theta`, and this library goes on
+to a lower one. Where both reach the same floor, the dips' frequencies agree within both fits' errors; where
+this one is lower, within a fiftieth of the linewidth. The quality factors can differ by several errors.
 
 tergite-tuner's fits also hold the internal and coupling quality factors, `Qi` and `Qc`, which it does not
 store; they are not worked out here. tergite-tuner stores any fit that converges, and so a frequency for a

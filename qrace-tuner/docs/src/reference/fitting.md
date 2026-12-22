@@ -45,7 +45,7 @@ are known well enough is the caller's question, which each node answers.
 
 | Model | Module | From |
 | --- | --- | --- |
-| A hanger resonator's S21 | `models::resonator` | quantify-core's `ResonatorModel`, via tergite-tuner |
+| A hanger resonator's S21 | `models::resonator` | quantify-core's `ResonatorModel`, via tergite-tuner. Its fit goes on from where it stops with the phase about the sweep's middle, as `phi_0`, thousands of radians that `phi_v f` takes back, moves with `phi_v` so closely that the fit stops short in a flat valley, where rounding decides; the lower is kept. |
 | An exponential decay | `models::decay` | tergite-tuner's `ExpDecayModel`, its exponent fixed at 1. |
 | A cosine, and one that decays | `models::oscillation` | tergite-tuner's `RabiModel` and `RamseyModel`. Their frequency is guessed where the data's spectrum is strongest. |
 

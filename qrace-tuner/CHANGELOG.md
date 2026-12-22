@@ -127,6 +127,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A node that keeps only each point's mean has the instrument average the repetitions, with rfqontrol at
   81dda06: a bin a point, where each shot took one, so its points and shots are no longer held to a
   module's 3,000,000 bins.
+- A resonator's fit goes on from where it stops with the phase about the sweep's middle, and keeps the
+  lower: `phi_0`, thousands of radians that `phi_v f` takes back, moved with `phi_v` so closely that the fit
+  stopped short in a flat valley by a few percent of chi-square, where rounding decided, so a release build
+  failed a recorded dip that a debug build passed. On most recorded dips it now ends below lmfit.
 - A program is waited for as long as it plays, and the timeout beyond: a sweep that played longer than
   the timeout failed, as `zz_coupling` did on the twin in a release build.
 - Qubit peaks spread over fewer than three steps count as no pull: they no longer lower the crossings
