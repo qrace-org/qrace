@@ -294,6 +294,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A hardware configuration and a schedule are checked when read, not only when compiled: a module
+  outside slots 1 to 20, an `interm_freq` beyond ±500 MHz, an `lo_freq`, attenuation or latency out of
+  range, a schedule run 0 times or a time that is not a number is an `invalid_input` error.
+- Twin: a resonator with no dispersive shift, a coupler with an anharmonicity of 0 or more, a coupling
+  or a `flux_per_amplitude` of 0, and a connector of no cluster or off slots 1 to 20 are refused, as
+  each is a value left out rather than one a chip has.
+- Twin: when a sample is taken as a function of its phase no longer depends on the machine's cores,
+  so a seeded twin reads the same on any machine, and the folded flux pulses a cell keeps are bounded
+  to 1 GiB.
 - Twin: a new program with many CZs costs about a third as much on its first run. Sample tables are
   built on all cores and sooner (a sample's table is taken after 64 sightings on one core, fewer on
   more), a table's Fourier fit and sums keep only the coefficients above 1e-14, and a step through a

@@ -33,6 +33,10 @@ pub use options::{
 };
 
 const SUPPORTED_CONFIG_TYPE: &str = "QbloxHardwareCompilationConfig";
+/// The slots of a cluster.
+const SLOTS: std::ops::RangeInclusive<u32> = 1..=20;
+/// The highest frequency a sequencer's oscillator modulates at, either way, in Hz.
+pub(crate) const MAX_NCO_FREQUENCY: f64 = 500e6;
 
 /// A `QbloxHardwareCompilationConfig`, as qblox-scheduler writes it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,15 +57,78 @@ pub struct HardwareConfig {
 }
 
 impl HardwareConfig {
+    /// Reads a configuration from JSON, and checks it.
     pub fn from_json(text: &str) -> Result<Self> {
-        let config = serde_json::from_str(text).map_err(|error| get_parse_error(&error))?;
-        check_config_type(config)
+        let config: Self = serde_json::from_str(text).map_err(|error| get_parse_error(&error))?;
+        config.check()?;
+        Ok(config)
     }
 
-    /// YAML tags, which qblox-scheduler writes to name its Python classes, are ignored.
+    /// Reads a configuration from YAML, and checks it. YAML tags, which qblox-scheduler writes
+    /// to name its Python classes, are ignored.
     pub fn from_yaml(text: &str) -> Result<Self> {
-        let config = yaml_serde::from_str(text).map_err(|error| get_parse_error(&error))?;
-        check_config_type(config)
+        let config: Self = yaml_serde::from_str(text).map_err(|error| get_parse_error(&error))?;
+        config.check()?;
+        Ok(config)
+    }
+
+    /// Checks what the configuration holds, whatever is compiled with it: that it is one
+    /// rfqontrol reads, that each module is in a slot of its cluster, and that each frequency,
+    /// attenuation and latency is one its instrument takes.
+    ///
+    /// # Errors
+    ///
+    /// The configuration is of another type, or a value is out of its range.
+    pub fn check(&self) -> Result<()> {
+        check_config_type(self)?;
+        for (name, instrument) in &self.hardware_description {
+            if let InstrumentDescription::Cluster(cluster) = instrument
+                && let Some(slot) = (cluster.modules.keys()).find(|slot| !SLOTS.contains(*slot))
+            {
+                return Err(get_range_error(format!(
+                    "cluster '{name}' has a module in slot {slot}; its slots are {} to {}",
+                    SLOTS.start(),
+                    SLOTS.end()
+                )));
+            }
+        }
+        let options = &self.hardware_options;
+        for (key, frequencies) in &options.modulation_frequencies {
+            if let Some(frequency) = frequencies.interm_freq
+                && !(frequency.is_finite() && frequency.abs() <= MAX_NCO_FREQUENCY)
+            {
+                return Err(get_range_error(format!(
+                    "the interm_freq of '{key}' is {frequency} Hz; a sequencer modulates at \
+                     -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz"
+                )));
+            }
+            if let Some(frequency) = frequencies.lo_freq
+                && !(frequency.is_finite() && frequency > 0.0)
+            {
+                return Err(get_range_error(format!(
+                    "the lo_freq of '{key}' is {frequency} Hz; it must be above 0"
+                )));
+            }
+        }
+        for (what, values) in [
+            ("output_att", &options.output_att),
+            ("input_att", &options.input_att),
+        ] {
+            if let Some((key, value)) = values.iter().find(|(_, v)| !(v.is_finite() && **v >= 0.0))
+            {
+                return Err(get_range_error(format!(
+                    "the {what} of '{key}' is {value} dB; it must be 0 or more"
+                )));
+            }
+        }
+        if let Some((key, value)) =
+            (options.latency_corrections.iter()).find(|(_, v)| !v.is_finite())
+        {
+            return Err(get_range_error(format!(
+                "the latency correction of '{key}' is {value} s; it must be a number"
+            )));
+        }
+        Ok(())
     }
 
     /// Reads a configuration from the text of a JSON or a YAML file.
@@ -74,11 +141,11 @@ impl HardwareConfig {
     }
 }
 
-fn check_config_type(config: HardwareConfig) -> Result<HardwareConfig> {
+fn check_config_type(config: &HardwareConfig) -> Result<()> {
     match config.config_type.as_deref() {
-        None => Ok(config),
+        None => Ok(()),
         // qblox-scheduler also accepts the dotted path of the class.
-        Some(config_type) if config_type.ends_with(SUPPORTED_CONFIG_TYPE) => Ok(config),
+        Some(config_type) if config_type.ends_with(SUPPORTED_CONFIG_TYPE) => Ok(()),
         Some(config_type) => Err(Error::new(
             ErrorKind::Unsupported,
             format!(
@@ -86,6 +153,10 @@ fn check_config_type(config: HardwareConfig) -> Result<HardwareConfig> {
             ),
         )),
     }
+}
+
+fn get_range_error(message: String) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
 }
 
 fn get_parse_error(error: &dyn std::fmt::Display) -> Error {
@@ -98,6 +169,34 @@ fn get_parse_error(error: &dyn std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_configuration_with_a_value_out_of_its_range_is_refused_when_read() {
+        for (from, to, field) in [
+            (
+                r#""4": {"instrument_type": "QRM""#,
+                r#""21": {"instrument_type": "QRM""#,
+                "slot 21",
+            ),
+            (
+                r#"{"interm_freq": 50e6}"#,
+                r#"{"interm_freq": 1e12}"#,
+                "interm_freq",
+            ),
+            (r#""lo_freq": 7.2e9"#, r#""lo_freq": -1"#, "lo_freq"),
+            (
+                r#"{"q0:mw-q0.01": 4}"#,
+                r#"{"q0:mw-q0.01": -4}"#,
+                "output_att",
+            ),
+        ] {
+            let text = JSON.replace(from, to);
+            assert_ne!(text, JSON, "{from}");
+            let error = HardwareConfig::from_json(&text).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::InvalidInput);
+            assert!(error.message.contains(field), "{error}");
+        }
+    }
 
     const JSON: &str = r#"{
         "config_type": "QbloxHardwareCompilationConfig",

@@ -50,10 +50,8 @@ const MAX_EXACT_STATES: usize = 10;
 /// The loss of a stepped pulse is applied around each chunk of its unitary, this long in ns.
 const DAMPING_CHUNK: usize = 1;
 /// How often a sample of stepped pulses is stepped through before its unitary is taken as a
-/// function of its phase, on one thread; more threads build the function sooner, so the sample
-/// waits for fewer, but for `MIN_TABLE_AFTER`.
-const TABLE_AFTER: usize = 64;
-const MIN_TABLE_AFTER: usize = 8;
+/// function of its phase: the same on any machine, so that a seeded twin reads the same.
+const TABLE_AFTER: usize = 16;
 /// The fewest and most phases a sample's unitary is stepped through at to take it as a function
 /// of its phase, the count doubling until it is known.
 const TABLE_PHASES: std::ops::RangeInclusive<usize> = 16..=512;
@@ -72,6 +70,8 @@ const FLUX_CHUNK: usize = 20;
 /// A cell of more states than this does not fold flux pulses: a fold is a matrix of the square
 /// of its states on each side.
 const MAX_FOLDED_STATES: usize = 24;
+/// The most bytes of folded flux pulses a cell keeps; it forgets them all past it.
+const MAX_FOLDED_BYTES: usize = 1 << 30;
 
 type Matrix = DMatrix<Complex64>;
 /// Density matrices flattened by rows, one a column.
@@ -251,9 +251,6 @@ pub(crate) struct Cell {
     flux_bins: Option<usize>,
     /// The flux pulses, each at a bin of its phase, as one superoperator of the cell's states.
     folds: HashMap<FoldKey, Arc<Matrix>>,
-    /// How often a sample is stepped through before its unitary is taken as a function of its
-    /// phase.
-    table_after: usize,
 }
 
 impl Cell {
@@ -327,7 +324,6 @@ impl Cell {
             samples: HashMap::new(),
             flux_bins: None,
             folds: HashMap::new(),
-            table_after: (TABLE_AFTER / get_threads()).max(MIN_TABLE_AFTER),
         };
         let bare = cell.fit_bare(transmons, &statics);
         let fluxes = cell.fluxes.clone();
@@ -722,7 +718,11 @@ impl Cell {
                 .copy_from(columns);
         }
         let fold = Arc::new(fold);
-        keep(&mut self.folds, key, Arc::clone(&fold));
+        let bytes = elements * elements * std::mem::size_of::<Complex64>();
+        if (self.folds.len() + 1) * bytes > MAX_FOLDED_BYTES {
+            self.folds.clear();
+        }
+        self.folds.insert(key, Arc::clone(&fold));
         Some(fold)
     }
 
@@ -763,7 +763,7 @@ impl Cell {
             Some(SampleTable::Seen(seen)) => *seen + 1,
             None => 1,
         };
-        let table = if seen < self.table_after {
+        let table = if seen < TABLE_AFTER {
             SampleTable::Seen(seen)
         } else {
             self.get_table(key.0, played)
@@ -1827,8 +1827,6 @@ mod tests {
             ..get_coupler(["q0", "q1"])
         };
         let mut cell = Cell::new(&transmons, &[("c".to_owned(), coupler, 0.25)], &[]).unwrap();
-        // The same on any number of cores: a sample is a table after as many plays as on one.
-        cell.table_after = TABLE_AFTER;
         let envelope: Vec<Complex64> = (0..200)
             .map(|index: i32| {
                 let ramp = f64::from(index.min(199 - index).min(4) + 1) / 5.0;

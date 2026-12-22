@@ -24,7 +24,7 @@ use crate::config::{
 };
 
 /// The furthest, in hertz, a sequencer's oscillator goes from zero.
-pub(crate) const MAX_NCO_FREQUENCY: f64 = 500e6;
+pub(crate) use crate::config::MAX_NCO_FREQUENCY;
 /// How close two frequencies are, relative to the larger, to count as the same.
 const FREQUENCY_TOLERANCE: f64 = 1e-9;
 const MAX_RF_OFFSET_MILLIVOLTS: f64 = 50.0;

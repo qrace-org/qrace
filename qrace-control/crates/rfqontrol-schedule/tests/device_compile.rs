@@ -1135,14 +1135,18 @@ fn the_phase_of_a_clock_is_set_after_a_conditional_once_it_is_reset() {
 
 #[test]
 fn a_schedule_is_run_at_least_once() {
-    let schedule =
-        Schedule::from_json(r#"{"repetitions": 0, "operations": [{"name": "X", "qubit": "q0"}]}"#)
-            .unwrap();
+    let text = r#"{"repetitions": 0, "operations": [{"name": "X", "qubit": "q0"}]}"#;
+    let mut schedule = Schedule::from_json(&text.replace("0,", "1,")).unwrap();
+    schedule.repetitions = 0;
 
-    let error = compile_to_device(&schedule, &get_device()).unwrap_err();
-
-    assert_eq!(error.kind, ErrorKind::InvalidInput);
-    assert!(error.message.contains("repetitions"), "{error}");
+    // Refused when it is read, and when one built in code is compiled.
+    for error in [
+        Schedule::from_json(text).unwrap_err(),
+        compile_to_device(&schedule, &get_device()).unwrap_err(),
+    ] {
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+        assert!(error.message.contains("repetitions"), "{error}");
+    }
 }
 
 #[test]

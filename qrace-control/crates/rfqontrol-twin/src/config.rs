@@ -254,9 +254,10 @@ impl Resonator {
             ("coupling_quality", self.coupling_quality),
         ];
         check_positive(owner, &positive)?;
-        if !self.dispersive_shift.is_finite() {
+        if !(self.dispersive_shift.is_finite() && self.dispersive_shift != 0.0) {
             return Err(Error::new(format!(
-                "the dispersive_shift of {owner} is {}, and must be a number",
+                "the dispersive_shift of {owner} is {}, and must be a number other than 0: a \
+                 readout tells the states apart by it",
                 self.dispersive_shift
             )));
         }
@@ -272,18 +273,32 @@ impl Coupler {
     /// A value is out of its range.
     pub fn check_values(&self, owner: &str) -> Result<()> {
         check_positive(owner, &[("max_frequency", self.max_frequency)])?;
+        if !(self.anharmonicity < 0.0 && self.anharmonicity.is_finite()) {
+            return Err(Error::new(format!(
+                "the anharmonicity of {owner} is {}, and must be below 0",
+                self.anharmonicity
+            )));
+        }
         let finite = [
-            ("anharmonicity", self.anharmonicity),
-            ("couplings", self.couplings[0]),
-            ("couplings", self.couplings[1]),
             ("direct_coupling", self.direct_coupling),
             ("flux_offset", self.flux_offset),
             ("flux_per_current", self.flux_per_current),
-            ("flux_per_amplitude", self.flux_per_amplitude),
         ];
         if let Some((field, value)) = finite.iter().find(|(_, value)| !value.is_finite()) {
             return Err(Error::new(format!(
                 "the {field} of {owner} is {value}, and must be a number"
+            )));
+        }
+        // A coupler that couples nothing, or a flux line that moves no flux, is a value left out.
+        let nonzero = [
+            ("couplings", self.couplings[0]),
+            ("couplings", self.couplings[1]),
+            ("flux_per_amplitude", self.flux_per_amplitude),
+        ];
+        if let Some((field, value)) = (nonzero.iter()).find(|(_, v)| !(v.is_finite() && *v != 0.0))
+        {
+            return Err(Error::new(format!(
+                "the {field} of {owner} is {value}, and must be a number other than 0"
             )));
         }
         if !(0.0..=1.0).contains(&self.asymmetry) {
@@ -448,8 +463,40 @@ pub(crate) mod tests {
         assert!(message(CHIP.replace("t1 =", "tone =")).contains("unknown field"));
         let positive = CHIP.replace("anharmonicity = -230e6", "anharmonicity = 230e6");
         assert!(message(positive).contains("anharmonicity of transmon q0"));
-        let shift = CHIP.replace("dispersive_shift = -1e6", "dispersive_shift = nan");
-        assert!(message(shift).contains("dispersive_shift"));
+        for shift in ["nan", "0"] {
+            let text = CHIP.replace(
+                "dispersive_shift = -1e6",
+                &format!("dispersive_shift = {shift}"),
+            );
+            assert!(message(text).contains("dispersive_shift"));
+        }
+    }
+
+    #[test]
+    fn a_coupler_that_couples_nothing_or_moves_no_flux_is_refused() {
+        let pair = include_str!("../tests/data/pair_chip.toml");
+        let message = |text: String| get_chip(&text).unwrap_err().to_string();
+        for (from, to, field) in [
+            (
+                "couplings = [80e6, 80e6]",
+                "couplings = [80e6, 0]",
+                "couplings",
+            ),
+            (
+                "flux_per_amplitude = 0.25",
+                "flux_per_amplitude = 0",
+                "flux_per_amplitude",
+            ),
+            (
+                "anharmonicity = -100e6",
+                "anharmonicity = 0",
+                "anharmonicity of coupler",
+            ),
+        ] {
+            let text = pair.replacen(from, to, 1);
+            assert_ne!(text, pair, "{from}");
+            assert!(message(text).contains(field), "{field}");
+        }
     }
 
     #[test]

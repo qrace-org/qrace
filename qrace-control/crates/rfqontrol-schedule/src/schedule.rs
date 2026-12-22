@@ -206,8 +206,9 @@ impl Schedule {
         }
     }
 
+    /// Reads a schedule from JSON, and checks it.
     pub fn from_json(text: &str) -> Result<Self> {
-        serde_json::from_str(text).map_err(|error| {
+        let schedule: Self = serde_json::from_str(text).map_err(|error| {
             let error = error.to_string();
             let hint = if error.contains("unknown field `time`") {
                 "; an operation of a schedule has no 'time': a timed schedule is not compiled \
@@ -219,7 +220,43 @@ impl Schedule {
                 ErrorKind::InvalidInput,
                 format!("the schedule cannot be read: {error}{hint}"),
             )
-        })
+        })?;
+        schedule.check()?;
+        Ok(schedule)
+    }
+
+    /// Checks what the schedule holds, whatever device it is compiled for: that it runs at
+    /// least once, and that its times, its length and its clocks' frequencies are numbers.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self) -> Result<()> {
+        let get_error = |message: String| Err(Error::new(ErrorKind::InvalidInput, message));
+        if self.repetitions == 0 {
+            return get_error("a schedule is run at least once; 'repetitions' is 0".to_owned());
+        }
+        if let Some(duration) = self.duration
+            && !(duration.is_finite() && duration >= 0.0)
+        {
+            return get_error(format!(
+                "the schedule lasts {duration} s; it must be 0 or more"
+            ));
+        }
+        if let Some((clock, frequency)) = (self.clocks.iter()).find(|(_, f)| !f.is_finite()) {
+            return get_error(format!(
+                "clock '{clock}' is at {frequency} Hz; it must be a number"
+            ));
+        }
+        if let Some((index, schedulable)) = (self.operations.iter().enumerate())
+            .find(|(_, schedulable)| !schedulable.rel_time.is_finite())
+        {
+            return get_error(format!(
+                "operation {index} starts {} s after its reference; it must be a number",
+                schedulable.rel_time
+            ));
+        }
+        Ok(())
     }
 
     /// Adds an operation that starts when the one before it ends.

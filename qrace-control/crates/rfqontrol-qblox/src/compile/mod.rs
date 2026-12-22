@@ -66,6 +66,7 @@ const MAX_LATENCY_CORRECTION: f64 = 1.0;
 /// `Unsupported` if playing it takes something rfqontrol does not implement.
 pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<CompiledInstructions> {
     check_timed_schedule(schedule)?;
+    config.check()?;
     check_config(config)?;
     let port_clocks = get_port_clocks(schedule)?;
     check_acquisition_labels(schedule)?;

@@ -33,6 +33,8 @@ use crate::{Error, Result};
 const MAX_RACK_ADDRESS: u8 = 15;
 
 const DECIBELS_PER_DECADE: f64 = 20.0;
+/// The last slot of a cluster; its first is 1.
+const MAX_SLOT: u32 = 20;
 
 /// An RF output or input of a module of a cluster, and the gain of the cable on it.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -409,7 +411,17 @@ impl Wiring {
     }
 }
 
+/// Requires a connector on a named cluster, in one of its slots, of a cable of a gain.
 fn check_gain(line: &str, connector: &Connector) -> Result<()> {
+    if connector.component.is_empty() {
+        return Err(Error::new(format!("{line} names no cluster")));
+    }
+    if !(1..=MAX_SLOT).contains(&connector.slot) {
+        return Err(Error::new(format!(
+            "{line} is on slot {}; a cluster's slots are 1 to {MAX_SLOT}",
+            connector.slot
+        )));
+    }
     if !connector.gain.is_finite() {
         return Err(Error::new(format!(
             "the gain of {line} is {}, and must be a number",
@@ -524,6 +536,23 @@ mod tests {
         assert_eq!(wiring.feedlines[0].delay, 100);
         assert!((wiring.feedlines[0].source.get_amplitude_gain() - 0.1).abs() < 1e-12);
         check(WIRING).unwrap();
+    }
+
+    #[test]
+    fn a_connector_off_a_slot_or_of_no_cluster_is_refused() {
+        let wiring = Wiring::parse(WIRING, Format::Toml).unwrap();
+        let mut drive = wiring.drives.values().next().unwrap().clone();
+        drive.slot = 0;
+        let message = check_gain("the drive line", &drive)
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains("slot 0"), "{message}");
+        drive.slot = 2;
+        drive.component = String::new();
+        let message = check_gain("the drive line", &drive)
+            .unwrap_err()
+            .to_string();
+        assert!(message.contains("names no cluster"), "{message}");
     }
 
     #[test]
