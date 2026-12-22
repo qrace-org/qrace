@@ -24,7 +24,7 @@ use std::path::Path;
 
 use rfqontrol_emulator::qblox::{ModuleType, Port};
 use rfqontrol_emulator::spirack::ModuleType as RackModuleType;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::config::{Chip, Format, parse_text, read_file};
 use crate::{Error, Result};
@@ -35,7 +35,7 @@ const MAX_RACK_ADDRESS: u8 = 15;
 const DECIBELS_PER_DECADE: f64 = 20.0;
 
 /// An RF output or input of a module of a cluster, and the gain of the cable on it.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Connector {
     /// The name of the cluster.
@@ -62,7 +62,7 @@ impl Connector {
 }
 
 /// A readout feedline: the resonators hanging on it, and where it meets the cluster.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Feedline {
     /// The transmons whose resonators hang on it.
@@ -82,7 +82,7 @@ pub struct Feedline {
 
 /// A coupler's flux line: the output that drives it, through a mixer that brings it down if
 /// the output is RF.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FluxLine {
     /// The output, with its gain to the chip.
@@ -94,7 +94,7 @@ pub struct FluxLine {
 }
 
 /// A coupler's DC bias: an output of a module of an SPI rack, whose current it takes.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BiasLine {
     /// The name of the rack.
@@ -110,7 +110,7 @@ pub struct BiasLine {
 }
 
 /// How the instruments are wired to the chip.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wiring {
     /// The output that drives each transmon's drive line, by transmon name.
@@ -124,7 +124,94 @@ pub struct Wiring {
     pub biases: BTreeMap<String, BiasLine>,
 }
 
+impl Feedline {
+    /// Requires a transmon on it, and a noise and a delay of at least 0.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self) -> Result<()> {
+        if self.transmons.is_empty() {
+            return Err(Error::new("a feedline has at least one transmon"));
+        }
+        if !(self.noise >= 0.0 && self.noise.is_finite()) || self.delay < 0 {
+            return Err(Error::new(format!(
+                "the feedline of {:?} has a noise or a delay below 0",
+                self.transmons
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl FluxLine {
+    /// Requires a mixer frequency above 0 if it has one.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self, owner: &str) -> Result<()> {
+        if let Some(frequency) = self.mixer_frequency
+            && !(frequency > 0.0 && frequency.is_finite())
+        {
+            return Err(Error::new(format!(
+                "the mixer_frequency of {owner} is {frequency}, and must be above 0"
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl BiasLine {
+    /// Requires a module at an address of a rack's, and a resistance above 0 if it has one.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self, owner: &str) -> Result<()> {
+        if !(1..=MAX_RACK_ADDRESS).contains(&self.module) {
+            return Err(Error::new(format!(
+                "{owner} is on module {} of {}; a rack's modules are at 1 to {MAX_RACK_ADDRESS}",
+                self.module, self.component
+            )));
+        }
+        if let Some(resistance) = self.resistance
+            && !(resistance > 0.0 && resistance.is_finite())
+        {
+            return Err(Error::new(format!(
+                "{owner} has a resistance of {resistance}, and needs a finite resistance above 0"
+            )));
+        }
+        Ok(())
+    }
+}
+
 impl Wiring {
+    /// Requires each value in its range, whatever the chip and the cluster are.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check_values(&self) -> Result<()> {
+        for (transmon, drive) in &self.drives {
+            check_gain(&format!("the drive line of {transmon}"), drive)?;
+        }
+        for line in &self.feedlines {
+            line.check()?;
+            let name = format!("the feedline of {}", line.transmons.join(", "));
+            check_gain(&name, &line.source)?;
+            check_gain(&name, &line.sink)?;
+        }
+        for (coupler, line) in &self.fluxes {
+            line.check(&format!("the flux line of {coupler}"))?;
+            check_gain(&format!("the flux line of {coupler}"), &line.port)?;
+        }
+        for (coupler, line) in &self.biases {
+            line.check(&format!("the bias of {coupler}"))?;
+        }
+        Ok(())
+    }
+
     /// Reads the wiring from a file of JSON, YAML or TOML, by its extension.
     ///
     /// # Errors
@@ -183,15 +270,7 @@ impl Wiring {
         let mut hung = BTreeSet::new();
         let mut inputs = BTreeSet::new();
         for line in &self.feedlines {
-            if line.transmons.is_empty() {
-                return Err(Error::new("a feedline has at least one transmon"));
-            }
-            if !(line.noise >= 0.0 && line.noise.is_finite()) || line.delay < 0 {
-                return Err(Error::new(format!(
-                    "the feedline of {:?} has a noise or a delay below 0",
-                    line.transmons
-                )));
-            }
+            line.check()?;
             for transmon in &line.transmons {
                 if !hung.insert(transmon) {
                     return Err(Error::new(format!(
@@ -218,12 +297,7 @@ impl Wiring {
         }
         let mut dacs = BTreeMap::new();
         for (coupler, line) in &self.biases {
-            if !(1..=MAX_RACK_ADDRESS).contains(&line.module) {
-                return Err(Error::new(format!(
-                    "the bias of {coupler} is on module {} of {}; a rack's modules are at 1 to {MAX_RACK_ADDRESS}",
-                    line.module, line.component
-                )));
-            }
+            line.check(&format!("the bias of {coupler}"))?;
             let dac = (&line.component, line.module, line.dac);
             if let Some(other) = dacs.insert(dac, coupler) {
                 return Err(Error::new(format!(
@@ -333,6 +407,16 @@ impl Wiring {
         }
         Ok(())
     }
+}
+
+fn check_gain(line: &str, connector: &Connector) -> Result<()> {
+    if !connector.gain.is_finite() {
+        return Err(Error::new(format!(
+            "the gain of {line} is {}, and must be a number",
+            connector.gain
+        )));
+    }
+    Ok(())
 }
 
 fn check_flux_line(

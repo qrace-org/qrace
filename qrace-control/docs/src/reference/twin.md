@@ -40,31 +40,36 @@ what reads its DACs, an `Arc` of a `TcpRackEmulator` or a `RackEmulator`. `Chip:
 
 ### From another language
 
-Python, Go and C start a twin from the text of its chip and its wiring, on free local ports, and give
-the address of its cluster and of each SPI rack, which a test connects to as to real ones. The text is
-TOML unless the `format` says `json` or `yaml` (or `yml`); `seed` replaces the chip's `noise_seed`,
-and `modules` gives a module by slot, as `--module` does, its type in any case.
+Python and Go start a twin from a typed chip and a typed wiring, on free local ports, and give the
+address of its cluster and of each SPI rack, which a test connects to as to real ones. Each has
+classes with the attributes of the chip and the wiring below, checked where they are made or read:
+a name that is not an attribute, or a value of the wrong type, never gets as far as a twin. `seed`
+replaces the chip's `noise_seed`, and `modules` gives a module by slot, as `--module` does.
 
 ```python
 from rfqontrol.qblox import Cluster
-from rfqontrol.twin import Twin
+from rfqontrol.twin import Chip, Twin, Wiring
 
-with Twin.start(chip_text, wiring_text, seed=7) as twin:
+chip, wiring = Chip.from_file("chip.toml"), Wiring.from_file("wiring.toml")
+with Twin.start(chip, wiring, seed=7) as twin:
     with Cluster.connect(twin.cluster_address, 5.0) as cluster:
         ...
 ```
 
 ```go
-started, err := twin.Start(chipText, wiringText, twin.Options{Seed: &seed})
+chip, err := twin.ReadChip("chip.toml")
+wiring, err := twin.ReadWiring("wiring.toml")
+started, err := twin.Start(chip, wiring, twin.Options{Seed: &seed})
 // ...
 defer started.Stop()
 addresses, err := started.Addresses()
 cluster, err := qblox.Connect(addresses.Cluster, 5*time.Second)
 ```
 
-In C, `rfq_twin_start`, `rfq_twin_get_addresses` and `rfq_twin_stop`, of `rfqontrol-twin-ffi`: see
-[the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or `Twin::start` with a `Chip` and
-a `Wiring`.
+In C, `rfq_twin_start`, `rfq_twin_get_addresses` and `rfq_twin_stop`, of `rfqontrol-twin-ffi`, which
+takes the chip and the wiring as JSON, with `rfq_twin_read_chip` and `rfq_twin_check_chip` to read
+and to check one: see [the C ABI](./c-abi.md#the-twin). In Rust, `Twin::start_from_text`, or
+`Twin::start` with a `Chip` and a `Wiring`.
 
 ## The chip
 

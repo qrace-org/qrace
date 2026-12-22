@@ -18,12 +18,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
 /// Where a drive's carrier goes by a positive phase shift.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PhaseDirection {
     /// Ahead, as Qblox documents.
@@ -34,7 +34,7 @@ pub enum PhaseDirection {
 }
 
 /// A fixed-frequency transmon, as it is, not as its calibration finds it.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Transmon {
     /// Of the transition from |0> to |1>, in Hz.
@@ -53,7 +53,7 @@ pub struct Transmon {
 
 /// A transmon's readout resonator, a hanger on its feedline. Its dip moves with its transmon's
 /// level, and towards its bare frequency as the readout grows stronger.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resonator {
     /// Of its dip with its transmon in |0>, at a weak readout, in Hz.
@@ -69,7 +69,7 @@ pub struct Resonator {
 }
 
 /// A flux-tunable coupler: a transmon of a SQUID between two transmons.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Coupler {
     /// The transmons it couples.
@@ -107,7 +107,7 @@ pub struct Coupler {
 }
 
 /// A chip: its transmons and their resonators, by transmon name, and its couplers.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chip {
     pub transmons: BTreeMap<String, Transmon>,
@@ -168,41 +168,10 @@ impl Chip {
             )));
         }
         for (name, transmon) in &self.transmons {
-            let positive = [
-                ("frequency", transmon.frequency),
-                ("rabi_frequency", transmon.rabi_frequency),
-                ("t1", transmon.t1),
-                ("t2", transmon.t2),
-            ];
-            check_positive(&format!("transmon {name}"), &positive)?;
-            if !(transmon.anharmonicity < 0.0 && transmon.anharmonicity.is_finite()) {
-                return Err(Error::new(format!(
-                    "the anharmonicity of transmon {name} is {}, and must be below 0",
-                    transmon.anharmonicity
-                )));
-            }
-            if transmon.t2 > 2.0 * transmon.t1 {
-                return Err(Error::new(format!(
-                    "the t2 of transmon {name}, {}, is longer than twice its t1, {}",
-                    transmon.t2, transmon.t1
-                )));
-            }
+            transmon.check(&format!("transmon {name}"))?;
         }
         for (name, resonator) in &self.resonators {
-            let positive = [
-                ("frequency", resonator.frequency),
-                ("bare_frequency", resonator.bare_frequency),
-                ("critical_amplitude", resonator.critical_amplitude),
-                ("internal_quality", resonator.internal_quality),
-                ("coupling_quality", resonator.coupling_quality),
-            ];
-            check_positive(&format!("resonator {name}"), &positive)?;
-            if !resonator.dispersive_shift.is_finite() {
-                return Err(Error::new(format!(
-                    "the dispersive_shift of resonator {name} is {}, and must be a number",
-                    resonator.dispersive_shift
-                )));
-            }
+            resonator.check(&format!("resonator {name}"))?;
         }
         let transmons: Vec<&String> = self.transmons.keys().collect();
         let resonators: Vec<&String> = self.resonators.keys().collect();
@@ -226,47 +195,113 @@ impl Chip {
     }
 
     fn check_coupler(&self, name: &str, coupler: &Coupler) -> Result<()> {
-        let owner = format!("coupler {name}");
-        check_positive(&owner, &[("max_frequency", coupler.max_frequency)])?;
-        let finite = [
-            ("anharmonicity", coupler.anharmonicity),
-            ("couplings", coupler.couplings[0]),
-            ("couplings", coupler.couplings[1]),
-            ("direct_coupling", coupler.direct_coupling),
-            ("flux_offset", coupler.flux_offset),
-            ("flux_per_current", coupler.flux_per_current),
-            ("flux_per_amplitude", coupler.flux_per_amplitude),
-        ];
-        if let Some((field, value)) = finite.iter().find(|(_, value)| !value.is_finite()) {
-            return Err(Error::new(format!(
-                "the {field} of {owner} is {value}, and must be a number"
-            )));
-        }
-        if !(0.0..=1.0).contains(&coupler.asymmetry) {
-            return Err(Error::new(format!(
-                "the asymmetry of {owner} is {}, and must be from 0 to 1",
-                coupler.asymmetry
-            )));
-        }
-        let [first, second] = &coupler.transmons;
-        if first == second {
-            return Err(Error::new(format!(
-                "{owner} couples {first} to itself; a coupler couples two transmons"
-            )));
-        }
+        coupler.check_values(&format!("coupler {name}"))?;
         if let Some(missing) = coupler
             .transmons
             .iter()
             .find(|transmon| !self.transmons.contains_key(*transmon))
         {
             return Err(Error::new(format!(
-                "{owner} couples transmon {missing}, which the chip lacks"
+                "coupler {name} couples transmon {missing}, which the chip lacks"
             )));
         }
-        match (coupler.t1, coupler.t2) {
+        Ok(())
+    }
+}
+
+impl Transmon {
+    /// Requires each value in its range.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self, owner: &str) -> Result<()> {
+        let positive = [
+            ("frequency", self.frequency),
+            ("rabi_frequency", self.rabi_frequency),
+            ("t1", self.t1),
+            ("t2", self.t2),
+        ];
+        check_positive(owner, &positive)?;
+        if !(self.anharmonicity < 0.0 && self.anharmonicity.is_finite()) {
+            return Err(Error::new(format!(
+                "the anharmonicity of {owner} is {}, and must be below 0",
+                self.anharmonicity
+            )));
+        }
+        if self.t2 > 2.0 * self.t1 {
+            return Err(Error::new(format!(
+                "the t2 of {owner}, {}, is longer than twice its t1, {}",
+                self.t2, self.t1
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl Resonator {
+    /// Requires each value in its range.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check(&self, owner: &str) -> Result<()> {
+        let positive = [
+            ("frequency", self.frequency),
+            ("bare_frequency", self.bare_frequency),
+            ("critical_amplitude", self.critical_amplitude),
+            ("internal_quality", self.internal_quality),
+            ("coupling_quality", self.coupling_quality),
+        ];
+        check_positive(owner, &positive)?;
+        if !self.dispersive_shift.is_finite() {
+            return Err(Error::new(format!(
+                "the dispersive_shift of {owner} is {}, and must be a number",
+                self.dispersive_shift
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl Coupler {
+    /// Requires each value in its range, and two transmons it couples.
+    ///
+    /// # Errors
+    ///
+    /// A value is out of its range.
+    pub fn check_values(&self, owner: &str) -> Result<()> {
+        check_positive(owner, &[("max_frequency", self.max_frequency)])?;
+        let finite = [
+            ("anharmonicity", self.anharmonicity),
+            ("couplings", self.couplings[0]),
+            ("couplings", self.couplings[1]),
+            ("direct_coupling", self.direct_coupling),
+            ("flux_offset", self.flux_offset),
+            ("flux_per_current", self.flux_per_current),
+            ("flux_per_amplitude", self.flux_per_amplitude),
+        ];
+        if let Some((field, value)) = finite.iter().find(|(_, value)| !value.is_finite()) {
+            return Err(Error::new(format!(
+                "the {field} of {owner} is {value}, and must be a number"
+            )));
+        }
+        if !(0.0..=1.0).contains(&self.asymmetry) {
+            return Err(Error::new(format!(
+                "the asymmetry of {owner} is {}, and must be from 0 to 1",
+                self.asymmetry
+            )));
+        }
+        let [first, second] = &self.transmons;
+        if first == second {
+            return Err(Error::new(format!(
+                "{owner} couples {first} to itself; a coupler couples two transmons"
+            )));
+        }
+        match (self.t1, self.t2) {
             (None, None) => Ok(()),
             (Some(t1), Some(t2)) => {
-                check_positive(&owner, &[("t1", t1), ("t2", t2)])?;
+                check_positive(owner, &[("t1", t1), ("t2", t2)])?;
                 if t2 > 2.0 * t1 {
                     return Err(Error::new(format!(
                         "the t2 of {owner}, {t2}, is longer than twice its t1, {t1}"

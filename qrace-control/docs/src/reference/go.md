@@ -260,8 +260,16 @@ tests:
 ```go
 import "github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
 
+chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, twin.TOML), or a twin.Chip of its own
+if err != nil {
+	return err
+}
+wiring, err := twin.ReadWiring("wiring.toml")
+if err != nil {
+	return err
+}
 seed := uint64(7)
-started, err := twin.Start(chipText, wiringText, twin.Options{Seed: &seed})
+started, err := twin.Start(chip, wiring, twin.Options{Seed: &seed})
 if err != nil {
 	return err
 }
@@ -269,8 +277,12 @@ defer started.Stop()
 addresses, err := started.Addresses() // addresses.Cluster, addresses.Racks["spi"]
 ```
 
-`Options` has `Format` (`"toml"`, `"json"` or `"yaml"`), `Cluster`, `Port`, `Seed`, `Modules` (a type
-by slot) and `IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`, and
+`twin.Chip` and `twin.Wiring` are structs of the attributes of the [twin](./twin.md)'s chip and
+wiring, with `Transmon`, `Resonator`, `Coupler`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`
+in them. `ReadChip`, `ParseChip`, `ReadWiring` and `ParseWiring` check what they read, and refuse an
+attribute that the structs do not have; `Validate` checks a struct that was made in code, and `Start`
+does so too. `Options` has `Cluster`, `Port`, `Seed`, `Modules` (a `twin.ModuleType` by slot) and
+`IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`, and
 one whose instrument cannot listen, as on a port in use, of the kind `Connection`. A twin that is not
 stopped is stopped once nothing refers to it. A program finds the shared library where it was built,
 in `target/release`: build it again after moving the checkout.

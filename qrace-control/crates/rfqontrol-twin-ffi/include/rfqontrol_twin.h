@@ -22,6 +22,15 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+// The text of a chip or a wiring is JSON.
+#define RFQ_TWIN_FORMAT_JSON 0
+
+// The text of a chip or a wiring is YAML.
+#define RFQ_TWIN_FORMAT_YAML 1
+
+// The text of a chip or a wiring is TOML.
+#define RFQ_TWIN_FORMAT_TOML 2
+
 // What a call came to. Anything but `RFQ_TWIN_OK` is a failure.
 enum RfqTwinStatus
 #if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
@@ -69,6 +78,41 @@ RfqTwinStatus rfq_twin_start(const char *chip,
                              const char *wiring,
                              const char *options,
                              struct RfqTwin **twin);
+
+// Reads the text of a chip, in a format (`RFQ_TWIN_FORMAT_*`), and writes it to `*json` as the
+// JSON a chip is checked and started from, every attribute of it set. The chip is checked as it is
+// read. Free the string with `rfq_twin_free_string`.
+//
+// # Safety
+//
+// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+// to.
+RfqTwinStatus rfq_twin_read_chip(const char *text, int format, char **json);
+
+// Reads the text of a wiring, as `rfq_twin_read_chip` reads a chip's. Its values are checked as
+// far as they can be without the chip and the cluster, which starting a twin checks.
+//
+// # Safety
+//
+// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+// to.
+RfqTwinStatus rfq_twin_read_wiring(const char *text, int format, char **json);
+
+// Checks the JSON of a chip: that it has the attributes of a chip and no others, each of its type,
+// and each value in its range.
+//
+// # Safety
+//
+// `chip` must be a zero-terminated string.
+RfqTwinStatus rfq_twin_check_chip(const char *chip);
+
+// Checks the JSON of a wiring, as `rfq_twin_check_chip` checks a chip's, as far as it can be
+// without the chip and the cluster.
+//
+// # Safety
+//
+// `wiring` must be a zero-terminated string.
+RfqTwinStatus rfq_twin_check_wiring(const char *wiring);
 
 // Writes the twin's addresses to `*json`: `cluster`, the cluster's as `HOST:PORT`, and `racks`,
 // each SPI rack's by name as `socket://HOST:PORT`, which a program connects to as to real

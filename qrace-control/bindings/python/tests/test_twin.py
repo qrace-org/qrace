@@ -18,11 +18,11 @@ import pytest
 from rfqontrol import RfqontrolError
 from rfqontrol.qblox import Cluster
 from rfqontrol.spirack import SpiRack
-from rfqontrol.twin import Twin
+from rfqontrol.twin import Chip, ModuleType, Twin, Wiring
 
 DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol-twin/tests/data"
-CHIP = (DATA / "pair_chip.toml").read_text()
-WIRING = (DATA / "pair_wiring.toml").read_text()
+CHIP = Chip.from_file(DATA / "pair_chip.toml")
+WIRING = Wiring.from_file(DATA / "pair_wiring.toml")
 TIMEOUT = 5.0
 QRM_SLOT = 4
 SEQUENCER = 0
@@ -66,23 +66,39 @@ def test_a_seed_makes_twins_read_the_same():
 
 
 @pytest.mark.parametrize(
-    "chip, options, expected",
+    "options, expected",
     [
-        (CHIP.replace("t1 =", "tone ="), {}, "the chip: "),
-        (CHIP, {"format": "ini"}, "none of json"),
-        (CHIP, {"modules": {QRM_SLOT: "qcm"}}, "slot 4"),
-        (CHIP, {"modules": {QRM_SLOT: "qxm"}}, "not one of qcm"),
-        (CHIP, {"modules": {-1: "qcm"}}, "a slot is -1"),
-        (CHIP, {"port": 70000}, "the port is 70000"),
-        (CHIP, {"seed": -1}, "the seed is -1"),
-        (CHIP, {"seed": 2**64}, "the seed is"),
-        (CHIP, {"idn": "a\nb"}, "control character"),
+        ({"modules": {QRM_SLOT: ModuleType.QCM}}, "slot 4"),
+        ({"idn": "a\nb"}, "control character"),
     ],
 )
-def test_a_twin_that_is_refused_is_invalid_input(chip, options, expected):
+def test_a_twin_that_is_refused_is_invalid_input(options, expected):
     with pytest.raises(RfqontrolError, match=expected) as raised:
-        Twin.start(chip, WIRING, **options)
+        Twin.start(CHIP, WIRING, **options)
     assert raised.value.kind == "invalid_input"
+
+
+@pytest.mark.parametrize(
+    "arguments, expected",
+    [
+        ({"chip": "chip"}, "chip must be a Chip"),
+        ({"wiring": {}}, "wiring must be a Wiring"),
+        ({"modules": {QRM_SLOT: "qcm"}}, "must be a ModuleType"),
+        ({"modules": {-1: ModuleType.QCM}}, None),
+        ({"port": 70000}, "port is 70000"),
+        ({"seed": -1}, "seed is -1"),
+        ({"seed": 2**64}, "seed is"),
+        ({"cluster": 1}, "cluster must be a str"),
+    ],
+)
+def test_a_twin_started_with_the_wrong_types_is_refused_before_it_starts(arguments, expected):
+    arguments = {"chip": CHIP, "wiring": WIRING, **arguments}
+    if expected is None:
+        with pytest.raises(RfqontrolError):
+            Twin.start(**arguments)
+    else:
+        with pytest.raises(TypeError, match=expected):
+            Twin.start(**arguments)
 
 
 def test_a_stopped_twin_stops_listening():

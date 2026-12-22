@@ -26,10 +26,9 @@ package twin
 import "C"
 
 import (
+	"bytes"
 	"encoding/json"
-	"fmt"
 	"runtime"
-	"strings"
 	"sync"
 	"unsafe"
 
@@ -38,19 +37,27 @@ import (
 
 // Options says how a twin is started. Every field may be left at its zero value.
 type Options struct {
-	// Format of the chip and the wiring: "json", "yaml" or "toml", the default.
-	Format string `json:"format,omitempty"`
 	// Cluster is the name the wiring gives the cluster; "cluster" by default.
-	Cluster string `json:"cluster,omitempty"`
+	Cluster string
 	// Port is the cluster's local port; 0 picks a free one.
-	Port uint16 `json:"port,omitempty"`
-	// Seed is what the noise starts from, in place of the chip's noise_seed.
-	Seed *uint64 `json:"seed,omitempty"`
-	// Modules gives a module type ("qcm", "qcm-rf", "qrm", "qrm-rf" or "qtm") by slot. Each
-	// other slot the wiring names gets the module it needs.
-	Modules map[uint32]string `json:"modules,omitempty"`
+	Port uint16
+	// Seed is what the noise starts from, in place of the chip's NoiseSeed.
+	Seed *uint64
+	// Modules gives a module type by slot. Each other slot the wiring names gets the module it
+	// needs.
+	Modules map[uint32]ModuleType
 	// IDN is the answer to *IDN?.
-	IDN string `json:"idn,omitempty"`
+	IDN string
+}
+
+// options are what the library reads of Options: its chip and wiring are written as JSON.
+type options struct {
+	Format  string                `json:"format"`
+	Cluster string                `json:"cluster,omitempty"`
+	Port    uint16                `json:"port,omitempty"`
+	Seed    *uint64               `json:"seed,omitempty"`
+	Modules map[uint32]ModuleType `json:"modules,omitempty"`
+	IDN     string                `json:"idn,omitempty"`
 }
 
 // Addresses are where a twin's instruments listen.
@@ -67,23 +74,36 @@ type Twin struct {
 	handle *C.RfqTwin
 }
 
-// Start starts a twin on free local ports from the text of its chip and its wiring.
-func Start(chip, wiring string, options Options) (*Twin, error) {
-	encoded, err := json.Marshal(options)
+// Start starts a twin of a chip and the wiring of the instruments to it, on free local ports.
+// It refuses a chip or a wiring that Validate refuses, and one that do not fit each other.
+func Start(chip Chip, wiring Wiring, settings Options) (*Twin, error) {
+	chipText, err := json.Marshal(chip)
 	if err != nil {
-		return nil, &rfqontrol.Error{Kind: rfqontrol.InvalidInput, Message: err.Error()}
+		return nil, invalid("the chip: %s", err)
 	}
-	for name, text := range map[string]string{"chip": chip, "wiring": wiring} {
-		if strings.ContainsRune(text, 0) {
-			return nil, &rfqontrol.Error{
-				Kind:    rfqontrol.InvalidInput,
-				Message: fmt.Sprintf("'%s' holds a zero byte", name),
-			}
+	wiringText, err := json.Marshal(wiring)
+	if err != nil {
+		return nil, invalid("the wiring: %s", err)
+	}
+	encoded, err := json.Marshal(options{
+		Format:  "json",
+		Cluster: settings.Cluster,
+		Port:    settings.Port,
+		Seed:    settings.Seed,
+		Modules: settings.Modules,
+		IDN:     settings.IDN,
+	})
+	if err != nil {
+		return nil, invalid("%s", err)
+	}
+	for name, text := range map[string][]byte{"chip": chipText, "wiring": wiringText, "options": encoded} {
+		if bytes.IndexByte(text, 0) >= 0 {
+			return nil, invalid("'%s' holds a zero byte", name)
 		}
 	}
-	cChip := C.CString(chip)
+	cChip := C.CString(string(chipText))
 	defer C.free(unsafe.Pointer(cChip))
-	cWiring := C.CString(wiring)
+	cWiring := C.CString(string(wiringText))
 	defer C.free(unsafe.Pointer(cWiring))
 	cOptions := C.CString(string(encoded))
 	defer C.free(unsafe.Pointer(cOptions))

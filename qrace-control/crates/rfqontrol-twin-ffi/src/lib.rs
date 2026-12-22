@@ -20,11 +20,11 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::ffi::{CStr, CString, c_char};
+use std::ffi::{CStr, CString, c_char, c_int};
 use std::panic::{AssertUnwindSafe, UnwindSafe, catch_unwind};
 use std::ptr;
 
-use rfqontrol_twin::{Emulators, Options, Twin};
+use rfqontrol_twin::{Chip, Emulators, Format, Options, Twin, Wiring};
 use serde_json::json;
 
 thread_local! {
@@ -105,6 +105,100 @@ pub unsafe extern "C" fn rfq_twin_start(
         // SAFETY: as above.
         unsafe { *twin = handle };
         Ok(())
+    }))
+}
+
+/// The text of a chip or a wiring is JSON.
+pub const RFQ_TWIN_FORMAT_JSON: c_int = 0;
+/// The text of a chip or a wiring is YAML.
+pub const RFQ_TWIN_FORMAT_YAML: c_int = 1;
+/// The text of a chip or a wiring is TOML.
+pub const RFQ_TWIN_FORMAT_TOML: c_int = 2;
+
+/// Reads the text of a chip, in a format (`RFQ_TWIN_FORMAT_*`), and writes it to `*json` as the
+/// JSON a chip is checked and started from, every attribute of it set. The chip is checked as it is
+/// read. Free the string with `rfq_twin_free_string`.
+///
+/// # Safety
+///
+/// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+/// to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_twin_read_chip(
+    text: *const c_char,
+    format: c_int,
+    json: *mut *mut c_char,
+) -> RfqTwinStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `text` is null or a zero-terminated string, and `json`
+        // can be written to.
+        let text = unsafe { get_text(text, "text") }?;
+        let format = get_format(format)?;
+        let chip = Chip::parse(text, format).map_err(|error| invalid(error.to_string()))?;
+        // SAFETY: the caller guarantees `json` is null or can be written to.
+        unsafe { put_json(json, &chip) }
+    }))
+}
+
+/// Reads the text of a wiring, as `rfq_twin_read_chip` reads a chip's. Its values are checked as
+/// far as they can be without the chip and the cluster, which starting a twin checks.
+///
+/// # Safety
+///
+/// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+/// to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_twin_read_wiring(
+    text: *const c_char,
+    format: c_int,
+    json: *mut *mut c_char,
+) -> RfqTwinStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as in `rfq_twin_read_chip`.
+        let text = unsafe { get_text(text, "text") }?;
+        let format = get_format(format)?;
+        let wiring = Wiring::parse(text, format).map_err(|error| invalid(error.to_string()))?;
+        wiring
+            .check_values()
+            .map_err(|error| invalid(error.to_string()))?;
+        // SAFETY: as above.
+        unsafe { put_json(json, &wiring) }
+    }))
+}
+
+/// Checks the JSON of a chip: that it has the attributes of a chip and no others, each of its type,
+/// and each value in its range.
+///
+/// # Safety
+///
+/// `chip` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_twin_check_chip(chip: *const c_char) -> RfqTwinStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `chip` is null or a zero-terminated string.
+        let chip = unsafe { get_text(chip, "chip") }?;
+        Chip::parse(chip, Format::Json)
+            .map(|_| ())
+            .map_err(|error| invalid(error.to_string()))
+    }))
+}
+
+/// Checks the JSON of a wiring, as `rfq_twin_check_chip` checks a chip's, as far as it can be
+/// without the chip and the cluster.
+///
+/// # Safety
+///
+/// `wiring` must be a zero-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_twin_check_wiring(wiring: *const c_char) -> RfqTwinStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: the caller guarantees `wiring` is null or a zero-terminated string.
+        let wiring = unsafe { get_text(wiring, "wiring") }?;
+        let wiring =
+            Wiring::parse(wiring, Format::Json).map_err(|error| invalid(error.to_string()))?;
+        wiring
+            .check_values()
+            .map_err(|error| invalid(error.to_string()))
     }))
 }
 
@@ -219,6 +313,33 @@ unsafe fn get_optional_text<'a>(
         .to_str()
         .map_err(|_| invalid(format!("'{name}' is not UTF-8 text")))?;
     Ok(Some(text))
+}
+
+fn get_format(format: c_int) -> Result<Format, Failure> {
+    match format {
+        RFQ_TWIN_FORMAT_JSON => Ok(Format::Json),
+        RFQ_TWIN_FORMAT_YAML => Ok(Format::Yaml),
+        RFQ_TWIN_FORMAT_TOML => Ok(Format::Toml),
+        other => Err(invalid(format!(
+            "the format is {other}, and must be RFQ_TWIN_FORMAT_JSON, _YAML or _TOML"
+        ))),
+    }
+}
+
+/// Writes a value as JSON text to `*json`.
+///
+/// # Safety
+///
+/// `json` must be null or point to memory a pointer can be written to.
+unsafe fn put_json(json: *mut *mut c_char, value: &impl serde::Serialize) -> Result<(), Failure> {
+    if json.is_null() {
+        return Err(get_null_failure("json"));
+    }
+    let text = serde_json::to_string(value).map_err(|error| internal(&error.to_string()))?;
+    let text = CString::new(text).map_err(|_| internal("a value holds a zero byte"))?;
+    // SAFETY: `json` is not null, and the caller guarantees it can be written to.
+    unsafe { *json = text.into_raw() };
+    Ok(())
 }
 
 fn get_null_failure(name: &str) -> Failure {

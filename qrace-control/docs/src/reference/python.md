@@ -174,19 +174,29 @@ racks, for tests:
 
 ```python
 from rfqontrol.qblox import Cluster
-from rfqontrol.twin import Twin
+from rfqontrol.twin import Chip, Twin, Wiring
 
-with Twin.start(chip_text, wiring_text, seed=7) as twin:
+chip = Chip.from_file("chip.toml")
+wiring = Wiring.from_file("wiring.toml")
+with Twin.start(chip, wiring, seed=7) as twin:
     with Cluster.connect(twin.cluster_address, 5.0) as cluster:
         ...
     print(twin.rack_addresses)  # {"spi": "socket://127.0.0.1:..."}
 ```
 
-`Twin.start` takes the keywords `format` (`"toml"`, `"json"` or `"yaml"`), `cluster`, `port`,
-`seed`, `modules` (a type by slot) and `idn`. A twin or an option that is refused raises
-`RfqontrolError` of the kind `invalid_input`, and an instrument that cannot listen, as on a port in
-use, of the kind `connection`. The twin stops at the end of the `with`, at `stop()`, or once nothing
-refers to it.
+A chip and a wiring are typed, frozen classes: `Chip`, `Transmon`, `Resonator`, `Coupler`,
+`Wiring`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`, made with the attributes the
+[twin](./twin.md) reads, so a chip can be written in Python as well as read from a file. A class
+that is made has been checked: an attribute it does not have, or of the wrong type, raises
+`TypeError`, and a value out of its range raises `RfqontrolError` of the kind `invalid_input`, so
+no chip with a misspelled name or a t2 above twice its t1 exists to be started. `Chip.from_toml`,
+`from_json`, `from_yaml` and `from_file`, and `Wiring`'s, check as they read, and `from_dict` and
+`to_dict` take and give plain values. `PhaseDirection`, `ModuleType` and `TextFormat` are enums.
+
+`Twin.start` takes the keywords `cluster`, `port`, `seed`, `modules` (a `ModuleType` by slot) and
+`idn`. A chip and a wiring that do not fit, or an option that is refused, raise `RfqontrolError` of
+the kind `invalid_input`, and an instrument that cannot listen, as on a port in use, of the kind
+`connection`. The twin stops at the end of the `with`, at `stop()`, or once nothing refers to it.
 
 ## Compile a schedule
 

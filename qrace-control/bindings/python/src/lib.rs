@@ -31,6 +31,16 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<qblox::Cluster>()?;
     module.add_class::<spirack::SpiRack>()?;
     module.add_class::<twin::Twin>()?;
+    module.add_function(wrap_pyfunction!(twin::read_chip, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::read_wiring, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_chip, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_transmon, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_resonator, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_coupler, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_feedline, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_flux_line, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_bias_line, module)?)?;
+    module.add_function(wrap_pyfunction!(twin::check_wiring, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::compile, module)?)?;
     module.add_function(wrap_pyfunction!(qblox::join_bits, module)?)?;
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;

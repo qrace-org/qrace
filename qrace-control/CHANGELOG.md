@@ -9,6 +9,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Twin: Python and Go build a twin from a typed chip and a typed wiring, not from text. Python has
+  frozen dataclasses `Chip`, `Transmon`, `Resonator`, `Coupler`, `Wiring`, `Connector`, `Feedline`,
+  `FluxLine` and `BiasLine`, and enums `PhaseDirection`, `ModuleType` and `TextFormat`; Go has the
+  structs of the same names. A class is checked where it is made: an attribute it lacks, or of the wrong
+  type, is a `TypeError` (Python) or a refused field (Go), and a value out of its range is an
+  `invalid_input` error, so no chip with a misspelled name or a t2 above twice its t1 exists to be
+  started. `Chip.from_toml`, `from_json`, `from_yaml` and `from_file`, and `Wiring`'s (Go: `ReadChip`,
+  `ParseChip`, `ReadWiring`, `ParseWiring`), check as they read. `rfqontrol-twin-ffi` has
+  `rfq_twin_read_chip`, `rfq_twin_read_wiring`, `rfq_twin_check_chip` and `rfq_twin_check_wiring` for
+  the wrappers, and `rfqontrol-twin` has `Twin::start_with_options`.
 - Twin: a chip's `flux_phase_bins` rounds the carrier phase of a flux pulse to that many bins a turn
   and plays the pulse at a bin as one superoperator of its cell, its loss applied around each 20 ns,
   kept for the shots whose phases fall in the bin, as tergite-twin plays them at 64. A program of 20
@@ -242,6 +252,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ErrorKind.String` in the Go wrapper.
 - `Cluster::get_results`, `rfq_qblox_get_results`, `Cluster.get_results` and `Cluster.GetResults`: what a run
   measured, by acquisition label, as IQ points or thresholded values.
+
+### Changed
+
+- Twin, breaking: `rfqontrol.twin.Twin.start(chip_text, wiring_text, format=...)` is now
+  `Twin.start(chip, wiring, ...)` with a `Chip` and a `Wiring`, and `modules` takes `ModuleType`s; Go's
+  `twin.Start(chipText, wiringText, Options{Format})` is `twin.Start(chip, wiring, Options)` with a
+  `twin.Chip` and a `twin.Wiring`, and `Options.Format` is gone. Read a file with `Chip.from_file`,
+  `Wiring.from_file` (Go: `ReadChip`, `ReadWiring`).
 
 ### Fixed
 

@@ -10,6 +10,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 rfqontrol-twin.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

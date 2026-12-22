@@ -131,6 +131,8 @@ follows the rules above, with its own status, `RfqTwinStatus`, and its own
 | Function | Does |
 | --- | --- |
 | `rfq_twin_start(chip, wiring, options, &twin)` | Starts a twin from the text of its chip and its wiring. `options` is null or JSON: `format`, `cluster`, `port`, `seed`, `modules` and `idn`, each optional. |
+| `rfq_twin_read_chip(text, format, &json)`, `rfq_twin_read_wiring(text, format, &json)` | Reads text of a `format`, `RFQ_TWIN_FORMAT_JSON`, `_YAML` or `_TOML`, and writes the JSON of the chip or the wiring with every attribute it has, checked. The wrappers' typed classes are read from it. |
+| `rfq_twin_check_chip(json)`, `rfq_twin_check_wiring(json)` | Refuse JSON that has an attribute a chip or a wiring does not, or one of the wrong type or out of its range. |
 | `rfq_twin_get_addresses(twin, &json)` | `{"cluster": "HOST:PORT", "racks": {"NAME": "socket://HOST:PORT"}}`. |
 | `rfq_twin_stop(twin)` | Stops its instruments and frees the handle. Accepts null. |
 

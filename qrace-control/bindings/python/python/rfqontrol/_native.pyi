@@ -255,50 +255,44 @@ class SpiRack:
     def is_ramping(self) -> bool:
         """Whether a call that ramps is under way: a set of a DAC with a ramp, or `set_dacs_zero`."""
 
-class Twin:
-    """A chip behind an emulated cluster and SPI racks, which a test connects to as to real ones.
-
-    Its instruments listen until it is stopped.
-    """
+class _Twin:
+    """The running twin, which `rfqontrol.twin.Twin` wraps. Takes the plain values of its classes."""
 
     @staticmethod
     def start(
-        chip: str,
-        wiring: str,
+        chip: dict[str, Any],
+        wiring: dict[str, Any],
         *,
-        format: str = "toml",
-        cluster: str = "cluster",
+        cluster: str,
         port: int | None = None,
         seed: int | None = None,
         modules: dict[int, str] | None = None,
         idn: str | None = None,
-    ) -> "Twin":
-        """Starts a twin from the text of its chip and its wiring, in `format`: "json", "yaml"
-        or "toml".
-
-        `cluster` is the name the wiring gives the cluster, and `port` its local port; 0 or None
-        picks a free one. `seed` is what the noise starts from, in place of the chip's `noise_seed`.
-        `modules` gives a type ("qcm", "qcm-rf", "qrm", "qrm-rf" or "qtm") by slot; each other
-        slot the wiring names gets the module it needs. `idn` is the answer to `*IDN?`.
-        Raises RfqontrolError of the kind 'invalid_input' if the twin or an option is refused,
-        and 'connection' if an instrument cannot listen, as on a port in use.
-        """
-
+    ) -> "_Twin": ...
     @property
-    def cluster_address(self) -> str:
-        """The cluster's address, `HOST:PORT`, which `Cluster.connect` takes."""
-
+    def cluster_address(self) -> str: ...
     @property
-    def rack_addresses(self) -> dict[str, str]:
-        """Each SPI rack's port by name, `socket://HOST:PORT`, which `SpiRack.connect` takes."""
-
-    def stop(self) -> None:
-        """Stops its instruments. Stopping twice does nothing."""
-
-    def __enter__(self) -> "Twin": ...
+    def rack_addresses(self) -> dict[str, str]: ...
+    def stop(self) -> None: ...
+    def __enter__(self) -> "_Twin": ...
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> None: ...
+
+def read_chip(text: str, format: str) -> dict[str, Any]:
+    """The plain values of the chip that text of a format holds, checked."""
+
+def read_wiring(text: str, format: str) -> dict[str, Any]:
+    """The plain values of the wiring that text of a format holds, checked as far as the chip allows."""
+
+def check_chip(chip: dict[str, Any]) -> None: ...
+def check_transmon(owner: str, transmon: dict[str, Any]) -> None: ...
+def check_resonator(owner: str, resonator: dict[str, Any]) -> None: ...
+def check_coupler(owner: str, coupler: dict[str, Any]) -> None: ...
+def check_feedline(feedline: dict[str, Any]) -> None: ...
+def check_flux_line(owner: str, line: dict[str, Any]) -> None: ...
+def check_bias_line(owner: str, line: dict[str, Any]) -> None: ...
+def check_wiring(wiring: dict[str, Any]) -> None: ...

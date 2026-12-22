@@ -60,6 +60,25 @@ impl Twin {
     /// listen.
     pub fn start_from_text(chip: &str, wiring: &str, options: &Options) -> Result<Emulators> {
         let format: Format = options.format.parse()?;
+        let chip =
+            Chip::parse(chip, format).map_err(|error| Error::new(format!("the chip: {error}")))?;
+        let wiring = Wiring::parse(wiring, format)
+            .map_err(|error| Error::new(format!("the wiring: {error}")))?;
+        Self::start_with_options(chip, wiring, options)
+    }
+
+    /// Starts a twin, as [`Twin::start`] does, of a chip and a wiring that are already read, with
+    /// the cluster's name, port, noise seed, modules and answer to `*IDN?` that `options` gives.
+    /// Its `format` is not used.
+    ///
+    /// # Errors
+    ///
+    /// An option cannot be read, the twin is refused, or an instrument cannot listen.
+    pub fn start_with_options(
+        mut chip: Chip,
+        wiring: Wiring,
+        options: &Options,
+    ) -> Result<Emulators> {
         if options
             .idn
             .contains(|character: char| character.is_control())
@@ -69,10 +88,6 @@ impl Twin {
                 options.idn
             )));
         }
-        let mut chip =
-            Chip::parse(chip, format).map_err(|error| Error::new(format!("the chip: {error}")))?;
-        let wiring = Wiring::parse(wiring, format)
-            .map_err(|error| Error::new(format!("the wiring: {error}")))?;
         if options.seed.is_some() {
             chip.noise_seed = options.seed;
         }
