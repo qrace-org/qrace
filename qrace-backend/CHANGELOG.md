@@ -12,6 +12,18 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Added `ROADMAP.md`: a calibrator interface that every executor shares, an extra for each control stack, so
   that a device installs only its own, and an executor and calibrator on rfqontrol and rfqontrol-tuner
 
+### Changed
+
+- Changed the core backend to install no control stack: qblox-scheduler, qblox-instruments,
+  tergite-twin and what only they need moved to the new `quantify` extra, which `tuner` and
+  `bragi` install too. A device whose executor is not installed refuses to start, naming the
+  extra.
+- Changed the calibrators' interface, `Calibrator`, to `libs/quantum_executor/base/calibrator.py`,
+  free of any control stack, on the hardware of the executors each runs on. A device whose
+  calibrator does not run on its executor refuses to start, naming both.
+- Changed the experiment logger to log only messages; the quantify executor's own logs its
+  schedules' timing tables and Q1ASM programs.
+
 ## [2026.12.0-rc.5] - 2026-12-18
 
 ### Changed

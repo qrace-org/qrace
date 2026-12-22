@@ -331,9 +331,19 @@ def _init_executor(
 
     Returns:
         An initialized quantum executor
+
+    Raises:
+        ModuleNotFoundError: the quantify executor needs tergite-backend[quantify] ...
     """
     backend_config = options.backend_config
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
+    try:
+        from libs.quantum_executor.quantify.executor import QuantifyExecutor
+    except ModuleNotFoundError as exp:
+        raise ModuleNotFoundError(
+            f"the quantify executor needs tergite-backend[quantify], but {exp.name} is "
+            f"not installed; install it",
+            name=exp.name,
+        ) from exp
 
     return QuantifyExecutor(
         quantify_config_file=options.quantify_config_file,

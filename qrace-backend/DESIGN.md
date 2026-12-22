@@ -223,10 +223,11 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 ## What is planned
 
 The executor and its calibrators are the only parts that import a control stack, so they are
-the only parts that change to run a device on another. [ROADMAP.md](ROADMAP.md) plans a
-calibrator interface that every executor shares, an extra for each control stack, which
-moves qblox-scheduler and what only it needs out of the core, and an executor and calibrator
-on rfqontrol and rfqontrol-tuner, beside the quantify ones.
+the only parts that change to run a device on another. They come from extras: the core
+installs no control stack, and a calibrator implements `Calibrator`
+(`libs/quantum_executor/base/calibrator.py`) on the hardware of the executors it runs on.
+[ROADMAP.md](ROADMAP.md) plans an executor and calibrator on rfqontrol and rfqontrol-tuner,
+beside the quantify ones.
 
 ## Further reading
 

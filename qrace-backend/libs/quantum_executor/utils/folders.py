@@ -13,7 +13,19 @@
 out: {datadir}/{YYYYmmDD}/{tuid}-{name}"""
 
 import os
+import uuid
+from datetime import datetime
 from pathlib import Path
+
+
+def gen_tuid() -> str:
+    """Generates a time-based unique identifier, a TUID, as quantify-core does
+
+    Returns:
+        the TUID, YYYYmmDD-HHMMSS-sss-{six hexadecimal digits at random}
+    """
+    now = datetime.now()
+    return f"{now:%Y%m%d-%H%M%S}-{now:%f}"[:19] + f"-{uuid.uuid4().hex[:6]}"
 
 
 def create_exp_folder(

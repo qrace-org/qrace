@@ -36,7 +36,7 @@ from qblox_scheduler.device_under_test.quantum_device import (  # noqa: E402
     QuantumDevice,
 )
 
-from libs.quantum_executor.quantify.calibrators import CalibrationFiles  # noqa: E402
+from libs.quantum_executor.base.calibrator import CalibrationFiles  # noqa: E402
 from libs.quantum_executor.quantify.calibrators.bragi import (  # noqa: E402
     BRAGI_ELEMENTS,
     FIXED_DURATION_COUPLER_NODES,

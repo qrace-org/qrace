@@ -328,8 +328,8 @@ def test_the_logged_timing_table_is_of_one_shot(quantum_device, tmp_path):
     from qblox_scheduler.quantify_utils import gen_tuid
 
     from libs.quantum_executor.quantify.circuits import get_circuit_schedule
+    from libs.quantum_executor.quantify.logger import QuantifyExperimentLogger
     from libs.quantum_executor.utils.folders import create_exp_folder
-    from libs.quantum_executor.utils.logger import ExperimentLogger
 
     native_config = NativeQobjConfig.from_measurement_settings(
         meas_level=2, meas_return="single", shots=3, n_qubits=3
@@ -344,7 +344,7 @@ def test_the_logged_timing_table_is_of_one_shot(quantum_device, tmp_path):
     tuid = gen_tuid()
     create_exp_folder(tuid, datadir=str(tmp_path))
 
-    ExperimentLogger(tuid, datadir=tmp_path).log_schedule(compiled)
+    QuantifyExperimentLogger(tuid, datadir=tmp_path).log_schedule(compiled)
 
     (table,) = tmp_path.glob("*/*/compiled_schedule_expected.csv")
     assert sum("SSBIntegrationComplex" in line for line in table.open()) == 1

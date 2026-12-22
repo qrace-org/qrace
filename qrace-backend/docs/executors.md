@@ -5,7 +5,7 @@ page is for contributors who change how circuits compile or run. What the backen
 circuit that can change a job's *results* is in [how_circuits_run.md](how_circuits_run.md).
 
 `QuantifyExecutor` (`libs/quantum_executor/quantify/`) is the only executor, and
-`BCC_EXECUTOR_TYPE=quantify` the only type. It schedules with qblox-scheduler on Qblox
+`BCC_EXECUTOR_TYPE=quantify` the only type, installed by the `quantify` extra. It schedules with qblox-scheduler on Qblox
 clusters, real or dummy. A simulated device is a simulated chip behind dummy clusters (see
 [below](#the-simulated-chip)). An executor on rfqontrol is planned beside it: see
 [ROADMAP.md](../ROADMAP.md).
