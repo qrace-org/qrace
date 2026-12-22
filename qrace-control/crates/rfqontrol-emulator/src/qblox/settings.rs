@@ -28,6 +28,10 @@ const DEGREES_PER_TURN: f64 = 360.0;
 pub(crate) const OUTPUT_ATTENUATION: &str = "AFE:ATT:OUT#";
 pub(crate) const INPUT_ATTENUATION: &str = "AFE:ATT:IN#";
 pub(crate) const INPUT_GAIN: &str = "AFE:GAIN:INAMP#";
+/// The most an output of an RF module can be attenuated, in dB, which the driver of
+/// `qblox-instruments` asks as it connects.
+const MAX_OUTPUT_ATTENUATION: &str = "60";
+const MAX_OUTPUT_ATTENUATION_QUERY: &str = "AFE:ATT:OUT#:MAX?";
 pub(crate) const LO_FREQUENCY: &str = "STATus:QUEStionable:FREQuency:LO#";
 /// Module settings that take one number and give it back to the same header with a `?`.
 const NUMBER_SETTINGS: &[&str] = &[
@@ -38,6 +42,7 @@ const NUMBER_SETTINGS: &[&str] = &[
     "AFE:OFFSet:IN#",
     "AFE:OFFSet:OUTAMP#",
     "LO#:ENAble",
+    "MRK#:INVert:ENAble",
     LO_FREQUENCY,
 ];
 
@@ -137,6 +142,9 @@ impl ModuleSettings {
         errors: &mut Vec<String>,
     ) -> Option<Reply> {
         match header {
+            MAX_OUTPUT_ATTENUATION_QUERY => {
+                return Some(Reply::Line(MAX_OUTPUT_ATTENUATION.to_owned()));
+            }
             "ACQ:SCOpe:CONFiguration?" => return Some(get_json_reply(&self.scope_config)),
             "ACQ:SCOpe:CONFiguration" => {
                 set_json(&mut self.scope_config, block, errors);

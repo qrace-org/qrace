@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The `Cluster` driver of `qblox-instruments` connects to the emulated cluster and runs sequences on it, and
+  so on the twin: `--module-ports` of `rfqontrol-emulator qblox` and `rfqontrol-twin`, or
+  `ClusterEmulator::open_module_ports`, listens on port 25000 plus its slot for each module. The emulator
+  also lists its modules, gives its system status and the maximum output attenuation, gives back waveforms
+  and weights, clears the flags of a sequencer and keeps marker inversion.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added

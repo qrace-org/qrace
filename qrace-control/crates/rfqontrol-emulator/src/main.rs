@@ -49,6 +49,10 @@ enum Instrument {
         /// The local port to listen on; 0 picks a free one.
         #[arg(long, default_value_t = DEFAULT_QBLOX_PORT)]
         port: u16,
+        /// Also listen on port 25000 plus its slot for each module, as the driver of
+        /// `qblox-instruments` needs.
+        #[arg(long)]
+        module_ports: bool,
         /// A module as SLOT=TYPE, where TYPE is qcm, qcm-rf, qrm, qrm-rf or qtm. May be repeated.
         #[arg(long = "module", value_name = "SLOT=TYPE", value_parser = parse_module,
               default_values = DEFAULT_MODULES)]
@@ -95,6 +99,7 @@ fn main() -> ExitCode {
     match Arguments::parse().instrument {
         Instrument::Qblox {
             port,
+            module_ports,
             modules,
             idn,
             cables,
@@ -108,7 +113,7 @@ fn main() -> ExitCode {
                 eprintln!("error: {message}");
                 return ExitCode::from(USAGE_ERROR);
             }
-            run_cluster(&config, cables)
+            run_cluster(&config, module_ports, cables)
         }
         Instrument::Spirack {
             tcp_port,
@@ -151,10 +156,14 @@ fn read_program(file: &str) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn run_cluster(config: &ClusterConfig, cables: Vec<Cable>) -> ExitCode {
+fn run_cluster(config: &ClusterConfig, module_ports: bool, cables: Vec<Cable>) -> ExitCode {
     let port = config.port;
     match ClusterEmulator::start(config) {
-        Ok(emulator) => {
+        Ok(mut emulator) => {
+            if module_ports && let Err(error) = emulator.open_module_ports() {
+                eprintln!("could not listen on {error}");
+                return ExitCode::FAILURE;
+            }
             emulator.set_link(Box::new(Cables(cables)));
             println!(
                 "Emulated Qblox cluster listening on {}",

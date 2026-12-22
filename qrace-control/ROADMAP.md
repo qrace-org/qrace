@@ -48,8 +48,6 @@ Answers these prototypes wait on. None is a prototype.
   transmon. Needed by prototype 20.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
   sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 20.
-- Whether the driver of `qblox-instruments` can connect to the emulated cluster over TCP. If it can, the
-  Python stack runs on the twin too, and each is a check of the other. Asked in prototype 22.
 - Whether the twin's files stay exactly tergite-twin's, so one chip file serves both. Needed by prototype 24.
 - How `rfqontrol-tuner` depends on rfqontrol before either is published. A git dependency on one commit is
   assumed, and on a tag once prototypes are tagged: none is yet.
@@ -96,8 +94,10 @@ Answers these prototypes wait on. None is a prototype.
 - Play the mixer corrections of a sequencer, `corr_gain_ratio` and `corr_phase_offset_degree`, and the
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published.
-- Run the driver of `qblox-instruments` against the emulator: from 1.0 it opens a connection of its own to
-  each module, on a port that the cluster's address resolves to, and the emulator listens on one port.
+- What else the driver of `qblox-instruments` asks of the emulator: the external trigger input, the
+  brightness of the LEDs and the predistortion filters, which a snapshot of its `Cluster` reads and leaves
+  errors in the queues for; a QTM through that driver, which is untried; and `qblox-scheduler` on top of it,
+  to run a schedule on the twin from the Python stack.
 - Fold the shots of a run in the twin whose phases differ from shot to shot, as a program that does not
   reset its NCOs plays them: shots that play alike are folded once they settle, but these are each
   played; with a coupler that plays, the phase between two lines changes the populations, so the fold has

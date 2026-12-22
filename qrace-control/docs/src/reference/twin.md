@@ -22,6 +22,7 @@ cargo run -p rfqontrol-twin -- --chip chip.toml --wiring wiring.toml --port 5025
 | `--wiring FILE` | Which output and input reaches which line of the chip. |
 | `--cluster NAME` | The name the wiring gives the cluster; `cluster` if left out. |
 | `--port PORT` | The local port; 0 picks a free one. 5025 if left out. |
+| `--module-ports` | Also listen on port 25000 plus its slot for each module, for [the driver of `qblox-instruments`](./qblox-cluster.md#the-driver-of-qblox-instruments). |
 | `--module SLOT=TYPE` | A module, as for `rfqontrol-emulator`. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not. |
 | `--rack NAME=PORT` | The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack. |
 

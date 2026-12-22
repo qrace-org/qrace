@@ -37,6 +37,7 @@ const SAMPLE_LENGTH: usize = 4;
 /// How many samples the waveforms of a sequencer hold together, and its weights.
 const MAX_SAMPLE_COUNT: usize = 16_384;
 const STOPPED_STATUS: &str = "OKAY;STOPPED;;;;";
+const CLEAR_FLAGS: &str = "CLR:FLAGS";
 const ALL_NAMES: &str = "all";
 /// The kinds of module the emulator plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,6 +219,13 @@ impl Module {
             }
             _ => {}
         }
+        // Without a sequencer, a command is for every sequencer of the module.
+        if let Some(command @ ("ARM" | "START" | "STOP" | CLEAR_FLAGS)) =
+            header.strip_prefix("SEQuencer:")
+        {
+            self.handle_for_all_sequencers(command);
+            return Reply::None;
+        }
         if let Some(command) = header.strip_prefix("IO:CHANnel#:") {
             let index = numbers.first().copied().unwrap_or_default() as usize;
             let Some(channel) = self.io_channels.get_mut(index) else {
@@ -298,7 +306,7 @@ impl Module {
         }
     }
 
-    /// Arms, starts or stops every sequencer. Only armed sequencers start.
+    /// Arms, starts, stops or clears the flags of every sequencer. Only armed sequencers start.
     pub(crate) fn handle_for_all_sequencers(&mut self, command: &str) {
         let acquires = is_acquiring(self.module_type);
         for sequencer in &mut self.sequencers {
@@ -373,7 +381,7 @@ impl Sequencer {
             arguments,
             block,
         } = *message;
-        let is_list = command.starts_with("AWG:WLISt:") || command.starts_with("ACQ:WLISt:");
+        let is_list = command.starts_with("AWG:WLISt") || command.starts_with("ACQ:WLISt");
         if is_list && !self.is_analog {
             errors.push("This module has no waveforms or weights.".to_owned());
             return get_default_reply(header);
@@ -401,6 +409,9 @@ impl Sequencer {
             return Reply::None;
         }
         match command {
+            "AWG:WLISt?" => Reply::Blocks(get_waveform_list(&self.waveforms)),
+            "ACQ:WLISt?" => Reply::Blocks(get_waveform_list(&self.weights)),
+            CLEAR_FLAGS => self.clear_flags(),
             "ACQ:ALISt?" => Reply::Blocks(self.get_acquisition_list()),
             "STATE?" => Reply::Line(self.status.clone()),
             "ARM" => self.set_status(ARMED_STATUS),
@@ -590,6 +601,13 @@ impl Sequencer {
         format!("not played: the emulator does not play {reason}")
     }
 
+    /// Forgets the flags and the log of the sequencer, which stays in the state it is in.
+    fn clear_flags(&mut self) -> Reply {
+        let state = self.status.split(';').nth(1).unwrap_or_default();
+        self.status = format!("OKAY;{state};;;;");
+        Reply::None
+    }
+
     fn set_status(&mut self, status: &str) -> Reply {
         status.clone_into(&mut self.status);
         Reply::None
@@ -665,6 +683,22 @@ impl WaveformList<'_> {
         let Self { waveforms, kind } = self;
         handle_waveform_list(waveforms, kind, action, arguments, block, errors)
     }
+}
+
+/// The waveforms or the weights of a sequencer as a cluster lists them: the count, then per
+/// entry its name, its index and its samples.
+fn get_waveform_list(waveforms: &BTreeMap<String, StoredWaveform>) -> Vec<u8> {
+    let mut blocks = get_block(&(waveforms.len() as u32).to_le_bytes());
+    for (name, stored) in waveforms {
+        blocks.extend(get_block(name.as_bytes()));
+        blocks.extend(get_block(&stored.index.to_le_bytes()));
+        let samples = stored.samples.iter();
+        let bytes: Vec<u8> = samples
+            .flat_map(|sample| (*sample as f32).to_le_bytes())
+            .collect();
+        blocks.extend(get_block(&bytes));
+    }
+    blocks
 }
 
 /// The state a sequencer reports after a run: its flags, and what went wrong.

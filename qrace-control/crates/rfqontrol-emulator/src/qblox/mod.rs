@@ -20,7 +20,7 @@ pub mod q1asm;
 mod run;
 mod settings;
 
-pub use cluster::{ClusterConfig, ClusterEmulator, DEFAULT_IDN};
+pub use cluster::{ClusterConfig, ClusterEmulator, DEFAULT_IDN, MODULE_PORT_OFFSET};
 pub use link::{Cable, Cables, Link, Outputs, Port, Silence, Tone};
 pub use module::{
     MixerCalibration, ModuleType, RawBin, get_input_count, get_max_instruction_count,
