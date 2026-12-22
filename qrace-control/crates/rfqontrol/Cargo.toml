@@ -13,6 +13,7 @@ rfqontrol-schedule.workspace = true
 rfqontrol-spirack.workspace = true
 
 [dev-dependencies]
+num-complex.workspace = true
 rfqontrol-emulator.workspace = true
 serde_json.workspace = true
 

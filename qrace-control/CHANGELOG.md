@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A transmon of the twin's chip takes a `residual_population`: the population of |1> its bath leaves it
   in. A run starts it there, and it relaxes there in its `t1`.
 - A twin's wiring takes `crosstalk`: a drive line that also reaches another transmon, with a gain and a phase.
+- An OpenQASM `if` in a box, or in a gate with a duration, is converted on a bit that was measured outside it
+  or in another.
+- An OpenQASM `if` in another, a `switch` and a condition with `&&` or `||` are converted whenever what they
+  come to is one of the six things a cluster plays on, such as the `default` beside `case 0` and `case 3` of
+  two bits.
 
 ### Changed
 

@@ -336,14 +336,19 @@ A cluster plays on one of six things that its results make:
 - `~` of a register turns each of its bits over, so `~c` holds if any bit is 0; of one bit and of
   a `bool` it is `!`. Of a register cast to `int` or `uint` it is `Unsupported`.
 - A condition that is none of the six, as `c[0] && !c[1]` and `c == 1` of two bits are, is
-  `Unsupported`.
+  `Unsupported`. It is worked out part by part, so each part that `&&` and `||` join has to be one
+  of the six with what it is joined to: `c[0] && (c[0] || c[1])` is `c[0]`, and
+  `(c[0] && c[1]) || (!c[0] && !c[1])` is `c[0] == c[1]`, but
+  `(c[0] && !c[1]) || (!c[0] && c[1])` is `Unsupported`; write `c[0] != c[1]`.
 - An `else` is a second conditional, on the operator that holds when the first does not. It is
   played after the statements of the `if` would have been, not instead of them.
-- An `if` in another is played on both conditions, when both hold if every bit is 1 or if every
-  bit is 0: `if (c[0]) { x q[0]; if (c[1]) { y q[0]; } z q[0]; }` is three conditionals, on `c[0]`,
-  on `c[0] && c[1]` and on `c[0]`. Another pair, an `else` of the inner one among them, is
-  `Unsupported`; so is an inner one in a box or a gate with a duration.
-- A `switch` is an `if` for each case, and one for its `default` on none of the cases.
+- An `if` in another is played on both conditions, when both together are one of the six:
+  `if (c[0]) { x q[0]; if (c[1]) { y q[0]; } z q[0]; }` is three conditionals, on `c[0]`, on
+  `c[0] && c[1]` and on `c[0]`. In `if (c[0] != c[1])`, an `if (c[0] || c[1])` is played on
+  `c[0] != c[1]`, and an `if (c[0])` is `Unsupported`, as is the `else` of an inner `if (c[1])` in an
+  `if (c[0])`. An inner one in a box or a gate with a duration is `Unsupported`.
+- A `switch` is an `if` for each case, and one for its `default` on none of the cases. Of two bits
+  with `case 0` and `case 3`, the `default` is played on `c[0] != c[1]`.
 - A measurement sends its result under the name of the qubit, and a conditional starts 364 ns after
   what it waits for: the measurements, and the last operation on each qubit its statements are on.
 - The `if` is on the last measurement of each qubit. If a qubit was measured again since the bit was
@@ -357,10 +362,13 @@ A cluster plays on one of six things that its results make:
   out while the program is converted. A value given to a variable declared outside a subroutine it
   calls, and an `end`, a `break`, a `continue` or a `return` that leaves it are `Unsupported`.
 - A bit that is measured into in an `if` on what is measured is in the results, with NaN for a
-  repetition that did not acquire it. An `if` on such a bit is `Unsupported`.
-- A bit that was measured in a box or in a gate with a duration is played on after it:
-  `box[2us] { c = measure q; } if (c) x q;`. An `if` in a box or a gate with a duration, on a bit
-  that was measured outside it or in another, is `Unsupported`.
+  repetition that did not acquire it. An `if` on such a bit is `Unsupported`: in such a repetition
+  the bit keeps the value it had, and a result to play on is
+  [not acquired in a conditional](./qblox-compiler.md#not-supported-yet).
+- A bit that was measured in a box or in a gate with a duration is played on after it, and in
+  another: `box[2us] { c = measure q; } box[1us] { if (c) x q; }`. An `if` in a box, on a bit that
+  was measured before it, starts at least 364 ns after the box does, which the duration of the box
+  has to have room for.
 - A bit that a calibration measured into is played on when it was captured as a 0 or a 1, by
   `capture_v2`: one that a `defcal measure` returns, under the name of the qubit, and one that is
   assigned to a bit, `c = capture_v2(frame, 300ns);`, under the port and the clock of its frame.

@@ -623,6 +623,58 @@ fn an_if_on_a_bit_that_was_measured_in_a_box_is_played_after_the_box() {
 }
 
 #[test]
+fn an_if_in_a_box_is_on_a_bit_measured_outside_it_or_in_another() {
+    let cases = [
+        "c = measure q[1]; box[2us] { if (c) x q[0]; }",
+        "box[2us] { c = measure q[1]; } box[2us] { box[1us] { if (c) x q[0]; } }",
+        "box[4us] { box[2us] { c = measure q[1]; } } box[2us] { if (c) x q[0]; }",
+    ];
+    for rest in cases {
+        let program = format!("qubit[2] q; bit c; {rest}");
+        let schedule = get_schedule(&program).to_string();
+        let label = "\"feedback_trigger_label\":\"q1\"";
+        // The measurement sends its result, and the conditional plays on it.
+        assert_eq!(schedule.matches(label).count(), 2, "{program}: {schedule}");
+    }
+}
+
+#[test]
+fn conditions_that_are_one_operator_together_are_played_as_it() {
+    let start = "qubit[2] q; bit[2] c; c = measure q;";
+    let on = |operator: &str, labels: &[&str]| played(operator, labels, &["X"]);
+    let both = ["q0", "q1"];
+    let cases = [
+        ("if (c[0]) { if (c) x q[0]; }", on("or", &["q0"])),
+        ("if (c) { if (c[0]) x q[0]; }", on("or", &["q0"])),
+        ("if (!c[1]) { if (~c) x q[0]; }", on("nor", &["q1"])),
+        ("if (c) { if (!c[0] || !c[1]) x q[0]; }", on("xor", &both)),
+        ("if (c[0] ^ c[1]) { if (c) x q[0]; }", on("xor", &both)),
+        ("if (c[0] == c[1]) { if (c[0]) x q[0]; }", on("and", &both)),
+        ("if (c[0] == c[1]) { if (!c[1]) x q[0]; }", on("nor", &both)),
+        (
+            "if ((c[0] && c[1]) || (!c[0] && !c[1])) x q[0];",
+            on("xnor", &both),
+        ),
+    ];
+    for (rest, conditional) in cases {
+        let program = format!("{start} {rest}");
+        assert_eq!(get_conditionals(&program), [conditional], "{program}");
+    }
+    // Conditions that never hold together play nothing.
+    let never = format!("{start} if (c[0] ^ c[1]) {{ if (c[0] == c[1]) x q[0]; }}");
+    assert_eq!(get_conditionals(&never), []);
+    let switched = "switch (c) { case 0 { x q[0]; } case 3 { y q[0]; } default { z q[0]; } }";
+    assert_eq!(
+        get_conditionals(&format!("{start} {switched}")),
+        [
+            played("nor", &both, &["X"]),
+            played("and", &both, &["Y"]),
+            played("xor", &both, &["Z"]),
+        ]
+    );
+}
+
+#[test]
 fn a_measurement_in_an_if_on_what_is_measured_is_played_on_it() {
     let operations = get_schedule(
         "qubit[2] q; bit[2] c; c[0] = measure q[0]; if (c[0]) { c[1] = measure q[1]; measure q[0]; }",
@@ -657,7 +709,12 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
              each side is one bit, and they are two",
         ),
         (
-            "c[1] = measure q[1]; switch (c) { case 0 { x q[0]; } case 3 { y q[0]; } default { z q[0]; } }",
+            "c[1] = measure q[1]; if (c[0] ^ c[1]) { if (c[0]) x q[0]; }",
+            "an 'if' on what is measured in another is converted when a cluster plays on both \
+             conditions as on one: this one, with the one it is in, is none that it plays on",
+        ),
+        (
+            "c[1] = measure q[1]; if ((c[0] && !c[1]) || (!c[0] && c[1])) x q[0];",
             none,
         ),
         (
@@ -667,8 +724,8 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
         ),
         (
             "c[1] = measure q[1]; if (c[0]) { if (c[1]) y q[0]; else x q[0]; }",
-            "an 'if' on what is measured in another is converted when both hold if all their \
-             bits are 1, or if all are 0: this one, with the one it is in, is neither",
+            "an 'if' on what is measured in another is converted when a cluster plays on both \
+             conditions as on one: this one, with the one it is in, is none that it plays on",
         ),
         (
             "c[1] = measure q[1]; if (c[0]) { box[100ns] { if (c[1]) x q[0]; } }",
@@ -678,7 +735,12 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
         (
             "if (c[0]) { c[1] = measure q[1]; } if (c[1]) x q[0];",
             "an 'if' on 'c[1]', which was measured into in an 'if' on what is measured, is not \
-             converted yet",
+             converted yet: in a repetition that leaves the measurement out, 'c[1]' keeps the \
+             value it had, and a cluster does not play on that yet",
+        ),
+        (
+            "c[1] = 0; if (c[0]) { c[1] = measure q[1]; } box[2us] { if (c[1]) x q[0]; }",
+            "an 'if' on 'c[1]', which was measured into in an 'if' on what is measured",
         ),
         (
             "if (c[0]) { n = 1; }",
@@ -703,14 +765,6 @@ fn an_if_on_what_is_measured_that_a_cluster_does_not_play_is_unsupported_with_it
         (
             "measure q[0]; if (c[0]) x q[0];",
             "after 'q0' was measured again",
-        ),
-        (
-            "box[2us] { if (c[0]) x q[0]; }",
-            "an 'if' on 'c[0]' in a box or in a gate with a duration that 'c[0]' was not measured in",
-        ),
-        (
-            "box[2us] { c[1] = measure q[1]; } box[2us] { if (c[1]) x q[0]; }",
-            "an 'if' on 'c[1]' in a box or in a gate with a duration that 'c[1]' was not measured in",
         ),
     ];
     for (rest, message) in cases {
