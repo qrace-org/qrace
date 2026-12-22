@@ -60,7 +60,7 @@ connectivity:
 
 func compile(t *testing.T) qblox.ClusterInstructions {
 	t.Helper()
-	compiled, err := qblox.Compile(schedule, hardwareConfig)
+	compiled, err := compileTexts(schedule, hardwareConfig)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
         "connectivity": {"graph": [["cluster0.module2.CHANNEL", "q0:switch"]]}
     }`
 
-	compiled, err := qblox.Compile(markers, strings.Replace(config, "CHANNEL", "digital_output_1", 1))
+	compiled, err := compileTexts(markers, strings.Replace(config, "CHANNEL", "digital_output_1", 1))
 
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
@@ -94,7 +94,7 @@ func TestAMarkerPulseSetsTheMarkerOfItsDigitalOutput(t *testing.T) {
 	if !strings.Contains(sequencer.Sequence.Program, wanted) {
 		t.Errorf("program:\n%s", sequencer.Sequence.Program)
 	}
-	_, err = qblox.Compile(markers, strings.Replace(config, "CHANNEL", "complex_output_0", 1))
+	_, err = compileTexts(markers, strings.Replace(config, "CHANNEL", "complex_output_0", 1))
 	requireKind(t, err, rfqontrol.InvalidInput)
 	if !strings.Contains(err.Error(), "a MarkerPulse is for a port on a digital output") {
 		t.Errorf("error %v", err)
@@ -137,7 +137,7 @@ func TestAScheduleCompilesToInstructionsBySlotAndSequencer(t *testing.T) {
 }
 
 func TestAYAMLConfigurationCompilesToWhatAJSONOneCompilesTo(t *testing.T) {
-	fromYAML, err := qblox.Compile(schedule, hardwareConfigYAML)
+	fromYAML, err := compileTexts(schedule, hardwareConfigYAML)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
@@ -200,10 +200,10 @@ func TestInstructionsAreWrittenAsTheOtherLanguagesWriteThem(t *testing.T) {
 }
 
 func TestTextWithAZeroByteIsInvalidInput(t *testing.T) {
-	_, err := qblox.Compile(schedule+"\x00", hardwareConfig)
+	_, err := compileTexts(schedule+"\x00", hardwareConfig)
 
 	rfqError := requireKind(t, err, rfqontrol.InvalidInput)
-	if !strings.Contains(rfqError.Message, "scheduleJSON") || rfqError.Kind.String() != "invalid input" {
+	if !strings.Contains(rfqError.Message, "timed schedule") || rfqError.Kind.String() != "invalid input" {
 		t.Errorf("%v: %s", rfqError.Kind, rfqError.Message)
 	}
 }
@@ -251,7 +251,7 @@ func TestAScheduleThatCannotBeCompiledFailsWithItsKind(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			compiled, err := qblox.Compile(testCase.schedule, hardwareConfig)
+			compiled, err := compileTexts(testCase.schedule, hardwareConfig)
 
 			rfqError := requireKind(t, err, testCase.kind)
 			if !strings.Contains(rfqError.Message, testCase.text) {
@@ -276,7 +276,7 @@ func TestAPortThroughAMixerSetsItsLocalOscillator(t *testing.T) {
         "connectivity": {"graph": [["cluster0.module2.complex_output_0", "iq0.if"], ["lo0.output", "iq0.lo"], ["iq0.rf", "q0:mw"]]}
     }`
 
-	compiled, err := qblox.Compile(pulse, config)
+	compiled, err := compileTexts(pulse, config)
 
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
@@ -300,7 +300,7 @@ func TestAPortThroughAMixerSetsItsLocalOscillator(t *testing.T) {
 	if !reflect.DeepEqual(read, compiled) {
 		t.Errorf("read back as %+v", read)
 	}
-	if plain, err := qblox.Compile(schedule, hardwareConfig); err != nil || len(plain.Generic) != 0 {
+	if plain, err := compileTexts(schedule, hardwareConfig); err != nil || len(plain.Generic) != 0 {
 		t.Errorf("generic %v, error %v", plain.Generic, err)
 	}
 }
@@ -317,7 +317,7 @@ func TestAMixerThatTheModuleCalibratesIsCompiledIntoTheSettings(t *testing.T) {
         "connectivity": {"graph": [["cluster0.module2.complex_output_1", "q0:mw"]]}
     }`
 
-	compiled, err := qblox.Compile(pulse, config)
+	compiled, err := compileTexts(pulse, config)
 
 	if err != nil {
 		t.Fatalf("Compile: %v", err)

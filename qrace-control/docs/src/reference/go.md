@@ -104,11 +104,20 @@ err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
 ## Run a program
 
 `qblox.CompileProgram(program, deviceConfig, hardwareConfig, repetitions)` compiles an
-[OpenQASM 3](./openqasm.md) program for the clusters of a hardware configuration. Each configuration
-is the text of a JSON or YAML file.
+[OpenQASM 3](./openqasm.md) program (text, as it is written) for the clusters of a hardware
+configuration. The configurations are a `schedule.DeviceConfig` and a `qblox.HardwareConfig`; see
+[Configurations and schedules](#configurations-and-schedules).
 
 ```go
-compiled, err := qblox.CompileProgram(string(program), string(device), string(hardware), 1024)
+device, err := schedule.ReadDeviceConfig("device.yaml")
+if err != nil {
+	return err
+}
+hardware, err := qblox.ReadHardwareConfig("hardware.yaml")
+if err != nil {
+	return err
+}
+compiled, err := qblox.CompileProgram(string(program), device, hardware, 1024)
 if err != nil {
 	return err
 }
@@ -133,15 +142,16 @@ options := qasm.Options{
 	Includes: map[string]string{"mygates.inc": string(gates)},
 	TimeStep: 1e-9, // how long 1dt is, in seconds; 0 for none
 }
-compiled, err := qblox.CompileProgramWith(string(program), string(device), string(hardware), 1024, options)
+compiled, err := qblox.CompileProgramWith(string(program), device, hardware, 1024, options)
 ```
 
 An input that is an array is given a slice, with a slice in it for each dimension after the first:
 `"places": []int{3, 1, 2}`. A `[]byte` is not one: it is written as a string, and refused.
 
 In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
-returns the [syntax tree](./openqasm.md#the-syntax-tree) and `qasm.ConvertToSchedule(program)` the
-[schedule](./schedule.md) the program is, to be run once, each as JSON text.
+returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
+`qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
+once.
 `examples/run_program` runs a program file and counts what each bit measured, and
 `examples/run_two_qubits` first sets the flux biases on an SPI rack.
 
@@ -188,14 +198,38 @@ if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
 ```
 `examples/set_spi_rack` sets one DAC and reads it back.
 
+## Configurations and schedules
+
+A hardware configuration, a device configuration, a schedule and a timed schedule are types of their
+own, not strings: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and
+`schedule.TimedSchedule`. Each is made by `Parse...(text)` (JSON, or YAML for the two configurations),
+`Read...(path)` (a file ending in `.json`, and `.yaml` or `.yml` for the configurations) or
+`New...(value)` (a value that marshals to its JSON, such as a map, or a struct of your own), and is
+checked once, there: an attribute it does not have, one of the wrong type or one out of its range is
+an `rfqontrol.InvalidInput`, so none that is wrong exists to be compiled. It cannot change, `JSON()`
+gives its JSON, and it is written and read with `encoding/json`, read being checked too. Its zero
+value is not a document, and is refused where one is wanted. They are the formats of
+qblox-scheduler, which has hundreds of attributes, so each holds what it read and is not a struct for
+every attribute. What stays loose is the instrument's own open-ended JSON: the sequencer, scope and
+IO channel configurations and their changes, which are `map[string]any`, and the syntax tree of
+`qasm.Parse`.
+
 ## Compile a schedule
 
-`qblox.Compile(scheduleJSON, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md)
-for the clusters of a [hardware configuration](./qblox-compiler.md#hardware-configuration). Both
-are the text of a file: JSON for the schedule, JSON or YAML for the configuration.
+`qblox.Compile(timed, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md), a
+`schedule.TimedSchedule`, for the clusters of a
+[hardware configuration](./qblox-compiler.md#hardware-configuration), a `qblox.HardwareConfig`.
 
 ```go
-compiled, err := qblox.Compile(string(schedule), string(hardwareConfig))
+timed, err := schedule.ReadTimedSchedule("schedule.json")
+if err != nil {
+	return err
+}
+hardwareConfig, err := qblox.ReadHardwareConfig("hardware.yaml")
+if err != nil {
+	return err
+}
+compiled, err := qblox.Compile(timed, hardwareConfig)
 if err != nil {
 	return err
 }
@@ -236,17 +270,19 @@ protocols are the constants `qblox.SSBIntegrationComplex`,
 A setting that is a nil pointer is left as it is on the instrument. The types are written and
 read as JSON with `encoding/json`, in the layout the other languages use.
 
-`schedule.CompileToDevice(scheduleJSON, deviceConfig)`, in the package
-`github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule`, compiles a [schedule](./schedule.md) of
-gates to a timed schedule with a [device configuration](./device-configuration.md), given as the text
-of a JSON or YAML file. It returns the timed schedule as JSON text, which `qblox.Compile` takes.
+`schedule.CompileToDevice(schedule, deviceConfig)`, in the package
+`github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule`, compiles a [`Schedule`](./schedule.md) of
+gates to a `TimedSchedule` with a [`DeviceConfig`](./device-configuration.md), which `qblox.Compile`
+takes.
 
 ```go
-timed, err := schedule.CompileToDevice(string(gates), string(device))
+gates, err := schedule.ReadSchedule("gates.json")
+device, err := schedule.ReadDeviceConfig("device.yaml")
+timed, err := schedule.CompileToDevice(gates, device)
 if err != nil {
 	return err
 }
-compiled, err := qblox.Compile(timed, string(hardware))
+compiled, err := qblox.Compile(timed, hardware)
 ```
 
 `examples/run_schedule` compiles and runs a schedule file and prints what it measured. With a device

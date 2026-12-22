@@ -53,7 +53,7 @@ func connectToQTM(t *testing.T) *qblox.Cluster {
 // runOnQTM compiles operations, as JSON, and runs them: two repetitions.
 func runOnQTM(t *testing.T, cluster *qblox.Cluster, operations string) map[string]qblox.AcquisitionResult {
 	t.Helper()
-	compiled, err := qblox.Compile(`{"name": "timed", "repetitions": 2, "operations": [`+operations+`]}`, timetagConfig)
+	compiled, err := compileTexts(`{"name": "timed", "repetitions": 2, "operations": [`+operations+`]}`, timetagConfig)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestTimesAndCountsComeBack(t *testing.T) {
 }
 
 func TestTheSettingsOfAQTMAreKeptByCompiledInstructions(t *testing.T) {
-	compiled, err := qblox.Compile(`{"name": "timed", "repetitions": 2, "operations": [
+	compiled, err := compileTexts(`{"name": "timed", "repetitions": 2, "operations": [
         {"time": 0, "name": "Timetag", "duration": 1e-6, "port": "qe0:in", "acq_label": "arrival",
          "time_source": "last", "time_ref": "port", "time_ref_port": "qe0:ref"},
         {"time": 0, "name": "TriggerCount", "duration": 1e-6, "port": "qe0:ref", "clock": "digital",

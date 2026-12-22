@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack"
 )
 
@@ -72,17 +73,21 @@ func run(arguments []string) error {
 		}
 		currents = append(currents, current)
 	}
-	texts := make([]string, 0, 3)
-	for _, path := range arguments[3:6] {
-		text, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		texts = append(texts, string(text))
+	program, err := os.ReadFile(arguments[3])
+	if err != nil {
+		return err
+	}
+	device, err := schedule.ReadDeviceConfig(arguments[4])
+	if err != nil {
+		return err
+	}
+	hardware, err := qblox.ReadHardwareConfig(arguments[5])
+	if err != nil {
+		return err
 	}
 
 	// Compile first: a program that cannot run changes no bias.
-	compiled, err := qblox.CompileProgram(texts[0], texts[1], texts[2], shots)
+	compiled, err := qblox.CompileProgram(string(program), device, hardware, shots)
 	if err != nil {
 		return err
 	}

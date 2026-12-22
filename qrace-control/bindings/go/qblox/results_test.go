@@ -143,7 +143,7 @@ const countConfig = `{
 
 func TestCountsOfTriggersAreCompiledRunAndComeBack(t *testing.T) {
 	cluster := connect(t)
-	compiled, err := qblox.Compile(countSchedule, countConfig)
+	compiled, err := compileTexts(countSchedule, countConfig)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}

@@ -24,7 +24,6 @@ import (
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 const (
@@ -67,7 +66,7 @@ func TestAProgramIsParsedToItsSyntaxTree(t *testing.T) {
 }
 
 func TestAProgramIsConvertedToAScheduleTheNextStageTakes(t *testing.T) {
-	text, err := qasm.ConvertToSchedule(readFile(t, "program.qasm"))
+	text, err := convertToSchedule(readFile(t, "program.qasm"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +87,7 @@ func TestAProgramIsConvertedToAScheduleTheNextStageTakes(t *testing.T) {
 	if last := gates.Operations[2]; last.Name != "Measure" || last.AcqLabel != "c" {
 		t.Errorf("the last operation is %+v", last)
 	}
-	timed, err := schedule.CompileToDevice(text, readFile(t, "device_config.yaml"))
+	timed, err := compileToDeviceTexts(text, readFile(t, "device_config.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,11 +112,11 @@ func TestAProgramThatComputesIsConvertedAsTheOneWrittenOut(t *testing.T) {
 		}`
 	written := "qubit[2] q; rx(pi) q[0]; rz(pi / 2) q[0]; rz(pi / 4) q[1];"
 
-	got, err := qasm.ConvertToSchedule(computed)
+	got, err := convertToSchedule(computed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := qasm.ConvertToSchedule(written)
+	want, err := convertToSchedule(written)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +136,7 @@ func TestAGateOfTheOldLibraryAndAGateWithManyControlsAreFewGates(t *testing.T) {
 		{"qubit[2] q; pow(0.5) @ swap q[0], q[1]; pow(0.5) @ swap q[0], q[1];", 16},
 	}
 	for _, c := range cases {
-		schedule, err := qasm.ConvertToSchedule(c.program)
+		schedule, err := convertToSchedule(c.program)
 		if err != nil {
 			t.Fatalf("%s: %v", c.program, err)
 		}
@@ -149,11 +148,11 @@ func TestAGateOfTheOldLibraryAndAGateWithManyControlsAreFewGates(t *testing.T) {
 
 func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 	program := "qubit q; box[50dt] { x q; } delay[25dt] q; x q;"
-	got, err := qasm.ConvertToScheduleWith(program, qasm.Options{TimeStep: 4e-9})
+	got, err := convertToScheduleWith(program, qasm.Options{TimeStep: 4e-9})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := qasm.ConvertToSchedule("qubit q; box[200ns] { x q; } delay[100ns] q; x q;")
+	want, err := convertToSchedule("qubit q; box[200ns] { x q; } delay[100ns] q; x q;")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,11 +164,11 @@ func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 	}
 
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
-	compiled, err := qblox.CompileProgramWith(program, device, hardware, shots, qasm.Options{TimeStep: 4e-9})
+	compiled, err := compileProgramWith(program, device, hardware, shots, qasm.Options{TimeStep: 4e-9})
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := qblox.CompileProgram("qubit q; box[200ns] { x q; } delay[100ns] q; x q;", device, hardware, shots)
+	written, err := compileProgram("qubit q; box[200ns] { x q; } delay[100ns] q; x q;", device, hardware, shots)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,16 +176,16 @@ func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 		t.Error("the program with dt compiles to other instructions than the one with ns")
 	}
 
-	_, err = qasm.ConvertToSchedule(program)
+	_, err = convertToSchedule(program)
 	var failure *rfqontrol.Error
 	if !errors.As(err, &failure) || failure.Kind != rfqontrol.Unsupported || failure.Line != 1 {
 		t.Errorf("dt with no time step fails with %v", err)
 	}
-	_, err = qasm.ConvertToScheduleWith(program, qasm.Options{TimeStep: -1e-9})
+	_, err = convertToScheduleWith(program, qasm.Options{TimeStep: -1e-9})
 	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput {
 		t.Errorf("a negative time step fails with %v", err)
 	}
-	_, err = qblox.CompileProgram("qubit q; box[30ns] { x q; x q; }", device, hardware, shots)
+	_, err = compileProgram("qubit q; box[30ns] { x q; x q; }", device, hardware, shots)
 	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput ||
 		!strings.Contains(failure.Message, "is given 30 ns and its operations take") {
 		t.Errorf("a box that is too short fails with %v", err)
@@ -209,11 +208,11 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 		Includes: map[string]string{"mygates.inc": "gate turn(a) q { rx(a) q; }"},
 	}
 
-	got, err := qasm.ConvertToScheduleWith(program, options)
+	got, err := convertToScheduleWith(program, options)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := qasm.ConvertToSchedule("qubit[4] q; rx(pi / 2) q[3]; x q[0]; delay[40ns] q[0];")
+	want, err := convertToSchedule("qubit[4] q; rx(pi / 2) q[3]; x q[0]; delay[40ns] q[0];")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +223,7 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
 	// An array is given as a slice, with a slice in it for each dimension after the first.
 	places := qasm.Options{Inputs: map[string]any{"places": [][]int{{0, 1}, {3, 2}}}}
-	indexed, err := qasm.ConvertToScheduleWith(
+	indexed, err := convertToScheduleWith(
 		"input array[int, 2, 2] places; qubit[4] q; x q[places[1, 0]];", places)
 	if err != nil {
 		t.Fatal(err)
@@ -234,11 +233,11 @@ func TestAProgramIsGivenItsInputsAndTheFilesItIncludes(t *testing.T) {
 	}
 	oneQubit := "input float theta; qubit q; bit c; rx(theta) q; c = measure q;"
 	given := qasm.Options{Inputs: map[string]any{"theta": math.Pi}}
-	compiled, err := qblox.CompileProgramWith(oneQubit, device, hardware, shots, given)
+	compiled, err := compileProgramWith(oneQubit, device, hardware, shots, given)
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, err := qblox.CompileProgram("qubit q; bit c; x q; c = measure q;", device, hardware, shots)
+	written, err := compileProgram("qubit q; bit c; x q; c = measure q;", device, hardware, shots)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +286,7 @@ func TestWhatAProgramIsGivenWronglyIsRefused(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := qasm.ConvertToScheduleWith(program, test.options)
+			_, err := convertToScheduleWith(program, test.options)
 
 			var failure *rfqontrol.Error
 			if !errors.As(err, &failure) {
@@ -314,7 +313,7 @@ func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 		t.Errorf("the tree has no port: %s", tree)
 	}
 
-	text, err := qasm.ConvertToSchedule(program)
+	text, err := convertToSchedule(program)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +343,7 @@ func TestAProgramWithCalibrationsIsConvertedToPulses(t *testing.T) {
 	if last := pulses.Operations[4]; last.Port != "q0:res" || last.AcqLabel != "c" {
 		t.Errorf("the acquisition is %+v", last)
 	}
-	compiled, err := qblox.CompileProgram(
+	compiled, err := compileProgram(
 		program, readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json"), shots,
 	)
 	if err != nil {
@@ -383,7 +382,7 @@ func TestACalibrationThatComputesItsPulsesCompilesAsTheOneWrittenOut(t *testing.
 			play(q0_01, constant(0.1, 20ns));
 		}`
 
-	schedule, err := qasm.ConvertToSchedule(computed)
+	schedule, err := convertToSchedule(computed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,11 +394,11 @@ func TestACalibrationThatComputesItsPulsesCompilesAsTheOneWrittenOut(t *testing.
 	}
 
 	device, hardware := readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json")
-	compiled, err := qblox.CompileProgram(computed, device, hardware, shots)
+	compiled, err := compileProgram(computed, device, hardware, shots)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected, err := qblox.CompileProgram(written, device, hardware, shots)
+	expected, err := compileProgram(written, device, hardware, shots)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +408,7 @@ func TestACalibrationThatComputesItsPulsesCompilesAsTheOneWrittenOut(t *testing.
 }
 
 func TestAProgramIsCompiledInOneCall(t *testing.T) {
-	compiled, err := qblox.CompileProgram(
+	compiled, err := compileProgram(
 		readFile(t, "program.qasm"), readFile(t, "device_config.yaml"),
 		readFile(t, "hardware_config.json"), shots,
 	)
@@ -429,7 +428,7 @@ func TestAProgramIsCompiledInOneCall(t *testing.T) {
 
 func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 	program := readFile(t, "feedback.qasm")
-	text, err := qasm.ConvertToSchedule(program)
+	text, err := convertToSchedule(program)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +437,7 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 		t.Errorf("the schedule is %s", text)
 	}
 
-	compiled, err := qblox.CompileProgram(
+	compiled, err := compileProgram(
 		program, readFile(t, "device_config.yaml"), readFile(t, "hardware_config.json"), shots,
 	)
 	if err != nil {
@@ -465,7 +464,7 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 	}
 
 	// A bit that is 0 is played on, and an 'else' on what is left.
-	inverted, err := qasm.ConvertToSchedule("qubit q; bit c; c = measure q; if (!c) x q; else y q;")
+	inverted, err := convertToSchedule("qubit q; bit c; c = measure q; if (!c) x q; else y q;")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +474,7 @@ func TestAProgramPlaysOnWhatItMeasured(t *testing.T) {
 		}
 	}
 
-	_, err = qasm.ConvertToSchedule("qubit q; bit c; c = measure q; while (c) x q;")
+	_, err = convertToSchedule("qubit q; bit c; c = measure q; while (c) x q;")
 	var rfqError *rfqontrol.Error
 	if !errors.As(err, &rfqError) || rfqError.Kind.String() != "unsupported" ||
 		!strings.Contains(rfqError.Message, "a cluster does not loop on a result") {
@@ -501,7 +500,7 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := qblox.CompileProgram(test.program, device, hardware, shots)
+			_, err := compileProgram(test.program, device, hardware, shots)
 
 			var failure *rfqontrol.Error
 			if !errors.As(err, &failure) {
@@ -515,7 +514,7 @@ func TestAProgramThatIsRefusedSaysWhere(t *testing.T) {
 			}
 		})
 	}
-	for _, convert := range []func(string) (string, error){qasm.Parse, qasm.ConvertToSchedule} {
+	for _, convert := range []func(string) (string, error){qasm.Parse, convertToSchedule} {
 		text, err := convert("qubit q;\x00")
 		if text != "" || !errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.InvalidInput}) {
 			t.Errorf("a zero byte gave %q and %v", text, err)

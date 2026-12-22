@@ -68,6 +68,44 @@ typedef struct RfqSpiRack RfqSpiRack;
 extern "C" {
 #endif // __cplusplus
 
+// Reads the text of a qblox-scheduler hardware configuration, JSON or YAML, and writes it to
+// `*json` as the JSON `rfq_qblox_compile` and `rfq_compile` take. A configuration that has an
+// attribute it should not, or one of the wrong type, is refused. Free `*json` with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+// to.
+RfqStatus rfq_read_hardware_config(const char *text, char **json);
+
+// Reads the text of a qblox-scheduler device configuration, as `rfq_read_hardware_config` reads
+// a hardware configuration. Its JSON is what `rfq_compile_to_device` and `rfq_compile` take.
+//
+// # Safety
+//
+// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+// to.
+RfqStatus rfq_read_device_config(const char *text, char **json);
+
+// Reads the JSON of a schedule of gates and pulse-level operations, and writes it to `*json` as
+// the JSON `rfq_compile_to_device` takes.
+//
+// # Safety
+//
+// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+// to.
+RfqStatus rfq_read_schedule(const char *text, char **json);
+
+// Reads the JSON of a timed schedule, and writes it to `*json` as the JSON `rfq_qblox_compile`
+// takes.
+//
+// # Safety
+//
+// `text` must be a zero-terminated string. `json` must point to memory a pointer can be written
+// to.
+RfqStatus rfq_read_timed_schedule(const char *text, char **json);
+
 // The message of the last failure on the calling thread, or an empty string.
 //
 // The library owns the string: do not free it. It is valid until the calling thread next

@@ -57,29 +57,34 @@ func run(arguments []string) error {
 		return errors.New(usage)
 	}
 	address := arguments[0]
-	text, err := os.ReadFile(arguments[1])
-	if err != nil {
-		return err
-	}
-	timed := string(text)
+	var timed schedule.TimedSchedule
 	if len(arguments) == 4 {
-		device, err := os.ReadFile(arguments[3])
+		gates, err := schedule.ReadSchedule(arguments[1])
 		if err != nil {
 			return err
 		}
-		if timed, err = schedule.CompileToDevice(timed, string(device)); err != nil {
+		device, err := schedule.ReadDeviceConfig(arguments[3])
+		if err != nil {
+			return err
+		}
+		if timed, err = schedule.CompileToDevice(gates, device); err != nil {
 			return err
 		}
 		if err := printOperations(timed); err != nil {
 			return err
 		}
+	} else {
+		var err error
+		if timed, err = schedule.ReadTimedSchedule(arguments[1]); err != nil {
+			return err
+		}
 	}
-	config, err := os.ReadFile(arguments[2])
+	config, err := qblox.ReadHardwareConfig(arguments[2])
 	if err != nil {
 		return err
 	}
 
-	compiled, err := qblox.Compile(timed, string(config))
+	compiled, err := qblox.Compile(timed, config)
 	if err != nil {
 		return err
 	}
@@ -128,11 +133,11 @@ func run(arguments []string) error {
 }
 
 // printOperations prints each operation of a timed schedule with its time.
-func printOperations(timedJSON string) error {
+func printOperations(schedule schedule.TimedSchedule) error {
 	var timed struct {
 		Operations []map[string]any `json:"operations"`
 	}
-	if err := json.Unmarshal([]byte(timedJSON), &timed); err != nil {
+	if err := json.Unmarshal([]byte(schedule.JSON()), &timed); err != nil {
 		return err
 	}
 	for _, operation := range timed.Operations {

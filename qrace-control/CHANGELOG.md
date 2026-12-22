@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Go: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and `schedule.TimedSchedule`
+  are types made by `Parse...`, `Read...` and `New...`, checked where they are made, as in Python.
+  `rfqontrol-ffi` has `rfq_read_hardware_config`, `rfq_read_device_config`, `rfq_read_schedule` and
+  `rfq_read_timed_schedule` for them.
 - Python: `HardwareConfig`, `DeviceConfig`, `Schedule`, `TimedSchedule`, `ClusterInstructions` and
   `CompiledInstructions` are types, made by `from_dict`, `from_json`, `from_file` (and `from_yaml` for the
   two configurations), read once there: an attribute they lack, one of the wrong type or out of range is an
@@ -267,6 +271,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Go (breaking): `qblox.Compile`, `qblox.CompileProgram`, `qblox.CompileProgramWith` and
+  `schedule.CompileToDevice` take and return those types, not JSON or YAML text, and
+  `qasm.ConvertToSchedule` and `ConvertToScheduleWith` return a `schedule.Schedule`.
 - Python (breaking): `compile`, `compile_to_device`, `compile_program` and `convert_to_schedule` take and
   return the types above, not dicts or text, and `Cluster` takes a `Sequence` and a `ClusterInstructions`
   and returns the classes above. `join_bits` takes `AcquisitionResult`s. `Cluster.connect` is the only

@@ -18,6 +18,7 @@ import (
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 // Options is what a program is given when it is converted.
@@ -61,16 +62,20 @@ func Parse(program string) (string, error) {
 }
 
 // ConvertToSchedule converts an OpenQASM 3 program to a schedule of gates that is run once,
-// as JSON text that schedule.CompileToDevice takes.
+// which schedule.CompileToDevice takes.
 //
 // It fails with rfqontrol.InvalidInput if the program does not make sense, and with
 // rfqontrol.Unsupported if it has what is not converted yet. Either names the line and the
 // column.
-func ConvertToSchedule(program string) (string, error) {
+func ConvertToSchedule(program string) (schedule.Schedule, error) {
 	if err := ffi.CheckTexts("program", program); err != nil {
-		return "", err
+		return schedule.Schedule{}, err
 	}
-	return ffi.ConvertToSchedule(program)
+	text, err := ffi.ConvertToSchedule(program)
+	if err != nil {
+		return schedule.Schedule{}, err
+	}
+	return schedule.ParseSchedule(text)
 }
 
 // ConvertToScheduleWith converts an OpenQASM 3 program as ConvertToSchedule does, with the
@@ -78,13 +83,17 @@ func ConvertToSchedule(program string) (string, error) {
 //
 // It fails with rfqontrol.InvalidInput too if an input of the program is given no value, a
 // value is given for an input it does not have, or it includes a file that is not given.
-func ConvertToScheduleWith(program string, options Options) (string, error) {
+func ConvertToScheduleWith(program string, options Options) (schedule.Schedule, error) {
 	if err := ffi.CheckTexts("program", program); err != nil {
-		return "", err
+		return schedule.Schedule{}, err
 	}
-	text, err := options.JSON()
+	given, err := options.JSON()
 	if err != nil {
-		return "", err
+		return schedule.Schedule{}, err
 	}
-	return ffi.ConvertToScheduleWith(program, text)
+	text, err := ffi.ConvertToScheduleWith(program, given)
+	if err != nil {
+		return schedule.Schedule{}, err
+	}
+	return schedule.ParseSchedule(text)
 }

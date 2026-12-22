@@ -17,6 +17,7 @@ use std::ptr;
 
 use rfqontrol_ffi::{
     RfqStatus, rfq_compile_to_device, rfq_free_string, rfq_last_error_message, rfq_qblox_compile,
+    rfq_read_device_config, rfq_read_hardware_config, rfq_read_schedule, rfq_read_timed_schedule,
 };
 use serde_json::Value;
 
@@ -138,4 +139,67 @@ fn a_null_pointer_is_invalid_input() {
     let status =
         unsafe { rfq_compile_to_device(schedule.as_ptr(), schedule.as_ptr(), ptr::null_mut()) };
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+}
+
+type Reader = unsafe extern "C" fn(*const c_char, *mut *mut c_char) -> RfqStatus;
+
+fn read(reader: Reader, text: &str) -> (RfqStatus, *mut c_char) {
+    let text = CString::new(text).unwrap();
+    let mut json = ptr::null_mut();
+    // SAFETY: the string is zero-terminated and `json` can be written to.
+    let status = unsafe { reader(text.as_ptr(), &mut json) };
+    (status, json)
+}
+
+#[test]
+fn a_document_that_is_read_is_written_back_as_the_json_the_compile_functions_take() {
+    let (status, json) = read(rfq_read_schedule, GATES);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let gates = take_json(json).to_string();
+    let (status, json) = read(rfq_read_device_config, DEVICE);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let device = take_json(json).to_string();
+    let (status, json) = compile_to_device(&gates, &device);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let timed = take_json(json).to_string();
+
+    let (status, json) = read(rfq_read_timed_schedule, &timed);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert_eq!(
+        take_json(json),
+        serde_json::from_str::<Value>(&timed).unwrap()
+    );
+    let (status, json) = read(rfq_read_hardware_config, HARDWARE);
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    assert!(take_json(json)["connectivity"].is_object());
+}
+
+#[test]
+fn a_document_that_is_wrong_is_refused_and_leaves_no_string() {
+    let readers: [(Reader, &str, &str); 4] = [
+        (
+            rfq_read_schedule,
+            r#"{"name": "s", "repetitions": 1, "colocks": {}}"#,
+            "colocks",
+        ),
+        (rfq_read_timed_schedule, "[1]", "timed schedule"),
+        (
+            rfq_read_hardware_config,
+            r#"{"hardware_description": 3}"#,
+            "hardware",
+        ),
+        (rfq_read_device_config, "elements: 3", "device"),
+    ];
+    for (reader, text, message) in readers {
+        let (status, json) = read(reader, text);
+
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{text}");
+        assert!(json.is_null());
+        assert!(get_last_error().contains(message), "{}", get_last_error());
+    }
+    for reader in [rfq_read_schedule, rfq_read_hardware_config] {
+        // SAFETY: a null pointer is what the call is given on purpose.
+        let status = unsafe { reader(ptr::null(), ptr::null_mut()) };
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    }
 }

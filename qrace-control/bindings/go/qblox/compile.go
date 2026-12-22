@@ -15,25 +15,101 @@ package qblox
 import (
 	"encoding/json"
 
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
+
+// HardwareConfig is a qblox-scheduler hardware configuration. It is checked by the library where
+// it is made, so that none that is wrong exists to be compiled for: an attribute it does not
+// have, one of the wrong type and one out of its range are rfqontrol.InvalidInput. It cannot
+// change. The zero value is not a configuration, and is refused where one is wanted.
+//
+// It holds what it read, and is not a struct for each of the attributes of the format.
+type HardwareConfig struct{ json string }
+
+// ParseHardwareConfig reads the text of a hardware configuration, JSON or YAML.
+func ParseHardwareConfig(text string) (HardwareConfig, error) {
+	checked, err := ffi.ReadDocument(ffi.HardwareConfig, text)
+	return HardwareConfig{checked}, err
+}
+
+// ReadHardwareConfig reads a hardware configuration from a file ending in .json, .yaml or .yml.
+func ReadHardwareConfig(path string) (HardwareConfig, error) {
+	text, err := ffi.ReadTextFile(path, ".json", ".yaml", ".yml")
+	if err != nil {
+		return HardwareConfig{}, err
+	}
+	return ParseHardwareConfig(text)
+}
+
+// NewHardwareConfig makes a hardware configuration of a value that marshals to its JSON, such
+// as a map.
+func NewHardwareConfig(value any) (HardwareConfig, error) {
+	text, err := json.Marshal(value)
+	if err != nil {
+		return HardwareConfig{}, &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the value cannot be written as JSON: " + err.Error(),
+		}
+	}
+	return ParseHardwareConfig(string(text))
+}
+
+// JSON is the configuration as JSON, or "" for the zero value.
+func (config HardwareConfig) JSON() string { return config.json }
+
+// MarshalJSON writes the configuration; the zero value is an error.
+func (config HardwareConfig) MarshalJSON() ([]byte, error) {
+	if err := config.check(); err != nil {
+		return nil, err
+	}
+	return []byte(config.json), nil
+}
+
+// UnmarshalJSON reads and checks a configuration.
+func (config *HardwareConfig) UnmarshalJSON(text []byte) error {
+	read, err := ParseHardwareConfig(string(text))
+	*config = read
+	return err
+}
+
+func (config HardwareConfig) check() error {
+	if config.json == "" {
+		return &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the zero HardwareConfig is not a configuration: make one with Parse, Read or New",
+		}
+	}
+	return nil
+}
+
+func checkSet(name string, document interface{ JSON() string }) error {
+	if document.JSON() == "" {
+		return &rfqontrol.Error{
+			Kind:    rfqontrol.InvalidInput,
+			Message: "invalid input: the zero " + name + " is not a document: make one with Parse, Read or New",
+		}
+	}
+	return nil
+}
 
 // Compile compiles a timed schedule for the Qblox clusters of a hardware configuration, and
 // returns each cluster's instructions by cluster name, with the settings of the local
 // oscillators outside the clusters.
 //
-// scheduleJSON is a timed schedule: name, repetitions, clocks and operations. hardwareConfig is
-// the text of a qblox-scheduler hardware configuration file, JSON or YAML.
-//
-// It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, and
-// with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
-func Compile(scheduleJSON, hardwareConfig string) (CompiledInstructions, error) {
-	err := ffi.CheckTexts("scheduleJSON", scheduleJSON, "hardwareConfig", hardwareConfig)
-	if err != nil {
+// It fails with rfqontrol.InvalidInput if the schedule cannot be played on the hardware, or if
+// either is the zero value, and with rfqontrol.Unsupported if it needs what rfqontrol does not
+// do yet.
+func Compile(timed schedule.TimedSchedule, hardwareConfig HardwareConfig) (CompiledInstructions, error) {
+	if err := checkSet("TimedSchedule", timed); err != nil {
 		return CompiledInstructions{}, err
 	}
-	text, err := ffi.QbloxCompile(scheduleJSON, hardwareConfig)
+	if err := hardwareConfig.check(); err != nil {
+		return CompiledInstructions{}, err
+	}
+	text, err := ffi.QbloxCompile(timed.JSON(), hardwareConfig.JSON())
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
@@ -44,45 +120,39 @@ func Compile(scheduleJSON, hardwareConfig string) (CompiledInstructions, error) 
 // configuration, to be run repetitions times, and returns each cluster's instructions by
 // cluster name.
 //
-// deviceConfig and hardwareConfig are the texts of a qblox-scheduler device configuration
-// file and hardware configuration file, each JSON or YAML.
-//
 // It fails with rfqontrol.InvalidInput if the program does not make sense or cannot be played
 // on the hardware, and with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
 // An error of the conversion names the line and the column of the program. One of a later
 // stage has neither: it names an operation by its position in the timed schedule.
 func CompileProgram(
-	program, deviceConfig, hardwareConfig string, repetitions uint32,
+	program string, deviceConfig schedule.DeviceConfig, hardwareConfig HardwareConfig, repetitions uint32,
 ) (CompiledInstructions, error) {
-	err := ffi.CheckTexts(
-		"program", program, "deviceConfig", deviceConfig, "hardwareConfig", hardwareConfig,
-	)
-	if err != nil {
-		return CompiledInstructions{}, err
-	}
-	text, err := ffi.Compile(program, deviceConfig, hardwareConfig, repetitions)
-	if err != nil {
-		return CompiledInstructions{}, err
-	}
-	return readJSON[CompiledInstructions](text)
+	return CompileProgramWith(program, deviceConfig, hardwareConfig, repetitions, qasm.Options{})
 }
 
 // CompileProgramWith compiles an OpenQASM 3 program as CompileProgram does, with the values
 // of its inputs and the files it includes.
 func CompileProgramWith(
-	program, deviceConfig, hardwareConfig string, repetitions uint32, options qasm.Options,
+	program string,
+	deviceConfig schedule.DeviceConfig,
+	hardwareConfig HardwareConfig,
+	repetitions uint32,
+	options qasm.Options,
 ) (CompiledInstructions, error) {
-	err := ffi.CheckTexts(
-		"program", program, "deviceConfig", deviceConfig, "hardwareConfig", hardwareConfig,
-	)
-	if err != nil {
+	if err := ffi.CheckTexts("program", program); err != nil {
+		return CompiledInstructions{}, err
+	}
+	if err := checkSet("DeviceConfig", deviceConfig); err != nil {
+		return CompiledInstructions{}, err
+	}
+	if err := hardwareConfig.check(); err != nil {
 		return CompiledInstructions{}, err
 	}
 	given, err := options.JSON()
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
-	text, err := ffi.CompileWith(program, deviceConfig, hardwareConfig, repetitions, given)
+	text, err := ffi.CompileWith(program, deviceConfig.JSON(), hardwareConfig.JSON(), repetitions, given)
 	if err != nil {
 		return CompiledInstructions{}, err
 	}

@@ -27,6 +27,8 @@ import "C"
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"unsafe"
@@ -162,6 +164,61 @@ func CheckTexts(namesAndTexts ...string) error {
 		}
 	}
 	return nil
+}
+
+// Document is what the library reads and checks as a whole, and writes back as the JSON that
+// the compile functions take.
+type Document int
+
+const (
+	HardwareConfig Document = iota
+	DeviceConfig
+	Schedule
+	TimedSchedule
+)
+
+// ReadDocument has the library check the text of a document, JSON or, but for a schedule,
+// YAML, and returns it as the JSON the compile functions take.
+func ReadDocument(document Document, text string) (string, error) {
+	cText, textErr := newText(
+		[]string{"hardware configuration", "device configuration", "schedule", "timed schedule"}[document], text,
+	)
+	if textErr != nil {
+		return "", textErr
+	}
+	defer C.free(unsafe.Pointer(cText))
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		switch document {
+		case HardwareConfig:
+			return C.rfq_read_hardware_config(cText, json)
+		case DeviceConfig:
+			return C.rfq_read_device_config(cText, json)
+		case Schedule:
+			return C.rfq_read_schedule(cText, json)
+		default:
+			return C.rfq_read_timed_schedule(cText, json)
+		}
+	})
+}
+
+// ReadTextFile reads a file whose extension is one of those given, such as ".json".
+func ReadTextFile(path string, extensions ...string) (string, error) {
+	extension := strings.ToLower(filepath.Ext(path))
+	for _, allowed := range extensions {
+		if extension == allowed {
+			text, err := os.ReadFile(path)
+			if err != nil {
+				return "", &rfqontrol.Error{Kind: rfqontrol.InvalidInput, Message: "invalid input: " + err.Error()}
+			}
+			return string(text), nil
+		}
+	}
+	return "", &rfqontrol.Error{
+		Kind: rfqontrol.InvalidInput,
+		Message: fmt.Sprintf(
+			"invalid input: %s: %q is none of %s", path, filepath.Ext(path), strings.Join(extensions, ", "),
+		),
+	}
 }
 
 func QasmParse(program string) (string, error) {

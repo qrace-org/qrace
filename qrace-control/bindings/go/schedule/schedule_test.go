@@ -22,8 +22,6 @@ import (
 	"testing"
 
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
-	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 const dataFolder = "../../../crates/rfqontrol/examples/data/"
@@ -51,7 +49,7 @@ func readFile(t *testing.T, name string) string {
 }
 
 func TestGatesCompileToATimedSchedule(t *testing.T) {
-	text, err := schedule.CompileToDevice(readFile(t, "gates.json"), readFile(t, "device_config.yaml"))
+	text, err := compileToDeviceTexts(readFile(t, "gates.json"), readFile(t, "device_config.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +89,7 @@ func TestALoopIsWrittenOutAndAlapEndsEachOperationAtTheNext(t *testing.T) {
 		strings.ReplaceAll(device, "asap", "alap"): {0, 30, 50, 70, 90, 110, 130},
 	}
 	for device, expected := range cases {
-		text, err := schedule.CompileToDevice(looped, device)
+		text, err := compileToDeviceTexts(looped, device)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,11 +113,11 @@ func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) 
 		 "schedule": {"operations": [{"name": "X90", "qubit": "q0"}, {"name": "IdlePulse", "duration": 2e-8}]}}},
 		{"name": "X", "qubit": "q0"}]}`
 
-	text, err := schedule.CompileToDevice(looped, readFile(t, "device_config.yaml"))
+	text, err := compileToDeviceTexts(looped, readFile(t, "device_config.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	compiled, err := qblox.Compile(text, readFile(t, "hardware_config.json"))
+	compiled, err := compileTexts(text, readFile(t, "hardware_config.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +139,7 @@ func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) 
 	}
 
 	unknown := strings.Replace(looped, "realtime", "sometimes", 1)
-	_, err = schedule.CompileToDevice(unknown, readFile(t, "device_config.yaml"))
+	_, err = compileToDeviceTexts(unknown, readFile(t, "device_config.yaml"))
 	var failure *rfqontrol.Error
 	if !errors.As(err, &failure) || failure.Kind != rfqontrol.InvalidInput ||
 		!strings.Contains(failure.Message, "sometimes") {
@@ -150,12 +148,12 @@ func TestALoopTheInstrumentRunsIsOneOperationAndALoopOfTheProgram(t *testing.T) 
 }
 
 func TestATimedScheduleOfGatesCompilesForACluster(t *testing.T) {
-	timed, err := schedule.CompileToDevice(readFile(t, "gates.json"), readFile(t, "device_config.yaml"))
+	timed, err := compileToDeviceTexts(readFile(t, "gates.json"), readFile(t, "device_config.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	compiled, err := qblox.Compile(timed, readFile(t, "hardware_config.json"))
+	compiled, err := compileTexts(timed, readFile(t, "hardware_config.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,12 +176,12 @@ func TestWhatCannotBeCompiledSaysWhy(t *testing.T) {
 		{"value not set", gates, strings.ReplaceAll(device, "amp180: 0.25", "amp180: .nan"), rfqontrol.InvalidInput, "rxy.amp180"},
 		{"protocol not done", strings.ReplaceAll(gates, `"acq_label"`, `"acq_protocol": "LongTimeTrace", "acq_label"`), device, rfqontrol.Unsupported, "LongTimeTrace"},
 		{"not a device", gates, "elements: [", rfqontrol.InvalidInput, "device configuration"},
-		{"zero byte in the schedule", gates + "\x00", device, rfqontrol.InvalidInput, "scheduleJSON"},
-		{"zero byte in the device", gates, device + "\x00", rfqontrol.InvalidInput, "deviceConfig"},
+		{"zero byte in the schedule", gates + "\x00", device, rfqontrol.InvalidInput, "schedule"},
+		{"zero byte in the device", gates, device + "\x00", rfqontrol.InvalidInput, "device configuration"},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			text, err := schedule.CompileToDevice(test.schedule, test.device)
+			text, err := compileToDeviceTexts(test.schedule, test.device)
 
 			var failure *rfqontrol.Error
 			if !errors.As(err, &failure) {

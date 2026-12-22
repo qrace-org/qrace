@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
 const (
@@ -58,16 +59,20 @@ func run(arguments []string) error {
 		}
 	}
 	address := arguments[0]
-	texts := make([]string, 0, 3)
-	for _, path := range arguments[1:4] {
-		text, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		texts = append(texts, string(text))
+	program, err := os.ReadFile(arguments[1])
+	if err != nil {
+		return err
+	}
+	device, err := schedule.ReadDeviceConfig(arguments[2])
+	if err != nil {
+		return err
+	}
+	hardware, err := qblox.ReadHardwareConfig(arguments[3])
+	if err != nil {
+		return err
 	}
 
-	compiled, err := qblox.CompileProgram(texts[0], texts[1], texts[2], uint32(shots))
+	compiled, err := qblox.CompileProgram(string(program), device, hardware, uint32(shots))
 	if err != nil {
 		return err
 	}

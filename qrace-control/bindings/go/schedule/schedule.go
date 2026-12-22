@@ -18,17 +18,21 @@ import (
 )
 
 // CompileToDevice compiles a schedule of gates and pulse-level operations to a timed
-// schedule, as JSON text that qblox.Compile takes.
-//
-// scheduleJSON is a schedule: name, repetitions, clocks and operations. deviceConfig is the
-// text of a qblox-scheduler device configuration file, JSON or YAML.
+// schedule, which qblox.Compile takes.
 //
 // It fails with rfqontrol.InvalidInput if the schedule cannot be compiled with the device
-// configuration, and with rfqontrol.Unsupported if it needs what rfqontrol does not do yet.
-func CompileToDevice(scheduleJSON, deviceConfig string) (string, error) {
-	err := ffi.CheckTexts("scheduleJSON", scheduleJSON, "deviceConfig", deviceConfig)
-	if err != nil {
-		return "", err
+// configuration, or if either is the zero value, and with rfqontrol.Unsupported if it needs
+// what rfqontrol does not do yet.
+func CompileToDevice(schedule Schedule, deviceConfig DeviceConfig) (TimedSchedule, error) {
+	if _, err := marshalDocument(schedule.json); err != nil {
+		return TimedSchedule{}, err
 	}
-	return ffi.CompileToDevice(scheduleJSON, deviceConfig)
+	if _, err := marshalDocument(deviceConfig.json); err != nil {
+		return TimedSchedule{}, err
+	}
+	text, err := ffi.CompileToDevice(schedule.json, deviceConfig.json)
+	if err != nil {
+		return TimedSchedule{}, err
+	}
+	return TimedSchedule{text}, nil
 }
