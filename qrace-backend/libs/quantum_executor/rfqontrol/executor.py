@@ -30,7 +30,8 @@ from rfqontrol.qblox import (
     ClusterInstructions,
     HardwareConfig,
 )
-from rfqontrol.twin import Twin
+from rfqontrol.spirack import SpiModuleType, SpiRack
+from rfqontrol.twin import BiasLine, Twin
 
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from utils.exc import UnsupportedCircuitError
@@ -155,7 +156,9 @@ class RfqontrolExecutor(QuantumExecutor):
             if conf.instrument_type == CLUSTER_INSTRUMENT_TYPE
         }
         self._rack = self._get_rack()
+        self._biases: Dict[str, BiasLine] = {}
         self._twin = self._start_twin()
+        self._park_couplers()
         self._addresses = self._get_addresses()
         self._apply_calibration()
 
@@ -351,17 +354,42 @@ class RfqontrolExecutor(QuantumExecutor):
                 f"metadata lists {len(self._clusters)}"
             )
         ((name, conf),) = self._clusters.items()
-        biases = (
-            get_biases(toml.load(self._spi_config_file), self._rack[0])
-            if self._rack is not None and self._spi_config_file.is_file()
-            else None
-        )
+        if self._rack is not None and self._spi_config_file.is_file():
+            self._biases = get_biases(toml.load(self._spi_config_file), self._rack[0])
         return Twin.start(
             get_chip(simulator.chip, self.hardware_config),
-            get_wiring(simulator.chip, self.hardware_config, name, biases),
+            get_wiring(simulator.chip, self.hardware_config, name, self._biases),
             cluster=name,
             modules=get_modules(conf.modules or {}),
         )
+
+    def _park_couplers(self) -> None:
+        """Sets each coupler the twin biases to the parking current of its calibration, as
+        a real rack keeps it from the recalibration before; the twin's starts at 0 A"""
+        if self._twin is None or self._rack is None or not self._biases:
+            return
+        calibration = self.backend_config.calibration_config
+        if calibration is None:
+            return
+        couplers = DeviceCalibration.from_config(self.backend_config).couplers or []
+        currents = {
+            coupler.full_name: coupler.cz_pulse_dc_bias.value
+            for coupler in couplers
+            if coupler.cz_pulse_dc_bias is not None
+            and coupler.cz_pulse_dc_bias.value is not None
+        }
+        biases = {
+            name: bias for name, bias in self._biases.items() if currents.get(name)
+        }
+        if not biases:
+            return
+        address = self._twin.rack_addresses[self._rack[0]]
+        with SpiRack.connect(address) as rack:
+            for module in sorted({bias.module for bias in biases.values()}):
+                rack.add_spi_module(module, SpiModuleType.S4G)
+            for name, bias in biases.items():
+                rack.set_current(bias.module, bias.dac, float(currents[name]))
+        logging.info(f"parked the twin's couplers at {currents}")
 
     def _get_rack(self) -> Optional[Tuple[str, InstrumentConfig]]:
         """Gets the SPI rack the metadata lists, by its name, if it lists one"""

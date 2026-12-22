@@ -29,7 +29,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   seed for the next. A simulated chip's twin emulates the metadata's SPI rack, so the tuner parks its couplers
   on the chip. A coupler's `cz_mixer_frequency`, 4.4 GHz, says its CZ plays through the mixer tergite-tuner
   assumes. On the twin, a recalibration from rough guesses, CZ included, takes 7.5 minutes, where
-  tergite-tuner's takes 17 on fewer points.
+  tergite-tuner's takes 17 on fewer points. The executor parks the twin's couplers at their calibrated
+  currents when it starts, as a real rack keeps them.
 
 ### Fixed
 

@@ -50,8 +50,6 @@ twin, as [docs/configuration.md](docs/configuration.md#calibrators) says. Left o
 - **A real chip.** rfqontrol-tuner has tuned twins only: its prototype 15.
 - **Wheels.** Each release ships rfqontrol-tuner's wheel, as rfqontrol's; until then, its
   extra installs it from git, with Rust.
-- **Currents at start-up.** The twin's rack starts at 0 A; a coupler parked elsewhere is
-  parked again only by the next recalibration. A real rack keeps its currents.
 
 ## 3. A real device on rfqontrol
 

@@ -213,7 +213,9 @@ rfqontrol-tuner on its clusters' addresses, or its twin's, from tergite-tuner's 
 [Calibrators](configuration.md#calibrators)), and keeps the calibration in the seed file and
 for the jobs after it. The twin emulates the SPI rack the metadata lists, its DACs those of
 the SPI config, so that the tuner sets the couplers' currents on the chip as on a real rack;
-on real clusters, it sets them on the metadata's rack unless it is a dummy.
+on real clusters, it sets them on the metadata's rack unless it is a dummy. The twin's rack
+starts at 0 A, so the executor sets each coupler it biases to its calibration's parking
+current when it starts, as a real rack keeps it from the recalibration before.
 
 ## Adding an executor
 

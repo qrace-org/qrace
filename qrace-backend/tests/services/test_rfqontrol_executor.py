@@ -503,3 +503,27 @@ def _get_played(executor: RfqontrolExecutor, body: str, relaxed: bool = True):
         for operation in timed.operations
         if operation.to_dict()["name"] not in ("IdlePulse", "ShiftClockPhase")
     ]
+
+
+def test_the_twins_couplers_start_at_their_calibrated_parking_currents(tmp_path):
+    """The twin's rack starts at 0 A, where a real one keeps the currents of the
+    recalibration before; q12_q13 is on module 1, DAC 1, of the SPI config"""
+    from rfqontrol.spirack import SpiModuleType, SpiRack
+
+    seed = toml.load(get_fixture_path("sim_2q.seed.toml"))
+    seed["calibration_config"]["coupler"][0]["cz_pulse_dc_bias"] = -2e-4
+    seed_file = tmp_path / "seed.toml"
+    seed_file.write_text(toml.dumps(seed))
+    executor = get_chip_executor(
+        tmp_path, seed_file, calibrator="none", executor_type="rfqontrol"
+    )
+
+    try:
+        address = executor._twin.rack_addresses["spi_rack"]
+        with SpiRack.connect(address) as rack:
+            rack.add_spi_module(1, SpiModuleType.S4G)
+            current = rack.get_current(1, 1)
+    finally:
+        executor.close()
+
+    assert current == pytest.approx(-2e-4, abs=1e-6)
