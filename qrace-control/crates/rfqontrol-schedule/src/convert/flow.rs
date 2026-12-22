@@ -143,9 +143,11 @@ impl Converter<'_> {
         Some(path)
     }
 
-    /// Makes the `Measure` at a place send its result under a label.
+    /// Makes the `Measure` at a place send its result under a label. One in a box that what
+    /// is added to is not in is left for [`Converter::set_late_labels`].
     pub(super) fn set_feedback_trigger_label(&mut self, place: Place, label: &str) {
         let Some(path) = self.get_path(place) else {
+            self.late_labels.push((place, label.to_owned()));
             return;
         };
         let mut schedule = &mut self.schedule;
@@ -178,6 +180,14 @@ impl Converter<'_> {
         ) = operation
         {
             *feedback_trigger_label = Some(label.to_owned());
+        }
+    }
+
+    /// Sends the results that are played on from outside the box they are measured in: once
+    /// the program's schedule is added to again, every box is in it.
+    pub(super) fn set_late_labels(&mut self) {
+        for (place, label) in std::mem::take(&mut self.late_labels) {
+            self.set_feedback_trigger_label(place, &label);
         }
     }
 

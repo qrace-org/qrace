@@ -126,6 +126,7 @@ pub fn convert_to_schedule_with(
         last_measurements: BTreeMap::new(),
         parents: BTreeMap::new(),
         measurements: 0,
+        late_labels: Vec::new(),
         conditional_frames: None,
         conditions: Vec::new(),
         segment: None,
@@ -139,6 +140,7 @@ pub fn convert_to_schedule_with(
     options::check_are_at_top(&program.statements)?;
     converter.add_statements(&program.statements)?;
     converter.check_inputs()?;
+    converter.set_late_labels();
     Ok(converter.schedule)
 }
 
@@ -195,6 +197,8 @@ struct Converter<'a> {
     parents: BTreeMap<u64, Place>,
     /// How many measurements were added.
     measurements: u64,
+    /// The measurements to send under a label once the boxes they are in are closed.
+    late_labels: Vec<(Place, String)>,
     /// How many calls of subroutines were open when the `if` on what is measured began whose
     /// statements are converted; none outside one.
     conditional_frames: Option<usize>,

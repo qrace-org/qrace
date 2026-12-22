@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   error.
 - The twin is compared with tergite-twin's own cluster on whole programs: a Rabi oscillation, a T1 decay and
   a Ramsey fringe.
+- An OpenQASM `if` in a box, or in a gate with a duration, is converted on a bit that was measured outside it
+  or in another.
+- An OpenQASM `if` in another, a `switch` and a condition with `&&` or `||` are converted whenever what they
+  come to is one of the six things a cluster plays on, such as the `default` beside `case 0` and `case 3` of
+  two bits.
 
 ### Changed
 
@@ -37,6 +42,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A twin's `flux_phase_bins` also rounds the phase between two drive lines of a cell whose coupler plays, so that
   shots whose lines' phases differ are played once for each bin: 20 CZs with barriers take 12 ms a shot on a
   first run instead of 17.
+
+### Fixed
+
+- A conditional no longer counts a result sent less than 364 ns before the acquisition it plays on
+  starts, such as that of the measurement before it or of the last one of the repetition before: the
+  count of triggers is set back once it has been counted. A program where that takes other timing is
+  `InvalidInput`.
 
 ## [2026.12.0] - 2026-12-22
 

@@ -24,6 +24,10 @@ use rfqontrol_schedule::{
     get_feedback_trigger_label, get_port, is_acquisition,
 };
 
+mod latch;
+
+pub(crate) use latch::LatchReset;
+
 use super::instructions::TriggerReadSettings;
 use super::program::{IMMEDIATE_MAX_WAIT_TIME, MIN_TIME_BETWEEN_OPERATIONS};
 use super::time::to_grid_time;
@@ -53,6 +57,9 @@ pub(crate) struct Feedback {
     /// Every acquisition: the operation it is, or the conditional it is in, when it starts,
     /// and its port and clock.
     all_acquisitions: Vec<(String, i64, (String, String))>,
+    /// The counts that are set back later than right after their acquisition starts, by the
+    /// port and clock that counts, the loop, and when they would otherwise be.
+    resets: BTreeMap<((String, String), String, i64), LatchReset>,
 }
 
 impl Feedback {
@@ -96,16 +103,28 @@ impl Feedback {
             .collect()
     }
 
-    /// When the sequencer of a port and clock sets its count of triggers back to none, in
-    /// nanoseconds from the start of the schedule: right after each acquisition that it will
-    /// play on starts, so that it counts the result of that one alone. `scope` is the loop
+    /// When the sequencer of a port and clock sets its count of triggers back to none, so
+    /// that it counts the result of one acquisition alone: right after each acquisition that
+    /// it will play on starts, or later, see [`latch`]. `scope` is the loop
     /// that the instrument runs whose acquisitions these are, or nothing for those in none;
     /// the times in a loop are those of its first pass.
-    pub(crate) fn get_latch_resets(&self, port: &str, clock: &str, scope: &str) -> Vec<i64> {
-        self.get_resets(port, clock, Some(scope))
+    pub(crate) fn get_latch_resets(&self, port: &str, clock: &str, scope: &str) -> Vec<LatchReset> {
+        let key = (port.to_owned(), clock.to_owned());
+        let resets = self.get_resets(port, clock, Some(scope)).into_iter();
+        resets
+            .map(|time| {
+                let moved = self.resets.get(&(key.clone(), scope.to_owned(), time));
+                moved.cloned().unwrap_or(LatchReset {
+                    time,
+                    earliest: time,
+                    latest: time,
+                    reason: String::new(),
+                })
+            })
+            .collect()
     }
 
-    /// The same, of the acquisitions in `scope`, or of all of them.
+    /// Right after each such acquisition of `scope` starts, or of all of them.
     fn get_resets(&self, port: &str, clock: &str, scope: Option<&str>) -> Vec<i64> {
         let key = (port.to_owned(), clock.to_owned());
         let resets: BTreeSet<i64> = self

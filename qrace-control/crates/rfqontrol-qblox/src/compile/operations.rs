@@ -24,7 +24,7 @@ use rfqontrol_schedule::{
 };
 
 use super::crosstalk::Crosstalk;
-use super::feedback::Feedback;
+use super::feedback::{Feedback, LatchReset};
 use super::instructions::{AcquisitionProtocol, CountThreshold};
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::stack::{SourcePulse, stack_pulses};
@@ -228,14 +228,8 @@ pub(crate) fn get_operations(
     let mut conditional_spans = Vec::new();
     let mut blocks = Blocks::default();
     let mut other_spans = Vec::new();
-    for reset in feedback.get_latch_resets(port, clock, "") {
-        let time = SCHEDULE_START + reset;
-        other_spans.push((time, time + MIN_TIME_BETWEEN_OPERATIONS, None));
-        operations.push(Operation {
-            time,
-            kind: OperationKind::LatchReset,
-        });
-    }
+    // Where the counts of triggers are set back, which is before what else is at that time.
+    let resets_at = operations.len();
     // What this port and clock play, with what compensates the crosstalk of others.
     let listed = crosstalk.get_operations(&schedule.operations, port, clock);
     // Pulses that overlap are added to one another; those of a conditional among themselves.
@@ -287,15 +281,22 @@ pub(crate) fn get_operations(
         blocks.add(index, start, start + duration, &converted);
         operations.extend(converted);
     }
+    let resets = place_resets(
+        feedback.get_latch_resets(port, clock, ""),
+        &operations,
+        &conditional_spans,
+        &blocks,
+        get_repetition_duration(schedule)?,
+    )?;
     for &(start, end, index) in &conditional_spans {
         blocks.others.push((start, end, Some(index)));
     }
-    for reset in feedback.get_latch_resets(port, clock, "") {
-        let time = SCHEDULE_START + reset;
-        blocks
-            .others
-            .push((time, time + MIN_TIME_BETWEEN_OPERATIONS, None));
+    for reset in &resets {
+        let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
+        other_spans.push(span);
+        blocks.others.push(span);
     }
+    operations.splice(resets_at..resets_at, resets);
     check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, "")?;
     blocks.check_are_alone(port, clock, "")?;
     operations.push(Operation {
@@ -310,6 +311,72 @@ pub(crate) fn get_operations(
     check_time_between_nco_updates(&operations, clock)?;
     insert_parameter_updates(&mut operations)?;
     Ok(operations)
+}
+
+/// The `latch_rst` of each count that is set back, at the first time from when it can be that
+/// the sequencer is free: not in a conditional, a loop or a ramp that is played in parts, and
+/// 4 ns or more from what else it does before `end`. One that nothing is in the way of stays
+/// right after its acquisition starts.
+fn place_resets(
+    resets: Vec<LatchReset>,
+    operations: &[Operation],
+    conditionals: &[(i64, i64, usize)],
+    blocks: &Blocks,
+    end: i64,
+) -> Result<Vec<Operation>> {
+    let mut placed: Vec<i64> = resets
+        .iter()
+        .filter(|reset| reset.earliest <= reset.time)
+        .map(|reset| SCHEDULE_START + reset.time)
+        .collect();
+    let spans: Vec<(i64, i64)> = conditionals
+        .iter()
+        .chain(&blocks.loops)
+        .chain(&blocks.ramps)
+        .map(|&(start, end, _)| (start, end))
+        .collect();
+    let points: Vec<i64> = operations
+        .iter()
+        .filter(|operation| {
+            !matches!(
+                operation.kind,
+                OperationKind::Idle | OperationKind::LoopBegin { .. }
+            )
+        })
+        .map(|operation| operation.time)
+        .collect();
+    let apart = MIN_TIME_BETWEEN_OPERATIONS;
+    for reset in resets.iter().filter(|reset| reset.earliest > reset.time) {
+        let earliest = SCHEDULE_START + reset.earliest;
+        let latest = (SCHEDULE_START + reset.latest).min(end - apart);
+        let mut time = earliest;
+        // A count that is set back at the same time is set back by one instruction.
+        while time <= latest && !placed.contains(&time) {
+            let span = spans
+                .iter()
+                .find(|(start, stop)| time + apart > *start && time < *stop);
+            let near = points
+                .iter()
+                .chain(&placed)
+                .find(|&&point| point != time && (point - time).abs() < apart);
+            match (span, near) {
+                (Some((_, stop)), _) => time = *stop,
+                (None, Some(point)) => time = point + apart,
+                (None, None) => break,
+            }
+        }
+        if time > latest {
+            return Err(reset.get_error(time - latest));
+        }
+        placed.push(time);
+    }
+    placed.sort_unstable();
+    placed.dedup();
+    let operations = placed.into_iter().map(|time| Operation {
+        time,
+        kind: OperationKind::LatchReset,
+    });
+    Ok(operations.collect())
 }
 
 /// Checks that a marker is not set high while it is: a sequencer has one marker for a port,
@@ -496,16 +563,6 @@ fn get_loop(
     let mut conditional_spans = Vec::new();
     let mut other_spans = Vec::new();
     let mut body = Vec::new();
-    for reset in feedback.get_latch_resets(port, clock, name) {
-        let time = SCHEDULE_START + reset;
-        let span = (time, time + MIN_TIME_BETWEEN_OPERATIONS, None);
-        other_spans.push(span);
-        blocks.others.push(span);
-        body.push(Operation {
-            time,
-            kind: OperationKind::LatchReset,
-        });
-    }
     for (stacked_start, stacked_end, index, converted) in stacked.into_iter().flatten() {
         other_spans.push((stacked_start, stacked_end, Some(index)));
         blocks
@@ -546,6 +603,19 @@ fn get_loop(
         blocks.add(index, inner_start, inner_start + duration, &converted);
         body.extend(converted);
     }
+    let resets = place_resets(
+        feedback.get_latch_resets(port, clock, name),
+        &body,
+        &conditional_spans,
+        &blocks,
+        start + pass,
+    )?;
+    for reset in &resets {
+        let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
+        other_spans.push(span);
+        blocks.others.push(span);
+    }
+    body.splice(0..0, resets);
     check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, &parent)?;
     blocks.check_are_alone(port, clock, &parent)?;
     if body

@@ -65,15 +65,17 @@ Answers these prototypes wait on. None is a prototype.
 - A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
   result to play on that is acquired in a conditional, and a loop in a conditional. Each turns on when a
   cluster counts a result and when it forgets one. The emulator plays what the documentation says of
-  that; they wait for the conditional playback of prototype 20 to confirm it.
+  that; they wait for the conditional playback of prototype 20 to confirm it. A result acquired in a
+  conditional is what an `if` on a bit that was measured into in an `if` on what is measured needs: where
+  the bit was 0 or had no value before, no result is the value it keeps. A bit that was 1 or was measured
+  before keeps what a cluster has no result for.
 - The QTM in the emulator: its digital outputs, and time tags, counts and scope data of what reaches its
   inputs. It needs times finer than a nanosecond, and an input that turns volts into triggers, which the
   documentation of Qblox does not say enough about to emulate, and nothing in the twin sends to a
   QTM. Until then an emulated QTM keeps its settings and plays nothing.
-- An `if` on a bit that was measured into in an `if` on what is measured: a cluster plays on the last result
-  that was sent, which is an older one when the outer `if` did not hold. An `if` in a box on a bit that was
-  measured outside it, and an `if` in another whose conditions are not one operator on bits: a cluster takes
-  one of six operators on a set of results.
+- A condition, or those of an `if` in another, that is none of the six operators a cluster takes on a set of
+  results, such as `a && !b`. A sequencer can invert what it counts at an address, which would make some of
+  them one, but for all its conditionals at once.
 - `stretch`, `durationof` and `get_phase`: how long a gate takes and what phase a frame has are known when
   the schedule is compiled for a device, which is after the program is converted. They need durations and
   phases that are worked out there, which a schedule has no place for yet.

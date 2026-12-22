@@ -88,15 +88,83 @@ impl Played {
         Self::new(self.operator.get_complement(), self.bits.clone())
     }
 
-    /// Whether it holds when every one of its bits is `flag`, and then alone.
-    fn is_all(&self, flag: bool) -> bool {
-        let is_one = self.bits.len() == 1;
-        match (self.operator, flag) {
-            (TriggerOperator::And, true) | (TriggerOperator::Nor, false) => true,
-            (TriggerOperator::Or, true) => is_one,
-            _ => false,
+    /// Whether it holds when `ones` of its bits are 1. Every operator is of how many are,
+    /// whichever they are.
+    fn holds(&self, ones: usize) -> bool {
+        is_held(self.operator, ones, self.bits.len())
+    }
+}
+
+/// Whether an operator on `size` bits holds when `ones` of them are 1.
+fn is_held(operator: TriggerOperator, ones: usize, size: usize) -> bool {
+    match operator {
+        TriggerOperator::Or => ones > 0,
+        TriggerOperator::Nor => ones == 0,
+        TriggerOperator::And => ones == size,
+        TriggerOperator::Nand => ones < size,
+        TriggerOperator::Xor => ones % 2 == 1,
+        TriggerOperator::Xnor => ones.is_multiple_of(2),
+    }
+}
+
+/// Both of two conditions that are played, as one that is; none if a cluster plays on no
+/// such one.
+///
+/// Whether both hold is worked out for every count of ones among the bits of the first only,
+/// of both and of the second only, which is all that either depends on. The bits that it
+/// depends on are then the ones of an operator that holds just when it does, if there is one.
+fn combine(first: &Played, second: &Played) -> Option<Condition> {
+    let (shared, only_first): (Vec<&String>, Vec<&String>) =
+        first.bits.iter().partition(|bit| second.bits.contains(bit));
+    let only_second: Vec<&String> = second
+        .bits
+        .iter()
+        .filter(|bit| !first.bits.contains(bit))
+        .collect();
+    let groups = [only_first, shared, only_second];
+    let sizes = [groups[0].len(), groups[1].len(), groups[2].len()];
+    let holds =
+        |ones: [usize; 3]| first.holds(ones[0] + ones[1]) && second.holds(ones[1] + ones[2]);
+    let mut counts = Vec::new();
+    for i in 0..=sizes[0] {
+        for j in 0..=sizes[1] {
+            counts.extend((0..=sizes[2]).map(|k| [i, j, k]));
         }
     }
+    let is_depended_on: [bool; 3] = std::array::from_fn(|group| {
+        counts.iter().any(|&ones| {
+            let mut more = ones;
+            more[group] += 1;
+            more[group] <= sizes[group] && holds(more) != holds(ones)
+        })
+    });
+    let bits: Vec<String> = (0..3)
+        .filter(|&group| is_depended_on[group])
+        .flat_map(|group| groups[group].iter().map(|bit| (*bit).clone()))
+        .collect();
+    if bits.is_empty() {
+        return Some(Condition::Known(holds([0; 3])));
+    }
+    let size = bits.len();
+    let is_same = |operator: &TriggerOperator| {
+        counts.iter().all(|&ones| {
+            let depended = (0..3).filter(|&group| is_depended_on[group]);
+            let count = depended.map(|group| ones[group]).sum();
+            is_held(*operator, count, size) == holds(ones)
+        })
+    };
+    let mut operators = vec![
+        TriggerOperator::And,
+        TriggerOperator::Nor,
+        TriggerOperator::Or,
+        TriggerOperator::Nand,
+    ];
+    // A cluster takes these on two results.
+    if size == 2 {
+        operators.extend([TriggerOperator::Xor, TriggerOperator::Xnor]);
+    }
+    let operator = operators.into_iter().find(is_same)?;
+    Some(Condition::Played(Played::new(operator, bits)))
 }
 
 impl Condition {
@@ -109,27 +177,11 @@ impl Condition {
 
     /// Both this and the other; none if a cluster does not play on that.
     fn get_both(&self, other: &Self) -> Option<Self> {
-        let (first, second) = match (self, other) {
-            (Self::Known(false), _) | (_, Self::Known(false)) => return Some(Self::Known(false)),
-            (Self::Known(true), other) | (other, Self::Known(true)) => return Some(other.clone()),
-            (Self::Played(first), Self::Played(second)) => (first, second),
-        };
-        let is_shared = first.bits.iter().any(|bit| second.bits.contains(bit));
-        for flag in [true, false] {
-            if first.is_all(flag) && second.is_all(flag) {
-                let operator = match flag {
-                    true => TriggerOperator::And,
-                    false => TriggerOperator::Nor,
-                };
-                let bits = [first.bits.as_slice(), second.bits.as_slice()].concat();
-                return Some(Self::Played(Played::new(operator, bits)));
-            }
-            // A bit is not both 1 and 0.
-            if first.is_all(flag) && second.is_all(!flag) && is_shared {
-                return Some(Self::Known(false));
-            }
+        match (self, other) {
+            (Self::Known(false), _) | (_, Self::Known(false)) => Some(Self::Known(false)),
+            (Self::Known(true), other) | (other, Self::Known(true)) => Some(other.clone()),
+            (Self::Played(first), Self::Played(second)) => combine(first, second),
         }
-        (first == second).then(|| self.clone())
     }
 
     /// This or the other, or both.
@@ -234,9 +286,9 @@ impl Converter<'_> {
             Some(Condition::Known(false)) => return Ok(()),
             Some(Condition::Known(true)) => return self.add_block(block),
             None => {
-                let message = "an 'if' on what is measured in another is converted when both \
-                               hold if all their bits are 1, or if all are 0: this one, with \
-                               the one it is in, is neither";
+                let message = "an 'if' on what is measured in another is converted when a \
+                               cluster plays on both conditions as on one: this one, with the \
+                               one it is in, is none that it plays on";
                 return Err(unsupported(message));
             }
         };
@@ -359,22 +411,17 @@ impl Converter<'_> {
             if measured.is_conditional {
                 let message = format!(
                     "an 'if' on '{bit}', which was measured into in an 'if' on what is \
-                     measured, is not converted yet"
+                     measured, is not converted yet: in a repetition that leaves the \
+                     measurement out, '{bit}' keeps the value it had, and a cluster does not \
+                     play on that yet"
                 );
                 return Err(unsupported(&message));
             }
-            let Some(place) = measured.place else {
+            if measured.place.is_none() {
                 let message = format!(
                     "an 'if' on '{bit}', which a calibration measured into, is converted when \
                      it was captured as a 0 or a 1, by 'capture_v2': a cluster plays on no \
                      other capture"
-                );
-                return Err(unsupported(&message));
-            };
-            if self.get_path(place).is_none() {
-                let message = format!(
-                    "an 'if' on '{bit}' in a box or in a gate with a duration that '{bit}' was \
-                     not measured in is not converted yet"
                 );
                 return Err(unsupported(&message));
             }
