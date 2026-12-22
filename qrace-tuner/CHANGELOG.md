@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-22
+
 ### Added
 
 - Releases: a `v*` tag publishes the Python wheel and the C libraries as a GitLab release, and on GitHub as a
