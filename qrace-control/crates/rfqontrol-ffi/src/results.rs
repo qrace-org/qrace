@@ -340,20 +340,36 @@ pub unsafe extern "C" fn rfq_qblox_join_bits(
     // SAFETY: as the caller guarantees.
     unsafe {
         put(numbers, "numbers", || {
-            let given = get_array(results.cast::<GivenResult>(), count, "results")?;
+            let results = read_results(results, count)?;
             let register = get_text(register, "register")?;
-            let mut results = BTreeMap::new();
-            for result in given {
-                let label = get_text(result.label, "label")?;
-                let read = read_result(label, result)?;
-                if results.insert(label.to_owned(), read).is_some() {
-                    let message = format!("the result '{label}' is given twice");
-                    return Err(Error::new(ErrorKind::InvalidInput, message));
-                }
-            }
             join_bits(&results, register).map(RfqNumbers)
         })
     }
+}
+
+/// The results that a caller wrote, by label.
+///
+/// # Safety
+///
+/// As for `rfq_qblox_join_bits`.
+pub(crate) unsafe fn read_results(
+    results: *const RfqAcquisitionResult,
+    count: usize,
+) -> Result<BTreeMap<String, AcquisitionResult>, Error> {
+    // SAFETY: as the caller guarantees.
+    let given = unsafe { get_array(results.cast::<GivenResult>(), count, "results") }?;
+    let mut results = BTreeMap::new();
+    for result in given {
+        // SAFETY: as the caller guarantees.
+        let label = unsafe { get_text(result.label, "label") }?;
+        // SAFETY: as the caller guarantees.
+        let read = unsafe { read_result(label, result) }?;
+        if results.insert(label.to_owned(), read).is_some() {
+            let message = format!("the result '{label}' is given twice");
+            return Err(Error::new(ErrorKind::InvalidInput, message));
+        }
+    }
+    Ok(results)
 }
 
 /// # Safety

@@ -25,7 +25,10 @@ use rfqontrol_qasm::ast::{
 
 use super::super::get_error;
 use super::super::options::Input;
-use super::{TYPES, Type, Value, Variables, get_binary, get_input_value, get_operator, get_typed};
+use super::{
+    TYPES, Type, Value, Variables, get_binary, get_input_value, get_not_known, get_operator,
+    get_typed,
+};
 
 /// The most dimensions an array has.
 const MAX_DIMENSIONS: usize = 7;
@@ -40,10 +43,19 @@ pub(crate) struct Array {
     dimensions: Vec<usize>,
     /// None for an element that has no value yet.
     values: Vec<Option<Value>>,
+    /// The nodes of the elements that are worked out from what is measured, by place: one
+    /// is what its element is while that has no value in `values`.
+    computed: BTreeMap<usize, usize>,
     /// Whether it is an argument of a subroutine that may only be read.
     is_readonly: bool,
     /// Whether a `cal` declared it: calibrations see it, and the program does not.
     is_of_calibration: bool,
+}
+
+impl Array {
+    fn is_computed(&self, place: usize) -> bool {
+        self.values[place].is_none() && self.computed.contains_key(&place)
+    }
 }
 
 /// The elements of an array that indexes pick.
@@ -238,6 +250,7 @@ impl Variables {
             kind,
             dimensions: sizes,
             values: vec![None; count],
+            computed: BTreeMap::new(),
             is_readonly: false,
             is_of_calibration: false,
         })
@@ -301,6 +314,13 @@ impl Variables {
                 get_text(shape)
             );
             return Err(invalid(value.span, &message));
+        }
+        if selection
+            .places
+            .iter()
+            .any(|place| other.is_computed(*place))
+        {
+            return Err(get_not_known(identifier.0, value.span));
         }
         let values = selection.places.iter().map(|place| other.values[*place]);
         Ok(Some(values.collect()))
@@ -450,6 +470,73 @@ impl Variables {
         Ok(places)
     }
 
+    /// The element that `name[indexes]` names, to be given a value that is worked out from
+    /// what is measured: its place and its type.
+    pub(in super::super) fn get_element_place(
+        &self,
+        indexed: &IndexedIdentifier,
+    ) -> Result<(usize, Type)> {
+        let identifier = (indexed.name.name.as_str(), indexed.name.span);
+        let Some(array) = self.get_array(identifier.0) else {
+            return Err(self.get_unknown(identifier.0, identifier.1));
+        };
+        if array.is_readonly {
+            let message = format!("'{}' is readonly, and is not changed", identifier.0);
+            return Err(invalid(identifier.1, &message));
+        }
+        let indexes: Vec<&IndexElement> = indexed.indices.iter().collect();
+        let selection = self.select(identifier, array, &indexes)?;
+        match (selection.free, selection.places.first()) {
+            (0, Some(place)) => Ok((*place, array.kind)),
+            _ => Err(unsupported(
+                indexed.span,
+                "what is worked out from what is measured is given to one element of an \
+                 array at a time",
+            )),
+        }
+    }
+
+    /// Makes an element of an array what the node is.
+    pub(in super::super) fn set_computed_element(&mut self, name: &str, place: usize, node: usize) {
+        if let Some(array) = self.get_array_mut(name) {
+            array.values[place] = None;
+            array.computed.insert(place, node);
+        }
+    }
+
+    /// What the element at a place of an array is now: its value, or its node.
+    pub(in super::super) fn get_element_state(
+        &self,
+        name: &str,
+        place: usize,
+    ) -> (Option<Value>, Option<usize>) {
+        let Some(array) = self.get_array(name) else {
+            return (None, None);
+        };
+        let value = array.values.get(place).copied().flatten();
+        (value, array.computed.get(&place).copied())
+    }
+
+    /// The dimensions of an array.
+    pub(in super::super) fn get_dimensions(&self, name: &str) -> Vec<usize> {
+        self.get_array(name)
+            .map_or_else(Vec::new, |array| array.dimensions.clone())
+    }
+
+    /// The node of `name[indexes]`, if it is an element that is worked out from what is
+    /// measured. None for what is not, and for what cannot be read, which is refused where
+    /// it is worked out.
+    pub(in super::super) fn get_computed_element(&self, expression: &Expression) -> Option<usize> {
+        let (identifier, indexes) = get_indexed(expression)?;
+        let array = self.get_array(identifier.0)?;
+        if array.computed.is_empty() {
+            return None;
+        }
+        let selection = self.select(identifier, array, &indexes).ok()?;
+        let place = *selection.places.first()?;
+        (selection.free == 0 && array.is_computed(place)).then(|| array.computed[&place])
+    }
+
     /// The value of `name[indexes]`, if the name is of an array.
     pub(super) fn get_element(&self, expression: &Expression) -> Result<Option<Value>> {
         let Some((identifier, indexes)) = get_indexed(expression) else {
@@ -471,10 +558,11 @@ impl Variables {
             );
             return Err(invalid(expression.span, &message));
         }
-        let value = selection
-            .places
-            .first()
-            .and_then(|place| array.values[*place]);
+        let place = selection.places.first();
+        if place.is_some_and(|place| array.is_computed(*place)) {
+            return Err(get_not_known(identifier.0, expression.span));
+        }
+        let value = place.and_then(|place| array.values[*place]);
         value.map(Some).ok_or_else(|| {
             let message = format!("'{}' has no value yet", selection.text);
             invalid(expression.span, &message)
@@ -509,6 +597,9 @@ impl Variables {
         let given = match get_operator(op) {
             None => given,
             Some(operator) => {
+                if array.is_computed(place) {
+                    return Err(get_not_known(identifier.0, indexed.span));
+                }
                 let Some(current) = array.values[place] else {
                     let message = format!("'{}' has no value yet", selection.text);
                     return Err(invalid(indexed.span, &message));
@@ -523,6 +614,7 @@ impl Variables {
         })?;
         if let Some(array) = self.get_array_mut(identifier.0) {
             array.values[place] = Some(given);
+            array.computed.remove(&place);
         }
         Ok(())
     }
@@ -566,6 +658,7 @@ impl Variables {
         }
         if let Some(array) = self.get_array_mut(name) {
             for (place, element) in selection.places.iter().zip(typed) {
+                array.computed.remove(place);
                 array.values[*place] = element;
             }
         }
@@ -595,6 +688,7 @@ impl Variables {
         let values = self.get_elements(name, array, value)?;
         if let Some(array) = self.get_array_mut(name) {
             array.values = values;
+            array.computed.clear();
         }
         Ok(())
     }
@@ -616,6 +710,13 @@ impl Variables {
             let message = "a 'for' runs over an array of one dimension, or a part of an array \
                            that has one, such as 'a[0]' of an array of two";
             return Err(invalid(expression.span, message));
+        }
+        if selection
+            .places
+            .iter()
+            .any(|place| array.is_computed(*place))
+        {
+            return Err(get_not_known(identifier.0, expression.span));
         }
         let values = selection.places.iter().map(|place| array.values[*place]);
         values.collect::<Option<Vec<Value>>>().ok_or_else(|| {
@@ -743,6 +844,7 @@ impl Variables {
         let changed = inside.arrays.iter().find_map(|arrays| arrays.get(argument));
         if let (Some(changed), Some(array)) = (changed.cloned(), self.get_array_mut(name)) {
             array.values = changed.values;
+            array.computed = changed.computed;
         }
     }
 }

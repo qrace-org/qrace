@@ -121,6 +121,17 @@ typedef enum RfqValuesKind {
   RFQ_VALUES_TIME_TRACES = 5,
 } RfqValuesKind;
 
+// The type an `output` is declared with, or the type of its elements.
+typedef enum RfqOutputType {
+  RFQ_OUTPUT_BOOL = 0,
+  RFQ_OUTPUT_INT = 1,
+  RFQ_OUTPUT_UINT = 2,
+  RFQ_OUTPUT_FLOAT = 3,
+  // In radians.
+  RFQ_OUTPUT_ANGLE = 4,
+  RFQ_OUTPUT_BIT = 5,
+} RfqOutputType;
+
 // The type of a module of an SPI rack.
 typedef enum RfqSpiModuleType {
   // Four current sources.
@@ -292,6 +303,9 @@ typedef struct RfqNumbers RfqNumbers;
 // An operation of a schedule, checked.
 typedef struct RfqOperation RfqOperation;
 
+// The outputs of a program, by name, from `rfq_compute_outputs`.
+typedef struct RfqOutputs RfqOutputs;
+
 // An open connection to a Qblox cluster. Use it from one thread at a time.
 typedef struct RfqQbloxCluster RfqQbloxCluster;
 
@@ -417,27 +431,6 @@ typedef struct RfqTimingConstraint {
   uint32_t ref_pt_new;
 } RfqTimingConstraint;
 
-// A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
-typedef struct RfqIdentity {
-  const char *manufacturer;
-  const char *model;
-  // Null if the cluster did not report it.
-  const char *serial;
-  // Null if the cluster did not report it.
-  const char *firmware_version;
-  // The version of the SCPI command set the firmware speaks.
-  uint32_t scpi_major;
-  uint32_t scpi_minor;
-} RfqIdentity;
-
-// A module in one of a cluster's slots.
-typedef struct RfqModule {
-  uint32_t slot;
-  // As the cluster names it, e.g. `cluster_qcm`; the cluster handle's, valid until it is closed.
-  const char *model;
-  bool is_rf;
-} RfqModule;
-
 // What one acquisition label measured. Its pointers are into an `RfqResults`, and valid until
 // that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
 // value nothing was acquired for is NaN.
@@ -462,6 +455,48 @@ typedef struct RfqAcquisitionResult {
   const size_t *trace_ends;
   size_t trace_count;
 } RfqAcquisitionResult;
+
+// What one `output` is in each repetition. Its pointers are into an `RfqOutputs`, and valid
+// until that is freed.
+typedef struct RfqOutput {
+  // The name of the variable, zero-terminated.
+  const char *name;
+  enum RfqOutputType output_type;
+  // The width in bits an int or a uint is declared with; 0 if none.
+  uint32_t width;
+  // None for one value; the size of a register of bits, or the dimensions of an array.
+  const size_t *shape;
+  size_t dimension_count;
+  // How many values there are: the repetitions times the elements of the shape.
+  size_t length;
+  // The values repetition by repetition, elements in the order of their indexes, the last
+  // changing first. One of these is set, by the type: `bools` for bool and bit, `integers`
+  // for int and uint, `floats` for float and angle. The others are null.
+  const bool *bools;
+  const int64_t *integers;
+  const double *floats;
+} RfqOutput;
+
+// A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
+typedef struct RfqIdentity {
+  const char *manufacturer;
+  const char *model;
+  // Null if the cluster did not report it.
+  const char *serial;
+  // Null if the cluster did not report it.
+  const char *firmware_version;
+  // The version of the SCPI command set the firmware speaks.
+  uint32_t scpi_major;
+  uint32_t scpi_minor;
+} RfqIdentity;
+
+// A module in one of a cluster's slots.
+typedef struct RfqModule {
+  uint32_t slot;
+  // As the cluster names it, e.g. `cluster_qcm`; the cluster handle's, valid until it is closed.
+  const char *model;
+  bool is_rf;
+} RfqModule;
 
 // A waveform or a weight of a sequence, by name.
 typedef struct RfqWaveform {
@@ -1248,6 +1283,49 @@ RfqStatus rfq_schedule_builder_build(const struct RfqScheduleBuilder *builder,
 //
 // `builder` must be null or a handle that was not freed before.
 void rfq_schedule_builder_free(struct RfqScheduleBuilder *builder);
+
+// Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
+//
+// `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
+// them, of all the clusters that ran the program; `repetitions` is what it was compiled for,
+// and `options` is null or those it was compiled with. On success `*outputs` is a handle to
+// free with `rfq_outputs_free`; on failure it is null.
+//
+// # Safety
+//
+// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options,
+// `results` as for `rfq_qblox_join_bits`, and `outputs` must point to memory a pointer can be
+// written to.
+RfqStatus rfq_compute_outputs(const char *qasm,
+                              const struct RfqConversionOptions *options,
+                              const struct RfqAcquisitionResult *results,
+                              size_t count,
+                              uint32_t repetitions,
+                              struct RfqOutputs **outputs);
+
+// Writes to `*count` how many outputs there are.
+//
+// # Safety
+//
+// `outputs` must be a handle from `rfq_compute_outputs`, and `count` must point to memory a
+// `size_t` can be written to.
+RfqStatus rfq_outputs_get_count(const struct RfqOutputs *outputs, size_t *count);
+
+// Writes to `*output` the output at `index`, from 0; they are in the order of their names as
+// strings. Its pointers are valid until the outputs are freed.
+//
+// # Safety
+//
+// `outputs` must be a handle from `rfq_compute_outputs`, and `output` must point to memory an
+// `RfqOutput` can be written to.
+RfqStatus rfq_outputs_get(const struct RfqOutputs *outputs, size_t index, struct RfqOutput *output);
+
+// Frees outputs. Passing null does nothing.
+//
+// # Safety
+//
+// `outputs` must be null or a handle that was not freed before.
+void rfq_outputs_free(struct RfqOutputs *outputs);
 
 // Parses an OpenQASM 3 program.
 //

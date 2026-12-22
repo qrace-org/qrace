@@ -21,6 +21,7 @@ mod gates;
 mod merge;
 mod modified;
 mod options;
+mod outputs;
 mod power;
 mod pulses;
 mod registers;
@@ -47,6 +48,7 @@ use conditions::{Played, Segment};
 use expand::Applied;
 use flow::Jump;
 pub use options::{ConversionOptions, Input};
+pub use outputs::{OutputResult, OutputType, OutputValues, Outputs};
 use pulses::Pulses;
 use registers::Registers;
 use subroutines::{Frame, Subroutine};
@@ -94,6 +96,17 @@ pub fn convert_to_schedule(program: &Program) -> Result<Schedule> {
     convert_to_schedule_with(program, &ConversionOptions::default())
 }
 
+/// Converts the syntax tree of an OpenQASM 3 program as [`convert_to_schedule_with`] does,
+/// and gives how each of its `output` variables is worked out from what a run of it measures.
+///
+/// Fails as [`convert_to_schedule_with`] does.
+pub fn convert_to_schedule_with_outputs(
+    program: &Program,
+    options: &ConversionOptions,
+) -> Result<(Schedule, Outputs)> {
+    convert(program, options)
+}
+
 /// Converts the syntax tree of an OpenQASM 3 program as [`convert_to_schedule`] does, with
 /// the values of its inputs and the files it includes.
 ///
@@ -103,6 +116,10 @@ pub fn convert_to_schedule_with(
     program: &Program,
     options: &ConversionOptions,
 ) -> Result<Schedule> {
+    convert(program, options).map(|(schedule, _)| schedule)
+}
+
+fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, Outputs)> {
     let mut converter = Converter {
         schedule: Schedule::new("", 1),
         registers: Registers::default(),
@@ -134,6 +151,7 @@ pub fn convert_to_schedule_with(
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
         file: None,
+        computation: outputs::Computation::default(),
     };
     converter.check_time_step()?;
     converter.variables.set_time_step(options.time_step);
@@ -141,7 +159,8 @@ pub fn convert_to_schedule_with(
     converter.add_statements(&program.statements)?;
     converter.check_inputs()?;
     converter.set_late_labels();
-    Ok(converter.schedule)
+    let outputs = converter.get_outputs()?;
+    Ok((converter.schedule, outputs))
 }
 
 /// An error that says where in the program it is, as the parser's do.
@@ -215,6 +234,8 @@ struct Converter<'a> {
     included: Vec<String>,
     /// The file that what is converted is written in; none for the program itself.
     file: Option<Rc<str>>,
+    /// What is worked out from what is measured, for the outputs.
+    computation: outputs::Computation,
 }
 
 /// A measurement of a qubit into a bit.
@@ -229,6 +250,10 @@ struct Measured {
     place: Option<Place>,
     /// Whether it is done in an `if` on what is measured.
     is_conditional: bool,
+    /// Which of the acquisitions of the label it is, counted from 0.
+    index: u32,
+    /// Whether its acquisition was added: a calibrated measurement is noted before that.
+    is_captured: bool,
 }
 
 /// Where a `Measure` is: in the schedule of that number, at that position, and, when the
@@ -406,6 +431,13 @@ impl Converter<'_> {
                         }
                     };
                     self.check_is_new(identifier)?;
+                    if let Some(value) = value
+                        && self.get_call(value).is_none()
+                        && !matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. })
+                        && self.get_measured(value).is_some()
+                    {
+                        return self.add_computed_variable(classical_type, identifier, value);
+                    }
                     if let Some(value) = value.filter(|value| self.get_call(value).is_some()) {
                         let given = self.get_given(value)?;
                         let what = "variable";
@@ -703,6 +735,12 @@ impl Converter<'_> {
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
         if self.variables.has_array(name) {
+            if let Operand::IndexedIdentifier(indexed) = lvalue
+                && !is_call
+                && self.get_measured(rvalue).is_some()
+            {
+                return self.add_computed_element(span, indexed, op, rvalue);
+            }
             self.check_is_known(rvalue, "a value from")?;
             return match lvalue {
                 Operand::Identifier(identifier) => {
@@ -716,6 +754,9 @@ impl Converter<'_> {
                     self.variables.assign_element(span, indexed, op, rvalue)
                 }
             };
+        }
+        if self.add_computed_assignment(span, lvalue, op, rvalue)? {
+            return Ok(());
         }
         if let Operand::IndexedIdentifier(indexed) = lvalue
             && self.variables.has(name)
@@ -1001,6 +1042,7 @@ impl Converter<'_> {
             let Some(bit) = bits.get(index) else {
                 continue;
             };
+            let acquisition = self.computation.count_acquisition(bit);
             let place = has_place.then_some(Place {
                 schedule_id: self.schedule_id,
                 position,
@@ -1012,8 +1054,11 @@ impl Converter<'_> {
                 label: bit.clone(),
                 place,
                 is_conditional: self.conditional_frames.is_some(),
+                index: acquisition,
+                is_captured: has_place,
             };
             self.bit_values.remove(bit);
+            self.computation.bits.remove(bit);
             self.measured.insert(bit.clone(), measured);
         }
     }

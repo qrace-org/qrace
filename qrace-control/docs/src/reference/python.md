@@ -181,6 +181,11 @@ For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and
 `rfqontrol.qblox.join_bits(results, "c")` is a list of one `int` for each repetition, with `c[0]` as
 its lowest bit: see [the bits of a register](./qblox-compiler.md#the-bits-of-a-register).
 
+`rfqontrol.compute_outputs(program, results, 1024)` is a dict by name of an `OutputResult` for each
+[`output`](./openqasm.md#outputs) of the program: `kind` (an `OutputType`), `width`, `shape` and
+`values`, a tuple of `bool`, `int` or `float`, repetition by repetition. It takes `inputs`,
+`includes` and `time_step` as `compile` does.
+
 The values of the program's [inputs](./openqasm.md#inputs) and the text of the
 [files it includes](./openqasm.md#included-files) are keyword arguments of `compile` and of
 `convert_to_schedule`:

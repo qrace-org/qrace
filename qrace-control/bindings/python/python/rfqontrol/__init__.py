@@ -27,6 +27,8 @@ wrong in what is read, is an `RfqontrolError` of the kind `INVALID_INPUT`.
 from rfqontrol._native import (
     DeviceConfig,
     ErrorKind,
+    OutputResult,
+    OutputType,
     ReferencePoint,
     RfqontrolError,
     Schedule,
@@ -34,6 +36,7 @@ from rfqontrol._native import (
     SchedulingStrategy,
     TimingConstraint,
     compile_to_device,
+    compute_outputs,
     convert_to_schedule,
 )
 from rfqontrol._native import compile_program as compile
@@ -41,6 +44,8 @@ from rfqontrol._native import compile_program as compile
 __all__ = [
     "DeviceConfig",
     "ErrorKind",
+    "OutputResult",
+    "OutputType",
     "ReferencePoint",
     "RfqontrolError",
     "Schedule",
@@ -49,5 +54,6 @@ __all__ = [
     "TimingConstraint",
     "compile",
     "compile_to_device",
+    "compute_outputs",
     "convert_to_schedule",
 ]

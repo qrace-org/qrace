@@ -248,14 +248,9 @@ fn a_value_that_is_no_bit_is_invalid_input_with_its_place() {
 fn a_value_from_what_is_measured_is_unsupported_with_its_place() {
     let cases = [
         (
-            "qubit q; bit c; bit d; c = measure q; d = !c;",
-            "line 1, column 44: a value from 'c' is not converted yet: what is measured is not \
-             known before the program is run",
-        ),
-        (
-            "qubit q; bit c = measure q; c ^= 1;",
-            "line 1, column 29: a value from 'c' is not converted yet: what is measured is not \
-             known before the program is run",
+            "qubit q; bit c; bit d; c = measure q; d = !c; if (d) x q;",
+            "line 1, column 51: an 'if' on 'd', which is worked out from what is measured, is \
+             not converted yet: a cluster plays on what is measured itself",
         ),
         (
             "qubit q; bit c = measure q; bit d = 0; if (c) { d = 1; }",

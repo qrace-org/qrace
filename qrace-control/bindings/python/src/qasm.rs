@@ -77,7 +77,7 @@ impl Field for Input {
 }
 
 /// What a program is given: the values of its inputs, the files it includes and the time step.
-fn get_options(
+pub(crate) fn get_options(
     inputs: Option<&Bound<'_, PyAny>>,
     includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,

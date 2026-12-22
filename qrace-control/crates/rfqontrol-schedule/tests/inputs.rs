@@ -591,18 +591,11 @@ fn what_is_given_wrongly_is_invalid_input() {
 
 #[test]
 fn what_is_not_converted_yet_is_unsupported() {
-    let cases = [
-        (
-            "output int n;",
-            get_options(&[], &[]),
-            "line 1, column 1: an 'output' that is not of bits is not converted yet",
-        ),
-        (
-            "input bit[2] b;",
-            get_options(&[("b", Input::Integer(1))], &[]),
-            "line 1, column 7: the input 'b' is not a float, an angle, an int, a uint, a bool or a duration",
-        ),
-    ];
+    let cases = [(
+        "input bit[2] b;",
+        get_options(&[("b", Input::Integer(1))], &[]),
+        "line 1, column 7: the input 'b' is not a float, an angle, an int, a uint, a bool or a duration",
+    )];
     for (program, options, message) in cases {
         let error = get_refusal(program, &options);
         assert_eq!(error.kind, ErrorKind::Unsupported, "{program}: {error}");

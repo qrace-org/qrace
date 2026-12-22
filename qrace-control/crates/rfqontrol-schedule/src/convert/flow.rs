@@ -362,10 +362,9 @@ impl Converter<'_> {
         });
         match &expression.kind {
             ExpressionKind::Identifier { .. } if is_known => None,
-            ExpressionKind::Identifier { name } => self
-                .registers
-                .has_bits(name)
-                .then_some((expression.span, name.as_str())),
+            ExpressionKind::Identifier { name } => (self.registers.has_bits(name)
+                || self.variables.get_computed(name).is_some())
+            .then_some((expression.span, name.as_str())),
             ExpressionKind::UnaryExpression { expression, .. } => self.get_measured(expression),
             ExpressionKind::BinaryExpression { lhs, rhs, .. }
             | ExpressionKind::Concatenation { lhs, rhs } => both(lhs, rhs),
@@ -379,6 +378,11 @@ impl Converter<'_> {
                         IndexItem::RangeDefinition(_) => None,
                     }),
                 };
+                if self.variables.get_computed_element(expression).is_some()
+                    && let ExpressionKind::Identifier { name } = &collection.kind
+                {
+                    return Some((expression.span, name.as_str()));
+                }
                 match is_known {
                     true => in_index(),
                     false => self.get_measured(collection).or_else(in_index),

@@ -136,6 +136,8 @@ int main(void) {
 | `rfq_results_free(results)` | Frees results. |
 | `rfq_qblox_join_bits(results, count, register, &numbers)` | [The bits of a register](./qblox-compiler.md#the-bits-of-a-register) of an array of `RfqAcquisitionResult`s, one number for each repetition. Needs no cluster. |
 | `rfq_numbers_get(numbers, &values, &length)`, `rfq_numbers_free(numbers)` | Those numbers. |
+| `rfq_compute_outputs(qasm, options, results, count, repetitions, &outputs)` | The [outputs](./openqasm.md#outputs) of a program from an array of `RfqAcquisitionResult`s, as `RfqOutputs`. Needs no cluster. |
+| `rfq_outputs_get_count(outputs, &count)`, `rfq_outputs_get(outputs, index, &output)`, `rfq_outputs_free(outputs)` | How many there are, and the one at an index, in the order of the names, as an `RfqOutput`: its `name`, `output_type` (an `RfqOutputType`), `width` (0 if none), `shape` of `dimension_count`, and `length` values in `bools`, `integers` or `floats`, by the type. |
 | `rfq_spi_rack_connect(port, timeout_ms, &rack)` | Opens the serial port of an [SPI rack](./spi-rack.md), or the `socket://host:port` of an emulated one, and unlocks it. |
 | `rfq_spi_rack_close(rack)` | Closes the connection and frees the handle. The rack outputs what it did. |
 | `rfq_spi_rack_get_firmware_version(rack, &text)` | The controller's firmware version, as plain text. |

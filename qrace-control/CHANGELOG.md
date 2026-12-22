@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- An `output` of a `bool`, an `int`, a `uint`, a `float`, an `angle`, bits or an array of these is
+  worked out on the host, for each repetition, from the measured bits: `compute_outputs` in Rust and
+  Python, `rfq_compute_outputs` in C and `qblox.ComputeOutputs` in Go. Variables and bits may be given
+  values worked out of measured bits, and `popcount` is evaluated.
 - A transmon of the twin's chip takes a `residual_population`: the population of |1> its bath leaves it
   in. A run starts it there, and it relaxes there in its `t1`.
 - A transmon of the twin's chip takes a `frequency_drift`: its frequency takes a step of a random walk as each

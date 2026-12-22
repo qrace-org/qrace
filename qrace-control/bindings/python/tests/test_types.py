@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 import rfqontrol
-from rfqontrol import DeviceConfig, ErrorKind, RfqontrolError, SchedulingStrategy, _native
+from rfqontrol import DeviceConfig, ErrorKind, OutputResult, OutputType, RfqontrolError, SchedulingStrategy, _native
 from rfqontrol.qblox import (
     Acquisition,
     AcquisitionData,
@@ -73,6 +73,7 @@ def get_records() -> list[object]:
         AcquisitionResult(protocol=AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION, bin_mode=BinMode.AVERAGE, repetitions=1, values=[0.5]),
         AcquisitionResult(protocol=AcquisitionProtocol.TIMETAG_TRACE, bin_mode=BinMode.APPEND, repetitions=1, values=[[1.0, 2.0], []]),
         Ramp(rate=10.0, max_step=1e-3),
+        OutputResult(kind=OutputType.FLOAT, width=None, shape=[2], values=[0.5, math.nan]),
         Chip.from_file(TWIN / "pair_chip.toml"),
         Wiring.from_file(TWIN / "pair_wiring.toml"),
     ]

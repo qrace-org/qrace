@@ -20,6 +20,7 @@ mod documents;
 mod enums;
 mod error;
 mod operations;
+mod outputs;
 mod qasm;
 mod qblox;
 mod record;
@@ -78,5 +79,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(schedule::compile_to_device, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::convert_to_schedule, module)?)?;
     module.add_function(wrap_pyfunction!(qasm::compile, module)?)?;
+    module.add_class::<outputs::OutputResult>()?;
+    module.add_function(wrap_pyfunction!(outputs::compute_outputs, module)?)?;
     Ok(())
 }

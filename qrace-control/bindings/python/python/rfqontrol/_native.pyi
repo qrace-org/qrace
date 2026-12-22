@@ -44,6 +44,17 @@ class RfqontrolError(Exception):
     column: int | None
     """The column of that line, from 1 and in characters."""
 
+class OutputType(enum.Enum):
+    """The type an `output` of a program is declared with, or the type of its elements. An
+    angle is in radians."""
+
+    BOOL = "bool"
+    INT = "int"
+    UINT = "uint"
+    FLOAT = "float"
+    ANGLE = "angle"
+    BIT = "bit"
+
 class SchedulingStrategy(enum.Enum):
     """Whether a device schedules each operation as soon or as late as it can."""
 
@@ -1585,6 +1596,51 @@ def compile_program(
     """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 
     `inputs`, `includes` and `time_step` are as for `convert_to_schedule`.
+    """
+
+@final
+class OutputResult:
+    """What one `output` of a program is in each repetition."""
+
+    def __init__(
+        self,
+        *,
+        kind: OutputType,
+        width: int | None,
+        shape: abc.Sequence[int],
+        values: abc.Sequence[bool] | abc.Sequence[int] | abc.Sequence[float],
+    ) -> None: ...
+    @property
+    def kind(self) -> OutputType: ...
+    @property
+    def width(self) -> int | None:
+        """The width in bits an int or a uint is declared with."""
+    @property
+    def shape(self) -> tuple[int, ...]:
+        """Empty for one value; the size of a register of bits, or the dimensions of an array."""
+    @property
+    def values(self) -> tuple[bool, ...] | tuple[int, ...] | tuple[float, ...]:
+        """Repetition by repetition; within one, the elements in the order of their indexes, the
+        last index changing first. Bit 0 of a register is first."""
+    @classmethod
+    def from_dict(cls, data: abc.Mapping[str, Any]) -> "OutputResult": ...
+    def to_dict(self) -> dict[str, Any]: ...
+    def replace(self, **changes: Any) -> "OutputResult": ...
+    def __hash__(self) -> int: ...
+
+def compute_outputs(
+    program: str,
+    results: abc.Mapping[str, AcquisitionResult],
+    repetitions: int,
+    *,
+    inputs: abc.Mapping[str, bool | int | float | abc.Sequence[Any]] | None = None,
+    includes: abc.Mapping[str, str] | None = None,
+    time_step: float | None = None,
+) -> dict[str, OutputResult]:
+    """Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
+
+    `results` are those of all the clusters that ran the program, `repetitions` is what it was
+    compiled for, and `inputs`, `includes` and `time_step` are those it was compiled with.
     """
 
 def compile_to_device(schedule: Schedule, device_config: DeviceConfig) -> TimedSchedule:

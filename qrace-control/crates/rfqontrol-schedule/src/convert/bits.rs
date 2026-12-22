@@ -30,6 +30,8 @@ const MAX_BITS: usize = 63;
 pub(super) enum BitState {
     Known(bool),
     Measured(Measured),
+    /// What a node of what is worked out from what is measured comes to.
+    Computed(usize),
     Unset,
 }
 
@@ -96,6 +98,7 @@ impl Converter<'_> {
         for label in labels {
             self.bit_values.remove(label);
             self.measured.remove(label);
+            self.computation.bits.remove(label);
         }
     }
 
@@ -125,6 +128,20 @@ impl Converter<'_> {
             self.set_bit_states(&labels, states);
             return Ok(());
         };
+        let is_known = |label| self.bit_values.contains_key(label);
+        let is_computed =
+            |label| self.measured.contains_key(label) || self.computation.bits.contains_key(label);
+        let is_worked_out =
+            is_prepared && (self.get_measured(value).is_some() || labels.iter().any(is_computed));
+        if is_worked_out
+            && labels
+                .iter()
+                .all(|label| is_known(label) || is_computed(label))
+        {
+            let states = self.get_computed_states(span, target, operator, value)?;
+            self.set_bit_states(&labels, states);
+            return Ok(());
+        }
         let given = if is_prepared {
             self.check_is_known(value, "a value from")?;
             self.variables.get_value(value)?
@@ -132,14 +149,6 @@ impl Converter<'_> {
             self.get_given(value)?
         };
         let Some(current) = self.get_bits_value(&labels, is_register) else {
-            let is_measured = |label| self.measured.contains_key(label);
-            if labels.iter().any(is_measured) {
-                let message = format!(
-                    "a value from '{name}' is not converted yet: what is measured is not known \
-                     before the program is run"
-                );
-                return Err(get_error(ErrorKind::Unsupported, span, &message));
-            }
             return Err(invalid(span, &format!("'{name}' has no value yet")));
         };
         let given = values::get_binary(operator, current, given)
@@ -190,15 +199,22 @@ impl Converter<'_> {
             let states = labels.iter().map(|label| self.get_bit_state(label));
             return Ok(states.collect());
         }
+        if self.get_call(given).is_none() && self.get_measured(given).is_some() {
+            let node = self.defer(given)?;
+            return self.split_into_bits(given.span, node, size);
+        }
         self.check_is_known(given, "a value from")?;
         let value = self.variables.get_value(given)?;
         let flags = get_flags(what, size.ok_or(count), value, given.span)?;
         Ok(flags.into_iter().map(BitState::Known).collect())
     }
 
-    fn get_bit_state(&self, label: &str) -> BitState {
+    pub(super) fn get_bit_state(&self, label: &str) -> BitState {
         if let Some(flag) = self.bit_values.get(label) {
             return BitState::Known(*flag);
+        }
+        if let Some(node) = self.computation.bits.get(label) {
+            return BitState::Computed(*node);
         }
         match self.measured.get(label) {
             Some(measured) => BitState::Measured(measured.clone()),
@@ -211,6 +227,7 @@ impl Converter<'_> {
         for (label, state) in labels.iter().zip(states) {
             self.bit_values.remove(label);
             self.measured.remove(label);
+            self.computation.bits.remove(label);
             match state {
                 BitState::Known(flag) => {
                     self.has_bit_values = true;
@@ -218,6 +235,9 @@ impl Converter<'_> {
                 }
                 BitState::Measured(measured) => {
                     self.measured.insert(label.clone(), measured);
+                }
+                BitState::Computed(node) => {
+                    self.computation.bits.insert(label.clone(), node);
                 }
                 BitState::Unset => {}
             }
@@ -228,6 +248,7 @@ impl Converter<'_> {
         self.has_bit_values = true;
         for (label, flag) in labels.iter().zip(flags) {
             self.measured.remove(label);
+            self.computation.bits.remove(label);
             self.bit_values.insert(label.clone(), flag);
         }
     }

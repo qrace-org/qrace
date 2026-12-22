@@ -371,8 +371,8 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
         (
             "qubit q; output float t;",
             1,
-            RfqStatus::RFQ_UNSUPPORTED,
-            "'output'",
+            RfqStatus::RFQ_INVALID_INPUT,
+            "the output 't' is given no value",
         ),
         (
             "qubit[2] q; x q[1];",
@@ -590,4 +590,72 @@ fn get_given_options() -> Handle<RfqConversionOptions> {
     add_floats(&options, "given", &[1.0], &[]).unwrap();
     add_include(&options, "a.inc", "").unwrap();
     options
+}
+
+#[test]
+fn outputs_are_worked_out_from_the_bits_of_each_repetition() {
+    let program = c"qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); \
+        output array[bool, 2] flags; flags[0] = bool(c); flags[1] = true;";
+    let values = [1.0, 0.0];
+    let result = RfqAcquisitionResult {
+        label: c"c".as_ptr(),
+        protocol: RfqAcquisitionProtocol::RFQ_THRESHOLDED_IQ_INTEGRATION,
+        bin_mode: RfqBinMode::RFQ_BIN_MODE_APPEND,
+        repetitions: 2,
+        kind: RfqValuesKind::RFQ_VALUES_THRESHOLDED,
+        values: values.as_ptr(),
+        imaginary: ptr::null(),
+        length: values.len(),
+        counts: ptr::null(),
+        occurrences: ptr::null(),
+        distribution_length: 0,
+        trace_ends: ptr::null(),
+        trace_count: 0,
+    };
+    let mut outputs = ptr::null_mut();
+    // SAFETY: the program and the result outlive the call, and `outputs` can be written to.
+    let status =
+        unsafe { rfq_compute_outputs(program.as_ptr(), ptr::null(), &result, 1, 2, &mut outputs) };
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+    let mut count = 0;
+    // SAFETY: the handle is live, and `count` can be written to.
+    unsafe { rfq_outputs_get_count(outputs, &mut count) };
+    assert_eq!(count, 2);
+    let get = |index| {
+        let mut output = std::mem::MaybeUninit::<RfqOutput>::uninit();
+        // SAFETY: the handle is live, and `output` can be written to.
+        let status = unsafe { rfq_outputs_get(outputs, index, output.as_mut_ptr()) };
+        assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+        // SAFETY: the call succeeded, which wrote it.
+        unsafe { output.assume_init() }
+    };
+    let (flags, sign) = (get(0), get(1));
+    assert_eq!(flags.output_type, RfqOutputType::RFQ_OUTPUT_BOOL);
+    assert_eq!((flags.dimension_count, flags.length), (1, 4));
+    assert_eq!(sign.output_type, RfqOutputType::RFQ_OUTPUT_INT);
+    assert_eq!((sign.width, sign.dimension_count, sign.length), (8, 0, 2));
+    assert!(sign.bools.is_null() && sign.floats.is_null());
+    // SAFETY: the arrays have the lengths that were written, and the handle is live.
+    unsafe {
+        let flags = std::slice::from_raw_parts(flags.bools, flags.length);
+        assert_eq!(flags, [true, true, false, true]);
+        assert_eq!(
+            std::slice::from_raw_parts(sign.integers, sign.length),
+            [-1, 1]
+        );
+        rfq_outputs_free(outputs);
+    }
+    // SAFETY: as above, with no results.
+    let status = unsafe {
+        rfq_compute_outputs(
+            program.as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            0,
+            2,
+            &mut outputs,
+        )
+    };
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(outputs.is_null());
 }

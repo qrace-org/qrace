@@ -20,8 +20,13 @@
 //! [`schedule::compile_to_device`] and [`qblox::compile`]. A caller that builds schedules
 //! itself starts at the third.
 //!
+//! What a program declares as `output` is worked out after a run, from the bits that were
+//! measured, by [`compute_outputs`].
+//!
 //! A [`spirack::SpiRack`] sets what does not change while a program runs: the currents and
 //! voltages of a Qblox SPI rack.
+
+use std::collections::BTreeMap;
 
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
@@ -91,4 +96,70 @@ pub fn compile_with(
         ));
     }
     Ok(compiled)
+}
+
+/// Works out the `output` variables of a program from what a run of it measured: each is what
+/// the program makes it for the bits of each repetition, by its name.
+///
+/// `results` are what [`Cluster::get_results`](qblox::Cluster::get_results) returned, of all
+/// the clusters that ran the program together, `repetitions` is what the program was
+/// compiled for, and `options` are those it was compiled with.
+///
+/// Fails as [`compile_with`] does for a program that is not converted, and with
+/// `InvalidInput` if the results do not hold a bit that an output depends on for every
+/// repetition (an average over the repetitions does not), or if a value cannot be worked out
+/// in one.
+pub fn compute_outputs(
+    program: &str,
+    results: &BTreeMap<String, qblox::AcquisitionResult>,
+    repetitions: u32,
+    options: &schedule::ConversionOptions,
+) -> Result<BTreeMap<String, schedule::OutputResult>> {
+    let tree = qasm::parse(program)?;
+    let (_, outputs) = schedule::convert_to_schedule_with_outputs(&tree, options)?;
+    outputs.compute(repetitions, |label, index, count, repetition| {
+        get_bit(results, repetitions, label, index, count, repetition)
+    })
+}
+
+/// What acquisition `index` of the `count` that a repetition has of a label came to.
+fn get_bit(
+    results: &BTreeMap<String, qblox::AcquisitionResult>,
+    repetitions: u32,
+    label: &str,
+    index: u32,
+    count: u32,
+    repetition: u32,
+) -> Result<bool> {
+    let invalid = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    let Some(result) = results.get(label) else {
+        return Err(invalid(format!("the results have no bit '{label}'")));
+    };
+    let qblox::AcquisitionValues::Thresholded(values) = &result.values else {
+        return Err(invalid(format!("the result '{label}' is not a bit")));
+    };
+    if result.bin_mode != qblox::BinMode::Append {
+        return Err(invalid(format!(
+            "'{label}' is averaged over the repetitions: an output is worked out from the bit \
+             of each repetition"
+        )));
+    }
+    let (count, repetitions) = (count as usize, repetitions as usize);
+    if result.repetitions as usize != repetitions
+        || Some(values.len()) != count.checked_mul(repetitions)
+    {
+        return Err(invalid(format!(
+            "'{label}' has {} values of {} repetitions, where the program has {count} in each \
+             of {repetitions}",
+            values.len(),
+            result.repetitions
+        )));
+    }
+    match values[repetition as usize * count + index as usize] {
+        0.0 => Ok(false),
+        1.0 => Ok(true),
+        value => Err(invalid(format!(
+            "'{label}' is {value} in repetition {repetition}, not 0 or 1: was it acquired?"
+        ))),
+    }
 }
