@@ -140,6 +140,7 @@ _EXTRAS_ONLY = (
     "yaml",
     "tergite_tuner",
     "bragi",
+    "rfqontrol",
 )
 
 
@@ -155,10 +156,11 @@ class Blocker(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError(f"No module named {{name!r}}", name=name)
 
 sys.meta_path.insert(0, Blocker())
+_EXECUTORS = ("libs.quantum_executor.quantify", "libs.quantum_executor.rfqontrol")
 import main, settings
 for package in ("api", "services", "utils", "libs"):
     for module in pkgutil.walk_packages([package], prefix=package + "."):
-        if not module.name.startswith("libs.quantum_executor.quantify"):
+        if not module.name.startswith(_EXECUTORS):
             importlib.import_module(module.name)
 print("imported")
 """

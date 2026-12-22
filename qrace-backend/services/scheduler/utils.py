@@ -333,22 +333,32 @@ def _init_executor(
         An initialized quantum executor
 
     Raises:
-        ModuleNotFoundError: the quantify executor needs tergite-backend[quantify] ...
+        ModuleNotFoundError: the {type} executor needs tergite-backend[{type}] ...
+        ValueError: unknown executor type {type}
     """
-    backend_config = options.backend_config
+    executor_type = options.executor_type
     try:
-        from libs.quantum_executor.quantify.executor import QuantifyExecutor
+        if executor_type == "quantify":
+            from libs.quantum_executor.quantify.executor import (
+                QuantifyExecutor as Executor,
+            )
+        elif executor_type == "rfqontrol":
+            from libs.quantum_executor.rfqontrol.executor import (
+                RfqontrolExecutor as Executor,
+            )
+        else:
+            raise ValueError(f"unknown executor type {executor_type!r}")
     except ModuleNotFoundError as exp:
         raise ModuleNotFoundError(
-            f"the quantify executor needs tergite-backend[quantify], but {exp.name} is "
-            f"not installed; install it",
+            f"the {executor_type} executor needs tergite-backend[{executor_type}], but "
+            f"{exp.name} is not installed; install it",
             name=exp.name,
         ) from exp
 
-    return QuantifyExecutor(
+    return Executor(
         quantify_config_file=options.quantify_config_file,
         quantify_metadata_file=options.quantify_metadata_file,
-        backend_config=backend_config,
+        backend_config=options.backend_config,
         should_reset=should_reset,
         should_restore_currents=options.should_restore_currents,
         is_cluster_reset_allowed=options.is_cluster_reset_allowed,

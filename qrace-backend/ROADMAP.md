@@ -32,29 +32,28 @@ calibrator implements `base/calibrator.py`'s `Calibrator` on its executor's hard
 Both executors are kept until the rfqontrol one has run a real device: a device chooses its
 own with `BCC_EXECUTOR_TYPE`.
 
-## 1. An rfqontrol executor
+## 1. What is left of the rfqontrol executor
 
-`RfqontrolExecutor`, in `libs/quantum_executor/rfqontrol/`, as
-[docs/executors.md](docs/executors.md#adding-an-executor) says to add one.
+`RfqontrolExecutor` runs gate-level and pulse-level jobs, on clusters or on rfqontrol's twin,
+as [docs/executors.md](docs/executors.md#the-rfqontrol-executor) says, with the counts the
+quantify executor gives on the simulated chip. Left of it:
 
-- **Configuration.** rfqontrol reads qblox-scheduler's hardware compilation config and
-  `QuantumDevice` files, so a device's `quantify-config.json` serves both. The device's
-  calibration is written as a `QuantumDevice` file for rfqontrol to compile against, in place
-  of `quantify/device.py`'s objects.
-- **Compiling.** Each circuit's OpenQASM goes to rfqontrol whole, `cal` and `defcal` blocks
-  included. What the backend does to a circuit stays the backend's: the checks at upload, the
-  pulse limits, the phase directions, the qubits' numbering and the readout channels. rfqontrol
-  times the gates itself, as `quantify/scheduling.py` does now.
-- **Running.** rfqontrol's driver plays the programs on the clusters, and its IQ points are
-  saved as the quantify executor's are, so postprocessing does not change.
-- **Estimates and defcals.** A job's duration, for the booking rules, comes from rfqontrol's
-  compiled schedule; the published `defcal`s from the gates it compiles.
-- **The simulated chip.** `[simulator.chip]` gives an rfqontrol-twin chip in place of a
-  tergite-twin one, which plays the programs rfqontrol compiles as a cluster would.
-- **Its extra.** `rfqontrol` installs rfqontrol, rfqontrol-tuner and rfqontrol-twin, and
-  nothing of the `quantify` extra's; `pkg/build.sh` exports it beside the others.
-- **Tests.** The behaviours [docs/how_circuits_run.md](docs/how_circuits_run.md) lists are
-  tested on both executors: the same circuits, schedules and counts on the simulated chip.
+- **As late as possible.** rfqontrol's `alap` refuses the placements its OpenQASM converter
+  writes, so programs run as soon as possible, their measurements aligned by a barrier.
+  rfqontrol is to schedule a program as late as possible, as qblox-scheduler does.
+- **Readings that do not start together.** rfqontrol's twin keeps only a coupled group's
+  populations between readings, so a qubit read while its entangled partner is still played
+  loses the correlation: a Bell pair read a gate apart comes out uniform. The barrier hides
+  it for a circuit's last measurements; the twin is to keep the state a reading leaves.
+- **Readout inputs.** rfqontrol c7c7e48 reads a readout module with no input wired through
+  its first input, as qblox-scheduler does. Pin it, and drop the executor's own links.
+- **Published `defcal`s.** `add_pulse_calibration` publishes none yet; it is to publish the
+  program's `defcal`s, as the quantify executor publishes its gates as samples.
+- **Packaging.** `pkg/build.sh` is to build rfqontrol's wheel from the commit `uv.lock` pins,
+  as `pkg/build-bragi.sh` builds bragi's, and the release to ship it; both CI pipelines then
+  need Rust.
+- **Tests.** The behaviours [docs/how_circuits_run.md](docs/how_circuits_run.md) lists, on
+  both executors.
 
 ## 2. An rfqontrol-tuner calibrator
 
@@ -65,6 +64,8 @@ instruments or twin.
   config (`BCC_CALIBRATION_*_FILE`), and the seed's calibration.
 - Its results become a `DeviceCalibration`, with each coupler's CZ and parking current.
 - It needs rfqontrol-tuner to tune a real chip first, its prototype 15.
+- Each release ships rfqontrol-tuner's wheel, as rfqontrol's; from a checkout, its extra
+  installs it from git.
 
 ## 3. A real device on rfqontrol
 
@@ -74,8 +75,9 @@ whether the quantify executor stays.
 
 ## Open questions
 
-- **Packaging.** rfqontrol and rfqontrol-tuner are not on PyPI. Ship their wheels with each
-  release, as bragi-quantum's are, or publish them.
+- **`set_phase`.** rfqontrol sets a frame's phase as OpenPulse says, which undoes the
+  shifts before it. The quantify executor resets the NCO's phase, which also drops what the
+  carrier has turned through since the shot began. Which does a pulse-level job mean?
 - **Checks at upload.** Should the upload's checks call rfqontrol's parser, so that
   `openpulse` goes too? Then the API imports rfqontrol, and the core installs it.
 - **Another language.** The rest of the backend is a web service that waits on SQL and the

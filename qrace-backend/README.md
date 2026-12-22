@@ -48,6 +48,7 @@ source .venv/bin/activate
 
   `--extra tuner` installs the quantify executor and tergite-tuner, which recalibrates
   the device; see [Calibrators](docs/configuration.md#calibrators) for the others.
+  `--extra rfqontrol` installs the rfqontrol executor, `BCC_EXECUTOR_TYPE=rfqontrol`.
 
 - Generate the backend's key pair. MSS checks the backend's events with its public key.
 

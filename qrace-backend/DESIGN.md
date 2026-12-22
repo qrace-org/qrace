@@ -226,8 +226,8 @@ The executor and its calibrators are the only parts that import a control stack,
 the only parts that change to run a device on another. They come from extras: the core
 installs no control stack, and a calibrator implements `Calibrator`
 (`libs/quantum_executor/base/calibrator.py`) on the hardware of the executors it runs on.
-[ROADMAP.md](ROADMAP.md) plans an executor and calibrator on rfqontrol and rfqontrol-tuner,
-beside the quantify ones.
+An executor on rfqontrol runs beside the quantify one, by `BCC_EXECUTOR_TYPE`;
+[ROADMAP.md](ROADMAP.md) plans what is left of it and a calibrator on rfqontrol-tuner.
 
 ## Further reading
 

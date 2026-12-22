@@ -209,6 +209,17 @@ def test_executor_options_allow_resetting_the_clusters_when_set(monkeypatch):
     assert get_executor_options(settings.get_device_settings()).is_cluster_reset_allowed
 
 
+def test_executor_type_rfqontrol_is_taken(monkeypatch):
+    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "rfqontrol")
+    monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_BACKEND_SETTINGS_FILE)
+    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_QUANTIFY_SEED_FILE)
+    _reload_settings()
+
+    assert get_executor_options(settings.get_device_settings()).executor_type == (
+        "rfqontrol"
+    )
+
+
 @pytest.mark.parametrize("max_worker_wait_time", ["0", "-1"])
 def test_max_worker_wait_time_must_be_above_zero(monkeypatch, max_worker_wait_time):
     """A worker waiting no time would look for work without pause"""
@@ -219,8 +230,11 @@ def test_max_worker_wait_time_must_be_above_zero(monkeypatch, max_worker_wait_ti
 
 
 @pytest.mark.parametrize("executor_type", ["qiskit_pulse_1q", "qiskit_pulse_2q"])
-def test_executor_type_other_than_quantify_is_refused(monkeypatch, executor_type):
-    """A simulated device is executor type quantify with a simulator section"""
+def test_executor_type_other_than_quantify_or_rfqontrol_is_refused(
+    monkeypatch, executor_type
+):
+    """A simulated device is executor type quantify or rfqontrol with a simulator
+    section"""
     monkeypatch.setenv("BCC_EXECUTOR_TYPE", executor_type)
 
     with pytest.raises(ValidationError, match="executor_type"):

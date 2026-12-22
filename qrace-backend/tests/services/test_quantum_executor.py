@@ -250,13 +250,18 @@ def test_an_executor_without_a_calibrator_never_recalibrates(tmp_path):
     executor._coordinator.stop()
 
 
-def test_an_executor_not_installed_is_refused_naming_its_extra(mocker):
+@pytest.mark.parametrize("executor_type", ["quantify", "rfqontrol"])
+def test_an_executor_not_installed_is_refused_naming_its_extra(mocker, executor_type):
     from services.scheduler.utils import _init_executor
 
-    mocker.patch.dict("sys.modules", {"libs.quantum_executor.quantify.executor": None})
+    mocker.patch.dict(
+        "sys.modules", {f"libs.quantum_executor.{executor_type}.executor": None}
+    )
 
-    with pytest.raises(ModuleNotFoundError, match=r"tergite-backend\[quantify\]"):
-        _init_executor(mocker.MagicMock())
+    with pytest.raises(
+        ModuleNotFoundError, match=rf"tergite-backend\[{executor_type}\]"
+    ):
+        _init_executor(mocker.MagicMock(executor_type=executor_type))
 
 
 def test_a_calibrator_not_installed_is_refused_naming_its_extra(tmp_path, mocker):

@@ -4,11 +4,16 @@ The executor compiles a job's circuits into the device's native programs and run
 page is for contributors who change how circuits compile or run. What the backend does to a
 circuit that can change a job's *results* is in [how_circuits_run.md](how_circuits_run.md).
 
-`QuantifyExecutor` (`libs/quantum_executor/quantify/`) is the only executor, and
-`BCC_EXECUTOR_TYPE=quantify` the only type, installed by the `quantify` extra. It schedules with qblox-scheduler on Qblox
-clusters, real or dummy. A simulated device is a simulated chip behind dummy clusters (see
-[below](#the-simulated-chip)). An executor on rfqontrol is planned beside it: see
-[ROADMAP.md](../ROADMAP.md).
+A device runs one of two executors, as `BCC_EXECUTOR_TYPE` says, each installed by the extra
+of its name:
+
+- `QuantifyExecutor` (`libs/quantum_executor/quantify/`), `quantify`, the default, schedules
+  with qblox-scheduler on Qblox clusters, real or dummy. A simulated device is a simulated
+  chip behind dummy clusters (see [below](#the-simulated-chip)).
+- `RfqontrolExecutor` (`libs/quantum_executor/rfqontrol/`), `rfqontrol`, compiles each
+  circuit as an OpenQASM 3 program with rfqontrol and runs it with rfqontrol's own driver,
+  or on rfqontrol's twin of a simulated chip (see [below](#the-rfqontrol-executor)). It does
+  not recalibrate yet; what is left of it is in [ROADMAP.md](../ROADMAP.md).
 
 ## What an executor does
 
@@ -169,9 +174,46 @@ on it, and bragi is given no rack, as [its nodes need none](configuration.md#cal
 **Phase directions.** Each qubit of the chip has its own true `phase_direction`, by default
 that of its LO, as for a device's.
 
+## The rfqontrol executor
+
+It reads the same files as the quantify executor: the backend config, the hardware config
+(`quantify-config.json`, which rfqontrol reads as qblox-scheduler's) and the quantify
+metadata, for the clusters' addresses.
+
+**Compiling.** `rfqontrol/program.py` writes each circuit as an OpenQASM 3 program on the
+device's qubits, declared as `q[i]` in the circuit's order. Each native gate is done by a
+`defcal` of the pulses the quantify executor plays for it, from the same calibration
+(`rfqontrol/device.py`): `rxy` a DRAG pulse, `rz` a phase shift, negated where the carrier
+goes ahead, `cz` the coupler's soft square pulse and its phase corrections, `measure` the
+readout pulse and a `capture_v1`. A shot starts with 500 µs idle; a reset is 300 µs idle. A
+`cal` block plays on the frames of its gates, its waveforms as samples a nanosecond apart, so
+a pulse-level job needs a `dt` of 1 ns. rfqontrol times the program as soon as possible, but
+the measurements of a run of them start together, as the quantify executor's schedule, as
+late as possible, starts them. A job's duration is its compiled shot's, times the shots.
+
+**Running.** rfqontrol's driver uploads each cluster's program, starts them, waits for them
+and reads the acquisitions, which are saved as the quantify executor's are: a variable per
+channel, its points by repetition, or their mean.
+
+**Simulated devices.** For a backend config with a `[simulator.chip]` section, it starts
+rfqontrol's twin with that chip (`rfqontrol/twin.py`), wired as the hardware config connects
+the metadata's one cluster, as the quantify executor wires tergite-twin's, and runs on the
+twin's cluster. The twin's first run builds the CZ's unitaries, some 20 s; a shot takes
+about 5 ms after that.
+
+**Where it differs.**
+
+- A `set_phase` in a `cal` block sets the frame's phase, as OpenPulse says, so it undoes the
+  `rz`s and shifts before it. The quantify executor resets the NCO's phase instead, which also
+  drops the phase the carrier has turned through since the shot began.
+- A readout module with no input wired reads through its first input, as qblox-scheduler
+  takes it; the executor adds those links to the hardware config until the rfqontrol it pins
+  does so itself.
+
 ## Adding an executor
 
-1. **Create the class.** Add a package beside `quantify` in `libs/quantum_executor/`, with a
+1. **Create the class.** Add a package beside `quantify` and `rfqontrol` in
+   `libs/quantum_executor/`, with a
    subclass of `QuantumExecutor` that implements the four methods above. If the backend needs
    a tune-up, such as training a discriminator, do it in the constructor and put the result
    in its `backend_config`; the heavy worker publishes that config to MSS once the executor

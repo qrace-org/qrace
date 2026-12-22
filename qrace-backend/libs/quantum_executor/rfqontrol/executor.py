@@ -1,0 +1,395 @@
+# This code is part of Tergite
+#
+# (C) Copyright Chalmers Next Labs AB 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE.txt file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+"""The rfqontrol executor: each circuit as an OpenQASM 3 program that rfqontrol compiles
+for the device's Qblox clusters and runs on them, or on its twin of a simulated chip"""
+
+import json
+import logging
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional
+
+import numpy as np
+import rfqontrol
+import xarray
+from rfqontrol.qblox import Cluster
+from rfqontrol.twin import Twin
+
+from libs.device_parameters import BackendConfig, DeviceCalibration
+from utils.exc import UnsupportedCircuitError
+
+from ..base.calibrator import CalibrationFiles, CalibratorName, get_calibrator
+from ..base.circuits import CircuitExperiment, QasmCircuit
+from ..base.executor import QuantumExecutor
+from ..base.pulse_limits import get_calibrated_frame_frequencies
+from ..base.qasm import to_native_circuit
+from ..base.quantum_job import get_experiment_name
+from ..base.quantum_job.dtos import MeasRet, NativeQobjConfig
+from ..base.quantum_job.typing import QExperimentResult
+from ..utils.instruments import CLUSTER_INSTRUMENT_TYPE, QuantifyMetadata
+from ..utils.logger import ExperimentLogger
+from .device import get_ahead_qubits, get_device
+from .program import Program, get_program
+from .twin import get_chip, get_modules, get_wiring
+
+# the executor's type, as BCC_EXECUTOR_TYPE names it
+EXECUTOR_TYPE = "rfqontrol"
+# how long a cluster may take to answer, and to finish beyond what its program plays
+CLUSTER_TIMEOUT = 10.0
+# the same of the twin of a simulated chip, which answers once it has played the chip
+TWIN_TIMEOUT = 300.0
+# the modules that read, whose inputs qblox-scheduler infers where none is wired
+READOUT_MODULE_TYPES = ("QRM", "QRM_RF")
+# the port of a cluster's SCPI server, where its address gives none
+SCPI_PORT = 5025
+_logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class CompiledProgram:
+    """A circuit's program, compiled for the clusters
+
+    Attributes:
+        program: the program, and where its acquisitions are kept
+        instructions: each cluster's instructions, by its name
+        shot_duration: the seconds one shot takes
+    """
+
+    program: Program
+    instructions: Mapping[str, Dict[str, Any]]
+    shot_duration: float
+
+
+class RfqontrolExecutor(QuantumExecutor):
+    """Runs a device's circuits with rfqontrol: on its clusters, or on rfqontrol's twin of
+    the chip of its backend config's simulator section"""
+
+    def __init__(
+        self,
+        quantify_config_file: Path,
+        quantify_metadata_file: Path,
+        backend_config: BackendConfig,
+        *,
+        data_dir: Path,
+        calib_node_conf: Optional[Path] = None,
+        calib_device_conf: Optional[Path] = None,
+        calib_spi_conf: Optional[Path] = None,
+        calib_seed_file: Optional[Path] = None,
+        calibrator: CalibratorName = "none",
+        **kwargs,
+    ):
+        """
+        Args:
+            quantify_config_file: the clusters' hardware config, qblox-scheduler's, which
+                rfqontrol reads as it is
+            quantify_metadata_file: the instruments: the clusters' addresses
+            backend_config: the device's backend config, with its calibration
+            data_dir: the directory where to save experiment data
+            calib_node_conf: the calibrator's settings of each node
+            calib_device_conf: the device's rough parameters
+            calib_spi_conf: the SPI rack's DAC of each coupler
+            calib_seed_file: the calibration seed
+            calibrator: the calibrator the device recalibrates with; none never
+                recalibrates it
+
+        Raises:
+            ValueError: the calibrator {name} runs on the {executors} executor, not ...
+            ValueError: a simulated chip plays behind one cluster, but the metadata lists {n}
+            RfqontrolError: the twin cannot start, or a cluster cannot be reached
+        """
+        super().__init__(data_dir=data_dir, backend_config=backend_config)
+        self._calibrator = get_calibrator(
+            calibrator,
+            CalibrationFiles(
+                seed_file=Path(calib_seed_file or ""),
+                device_config=Path(calib_device_conf or ""),
+                spi_config=Path(calib_spi_conf or ""),
+                node_config=Path(calib_node_conf or ""),
+            ),
+            EXECUTOR_TYPE,
+        )
+        self.hardware_config = _get_hardware_config(quantify_config_file)
+        self.metadata = QuantifyMetadata.from_yaml(quantify_metadata_file)
+        self._clusters = {
+            name: conf
+            for name, conf in self.metadata.root.items()
+            if conf.instrument_type == CLUSTER_INSTRUMENT_TYPE
+        }
+        self._twin = self._start_twin()
+        self._addresses = self._get_addresses()
+        self._apply_calibration()
+
+    def to_circuit_experiments(
+        self, circuits: List[QasmCircuit], native_config: NativeQobjConfig, /
+    ) -> List[CircuitExperiment[CompiledProgram]]:
+        """Compiles the circuits of a gate-level job to programs for the clusters, each
+        circuit qubit i being the i-th qubit by its number
+
+        Args:
+            circuits: the circuits of the job
+            native_config: the native config for the job
+
+        Returns:
+            an experiment per circuit, whose duration its compilation gives
+
+        Raises:
+            UnsupportedCircuitError: a circuit has a gate or qubits the device lacks, or
+                rfqontrol refuses its program
+        """
+        general = self.backend_config.general_config
+        qubit_ids = self.backend_config.device_config.qubit_numbers
+        experiments = []
+        for idx, circuit in enumerate(circuits):
+            native = to_native_circuit(
+                circuit,
+                dt=general.dt,
+                max_qubits=len(qubit_ids),
+                max_clbits=general.max_clbits,
+            )
+            program = get_program(
+                native,
+                self._device,
+                qubit_ids,
+                self._ahead,
+                self._frame_frequencies,
+                general.dt,
+            )
+            compiled = self._compile(program, native_config.shots)
+            experiments.append(
+                CircuitExperiment(
+                    name=get_experiment_name(circuit.name, idx + 1),
+                    schedule=compiled,
+                    duration=compiled.shot_duration * native_config.shots,
+                    readout=native.to_readout(qubit_ids),
+                )
+            )
+        return experiments
+
+    def run_native(
+        self,
+        experiment: CircuitExperiment[CompiledProgram],
+        /,
+        *,
+        native_config: NativeQobjConfig,
+        logger: ExperimentLogger,
+    ) -> QExperimentResult:
+        """Runs a circuit's program on the clusters
+
+        Args:
+            experiment: the experiment to run
+            native_config: native config for the job
+            logger: the logger for the given experiment
+
+        Returns:
+            xarray.Dataset of results, one data variable per acquisition channel
+        """
+        delay = self.metadata.experiment_delay
+        if delay > 0:
+            time.sleep(delay)
+        compiled = experiment.schedule
+        logger.info(f"Program of {experiment.name}:\n{compiled.program.text}")
+        answer_timeout = CLUSTER_TIMEOUT if self._twin is None else TWIN_TIMEOUT
+        timeout = experiment.duration + answer_timeout
+        clusters = {
+            name: Cluster.connect(self._addresses[name], answer_timeout)
+            for name in compiled.instructions
+        }
+        try:
+            for name, cluster in clusters.items():
+                cluster.prepare(compiled.instructions[name])
+            for name, cluster in clusters.items():
+                cluster.start(compiled.instructions[name])
+            results = {}
+            for name, cluster in clusters.items():
+                cluster.wait_done(compiled.instructions[name], timeout)
+                results.update(cluster.get_results(compiled.instructions[name]))
+        finally:
+            for cluster in clusters.values():
+                cluster.close()
+        return _get_dataset(
+            results,
+            compiled.program.labels,
+            is_averaged=native_config.meas_return == MeasRet.AVERAGED,
+        )
+
+    def recalibrate(self, **kwargs) -> DeviceCalibration | None:
+        """Recalibrates the device with its calibrator
+
+        Returns:
+            none: no calibrator runs on rfqontrol yet
+        """
+        return None
+
+    def close(self):
+        """Stops the twin of a simulated chip"""
+        if self._twin is not None:
+            self._twin.stop()
+            self._twin = None
+
+    def _apply_calibration(self) -> None:
+        """Takes the device's pulses from its backend config's calibration"""
+        self._device = get_device(self.backend_config)
+        self._ahead = get_ahead_qubits(
+            self._device, self.backend_config, self.hardware_config
+        )
+        self._frame_frequencies = get_calibrated_frame_frequencies(self.backend_config)
+
+    def _compile(self, program: Program, shots: int) -> CompiledProgram:
+        """Compiles a program to each cluster's instructions
+
+        Raises:
+            UnsupportedCircuitError: rfqontrol refuses the program
+        """
+        # as soon as possible: rfqontrol's as late as possible takes no program's placements
+        device_config = {
+            "name": self.backend_config.general_config.name,
+            "elements": {},
+            "edges": {},
+        }
+        try:
+            schedule = rfqontrol.convert_to_schedule(
+                program.text, time_step=self.backend_config.general_config.dt
+            )
+            schedule["repetitions"] = shots
+            timed = rfqontrol.compile_to_device(schedule, device_config)
+            compiled = rfqontrol.qblox.compile(timed, self.hardware_config)
+        except rfqontrol.RfqontrolError as exp:
+            raise UnsupportedCircuitError(f"rfqontrol refuses the circuit: {exp}")
+        instructions = {
+            name: value for name, value in compiled.items() if name != "generic"
+        }
+        return CompiledProgram(
+            program=program,
+            instructions=instructions,
+            shot_duration=_get_shot_duration(timed),
+        )
+
+    def _start_twin(self) -> Optional[Twin]:
+        """Starts the twin of the simulated chip of the backend config's simulator
+        section, behind the metadata's one cluster; none for a device on clusters
+
+        Raises:
+            ValueError: a simulated chip plays behind one cluster, but the metadata lists {n}
+        """
+        simulator = self.backend_config.simulator
+        if simulator is None:
+            return None
+        if len(self._clusters) != 1:
+            raise ValueError(
+                f"a simulated chip plays behind one cluster, but the instruments' "
+                f"metadata lists {len(self._clusters)}"
+            )
+        ((name, conf),) = self._clusters.items()
+        return Twin.start(
+            get_chip(simulator.chip, self.hardware_config),
+            get_wiring(simulator.chip, self.hardware_config, name),
+            cluster=name,
+            modules=get_modules(conf.modules or {}),
+        )
+
+    def _get_addresses(self) -> Dict[str, str]:
+        """Gets each cluster's address: the twin's for a simulated chip, else its own"""
+        if self._twin is not None:
+            return {name: self._twin.cluster_address for name in self._clusters}
+        return {
+            name: (
+                conf.ip_address
+                if ":" in str(conf.ip_address)
+                else f"{conf.ip_address}:{SCPI_PORT}"
+            )
+            for name, conf in self._clusters.items()
+        }
+
+
+def _get_hardware_config(file: Path) -> Dict[str, Any]:
+    """Reads the clusters' hardware config, its connectivity as the pairs rfqontrol takes
+    where it is networkx's node-link data, as qblox-scheduler writes it
+
+    A readout module none of whose inputs is wired reads each port it plays on through
+    its first complex input, as qblox-scheduler takes it; rfqontrol is given that input.
+    """
+    config = json.loads(Path(file).read_text())
+    connectivity = config.get("connectivity") or {}
+    graph = connectivity.get("graph") or []
+    if isinstance(graph, dict):
+        graph = [[link["source"], link["target"]] for link in graph.get("links", [])]
+    connectivity["graph"] = graph + _get_implied_inputs(config, graph)
+    return config
+
+
+def _get_implied_inputs(
+    config: Mapping[str, Any], graph: List[List[str]]
+) -> List[List[str]]:
+    """Gets the links from each readout module's first complex input to the ports its
+    complex outputs are wired to, on a module none of whose inputs is wired"""
+    readout_modules = {
+        f"{cluster}.module{slot}"
+        for cluster, description in (config.get("hardware_description") or {}).items()
+        for slot, module in (description.get("modules") or {}).items()
+        if module.get("instrument_type") in READOUT_MODULE_TYPES
+    }
+    outputs: Dict[str, List[str]] = {}
+    wired_inputs = set()
+    for edge in graph:
+        for channel, port in (edge, edge[::-1]):
+            module, _, name = str(channel).rpartition(".")
+            if module not in readout_modules:
+                continue
+            if "_input_" in name:
+                wired_inputs.add(module)
+            elif name.startswith("complex_output_"):
+                outputs.setdefault(module, []).append(port)
+    return [
+        [f"{module}.complex_input_0", port]
+        for module, ports in outputs.items()
+        if module not in wired_inputs
+        for port in ports
+    ]
+
+
+def _get_shot_duration(timed: Mapping[str, Any]) -> float:
+    """Gets how long one shot of a timed schedule lasts: until its last operation ends"""
+    end = 0.0
+    for operation in timed.get("operations", []):
+        duration = operation.get("duration")
+        if duration is None and operation.get("t_samples"):
+            duration = operation["t_samples"][-1] - operation["t_samples"][0]
+        end = max(end, operation.get("time", 0.0) + (duration or 0.0))
+    return end
+
+
+def _get_dataset(
+    results: Mapping[str, Mapping[str, Any]], labels: List[str], is_averaged: bool
+) -> xarray.Dataset:
+    """Gets the dataset of a run's results, a data variable per acquisition channel, its
+    IQ point of each shot, or their mean
+
+    Raises:
+        RuntimeError: the clusters kept no results of {label}
+    """
+    variables = {}
+    for channel, label in enumerate(labels):
+        result = results.get(label)
+        if result is None:
+            raise RuntimeError(f"the clusters kept no results of {label}")
+        values = np.asarray(result["values"], dtype=complex)
+        dimension = f"acq_index_{channel}"
+        if is_averaged:
+            variables[channel] = xarray.DataArray(
+                values.mean(keepdims=True), dims=(dimension,)
+            )
+        else:
+            variables[channel] = xarray.DataArray(
+                values.reshape(-1, 1), dims=("repetition", dimension)
+            )
+    return xarray.Dataset(variables)

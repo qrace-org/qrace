@@ -89,6 +89,7 @@ def get_chip_executor(
     seed_file: Path,
     phase_direction: Optional[str] = None,
     calibrator: str = "tuner",
+    executor_type: str = "quantify",
 ):
     """Gets the executor of the simulated chip device
 
@@ -98,11 +99,19 @@ def get_chip_executor(
         phase_direction: the phase direction of the chip's carriers and of the device
             config; none leaves it to the side the clusters' LOs sit on
         calibrator: the calibrator it recalibrates with
+        executor_type: the executor's type, quantify or rfqontrol
 
     Returns:
         the executor, for the caller to close
     """
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
+    if executor_type == "rfqontrol":
+        from libs.quantum_executor.rfqontrol.executor import (
+            RfqontrolExecutor as Executor,
+        )
+    else:
+        from libs.quantum_executor.quantify.executor import (
+            QuantifyExecutor as Executor,
+        )
 
     settings = toml.load(get_fixture_path("backend_config.simq2.toml"))
     if phase_direction is not None:
@@ -113,7 +122,7 @@ def get_chip_executor(
             qubit["phase_direction"] = phase_direction
     backend_config_file = directory / "backend_config.toml"
     backend_config_file.write_text(toml.dumps(settings))
-    return QuantifyExecutor(
+    return Executor(
         quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
         quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
         backend_config=BackendConfig.from_toml(
