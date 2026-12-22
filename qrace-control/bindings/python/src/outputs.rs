@@ -19,6 +19,7 @@ use pyo3::prelude::*;
 use rfqontrol::qblox::AcquisitionResult;
 use rfqontrol::schedule::{OutputResult as RustOutputResult, OutputType, OutputValues};
 
+use crate::documents::DeviceConfig;
 use crate::error::{get_invalid_input_err, to_py_err};
 use crate::qasm::get_options;
 use crate::record::{Field, Place, get_argument, record};
@@ -112,10 +113,11 @@ record! {
 ///
 /// `results` are those of all the clusters that ran the program, `repetitions` is what it was
 /// compiled for, and `inputs`, `includes`, `time_step` and `loop_strategy` are those it was
-/// compiled with.
+/// compiled with. `device` is the device it was compiled for, which a program with a
+/// `durationof` or a `stretch` of its gates needs.
 #[pyfunction]
 #[expect(clippy::too_many_arguments, reason = "the keywords of a conversion")]
-#[pyo3(signature = (program, results, repetitions, *, inputs=None, includes=None, time_step=None, loop_strategy=None))]
+#[pyo3(signature = (program, results, repetitions, *, inputs=None, includes=None, time_step=None, loop_strategy=None, device=None))]
 pub(crate) fn compute_outputs<'py>(
     py: Python<'py>,
     program: &str,
@@ -125,10 +127,11 @@ pub(crate) fn compute_outputs<'py>(
     includes: Option<&Bound<'py, PyAny>>,
     time_step: Option<&Bound<'py, PyAny>>,
     loop_strategy: Option<&Bound<'py, PyAny>>,
+    device: Option<&Bound<'py, DeviceConfig>>,
 ) -> PyResult<BTreeMap<String, OutputResult>> {
     let results: BTreeMap<String, AcquisitionResult> = get_argument(results, "results")?;
     let repetitions: u32 = get_argument(repetitions, "repetitions")?;
-    let options = get_options(inputs, includes, time_step, loop_strategy)?;
+    let options = get_options(inputs, includes, time_step, loop_strategy, device)?;
     let outputs = py
         .detach(|| rfqontrol::compute_outputs(program, &results, repetitions, &options))
         .map_err(|error| to_py_err(&error))?;

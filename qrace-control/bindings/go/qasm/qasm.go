@@ -36,6 +36,10 @@ type Options struct {
 	// a loop of the instrument can step. It is such a schedule.LoopOperation unless this is
 	// schedule.Unrolled, which writes every loop out, pass after pass.
 	LoopStrategy schedule.LoopStrategy
+	// Device is the device the program is for, which says how long its gates take: a
+	// durationof or a stretch of them is rfqontrol.Unsupported without it. Compiling a
+	// program uses the device it compiles for instead.
+	Device schedule.DeviceConfig
 }
 
 type inputKind int
@@ -97,7 +101,9 @@ func getDimensions(length int, dimensions []int) []int {
 //
 // It fails with rfqontrol.InvalidInput if an input is not a value an input takes.
 func (options Options) Build() (*ffi.ConversionOptions, error) {
-	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 && options.LoopStrategy == 0 {
+	hasDevice := options.Device != (schedule.DeviceConfig{})
+	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 && options.LoopStrategy == 0 &&
+		!hasDevice {
 		return nil, nil
 	}
 	built, err := ffi.NewConversionOptions()
@@ -131,6 +137,11 @@ func (options Options) Build() (*ffi.ConversionOptions, error) {
 	}
 	if options.TimeStep != 0 {
 		if err := built.SetTimeStep(options.TimeStep); err != nil {
+			return nil, err
+		}
+	}
+	if hasDevice {
+		if err := built.SetDevice(options.Device.Document()); err != nil {
 			return nil, err
 		}
 	}

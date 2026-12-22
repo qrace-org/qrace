@@ -288,7 +288,7 @@ typedef struct RfqClusterInstructions RfqClusterInstructions;
 typedef struct RfqCompiledInstructions RfqCompiledInstructions;
 
 // What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
-// it includes and how long `1dt` is.
+// it includes, how long `1dt` is and the device whose gates are timed.
 typedef struct RfqConversionOptions RfqConversionOptions;
 
 // A qblox-scheduler device configuration, checked.
@@ -1457,6 +1457,17 @@ RfqStatus rfq_conversion_options_add_include(struct RfqConversionOptions *option
 // `options` must be a handle of conversion options nothing else is using.
 RfqStatus rfq_conversion_options_set_time_step(struct RfqConversionOptions *options,
                                                double time_step);
+
+// Gives the device the program is for, which says how long its gates take: a `durationof` or a
+// `stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`
+// uses the device it compiles for, whatever is given here. The options keep a copy.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options nothing else is using, and `device` a handle
+// of a device configuration.
+RfqStatus rfq_conversion_options_set_device(struct RfqConversionOptions *options,
+                                            const struct RfqDeviceConfig *device);
 
 // Says how a `for` over a range is converted whose passes differ only in what a loop of the
 // instrument can step: `strategy` is an `RfqLoopStrategy`. It is such a loop unless the

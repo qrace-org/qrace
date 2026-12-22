@@ -753,11 +753,10 @@ done, and it changes nothing, not a frame or a bit. It is a `duration` like any 
 block has gates, delays, barriers, measurements, resets, boxes, `for` loops and calls.
 
 How long a gate takes is what compiling the block for the device makes of it. `compile` has the
-device; a program that is only converted is given it in Rust as `ConversionOptions::device`, and
-without it a block of pulses and delays is timed and a gate that the device does is `Unsupported`.
-[`compute_outputs`](#outputs) converts the program again, so for such a program it needs
-`ConversionOptions::device` too. Python, Go and C give the device when a program is compiled, and
-have no way to give it to a conversion or to the outputs.
+device. A program that is only converted, or whose [outputs](#outputs) are computed, is given it:
+`ConversionOptions::device` in Rust, `device=` of `convert_to_schedule` and `compute_outputs` in
+Python, `rfq_conversion_options_set_device` in C and `qasm.Options.Device` in Go. Without it a
+block of pulses and delays is timed, and a gate that the device does is `Unsupported`.
 
 ### Stretches
 

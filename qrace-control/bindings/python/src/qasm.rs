@@ -76,14 +76,17 @@ impl Field for Input {
     }
 }
 
-/// What a program is given: the values of its inputs, the files it includes and the time step.
+/// What a program is given: the values of its inputs, the files it includes, the time step and
+/// the device whose gates are timed.
 pub(crate) fn get_options(
     inputs: Option<&Bound<'_, PyAny>>,
     includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
     loop_strategy: Option<&Bound<'_, PyAny>>,
+    device: Option<&Bound<'_, DeviceConfig>>,
 ) -> PyResult<ConversionOptions> {
     let mut options = ConversionOptions::default();
+    options.device = device.map(|device| device.get().inner.clone());
     if let Some(inputs) = inputs {
         options.inputs = get_argument::<BTreeMap<String, Input>>(inputs, "inputs")?;
     }
@@ -106,9 +109,12 @@ pub(crate) fn get_options(
 /// the text of each file the program includes, by the name it is included as. `time_step` is
 /// how long `1dt` is, in seconds. A `for` over a range that the instrument can run is a
 /// `LoopOperation` of the schedule; with the `loop_strategy` `LoopStrategy.UNROLLED` every loop
-/// is written out.
+/// is written out. `device` is the device the program is for, which says how long its gates
+/// take: a `durationof` or a `stretch` of them needs it.
 #[pyfunction]
-#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, loop_strategy=None, repetitions=None))]
+// The arguments are those of the Python function, which takes all but the first by name.
+#[expect(clippy::too_many_arguments)]
+#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, loop_strategy=None, repetitions=None, device=None))]
 pub(crate) fn convert_to_schedule(
     py: Python<'_>,
     program: &str,
@@ -117,8 +123,9 @@ pub(crate) fn convert_to_schedule(
     time_step: Option<&Bound<'_, PyAny>>,
     loop_strategy: Option<&Bound<'_, PyAny>>,
     repetitions: Option<&Bound<'_, PyAny>>,
+    device: Option<&Bound<'_, DeviceConfig>>,
 ) -> PyResult<Schedule> {
-    let options = get_options(inputs, includes, time_step, loop_strategy)?;
+    let options = get_options(inputs, includes, time_step, loop_strategy, device)?;
     let repetitions: Option<u32> = (repetitions)
         .map(|repetitions| get_argument(repetitions, "repetitions"))
         .transpose()?;
@@ -157,7 +164,8 @@ pub(crate) fn compile(
         .map(|repetitions| get_argument(repetitions, "repetitions"))
         .transpose()?
         .unwrap_or(1);
-    let options = get_options(inputs, includes, time_step, loop_strategy)?;
+    // `compile_with` times the gates on the device it compiles for.
+    let options = get_options(inputs, includes, time_step, loop_strategy, None)?;
     let compiled = py
         .detach(|| rfqontrol::compile_with(program, repetitions, device, hardware, &options))
         .map_err(|error| to_py_err(&error))?;

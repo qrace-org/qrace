@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - OpenQASM `durationof`, as long as compiling its block for the device makes it
-  (`ConversionOptions::device`, which `compile_with` sets).
+  (`ConversionOptions::device`, which `compile_with` sets; `device` of `convert_to_schedule` and
+  `compute_outputs` in Python, `rfq_conversion_options_set_device` in C, `qasm.Options.Device` in Go).
 - OpenQASM `stretch` in the delays of a `box`, solved so that its lines fill it.
 - OpenPulse `get_phase`, of a clock that only its own frame changes the phase of.
 - An `output` of a `bool`, an `int`, a `uint`, a `float`, an `angle`, bits or an array of these is
