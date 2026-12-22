@@ -308,7 +308,7 @@ wheels = [
 [[package]]
 name = "rfqontrol"
 version = "2026.12.0"
-source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=935ba3db51377a518ae179a706b9bf19c1ba9150#935ba3db51377a518ae179a706b9bf19c1ba9150" }
+source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=0ce8d4bfe94c5aa19b1e64504b2ee756123534be#0ce8d4bfe94c5aa19b1e64504b2ee756123534be" }
 
 [[package]]
 name = "rfqontrol-tuner"
@@ -328,7 +328,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=1.24" },
-    { name = "rfqontrol", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=935ba3db51377a518ae179a706b9bf19c1ba9150" },
+    { name = "rfqontrol", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=0ce8d4bfe94c5aa19b1e64504b2ee756123534be" },
 ]
 
 [package.metadata.requires-dev]

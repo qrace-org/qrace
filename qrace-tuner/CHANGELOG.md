@@ -164,8 +164,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   tune and benchmark both chips' CZs in about 6 minutes.
 - rfqontrol at 90d0451, whose twin takes a coupler's direct coupling between its qubits. The test chips
   leave it out, as Chalmers' papers give none.
-- rfqontrol at 935ba3d, whose Python, Go and C take its own types, checked once in Rust, and whose twin's
-  results do not depend on the machine.
+- rfqontrol at 0ce8d4b, whose Python, Go and C take its own types, checked once in Rust, whose twin's
+  results do not depend on the machine, and whose twin leaves each shot in the state a reading finds, so
+  that readings keep their correlations; a CZ test on the twin takes about twice as long.
 - Python, Go and C take the tuner's own types, checked once in Rust, and no text or JSON a caller
   assembles. `DeviceConfig`, `NodeConfig`, `SpiConfig` and `DeviceState` are read from TOML, JSON, a dict
   or a file, and refused there; a session takes them, rfqontrol's hardware configuration, and its other
