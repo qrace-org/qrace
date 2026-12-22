@@ -143,6 +143,45 @@ fn a_program_runs_and_its_outputs_are_worked_out_from_the_bits_of_each_shot() {
     assert!(refused.message.contains("no bit 'c'"), "{refused}");
 }
 
+/// A sweep that the instrument runs as a loop gives the bits of each pass, as one written out.
+#[test]
+fn the_outputs_of_a_sweep_run_as_a_loop_are_worked_out_from_each_pass() {
+    let program = "OPENQASM 3; qubit q; bit c; output int ones; ones = 0;
+        for int i in [0:3] { x q; delay[i * 20ns + 40ns] q; c = measure q; ones += int(c); }";
+    let tree = rfqontrol::qasm::parse(program).unwrap();
+    let schedule = rfqontrol::schedule::convert_to_schedule(&tree).unwrap();
+    let json = serde_json::to_string(&schedule).unwrap();
+    assert!(json.contains("LoopOperation"), "{json}");
+    let compiled = compile(program, SHOTS, &get_device(), &get_hardware()).unwrap();
+    let instructions = &compiled.clusters["cluster0"];
+    let emulator = start_emulator(&ClusterConfig {
+        modules: BTreeMap::from([(QCM_SLOT, ModuleType::QcmRf), (QRM_SLOT, ModuleType::QrmRf)]),
+        ..ClusterConfig::default()
+    });
+    let mut cluster = Cluster::connect(&emulator.get_address(), TIMEOUT).unwrap();
+    cluster.prepare(instructions).unwrap();
+    let measured: Vec<u32> = (0..4 * SHOTS).map(|bin| (bin * 7 / 3) % 2).collect();
+    let bins = measured.iter().map(|threshold| RawBin {
+        is_valid: true,
+        path0: 0,
+        path1: 0,
+        threshold: *threshold,
+        avg_cnt: 1,
+    });
+    emulator.set_next_bins(QRM_SLOT, 0, "0", bins.collect());
+    cluster.start(instructions).unwrap();
+    cluster.wait_done(instructions, TIMEOUT).unwrap();
+    let results = cluster.get_results(instructions).unwrap();
+
+    let outputs = compute_outputs(program, &results, SHOTS, &ConversionOptions::default()).unwrap();
+
+    let ones: Vec<i64> = measured
+        .chunks(4)
+        .map(|shot| shot.iter().map(|bit| i64::from(*bit)).sum())
+        .collect();
+    assert_eq!(outputs["ones"].values, OutputValues::Int(ones));
+}
+
 #[test]
 fn a_program_plays_on_what_it_measured() {
     let compiled = compile(FEEDBACK, SHOTS, &get_device(), &get_hardware()).unwrap();

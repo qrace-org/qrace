@@ -111,9 +111,11 @@ record! {
 /// Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
 ///
 /// `results` are those of all the clusters that ran the program, `repetitions` is what it was
-/// compiled for, and `inputs`, `includes` and `time_step` are those it was compiled with.
+/// compiled for, and `inputs`, `includes`, `time_step` and `loop_strategy` are those it was
+/// compiled with.
 #[pyfunction]
-#[pyo3(signature = (program, results, repetitions, *, inputs=None, includes=None, time_step=None))]
+#[expect(clippy::too_many_arguments, reason = "the keywords of a conversion")]
+#[pyo3(signature = (program, results, repetitions, *, inputs=None, includes=None, time_step=None, loop_strategy=None))]
 pub(crate) fn compute_outputs<'py>(
     py: Python<'py>,
     program: &str,
@@ -122,10 +124,11 @@ pub(crate) fn compute_outputs<'py>(
     inputs: Option<&Bound<'py, PyAny>>,
     includes: Option<&Bound<'py, PyAny>>,
     time_step: Option<&Bound<'py, PyAny>>,
+    loop_strategy: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<BTreeMap<String, OutputResult>> {
     let results: BTreeMap<String, AcquisitionResult> = get_argument(results, "results")?;
     let repetitions: u32 = get_argument(repetitions, "repetitions")?;
-    let options = get_options(inputs, includes, time_step)?;
+    let options = get_options(inputs, includes, time_step, loop_strategy)?;
     let outputs = py
         .detach(|| rfqontrol::compute_outputs(program, &results, repetitions, &options))
         .map_err(|error| to_py_err(&error))?;

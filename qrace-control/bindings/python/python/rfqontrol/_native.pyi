@@ -1659,11 +1659,13 @@ def compute_outputs(
     inputs: abc.Mapping[str, bool | int | float | abc.Sequence[Any]] | None = None,
     includes: abc.Mapping[str, str] | None = None,
     time_step: float | None = None,
+    loop_strategy: LoopStrategy | None = None,
 ) -> dict[str, OutputResult]:
     """Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
 
     `results` are those of all the clusters that ran the program, `repetitions` is what it was
-    compiled for, and `inputs`, `includes` and `time_step` are those it was compiled with.
+    compiled for, and `inputs`, `includes`, `time_step` and `loop_strategy` are those it was
+    compiled with.
     """
 
 def compile_to_device(schedule: Schedule, device_config: DeviceConfig) -> TimedSchedule:
