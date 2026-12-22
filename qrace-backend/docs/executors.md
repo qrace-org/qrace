@@ -199,8 +199,10 @@ channel, its points by repetition, or their mean.
 **Simulated devices.** For a backend config with a `[simulator.chip]` section, it starts
 rfqontrol's twin with that chip (`rfqontrol/twin.py`), wired as the hardware config connects
 the metadata's one cluster, as the quantify executor wires tergite-twin's, and runs on the
-twin's cluster. The twin's first run builds the CZ's unitaries, some 20 s; a shot takes
-about 5 ms after that.
+twin's cluster. The chip and the wiring are rfqontrol's own typed objects, built from the
+parsed chip config, and the hardware config is read into rfqontrol's once, when the
+executor starts. A CZ's carrier phase is rounded to the chip's `flux_phase_bins`, so that
+a shot of 20 CZs takes some 15 ms, as on tergite-twin.
 
 A readout module with no input wired reads through its first input, as qblox-scheduler
 takes it.

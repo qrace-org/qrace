@@ -18,6 +18,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Added rfqontrol to the installers, and its wheels for Linux and macOS to each release, built from the
   commit `uv.lock` pins by `pkg/build-rfqontrol.sh`; building them needs Rust. GitLab CI runs the
   rfqontrol executor's tests.
+- Added `flux_phase_bins` to a simulated chip: rfqontrol's twin rounds a CZ's carrier phase to that many bins a
+  turn, 64 by default as tergite-twin does, so a shot of 20 CZs takes some 15 ms where it took 100; 0 plays it
+  exactly.
 - Added the rfqontrol executor's published frames and `defcal`s, of `x`, `sx`, `rz` and `cz`: the samples and
   phase shifts its gates play, so that a job's copy of one plays what the gate plays.
 

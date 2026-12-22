@@ -22,7 +22,13 @@ from typing import Any, Dict, List, Mapping, Optional
 import numpy as np
 import rfqontrol
 import xarray
-from rfqontrol.qblox import Cluster
+from rfqontrol import DeviceConfig
+from rfqontrol.qblox import (
+    AcquisitionResult,
+    Cluster,
+    ClusterInstructions,
+    HardwareConfig,
+)
 from rfqontrol.twin import Twin
 
 from libs.device_parameters import BackendConfig, DeviceCalibration
@@ -65,7 +71,7 @@ class CompiledProgram:
     """
 
     program: Program
-    instructions: Mapping[str, Dict[str, Any]]
+    instructions: Mapping[str, ClusterInstructions]
     shot_duration: float
 
 
@@ -118,6 +124,9 @@ class RfqontrolExecutor(QuantumExecutor):
             EXECUTOR_TYPE,
         )
         self.hardware_config = _get_hardware_config(quantify_config_file)
+        # read once, and checked there, for rfqontrol to compile with
+        self._hardware_config = HardwareConfig.from_dict(self.hardware_config)
+        self._device_config = DeviceConfig(name=backend_config.general_config.name)
         self.metadata = QuantifyMetadata.from_yaml(quantify_metadata_file)
         self._clusters = {
             name: conf
@@ -267,28 +276,22 @@ class RfqontrolExecutor(QuantumExecutor):
         Raises:
             UnsupportedCircuitError: rfqontrol refuses the program
         """
-        # as soon as possible: rfqontrol's as late as possible takes no program's placements
-        device_config = {
-            "name": self.backend_config.general_config.name,
-            "elements": {},
-            "edges": {},
-        }
+        # as soon as possible, as the device config's default: rfqontrol's as late as
+        # possible takes no program's placements
         try:
             schedule = rfqontrol.convert_to_schedule(
-                program.text, time_step=self.backend_config.general_config.dt
+                program.text,
+                time_step=self.backend_config.general_config.dt,
+                repetitions=shots,
             )
-            schedule["repetitions"] = shots
-            timed = rfqontrol.compile_to_device(schedule, device_config)
-            compiled = rfqontrol.qblox.compile(timed, self.hardware_config)
+            timed = rfqontrol.compile_to_device(schedule, self._device_config)
+            compiled = rfqontrol.qblox.compile(timed, self._hardware_config)
         except rfqontrol.RfqontrolError as exp:
             raise UnsupportedCircuitError(f"rfqontrol refuses the circuit: {exp}")
-        instructions = {
-            name: value for name, value in compiled.items() if name != "generic"
-        }
         return CompiledProgram(
             program=program,
-            instructions=instructions,
-            shot_duration=_get_shot_duration(timed),
+            instructions=compiled.clusters,
+            shot_duration=timed.duration,
         )
 
     def _start_twin(self) -> Optional[Twin]:
@@ -341,19 +344,8 @@ def _get_hardware_config(file: Path) -> Dict[str, Any]:
     return config
 
 
-def _get_shot_duration(timed: Mapping[str, Any]) -> float:
-    """Gets how long one shot of a timed schedule lasts: until its last operation ends"""
-    end = 0.0
-    for operation in timed.get("operations", []):
-        duration = operation.get("duration")
-        if duration is None and operation.get("t_samples"):
-            duration = operation["t_samples"][-1] - operation["t_samples"][0]
-        end = max(end, operation.get("time", 0.0) + (duration or 0.0))
-    return end
-
-
 def _get_dataset(
-    results: Mapping[str, Mapping[str, Any]], labels: List[str], is_averaged: bool
+    results: Mapping[str, AcquisitionResult], labels: List[str], is_averaged: bool
 ) -> xarray.Dataset:
     """Gets the dataset of a run's results, a data variable per acquisition channel, its
     IQ point of each shot, or their mean
@@ -366,7 +358,7 @@ def _get_dataset(
         result = results.get(label)
         if result is None:
             raise RuntimeError(f"the clusters kept no results of {label}")
-        values = np.asarray(result["values"], dtype=complex)
+        values = np.asarray(result.values, dtype=complex)
         dimension = f"acq_index_{channel}"
         if is_averaged:
             variables[channel] = xarray.DataArray(

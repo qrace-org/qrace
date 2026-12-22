@@ -16,7 +16,18 @@ quantify executor wires tergite-twin's"""
 import re
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
-import toml
+from rfqontrol.twin import (
+    Chip,
+    Connector,
+    Coupler,
+    Feedline,
+    FluxLine,
+    ModuleType,
+    PhaseDirection,
+    Resonator,
+    Transmon,
+    Wiring,
+)
 
 from libs.device_parameters.dtos import ChipConfig
 
@@ -24,14 +35,6 @@ from .device import get_default_phase_direction
 
 # the frequency of the mixer that takes a coupler's flux line down to its modulation
 CZ_MIXER_FREQUENCY = 4.4e9
-# the twin's name of each module type of the instruments' metadata
-MODULE_TYPES = {
-    "QCM": "qcm",
-    "QCM_RF": "qcm-rf",
-    "QRM": "qrm",
-    "QRM_RF": "qrm-rf",
-    "QTM": "qtm",
-}
 _OUTPUT = re.compile(
     r"^(?P<cluster>.+)\.module(?P<slot>\d+)\.complex_output_(?P<index>\d+)$"
 )
@@ -39,8 +42,8 @@ _OUTPUT = re.compile(
 
 def get_chip(
     chip: ChipConfig, hardware_config: Optional[Mapping[str, Any]] = None
-) -> str:
-    """Gets the chip as rfqontrol's twin takes it, in TOML
+) -> Chip:
+    """Gets the chip as rfqontrol's twin takes it
 
     Args:
         chip: the chip's true parameters, as the backend config gives them
@@ -48,49 +51,69 @@ def get_chip(
             moves the carriers of the qubits that the chip does not say it of
 
     Returns:
-        the chip's TOML
+        the chip, which rfqontrol has checked
+
+    Raises:
+        RfqontrolError: rfqontrol refuses a value of the chip
     """
-    transmons = {}
-    for name, qubit in chip.qubits.items():
-        transmon = qubit.model_dump(exclude_none=True)
-        transmon["phase_direction"] = qubit.phase_direction or (
-            get_default_phase_direction(name, qubit.frequency, hardware_config)
+    transmons = {
+        name: Transmon(
+            frequency=qubit.frequency,
+            anharmonicity=qubit.anharmonicity,
+            rabi_frequency=qubit.rabi_frequency,
+            t1=qubit.t1,
+            t2=qubit.t2,
+            phase_direction=PhaseDirection(
+                qubit.phase_direction
+                or get_default_phase_direction(name, qubit.frequency, hardware_config)
+            ),
         )
-        transmons[name] = transmon
+        for name, qubit in chip.qubits.items()
+    }
+    resonators = {
+        name: Resonator(
+            frequency=resonator.frequency,
+            dispersive_shift=resonator.dispersive_shift,
+            bare_frequency=resonator.bare_frequency,
+            critical_amplitude=resonator.critical_amplitude,
+            internal_quality=resonator.internal_quality,
+            coupling_quality=resonator.coupling_quality,
+        )
+        for name, resonator in chip.resonators.items()
+    }
     couplers = {}
     for name, coupler in chip.couplers.items():
-        parameters = coupler.model_dump(exclude_none=True)
         qubits = name.split("_")
-        couplings = parameters.pop("couplings")
-        # the chip's flux is per amplitude of the pulse the cluster plays; the twin's, per
-        # amplitude at the chip, which the CZ mixer halves
-        parameters["flux_per_amplitude"] *= 2
-        couplers[name] = {
-            "transmons": qubits,
-            "couplings": [couplings[qubit] for qubit in qubits],
-            **parameters,
-        }
-    document: Dict[str, Any] = {
-        "static_zz": chip.should_simulate_static_zz,
-        "transmons": transmons,
-        "resonators": {
-            name: resonator.model_dump(exclude_none=True)
-            for name, resonator in chip.resonators.items()
-        },
-    }
-    if couplers:
-        document["couplers"] = couplers
-    if chip.noise_seed is not None:
-        document["noise_seed"] = chip.noise_seed
-    return toml.dumps(document)
+        couplers[name] = Coupler(
+            transmons=qubits,
+            max_frequency=coupler.max_frequency,
+            anharmonicity=coupler.anharmonicity,
+            couplings=[coupler.couplings[qubit] for qubit in qubits],
+            asymmetry=coupler.asymmetry,
+            t1=coupler.t1,
+            t2=coupler.t2,
+            flux_offset=coupler.flux_offset,
+            flux_per_current=coupler.flux_per_current,
+            # the chip's flux is per amplitude of the pulse the cluster plays; the twin's,
+            # per amplitude at the chip, which the CZ mixer halves
+            flux_per_amplitude=coupler.flux_per_amplitude * 2,
+        )
+    return Chip(
+        transmons=transmons,
+        resonators=resonators,
+        couplers=couplers,
+        static_zz=chip.should_simulate_static_zz,
+        noise_seed=chip.noise_seed,
+        flux_phase_bins=chip.flux_phase_bins or None,
+    )
 
 
 def get_wiring(
     chip: ChipConfig, hardware_config: Mapping[str, Any], cluster: str
-) -> str:
-    """Gets the cluster's wiring to the chip, in TOML: the outputs the hardware config
-    connects to its qubits' drive lines, its couplers' flux lines, through the CZ mixer,
-    and its resonators' feedlines, each read on its module's input
+) -> Wiring:
+    """Gets the cluster's wiring to the chip: the outputs the hardware config connects to
+    its qubits' drive lines, its couplers' flux lines, through the CZ mixer, and its
+    resonators' feedlines, each read on its module's input
 
     Args:
         chip: the chip's true parameters
@@ -98,36 +121,39 @@ def get_wiring(
         cluster: the name of the cluster
 
     Returns:
-        the wiring's TOML, of the chip's qubits and couplers alone
+        the wiring of the chip's qubits and couplers alone, which rfqontrol has checked
+
+    Raises:
+        RfqontrolError: rfqontrol refuses a connection
     """
-    drives: Dict[str, Dict[str, Any]] = {}
-    fluxes: Dict[str, Dict[str, Any]] = {}
+    drives: Dict[str, Connector] = {}
+    fluxes: Dict[str, FluxLine] = {}
     feedlines: Dict[Tuple[int, int], List[str]] = {}
     for slot, index, element, line in _get_connections(hardware_config, cluster):
-        output = {"component": cluster, "slot": slot, "index": index}
+        output = Connector(component=cluster, slot=slot, index=index)
         if line == "mw" and element in chip.qubits:
             drives[element] = output
         elif line == "fl" and element in chip.couplers:
-            fluxes[element] = {"port": output, "mixer_frequency": CZ_MIXER_FREQUENCY}
+            fluxes[element] = FluxLine(port=output, mixer_frequency=CZ_MIXER_FREQUENCY)
         elif line == "res" and element in chip.qubits:
             feedlines.setdefault((slot, index), []).append(element)
-    document: Dict[str, Any] = {"drives": drives}
-    if fluxes:
-        document["fluxes"] = fluxes
-    document["feedlines"] = [
-        {
-            "transmons": transmons,
-            "source": {"component": cluster, "slot": slot, "index": index},
-            "sink": {"component": cluster, "slot": slot, "index": 0},
-            "delay": 0,
-            "noise": chip.readout_noise,
-        }
-        for (slot, index), transmons in sorted(feedlines.items())
-    ]
-    return toml.dumps(document)
+    return Wiring(
+        drives=drives,
+        fluxes=fluxes,
+        feedlines=[
+            Feedline(
+                transmons=transmons,
+                source=Connector(component=cluster, slot=slot, index=index),
+                sink=Connector(component=cluster, slot=slot, index=0),
+                delay=0,
+                noise=chip.readout_noise,
+            )
+            for (slot, index), transmons in sorted(feedlines.items())
+        ],
+    )
 
 
-def get_modules(modules: Mapping[str, Any]) -> Dict[int, str]:
+def get_modules(modules: Mapping[str, Any]) -> Dict[int, ModuleType]:
     """Gets the twin's type of each of a cluster's modules, by slot
 
     Args:
@@ -137,7 +163,7 @@ def get_modules(modules: Mapping[str, Any]) -> Dict[int, str]:
         each module's type, by slot
     """
     return {
-        int(slot): MODULE_TYPES[module.instrument_type]
+        int(slot): ModuleType[module.instrument_type]
         for slot, module in modules.items()
     }
 

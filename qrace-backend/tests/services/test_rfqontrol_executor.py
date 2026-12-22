@@ -12,6 +12,7 @@
 """Tests of the rfqontrol executor, on rfqontrol's twin of the test chip"""
 
 import json
+from typing import Any, Dict
 
 import pytest
 import toml
@@ -26,7 +27,7 @@ from libs.quantum_executor.rfqontrol.executor import (  # noqa: E402
     _get_hardware_config,
 )
 from libs.quantum_executor.rfqontrol.program import get_program  # noqa: E402
-from libs.quantum_executor.rfqontrol.twin import get_wiring  # noqa: E402
+from libs.quantum_executor.rfqontrol.twin import get_chip, get_wiring  # noqa: E402
 from tests.utils.chips import (  # noqa: E402
     BELL_STATE,
     BELL_STATE_SHARES,
@@ -169,28 +170,23 @@ def test_a_circuit_on_a_qubit_the_device_lacks_is_refused(executor):
 def test_the_twin_is_wired_as_the_hardware_config_connects_the_cluster():
     """As the quantify executor wires tergite-twin's: drives, the coupler's flux line
     through the CZ mixer, and the feedline its readout module plays and reads"""
-    wiring = toml.loads(
-        get_wiring(
-            get_chip_config(),
-            _get_hardware_config(TEST_QUANTIFY_CONFIG_FILE),
-            "clusterA",
-        )
-    )
+    wiring = get_wiring(
+        get_chip_config(),
+        _get_hardware_config(TEST_QUANTIFY_CONFIG_FILE),
+        "clusterA",
+    ).to_dict()
 
-    assert wiring["drives"] == {
-        "q12": {"component": "clusterA", "slot": 7, "index": 0},
-        "q13": {"component": "clusterA", "slot": 8, "index": 0},
-    }
+    def port(slot: int, index: int) -> Dict[str, Any]:
+        return {"component": "clusterA", "slot": slot, "index": index, "gain": 0.0}
+
+    assert wiring["drives"] == {"q12": port(7, 0), "q13": port(8, 0)}
     assert wiring["fluxes"] == {
-        "q12_q13": {
-            "port": {"component": "clusterA", "slot": 11, "index": 1},
-            "mixer_frequency": 4.4e9,
-        }
+        "q12_q13": {"port": port(11, 1), "mixer_frequency": 4.4e9}
     }
     (feedline,) = wiring["feedlines"]
-    assert feedline["transmons"] == ["q12", "q13"]
-    assert feedline["source"] == {"component": "clusterA", "slot": 17, "index": 0}
-    assert feedline["sink"] == {"component": "clusterA", "slot": 17, "index": 0}
+    assert list(feedline["transmons"]) == ["q12", "q13"]
+    assert feedline["source"] == port(17, 0)
+    assert feedline["sink"] == port(17, 0)
 
 
 def test_the_hardware_configs_graph_is_read_as_the_pairs_rfqontrol_takes():
@@ -213,9 +209,28 @@ def test_a_readout_module_with_no_input_wired_reads_through_its_first(executor):
 
     (experiment,) = executor.to_circuit_experiments([circuit], native_config)
 
-    readout = experiment.schedule.instructions["clusterA"]["modules"][17]
-    (sequencer,) = readout["sequencers"].values()
+    instructions = experiment.schedule.instructions["clusterA"].to_dict()
+    (sequencer,) = instructions["modules"][17]["sequencers"].values()
     assert sequencer["settings"]["connected_input_indices"] == [0, 1]
+
+
+def test_the_twins_chip_is_the_backend_configs_with_its_flux_rounding():
+    """Built from the parsed chip config, its flux per amplitude at the chip, past the CZ
+    mixer, and its flux phases rounded as the chip config says"""
+    chip_config = get_chip_config()
+
+    chip = get_chip(chip_config)
+
+    assert sorted(chip.transmons) == sorted(chip_config.qubits)
+    assert chip.flux_phase_bins == chip_config.flux_phase_bins == 64
+    for name, coupler in chip.couplers.items():
+        assert coupler.flux_per_amplitude == pytest.approx(
+            2 * chip_config.couplers[name].flux_per_amplitude
+        )
+    exact = chip_config.model_copy(update={"flux_phase_bins": 0})
+    assert get_chip(exact).flux_phase_bins is None
+    with pytest.raises(ValueError, match="flux_phase_bins"):
+        chip_config.model_validate({**chip_config.model_dump(), "flux_phase_bins": 2})
 
 
 def test_an_rfqontrol_executor_is_initialized_for_its_type(mocker):
@@ -342,7 +357,8 @@ def _get_timed_operations(executor: RfqontrolExecutor, body: str):
         1e-9,
     )
     schedule = rfqontrol.convert_to_schedule(program.text, time_step=1e-9)
-    timed = rfqontrol.compile_to_device(schedule, {"elements": {}, "edges": {}})
+    timed = rfqontrol.compile_to_device(schedule, executor._device_config)
+    operations = [operation.to_dict() for operation in timed.operations]
     return [
         (
             operation["name"],
@@ -352,6 +368,6 @@ def _get_timed_operations(executor: RfqontrolExecutor, body: str):
             operation.get("phase_shift"),
             str(operation.get("samples")),
         )
-        for operation in timed["operations"]
+        for operation in operations
         if operation["name"] != "IdlePulse"
     ]

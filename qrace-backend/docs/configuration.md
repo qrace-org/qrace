@@ -218,6 +218,11 @@ refused.
 - A measurement dephases the transmon without collapsing it.
 - Its shots' levels and noise are fresh each time the device starts, unless the chip sets a
   `noise_seed`, with which its runs repeat.
+- A CZ's flux pulse plays at its carrier's phase rounded to one of `flux_phase_bins` a turn,
+  64 if left out, so that the shots whose phases run on share what they play: a population
+  is then off by about 1e-3, well under a thousand shots' noise. On the rfqontrol executor,
+  `flux_phase_bins = 0` plays each exactly, at some 100 ms a shot of 20 CZs; tergite-twin
+  always rounds to 64.
 - It recalibrates with tergite-tuner as a chip on clusters does, from its tuner configs:
   the device config's VNA frequencies are the rough guesses the tuner sweeps around, so the
   chip's true frequencies must lie within its sweeps of them.
@@ -231,6 +236,8 @@ readout_noise = 0.0067
 should_simulate_static_zz = true
 # repeats its shots' levels and noise on every start; fresh each time if left out
 noise_seed = 1
+# the bins a turn of a CZ's carrier phase is rounded to; 0 plays it exactly (rfqontrol only)
+flux_phase_bins = 64
 
 [simulator.chip.qubits.q12]
 frequency = 4.5116e9        # Hz, of |0> to |1>
