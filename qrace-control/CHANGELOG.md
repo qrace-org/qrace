@@ -32,6 +32,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   decomposition to at most three `CNOT`, as few as its matrix takes, instead of gates with controls: the root
   of a `swap` is three `CNOT` instead of eight. With a further control it is converted as before.
 - Rust: `rf_output_on`, `crosstalk` and `distortion_corrections` of `HardwareConfig` are typed.
+- A twin's `flux_phase_bins` also rounds the phase between two drive lines of a cell whose coupler plays, so that
+  shots whose lines' phases differ are played once for each bin: 20 CZs with barriers take 12 ms a shot on a
+  first run instead of 17.
 
 ## [2026.12.0] - 2026-12-22
 

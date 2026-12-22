@@ -91,10 +91,6 @@ Answers these prototypes wait on. None is a prototype.
   corrections then cancel.
 - What is left to do with the driver of `qblox-instruments` against the emulator: a QTM through it, of which
   a snapshot fails, and `qblox-scheduler` on top of it, to run a schedule on the twin from the Python stack.
-- Fold the shots of a run in the twin whose phases differ from shot to shot, as a program that does not
-  reset its NCOs plays them: shots that play alike are folded once they settle, but these are each
-  played; with a coupler that plays, the phase between two lines changes the populations, so the fold has
-  to follow it, as a map of populations over that phase.
 - A twin of several clusters, played together only when they share a reference clock or a trigger: it puts
   a chip behind one cluster now.
 - Presto: ask IMP for the licence and the wire protocol before anything else.

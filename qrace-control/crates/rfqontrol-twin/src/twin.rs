@@ -958,6 +958,8 @@ fn play_stretch(
     from: i64,
     to: i64,
 ) -> Dressed {
+    let binned = get_binned(&kept.cell, pulses);
+    let pulses = &binned[..];
     let (key, references) = get_stretch_key(&kept.cell, pulses, from, to);
     let size = kept.cell.get_size();
     if (kept.stretches.len() >= MAX_STRETCHES && !kept.stretches.contains_key(&key))
@@ -1053,6 +1055,37 @@ fn play_stretch(
     }
     let total: f64 = left.diagonal().iter().map(|value| value.re).sum();
     left / Complex64::new(total, 0.0)
+}
+
+/// Pulses with each drive line's phase against the line the cell's drives are reckoned from
+/// rounded to the cell's bins, if it rounds the phases of flux pulses: the phase between two
+/// lines runs on from shot to shot, as their carriers' frequencies differ, and the stretch is then
+/// played once for each bin of it. A line's pulses keep their phases against each other, which
+/// repeat each shot. In a cell whose modes each keep their excitations, each line is reckoned
+/// from itself, and nothing changes.
+fn get_binned<'a>(cell: &Cell, pulses: &[Pulse<'a>]) -> Vec<Pulse<'a>> {
+    if cell.is_each_number_kept() {
+        return pulses.to_vec();
+    }
+    let mut reference = None;
+    let mut shifts: BTreeMap<usize, f64> = BTreeMap::new();
+    pulses
+        .iter()
+        .map(|pulse| {
+            if cell.is_coupler(pulse.mode) {
+                return *pulse;
+            }
+            let reference = *reference.get_or_insert(pulse.phase);
+            let shift = *shifts.entry(pulse.mode).or_insert_with(|| {
+                let offset = (pulse.phase - reference).rem_euclid(1.0);
+                cell.get_flux_phase(offset) - offset
+            });
+            Pulse {
+                phase: pulse.phase + shift,
+                ..*pulse
+            }
+        })
+        .collect()
 }
 
 /// What decides what a stretch between readings does to each operator of dressed states: its
@@ -1571,6 +1604,44 @@ pub(crate) mod tests {
                 assert_eq!(get_operators(&kept), played, "{is_active} {shift}");
             }
         }
+    }
+
+    /// In a cell that rounds phases to bins, a stretch whose second line is a little ahead of
+    /// where it was is played as the one kept, within a bin of playing it exactly; a shift on one
+    /// line between its own pulses is kept exact.
+    #[test]
+    fn a_stretch_is_kept_for_a_bin_of_the_phase_between_its_lines() {
+        let half = vec![Complex64::new(0.25, 0.0); 40];
+        let mut cell = get_pair_cell(true);
+        cell.set_flux_bins(Some(64));
+        let mut kept = get_kept(cell);
+        let size = kept.cell.get_size();
+        let on = |mode, start, phase| Pulse {
+            mode,
+            start,
+            ..get_drive(&half, phase)
+        };
+        let state = get_pure(size, &[(0, 1.0)]);
+        let at = |offset: f64, own: f64| {
+            [
+                on(0, 0, 0.1),
+                on(1, 60, 0.1 + offset),
+                on(1, 120, 0.1 + offset + own),
+            ]
+        };
+        let first = play_stretch(&mut kept, &state, &at(0.25, 0.3), 0, 200);
+        let stretches = kept.stretches.len();
+
+        // A third of a bin ahead: the stretch kept.
+        let near = play_stretch(&mut kept, &state, &at(0.25 + 1.0 / 192.0, 0.3), 0, 200);
+        assert_eq!(kept.stretches.len(), stretches);
+        assert_eq!(near, first);
+        let bare = get_bare(&kept.cell, &state);
+        let exact = play_through(&mut kept.cell, &bare, &at(0.25 + 1.0 / 192.0, 0.3), 0, 200);
+        assert!((&near - get_in_dressed(&kept.cell, &exact)).camax() < 1e-2);
+        // A shift between the second line's own pulses is a stretch of its own.
+        play_stretch(&mut kept, &state, &at(0.25, 0.3 + 1.0 / 192.0), 0, 200);
+        assert_eq!(kept.stretches.len(), stretches + 1);
     }
 
     #[test]
