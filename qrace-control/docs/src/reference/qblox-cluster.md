@@ -240,9 +240,14 @@ a module needs no `SLOT<s>:`, and each port has an error queue of its own.
 
 With versions 1.3.1 and 1.4.2 of `qblox-instruments` the driver reads the identity and the modules, sets and
 reads settings of sequencers, uploads sequences and reads their waveforms and weights back, arms, starts and
-stops, and reads states, acquisitions and the assembler log. The emulator does not keep the external trigger
-input, the LED brightness or the predistortion filters: setting or reading one, as a snapshot of the
-`Cluster` does, is an error in the queue. A QTM has not been tried through the driver.
+stops, reads states, acquisitions and the assembler log, and takes a snapshot of the `Cluster` of QCM and
+QRM modules. A QTM has not been made to work through the driver: a snapshot of a cluster with one fails.
+
+The emulator keeps the external trigger input, the LED brightness and the predistortion filters, with the
+net-zero pulse, and plays none of them. Until they are set, the LEDs are `HIGH`, every filter state is
+`enabled` and every coefficient 0, as on the dummy cluster of `qblox-instruments`; the trigger input has no
+delay, is not enabled and has address 1. No trigger is counted by the trigger monitor, and no filter delays
+an output. The status of the clock is an empty object.
 
 ## The protocol
 
@@ -264,6 +269,8 @@ number of length digits, the length, then that many bytes.
 | Sequencer settings | `SLOT<s>:SEQuencer<q>:CONFiguration` and `?`, a JSON block; `...:CHANnelmap`, `...:ACQ:CHANnelmap` |
 | Module settings | `SLOT<s>:AFE:ATT:OUT<n>`, `:ATT:IN<n>`, `:GAIN:INAMP<n>`, `:OFFSet:DAC<n>`, `:OFFSet:OUTAMP<n>`, `SLOT<s>:AFE:ATT:OUT<n>:MAX?`, `SLOT<s>:MRK<n>:INVert:ENAble`, `SLOT<s>:STATus:QUEStionable:FREQuency:LO<n>`, `SLOT<s>:ACQ:SCOpe:CONFiguration` |
 | Reference | `STATus:QUEStionable:FREQuency:REFerence:SRC` |
+| Trigger input and LEDs | `TRG:IN:DLY`, `TRG:IN:MAP:ENAble`, `TRG:IN:MAP:ADDRess`, `STATus:QUEStionable:LED:BRIGHTness` |
+| Filters | `SLOT<s>:PREDISTortion:CONFiguration`, a JSON block of which what is named is set; `...:NETZero:PULSE:AMPlitude`, `:SLEWRate`, `:ENable` |
 
 Samples are 32-bit floats, least significant byte first. The program is sent without comments
 or blank lines. These commands are the same in every SCPI version up to 1.2.

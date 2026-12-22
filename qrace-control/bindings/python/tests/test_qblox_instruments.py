@@ -16,6 +16,7 @@ Skipped where `qblox-instruments` is not installed: it is no dependency of rfqon
 emulator takes the ports 25002 and 25004 of the local machine, which have to be free.
 """
 
+import inspect
 from collections.abc import Callable, Iterator
 
 import pytest
@@ -52,7 +53,10 @@ def cluster(start_emulator: Callable[..., str]) -> Iterator["qblox_instruments.C
         *("--cable", f"{QRM_SLOT}.1={QRM_SLOT}.1"),
     )
     host, port = address.rsplit(":", 1)
-    cluster = qblox_instruments.Cluster("emulated", host, port=int(port))
+    # Newer versions of the driver take `ports`, and warn about `port`.
+    parameters = inspect.signature(qblox_instruments.Cluster.__init__).parameters
+    where = {"ports" if "ports" in parameters else "port": int(port)}
+    cluster = qblox_instruments.Cluster("emulated", host, **where)
     yield cluster
     cluster.close()
 
@@ -113,6 +117,40 @@ def test_it_reads_back_the_waveforms_and_clears_the_flags(cluster) -> None:
     sequencer.clear_sequencer_flags()
     status = sequencer.get_sequencer_status()
     assert status.state.name == "STOPPED" and not status.info_flags
+
+
+def assert_no_errors(cluster) -> None:
+    """The queue of the cluster's port and that of each module are empty."""
+    assert cluster.get_num_system_error() == 0
+    for slot in cluster.get_connected_modules():
+        cluster._run_in_loop(cluster.check_slot_error_queue_async(slot))
+
+
+def test_a_snapshot_leaves_no_errors(cluster) -> None:
+    snapshot = cluster.snapshot(update=True)
+
+    assert snapshot["parameters"]["led_brightness"]["value"] == "high"
+    assert_no_errors(cluster)
+
+
+def test_it_keeps_the_settings_it_does_not_play(cluster) -> None:
+    assert cluster.led_brightness() == "high"
+    cluster.led_brightness("low")
+    cluster.ext_trigger_input_delay(78)
+    cluster.ext_trigger_input_trigger_en(True)
+    cluster.ext_trigger_input_trigger_address(3)
+    qcm = cluster.get_connected_modules()[QCM_SLOT]
+    qcm.out1_exp0_amplitude(0.5)
+    qcm.out1_fir_config("bypassed")
+
+    assert cluster.led_brightness() == "low"
+    assert cluster.ext_trigger_input_delay() == 78
+    assert cluster.ext_trigger_input_trigger_en()
+    assert cluster.ext_trigger_input_trigger_address() == 3
+    assert qcm.out1_exp0_amplitude() == 0.5
+    assert qcm.out1_fir_config() == "bypassed"
+    assert qcm.out0_exp0_amplitude() == 0.0
+    assert_no_errors(cluster)
 
 
 def test_it_arms_and_starts_every_module_at_once(cluster) -> None:

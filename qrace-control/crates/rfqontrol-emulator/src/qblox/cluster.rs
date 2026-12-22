@@ -25,6 +25,7 @@ use super::link::{Link, Silence};
 use super::message::{Message, Reply, get_block, read_message};
 use super::module::{MixerCalibration, Module, ModuleType, RawBin};
 use super::run;
+use super::settings::ClusterSettings;
 
 /// What a cluster on firmware 1.0.0 answers to `*IDN?`.
 pub const DEFAULT_IDN: &str = "Qblox,Cluster MM,00000_000_000,osVersion=0.0.0, fwVersion=0.0.0 \
@@ -76,6 +77,7 @@ struct State {
     /// cluster.
     module_errors: BTreeMap<u32, Vec<String>>,
     has_internal_reference: bool,
+    settings: ClusterSettings,
     /// What joins the outputs to the inputs.
     link: Box<dyn Link>,
 }
@@ -105,6 +107,7 @@ impl ClusterEmulator {
             errors: Vec::new(),
             module_errors: BTreeMap::new(),
             has_internal_reference: true,
+            settings: ClusterSettings::default(),
             link: Box::new(Silence),
         }));
         let mut emulator = Self {
@@ -297,6 +300,12 @@ impl State {
                 Reply::None
             }
             header => {
+                let setting = self
+                    .settings
+                    .handle(header, &message.arguments, &mut self.errors);
+                if let Some(reply) = setting {
+                    return reply;
+                }
                 self.errors
                     .push(format!("The emulator does not know the command {header}."));
                 if header.ends_with('?') {

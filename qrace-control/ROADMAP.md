@@ -94,10 +94,8 @@ Answers these prototypes wait on. None is a prototype.
 - Play the mixer corrections of a sequencer, `corr_gain_ratio` and `corr_phase_offset_degree`, and the
   offsets of a module's outputs: the emulator keeps them and plays none, since how a cluster applies them is
   not published.
-- What else the driver of `qblox-instruments` asks of the emulator: the external trigger input, the
-  brightness of the LEDs and the predistortion filters, which a snapshot of its `Cluster` reads and leaves
-  errors in the queues for; a QTM through that driver, which is untried; and `qblox-scheduler` on top of it,
-  to run a schedule on the twin from the Python stack.
+- What is left to do with the driver of `qblox-instruments` against the emulator: a QTM through it, of which
+  a snapshot fails, and `qblox-scheduler` on top of it, to run a schedule on the twin from the Python stack.
 - Fold the shots of a run in the twin whose phases differ from shot to shot, as a program that does not
   reset its NCOs plays them: shots that play alike are folded once they settle, but these are each
   played; with a coupler that plays, the phase between two lines changes the populations, so the fold has

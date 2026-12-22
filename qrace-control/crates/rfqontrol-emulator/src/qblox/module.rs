@@ -139,7 +139,7 @@ impl Module {
             calibrations: Vec::new(),
             has_assembled: false,
             assembler_log: String::new(),
-            settings: ModuleSettings::new(),
+            settings: ModuleSettings::new(module_type),
             sequencers: vec![Sequencer::new(module_type); get_sequencer_count(module_type)],
             io_channels: match module_type {
                 ModuleType::Qtm => vec![IoChannel::new(); TIMETAG_CHANNEL_COUNT],
