@@ -4,10 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs these checks before it builds
+  workflow_call:
 
 env:
   CARGO_TERM_COLOR: always
   LICENSE_HEADER: "This code is part of rfqontrol-tuner"
+  # lets git, and so cargo, read rfqontrol on CNL's GitLab with a deploy token of that
+  # project (username rfqontrol-tuner, scope read_repository)
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: "url.https://rfqontrol-tuner:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
+  GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
 
 jobs:
   checks:
@@ -19,7 +26,7 @@ jobs:
           components: rustfmt, clippy
       - name: Licence headers
         run: |
-          missing=$(git ls-files '*.rs' '*.py' '*.sh' | xargs grep -L "$LICENSE_HEADER" || true)
+          missing=$(git ls-files '*.rs' '*.py' '*.sh' '*.c' '*.h' | xargs grep -L "$LICENSE_HEADER" || true)
           test -z "$missing" || { echo "No licence header in: $missing"; exit 1; }
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
