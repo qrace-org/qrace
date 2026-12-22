@@ -19,6 +19,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f64::consts::TAU;
 
+use nalgebra::DMatrix;
+use num_complex::Complex64;
+
 use crate::Result;
 use crate::cell::{Cell, LEVELS, get_parked_energies, get_static_energies};
 use crate::config::{Chip, Transmon};
@@ -29,9 +32,11 @@ use crate::resonator::{DressedResonator, ParkedCoupler, get_dressed_resonator};
 /// what decides it.
 pub(crate) type Stretches = HashMap<StretchKey, Stretch>;
 
-/// What a stretch between readings does to the dressed states of a cell it was played on: the
-/// populations it leaves of each, by the state's index.
-pub(crate) type Stretch = BTreeMap<usize, Vec<f64>>;
+/// What a stretch between readings does to the operators |k><l| of dressed states of a cell, k
+/// not after l, it was played on: the operator it leaves of each, in the dressed basis, its drive
+/// tones' common phase taken off. A density matrix is played as the sum of what it does to its
+/// elements.
+pub(crate) type Stretch = HashMap<(usize, usize), DMatrix<Complex64>>;
 /// Its length, and each pulse's line, start, the digest of its samples, frequency and phase.
 pub(crate) type StretchKey = (i64, Vec<(usize, i64, [u64; 2], i64, u64)>);
 
@@ -43,6 +48,8 @@ type CellKey = (Vec<String>, Vec<String>, Vec<String>, Vec<String>);
 pub(crate) struct KeptCell {
     pub(crate) cell: Cell,
     pub(crate) stretches: Stretches,
+    /// How many operators the stretches keep in all.
+    pub(crate) operators: usize,
 }
 
 /// A chip, and the currents through its couplers' biases.
@@ -177,6 +184,7 @@ impl TwinChip {
                 KeptCell {
                     cell,
                     stretches: HashMap::new(),
+                    operators: 0,
                 },
             );
         }

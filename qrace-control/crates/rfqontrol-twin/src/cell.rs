@@ -77,6 +77,7 @@ type Matrix = DMatrix<Complex64>;
 /// Density matrices flattened by rows, one a column.
 pub(crate) type States = DMatrix<Complex64>;
 /// The population of each dressed state, one column for each state.
+#[cfg(test)]
 pub(crate) type Populations = DMatrix<f64>;
 /// A superoperator split by how many more excitations an element's row has than its column,
 /// which idling and loss keep.
@@ -399,6 +400,21 @@ impl Cell {
         self.basis[index][mode]
     }
 
+    /// How many excitations a dressed state has in all, by its index in the basis.
+    pub(crate) fn get_total(&self, index: usize) -> usize {
+        self.totals[index]
+    }
+
+    /// How many modes it has: its transmons, then its couplers.
+    pub(crate) fn get_mode_count(&self) -> usize {
+        self.modes.len()
+    }
+
+    /// Its dressed states, a column each, in the basis.
+    pub(crate) fn get_dressed(&self) -> &DMatrix<f64> {
+        &self.dressed
+    }
+
     /// Its ground state.
     #[cfg(test)]
     pub(crate) fn get_ground_state(&self) -> States {
@@ -522,6 +538,7 @@ impl Cell {
 
     /// The population of each dressed state, clipped to be a distribution; a column of them
     /// for each state.
+    #[cfg(test)]
     pub(crate) fn get_populations(&self, states: &States) -> Populations {
         let size = self.get_size();
         let mut populations = Populations::zeros(size, states.ncols());
@@ -543,6 +560,7 @@ impl Cell {
 
     /// The mixture of dressed states of populations, as a measurement leaves the ensemble; one
     /// column for each column of populations.
+    #[cfg(test)]
     pub(crate) fn get_mixture(&self, populations: &Populations) -> States {
         let size = self.get_size();
         let mut states = States::zeros(size * size, populations.ncols());
