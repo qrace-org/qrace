@@ -207,8 +207,7 @@ about 5 ms after that.
   `rz`s and shifts before it. The quantify executor resets the NCO's phase instead, which also
   drops the phase the carrier has turned through since the shot began.
 - A readout module with no input wired reads through its first input, as qblox-scheduler
-  takes it; the executor adds those links to the hardware config until the rfqontrol it pins
-  does so itself.
+  takes it.
 
 ## Adding an executor
 

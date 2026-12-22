@@ -155,22 +155,29 @@ def test_the_twin_is_wired_as_the_hardware_config_connects_the_cluster():
     assert feedline["sink"] == {"component": "clusterA", "slot": 17, "index": 0}
 
 
-def test_the_hardware_configs_graph_is_read_as_qblox_scheduler_reads_it():
-    """qblox-scheduler writes the graph as networkx's node-link data, and reads a port of a
-    readout module with no input wired through the module's first input"""
+def test_the_hardware_configs_graph_is_read_as_the_pairs_rfqontrol_takes():
+    """qblox-scheduler writes the graph as networkx's node-link data"""
     config = json.loads(open(TEST_QUANTIFY_CONFIG_FILE).read())
     links = config["connectivity"]["graph"]["links"]
 
     graph = _get_hardware_config(TEST_QUANTIFY_CONFIG_FILE)["connectivity"]["graph"]
 
-    pairs = [[link["source"], link["target"]] for link in links]
-    assert graph[: len(pairs)] == pairs
-    # the readout modules' first input, which qblox-scheduler takes where none is wired
-    assert graph[len(pairs) :] == [
-        [f"clusterA.module{slot}.complex_input_0", f"q{qubit:02d}:res"]
-        for slot, qubits in ((16, range(6, 11)), (17, range(11, 16)))
-        for qubit in qubits
-    ]
+    assert graph == [[link["source"], link["target"]] for link in links]
+
+
+def test_a_readout_module_with_no_input_wired_reads_through_its_first(executor):
+    """As qblox-scheduler takes it, for a hardware config that wires only the output"""
+    native_config = NativeQobjConfig.from_measurement_settings(
+        meas_level=1, meas_return="single", shots=_SHOTS, n_qubits=2
+    )
+    qasm = get_qasm("c[0] = measure $0;", num_clbits=1)
+    circuit = QasmCircuit(name="m", qasm=qasm, num_clbits=1)
+
+    (experiment,) = executor.to_circuit_experiments([circuit], native_config)
+
+    readout = experiment.schedule.instructions["clusterA"]["modules"][17]
+    (sequencer,) = readout["sequencers"].values()
+    assert sequencer["settings"]["connected_input_indices"] == [0, 1]
 
 
 def test_an_rfqontrol_executor_is_initialized_for_its_type(mocker):

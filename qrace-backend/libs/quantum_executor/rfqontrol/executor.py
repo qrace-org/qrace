@@ -48,8 +48,6 @@ EXECUTOR_TYPE = "rfqontrol"
 CLUSTER_TIMEOUT = 10.0
 # the same of the twin of a simulated chip, which answers once it has played the chip
 TWIN_TIMEOUT = 300.0
-# the modules that read, whose inputs qblox-scheduler infers where none is wired
-READOUT_MODULE_TYPES = ("QRM", "QRM_RF")
 # the port of a cluster's SCPI server, where its address gives none
 SCPI_PORT = 5025
 _logger = logging.getLogger(__name__)
@@ -313,48 +311,15 @@ class RfqontrolExecutor(QuantumExecutor):
 
 def _get_hardware_config(file: Path) -> Dict[str, Any]:
     """Reads the clusters' hardware config, its connectivity as the pairs rfqontrol takes
-    where it is networkx's node-link data, as qblox-scheduler writes it
-
-    A readout module none of whose inputs is wired reads each port it plays on through
-    its first complex input, as qblox-scheduler takes it; rfqontrol is given that input.
-    """
+    where it is networkx's node-link data, as qblox-scheduler writes it"""
     config = json.loads(Path(file).read_text())
     connectivity = config.get("connectivity") or {}
-    graph = connectivity.get("graph") or []
+    graph = connectivity.get("graph")
     if isinstance(graph, dict):
-        graph = [[link["source"], link["target"]] for link in graph.get("links", [])]
-    connectivity["graph"] = graph + _get_implied_inputs(config, graph)
+        connectivity["graph"] = [
+            [link["source"], link["target"]] for link in graph.get("links", [])
+        ]
     return config
-
-
-def _get_implied_inputs(
-    config: Mapping[str, Any], graph: List[List[str]]
-) -> List[List[str]]:
-    """Gets the links from each readout module's first complex input to the ports its
-    complex outputs are wired to, on a module none of whose inputs is wired"""
-    readout_modules = {
-        f"{cluster}.module{slot}"
-        for cluster, description in (config.get("hardware_description") or {}).items()
-        for slot, module in (description.get("modules") or {}).items()
-        if module.get("instrument_type") in READOUT_MODULE_TYPES
-    }
-    outputs: Dict[str, List[str]] = {}
-    wired_inputs = set()
-    for edge in graph:
-        for channel, port in (edge, edge[::-1]):
-            module, _, name = str(channel).rpartition(".")
-            if module not in readout_modules:
-                continue
-            if "_input_" in name:
-                wired_inputs.add(module)
-            elif name.startswith("complex_output_"):
-                outputs.setdefault(module, []).append(port)
-    return [
-        [f"{module}.complex_input_0", port]
-        for module, ports in outputs.items()
-        if module not in wired_inputs
-        for port in ports
-    ]
 
 
 def _get_shot_duration(timed: Mapping[str, Any]) -> float:
