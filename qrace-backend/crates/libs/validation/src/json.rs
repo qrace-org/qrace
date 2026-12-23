@@ -52,6 +52,7 @@ pub struct JsonError {
 const CONTROL: &str = "control character (\\u0000-\\u001F) found while parsing a string";
 const TOO_DEEP: &str = "recursion limit exceeded";
 
+// `'a`: the parser borrows the bytes it reads rather than copying them
 struct Parser<'a> {
     bytes: &'a [u8],
     position: usize,
@@ -178,40 +179,52 @@ impl Parser<'_> {
                 return self.expected("", "invalid number", "EOF while parsing a value");
             }
         }
-        let mut is_float = false;
-        if self.peek() == Some(b'.') {
-            let dot = self.position;
-            self.position += 1;
-            if self.digits() == 0 {
-                if self.dialect == Dialect::Pydantic {
-                    return self.expected("", "invalid number", "EOF while parsing a value");
-                }
-                self.position = dot;
-            } else {
-                is_float = true;
-            }
-        }
-        if matches!(self.peek(), Some(b'e' | b'E')) {
-            let e = self.position;
-            self.position += 1;
-            if matches!(self.peek(), Some(b'+' | b'-')) {
-                self.position += 1;
-            }
-            if self.digits() == 0 {
-                if self.dialect == Dialect::Pydantic {
-                    return self.expected("", "invalid number", "EOF while parsing a value");
-                }
-                self.position = e;
-            } else {
-                is_float = true;
-            }
-        }
+        let has_fraction = self.fraction()?;
+        let has_exponent = self.exponent()?;
         let text = String::from_utf8_lossy(&self.bytes[start..self.position]).into_owned();
-        Ok(if is_float {
+        Ok(if has_fraction || has_exponent {
             Json::Float(text.parse().unwrap_or(f64::NAN))
         } else {
             Json::Int(text)
         })
+    }
+
+    /// Reads a number's `.` and digits, and gets whether it has them
+    fn fraction(&mut self) -> Parsed<bool> {
+        if self.peek() != Some(b'.') {
+            return Ok(false);
+        }
+        let dot = self.position;
+        self.position += 1;
+        if self.digits() == 0 {
+            return self.without_digits(dot);
+        }
+        Ok(true)
+    }
+
+    /// Reads a number's `e`, sign and digits, and gets whether it has them
+    fn exponent(&mut self) -> Parsed<bool> {
+        if !matches!(self.peek(), Some(b'e' | b'E')) {
+            return Ok(false);
+        }
+        let e = self.position;
+        self.position += 1;
+        if matches!(self.peek(), Some(b'+' | b'-')) {
+            self.position += 1;
+        }
+        if self.digits() == 0 {
+            return self.without_digits(e);
+        }
+        Ok(true)
+    }
+
+    /// A `.` or `e` without digits: an error to pydantic, and to Python the number's end
+    fn without_digits(&mut self, start: usize) -> Parsed<bool> {
+        if self.dialect == Dialect::Pydantic {
+            return self.expected("", "invalid number", "EOF while parsing a value");
+        }
+        self.position = start;
+        Ok(false)
     }
 
     fn hex(&mut self) -> Option<u32> {
@@ -258,6 +271,23 @@ impl Parser<'_> {
         Ok(char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER))
     }
 
+    /// The character that the escape, whose backslash and letter are read, stands for
+    fn escaped(&mut self, escape: u8, backslash: usize) -> Parsed<char> {
+        match escape {
+            b'"' | b'\\' | b'/' => Ok(escape as char),
+            b'b' => Ok('\u{8}'),
+            b'f' => Ok('\u{c}'),
+            b'n' => Ok('\n'),
+            b'r' => Ok('\r'),
+            b't' => Ok('\t'),
+            b'u' => self.unicode(),
+            _ => match self.dialect {
+                Dialect::Python => self.error_at(backslash, "Invalid \\escape"),
+                Dialect::Pydantic => self.error_at(backslash + 1, "invalid escape"),
+            },
+        }
+    }
+
     fn string(&mut self) -> Parsed<String> {
         let quote = self.position;
         self.position += 1;
@@ -279,21 +309,7 @@ impl Parser<'_> {
                         return unterminated(self);
                     };
                     self.position += 1;
-                    let c = match escape {
-                        b'"' | b'\\' | b'/' => escape as char,
-                        b'b' => '\u{8}',
-                        b'f' => '\u{c}',
-                        b'n' => '\n',
-                        b'r' => '\r',
-                        b't' => '\t',
-                        b'u' => self.unicode()?,
-                        _ => {
-                            return match self.dialect {
-                                Dialect::Python => self.error_at(backslash, "Invalid \\escape"),
-                                Dialect::Pydantic => self.error_at(backslash + 1, "invalid escape"),
-                            };
-                        }
-                    };
+                    let c = self.escaped(escape, backslash)?;
                     text.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
                 }
                 0..0x20 => {
@@ -437,10 +453,10 @@ impl JsonError {
     pub fn line_and_column(&self, bytes: &[u8]) -> (usize, usize) {
         let before = &bytes[..self.position.min(bytes.len())];
         let line = 1 + before.iter().filter(|byte| **byte == b'\n').count();
-        let line_start = before
-            .iter()
-            .rposition(|byte| *byte == b'\n')
-            .map_or(0, |newline| newline + 1);
+        let line_start = match before.iter().rposition(|byte| *byte == b'\n') {
+            Some(newline) => newline + 1,
+            None => 0,
+        };
         let on_byte = usize::from(self.position < bytes.len());
         (line, before.len() - line_start + on_byte)
     }
@@ -474,13 +490,15 @@ impl Json {
     pub fn without_nulls(self) -> Self {
         match self {
             Self::Array(items) => Self::Array(items.into_iter().map(Self::without_nulls).collect()),
-            Self::Object(entries) => Self::Object(
-                entries
-                    .into_iter()
-                    .filter(|(_, value)| *value != Self::Null)
-                    .map(|(key, value)| (key, value.without_nulls()))
-                    .collect(),
-            ),
+            Self::Object(entries) => {
+                let mut kept = IndexMap::new();
+                for (key, value) in entries {
+                    if value != Self::Null {
+                        kept.insert(key, value.without_nulls());
+                    }
+                }
+                Self::Object(kept)
+            }
             value => value,
         }
     }
