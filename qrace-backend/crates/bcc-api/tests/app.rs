@@ -209,7 +209,9 @@ async fn unexpected_error_answers_500() {
     assert_eq!(response.header("x-request-id"), "");
 }
 
-#[tokio::test(flavor = "multi_thread")]
+// fewer threads than starts, as on a small machine: a start that waited for the lock on one
+// of them would leave the holder none, and the test would hang
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn api_workers_start_a_device_one_at_a_time() {
     let api = TestApi::start().await;
 

@@ -12,6 +12,7 @@
 
 //! What each device served runs on, and its start
 
+use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -60,7 +61,13 @@ impl Device {
         // one API at a time, as starting a device migrates its database and restarts its
         // recalibration
         let lock_file = settings.start_up_lock_file();
-        let _lock = FileLock::acquire(&lock_file)
+        // waited for on a blocking thread: on the runtime's, the waiters could take every
+        // thread, leaving none for the holder to finish on
+        let path = lock_file.clone();
+        let _lock = tokio::task::spawn_blocking(move || FileLock::acquire(&path))
+            .await
+            .map_err(io::Error::other)
+            .and_then(|lock| lock)
             .map_err(|error| StartError::Io(lock_file.display().to_string(), error))?;
         let db = Db::connect(&settings.booking_db_url).await?;
         migrate(&db, Some(&settings.default_prefix)).await?;
