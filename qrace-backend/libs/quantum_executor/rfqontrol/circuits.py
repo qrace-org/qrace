@@ -81,6 +81,25 @@ _NOT_CAPTURE_V1 = (
     "only a capture, as capture_v1, may be assigned in a pulse-level block"
 )
 _UNKEPT_MEASUREMENT = "a measurement that keeps no result is not supported"
+_UNDECLARED_CAPTURE_BIT = "a capture is assigned to one declared classical bit"
+# the node of OpenPulse's syntax tree each way of writing a value is, as a refusal of a
+# waveform has named it
+_NODE_TYPES: Dict[str, str] = {
+    "name": "Identifier",
+    "integer": "IntegerLiteral",
+    "float": "FloatLiteral",
+    "imaginary": "ImaginaryLiteral",
+    "duration": "DurationLiteral",
+    "boolean": "BooleanLiteral",
+    "bitstring": "BitstringLiteral",
+    "unary": "UnaryExpression",
+    "binary": "BinaryExpression",
+    "index": "IndexExpression",
+    "cast": "Cast",
+    "concatenation": "Concatenation",
+    "durationof": "DurationOf",
+    "sizeof": "SizeOf",
+}
 
 
 @dataclass(frozen=True)
@@ -106,6 +125,8 @@ class ReadCircuit:
         pulses: what its cal blocks and defcals do on the frames; none if it has neither
         needs: the calibrated pulses its gates need, in the order they first need them
         frames: the published frames it uses, in the order it first uses them
+        refusal: why it cannot run although it was read, for the device's limits to
+            refuse in their words first; none if it can
     """
 
     readout: CircuitReadout
@@ -113,6 +134,7 @@ class ReadCircuit:
     pulses: Optional[PulseUse]
     needs: Tuple[GateNeed, ...]
     frames: Tuple[str, ...]
+    refusal: Optional[str] = None
 
 
 def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCircuit:
@@ -127,7 +149,8 @@ def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCir
         backend_config: the device's backend config
 
     Returns:
-        the circuit as read
+        the circuit as read; one that moves a frame below 0 Hz has only that among its
+        pulses, and a refusal
 
     Raises:
         UnsupportedCircuitError: the circuit is not one the device takes, with the reason
@@ -137,17 +160,21 @@ def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCir
     _check_declarations(summary)
 
     dt = backend_config.general_config.dt
-    schedule, device_config, missing_frame = _convert(circuit, summary, backend_config)
+    try:
+        schedule, device_config, missing_frame = _convert(
+            circuit, summary, backend_config
+        )
+    except RfqontrolError as exp:
+        if isinstance(exp.detail, errors.NegativeFrequency):
+            _check_num_clbits(circuit, num_clbits)
+            return _get_refused_setting(circuit, num_clbits, exp.detail, exp.reason)
+        _raise_refusal(exp, summary)
     bits = _get_bit_indices(summary)
     if any(bit not in bits for bit in schedule.acquisitions.values()):
         raise UnsupportedCircuitError(_UNKEPT_MEASUREMENT)
     _check_assignments(schedule.assigned_bits, summary)
+    _check_num_clbits(circuit, num_clbits)
     try:
-        if circuit.num_clbits is not None and num_clbits != circuit.num_clbits:
-            raise UnsupportedCircuitError(
-                f"circuit {circuit.name} declares {circuit.num_clbits} classical bits, "
-                f"but its OpenQASM has {num_clbits}"
-            )
         timed = rfqontrol.compile_to_device(schedule, device_config)
     except RfqontrolError as exp:
         _raise_refusal(exp, summary)
@@ -217,6 +244,44 @@ def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCir
         needs=tuple(needs),
         frames=tuple(frames),
     )
+
+
+def _get_refused_setting(
+    circuit: QasmCircuit,
+    num_clbits: int,
+    setting: errors.NegativeFrequency,
+    reason: str,
+) -> ReadCircuit:
+    """A circuit that moves a frame below 0 Hz, which rfqontrol does not convert, as the
+    setting of the frame's frequency alone: the device's limits are on how far a frame
+    moves, and say that it is too far"""
+    return ReadCircuit(
+        readout=CircuitReadout(
+            name=circuit.name, num_clbits=num_clbits, measurements=()
+        ),
+        labels=(),
+        pulses=PulseUse(
+            operations=(FrequencySetting(setting.frame, frequency=setting.hertz),),
+            duration=0.0,
+        ),
+        needs=(),
+        frames=(setting.frame,),
+        refusal=f"rfqontrol refuses the circuit: {reason}",
+    )
+
+
+def _check_num_clbits(circuit: QasmCircuit, num_clbits: int) -> None:
+    """Checks the circuit says it has as many classical bits as its OpenQASM declares
+
+    Raises:
+        UnsupportedCircuitError: circuit {name} declares {n} classical bits, but its
+            OpenQASM has {m}
+    """
+    if circuit.num_clbits is not None and num_clbits != circuit.num_clbits:
+        raise UnsupportedCircuitError(
+            f"circuit {circuit.name} declares {circuit.num_clbits} classical bits, "
+            f"but its OpenQASM has {num_clbits}"
+        )
 
 
 def _get_summary(circuit: QasmCircuit) -> ProgramSummary:
@@ -333,7 +398,7 @@ def _convert(
         it uses that is not calibrated, if any
 
     Raises:
-        UnsupportedCircuitError: rfqontrol refuses the circuit, with the reason
+        RfqontrolError: rfqontrol refuses the circuit
     """
     calibrated = get_calibrated_frame_frequencies(backend_config)
     frames = [
@@ -342,21 +407,18 @@ def _convert(
     device_config = _get_reading_config(backend_config, frames)
     missing = None
     try:
-        try:
-            schedule = _get_schedule(circuit, device_config, backend_config)
-        except RfqontrolError as exp:
-            missing = _get_unknown_frame(exp, summary)
-            if missing is None or not _is_frame_name(missing):
-                raise
-            frames += [
-                (name, f"placeholder:{name}", 1e9)
-                for name in summary.frames
-                if name not in calibrated and _is_frame_name(name)
-            ]
-            device_config = _get_reading_config(backend_config, frames)
-            schedule = _get_schedule(circuit, device_config, backend_config)
+        schedule = _get_schedule(circuit, device_config, backend_config)
     except RfqontrolError as exp:
-        _raise_refusal(exp, summary)
+        missing = _get_unknown_frame(exp, summary)
+        if missing is None or not _is_frame_name(missing):
+            raise
+        frames += [
+            (name, f"placeholder:{name}", 1e9)
+            for name in summary.frames
+            if name not in calibrated and _is_frame_name(name)
+        ]
+        device_config = _get_reading_config(backend_config, frames)
+        schedule = _get_schedule(circuit, device_config, backend_config)
     return schedule, device_config, missing
 
 
@@ -426,14 +488,6 @@ def _raise_refusal(exp: RfqontrolError, summary: ProgramSummary) -> NoReturn:
     unknown_frame = _get_unknown_frame(exp, summary)
     if unknown_frame is not None:
         detail = errors.UnknownFrame(unknown_frame)
-    if isinstance(detail, errors.UndeclaredBit):
-        # only a circuit that names a frame has captures
-        if summary.frames:
-            message = "a capture is assigned to one declared classical bit"
-        else:
-            message = f"classical bit {detail.name} is not declared"
-        raise UnsupportedCircuitError(message) from exp
-
     message = None if detail is None else _get_refusal(detail)
     if message is None:
         message = f"rfqontrol refuses the circuit: {exp.reason}"
@@ -459,11 +513,35 @@ def _get_refusal(detail: errors.Detail) -> Optional[str]:
                 f"gate {gate} has a parameter that cannot be computed: "
                 f"{_VALUE_FAULTS[fault]}"
             )
-        case errors.UnknownValue(gate=str(gate)) | errors.MeasuredValue(gate=str(gate)):
+        case (
+            errors.NotANumber(gate=gate)
+            | errors.UnknownValue(gate=str(gate))
+            | errors.MeasuredValue(gate=str(gate))
+        ):
             return f"gate {gate} has a parameter that is not a number"
-        case errors.IndexOutOfRange(name=str(name), is_of_bits=is_of_bits):
+        case errors.UnknownValue(is_duration=True) | errors.NotADuration():
+            return "a duration of other than a number and a unit is not supported"
+        case errors.UnknownValue(function=str()):
+            return "Identifier is not a number"
+        case errors.NotAWaveform(found=found):
+            return f"waveform {_NODE_TYPES.get(found, found)} is not supported"
+        case (
+            errors.IndexOutOfRange(of_capture=True)
+            | errors.NotARegister(of_capture=True)
+            | errors.UndeclaredBit(of_capture=True)
+            | errors.CaptureTarget()
+        ):
+            return _UNDECLARED_CAPTURE_BIT
+        case (
+            errors.IndexOutOfRange(name=str(name), is_of_bits=is_of_bits)
+            | errors.NotARegister(name=name, is_of_bits=is_of_bits)
+        ):
             kind = "classical bit" if is_of_bits else "qubit"
             return f"{kind} {name} is indexed by other than one number of its own"
+        case errors.UndeclaredBit(name=name):
+            return f"classical bit {name} is not declared"
+        case errors.RegisterSizesDiffer():
+            return "a gate on registers of different sizes is not supported"
         case errors.UndeclaredQubit(name=name):
             return f"qubit {name} is not declared"
         case errors.MeasurementSize(qubits=qubits, bits=bits):
@@ -513,10 +591,8 @@ def _get_refusal(detail: errors.Detail) -> Optional[str]:
             )
         case errors.DiscardedCapture(function=name):
             return f"{name} in a pulse-level block is not supported"
-        case errors.UnsupportedCapture():
+        case errors.UnsupportedCapture() | errors.NotACapture():
             return _NOT_CAPTURE_V1
-        case errors.NotADuration():
-            return "a duration of other than a number and a unit is not supported"
     return None
 
 

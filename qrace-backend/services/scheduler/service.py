@@ -413,6 +413,10 @@ def _check_circuits(
         )
     except UnsupportedCircuitError as exp:
         raise InvalidRequestError(f"{exp}") from exp
+    # what the limits let through and cannot run all the same
+    for index, circuit in enumerate(circuits):
+        if circuit.refusal is not None:
+            raise InvalidCircuitError(circuit.refusal, circuit_index=index)
 
 
 def _read_uploaded_circuit(

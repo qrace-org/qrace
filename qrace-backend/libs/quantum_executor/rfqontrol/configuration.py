@@ -80,6 +80,7 @@ def get_device_config(
                 "shot_end_delay": TIMEGRID,
                 "frame_grid": TIMEGRID,
                 "capture_holds_frame": True,
+                "scalar_index": True,
                 "delay_grid": TIMEGRID,
                 "gates": "cz_and_rotations",
                 "measurements": "runs",
@@ -150,6 +151,8 @@ def get_reading_config(
                 "acquisitions": "numbered",
                 "waveforms": "openpulse",
                 "capture_holds_frame": True,
+                # so that q[0] of `qubit q;` is q
+                "scalar_index": True,
                 "frames": {
                     name: {
                         "port": port,

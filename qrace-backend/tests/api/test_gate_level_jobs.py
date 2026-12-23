@@ -843,6 +843,30 @@ def test_a_pulse_level_job_on_a_frame_not_calibrated_is_refused_at_upload(
 
 
 @pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_a_pulse_level_job_of_a_frequency_below_0_is_beyond_the_limits(
+    client, worker, jobs_folder, mocker, fake_clock
+):
+    circuit = get_circuit(
+        "negative",
+        'defcalgrammar "openpulse";\ncal { set_frequency(q12_drive, -1.0); }\n'
+        "c[0] = measure $0;",
+        num_clbits=1,
+    )
+    job = get_circuit_job([circuit], shots=_SHOTS)
+
+    with client as client:
+        response = _upload_job(
+            client, job, mocker=mocker, jobs_folder=jobs_folder, is_pulse_allowed=True
+        )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail.startswith("moving q12_drive from its calibrated frequency, ")
+    assert " MHz, is beyond the device's limit of " in detail
+    assert get_stored_jobs() == []
+
+
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_pulse_level_job_is_checked_again_before_it_runs(
     client, worker, jobs_folder, mocker, fake_clock
 ):

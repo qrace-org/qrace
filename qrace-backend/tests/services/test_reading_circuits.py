@@ -702,6 +702,109 @@ def test_a_frame_that_is_not_calibrated_is_used_though_it_plays_nothing(
     assert "q14_drive" in got.frames
 
 
+_NOT_A_DURATION = "a duration of other than a number and a unit is not supported"
+_NOT_INDEXED = "is indexed by other than one number of its own"
+_NOT_ONE_BIT = "a capture is assigned to one declared classical bit"
+_NOT_CAPTURE = "only a capture, as capture_v1, may be assigned in a pulse-level block"
+
+
+# what the backend said before rfqontrol read its circuits, word for word
+@pytest.mark.parametrize(
+    "statements, message",
+    [
+        ("ccx $0, $0, $1;", "qubits q12 and q12 have no coupler"),
+        ("gate g a, b { cz a, b; }\ng $0, $0;", "qubits q12 and q12 have no coupler"),
+        ("rz(sin(1, 2)) $0;", "gate rz has a parameter that is not a number"),
+        ("rz(1.0 + true) $0;", "gate rz has a parameter that is not a number"),
+        (
+            "cal { play(q12_drive, w); }",
+            "waveform Identifier is not supported",
+        ),
+        (
+            "cal { play(q12_drive, 0.5); }",
+            "waveform FloatLiteral is not supported",
+        ),
+        (
+            "cal { play(q12_drive, -1); }",
+            "waveform UnaryExpression is not supported",
+        ),
+        ("qubit q;\nx q[3];", f"qubit q {_NOT_INDEXED}"),
+        ("bit d;\nd[1] = measure $0;", f"classical bit d {_NOT_INDEXED}"),
+        ("d = measure $0;", "classical bit d is not declared"),
+        (
+            "let a = $0;\nlet b = a ++ $1;\nlet e = b ++ $2;\ncz b, e;",
+            "a gate on registers of different sizes is not supported",
+        ),
+        (
+            "cal { capture_v0(q12_readout, 1us); }",
+            "capture_v0 in a pulse-level block is not supported",
+        ),
+        ("cal { c[0] = play(q12_drive, constant(0.1, 4dt)); }", _NOT_CAPTURE),
+        ("cal { c[0] = shift_phase(q12_drive, 1.0); }", _NOT_CAPTURE),
+        ("cal { delay[k] q12_drive; }", _NOT_A_DURATION),
+        ("cal { play(q12_drive, constant(0.1, k)); }", _NOT_A_DURATION),
+        ("cal { c[0] = capture_v1(q12_readout, k); }", _NOT_A_DURATION),
+        ("cal { play(q12_drive, constant(k, 4dt)); }", "Identifier is not a number"),
+        ("cal { shift_phase(q12_drive, k); }", "Identifier is not a number"),
+        ("cal { d = capture_v1(q12_readout, 1us); }", _NOT_ONE_BIT),
+        ("cal { c = capture_v1(q12_readout, 1us); }", _NOT_ONE_BIT),
+        ("cal { c[5] = capture_v1(q12_readout, 1us); }", _NOT_ONE_BIT),
+        ("bit d;\ncal { d[1] = capture_v1(q12_readout, 1us); }", _NOT_ONE_BIT),
+    ],
+)
+def test_a_refusal_says_what_it_did_before(backend_config, statements, message):
+    with pytest.raises(UnsupportedCircuitError) as error:
+        _read(
+            backend_config,
+            f'defcalgrammar "openpulse";\n{statements}',
+            num_clbits=2,
+        )
+
+    assert f"{error.value}" == message
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        "qubit q;\nx q[0];\nc[0] = measure q[0];",
+        "qubit q;\nx q[-1];\nc[0] = measure q[-1];",
+        "bit d;\nx $0;\nd[0] = measure $0;",
+        "bit d;\nx $0;\nd[-1] = measure $0;",
+        "bit d;\nx $0;\ncal { d[0] = capture_v1(q12_readout, 1us); }",
+    ],
+    ids=["qubit", "qubit-from-the-end", "bit", "bit-from-the-end", "captured"],
+)
+def test_what_is_in_no_register_is_indexed_as_a_register_of_one(
+    backend_config, statements
+):
+    # a circuit of its own bit d declares no register c
+    num_clbits = 0 if "bit d;" in statements else 1
+    got = _read(
+        backend_config,
+        f'defcalgrammar "openpulse";\n{statements}',
+        num_clbits=num_clbits,
+    )
+
+    assert got.readout.measurements == (Measurement(qubit_id=12, clbit=0),)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["set_frequency(q12_drive, -1.0);", "shift_frequency(q12_drive, -60e9);"],
+    ids=["set", "shift"],
+)
+def test_a_frequency_below_0_is_left_for_the_limits_to_refuse(
+    backend_config, statement
+):
+    got = _read_pulses(backend_config, f"cal {{ {statement} }}")
+
+    (setting,) = got.pulses.operations
+    assert setting.frame == "q12_drive" and setting.frequency < 0
+    assert got.refusal == (
+        "rfqontrol refuses the circuit: the frequency of a frame is 0 Hz or more"
+    )
+
+
 def test_a_calibration_grammar_other_than_openpulse_is_refused(backend_config):
     circuit = QasmCircuit(
         name="test",

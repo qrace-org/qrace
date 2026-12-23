@@ -108,7 +108,8 @@ These play on the frames the device publishes, named after its ports (`q12_drive
 `q12_readout`, `q12_q13_coupler`). They support waveform generators or sample arrays, phase
 and frequency and scale shifts and sets, delays, barriers, and `capture_v1` into a classical
 bit (read out as a measurement of the frame's qubit). `capture_v2` and `capture_v3` are
-refused, as are frames of the circuit's own (`newframe`), and a frame frequency below 0 Hz.
+refused, as are frames of the circuit's own (`newframe`). A frame moved below 0 Hz is
+beyond the pulse limit on how far a frame's frequency may move.
 
 A frame the device publishes but its calibration leaves out may not be used, not even by a
 `delay` or a `barrier`: the job is refused with the pulse limits, at upload. rfqontrol plays one

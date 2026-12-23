@@ -179,6 +179,8 @@ class RfqontrolExecutor(QuantumExecutor):
         experiments = []
         for idx, circuit in enumerate(circuits):
             read = read_circuit(circuit, self.backend_config)
+            if read.refusal is not None:
+                raise UnsupportedCircuitError(read.refusal)
             self._check_calibration(read)
             self._check_sample_time(read)
             compiled = self._get_compiled(circuit.qasm, read, native_config.shots)
