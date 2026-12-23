@@ -20,7 +20,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use super::assign::{Sequencer, get_input, get_port_clock, is_rf};
 use super::instructions::ModuleSettings;
 use crate::config::{
-    ChannelKind, HardwareOptions, InputGain, LoCalibration, ModuleType, SidebandCalibration,
+    ChannelKind, HardwareOptions, InputGain, LoCalibration, MixerCorrections, ModuleType,
+    SidebandCalibration,
 };
 
 /// The furthest, in hertz, a sequencer's oscillator goes from zero.
@@ -59,195 +60,21 @@ pub(crate) fn get_module_settings(
         {
             set_lo_frequency(&mut settings, sequencer.channel.index, lo_freq)?;
         }
-
         if let Some(corrections) = options.mixer_corrections.get(&key) {
-            let Some(output) = output else {
-                return Err(get_option_error(
-                    "mixer_corrections",
-                    &key,
-                    "a port wired to a complex output",
-                ));
-            };
-            let is_calibrated = corrections.auto_lo_cal != LoCalibration::Off
-                || corrections.auto_sideband_cal != SidebandCalibration::Off;
-            if is_calibrated && !is_rf(module_type) {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "'{key}' has an 'auto_lo_cal' or 'auto_sideband_cal' in \
-                         'mixer_corrections' and is on a {module_type}; an RF module \
-                         calibrates its mixers, and a baseband module has none"
-                    ),
-                ));
-            }
-            if corrections.auto_lo_cal != LoCalibration::Off {
-                if corrections.dc_offset_i.is_some() || corrections.dc_offset_q.is_some() {
-                    return Err(Error::new(
-                        ErrorKind::InvalidInput,
-                        format!(
-                            "'{key}' has both an 'auto_lo_cal' and a 'dc_offset_i' or \
-                             'dc_offset_q' in 'mixer_corrections'; the calibration sets the \
-                             offsets. Leave out one or the other"
-                        ),
-                    ));
-                }
-                let calibration = if output == 0 {
-                    &mut settings.out0_lo_freq_cal_type_default
-                } else {
-                    &mut settings.out1_lo_freq_cal_type_default
-                };
-                if *calibration != LoCalibration::Off && *calibration != corrections.auto_lo_cal {
-                    return Err(Error::new(
-                        ErrorKind::InvalidInput,
-                        format!(
-                            "the 'auto_lo_cal' of '{key}' is not that of another port and \
-                             clock on output {output}; those on one output share its local \
-                             oscillator"
-                        ),
-                    ));
-                }
-                *calibration = corrections.auto_lo_cal;
-            }
-            let (scale, limit, unit) = match module_type {
-                ModuleType::Qcm => (1.0, MAX_QCM_OFFSET_VOLTS, "V"),
-                ModuleType::Qrm => (1.0, MAX_QRM_OFFSET_VOLTS, "V"),
-                _ => (1e3, MAX_RF_OFFSET_MILLIVOLTS, "mV"),
-            };
-            let (path_i, path_q) = if output == 0 {
-                (
-                    &mut settings.offset_ch0_path_i,
-                    &mut settings.offset_ch0_path_q,
-                )
-            } else {
-                (
-                    &mut settings.offset_ch1_path_i,
-                    &mut settings.offset_ch1_path_q,
-                )
-            };
-            for (offset, setting, path) in [
-                (corrections.dc_offset_i, path_i, "I"),
-                (corrections.dc_offset_q, path_q, "Q"),
-            ] {
-                let Some(offset) = offset else { continue };
-                let offset = offset * scale;
-                if offset.is_nan() || offset.abs() > limit {
-                    return Err(Error::new(
-                        ErrorKind::InvalidInput,
-                        format!(
-                            "the mixer offset of '{key}' on path {path} is {offset} {unit}; a \
-                             {module_type} takes -{limit} {unit} to {limit} {unit}"
-                        ),
-                    ));
-                }
-                set_unique(
-                    setting,
-                    offset,
-                    &format!("the offset of output {output} on path {path}"),
-                )?;
-            }
+            set_mixer_corrections(&mut settings, module_type, output, corrections, &key)?;
         }
-
         if let Some(gain) = options.input_gain.get(&key) {
-            if module_type != ModuleType::Qrm {
-                return Err(get_option_error("input_gain", &key, "a port on a QRM"));
-            }
-            // The input the port is wired to, or the one beside its output.
-            let channel = get_input(sequencer).unwrap_or(&sequencer.channel);
-            let is_real = matches!(
-                channel.kind,
-                ChannelKind::RealInput | ChannelKind::RealOutput
-            );
-            match (*gain, is_real) {
-                (InputGain::Complex { gain_i, gain_q }, false) => {
-                    set_unique(&mut settings.in0_gain, gain_i, "the gain of input 0")?;
-                    set_unique(&mut settings.in1_gain, gain_q, "the gain of input 1")?;
-                }
-                (InputGain::Real(gain), true) => {
-                    let setting = if channel.index == 0 {
-                        &mut settings.in0_gain
-                    } else {
-                        &mut settings.in1_gain
-                    };
-                    set_unique(
-                        setting,
-                        gain,
-                        &format!("the gain of input {}", channel.index),
-                    )?;
-                }
-                (InputGain::Complex { .. }, true) => {
-                    return Err(get_option_error(
-                        "input_gain",
-                        &key,
-                        "one number on a real channel",
-                    ));
-                }
-                (InputGain::Real(_), false) => {
-                    return Err(get_option_error(
-                        "input_gain",
-                        &key,
-                        "'gain_I' and 'gain_Q' on a complex channel",
-                    ));
-                }
-            }
+            set_input_gain(&mut settings, module_type, sequencer, *gain, &key)?;
         }
-
         if let Some(attenuation) = options.output_att.get(&key) {
-            let (true, Some(output)) = (is_rf(module_type), output) else {
-                return Err(get_option_error(
-                    "output_att",
-                    &key,
-                    "a port wired to an output of an RF module",
-                ));
-            };
-            let attenuation = get_whole_decibels(*attenuation, "output_att", &key)?;
-            let setting = if output == 0 {
-                &mut settings.out0_att
-            } else {
-                &mut settings.out1_att
-            };
-            set_unique(
-                setting,
-                attenuation,
-                &format!("the attenuation of output {output}"),
-            )?;
+            set_output_attenuation(&mut settings, module_type, output, *attenuation, &key)?;
         }
-
         if let Some(attenuation) = options.input_att.get(&key) {
-            if module_type != ModuleType::QrmRf {
-                return Err(get_option_error("input_att", &key, "a port on a QRM_RF"));
-            }
-            let attenuation = get_whole_decibels(*attenuation, "input_att", &key)?;
-            set_unique(
-                &mut settings.in0_att,
-                attenuation,
-                "the attenuation of input 0",
-            )?;
+            set_input_attenuation(&mut settings, module_type, *attenuation, &key)?;
         }
     }
     // Another port and clock on the output may have given the offsets.
-    for (output, calibration, offsets) in [
-        (
-            0,
-            settings.out0_lo_freq_cal_type_default,
-            [settings.offset_ch0_path_i, settings.offset_ch0_path_q],
-        ),
-        (
-            1,
-            settings.out1_lo_freq_cal_type_default,
-            [settings.offset_ch1_path_i, settings.offset_ch1_path_q],
-        ),
-    ] {
-        if calibration != LoCalibration::Off && offsets.iter().any(Option::is_some) {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "output {output} has an 'auto_lo_cal' for one port and clock and a \
-                     'dc_offset_i' or 'dc_offset_q' for another in 'mixer_corrections'; the \
-                     calibration sets the offsets of the output. Leave out one or the other"
-                ),
-            ));
-        }
-    }
+    check_calibrated_have_no_offsets(&settings)?;
     Ok(settings)
 }
 
@@ -443,6 +270,235 @@ pub(crate) fn assign_frequencies(
         nco_en,
         modulation_freq: Some(interm_freq),
     })
+}
+
+/// Applies the `mixer_corrections` of a port and clock: its calibration and DC offsets.
+fn set_mixer_corrections(
+    settings: &mut ModuleSettings,
+    module_type: ModuleType,
+    output: Option<u32>,
+    corrections: &MixerCorrections,
+    key: &str,
+) -> Result<()> {
+    let Some(output) = output else {
+        return Err(get_option_error(
+            "mixer_corrections",
+            key,
+            "a port wired to a complex output",
+        ));
+    };
+    let is_calibrated = corrections.auto_lo_cal != LoCalibration::Off
+        || corrections.auto_sideband_cal != SidebandCalibration::Off;
+    if is_calibrated && !is_rf(module_type) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "'{key}' has an 'auto_lo_cal' or 'auto_sideband_cal' in \
+                 'mixer_corrections' and is on a {module_type}; an RF module \
+                 calibrates its mixers, and a baseband module has none"
+            ),
+        ));
+    }
+    if corrections.auto_lo_cal != LoCalibration::Off {
+        set_lo_calibration(settings, output, corrections, key)?;
+    }
+    set_offsets(settings, module_type, output, corrections, key)
+}
+
+fn set_lo_calibration(
+    settings: &mut ModuleSettings,
+    output: u32,
+    corrections: &MixerCorrections,
+    key: &str,
+) -> Result<()> {
+    if corrections.dc_offset_i.is_some() || corrections.dc_offset_q.is_some() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "'{key}' has both an 'auto_lo_cal' and a 'dc_offset_i' or \
+                 'dc_offset_q' in 'mixer_corrections'; the calibration sets the \
+                 offsets. Leave out one or the other"
+            ),
+        ));
+    }
+    let calibration = if output == 0 {
+        &mut settings.out0_lo_freq_cal_type_default
+    } else {
+        &mut settings.out1_lo_freq_cal_type_default
+    };
+    if *calibration != LoCalibration::Off && *calibration != corrections.auto_lo_cal {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the 'auto_lo_cal' of '{key}' is not that of another port and \
+                 clock on output {output}; those on one output share its local \
+                 oscillator"
+            ),
+        ));
+    }
+    *calibration = corrections.auto_lo_cal;
+    Ok(())
+}
+
+/// Sets the DC offsets of the two paths of an output, in the unit the module takes.
+fn set_offsets(
+    settings: &mut ModuleSettings,
+    module_type: ModuleType,
+    output: u32,
+    corrections: &MixerCorrections,
+    key: &str,
+) -> Result<()> {
+    let (scale, limit, unit) = match module_type {
+        ModuleType::Qcm => (1.0, MAX_QCM_OFFSET_VOLTS, "V"),
+        ModuleType::Qrm => (1.0, MAX_QRM_OFFSET_VOLTS, "V"),
+        _ => (1e3, MAX_RF_OFFSET_MILLIVOLTS, "mV"),
+    };
+    let (path_i, path_q) = if output == 0 {
+        (
+            &mut settings.offset_ch0_path_i,
+            &mut settings.offset_ch0_path_q,
+        )
+    } else {
+        (
+            &mut settings.offset_ch1_path_i,
+            &mut settings.offset_ch1_path_q,
+        )
+    };
+    for (offset, setting, path) in [
+        (corrections.dc_offset_i, path_i, "I"),
+        (corrections.dc_offset_q, path_q, "Q"),
+    ] {
+        let Some(offset) = offset else { continue };
+        let offset = offset * scale;
+        if offset.is_nan() || offset.abs() > limit {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the mixer offset of '{key}' on path {path} is {offset} {unit}; a \
+                     {module_type} takes -{limit} {unit} to {limit} {unit}"
+                ),
+            ));
+        }
+        set_unique(
+            setting,
+            offset,
+            &format!("the offset of output {output} on path {path}"),
+        )?;
+    }
+    Ok(())
+}
+
+fn set_input_gain(
+    settings: &mut ModuleSettings,
+    module_type: ModuleType,
+    sequencer: &Sequencer,
+    gain: InputGain,
+    key: &str,
+) -> Result<()> {
+    if module_type != ModuleType::Qrm {
+        return Err(get_option_error("input_gain", key, "a port on a QRM"));
+    }
+    // The input the port is wired to, or the one beside its output.
+    let channel = get_input(sequencer).unwrap_or(&sequencer.channel);
+    let is_real = matches!(
+        channel.kind,
+        ChannelKind::RealInput | ChannelKind::RealOutput
+    );
+    match (gain, is_real) {
+        (InputGain::Complex { gain_i, gain_q }, false) => {
+            set_unique(&mut settings.in0_gain, gain_i, "the gain of input 0")?;
+            set_unique(&mut settings.in1_gain, gain_q, "the gain of input 1")
+        }
+        (InputGain::Real(gain), true) => {
+            let setting = if channel.index == 0 {
+                &mut settings.in0_gain
+            } else {
+                &mut settings.in1_gain
+            };
+            let what = format!("the gain of input {}", channel.index);
+            set_unique(setting, gain, &what)
+        }
+        (InputGain::Complex { .. }, true) => Err(get_option_error(
+            "input_gain",
+            key,
+            "one number on a real channel",
+        )),
+        (InputGain::Real(_), false) => Err(get_option_error(
+            "input_gain",
+            key,
+            "'gain_I' and 'gain_Q' on a complex channel",
+        )),
+    }
+}
+
+fn set_output_attenuation(
+    settings: &mut ModuleSettings,
+    module_type: ModuleType,
+    output: Option<u32>,
+    attenuation: f64,
+    key: &str,
+) -> Result<()> {
+    let (true, Some(output)) = (is_rf(module_type), output) else {
+        return Err(get_option_error(
+            "output_att",
+            key,
+            "a port wired to an output of an RF module",
+        ));
+    };
+    let attenuation = get_whole_decibels(attenuation, "output_att", key)?;
+    let setting = if output == 0 {
+        &mut settings.out0_att
+    } else {
+        &mut settings.out1_att
+    };
+    let what = format!("the attenuation of output {output}");
+    set_unique(setting, attenuation, &what)
+}
+
+fn set_input_attenuation(
+    settings: &mut ModuleSettings,
+    module_type: ModuleType,
+    attenuation: f64,
+    key: &str,
+) -> Result<()> {
+    if module_type != ModuleType::QrmRf {
+        return Err(get_option_error("input_att", key, "a port on a QRM_RF"));
+    }
+    let attenuation = get_whole_decibels(attenuation, "input_att", key)?;
+    set_unique(
+        &mut settings.in0_att,
+        attenuation,
+        "the attenuation of input 0",
+    )
+}
+
+/// An output whose local oscillator is calibrated has no offsets given to it: the
+/// calibration sets them.
+fn check_calibrated_have_no_offsets(settings: &ModuleSettings) -> Result<()> {
+    for (output, calibration, offsets) in [
+        (
+            0,
+            settings.out0_lo_freq_cal_type_default,
+            [settings.offset_ch0_path_i, settings.offset_ch0_path_q],
+        ),
+        (
+            1,
+            settings.out1_lo_freq_cal_type_default,
+            [settings.offset_ch1_path_i, settings.offset_ch1_path_q],
+        ),
+    ] {
+        if calibration != LoCalibration::Off && offsets.iter().any(Option::is_some) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "output {output} has an 'auto_lo_cal' for one port and clock and a \
+                     'dc_offset_i' or 'dc_offset_q' for another in 'mixer_corrections'; the \
+                     calibration sets the offsets of the output. Leave out one or the other"
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// What is compiled for a clock: its frequency, or behind a downconverter the difference of
