@@ -79,23 +79,56 @@ pub fn compile_with(
     options: &schedule::ConversionOptions,
 ) -> Result<qblox::CompiledInstructions> {
     let tree = qasm::parse(program)?;
+
     // What a gate takes, for a `durationof` or a `stretch`, is what this device makes of it.
     let mut options = options.clone();
     options.device = Some(device.clone());
+
     let converted = schedule::convert_to_schedule_with(&tree, &options)?;
-    let has_loop = converted
-        .operations
-        .iter()
-        .any(|operation| matches!(operation.operation, schedule::Operation::Loop(_)));
+    let has_loop = is_looping(&converted);
     let compiled = compile_converted(converted, repetitions, device, hardware);
+
     // A loop has limits that the same written out does not: a pulse with crosstalk in it is
     // one. It is then written out.
     if compiled.is_err() && has_loop {
         options.loop_strategy = Some(schedule::LoopStrategy::Unrolled);
-        let converted = schedule::convert_to_schedule_with(&tree, &options)?;
-        return compile_converted(converted, repetitions, device, hardware);
+        let unrolled = schedule::convert_to_schedule_with(&tree, &options)?;
+        return compile_converted(unrolled, repetitions, device, hardware);
     }
     compiled
+}
+
+/// Works out the `output` variables of a program from what a run of it measured: each is what
+/// the program makes it for the bits of each repetition, by its name.
+///
+/// `results` are what [`Cluster::get_results`](qblox::Cluster::get_results) returned, of all
+/// the clusters that ran the program together, `repetitions` is what the program was
+/// compiled for, and `options` are those it was compiled with.
+///
+/// Fails as [`compile_with`] does for a program that is not converted, and with
+/// `InvalidInput` if the results do not hold a bit that an output depends on for every
+/// repetition (an average over the repetitions does not), or if a value cannot be worked out
+/// in one.
+pub fn compute_outputs(
+    program: &str,
+    results: &BTreeMap<String, qblox::AcquisitionResult>,
+    repetitions: u32,
+    options: &schedule::ConversionOptions,
+) -> Result<BTreeMap<String, schedule::OutputResult>> {
+    let tree = qasm::parse(program)?;
+    let (_, outputs) = schedule::convert_to_schedule_with_outputs(&tree, options)?;
+
+    // The schedule crate knows nothing of Qblox results, so it asks for each bit it needs
+    // through this closure (Python's `lambda`).
+    outputs.compute(repetitions, |label, index, count, repetition| {
+        get_bit(results, repetitions, label, index, count, repetition)
+    })
+}
+
+/// Whether a schedule has a loop that the instrument is to run.
+fn is_looping(schedule: &schedule::Schedule) -> bool {
+    let mut operations = schedule.operations.iter();
+    operations.any(|operation| matches!(operation.operation, schedule::Operation::Loop(_)))
 }
 
 /// Compiles the schedule that a program was converted to.
@@ -121,30 +154,6 @@ fn compile_converted(
         ));
     }
     Ok(compiled)
-}
-
-/// Works out the `output` variables of a program from what a run of it measured: each is what
-/// the program makes it for the bits of each repetition, by its name.
-///
-/// `results` are what [`Cluster::get_results`](qblox::Cluster::get_results) returned, of all
-/// the clusters that ran the program together, `repetitions` is what the program was
-/// compiled for, and `options` are those it was compiled with.
-///
-/// Fails as [`compile_with`] does for a program that is not converted, and with
-/// `InvalidInput` if the results do not hold a bit that an output depends on for every
-/// repetition (an average over the repetitions does not), or if a value cannot be worked out
-/// in one.
-pub fn compute_outputs(
-    program: &str,
-    results: &BTreeMap<String, qblox::AcquisitionResult>,
-    repetitions: u32,
-    options: &schedule::ConversionOptions,
-) -> Result<BTreeMap<String, schedule::OutputResult>> {
-    let tree = qasm::parse(program)?;
-    let (_, outputs) = schedule::convert_to_schedule_with_outputs(&tree, options)?;
-    outputs.compute(repetitions, |label, index, count, repetition| {
-        get_bit(results, repetitions, label, index, count, repetition)
-    })
 }
 
 /// What acquisition `index` of the `count` that a repetition has of a label came to.
