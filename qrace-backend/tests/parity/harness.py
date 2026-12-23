@@ -15,6 +15,7 @@ import asyncio
 import base64
 import json
 import os
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -197,12 +198,15 @@ class Backend:
 
     def _settings(self, prefix: str, overrides: Dict[str, str]) -> Dict[str, Any]:
         backend_config, seed = DEVICES[prefix]
+        # a copy, which a recalibration writes to
+        seed_file = self.folder / seed
+        shutil.copy(FIXTURES / seed, seed_file)
         settings = {
             "DEFAULT_PREFIX": prefix,
             "APP_SETTINGS": "test",
             "STORAGE_ROOT": self.folder / "storage",
             "BACKEND_SETTINGS": FIXTURES / backend_config,
-            "CALIBRATION_SEED": FIXTURES / seed,
+            "CALIBRATION_SEED": seed_file,
             "HARDWARE_CONFIG_FILE": FIXTURES / "dummy-hardware-config.json",
             "INSTRUMENTS_FILE": FIXTURES / "dummy-instruments.yml",
             "MSS_MACHINE_ROOT_URL": f"http://127.0.0.1:{self.mss.port}",

@@ -13,21 +13,182 @@
 //! tests/api/test_devices.py
 
 mod common;
+mod workers;
 
 use common::*;
 use serde_json::{Value, json};
+use workers::*;
+
+/// Loads what a heavy worker runs on, which publishes the device
+async fn start_heavy_worker(api: &TestApi) -> TestWorker {
+    TestWorker::start(api).await
+}
+
+async fn property(api: &TestApi, path: &str) -> Response {
+    api.get(path, "").await
+}
+
+fn names(events: &[Value]) -> Vec<&str> {
+    events
+        .iter()
+        .map(|event| event["name"].as_str().unwrap_or_default())
+        .collect()
+}
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn only_the_heavy_worker_publishes_the_device_and_its_calibration() {}
+async fn only_the_heavy_worker_publishes_the_device_and_its_calibration() {
+    for device in 0..DEVICES.len() {
+        let api = TestApi::of(device).await;
+        assert_eq!(property(&api, "/static-properties").await.status, 404);
+        assert!(api.mss.sent_events().is_empty());
+
+        let _worker = start_heavy_worker(&api).await;
+        let static_properties = property(&api, "/static-properties").await.json();
+        let dynamic_properties = property(&api, "/dynamic-properties").await.json();
+
+        let sent = api.mss.sent_events();
+        assert_eq!(names(&sent[..2]), ["initialized", "recalibrated"]);
+        assert_eq!(sent[0]["data"], static_properties);
+        assert_eq!(sent[1]["data"], dynamic_properties);
+    }
+}
+
+/// The name, kind and qubits of a frame
+fn frame(value: &Value) -> (String, String, Value) {
+    let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
+    (text("name"), text("kind"), value["qubits"].clone())
+}
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn the_heavy_worker_publishes_the_frames_and_defcals_of_pulse_level_jobs() {}
+async fn the_heavy_worker_publishes_the_frames_and_defcals_of_pulse_level_jobs() {
+    for device in 0..DEVICES.len() {
+        let api = TestApi::of(device).await;
+        let _worker = start_heavy_worker(&api).await;
+        let sent = api.mss.sent_events();
+        let calibration = &sent
+            .iter()
+            .find(|event| event["name"] == "recalibrated")
+            .expect("a calibration")["data"];
+        if DEVICES[device].0 != "system_test" {
+            // the simulators take no pulse-level jobs
+            assert_eq!(calibration["frames"], Value::Null);
+            assert_eq!(calibration["defcals"], Value::Null);
+            continue;
+        }
+        let frames: Vec<_> = calibration["frames"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(frame)
+            .collect();
+        let expected: Vec<_> = (0..3)
+            .flat_map(|qubit| {
+                ["drive", "readout"].map(|kind| {
+                    let name = format!("q{}_{kind}", qubit + 12);
+                    (name, kind.to_owned(), json!([qubit]))
+                })
+            })
+            .collect();
+        assert_eq!(frames, expected);
+        let defcals = calibration["defcals"].as_array().unwrap();
+        let gates: Vec<_> = defcals
+            .iter()
+            .map(|defcal| (defcal["gate"].clone(), defcal["qubits"].clone()))
+            .collect();
+        let mut expected: Vec<(Value, Value)> = (0..3)
+            .flat_map(|qubit| ["x", "sx", "rz"].map(|gate| (json!(gate), json!([qubit]))))
+            .collect();
+        for pair in [[0, 1], [1, 0], [0, 2], [2, 0]] {
+            expected.push((json!("cz"), json!(pair)));
+        }
+        assert_eq!(gates, expected);
+        let frames = calibration["frames"].as_array().unwrap();
+        assert!(
+            frames
+                .iter()
+                .all(|frame| frame["frequency"].as_f64() > Some(0.0))
+        );
+        assert!(defcals.iter().all(|defcal| {
+            defcal["program"]
+                .as_str()
+                .is_some_and(|program| program.starts_with("defcal "))
+        }));
+    }
+}
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn the_heavy_worker_starts_without_mss_and_publishes_once_it_is_back() {}
+async fn the_heavy_worker_starts_without_mss_and_publishes_once_it_is_back() {
+    let api = TestApi::start().await;
+    api.mss.set_unreachable(true).await;
+    let pool = bcc_device::CircuitPool::new(1).unwrap();
+    let (device, _) = resources(&api, &pool).await;
+    api.mss.set_unreachable(false).await;
+    let mut light = bcc_scheduler::Dispatcher::new(vec![device], false, true, None, pool);
+    light.run(true, None).await.unwrap();
+
+    let sent = api.mss.sent_events();
+    assert_eq!(names(&sent)[..2], ["initialized", "recalibrated"]);
+}
+
+/// The calibration without the dates of its values
+fn without_dates(mut calibration: Value) -> Value {
+    let placeholder = json!("NOW-PLACEHOLDER");
+    calibration["last_calibrated"] = placeholder.clone();
+    for section in ["qubits", "couplers", "resonators"] {
+        let Some(elements) = calibration[section].as_array_mut() else {
+            continue;
+        };
+        for element in elements {
+            for value in element.as_object_mut().unwrap().values_mut() {
+                if let Some(value) = value.as_object_mut() {
+                    value.insert("date".to_owned(), placeholder.clone());
+                }
+            }
+        }
+    }
+    calibration
+}
+
+/// Whether the two are equal, numbers to the accuracy that reading them may differ in
+fn is_close(got: &Value, expected: &Value) -> bool {
+    match (got, expected) {
+        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| is_close(a, b))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(key, value)| b.get(key).is_some_and(|other| is_close(value, other)))
+        }
+        _ => got == expected,
+    }
+}
+
+/// The expected values are of the executor's calibration, which the heavy worker publishes
+#[tokio::test]
+async fn get_dynamic_properties() {
+    let expected = [
+        "dynamic_properties.json",
+        "dynamic_properties.simq1.json",
+        "dynamic_properties.simq2.json",
+    ];
+    for (device, expected) in expected.iter().enumerate() {
+        let api = TestApi::of(device).await;
+        let _worker = start_heavy_worker(&api).await;
+        let user = api.new_user().await;
+        let response = api.get("/dynamic-properties", &user).await;
+        assert_eq!(response.status, 200);
+        let mut got = response.json();
+        // what a device publishes for pulse-level jobs has its own test
+        got.as_object_mut().unwrap().remove("frames");
+        got.as_object_mut().unwrap().remove("defcals");
+        let text = std::fs::read_to_string(common::mss::fixture(expected)).unwrap();
+        let expected: Value = serde_json::from_str(&text).unwrap();
+        let got = without_dates(got);
+        assert!(is_close(&got, &expected), "{got}\n{expected}");
+    }
+}
 
 #[tokio::test]
 async fn get_static_properties() {
@@ -58,11 +219,6 @@ async fn unauthenticated_get_static_props() {
     let expected = json!({"detail": "user not authenticated"});
     assert_eq!(response.both(), (401, expected));
 }
-
-/// The expected values are of the executor's calibration, which the heavy worker publishes
-#[tokio::test]
-#[ignore = "phase 4"]
-async fn get_dynamic_properties() {}
 
 #[tokio::test]
 async fn unauthenticated_get_dynamic_props() {

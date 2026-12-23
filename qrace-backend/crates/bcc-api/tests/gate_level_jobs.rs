@@ -381,9 +381,7 @@ fn acquire_states(worker: &mut TestWorker, excited: &'static [&'static str]) {
                 let state = u8::from(excited.contains(&name.as_str()));
                 let point = num_complex::Complex64::new(iq_point(&name, state), 0.0);
                 let channel = u32::try_from(channel).unwrap();
-                for value in &mut dataset.get_mut(&channel).unwrap().values {
-                    *value = point;
-                }
+                dataset.get_mut(&channel).unwrap().values.fill(point);
             }
         }
         Ok(job)
@@ -607,7 +605,9 @@ async fn simulated_memory_is_in_clbit_order() {
     let bell = "rz(-pi/2) $0;\nrx(-pi/2) $0;\nrz(-pi/2) $0;\nrz(-pi/2) $1;\n\
                 rx(-pi/2) $1;\nrz(-pi/2) $1;\ncz $0, $1;\nrz(-pi/2) $1;\n\
                 rx(-pi/2) $1;\nrz(-pi/2) $1;\nc[0] = measure $0;\nc[1] = measure $1;";
-    let cases: Vec<(Vec<Value>, Vec<Vec<(&str, f64)>>)> = vec![
+    // the circuits, and the share of each's shots expected in each state, at least
+    type Shares = Vec<Vec<(&'static str, f64)>>;
+    let cases: Vec<(Vec<Value>, Shares)> = vec![
         (
             vec![circuit("x", "x $0;\nc[0] = measure $0;", 1)],
             vec![vec![("0x1", 0.8)]],

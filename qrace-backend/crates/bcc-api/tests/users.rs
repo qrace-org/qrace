@@ -13,11 +13,13 @@
 //! tests/api/test_users.py
 
 mod common;
+mod workers;
 
 use bcc_db::JobStatus;
 use chrono::{TimeDelta, Utc};
 use common::*;
 use serde_json::json;
+use workers::*;
 
 async fn view(api: &TestApi, user_id: &str) -> Response {
     api.get("/me", user_id).await
@@ -159,21 +161,122 @@ async fn admin_view_users() {
     }
 }
 
-#[tokio::test]
-#[ignore = "phase 4"]
-async fn delete_profile() {}
+/// An API with a worker, and two users
+async fn with_worker() -> (TestApi, TestWorker, [String; 2]) {
+    let api = TestApi::start().await;
+    let worker = TestWorker::start(&api).await;
+    let users = [api.new_user().await, api.new_user().await];
+    (api, worker, users)
+}
+
+/// Books two slots for the first user and one for the second, and submits jobs of both
+async fn book_and_submit(api: &TestApi, users: &[String; 2]) -> Vec<(String, String)> {
+    for (user, starts_in) in [(&users[0], 0.0), (&users[0], 3.0), (&users[1], 8.0)] {
+        assert_eq!(api.book(user, starts_in, 2.0).await.status, 200);
+    }
+    let mut jobs = Vec::new();
+    for (index, duration) in [0.23, 0.1, 0.23].into_iter().enumerate() {
+        let user = &users[index % 2];
+        jobs.push((user.clone(), submit_timed(api, user, duration).await));
+    }
+    jobs
+}
+
+/// Removes the user with the route, then runs the jobs: theirs are cancelled, the other's run
+async fn removes_a_user(path: impl Fn(&str) -> (String, Mss), detail: &str) {
+    let (api, mut worker, users) = with_worker().await;
+    let jobs = book_and_submit(&api, &users).await;
+
+    let (path, from) = path(&users[0]);
+    let response = api.mss("DELETE", &path, &from).await;
+    assert_eq!(
+        response.both(),
+        (200, json!({"status": "success", "detail": detail}))
+    );
+    let response = view(&api, &users[0]).await;
+    assert_eq!(response.both(), (404, json!({"detail": "user not found"})));
+
+    worker.run_until_done().await;
+    for (user, job_id) in jobs {
+        let job = api.jobs().get_one(&job_id).await.unwrap();
+        if user == users[0] {
+            assert_eq!(job.status, JobStatus::Cancelled);
+            assert_eq!(
+                job.cancellation_reason.as_deref(),
+                Some("Cancelled on user deletion")
+            );
+        } else {
+            assert_eq!(job.status, JobStatus::Successful);
+        }
+    }
+}
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn delete_profile_cancels_executing_jobs() {}
+async fn delete_profile() {
+    removes_a_user(|user| ("/me".to_owned(), mss_user(user)), "Profile deleted").await;
+}
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn delete_profile_during_booking_releases_the_waitlist() {}
+async fn admin_remove_user() {
+    removes_a_user(
+        |user| (format!("/users/{user}"), mss_admin()),
+        "User deleted",
+    )
+    .await;
+}
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn admin_remove_user() {}
+async fn delete_profile_cancels_executing_jobs() {
+    let (api, mut worker, users) = with_worker().await;
+    let job_id = submit_timed(&api, &users[0], 0.2).await;
+    // preprocessed and executed, waiting for postprocessing
+    worker.run_one().await;
+    worker.run_one().await;
+    let status = |job_id: &str| {
+        let jobs = api.jobs();
+        let job_id = job_id.to_owned();
+        async move { jobs.get_one(&job_id).await.unwrap().status }
+    };
+    assert_eq!(status(&job_id).await, JobStatus::Executing);
+    assert_eq!(
+        api.mss("DELETE", "/me", &mss_user(&users[0])).await.status,
+        200
+    );
+    assert_eq!(status(&job_id).await, JobStatus::Cancelled);
+}
+
+#[tokio::test]
+async fn delete_profile_during_booking_releases_the_waitlist() {
+    let (api, mut worker, users) = with_worker().await;
+    assert_eq!(api.book(&users[0], 0.0, 60.0).await.status, 200);
+    let job_id = submit_timed(&api, &users[1], 0.2).await;
+    worker.run().await;
+    assert_eq!(
+        api.mss("DELETE", "/me", &mss_user(&users[0])).await.status,
+        200
+    );
+    worker.run().await;
+    let job = api.jobs().get_one(&job_id).await.unwrap();
+    assert_eq!(job.status, JobStatus::Successful);
+}
+
+#[tokio::test]
+async fn non_admin_remove_user() {
+    let (api, mut worker, users) = with_worker().await;
+    let jobs = book_and_submit(&api, &users).await;
+    for user in &users {
+        let response = api
+            .mss("DELETE", &format!("/users/{}", users[0]), &mss_user(user))
+            .await;
+        assert_eq!(response.both(), (403, json!({"detail": "Forbidden"})));
+    }
+    assert_eq!(view(&api, &users[0]).await.status, 200);
+    worker.run_until_done().await;
+    for (_, job_id) in jobs {
+        let job = api.jobs().get_one(&job_id).await.unwrap();
+        assert_eq!(job.status, JobStatus::Successful);
+    }
+}
 
 #[tokio::test]
 async fn erasing_a_user_deletes_their_bookings_that_have_not_ended() {
@@ -291,7 +394,3 @@ async fn erasing_a_user_works_while_the_device_is_offline() {
     assert!(api.stored_bookings().await.is_empty());
     assert_eq!(view(&api, &user).await.status, 404);
 }
-
-#[tokio::test]
-#[ignore = "phase 4"]
-async fn non_admin_remove_user() {}

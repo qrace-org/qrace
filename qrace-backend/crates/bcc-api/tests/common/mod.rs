@@ -161,7 +161,12 @@ pub fn settings(
         ("STORAGE_ROOT", folder.join("storage").display().to_string()),
         ("STORAGE_PREFIX_DIRNAME", name.to_owned()),
         ("BACKEND_SETTINGS", fixture(backend)),
-        ("CALIBRATION_SEED", fixture(seed)),
+        // a copy, which a recalibration writes to
+        ("CALIBRATION_SEED", {
+            let copy = folder.join(seed);
+            std::fs::copy(mss::fixture(seed), &copy).expect("a seed file");
+            copy.display().to_string()
+        }),
         ("MSS_MACHINE_ROOT_URL", format!("http://127.0.0.1:{port}")),
         ("MACHINE_ROOT_URL", "http://localhost:8000".to_owned()),
         ("MSS_PUBLIC_KEY_PATH", fixture("mss_public_key.pem")),

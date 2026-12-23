@@ -13,6 +13,9 @@
 //! tests/api/test_bookings.py, and tests/test_bookings.py
 
 mod common;
+mod workers;
+
+use bcc_db::JobStatus;
 
 use std::sync::Arc;
 
@@ -20,6 +23,7 @@ use bcc_api::Api;
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
 use common::*;
 use serde_json::{Value, json};
+use workers::*;
 
 const VALID: [(f64, f64); 3] = [(0.0, 3.0), (3.0, 5.0), (8.0, 120.0)];
 
@@ -277,8 +281,38 @@ async fn unauthenticated_view_bookings_configs() {
 }
 
 #[tokio::test]
-#[ignore = "phase 4"]
-async fn cancel_future_booking() {}
+async fn cancel_future_booking() {
+    let api = TestApi::start().await;
+    let mut worker = TestWorker::start(&api).await;
+    let booker = api.new_user().await;
+    let users = [api.new_user().await, booker.clone(), api.new_user().await];
+    assert_eq!(api.book(&booker, 1.0, 3.0).await.status, 200);
+    let booking = api.stored_bookings().await[0].id.clone();
+
+    let response = cancel(&api, &booker, &booking, false).await;
+    let detail = format!("Booking of id {booking} cancelled");
+    assert_eq!(
+        response.both(),
+        (200, json!({"status": "success", "detail": detail}))
+    );
+
+    // as the booking would have started
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let mut jobs = Vec::new();
+    for (index, duration) in [0.23, 1.0, 0.4, 0.5].into_iter().enumerate() {
+        jobs.push(submit_timed(&api, &users[index % 3], duration).await);
+    }
+    worker.run().await;
+
+    let mut stored = stored_jobs(&api.jobs()).await;
+    assert!(stored.iter().all(|job| job.status == JobStatus::Successful));
+    stored.sort_by_key(|job| {
+        let stamps = job.timestamps.as_ref().unwrap();
+        stamps.execution.as_ref().unwrap().started.clone()
+    });
+    let order: Vec<_> = stored.into_iter().map(|job| job.job_id).collect();
+    assert_eq!(order, jobs);
+}
 
 #[tokio::test]
 async fn cancel_future_booking_new_mss_user() {
