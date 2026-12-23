@@ -350,7 +350,7 @@ fn a_program_that_is_refused_fails_with_its_status_and_its_place() {
         (
             "extern f(int) -> int;",
             RfqStatus::RFQ_UNSUPPORTED,
-            "'extern'",
+            "'extern f'",
         ),
     ];
     for (program, expected_status, expected_text) in cases {

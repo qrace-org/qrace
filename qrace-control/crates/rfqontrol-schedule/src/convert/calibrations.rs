@@ -61,6 +61,33 @@ enum Filter {
 }
 
 impl Converter<'_> {
+    /// Accepts `extern` of a function that is built in, which changes nothing, and
+    /// refuses any other: a program cannot bring functions of its own.
+    pub(super) fn check_extern(
+        &self,
+        span: Span,
+        name: &Identifier,
+        argument_count: usize,
+    ) -> Result<()> {
+        let function = name.name.as_str();
+        let message = match get_builtin_counts(function) {
+            [] => format!(
+                "'extern {function}' is not of a built-in function: only those, such as the \
+                 ones that make waveforms and captures, can be declared"
+            ),
+            counts if !counts.contains(&argument_count) => {
+                let counts: Vec<String> = counts.iter().map(ToString::to_string).collect();
+                format!(
+                    "'extern {function}' is declared with {argument_count} arguments, and the \
+                     built-in one takes {}",
+                    counts.join(" or ")
+                )
+            }
+            _ => return Ok(()),
+        };
+        Err(get_error(ErrorKind::Unsupported, span, &message))
+    }
+
     pub(super) fn check_grammar(&self, span: Span, name: &str) -> Result<()> {
         if name == GRAMMAR {
             return Ok(());
@@ -1501,6 +1528,20 @@ fn check_annotations(statement: &Statement) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// How many arguments each function that is built in to a calibration takes, by its name.
+fn get_builtin_counts(name: &str) -> &'static [usize] {
+    match name {
+        "constant" | "scale" | "phase_shift" | "mix" | "sum" => &[2],
+        "play" | "set_phase" | "shift_phase" | "set_frequency" | "shift_frequency" => &[2],
+        "set_scale" | "shift_scale" | IQ_CAPTURE | TRACE_CAPTURE => &[2],
+        "gaussian" | "sech" | NEW_FRAME => &[3],
+        "drag" | "sine" | "gaussian_square" => &[4],
+        BIT_CAPTURE => &[2, 4],
+        "get_phase" | "get_frequency" | "get_scale" => &[1],
+        _ => &[],
+    }
 }
 
 fn is_capture(name: &str) -> bool {

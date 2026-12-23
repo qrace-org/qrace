@@ -1153,6 +1153,10 @@ says what `x` is, and not what `negctrl @ x` is.
 These are `Unsupported`: a subroutine that is defined in a calibration; `input` and `include`;
 a `cal` in a block; and a `defcal` that returns what is not a capture.
 
+An `extern` of a built-in function, such as `extern gaussian(complex, duration, duration) ->
+waveform;` or `extern capture_v1(frame, duration) -> bit;` in a `cal` block, changes nothing if it has as many
+arguments as the function takes; an `extern` of anything else is `Unsupported`.
+
 ## Not converted yet
 
 These are `Unsupported`:
@@ -1161,7 +1165,7 @@ These are `Unsupported`:
 - `for`, `while`, `if` and `switch` in a gate definition;
 - a `while` on what is measured, a `for` over bits, and an `if` or a `switch` on what is measured
   that [a cluster does not play on](#an-if-on-what-is-measured);
-- `extern`, and [some of OpenPulse](#not-converted-in-a-calibration);
+- `extern` of a function that is not built in, and [some of OpenPulse](#not-converted-in-a-calibration);
 - an `output` of a `duration` or a `complex`, [some of what outputs take](#outputs), and
   [some of what subroutines do](#subroutines);
 - variables that are not a `float`, an `angle`, an `int`, a `uint`, a `bool` or a `duration`;

@@ -955,7 +955,7 @@ fn what_is_not_converted_yet_is_unsupported_with_its_place() {
         ),
         (
             "extern f(int) -> int;",
-            "line 1, column 1: 'extern' is not converted yet",
+            "line 1, column 1: 'extern f' is not of a built-in function: only those, such as the ones that make waveforms and captures, can be declared",
         ),
         (
             "qubit q; delay[10dt] q;",

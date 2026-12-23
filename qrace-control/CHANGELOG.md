@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- OpenQASM `extern` of a built-in function of a calibration, such as a waveform generator or
+  `capture_v1`, which changes nothing.
 - `Schedule.calibration_blocks`: each `cal` and use of a `defcal` of a program converted for a
   device with `program_rules`, with how long its frames are busy.
 - `program_rules` of a device configuration, used when a conversion is given the device: which element

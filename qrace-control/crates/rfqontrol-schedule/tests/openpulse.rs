@@ -823,3 +823,31 @@ fn what_a_calibration_is_given_wrongly_says_what_it_takes() {
         1
     );
 }
+
+#[test]
+fn an_extern_of_what_is_built_in_changes_nothing_and_any_other_is_refused() {
+    let convert = |text: &str| convert_to_schedule(&parse(text).expect("it parses"));
+    let externs = "cal {\n\
+                   extern gaussian(complex[float[64]], duration, duration) -> waveform;\n\
+                   extern capture_v1(frame, duration) -> bit;\n\
+                   }\n\
+                   cal { extern sine(float, duration, float, angle) -> waveform; }\n";
+
+    assert_eq!(
+        convert(externs).expect("they are built in").operations,
+        convert("cal { }").expect("an empty program").operations
+    );
+    for (text, message) in [
+        (
+            "extern parity(bit[2]) -> bit;",
+            "'extern parity' is not of a built-in",
+        ),
+        (
+            "cal { extern gaussian(float, duration) -> waveform; }",
+            "takes 3",
+        ),
+    ] {
+        let error = convert(text).expect_err("it is refused");
+        assert!(error.message.contains(message), "{}", error.message);
+    }
+}

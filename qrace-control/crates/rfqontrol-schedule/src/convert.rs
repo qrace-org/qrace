@@ -832,6 +832,9 @@ impl Converter<'_> {
                 };
                 Err(get_error(ErrorKind::InvalidInput, name.span, &message))
             }
+            StatementKind::ExternDeclaration {
+                name, arguments, ..
+            } => return self.check_extern(span, name, arguments.len()),
             other => {
                 let message = format!("{} is not converted yet", get_statement_name(other));
                 Err(get_error(ErrorKind::Unsupported, span, &message))

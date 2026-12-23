@@ -360,7 +360,7 @@ def test_a_program_plays_on_a_bit_that_is_0_and_on_what_is_left_after_an_if():
             (2, 1),
         ),
         ("qubit q;\noutput float t;", ErrorKind.INVALID_INPUT, "the output 't' is given no value", (2, 14)),
-        ("qubit q; extern f(int) -> int;", ErrorKind.UNSUPPORTED, "'extern' is not converted yet", (1, 10)),
+        ("qubit q; extern f(int) -> int;", ErrorKind.UNSUPPORTED, "'extern f' is not of a built-in function", (1, 10)),
         ("qubit q; int n; rx(n) q;", ErrorKind.INVALID_INPUT, "'n' has no value yet", (1, 20)),
         # What the program asks of the device is found after it is converted: it has no place.
         ("qubit[2] q; x q[1];", ErrorKind.INVALID_INPUT, "'q1'", (None, None)),
