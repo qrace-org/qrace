@@ -17,8 +17,9 @@ cannot recalibrate. Ship its wheel with each release, and hold it in the install
 
 ## Open questions
 
-- **Checks at upload.** Should the upload's checks call rfqontrol's parser, so that
-  `openpulse` goes too? Then the API imports rfqontrol, and the core installs it.
+- **What rfqontrol leaves to the backend.** It drops an assignment to a bit, so the backend finds
+  and refuses one by the program's text; it reports a subroutine's local bit, not the bit the
+  result is returned into; and it has no gate `i`, which the backend took before.
 - **Another language.** The rest of the backend is a web service that waits on SQL and the
   network, where Python costs little. A rewrite in Rust would make it one binary, with no
   Python to install, and linked to rfqontrol directly. It is worth it only if installing or

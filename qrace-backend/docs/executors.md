@@ -29,8 +29,8 @@ The module functions `preprocess_circuits` and `run_job` drive it, in the heavy 
 3. **Postprocessing**, in a light worker, discriminates the IQ points into each shot's
    classical register.
 
-The executor is imported only when a heavy worker builds one, so the API never loads
-rfqontrol.
+The executor is imported only when a heavy worker builds one. The API loads rfqontrol, to
+read the circuits of jobs as they are uploaded, but not the executor or the twin.
 
 ## Gate-level jobs
 
@@ -39,33 +39,43 @@ circuits, with `shots`, `meas_level` (1 or 2) and `meas_return`. Each circuit ha
 `qasm` and, optionally, `num_clbits`: if given, it must match the classical bits the OpenQASM
 declares; if not, the circuit has those.
 
-1. **Parse.** `base/qasm.py` parses each circuit with `openpulse`.
-2. **Translate to native gates** (`base/gates.py`): `Rxy`, `Rz`, `CZ`, `Measure`, `Reset`,
-   `Delay`, `Barrier`. Other gates are decomposed by a built-in table, by the program's own
-   gate definitions, or by OpenQASM's `stdgates.inc`. Control flow and gate modifiers are
-   refused.
-3. **Map qubits.** Circuit qubit `i` is the device's `i`-th qubit, by the number in its id.
-4. **Compile** with the device's calibration (see [below](#compiling-and-running)). See
-   [how_circuits_run.md](how_circuits_run.md) for the timing rules.
+Each circuit goes to rfqontrol as it was written, with a device configuration built from the
+device's calibration (`rfqontrol/configuration.py`). Circuit qubit `i` is the device's `i`-th
+qubit, by the number in its id. See [how_circuits_run.md](how_circuits_run.md) for the timing
+rules, and [below](#compiling-and-running) for compilation.
 
-A circuit that measures no qubit is refused, since it has no results.
+**What a circuit may hold** is what rfqontrol converts for this device:
 
-**Refused at upload.** The upload translates each circuit into native gates (steps 1 and 2)
-and checks them against the qubits and couplers of the device's config
-(`base/device_checks.py`), so a circuit the device cannot run is refused with 422 before the
-job is created: one that is not valid OpenQASM 3, a gate given the wrong parameters or
-qubits, a statement or gate that is not supported, a `num_clbits` other than the OpenQASM's,
-more qubits than the device has, more classical bits than its `max_clbits` (1024 unless its
-backend config sets it), or a CZ on qubits no coupler couples. The qubits and classical bits are counted from the registers'
-declared sizes before any register is made, so a huge one, as `qubit[100000000] q;`, is
-refused at once. The `detail` gives the reason,
-the circuit's index in the job file and, for a syntax error outside a `cal` block, its line
-(from 1) and column (from 0); they are `null` for any other error:
+- the gates of OpenQASM's `stdgates.inc` (and `qelib1.inc`), the circuit's own gate
+  definitions, and the modifiers `ctrl @`, `negctrl @`, `inv @` and `pow @`;
+- `measure`, `reset`, `delay` and `barrier`;
+- `for`, `while`, `if` and `switch` on values known before the circuit runs, subroutines,
+  `let` aliases, constants and classical variables. A loop is written out, and a circuit may
+  write out at most 100,000 operations (`MAX_OPERATIONS` in `rfqontrol/circuits.py`).
+
+**Refused**, among others: an `if` on a measured bit (the device integrates every measurement
+and does not threshold it), an `input`, a `defcal` of `measure` or `reset`, a measurement
+whose result is kept in no bit declared at the top level (so a subroutine that measures
+returns the measurement itself, `return measure q;`, not a bit of its own), and an
+assignment to a bit of other than a measurement, a capture or a subroutine's result, which
+would not reach the results. rfqontrol has no gate `i`; write `id`.
+
+**Refused at upload.** The upload reads each circuit (`read_circuit` in
+`rfqontrol/circuits.py`): it counts what the program declares, converts it on a device
+configuration with a stand-in for every calibrated pulse, and so refuses with 422 a circuit
+the device cannot run before the job is created: one that is not valid OpenQASM 3, a gate
+given the wrong parameters or qubits, anything refused above, a `num_clbits` other than the
+OpenQASM's, more qubits than the device has, more classical bits than its `max_clbits` (1024
+unless its backend config sets it), or a CZ on qubits no coupler couples. The qubits and
+classical bits are counted from the registers' declared sizes before the program is
+converted, so a huge one, as `qubit[100000000] q;`, is refused at once. The `detail` gives the
+reason, the circuit's index in the job file and, for a syntax error, its line (from 1) and
+column (from 0); they are `null` for any other error:
 
 ```json
 {
   "detail": {
-    "message": "circuit bell is not valid OpenQASM 3: line 4, column 0: missing ';' at 'cx'",
+    "message": "circuit bell is not valid OpenQASM 3: line 4, column 0: expected ';' after a gate, found 'cx'",
     "circuit_index": 0,
     "line": 4,
     "column": 0
@@ -76,8 +86,8 @@ the circuit's index in the job file and, for a syntax error outside a `cal` bloc
 What depends on the calibration, as a gate on an uncalibrated qubit or a CZ whose coupler is
 not calibrated, is checked in preprocessing only: a job may wait in the queue, as behind a
 booking, while the device is recalibrated, so the calibration at upload need not be the one
-it runs on. Preprocessing checks the qubits and couplers again too. What fails there, or a
-circuit that measures no qubit, fails the job with the reason as its `failure_reason`.
+it runs on. Preprocessing reads each circuit again too. What fails there, or a circuit that
+measures no qubit, fails the job with the reason as its `failure_reason`.
 
 **Readout.** Each measurement is acquired on its own channel, numbered in the order the
 circuit measures. The `CircuitReadout` saved with the results maps each channel to its qubit
@@ -89,15 +99,16 @@ sent) is refused at upload with 400, asking the user to upgrade the SDK.
 
 ## Pulse-level jobs
 
-A circuit may hold OpenPulse (`base/pulses.py`):
+A circuit may hold OpenPulse, which rfqontrol converts:
 
 - a `cal` block, or
 - a `defcal` that replaces the gate it matches by name, physical qubits and parameters.
 
 These play on the frames the device publishes, named after its ports (`q12_drive`,
 `q12_readout`, `q12_q13_coupler`). They support waveform generators or sample arrays, phase
-and frequency shifts and sets, delays, barriers, and `capture_v1` into a classical bit (read
-out as a measurement of the frame's qubit).
+and frequency and scale shifts and sets, delays, barriers, and `capture_v1` into a classical
+bit (read out as a measurement of the frame's qubit). `capture_v2` and `capture_v3` are
+refused, as are frames of the circuit's own (`newframe`).
 
 **Who may send one.** Pulse-level jobs are allowed only when both hold:
 
@@ -108,7 +119,9 @@ out as a measurement of the frame's qubit).
   the duration of a capture and of a shot's pulse-level blocks. A device without them takes
   no pulse-level jobs. See [configuration.md](configuration.md#pulse-level-limits).
 
-Both are checked at upload. The limits are checked again before the job runs.
+Both are checked at upload. The limits are checked again before the job runs. They are
+checked on what rfqontrol converts and times of the circuit, loops written out, so a `defcal`
+used in a loop counts each time.
 
 **Published `defcal`s.** A device that takes pulse-level jobs publishes its frames, and its
 `x`, `sx`, `rz` and `cz` as `defcal`s, with its calibration (`rfqontrol/defcals.py`). Each is the gate's pulses written out as samples, delays and phase
@@ -133,17 +146,16 @@ The executor reads the backend config, the hardware config (`hardware-config.jso
 hardware compilation config) and the instruments file (`instruments.yml`), for the clusters'
 addresses and modules.
 
-**Compiling.** `rfqontrol/program.py` writes each circuit as an OpenQASM 3 program on the
-device's qubits, declared as `q[i]` in the circuit's order. Each native gate is done by a
-`defcal` of its calibrated pulses (`rfqontrol/device.py`): `rxy` the samples of a DRAG pulse
-(`rfqontrol/waveforms.py`), which the published `x` and `sx` give, `rz` a phase shift, negated
-where the carrier goes ahead, `cz` the coupler's soft square pulse and its phase corrections,
-`measure` the readout pulse and a `capture_v1`. A shot starts with 500 µs idle; a reset is
-300 µs idle. A `cal` block plays on the frames of its gates, its waveforms as samples a
-nanosecond apart, so a pulse-level job needs a `dt` of 1 ns. rfqontrol times the program as
-late as possible, as [how circuits run](how_circuits_run.md) says: the measurements of a run of
-them start together, and one into a bit that one before it measures into follows it. A job's
-duration is its compiled shot's, times the shots.
+**Compiling.** The executor builds rfqontrol's device configuration from the calibration
+(`rfqontrol/configuration.py`), again after each recalibration: each transmon's and coupler's
+pulses (`rfqontrol/device.py`), with `rxy` the samples of a DRAG pulse
+(`rfqontrol/waveforms.py`), which the published `x` and `sx` give, `rz` a phase shift,
+negated where the carrier goes ahead, `cz` the coupler's soft square pulse and its phase
+corrections, and `measure` the readout pulse and its integration; the frames the device
+publishes; and the `program_rules` that time a program as
+[how circuits run](how_circuits_run.md) says, as late as possible. rfqontrol converts the
+circuit, times it on that configuration and compiles it for the clusters. A job's duration is
+its compiled shot's, times the shots.
 
 **Running.** rfqontrol's driver uploads each cluster's program, starts them, waits for them
 and reads the acquisitions, which are saved as a variable per channel, its points by
@@ -194,11 +206,11 @@ current when it starts, as a real rack keeps it from the recalibration before.
    a tune-up, such as training a discriminator, do it in the constructor and put the result
    in its `backend_config`; the heavy worker publishes that config to MSS once the executor
    is loaded.
-2. **Compile circuits.** `to_native_circuit` (`base/qasm.py`) gives you native gates. Compile
-   them, with the device's calibration, into what your backend runs, acquiring each `Measure`
-   on its `channel`. Return them as `CircuitExperiment`s whose readout
-   `NativeCircuit.to_readout` gives. Refuse anything you cannot play, such as a `PulseBlock`,
-   with an `UnsupportedCircuitError`.
+2. **Compile circuits.** `read_circuit` (`rfqontrol/circuits.py`) gives you where a circuit's
+   acquisitions go, a channel each, and what its pulse-level blocks do. Compile the circuit's
+   OpenQASM, with the device's calibration, into what your backend runs, and return it as
+   `CircuitExperiment`s with that readout. Refuse anything you cannot play with an
+   `UnsupportedCircuitError`.
 3. **Load it** in `_init_executor` in `services/scheduler/utils.py`, by a new setting in
    `utils/config.py` or a section of the backend config.
 4. **Wire it up.** Add its dependencies to `pyproject.toml`. Add its settings to

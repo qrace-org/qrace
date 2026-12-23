@@ -15,7 +15,7 @@ Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 
 | Part | Path | Role |
 | --- | --- | --- |
-| **API** | `api/` | The FastAPI app that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. |
+| **API** | `api/` | The FastAPI app that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
 | **Workers** | `services/scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
 | **Executor** | `libs/quantum_executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
 

@@ -7,8 +7,16 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+### Added
+
+- Added gate modifiers, `for`, `while`, `if` and `switch` on values known before the circuit runs, subroutines, aliases,
+  classical variables, `qelib1.inc`, `end`, pragmas and the pulse-level `scale` instructions to what a circuit may hold.
+  A circuit writes out at most 100,000 operations. An `if` on a measured bit is refused, as the device does not
+  threshold measurements.
+
 ### Removed
 
+- Removed `openpulse`, and with it `openqasm3` and antlr: rfqontrol reads each circuit
 - Removed the quantify executor and, with it, qblox-scheduler, qblox-instruments, tergite-twin and their dependencies,
   the `quantify`, `tuner` and `bragi` extras, and the calibrators `tuner` (tergite-tuner) and `bragi` (bragi-quantum)
 - Removed the settings `BCC_EXECUTOR_TYPE`, `BCC_ARE_CLUSTERS_RESETTABLE` and `BCC_SHOULD_RESTORE_CURRENTS`, which only
@@ -18,6 +26,15 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Changed
 
+- Changed the backend to give rfqontrol each circuit as it was written, with a device configuration of the device's
+  calibration, where it parsed the circuit and wrote a program of its own. Results, durations and the published
+  `defcal`s are unchanged. The upload check and preprocessing take about an eighth of the time they did.
+- Changed the reasons of some refusals, those of syntax errors among them, which are now rfqontrol's; a syntax error in
+  a `cal` block now has its line and column
+- Changed what is refused: the gate `i` (write `id`), a register declared twice, a `defcal` of `reset`, and an
+  assignment to a classical bit of other than a measurement, a capture or a subroutine's result
+- Changed the pulse limits to count a `barrier;` in a `cal` block that names no frame as it is played, lining up every
+  frame of the block, so such a shot's blocks may count as longer
 - Changed rfqontrol to a dependency of the backend
 - Changed the default `BCC_CALIBRATOR` from `tuner` to `none`
 - Changed `quantify-config.json` to `hardware-config.json`, `quantify-metadata.yml` to `instruments.yml`, and their
