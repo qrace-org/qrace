@@ -26,7 +26,13 @@ tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+base64 = "0.22"
+sqlx = { workspace = true }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio-tungstenite = "0.26"
+tower = { version = "0.5", features = ["util"] }
 
 [lints]
 workspace = true

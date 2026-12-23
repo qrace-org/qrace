@@ -314,3 +314,38 @@ impl From<CircuitRefusal> for ApiError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use bcc_db::JobStatus;
+
+    use super::*;
+
+    /// tests/api/test_app.py's `test_errors_map_to_their_status_codes`
+    #[test]
+    fn errors_map_to_their_status_codes() {
+        let message = String::new;
+        let cases: Vec<(ApiError, u16)> = vec![
+            (unauthorized(message()), 401),
+            (forbidden(message()), 403),
+            (not_found(message()), 404),
+            (JobError::NotFound(message()).into(), 404),
+            (
+                JobError::AlreadyEnded(message(), JobStatus::Cancelled).into(),
+                406,
+            ),
+            (conflict(message()), 409),
+            (JobError::Exists(message()).into(), 409),
+            (bad_request(message()), 400),
+            (unprocessable(message()), 422),
+            (ApiError::Unexpected(message()), 500),
+            (ApiError::Internal(message()), 500),
+            (MssError::Rejected(message()).into(), 502),
+            (MssError::Timeout(message()).into(), 504),
+        ];
+
+        for (error, status) in cases {
+            assert_eq!(error.into_reply().status.as_u16(), status);
+        }
+    }
+}

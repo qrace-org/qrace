@@ -174,6 +174,7 @@ name = "bcc-api"
 version = "2027.1.0"
 dependencies = [
  "axum",
+ "base64",
  "bcc-config",
  "bcc-db",
  "bcc-mss",
@@ -188,6 +189,8 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tokio-tungstenite",
+ "tower",
  "tracing",
  "uuid",
 ]
