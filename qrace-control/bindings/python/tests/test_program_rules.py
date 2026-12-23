@@ -62,3 +62,23 @@ def test_a_qubit_that_the_device_does_not_have_is_refused():
 def test_a_branch_on_a_numbered_acquisition_is_refused():
     with pytest.raises(RfqontrolError, match="ThresholdedIQIntegration"):
         _get_played("bit c; c = measure $0; if (c) { x $1; }")
+
+
+def test_the_calibrations_are_timed_by_their_longest_frame():
+    body = """defcalgrammar "openpulse";
+bit c;
+defcal x $1 { play(q13_drive, constant(0.1, 13ns)); shift_phase(q13_drive, 1.0); }
+cal {
+    play(q12_drive, constant(0.1, 16ns));
+    delay[10ns] q13_drive;
+    barrier q12_drive, q13_drive;
+    play(q13_drive, constant(0.1, 3ns));
+    c = capture_v1(q12_readout, 101ns);
+}
+x $1;
+x $0;
+"""
+    schedule = convert_to_schedule(_HEADER + body, time_step=1e-9, device=_DEVICES[0])
+
+    blocks = [(b.gate, b.qubits, round(b.duration * 1e9, 3)) for b in schedule.calibration_blocks]
+    assert blocks == [(None, [], 101.0), ("x", ["q13"], 13.0)]

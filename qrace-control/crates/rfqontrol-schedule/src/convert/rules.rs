@@ -29,9 +29,11 @@ use super::{BIT_PROTOCOL, Converter, Definition, tracks};
 use crate::device::{AcquisitionNaming, DeviceFrame, GateSet, MeasurementStart, ProgramRules};
 use crate::gate::{DeviceOverrides, GateOperation, TwoQubitGate};
 use crate::pulse::PulseOperation;
-use crate::schedule::Acquisition;
+use crate::schedule::{Acquisition, CalibrationBlock};
 
 const HARDWARE_PREFIX: char = '$';
+/// What the track of a frame starts with.
+pub(super) const FRAME_PREFIX: &str = "frame ";
 /// The protocol of an acquisition that is integrated and not discriminated.
 const INTEGRATION_PROTOCOL: &str = "SSBIntegrationComplex";
 /// How far, in units of its grid, a duration may be from a point of it and be on it.
@@ -79,6 +81,10 @@ pub(super) struct Ruled {
     measurements: u32,
     captures: u32,
     pub(super) acquisitions: Vec<Acquisition>,
+    /// The calibrations that were timed.
+    pub(super) blocks: Vec<CalibrationBlock>,
+    /// How long each frame of the calibration that is timed has been busy, by its track.
+    busy: Option<BTreeMap<String, f64>>,
     /// The gates of [`LIBRARY`], by name.
     pub(super) library: BTreeMap<String, Definition>,
     /// The elements of the program's qubits, those of `$i` that it names among them.
@@ -428,6 +434,55 @@ impl<'a> Converter<'a> {
             self.add_waiting_measurements();
         }
         Ok(true)
+    }
+
+    /// Starts to time a calibration, and says whether it did: it does not for a device
+    /// without rules, nor inside one that is timed.
+    pub(super) fn open_calibration_block(&mut self) -> bool {
+        let opens = self.get_rules().is_some() && self.ruled.busy.is_none();
+        if opens {
+            self.ruled.busy = Some(BTreeMap::new());
+        }
+        opens
+    }
+
+    /// Keeps the calibration that was timed.
+    pub(super) fn close_calibration_block(&mut self, gate: Option<&str>, qubits: &[String]) {
+        let busy = self.ruled.busy.take().unwrap_or_default();
+        self.ruled.blocks.push(CalibrationBlock {
+            gate: gate.map(str::to_owned),
+            qubits: qubits.to_vec(),
+            duration: busy.into_values().fold(0.0, f64::max),
+        });
+    }
+
+    /// Notes that a frame of the calibration that is timed is busy for `seconds` more.
+    pub(super) fn add_block_time(&mut self, track: &str, seconds: f64) {
+        if let Some(busy) = &mut self.ruled.busy {
+            *busy.entry(track.to_owned()).or_default() += seconds;
+        }
+    }
+
+    /// Makes the frames among `tracks`, or all, of the calibration that is timed meet.
+    pub(super) fn add_block_barrier(&mut self, tracks: Option<&[String]>) {
+        let Some(busy) = &mut self.ruled.busy else {
+            return;
+        };
+        let frames: Vec<String> = match tracks {
+            Some(tracks) => tracks
+                .iter()
+                .filter(|track| track.starts_with(FRAME_PREFIX))
+                .cloned()
+                .collect(),
+            None => busy.keys().cloned().collect(),
+        };
+        let end = frames
+            .iter()
+            .filter_map(|frame| busy.get(frame))
+            .fold(0.0, |end: f64, &busy| end.max(busy));
+        for frame in frames {
+            busy.insert(frame, end);
+        }
     }
 
     /// Waits, after the last statement of a repetition, as long as the device's rules say.

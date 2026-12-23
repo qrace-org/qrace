@@ -88,7 +88,11 @@ impl Converter<'_> {
             self.tracks.align(held_or_all);
         }
         let outer_held = std::mem::replace(&mut self.pulses.held, held.clone());
+        let is_timed = self.open_calibration_block();
         let result = self.add_calibration_statements(span, body, None);
+        if is_timed {
+            self.close_calibration_block(None, &[]);
+        }
         self.pulses.held = outer_held;
         let held_or_all = (!meets_all).then_some(held.as_slice());
         if meets_all || !held.is_empty() {
@@ -433,12 +437,16 @@ impl Converter<'_> {
         let outer_start = std::mem::replace(&mut self.pulses.start, qubits.first().cloned());
         self.pulses.open_scope();
         let outer_returned = std::mem::replace(&mut self.pulses.is_returned, false);
+        let is_timed = self.open_calibration_block();
         let result = self.add_from_file(Some(span), calibration.file.as_ref(), |converter| {
             for (name, value) in values {
                 converter.add_calibration_argument(span, &calibration, &name, value)?;
             }
             converter.add_calibration_statements(span, &calibration.body, label)
         });
+        if is_timed {
+            self.close_calibration_block(Some(&calibration.name), qubits);
+        }
         let is_returned = std::mem::replace(&mut self.pulses.is_returned, outer_returned);
         self.pulses.close_scope();
         self.pulses.start = outer_start;
@@ -704,6 +712,11 @@ impl Converter<'_> {
                 let busy = self.get_busy(qubits)?;
                 if duration > 0.0 {
                     let idle = PulseOperation::IdlePulse { duration };
+                    for track in busy.iter().flatten() {
+                        if track.starts_with(rules::FRAME_PREFIX) {
+                            self.add_block_time(track, duration);
+                        }
+                    }
                     // A published frame waits on its own, whatever is delayed with it.
                     match busy {
                         Some(busy) if busy.iter().all(|one| self.is_published_track(one)) => {
@@ -721,6 +734,7 @@ impl Converter<'_> {
             }
             StatementKind::QuantumBarrier { qubits } => {
                 let busy = self.get_busy(qubits)?;
+                self.add_block_barrier(busy.as_deref());
                 self.tracks.align(busy.as_deref());
             }
             // What is declared once for a program, and not in a calibration.
@@ -897,6 +911,7 @@ impl Converter<'_> {
                 let waveform = self.get_frame_waveform(&frame, waveform);
                 let pulse = waveform.get_pulse(&frame);
                 let duration = crate::pulse::get_duration(&pulse);
+                self.add_block_time(&frame.track, duration);
                 self.add_on_frame(&frame, None, pulse);
                 self.add_frame_padding(&frame, duration);
             }
@@ -1094,9 +1109,13 @@ impl Converter<'_> {
         let frame = self.get_frame(frame)?;
         let filter = match self.get_filter(length)? {
             Filter::Duration(duration) => {
+                self.add_block_time(&frame.track, duration);
                 Filter::Duration(self.get_capture_duration(&frame, duration))
             }
-            weights => weights,
+            Filter::Weights(weights) => {
+                self.add_block_time(&frame.track, weights.len() as f64 * SAMPLE_TIME);
+                Filter::Weights(weights)
+            }
         };
         let is_published = self.get_published(&frame).is_some();
         let (port, clock) = (frame.port.clone(), frame.clock.clone());

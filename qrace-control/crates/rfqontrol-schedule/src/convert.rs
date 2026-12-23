@@ -230,6 +230,7 @@ fn convert_with(
     converter.set_solved_stretches()?;
     let outputs = converter.get_outputs()?;
     converter.schedule.acquisitions = std::mem::take(&mut converter.ruled.acquisitions);
+    converter.schedule.calibration_blocks = std::mem::take(&mut converter.ruled.blocks);
     Ok((converter.schedule, outputs))
 }
 

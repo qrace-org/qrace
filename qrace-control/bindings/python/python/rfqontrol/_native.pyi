@@ -218,6 +218,21 @@ class DeviceConfig:
         """The names of its qubits."""
 
 @final
+@final
+class CalibrationBlock:
+    """A `cal`, or one use of a `defcal`, of a converted program, and how long its frames
+    are busy."""
+
+    @property
+    def gate(self) -> str | None:
+        """The gate, `measure` or `reset` that the `defcal` is for; None for a `cal`."""
+    @property
+    def qubits(self) -> list[str]:
+        """The device elements the `defcal` is used on; empty for a `cal`."""
+    @property
+    def duration(self) -> float:
+        """Seconds its longest frame takes, without what aligning to a grid adds."""
+
 class Schedule:
     """A schedule of gates and pulse-level operations, without times."""
 
@@ -242,6 +257,10 @@ class Schedule:
         """The bit each numbered acquisition of a converted program is for, by its label, in
         the order of the program; None for a measurement it keeps nowhere. Empty unless the
         device's `program_rules.acquisitions` is `numbered`."""
+    @property
+    def calibration_blocks(self) -> list[CalibrationBlock]:
+        """The calibrations of a program converted for a device with `program_rules`, in the
+        order of the program: each `cal`, and each use of a `defcal`."""
     def with_repetitions(self, repetitions: int) -> "Schedule":
         """A copy that is run `repetitions` times, at least once."""
 

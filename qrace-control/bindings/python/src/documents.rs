@@ -286,6 +286,42 @@ document!(
     }
 );
 
+/// A `cal`, or one use of a `defcal`, of a converted program, and how long its frames are
+/// busy.
+#[pyclass(module = "rfqontrol", frozen, eq)]
+#[derive(Clone, PartialEq)]
+pub(crate) struct CalibrationBlock {
+    inner: rfqontrol::schedule::CalibrationBlock,
+}
+
+#[pymethods]
+impl CalibrationBlock {
+    /// The gate, `measure` or `reset` that the `defcal` is for; None for a `cal`.
+    #[getter]
+    fn gate(&self) -> Option<&str> {
+        self.inner.gate.as_deref()
+    }
+
+    /// The device elements the `defcal` is used on; empty for a `cal`.
+    #[getter]
+    fn qubits(&self) -> Vec<String> {
+        self.inner.qubits.clone()
+    }
+
+    /// Seconds its longest frame takes, without what aligning to a grid adds.
+    #[getter]
+    fn duration(&self) -> f64 {
+        self.inner.duration
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "CalibrationBlock(gate={:?}, qubits={:?}, duration={:?})",
+            self.inner.gate, self.inner.qubits, self.inner.duration
+        )
+    }
+}
+
 document!(
     /// A schedule of gates and pulse-level operations, without times.
     Schedule(RustSchedule) in "rfqontrol",
@@ -312,6 +348,18 @@ document!(
                 acquisitions.set_item(&acquisition.label, &acquisition.bit)?;
             }
             Ok(acquisitions)
+        }
+
+        /// The calibrations of a program converted for a device with `program_rules`, in
+        /// the order of the program: each `cal`, and each use of a `defcal`.
+        #[getter]
+        fn calibration_blocks(&self) -> Vec<CalibrationBlock> {
+            let blocks = self.inner.calibration_blocks.iter();
+            blocks
+                .map(|inner| CalibrationBlock {
+                    inner: inner.clone(),
+                })
+                .collect()
         }
 
         /// A copy that is run `repetitions` times.

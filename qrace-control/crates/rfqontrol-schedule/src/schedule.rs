@@ -53,6 +53,10 @@ pub struct Schedule {
     /// program: see [`AcquisitionNaming::Numbered`](crate::device::AcquisitionNaming).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub acquisitions: Vec<Acquisition>,
+    /// The calibrations a converted program does, for a device with `program_rules`, in the
+    /// order of the program.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calibration_blocks: Vec<CalibrationBlock>,
     pub operations: Vec<Schedulable>,
 }
 
@@ -65,6 +69,22 @@ pub struct Acquisition {
     /// None for a measurement that the program keeps nowhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bit: Option<String>,
+}
+
+/// A `cal`, or one use of a `defcal`, and how long its frames are busy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CalibrationBlock {
+    /// The gate, `measure` or `reset` that the `defcal` is for; none for a `cal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<String>,
+    /// The device elements the `defcal` is used on; none for a `cal`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub qubits: Vec<String>,
+    /// Seconds its longest frame takes, each frame playing, waiting and capturing one thing
+    /// after the other, a `barrier` making those it names, or all, meet. Times are as the
+    /// program writes them, before any grid, and changes of phase or frequency take none.
+    pub duration: f64,
 }
 
 /// An operation and where it goes: `rel_time` seconds from the point `ref_pt` of the
@@ -225,6 +245,7 @@ impl Schedule {
             clocks: BTreeMap::new(),
             duration: None,
             acquisitions: Vec::new(),
+            calibration_blocks: Vec::new(),
             operations: Vec::new(),
         }
     }

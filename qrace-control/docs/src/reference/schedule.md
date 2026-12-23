@@ -54,6 +54,16 @@ A schedule converted for a device whose [`program_rules`](./device-configuration
 number the acquisitions has `acquisitions`: for each, its `label` and the `bit` of the program it is
 for, or null. It says nothing to the compiler.
 
+## Calibrations of a program
+
+A schedule converted for a device with `program_rules` also has `calibration_blocks`: for each
+`cal`, and each use of a `defcal`, in the order of the program, the `gate` and `qubits` of the
+`defcal` and the `duration` its longest frame takes. Each frame plays, waits (`delay`) and
+captures one thing after the other, and a `barrier` makes the frames it names, or all, meet. The
+times are as the program writes them, before any grid, and a change of phase or frequency takes
+none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
+loop is written out, and has them pass by pass. In Python, `Schedule.calibration_blocks`.
+
 ## Placing an operation
 
 An operation starts when the one added before it ends, and the first one at the start of the schedule.

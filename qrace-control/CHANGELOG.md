@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `Schedule.calibration_blocks`: each `cal` and use of a `defcal` of a program converted for a
+  device with `program_rules`, with how long its frames are busy.
 - `program_rules` of a device configuration, used when a conversion is given the device: which element
   each program qubit is, a delay at the start of each repetition, a grid for delays, gates decomposed
   into `Rxy`, `Rz` and `CZ`, measurements that start together in runs, numbered integrated

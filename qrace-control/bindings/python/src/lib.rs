@@ -57,6 +57,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<qblox::Scope>()?;
     module.add_class::<qblox::Integration>()?;
     module.add_class::<qblox::Bins>()?;
+    module.add_class::<documents::CalibrationBlock>()?;
     module.add_class::<qblox::AcquisitionData>()?;
     module.add_class::<qblox::Acquisition>()?;
     module.add_class::<qblox::Distribution>()?;
