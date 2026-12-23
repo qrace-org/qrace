@@ -24,6 +24,7 @@ use chrono::Utc;
 use crate::nonces;
 
 /// What MSS signs of a request: its headers, its method and its path
+// it only borrows the request's headers while the signature is checked, hence `'r`
 pub struct SignedRequest<'r> {
     pub user_id: &'r str,
     pub nonce: &'r str,
@@ -53,6 +54,12 @@ pub async fn verify(
     nonce_ttl: f64,
     request: &SignedRequest<'_>,
 ) -> Result<(), SignatureError> {
+    check_signature(key, request)?;
+    check_age(request.timestamp, nonce_ttl)?;
+    claim_nonce(db, device_name, request.nonce, nonce_ttl).await
+}
+
+fn check_signature(key: &PublicKey, request: &SignedRequest<'_>) -> Result<(), SignatureError> {
     let message = format!(
         "{}|{}|{}|{}|{}|{}",
         request.user_id,
@@ -65,16 +72,29 @@ pub async fn verify(
     if !key.verify(message.as_bytes(), request.signature) {
         return Err(SignatureError::Refused);
     }
-    let timestamp = request.timestamp;
+    Ok(())
+}
+
+/// Refuses a request signed longer ago than a nonce is kept, or in the future
+fn check_age(timestamp: &str, nonce_ttl: f64) -> Result<(), SignatureError> {
     let now = Utc::now().timestamp_micros() as f64 / 1e6;
     let age = now - seconds(timestamp).ok_or(SignatureError::Refused)?;
     if age > nonce_ttl || age < 0.0 {
         tracing::error!("the nonce of timestamp {timestamp} is {age}s old");
         return Err(SignatureError::Refused);
     }
+    Ok(())
+}
+
+async fn claim_nonce(
+    db: &Db,
+    device_name: &str,
+    nonce: &str,
+    nonce_ttl: f64,
+) -> Result<(), SignatureError> {
     let kept = Duration::try_from_secs_f64(nonce_ttl).unwrap_or_default();
-    if !nonces::claim(db, device_name, request.nonce, kept).await? {
-        tracing::error!("duplicate request nonce: '{}'", request.nonce);
+    if !nonces::claim(db, device_name, nonce, kept).await? {
+        tracing::error!("duplicate request nonce: '{nonce}'");
         return Err(SignatureError::Refused);
     }
     Ok(())

@@ -93,42 +93,61 @@ fn is_truthy(value: &Value) -> bool {
 pub fn decode(token: &str, secret: &str) -> Result<Claims, InvalidToken> {
     let (message, signature) = token.rsplit_once('.').ok_or(InvalidToken)?;
     let (header, payload) = message.split_once('.').ok_or(InvalidToken)?;
-    let header: Value = serde_json::from_slice(&part(header)?).map_err(|_| InvalidToken)?;
-    if header.get("alg").and_then(Value::as_str) != Some("HS256")
-        || header.get("kid").is_some_and(|kid| !kid.is_string())
-    {
-        return Err(InvalidToken);
-    }
+    check_header(header)?;
     mac(secret, message)
         .verify_slice(&part(signature)?)
         .map_err(|_| InvalidToken)?;
-    let payload: Value = serde_json::from_slice(&part(payload)?).map_err(|_| InvalidToken)?;
-    let claim = |name: &str| payload.get(name);
+    let payload = read_json(payload)?;
+    check_times(&payload)?;
+    read_claims(&payload)
+}
 
+/// The JSON of a base64 part of a token
+fn read_json(text: &str) -> Result<Value, InvalidToken> {
+    serde_json::from_slice(&part(text)?).map_err(|_| InvalidToken)
+}
+
+/// Refuses a token that says it is signed another way
+fn check_header(header: &str) -> Result<(), InvalidToken> {
+    let header = read_json(header)?;
+    let algorithm = header.get("alg").and_then(Value::as_str);
+    let has_bad_key_id = header.get("kid").is_some_and(|kid| !kid.is_string());
+    if algorithm != Some("HS256") || has_bad_key_id {
+        return Err(InvalidToken);
+    }
+    Ok(())
+}
+
+/// Refuses a token from the future or expired
+fn check_times(payload: &Value) -> Result<(), InvalidToken> {
     let now = Utc::now().timestamp_micros() as f64 / 1e6;
     for name in ["iat", "nbf"] {
-        if claim(name)
-            .map(seconds)
-            .transpose()?
-            .is_some_and(|time| time > now)
+        if let Some(value) = payload.get(name)
+            && seconds(value)? > now
         {
             return Err(InvalidToken);
         }
     }
-    if claim("exp")
-        .map(seconds)
-        .transpose()?
-        .is_some_and(|time| time <= now)
+    if let Some(value) = payload.get("exp")
+        && seconds(value)? <= now
     {
         return Err(InvalidToken);
     }
+    Ok(())
+}
+
+fn read_claims(payload: &Value) -> Result<Claims, InvalidToken> {
+    let claim = |name: &str| payload.get(name);
     if claim("aud").is_some_and(is_truthy) || claim("jti").is_some_and(|jti| !jti.is_string()) {
         return Err(InvalidToken);
     }
-    let text = |name: &str| claim(name).and_then(Value::as_str).ok_or(InvalidToken);
+    let text = |name: &str| match claim(name) {
+        Some(Value::String(text)) => Ok(text.clone()),
+        _ => Err(InvalidToken),
+    };
     Ok(Claims {
-        user_id: text("sub")?.to_owned(),
-        job_id: text("job")?.to_owned(),
+        user_id: text("sub")?,
+        job_id: text("job")?,
         is_pulse_allowed: claim("pulse") == Some(&Value::Bool(true)),
     })
 }
