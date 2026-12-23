@@ -56,6 +56,29 @@ tests:
       - .cache/uv
       - .venv
 
+# the Rust backend being built beside the Python one, whose tests compare the two and so need
+# the Python backend's environment too
+rust:
+  stage: tests
+  <<: *setup_venv
+  variables:
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+    RUSTUP_TOOLCHAIN: stable
+  script:
+    - *read_rfqontrol
+    - *install_rust
+    - rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+    - uv sync --dev
+    - cargo fmt --all --check
+    - cargo clippy --workspace --all-targets --locked -- -D warnings
+    - cargo test --workspace --locked
+  cache:
+    key: "rust-cache-$CI_COMMIT_REF_SLUG"
+    paths:
+      - .cache/uv
+      - .venv
+      - target
+
 # the recalibration on rfqontrol-tuner's own sweeps, in full
 full-recalibration:
   stage: tests

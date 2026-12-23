@@ -46,11 +46,38 @@ jobs:
           uv run pytest tests -n 4 --dist=worksteal -m "not real_time"
           uv run pytest tests -m real_time
 
+  # the Rust backend being built beside the Python one, whose tests compare the two and so
+  # need the Python backend's environment too
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install uv
+        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy && rustup default stable
+      - name: Check and test
+        env:
+          # as in the tests job
+          GIT_CONFIG_COUNT: 2
+          GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
+          GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
+          GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
+          GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
+        run: |
+          uv sync --dev
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
   upstream:
     name: Update upstream
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'push' && vars.SHOULD_PUSH_UPSTREAM == 'true' }}
-    needs: tests
+    needs: [ tests, rust ]
     steps:
       - name: Checkout the commit
         uses: actions/checkout@v4
