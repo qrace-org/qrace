@@ -21,7 +21,7 @@ variables:
 # Rust, where the image or the runner has none; a shell runner keeps it in its home folder
 # between builds
 .install_rust: &install_rust
-  - export PATH="$HOME/.cargo/bin:$PATH"
+  - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
   - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
 
 # the official image, which has rustup, cargo, git and a C compiler; HDF5 is built from its

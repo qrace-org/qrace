@@ -13,7 +13,7 @@ if ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 ||
 	DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates git gcc g++ \
 		libc6-dev make cmake binutils >/dev/null
 fi
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 if ! command -v cargo >/dev/null 2>&1; then
 	curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
 fi
