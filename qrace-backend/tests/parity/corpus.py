@@ -226,6 +226,9 @@ class Client:
             for name in _HEADERS
             if name in response.headers
         }
+        # Starlette joins a set of methods, so its order changes from run to run
+        if "allow" in headers:
+            headers["allow"] = ", ".join(sorted(headers["allow"].split(", ")))
         if "location" in headers:
             headers["location"] = headers["location"].replace(
                 str(self.backend.port), "PORT"
