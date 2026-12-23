@@ -12,21 +12,45 @@
 
 //! The `bcc` command
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use bcc::cli::{self, Command};
-use bcc_config::{Devices, SettingsContext};
+use bcc_config::{Devices, SettingsContext, read_device_settings};
+use bcc_device::gate_level;
 
 fn main() -> ExitCode {
     let cli = match cli::parse(std::env::args_os().skip(1).collect()) {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
-    if let Err(message) = run(&cli.command) {
+    let outcome = match &cli.command {
+        Command::CheckGateLevel(args) => check_gate_level(&args.env_files),
+        command => run(command).map(|()| ExitCode::SUCCESS),
+    };
+    outcome.unwrap_or_else(|message| {
         eprintln!("bcc: {message}");
-        return ExitCode::FAILURE;
+        ExitCode::FAILURE
+    })
+}
+
+/// Checks the devices of the env files, printing what it found of each; fails if it found an
+/// error
+fn check_gate_level(env_files: &[PathBuf]) -> Result<ExitCode, String> {
+    let context = SettingsContext::from_process().map_err(|error| error.to_string())?;
+    let mut status = ExitCode::SUCCESS;
+    for env_file in env_files {
+        let resolved = gate_level::resolve(env_file, &context.current_dir);
+        let settings =
+            read_device_settings(&resolved, &context).map_err(|error| error.to_string())?;
+        let findings = gate_level::check_device(&settings).map_err(|error| error.to_string())?;
+        let (report, has_errors) = gate_level::report(env_file, &findings);
+        print!("{report}");
+        if has_errors {
+            status = ExitCode::FAILURE;
+        }
     }
-    ExitCode::SUCCESS
+    Ok(status)
 }
 
 fn run(command: &Command) -> Result<(), String> {

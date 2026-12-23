@@ -9,10 +9,13 @@ publish.workspace = true
 
 [dependencies]
 bcc-config.workspace = true
+bcc-device.workspace = true
 clap.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true
