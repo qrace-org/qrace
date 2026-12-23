@@ -33,11 +33,8 @@ impl Dumps<'_> {
         if value.is_nan() {
             self.text.push_str("NaN");
         } else if value.is_infinite() {
-            self.text.push_str(if value > 0.0 {
-                "Infinity"
-            } else {
-                "-Infinity"
-            });
+            self.text
+                .push_str(if value > 0.0 { "Infinity" } else { "-Infinity" });
         } else {
             self.text.push_str(&float_repr(value));
         }
@@ -225,11 +222,7 @@ impl<'a> ser::Serializer for Dumps<'a> {
         Ok(Compound::open(self.text, "{", "}"))
     }
 
-    fn serialize_struct(
-        self,
-        _name: &'static str,
-        _length: usize,
-    ) -> Result<Compound<'a>, Error> {
+    fn serialize_struct(self, _name: &'static str, _length: usize) -> Result<Compound<'a>, Error> {
         Ok(Compound::open(self.text, "{", "}"))
     }
 
