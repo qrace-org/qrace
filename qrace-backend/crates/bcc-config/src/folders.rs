@@ -68,6 +68,10 @@ pub fn delete_job_files(
         settings.job_upload_pool().join(job_id),
         settings
             .preprocessed_job_pool()
+            .join(format!("{job_id}-expt-metadata.json")),
+        // the Python backend's, which may have preprocessed the job before an upgrade
+        settings
+            .preprocessed_job_pool()
             .join(format!("{job_id}-expt-metadata.pickle")),
         settings.log_file_pool().join(format!("{job_id}.hdf5")),
     ] {

@@ -10,7 +10,13 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 ### Added
 
 - Added the start of a Rust rewrite of the backend, built beside the Python one, which still runs it. Its
-  `bcc serve` serves the REST API as the Python one does; it runs no jobs yet.
+  `bcc serve` serves the REST API as the Python one does, `bcc worker` runs jobs and recalibrations, and
+  `bcc start` runs both, restarting a worker that stops or hangs.
+
+### Fixed
+
+- Fixed a job waiting to execute failing after a rollback from the Rust backend: one whose experiments' metadata
+  is not there is preprocessed again from its uploaded file.
 
 ## [2027.01.0-rc.2] - 2026-12-23
 

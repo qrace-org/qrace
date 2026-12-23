@@ -162,6 +162,8 @@ def delete_job_files(
     job_files = (
         device_settings.job_upload_pool / job_id,
         get_expt_metadata_file(job_id, folder=device_settings.preprocessed_job_pool),
+        # the Rust backend's, which may have preprocessed the job before a rollback
+        device_settings.preprocessed_job_pool / f"{job_id}-expt-metadata.json",
         device_settings.log_file_pool / f"{job_id}.hdf5",
     )
     for job_file in job_files:

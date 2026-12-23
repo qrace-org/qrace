@@ -48,6 +48,7 @@ from tests.utils.api import (
 from tests.utils.bookings import (
     create_booking,
 )
+from tests.utils.circuits import get_circuit, get_circuit_job
 from tests.utils.env import (
     TEST_JWT_TTL,
     TEST_MAX_IDLE_TIME,
@@ -2424,3 +2425,38 @@ def _submit_another_job(
         jobs_folder=jobs_folder,
     )
     submit_jobs(client, data=[other_job_info])
+
+
+def test_job_whose_experiments_metadata_is_gone_is_preprocessed_again(
+    system_rest_client, system_worker, jobs_folder, mocker, fake_clock
+):
+    """As after a rollback from the Rust backend, whose metadata this one cannot read"""
+    preprocess = scheduler_tasks.preprocess_circuits
+
+    def preprocess_then_lose_first_metadata(executor, params, **kwargs):
+        duration, pickled = preprocess(executor, params, **kwargs)
+        if spy.call_count == 1:
+            Path(pickled).unlink()
+        return duration, pickled
+
+    spy = mocker.patch.object(
+        scheduler_tasks,
+        "preprocess_circuits",
+        side_effect=preprocess_then_lose_first_metadata,
+    )
+
+    job = get_circuit_job(
+        [get_circuit("x", "x $0;\nc[0] = measure $0;", num_clbits=1)], shots=8
+    )
+
+    with system_rest_client as client:
+        users = create_many_users(client, raw_users=USERS[:1])
+        metadata = get_job_submission_metadata(
+            client, jobs=[job], users=users, mocker=mocker, jobs_folder=jobs_folder
+        )
+        submit_jobs(client, data=metadata)
+        system_worker.run(is_burst=True)
+
+    [stored_job] = get_stored_jobs()
+    assert stored_job.status == JobStatus.SUCCESSFUL
+    assert spy.call_count == 2
