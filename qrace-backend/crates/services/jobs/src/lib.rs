@@ -13,6 +13,7 @@
 //! The jobs: the files they are uploaded as, how they are kept and queued, and the steps a
 //! worker takes them through, its tasks, to their results
 
+pub mod actions;
 pub mod file;
 mod job;
 mod joblog;

@@ -18,6 +18,7 @@ pub(crate) mod file;
 use axum::body::Body;
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;
+use bcc_bookings::BookingError;
 use bcc_circuits::UploadError;
 use bcc_config::pyjson::{to_model_json, to_response};
 use bcc_db::DbError;
@@ -199,6 +200,20 @@ impl From<DevicesError> for ApiError {
     }
 }
 
+impl From<BookingError> for ApiError {
+    fn from(error: BookingError) -> Self {
+        let message = error.to_string();
+        match error {
+            BookingError::Refused(_) => unprocessable(message),
+            BookingError::Conflict(_) => conflict(message),
+            BookingError::Limit(_) => bad_request(message),
+            BookingError::NotFound(_) => not_found(message),
+            BookingError::Db(error) => error.into(),
+            BookingError::Unexpected(_) => Self::Unexpected(message),
+        }
+    }
+}
+
 impl From<DbError> for ApiError {
     fn from(error: DbError) -> Self {
         Self::Internal(error.to_string())
@@ -225,7 +240,8 @@ impl From<JobError> for ApiError {
             JobError::NotFound(_) => not_found(message),
             JobError::AlreadyEnded(..) => Self::Status(StatusCode::NOT_ACCEPTABLE, message),
             JobError::Json(_) => Self::Unexpected(message),
-            JobError::Db(_) => Self::Internal(message),
+            JobError::Db(_) | JobError::Io(_) => Self::Internal(message),
+            JobError::Device(error) => error.into(),
         }
     }
 }

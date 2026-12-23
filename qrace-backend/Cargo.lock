@@ -256,8 +256,11 @@ version = "2027.2.0-rc.0"
 dependencies = [
  "bcc-config",
  "bcc-db",
+ "bcc-validation",
  "chrono",
  "serde",
+ "thiserror",
+ "uuid",
 ]
 
 [[package]]

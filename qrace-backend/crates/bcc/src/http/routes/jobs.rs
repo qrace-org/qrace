@@ -16,20 +16,18 @@ use std::sync::Arc;
 
 use bcc_access::Claims;
 use bcc_circuits::check_upload;
-use bcc_config::datetime::utc_now_str;
-use bcc_config::folders::delete_job_files;
 use bcc_config::pyjson::to_model_json;
-use bcc_jobs::{Job, JobFile, JobStatus, Stage, updates};
+use bcc_jobs::actions::{self, Upload};
+use bcc_jobs::{Job, JobFile, JobStatus};
 use bcc_validation::json::{self, Dialect, Json};
 use bcc_validation::values::{Detail, to_bool, to_int, to_str};
 use serde::Serialize;
 
-use super::devices;
 use crate::http::device::Device;
 use crate::http::middleware::auth::{
     bearer_token, check_online, get_job, is_mss_admin, job_claims, mss_user, token_claims,
 };
-use crate::http::reply::{ApiError, Reply, bad_request, conflict, forbidden, model, success};
+use crate::http::reply::{ApiError, Reply, bad_request, forbidden, model, success};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
 use crate::http::request::multipart::{FormValue, read_form};
@@ -73,6 +71,7 @@ async fn check_circuits(
     Ok(())
 }
 
+/// Queues the job, its circuits checked unless its id is taken
 async fn enqueue(
     api: &Api,
     device: &Device,
@@ -81,34 +80,23 @@ async fn enqueue(
     claims: Claims,
     is_booking_excluded: bool,
 ) -> Result<Job, ApiError> {
-    let job_id = claims.job_id;
-    if device.jobs.is_stored(&job_id).await? {
-        return Err(conflict(format!("job_id {job_id} already exists")));
-    }
+    actions::check_new(&device.jobs, &claims.job_id).await?;
     check_circuits(api, device, job_file, claims.is_pulse_allowed).await?;
-    let pool = device.settings.job_upload_pool();
-    tokio::fs::create_dir_all(&pool).await?;
-    tokio::fs::write(pool.join(&job_id), content).await?;
-    let now = utc_now_str();
-    let job = Job {
-        job_id,
-        device: device.backend_config.name.clone(),
-        calibration_date: devices::calibration(device).await?.last_calibrated,
-        user_id: Some(claims.user_id),
-        estimated_duration: None,
-        timestamps: None,
-        stage: Stage::PreProcQ,
-        status: JobStatus::Pending,
-        failure_reason: None,
-        cancellation_reason: None,
-        download_url: None,
-        result: None,
-        created_at: Some(now.clone()),
-        updated_at: Some(now),
+    let upload = Upload {
+        job_id: claims.job_id,
+        user_id: claims.user_id,
+        content,
+        is_booking_excluded,
     };
-    device.jobs.insert(&job, is_booking_excluded).await?;
-    device.wake_heavy_worker();
-    Ok(job)
+    let backend_name = &device.backend_config.name;
+    Ok(actions::enqueue(
+        &device.jobs,
+        &device.db,
+        &device.settings,
+        backend_name,
+        upload,
+    )
+    .await?)
 }
 
 async fn submit(api: &Api, device: &Device, request: &Request) -> Result<Reply, ApiError> {
@@ -142,21 +130,6 @@ async fn view_one(device: &Device, request: &Request, job_id: &str) -> Result<Re
     model(&get_job(device, job_id, &user_id, is_mss_admin(request)).await?)
 }
 
-/// Cancels the job, and tells MSS
-async fn end_cancelled(device: &Device, job_id: &str, reason: String) -> Result<(), ApiError> {
-    let job = device
-        .jobs
-        .mark_ended(job_id, |job| {
-            job.status = JobStatus::Cancelled;
-            job.cancellation_reason = Some(reason);
-            job.updated_at = Some(utc_now_str());
-        })
-        .await?;
-    // a job cancelled with its job token, not through MSS, is news to MSS
-    updates::send(&device.db, &device.mss, &job).await?;
-    Ok(())
-}
-
 async fn cancel(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
     let body = body::read(request)?;
     check_online(device).await?;
@@ -181,7 +154,7 @@ async fn cancel(device: &Device, request: &Request, job_id: &str) -> Result<Repl
     let reason = reason
         .flatten()
         .unwrap_or_else(|| "Cancelled by a user".to_owned());
-    end_cancelled(device, job_id, reason).await?;
+    actions::cancel(&device.jobs, &device.db, &device.mss, job_id, reason).await?;
     success(format!("Job of id {job_id} cancelled"))
 }
 
@@ -189,16 +162,14 @@ async fn remove(device: &Device, request: &Request, job_id: &str) -> Result<Repl
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     let job = get_job(device, job_id, &user_id, is_mss_admin(request)).await?;
-    if !job.status.is_terminal() {
-        match end_cancelled(device, job_id, "Cancelled by a user".to_owned()).await {
-            // it may end after it was found
-            Err(ApiError::Status(status, _))
-                if status == axum::http::StatusCode::NOT_ACCEPTABLE => {}
-            result => result?,
-        }
-    }
-    let experiment_folder = device.jobs.delete(job_id).await?;
-    delete_job_files(&device.settings, job_id, experiment_folder.as_deref())?;
+    actions::delete(
+        &device.jobs,
+        &device.db,
+        &device.mss,
+        &device.settings,
+        &job,
+    )
+    .await?;
     success(format!("Job of id {job_id} deleted"))
 }
 

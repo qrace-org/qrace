@@ -10,10 +10,12 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The bookings: who has a device to themselves, and when
+//! The bookings: who has a device to themselves, and when, within the device's limits
 
+mod rules;
 mod store;
 
+pub use rules::{BookingError, book, cancel};
 pub use store::{
     Booking, BookingColumn, BookingQuery, active, booker_active_at, delete, get, insert, list,
     next, overlapping,

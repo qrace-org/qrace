@@ -13,7 +13,6 @@
 //! The users, their profiles and their job tokens
 
 use bcc_access::{Claims, User, tokens, users};
-use bcc_jobs::{JobError, JobStatus};
 use bcc_validation::values::{to_bool, to_int};
 use chrono::Utc;
 use rand::Rng;
@@ -52,25 +51,7 @@ async fn view_profile(device: &Device, request: &Request) -> Result<Reply, ApiEr
 /// Erases the user: cancels their jobs that have not ended, removes them from their jobs,
 /// and deletes them and their bookings that have not ended
 async fn erase(device: &Device, user_id: &str) -> Result<(), ApiError> {
-    for job in device.jobs.find(Some(user_id), None, 0, None).await? {
-        if job.status.is_terminal() {
-            continue;
-        }
-        let cancelled = device
-            .jobs
-            .mark_ended(&job.job_id, |job| {
-                job.status = JobStatus::Cancelled;
-                job.cancellation_reason = Some("Cancelled on user deletion".to_owned());
-                job.updated_at = Some(bcc_config::datetime::utc_now_str());
-            })
-            .await;
-        match cancelled {
-            // it may end after it was found
-            Ok(_) | Err(JobError::AlreadyEnded(..)) => {}
-            Err(error) => return Err(error.into()),
-        }
-    }
-    device.jobs.clear_user(user_id).await?;
+    bcc_jobs::actions::forget_user(&device.jobs, user_id).await?;
     users::delete(&device.db, user_id, Utc::now()).await?;
     device.wake_heavy_worker();
     Ok(())

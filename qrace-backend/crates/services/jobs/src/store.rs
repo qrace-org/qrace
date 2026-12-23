@@ -35,6 +35,10 @@ pub enum JobError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Db(#[from] DbError),
+    #[error(transparent)]
+    Device(#[from] bcc_devices::DevicesError),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
 }
 
 /// The jobs of one device

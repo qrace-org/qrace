@@ -36,6 +36,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   `crates/libs/scheduler`, behind a `Work` trait; the job stages and their upkeep go to the
   jobs service, running a recalibration to the recalibration service, what a worker runs a
   device with to the devices service, and the dispatcher that composes them to `bcc worker`
+- Moved the rules behind the routes into the services: booking and cancelling a booking, and
+  submitting, cancelling and deleting a job, and a deleted user's jobs
 
 ## [2027.02.0-rc.0] - 2026-12-23
 
