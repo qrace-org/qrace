@@ -7,6 +7,16 @@ compared before the Python was removed; that record is [parity.md](./parity.md).
 Unless a figure says otherwise, the Python backend is 2027.01.0-rc.3, the Rust one is
 2027.02.0-rc.0, and both ran on an Apple M1 Pro (8 cores, 16 GB) with macOS 27.3.
 
+## In short
+
+The case for the move is resources and speed. Serving two devices, the backend takes a tenth of
+the memory (75 MB against 796 MB), starts 110 times as fast, returns a job's result in 22 to
+35 % less time and runs 29 to 39 % more jobs a second. The API alone takes an eighth of the
+memory (15 MB against 126 MB) and takes a job's upload in under a third of the time. It installs
+as one 25 MB binary instead of 176 MB of Python packages and an interpreter. What it cost is
+Python as the reference to compare against, the team's knowledge of the code, and more
+third-party code and build resources.
+
 ## Gains
 
 ### Speed and memory
@@ -24,6 +34,17 @@ with a mock MSS, medians of five runs ([parity.md](./parity.md#performance)):
 | `system_test` queued jobs a second | 17.6 | 24.4 | 39 % more |
 | `sim_1q` upload to result, p50 | 111.8 ms | 87.0 ms | 22 % less |
 | `sim_1q` queued jobs a second | 12.4 | 16.0 | 29 % more |
+
+The API alone, `python -m main serve` against `bcc serve` on the same two devices, with no
+workers, medians of five runs of [api_perf.py](./api_perf.py):
+
+| Figure | Python | Rust | Change |
+| --- | --- | --- | --- |
+| start until `/health` answers | 1.77 s | 0.05 s | 35 times as fast |
+| memory, idle | 126 MB | 15 MB | an eighth |
+| memory, after 300 requests | 129 MB | 19 MB | a seventh |
+| `GET /health`, p50 | 0.46 ms | 0.26 ms | 43 % less |
+| a job's upload, p50 | 3.19 ms | 0.92 ms | 71 % less |
 
 Checking an upload takes 1.4 to 2.8 times less time a circuit, and preprocessing it 1.4 to 2.7
 times less: least on circuits of 200 layers, most on pulse-level ones.
