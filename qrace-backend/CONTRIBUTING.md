@@ -131,6 +131,32 @@ Read [DESIGN.md](./DESIGN.md) first for how the code is laid out.
 
 ## Conventions
 
+### Layout
+
+The folders show the architecture, so that how a request travels can be read off the tree.
+
+1. **Three parts.** `crates/bcc` is the **interface**: every way a user reaches the backend,
+   its HTTP routes and its commands. `crates/services` holds the **services**, the backend's
+   business, a folder each: access, bookings, jobs, recalibration, devices. `crates/libs`
+   holds the **libs**, what the business uses but is not about: the scheduler, the
+   supervisor, circuits, the executor, results, MSS, the database, the config.
+2. **Follow the user.** Something a user reaches directly, with a request or a command, is
+   interface. Something only reached through other code is a service, if it is what the
+   backend is for, or a lib, if it is plumbing. A worker is started by `bcc start`, so it is
+   not interface: its loop is the scheduler lib, and what it runs is the jobs service.
+3. **Inward only.** The interface calls services and libs; services call libs; libs call
+   neither. A lib that needs a service's behaviour takes it as an argument.
+4. **A service owns its data.** Its tables' queries sit in its folder; the database lib only
+   connects, migrates and locks.
+5. **A folder holds one kind of thing.** `routes/` holds routes and nothing else; reading a
+   request lives in `requests/`, the logic a route calls in a service.
+6. **Routes are declared.** Each file in `routes/` opens with its table of method, path and
+   handler, so a path and the code that serves it sit side by side.
+7. **Utils stay by their user.** A helper used in one place sits next to it, in that folder's
+   `util.rs`; once a second component needs it, it moves to a lib.
+8. **The root holds what tools look for there.** Example configs are in `examples/`, design
+   notes in `docs/`.
+
 ### Code structure
 
 Code reads like an article: the overview first, the detail below it. New code follows these
