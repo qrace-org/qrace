@@ -52,8 +52,8 @@ from rfqontrol.spirack import Ramp, Span
 from rfqontrol.twin import Chip, Connector, ModuleType, Wiring
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA = ROOT / "crates/rfqontrol/examples/data"
-TWIN = ROOT / "crates/rfqontrol-twin/tests/data"
+DATA = ROOT / "crates/interface/rust/examples/data"
+TWIN = ROOT / "crates/twin/twin/tests/data"
 STUB = Path(rfqontrol.__file__).with_name("_native.pyi")
 PATH = ScopePath(data=[0.5, math.nan], is_out_of_range=False, avg_cnt=2)
 

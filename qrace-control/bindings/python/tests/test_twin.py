@@ -20,7 +20,7 @@ from rfqontrol.qblox import AcquisitionSpec, Cluster, Sequence, Waveform
 from rfqontrol.spirack import SpiRack
 from rfqontrol.twin import Chip, ModuleType, OtherCluster, Twin, Wiring
 
-DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol-twin/tests/data"
+DATA = Path(__file__).resolve().parents[3] / "crates/twin/twin/tests/data"
 CHIP = Chip.from_file(DATA / "pair_chip.toml")
 WIRING = Wiring.from_file(DATA / "pair_wiring.toml")
 TIMEOUT = 5.0

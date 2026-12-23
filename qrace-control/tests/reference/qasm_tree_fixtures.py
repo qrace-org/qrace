@@ -17,7 +17,7 @@
 
 A file in `tests/reference/programs/` is one program, or several: a line `//// name` starts a
 case of that name, which runs to the next such line. Each case is parsed with openpulse, which
-is openqasm3 and a parser of the bodies of calibrations, and the trees of a file go to `crates/rfqontrol-qasm/tests/fixtures/<file>.json`, next to the programs.
+is openqasm3 and a parser of the bodies of calibrations, and the trees of a file go to `crates/compiler/qasm/tests/fixtures/<file>.json`, next to the programs.
 
 A node is written as an object with the name of its class under `node`; an enumeration as the
 name of its member; a number that is not finite as text; a program the reference does not parse,
@@ -40,7 +40,7 @@ from openpulse import ast
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 PROGRAMS = REPOSITORY / "tests/reference/programs"
-FIXTURES = REPOSITORY / "crates/rfqontrol-qasm/tests/fixtures"
+FIXTURES = REPOSITORY / "crates/compiler/qasm/tests/fixtures"
 CASE_MARK = "//// "
 
 

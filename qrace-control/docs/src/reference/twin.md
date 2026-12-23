@@ -344,7 +344,7 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
 - Resonator spectroscopy, qubit spectroscopy, a Rabi oscillation, a Ramsey fringe on a detuned frame, a
   phase shift under each `phase_direction`, and a T1 decay are OpenQASM 3 programs that rfqontrol compiles
   and runs on the twin; each finds the value the chip was given. They are in
-  `crates/rfqontrol-twin/tests/measurements.rs`, with the chip, wiring and configurations they use.
+  `crates/twin/twin/tests/measurements.rs`, with the chip, wiring and configurations they use.
 - `tests/reference/twin_cluster.py` runs a Rabi oscillation, a T1 decay and a Ramsey fringe, as rfqontrol
   compiles them, on tergite-twin's own cluster. Read on the twin, every point is the same within the noise of
   its 4000 shots, once one difference is taken out: tergite-twin's readings are about 0.1% lower, as its
@@ -354,4 +354,4 @@ oscillator sits. A phase the NCO accumulates by its frequency turns it the same 
   after drives and flux pulses. The twin gives the same: the populations to 5e-5, as tergite-twin steps
   a flux pulse more coarsely.
 - A coupler spectroscopy, a qubit spectroscopy at three currents of the SPI rack, and a slice of a CZ
-  chevron are in `crates/rfqontrol-twin/tests/couplers.rs`; each finds what tergite-twin's chip gives.
+  chevron are in `crates/twin/twin/tests/couplers.rs`; each finds what tergite-twin's chip gives.

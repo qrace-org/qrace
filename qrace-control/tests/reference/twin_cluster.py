@@ -33,7 +33,7 @@ from qblox_dummy_server import ClientHandler
 import rfqontrol
 from rfqontrol.qblox import Cluster, CompiledInstructions, HardwareConfig
 
-DATA = Path(__file__).parents[2] / "crates/rfqontrol-twin/tests/data"
+DATA = Path(__file__).parents[2] / "crates/twin/twin/tests/data"
 FIXTURE = DATA.parent / "fixtures/twin_cluster.json"
 PROGRAMS = ("rabi", "t1", "ramsey")
 MODULES = {2: "QCM_RF", 4: "QRM_RF"}

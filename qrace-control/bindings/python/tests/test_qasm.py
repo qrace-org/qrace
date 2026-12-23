@@ -35,7 +35,7 @@ from rfqontrol.qblox import (
 )
 
 TIMEOUT = 5.0
-DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
+DATA = Path(__file__).resolve().parents[3] / "crates/interface/rust/examples/data"
 PROGRAM = (DATA / "program.qasm").read_text()
 CALIBRATED = (DATA / "calibrated.qasm").read_text()
 FEEDBACK = (DATA / "feedback.qasm").read_text()

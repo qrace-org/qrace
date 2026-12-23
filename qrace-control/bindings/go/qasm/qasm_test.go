@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	dataFolder = "../../../crates/rfqontrol/examples/data/"
+	dataFolder = "../../../crates/interface/rust/examples/data/"
 	shots      = 16
 )
 
@@ -627,7 +627,7 @@ func TestADurationOfAGateIsConvertedForADevice(t *testing.T) {
 		Protocol: qblox.ThresholdedIQIntegration, BinMode: qblox.BinModeAppend,
 		Repetitions: 1, Thresholded: []float64{0},
 	}}
-	device, err := schedule.ReadDeviceConfig("../../../crates/rfqontrol/examples/data/device_config.yaml")
+	device, err := schedule.ReadDeviceConfig("../../../crates/interface/rust/examples/data/device_config.yaml")
 	if err != nil {
 		t.Fatalf("ReadDeviceConfig: %v", err)
 	}

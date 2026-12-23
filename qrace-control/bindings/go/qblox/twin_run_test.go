@@ -25,7 +25,7 @@ import (
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
 )
 
-const twinData = "../../../crates/rfqontrol-twin/tests/data/"
+const twinData = "../../../crates/twin/twin/tests/data/"
 
 // heavySchedule is repetitions of a long numerical pulse, then readouts each acquired in a bin of
 // its own every repetition, then a trace.

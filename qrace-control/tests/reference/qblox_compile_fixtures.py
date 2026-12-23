@@ -17,7 +17,7 @@
 
 A scenario in `tests/reference/scenarios/` is a timed schedule and a hardware configuration, as
 rfqontrol reads them. The same schedule is built with qblox-scheduler and compiled; the result
-goes to `crates/rfqontrol-qblox/tests/fixtures/<scenario>.json`, next to the inputs.
+goes to `crates/instruments/qblox/tests/fixtures/<scenario>.json`, next to the inputs.
 
 A scenario may have a schedule of gates and the name of a device in `tests/reference/devices/`
 instead of a timed schedule. qblox-scheduler then compiles the gates too: see
@@ -50,7 +50,7 @@ from qblox_scheduler.schedules.schedule import TimeableSchedule
 REPOSITORY = Path(__file__).resolve().parents[2]
 SCENARIOS = REPOSITORY / "tests/reference/scenarios"
 DEVICES = REPOSITORY / "tests/reference/devices"
-FIXTURES = REPOSITORY / "crates/rfqontrol-qblox/tests/fixtures"
+FIXTURES = REPOSITORY / "crates/instruments/qblox/tests/fixtures"
 COMPLEX_FIELDS = {"amplitude", "samples", "weights_a", "weights_b"}
 WAVEFORM_FIELDS = {"waveforms", "weights"}
 UNSTABLE_FIELD = "acq_index_dim_name"

@@ -21,7 +21,7 @@ from rfqontrol import DeviceConfig, ErrorKind, RfqontrolError, Schedule, compile
 from rfqontrol.qblox import Cluster, compile
 
 TIMEOUT = 5.0
-DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
+DATA = Path(__file__).resolve().parents[3] / "crates/interface/rust/examples/data"
 REFERENCE_DEVICES = Path(__file__).resolve().parents[3] / "tests/reference/devices"
 GATES = json.loads((DATA / "gates.json").read_text())
 DEVICE_YAML = (DATA / "device_config.yaml").read_text()

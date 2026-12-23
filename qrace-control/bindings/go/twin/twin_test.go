@@ -36,7 +36,7 @@ const (
 )
 
 func data(name string) string {
-	return filepath.Join("..", "..", "..", "crates", "rfqontrol-twin", "tests", "data", name)
+	return filepath.Join("..", "..", "..", "crates", "twin", "twin", "tests", "data", name)
 }
 
 func readChip(t *testing.T) twin.Chip {

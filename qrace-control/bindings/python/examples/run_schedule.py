@@ -13,16 +13,16 @@
 """Compiles a schedule for a cluster, runs it and prints what each acquisition measured.
 
     python examples/run_schedule.py 127.0.0.1:5025 \
-        ../../crates/rfqontrol/examples/data/schedule.json \
-        ../../crates/rfqontrol/examples/data/hardware_config.json
+        ../../crates/interface/rust/examples/data/schedule.json \
+        ../../crates/interface/rust/examples/data/hardware_config.json
 
 The schedule is a timed schedule. With a device configuration as a last argument it is a
 schedule of gates:
 
     python examples/run_schedule.py 127.0.0.1:5025 \
-        ../../crates/rfqontrol/examples/data/gates.json \
-        ../../crates/rfqontrol/examples/data/hardware_config.json \
-        ../../crates/rfqontrol/examples/data/device_config.yaml
+        ../../crates/interface/rust/examples/data/gates.json \
+        ../../crates/interface/rust/examples/data/hardware_config.json \
+        ../../crates/interface/rust/examples/data/device_config.yaml
 """
 
 import sys

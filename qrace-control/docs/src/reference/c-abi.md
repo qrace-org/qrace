@@ -1,7 +1,7 @@
 # C ABI
 
 `rfqontrol-ffi` builds a static and a shared library, `librfqontrol_ffi`, with the header
-`crates/rfqontrol-ffi/include/rfqontrol.h`. Any language that can call C can use it.
+`crates/interface/c/include/rfqontrol.h`. Any language that can call C can use it.
 
 ```sh
 cargo build --release -p rfqontrol-ffi   # target/release/librfqontrol_ffi.{a,so,dylib}
@@ -177,7 +177,7 @@ int main(void) {
 ## The twin
 
 The [twin](./twin.md) is a library of its own, `rfqontrol-twin-ffi`, with its own header,
-`crates/rfqontrol-twin-ffi/include/rfqontrol_twin.h`, and names, so that a test links it beside
+`crates/twin/c/include/rfqontrol_twin.h`, and names, so that a test links it beside
 `librfqontrol_ffi`. Build its shared library with `cargo build --release -p rfqontrol-twin-ffi`. It
 follows the rules above, with its own status, `RfqTwinStatus`, and its own
 `rfq_twin_last_error_message` and `rfq_twin_free_string`. The chip and the wiring are handles,

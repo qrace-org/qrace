@@ -24,7 +24,7 @@ import (
 	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 )
 
-const dataFolder = "../../../crates/rfqontrol/examples/data/"
+const dataFolder = "../../../crates/interface/rust/examples/data/"
 
 type timedSchedule struct {
 	Name        string             `json:"name"`

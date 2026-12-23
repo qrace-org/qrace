@@ -2,8 +2,8 @@
 
 [Introduction](README.md)
 
-- [Design](DESIGN.md)
-- [Roadmap](ROADMAP.md)
+- [Design](design.md)
+- [Roadmap](roadmap.md)
 - [Reference]()
   - [OpenQASM 3](reference/openqasm.md)
   - [What a program is refused for](reference/errors.md)

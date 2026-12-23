@@ -7,12 +7,12 @@
 [Chalmers Next Labs AB (CNL)](https://chalmersnextlabs.se) manages and maintains this project on behalf of all
 contributors.
 
-What the software is and how its parts fit is in [DESIGN.md](./DESIGN.md).
+What the software is and how its parts fit is in [the design](./docs/src/design.md).
 
 ### How we work
 
 - **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
-  [ROADMAP.md](./ROADMAP.md). A prototype runs end to end and is shown working before the next one starts.
+  [the roadmap](./docs/src/roadmap.md). A prototype runs end to end and is shown working before the next one starts.
 - **A prototype is reviewed before the next.** Its automated tests pass, then someone who did not write it
   follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
   working notes, kept out of the repository. `main` is then pushed to GitLab.
@@ -46,7 +46,7 @@ after a change to the emulator or the twin, with the name of one measurement to 
 cargo bench -p rfqontrol-twin -- 'CZ chevron'
 ```
 
-`crates/rfqontrol-ffi/include/rfqontrol.h` and `crates/rfqontrol-twin-ffi/include/rfqontrol_twin.h` are
+`crates/interface/c/include/rfqontrol.h` and `crates/twin/c/include/rfqontrol_twin.h` are
 generated. After changing a C ABI, rewrite its header with
 `RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`, or `-p rfqontrol-twin-ffi`.
 
@@ -78,7 +78,7 @@ uv run --no-project --python 3.12 --with qblox-scheduler==1.1.1 --with qblox-ins
     tests/reference/qblox_scheduler_run.py
 ```
 
-The Qblox compiler is compared with `qblox-scheduler` on the fixtures in `crates/rfqontrol-qblox/tests/fixtures`.
+The Qblox compiler is compared with `qblox-scheduler` on the fixtures in `crates/instruments/qblox/tests/fixtures`.
 Each comes from a scenario in `tests/reference/scenarios/`: a timed schedule and a hardware configuration. After
 adding or changing a scenario, regenerate the fixtures and commit them:
 
@@ -87,7 +87,7 @@ uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/qblox_compile
 ```
 
 Compilation to a timed schedule is compared with `qblox-scheduler` on the fixtures in
-`crates/rfqontrol-schedule/tests/fixtures`. A fixture is written from a scenario in
+`crates/compiler/schedule/tests/fixtures`. A fixture is written from a scenario in
 `tests/reference/gate_scenarios`: a schedule of gates and a device in `tests/reference/devices`. After adding or
 changing a scenario, regenerate the fixtures and commit them:
 
@@ -97,7 +97,7 @@ uv run --python 3.12 --with qblox-scheduler==1.1.1 tests/reference/device_compil
 
 The OpenQASM 3 parser is compared with `openqasm3`, the Python reference parser, on the programs in
 `tests/reference/programs/`. A file there is one program, or several cases, each after a line `//// name`. After
-adding or changing a program, regenerate the trees in `crates/rfqontrol-qasm/tests/fixtures` and commit them:
+adding or changing a program, regenerate the trees in `crates/compiler/qasm/tests/fixtures` and commit them:
 
 ```shell
 uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree_fixtures.py
@@ -105,9 +105,9 @@ uv run --python 3.12 --with 'openqasm3[parser]==1.0.2' tests/reference/qasm_tree
 
 The emulator's assembler is compared with the one `qblox-instruments` ships, on the cases in
 `tests/reference/q1asm/` and on every program of the Qblox compiler's fixtures. Its table of instructions,
-`crates/rfqontrol-emulator/src/qblox/q1asm/table.rs`, and the cases in `forms.q1asm` are written by asking that
+`crates/twin/emulator/src/qblox/q1asm/table.rs`, and the cases in `forms.q1asm` are written by asking that
 assembler what it takes. After adding a case, or changing the Qblox compiler's fixtures, regenerate the
-fixture in `crates/rfqontrol-emulator/tests/fixtures` and commit it; for another version of
+fixture in `crates/twin/emulator/tests/fixtures` and commit it; for another version of
 `qblox-instruments`, write the table again first:
 
 ```shell
@@ -134,7 +134,7 @@ uv run --python 3.12 --with qblox-instruments==1.4.2 --with scipy --with pydanti
 ```
 
 Whole programs are compared too: `tests/reference/twin_cluster.py` compiles those of
-`crates/rfqontrol-twin/tests/data/cluster` with rfqontrol's Python package, built from this checkout, and runs
+`crates/twin/twin/tests/data/cluster` with rfqontrol's Python package, built from this checkout, and runs
 them on tergite-twin's own cluster. That needs the `qblox-instruments` tergite-twin takes. After changing a
 program, or the chip, wiring or configurations beside them, write the fixture again:
 
@@ -142,6 +142,37 @@ program, or the chip, wiring or configurations beside them, write the fixture ag
 uv run --python 3.12 --with qblox-instruments==1.3.1 --with scipy --with pydantic --with threadpoolctl \
     --with 'qcodes<0.57' --with ./bindings/python tests/reference/twin_cluster.py ../tergite-twin
 ```
+
+### Layout
+
+The folders show the architecture, so that the path from a program to an instrument can be read off the tree.
+
+1. **Five parts.** `crates/interface` is how a caller reaches the library: the Rust API and the C ABI, with
+   the wrappers for other languages in `bindings/`. `crates/compiler` holds the pipeline's stages that know no
+   instrument: the parser, then the schedule. `crates/instruments` holds a crate per instrument: compilation to
+   it and its transport. `crates/libs` holds what every crate uses and none owns: the error type.
+   `crates/twin` is the twin, built on the library: emulated instruments, a chip behind them, its C ABI.
+2. **Follow the caller.** What a caller names directly is interface. What it reaches through the pipeline is
+   compiler, or instruments once it knows an instrument. Plumbing that several crates share is a lib.
+3. **Inward only.** The interface calls the compiler and the instruments; instruments call the compiler;
+   both call libs; libs call nothing of ours. The twin knows the library by its C ABI or Rust API only.
+4. **A folder holds one kind of thing, and so does a file.** A module that converts declarations does not
+   also expand gates. A file past about a thousand lines of code is usually doing several things: split it
+   along them, into a folder of modules named for each.
+5. **Utils stay by their user.** A helper used in one module sits in it; once a second crate needs it, it
+   moves to a lib.
+6. **The root holds what tools look for there**, and the README, CONTRIBUTING, CHANGELOG and AGENTS. The
+   design, the roadmap and the reference are in `docs/src/`; the Python references and their fixtures in
+   `tests/reference/`.
+
+| Task | Where |
+| --- | --- |
+| A statement of OpenQASM or OpenPulse | `crates/compiler/qasm`, then its conversion in `crates/compiler/schedule/src/convert/` |
+| A gate or a timing rule | `crates/compiler/schedule` |
+| A Qblox instruction or setting | `crates/instruments/qblox/src/compile/`; a command sent to the cluster in `src/run.rs` |
+| A function of the C ABI | `crates/interface/c`, then its header and the Go and Python wrappers |
+| A behaviour of an emulated instrument | `crates/twin/emulator` |
+| A behaviour of the chip | `crates/twin/twin` |
 
 ### Code structure
 
@@ -164,7 +195,7 @@ detail below it.
 7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
    mutable state, no write into the working directory. No panic crosses the C ABI: it is caught and returned as
    an error. Errors are the one error type in `error.rs`.
-8. **One home per kind of thing.** Each crate knows only what DESIGN.md says it knows: the parser nothing of
+8. **One home per kind of thing.** Each crate knows only what the design says it knows: the parser nothing of
    instruments, the schedule nothing of any one instrument, an instrument's transport nothing of schedules.
    `unsafe` appears in `rfqontrol-ffi` and `rfqontrol-twin-ffi` only. Shared test helpers live in `tests/utils/`.
 9. **Names are qblox-scheduler's** wherever it has one: operations, ports, clocks, acquisition protocols and
@@ -187,7 +218,8 @@ detail below it.
 - **Every function in the C ABI documents** who owns each pointer it takes or returns, and which function frees
   it.
 - **Tests**: the name says what is tested; a comment only when the why is not obvious. Unit tests sit in a `tests`
-  module at the bottom of the file they test; tests of a crate's public API sit in its `tests/` folder.
+  module at the bottom of the file they test, or, once they outgrow the code, in a `tests.rs` beside it; tests
+  of a crate's public API sit in its `tests/` folder.
 - **License header** on every file: copy the block from a neighbouring module, and add a copyright line per
   contributing party. A file taken or ported from another project keeps its notices and says which file it was
   modified from.
@@ -211,9 +243,9 @@ detail below it.
 - Every change users notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under `[Unreleased]`, in
   `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what a user would have hit before. The
   reasoning goes in the commit body.
-- [ROADMAP.md](./ROADMAP.md) lists only what is left to do. The commit that finishes an item deletes it there, and one
+- [the roadmap](./docs/src/roadmap.md) lists only what is left to do. The commit that finishes an item deletes it there, and one
   that finds or leaves a gap adds it.
-- A change to how the parts fit updates [DESIGN.md](./DESIGN.md) in the same commit.
+- A change to how the parts fit updates [the design](./docs/src/design.md) in the same commit.
 - Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
   the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the supported firmware
   range, and dates the `[Unreleased]` section.

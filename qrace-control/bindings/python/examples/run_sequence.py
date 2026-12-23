@@ -12,7 +12,7 @@
 
 """Runs a sequence file on one sequencer of a cluster and prints what it acquired.
 
-    python examples/run_sequence.py 127.0.0.1:5025 4 0 ../../crates/rfqontrol/examples/data/sequence.json
+    python examples/run_sequence.py 127.0.0.1:5025 4 0 ../../crates/interface/rust/examples/data/sequence.json
 """
 
 import json

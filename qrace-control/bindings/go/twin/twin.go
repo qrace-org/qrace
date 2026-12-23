@@ -18,7 +18,7 @@
 package twin
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../crates/rfqontrol-twin-ffi/include
+#cgo CFLAGS: -I${SRCDIR}/../../../crates/twin/c/include
 #cgo LDFLAGS: -L${SRCDIR}/../../../target/release -lrfqontrol_twin_ffi -Wl,-rpath,${SRCDIR}/../../../target/release
 #include <stdlib.h>
 #include "rfqontrol_twin.h"

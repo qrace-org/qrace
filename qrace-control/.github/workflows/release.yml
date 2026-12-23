@@ -90,7 +90,7 @@ jobs:
           folder=$NAME
           mkdir -p "$folder/lib" "$folder/include" dist
           cp target/release/librfqontrol_ffi."$SHARED" target/release/librfqontrol_ffi.a target/release/librfqontrol_twin_ffi."$SHARED" target/release/librfqontrol_twin_ffi.a "$folder/lib/"
-          cp crates/rfqontrol-ffi/include/rfqontrol.h crates/rfqontrol-twin-ffi/include/rfqontrol_twin.h "$folder/include/"
+          cp crates/interface/c/include/rfqontrol.h crates/twin/c/include/rfqontrol_twin.h "$folder/include/"
           cp LICENSE NOTICE README.md CHANGELOG.md "$folder/"
       - name: Name the macOS libraries by the run path, not by where they were built
         if: runner.os == 'macOS'

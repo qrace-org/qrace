@@ -26,7 +26,7 @@ import math
 import sys
 from pathlib import Path
 
-FIXTURE = Path(__file__).parents[2] / "crates/rfqontrol-emulator/tests/fixtures/q1_timelines.json"
+FIXTURE = Path(__file__).parents[2] / "crates/twin/emulator/tests/fixtures/q1_timelines.json"
 CALCULATIONS = (
     "add", "sub", "and", "or", "xor", "asl", "asr", "lsr", "mulu16", "muls16",
     "mulu32l", "muls32l", "mulu32h", "muls32h",

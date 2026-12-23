@@ -28,7 +28,7 @@ import (
 	sched "github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
 )
 
-const examples = "../../../crates/rfqontrol/examples/data/"
+const examples = "../../../crates/interface/rust/examples/data/"
 
 // timetagSchedule uses every setting of a channel of a QTM.
 const timetagSchedule = `{"name": "timed", "repetitions": 2, "operations": [

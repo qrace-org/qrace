@@ -60,7 +60,7 @@ Some things are taken that look wrong, because the assembler stops reading where
 ## Instructions
 
 There are 87 instructions, in 189 forms: an argument that is a number in one form may be a register
-in another. `crates/rfqontrol-emulator/src/qblox/q1asm/table.rs` lists every form, with the range
+in another. `crates/twin/emulator/src/qblox/q1asm/table.rs` lists every form, with the range
 of each argument.
 
 Some instructions are assembled to others, and a label is the address after that:

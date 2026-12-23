@@ -54,7 +54,7 @@ from qblox_scheduler.schedules.schedule import TimeableSchedule
 from qcodes.instrument import Instrument
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-DATA = REPOSITORY / "crates/rfqontrol-twin/tests/data"
+DATA = REPOSITORY / "crates/twin/twin/tests/data"
 TIMEOUT = 120
 DRIVE = {"port": "q0:mw", "clock": "q0.01"}
 READOUT = {"port": "q0:res", "clock": "q0.ro"}

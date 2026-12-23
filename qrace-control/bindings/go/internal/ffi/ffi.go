@@ -16,7 +16,7 @@
 package ffi
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../../crates/rfqontrol-ffi/include
+#cgo CFLAGS: -I${SRCDIR}/../../../../crates/interface/c/include
 #cgo LDFLAGS: ${SRCDIR}/../../../../target/release/librfqontrol_ffi.a
 #cgo darwin LDFLAGS: -lm
 #cgo linux LDFLAGS: -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc

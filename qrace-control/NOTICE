@@ -3,9 +3,9 @@ Copyright 2026 Chalmers Next Labs
 
 This product includes software derived from qblox-scheduler
 (https://gitlab.com/qblox/packages/software/qblox-scheduler). The compiler in
-crates/rfqontrol-qblox/src/compile is a port to Rust of parts of its
+crates/instruments/qblox/src/compile is a port to Rust of parts of its
 `backends.qblox` package, and the fixtures in
-crates/rfqontrol-qblox/tests/fixtures are its output. qblox-scheduler is
+crates/instruments/qblox/tests/fixtures are its output. qblox-scheduler is
 licensed as follows:
 
 Copyright (c) 2026, Qblox.
@@ -37,12 +37,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 This product includes software derived from tergite-twin
 (https://github.com/tergite/tergite-twin). The sequencer of the emulated
-cluster in crates/rfqontrol-emulator/src/qblox/run is a port to Rust of parts
+cluster in crates/twin/emulator/src/qblox/run is a port to Rust of parts
 of its `sequencer` package, and the fixture
-crates/rfqontrol-emulator/tests/fixtures/q1_timelines.json is its output. The
-chip of crates/rfqontrol-twin is a port to Rust of parts of its `chip` package
+crates/twin/emulator/tests/fixtures/q1_timelines.json is its output. The
+chip of crates/twin/twin is a port to Rust of parts of its `chip` package
 and of its wiring, and the fixtures
-crates/rfqontrol-twin/tests/fixtures/twin_chip.json and coupler_chip.json are
+crates/twin/twin/tests/fixtures/twin_chip.json and coupler_chip.json are
 its output.
 tergite-twin is (C) Copyright Chalmers Next Labs AB 2026, and is licensed
 under the Apache License, Version 2.0.

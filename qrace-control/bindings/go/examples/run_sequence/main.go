@@ -12,7 +12,7 @@
 
 // Runs a sequence file on one sequencer of a cluster and prints what it acquired.
 //
-//	go run ./examples/run_sequence 127.0.0.1:5025 4 0 ../../crates/rfqontrol/examples/data/sequence.json
+//	go run ./examples/run_sequence 127.0.0.1:5025 4 0 ../../crates/interface/rust/examples/data/sequence.json
 package main
 
 import (

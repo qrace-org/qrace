@@ -13,9 +13,9 @@
 """Compiles an OpenQASM 3 program for a cluster, runs it and counts what each bit measured.
 
     python examples/run_program.py 127.0.0.1:5025 \
-        ../../crates/rfqontrol/examples/data/program.qasm \
-        ../../crates/rfqontrol/examples/data/device_config.yaml \
-        ../../crates/rfqontrol/examples/data/hardware_config.json 1024
+        ../../crates/interface/rust/examples/data/program.qasm \
+        ../../crates/interface/rust/examples/data/device_config.yaml \
+        ../../crates/interface/rust/examples/data/hardware_config.json 1024
 
 The last argument is how many times the program is run; 1024 if left out.
 """

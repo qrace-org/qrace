@@ -14,9 +14,9 @@
 and counts what each bit measured.
 
     python examples/run_two_qubits.py 127.0.0.1:5025 /dev/ttys004 2 \
-        ../../crates/rfqontrol/examples/data/two_qubits.qasm \
-        ../../crates/rfqontrol/examples/data/two_qubits_device_config.json \
-        ../../crates/rfqontrol/examples/data/two_qubits_hardware_config.json 1.5e-3 -0.5e-3
+        ../../crates/interface/rust/examples/data/two_qubits.qasm \
+        ../../crates/interface/rust/examples/data/two_qubits_device_config.json \
+        ../../crates/interface/rust/examples/data/two_qubits_hardware_config.json 1.5e-3 -0.5e-3
 
 The arguments are the address of the cluster, the serial port of the rack, the address of its S4g
 module, the three files, and a current in amperes for each DAC of the module from 0 up: the bias

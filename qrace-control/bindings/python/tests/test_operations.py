@@ -57,7 +57,7 @@ from rfqontrol.operations import (
     X90,
 )
 
-DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol/examples/data"
+DATA = Path(__file__).resolve().parents[3] / "crates/interface/rust/examples/data"
 GATES = json.loads((DATA / "gates.json").read_text())
 DEVICE_YAML = (DATA / "device_config.yaml").read_text()
 

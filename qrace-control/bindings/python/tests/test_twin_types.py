@@ -32,7 +32,7 @@ from rfqontrol.twin import (
     Wiring,
 )
 
-DATA = Path(__file__).resolve().parents[3] / "crates/rfqontrol-twin/tests/data"
+DATA = Path(__file__).resolve().parents[3] / "crates/twin/twin/tests/data"
 TRANSMON = {
     "frequency": 4.8e9,
     "anharmonicity": -230e6,

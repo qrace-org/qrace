@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-FIXTURE = Path(__file__).parents[2] / "crates/rfqontrol-twin/tests/fixtures/twin_chip.json"
+FIXTURE = Path(__file__).parents[2] / "crates/twin/twin/tests/fixtures/twin_chip.json"
 TRANSMON = {
     "frequency": 4.8e9,
     "anharmonicity": -230e6,
