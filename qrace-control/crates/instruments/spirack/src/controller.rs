@@ -85,6 +85,7 @@ pub(crate) struct Chip {
 }
 
 pub(crate) struct Controller {
+    /// A serial port or a TCP connection: `Box<dyn Stream>` holds either.
     stream: Box<dyn Stream>,
     /// The chip that data now goes to, if this has chosen one.
     active: Option<Chip>,

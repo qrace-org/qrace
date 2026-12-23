@@ -63,6 +63,9 @@ struct RampState {
 /// holds the rack itself until it is done. Clones are of the same rack.
 #[derive(Clone, Default)]
 pub struct RampControl {
+    /// Shared by the rack and by every clone: `Arc` gives the state several owners, the
+    /// `Mutex` lets one thread at a time change it, and the `Condvar` wakes a thread that
+    /// waits for it to change.
     state: Arc<(Mutex<RampState>, Condvar)>,
 }
 
@@ -115,6 +118,8 @@ impl RampControl {
     }
 }
 
+/// Marks a ramp as under way for as long as it lives. The `'a` says it borrows the control
+/// it marks, which therefore outlives it.
 struct RampGuard<'a>(&'a RampControl);
 
 impl Drop for RampGuard<'_> {
