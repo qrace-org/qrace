@@ -113,6 +113,16 @@ type Detail struct {
 	// is Number.
 	DeviceQubits uint64 `json:"device_qubits"`
 	Number       uint64 `json:"number"`
+	// Frame and Hertz are those of negative_frequency.
+	Frame string  `json:"frame"`
+	Hertz float64 `json:"hertz"`
+	// Found is how what is not_a_waveform is written; Name is it, if it is written as a name.
+	Found string `json:"found"`
+	// Sizes are those of the registers of register_sizes_differ.
+	Sizes []uint64 `json:"sizes"`
+	// IsDuration is of unknown_value, and OfCapture of undeclared_bit.
+	IsDuration bool `json:"is_duration"`
+	OfCapture  bool `json:"of_capture"`
 }
 
 func (e *Error) Error() string {

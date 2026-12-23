@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     Expression, ExpressionKind, GateModifierName, Identifier, Operand, QuantumGateModifier, Span,
     StatementKind,
@@ -27,7 +27,9 @@ use rfqontrol_qasm::ast::{
 
 use super::registers::Registers;
 use super::values::{Number, Value};
-use super::{Converter, get_arity_error, get_count, get_error, in_gate};
+use super::{
+    Converter, get_arity_error, get_count, get_error, get_repeated, get_sizes_differ, in_gate,
+};
 
 /// The most qubits one modifier has a gate with a `defcal` controlled by.
 const MAX_CONTROLS: usize = 8;
@@ -460,7 +462,10 @@ impl Converter<'_> {
                 Value::Float(angle) => *angle,
                 Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => {
                     let message = format!("the argument '{name}' of '{gate}' is an angle");
-                    return Err(invalid(span, &message));
+                    let detail = Detail::NotANumber {
+                        gate: gate.to_owned(),
+                    };
+                    return Err(invalid(span, &message).with_detail(detail));
                 }
             };
             angles.insert(name.clone(), Value::Float(angle));
@@ -497,7 +502,8 @@ impl Converter<'_> {
                 "'{gate}' is on registers of {} qubits; they have as many, or one qubit",
                 sizes.join(" and ")
             );
-            return Err(invalid(span, &message));
+            let detail = get_sizes_differ(gate, registers.iter().map(|qubits| qubits.len()));
+            return Err(invalid(span, &message).with_detail(detail));
         }
         // The body names its own qubits, and no other. Each of its gates has the modifiers
         // of the gate, and the qubits that control the gate before its own.
@@ -555,7 +561,7 @@ impl Converter<'_> {
             let is_twice = |(index, qubit): &(usize, &&String)| qubits[..*index].contains(qubit);
             if let Some((_, twice)) = qubits.iter().enumerate().find(is_twice) {
                 let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-                return Err(invalid(span, &message));
+                return Err(invalid(span, &message).with_detail(get_repeated(gate, twice)));
             }
             let inside = self
                 .variables

@@ -21,10 +21,11 @@ Not every refusal has one. Messages are not an interface; details are.
 | `unknown_gate` | `UnknownGate` | `name` | A gate that is not built in, defined or given a `defcal`. |
 | `argument_count` | `ArgumentCount` | `function`, `takes` (the numbers it may take), `given` | A waveform, `play`, `capture_v1` or another function of a calibration. |
 | `computation` | `Computation` | `fault` (`division_by_zero`, `overflow`, `not_finite`), `gate` | An expression with no value. `gate` is set for an argument of a gate without modifiers. |
-| `unknown_value` | `UnknownValue` | `name`, `gate` | A name used as a value that is no constant or variable. |
+| `unknown_value` | `UnknownValue` | `name`, `gate`, `function`, `is_duration` | A name used as a value that is no constant or variable: `function` is the function of a calibration whose argument it is, and `is_duration` says that a duration is needed there. |
 | `measured_value` | `MeasuredValue` | `name`, `gate` | A value from what is measured, where it has to be known. |
 | `index_out_of_range` | `IndexOutOfRange` | `name`, `is_of_bits`, `size`, `index` | An index past a register or an alias. |
-| `undeclared_qubit`, `undeclared_bit` | `UndeclaredQubit`, `UndeclaredBit` | `name` | |
+| `undeclared_qubit` | `UndeclaredQubit` | `name` | |
+| `undeclared_bit` | `UndeclaredBit` | `name`, `of_capture` | `of_capture` says that it is what a capture is assigned to. |
 | `qubit_not_on_device` | `QubitNotOnDevice` | `number`, `device_qubits` | A qubit past those of a device with `program_rules`. |
 | `unknown_frame` | `UnknownFrame` | `name` | |
 | `frame_declaration` | `FrameDeclaration` | `name` | A port or frame declared for a device that publishes frames. |
@@ -32,8 +33,14 @@ Not every refusal has one. Messages are not an interface; details are.
 | `empty_waveform` | `EmptyWaveform` | | A waveform, or its sigma, of no length. |
 | `unknown_function` | `UnknownFunction` | `name` | |
 | `unknown_extern` | `UnknownExtern` | `name` | |
-| `discarded_capture` | `DiscardedCapture` | `function` | |
-| `unsupported_capture` | `UnsupportedCapture` | `function` | |
+| `discarded_capture` | `DiscardedCapture` | `function` | A capture, converted or not, whose result is kept nowhere. |
+| `unsupported_capture` | `UnsupportedCapture` | `function` | A capture that is not converted, assigned to a bit. |
+| `not_a_capture` | `NotACapture` | `function` | An instruction on a frame, such as `play`, assigned as if it measured. |
+| `negative_frequency` | `NegativeFrequency` | `frame`, `hertz` | A frame given a frequency below 0 Hz; `hertz` is what it would have. |
+| `not_a_number` | `NotANumber` | `gate` | What is given as an argument of a gate, and is no number. |
+| `not_a_waveform` | `NotAWaveform` | `found`, `name` | What is played and is no waveform; `found` is how it is written: `name`, `integer`, `float`, `imaginary`, `duration`, `boolean`, `bitstring`, `unary`, `binary`, `index`, `cast`, `concatenation`, `durationof` or `sizeof`. |
+| `not_a_register` | `NotARegister` | `name`, `is_of_bits` | An index on a qubit or bit that is not in a register. |
+| `register_sizes_differ` | `RegisterSizesDiffer` | `gate`, `sizes` | A gate on registers of different sizes; `sizes` are the qubits of each operand. |
 | `not_a_duration` | `NotADuration` | | |
 | `missing_input` | `MissingInput` | `name` | |
 | `missing_include` | `MissingInclude` | `file` | |

@@ -109,6 +109,10 @@ class UnknownValue(Detail):
 
     name: str
     gate: str | None
+    function: str | None
+    """The function of a calibration whose argument it is."""
+    is_duration: bool
+    """Whether a duration is needed where it is written."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +147,8 @@ class UndeclaredBit(Detail):
     """A bit that is not declared."""
 
     name: str
+    of_capture: bool
+    """Whether it is what a capture is assigned to."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,7 +200,14 @@ class DiscardedCapture(Detail):
 
 @dataclass(frozen=True, slots=True)
 class UnsupportedCapture(Detail):
-    """A capture that is not converted."""
+    """A capture that is not converted, assigned to a bit."""
+
+    function: str
+
+
+@dataclass(frozen=True, slots=True)
+class NotACapture(Detail):
+    """An instruction on a frame that is no capture, assigned as if it measured."""
 
     function: str
 
@@ -202,6 +215,52 @@ class UnsupportedCapture(Detail):
 @dataclass(frozen=True, slots=True)
 class NotADuration(Detail):
     """A value that is no duration where one is needed."""
+
+
+@dataclass(frozen=True, slots=True)
+class NegativeFrequency(Detail):
+    """A frame given a frequency below 0 Hz."""
+
+    frame: str
+    hertz: float
+    """The frequency it would have."""
+
+
+@dataclass(frozen=True, slots=True)
+class NotANumber(Detail):
+    """What is given as an argument of a gate, and is no number."""
+
+    gate: str
+
+
+@dataclass(frozen=True, slots=True)
+class NotAWaveform(Detail):
+    """What is played, and is no waveform."""
+
+    found: str
+    """How it is written: `name`, `integer`, `float`, `imaginary`, `duration`,
+    `boolean`, `bitstring`, `unary`, `binary`, `index`, `cast`, `concatenation`,
+    `durationof` or `sizeof`."""
+    name: str | None
+    """The name, if it is written as one."""
+
+
+@dataclass(frozen=True, slots=True)
+class NotARegister(Detail):
+    """An index on a qubit or bit that is not in a register."""
+
+    name: str
+    is_of_bits: bool
+    """Whether it is a bit, and not a qubit."""
+
+
+@dataclass(frozen=True, slots=True)
+class RegisterSizesDiffer(Detail):
+    """A gate on registers of different sizes."""
+
+    gate: str
+    sizes: tuple[int, ...]
+    """The number of qubits of each operand, in the order they are written."""
 
 
 @dataclass(frozen=True, slots=True)

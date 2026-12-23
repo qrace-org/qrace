@@ -267,6 +267,11 @@ pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
 
 /// The same error, saying which gate it is the argument of, where it says so of none yet.
 pub(crate) fn in_gate(mut error: Error, name: &str) -> Error {
+    // What has no detail of its own is an argument that is no number.
+    if error.detail.is_none() {
+        let gate = name.to_owned();
+        return error.with_detail(Detail::NotANumber { gate });
+    }
     if let Some(
         Detail::Computation { gate, .. }
         | Detail::UnknownValue { gate, .. }
@@ -1176,7 +1181,9 @@ impl Converter<'_> {
                 controls.len(),
                 targets.len()
             );
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            let detail = get_sizes_differ(gate, [controls.len(), targets.len()].into_iter());
+            let error = get_error(ErrorKind::InvalidInput, name.span, &message);
+            return Err(error.with_detail(detail));
         }
         // One qubit goes with each qubit of the register on the other side.
         let get_qubit = |qubits: &[String], pair: usize| qubits[pair % qubits.len()].clone();
@@ -1445,7 +1452,10 @@ impl Converter<'_> {
                 call.get_name(),
                 sizes.join(" and ")
             );
-            return Err(get_error(ErrorKind::InvalidInput, call.span, &message));
+            let sizes = registers.iter().map(|qubits| qubits.len());
+            let detail = get_sizes_differ(call.get_name(), sizes);
+            let error = get_error(ErrorKind::InvalidInput, call.span, &message);
+            return Err(error.with_detail(detail));
         }
         let mut placed = Vec::new();
         let mut is_made = Vec::new();
@@ -1814,6 +1824,14 @@ pub(crate) fn get_repeated(gate: &str, qubit: &str) -> Detail {
     Detail::RepeatedQubit {
         gate: gate.to_owned(),
         qubit: qubit.to_owned(),
+    }
+}
+
+/// What is refused of a gate on registers of `sizes`.
+pub(crate) fn get_sizes_differ(gate: &str, sizes: impl Iterator<Item = usize>) -> Detail {
+    Detail::RegisterSizesDiffer {
+        gate: gate.to_owned(),
+        sizes: sizes.map(|size| size as u64).collect(),
     }
 }
 

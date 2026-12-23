@@ -15,6 +15,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - What a program is refused for, in parts, beside the message: `Error.detail` (a `Detail`) in
   Rust, `RfqontrolError.detail` (one of `rfqontrol.errors`) and `.reason` in Python,
   `rfq_last_error_detail` in C and `Error.Detail` in Go.
+- Details of a frequency below 0 Hz (`negative_frequency`), an argument of a gate that is no
+  number (`not_a_number`), what is played and is no waveform (`not_a_waveform`), an index on
+  what is no register (`not_a_register`), a gate on registers of different sizes
+  (`register_sizes_differ`) and a frame instruction assigned to a bit (`not_a_capture`).
+  `unknown_value` says whose argument the name is and whether a duration is needed, and
+  `undeclared_bit` whether a capture is assigned to it. A qubit used twice within a library or
+  defined gate is `repeated_qubit`, and a discarded `capture_v0` is `discarded_capture`.
 - `inspect_program` in Rust and Python (`qasm.Inspect` in Go, `rfq_qasm_inspect` in C): the registers, highest hardware qubit, `defcal`s and
   `extern`s of a program, and the frames its calibrations name, from parsing it alone.
 - `max_operations` among the conversion options (Python, Go `MaxOperations`, and

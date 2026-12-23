@@ -21,7 +21,7 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
-use rfqontrol_error::{Detail, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     self, Annotation, AssignmentOperator, CalibrationArgument, ClassicalType, ClassicalTypeKind,
     Expression, ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
@@ -47,6 +47,16 @@ const IQ_CAPTURE: &str = "capture_v1";
 const BIT_CAPTURE: &str = "capture_v2";
 const TRACE_CAPTURE: &str = "capture_v3";
 const OTHER_CAPTURES: &[&str] = &["capture", "capture_v0", "capture_v4"];
+/// What a calibration does to a frame, which measures nothing.
+const FRAME_INSTRUCTIONS: &[&str] = &[
+    "play",
+    "set_scale",
+    "shift_scale",
+    "set_phase",
+    "shift_phase",
+    "set_frequency",
+    "shift_frequency",
+];
 const HARDWARE_PREFIX: char = '$';
 const SAMPLE_TIME: f64 = 1e-9;
 /// The annotations that say what a port and the clock of a frame are called in qblox-scheduler.
@@ -753,12 +763,27 @@ impl Converter<'_> {
                         ..
                     },
             } if is_capture(&name.name) => {
-                let bits = self.registers.get_bits(lvalue, &self.variables)?;
+                let bits = self.registers.get_bits(lvalue, &self.variables);
+                let bits = bits.map_err(of_capture)?;
                 let [bit] = bits.as_slice() else {
                     let message = "a capture is measured into one bit";
                     return Err(get_error(ErrorKind::InvalidInput, span, message));
                 };
                 self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
+            }
+            StatementKind::ClassicalAssignment {
+                rvalue:
+                    Expression {
+                        kind: ExpressionKind::FunctionCall { name, .. },
+                        ..
+                    },
+                ..
+            } if FRAME_INSTRUCTIONS.contains(&name.name.as_str()) => {
+                let function = name.name.clone();
+                let message = format!("'{function}' measures nothing to be assigned");
+                let detail = Detail::NotACapture { function };
+                let error = get_error(ErrorKind::InvalidInput, span, &message);
+                return Err(error.with_detail(detail));
             }
             StatementKind::DelayInstruction { duration, qubits } => {
                 let duration = self.variables.get_duration(duration)?;
@@ -910,7 +935,12 @@ impl Converter<'_> {
         let hertz = get_real(frequency, &self.variables)?;
         if !hertz.is_finite() || hertz < 0.0 {
             let message = "the frequency of a frame is 0 Hz or more";
-            return Err(invalid(frequency.span, message));
+            let frame = name.to_owned();
+            return Err(with_frequency(
+                invalid(frequency.span, message),
+                frame,
+                hertz,
+            ));
         }
         let phase = self.variables.get_angle(phase)?.to_degrees();
         let frame = self.pulses.add_frame(name, &port_of_frame, clock);
@@ -951,6 +981,16 @@ impl Converter<'_> {
 
     /// A call that is a statement: one that plays on a frame or changes it.
     fn add_call(&mut self, span: Span, name: &Identifier, arguments: &[Expression]) -> Result<()> {
+        self.add_any_call(span, name, arguments)
+            .map_err(|error| in_function(error, &name.name))
+    }
+
+    fn add_any_call(
+        &mut self,
+        span: Span,
+        name: &Identifier,
+        arguments: &[Expression],
+    ) -> Result<()> {
         let function = name.name.as_str();
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let wrong = |message: &str| {
@@ -1022,8 +1062,8 @@ impl Converter<'_> {
                 self.add_on_frame(&frame, None, set);
                 self.add_frame_update(&frame);
             }
-            ("set_frequency" | "shift_frequency", [frame, frequency]) => {
-                let frame = self.get_frame(frame)?;
+            ("set_frequency" | "shift_frequency", [written, frequency]) => {
+                let frame = self.get_frame(written)?;
                 let mut hertz = get_real(frequency, &self.variables)?;
                 if function == "shift_frequency" {
                     hertz += self
@@ -1035,7 +1075,11 @@ impl Converter<'_> {
                 }
                 if !hertz.is_finite() || hertz < 0.0 {
                     let message = "the frequency of a frame is 0 Hz or more";
-                    return Err(get_error(ErrorKind::InvalidInput, frequency.span, message));
+                    let error = get_error(ErrorKind::InvalidInput, frequency.span, message);
+                    let ExpressionKind::Identifier { name } = &written.kind else {
+                        return Err(error);
+                    };
+                    return Err(with_frequency(error, name.clone(), hertz));
                 }
                 self.pulses.frequencies.insert(frame.clock.clone(), hertz);
                 let change = PulseOperation::SetClockFrequency {
@@ -1150,19 +1194,22 @@ impl Converter<'_> {
         bit: Option<&str>,
         is_averaged: bool,
     ) -> Result<()> {
+        self.add_any_capture(span, name, arguments, label, bit, is_averaged)
+            .map_err(|error| in_function(error, &name.name))
+    }
+
+    fn add_any_capture(
+        &mut self,
+        span: Span,
+        name: &Identifier,
+        arguments: &[Expression],
+        label: Option<&str>,
+        bit: Option<&str>,
+        is_averaged: bool,
+    ) -> Result<()> {
         let function = name.name.as_str();
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
-        if OTHER_CAPTURES.contains(&function) {
-            let message = format!(
-                "'{function}' is not converted; there are {IQ_CAPTURE}, {BIT_CAPTURE} and \
-                 {TRACE_CAPTURE}"
-            );
-            let detail = Detail::UnsupportedCapture {
-                function: function.to_owned(),
-            };
-            return Err(unsupported(&message).with_detail(detail));
-        }
         let Some(label) = label else {
             let message = format!(
                 "what '{function}' measures is kept nowhere: return it from a 'defcal measure' \
@@ -1173,6 +1220,16 @@ impl Converter<'_> {
             };
             return Err(invalid(&message).with_detail(detail));
         };
+        if OTHER_CAPTURES.contains(&function) {
+            let message = format!(
+                "'{function}' is not converted; there are {IQ_CAPTURE}, {BIT_CAPTURE} and \
+                 {TRACE_CAPTURE}"
+            );
+            let detail = Detail::UnsupportedCapture {
+                function: function.to_owned(),
+            };
+            return Err(unsupported(&message).with_detail(detail));
+        }
         let wrong = |message: &str| {
             let takes = get_builtin_counts(function);
             invalid(message).with_detail(get_argument_count(function, takes, arguments.len()))
@@ -1599,6 +1656,31 @@ pub(super) fn get_argument_count(function: &str, takes: &[usize], given: usize) 
         function: function.to_owned(),
         takes: takes.iter().map(|count| *count as u64).collect(),
         given: given as u64,
+    }
+}
+
+/// The same error, of what is in an argument of `function`.
+pub(super) fn in_function(mut error: Error, name: &str) -> Error {
+    if let Some(Detail::UnknownValue { function, .. }) = error.detail.as_deref_mut() {
+        function.get_or_insert_with(|| name.to_owned());
+    }
+    error
+}
+
+/// The same error, of what a capture is assigned to.
+fn of_capture(mut error: Error) -> Error {
+    if let Some(Detail::UndeclaredBit { of_capture, .. }) = error.detail.as_deref_mut() {
+        *of_capture = true;
+    }
+    error
+}
+
+/// The error of a frame that would have a frequency below 0 Hz.
+fn with_frequency(error: Error, frame: String, hertz: f64) -> Error {
+    if hertz.is_finite() {
+        error.with_detail(Detail::NegativeFrequency { frame, hertz })
+    } else {
+        error
     }
 }
 

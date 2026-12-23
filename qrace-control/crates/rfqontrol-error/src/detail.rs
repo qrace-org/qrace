@@ -18,7 +18,7 @@ use serde::Serialize;
 /// caller that words refusals itself reads this and need not read the message.
 ///
 /// As JSON, an object with the variant under `kind`, in snake case, and its fields.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Detail {
@@ -53,7 +53,15 @@ pub enum Detail {
         gate: Option<String>,
     },
     /// A name used as a value that is no constant or variable.
-    UnknownValue { name: String, gate: Option<String> },
+    UnknownValue {
+        name: String,
+        gate: Option<String>,
+        /// The function of a calibration, a waveform generator among them, whose argument
+        /// it is.
+        function: Option<String>,
+        /// Whether a duration is needed where it is written.
+        is_duration: bool,
+    },
     /// A value from what is measured, where it has to be known.
     MeasuredValue { name: String, gate: Option<String> },
     /// An index past the members of a register or an alias.
@@ -68,7 +76,11 @@ pub enum Detail {
     /// A qubit that is not declared.
     UndeclaredQubit { name: String },
     /// A bit that is not declared.
-    UndeclaredBit { name: String },
+    UndeclaredBit {
+        name: String,
+        /// Whether it is what a capture is assigned to, and not a measurement or a value.
+        of_capture: bool,
+    },
     /// A frame that is neither the device's nor declared.
     UnknownFrame { name: String },
     /// A port or a frame declared for a device that publishes its own.
@@ -83,10 +95,41 @@ pub enum Detail {
     UnknownExtern { name: String },
     /// A capture whose result is kept nowhere.
     DiscardedCapture { function: String },
-    /// A capture that is not converted.
+    /// A capture that is not converted, assigned to a bit.
     UnsupportedCapture { function: String },
+    /// An instruction on a frame that is no capture, assigned as if it measured.
+    NotACapture { function: String },
     /// A value that is no duration where one is needed.
     NotADuration {},
+    /// A frame given a frequency below 0 Hz.
+    NegativeFrequency {
+        frame: String,
+        /// The frequency it would have.
+        hertz: f64,
+    },
+    /// What is given as an argument of a gate, and is no number.
+    NotANumber { gate: String },
+    /// What is played, and is no waveform.
+    NotAWaveform {
+        /// How it is written: `name`, `integer`, `float`, `imaginary`, `duration`,
+        /// `boolean`, `bitstring`, `unary`, `binary`, `index`, `cast`, `concatenation`,
+        /// `durationof` or `sizeof`.
+        found: String,
+        /// The name, if it is written as one.
+        name: Option<String>,
+    },
+    /// An index on a qubit or bit that is not in a register.
+    NotARegister {
+        name: String,
+        /// Whether it is a bit, and not a qubit.
+        is_of_bits: bool,
+    },
+    /// A gate on registers of different sizes.
+    RegisterSizesDiffer {
+        gate: String,
+        /// The number of qubits of each operand, in the order they are written.
+        sizes: Vec<u64>,
+    },
     /// An `input` that was given no value.
     MissingInput { name: String },
     /// An `include` of a file that was not given.
@@ -108,6 +151,9 @@ pub enum Detail {
     /// A branch on a measurement that the device integrates and does not threshold.
     UnthresholdedCondition { bit: String },
 }
+
+// The one number in a detail, a frequency, is never one that is not equal to itself.
+impl Eq for Detail {}
 
 /// Why an expression has no value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

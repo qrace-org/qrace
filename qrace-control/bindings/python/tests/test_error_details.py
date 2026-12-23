@@ -49,7 +49,7 @@ _CASES = [
     ("qubit q; rx(log(0.0)) q;", errors.Computation(_FAULT.NOT_FINITE, "rx")),
     ("qubit q; inv @ rx(1/0) q;", errors.Computation(_FAULT.DIVISION_BY_ZERO, None)),
     ("const int n = 1/0;", errors.Computation(_FAULT.DIVISION_BY_ZERO, None)),
-    ("qubit q; rx(theta) q;", errors.UnknownValue("theta", "rx")),
+    ("qubit q; rx(theta) q;", errors.UnknownValue("theta", "rx", None, False)),
     ("qubit q; bit c; c = measure q; rx(c) q;", errors.MeasuredValue("c", "rx")),
     ("cal { waveform w = constant(1.0); }", errors.ArgumentCount("constant", (2,), 1)),
     ("cal { waveform w = drag(1.0, 8ns); }", errors.ArgumentCount("drag", (4,), 2)),
@@ -62,12 +62,77 @@ _CASES = [
     ("qubit[2] q; x q[2];", errors.IndexOutOfRange("q", False, 2, 2)),
     ("bit[2] c; qubit q; c[-3] = measure q;", errors.IndexOutOfRange("c", True, 2, -3)),
     ("x nothing;", errors.UndeclaredQubit("nothing")),
-    ("qubit q; c = measure q;", errors.UndeclaredBit("c")),
+    ("qubit q; c = measure q;", errors.UndeclaredBit("c", False)),
     ("input float a;", errors.MissingInput("a")),
     ('include "none.inc";', errors.MissingInclude("none.inc")),
     ('defcalgrammar "other";', errors.UnknownGrammar("other")),
     ("qubit[2] q; bit c; c = measure q;", errors.MeasurementSize(2, 1)),
+    ("qubit q; rx(sin(1, 2)) q;", errors.NotANumber("rx")),
+    ("qubit q; rx(foo(1)) q;", errors.NotANumber("rx")),
+    ("qubit q; rx(1ns) q;", errors.NotANumber("rx")),
+    ("qubit q; x q[0];", errors.NotARegister("q", False)),
+    ("bit c; c[0] = measure $0;", errors.NotARegister("c", True)),
+    ("qubit[2] a; qubit[3] b; cz a, b;", errors.RegisterSizesDiffer("cz", (2, 3))),
+    (
+        "qubit[2] a; qubit[3] b; gate g x, y { cz x, y; } g a, b;",
+        errors.RegisterSizesDiffer("g", (2, 3)),
+    ),
 ]
+
+# Refusals of what is in calibrations, for a device that publishes its frames.
+_PULSE_CASES = [
+    (
+        "cal { set_frequency(q12_drive, -1.0); }",
+        errors.NegativeFrequency("q12_drive", -1.0),
+    ),
+    ("ccx $0, $0, $1;", errors.RepeatedQubit("ccx", "q12")),
+    ("gate g a, b { cz a, b; } g $0, $0;", errors.RepeatedQubit("g", "q12")),
+    ("cal { play(q12_drive, w); }", errors.NotAWaveform("name", "w")),
+    ("cal { play(q12_drive, 8ns); }", errors.NotAWaveform("duration", None)),
+    (
+        "cal { capture_v0(q12_readout, 1us); }",
+        errors.DiscardedCapture("capture_v0"),
+    ),
+    (
+        "bit c; cal { c = capture_v0(q12_readout, 1us); }",
+        errors.UnsupportedCapture("capture_v0"),
+    ),
+    (
+        "bit c; cal { c = play(q12_drive, constant(0.1, 8ns)); }",
+        errors.NotACapture("play"),
+    ),
+    (
+        "cal { play(q12_drive, constant(amp, 8ns)); }",
+        errors.UnknownValue("amp", None, "constant", False),
+    ),
+    (
+        "cal { play(q12_drive, constant(0.1, len)); }",
+        errors.UnknownValue("len", None, "constant", True),
+    ),
+    (
+        "cal { shift_phase(q12_drive, ang); }",
+        errors.UnknownValue("ang", None, "shift_phase", False),
+    ),
+    ("delay[len] $0;", errors.UnknownValue("len", None, None, True)),
+    (
+        "cal { c = capture_v1(q12_readout, 1us); }",
+        errors.UndeclaredBit("c", True),
+    ),
+    (
+        "cal { play(q12_drive, constant(0.1, 8ns)); } c = measure $0;",
+        errors.UndeclaredBit("c", False),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "body, expected", _PULSE_CASES, ids=[case[0] for case in _PULSE_CASES]
+)
+def test_a_refusal_on_a_device_says_what_it_is_about(body, expected):
+    with pytest.raises(RfqontrolError) as raised:
+        convert_to_schedule(_HEADER + body, device=_DEVICES[0])
+
+    assert raised.value.detail == expected
 
 
 @pytest.mark.parametrize("body, expected", _CASES, ids=[case[0] for case in _CASES])

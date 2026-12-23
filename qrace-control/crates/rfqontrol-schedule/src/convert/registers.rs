@@ -609,11 +609,14 @@ impl Registers {
             return Err(if self.has(name) {
                 error
             } else {
-                error.with_detail(Detail::UndeclaredBit { name: name.clone() })
+                error.with_detail(Detail::UndeclaredBit {
+                    name: name.clone(),
+                    of_capture: false,
+                })
             });
         };
         if size.is_none() {
-            get_members(operand, None, variables)?;
+            get_members(operand, None, variables).map_err(of_bits)?;
             return Ok(vec![name.clone()]);
         }
         let numbers = get_members(operand, *size, variables).map_err(of_bits)?;
@@ -624,9 +627,12 @@ impl Registers {
     }
 }
 
-/// The same error, of an index into bits.
+/// The same error, of an index into bits or of a bit.
 fn of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error {
-    if let Some(Detail::IndexOutOfRange { is_of_bits, .. }) = error.detail.as_deref_mut() {
+    if let Some(
+        Detail::IndexOutOfRange { is_of_bits, .. } | Detail::NotARegister { is_of_bits, .. },
+    ) = error.detail.as_deref_mut()
+    {
         *is_of_bits = true;
     }
     error
@@ -667,11 +673,12 @@ fn get_members(operand: &Operand, size: Option<u32>, variables: &Variables) -> R
     let (Some(indexed), Some(size)) = (indexed, size) else {
         if indexed.is_some() {
             let message = format!("'{name}' is not a register and takes no index");
-            return Err(get_error(
-                ErrorKind::InvalidInput,
-                operand.get_span(),
-                &message,
-            ));
+            let detail = Detail::NotARegister {
+                name: name.clone(),
+                is_of_bits: false,
+            };
+            let error = get_error(ErrorKind::InvalidInput, operand.get_span(), &message);
+            return Err(error.with_detail(detail));
         }
         return Ok((0..size.unwrap_or(1)).collect());
     };

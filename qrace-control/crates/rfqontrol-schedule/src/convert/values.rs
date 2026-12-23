@@ -781,7 +781,13 @@ impl Variables {
 
     /// A duration that is not negative, in seconds.
     pub(crate) fn get_duration(&self, expression: &Expression) -> Result<f64> {
-        match self.get_value(expression)? {
+        let value = self.get_value(expression).map_err(|mut error| {
+            if let Some(Detail::UnknownValue { is_duration, .. }) = error.detail.as_deref_mut() {
+                *is_duration = true;
+            }
+            error
+        })?;
+        match value {
             Value::Duration(value) if value >= 0.0 => Ok(value),
             Value::Duration(_) => Err(get_error(
                 ErrorKind::InvalidInput,
@@ -1131,6 +1137,8 @@ impl Variables {
         } else {
             let message = format!("'{name}' is not a constant or a variable");
             let detail = Detail::UnknownValue {
+                function: None,
+                is_duration: false,
                 name: name.to_owned(),
                 gate: None,
             };

@@ -26,6 +26,7 @@ use std::f64::consts::TAU;
 use std::rc::Rc;
 
 use super::calibrations::get_argument_count;
+use super::calibrations::in_function;
 use num_complex::Complex64;
 use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
@@ -591,10 +592,12 @@ impl Pulses {
         let span = expression.span;
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         match &expression.kind {
-            ExpressionKind::Identifier { name } => self
-                .get_stored_waveform(name)
-                .cloned()
-                .ok_or_else(|| invalid(&format!("'{name}' is not a waveform"))),
+            ExpressionKind::Identifier { name } => {
+                self.get_stored_waveform(name).cloned().ok_or_else(|| {
+                    let message = format!("'{name}' is not a waveform");
+                    invalid(&message).with_detail(get_not_a_waveform(expression))
+                })
+            }
             ExpressionKind::ArrayLiteral { values } => {
                 if values.is_empty() {
                     return Err(invalid("a waveform has at least one sample"));
@@ -602,13 +605,14 @@ impl Pulses {
                 let samples = values.iter().map(|value| get_complex(value, variables));
                 Ok(Waveform::Samples(samples.collect::<Result<_>>()?))
             }
-            ExpressionKind::FunctionCall { name, arguments } => {
-                self.get_waveform_of_call(span, &name.name, arguments, variables)
+            ExpressionKind::FunctionCall { name, arguments } => self
+                .get_waveform_of_call(span, &name.name, arguments, variables)
+                .map_err(|error| in_function(error, &name.name)),
+            _ => {
+                let message = "expected a waveform: a name of one, a list of samples, or a call \
+                     such as gaussian(0.5, 20ns, 5ns)";
+                Err(invalid(message).with_detail(get_not_a_waveform(expression)))
             }
-            _ => Err(invalid(
-                "expected a waveform: a name of one, a list of samples, or a call such as \
-                 gaussian(0.5, 20ns, 5ns)",
-            )),
         }
     }
 
@@ -896,5 +900,33 @@ fn has_imaginary_part(expression: &Expression) -> bool {
             has_imaginary_part(lhs) || has_imaginary_part(rhs)
         }
         _ => false,
+    }
+}
+
+/// What is refused of an expression that is played and is no waveform.
+fn get_not_a_waveform(expression: &Expression) -> Detail {
+    let (found, name) = match &expression.kind {
+        ExpressionKind::Identifier { name } => ("name", Some(name.clone())),
+        ExpressionKind::UnaryExpression { .. } => ("unary", None),
+        ExpressionKind::BinaryExpression { .. } => ("binary", None),
+        ExpressionKind::IntegerLiteral { .. } => ("integer", None),
+        ExpressionKind::FloatLiteral { .. } => ("float", None),
+        ExpressionKind::ImaginaryLiteral { .. } => ("imaginary", None),
+        ExpressionKind::BooleanLiteral { .. } => ("boolean", None),
+        ExpressionKind::BitstringLiteral { .. } => ("bitstring", None),
+        ExpressionKind::DurationLiteral { .. } => ("duration", None),
+        ExpressionKind::Cast { .. } => ("cast", None),
+        ExpressionKind::IndexExpression { .. } => ("index", None),
+        ExpressionKind::Concatenation { .. } => ("concatenation", None),
+        ExpressionKind::DurationOf { .. } => ("durationof", None),
+        ExpressionKind::SizeOf { .. } => ("sizeof", None),
+        // An array and a call are waveforms, or are refused for what is in them.
+        ExpressionKind::ArrayLiteral { .. } | ExpressionKind::FunctionCall { .. } => {
+            ("other", None)
+        }
+    };
+    Detail::NotAWaveform {
+        found: found.to_owned(),
+        name,
     }
 }
