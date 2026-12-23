@@ -15,7 +15,7 @@
 mod common;
 mod workers;
 
-use bcc_db::JobStatus;
+use bcc_jobs::JobStatus;
 use chrono::{TimeDelta, Utc};
 use common::*;
 use serde_json::json;

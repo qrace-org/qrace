@@ -247,8 +247,7 @@ async fn heavy_worker_waits_while_its_device_is_off() {
     switched_off.admin("POST", "/switch/off").await;
     // the API cancels its own as it stops; each has one that is due
     for api in [&switched_off, &on] {
-        api.db
-            .schedule_recalibration(&api.device, &uuid4(), Utc::now(), Some(60.0))
+        bcc_recalibration::schedule(&api.db, &api.device, &uuid4(), Utc::now(), Some(60.0))
             .await
             .unwrap();
     }
@@ -265,7 +264,7 @@ async fn heavy_worker_waits_while_its_device_is_off() {
 #[tokio::test]
 async fn a_restarted_device_keeps_the_recalibration_it_had_scheduled() {
     let api = TestApi::start().await;
-    let scheduled = || api.db.next_recalibration(&api.device);
+    let scheduled = || bcc_recalibration::next(&api.db, &api.device);
     let first = scheduled().await.unwrap().expect("a recalibration");
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
 

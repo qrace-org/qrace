@@ -17,9 +17,10 @@ use std::time::Duration;
 use bcc_config::datetime::format_utc;
 use bcc_config::device_parameters::{Device, DeviceCalibration};
 use bcc_config::pyjson::to_model_json;
-use bcc_db::{Db, DbError, Job};
+use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer};
+use serde_json::value::RawValue;
 
 use crate::{MssClient, MssError};
 
@@ -29,7 +30,8 @@ use crate::{MssClient, MssError};
 pub enum EventData {
     Initialized(Box<Device>),
     Recalibrated(Box<DeviceCalibration>),
-    JobUpdated(Box<Job>),
+    /// the job, written as JSON by the jobs, whose model this does not know
+    JobUpdated(Box<RawValue>),
     SwitchedOff(SwitchData),
     SwitchedOn(SwitchData),
 }

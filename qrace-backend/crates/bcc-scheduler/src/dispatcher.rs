@@ -29,8 +29,9 @@ use std::time::{Duration, Instant};
 use bcc_access::nonces;
 use bcc_circuits::CircuitPool;
 use bcc_config::folders::{delete_job_files, wake_workers};
-use bcc_db::{Db, DbError, ExecutionClaim, Job, JobError, JobStatus, Stage};
+use bcc_db::{Db, DbError};
 use bcc_devices::switch;
+use bcc_jobs::{ExecutionClaim, Job, JobError, JobStatus, Stage, queue};
 use bcc_mss::send_kept_mss_events;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::sync::Notify;
@@ -283,10 +284,8 @@ impl Dispatcher {
         &mut self,
         device: &DeviceResources,
     ) -> Result<bool, SchedulerError> {
-        let claimed = device
-            .db
-            .claim_oldest_job(device.name(), Stage::PreProcQ, Utc::now())
-            .await?;
+        let claimed =
+            queue::claim_oldest(&device.db, device.name(), Stage::PreProcQ, Utc::now()).await?;
         let Some(job) = claimed.map(|claimed| claimed.job) else {
             return Ok(false);
         };
@@ -325,7 +324,7 @@ impl Dispatcher {
             now: Utc::now(),
             max_idle: max_idle_time(device),
         };
-        let claimed = device.db.claim_next_execution(device.name(), claim).await?;
+        let claimed = queue::claim_next_execution(&device.db, device.name(), claim).await?;
         let Some(job) = claimed.map(|claimed| claimed.job) else {
             return Ok(false);
         };
@@ -353,10 +352,8 @@ impl Dispatcher {
         &mut self,
         device: &DeviceResources,
     ) -> Result<bool, SchedulerError> {
-        let claimed = device
-            .db
-            .claim_oldest_job(device.name(), Stage::PstProcQ, Utc::now())
-            .await?;
+        let claimed =
+            queue::claim_oldest(&device.db, device.name(), Stage::PstProcQ, Utc::now()).await?;
         let Some(claimed) = claimed else {
             return Ok(false);
         };
@@ -393,10 +390,8 @@ impl Dispatcher {
         device: &DeviceResources,
     ) -> Result<bool, SchedulerError> {
         let next_id = uuid::Uuid::new_v4().to_string();
-        let claimed = device
-            .db
-            .claim_due_recalibration(device.name(), &next_id, Utc::now())
-            .await?;
+        let claimed =
+            bcc_recalibration::claim_due(&device.db, device.name(), &next_id, Utc::now()).await?;
         let Some(id) = claimed else {
             return Ok(false);
         };
@@ -423,10 +418,7 @@ impl Dispatcher {
             tracing::error!("recalibration failed: {message}");
         }
         let error = failure.as_ref().map(|(_, repr)| repr.as_str());
-        device
-            .db
-            .end_recalibration(&id, status, error, Utc::now())
-            .await?;
+        bcc_recalibration::end(&device.db, &id, status, error, Utc::now()).await?;
         Ok(true)
     }
 
@@ -503,14 +495,11 @@ async fn fail_job(device: &DeviceResources, job_id: &str, reason: &str) -> Resul
 /// too long for what is left of their booking
 async fn mark_preprocessed(device: &DeviceResources, job: &Job) -> Result<(), JobError> {
     let now = Utc::now();
-    let booking = device.db.active_booking(device.name(), now).await?;
+    let booking = bcc_bookings::active(&device.db, device.name(), now).await?;
     if let Some(booking) = booking {
         let left = (booking.end_utc - now).num_microseconds().unwrap_or(0) as f64 / 1e6;
         if booking.user_id == job.user_id
-            && !device
-                .db
-                .is_booking_excluded(device.name(), &job.job_id)
-                .await?
+            && !queue::is_booking_excluded(&device.db, device.name(), &job.job_id).await?
             && job.estimated_duration.unwrap_or(0.0) > left
         {
             let reason = "job too long for the time left in the booking";
@@ -528,15 +517,14 @@ async fn mark_executed(
     results_file: &std::path::Path,
 ) -> Result<(), TaskError> {
     // before the stage, which lets a light worker claim the job and read its results file
-    let found = device
-        .db
-        .set_executed(
-            device.name(),
-            job_id,
-            Utc::now(),
-            &results_file.display().to_string(),
-        )
-        .await?;
+    let found = queue::set_executed(
+        &device.db,
+        device.name(),
+        job_id,
+        Utc::now(),
+        &results_file.display().to_string(),
+    )
+    .await?;
     if !found {
         return Err(TaskError::Deleted(job_id.to_owned()));
     }
@@ -574,7 +562,7 @@ pub async fn fail_overdue_jobs(device: &DeviceResources) -> Result<(), Scheduler
         ))
     })
     .collect();
-    for job_id in device.db.overdue_job_ids(device.name(), &cutoffs).await? {
+    for job_id in queue::overdue_ids(&device.db, device.name(), &cutoffs).await? {
         fail_if_there(device, &job_id, "timed out").await?;
     }
     Ok(())
@@ -591,11 +579,7 @@ pub async fn fail_jobs_queued_too_long(device: &DeviceResources) -> Result<(), S
     else {
         return Ok(());
     };
-    for job_id in device
-        .db
-        .jobs_queued_since_before(device.name(), cutoff)
-        .await?
-    {
+    for job_id in queue::queued_since_before(&device.db, device.name(), cutoff).await? {
         let reason = format!("waited longer than {seconds} s to execute");
         fail_if_there(device, &job_id, &reason).await?;
     }
@@ -633,10 +617,7 @@ pub async fn delete_expired_recalibrations(device: &DeviceResources) -> Result<(
     let expired_at = TimeDelta::try_milliseconds((device.settings.recalibrations_ttl * 1e3) as i64)
         .and_then(|ttl| Utc::now().checked_sub_signed(ttl));
     if let Some(expired_at) = expired_at {
-        device
-            .db
-            .delete_recalibrations_ended_before(device.name(), expired_at)
-            .await?;
+        bcc_recalibration::delete_ended_before(&device.db, device.name(), expired_at).await?;
     }
     Ok(())
 }
@@ -651,17 +632,17 @@ pub async fn next_change_at(
 ) -> Result<Option<DateTime<Utc>>, SchedulerError> {
     let db: &Db = &device.db;
     let name = device.name();
-    if !db.has_waiting_job(name, Stage::ExecQ).await? {
+    if !queue::has_waiting(db, name, Stage::ExecQ).await? {
         return Ok(None);
     }
     let now = Utc::now();
     let mut times = Vec::new();
-    if let Some(booking) = db.active_booking(name, now).await? {
+    if let Some(booking) = bcc_bookings::active(db, name, now).await? {
         times.push(booking.end_utc);
-        let active_at = db.booker_active_at(name, &booking, now).await?;
+        let active_at = bcc_bookings::booker_active_at(db, name, &booking, now).await?;
         times.extend(active_at.checked_add_signed(max_idle_time(device)));
     }
-    if let Some(booking) = db.next_booking(name, now).await? {
+    if let Some(booking) = bcc_bookings::next(db, name, now).await? {
         times.push(booking.start_utc);
     }
     Ok(times.into_iter().filter(|time| *time > now).min())

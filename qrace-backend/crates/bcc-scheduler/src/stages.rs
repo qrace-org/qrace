@@ -15,8 +15,7 @@
 
 use bcc_config::DeviceSettings;
 use bcc_config::datetime::utc_now_str;
-use bcc_db::{Job, JobError, JobStatus, JobsStore, Stage, TimestampPair, Timestamps};
-use bcc_mss::{DeviceEvent, EventData, send_mss_event};
+use bcc_jobs::{Job, JobError, JobStatus, JobsStore, Stage, TimestampPair, Timestamps, updates};
 
 use crate::{DeviceResources, JobLog};
 
@@ -136,6 +135,5 @@ pub async fn mark_job_failed(
 
 /// Sends MSS the job, or keeps it for MSS until MSS can be reached
 pub async fn update_job_in_mss(device: &DeviceResources, job: Job) -> Result<(), bcc_db::DbError> {
-    let event = DeviceEvent::new(EventData::JobUpdated(Box::new(job)));
-    send_mss_event(&device.db, &device.mss, &event).await
+    updates::send(&device.db, &device.mss, &job).await
 }

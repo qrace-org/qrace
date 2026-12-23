@@ -16,11 +16,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use bcc_config::pyjson::to_model_json;
+use bcc_db::sql::{Value, page};
+use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
 
 use crate::job::{Job, JobStatus};
-use crate::sql::{Value, page};
-use crate::{Db, DbError};
 
 /// Why a job could not be written or read
 #[derive(Debug, thiserror::Error)]

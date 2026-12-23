@@ -20,8 +20,9 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;
 use bcc_circuits::UploadError;
 use bcc_config::pyjson::{to_model_json, to_response};
-use bcc_db::{DbError, JobError};
+use bcc_db::DbError;
 use bcc_devices::DevicesError;
+use bcc_jobs::JobError;
 use bcc_mss::MssError;
 use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
@@ -278,7 +279,7 @@ pub(crate) fn success(detail: impl Into<Option<String>>) -> Result<Reply, ApiErr
 
 #[cfg(test)]
 mod tests {
-    use bcc_db::JobStatus;
+    use bcc_jobs::JobStatus;
 
     use super::*;
 

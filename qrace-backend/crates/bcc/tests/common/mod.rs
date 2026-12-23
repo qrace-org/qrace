@@ -24,9 +24,11 @@ use axum::http::{HeaderMap, Method, Request, StatusCode};
 use base64::Engine;
 use bcc::http::Api;
 use bcc_access::User;
+use bcc_bookings::Booking;
 use bcc_config::{Devices, SettingsContext};
-use bcc_db::{Booking, Db, Job, JobStatus, JobsStore, Stage};
+use bcc_db::Db;
 use bcc_devices::{DeviceParameters, parameters};
+use bcc_jobs::{Job, JobStatus, JobsStore, Stage};
 use chrono::{DateTime, TimeDelta, Utc};
 use mss::{MockMss, fixture, private_key};
 use serde_json::{Value, json};
@@ -368,8 +370,7 @@ impl TestApi {
             total_duration: (end - start).num_microseconds().unwrap_or(0) as f64 / 1e6,
         };
         let mut transaction = self.db.begin_immediate().await.expect("a transaction");
-        transaction
-            .insert_booking(&booking)
+        bcc_bookings::insert(&mut transaction, &booking)
             .await
             .expect("a booking");
         transaction.commit().await.expect("a commit");
@@ -377,8 +378,7 @@ impl TestApi {
     }
 
     pub async fn stored_bookings(&self) -> Vec<Booking> {
-        self.db
-            .list_bookings(&self.device, &Default::default())
+        bcc_bookings::list(&self.db, &self.device, &Default::default())
             .await
             .expect("bookings")
     }

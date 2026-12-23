@@ -15,7 +15,7 @@
 mod common;
 mod workers;
 
-use bcc_db::{Job, JobStatus, Stage};
+use bcc_jobs::{Job, JobStatus, Stage};
 use common::*;
 use serde_json::{Value, json};
 use workers::*;
@@ -1113,7 +1113,7 @@ async fn job_deleted_before_a_sweep_fails_it_leaves_the_worker_running() {
     // as one deleted between the sweep's picking it and failing it
     api.jobs().delete(&job_id).await.expect("a deletion");
     let failed = bcc_scheduler::mark_job_failed(&device, &job_id, "timed out").await;
-    assert!(matches!(failed, Err(bcc_db::JobError::NotFound(_))));
+    assert!(matches!(failed, Err(bcc_jobs::JobError::NotFound(_))));
     bcc_scheduler::fail_overdue_jobs(&device)
         .await
         .expect("a sweep");

@@ -14,8 +14,8 @@
 
 use bcc_access::signatures::{self, SignatureError, SignedRequest};
 use bcc_access::{Claims, tokens, users};
-use bcc_db::Job;
 use bcc_devices::switch;
+use bcc_jobs::Job;
 
 use crate::http::device::Device;
 use crate::http::reply::{ApiError, conflict, forbidden, not_found, unauthorized};

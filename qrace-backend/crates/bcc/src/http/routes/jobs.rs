@@ -19,9 +19,7 @@ use bcc_circuits::check_upload;
 use bcc_config::datetime::utc_now_str;
 use bcc_config::folders::delete_job_files;
 use bcc_config::pyjson::to_model_json;
-use bcc_db::{Job, JobStatus, Stage};
-use bcc_jobs::JobFile;
-use bcc_mss::{DeviceEvent, EventData, send_mss_event};
+use bcc_jobs::{Job, JobFile, JobStatus, Stage, updates};
 use bcc_validation::json::{self, Dialect, Json};
 use bcc_validation::values::{Detail, to_bool, to_int, to_str};
 use serde::Serialize;
@@ -155,8 +153,7 @@ async fn end_cancelled(device: &Device, job_id: &str, reason: String) -> Result<
         })
         .await?;
     // a job cancelled with its job token, not through MSS, is news to MSS
-    let event = DeviceEvent::new(EventData::JobUpdated(Box::new(job)));
-    send_mss_event(&device.db, &device.mss, &event).await?;
+    updates::send(&device.db, &device.mss, &job).await?;
     Ok(())
 }
 

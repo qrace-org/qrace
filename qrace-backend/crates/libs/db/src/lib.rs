@@ -11,31 +11,20 @@
 // that they have been altered from the originals.
 
 //! The SQL database of the Backend Control Computer, SQLite or PostgreSQL, in the schema and
-//! formats the Python backend keeps, so that either can run on it
+//! formats the Python backend keeps, so that either can run on it: its connection, its
+//! migrations, the statements the services run on it, and the file locks
 
-mod bookings;
 mod db;
-mod dispatch;
 mod error;
-mod job;
-mod jobs;
 mod lock;
 mod migrations;
 mod mss;
-mod recalibrations;
 pub mod sql;
 pub mod time;
 
-pub use bookings::{Booking, BookingColumn, BookingQuery};
 pub use db::{Db, ImmediateTransaction};
-pub use dispatch::{ClaimedJob, ExecutionClaim};
 pub use error::DbError;
-pub use job::{
-    Job, JobResult, JobResultCircuit, JobStatus, Memory, Stage, TimestampPair, Timestamps,
-};
-pub use jobs::{JobError, JobsStore};
 pub use lock::FileLock;
 pub use migrations::{HEAD, current_revision, migrate, upgrade_to};
 pub use mss::KeptEvent;
-pub use recalibrations::Recalibration;
 pub use sqlx::Error as SqlError;

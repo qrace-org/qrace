@@ -22,8 +22,8 @@ use std::time::{Duration, Instant};
 
 use bcc_circuits::{CircuitJobParams, CircuitPool};
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_db::Job;
 use bcc_executor::ExecutorError;
+use bcc_jobs::Job;
 use bcc_scheduler::{
     DeviceResources, Dispatcher, Executor, RunOutcome, SharedExecutor, load, next_change_at, share,
 };
@@ -240,14 +240,14 @@ impl TestWorker {
     }
 }
 
-async fn has_waiting(jobs: &bcc_db::JobsStore) -> bool {
+async fn has_waiting(jobs: &bcc_jobs::JobsStore) -> bool {
     stored_jobs(jobs)
         .await
         .iter()
-        .any(|job| job.status == bcc_db::JobStatus::Pending)
+        .any(|job| job.status == bcc_jobs::JobStatus::Pending)
 }
 
-pub async fn stored_jobs(jobs: &bcc_db::JobsStore) -> Vec<Job> {
+pub async fn stored_jobs(jobs: &bcc_jobs::JobsStore) -> Vec<Job> {
     jobs.find(None, None, 0, None).await.expect("the jobs")
 }
 
@@ -278,7 +278,7 @@ pub fn job_updates(api: &TestApi) -> Vec<serde_json::Value> {
 }
 
 /// Leaves the job at the stage, claimed a day ago by a worker that has since died
-pub async fn claim_long_ago(api: &TestApi, job_id: &str, stage: bcc_db::Stage) {
+pub async fn claim_long_ago(api: &TestApi, job_id: &str, stage: bcc_jobs::Stage) {
     bcc_scheduler::update_job_stage(&api.jobs(), job_id, stage)
         .await
         .expect("a stage");

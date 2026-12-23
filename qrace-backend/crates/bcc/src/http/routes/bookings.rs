@@ -13,8 +13,8 @@
 //! The bookings of the device
 
 use bcc_access::users;
+use bcc_bookings::{Booking, BookingColumn, BookingQuery};
 use bcc_config::pyjson::float_repr;
-use bcc_db::{Booking, BookingColumn, BookingQuery};
 use bcc_validation::json::Json;
 use bcc_validation::values::{Detail, python_naive_time, python_time, to_datetime, to_int};
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
@@ -110,9 +110,8 @@ async fn book(
         .ok_or_else(|| ApiError::Unexpected("date value out of range".to_owned()))?;
 
     let mut transaction = device.db.begin_immediate().await?;
-    let overlapping = transaction
-        .overlapping_bookings(device.name(), start, end, None)
-        .await?;
+    let overlapping =
+        bcc_bookings::overlapping(&mut transaction, device.name(), start, end, None).await?;
     if let Some(other) = overlapping.first() {
         return Err(conflict(format!(
             "booking conflicts with another booking at {} to {}",
@@ -120,9 +119,14 @@ async fn book(
             python_naive_time(other.end_utc)
         )));
     }
-    let of_the_day = transaction
-        .overlapping_bookings(device.name(), day_start, day_end, Some(&user_id))
-        .await?;
+    let of_the_day = bcc_bookings::overlapping(
+        &mut transaction,
+        device.name(),
+        day_start,
+        day_end,
+        Some(&user_id),
+    )
+    .await?;
     if i64::try_from(of_the_day.len()).unwrap_or(i64::MAX) >= settings.max_slots_per_day {
         return Err(bad_request(format!(
             "you have exceeded the maximum {} bookings per day for {}-{}",
@@ -139,7 +143,7 @@ async fn book(
         end_utc: end,
         total_duration: duration,
     };
-    transaction.insert_booking(&booking).await?;
+    bcc_bookings::insert(&mut transaction, &booking).await?;
     transaction.commit().await?;
     Ok(booking)
 }
@@ -165,9 +169,7 @@ async fn cancel(device: &Device, request: &Request, booking_id: &str) -> Result<
     }
     // MSS knows its admins before they have used this device
     let is_admin = is_mss_admin || user.is_some_and(|user| user.is_admin);
-    let booking = device
-        .db
-        .get_booking(device.name(), booking_id)
+    let booking = bcc_bookings::get(&device.db, device.name(), booking_id)
         .await?
         .filter(|booking| is_admin || booking.user_id.as_deref() == Some(&user_id))
         .ok_or_else(|| not_found(format!("the booking of id {booking_id} was not found")))?;
@@ -182,7 +184,7 @@ async fn cancel(device: &Device, request: &Request, booking_id: &str) -> Result<
             "the booking of id {booking_id} is already complete"
         )));
     }
-    device.db.delete_booking(device.name(), booking_id).await?;
+    bcc_bookings::delete(&device.db, device.name(), booking_id).await?;
     device.wake_heavy_worker();
     success(format!("Booking of id {booking_id} cancelled"))
 }
@@ -221,7 +223,7 @@ async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
         limit,
         sort: sort(&request.query_all("sort"))?,
     };
-    let data = device.db.list_bookings(device.name(), &filters).await?;
+    let data = bcc_bookings::list(&device.db, device.name(), &filters).await?;
     model(&Page { skip, limit, data })
 }
 

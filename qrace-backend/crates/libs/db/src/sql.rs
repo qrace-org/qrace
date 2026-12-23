@@ -190,6 +190,15 @@ fn postgres_query(sql: &str, values: &[Value]) -> Query<'static, Postgres, PgArg
 }
 
 impl Db {
+    /// Locks the row a claim takes, which PostgreSQL needs beside the immediate
+    /// transaction, whose lock only other claims take
+    pub fn for_update(&self) -> &'static str {
+        match self {
+            Self::Sqlite(_) => "",
+            Self::Postgres(_) => " FOR UPDATE SKIP LOCKED",
+        }
+    }
+
     /// Runs the statement and gives the number of rows it changed
     pub async fn execute(&self, sql: &str, values: &[Value]) -> Result<u64, DbError> {
         Ok(match self {

@@ -16,7 +16,8 @@ mod common;
 
 use bcc::http::Api;
 use bcc_config::{Devices, SettingsContext};
-use bcc_db::{Db, Job, JobStatus, JobsStore, Stage};
+use bcc_db::Db;
+use bcc_jobs::{Job, JobStatus, JobsStore, Stage};
 use chrono::Utc;
 use common::mss::{MockMss, fixture};
 use common::*;

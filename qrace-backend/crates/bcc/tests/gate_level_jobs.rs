@@ -17,7 +17,7 @@ mod workers;
 
 use std::sync::Arc;
 
-use bcc_db::{Job, JobStatus, Memory};
+use bcc_jobs::{Job, JobStatus, Memory};
 use common::mss::fixture;
 use common::*;
 use serde_json::{Value, json};

@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bcc-access.workspace = true
+bcc-bookings.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 bcc-circuits.workspace = true
 bcc-config.workspace = true
@@ -16,6 +17,7 @@ bcc-db.workspace = true
 bcc-devices.workspace = true
 bcc-jobs.workspace = true
 bcc-mss.workspace = true
+bcc-recalibration.workspace = true
 bcc-scheduler.workspace = true
 bcc-validation.workspace = true
 chrono.workspace = true

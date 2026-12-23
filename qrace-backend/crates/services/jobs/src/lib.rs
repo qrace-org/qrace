@@ -10,8 +10,17 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The jobs: the files they are uploaded as
+//! The jobs: the files they are uploaded as, how they are kept, and their queue
 
 pub mod file;
+mod job;
+pub mod queue;
+mod store;
+pub mod updates;
 
 pub use file::JobFile;
+pub use job::{
+    Job, JobResult, JobResultCircuit, JobStatus, Memory, Stage, TimestampPair, Timestamps,
+};
+pub use queue::{ClaimedJob, ExecutionClaim};
+pub use store::{JobError, JobsStore};

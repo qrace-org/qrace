@@ -197,6 +197,7 @@ dependencies = [
  "axum",
  "base64",
  "bcc-access",
+ "bcc-bookings",
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
@@ -204,6 +205,7 @@ dependencies = [
  "bcc-executor",
  "bcc-jobs",
  "bcc-mss",
+ "bcc-recalibration",
  "bcc-results",
  "bcc-scheduler",
  "bcc-validation",
@@ -245,6 +247,16 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "bcc-bookings"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-config",
+ "bcc-db",
+ "chrono",
+ "serde",
 ]
 
 [[package]]
@@ -296,7 +308,6 @@ dependencies = [
 name = "bcc-db"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-config",
  "chrono",
  "indexmap",
  "serde",
@@ -345,11 +356,20 @@ dependencies = [
 name = "bcc-jobs"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-bookings",
  "bcc-circuits",
  "bcc-config",
+ "bcc-db",
+ "bcc-mss",
  "bcc-validation",
+ "chrono",
  "indexmap",
+ "serde",
  "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -382,6 +402,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcc-recalibration"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-db",
+ "chrono",
+]
+
+[[package]]
 name = "bcc-results"
 version = "2027.2.0-rc.0"
 dependencies = [
@@ -405,6 +433,7 @@ dependencies = [
  "base64",
  "bcc",
  "bcc-access",
+ "bcc-bookings",
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
@@ -412,6 +441,7 @@ dependencies = [
  "bcc-executor",
  "bcc-jobs",
  "bcc-mss",
+ "bcc-recalibration",
  "bcc-results",
  "chrono",
  "futures-util",

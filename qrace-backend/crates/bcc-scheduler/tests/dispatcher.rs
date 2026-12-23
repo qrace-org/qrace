@@ -20,7 +20,8 @@ use std::time::Duration;
 
 use bcc_circuits::CircuitPool;
 use bcc_config::Devices;
-use bcc_db::{Db, Job, JobStatus, Stage, migrate};
+use bcc_db::{Db, migrate};
+use bcc_jobs::{Job, JobStatus, Stage, queue};
 use bcc_results::ResultsError;
 use bcc_scheduler::{DeviceResources, Dispatcher, load};
 use chrono::Utc;
@@ -75,16 +76,15 @@ async fn executed_job(device: &DeviceResources, folder: &std::path::Path) {
     device.jobs.insert(&job, false).await.expect("a job");
     let results = folder.join(format!("{}.hdf5", job.job_id));
     std::fs::write(&results, "").expect("a results file");
-    let is_set = device
-        .db
-        .set_executed(
-            device.name(),
-            &job.job_id,
-            Utc::now(),
-            &results.display().to_string(),
-        )
-        .await
-        .expect("an update");
+    let is_set = queue::set_executed(
+        &device.db,
+        device.name(),
+        &job.job_id,
+        Utc::now(),
+        &results.display().to_string(),
+    )
+    .await
+    .expect("an update");
     assert!(is_set);
 }
 
@@ -226,7 +226,7 @@ async fn concurrent_schedulings_leave_one_recalibration_scheduled() {
         .map(|_| {
             let db = db.clone();
             tokio::spawn(async move {
-                db.schedule_recalibration("alpha", &uuid4(), Utc::now(), Some(60.0))
+                bcc_recalibration::schedule(&db, "alpha", &uuid4(), Utc::now(), Some(60.0))
                     .await
                     .unwrap();
             })

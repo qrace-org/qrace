@@ -26,6 +26,10 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   service, `crates/services/jobs`
 - Declared each route file's routes as a table of method, path and handler, which the router
   matches in the Python backend's order
+- Gave each part of the business its service in `crates/services/`, owning its tables: `access`
+  (users, MSS's signatures, job tokens), `bookings`, `devices` (parameters, switch), `jobs`
+  (store, queue, MSS updates) and `recalibration`; `bcc-db` keeps the connection, statements,
+  migrations and locks
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

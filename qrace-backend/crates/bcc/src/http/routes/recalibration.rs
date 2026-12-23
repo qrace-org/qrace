@@ -71,7 +71,7 @@ async fn info(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     let name = device.name();
     let mut info = Info::default();
-    if let Some(previous) = device.db.previous_recalibration(name).await? {
+    if let Some(previous) = bcc_recalibration::previous(&device.db, name).await? {
         info.previous_job_id = Some(previous.id);
         info.previous_job_status = Some(previous.status);
         info.previous_job_started_at = previous.started_at;
@@ -79,13 +79,13 @@ async fn info(device: &Device, request: &Request) -> Result<Reply, ApiError> {
         info.previous_job_error = previous.error;
         info.interval = previous.interval;
     }
-    if let Some(current) = device.db.current_recalibration(name).await? {
+    if let Some(current) = bcc_recalibration::current(&device.db, name).await? {
         info.current_job_id = Some(current.id);
         info.current_job_status = Some(current.status);
         info.current_job_started_at = current.started_at;
         info.interval = current.interval;
     }
-    if let Some(next) = device.db.next_recalibration(name).await? {
+    if let Some(next) = bcc_recalibration::next(&device.db, name).await? {
         info.next_job_id = Some(next.id);
         info.next_job_status = Some(next.status);
         info.next_job_enqueued_at = Some(next.due_at);
@@ -97,6 +97,6 @@ async fn info(device: &Device, request: &Request) -> Result<Reply, ApiError> {
 async fn cancel(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     check_online(device).await?;
-    device.db.stop_recalibration(device.name()).await?;
+    bcc_recalibration::stop(&device.db, device.name()).await?;
     success(None)
 }

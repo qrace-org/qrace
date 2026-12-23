@@ -273,9 +273,7 @@ async fn ended_recalibrations_expire_after_their_ttl_but_the_last() {
 #[tokio::test]
 async fn recalibration_left_started_by_a_dead_worker_fails_as_a_new_one_starts() {
     let (api, _worker) = recalibrating().await;
-    let started = api
-        .db
-        .claim_due_recalibration(&api.device, &uuid4(), Utc::now())
+    let started = bcc_recalibration::claim_due(&api.db, &api.device, &uuid4(), Utc::now())
         .await
         .unwrap()
         .expect("one due");
@@ -298,7 +296,7 @@ async fn cancel_recalibration_while_one_runs() {
     worker.hook(|hooks| {
         hooks.calibrator = Some(Arc::new(move || {
             runtime
-                .block_on(db.stop_recalibration(&device))
+                .block_on(bcc_recalibration::stop(&db, &device))
                 .expect("a cancellation");
             Ok(None)
         }));

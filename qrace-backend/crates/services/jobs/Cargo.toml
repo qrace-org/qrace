@@ -8,11 +8,22 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+bcc-bookings.workspace = true
 bcc-circuits.workspace = true
 bcc-config.workspace = true
+bcc-db.workspace = true
+bcc-mss.workspace = true
+chrono.workspace = true
 bcc-validation.workspace = true
 indexmap.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sqlx.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]
 workspace = true

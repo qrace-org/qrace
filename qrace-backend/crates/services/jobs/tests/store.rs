@@ -14,7 +14,8 @@
 
 use std::time::Duration;
 
-use bcc_db::{Db, Job, JobError, JobStatus, JobsStore, Stage, migrate};
+use bcc_db::{Db, migrate};
+use bcc_jobs::{Job, JobError, JobStatus, JobsStore, Stage};
 use chrono::Utc;
 
 const DEVICE: &str = "alpha";

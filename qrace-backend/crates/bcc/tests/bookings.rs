@@ -15,11 +15,10 @@
 mod common;
 mod workers;
 
-use bcc_db::JobStatus;
-
 use std::sync::Arc;
 
 use bcc::http::Api;
+use bcc_jobs::JobStatus;
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
 use common::*;
 use serde_json::{Value, json};

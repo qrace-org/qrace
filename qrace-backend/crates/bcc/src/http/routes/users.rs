@@ -13,7 +13,7 @@
 //! The users, their profiles and their job tokens
 
 use bcc_access::{Claims, User, tokens, users};
-use bcc_db::{JobError, JobStatus};
+use bcc_jobs::{JobError, JobStatus};
 use bcc_validation::values::{to_bool, to_int};
 use chrono::Utc;
 use rand::Rng;

@@ -19,9 +19,10 @@ use bcc_circuits::{CircuitPool, PoolError};
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use bcc_config::folders::create_device_folders;
 use bcc_config::{ConfigError, DeviceSettings};
-use bcc_db::{Db, DbError, FileLock, JobError, JobsStore, Stage, migrate};
+use bcc_db::{Db, DbError, FileLock, migrate};
 use bcc_devices::{DevicesError, parameters};
 use bcc_executor::{ExecutorError, ExecutorOptions, RfqontrolExecutor, get_expt_metadata_file};
+use bcc_jobs::{JobError, JobsStore, Stage, queue};
 use bcc_mss::{KeyError, MssClient, PrivateKey, PublicKey};
 use bcc_results::{QuantumJob, ResultsError, read_job_from_hdf5};
 use chrono::Utc;
@@ -162,18 +163,18 @@ pub async fn load(
 /// backend pickled, back to preprocessing, from their uploaded files
 async fn requeue_jobs_without_metadata(device: &DeviceResources) -> Result<(), StartupError> {
     let pool = device.settings.preprocessed_job_pool();
-    for job_id in device
-        .db
-        .waiting_job_ids(device.name(), Stage::ExecQ)
-        .await?
-    {
+    for job_id in queue::waiting_ids(&device.db, device.name(), Stage::ExecQ).await? {
         if get_expt_metadata_file(&job_id, &pool).exists() {
             continue;
         }
-        let moved = device
-            .db
-            .move_waiting_job(device.name(), &job_id, Stage::ExecQ, Stage::PreProcQ)
-            .await?;
+        let moved = queue::move_waiting(
+            &device.db,
+            device.name(),
+            &job_id,
+            Stage::ExecQ,
+            Stage::PreProcQ,
+        )
+        .await?;
         if moved {
             tracing::info!("job {job_id} has no experiments' metadata, so is preprocessed again");
             let _ = std::fs::remove_file(pool.join(format!("{job_id}-expt-metadata.pickle")));
@@ -194,13 +195,12 @@ pub(crate) async fn fail_abandoned_recalibrations(
         tracing::warn!("a recalibration is running, so none was abandoned");
         return Ok(());
     };
-    device
-        .db
-        .fail_started_recalibrations(
-            device.name(),
-            "the worker running it stopped before it ended",
-            Utc::now(),
-        )
-        .await?;
+    bcc_recalibration::fail_started(
+        &device.db,
+        device.name(),
+        "the worker running it stopped before it ended",
+        Utc::now(),
+    )
+    .await?;
     Ok(())
 }

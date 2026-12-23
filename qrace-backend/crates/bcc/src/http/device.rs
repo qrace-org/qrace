@@ -19,7 +19,8 @@ use std::time::Duration;
 use bcc_config::device_parameters::BackendConfig;
 use bcc_config::folders::{create_device_folders, wake_workers};
 use bcc_config::{ConfigError, DeviceSettings};
-use bcc_db::{Db, DbError, FileLock, JobsStore, migrate};
+use bcc_db::{Db, DbError, FileLock, migrate};
+use bcc_jobs::JobsStore;
 use bcc_mss::{KeyError, MssClient, PrivateKey, PublicKey};
 use chrono::{DateTime, Utc};
 
@@ -99,7 +100,7 @@ impl Device {
             first_at = after(first_at, interval);
         }
         // else a device restarted more often than its interval would never recalibrate
-        if let Some(scheduled) = self.db.next_recalibration(self.name()).await? {
+        if let Some(scheduled) = bcc_recalibration::next(&self.db, self.name()).await? {
             first_at = first_at.min(scheduled.due_at);
         }
         self.schedule_recalibration(first_at, interval).await
@@ -111,9 +112,7 @@ impl Device {
         interval: f64,
     ) -> Result<(), DbError> {
         let id = uuid::Uuid::new_v4().to_string();
-        self.db
-            .schedule_recalibration(self.name(), &id, due_at, Some(interval))
-            .await?;
+        bcc_recalibration::schedule(&self.db, self.name(), &id, due_at, Some(interval)).await?;
         self.wake_heavy_worker();
         Ok(())
     }
