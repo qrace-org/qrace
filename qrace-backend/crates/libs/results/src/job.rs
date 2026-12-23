@@ -79,6 +79,7 @@ pub struct QuantumJob {
 /// numpy's sum of a contiguous array of complex numbers: pairwise, eight doubles at a time,
 /// so that the same points have the same mean to the last bit
 fn pairwise_sum(values: &[Complex64]) -> Complex64 {
+    // the shape of these sums decides the last bits of the result: keep it
     const BLOCK: usize = 128;
     let doubles = 2 * values.len();
     if doubles < 8 {

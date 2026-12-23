@@ -12,6 +12,8 @@
 
 //! A job's memory: each shot's classical register as hex, or its IQ points
 
+use std::collections::BTreeMap;
+
 use bcc_circuits::CircuitReadout;
 use bcc_config::device_parameters::DeviceCalibration;
 use indexmap::IndexMap;
@@ -89,59 +91,77 @@ pub fn get_job_result(
 /// discriminator gives them from the number in a qubit's id and its IQ points, go to the
 /// classical bit its readout names, a later measurement of a bit replacing an earlier one;
 /// bit 0 is the least significant
+// the discriminator is an argument, so that one other than the calibration's can be given;
+// `FnMut` as it may keep state between qubits
 pub fn discriminate_circuit_results(
     job: &QuantumJob,
     mut discriminator: impl FnMut(i64, &[Complex64]) -> Result<Vec<u8>, ResultsError>,
 ) -> Result<Vec<Vec<String>>, ResultsError> {
-    pair_with_readouts(job)?
-        .map(|(readout, dataset)| {
-            // the number of shots, one where they are averaged
-            let shots = dataset
-                .values()
-                .find(|acquisitions| acquisitions.shape.len() == 2)
-                .map_or(1, |acquisitions| acquisitions.shape[0]);
-            let mut states_by_clbit = IndexMap::new();
-            for (channel, measurement) in readout.measurements.iter().enumerate() {
-                let acquisitions = channel_of(dataset, channel)?;
-                let [rows, columns] = acquisitions.shape[..] else {
-                    return Err(invalid("too many indices for array"));
-                };
-                // the first acquisition of each shot
-                let first: Vec<Complex64> = (0..rows)
-                    .map(|row| acquisitions.values[row * columns])
-                    .collect();
-                let states = discriminator(measurement.qubit_id, &first)?;
-                states_by_clbit.insert(measurement.clbit, states);
-            }
-            to_hex_shots(&states_by_clbit, readout.num_clbits, shots)
-        })
-        .collect()
+    let mut memory = Vec::new();
+    for (readout, dataset) in pair_with_readouts(job)? {
+        let mut states_by_clbit = IndexMap::new();
+        for (channel, measurement) in readout.measurements.iter().enumerate() {
+            let first = first_acquisitions(channel_of(dataset, channel)?)?;
+            let states = discriminator(measurement.qubit_id, &first)?;
+            states_by_clbit.insert(measurement.clbit, states);
+        }
+        let shots = shot_count(dataset);
+        memory.push(to_hex_shots(&states_by_clbit, readout.num_clbits, shots)?);
+    }
+    Ok(memory)
+}
+
+/// The number of shots, one where they are averaged
+fn shot_count(dataset: &Dataset) -> usize {
+    for acquisitions in dataset.values() {
+        if acquisitions.shape.len() == 2 {
+            return acquisitions.shape[0];
+        }
+    }
+    1
+}
+
+/// The first acquisition of each shot
+fn first_acquisitions(acquisitions: &Acquisitions) -> Result<Vec<Complex64>, ResultsError> {
+    let [rows, columns] = acquisitions.shape[..] else {
+        return Err(invalid("too many indices for array"));
+    };
+    Ok((0..rows)
+        .map(|row| acquisitions.values[row * columns])
+        .collect())
 }
 
 /// Each experiment's IQ points, per shot, per measured classical bit in order, each from the
 /// bit's last measurement
 pub fn get_circuit_iq_memory(job: &QuantumJob) -> Result<Vec<Vec<Vec<[f64; 2]>>>, ResultsError> {
-    pair_with_readouts(job)?
-        .map(|(readout, dataset)| {
-            let channels_by_clbit: std::collections::BTreeMap<u64, usize> = readout
-                .measurements
-                .iter()
-                .enumerate()
-                .map(|(channel, measurement)| (measurement.clbit, channel))
-                .collect();
-            let channels = channels_by_clbit
-                .into_values()
-                .map(|channel| channel_of(dataset, channel))
-                .collect::<Result<Vec<_>, _>>()?;
-            let shots = dataset
-                .values()
-                .find(|acquisitions| acquisitions.shape.len() == 2)
-                .map_or(1, |acquisitions| acquisitions.shape[0]);
-            (0..shots)
-                .map(|shot| shot_iq_points(&channels, shot))
-                .collect()
-        })
-        .collect()
+    let mut memory = Vec::new();
+    for (readout, dataset) in pair_with_readouts(job)? {
+        let channels = channels_in_clbit_order(readout, dataset)?;
+        let mut shots = Vec::new();
+        for shot in 0..shot_count(dataset) {
+            shots.push(shot_iq_points(&channels, shot)?);
+        }
+        memory.push(shots);
+    }
+    Ok(memory)
+}
+
+/// The acquisitions of each measured classical bit, in the bits' order, those of the bit's
+/// last measurement
+fn channels_in_clbit_order<'d>(
+    readout: &CircuitReadout,
+    dataset: &'d Dataset,
+) -> Result<Vec<&'d Acquisitions>, ResultsError> {
+    // the acquisitions are borrowed from the dataset rather than copied, hence `'d`
+    let mut channels_by_clbit = BTreeMap::new();
+    for (channel, measurement) in readout.measurements.iter().enumerate() {
+        channels_by_clbit.insert(measurement.clbit, channel);
+    }
+    let mut channels = Vec::new();
+    for channel in channels_by_clbit.into_values() {
+        channels.push(channel_of(dataset, channel)?);
+    }
+    Ok(channels)
 }
 
 /// The IQ points of each channel's acquisitions in the shot, channel by channel, (0, 0) for
@@ -175,10 +195,11 @@ fn iq_point(value: Complex64) -> [f64; 2] {
 }
 
 fn channel_of(dataset: &Dataset, channel: usize) -> Result<&Acquisitions, ResultsError> {
-    u32::try_from(channel)
-        .ok()
-        .and_then(|channel| dataset.get(&channel))
-        .ok_or_else(|| invalid(format!("'{channel}'")))
+    let found = match u32::try_from(channel) {
+        Ok(number) => dataset.get(&number),
+        Err(_) => None,
+    };
+    found.ok_or_else(|| invalid(format!("'{channel}'")))
 }
 
 /// Each readout with its experiment's results
