@@ -133,113 +133,15 @@ pub(super) fn get_loop(
         )
     })?;
 
-    let mut steps = Vec::new();
-    // When the pulses that step start and end, and when the delays that step start.
-    let mut stepped_spans = Vec::new();
-    let mut waits = Vec::new();
-    let leaves: Vec<(usize, String, &TimedOperation, Complex64)> = inner_operations
-        .iter()
-        .enumerate()
-        .filter(|(_, inner)| {
-            !matches!(
-                inner.operation,
-                PulseOperation::ConditionalOperation { .. }
-                    | PulseOperation::LoopOperation { .. }
-                    | PulseOperation::SteppedOperation { .. }
-            )
-        })
-        .map(|(index, inner)| (index, format!("operation {index} of {name}"), inner, ONE))
-        .collect();
-    let stacked = get_stacked_pulses(&leaves, port, clock)?;
-    let is_stacked = stacked.is_some();
-    let parent = format!(" of {name}");
-    let mut blocks = Blocks::default();
-    // When each conditional of a pass starts and is over, and what is not in one.
-    let mut conditional_spans = Vec::new();
-    let mut other_spans = Vec::new();
-    let mut body = Vec::new();
-    for (stacked_start, stacked_end, index, converted) in stacked.into_iter().flatten() {
-        other_spans.push((stacked_start, stacked_end, Some(index)));
-        blocks
-            .others
-            .push((stacked_start, stacked_end, Some(index)));
-        body.extend(converted);
-    }
-    for (index, inner) in inner_operations.iter().enumerate() {
-        let inner_name = format!("operation {index} of {name}");
-        if matches!(inner.operation, PulseOperation::LoopOperation { .. }) {
-            let (inner_start, inner_end, converted) =
-                get_loop(inner, &inner_name, port, clock, feedback)?;
-            if !converted.is_empty() {
-                other_spans.push((inner_start, inner_end, Some(index)));
-                blocks.others.push((inner_start, inner_end, Some(index)));
-                blocks.loops.push((inner_start, inner_end, index));
-                body.extend(converted);
-            }
-            continue;
-        }
-        if matches!(inner.operation, PulseOperation::ConditionalOperation { .. }) {
-            let conditional = get_conditional(inner, index, &inner_name, port, clock, feedback)?;
-            if let Some((inner_start, inner_end, converted)) = conditional {
-                conditional_spans.push((inner_start, inner_end, index));
-                blocks.others.push((inner_start, inner_end, Some(index)));
-                body.extend(converted);
-            }
-            continue;
-        }
-        if is_stacked && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
-            continue;
-        }
-        if let PulseOperation::SteppedOperation { step, operation } = &inner.operation {
-            let stepped = get_stepped(
-                inner,
-                *step,
-                operation,
-                *repetitions,
-                &mut steps,
-                &inner_name,
-                port,
-                clock,
-            )?;
-            match stepped {
-                Stepped::Wait(wait) => waits.push(wait),
-                Stepped::Operations(inner_start, duration, converted) => {
-                    if !converted.is_empty() {
-                        other_spans.push((inner_start, inner_start + duration, Some(index)));
-                        if duration > 0 {
-                            stepped_spans.push((inner_start, inner_start + duration, index));
-                        }
-                    }
-                    blocks.add(index, inner_start, inner_start + duration, &converted);
-                    body.extend(converted);
-                }
-            }
-            continue;
-        }
-        let (inner_start, duration, converted) =
-            convert_timed(inner, &inner_name, port, clock, ONE)?;
-        if !converted.is_empty() {
-            other_spans.push((inner_start, inner_start + duration, Some(index)));
-        }
-        blocks.add(index, inner_start, inner_start + duration, &converted);
-        body.extend(converted);
-    }
-    let resets = place_resets(
-        feedback.get_latch_resets(port, clock, name),
-        &body,
-        &conditional_spans,
-        &blocks,
-        start + pass,
-    )?;
-    for reset in &resets {
-        let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
-        other_spans.push(span);
-        blocks.others.push(span);
-    }
-    body.splice(0..0, resets);
-    check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, &parent)?;
-    check_stepped_pulses_are_alone(&stepped_spans, inner_operations, port, clock, &parent)?;
-    blocks.check_are_alone(port, clock, &parent)?;
+    let mut pass_body = get_pass_body(inner_operations, *repetitions, name, port, clock, feedback)?;
+    add_latch_resets(&mut pass_body, feedback, port, clock, name, start + pass)?;
+    check_pass_body(&pass_body, inner_operations, port, clock, name)?;
+    let PassBody {
+        mut body,
+        steps,
+        waits,
+        ..
+    } = pass_body;
     if body
         .iter()
         .all(|operation| matches!(operation.kind, OperationKind::Idle))
@@ -264,6 +166,181 @@ pub(super) fn get_loop(
         kind: OperationKind::RepeatEnd,
     });
     Ok((start, end, operations))
+}
+
+/// What one pass of a loop does on a port and clock, and what is checked about it.
+#[derive(Default)]
+struct PassBody {
+    body: Vec<Operation>,
+    /// The parameters that step from pass to pass.
+    steps: Vec<Step>,
+    /// The delays that step.
+    waits: Vec<Operation>,
+    /// When the pulses that step start and end.
+    stepped_spans: Vec<(i64, i64, usize)>,
+    /// When each conditional of a pass starts and is over, and what is not in one.
+    conditional_spans: Vec<(i64, i64, usize)>,
+    other_spans: Vec<(i64, i64, Option<usize>)>,
+    blocks: Blocks,
+}
+
+/// Converts the operations of a loop: its first pass.
+fn get_pass_body(
+    inner_operations: &[TimedOperation],
+    repetitions: u32,
+    name: &str,
+    port: &str,
+    clock: &str,
+    feedback: &Feedback,
+) -> Result<PassBody> {
+    let mut pass = PassBody::default();
+    let is_stacked = add_stacked_pulses(&mut pass, inner_operations, name, port, clock)?;
+    for (index, inner) in inner_operations.iter().enumerate() {
+        let inner_name = format!("operation {index} of {name}");
+        match &inner.operation {
+            PulseOperation::LoopOperation { .. } => {
+                let (start, end, converted) = get_loop(inner, &inner_name, port, clock, feedback)?;
+                if !converted.is_empty() {
+                    pass.other_spans.push((start, end, Some(index)));
+                    pass.blocks.others.push((start, end, Some(index)));
+                    pass.blocks.loops.push((start, end, index));
+                    pass.body.extend(converted);
+                }
+            }
+            PulseOperation::ConditionalOperation { .. } => {
+                let conditional =
+                    get_conditional(inner, index, &inner_name, port, clock, feedback)?;
+                if let Some((start, end, converted)) = conditional {
+                    pass.conditional_spans.push((start, end, index));
+                    pass.blocks.others.push((start, end, Some(index)));
+                    pass.body.extend(converted);
+                }
+            }
+            // A pulse that overlaps others was converted with them.
+            operation if is_stacked && get_pulse_shape(operation, port, clock)?.is_some() => {}
+            PulseOperation::SteppedOperation { step, operation } => {
+                let stepped = get_stepped(
+                    inner,
+                    *step,
+                    operation,
+                    repetitions,
+                    &mut pass.steps,
+                    &inner_name,
+                    port,
+                    clock,
+                )?;
+                match stepped {
+                    Stepped::Wait(wait) => pass.waits.push(wait),
+                    Stepped::Operations(start, duration, converted) => {
+                        if !converted.is_empty() && duration > 0 {
+                            pass.stepped_spans.push((start, start + duration, index));
+                        }
+                        add_operations(&mut pass, index, start, duration, converted);
+                    }
+                }
+            }
+            _ => {
+                let (start, duration, converted) =
+                    convert_timed(inner, &inner_name, port, clock, ONE)?;
+                add_operations(&mut pass, index, start, duration, converted);
+            }
+        }
+    }
+    Ok(pass)
+}
+
+/// Converts the pulses of a pass that overlap, if any do, and says whether it did.
+fn add_stacked_pulses(
+    pass: &mut PassBody,
+    inner_operations: &[TimedOperation],
+    name: &str,
+    port: &str,
+    clock: &str,
+) -> Result<bool> {
+    // Each operation that is made of no other, with its index, its name and its gain.
+    let mut leaves: Vec<(usize, String, &TimedOperation, Complex64)> = Vec::new();
+    for (index, inner) in inner_operations.iter().enumerate() {
+        let is_of_others = matches!(
+            inner.operation,
+            PulseOperation::ConditionalOperation { .. }
+                | PulseOperation::LoopOperation { .. }
+                | PulseOperation::SteppedOperation { .. }
+        );
+        if !is_of_others {
+            let inner_name = format!("operation {index} of {name}");
+            leaves.push((index, inner_name, inner, ONE));
+        }
+    }
+    let Some(stacked) = get_stacked_pulses(&leaves, port, clock)? else {
+        return Ok(false);
+    };
+    for (start, end, index, converted) in stacked {
+        pass.other_spans.push((start, end, Some(index)));
+        pass.blocks.others.push((start, end, Some(index)));
+        pass.body.extend(converted);
+    }
+    Ok(true)
+}
+
+/// Adds what one operation of a pass is on the port and clock.
+fn add_operations(
+    pass: &mut PassBody,
+    index: usize,
+    start: i64,
+    duration: i64,
+    converted: Vec<Operation>,
+) {
+    if !converted.is_empty() {
+        pass.other_spans
+            .push((start, start + duration, Some(index)));
+    }
+    pass.blocks.add(index, start, start + duration, &converted);
+    pass.body.extend(converted);
+}
+
+/// Puts the resets of the feedback latches in front of a pass, where they fit.
+fn add_latch_resets(
+    pass: &mut PassBody,
+    feedback: &Feedback,
+    port: &str,
+    clock: &str,
+    name: &str,
+    end: i64,
+) -> Result<()> {
+    let resets = place_resets(
+        feedback.get_latch_resets(port, clock, name),
+        &pass.body,
+        &pass.conditional_spans,
+        &pass.blocks,
+        end,
+    )?;
+    for reset in &resets {
+        let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
+        pass.other_spans.push(span);
+        pass.blocks.others.push(span);
+    }
+    pass.body.splice(0..0, resets);
+    Ok(())
+}
+
+/// Checks that what cannot be done at the same time as other things is not.
+fn check_pass_body(
+    pass: &PassBody,
+    inner_operations: &[TimedOperation],
+    port: &str,
+    clock: &str,
+    name: &str,
+) -> Result<()> {
+    let parent = format!(" of {name}");
+    check_conditionals_are_alone(
+        &pass.conditional_spans,
+        &pass.other_spans,
+        port,
+        clock,
+        &parent,
+    )?;
+    check_stepped_pulses_are_alone(&pass.stepped_spans, inner_operations, port, clock, &parent)?;
+    pass.blocks.check_are_alone(port, clock, &parent)
 }
 
 /// What an operation of which a parameter steps is in a sequencer's loop.
