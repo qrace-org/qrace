@@ -150,6 +150,10 @@ pub fn settings(
 ) -> Devices {
     let (name, backend, seed) = device;
     let fixture = |name: &str| fixture(name).display().to_string();
+    let root = |name: &str| {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        root.join(name).display().to_string()
+    };
     let port = mss_url.rsplit(':').next().unwrap_or_default();
     let mut values = vec![
         ("APP_SETTINGS", "test".to_owned()),
@@ -179,6 +183,24 @@ pub fn settings(
         ("MSS_CONNECTION_MAX_ATTEMPTS", "1".to_owned()),
         ("MSS_MAX_RECONNECTION_DELAY", "0".to_owned()),
         ("CORS_ORIGINS", "testclient,localhost,127.0.0.1".to_owned()),
+        // the dummy clusters only: no test reaches an instrument
+        (
+            "HARDWARE_CONFIG_FILE",
+            fixture("dummy-hardware-config.json"),
+        ),
+        ("INSTRUMENTS_FILE", fixture("dummy-instruments.yml")),
+        (
+            "CALIBRATION_NODE_CONFIG_FILE",
+            root("node_config.example.toml"),
+        ),
+        (
+            "CALIBRATION_DEVICE_CONFIG_FILE",
+            root("calib_device_config.example.toml"),
+        ),
+        (
+            "CALIBRATION_SPI_CONFIG_FILE",
+            fixture("dummy_spi_config.calib.toml"),
+        ),
     ];
     for (key, value) in extra {
         values.retain(|(name, _)| name != key);

@@ -28,6 +28,9 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 base64 = "0.22"
+bcc-executor = { path = "../bcc-executor" }
+bcc-results = { path = "../bcc-results" }
+bcc-scheduler = { path = "../bcc-scheduler" }
 sqlx = { workspace = true }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tempfile.workspace = true

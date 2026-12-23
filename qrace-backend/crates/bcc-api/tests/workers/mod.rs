@@ -1,0 +1,287 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Runs a test's jobs with the dispatcher, as tests/utils/workers.py does, on an executor
+//! whose stages a test can watch, fail or make take their jobs' test_duration
+
+#![allow(dead_code)]
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
+use bcc_db::Job;
+use bcc_device::{CircuitJobParams, CircuitPool};
+use bcc_executor::ExecutorError;
+use bcc_scheduler::{
+    DeviceResources, Dispatcher, Executor, RunOutcome, SharedExecutor, load, next_change_at, share,
+};
+use chrono::Utc;
+
+use crate::common::*;
+
+/// Called with a job's ID as a stage of it begins or ends; an error fails the stage
+pub type Hook = Arc<dyn Fn(&str) -> Result<(), ExecutorError> + Send + Sync>;
+
+#[derive(Default, Clone)]
+pub struct Hooks {
+    pub before_preprocess: Option<Hook>,
+    pub after_preprocess: Option<Hook>,
+    pub before_run: Option<Hook>,
+    pub after_run: Option<Hook>,
+    pub before_recalibrate: Option<Hook>,
+}
+
+fn call(hook: &Option<Hook>, job_id: &str) -> Result<(), ExecutorError> {
+    hook.as_ref().map_or(Ok(()), |hook| hook(job_id))
+}
+
+/// An error that is none of the backend's own, as a lost device's
+pub fn unexpected() -> ExecutorError {
+    ExecutorError::Io {
+        file: PathBuf::from("device"),
+        error: std::io::Error::other("lost"),
+    }
+}
+
+/// The device's own executor, with the hooks around its stages, its jobs taking the
+/// test_duration in their first circuit's metadata
+struct Watched {
+    inner: SharedExecutor,
+    hooks: Arc<Mutex<Hooks>>,
+    durations: Mutex<HashMap<String, f64>>,
+}
+
+impl Watched {
+    fn hooks(&self) -> Hooks {
+        self.hooks.lock().unwrap().clone()
+    }
+}
+
+impl Executor for Watched {
+    fn backend_config(&self) -> Arc<BackendConfig> {
+        self.inner.lock().unwrap().backend_config()
+    }
+
+    fn create_experiment_folder(&self) -> Result<(String, PathBuf), ExecutorError> {
+        self.inner.lock().unwrap().create_experiment_folder()
+    }
+
+    fn preprocess(
+        &self,
+        params: &CircuitJobParams,
+        job_id: &str,
+        results_folder: &Path,
+        tuid: String,
+    ) -> Result<f64, ExecutorError> {
+        call(&self.hooks().before_preprocess, job_id)?;
+        let mut duration =
+            self.inner
+                .lock()
+                .unwrap()
+                .preprocess(params, job_id, results_folder, tuid)?;
+        let wanted = params.circuits[0].metadata.get("test_duration");
+        if let Some(wanted) = wanted.and_then(serde_json::Value::as_f64) {
+            duration = wanted;
+            let mut durations = self.durations.lock().unwrap();
+            durations.insert(job_id.to_owned(), wanted);
+        }
+        call(&self.hooks().after_preprocess, job_id)?;
+        Ok(duration)
+    }
+
+    fn run(&self, job_id: &str, inputs_folder: &Path) -> Result<PathBuf, ExecutorError> {
+        call(&self.hooks().before_run, job_id)?;
+        let started = Instant::now();
+        let results = self.inner.lock().unwrap().run(job_id, inputs_folder)?;
+        let wanted = self.durations.lock().unwrap().get(job_id).copied();
+        if let Some(wanted) = wanted {
+            std::thread::sleep(Duration::from_secs_f64(wanted).saturating_sub(started.elapsed()));
+        }
+        call(&self.hooks().after_run, job_id)?;
+        Ok(results)
+    }
+
+    fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
+        call(&self.hooks().before_recalibrate, "")?;
+        self.inner.lock().unwrap().recalibrate()
+    }
+
+    fn add_pulse_calibration(
+        &self,
+        calibration: DeviceCalibration,
+    ) -> Result<DeviceCalibration, ExecutorError> {
+        self.inner
+            .lock()
+            .unwrap()
+            .add_pulse_calibration(calibration)
+    }
+}
+
+/// A dispatcher of the API's device, running its heavy and light work
+pub struct TestWorker {
+    pub dispatcher: Dispatcher,
+    pub hooks: Arc<Mutex<Hooks>>,
+}
+
+/// Loads what the heavy worker of the device runs with, its executor watched
+pub async fn resources(api: &TestApi, pool: &CircuitPool) -> (DeviceResources, Arc<Mutex<Hooks>>) {
+    let settings = api.devices.default_device();
+    let mut device = load(settings, true, pool)
+        .await
+        .expect("the device's resources");
+    let hooks = Arc::new(Mutex::new(Hooks::default()));
+    device.executor = device.executor.map(|inner| {
+        share(Watched {
+            inner,
+            hooks: hooks.clone(),
+            durations: Mutex::default(),
+        })
+    });
+    (device, hooks)
+}
+
+pub fn dispatcher_of(device: DeviceResources, pool: CircuitPool) -> Dispatcher {
+    let mut dispatcher = Dispatcher::new(vec![device], true, true, None, pool);
+    dispatcher.should_wait_while_offline = false;
+    dispatcher
+}
+
+impl TestWorker {
+    pub async fn start(api: &TestApi) -> Self {
+        let pool = CircuitPool::new(1).expect("a circuit thread");
+        let (device, hooks) = resources(api, &pool).await;
+        Self {
+            dispatcher: dispatcher_of(device, pool),
+            hooks,
+        }
+    }
+
+    pub fn device(&self) -> DeviceResources {
+        self.dispatcher.devices[0].clone()
+    }
+
+    /// Changes the settings of the device
+    pub fn set(&mut self, change: impl FnOnce(&mut bcc_config::DeviceSettings)) {
+        change(&mut self.dispatcher.devices[0].settings);
+    }
+
+    pub fn hook(&self, change: impl FnOnce(&mut Hooks)) {
+        change(&mut self.hooks.lock().unwrap());
+    }
+
+    /// Runs what is due until nothing is
+    pub async fn run(&mut self) -> RunOutcome {
+        self.dispatcher.run(true, None).await.expect("a pass")
+    }
+
+    /// Runs one stage
+    pub async fn run_one(&mut self) {
+        let outcome = self.dispatcher.run(true, Some(1)).await.expect("a pass");
+        assert!(outcome.has_run, "nothing was due");
+    }
+
+    /// Runs the worker until nothing is due and no booking or recalibration it waits for
+    /// is to come
+    pub async fn run_until_done(&mut self) {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < deadline {
+            self.run().await;
+            let device = self.device();
+            let jobs = device.jobs.clone();
+            let next = next_change_at(&device).await.expect("a query");
+            let Some(next) = next else {
+                return;
+            };
+            if !has_waiting(&jobs).await {
+                return;
+            }
+            let wait = (next - Utc::now()).to_std().unwrap_or_default();
+            tokio::time::sleep(wait + Duration::from_millis(20)).await;
+        }
+        panic!("the worker took too long");
+    }
+}
+
+async fn has_waiting(jobs: &bcc_db::JobsStore) -> bool {
+    stored_jobs(jobs)
+        .await
+        .iter()
+        .any(|job| job.status == bcc_db::JobStatus::Pending)
+}
+
+pub async fn stored_jobs(jobs: &bcc_db::JobsStore) -> Vec<Job> {
+    jobs.find(None, None, 0, None).await.expect("the jobs")
+}
+
+/// A job file whose job takes the seconds
+pub fn timed_job(job_id: &str, duration: f64) -> String {
+    let mut x = circuit("x", "x $0;\nc[0] = measure $0;", 1);
+    x["metadata"] = serde_json::json!({"test_duration": duration});
+    serde_json::json!({"job_id": job_id, "params": {"circuits": [x], "shots": 10}}).to_string()
+}
+
+/// Uploads a job of the user that takes the seconds, giving its ID
+pub async fn submit_timed(api: &TestApi, user: &str, duration: f64) -> String {
+    let job_id = uuid4();
+    let token = api.token(user, &job_id).await;
+    let response = api.upload(&token, &timed_job(&job_id, duration), "").await;
+    assert_eq!(response.status, 200, "{}", response.json());
+    job_id
+}
+
+/// The job_updated events sent to MSS, in order
+pub fn job_updates(api: &TestApi) -> Vec<serde_json::Value> {
+    api.mss
+        .sent_events()
+        .into_iter()
+        .filter(|event| event["name"] == "job_updated")
+        .map(|event| event["data"].clone())
+        .collect()
+}
+
+/// Leaves the job at the stage, claimed a day ago by a worker that has since died
+pub async fn claim_long_ago(api: &TestApi, job_id: &str, stage: bcc_db::Stage) {
+    bcc_scheduler::update_job_stage(&api.jobs(), job_id, stage)
+        .await
+        .expect("a stage");
+    set_time_back(api, "claimed_at", job_id, chrono::TimeDelta::days(1)).await;
+}
+
+/// Leaves the job as if it was last written so many seconds ago
+pub async fn set_updated_long_ago(api: &TestApi, job_id: &str, seconds: i64) {
+    let ago = chrono::TimeDelta::seconds(seconds);
+    set_time_back(api, "updated_at", job_id, ago).await;
+}
+
+async fn set_time_back(api: &TestApi, column: &str, job_id: &str, ago: chrono::TimeDelta) {
+    let file = api.folder.path().join("booking.db");
+    let pool = sqlx::SqlitePool::connect(&format!("sqlite://{}", file.display()))
+        .await
+        .expect("a database");
+    let then = (Utc::now() - ago)
+        .format("%Y-%m-%d %H:%M:%S%.6f")
+        .to_string();
+    let sql = match column {
+        "claimed_at" => "UPDATE job SET claimed_at = ? WHERE job_id = ?",
+        _ => "UPDATE job SET updated_at = ? WHERE job_id = ?",
+    };
+    sqlx::query(sql)
+        .bind(then)
+        .bind(job_id)
+        .execute(&pool)
+        .await
+        .expect("an update");
+    pool.close().await;
+}
