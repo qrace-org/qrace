@@ -419,25 +419,7 @@ impl TestApi {
 
     /// Stores what the heavy worker would publish of the device
     pub async fn publish(&self) {
-        use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
-        let settings = self.devices.default_device();
-        let config =
-            BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)
-                .expect("a backend config");
-        let device = Device::from_config(&config).expect("a device");
-        let calibration = json!({
-            "name": config.name, "version": "1", "qubits": [],
-            "last_calibrated": "2026-01-01T00:00:00Z"
-        });
-        let calibration: DeviceCalibration =
-            serde_json::from_value(calibration).expect("a calibration");
-        let parameters = DeviceParameters {
-            device_info: bcc_config::pyjson::to_model_json(&device).expect("JSON"),
-            calibration_info: bcc_config::pyjson::to_model_json(&calibration).expect("JSON"),
-        };
-        parameters::save(&self.db, &config.name, &parameters)
-            .await
-            .expect("a row");
+        publish(&self.db, self.devices.default_device()).await;
     }
 
     /// The job's token, as MSS gets it from `/token` and decrypts it
@@ -471,6 +453,27 @@ impl TestApi {
         let response = self.upload(&token, &job_file(&job_id), "").await;
         (job_id, response)
     }
+}
+
+/// Stores what the device's heavy worker would publish of it
+pub async fn publish(db: &Db, settings: &bcc_config::DeviceSettings) {
+    use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
+    let config = BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)
+        .expect("a backend config");
+    let device = Device::from_config(&config).expect("a device");
+    let calibration = json!({
+        "name": config.name, "version": "1", "qubits": [],
+        "last_calibrated": "2026-01-01T00:00:00Z"
+    });
+    let calibration: DeviceCalibration =
+        serde_json::from_value(calibration).expect("a calibration");
+    let parameters = DeviceParameters {
+        device_info: bcc_config::pyjson::to_model_json(&device).expect("JSON"),
+        calibration_info: bcc_config::pyjson::to_model_json(&calibration).expect("JSON"),
+    };
+    parameters::save(db, &config.name, &parameters)
+        .await
+        .expect("a row");
 }
 
 pub fn decrypt_token(access_token: &str) -> String {

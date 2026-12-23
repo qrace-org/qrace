@@ -1,0 +1,28 @@
+measure,value
+API start s,0.013
+API memory idle MiB,14.281
+API GET /health p50 ms,0.039
+API GET /health p99 ms,0.101
+API GET /health x16 req/s,102669.837
+API GET /switch/status p50 ms,0.778
+API GET /switch/status p99 ms,0.881
+API GET /switch/status x16 req/s,5856.220
+API GET /static-properties p50 ms,0.795
+API GET /static-properties p99 ms,0.881
+API GET /static-properties x16 req/s,5742.602
+API GET /jobs of 100 p50 ms,1.432
+API GET /jobs of 100 p99 ms,1.562
+API GET /jobs of 100 x16 req/s,2905.220
+API POST /jobs of 10 circuits p50 ms,1.014
+API POST /jobs of 10 circuits p99 ms,2.233
+API POST /jobs of 10 circuits x16 req/s,2190.532
+API memory after load MiB,28.188
+backend start s,0.035
+backend memory idle MiB,74.688
+system_test upload to result p50 ms,60.918
+system_test upload to result p95 ms,61.223
+system_test queued jobs/s,29.776
+sim_1q upload to result p50 ms,76.762
+sim_1q upload to result p95 ms,77.172
+sim_1q queued jobs/s,19.430
+backend memory after jobs MiB,106.922

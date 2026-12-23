@@ -112,6 +112,11 @@ the reference data the crates share.
 - tergite-frontend's [`dev/e2e_native_test.sh`](https://github.com/tergite/tergite-frontend/blob/main/dev/e2e_native_test.sh)
   against this checkout: `BACKEND_PATH=../tergite-backend ./dev/e2e_native_test.sh`;
 - the change tried on a running BCC with a simulated device and MSS.
+- for a change that may touch speed or memory, the performance suite, on the machine its
+  baseline was recorded on, which fails if any measure is more than a tenth worse:
+  `cargo test --release -p bcc --test performance -- --ignored --nocapture`. A baseline
+  belongs to one machine: record one of your own with `BCC_PERF_RECORD=1` into a file that
+  `BCC_PERF_BASELINE` names, before the change, and compare after it.
 
 CI (GitLab, mirrored by GitHub Actions) checks the formatting, runs clippy and the tests on
 every push, and builds the packages on every `v*` tag.

@@ -93,7 +93,11 @@ change.
 The comparisons in [python_parity.md](./python_parity.md) ran the two backends side by side.
 With the Python removed, they, and `dev/perf/`, can only be run again from a checkout of commit
 5b8b69d. What keeps the behaviour fixed from now on are the references recorded from Python in
-`tests/fixtures/reference` and the Rust tests, 423 against Python's 1172.
+`tests/fixtures/reference`, the schedule snapshot in `tests/fixtures/schedule_snapshots` and the
+Rust tests, 423 against Python's 1172. What keeps speed and memory from slipping is the
+performance suite, `crates/bcc/tests/performance.rs`: it takes the measures above of the Rust
+backend alone and fails if one is more than a tenth worse than a baseline recorded on the same
+machine, as `dev/perf/` did.
 
 ### Knowing the code
 

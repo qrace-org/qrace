@@ -11,3 +11,6 @@ Instructions for coding agents working in this repository.
   files. A change to any of them is a changelog entry, under **Changed**.
 - Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`
   and `cargo test --workspace --locked` before you commit.
+- Keep speed and memory: before and after a change that may touch them, run the performance
+  suite against a baseline of this machine, as [CONTRIBUTING.md](./CONTRIBUTING.md#before-a-merge-request)
+  says.
