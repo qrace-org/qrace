@@ -811,6 +811,38 @@ def test_a_pulse_level_job_beyond_the_limits_is_refused_at_upload(
 
 
 @pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("statement", ["delay[4dt]", "barrier"])
+def test_a_pulse_level_job_on_a_frame_not_calibrated_is_refused_at_upload(
+    client, worker, statement, jobs_folder, mocker, fake_clock
+):
+    """q14_drive is a frame of the device's that its calibration leaves out"""
+    circuit = get_circuit(
+        "waits",
+        f'defcalgrammar "openpulse";\ncal {{ {statement} q14_drive; }}\n'
+        "c[0] = measure $0;",
+        num_clbits=1,
+    )
+    job = get_circuit_job([circuit], shots=_SHOTS)
+    mocker.patch(
+        "services.scheduler.service.get_calibrated_frame_frequencies",
+        return_value={},
+    )
+    mocker.patch(
+        "libs.quantum_executor.rfqontrol.circuits.get_calibrated_frame_frequencies",
+        return_value={},
+    )
+
+    with client as client:
+        response = _upload_job(
+            client, job, mocker=mocker, jobs_folder=jobs_folder, is_pulse_allowed=True
+        )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "frame q14_drive is not one of the device's"
+    assert get_stored_jobs() == []
+
+
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_pulse_level_job_is_checked_again_before_it_runs(
     client, worker, jobs_folder, mocker, fake_clock
 ):

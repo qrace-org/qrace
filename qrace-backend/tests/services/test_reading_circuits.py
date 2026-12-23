@@ -115,6 +115,7 @@ _UNITARIES = [
     ("y $1;", [(_Y, (1,))]),
     ("sx $0;", [(_SX, (0,))]),
     ("id $0;", [(np.eye(2), (0,))]),
+    ("i $0;", [(np.eye(2), (0,))]),
     ("h $0;", [(_H, (0,))]),
     ("U(0.1, 0.2, 0.3) $1;", [(_u(0.1, 0.2, 0.3), (1,))]),
     ("cz $0, $1;", [(_controlled(_Z), (0, 1))]),
@@ -299,6 +300,13 @@ def test_readout_round_trips_through_its_dict():
             f"more than {MAX_OPERATIONS} operations",
         ),
         ("while (true) { }", "rfqontrol refuses the circuit"),
+        ("cz $0, $0;", "qubits q12 and q12 have no coupler"),
+        ("cx $1, $1;", "qubits q13 and q13 have no coupler"),
+        ("rz(1 / 0) $0;", "gate rz has a parameter that cannot be computed: division"),
+        ("float a = 1 / 0;", "an expression cannot be computed: division by zero"),
+        ("d = measure $0;", "classical bit d is not declared"),
+        ("qubit[2] q;\nc = measure q;", "a measurement of 2 qubits into 1 classical"),
+        ("delay[5] $0;", "a duration of other than a number and a unit"),
     ],
     ids=[
         "if-on-a-measurement",
@@ -316,6 +324,13 @@ def test_readout_round_trips_through_its_dict():
         "parameter-not-a-number",
         "too-many-operations",
         "endless-loop",
+        "one-qubit-twice",
+        "one-qubit-twice-by-a-cnot",
+        "gate-parameter-not-computable",
+        "expression-not-computable",
+        "undeclared-bit",
+        "registers-of-other-sizes",
+        "duration-without-a-unit",
     ],
 )
 def test_what_the_device_does_not_take_is_refused(backend_config, statements, message):
@@ -634,6 +649,10 @@ def test_a_defcal_of_a_number_matches_that_parameter_alone(backend_config):
             "only a capture, as capture_v1",
         ),
         ("qubit q;\ndefcal x q { }", "of other than physical qubits"),
+        ("cal { d = capture_v1(q12_readout, 1us); }", "assigned to one declared"),
+        ("cal { shift_phase(q12_drive); }", "shift_phase takes a frame and one"),
+        ("cal { c[0] = capture_v1(q12_readout); }", "takes a readout frame"),
+        ("cal { foo(q12_drive, 1); }", "foo in a pulse-level block is not"),
         (
             "defcal measure $0 -> bit { }",
             "a defcal with a result, as of measure, is not supported",
@@ -653,6 +672,10 @@ def test_a_defcal_of_a_number_matches_that_parameter_alone(backend_config):
         "thresholded-capture",
         "trace",
         "defcal-of-declared-qubit",
+        "capture-into-an-undeclared-bit",
+        "instruction-arguments",
+        "capture-arguments",
+        "unknown-instruction",
         "defcal-with-result",
         "defcal-of-reset",
     ],
@@ -660,6 +683,23 @@ def test_a_defcal_of_a_number_matches_that_parameter_alone(backend_config):
 def test_what_has_no_pulse_operations_is_refused(backend_config, statements, message):
     with pytest.raises(UnsupportedCircuitError, match=message):
         _read_pulses(backend_config, statements, num_clbits=1)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["delay[100ns] q14_drive;", "barrier q14_drive;", "barrier q14_drive, q12_drive;"],
+    ids=["delay", "barrier", "barrier-with-a-calibrated-frame"],
+)
+def test_a_frame_that_is_not_calibrated_is_used_though_it_plays_nothing(
+    backend_config, statement
+):
+    """The device's limits are what refuse it, so it has to be among the pulses"""
+    uncalibrated = backend_config.model_copy(update={"calibration_config": None})
+
+    got = _read_pulses(uncalibrated, f"cal {{ {statement} }}")
+
+    assert FrameUse("q14_drive") in got.pulses.operations
+    assert "q14_drive" in got.frames
 
 
 def test_a_calibration_grammar_other_than_openpulse_is_refused(backend_config):

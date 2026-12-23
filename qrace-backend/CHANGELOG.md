@@ -31,7 +31,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   `defcal`s are unchanged. The upload check and preprocessing take about an eighth of the time they did.
 - Changed the reasons of some refusals, those of syntax errors among them, which are now rfqontrol's; a syntax error in
   a `cal` block now has its line and column
-- Changed what is refused: the gate `i` (write `id`), a register declared twice, a `defcal` of `reset`, and an
+- Changed what is refused: a register declared twice, a `defcal` of `reset` or of `measure`, and an
   assignment to a classical bit of other than a measurement, a capture or a subroutine's result
 - Changed the pulse limits to count a `barrier;` in a `cal` block that names no frame as it is played, lining up every
   frame of the block, so such a shot's blocks may count as longer

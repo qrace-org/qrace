@@ -18,13 +18,18 @@ refused here does not change with the calibration.
 """
 
 import functools
-import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, NoReturn, Optional, Tuple
 
 import numpy as np
 import rfqontrol
-from rfqontrol import DeviceConfig, ProgramSummary, RfqontrolError
+from rfqontrol import (
+    DeviceConfig,
+    ProgramSummary,
+    RfqontrolError,
+    Schedule,
+    errors,
+)
 from rfqontrol.operations import (
     IQIntegration,
     LoopStrategy,
@@ -40,7 +45,7 @@ from libs.device_parameters import BackendConfig
 from utils.exc import UnsupportedCircuitError
 
 from ..base.circuits import CircuitReadout, Measurement, QasmCircuit
-from ..base.frames import FRAME_NAME_REGEX, Frame
+from ..base.frames import Frame
 from ..base.pulse_limits import get_calibrated_frame_frequencies
 from ..base.pulses import (
     Capture,
@@ -56,95 +61,26 @@ from .configuration import get_reading_config
 # time they are run: a Q1 sequencer holds 16384 instructions, and 100000 operations take
 # a few hundred MB to compile
 MAX_OPERATIONS = 100_000
-# the parameters and qubits each of OpenQASM's standard gates takes
-_GATE_ARITIES: Dict[str, Tuple[int, int]] = {
-    **{name: (0, 1) for name in ("x", "y", "z", "h", "s", "sdg", "t", "tdg")},
-    **{name: (0, 1) for name in ("sx", "sxdg", "id", "i")},
-    **{name: (1, 1) for name in ("rx", "ry", "rz", "p", "u1", "phase")},
-    "u2": (2, 1),
-    **{name: (3, 1) for name in ("u", "U", "u3")},
-    **{name: (0, 2) for name in ("cz", "cx", "CX", "swap", "cy", "ch")},
-    **{name: (1, 2) for name in ("cp", "cphase", "crx", "cry", "crz")},
-    "cu": (4, 2),
-    **{name: (0, 3) for name in ("ccx", "cswap")},
-}
 # why a parameter cannot be computed, as the device's users have been told it
-_COMPUTATION_ERRORS: Dict[str, str] = {
-    "division by zero": "division by zero",
-    "the number is too large": "overflow",
-    "the value is not a finite number": "math domain error",
+_VALUE_FAULTS: Dict[errors.ValueFault, str] = {
+    errors.ValueFault.DIVISION_BY_ZERO: "division by zero",
+    errors.ValueFault.OVERFLOW: "overflow",
+    errors.ValueFault.NOT_FINITE: "math domain error",
 }
+# the calls of a calibration that act on a frame, each taking it and one argument
+_FRAME_INSTRUCTIONS = (
+    "play",
+    "shift_phase",
+    "set_phase",
+    "shift_frequency",
+    "set_frequency",
+)
 _FRAME_NAMES = "q12_drive, q12_readout and q12_q13_coupler"
 _CAPTURE_USAGE = "capture_v1(q12_readout, 2us)"
 _NOT_CAPTURE_V1 = (
     "only a capture, as capture_v1, may be assigned in a pulse-level block"
 )
 _UNKEPT_MEASUREMENT = "a measurement that keeps no result is not supported"
-_UNDECLARED_CAPTURE_BIT = "a capture is assigned to one declared classical bit"
-# the arguments each of OpenPulse's waveform generators takes
-_WAVEFORM_ARITIES: Dict[str, int] = {
-    "constant": 2,
-    "gaussian": 3,
-    "sech": 3,
-    "gaussian_square": 4,
-    "drag": 4,
-    "sine": 4,
-}
-# the refusals of rfqontrol that the device's users have been told in the backend's words
-_REASONS: Tuple[Tuple[str, str], ...] = (
-    (r"there is no gate named '(.+)'", "gate {0} is not supported"),
-    (r"the input '.+' is given no value", "inputs and outputs are not supported"),
-    (r"the grammar '(.+)' is not known.*", "calibration grammar {0} is not supported"),
-    (
-        r"(\d+) qubits? (?:is|are) measured into (\d+) bits?",
-        "a measurement of {0} qubits into {1} classical bits is not supported",
-    ),
-    (
-        r"'(.+)' is not a frame;.*",
-        "{0} is not a frame the device publishes: they are named " + _FRAME_NAMES,
-    ),
-    (
-        r"a program on this device declares no ports or frames.*",
-        "frames other than the device's are not supported: play on q12_drive, "
-        "q12_readout or q12_q13_coupler",
-    ),
-    (r"there is no waveform named '(.+?)';.*", "waveform {0} is not supported"),
-    (r"'extern (.+)' is not of a built-in.*", "extern {0} is not supported"),
-    (
-        r"what '(capture_v[023])' measures is kept nowhere.*",
-        "{0} in a pulse-level block is not supported",
-    ),
-    (
-        r"what '(.+)' measures is kept nowhere.*",
-        "a {0} that keeps no result is not supported: assign it to a classical bit, "
-        "as c[0] = " + _CAPTURE_USAGE,
-    ),
-    (r"'capture_v\d+' is not converted.*", _NOT_CAPTURE_V1),
-    (
-        r"'capture_v1' takes a frame and.*",
-        "capture_v1 takes a readout frame and a duration, as " + _CAPTURE_USAGE,
-    ),
-    (
-        r"'(play|shift_phase|set_phase|shift_frequency|set_frequency)' takes a frame.*",
-        "{0} takes a frame and one argument",
-    ),
-    (
-        r"expected a duration, such as 100ns",
-        "a duration of other than a number and a unit is not supported",
-    ),
-    (
-        r"there is no '(.+)' in a calibration;.*",
-        "{0} in a pulse-level block is not supported",
-    ),
-    (
-        r"the duration of a waveform is above 0",
-        "a waveform of no samples is not supported",
-    ),
-)
-_COMMENT_REGEX = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
-_APPLICATION_REGEX = re.compile(
-    r"\s*(?P<modifiers>(?:(?:ctrl|negctrl|inv|pow)\b[^@]*@\s*)*)(?P<name>[^\W\d]\w*)\s*"
-)
 
 
 @dataclass(frozen=True)
@@ -199,17 +135,14 @@ def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCir
     summary = _get_summary(circuit)
     num_clbits = _check_size(circuit, summary, backend_config)
     _check_declarations(summary)
-    _check_assignments(circuit.qasm, summary)
 
-    device_config = _get_reading_config(circuit.qasm, backend_config)
+    dt = backend_config.general_config.dt
+    schedule, device_config, missing_frame = _convert(circuit, summary, backend_config)
+    bits = _get_bit_indices(summary)
+    if any(bit not in bits for bit in schedule.acquisitions.values()):
+        raise UnsupportedCircuitError(_UNKEPT_MEASUREMENT)
+    _check_assignments(schedule.assigned_bits, summary)
     try:
-        schedule = rfqontrol.convert_to_schedule(
-            circuit.qasm,
-            time_step=backend_config.general_config.dt,
-            device=device_config,
-            loop_strategy=LoopStrategy.UNROLLED,
-            max_operations=MAX_OPERATIONS,
-        )
         if circuit.num_clbits is not None and num_clbits != circuit.num_clbits:
             raise UnsupportedCircuitError(
                 f"circuit {circuit.name} declares {circuit.num_clbits} classical bits, "
@@ -217,14 +150,12 @@ def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCir
             )
         timed = rfqontrol.compile_to_device(schedule, device_config)
     except RfqontrolError as exp:
-        _raise_refusal(exp, circuit.qasm, summary)
+        _raise_refusal(exp, summary)
 
-    bits = _get_bit_indices(summary)
     acquisitions: Dict[str, int] = {}
     needs: Dict[GateNeed, None] = {}
     frames: Dict[str, None] = {}
     operations: List[PulseOperation] = []
-    dt = backend_config.general_config.dt
     for timed_operation in timed.leaf_operations:
         op = timed_operation.operation
         if isinstance(op, ShiftClockPhase):
@@ -258,11 +189,15 @@ def read_circuit(circuit: QasmCircuit, backend_config: BackendConfig) -> ReadCir
                 operations.append(Capture(name, duration=timed_operation.duration))
                 acquisitions[op.acq_label] = Frame.from_name(name).qubit_ids[0]
 
-    measurements = []
-    for label, bit in schedule.acquisitions.items():
-        if bit not in bits:
-            raise UnsupportedCircuitError(_UNKEPT_MEASUREMENT)
-        measurements.append(Measurement(qubit_id=acquisitions[label], clbit=bits[bit]))
+    if missing_frame is not None and missing_frame not in frames:
+        # only delayed or barred, which leaves no operation to show it
+        frames[missing_frame] = None
+        operations.append(FrameUse(frame=missing_frame))
+
+    measurements = [
+        Measurement(qubit_id=acquisitions[label], clbit=bits[bit])
+        for label, bit in schedule.acquisitions.items()
+    ]
     blocks = schedule.calibration_blocks
     return ReadCircuit(
         readout=CircuitReadout(
@@ -296,29 +231,17 @@ def _get_summary(circuit: QasmCircuit) -> ProgramSummary:
     try:
         return rfqontrol.inspect_program(circuit.qasm)
     except RfqontrolError as exp:
-        reason = _get_reason(exp)
-        included = re.match(r"the file '(.*)' is included", reason)
-        if included:
-            raise UnsupportedCircuitError(
-                f"include {included[1]} is not supported"
-            ) from exp
-        if reason in _COMPUTATION_ERRORS:
-            raise UnsupportedCircuitError(
-                f"an expression cannot be computed: {_COMPUTATION_ERRORS[reason]}"
-            ) from exp
-        if reason.startswith("the size of ") and exp.line is not None:
-            line = circuit.qasm.split("\n")[exp.line - 1]
-            size = line[exp.column - 1 :].partition("]")[0].lstrip("[ ").strip()
-            raise UnsupportedCircuitError(
-                f"a register's size must be a whole number, not {size}"
-            ) from exp
+        if isinstance(
+            exp.detail, (errors.MissingInclude, errors.RegisterSize, errors.Computation)
+        ):
+            raise UnsupportedCircuitError(_get_refusal(exp.detail)) from exp
 
         prefix = f"circuit {circuit.name} is not valid OpenQASM 3"
         if exp.line is None:
-            raise UnsupportedCircuitError(f"{prefix}: {reason}") from exp
+            raise UnsupportedCircuitError(f"{prefix}: {exp.reason}") from exp
         # rfqontrol counts columns from 1, the job's errors from 0
         raise UnsupportedCircuitError(
-            f"{prefix}: line {exp.line}, column {exp.column - 1}: {reason}",
+            f"{prefix}: line {exp.line}, column {exp.column - 1}: {exp.reason}",
             line=exp.line,
             column=exp.column - 1,
         ) from exp
@@ -379,47 +302,102 @@ def _check_declarations(summary: ProgramSummary) -> None:
             raise UnsupportedCircuitError(f"extern {extern.name} is not supported")
 
 
-def _check_assignments(qasm: str, summary: ProgramSummary) -> None:
+def _check_assignments(assigned_bits: List[str], summary: ProgramSummary) -> None:
     """Refuses an assignment to a classical bit of other than what is measured into it,
     which rfqontrol leaves out of the results
+
+    Args:
+        assigned_bits: the bits given values other than by measurement, as c or c[1]
+        summary: what the circuit declares
 
     Raises:
         UnsupportedCircuitError: an assignment to a classical bit is not supported
     """
-    names = {reg.name for reg in summary.bit_registers}
-    if not names:
-        return
-    source = _get_uncommented(qasm)
-    assignment = (
-        rf"(?<![\w$.])(?:{'|'.join(map(re.escape, names))})\s*(?:\[[^\]]*\]\s*)?"
-        r"(?:=(?!=)|(?:\*\*|<<|>>|[|&^~+\-*/%])=)"
-    )
-    for match in re.finditer(assignment, source):
-        declaration = re.search(
-            r"\b(?:bit|creg)\s*(?:\[[^\]]*\]\s*)?$", source[: match.start()]
+    names = {reg.name for reg in summary.bit_registers if reg.is_global}
+    if any(bit.partition("[")[0] in names for bit in assigned_bits):
+        raise UnsupportedCircuitError(
+            "an assignment to a classical bit is not supported: a job's results "
+            "are what is measured into its bits"
         )
-        value = source[match.end() :].lstrip()
-        if not declaration and not re.match(r"measure\b|[^\W\d]\w*\s*\(", value):
-            raise UnsupportedCircuitError(
-                "an assignment to a classical bit is not supported: a job's results "
-                "are what is measured into its bits"
-            )
 
 
-def _get_reading_config(qasm: str, backend_config: BackendConfig) -> DeviceConfig:
-    """Gets the device configuration to read the circuit by: its calibrated frames, and a
-    stand-in for each other frame the circuit names, for the limits to refuse"""
-    device = backend_config.device_config
+def _convert(
+    circuit: QasmCircuit, summary: ProgramSummary, backend_config: BackendConfig
+) -> Tuple[Schedule, DeviceConfig, Optional[str]]:
+    """Converts the circuit for the device's calibrated frames; if it uses a frame of the
+    device's that is not calibrated, converts it again with a stand-in for each, for the
+    device's limits to refuse
+
+    Returns:
+        the schedule, the device configuration it was converted for, and the first frame
+        it uses that is not calibrated, if any
+
+    Raises:
+        UnsupportedCircuitError: rfqontrol refuses the circuit, with the reason
+    """
     calibrated = get_calibrated_frame_frequencies(backend_config)
     frames = [
         (name, f"frame:{name}", frequency) for name, frequency in calibrated.items()
     ]
-    named = set(re.findall(r"\bq\d+(?:_q\d+)?_(?:drive|readout|coupler)\b", qasm))
-    frames += [
-        (name, f"placeholder:{name}", 1e9)
-        for name in sorted(named - set(calibrated))
-        if FRAME_NAME_REGEX.match(name) and Frame.from_name(name).name == name
-    ]
+    device_config = _get_reading_config(backend_config, frames)
+    missing = None
+    try:
+        try:
+            schedule = _get_schedule(circuit, device_config, backend_config)
+        except RfqontrolError as exp:
+            missing = _get_unknown_frame(exp, summary)
+            if missing is None or not _is_frame_name(missing):
+                raise
+            frames += [
+                (name, f"placeholder:{name}", 1e9)
+                for name in summary.frames
+                if name not in calibrated and _is_frame_name(name)
+            ]
+            device_config = _get_reading_config(backend_config, frames)
+            schedule = _get_schedule(circuit, device_config, backend_config)
+    except RfqontrolError as exp:
+        _raise_refusal(exp, summary)
+    return schedule, device_config, missing
+
+
+def _get_schedule(
+    circuit: QasmCircuit, device_config: DeviceConfig, backend_config: BackendConfig
+) -> Schedule:
+    """Gets rfqontrol's schedule of the circuit on the device configuration"""
+    return rfqontrol.convert_to_schedule(
+        circuit.qasm,
+        time_step=backend_config.general_config.dt,
+        device=device_config,
+        loop_strategy=LoopStrategy.UNROLLED,
+        max_operations=MAX_OPERATIONS,
+    )
+
+
+def _get_unknown_frame(exp: RfqontrolError, summary: ProgramSummary) -> Optional[str]:
+    """Gets the name rfqontrol takes for no frame of the device, if that is why it
+    refuses the circuit: a delay or barrier of such a name it takes for one of a qubit"""
+    detail = exp.detail
+    if isinstance(detail, errors.UnknownFrame):
+        return detail.name
+    if isinstance(detail, errors.UndeclaredQubit) and detail.name in summary.frames:
+        return detail.name
+    return None
+
+
+def _is_frame_name(name: str) -> bool:
+    """Whether the name is one a device's frame may have"""
+    try:
+        return Frame.from_name(name).name == name
+    except ValueError:
+        return False
+
+
+def _get_reading_config(
+    backend_config: BackendConfig, frames: List[Tuple[str, str, float]]
+) -> DeviceConfig:
+    """Gets the device configuration to read circuits by, of the frames given as their
+    names, ports and frequencies"""
+    device = backend_config.device_config
     return _get_cached_reading_config(
         tuple(device.qubit_numbers),
         tuple(pair for pair, _ in device.qubit_ids_coupler_map),
@@ -437,171 +415,128 @@ def _get_cached_reading_config(
     return get_reading_config(qubit_ids, couplings, frames)
 
 
-def _raise_refusal(exp: RfqontrolError, qasm: str, summary: ProgramSummary) -> NoReturn:
+def _raise_refusal(exp: RfqontrolError, summary: ProgramSummary) -> NoReturn:
     """Refuses a circuit that rfqontrol refuses, in the backend's words where the
     device's users have been told the reason in them
 
     Raises:
         UnsupportedCircuitError: always, with the reason
     """
-    reason = _get_reason(exp)
-    uncoupled = re.match(r"CZ is on '(\w+)' and '(\w+)', which no edge", reason)
-    if uncoupled:
-        raise UnsupportedCircuitError(
-            f"qubits {uncoupled[1]} and {uncoupled[2]} have no coupler"
-        ) from exp
+    detail = exp.detail
+    unknown_frame = _get_unknown_frame(exp, summary)
+    if unknown_frame is not None:
+        detail = errors.UnknownFrame(unknown_frame)
+    if isinstance(detail, errors.UndeclaredBit):
+        # only a circuit that names a frame has captures
+        if summary.frames:
+            message = "a capture is assigned to one declared classical bit"
+        else:
+            message = f"classical bit {detail.name} is not declared"
+        raise UnsupportedCircuitError(message) from exp
 
-    application = None
-    if exp.line is not None:
-        application = _get_application(qasm, exp.line, exp.column, summary)
-    if application is not None:
-        name, arity, got = application
-        if arity != got:
-            raise UnsupportedCircuitError(_get_arity_message(name, arity, got)) from exp
-    if reason in _COMPUTATION_ERRORS:
-        what = (
-            "an expression cannot be computed"
-            if application is None
-            else f"gate {application[0]} has a parameter that cannot be computed"
-        )
-        raise UnsupportedCircuitError(f"{what}: {_COMPUTATION_ERRORS[reason]}") from exp
-
-    is_of_a_value = re.fullmatch(
-        r"'\w+' is not a constant or a variable|a value from .*", reason
-    )
-    if is_of_a_value and application is not None:
-        raise UnsupportedCircuitError(
-            f"gate {application[0]} has a parameter that is not a number"
-        ) from exp
-    waveform = re.match(r"'(\w+)' takes ", reason)
-    if waveform and waveform[1] in _WAVEFORM_ARITIES:
-        raise UnsupportedCircuitError(
-            f"waveform {waveform[1]} takes {_WAVEFORM_ARITIES[waveform[1]]} arguments"
-        ) from exp
-    indexed = re.fullmatch(r"'(\w+)' has \d+ members; there is no -?\d+", reason)
-    if indexed:
-        bit_names = {reg.name for reg in summary.bit_registers}
-        kind = "classical bit" if indexed[1] in bit_names else "qubit"
-        raise UnsupportedCircuitError(
-            f"{kind} {indexed[1]} is indexed by other than one number of its own"
-        ) from exp
-    undeclared = re.fullmatch(r"'(\w+)' is not a declared (qubit|bit)", reason)
-    if undeclared:
-        if undeclared[2] == "qubit":
-            raise UnsupportedCircuitError(
-                f"qubit {undeclared[1]} is not declared"
-            ) from exp
-        raise UnsupportedCircuitError(_UNDECLARED_CAPTURE_BIT) from exp
-
-    for pattern, message in _REASONS:
-        matched = re.fullmatch(pattern, reason)
-        if matched:
-            raise UnsupportedCircuitError(message.format(*matched.groups())) from exp
-    raise UnsupportedCircuitError(f"rfqontrol refuses the circuit: {reason}") from exp
+    message = None if detail is None else _get_refusal(detail)
+    if message is None:
+        message = f"rfqontrol refuses the circuit: {exp.reason}"
+    raise UnsupportedCircuitError(message) from exp
 
 
-def _get_reason(exp: RfqontrolError) -> str:
-    """rfqontrol's reason, without the kind of error and the place it starts with"""
-    return re.sub(r"^[a-z ]+: (?:line \d+, column \d+: )?", "", str(exp))
+def _get_refusal(detail: errors.Detail) -> Optional[str]:
+    """Words what rfqontrol refuses a circuit for as the device's users have been told it;
+    None if they have not been"""
+    match detail:
+        case errors.UncoupledQubits(qubits=(first, second)):
+            return f"qubits {first} and {second} have no coupler"
+        case errors.RepeatedQubit(qubit=qubit):
+            return f"qubits {qubit} and {qubit} have no coupler"
+        case errors.GateArity():
+            return _get_arity_message(detail)
+        case errors.UnknownGate(name=name) | errors.NoCalibration(gate=name):
+            return f"gate {name} is not supported"
+        case errors.Computation(fault=fault, gate=None):
+            return f"an expression cannot be computed: {_VALUE_FAULTS[fault]}"
+        case errors.Computation(fault=fault, gate=gate):
+            return (
+                f"gate {gate} has a parameter that cannot be computed: "
+                f"{_VALUE_FAULTS[fault]}"
+            )
+        case errors.UnknownValue(gate=str(gate)) | errors.MeasuredValue(gate=str(gate)):
+            return f"gate {gate} has a parameter that is not a number"
+        case errors.IndexOutOfRange(name=str(name), is_of_bits=is_of_bits):
+            kind = "classical bit" if is_of_bits else "qubit"
+            return f"{kind} {name} is indexed by other than one number of its own"
+        case errors.UndeclaredQubit(name=name):
+            return f"qubit {name} is not declared"
+        case errors.MeasurementSize(qubits=qubits, bits=bits):
+            return (
+                f"a measurement of {qubits} qubits into {bits} classical bits is not "
+                "supported"
+            )
+        case errors.RegisterSize(written=written):
+            return f"a register's size must be a whole number, not {written}"
+        case errors.MissingInclude(file=file):
+            return f"include {file} is not supported"
+        case errors.MissingInput():
+            return "inputs and outputs are not supported"
+        case errors.UnknownGrammar(name=name):
+            return f"calibration grammar {name} is not supported"
+        case errors.UnknownExtern(name=name):
+            return f"extern {name} is not supported"
+        case errors.UnknownFrame(name=name):
+            return (
+                f"{name} is not a frame the device publishes: they are named "
+                f"{_FRAME_NAMES}"
+            )
+        case errors.FrameDeclaration():
+            return (
+                "frames other than the device's are not supported: play on q12_drive, "
+                "q12_readout or q12_q13_coupler"
+            )
+        case errors.UnknownWaveform(name=name):
+            return f"waveform {name} is not supported"
+        case errors.EmptyWaveform():
+            return "a waveform of no samples is not supported"
+        case errors.ArgumentCount(function="capture_v1"):
+            return (
+                f"capture_v1 takes a readout frame and a duration, as {_CAPTURE_USAGE}"
+            )
+        case errors.ArgumentCount(function=name) if name in _FRAME_INSTRUCTIONS:
+            return f"{name} takes a frame and one argument"
+        case errors.ArgumentCount(function=name, takes=takes):
+            counts = " or ".join(map(str, takes))
+            return f"waveform {name} takes {counts} arguments"
+        case errors.UnknownFunction(name=name):
+            return f"{name} in a pulse-level block is not supported"
+        case errors.DiscardedCapture(function="capture_v1"):
+            return (
+                "a capture_v1 that keeps no result is not supported: assign it to a "
+                f"classical bit, as c[0] = {_CAPTURE_USAGE}"
+            )
+        case errors.DiscardedCapture(function=name):
+            return f"{name} in a pulse-level block is not supported"
+        case errors.UnsupportedCapture():
+            return _NOT_CAPTURE_V1
+        case errors.NotADuration():
+            return "a duration of other than a number and a unit is not supported"
+    return None
 
 
-def _get_application(
-    qasm: str, line: int, column: int, summary: ProgramSummary
-) -> Optional[Tuple[str, Tuple[int, int], Tuple[int, int]]]:
-    """Gets the gate applied by the statement at the line and column: its name, the
-    parameters and qubits it takes and those it is given; None if the statement is not
-    one of a gate known, without modifiers"""
-    source = _get_uncommented(qasm)
-    lines = source.split("\n")
-    offset = sum(len(text) + 1 for text in lines[: line - 1]) + column - 1
-    start = max(source.rfind(mark, 0, offset) for mark in ";{}") + 1
-    end = source.find(";", offset)
-    statement = source[start : None if end < 0 else end]
-
-    matched = _APPLICATION_REGEX.match(statement)
-    if matched is None or matched["modifiers"]:
-        return None
-    name, rest = matched["name"], statement[matched.end() :]
-    num_parameters = 0
-    if rest.startswith("("):
-        parameters, rest = _split_bracketed(rest)
-        num_parameters = len(parameters)
-    num_qubits = len([part for part in _split_top_level(rest) if part.strip()])
-    got = (num_parameters, num_qubits)
-
-    arity = _GATE_ARITIES.get(name)
-    if arity is None:
-        arity = _get_defined_arity(source, name)
-    if arity is None:
-        arities = [
-            (calibration.argument_count, len(calibration.qubits))
-            for calibration in summary.calibrations
-            if calibration.name == name
-        ]
-        arity = got if got in arities else (arities[-1] if arities else None)
-    return None if arity is None else (name, arity, got)
-
-
-def _get_defined_arity(source: str, name: str) -> Optional[Tuple[int, int]]:
-    """The parameters and qubits the program's definition of the gate takes, if it has
-    one"""
-    definition = re.search(
-        rf"\bgate\s+{re.escape(name)}(?!\w)\s*(?:\(([^)]*)\))?([^{{]*)\{{", source
-    )
-    if definition is None:
-        return None
-    parameters, qubits = (definition[1] or "").split(","), definition[2].split(",")
-    return (
-        len([part for part in parameters if part.strip()]),
-        len([part for part in qubits if part.strip()]),
-    )
-
-
-def _split_bracketed(text: str) -> Tuple[List[str], str]:
-    """Splits text that starts with ( into the parts of the brackets and what follows"""
-    depth = 0
-    for index, character in enumerate(text):
-        depth += {"(": 1, ")": -1}.get(character, 0)
-        if depth == 0:
-            inner = text[1:index]
-            parts = _split_top_level(inner) if inner.strip() else []
-            return parts, text[index + 1 :]
-    return [], ""
-
-
-def _split_top_level(text: str) -> List[str]:
-    """Splits text at its commas outside any brackets"""
-    parts, depth, start = [], 0, 0
-    for index, character in enumerate(text):
-        depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(character, 0)
-        if character == "," and depth == 0:
-            parts.append(text[start:index])
-            start = index + 1
-    return parts + [text[start:]]
-
-
-def _get_arity_message(name: str, arity: Tuple[int, int], got: Tuple[int, int]) -> str:
+def _get_arity_message(arity: errors.GateArity) -> str:
     """Says what the gate takes and what it got"""
-    (parameters, qubits), (num_parameters, num_qubits) = arity, got
     given = []
-    if num_parameters != parameters:
-        given.append(_get_quantity(num_parameters, "parameter"))
-    if num_qubits != qubits:
-        given.append(_get_quantity(num_qubits, "qubit"))
+    if arity.given_arguments != arity.takes_arguments:
+        given.append(_get_quantity(arity.given_arguments, "parameter"))
+    if arity.given_qubits != arity.takes_qubits:
+        given.append(_get_quantity(arity.given_qubits, "qubit"))
     return (
-        f"gate {name} takes {_get_quantity(parameters, 'parameter')} and "
-        f"{_get_quantity(qubits, 'qubit')}, but got {' and '.join(given)}"
+        f"gate {arity.gate} takes "
+        f"{_get_quantity(arity.takes_arguments, 'parameter')} and "
+        f"{_get_quantity(arity.takes_qubits, 'qubit')}, but got {' and '.join(given)}"
     )
 
 
 def _get_quantity(count: int, noun: str) -> str:
     """The count of the noun in words, as 1 qubit or 2 qubits"""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
-
-
-def _get_uncommented(qasm: str) -> str:
-    """The program with its comments blanked, its lines and columns kept"""
-    return _COMMENT_REGEX.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), qasm)
 
 
 def _get_bit_indices(summary: ProgramSummary) -> Dict[str, int]:

@@ -58,7 +58,7 @@ and does not threshold it), an `input`, a `defcal` of `measure` or `reset`, a me
 whose result is kept in no bit declared at the top level (so a subroutine that measures
 returns the measurement itself, `return measure q;`, not a bit of its own), and an
 assignment to a bit of other than a measurement, a capture or a subroutine's result, which
-would not reach the results. rfqontrol has no gate `i`; write `id`.
+would not reach the results.
 
 **Refused at upload.** The upload reads each circuit (`read_circuit` in
 `rfqontrol/circuits.py`): it counts what the program declares, converts it on a device
@@ -108,7 +108,12 @@ These play on the frames the device publishes, named after its ports (`q12_drive
 `q12_readout`, `q12_q13_coupler`). They support waveform generators or sample arrays, phase
 and frequency and scale shifts and sets, delays, barriers, and `capture_v1` into a classical
 bit (read out as a measurement of the frame's qubit). `capture_v2` and `capture_v3` are
-refused, as are frames of the circuit's own (`newframe`).
+refused, as are frames of the circuit's own (`newframe`), and a frame frequency below 0 Hz.
+
+A frame the device publishes but its calibration leaves out may not be used, not even by a
+`delay` or a `barrier`: the job is refused with the pulse limits, at upload. rfqontrol plays one
+sample of a waveform a nanosecond, so a device whose `dt` is not 1 ns fails a job that plays one,
+in preprocessing.
 
 **Who may send one.** Pulse-level jobs are allowed only when both hold:
 
