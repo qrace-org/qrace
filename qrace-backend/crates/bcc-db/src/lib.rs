@@ -13,13 +13,28 @@
 //! The SQL database of the Backend Control Computer, SQLite or PostgreSQL, in the schema and
 //! formats the Python backend keeps, so that either can run on it
 
+mod bookings;
 mod db;
+mod devices;
 mod error;
+mod job;
+mod jobs;
 mod lock;
 mod migrations;
+mod mss;
+mod recalibrations;
+mod sql;
 pub mod time;
 
+pub use bookings::{Booking, BookingColumn, BookingQuery, User};
 pub use db::{Db, ImmediateTransaction};
+pub use devices::DeviceParameters;
 pub use error::DbError;
+pub use job::{
+    Job, JobResult, JobResultCircuit, JobStatus, Memory, Stage, TimestampPair, Timestamps,
+};
+pub use jobs::{JobError, JobsStore};
 pub use lock::FileLock;
 pub use migrations::{HEAD, current_revision, migrate, upgrade_to};
+pub use mss::KeptEvent;
+pub use recalibrations::Recalibration;

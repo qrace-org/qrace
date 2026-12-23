@@ -25,3 +25,15 @@ pub enum DbError {
     #[error("bookings from before they were keyed by device need a device to go to")]
     NoMigratingDevice,
 }
+
+impl DbError {
+    /// Whether a constraint, as of uniqueness, refused a row
+    pub fn is_integrity_error(&self) -> bool {
+        use sqlx::error::ErrorKind;
+
+        matches!(
+            self,
+            Self::Sql(sqlx::Error::Database(error)) if !matches!(error.kind(), ErrorKind::Other)
+        )
+    }
+}
