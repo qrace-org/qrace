@@ -59,6 +59,7 @@ impl Serialize for Stage {
     }
 }
 
+// `'de` is serde's: the lifetime of the text read from, which a `Stage` keeps nothing of
 impl<'de> Deserialize<'de> for Stage {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let number = usize::deserialize(deserializer)?;
@@ -152,16 +153,23 @@ impl IsoTime {
     }
 
     fn micros_since_epoch(&self) -> i64 {
-        let offset = self.offset.map_or(0, |offset| offset.local_minus_utc());
+        let offset = match self.offset {
+            Some(offset) => offset.local_minus_utc(),
+            None => 0,
+        };
         self.local.and_utc().timestamp_micros() - i64::from(offset) * 1_000_000
     }
 }
 
+// generic over the error, as it must be the serializer's own
 fn read_time<E: serde::ser::Error>(text: Option<&String>) -> Result<Option<IsoTime>, E> {
-    text.map(|text| {
-        IsoTime::parse(text).ok_or_else(|| E::custom(format!("Invalid isoformat string: '{text}'")))
-    })
-    .transpose()
+    let Some(text) = text else {
+        return Ok(None);
+    };
+    match IsoTime::parse(text) {
+        Some(time) => Ok(Some(time)),
+        None => Err(E::custom(format!("Invalid isoformat string: '{text}'"))),
+    }
 }
 
 impl Serialize for TimestampPair {

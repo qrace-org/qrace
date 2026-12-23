@@ -144,6 +144,7 @@ impl Errors {
     }
 
     /// The field's value, coerced, if the object has one that can be
+    // `read` is one of the readers below, or a closure; generic over `T`, what it reads as
     fn required<T>(
         &mut self,
         object: &IndexMap<String, Json>,
@@ -177,7 +178,13 @@ impl Errors {
     }
 
     fn coerced<T>(&mut self, loc: &[String], value: &Json, result: Coerced<T>) -> Option<T> {
-        result.map_err(|refusal| self.add(loc, refusal, value)).ok()
+        match result {
+            Ok(value) => Some(value),
+            Err(refusal) => {
+                self.add(loc, refusal, value);
+                None
+            }
+        }
     }
 
     fn forbid_extra(&mut self, object: &IndexMap<String, Json>, loc: &[String], known: &[&str]) {
@@ -194,6 +201,7 @@ impl Errors {
         }
     }
 
+    // the entries returned are those inside `value`, not a copy, hence `'v`
     fn object<'v>(
         &mut self,
         loc: &[String],
@@ -216,40 +224,8 @@ impl Errors {
         let object = self.object(loc, value)?;
         let name = self.required(object, loc, "name", Self::text);
         let qasm = self.required(object, loc, "qasm", Self::text);
-        let num_clbits = self.optional(object, loc, "num_clbits", None, |errors, loc, value| {
-            if *value == Json::Null {
-                return Some(None);
-            }
-            let number = errors.coerced(loc, value, to_int(value))?;
-            if number < 0 {
-                let message = "Input should be greater than or equal to 0";
-                errors.refuse(loc, "greater_than_equal", message, value);
-                return None;
-            }
-            Some(Some(number.unsigned_abs()))
-        });
-        let metadata =
-            self.optional(
-                object,
-                loc,
-                "metadata",
-                Map::new(),
-                |errors, loc, value| match value {
-                    Json::Object(entries) => Some(
-                        entries
-                            .iter()
-                            .map(|(key, value)| {
-                                let value = serde_json::to_value(value).unwrap_or(Value::Null);
-                                (key.clone(), value)
-                            })
-                            .collect(),
-                    ),
-                    _ => {
-                        errors.refuse(loc, "dict_type", "Input should be an object", value);
-                        None
-                    }
-                },
-            );
+        let num_clbits = self.optional(object, loc, "num_clbits", None, Self::num_clbits);
+        let metadata = self.optional(object, loc, "metadata", Map::new(), Self::metadata);
         self.forbid_extra(object, loc, &["name", "qasm", "num_clbits", "metadata"]);
         Some(QasmCircuit {
             name: name?,
@@ -257,6 +233,32 @@ impl Errors {
             num_clbits: num_clbits?,
             metadata: metadata?,
         })
+    }
+
+    fn num_clbits(&mut self, loc: &[String], value: &Json) -> Option<Option<u64>> {
+        if *value == Json::Null {
+            return Some(None);
+        }
+        let number = self.coerced(loc, value, to_int(value))?;
+        if number < 0 {
+            let message = "Input should be greater than or equal to 0";
+            self.refuse(loc, "greater_than_equal", message, value);
+            return None;
+        }
+        Some(Some(number.unsigned_abs()))
+    }
+
+    fn metadata(&mut self, loc: &[String], value: &Json) -> Option<Map<String, Value>> {
+        let Json::Object(entries) = value else {
+            self.refuse(loc, "dict_type", "Input should be an object", value);
+            return None;
+        };
+        let mut metadata = Map::new();
+        for (key, value) in entries {
+            let value = serde_json::to_value(value).unwrap_or(Value::Null);
+            metadata.insert(key.clone(), value);
+        }
+        Some(metadata)
     }
 
     fn circuits(&mut self, loc: &[String], value: &Json) -> Option<Vec<QasmCircuit>> {
@@ -285,45 +287,10 @@ impl Errors {
         }
         let object = self.object(loc, value)?;
         let circuits = self.required(object, loc, "circuits", Self::circuits);
-        let shots = self.required(object, loc, "shots", |errors, loc, value| {
-            let shots = errors.coerced(loc, value, to_int(value))?;
-            if shots <= 0 {
-                let message = "Input should be greater than 0";
-                errors.refuse(loc, "greater_than", message, value);
-                return None;
-            }
-            Some(shots.unsigned_abs())
-        });
-        let meas_level = self.optional(object, loc, "meas_level", 2, |errors, loc, value| {
-            let level = match value {
-                Json::Int(digits) => digits.parse::<f64>().ok(),
-                Json::Float(number) => Some(*number),
-                Json::Bool(flag) => Some(f64::from(u8::from(*flag))),
-                _ => None,
-            };
-            match level {
-                Some(1.0) => Some(1),
-                Some(2.0) => Some(2),
-                _ => {
-                    errors.refuse(loc, "literal_error", "Input should be 1 or 2", value);
-                    None
-                }
-            }
-        });
-        let meas_return = self.optional(
-            object,
-            loc,
-            "meas_return",
-            "single".to_owned(),
-            |errors, loc, value| match value {
-                Json::Str(text) if text == "single" || text == "avg" => Some(text.clone()),
-                _ => {
-                    let message = "Input should be 'single' or 'avg'";
-                    errors.refuse(loc, "literal_error", message, value);
-                    None
-                }
-            },
-        );
+        let shots = self.required(object, loc, "shots", Self::shots);
+        let meas_level = self.optional(object, loc, "meas_level", 2, Self::meas_level);
+        let single = "single".to_owned();
+        let meas_return = self.optional(object, loc, "meas_return", single, Self::meas_return);
         let known = ["circuits", "shots", "meas_level", "meas_return"];
         self.forbid_extra(object, loc, &known);
         Some(CircuitJobParams {
@@ -332,6 +299,44 @@ impl Errors {
             meas_level: meas_level?,
             meas_return: meas_return?,
         })
+    }
+
+    fn shots(&mut self, loc: &[String], value: &Json) -> Option<u64> {
+        let shots = self.coerced(loc, value, to_int(value))?;
+        if shots <= 0 {
+            let message = "Input should be greater than 0";
+            self.refuse(loc, "greater_than", message, value);
+            return None;
+        }
+        Some(shots.unsigned_abs())
+    }
+
+    fn meas_level(&mut self, loc: &[String], value: &Json) -> Option<i64> {
+        let level = match value {
+            Json::Int(digits) => digits.parse::<f64>().ok(),
+            Json::Float(number) => Some(*number),
+            Json::Bool(flag) => Some(f64::from(u8::from(*flag))),
+            _ => None,
+        };
+        match level {
+            Some(1.0) => Some(1),
+            Some(2.0) => Some(2),
+            _ => {
+                self.refuse(loc, "literal_error", "Input should be 1 or 2", value);
+                None
+            }
+        }
+    }
+
+    fn meas_return(&mut self, loc: &[String], value: &Json) -> Option<String> {
+        match value {
+            Json::Str(text) if text == "single" || text == "avg" => Some(text.clone()),
+            _ => {
+                let message = "Input should be 'single' or 'avg'";
+                self.refuse(loc, "literal_error", message, value);
+                None
+            }
+        }
     }
 
     fn job_file(&mut self, value: &Json) -> Option<JobFile> {
