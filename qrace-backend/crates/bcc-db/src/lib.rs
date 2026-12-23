@@ -16,6 +16,7 @@
 mod bookings;
 mod db;
 mod devices;
+mod dispatch;
 mod error;
 mod job;
 mod jobs;
@@ -29,6 +30,7 @@ pub mod time;
 pub use bookings::{Booking, BookingColumn, BookingQuery, User};
 pub use db::{Db, ImmediateTransaction};
 pub use devices::DeviceParameters;
+pub use dispatch::{ClaimedJob, ExecutionClaim};
 pub use error::DbError;
 pub use job::{
     Job, JobResult, JobResultCircuit, JobStatus, Memory, Stage, TimestampPair, Timestamps,

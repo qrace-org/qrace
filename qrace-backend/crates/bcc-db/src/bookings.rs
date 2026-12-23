@@ -102,7 +102,7 @@ const USER: &str = "SELECT id, name, email, is_admin FROM \"user\"";
 const INSERT_USER: &str =
     "INSERT INTO \"user\" (id, name, email, is_admin) VALUES ($1, $2, $3, $4)";
 
-fn booking(row: &Row) -> Result<Booking, DbError> {
+pub(crate) fn booking(row: &Row) -> Result<Booking, DbError> {
     Ok(Booking {
         id: row.text(0)?,
         device_name: row.text(1)?,
