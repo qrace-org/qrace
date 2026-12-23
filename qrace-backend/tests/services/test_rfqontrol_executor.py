@@ -149,6 +149,32 @@ def test_a_circuit_on_a_frame_the_device_lacks_is_refused(executor):
         executor.to_circuit_experiments([circuit], native_config)
 
 
+def test_waveforms_of_another_sample_time_than_rfqontrols_are_refused(executor, mocker):
+    """rfqontrol plays one sample a nanosecond, so they would play at the wrong rate"""
+    general = executor.backend_config.general_config.model_copy(update={"dt": 2e-9})
+    mocker.patch.object(
+        executor,
+        "backend_config",
+        executor.backend_config.model_copy(update={"general_config": general}),
+    )
+    native_config = NativeQobjConfig.from_measurement_settings(
+        meas_level=1, meas_return="single", shots=_SHOTS, n_qubits=2
+    )
+    qasm = get_qasm(
+        'defcalgrammar "openpulse";\ncal { play(q12_drive, constant(0.1, 4dt)); }\n'
+        "c[0] = measure $0;",
+        num_clbits=1,
+    )
+    circuit = QasmCircuit(name="x", qasm=qasm, num_clbits=1)
+
+    with pytest.raises(UnsupportedCircuitError) as error:
+        executor.to_circuit_experiments([circuit], native_config)
+
+    assert f"{error.value}" == (
+        "a block's samples are 2e-09 s apart, but rfqontrol plays one a nanosecond"
+    )
+
+
 def test_a_circuit_on_a_qubit_the_device_lacks_is_refused(executor):
     native_config = NativeQobjConfig.from_measurement_settings(
         meas_level=1, meas_return="single", shots=_SHOTS, n_qubits=3

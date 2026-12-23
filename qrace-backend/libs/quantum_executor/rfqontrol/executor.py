@@ -14,6 +14,7 @@ device's Qblox clusters and run on them, or on its twin of a simulated chip"""
 
 import json
 import logging
+import math
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +45,7 @@ from ..base.calibrator import (
 )
 from ..base.circuits import CircuitExperiment, QasmCircuit
 from ..base.executor import QuantumExecutor
+from ..base.pulses import Play
 from ..base.quantum_job import get_experiment_name
 from ..base.quantum_job.dtos import MeasRet, NativeQobjConfig
 from ..base.quantum_job.typing import QExperimentResult
@@ -178,6 +180,7 @@ class RfqontrolExecutor(QuantumExecutor):
         for idx, circuit in enumerate(circuits):
             read = read_circuit(circuit, self.backend_config)
             self._check_calibration(read)
+            self._check_sample_time(read)
             compiled = self._get_compiled(circuit.qasm, read, native_config.shots)
             experiments.append(
                 CircuitExperiment(
@@ -295,6 +298,24 @@ class RfqontrolExecutor(QuantumExecutor):
         self._device_config = get_device_config(
             self.backend_config, self.hardware_config
         )
+
+    def _check_sample_time(self, read: ReadCircuit) -> None:
+        """Refuses waveforms whose samples are not rfqontrol's, which would be played at
+        the wrong rate
+
+        Raises:
+            UnsupportedCircuitError: a block's samples are {dt} s apart, but rfqontrol
+                plays one a nanosecond
+        """
+        dt = self.backend_config.general_config.dt
+        operations = () if read.pulses is None else read.pulses.operations
+        if not math.isclose(dt, 1e-9) and any(
+            isinstance(op, Play) for op in operations
+        ):
+            raise UnsupportedCircuitError(
+                f"a block's samples are {dt} s apart, but rfqontrol plays one a "
+                "nanosecond"
+            )
 
     def _check_calibration(self, read: ReadCircuit) -> None:
         """Refuses a circuit that needs a frame or a pulse the calibration lacks
