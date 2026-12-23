@@ -229,6 +229,12 @@ fn convert_with(
     converter.set_late_labels();
     converter.set_solved_stretches()?;
     let outputs = converter.get_outputs()?;
+    // What is inside loops and conditionals counts too.
+    if let Some(max) = options.max_operations
+        && get_operation_count(&converter.schedule) > max
+    {
+        return Err(get_too_large(None, max));
+    }
     converter.schedule.acquisitions = std::mem::take(&mut converter.ruled.acquisitions);
     converter.schedule.calibration_blocks = std::mem::take(&mut converter.ruled.blocks);
     Ok((converter.schedule, outputs))
@@ -429,6 +435,7 @@ impl Converter<'_> {
     /// Adds a statement whose calls of subroutines are done.
     fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
         self.add_prepared_statement(statement)?;
+        self.check_is_small(statement.span)?;
         // A gate that is nothing, such as `id`, is on its qubits all the same: a box that
         // it is in, or the duration it has, holds them.
         if self.timed_depth > 0
@@ -442,6 +449,16 @@ impl Converter<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Stops as soon as what is written is more than the options allow. What one statement
+    /// adds is bounded, by the limits on gates and registers, so this is not far past it.
+    fn check_is_small(&self, span: Span) -> Result<()> {
+        let written = self.schedule.operations.len() + self.get_waiting_count();
+        match self.options.max_operations {
+            Some(max) if written as u64 > max => Err(get_too_large(Some(span), max)),
+            _ => Ok(()),
+        }
     }
 
     fn add_prepared_statement(&mut self, statement: &Statement) -> Result<()> {
@@ -1701,6 +1718,31 @@ fn check_gate_count(count: usize, span: Span) -> Result<()> {
         return Err(get_error(ErrorKind::Unsupported, span, &message));
     }
     Ok(())
+}
+
+fn get_too_large(span: Option<Span>, max: u64) -> Error {
+    let message = format!(
+        "the program writes out more than {max} operations: its loops and subroutines are run \
+         too many times, or it is too long"
+    );
+    match span {
+        Some(span) => get_error(ErrorKind::Unsupported, span, &message),
+        None => Error::new(ErrorKind::Unsupported, message),
+    }
+}
+
+/// How many operations a schedule has, each one inside another counted too.
+fn get_operation_count(schedule: &Schedule) -> u64 {
+    fn get_count(operation: &Operation) -> u64 {
+        1 + match operation {
+            Operation::Schedule(schedule) => get_operation_count(schedule),
+            Operation::Loop(operation) => get_count(&operation.body),
+            Operation::Conditional(operation) => get_count(&operation.body),
+            _ => 0,
+        }
+    }
+    let operations = schedule.operations.iter();
+    operations.map(|one| get_count(&one.operation)).sum()
 }
 
 fn get_modifier_name(modifier: GateModifierName) -> &'static str {

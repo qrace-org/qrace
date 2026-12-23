@@ -40,6 +40,10 @@ type Options struct {
 	// durationof or a stretch of them is rfqontrol.Unsupported without it. Compiling a
 	// program uses the device it compiles for instead.
 	Device schedule.DeviceConfig
+	// MaxOperations is the most operations the schedule may have, those inside loops
+	// counted once. A program that needs more is rfqontrol.Unsupported. At 0 there is no
+	// limit.
+	MaxOperations uint64
 }
 
 type inputKind int
@@ -103,7 +107,7 @@ func getDimensions(length int, dimensions []int) []int {
 func (options Options) Build() (*ffi.ConversionOptions, error) {
 	hasDevice := options.Device != (schedule.DeviceConfig{})
 	if options.Inputs == nil && options.Includes == nil && options.TimeStep == 0 && options.LoopStrategy == 0 &&
-		!hasDevice {
+		options.MaxOperations == 0 && !hasDevice {
 		return nil, nil
 	}
 	built, err := ffi.NewConversionOptions()
@@ -137,6 +141,11 @@ func (options Options) Build() (*ffi.ConversionOptions, error) {
 	}
 	if options.TimeStep != 0 {
 		if err := built.SetTimeStep(options.TimeStep); err != nil {
+			return nil, err
+		}
+	}
+	if options.MaxOperations != 0 {
+		if err := built.SetMaxOperations(options.MaxOperations); err != nil {
 			return nil, err
 		}
 	}

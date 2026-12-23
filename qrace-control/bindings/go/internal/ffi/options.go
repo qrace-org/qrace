@@ -120,6 +120,14 @@ func (o *ConversionOptions) SetTimeStep(seconds float64) error {
 	})
 }
 
+// SetMaxOperations sets the most operations the schedule may have.
+func (o *ConversionOptions) SetMaxOperations(max uint64) error {
+	defer runtime.KeepAlive(o)
+	return call(func() C.RfqStatus {
+		return C.rfq_conversion_options_set_max_operations(o.pointer, C.uint64_t(max))
+	})
+}
+
 // SetDevice gives the device the program is for, which says how long its gates take.
 func (o *ConversionOptions) SetDevice(device Document[DeviceConfig]) error {
 	h, err := device.get()

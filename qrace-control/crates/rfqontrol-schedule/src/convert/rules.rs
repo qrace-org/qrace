@@ -487,6 +487,11 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// How many measurements wait to be added.
+    pub(super) fn get_waiting_count(&self) -> usize {
+        self.ruled.waiting.len()
+    }
+
     /// Waits, after the last statement of a repetition, as long as the device's rules say.
     pub(super) fn add_shot_end(&mut self) {
         let Some(rules) = self.get_rules() else {

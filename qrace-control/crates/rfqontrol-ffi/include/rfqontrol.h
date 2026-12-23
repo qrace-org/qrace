@@ -1516,6 +1516,15 @@ RfqStatus rfq_conversion_options_add_include(struct RfqConversionOptions *option
 RfqStatus rfq_conversion_options_set_time_step(struct RfqConversionOptions *options,
                                                double time_step);
 
+// Sets the most operations the schedule may have; a program that needs more is
+// `RFQ_STATUS_UNSUPPORTED`.
+//
+// # Safety
+//
+// `options` must be a handle of conversion options nothing else is using.
+RfqStatus rfq_conversion_options_set_max_operations(struct RfqConversionOptions *options,
+                                                    uint64_t max_operations);
+
 // Gives the device the program is for, which says how long its gates take: a `durationof` or a
 // `stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`
 // uses the device it compiles for, whatever is given here. The options keep a copy.

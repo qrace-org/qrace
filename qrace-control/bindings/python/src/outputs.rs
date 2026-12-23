@@ -131,7 +131,7 @@ pub(crate) fn compute_outputs<'py>(
 ) -> PyResult<BTreeMap<String, OutputResult>> {
     let results: BTreeMap<String, AcquisitionResult> = get_argument(results, "results")?;
     let repetitions: u32 = get_argument(repetitions, "repetitions")?;
-    let options = get_options(inputs, includes, time_step, loop_strategy, device)?;
+    let options = get_options(inputs, includes, time_step, loop_strategy, device, None)?;
     let outputs = py
         .detach(|| rfqontrol::compute_outputs(program, &results, repetitions, &options))
         .map_err(|error| to_py_err(&error))?;

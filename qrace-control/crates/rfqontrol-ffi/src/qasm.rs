@@ -270,6 +270,24 @@ pub unsafe extern "C" fn rfq_conversion_options_set_time_step(
     }))
 }
 
+/// Sets the most operations the schedule may have; a program that needs more is
+/// `RFQ_STATUS_UNSUPPORTED`.
+///
+/// # Safety
+///
+/// `options` must be a handle of conversion options nothing else is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_conversion_options_set_max_operations(
+    options: *mut RfqConversionOptions,
+    max_operations: u64,
+) -> RfqStatus {
+    run(AssertUnwindSafe(|| {
+        // SAFETY: as the caller guarantees.
+        unsafe { get_options_mut(options) }?.max_operations = Some(max_operations);
+        Ok(())
+    }))
+}
+
 /// Gives the device the program is for, which says how long its gates take: a `durationof` or a
 /// `stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`
 /// uses the device it compiles for, whatever is given here. The options keep a copy.

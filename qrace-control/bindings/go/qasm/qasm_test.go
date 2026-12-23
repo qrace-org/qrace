@@ -635,3 +635,14 @@ func TestADurationOfAGateIsConvertedForADevice(t *testing.T) {
 		t.Errorf("outputs without the device: %v", err)
 	}
 }
+
+func TestAProgramThatWritesOutTooMuchIsRefused(t *testing.T) {
+	program := `OPENQASM 3.0; include "stdgates.inc"; qubit q; x q; x q; x q;`
+
+	_, err := convertToScheduleWith(program, qasm.Options{MaxOperations: 2})
+
+	var failure *rfqontrol.Error
+	if !errors.As(err, &failure) || failure.Kind != rfqontrol.Unsupported {
+		t.Errorf("more than the operations allowed fails with %v", err)
+	}
+}

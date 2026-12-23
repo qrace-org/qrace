@@ -17,7 +17,9 @@
 
 use rfqontrol_error::{Error, ErrorKind};
 use rfqontrol_qasm::parse;
-use rfqontrol_schedule::convert_to_schedule;
+use rfqontrol_schedule::{
+    ConversionOptions, LoopStrategy, convert_to_schedule, convert_to_schedule_with,
+};
 use serde_json::Value;
 
 /// Each operation of a program as its name and what it is on or how long or large it is.
@@ -835,4 +837,30 @@ if (d) x q[0];
 "#;
     let (kind, text) = get_refusal(program);
     assert_eq!(kind, ErrorKind::Unsupported, "{text}");
+}
+
+#[test]
+fn a_program_that_writes_out_more_than_the_options_allow_is_refused() {
+    let mut options = ConversionOptions::default();
+    options.loop_strategy = Some(LoopStrategy::Unrolled);
+    options.max_operations = Some(10);
+    let convert = |text: &str| {
+        let text = format!("include \"stdgates.inc\";\nqubit q;\n{text}");
+        convert_to_schedule_with(&parse(&text).expect("it parses"), &options)
+    };
+
+    let ten = convert("for int i in [1:10] { x q; }").expect("ten are allowed");
+
+    assert_eq!(ten.operations.len(), 10);
+    for text in [
+        "for int i in [1:1000000] { x q; }",
+        "if (true) { for int i in [1:11] { x q; } }",
+    ] {
+        let error = convert(text).expect_err("it is too much");
+        assert!(
+            error.message.contains("more than 10 operations"),
+            "{}",
+            error.message
+        );
+    }
 }

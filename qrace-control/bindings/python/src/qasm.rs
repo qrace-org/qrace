@@ -84,6 +84,7 @@ pub(crate) fn get_options(
     time_step: Option<&Bound<'_, PyAny>>,
     loop_strategy: Option<&Bound<'_, PyAny>>,
     device: Option<&Bound<'_, DeviceConfig>>,
+    max_operations: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<ConversionOptions> {
     let mut options = ConversionOptions::default();
     options.device = device.map(|device| device.get().inner.clone());
@@ -98,6 +99,9 @@ pub(crate) fn get_options(
         .transpose()?;
     options.loop_strategy = loop_strategy
         .map(|strategy| get_argument(strategy, "loop_strategy"))
+        .transpose()?;
+    options.max_operations = max_operations
+        .map(|max| get_argument(max, "max_operations"))
         .transpose()?;
     Ok(options)
 }
@@ -114,7 +118,7 @@ pub(crate) fn get_options(
 #[pyfunction]
 // The arguments are those of the Python function, which takes all but the first by name.
 #[expect(clippy::too_many_arguments)]
-#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, loop_strategy=None, repetitions=None, device=None))]
+#[pyo3(signature = (program, *, inputs=None, includes=None, time_step=None, loop_strategy=None, repetitions=None, device=None, max_operations=None))]
 pub(crate) fn convert_to_schedule(
     py: Python<'_>,
     program: &str,
@@ -124,8 +128,16 @@ pub(crate) fn convert_to_schedule(
     loop_strategy: Option<&Bound<'_, PyAny>>,
     repetitions: Option<&Bound<'_, PyAny>>,
     device: Option<&Bound<'_, DeviceConfig>>,
+    max_operations: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Schedule> {
-    let options = get_options(inputs, includes, time_step, loop_strategy, device)?;
+    let options = get_options(
+        inputs,
+        includes,
+        time_step,
+        loop_strategy,
+        device,
+        max_operations,
+    )?;
     let repetitions: Option<u32> = (repetitions)
         .map(|repetitions| get_argument(repetitions, "repetitions"))
         .transpose()?;
@@ -147,7 +159,7 @@ pub(crate) fn convert_to_schedule(
 // The arguments are those of the Python function, which takes the last three by name.
 #[expect(clippy::too_many_arguments)]
 #[pyfunction(name = "compile_program")]
-#[pyo3(signature = (program, device_config, hardware_config, repetitions=None, *, inputs=None, includes=None, time_step=None, loop_strategy=None))]
+#[pyo3(signature = (program, device_config, hardware_config, repetitions=None, *, inputs=None, includes=None, time_step=None, loop_strategy=None, max_operations=None))]
 pub(crate) fn compile(
     py: Python<'_>,
     program: &str,
@@ -158,6 +170,7 @@ pub(crate) fn compile(
     includes: Option<&Bound<'_, PyAny>>,
     time_step: Option<&Bound<'_, PyAny>>,
     loop_strategy: Option<&Bound<'_, PyAny>>,
+    max_operations: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<CompiledInstructions> {
     let (device, hardware) = (&device_config.get().inner, &hardware_config.get().inner);
     let repetitions: u32 = (repetitions)
@@ -165,7 +178,14 @@ pub(crate) fn compile(
         .transpose()?
         .unwrap_or(1);
     // `compile_with` times the gates on the device it compiles for.
-    let options = get_options(inputs, includes, time_step, loop_strategy, None)?;
+    let options = get_options(
+        inputs,
+        includes,
+        time_step,
+        loop_strategy,
+        None,
+        max_operations,
+    )?;
     let compiled = py
         .detach(|| rfqontrol::compile_with(program, repetitions, device, hardware, &options))
         .map_err(|error| to_py_err(&error))?;

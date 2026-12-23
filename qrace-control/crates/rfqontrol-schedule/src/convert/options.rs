@@ -57,6 +57,12 @@ pub struct ConversionOptions {
     /// not part of the options as JSON.
     #[serde(skip)]
     pub device: Option<QuantumDevice>,
+    /// The most operations the schedule may have, those inside loops, conditionals and
+    /// schedules included, each counted once. A program that needs more is `Unsupported`,
+    /// which is seen as it is converted: loops that are written out stop there. No limit if
+    /// not given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_operations: Option<u64>,
 }
 
 impl ConversionOptions {

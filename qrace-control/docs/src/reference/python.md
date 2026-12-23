@@ -201,6 +201,12 @@ compiled = rfqontrol.compile(
 An input that is an array is given a list, with a list in it for each dimension after the first:
 `inputs={"places": [3, 1, 2]}`.
 
+`max_operations`, another keyword argument of both, is the most operations the schedule may
+have, those inside loops counted once: a program that needs more is `UNSUPPORTED` while it is
+converted. Without it there is no limit, and a loop that is written out, as every loop is under
+numbered acquisitions, can ask for millions of operations. Go has it as `Options.MaxOperations`,
+and C as `rfq_conversion_options_set_max_operations`.
+
 `time_step`, another keyword argument of both, is how long [`1dt`](./openqasm.md#the-unit-dt) is, in
 seconds: `rfqontrol.compile(program, device, hardware, time_step=1e-9)`. It is a number: `True` is a
 `TypeError`.

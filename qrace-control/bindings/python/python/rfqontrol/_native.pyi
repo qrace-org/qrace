@@ -1711,6 +1711,7 @@ def convert_to_schedule(
     loop_strategy: LoopStrategy | None = None,
     repetitions: int | None = None,
     device: DeviceConfig | None = None,
+    max_operations: int | None = None,
 ) -> Schedule:
     """Converts an OpenQASM 3 program to a schedule of gates, run `repetitions` times (once if
     None).
@@ -1722,6 +1723,9 @@ def convert_to_schedule(
     can run is a `LoopOperation` of the schedule; with the `loop_strategy`
     `LoopStrategy.UNROLLED` every loop is written out. `device` is the device the program is
     for, which says how long its gates take: a `durationof` or a `stretch` of them needs it.
+
+    A schedule of more than `max_operations` operations, those inside loops counted once, is
+    refused as `Unsupported` while it is converted; None sets no limit.
     """
 
 def compile_program(
@@ -1734,10 +1738,12 @@ def compile_program(
     includes: abc.Mapping[str, str] | None = None,
     time_step: float | None = None,
     loop_strategy: LoopStrategy | None = None,
+    max_operations: int | None = None,
 ) -> CompiledInstructions:
     """Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
 
-    `inputs`, `includes`, `time_step` and `loop_strategy` are as for `convert_to_schedule`.
+    `inputs`, `includes`, `time_step`, `loop_strategy` and `max_operations` are as for
+    `convert_to_schedule`.
     """
 
 @final

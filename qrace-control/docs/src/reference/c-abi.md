@@ -116,6 +116,7 @@ int main(void) {
 | `rfq_schedule_builder_build(builder, &schedule)` | The schedule of the operations added so far, as an `RfqSchedule`, checked: each label an operation is placed against is one an operation has. |
 | `rfq_conversion_options_new(&options)`, `rfq_conversion_options_free(options)` | The options of a conversion, empty. |
 | `rfq_conversion_options_add_bools`, `_add_integers`, `_add_floats` `(options, name, values, count, dimensions, dimension_count)` | The value of one of the program's [inputs](./openqasm.md#inputs): one value with no dimensions, else an array of those dimensions, its values with the last dimension varying fastest. |
+| `rfq_conversion_options_set_max_operations(options, count)` | The most operations the schedule may have; more is `RFQ_STATUS_UNSUPPORTED`. |
 | `rfq_conversion_options_add_include(options, name, text)`, `rfq_conversion_options_set_time_step(options, seconds)` | A [file it includes](./openqasm.md#included-files), and how long [`1dt`](./openqasm.md#the-unit-dt) is. |
 | `rfq_cluster_instructions_read(text, format, &instructions)` | Reads one cluster's instructions, JSON, as `rfq_cluster_instructions_to_json` writes them. |
 | `rfq_X_to_json(handle, &json)`, `rfq_X_free(handle)` | For each `X` above: write it as JSON; free it. |

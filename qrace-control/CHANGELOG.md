@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `max_operations` among the conversion options (Python, Go `MaxOperations`, and
+  `rfq_conversion_options_set_max_operations` in C): a program whose schedule would have more
+  is refused as it is converted, so that a short program cannot ask for millions of passes.
 - A program that has an `if` on a measured bit is refused at conversion, in those words, for a
   device whose `program_rules.acquisitions` is `numbered`.
 - OpenQASM `extern` of a built-in function of a calibration, such as a waveform generator or

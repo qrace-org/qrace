@@ -82,3 +82,10 @@ x $0;
 
     blocks = [(b.gate, b.qubits, round(b.duration * 1e9, 3)) for b in schedule.calibration_blocks]
     assert blocks == [(None, [], 101.0), ("x", ["q13"], 13.0)]
+
+
+def test_a_program_that_writes_out_too_much_is_refused():
+    program = _HEADER + "bit c;\nfor int i in [1:1000000] { x $0; c = measure $0; }"
+
+    with pytest.raises(RfqontrolError, match="more than 1000 operations"):
+        convert_to_schedule(program, device=_DEVICES[0], max_operations=1000)
