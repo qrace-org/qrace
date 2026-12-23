@@ -78,7 +78,10 @@ impl Dispatcher {
         if self.should_run_heavy {
             for device in &self.devices {
                 if let Some(time) = upkeep::next_change_at(device).await? {
-                    next = Some(next.map_or(time, |other| other.min(time)));
+                    next = match next {
+                        Some(other) => Some(other.min(time)),
+                        None => Some(time),
+                    };
                 }
             }
         }
@@ -102,11 +105,7 @@ impl Dispatcher {
         // for telling MSS of the kept events and of overdue jobs
         limits.allow(device.settings.mss_response_timeout);
         self.sync_with_mss(&device).await?;
-        upkeep::fail_overdue(&device).await?;
-        upkeep::fail_queued_too_long(&device).await?;
-        nonces::delete_expired(&device.db).await?;
-        upkeep::delete_expired(&device).await?;
-        bcc_recalibration::delete_expired(&device).await?;
+        clean_up(&device).await?;
         if self.should_run_light && steps::postprocess_next(&device, &pool, limits).await? {
             return Ok(true);
         }
@@ -127,10 +126,8 @@ impl Dispatcher {
     /// delay
     async fn sync_with_mss(&mut self, device: &DeviceResources) -> Result<(), DispatchError> {
         let name = device.name();
-        if self
-            .mss_retry_times
-            .get(name)
-            .is_some_and(|retry| Instant::now() < *retry)
+        if let Some(retry) = self.mss_retry_times.get(name)
+            && Instant::now() < *retry
         {
             return Ok(());
         }
@@ -150,6 +147,18 @@ impl Dispatcher {
     }
 }
 
+/// Fails the device's jobs that are out of time, and deletes what has expired
+async fn clean_up(device: &DeviceResources) -> Result<(), DispatchError> {
+    upkeep::fail_overdue(device).await?;
+    upkeep::fail_queued_too_long(device).await?;
+    nonces::delete_expired(&device.db).await?;
+    upkeep::delete_expired(device).await?;
+    bcc_recalibration::delete_expired(device).await?;
+    Ok(())
+}
+
+// the trait the scheduler lib declares for the work it runs, so that the lib need not know
+// of jobs or recalibrations
 impl Work for Dispatcher {
     type Error = DispatchError;
 

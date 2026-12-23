@@ -12,6 +12,7 @@
 
 //! The `bcc` command
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use bcc::cli::{self, Command, check_gate_level, serve, start, worker};
@@ -29,21 +30,39 @@ fn main() -> ExitCode {
         Command::CheckGateLevel(args) => check_gate_level::run(&args.env_files),
         command => run(command).map(|()| ExitCode::SUCCESS),
     };
-    outcome.unwrap_or_else(|message| {
-        eprintln!("bcc: {message}");
-        ExitCode::FAILURE
-    })
+    match outcome {
+        Ok(status) => status,
+        Err(message) => {
+            eprintln!("bcc: {message}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run(command: &Command) -> Result<(), String> {
     let context = SettingsContext::from_process().map_err(|error| error.to_string())?;
-    let env_files = command.env_files();
-    let devices = if env_files.is_empty() {
-        Devices::load_from_environment(&context)
-    } else {
-        Devices::load(env_files, &context)
+    let devices = load_devices(command.env_files(), &context)?;
+    check_worker_device(command, &devices)?;
+    match command {
+        Command::Serve(args) => serve::run(&devices, args),
+        Command::Worker(args) => worker::run(&devices, args),
+        Command::Start(args) => start::run(&devices, args),
+        Command::CheckGateLevel(_) => unreachable!("checked before"),
     }
-    .map_err(|error| error.to_string())?;
+}
+
+/// The devices of the env files, or of the environment's if none are given
+fn load_devices(env_files: &[PathBuf], context: &SettingsContext) -> Result<Devices, String> {
+    let devices = if env_files.is_empty() {
+        Devices::load_from_environment(context)
+    } else {
+        Devices::load(env_files, context)
+    };
+    devices.map_err(|error| error.to_string())
+}
+
+/// Refuses a worker of a device that is not among those loaded
+fn check_worker_device(command: &Command, devices: &Devices) -> Result<(), String> {
     if let Command::Worker(args) = command
         && let Some(name) = args.device.as_deref()
         && devices.get(Some(name)).is_none()
@@ -53,10 +72,5 @@ fn run(command: &Command) -> Result<(), String> {
             devices.names().join(", ")
         ));
     }
-    match command {
-        Command::Serve(args) => serve::run(&devices, args),
-        Command::Worker(args) => worker::run(&devices, args),
-        Command::Start(args) => start::run(&devices, args),
-        Command::CheckGateLevel(_) => unreachable!("checked before"),
-    }
+    Ok(())
 }

@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{ConnectInfo, Request as HttpRequest, State};
+use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use bcc_circuits::CircuitPool;
@@ -62,37 +63,33 @@ pub struct Api {
 impl Api {
     /// Starts each of the devices
     pub async fn start(devices: &Devices) -> Result<Self, StartError> {
-        let cors = Cors::new(
-            devices
-                .iter()
-                .flat_map(|settings| settings.cors_origins.clone())
-                .collect(),
-        );
+        let cors = cors_of(devices);
         let mut started = IndexMap::new();
         for settings in devices.iter() {
             let name = settings.default_prefix.clone();
             started.insert(name, Device::start(settings.clone()).await?);
         }
-        let processors = std::thread::available_parallelism().map_or(1, usize::from);
+        let forwarded_allow_ips =
+            std::env::var("FORWARDED_ALLOW_IPS").unwrap_or_else(|_| "127.0.0.1".to_owned());
         Ok(Self {
             devices: started,
             cors,
-            forwarded_allow_ips: std::env::var("FORWARDED_ALLOW_IPS")
-                .unwrap_or_else(|_| "127.0.0.1".to_owned()),
+            forwarded_allow_ips,
             openapi: Openapi::read(),
-            circuits: CircuitPool::new(processors)
-                .map_err(|error| StartError::Io("circuit threads".to_owned(), error))?,
+            circuits: start_circuit_threads()?,
         })
     }
 
     /// The routes of the API, as a service of every path
     pub fn router(self) -> Router {
+        // an `Arc`, as every request being served reads the same `Api`
         Router::new()
             .fallback(serve_request)
             .with_state(Arc::new(self))
     }
 
     /// The device the path names, the prefix that named it and the rest of the path
+    // the rest returned is a part of `path` itself, not a copy: the lifetime `'p` says so
     fn route<'p>(&self, path: &'p str) -> Option<(&Device, String, &'p str)> {
         let segment = path
             .strip_prefix('/')
@@ -113,9 +110,11 @@ impl Api {
             let trusted = trusted.trim();
             trusted == "*" || client.is_some_and(|client| trusted.parse() == Ok(client))
         });
-        let forwarded = is_trusted
-            .then(|| request.header("x-forwarded-proto"))
-            .flatten();
+        let forwarded = if is_trusted {
+            request.header("x-forwarded-proto")
+        } else {
+            None
+        };
         match forwarded.as_deref().map(str::trim) {
             Some("https" | "wss") => "https",
             _ => "http",
@@ -228,6 +227,26 @@ fn quote(url: &str) -> String {
         .collect()
 }
 
+/// The threads that read the circuits of uploads, one for each processor
+fn start_circuit_threads() -> Result<CircuitPool, StartError> {
+    let processors = match std::thread::available_parallelism() {
+        Ok(processors) => processors.get(),
+        Err(_) => 1,
+    };
+    CircuitPool::new(processors)
+        .map_err(|error| StartError::Io("circuit threads".to_owned(), error))
+}
+
+/// The CORS answers, over the origins of every device
+fn cors_of(devices: &Devices) -> Option<Cors> {
+    let mut origins = Vec::new();
+    for settings in devices.iter() {
+        origins.extend(settings.cors_origins.clone());
+    }
+    Cors::new(origins)
+}
+
+/// Answers every request the server gets, and logs it
 async fn serve_request(State(api): State<Arc<Api>>, request: HttpRequest) -> Response {
     let client = request
         .extensions()
@@ -235,8 +254,19 @@ async fn serve_request(State(api): State<Arc<Api>>, request: HttpRequest) -> Res
         .map(|info| info.0);
     let (parts, body) = request.into_parts();
     let line = format!("{} {} {:?}", parts.method, parts.uri, parts.version);
-    // a task of its own, so that a client that goes away does not leave a request half done,
-    // and one that panics is answered
+    let response = answer_in_task(api, parts, body, client).await;
+    log_served(client, &line, response.status());
+    response
+}
+
+/// Reads the request's body and answers it, in a task of its own, so that a client that goes
+/// away does not leave a request half done, and one that panics is answered
+async fn answer_in_task(
+    api: Arc<Api>,
+    parts: Parts,
+    body: axum::body::Body,
+    client: Option<SocketAddr>,
+) -> Response {
     let task = tokio::spawn(async move {
         // the client gave up on the body, so nothing is to be done
         let body = axum::body::to_bytes(body, usize::MAX).await.ok()?;
@@ -249,23 +279,27 @@ async fn serve_request(State(api): State<Arc<Api>>, request: HttpRequest) -> Res
         };
         Some(api.answer(request, client.map(|client| client.ip())).await)
     });
-    let response = match task.await {
+    match task.await {
         Ok(Some(response)) => response,
         Ok(None) => Reply::empty(StatusCode::BAD_REQUEST).into_response(),
         Err(error) => ApiError::Internal(error.to_string())
             .into_reply()
             .into_response(),
+    }
+}
+
+/// Logs a request served as uvicorn logs it, whatever the log level
+fn log_served(client: Option<SocketAddr>, line: &str, status: StatusCode) {
+    let client = match client {
+        Some(client) => client.to_string(),
+        None => "-".to_owned(),
     };
-    let client = client.map_or_else(|| "-".to_owned(), |client| client.to_string());
-    let status = response.status();
-    // as uvicorn logs each request, whatever the log level
     tracing::info!(
         target: ACCESS_LOG,
         "{client} - \"{line}\" {} {}",
         status.as_u16(),
         status.canonical_reason().unwrap_or_default()
     );
-    response
 }
 
 /// The target of the lines that log each request served
