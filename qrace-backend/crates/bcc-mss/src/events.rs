@@ -1,0 +1,158 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The events MSS is told of, and those kept in the database until it can be
+
+use std::time::Duration;
+
+use bcc_config::datetime::format_utc;
+use bcc_config::device_parameters::{Device, DeviceCalibration};
+use bcc_config::pyjson::to_model_json;
+use bcc_db::{Db, DbError, Job};
+use chrono::{DateTime, Utc};
+use serde::{Serialize, Serializer};
+
+use crate::{MssClient, MssError};
+
+/// What an event carries, which names it
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "name", content = "data", rename_all = "snake_case")]
+pub enum EventData {
+    Initialized(Box<Device>),
+    Recalibrated(Box<DeviceCalibration>),
+    JobUpdated(Box<Job>),
+    SwitchedOff(SwitchData),
+    SwitchedOn(SwitchData),
+}
+
+/// When a device was switched on or off
+#[derive(Debug, Clone, Serialize)]
+pub struct SwitchData {
+    #[serde(serialize_with = "serialize_time")]
+    pub date: DateTime<Utc>,
+}
+
+fn serialize_time<S: Serializer>(time: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&format_utc(*time))
+}
+
+impl EventData {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Initialized(_) => "initialized",
+            Self::Recalibrated(_) => "recalibrated",
+            Self::JobUpdated(_) => "job_updated",
+            Self::SwitchedOff(_) => "switched_off",
+            Self::SwitchedOn(_) => "switched_on",
+        }
+    }
+}
+
+/// An event of a device
+#[derive(Debug, Clone, Serialize)]
+pub struct DeviceEvent {
+    pub id: String,
+    #[serde(flatten)]
+    pub data: EventData,
+}
+
+impl DeviceEvent {
+    pub fn new(data: EventData) -> Self {
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            data,
+        }
+    }
+
+    pub fn to_json(&self) -> serde_json::Result<String> {
+        to_model_json(self)
+    }
+}
+
+/// Sends the event to MSS, or keeps it for [`send_kept_mss_events`]: when MSS cannot be
+/// reached, or other events of the device wait to be sent before it. MSS's refusal is
+/// logged, as sending it again would not change MSS's answer.
+pub async fn send_mss_event(
+    db: &Db,
+    client: &MssClient,
+    event: &DeviceEvent,
+) -> Result<(), DbError> {
+    let device = client.device();
+    let name = event.data.name();
+    let json = event
+        .to_json()
+        .map_err(|error| DbError::Sql(sqlx_encode_error(error)))?;
+    // held from the look at what is kept to the sending or keeping, so that no event of
+    // this process overtakes another
+    let mut connection = client.connection().await;
+    if db.is_any_event_kept(device).await? {
+        return db.keep_event(device, &event.id, name, &json).await;
+    }
+    match connection.send_event_json(&event.id, &json, "", None).await {
+        Ok(_) => {}
+        Err(MssError::Timeout(error)) => {
+            tracing::warn!("kept {name} event {} for MSS: {error}", event.id);
+            db.keep_event(device, &event.id, name, &json).await?;
+        }
+        Err(MssError::Rejected(error)) => {
+            tracing::error!("MSS refused {name} event {}: {error}", event.id);
+        }
+    }
+    Ok(())
+}
+
+fn sqlx_encode_error(error: serde_json::Error) -> bcc_db::SqlError {
+    bcc_db::SqlError::Encode(Box::new(error))
+}
+
+/// Sends MSS the device's kept events, oldest first, until it cannot be reached, unless
+/// another process is sending them; MSS's refusals are logged and dropped. Gives whether
+/// MSS could be reached.
+pub async fn send_kept_mss_events(
+    db: &Db,
+    client: &MssClient,
+    max_reconnections: Option<i64>,
+) -> Result<bool, DbError> {
+    // past it, a sender is taken to have died, so its claim lapses
+    let claim_ttl = Duration::try_from_secs_f64(2.0 * client.response_timeout())
+        .unwrap_or(Duration::MAX.min(Duration::from_secs(u32::MAX.into())));
+    loop {
+        let Some(event) = db.claim_oldest_event(client.device(), claim_ttl).await? else {
+            return Ok(true);
+        };
+        let sent = client
+            .connection()
+            .await
+            .send_event_json(&event.id, &event.data, "", max_reconnections)
+            .await;
+        match sent {
+            Ok(_) => {}
+            Err(MssError::Timeout(error)) => {
+                tracing::warn!(
+                    "MSS cannot take the kept {} event {}: {error}",
+                    event.name,
+                    event.id
+                );
+                db.release_event(event.sequence).await?;
+                return Ok(false);
+            }
+            Err(MssError::Rejected(error)) => {
+                tracing::error!(
+                    "MSS refused the kept {} event {}: {error}",
+                    event.name,
+                    event.id
+                );
+            }
+        }
+        db.delete_event(event.sequence).await?;
+    }
+}

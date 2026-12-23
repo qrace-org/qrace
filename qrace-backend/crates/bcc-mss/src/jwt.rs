@@ -1,0 +1,168 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The jobs' JSON Web Tokens, signed with HMAC-SHA256, as PyJWT writes and checks them
+
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use chrono::Utc;
+use hmac::{Hmac, Mac};
+use serde_json::{Value, json};
+use sha2::Sha256;
+
+/// What a job's token says
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Claims {
+    pub job_id: String,
+    pub user_id: String,
+    /// whether the job may be pulse-level, as MSS says of its project
+    pub is_pulse_allowed: bool,
+}
+
+/// The token was not signed with the secret, has expired, or claims too little
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[error("not authenticated")]
+pub struct InvalidToken;
+
+fn mac(secret: &str, message: &str) -> Hmac<Sha256> {
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes a key of any length");
+    mac.update(message.as_bytes());
+    mac
+}
+
+fn sign(secret: &str, payload: &Value) -> String {
+    let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
+    let message = format!("{header}.{}", URL_SAFE_NO_PAD.encode(payload.to_string()));
+    let signature = mac(secret, &message).finalize().into_bytes();
+    format!("{message}.{}", URL_SAFE_NO_PAD.encode(signature))
+}
+
+/// A token of the claims that expires in `ttl` seconds
+pub fn encode(claims: &Claims, secret: &str, ttl: f64) -> String {
+    let now = Utc::now().timestamp_micros() as f64 / 1e6;
+    sign(
+        secret,
+        &json!({
+            "job": claims.job_id,
+            "exp": (now + ttl) as i64,
+            "sub": claims.user_id,
+            "pulse": claims.is_pulse_allowed,
+        }),
+    )
+}
+
+fn part(text: &str) -> Result<Vec<u8>, InvalidToken> {
+    URL_SAFE_NO_PAD
+        .decode(text.trim_end_matches('='))
+        .map_err(|_| InvalidToken)
+}
+
+/// A claim of a time, as Python's `int` reads it
+fn seconds(value: &Value) -> Result<f64, InvalidToken> {
+    match value {
+        Value::Number(number) => number.as_f64().map(f64::trunc),
+        Value::String(text) => text.trim().parse::<i64>().ok().map(|time| time as f64),
+        Value::Bool(flag) => Some(f64::from(u8::from(*flag))),
+        _ => None,
+    }
+    .ok_or(InvalidToken)
+}
+
+fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(entries) => !entries.is_empty(),
+    }
+}
+
+/// The claims of the token, if it was signed with the secret and holds now
+pub fn decode(token: &str, secret: &str) -> Result<Claims, InvalidToken> {
+    let (message, signature) = token.rsplit_once('.').ok_or(InvalidToken)?;
+    let (header, payload) = message.split_once('.').ok_or(InvalidToken)?;
+    let header: Value = serde_json::from_slice(&part(header)?).map_err(|_| InvalidToken)?;
+    if header.get("alg").and_then(Value::as_str) != Some("HS256")
+        || header.get("kid").is_some_and(|kid| !kid.is_string())
+    {
+        return Err(InvalidToken);
+    }
+    mac(secret, message)
+        .verify_slice(&part(signature)?)
+        .map_err(|_| InvalidToken)?;
+    let payload: Value = serde_json::from_slice(&part(payload)?).map_err(|_| InvalidToken)?;
+    let claim = |name: &str| payload.get(name);
+
+    let now = Utc::now().timestamp_micros() as f64 / 1e6;
+    for name in ["iat", "nbf"] {
+        if claim(name)
+            .map(seconds)
+            .transpose()?
+            .is_some_and(|time| time > now)
+        {
+            return Err(InvalidToken);
+        }
+    }
+    if claim("exp")
+        .map(seconds)
+        .transpose()?
+        .is_some_and(|time| time <= now)
+    {
+        return Err(InvalidToken);
+    }
+    if claim("aud").is_some_and(is_truthy) || claim("jti").is_some_and(|jti| !jti.is_string()) {
+        return Err(InvalidToken);
+    }
+    let text = |name: &str| claim(name).and_then(Value::as_str).ok_or(InvalidToken);
+    Ok(Claims {
+        user_id: text("sub")?.to_owned(),
+        job_id: text("job")?.to_owned(),
+        is_pulse_allowed: claim("pulse") == Some(&Value::Bool(true)),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn claims() -> Claims {
+        Claims {
+            job_id: "a job".to_owned(),
+            user_id: "a user".to_owned(),
+            is_pulse_allowed: true,
+        }
+    }
+
+    #[test]
+    fn a_token_reads_back_until_it_expires() {
+        let token = encode(&claims(), "secret", 100.0);
+
+        assert_eq!(decode(&token, "secret"), Ok(claims()));
+        assert_eq!(decode(&token, "another secret"), Err(InvalidToken));
+        assert_eq!(
+            decode(&encode(&claims(), "secret", -1.0), "secret"),
+            Err(InvalidToken)
+        );
+    }
+
+    #[test]
+    fn only_a_true_pulse_claim_allows_pulses() {
+        for pulse in [json!(1), json!("true"), json!(null)] {
+            let token = sign("secret", &json!({"job": "j", "sub": "u", "pulse": pulse}));
+
+            assert!(!decode(&token, "secret").unwrap().is_pulse_allowed);
+        }
+    }
+}

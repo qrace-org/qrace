@@ -38,3 +38,4 @@ pub use lock::FileLock;
 pub use migrations::{HEAD, current_revision, migrate, upgrade_to};
 pub use mss::KeptEvent;
 pub use recalibrations::Recalibration;
+pub use sqlx::Error as SqlError;
