@@ -33,6 +33,7 @@ pub struct WakeUpListener {
 
 impl WakeUpListener {
     /// Listens for wake-ups of the kinds in the devices' wake-up folders
+    // any collection of borrowed paths will do; `'a` is how long they are borrowed for
     pub fn new<'a>(
         folders: impl IntoIterator<Item = &'a Path>,
         kinds: &[&str],
@@ -83,17 +84,18 @@ fn delete_dead_port_files(folder: &Path) {
         return;
     };
     for entry in entries.flatten() {
-        let name = entry.file_name();
-        let pid = name
-            .to_string_lossy()
-            .strip_suffix(".port")
-            .and_then(|stem| stem.rsplit_once('-').map(|(_, pid)| pid.to_owned()))
-            .and_then(|pid| pid.parse().ok())
-            .and_then(Pid::from_raw);
+        let pid = port_file_pid(&entry.file_name().to_string_lossy());
         if let Some(pid) = pid
             && test_kill_process(pid) == Err(rustix::io::Errno::SRCH)
         {
             let _ = fs::remove_file(entry.path());
         }
     }
+}
+
+/// The process of a `<kind>-<pid>.port` file name
+fn port_file_pid(name: &str) -> Option<Pid> {
+    let stem = name.strip_suffix(".port")?;
+    let (_, pid) = stem.rsplit_once('-')?;
+    Pid::from_raw(pid.parse().ok()?)
 }

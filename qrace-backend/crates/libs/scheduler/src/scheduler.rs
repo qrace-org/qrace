@@ -24,6 +24,8 @@ use crate::wakeups::WakeUpListener;
 use crate::{Limits, WorkerDeadline};
 
 /// The work of a worker's devices, which the scheduler runs
+// a trait, so that this lib need not know of jobs: the worker implements it. `+ Send` lets the
+// runtime move the waiting work between its threads
 pub trait Work {
     type Error;
 
@@ -65,6 +67,7 @@ pub struct RunOutcome {
 /// Stops a running scheduler after the work under way
 #[derive(Debug, Clone, Default)]
 pub struct StopHandle {
+    // the clones share these (`Arc`): whoever holds one can stop the scheduler
     is_stopped: Arc<AtomicBool>,
     notify: Arc<Notify>,
 }
@@ -110,49 +113,65 @@ impl Scheduler {
         is_burst: bool,
         max_runs: Option<usize>,
     ) -> Result<RunOutcome, RunError<W::Error>> {
-        let listener = if is_burst {
-            None
-        } else {
-            let (folders, kinds) = work.wakeups();
-            let listener =
-                WakeUpListener::new(folders.iter().map(|folder| folder.as_path()), &kinds)
-                    .map_err(RunError::WakeUps)?;
-            Some(listener)
-        };
-        let devices = work.device_count();
+        // a burst never waits, so listens for nothing
+        let listener = if is_burst { None } else { Some(listen(work)?) };
         let mut run_count = 0;
-        while !self.stop.is_stopped()
-            && !self.limits.is_stuck()
-            && max_runs.is_none_or(|most| run_count < most)
-        {
-            let mut has_run = false;
-            for offset in 0..devices {
-                let index = (self.next_device + offset) % devices;
-                if work
-                    .run_next(index, &mut self.limits)
-                    .await
-                    .map_err(RunError::Work)?
-                {
-                    has_run = true;
-                    run_count += 1;
-                    self.next_device = index + 1;
-                    break;
-                }
+        while !self.stop.is_stopped() && !self.limits.is_stuck() {
+            if let Some(most) = max_runs
+                && run_count >= most
+            {
+                break;
             }
-            if !has_run {
-                let Some(listener) = &listener else {
-                    break;
-                };
-                let wait = work.wait_seconds().await.map_err(RunError::Work)?;
-                self.limits.allow(wait);
-                let wait = Duration::try_from_secs_f64(wait.max(0.0))
-                    .unwrap_or(Duration::from_secs(u32::MAX.into()));
-                listener.wait(wait, &self.stop.notify).await;
+            if self.run_one(work).await? {
+                run_count += 1;
+                continue;
             }
+            let Some(listener) = &listener else {
+                break;
+            };
+            self.wait_for_work(work, listener).await?;
         }
         Ok(RunOutcome {
             has_run: run_count > 0,
             is_stuck: self.limits.is_stuck(),
         })
     }
+
+    /// Runs one piece of work of the first device in turn that has any; whether one had
+    async fn run_one<W: Work>(&mut self, work: &mut W) -> Result<bool, RunError<W::Error>> {
+        let devices = work.device_count();
+        for offset in 0..devices {
+            let index = (self.next_device + offset) % devices;
+            let has_run = work
+                .run_next(index, &mut self.limits)
+                .await
+                .map_err(RunError::Work)?;
+            if has_run {
+                self.next_device = index + 1;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Waits until woken, stopped, or it is time to look again
+    async fn wait_for_work<W: Work>(
+        &mut self,
+        work: &mut W,
+        listener: &WakeUpListener,
+    ) -> Result<(), RunError<W::Error>> {
+        let seconds = work.wait_seconds().await.map_err(RunError::Work)?;
+        self.limits.allow(seconds);
+        let wait = Duration::try_from_secs_f64(seconds.max(0.0))
+            .unwrap_or(Duration::from_secs(u32::MAX.into()));
+        listener.wait(wait, &self.stop.notify).await;
+        Ok(())
+    }
+}
+
+/// Listens for the wake-ups of the work's devices
+fn listen<W: Work>(work: &W) -> Result<WakeUpListener, RunError<W::Error>> {
+    let (folders, kinds) = work.wakeups();
+    WakeUpListener::new(folders.iter().map(|folder| folder.as_path()), &kinds)
+        .map_err(RunError::WakeUps)
 }
