@@ -120,10 +120,12 @@ impl Cluster {
                 let status = self.wait_for_sequencer(*slot, *index, remaining)?;
                 check_status(*slot, *index, &status)?;
                 // The trace of a QTM stays with its channel, where the results read it.
+                if module.instrument_type == ModuleType::Qtm {
+                    continue;
+                }
                 let trace = sequencer
                     .acq_hardware_mapping
                     .iter()
-                    .filter(|_| module.instrument_type != ModuleType::Qtm)
                     .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
                 if let Some(trace) = trace {
                     self.store_scope_acquisition(
@@ -181,7 +183,37 @@ fn configure_module(
     module: &ModuleInstructions,
 ) -> Result<Vec<MixerCalibration>> {
     let module_type = module.instrument_type;
-    // Sequencers that are not used must not hold back the ones that start together.
+    disable_synchronization(cluster, slot, module_type)?;
+    if module_type == ModuleType::Qtm {
+        for (index, sequencer) in &module.sequencers {
+            configure_timetag_sequencer(cluster, slot, *index, &sequencer.settings)?;
+        }
+        return Ok(Vec::new());
+    }
+    // What changes is looked up before the frequencies are written.
+    let los = get_local_oscillators(module_type, &module.settings);
+    let changed_los = get_changed_oscillators(cluster, slot, &los);
+    let changed_sequencers = get_changed_sequencers(cluster, slot, module);
+    for (parameter, value) in get_module_parameters(module_type, &module.settings) {
+        cluster.set_module_parameter(slot, parameter, value)?;
+    }
+    for (index, sequencer) in &module.sequencers {
+        configure_sequencer(cluster, slot, *index, module_type, sequencer)?;
+    }
+    let calibrations =
+        get_mixer_calibrations(slot, module, &los, &changed_los, &changed_sequencers);
+    if acquires(module_type) {
+        configure_scope(cluster, slot, module)?;
+    }
+    Ok(calibrations)
+}
+
+/// Sequencers that are not used must not hold back the ones that start together.
+fn disable_synchronization(
+    cluster: &mut Cluster,
+    slot: u32,
+    module_type: ModuleType,
+) -> Result<()> {
     let sequencer_count = match module_type {
         ModuleType::Qtm => TIMETAG_SEQUENCER_COUNT,
         _ => SEQUENCER_COUNT,
@@ -189,57 +221,58 @@ fn configure_module(
     for sequencer in 0..sequencer_count {
         cluster.update_sequencer_config(slot, sequencer, &[(SYNC_ENABLED, json!(false))])?;
     }
-    if module_type == ModuleType::Qtm {
-        for (index, sequencer) in &module.sequencers {
-            configure_timetag_sequencer(cluster, slot, *index, &sequencer.settings)?;
-        }
-        return Ok(Vec::new());
+    Ok(())
+}
+
+/// A frequency is changed if this connection did not set it to the same before.
+fn is_changed(cluster: &Cluster, oscillator: Oscillator, frequency: Option<f64>) -> bool {
+    match frequency {
+        Some(frequency) => cluster.frequencies.get(&oscillator) != Some(&frequency),
+        None => false,
     }
-    // A frequency is changed if this connection did not set it to the same before.
-    let is_changed = |cluster: &Cluster, oscillator: Oscillator, frequency: Option<f64>| {
-        frequency.is_some_and(|frequency| cluster.frequencies.get(&oscillator) != Some(&frequency))
-    };
-    let los = get_local_oscillators(module_type, &module.settings);
-    let changed_los: Vec<bool> = los
-        .iter()
-        .map(|lo| {
-            let oscillator = Oscillator::Local {
-                slot,
-                index: lo.index,
-            };
-            is_changed(cluster, oscillator, lo.frequency)
-        })
-        .collect();
-    let changed_sequencers: Vec<u32> = module
-        .sequencers
-        .iter()
-        .filter(|(index, sequencer)| {
-            let oscillator = Oscillator::Sequencer {
-                slot,
-                index: **index,
-            };
-            is_changed(cluster, oscillator, sequencer.settings.modulation_freq)
-        })
-        .map(|(index, _)| *index)
-        .collect();
-    for (parameter, value) in get_module_parameters(module_type, &module.settings) {
-        cluster.set_module_parameter(slot, parameter, value)?;
+}
+
+/// For each local oscillator, whether it is to be set to another frequency.
+fn get_changed_oscillators(cluster: &Cluster, slot: u32, los: &[LocalOscillator]) -> Vec<bool> {
+    let mut changed = Vec::with_capacity(los.len());
+    for lo in los {
+        let oscillator = Oscillator::Local {
+            slot,
+            index: lo.index,
+        };
+        changed.push(is_changed(cluster, oscillator, lo.frequency));
     }
+    changed
+}
+
+/// The sequencers whose oscillator is to be set to another frequency.
+fn get_changed_sequencers(cluster: &Cluster, slot: u32, module: &ModuleInstructions) -> Vec<u32> {
+    let mut changed = Vec::new();
     for (index, sequencer) in &module.sequencers {
-        configure_sequencer(cluster, slot, *index, module_type, sequencer)?;
+        let oscillator = Oscillator::Sequencer {
+            slot,
+            index: *index,
+        };
+        if is_changed(cluster, oscillator, sequencer.settings.modulation_freq) {
+            changed.push(*index);
+        }
     }
+    changed
+}
+
+/// The calibrations of mixers that are due after the frequencies that change.
+fn get_mixer_calibrations(
+    slot: u32,
+    module: &ModuleInstructions,
+    los: &[LocalOscillator],
+    changed_los: &[bool],
+    changed_sequencers: &[u32],
+) -> Vec<MixerCalibration> {
     let mut calibrations = Vec::new();
-    for (lo, is_lo_changed) in los.iter().zip(changed_los) {
+    for (lo, &is_lo_changed) in los.iter().zip(changed_los) {
         // The sequencers that play on the output of the oscillator.
         let is_sequencer_changed = module.sequencers.iter().any(|(index, sequencer)| {
-            let settings = &sequencer.settings;
-            let plays = !settings.channel_name.starts_with(DIGITAL_CHANNEL_PREFIX)
-                && settings
-                    .connected_output_indices
-                    .first()
-                    .map(|path| path / 2)
-                    == Some(lo.output);
-            plays && changed_sequencers.contains(index)
+            plays_on_output(&sequencer.settings, lo.output) && changed_sequencers.contains(index)
         });
         let is_due = match lo.calibration {
             LoCalibration::Off => false,
@@ -265,35 +298,46 @@ fn configure_module(
             });
         }
     }
-    if acquires(module_type) {
-        let mut scope_changes = vec![
-            (
-                format!("{SCOPE_TRIGGER_MODES}/0"),
-                json!(SCOPE_TRIGGER_BY_SEQUENCER),
-            ),
-            (
-                format!("{SCOPE_TRIGGER_MODES}/1"),
-                json!(SCOPE_TRIGGER_BY_SEQUENCER),
-            ),
-            (format!("{SCOPE_AVERAGING}/0"), json!(true)),
-            (format!("{SCOPE_AVERAGING}/1"), json!(true)),
-        ];
-        let trace_sequencer = module.sequencers.iter().find(|(_, sequencer)| {
-            sequencer
-                .acq_hardware_mapping
-                .iter()
-                .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace)
-        });
-        if let Some((index, _)) = trace_sequencer {
-            scope_changes.push((SCOPE_SEQUENCER.to_owned(), json!(index)));
-        }
-        let scope_changes: Vec<(&str, Value)> = scope_changes
-            .iter()
-            .map(|(pointer, value)| (pointer.as_str(), value.clone()))
-            .collect();
-        cluster.update_scope_config(slot, &scope_changes)?;
+    calibrations
+}
+
+fn plays_on_output(settings: &SequencerSettings, output: u32) -> bool {
+    if settings.channel_name.starts_with(DIGITAL_CHANNEL_PREFIX) {
+        return false;
     }
-    Ok(calibrations)
+    // Two paths, I and Q, make an output.
+    let first_path = settings.connected_output_indices.first();
+    first_path.map(|path| path / 2) == Some(output)
+}
+
+/// Sets when and what the scope of a module records, for traces.
+fn configure_scope(cluster: &mut Cluster, slot: u32, module: &ModuleInstructions) -> Result<()> {
+    let mut changes = vec![
+        (
+            format!("{SCOPE_TRIGGER_MODES}/0"),
+            json!(SCOPE_TRIGGER_BY_SEQUENCER),
+        ),
+        (
+            format!("{SCOPE_TRIGGER_MODES}/1"),
+            json!(SCOPE_TRIGGER_BY_SEQUENCER),
+        ),
+        (format!("{SCOPE_AVERAGING}/0"), json!(true)),
+        (format!("{SCOPE_AVERAGING}/1"), json!(true)),
+    ];
+    let trace_sequencer = module.sequencers.iter().find(|(_, sequencer)| {
+        sequencer
+            .acq_hardware_mapping
+            .iter()
+            .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace)
+    });
+    if let Some((index, _)) = trace_sequencer {
+        changes.push((SCOPE_SEQUENCER.to_owned(), json!(index)));
+    }
+    let changes: Vec<(&str, Value)> = changes
+        .iter()
+        .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+        .collect();
+    cluster.update_scope_config(slot, &changes)
 }
 
 /// A local oscillator of an RF module: its number, the output it mixes into, the frequency
