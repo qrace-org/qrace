@@ -286,7 +286,6 @@ const TIME_UNITS: &[&str] = &["dt", "ns", "us", "µs", "ms", "s"];
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
-/// Cuts a program into tokens. The last is the end of the program.
 /// The words that are types in a calibration and names anywhere else.
 const PULSE_KEYWORDS: &[(&str, TokenKind)] = &[
     ("port", TokenKind::Port),
@@ -294,6 +293,7 @@ const PULSE_KEYWORDS: &[(&str, TokenKind)] = &[
     ("waveform", TokenKind::Waveform),
 ];
 
+/// Cuts a program into tokens. The last is the end of the program.
 pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
     // A byte order mark, which some editors start a file with, is not part of the program.
     let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
@@ -440,23 +440,10 @@ impl Lexer {
         let word: String = self.characters[self.index..self.index + length]
             .iter()
             .collect();
-        let find = |keywords: &[(&str, TokenKind)]| {
-            keywords
-                .iter()
-                .find(|(keyword, _)| *keyword == word)
-                .map(|(_, kind)| *kind)
-        };
-        let kind = match find(HEADER_KEYWORDS) {
-            Some(kind) => kind,
-            None if is_header => TokenKind::Identifier,
-            None if self.is_pulse => find(PULSE_KEYWORDS)
-                .or_else(|| find(KEYWORDS))
-                // OpenPulse is older than `nop`, which is a name in a calibration.
-                .filter(|kind| *kind != TokenKind::Nop)
-                .unwrap_or(TokenKind::Identifier),
-            None => find(KEYWORDS).unwrap_or(TokenKind::Identifier),
-        };
+        let kind = self.get_word_kind(&word, is_header);
         self.push(kind, length);
+
+        // Some keywords change the rules that the text after them is read by.
         self.mode = match kind {
             _ if is_header => Mode::DefcalHeader,
             TokenKind::Openqasm => Mode::Version,
@@ -466,6 +453,28 @@ impl Lexer {
             TokenKind::Defcal => Mode::DefcalHeader,
             _ => Mode::Default,
         };
+    }
+
+    /// Which keyword a word is where it stands, or that it is a name.
+    fn get_word_kind(&self, word: &str, is_header: bool) -> TokenKind {
+        // These are keywords everywhere.
+        if let Some(kind) = find_keyword(HEADER_KEYWORDS, word) {
+            return kind;
+        }
+        if is_header {
+            return TokenKind::Identifier;
+        }
+        let pulse_keyword = find_keyword(PULSE_KEYWORDS, word);
+        match pulse_keyword {
+            Some(kind) if self.is_pulse => return kind,
+            _ => {}
+        }
+        match find_keyword(KEYWORDS, word) {
+            // OpenPulse is older than `nop`, which is a name in a calibration.
+            Some(TokenKind::Nop) if self.is_pulse => TokenKind::Identifier,
+            Some(kind) => kind,
+            None => TokenKind::Identifier,
+        }
     }
 
     /// Reads `@keyword`; a keyword can have dots in it. A command may follow on its line.
@@ -491,7 +500,21 @@ impl Lexer {
             self.push(kind, length);
             return;
         }
+        let (kind, length) = self.get_decimal_number();
+        // The header of a `defcal` has no units of time and no `im`.
+        let suffixed = if is_header {
+            None
+        } else {
+            self.get_suffix(length)
+        };
+        match suffixed {
+            Some((suffixed_kind, suffixed_length)) => self.push(suffixed_kind, suffixed_length),
+            None => self.push(kind, length),
+        }
+    }
 
+    /// The kind and length of the integer or the float that starts here.
+    fn get_decimal_number(&self) -> (TokenKind, usize) {
         let mut length = self.count_digits(0);
         let mut kind = TokenKind::DecimalIntegerLiteral;
         if self.peek(length) == Some('.') && (length > 0 || self.is_digit_at(1)) {
@@ -504,21 +527,24 @@ impl Lexer {
             length += exponent;
             kind = TokenKind::FloatLiteral;
         }
+        (kind, length)
+    }
 
-        if !is_header {
-            let blanks = self.count_while(length, |character| matches!(character, ' ' | '\t'));
-            if self.starts_with_at("im", length + blanks) {
-                length += blanks + 2;
-                kind = TokenKind::ImaginaryLiteral;
-            } else if let Some(unit) = TIME_UNITS
-                .iter()
-                .find(|unit| self.starts_with_at(unit, length + blanks))
-            {
-                length += blanks + unit.chars().count();
-                kind = TokenKind::TimingLiteral;
+    /// An `im` or a unit of time after a number of `length` characters, blanks between
+    /// them allowed: what the two together are, and their length.
+    fn get_suffix(&self, length: usize) -> Option<(TokenKind, usize)> {
+        let blanks = self.count_while(length, |character| matches!(character, ' ' | '\t'));
+        let after_blanks = length + blanks;
+        if self.starts_with_at("im", after_blanks) {
+            return Some((TokenKind::ImaginaryLiteral, after_blanks + 2));
+        }
+        for unit in TIME_UNITS {
+            if self.starts_with_at(unit, after_blanks) {
+                let unit_length = unit.chars().count();
+                return Some((TokenKind::TimingLiteral, after_blanks + unit_length));
             }
         }
-        self.push(kind, length);
+        None
     }
 
     /// The kind and length of a binary, octal or hexadecimal number, if one starts here.
@@ -761,6 +787,16 @@ impl Lexer {
     fn get_error(&self, message: &str) -> Error {
         get_error_at(self.position, message)
     }
+}
+
+/// The keyword of a table that a word is, if it is one.
+fn find_keyword(keywords: &[(&str, TokenKind)], word: &str) -> Option<TokenKind> {
+    for (keyword, kind) in keywords {
+        if *keyword == word {
+            return Some(*kind);
+        }
+    }
+    None
 }
 
 /// A character as an error names it: in quotes, or by its number if it would not show.
