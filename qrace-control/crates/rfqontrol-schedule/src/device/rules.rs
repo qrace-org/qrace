@@ -57,6 +57,9 @@ pub struct ProgramRules {
     /// Whether a capture on a published frame holds the frame until it ends: the next
     /// operation on it then waits for the capture, and the capture for what is on it.
     pub capture_holds_frame: bool,
+    /// Whether a qubit or bit that is not in a register may be indexed as a register of one
+    /// is: `q[0]` and `q[-1]` are then `q`.
+    pub scalar_index: bool,
 }
 
 /// A frame the device publishes: a program's calibration plays on it without declaring it.

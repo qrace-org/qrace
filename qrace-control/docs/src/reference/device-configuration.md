@@ -161,6 +161,7 @@ field has a default that changes nothing.
 | `shot_end_delay` | Seconds every qubit and frame waits after the last statement of each repetition. |
 | `frame_grid` | Seconds that what is done on a published frame ends on: a play is followed by a wait to the next point, and a delay is rounded up. |
 | `capture_holds_frame` | Whether a capture on a published frame holds the frame until it ends; else the frame is free for the next operation as soon as the capture starts. |
+| `scalar_index` | Whether a qubit or bit that is not in a register may be indexed as a register of one is: with `qubit q;`, `q[0]` and `q[-1]` are `q`, as `c[0]` is `c` after `bit c;`. Any other index is refused. |
 | `delay_grid` | Seconds a `delay` on qubits is rounded to: to the nearest point, of two the even one. One that rounds to 0 is left out. |
 | `gates` | `built_in`, the default, or `cz_and_rotations`: every gate becomes `Rxy`, `Rz` and `CZ`. The gates of `stdgates.inc` are decomposed as `qelib1.inc` of OpenQASM 2 does it, `h` is `rz(pi); ry(pi/2)`, `cx` is a `CZ` between two `h` on the target, `swap` three `cx`, and a rotation by a whole turn is kept. The body of a definition or a modifier is converted gate by gate. |
 | `measurements` | `per_statement`, the default, or `runs`: the measurements of consecutive statements start together, up to one into a bit that the run already measures into. |

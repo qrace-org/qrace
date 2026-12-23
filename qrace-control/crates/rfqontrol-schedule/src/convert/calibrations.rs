@@ -671,10 +671,10 @@ impl Converter<'_> {
                 };
                 self.add_prepared_statement(&declaration)?;
                 let lvalue = Operand::Identifier(identifier.clone());
-                let bits = self.registers.get_bits(&lvalue, &self.variables)?;
+                let bits = self.registers.get_bits(&lvalue, &self.variables);
+                let bits = bits.map_err(of_capture)?;
                 let [bit] = bits.as_slice() else {
-                    let message = "a capture is measured into one bit";
-                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                    return Err(get_capture_target(span, &identifier.name, bits.len()));
                 };
                 self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
             }
@@ -766,8 +766,11 @@ impl Converter<'_> {
                 let bits = self.registers.get_bits(lvalue, &self.variables);
                 let bits = bits.map_err(of_capture)?;
                 let [bit] = bits.as_slice() else {
-                    let message = "a capture is measured into one bit";
-                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                    let name = match lvalue {
+                        Operand::Identifier(identifier) => &identifier.name,
+                        Operand::IndexedIdentifier(indexed) => &indexed.name.name,
+                    };
+                    return Err(get_capture_target(span, name, bits.len()));
                 };
                 self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
             }
@@ -1669,10 +1672,25 @@ pub(super) fn in_function(mut error: Error, name: &str) -> Error {
 
 /// The same error, of what a capture is assigned to.
 fn of_capture(mut error: Error) -> Error {
-    if let Some(Detail::UndeclaredBit { of_capture, .. }) = error.detail.as_deref_mut() {
+    if let Some(
+        Detail::UndeclaredBit { of_capture, .. }
+        | Detail::IndexOutOfRange { of_capture, .. }
+        | Detail::NotARegister { of_capture, .. },
+    ) = error.detail.as_deref_mut()
+    {
         *of_capture = true;
     }
     error
+}
+
+/// The error of a capture that is assigned to `size` bits of `name`.
+fn get_capture_target(span: Span, name: &str, size: usize) -> Error {
+    let detail = Detail::CaptureTarget {
+        name: name.to_owned(),
+        size: size as u64,
+    };
+    let message = "a capture is measured into one bit";
+    get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
 }
 
 /// The error of a frame that would have a frequency below 0 Hz.

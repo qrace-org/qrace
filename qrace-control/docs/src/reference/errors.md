@@ -23,7 +23,7 @@ Not every refusal has one. Messages are not an interface; details are.
 | `computation` | `Computation` | `fault` (`division_by_zero`, `overflow`, `not_finite`), `gate` | An expression with no value. `gate` is set for an argument of a gate without modifiers. |
 | `unknown_value` | `UnknownValue` | `name`, `gate`, `function`, `is_duration` | A name used as a value that is no constant or variable: `function` is the function of a calibration whose argument it is, and `is_duration` says that a duration is needed there. |
 | `measured_value` | `MeasuredValue` | `name`, `gate` | A value from what is measured, where it has to be known. |
-| `index_out_of_range` | `IndexOutOfRange` | `name`, `is_of_bits`, `size`, `index` | An index past a register or an alias. |
+| `index_out_of_range` | `IndexOutOfRange` | `name`, `is_of_bits`, `size`, `index`, `of_capture` | An index past a register or an alias; `of_capture` says that it is of what a capture is assigned to. |
 | `undeclared_qubit` | `UndeclaredQubit` | `name` | |
 | `undeclared_bit` | `UndeclaredBit` | `name`, `of_capture` | `of_capture` says that it is what a capture is assigned to. |
 | `qubit_not_on_device` | `QubitNotOnDevice` | `number`, `device_qubits` | A qubit past those of a device with `program_rules`. |
@@ -39,7 +39,8 @@ Not every refusal has one. Messages are not an interface; details are.
 | `negative_frequency` | `NegativeFrequency` | `frame`, `hertz` | A frame given a frequency below 0 Hz; `hertz` is what it would have. |
 | `not_a_number` | `NotANumber` | `gate` | What is given as an argument of a gate, and is no number. |
 | `not_a_waveform` | `NotAWaveform` | `found`, `name` | What is played and is no waveform; `found` is how it is written: `name`, `integer`, `float`, `imaginary`, `duration`, `boolean`, `bitstring`, `unary`, `binary`, `index`, `cast`, `concatenation`, `durationof` or `sizeof`. |
-| `not_a_register` | `NotARegister` | `name`, `is_of_bits` | An index on a qubit or bit that is not in a register. |
+| `not_a_register` | `NotARegister` | `name`, `is_of_bits`, `of_capture` | An index on a qubit or bit that is not in a register. |
+| `capture_target` | `CaptureTarget` | `name`, `size` | A capture assigned to `size` bits, and not to one. |
 | `register_sizes_differ` | `RegisterSizesDiffer` | `gate`, `sizes` | A gate on registers of different sizes; `sizes` are the qubits of each operand. |
 | `not_a_duration` | `NotADuration` | | |
 | `missing_input` | `MissingInput` | `name` | |

@@ -170,6 +170,7 @@ impl<'a> Converter<'a> {
             return Ok(());
         };
         self.registers.set_names(&rules.qubits);
+        self.registers.set_scalar_index(rules.scalar_index);
         let mut statements = Vec::new();
         add_all_statements(&program.statements, &mut statements);
         self.ruled.qubits = self.registers.get_program_qubits(&statements);

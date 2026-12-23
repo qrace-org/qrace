@@ -59,8 +59,8 @@ _CASES = [
     ("cal { play(f, constant(1.0, 8ns)); }", errors.UnknownFrame("f")),
     ("cal { blob(1.0); }", errors.UnknownFunction("blob")),
     ("extern parity(bit[2]) -> bit;", errors.UnknownExtern("parity")),
-    ("qubit[2] q; x q[2];", errors.IndexOutOfRange("q", False, 2, 2)),
-    ("bit[2] c; qubit q; c[-3] = measure q;", errors.IndexOutOfRange("c", True, 2, -3)),
+    ("qubit[2] q; x q[2];", errors.IndexOutOfRange("q", False, 2, 2, False)),
+    ("bit[2] c; qubit q; c[-3] = measure q;", errors.IndexOutOfRange("c", True, 2, -3, False)),
     ("x nothing;", errors.UndeclaredQubit("nothing")),
     ("qubit q; c = measure q;", errors.UndeclaredBit("c", False)),
     ("input float a;", errors.MissingInput("a")),
@@ -70,8 +70,8 @@ _CASES = [
     ("qubit q; rx(sin(1, 2)) q;", errors.NotANumber("rx")),
     ("qubit q; rx(foo(1)) q;", errors.NotANumber("rx")),
     ("qubit q; rx(1ns) q;", errors.NotANumber("rx")),
-    ("qubit q; x q[0];", errors.NotARegister("q", False)),
-    ("bit c; c[0] = measure $0;", errors.NotARegister("c", True)),
+    ("qubit q; x q[0];", errors.NotARegister("q", False, False)),
+    ("bit c; c[0] = measure $0;", errors.NotARegister("c", True, False)),
     ("qubit[2] a; qubit[3] b; cz a, b;", errors.RegisterSizesDiffer("cz", (2, 3))),
     (
         "qubit[2] a; qubit[3] b; gate g x, y { cz x, y; } g a, b;",
@@ -117,6 +117,22 @@ _PULSE_CASES = [
     (
         "cal { c = capture_v1(q12_readout, 1us); }",
         errors.UndeclaredBit("c", True),
+    ),
+    (
+        "bit[2] c; cal { c = capture_v1(q12_readout, 1us); }",
+        errors.CaptureTarget("c", 2),
+    ),
+    (
+        "bit[3] c; cal { c[0:1] = capture_v1(q12_readout, 1us); }",
+        errors.CaptureTarget("c", 2),
+    ),
+    (
+        "bit[2] c; cal { c[2] = capture_v1(q12_readout, 1us); }",
+        errors.IndexOutOfRange("c", True, 2, 2, True),
+    ),
+    (
+        "bit c; cal { c[1] = capture_v1(q12_readout, 1us); }",
+        errors.NotARegister("c", True, True),
     ),
     (
         "cal { play(q12_drive, constant(0.1, 8ns)); } c = measure $0;",

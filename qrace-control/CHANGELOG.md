@@ -22,6 +22,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `unknown_value` says whose argument the name is and whether a duration is needed, and
   `undeclared_bit` whether a capture is assigned to it. A qubit used twice within a library or
   defined gate is `repeated_qubit`, and a discarded `capture_v0` is `discarded_capture`.
+- `program_rules.scalar_index`: index 0 or -1 of a qubit or bit that is not in a register is
+  that qubit or bit.
+- A capture assigned to more bits than one has the detail `capture_target`, and
+  `index_out_of_range` and `not_a_register` say whether they are of what a capture is assigned
+  to.
 - `inspect_program` in Rust and Python (`qasm.Inspect` in Go, `rfq_qasm_inspect` in C): the registers, highest hardware qubit, `defcal`s and
   `extern`s of a program, and the frames its calibrations name, from parsing it alone.
 - `max_operations` among the conversion options (Python, Go `MaxOperations`, and

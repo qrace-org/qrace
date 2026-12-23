@@ -51,6 +51,8 @@ pub(crate) struct Registers {
     has_hardware_qubits: bool,
     /// The element of each qubit, by its number, where the device says which.
     names: Rc<[String]>,
+    /// Whether a qubit or bit that is not in a register takes an index of its own, 0 or -1.
+    scalar_index: bool,
 }
 
 /// The most qubits that a `delay` on all of them is given to one by one.
@@ -464,6 +466,11 @@ impl Registers {
         self.names = names.into();
     }
 
+    /// Has a qubit or bit that is not in a register take an index of its own.
+    pub(crate) fn set_scalar_index(&mut self, scalar_index: bool) {
+        self.scalar_index = scalar_index;
+    }
+
     /// The element of a qubit's number.
     pub(crate) fn get_element(&self, number: u32, span: Span) -> Result<String> {
         if self.names.is_empty() {
@@ -581,12 +588,31 @@ impl Registers {
                 error.with_detail(Detail::UndeclaredQubit { name: name.clone() })
             });
         };
-        let numbers = get_members(operand, register.size, variables)?;
+        let numbers = if register.size.is_none() && self.is_own_index(operand, variables)? {
+            vec![0]
+        } else {
+            get_members(operand, register.size, variables)?
+        };
         let first = register.first;
         numbers
             .iter()
             .map(|number| self.get_element(first + number, operand.get_span()))
             .collect()
+    }
+
+    /// Whether an operand's index names the one qubit or bit that is not in a register
+    /// itself, where the device has it take that index.
+    fn is_own_index(&self, operand: &Operand, variables: &Variables) -> Result<bool> {
+        let (true, (_, Some(indexed))) = (self.scalar_index, get_parts(operand)) else {
+            return Ok(false);
+        };
+        let [IndexElement::Items(items)] = indexed.indices.as_slice() else {
+            return Ok(false);
+        };
+        let [IndexItem::Expression(expression)] = items.as_slice() else {
+            return Ok(false);
+        };
+        Ok(matches!(variables.get_integer(expression)?, 0 | -1))
     }
 
     /// The labels the bits of an operand are returned under: `c`, or `c[0]` in a register.
@@ -616,7 +642,9 @@ impl Registers {
             });
         };
         if size.is_none() {
-            get_members(operand, None, variables).map_err(of_bits)?;
+            if !self.is_own_index(operand, variables)? {
+                get_members(operand, None, variables).map_err(of_bits)?;
+            }
             return Ok(vec![name.clone()]);
         }
         let numbers = get_members(operand, *size, variables).map_err(of_bits)?;
@@ -676,6 +704,7 @@ fn get_members(operand: &Operand, size: Option<u32>, variables: &Variables) -> R
             let detail = Detail::NotARegister {
                 name: name.clone(),
                 is_of_bits: false,
+                of_capture: false,
             };
             let error = get_error(ErrorKind::InvalidInput, operand.get_span(), &message);
             return Err(error.with_detail(detail));
@@ -726,6 +755,7 @@ fn get_selected(
                     is_of_bits: false,
                     size: u64::from(size),
                     index: number,
+                    of_capture: false,
                 };
                 invalid(expression.span, &message).with_detail(detail)
             })

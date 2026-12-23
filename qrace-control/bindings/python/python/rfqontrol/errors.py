@@ -133,6 +133,8 @@ class IndexOutOfRange(Detail):
     """Whether its members are bits, and not qubits."""
     size: int
     index: int
+    of_capture: bool
+    """Whether it is of what a capture is assigned to."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,6 +254,17 @@ class NotARegister(Detail):
     name: str
     is_of_bits: bool
     """Whether it is a bit, and not a qubit."""
+    of_capture: bool
+    """Whether it is of what a capture is assigned to."""
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureTarget(Detail):
+    """A capture assigned to more bits than one."""
+
+    name: str
+    size: int
+    """How many bits are named."""
 
 
 @dataclass(frozen=True, slots=True)

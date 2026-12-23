@@ -118,9 +118,11 @@ type Detail struct {
 	Hertz float64 `json:"hertz"`
 	// Found is how what is not_a_waveform is written; Name is it, if it is written as a name.
 	Found string `json:"found"`
-	// Sizes are those of the registers of register_sizes_differ.
+	// Sizes are those of the registers of register_sizes_differ; the bits of a capture_target
+	// are Size.
 	Sizes []uint64 `json:"sizes"`
-	// IsDuration is of unknown_value, and OfCapture of undeclared_bit.
+	// IsDuration is of unknown_value, and OfCapture of undeclared_bit, index_out_of_range and
+	// not_a_register.
 	IsDuration bool `json:"is_duration"`
 	OfCapture  bool `json:"of_capture"`
 }

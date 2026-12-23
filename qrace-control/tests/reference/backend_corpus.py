@@ -161,6 +161,8 @@ def get_device_config(backend_config, ahead):
             "capture_grid": devices.TIMEGRID,
             "frame_grid": devices.TIMEGRID,
             "capture_holds_frame": True,
+            # a circuit may index a qubit or bit of no register, as q[0]
+            "scalar_index": True,
         },
     }
 

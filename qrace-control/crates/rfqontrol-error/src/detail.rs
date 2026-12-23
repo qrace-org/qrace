@@ -72,6 +72,8 @@ pub enum Detail {
         is_of_bits: bool,
         size: u64,
         index: i64,
+        /// Whether it is of what a capture is assigned to.
+        of_capture: bool,
     },
     /// A qubit that is not declared.
     UndeclaredQubit { name: String },
@@ -123,6 +125,14 @@ pub enum Detail {
         name: String,
         /// Whether it is a bit, and not a qubit.
         is_of_bits: bool,
+        /// Whether it is of what a capture is assigned to.
+        of_capture: bool,
+    },
+    /// A capture assigned to more bits than one.
+    CaptureTarget {
+        name: String,
+        /// How many bits are named.
+        size: u64,
     },
     /// A gate on registers of different sizes.
     RegisterSizesDiffer {
