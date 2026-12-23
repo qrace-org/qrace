@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::ops::Not;
 
 use crate::deferred::DeferredOperation;
+use crate::gate::GateOperation;
 use crate::schedule::{Operation, ReferencePoint, Schedulable, Schedule, TimingConstraint};
 
 /// What each qubit and bit is busy with.
@@ -36,6 +37,10 @@ pub(super) struct Tracks {
     /// program has a stretch outside a box. Each is what one is still to be added on: it is
     /// added when something else is, on any of the same, or at the end.
     syncs: Option<Vec<Option<Vec<String>>>>,
+    /// The frames a device publishes, by the clock each is on or the elements of a coupler:
+    /// a gate keeps those it plays on busy with its qubits, so that a `barrier` of a
+    /// calibration on one waits for the gate.
+    pub(super) gate_frames: BTreeMap<String, Vec<String>>,
 }
 
 /// The operations of a `cal` or of the body of a `defcal`, which keep their times against
@@ -57,6 +62,15 @@ pub(super) fn get_bit_name(bit: &str) -> String {
     format!("bit {bit}")
 }
 
+/// What the frames of the coupler of two elements are kept under in `gate_frames`.
+pub(super) fn get_coupler_key(first: &str, second: &str) -> String {
+    let (first, second) = match first <= second {
+        true => (first, second),
+        false => (second, first),
+    };
+    format!("{first} {second}")
+}
+
 impl Tracks {
     /// Adds an operation that starts when all of `busy` are free, and keeps them busy until it
     /// ends. With no `busy`, it is on every qubit and bit.
@@ -74,16 +88,54 @@ impl Tracks {
         busy: Option<&[String]>,
         operation: impl Into<Operation>,
     ) {
+        let operation = operation.into();
+        let with_frames = self.get_with_frames(busy, &operation);
+        let busy = with_frames.as_deref().or(busy);
         // What is on several qubits is where their lines meet, before it and after it.
         let is_on_several = is_on_several(busy);
         if is_on_several {
             self.note_sync(busy);
         }
         self.add_syncs(schedule, busy);
-        self.add_operation(schedule, busy, operation.into());
+        self.add_operation(schedule, busy, operation);
         if is_on_several {
             self.note_sync(busy);
         }
+    }
+
+    /// What a gate keeps busy: `busy`, and the published frames it plays on. None if that
+    /// is `busy` alone.
+    fn get_with_frames(
+        &self,
+        busy: Option<&[String]>,
+        operation: &Operation,
+    ) -> Option<Vec<String>> {
+        let (Some(busy), Operation::Gate(gate)) = (busy, operation) else {
+            return None;
+        };
+        if self.gate_frames.is_empty() {
+            return None;
+        }
+        let keys = match gate {
+            GateOperation::Rxy { qubit, .. } | GateOperation::Rz { qubit, .. } => {
+                vec![format!("{qubit}.01")]
+            }
+            GateOperation::Measure { qubits, .. } => {
+                qubits.iter().map(|qubit| format!("{qubit}.ro")).collect()
+            }
+            GateOperation::Cz(pair) => vec![
+                get_coupler_key(&pair.control, &pair.target),
+                format!("{}.01", pair.control),
+                format!("{}.01", pair.target),
+            ],
+            _ => return None,
+        };
+        let frames: Vec<&String> = keys
+            .iter()
+            .filter_map(|key| self.gate_frames.get(key))
+            .flatten()
+            .collect();
+        (!frames.is_empty()).then(|| busy.iter().chain(frames).cloned().collect())
     }
 
     /// Says where lines meet from here on, as a `Synchronize` in the schedule.

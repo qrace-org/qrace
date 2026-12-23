@@ -78,14 +78,21 @@ impl Converter<'_> {
         // What a 'cal' declares stays, so the variables are hidden and not put aside.
         let before = self.variables.set_sees_only_constants(true);
         let held = self.get_held(&self.get_frames_on(body, false));
-        if !held.is_empty() {
-            self.tracks.align(Some(&held));
+        // Of the frames a device publishes, one that plays on none is where all lines meet.
+        let meets_all = held.is_empty()
+            && self
+                .get_rules()
+                .is_some_and(|rules| !rules.frames.is_empty());
+        let held_or_all = (!meets_all).then_some(held.as_slice());
+        if meets_all || !held.is_empty() {
+            self.tracks.align(held_or_all);
         }
         let outer_held = std::mem::replace(&mut self.pulses.held, held.clone());
         let result = self.add_calibration_statements(span, body, None);
         self.pulses.held = outer_held;
-        if !held.is_empty() {
-            self.tracks.align(Some(&held));
+        let held_or_all = (!meets_all).then_some(held.as_slice());
+        if meets_all || !held.is_empty() {
+            self.tracks.align(held_or_all);
         }
         self.variables.set_sees_only_constants(before);
         result

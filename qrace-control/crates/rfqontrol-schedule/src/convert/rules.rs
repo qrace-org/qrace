@@ -171,6 +171,13 @@ impl<'a> Converter<'a> {
         }
         for (name, frame) in &rules.frames {
             self.pulses.add_published(name, frame);
+            let key = match frame.elements.as_slice() {
+                [_] => frame.clock.clone(),
+                [first, second] => tracks::get_coupler_key(first, second),
+                _ => continue,
+            };
+            let frames = self.tracks.gate_frames.entry(key).or_default();
+            frames.push(get_track(name));
         }
         for (name, frequency) in get_retuned(&statements, rules) {
             let frame = &rules.frames[&name];

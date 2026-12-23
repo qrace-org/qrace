@@ -17,8 +17,8 @@ use std::rc::Rc;
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    Expression, ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier, Operand,
-    RangeDefinition, Span, Statement, StatementKind,
+    self, Expression, ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier,
+    Operand, RangeDefinition, Span, Statement, StatementKind,
 };
 
 use super::values::Variables;
@@ -498,6 +498,16 @@ impl Registers {
                 | StatementKind::QuantumBarrier { qubits }
                 | StatementKind::DelayInstruction { qubits, .. } => qubits,
                 StatementKind::QuantumReset { qubits } => std::slice::from_ref(qubits),
+                StatementKind::QuantumMeasurementStatement { measure, .. }
+                | StatementKind::ClassicalDeclaration {
+                    init_expression: Some(ast::Value::Measurement(measure)),
+                    ..
+                } => match measure {
+                    ast::Measurement::QuantumMeasurement(measure) => {
+                        std::slice::from_ref(&measure.qubit)
+                    }
+                    ast::Measurement::QuantumCallExpression(call) => &call.qubits,
+                },
                 _ => &[],
             };
             for number in operands.iter().filter_map(rules::get_hardware_number) {

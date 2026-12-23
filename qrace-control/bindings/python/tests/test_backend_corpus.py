@@ -12,8 +12,8 @@
 """A circuit compiled as written, by a device's `program_rules`, plays what tergite-backend's
 program of `defcal`s for it plays: the corpus of `tests/reference/backend_corpus.py`."""
 
-import gzip
 import json
+import lzma
 from pathlib import Path
 
 import pytest
@@ -28,7 +28,7 @@ from rfqontrol import (
 )
 
 _FOLDER = Path(__file__).parents[3] / "tests" / "reference" / "backend_corpus"
-_CORPUS = json.loads(gzip.decompress((_FOLDER / "corpus.json.gz").read_bytes()))
+_CORPUS = json.loads(lzma.decompress((_FOLDER / "corpus.json.xz").read_bytes()))
 _DEVICES = [DeviceConfig.from_dict(device) for device in _CORPUS["devices"]]
 _PLAIN = DeviceConfig(scheduling_strategy=SchedulingStrategy.ALAP)
 _HARDWARE = qblox.HardwareConfig.from_file(_FOLDER / "hardware.json")
@@ -74,7 +74,13 @@ def _get_played(timed):
 
 @pytest.mark.parametrize("case", _CORPUS["cases"], ids=lambda case: case["name"])
 def test_a_circuit_as_written_plays_what_the_program_of_it_plays(case):
-    reference = _get_reference(case)
+    try:
+        reference = _get_reference(case)
+    except RfqontrolError:
+        # as of a frequency shifted on the frame of a coupler that is not calibrated
+        with pytest.raises(RfqontrolError):
+            _get_as_written(case)
+        return
     schedule, timed = _get_as_written(case)
 
     assert _get_played(timed) == _get_played(reference), case["circuit"]
@@ -92,7 +98,10 @@ def _get_instructions(timed):
 
 @pytest.mark.parametrize("case", _CORPUS["cases"], ids=lambda case: case["name"])
 def test_it_compiles_to_the_same_instructions_or_is_refused_alike(case):
-    reference = _get_instructions(_get_reference(case))
+    try:
+        reference = _get_instructions(_get_reference(case))
+    except RfqontrolError:
+        pytest.skip("the program is not converted, which the test above covers")
     compiled = _get_instructions(_get_as_written(case)[1])
 
     # A drag's two quadratures are each as large one way as the other, and which way a
