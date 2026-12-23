@@ -1,0 +1,275 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A job's memory: each shot's classical register as hex, or its IQ points
+
+use bcc_circuits::CircuitReadout;
+use bcc_config::device_parameters::DeviceCalibration;
+use indexmap::IndexMap;
+use num_complex::Complex64;
+use serde::Serialize;
+
+use crate::job::{Acquisitions, Dataset, QuantumJob};
+use crate::lda::apply_linear_discriminator;
+use crate::{MeasLevel, MeasReturn, ResultsError, invalid};
+
+/// The memory of a job's experiments: per experiment, each shot's register as hex, or per
+/// experiment and shot, each measured bit's `[I, Q]`
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Memory {
+    Hex(Vec<Vec<String>>),
+    Iq(Vec<Vec<Vec<[f64; 2]>>>),
+}
+
+/// What a job's result needs of one of its circuits
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct JobResultCircuit {
+    pub name: String,
+    pub num_clbits: u64,
+}
+
+/// A job's result: its memory and how it ran, in the order the job's JSON keeps them
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct JobResult {
+    pub memory: Memory,
+    pub shots: Option<i64>,
+    pub meas_level: i64,
+    /// `avg` or `single`
+    pub meas_return: &'static str,
+    pub circuits: Vec<JobResultCircuit>,
+}
+
+/// The job's result, its memory discriminated with the calibration where its meas_level is 2
+pub fn get_job_result(
+    job: &QuantumJob,
+    calibration: Option<&DeviceCalibration>,
+) -> Result<JobResult, ResultsError> {
+    let memory = match job.meas_level {
+        MeasLevel::Discriminated => {
+            let calibration =
+                calibration.ok_or_else(|| invalid("there is no calibration to discriminate by"))?;
+            Memory::Hex(discriminate_circuit_results(job, |qubit_id, points| {
+                apply_linear_discriminator(calibration, qubit_id, points)
+            })?)
+        }
+        MeasLevel::Integrated => Memory::Iq(get_circuit_iq_memory(job)?),
+        MeasLevel::Raw => return Err(invalid("meas_level MeasLvl.RAW is not supported")),
+    };
+    Ok(JobResult {
+        memory,
+        shots: job.shots,
+        meas_level: job.meas_level.into(),
+        meas_return: if job.meas_return == MeasReturn::Averaged {
+            "avg"
+        } else {
+            "single"
+        },
+        circuits: job
+            .readouts
+            .iter()
+            .map(|readout| JobResultCircuit {
+                name: readout.name.clone(),
+                num_clbits: readout.num_clbits,
+            })
+            .collect(),
+    })
+}
+
+/// Each experiment's hex of each shot's register: each measurement's states, as the
+/// discriminator gives them from the number in a qubit's id and its IQ points, go to the
+/// classical bit its readout names, a later measurement of a bit replacing an earlier one;
+/// bit 0 is the least significant
+pub fn discriminate_circuit_results(
+    job: &QuantumJob,
+    mut discriminator: impl FnMut(i64, &[Complex64]) -> Result<Vec<u8>, ResultsError>,
+) -> Result<Vec<Vec<String>>, ResultsError> {
+    pair_with_readouts(job)?
+        .map(|(readout, dataset)| {
+            // the number of shots, one where they are averaged
+            let shots = dataset
+                .values()
+                .find(|acquisitions| acquisitions.shape.len() == 2)
+                .map_or(1, |acquisitions| acquisitions.shape[0]);
+            let mut states_by_clbit = IndexMap::new();
+            for (channel, measurement) in readout.measurements.iter().enumerate() {
+                let acquisitions = channel_of(dataset, channel)?;
+                let [rows, columns] = acquisitions.shape[..] else {
+                    return Err(invalid("too many indices for array"));
+                };
+                // the first acquisition of each shot
+                let first: Vec<Complex64> = (0..rows)
+                    .map(|row| acquisitions.values[row * columns])
+                    .collect();
+                let states = discriminator(measurement.qubit_id, &first)?;
+                states_by_clbit.insert(measurement.clbit, states);
+            }
+            to_hex_shots(&states_by_clbit, readout.num_clbits, shots)
+        })
+        .collect()
+}
+
+/// Each experiment's IQ points, per shot, per measured classical bit in order, each from the
+/// bit's last measurement
+pub fn get_circuit_iq_memory(job: &QuantumJob) -> Result<Vec<Vec<Vec<[f64; 2]>>>, ResultsError> {
+    pair_with_readouts(job)?
+        .map(|(readout, dataset)| {
+            let channels_by_clbit: std::collections::BTreeMap<u64, usize> = readout
+                .measurements
+                .iter()
+                .enumerate()
+                .map(|(channel, measurement)| (measurement.clbit, channel))
+                .collect();
+            let channels = channels_by_clbit
+                .into_values()
+                .map(|channel| channel_of(dataset, channel))
+                .collect::<Result<Vec<_>, _>>()?;
+            let shots = dataset
+                .values()
+                .find(|acquisitions| acquisitions.shape.len() == 2)
+                .map_or(1, |acquisitions| acquisitions.shape[0]);
+            (0..shots)
+                .map(|shot| shot_iq_points(&channels, shot))
+                .collect()
+        })
+        .collect()
+}
+
+/// The IQ points of each channel's acquisitions in the shot, channel by channel, (0, 0) for
+/// one that is not finite
+fn shot_iq_points(channels: &[&Acquisitions], shot: usize) -> Result<Vec<[f64; 2]>, ResultsError> {
+    let mut points = Vec::with_capacity(channels.len());
+    for acquisitions in channels {
+        let row = match acquisitions.shape[..] {
+            [rows, columns] if shot < rows => {
+                &acquisitions.values[shot * columns..(shot + 1) * columns]
+            }
+            [_] => &acquisitions.values[..],
+            _ => {
+                return Err(invalid(format!(
+                    "unexpected ndarray shape {:?}",
+                    acquisitions.shape
+                )));
+            }
+        };
+        points.extend(row.iter().map(|value| iq_point(*value)));
+    }
+    Ok(points)
+}
+
+fn iq_point(value: Complex64) -> [f64; 2] {
+    if value.re.is_finite() && value.im.is_finite() {
+        [value.re, value.im]
+    } else {
+        [0.0, 0.0]
+    }
+}
+
+fn channel_of(dataset: &Dataset, channel: usize) -> Result<&Acquisitions, ResultsError> {
+    u32::try_from(channel)
+        .ok()
+        .and_then(|channel| dataset.get(&channel))
+        .ok_or_else(|| invalid(format!("'{channel}'")))
+}
+
+/// Each readout with its experiment's results
+fn pair_with_readouts(
+    job: &QuantumJob,
+) -> Result<impl Iterator<Item = (&CircuitReadout, &Dataset)>, ResultsError> {
+    if job.readouts.len() != job.results.len() {
+        return Err(invalid(format!(
+            "the job has {} readouts for {} experiment results",
+            job.readouts.len(),
+            job.results.len()
+        )));
+    }
+    Ok(job.readouts.iter().zip(job.results.values()))
+}
+
+/// The hex of each shot's register, as Python's `hex` writes it. A bit no qubit is measured
+/// into is 0
+fn to_hex_shots(
+    states_by_clbit: &IndexMap<u64, Vec<u8>>,
+    num_clbits: u64,
+    shots: usize,
+) -> Result<Vec<String>, ResultsError> {
+    let width = usize::try_from(num_clbits).map_err(|error| invalid(error.to_string()))?;
+    // of four bits each, the least significant first
+    let mut nibbles = vec![vec![0u8; width.div_ceil(4)]; shots];
+    for (&clbit, states) in states_by_clbit {
+        if clbit >= num_clbits {
+            return Err(invalid(format!(
+                "index {clbit} is out of bounds for axis 0 with size {num_clbits}"
+            )));
+        }
+        // one state for all shots, or one per shot
+        if states.len() != shots && states.len() != 1 {
+            return Err(invalid(format!(
+                "could not broadcast input array from shape ({},) into shape ({shots},)",
+                states.len()
+            )));
+        }
+        let (nibble, bit) = ((clbit / 4) as usize, clbit % 4);
+        for (shot, digits) in nibbles.iter_mut().enumerate() {
+            let state = states[if states.len() == 1 { 0 } else { shot }];
+            if state != 0 {
+                digits[nibble] |= 1 << bit;
+            }
+        }
+    }
+    Ok(nibbles.iter().map(|digits| hex(digits)).collect())
+}
+
+fn hex(nibbles: &[u8]) -> String {
+    let significant = nibbles.iter().rposition(|&nibble| nibble != 0);
+    let mut text = String::from("0x");
+    match significant {
+        None => text.push('0'),
+        Some(last) => text.extend(
+            nibbles[..=last]
+                .iter()
+                .rev()
+                .map(|&nibble| char::from_digit(u32::from(nibble), 16).unwrap_or('0')),
+        ),
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn register_holds_each_bits_states_and_zero_elsewhere() {
+        let states = IndexMap::from([(0, vec![1, 0, 1]), (2, vec![1])]);
+
+        let shots = to_hex_shots(&states, 3, 3).unwrap();
+
+        assert_eq!(shots, ["0x5", "0x4", "0x5"]);
+    }
+
+    #[test]
+    fn each_shot_reads_as_hex_least_significant_bit_first() {
+        let states = IndexMap::from([(0, vec![1, 0]), (2, vec![0, 1])]);
+
+        assert_eq!(to_hex_shots(&states, 3, 2).unwrap(), ["0x1", "0x4"]);
+    }
+
+    #[test]
+    fn a_register_wider_than_64_bits_is_whole() {
+        let states = IndexMap::from([(0, vec![1]), (63, vec![1]), (64, vec![1])]);
+
+        let shots = to_hex_shots(&states, 65, 1).unwrap();
+
+        assert_eq!(shots, ["0x18000000000000001"]);
+    }
+}

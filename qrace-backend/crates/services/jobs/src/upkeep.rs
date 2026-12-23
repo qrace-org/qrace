@@ -1,0 +1,142 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What a worker keeps right of a device's jobs between steps: the jobs failed for their time
+//! limits, those deleted once expired, and when the bookings next let one execute
+
+use std::time::Duration;
+
+use bcc_config::folders::delete_job_files;
+use bcc_db::{Db, DbError};
+use bcc_devices::DeviceResources;
+use bcc_executor::get_expt_metadata_file;
+use chrono::{DateTime, TimeDelta, Utc};
+
+use crate::steps::{fail_job, ignore_deletion};
+use crate::tasks::TaskError;
+use crate::{JobError, Stage, queue, store_of};
+
+/// Fails the device's jobs whose stage has run past its timeout, as their worker died
+pub async fn fail_overdue(device: &DeviceResources) -> Result<(), JobError> {
+    let settings = &device.settings;
+    let now = Utc::now();
+    let cutoffs: Vec<_> = [
+        (Stage::PreProcW, settings.max_preprocessing_time),
+        (Stage::ExecW, settings.max_execution_time),
+        (Stage::PstProcW, settings.max_postprocessing_time),
+    ]
+    .into_iter()
+    // a timeout of 0 is none
+    .filter(|(_, timeout)| *timeout > 0)
+    .filter_map(|(stage, timeout)| {
+        Some((
+            stage,
+            now.checked_sub_signed(TimeDelta::try_seconds(timeout)?)?,
+        ))
+    })
+    .collect();
+    for job_id in queue::overdue_ids(&device.db, device.name(), &cutoffs).await? {
+        fail_if_there(device, &job_id, "timed out").await?;
+    }
+    Ok(())
+}
+
+/// Fails the device's preprocessed jobs that have waited past BCC_MAX_EXECUTION_QUEUE_TIME
+/// to execute
+pub async fn fail_queued_too_long(device: &DeviceResources) -> Result<(), JobError> {
+    let seconds = device.settings.max_execution_queue_time;
+    // a limit of 0 is none
+    let Some(cutoff) = TimeDelta::try_seconds(seconds)
+        .filter(|_| seconds > 0)
+        .and_then(|wait| Utc::now().checked_sub_signed(wait))
+    else {
+        return Ok(());
+    };
+    for job_id in queue::queued_since_before(&device.db, device.name(), cutoff).await? {
+        let reason = format!("waited longer than {seconds} s to execute");
+        fail_if_there(device, &job_id, &reason).await?;
+    }
+    Ok(())
+}
+
+async fn fail_if_there(
+    device: &DeviceResources,
+    job_id: &str,
+    reason: &str,
+) -> Result<(), JobError> {
+    ignore_deletion(
+        job_id,
+        fail_job(device, job_id, reason)
+            .await
+            .map_err(TaskError::from),
+    )
+}
+
+/// Deletes the device's jobs that ended over BCC_JOBS_STORE_TTL ago, and their files
+pub async fn delete_expired(device: &DeviceResources) -> Result<(), JobError> {
+    let ttl = Duration::try_from_secs_f64(device.settings.jobs_store_ttl.max(0.0))
+        .unwrap_or(Duration::from_secs(u32::MAX.into()));
+    for (job_id, folder) in store_of(device).delete_expired(ttl).await? {
+        if let Err(error) = delete_job_files(&device.settings, &job_id, folder.as_deref()) {
+            tracing::warn!("cannot delete the files of job {job_id}: {error}");
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn max_idle_time(device: &DeviceResources) -> TimeDelta {
+    TimeDelta::try_seconds(device.settings.max_idle_time).unwrap_or(TimeDelta::MAX)
+}
+
+/// When the bookings next change which waiting job may execute, if one waits
+pub async fn next_change_at(device: &DeviceResources) -> Result<Option<DateTime<Utc>>, DbError> {
+    let db: &Db = &device.db;
+    let name = device.name();
+    if !queue::has_waiting(db, name, Stage::ExecQ).await? {
+        return Ok(None);
+    }
+    let now = Utc::now();
+    let mut times = Vec::new();
+    if let Some(booking) = bcc_bookings::active(db, name, now).await? {
+        times.push(booking.end_utc);
+        let active_at = bcc_bookings::booker_active_at(db, name, &booking, now).await?;
+        times.extend(active_at.checked_add_signed(max_idle_time(device)));
+    }
+    if let Some(booking) = bcc_bookings::next(db, name, now).await? {
+        times.push(booking.start_utc);
+    }
+    Ok(times.into_iter().filter(|time| *time > now).min())
+}
+
+/// Sends the preprocessed jobs that have no experiments' metadata, as those the Python
+/// backend pickled, back to preprocessing, from their uploaded files
+pub async fn requeue_without_metadata(device: &DeviceResources) -> Result<(), DbError> {
+    let pool = device.settings.preprocessed_job_pool();
+    for job_id in queue::waiting_ids(&device.db, device.name(), Stage::ExecQ).await? {
+        if get_expt_metadata_file(&job_id, &pool).exists() {
+            continue;
+        }
+        let moved = queue::move_waiting(
+            &device.db,
+            device.name(),
+            &job_id,
+            Stage::ExecQ,
+            Stage::PreProcQ,
+        )
+        .await?;
+        if moved {
+            tracing::info!("job {job_id} has no experiments' metadata, so is preprocessed again");
+            let _ = std::fs::remove_file(pool.join(format!("{job_id}-expt-metadata.pickle")));
+        }
+    }
+    Ok(())
+}

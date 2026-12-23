@@ -22,7 +22,7 @@ tmp/
 backend_config.toml
 backend_config.**.toml
 !**/fixtures/backend_config**.toml
-!backend_config.example.toml
+!examples/backend_config.example.toml
 hardware-config.json
 instruments.yml
 calibration.seed.toml

@@ -1,0 +1,20 @@
+[package]
+name = "bcc-bookings"
+description = "The bookings of the Backend Control Computer's devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bcc-config.workspace = true
+bcc-db.workspace = true
+bcc-validation.workspace = true
+chrono.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+uuid = { version = "1", features = ["v4"] }
+
+[lints]
+workspace = true

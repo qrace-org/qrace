@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The `bcc` command: its arguments, and the running of the Backend Control Computer
+//! The Backend Control Computer's interface: every way a user reaches it, its REST API and its
+//! commands
 
 pub mod cli;
-pub mod start;
-pub mod worker;
+pub mod http;

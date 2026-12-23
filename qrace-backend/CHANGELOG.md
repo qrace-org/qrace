@@ -9,12 +9,40 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
+- Added `AGENTS.md`, and the layout rules to `CONTRIBUTING.md`
 - Added `docs/rewrite_gains_and_costs.md`, what rewriting the backend in Rust gained and cost, with the figures
   measured
+- Added a performance suite, `crates/bcc/tests/performance.rs`, run by hand: it measures start,
+  memory, endpoint latency and throughput, and jobs' time to a result, and fails on any measure
+  more than a tenth worse than a baseline of the same machine
 
 ### Changed
 
 - Moved `docs/rust/parity.md` to `docs/python_parity.md`
+- Moved the example configs into `examples/`, `.env.example` to `examples/env.example`,
+  `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`
+  into `.github/`; the packages install the examples where they did
+- Moved the libraries' crates into `crates/libs/`, `bcc-device` as `bcc-circuits`
+- Merged `bcc-api` into `bcc`, the interface: `bcc::http` serves the API, `bcc::cli` runs the
+  commands; the OpenAPI schema moved from `dev/openapi/` to `crates/bcc/openapi/`
+- Moved the JSON and value checks into `crates/libs/validation`, and the job file into the jobs
+  service, `crates/services/jobs`
+- Declared each route file's routes as a table of method, path and handler, which the router
+  matches in the Python backend's order
+- Gave each part of the business its service in `crates/services/`, owning its tables: `access`
+  (users, MSS's signatures, job tokens), `bookings`, `devices` (parameters, switch), `jobs`
+  (store, queue, MSS updates) and `recalibration`; `bcc-db` keeps the connection, statements,
+  migrations and locks, and the events kept for MSS moved to `bcc-mss`
+- Moved the supervisor of `bcc start`, and what tells systemd a process is alive, into
+  `crates/libs/supervisor`
+- Split `bcc-scheduler` by what each part is about: the loop, wake-ups and time limits stay in
+  `crates/libs/scheduler`, behind a `Work` trait; the job stages and their upkeep go to the
+  jobs service, running a recalibration to the recalibration service, what a worker runs a
+  device with to the devices service, and the dispatcher that composes them to `bcc worker`
+- Moved the rules behind the routes into the services: booking and cancelling a booking, and
+  submitting, cancelling and deleting a job, and a deleted user's jobs
+- Redrew the code map in `docs/design.md` as interface, services and libs, with the way a job
+  upload travels through them
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

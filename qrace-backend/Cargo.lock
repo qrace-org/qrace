@@ -194,33 +194,24 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 name = "bcc"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-api",
- "bcc-config",
- "bcc-device",
- "bcc-scheduler",
- "clap",
- "serde_json",
- "tempfile",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "bcc-api"
-version = "2027.2.0-rc.0"
-dependencies = [
  "axum",
  "base64",
+ "bcc-access",
+ "bcc-bookings",
+ "bcc-circuits",
  "bcc-config",
  "bcc-db",
- "bcc-device",
+ "bcc-devices",
  "bcc-executor",
+ "bcc-jobs",
  "bcc-mss",
+ "bcc-recalibration",
  "bcc-results",
  "bcc-scheduler",
+ "bcc-supervisor",
+ "bcc-validation",
  "chrono",
+ "clap",
  "futures-util",
  "httpdate",
  "indexmap",
@@ -237,6 +228,38 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tower",
  "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "bcc-access"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "base64",
+ "bcc-db",
+ "bcc-mss",
+ "chrono",
+ "hmac 0.12.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "bcc-bookings"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-config",
+ "bcc-db",
+ "bcc-validation",
+ "chrono",
+ "serde",
+ "thiserror",
  "uuid",
 ]
 
@@ -244,8 +267,8 @@ dependencies = [
 name = "bcc-calibrator"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "rfqontrol",
  "rfqontrol-tuner",
  "serde_json",
@@ -253,6 +276,22 @@ dependencies = [
  "thiserror",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
+]
+
+[[package]]
+name = "bcc-circuits"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-config",
+ "indexmap",
+ "regex",
+ "rfqontrol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
@@ -273,7 +312,6 @@ dependencies = [
 name = "bcc-db"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-config",
  "chrono",
  "indexmap",
  "serde",
@@ -285,19 +323,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-device"
+name = "bcc-devices"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
  "bcc-config",
- "indexmap",
- "regex",
- "rfqontrol",
- "serde",
+ "bcc-db",
+ "bcc-executor",
+ "bcc-mss",
+ "bcc-results",
  "serde_json",
- "tempfile",
  "thiserror",
  "tokio",
- "toml 1.2.3+spec-1.1.0",
+ "tracing",
 ]
 
 [[package]]
@@ -305,8 +343,8 @@ name = "bcc-executor"
 version = "2027.2.0-rc.0"
 dependencies = [
  "bcc-calibrator",
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "bcc-results",
  "chrono",
  "indexmap",
@@ -324,6 +362,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcc-jobs"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-bookings",
+ "bcc-circuits",
+ "bcc-config",
+ "bcc-db",
+ "bcc-devices",
+ "bcc-executor",
+ "bcc-mss",
+ "bcc-results",
+ "bcc-scheduler",
+ "bcc-validation",
+ "chrono",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "bcc-mss"
 version = "2027.2.0-rc.0"
 dependencies = [
@@ -335,7 +399,6 @@ dependencies = [
  "chrono",
  "des",
  "futures-util",
- "hmac 0.12.1",
  "md-5 0.10.6",
  "pkcs8",
  "rand 0.8.8",
@@ -354,11 +417,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcc-recalibration"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-circuits",
+ "bcc-config",
+ "bcc-db",
+ "bcc-devices",
+ "bcc-executor",
+ "bcc-scheduler",
+ "chrono",
+ "thiserror",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "bcc-results"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "hdf5-metno",
  "indexmap",
  "ndarray",
@@ -373,28 +452,29 @@ dependencies = [
 name = "bcc-scheduler"
 version = "2027.2.0-rc.0"
 dependencies = [
- "axum",
- "base64",
- "bcc-api",
- "bcc-config",
- "bcc-db",
- "bcc-device",
- "bcc-executor",
- "bcc-mss",
- "bcc-results",
- "chrono",
- "futures-util",
  "rustix",
- "serde_json",
- "sqlx",
  "tempfile",
  "thiserror",
  "tokio",
- "tokio-tungstenite",
- "tower",
+]
+
+[[package]]
+name = "bcc-supervisor"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-scheduler",
+ "rustix",
+ "tempfile",
  "tracing",
- "tracing-subscriber",
- "uuid",
+]
+
+[[package]]
+name = "bcc-validation"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "serde",
 ]
 
 [[package]]

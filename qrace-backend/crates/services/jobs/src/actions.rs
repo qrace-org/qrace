@@ -1,0 +1,139 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What a user does to a job through the API: submits, cancels and deletes it
+
+use bcc_config::DeviceSettings;
+use bcc_config::datetime::utc_now_str;
+use bcc_config::folders::{delete_job_files, wake_workers};
+use bcc_db::Db;
+use bcc_devices::parameters;
+use bcc_mss::MssClient;
+
+use crate::{Job, JobError, JobStatus, JobsStore, Stage, updates};
+
+/// A job file uploaded to the device
+pub struct Upload<'u> {
+    pub job_id: String,
+    pub user_id: String,
+    pub content: &'u [u8],
+    /// whether a booker's job waits for the time outside bookings
+    pub is_booking_excluded: bool,
+}
+
+/// Refuses a job whose id is taken
+pub async fn check_new(jobs: &JobsStore, job_id: &str) -> Result<(), JobError> {
+    if jobs.is_stored(job_id).await? {
+        return Err(JobError::Exists(job_id.to_owned()));
+    }
+    Ok(())
+}
+
+/// Keeps the job's file and queues the job for preprocessing, waking the device's heavy
+/// worker
+pub async fn enqueue(
+    jobs: &JobsStore,
+    db: &Db,
+    settings: &DeviceSettings,
+    backend_name: &str,
+    upload: Upload<'_>,
+) -> Result<Job, JobError> {
+    let pool = settings.job_upload_pool();
+    tokio::fs::create_dir_all(&pool).await?;
+    tokio::fs::write(pool.join(&upload.job_id), upload.content).await?;
+    let now = utc_now_str();
+    let job = Job {
+        job_id: upload.job_id,
+        device: backend_name.to_owned(),
+        calibration_date: parameters::calibration(db, backend_name)
+            .await?
+            .last_calibrated,
+        user_id: Some(upload.user_id),
+        estimated_duration: None,
+        timestamps: None,
+        stage: Stage::PreProcQ,
+        status: JobStatus::Pending,
+        failure_reason: None,
+        cancellation_reason: None,
+        download_url: None,
+        result: None,
+        created_at: Some(now.clone()),
+        updated_at: Some(now),
+    };
+    jobs.insert(&job, upload.is_booking_excluded).await?;
+    wake_workers(settings, "heavy");
+    Ok(job)
+}
+
+/// Cancels the job for the reason, and tells MSS, as a job cancelled with its job token, not
+/// through MSS, is news to MSS
+pub async fn cancel(
+    jobs: &JobsStore,
+    db: &Db,
+    mss: &MssClient,
+    job_id: &str,
+    reason: String,
+) -> Result<(), JobError> {
+    let job = jobs
+        .mark_ended(job_id, |job| {
+            job.status = JobStatus::Cancelled;
+            job.cancellation_reason = Some(reason);
+            job.updated_at = Some(utc_now_str());
+        })
+        .await?;
+    updates::send(db, mss, &job).await?;
+    Ok(())
+}
+
+/// Cancels the user's jobs that have not ended, and removes the user from their jobs
+pub async fn forget_user(jobs: &JobsStore, user_id: &str) -> Result<(), JobError> {
+    for job in jobs.find(Some(user_id), None, 0, None).await? {
+        if job.status.is_terminal() {
+            continue;
+        }
+        let cancelled = jobs
+            .mark_ended(&job.job_id, |job| {
+                job.status = JobStatus::Cancelled;
+                job.cancellation_reason = Some("Cancelled on user deletion".to_owned());
+                job.updated_at = Some(utc_now_str());
+            })
+            .await;
+        match cancelled {
+            // it may end after it was found
+            Ok(_) | Err(JobError::AlreadyEnded(..)) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    jobs.clear_user(user_id).await?;
+    Ok(())
+}
+
+/// Deletes the job and its files, having cancelled it unless it had ended
+pub async fn delete(
+    jobs: &JobsStore,
+    db: &Db,
+    mss: &MssClient,
+    settings: &DeviceSettings,
+    job: &Job,
+) -> Result<(), JobError> {
+    let job_id = job.job_id.as_str();
+    if !job.status.is_terminal() {
+        match cancel(jobs, db, mss, job_id, "Cancelled by a user".to_owned()).await {
+            // it may end after it was found
+            Err(JobError::AlreadyEnded(..)) => {}
+            result => result?,
+        }
+    }
+    let experiment_folder = jobs.delete(job_id).await?;
+    delete_job_files(settings, job_id, experiment_folder.as_deref())?;
+    Ok(())
+}

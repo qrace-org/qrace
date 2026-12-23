@@ -65,7 +65,7 @@ openssl rsa -pubout -in private-mss-key.pem -out public-mss-key.pem
 
 - Create the `.env` file. `BCC_DEFAULT_PREFIX` is the name MSS knows the backend by, and the
   backend expects MSS at `http://localhost:8002`; set `BCC_MSS_MACHINE_ROOT_URL` if yours is
-  elsewhere. Every other setting, its default and what it does, is in `.env.example`.
+  elsewhere. Every other setting, its default and what it does, is in `examples/env.example`.
 
 ```shell
 cat > .env <<EOF
@@ -105,8 +105,8 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 
 | Document | Read it to |
 | --- | --- |
-| [DESIGN.md](./DESIGN.md) | understand how the backend is built, before changing it |
-| [ROADMAP.md](./ROADMAP.md) | see what is planned |
+| [docs/design.md](./docs/design.md) | understand how the backend is built, before changing it |
+| [docs/roadmap.md](./docs/roadmap.md) | see what is planned |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | run the tests and follow the code conventions |
 | [docs/configuration.md](./docs/configuration.md) | configure a device, real or simulated |
 | [docs/deployment.md](./docs/deployment.md) | install and run the backend as a service |

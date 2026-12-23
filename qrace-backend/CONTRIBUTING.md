@@ -100,10 +100,10 @@ Each crate's tests are in its `tests/` folder, with shared helpers in `tests/com
 beside their code in `src/`. `tests/fixtures/` holds the configs of the simulated devices and
 the reference data the crates share.
 
-- `crates/bcc-api/tests/` drives each route through the app, with a mock MSS.
-- `crates/bcc-device/tests/schedule_snapshots.rs` checks that random circuits still play what
+- `crates/bcc/tests/` drives each route through the app, with a mock MSS.
+- `crates/libs/circuits/tests/schedule_snapshots.rs` checks that random circuits still play what
   they did before the v2026.11 refactor.
-- `crates/bcc-api/tests/openapi.rs` checks that `dev/openapi/openapi.json`, the schema MSS and
+- `crates/bcc/tests/openapi.rs` checks that `crates/bcc/openapi/openapi.json`, the schema MSS and
   the SDK generate their models from, is served unchanged.
 
 ### Before a merge request
@@ -112,6 +112,11 @@ the reference data the crates share.
 - tergite-frontend's [`dev/e2e_native_test.sh`](https://github.com/tergite/tergite-frontend/blob/main/dev/e2e_native_test.sh)
   against this checkout: `BACKEND_PATH=../tergite-backend ./dev/e2e_native_test.sh`;
 - the change tried on a running BCC with a simulated device and MSS.
+- for a change that may touch speed or memory, the performance suite, on the machine its
+  baseline was recorded on, which fails if any measure is more than a tenth worse:
+  `cargo test --release -p bcc --test performance -- --ignored --nocapture`. A baseline
+  belongs to one machine: record one of your own with `BCC_PERF_RECORD=1` into a file that
+  `BCC_PERF_BASELINE` names, before the change, and compare after it.
 
 CI (GitLab, mirrored by GitHub Actions) checks the formatting, runs clippy and the tests on
 every push, and builds the packages on every `v*` tag.
@@ -120,16 +125,44 @@ every push, and builds the packages on every `v*` tag.
 
 | Task | Where |
 | --- | --- |
-| New endpoint | a route in `crates/bcc-api/src/routes/`, its entry in `dev/openapi/openapi.json`, and a test in `crates/bcc-api/tests/` |
-| New setting | a field of `DeviceSettings` in `crates/bcc-config/src/settings.rs` **and** an entry in `.env.example` |
-| New table | the queries in `crates/bcc-db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
-| New event to MSS | the events in `crates/bcc-mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
-| New job stage or scheduling rule | `crates/bcc-scheduler/src/dispatcher.rs` and `crates/bcc-db/src/dispatch.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
+| New endpoint | a route in `crates/bcc/src/http/routes/`, its entry in `crates/bcc/openapi/openapi.json`, and a test in `crates/bcc/tests/` |
+| New setting | a field of `DeviceSettings` in `crates/libs/config/src/settings.rs` **and** an entry in `examples/env.example` |
+| New table | the queries in the service that owns it, `crates/services/<service>/src/`, and a new revision in `crates/libs/db/src/migrations.rs` with its SQL for both databases |
+| New event to MSS | the events in `crates/libs/mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
+| New job stage or scheduling rule | `crates/services/jobs/src/steps.rs` and `queue.rs`, and the order a worker takes them in, `crates/bcc/src/cli/worker/dispatcher.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
 | New executor | [docs/executors.md](./docs/executors.md#adding-an-executor) |
 
-Read [DESIGN.md](./DESIGN.md) first for how the code is laid out.
+Read [docs/design.md](./docs/design.md) first for how the code is laid out.
 
 ## Conventions
+
+### Layout
+
+The folders show the architecture, so that how a request travels can be read off the tree.
+
+1. **Three parts.** `crates/bcc` is the **interface**: every way a user reaches the backend,
+   its HTTP routes and its commands. `crates/services` holds the **services**, the backend's
+   business, a folder each: access, bookings, jobs, recalibration, devices. `crates/libs`
+   holds the **libs**, what the business uses but is not about: the scheduler, the
+   supervisor, circuits, the executor, results, MSS, the database, the config.
+2. **Follow the user.** Something a user reaches directly, with a request or a command, is
+   interface. Something only reached through other code is a service, if it is what the
+   backend is for, or a lib, if it is plumbing. A worker is started by `bcc start`, so it is
+   not interface: `cli/worker` hands the jobs and recalibration services to the scheduler
+   lib, which runs them.
+3. **Inward only.** The interface calls services and libs; services call libs, and other
+   services without a cycle; libs call neither. A lib that needs a service's behaviour takes
+   it as an argument.
+4. **A service owns its data.** Its tables' queries sit in its folder; the database lib only
+   connects, runs statements, migrates and locks.
+5. **A folder holds one kind of thing.** `routes/` holds routes and nothing else; reading a
+   request lives in `requests/`, the logic a route calls in a service.
+6. **Routes are declared.** Each file in `routes/` opens with its table of method, path and
+   handler, so a path and the code that serves it sit side by side.
+7. **Utils stay by their user.** A helper used in one place sits next to it, in that folder's
+   `util.rs`; once a second component needs it, it moves to a lib.
+8. **The root holds what tools look for there.** Example configs are in `examples/`, design
+   notes in `docs/`.
 
 ### Code structure
 
@@ -144,10 +177,11 @@ rules, and code a change touches is brought in line with them.
    becomes the name of a function.
 4. **Data is a struct; state gets a type that owns it.** A component that owns state across
    calls (a websocket, the dispatcher) is a type with methods; stateless behaviour is a free
-   function with explicit arguments. No trait with one implementation.
+   function with explicit arguments. No trait with one implementation, but the one a lib
+   declares for what it is given, as the scheduler's `Work`.
 5. **Dependencies arrive as arguments.** Nothing reads a global or the environment, except
-   where a process starts up (see [DESIGN.md](./DESIGN.md#startup)).
-6. **One home per kind of thing.** Status codes only in `bcc-api`; the crates below return
+   where a process starts up (see [docs/design.md](./docs/design.md#startup)).
+6. **One home per kind of thing.** Status codes only in `crates/bcc/src/http`; the crates below return
    their own errors.
 7. **Everything a device owns is keyed by the device.** One process serves several devices.
 8. **Prefer a reputable library to our own code.** The commit that adds our own says why.
@@ -181,7 +215,7 @@ rules, and code a change touches is brought in line with them.
 
 Versions are `{year}.{month}.{patch}`, e.g. `2026.06.0`. A release bumps the version in
 the workspace's `Cargo.toml` (without the month's leading zero, as `2026.6.0`), updates
-`Cargo.lock` and the `info.version` of `dev/openapi/openapi.json`, and dates the `[Unreleased]`
+`Cargo.lock` and the `info.version` of `crates/bcc/openapi/openapi.json`, and dates the `[Unreleased]`
 section of the changelog.
 
 ## References

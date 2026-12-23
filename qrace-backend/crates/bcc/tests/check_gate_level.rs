@@ -12,7 +12,7 @@
 
 //! The `bcc check-gate-level` command
 
-#[path = "../../bcc-config/tests/common/mod.rs"]
+#[path = "../../libs/config/tests/common/mod.rs"]
 mod common;
 
 use std::process::{Command, Output};

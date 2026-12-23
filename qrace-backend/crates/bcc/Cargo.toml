@@ -1,6 +1,6 @@
 [package]
 name = "bcc"
-description = "The command that runs the Backend Control Computer"
+description = "The Backend Control Computer: its REST API and its commands"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,19 +8,46 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-api = { path = "../bcc-api" }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+bcc-access.workspace = true
+bcc-bookings.workspace = true
+bcc-circuits.workspace = true
 bcc-config.workspace = true
-bcc-device.workspace = true
-bcc-scheduler = { path = "../bcc-scheduler" }
-tracing = "0.1"
+bcc-db.workspace = true
+bcc-devices.workspace = true
+bcc-executor.workspace = true
+bcc-jobs.workspace = true
+bcc-mss.workspace = true
+bcc-recalibration.workspace = true
+bcc-scheduler.workspace = true
+bcc-supervisor.workspace = true
+bcc-validation.workspace = true
+chrono.workspace = true
 clap.workspace = true
-tokio = { workspace = true, features = ["signal"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+httpdate = "1"
+indexmap.workspace = true
+md-5 = "0.10"
+rand = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "signal"] }
+tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-serde_json.workspace = true
+base64 = "0.22"
+bcc-results.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+num-complex = "0.4"
+sqlx = { workspace = true }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio-tungstenite = "0.26"
 toml.workspace = true
+tower = { version = "0.5", features = ["util"] }
 
 [lints]
 workspace = true

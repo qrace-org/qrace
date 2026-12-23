@@ -4,18 +4,18 @@ The executor compiles a job's circuits into the device's native programs and run
 page is for contributors who change how circuits compile or run. What the backend does to a
 circuit that can change a job's *results* is in [how_circuits_run.md](how_circuits_run.md).
 
-The backend has one executor, `RfqontrolExecutor` (`crates/bcc-executor`, with the device
-and compilation side in `crates/bcc-device`). It
+The backend has one executor, `RfqontrolExecutor` (`crates/libs/executor`, with the device
+and compilation side in `crates/libs/circuits`). It
 compiles each circuit as an OpenQASM 3 program with rfqontrol and runs it with rfqontrol's own
 driver on Qblox clusters, or on rfqontrol's twin of a simulated chip (see
 [below](#simulated-devices)). It recalibrates with rfqontrol-tuner; what is left of it is in
-[ROADMAP.md](../ROADMAP.md).
+[roadmap.md](./roadmap.md).
 
 ## What an executor does
 
 The executor holds the state a device's jobs run with: its instruments, real clusters or the
 twin of a simulated chip. A heavy worker drives it through the `Executor` trait
-(`crates/bcc-scheduler/src/executor.rs`):
+(`crates/libs/executor/src/shared.rs`):
 
 | Method | Does |
 | --- | --- |
@@ -32,11 +32,11 @@ A job goes through it in three steps:
    classical register.
 
 Only a heavy worker builds the executor. The API reads the circuits of jobs as they are
-uploaded with `bcc-device`, which starts no instrument or twin.
+uploaded with `bcc-circuits`, which starts no instrument or twin.
 
 ## Gate-level jobs
 
-A job file's `params` (`CircuitJobParams`, in `crates/bcc-device/src/circuit.rs`) hold OpenQASM 3
+A job file's `params` (`CircuitJobParams`, in `crates/libs/circuits/src/circuit.rs`) hold OpenQASM 3
 circuits, with `shots`, `meas_level` (1 or 2) and `meas_return`. Each circuit has a `name`, its
 `qasm` and, optionally, `num_clbits`: if given, it must match the classical bits the OpenQASM
 declares; if not, the circuit has those.
@@ -179,7 +179,7 @@ calibration may be off, as on a real chip. How to configure one is in
 [configuration.md](configuration.md#simulated-devices). A device with a dummy cluster and no
 chip, or a chip behind an instrument that is not a dummy, refuses to start.
 
-**How it plugs in.** The executor starts rfqontrol's twin with that chip (`crates/bcc-executor/src/twin.rs`),
+**How it plugs in.** The executor starts rfqontrol's twin with that chip (`crates/libs/executor/src/twin.rs`),
 wired as the hardware config connects the instruments file's cluster, and runs on the twin's
 cluster with the driver that runs real ones. The twin plays one cluster: rfqontrol's twin can
 play several, wired by a `synq` cable, but the executor does not start them in step. The chip
@@ -213,14 +213,14 @@ current when it starts, as a real rack keeps it from the recalibration before.
    `Executor` trait above. If the backend needs a tune-up, such as training a discriminator,
    do it in the constructor and put the result in its backend config; the heavy worker
    publishes that config to MSS once the executor is loaded.
-2. **Compile circuits.** `bcc_device::read_circuit` gives you where a circuit's acquisitions
+2. **Compile circuits.** `bcc_circuits::read_circuit` gives you where a circuit's acquisitions
    go, a channel each, and what its pulse-level blocks do. Compile the circuit's OpenQASM,
    with the device's calibration, into what your backend runs, and keep that readout with it.
    Refuse anything you cannot play.
 3. **Load it** where the heavy worker builds its executor
-   (`crates/bcc-scheduler/src/resources.rs`), by a new setting in
-   `crates/bcc-config/src/settings.rs` or a section of the backend config.
-4. **Wire it up.** Add its settings to `.env.example` and example configs beside
+   (`crates/services/devices/src/resources.rs`), by a new setting in
+   `crates/libs/config/src/settings.rs` or a section of the backend config.
+4. **Wire it up.** Add its settings to `examples/env.example` and example configs beside
    `hardware-config.example.json`, and have `pkg/provision.sh` write them for a new instance.
    Document it here.
 5. **Test it.** Run the whole suite.
