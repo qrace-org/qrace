@@ -21,8 +21,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - `--workers`, and `bcc serve --reload`, are accepted but have no effect, and `bcc` says so as it starts.
   `WEB_CONCURRENCY` is not read.
 - A preprocessed job's metadata is kept as JSON instead of a Python pickle. A job still waiting to execute after an
-  upgrade is preprocessed again from its uploaded file. Rolled back to 2027.01.0-rc.2, such a job that waits to
-  execute fails; drain the queue first.
+  upgrade is preprocessed again from its uploaded file, and so it is after a rollback to a Python release after
+  2027.01.0-rc.2. Rolled back to 2027.01.0-rc.2 itself, such a job fails; drain the queue first.
 - A worker whose stage runs past its time limit and cannot be interrupted fails the job and exits, and `bcc start`
   restarts it at once.
 - A shot's memory holds registers of 64 or more classical bits whole.
