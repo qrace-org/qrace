@@ -78,6 +78,7 @@ impl Serialize for Measurement {
     }
 }
 
+// `'de` is serde's: the lifetime of the input being read, which nothing here borrows
 impl<'de> Deserialize<'de> for Measurement {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let (qubit_id, clbit) = Deserialize::deserialize(deserializer)?;

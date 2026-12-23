@@ -33,26 +33,36 @@ impl Frame {
             [parent, child, "coupler"] => (FrameKind::Coupler, vec![parent, child]),
             _ => return None,
         };
-        let qubit_ids = qubits
-            .into_iter()
-            .map(|qubit| {
-                let digits = qubit.strip_prefix('q')?;
-                if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-                    return None;
-                }
-                Some(digits.parse().unwrap_or(i64::MAX))
-            })
-            .collect::<Option<Vec<i64>>>()?;
+        let mut qubit_ids = Vec::new();
+        for qubit in qubits {
+            qubit_ids.push(parse_id(qubit)?);
+        }
         Some(Self { kind, qubit_ids })
     }
 
     /// Whether the name is a frame's, its qubits' ids written as the hardware config writes
     /// them, in two digits at least
     pub fn is_canonical(name: &str) -> bool {
-        Self::from_name(name).is_some()
-            && name
-                .split('_')
-                .filter_map(|part| part.strip_prefix('q'))
-                .all(|digits| digits.len() == 2 || (digits.len() > 2 && !digits.starts_with('0')))
+        if Self::from_name(name).is_none() {
+            return false;
+        }
+        for part in name.split('_') {
+            if let Some(digits) = part.strip_prefix('q') {
+                let is_padded = digits.len() == 2 || (digits.len() > 2 && !digits.starts_with('0'));
+                if !is_padded {
+                    return false;
+                }
+            }
+        }
+        true
     }
+}
+
+/// The number of a qubit's id, `q` and digits; one too large to hold is the largest
+fn parse_id(qubit: &str) -> Option<i64> {
+    let digits = qubit.strip_prefix('q')?;
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(digits.parse().unwrap_or(i64::MAX))
 }

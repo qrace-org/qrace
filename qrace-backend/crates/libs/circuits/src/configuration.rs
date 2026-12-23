@@ -14,9 +14,9 @@
 //! is compiled, and that by which a circuit is read, which no calibration changes
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use bcc_config::device_parameters::BackendConfig;
+use bcc_config::device_parameters::{BackendConfig, FrameKind};
 use indexmap::IndexMap;
 use rfqontrol::schedule::{Complex64, QuantumDevice};
 use serde_json::Value;
@@ -34,6 +34,9 @@ const STAND_IN_SAMPLES: [f64; 4] = [0.5, 0.5, 0.5, 0.5];
 /// how many reading configurations are kept, as the Python backend keeps
 const CACHE_SIZE: usize = 16;
 
+/// The reading configurations made, the last used at the end
+// `Mutex`: one cache for every thread; `Arc`: a configuration stays in use after the cache
+// has dropped it
 type Cache = Mutex<Vec<(ReadingKey, Arc<QuantumDevice>)>>;
 
 /// Why a device configuration cannot be made
@@ -58,16 +61,7 @@ pub fn get_device_config(
     let device = get_device(config)?;
     let ahead = get_ahead_qubits(&device, config, hardware_config);
     let qubit_ids = config.device_config.qubit_numbers();
-    let mut elements = Vec::new();
-    for &qubit_id in &qubit_ids {
-        let name = get_element_name(qubit_id);
-        let empty = Qubit {
-            name: name.clone(),
-            ..Qubit::default()
-        };
-        let qubit = device.qubits.get(&qubit_id).unwrap_or(&empty);
-        elements.push((name, element(qubit, ahead.contains(&qubit_id))?));
-    }
+    let elements = elements(&device, &qubit_ids, &ahead)?;
     let document = object! {
         "name" => config.general_config.name.as_str(),
         "scheduling_strategy" => "alap",
@@ -93,6 +87,25 @@ pub fn get_device_config(
     Ok(QuantumDevice::from_json(&document.text())?)
 }
 
+/// Each of the qubits' transmons, those without a calibration left without pulses
+fn elements(
+    device: &Device,
+    qubit_ids: &[i64],
+    ahead: &BTreeSet<i64>,
+) -> Result<Vec<(String, Doc)>, DeviceError> {
+    let mut elements = Vec::new();
+    for &qubit_id in qubit_ids {
+        let name = get_element_name(qubit_id);
+        let empty = Qubit {
+            name: name.clone(),
+            ..Qubit::default()
+        };
+        let qubit = device.qubits.get(&qubit_id).unwrap_or(&empty);
+        elements.push((name, element(qubit, ahead.contains(&qubit_id))?));
+    }
+    Ok(elements)
+}
+
 /// What a reading configuration is made of
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ReadingKey {
@@ -114,6 +127,7 @@ pub fn get_reading_config(
     couplings: &[(i64, i64)],
     frames: &[(String, String, f64)],
 ) -> Result<Arc<QuantumDevice>, rfqontrol::Error> {
+    // made on first use, then kept for as long as the process runs
     static CACHE: LazyLock<Cache> = LazyLock::new(|| Mutex::new(Vec::new()));
     let key = ReadingKey {
         qubit_ids: qubit_ids.to_vec(),
@@ -123,33 +137,32 @@ pub fn get_reading_config(
             .map(|(name, port, frequency)| (name.clone(), port.clone(), frequency.to_bits()))
             .collect(),
     };
-    let cached = {
-        let mut cache = CACHE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        cache
-            .iter()
-            .position(|(other, _)| *other == key)
-            .map(|index| {
-                // the last used is at the end
-                let entry = cache.remove(index);
-                let device = entry.1.clone();
-                cache.push(entry);
-                device
-            })
-    };
-    if let Some(device) = cached {
+    if let Some(device) = take_cached(&CACHE, &key) {
         return Ok(device);
     }
+    // built without holding the lock, so that others need not wait for it
     let device = Arc::new(build_reading_config(qubit_ids, couplings, frames)?);
-    let mut cache = CACHE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    keep_cached(&CACHE, key, device.clone());
+    Ok(device)
+}
+
+/// The configuration kept for the key, moved to the end as the last used
+fn take_cached(cache: &Cache, key: &ReadingKey) -> Option<Arc<QuantumDevice>> {
+    let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    let index = cache.iter().position(|(other, _)| other == key)?;
+    let entry = cache.remove(index);
+    let device = entry.1.clone();
+    cache.push(entry);
+    Some(device)
+}
+
+/// Keeps the configuration, dropping the one used longest ago if the cache is full
+fn keep_cached(cache: &Cache, key: ReadingKey, device: Arc<QuantumDevice>) {
+    let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
     if cache.len() >= CACHE_SIZE {
         cache.remove(0);
     }
-    cache.push((key, device.clone()));
-    Ok(device)
+    cache.push((key, device));
 }
 
 fn build_reading_config(
@@ -158,56 +171,11 @@ fn build_reading_config(
     frames: &[(String, String, f64)],
 ) -> Result<QuantumDevice, rfqontrol::Error> {
     let element_names: Vec<String> = qubit_ids.iter().map(|&id| get_element_name(id)).collect();
-    let samples = || Doc::List(STAND_IN_SAMPLES.iter().map(|&s| s.into()).collect());
-    let mut edge_map: IndexMap<String, Doc> = IndexMap::new();
-    for &pair in couplings {
-        // either way round, as a CZ is the same
-        for (control, target) in [pair, (pair.1, pair.0)] {
-            let (parent, child) = (get_element_name(control), get_element_name(target));
-            let edge = format!("{parent}_{child}");
-            edge_map.insert(
-                edge.clone(),
-                object! {
-                    "edge_type" => "CompositeSquareEdge",
-                    "parent_element_name" => parent,
-                    "child_element_name" => child,
-                    "cz" => object! {
-                        "parent_phase_correction" => 0.0,
-                        "child_phase_correction" => 0.0,
-                        "flux_pulse" => object! {
-                            "wait_time" => Doc::Int(0),
-                            "port" => format!("gate:{edge}:fl"),
-                            "clock" => "cl0.baseband",
-                            "samples" => samples(),
-                        },
-                    },
-                },
-            );
-        }
-    }
-    let mut frame_map: IndexMap<String, Doc> = IndexMap::new();
-    for (name, port, frequency) in frames {
-        let elements: Vec<Doc> = Frame::from_name(name)
-            .map(|frame| frame.qubit_ids)
-            .unwrap_or_default()
-            .into_iter()
-            .map(get_element_name)
-            .filter(|element| element_names.contains(element))
-            .map(Doc::from)
-            .collect();
-        frame_map.insert(
-            name.clone(),
-            object! {
-                "port" => port.as_str(),
-                "clock" => port.replace(':', "."),
-                "frequency" => *frequency,
-                "elements" => elements,
-            },
-        );
-    }
+    let edge_map = stand_in_edges(couplings);
+    let frame_map = reading_frames(frames, &element_names);
     let stand_ins = element_names
         .iter()
-        .map(|name| (name.clone(), stand_in_element(name, samples())))
+        .map(|name| (name.clone(), stand_in_element(name, stand_in_samples())))
         .collect();
     let document = object! {
         "name" => "reading",
@@ -229,6 +197,72 @@ fn build_reading_config(
         },
     };
     QuantumDevice::from_json(&document.text())
+}
+
+fn stand_in_samples() -> Doc {
+    Doc::List(STAND_IN_SAMPLES.iter().map(|&s| s.into()).collect())
+}
+
+/// An edge with a stand-in CZ for each coupling
+fn stand_in_edges(couplings: &[(i64, i64)]) -> IndexMap<String, Doc> {
+    let mut edge_map: IndexMap<String, Doc> = IndexMap::new();
+    for &pair in couplings {
+        // either way round, as a CZ is the same
+        for (control, target) in [pair, (pair.1, pair.0)] {
+            let (parent, child) = (get_element_name(control), get_element_name(target));
+            let edge = format!("{parent}_{child}");
+            edge_map.insert(
+                edge.clone(),
+                object! {
+                    "edge_type" => "CompositeSquareEdge",
+                    "parent_element_name" => parent,
+                    "child_element_name" => child,
+                    "cz" => object! {
+                        "parent_phase_correction" => 0.0,
+                        "child_phase_correction" => 0.0,
+                        "flux_pulse" => object! {
+                            "wait_time" => Doc::Int(0),
+                            "port" => format!("gate:{edge}:fl"),
+                            "clock" => "cl0.baseband",
+                            "samples" => stand_in_samples(),
+                        },
+                    },
+                },
+            );
+        }
+    }
+    edge_map
+}
+
+/// The frames a circuit may play on, each with those of the elements it acts on
+fn reading_frames(
+    frames: &[(String, String, f64)],
+    element_names: &[String],
+) -> IndexMap<String, Doc> {
+    let mut frame_map: IndexMap<String, Doc> = IndexMap::new();
+    for (name, port, frequency) in frames {
+        let qubit_ids = match Frame::from_name(name) {
+            Some(frame) => frame.qubit_ids,
+            None => Vec::new(),
+        };
+        let mut elements: Vec<Doc> = Vec::new();
+        for qubit_id in qubit_ids {
+            let element = get_element_name(qubit_id);
+            if element_names.contains(&element) {
+                elements.push(element.into());
+            }
+        }
+        frame_map.insert(
+            name.clone(),
+            object! {
+                "port" => port.as_str(),
+                "clock" => port.replace(':', "."),
+                "frequency" => *frequency,
+                "elements" => elements,
+            },
+        );
+    }
+    frame_map
 }
 
 fn stand_in_element(name: &str, samples: Doc) -> Doc {
@@ -349,19 +383,8 @@ fn frames(config: &BackendConfig, ahead: &BTreeSet<i64>) -> Result<Doc, DeviceEr
             .iter()
             .map(|&id| get_element_name(id))
             .collect();
-        use bcc_config::device_parameters::FrameKind::{Coupler, Drive, Readout};
-        let (port, clock) = match frame.kind {
-            Drive => (format!("{}:mw", elements[0]), format!("{}.01", elements[0])),
-            Readout => (
-                format!("{}:res", elements[0]),
-                format!("{}.ro", elements[0]),
-            ),
-            Coupler => {
-                let coupler = elements.join("_");
-                (format!("{coupler}:fl"), format!("{coupler}.cz"))
-            }
-        };
-        let negates_phase = frame.kind == Drive && ahead.contains(&frame.qubit_ids[0]);
+        let (port, clock) = port_and_clock(frame.kind, &elements);
+        let negates_phase = frame.kind == FrameKind::Drive && ahead.contains(&frame.qubit_ids[0]);
         frames.push((
             name,
             object! {
@@ -374,6 +397,21 @@ fn frames(config: &BackendConfig, ahead: &BTreeSet<i64>) -> Result<Doc, DeviceEr
         ));
     }
     Ok(Doc::Map(frames))
+}
+
+/// The port and clock of a frame of the kind on the elements
+fn port_and_clock(kind: FrameKind, elements: &[String]) -> (String, String) {
+    match kind {
+        FrameKind::Drive => (format!("{}:mw", elements[0]), format!("{}.01", elements[0])),
+        FrameKind::Readout => (
+            format!("{}:res", elements[0]),
+            format!("{}.ro", elements[0]),
+        ),
+        FrameKind::Coupler => {
+            let coupler = elements.join("_");
+            (format!("{coupler}:fl"), format!("{coupler}.cz"))
+        }
+    }
 }
 
 fn names(qubit_ids: &[i64]) -> Vec<Doc> {

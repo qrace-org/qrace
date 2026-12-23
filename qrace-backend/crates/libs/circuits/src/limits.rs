@@ -17,6 +17,7 @@ use bcc_config::ConfigError;
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, FrameKind, PulseLimits};
 use indexmap::IndexMap;
 
+use crate::device::{get_element_name, parse_qubit_name};
 use crate::frame::Frame;
 use crate::pulses::{PulseOperation, PulseUse};
 use crate::refusal::CircuitError;
@@ -28,6 +29,8 @@ use crate::refusal::CircuitError;
 /// frame's frequency for how far it moves the frame from its calibrated frequency, and each
 /// capture for its duration; each frame's energy per shot and over the job, and the duration of a
 /// circuit's blocks per shot, for theirs.
+// `'a`: the circuits' pulses are borrowed, and `impl IntoIterator` takes them from any
+// collection or iterator
 pub fn check_pulse_limits<'a>(
     circuits: impl IntoIterator<Item = Option<&'a PulseUse>>,
     shots: u64,
@@ -89,22 +92,25 @@ pub fn get_calibrated_frame_frequencies(
         if full_name.is_empty() {
             continue;
         }
-        let qubits = full_name
-            .split('_')
-            .map(|qubit| {
-                crate::device::parse_qubit_name(qubit)
-                    .map(crate::device::get_element_name)
-                    .ok_or_else(|| {
-                        ConfigError::Refused(format!(
-                            "invalid literal for int() with base 10: '{}'",
-                            qubit.trim_start_matches('q')
-                        ))
-                    })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        frequencies.insert(format!("{}_coupler", qubits.join("_")), frequency.value);
+        let name = coupler_frame_name(full_name)?;
+        frequencies.insert(name, frequency.value);
     }
     Ok(frequencies)
+}
+
+/// The name of the flux frame of a coupler named after its qubits, their numbers padded
+fn coupler_frame_name(full_name: &str) -> Result<String, ConfigError> {
+    let mut qubits = Vec::new();
+    for qubit in full_name.split('_') {
+        let Some(id) = parse_qubit_name(qubit) else {
+            return Err(ConfigError::Refused(format!(
+                "invalid literal for int() with base 10: '{}'",
+                qubit.trim_start_matches('q')
+            )));
+        };
+        qubits.push(get_element_name(id));
+    }
+    Ok(format!("{}_coupler", qubits.join("_")))
 }
 
 /// Checks a circuit's pulses keep to the limits, and gets each frame's energy in a shot
@@ -119,40 +125,9 @@ fn check_circuit_pulses(
         let calibrated = *frame_frequencies.get(frame).ok_or_else(|| {
             CircuitError::unsupported(format!("frame {frame} is not one of the device's"))
         })?;
-        match op {
-            PulseOperation::Play {
-                num_samples,
-                peak,
-                energy,
-                ..
-            } => {
-                check_at_most(
-                    || format!("the amplitude of a waveform on {frame}"),
-                    *peak,
-                    kind_limit(&limits.max_amplitude, frame)?,
-                    None,
-                )?;
-                check_at_most(
-                    || format!("the samples of a waveform on {frame}"),
-                    *num_samples as f64,
-                    limits.max_samples_per_waveform as f64,
-                    None,
-                )?;
-                *energies.entry(frame.to_owned()).or_insert(0.0) += energy;
-            }
-            PulseOperation::FrequencySetting { frequency, .. } => check_at_most(
-                || format!("moving {frame} from its calibrated frequency"),
-                (frequency - calibrated).abs(),
-                limits.max_frequency_offset,
-                Some((1e6, "MHz")),
-            )?,
-            PulseOperation::Capture { duration, .. } => check_at_most(
-                || format!("a capture on {frame}"),
-                *duration,
-                limits.max_capture_duration,
-                Some((1e-6, "us")),
-            )?,
-            PulseOperation::FrameUse { .. } => {}
+        check_operation(op, calibrated, limits)?;
+        if let PulseOperation::Play { energy, .. } = op {
+            *energies.entry(frame.to_owned()).or_insert(0.0) += energy;
         }
     }
     check_at_most(
@@ -173,6 +148,46 @@ fn check_circuit_pulses(
     Ok(energies)
 }
 
+/// Checks one use of a frame, calibrated at the frequency, keeps to the limits
+fn check_operation(
+    op: &PulseOperation,
+    calibrated: f64,
+    limits: &PulseLimits,
+) -> Result<(), CircuitError> {
+    let frame = op.frame();
+    match op {
+        PulseOperation::Play {
+            num_samples, peak, ..
+        } => {
+            check_at_most(
+                || format!("the amplitude of a waveform on {frame}"),
+                *peak,
+                kind_limit(&limits.max_amplitude, frame)?,
+                None,
+            )?;
+            check_at_most(
+                || format!("the samples of a waveform on {frame}"),
+                *num_samples as f64,
+                limits.max_samples_per_waveform as f64,
+                None,
+            )
+        }
+        PulseOperation::FrequencySetting { frequency, .. } => check_at_most(
+            || format!("moving {frame} from its calibrated frequency"),
+            (frequency - calibrated).abs(),
+            limits.max_frequency_offset,
+            Some((1e6, "MHz")),
+        ),
+        PulseOperation::Capture { duration, .. } => check_at_most(
+            || format!("a capture on {frame}"),
+            *duration,
+            limits.max_capture_duration,
+            Some((1e-6, "us")),
+        ),
+        PulseOperation::FrameUse { .. } => Ok(()),
+    }
+}
+
 /// The limit of the frame's kind
 fn kind_limit(limits: &IndexMap<FrameKind, f64>, frame: &str) -> Result<f64, CircuitError> {
     let kind = Frame::from_name(frame)
@@ -190,6 +205,7 @@ fn kind_limit(limits: &IndexMap<FrameKind, f64>, frame: &str) -> Result<f64, Cir
 
 /// Checks the value of what is described is at most the limit, both shown in the unit of the
 /// given size and name
+// `what` is a closure, so that the description is written only for a value that is refused
 fn check_at_most(
     what: impl FnOnce() -> String,
     value: f64,

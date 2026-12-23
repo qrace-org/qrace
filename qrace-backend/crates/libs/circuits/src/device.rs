@@ -16,7 +16,8 @@ use std::collections::BTreeSet;
 
 use bcc_config::ConfigError;
 use bcc_config::device_parameters::{
-    BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, PhaseDirection, Scalar,
+    BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, PhaseDirection,
+    QubitCalibration, ResonatorCalibration, Scalar,
 };
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -123,38 +124,17 @@ pub fn get_device(config: &BackendConfig) -> Result<Device, DeviceError> {
         return Ok(Device::default());
     }
     let calibration = DeviceCalibration::from_config(config)?;
-    let resonators: IndexMap<Option<i64>, _> = calibration
-        .resonators
-        .iter()
-        .flatten()
-        .map(|resonator| (resonator.id, resonator))
-        .collect();
+    let mut resonators = IndexMap::new();
+    for resonator in calibration.resonators.iter().flatten() {
+        resonators.insert(resonator.id, resonator);
+    }
     let mut qubits = IndexMap::new();
     for qubit in &calibration.qubits {
         let Some(id) = qubit.id else {
             continue;
         };
-        let resonator = resonators.get(&qubit.id);
-        let duration = on_grid(qubit.pi_pulse_duration.as_ref())?;
-        let beta = match (number(qubit.pi_pulse_motzoi.as_ref()), duration) {
-            (Some(motzoi), Some(duration)) => motzoi * duration / (2.0 * DRAG_NR_SIGMA),
-            _ => 0.0,
-        };
-        qubits.insert(
-            id,
-            Qubit {
-                name: get_element_name(id),
-                frequency: number(qubit.frequency.as_ref()),
-                amp180: number(qubit.pi_pulse_amplitude.as_ref()),
-                duration,
-                beta,
-                readout_frequency: number(resonator.and_then(|r| r.frequency.as_ref())),
-                readout_amplitude: number(resonator.and_then(|r| r.pulse_amplitude.as_ref())),
-                readout_duration: on_grid(resonator.and_then(|r| r.pulse_duration.as_ref()))?,
-                acq_delay: on_grid(resonator.and_then(|r| r.acq_delay.as_ref()))?.unwrap_or(0.0),
-                integration_time: on_grid(resonator.and_then(|r| r.acq_integration_time.as_ref()))?,
-            },
-        );
+        let resonator = resonators.get(&qubit.id).copied();
+        qubits.insert(id, get_qubit(id, qubit, resonator)?);
     }
     let mut couplers = IndexMap::new();
     for coupler in calibration.couplers.iter().flatten() {
@@ -168,13 +148,41 @@ pub fn get_device(config: &BackendConfig) -> Result<Device, DeviceError> {
     Ok(Device { qubits, couplers })
 }
 
+/// The pulses of a qubit's calibration and its resonator's
+fn get_qubit(
+    id: i64,
+    calibration: &QubitCalibration,
+    resonator: Option<&ResonatorCalibration>,
+) -> Result<Qubit, DeviceError> {
+    let duration = on_grid(calibration.pi_pulse_duration.as_ref())?;
+    let beta = match (number(calibration.pi_pulse_motzoi.as_ref()), duration) {
+        (Some(motzoi), Some(duration)) => motzoi * duration / (2.0 * DRAG_NR_SIGMA),
+        _ => 0.0,
+    };
+    let mut qubit = Qubit {
+        name: get_element_name(id),
+        frequency: number(calibration.frequency.as_ref()),
+        amp180: number(calibration.pi_pulse_amplitude.as_ref()),
+        duration,
+        beta,
+        ..Qubit::default()
+    };
+    if let Some(resonator) = resonator {
+        qubit.readout_frequency = number(resonator.frequency.as_ref());
+        qubit.readout_amplitude = number(resonator.pulse_amplitude.as_ref());
+        qubit.readout_duration = on_grid(resonator.pulse_duration.as_ref())?;
+        qubit.acq_delay = on_grid(resonator.acq_delay.as_ref())?.unwrap_or(0.0);
+        qubit.integration_time = on_grid(resonator.acq_integration_time.as_ref())?;
+    }
+    Ok(qubit)
+}
+
 /// The calibrated frequency of each frame a job may play on; a frame of no calibrated
 /// frequency, or of 0 Hz, is left out
 pub fn get_frame_frequencies(config: &BackendConfig) -> Result<IndexMap<String, f64>, DeviceError> {
-    Ok(get_calibrated_frame_frequencies(config)?
-        .into_iter()
-        .filter(|(_, frequency)| *frequency != 0.0 && !frequency.is_nan())
-        .collect())
+    let mut frequencies = get_calibrated_frame_frequencies(config)?;
+    frequencies.retain(|_, frequency| *frequency != 0.0 && !frequency.is_nan());
+    Ok(frequencies)
 }
 
 /// Which way a positive phase shift moves the carrier at the transmon, from where its drive's
@@ -185,30 +193,37 @@ pub fn get_default_phase_direction(
     frequency: Option<f64>,
     hardware_config: Option<&Value>,
 ) -> PhaseDirection {
-    let is_lo_below = || {
-        let frequency = frequency.filter(|frequency| !frequency.is_nan())?;
-        let modulation = hardware_config?
-            .get("hardware_options")?
-            .get("modulation_frequencies")?
-            .get(format!("{name}:mw-{name}.01"))?;
-        if modulation.is_null() {
-            return None;
-        }
-        Some(match modulation.get("lo_freq").filter(|lo| !lo.is_null()) {
-            Some(lo) => lo.as_f64()? < frequency,
-            None => {
-                modulation
-                    .get("interm_freq")
-                    .and_then(Value::as_f64)
-                    .unwrap_or(0.0)
-                    > 0.0
-            }
-        })
-    };
-    if is_lo_below() == Some(true) {
+    if is_lo_below(name, frequency, hardware_config) == Some(true) {
         PhaseDirection::Ahead
     } else {
         PhaseDirection::Behind
+    }
+}
+
+/// Whether the LO of the transmon's drive is below its frequency; none if not known
+fn is_lo_below(
+    name: &str,
+    frequency: Option<f64>,
+    hardware_config: Option<&Value>,
+) -> Option<bool> {
+    let frequency = frequency?;
+    if frequency.is_nan() {
+        return None;
+    }
+    let modulation = hardware_config?
+        .get("hardware_options")?
+        .get("modulation_frequencies")?
+        .get(format!("{name}:mw-{name}.01"))?;
+    if modulation.is_null() {
+        return None;
+    }
+    match modulation.get("lo_freq") {
+        Some(lo) if !lo.is_null() => Some(lo.as_f64()? < frequency),
+        // without an LO, the intermediate frequency says which side it is on
+        _ => {
+            let intermediate = modulation.get("interm_freq").and_then(Value::as_f64);
+            Some(intermediate.unwrap_or(0.0) > 0.0)
+        }
     }
 }
 
@@ -219,23 +234,23 @@ pub fn get_ahead_qubits(
     config: &BackendConfig,
     hardware_config: Option<&Value>,
 ) -> BTreeSet<i64> {
-    let directions: IndexMap<i64, PhaseDirection> = config
-        .device_config
-        .phase_directions
-        .iter()
-        .filter_map(|(qubit, direction)| Some((parse_qubit_name(qubit)?, *direction)))
-        .collect();
-    device
-        .qubits
-        .iter()
-        .filter(|(id, qubit)| {
-            let direction = directions.get(*id).copied().unwrap_or_else(|| {
-                get_default_phase_direction(&qubit.name, qubit.frequency, hardware_config)
-            });
-            direction == PhaseDirection::Ahead
-        })
-        .map(|(id, _)| *id)
-        .collect()
+    let mut directions = IndexMap::new();
+    for (name, direction) in &config.device_config.phase_directions {
+        if let Some(id) = parse_qubit_name(name) {
+            directions.insert(id, *direction);
+        }
+    }
+    let mut ahead = BTreeSet::new();
+    for (&id, qubit) in &device.qubits {
+        let direction = match directions.get(&id) {
+            Some(&direction) => direction,
+            None => get_default_phase_direction(&qubit.name, qubit.frequency, hardware_config),
+        };
+        if direction == PhaseDirection::Ahead {
+            ahead.insert(id);
+        }
+    }
+    ahead
 }
 
 /// The number of a qubit's name, as q06
@@ -328,5 +343,8 @@ pub(crate) fn number(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
 }
 
 fn on_grid(value: Option<&CalibrationValue<f64>>) -> Result<Option<f64>, DeviceError> {
-    number(value).map(to_timegrid).transpose()
+    match number(value) {
+        Some(duration) => Ok(Some(to_timegrid(duration)?)),
+        None => Ok(None),
+    }
 }
