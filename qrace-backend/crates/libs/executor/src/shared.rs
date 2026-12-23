@@ -104,8 +104,11 @@ impl Executor for RfqontrolExecutor {
 }
 
 /// An executor that the circuit threads take in turn
+// `Arc` for the threads to share it, `Mutex` for one at a time to use it, and `Box<dyn>` so
+// that it may be any executor, such as a test's stand-in
 pub type SharedExecutor = Arc<Mutex<Box<dyn Executor>>>;
 
+// `'static`: the executor borrows nothing, as the threads may outlive whoever made it
 pub fn share(executor: impl Executor + 'static) -> SharedExecutor {
     Arc::new(Mutex::new(Box::new(executor)))
 }

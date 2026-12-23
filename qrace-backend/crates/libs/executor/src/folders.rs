@@ -54,6 +54,12 @@ fn day_folder(data_dir: &Path, tuid: &str) -> PathBuf {
     data_dir.join(tuid.chars().take(8).collect::<String>())
 }
 
+/// Adds the text to the end of the file, creating it if need be
+fn append(file: &Path, text: &str) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().create(true).append(true).open(file)?;
+    file.write_all(text.as_bytes())
+}
+
 /// Logs an experiment's messages to log.txt in its folder, as the Python backend's
 #[derive(Debug, Clone)]
 pub struct ExperimentLogger {
@@ -80,11 +86,7 @@ impl ExperimentLogger {
     fn log(&self, level: &str, message: &str) {
         let time = Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
         let line = format!("{time} ▪ {level} ▪ {message}\n");
-        let written = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut file| file.write_all(line.as_bytes()));
+        let written = append(&self.file, &line);
         if let Err(error) = written {
             tracing::warn!("{}: {error}", self.file.display());
         }

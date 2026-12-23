@@ -65,20 +65,15 @@ pub fn preprocess_circuits(
     logger.info(&format!(
         "Preprocessing gate-level job for tuid: {tuid} (not the same as job_id)"
     ));
-    let compile = || -> Result<(f64, PathBuf, usize), ExecutorError> {
-        let preprocessed = executor.compiler().preprocess(params)?;
-        let metadata = ExperimentMetadata {
-            tuid: tuid.clone(),
-            params: params.clone(),
-            native_config,
-        };
-        let file = get_expt_metadata_file(job_id, results_folder);
-        let text = serde_json::to_string(&metadata)
-            .map_err(|error| ExecutorError::Refused(error.to_string()))?;
-        std::fs::write(&file, text).map_err(|error| ExecutorError::io(&file, error))?;
-        Ok((preprocessed.duration, file, preprocessed.experiments.len()))
-    };
-    match compile() {
+    // the outcome is logged in the experiment's own log, whichever it is
+    match compile_and_keep(
+        executor,
+        params,
+        job_id,
+        results_folder,
+        &tuid,
+        native_config,
+    ) {
         Ok((duration, file, count)) => {
             logger.info(&format!("Compiled {count} circuits."));
             Ok((duration, file))
@@ -88,6 +83,29 @@ pub fn preprocess_circuits(
             Err(error)
         }
     }
+}
+
+/// Compiles the circuits and writes what the job's run needs, and gets the seconds they
+/// would take, the file written and how many experiments there are
+fn compile_and_keep(
+    executor: &RfqontrolExecutor,
+    params: &CircuitJobParams,
+    job_id: &str,
+    results_folder: &Path,
+    tuid: &str,
+    native_config: NativeConfig,
+) -> Result<(f64, PathBuf, usize), ExecutorError> {
+    let preprocessed = executor.compiler().preprocess(params)?;
+    let metadata = ExperimentMetadata {
+        tuid: tuid.to_owned(),
+        params: params.clone(),
+        native_config,
+    };
+    let file = get_expt_metadata_file(job_id, results_folder);
+    let text = serde_json::to_string(&metadata)
+        .map_err(|error| ExecutorError::Refused(error.to_string()))?;
+    std::fs::write(&file, text).map_err(|error| ExecutorError::io(&file, error))?;
+    Ok((preprocessed.duration, file, preprocessed.experiments.len()))
 }
 
 /// Runs the preprocessed job's experiments, and gets the path of their results file
@@ -106,19 +124,7 @@ pub fn run_job(
     logger.info(&format!("Starting job: {}", metadata.tuid));
     logger.info(&format!("Running experiments for job id: {job_id}"));
 
-    let run = || -> Result<PathBuf, ExecutorError> {
-        let job = run_experiments(executor, job_id, &metadata, &logger)?;
-        let file = folder.join(format!("{job_id}.hdf5"));
-        save_job_in_hdf5(&job, &file)?;
-        match std::fs::remove_file(&preprocessed) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                return Err(ExecutorError::io(&preprocessed, error));
-            }
-            _ => {}
-        }
-        Ok(file)
-    };
-    match run() {
+    match run_and_save(executor, job_id, &metadata, &preprocessed, &folder, &logger) {
         Ok(file) => {
             logger.info(&format!("Stored measurement data at {}", file.display()));
             let name = if job_id.is_empty() {
@@ -134,6 +140,27 @@ pub fn run_job(
             Err(error)
         }
     }
+}
+
+/// Runs the experiments, writes their results file and removes the preprocessed job's file
+fn run_and_save(
+    executor: &RfqontrolExecutor,
+    job_id: &str,
+    metadata: &ExperimentMetadata,
+    preprocessed: &Path,
+    folder: &Path,
+    logger: &ExperimentLogger,
+) -> Result<PathBuf, ExecutorError> {
+    let job = run_experiments(executor, job_id, metadata, logger)?;
+    let file = folder.join(format!("{job_id}.hdf5"));
+    save_job_in_hdf5(&job, &file)?;
+    match std::fs::remove_file(preprocessed) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(ExecutorError::io(preprocessed, error));
+        }
+        _ => {}
+    }
+    Ok(file)
 }
 
 /// Runs the job's experiments, compiled again, and gets the job with their results
