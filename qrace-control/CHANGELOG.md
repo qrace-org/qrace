@@ -114,6 +114,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `crates/libs` (the error type) and `crates/twin` (the emulator, the twin and its C ABI). The
   crates keep their names; the headers moved to `crates/interface/c/include` and
   `crates/twin/c/include`.
+- `rfqontrol.h` declares the operations and the schedule builder in a different order. The
+  declarations themselves are unchanged.
 - `DESIGN.md` and `ROADMAP.md` moved to `docs/src/design.md` and `docs/src/roadmap.md`.
 - `Port` of the emulator has a `cluster`, and `Wiring::get_modules` of the twin takes the cluster's name.
 - An OpenQASM `for` over a range whose passes differ only in what such a loop can step is converted to one,
