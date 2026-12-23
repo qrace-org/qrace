@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - CI runs the tests in three jobs side by side, `parking.rs`, `searches.rs` and the rest, with
   `scripts/test.sh`: on one runner of few cores they took over the hour a job may run.
+- rfqontrol at 0f17fad, which places `stretch` outside a `box` and reads `get_phase` after device gates
+  when it compiles, arms a cluster without starting it, and whose twin folds shots whose drive lines'
+  phases differ.
 
 ## [2026.12.0] - 2026-12-22
 
