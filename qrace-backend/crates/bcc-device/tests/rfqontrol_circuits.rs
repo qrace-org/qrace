@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The pulses of a device's gates and cal blocks as rfqontrol plays them;
-//! tests/services/test_rfqontrol_circuits.py
+//! The pulses of a device's gates and cal blocks as rfqontrol plays them
 
 mod common;
 #[path = "common/played.rs"]

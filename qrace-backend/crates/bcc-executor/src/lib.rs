@@ -10,9 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The rfqontrol executor of libs/quantum_executor: each circuit of a job, as it was
-//! written, compiled by rfqontrol for the device's Qblox clusters and run on them, or on
-//! its twin of a simulated chip
+//! The rfqontrol executor: each circuit of a job, as it was written, compiled by rfqontrol for
+//! the device's Qblox clusters and run on them, or on its twin of a simulated chip
 //!
 //! Its calls block. Those that compile circuits, [`RfqontrolExecutor::to_circuit_experiments`],
 //! [`preprocess_circuits`] and [`run_job`], need the stack of a

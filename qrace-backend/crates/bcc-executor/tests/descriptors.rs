@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A test of tests/services/test_quantum_executor.py that counts the process's file
-//! descriptors, and so has its process to itself
+//! The executor releases its file descriptors; the test counts the process's, and so has its
+//! process to itself
 
 mod common;
 

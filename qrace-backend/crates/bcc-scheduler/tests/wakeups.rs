@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_wakeups.py
+//! Waking the workers
 
 use std::path::Path;
 use std::process::Command;

@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_openapi.py: the schema served is the committed one, which the Python suite
-//! holds equal to the schema its app generates, events and all
+//! The schema served is the committed one, events and all
 
 mod common;
 

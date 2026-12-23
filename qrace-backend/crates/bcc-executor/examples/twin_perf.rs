@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Times the executor on the twin, to compare with dev/perf/twin_executor.py:
+//! Times the executor on the twin:
 //!
 //! ```sh
 //! cargo build --release -p bcc-executor --example twin_perf

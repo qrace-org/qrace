@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! What a compiled schedule plays, on the clusters' grid of samples, and what each qubit gets
-//! of it; tests/utils/timeline.py and tests/utils/schedules.py
+//! of it
 
 #![allow(dead_code)]
 

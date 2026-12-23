@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! The example configs, which bcc-provision installs for a device on clusters, start an
-//! executor as they are, as tests/test_example_configs.py's worker does
+//! executor as they are
 
 mod common;
 

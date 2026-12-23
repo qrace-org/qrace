@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The limits a device's pulse-level jobs are kept to; tests/services/test_pulse_limits.py
+//! The limits a device's pulse-level jobs are kept to
 
 mod common;
 

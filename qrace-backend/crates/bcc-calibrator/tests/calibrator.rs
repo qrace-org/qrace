@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! rfqontrol-tuner's device state as the device's calibration:
-//! tests/services/test_rfqontrol_calibrator.py, whose recalibration on the twin is
+//! rfqontrol-tuner's device state as the device's calibration; its recalibration on the twin is
 //! bcc-executor's to test
 
 #[path = "../../bcc-device/tests/common/mod.rs"]

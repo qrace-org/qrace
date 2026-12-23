@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_users.py
+//! The user routes
 
 mod common;
 mod workers;

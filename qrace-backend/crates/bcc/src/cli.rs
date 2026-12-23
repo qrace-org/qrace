@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The arguments of the `bcc` command, parsed as the Python backend's `main.py` parses them
+//! The arguments of the `bcc` command
 
 use std::ffi::OsString;
 use std::num::ParseIntError;

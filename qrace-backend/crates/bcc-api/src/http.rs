@@ -322,7 +322,6 @@ mod tests {
 
     use super::*;
 
-    /// tests/api/test_app.py's `test_errors_map_to_their_status_codes`
     #[test]
     fn errors_map_to_their_status_codes() {
         let message = String::new;

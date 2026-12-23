@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_recalibration.py, but for what needs a worker to recalibrate
+//! The recalibration routes, but for what needs a worker to recalibrate
 
 mod common;
 mod workers;

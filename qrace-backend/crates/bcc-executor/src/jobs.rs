@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A job's preprocessing and its run, as libs/quantum_executor/base/executor.py
+//! A job's preprocessing and its run
 
 use std::path::{Path, PathBuf};
 

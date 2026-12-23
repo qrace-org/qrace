@@ -10,9 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A simulated device's chip behind rfqontrol's twin of its cluster: the chip of its
-//! backend config's simulator section, wired as its hardware config connects the cluster to
-//! it, as libs/quantum_executor/rfqontrol/twin.py
+//! A simulated device's chip behind rfqontrol's twin of its cluster: the chip of its backend
+//! config's simulator section, wired as its hardware config connects the cluster to it
 
 use std::collections::BTreeMap;
 use std::path::Path;

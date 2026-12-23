@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What a worker starts on: tests/test_migrations.py, test_example_configs.py and
-//! test_settings.py's parts that load a device's resources
+//! What a worker starts on: the migrated database, the settings and the device's resources
 
 #[path = "../../bcc-api/tests/common/mod.rs"]
 mod common;

@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 //! Reading the OpenQASM 3 circuits of gate-level and pulse-level jobs: what the device takes,
-//! where their acquisitions go and what their pulses do; tests/services/test_reading_circuits.py
+//! where their acquisitions go and what their pulses do
 
 mod common;
 

@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_app.py: what every route does with MSS's signed headers, request ids,
-//! errors and an offline device; `test_errors_map_to_their_status_codes` is in src/http.rs
+//! What every route does with MSS's signed headers, request ids, errors and an offline
+//! device; `test_errors_map_to_their_status_codes` is in src/http.rs
 
 mod common;
 

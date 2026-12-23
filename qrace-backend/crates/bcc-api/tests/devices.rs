@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_devices.py
+//! The routes of the device's properties and calibration
 
 mod common;
 mod workers;

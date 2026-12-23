@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Runs a test's jobs with the dispatcher, as tests/utils/workers.py does, on an executor
-//! whose stages a test can watch, fail or make take their jobs' test_duration
+//! Runs a test's jobs with the dispatcher, on an executor whose stages a test can watch, fail
+//! or make take their jobs' test_duration
 
 #![allow(dead_code)]
 

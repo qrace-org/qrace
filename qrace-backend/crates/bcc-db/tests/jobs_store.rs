@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/services/test_jobs_store.py: the jobs store, which the API and every worker write
-//! at once
+//! The jobs store, which the API and every worker write at once
 
 use std::time::Duration;
 

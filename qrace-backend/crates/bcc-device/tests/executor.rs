@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What a device's circuits compile to; the parts of tests/services/test_rfqontrol_executor.py
-//! that do not run the twin
+//! What a device's circuits compile to, without running the twin
 
 mod common;
 #[path = "common/played.rs"]

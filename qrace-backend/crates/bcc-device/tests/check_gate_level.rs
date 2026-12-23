@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The check of a device's configs for gate-level jobs; tests/test_check_gate_level.py, whose
-//! tests of `main` are in crates/bcc/tests
+//! The check of a device's configs for gate-level jobs; the `bcc check-gate-level` command's
+//! tests are in crates/bcc/tests
 
 mod common;
 

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_devices.py: the settings of the devices a process serves
+//! The settings of the devices a process serves
 
 mod common;
 
@@ -20,7 +20,7 @@ use bcc_config::{ConfigError, Devices, Environment};
 use common::{context, test_environment};
 
 /// Serves a device of each name, each with its own booking database and the given values in
-/// its env file, as tests/utils/devices.py
+/// its env file
 fn load_test_devices(
     folder: &Path,
     names: &[&str],

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_main.py: the command's arguments, and the processes `bcc start` runs
+//! The command's arguments, and the processes `bcc start` runs
 
 use std::ffi::OsString;
 use std::io::{Read, Write};

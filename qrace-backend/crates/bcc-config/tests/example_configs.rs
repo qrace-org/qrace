@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_example_configs.py: the example configs, which bcc-provision installs, describe
-//! one device
+//! The example configs, which bcc-provision installs, describe one device
 
 mod common;
 

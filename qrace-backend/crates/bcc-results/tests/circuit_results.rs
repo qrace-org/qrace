@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The memory of gate-level jobs, from their acquisitions and readouts:
-//! tests/services/test_circuit_results.py and the results' parts of test_tasks.py
+//! The memory of gate-level jobs, from their acquisitions and readouts
 
 use bcc_config::device_parameters::DeviceCalibration;
 use bcc_device::{CircuitReadout, Measurement};

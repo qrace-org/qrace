@@ -10,9 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/services/test_quantum_executor.py, its calibrator that is not installed left out:
-//! the Rust one is compiled in. A job's preprocessing and run stand for
-//! tests/services/test_quantum_job.py's parts that bcc-results does not test
+//! A job's preprocessing and run through the executor
 
 mod common;
 

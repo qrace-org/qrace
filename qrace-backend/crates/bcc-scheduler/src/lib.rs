@@ -12,8 +12,6 @@
 
 //! The workers that run the jobs: the dispatcher that claims them from the database, the
 //! stages it runs them through, and the supervisor that `bcc start` runs them with
-//!
-//! It is services/scheduler and main.py of the Python backend.
 
 mod deadline;
 mod dispatcher;

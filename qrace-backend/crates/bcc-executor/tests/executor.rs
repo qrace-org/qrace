@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The executor on the twin: tests/services/test_rfqontrol_executor.py, the parts that
-//! run or wire the chip. Its parts that compile alone are bcc-device's
+//! The executor on the twin, the parts that run or wire the chip. Its parts that compile alone
+//! are bcc-device's
 
 mod common;
 

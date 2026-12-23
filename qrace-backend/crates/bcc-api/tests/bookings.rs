@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_bookings.py, and tests/test_bookings.py
+//! The booking routes
 
 mod common;
 mod workers;

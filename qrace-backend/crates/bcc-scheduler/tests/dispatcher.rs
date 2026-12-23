@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/services/test_dispatcher.py
+//! The dispatcher: which job each worker claims, and what becomes of it
 
 #[path = "../../bcc-api/tests/common/mod.rs"]
 mod common;

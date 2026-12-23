@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Random circuits play on each qubit what they played before the backend's refactor;
-//! tests/services/test_schedule_snapshots.py
+//! Random circuits play on each qubit what they played before the Python backend's refactor of
+//! v2026.11
 //!
 //! The snapshots are of the schedules the backend at e9f2dea1 compiled with quantify-scheduler
 //! from the PulseQobjs of the SDK of v2026.06.0. That backend delayed each instruction by a

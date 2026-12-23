@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The test environment of tests/utils/env.py, and the fixtures it names
+//! The test environment and the fixtures it names
 
 #![allow(dead_code)]
 
@@ -34,7 +34,7 @@ pub fn fixture_str(name: &str) -> String {
     fixture(name).display().to_string()
 }
 
-/// The env variables tests/utils/env.py sets, with their data in `folder`
+/// The env variables of the tests, with their data in `folder`
 pub fn test_environment(folder: &Path) -> Environment {
     let path = |file: &str| root().join(file).display().to_string();
     let text = |value: &str| value.to_owned();

@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! One API serving several devices, each under its path, as tests/test_devices.py; that
-//! each keeps resources of its own is what these show
+//! One API serving several devices, each under its path, with resources of its own
 
 mod common;
 

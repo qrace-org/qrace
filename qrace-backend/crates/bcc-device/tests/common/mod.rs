@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What the tests of the device share: the fixtures, the gate-level seed of
-//! tests/utils/circuits.py and the circuits it writes
+//! What the tests of the device share: the fixtures, the gate-level seed and the circuits they
+//! write
 
 #![allow(dead_code)]
 

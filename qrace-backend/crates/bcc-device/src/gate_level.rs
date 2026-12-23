@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Checks that a device's configs can run gate-level jobs, without its instruments, as
-//! `dev/check_gate_level.py` does
+//! Checks that a device's configs can run gate-level jobs, without its instruments
 //!
 //! For each device on clusters, it reports as errors what would fail its gate-level jobs or their
 //! counts, and as warnings what leaves them a gate fewer, or the device without pulse-level jobs.

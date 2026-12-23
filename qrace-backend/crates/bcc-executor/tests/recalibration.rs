@@ -10,9 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! rfqontrol-tuner's recalibration of the simulated chip on the executor's twin, and
-//! gate-level jobs on what it finds: the full recalibration of
-//! tests/services/test_rfqontrol_calibrator.py. It takes long, more so unoptimised:
+//! rfqontrol-tuner's recalibration of the simulated chip on the executor's twin, and gate-level
+//! jobs on what it finds. It takes long, more so unoptimised:
 //!
 //! ```sh
 //! cargo test --release -p bcc-executor --test recalibration -- --ignored

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_device_parameters.py
+//! The device's backend config, properties and calibration
 
 mod common;
 

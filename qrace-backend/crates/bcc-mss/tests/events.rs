@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Tests for the events kept for MSS until it can be reached, and for the claims on MSS's
-//! nonces, as tests/test_mss_events.py and tests/test_mss_nonces.py
+//! The events kept for MSS until it can be reached, and the claims on MSS's nonces
 
 mod common;
 

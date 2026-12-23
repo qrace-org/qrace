@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_check_gate_level.py's tests of `main`: `bcc check-gate-level`
+//! The `bcc check-gate-level` command
 
 #[path = "../../bcc-config/tests/common/mod.rs"]
 mod common;

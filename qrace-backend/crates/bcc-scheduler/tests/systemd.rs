@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_systemd.py; NOTIFY_SOCKET and WATCHDOG_USEC are read from the environment,
-//! which a test cannot set, so bcc's tests run `bcc worker` with them
+//! Notifying systemd; NOTIFY_SOCKET and WATCHDOG_USEC are read from the environment, which a
+//! test cannot set, so bcc's tests run `bcc worker` with them
 
 use std::os::unix::net::UnixDatagram;
 use std::sync::{Arc, Mutex};

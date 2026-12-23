@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_gate_level_jobs.py: what an upload refuses, and what the workers make of
-//! the circuits
+//! What an upload refuses, and what the workers make of the circuits
 
 mod common;
 mod workers;

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/api/test_jobs.py, but for what needs the workers to run the jobs
+//! The job routes, but for what needs the workers to run the jobs
 
 mod common;
 mod workers;

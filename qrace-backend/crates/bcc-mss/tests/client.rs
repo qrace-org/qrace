@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Tests for the client that sends the device's events to MSS, as tests/test_mss_client.py
+//! The client that sends the device's events to MSS
 
 mod common;
 

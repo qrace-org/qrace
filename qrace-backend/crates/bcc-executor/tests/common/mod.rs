@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What the tests of the executor share: the simulated chip's executor of
-//! tests/utils/chips.py, and a thread with the stack circuits need
+//! What the tests of the executor share: the simulated chip's executor, and a thread with the
+//! stack circuits need
 
 #![allow(dead_code)]
 

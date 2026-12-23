@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Recalibration with rfqontrol-tuner, on the rfqontrol executor's clusters or twin, as
-//! libs/quantum_executor/rfqontrol/calibrator.py does it
+//! Recalibration with rfqontrol-tuner, on the rfqontrol executor's clusters or twin
 
 mod calibration;
 
