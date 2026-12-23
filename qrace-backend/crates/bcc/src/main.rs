@@ -28,6 +28,9 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
+    for notice in cli.command.notices() {
+        eprintln!("bcc: {notice}");
+    }
     let outcome = match &cli.command {
         Command::CheckGateLevel(args) => check_gate_level(&args.env_files),
         command => run(command).map(|()| ExitCode::SUCCESS),
@@ -102,9 +105,6 @@ fn set_up_logging(level: &str) {
 }
 
 /// Serves the REST API until the process is told to stop
-///
-/// The API is one process whose requests run on as many threads as there are processors,
-/// so `--workers` and `--reload` have nothing to do.
 fn serve(devices: &Devices, args: &ServeArgs) -> Result<(), String> {
     set_up_logging(&devices.default_device().log_level);
     let options = ServeOptions {

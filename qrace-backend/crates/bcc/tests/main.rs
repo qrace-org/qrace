@@ -120,6 +120,19 @@ fn arguments_are_read_as_argparse_reads_them() {
 }
 
 #[test]
+fn flags_without_effect_are_named() {
+    let notices = |line: &[&str]| parse(line).notices();
+
+    assert!(notices(&["start"]).is_empty());
+    assert!(notices(&["serve", "--port", "1"]).is_empty());
+    let both = notices(&["serve", "--workers", "4", "--reload"]);
+    assert_eq!(both.len(), 2);
+    assert!(both[0].starts_with("--workers has no effect"));
+    assert!(both[1].starts_with("--reload has no effect"));
+    assert_eq!(notices(&["--workers=2"]).len(), 1);
+}
+
+#[test]
 fn arguments_argparse_refuses_exit_with_2() {
     for line in [
         &["--light-workers", "0"][..],

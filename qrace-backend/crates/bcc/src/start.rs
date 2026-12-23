@@ -58,9 +58,6 @@ pub fn run(devices: &Devices, args: &StartArgs) -> Result<(), String> {
     if let Some(trusted) = &args.api.forwarded_allow_ips {
         api_args.push(format!("--forwarded-allow-ips={trusted}"));
     }
-    if let Some(count) = args.api.workers {
-        api_args.push(format!("--workers={count}"));
-    }
     for worker in &mut workers {
         worker
             .start()

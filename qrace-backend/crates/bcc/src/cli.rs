@@ -75,7 +75,8 @@ pub struct ApiArgs {
     /// Allow forwarding of IPS only if done by the given IP.
     #[arg(long)]
     pub forwarded_allow_ips: Option<String>,
-    /// Number of API worker processes; default: $WEB_CONCURRENCY, or 1.
+    /// Accepted for compatibility; has no effect, the API is one process serving requests
+    /// on every processor.
     #[arg(long, value_parser = parse_int, allow_negative_numbers = true)]
     pub workers: Option<i64>,
 }
@@ -97,7 +98,7 @@ pub struct ServeArgs {
     pub env: EnvFiles,
     #[command(flatten)]
     pub api: ApiArgs,
-    /// Enable reload (not recommended for production binaries).
+    /// Accepted for compatibility; has no effect.
     #[arg(long = "reload")]
     pub should_reload: bool,
 }
@@ -122,6 +123,27 @@ pub struct WorkerArgs {
 }
 
 impl Command {
+    /// What to tell the operator of the flags given that have no effect, as the API is one
+    /// process whose requests run on as many threads as there are processors
+    pub fn notices(&self) -> Vec<&'static str> {
+        let (api, should_reload) = match self {
+            Self::Start(args) => (&args.api, false),
+            Self::Serve(args) => (&args.api, args.should_reload),
+            Self::Worker(_) | Self::CheckGateLevel(_) => return Vec::new(),
+        };
+        let mut notices = Vec::new();
+        if api.workers.is_some() {
+            notices.push(
+                "--workers has no effect: the API is one process that serves requests on \
+                 every processor",
+            );
+        }
+        if should_reload {
+            notices.push("--reload has no effect: restart bcc to read a changed config");
+        }
+        notices
+    }
+
     pub fn env_files(&self) -> &[PathBuf] {
         match self {
             Self::Start(args) => &args.env.env_files,
