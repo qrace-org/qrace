@@ -451,3 +451,13 @@ pub fn job_file(job_id: &str) -> String {
 pub fn seconds(seconds: f64) -> TimeDelta {
     TimeDelta::microseconds((seconds * 1e6) as i64)
 }
+
+/// A circuit of the statements, with its classical register
+pub fn circuit(name: &str, body: &str, num_clbits: u64) -> serde_json::Value {
+    let clbits = match num_clbits {
+        0 => String::new(),
+        count => format!("bit[{count}] c;\n"),
+    };
+    let qasm = format!("OPENQASM 3.0;\ninclude \"stdgates.inc\";\n{clbits}{body}\n");
+    json!({"name": name, "qasm": qasm, "num_clbits": num_clbits, "metadata": {}})
+}
