@@ -13,6 +13,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   classical variables, `qelib1.inc`, `end`, pragmas and the pulse-level `scale` instructions to what a circuit may hold.
   A circuit writes out at most 100,000 operations. An `if` on a measured bit is refused, as the device does not
   threshold measurements.
+- Added the start of a Rust rewrite of the backend, built beside the Python one, which still runs it.
 
 ### Removed
 
