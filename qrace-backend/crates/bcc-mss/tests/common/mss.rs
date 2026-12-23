@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use bcc_mss::{MssClient, MssClientOptions, PrivateKey, PublicKey};
+use bcc_mss::{MssClient, MssClientOptions, PrivateKey, Proxies, PublicKey};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
@@ -139,6 +139,8 @@ impl MockMss {
                 response_timeout: 1.0,
                 max_reconnections: Some(2),
                 max_reconnection_delay: 0.0,
+                // whatever proxy the environment of the tests gives
+                proxies: Some(Proxies::default()),
                 ..MssClientOptions::default()
             },
         )

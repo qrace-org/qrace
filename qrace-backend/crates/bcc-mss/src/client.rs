@@ -18,15 +18,15 @@ use bcc_config::DeviceSettings;
 use bcc_config::pyjson::float_repr;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
-use tokio::net::TcpStream;
 use tokio::sync::{Mutex, MutexGuard, mpsc};
 use tokio::time::{Instant, MissedTickBehavior, timeout};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async_tls};
 
 use crate::PrivateKey;
+use crate::proxy::{self, Proxies, Stream};
 
 const PING_INTERVAL: Duration = Duration::from_secs(20);
 
@@ -50,6 +50,8 @@ pub struct MssClientOptions {
     pub max_reconnection_delay: f64,
     /// the most times to reconnect; None for no limit
     pub max_reconnections: Option<i64>,
+    /// the proxy settings; none for the environment's, read at each connection
+    pub proxies: Option<Proxies>,
 }
 
 impl Default for MssClientOptions {
@@ -59,6 +61,7 @@ impl Default for MssClientOptions {
             response_timeout: 120.0,
             max_reconnection_delay: 60.0,
             max_reconnections: None,
+            proxies: None,
         }
     }
 }
@@ -86,7 +89,7 @@ impl Socket {
 }
 
 async fn run_socket(
-    stream: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    stream: WebSocketStream<MaybeTlsStream<Box<dyn Stream>>>,
     mut frames: mpsc::Receiver<String>,
     replies: mpsc::UnboundedSender<Vec<u8>>,
 ) {
@@ -171,6 +174,7 @@ impl MssClient {
                 response_timeout: settings.mss_response_timeout,
                 max_reconnection_delay: settings.mss_max_reconnection_delay,
                 max_reconnections: Some(settings.mss_connection_max_attempts),
+                proxies: None,
             },
         )
     }
@@ -249,12 +253,31 @@ impl MssClient {
                 .map_err(|error| Failure::Lost(error.to_string()))?;
             request.headers_mut().insert(name, value);
         }
-        let (stream, _) = timeout(duration(self.options.open_timeout), connect_async(request))
+        let uri = request.uri();
+        let is_secure = uri.scheme_str() == Some("wss");
+        let (Some(host), Some(scheme)) = (uri.host(), uri.scheme_str()) else {
+            return Err(Failure::Lost(format!("{} isn't a valid URI", self.uri)));
+        };
+        if !matches!(scheme, "ws" | "wss") {
+            return Err(Failure::Lost(format!("{} isn't a valid URI", self.uri)));
+        }
+        let host = host.to_owned();
+        let port = uri.port_u16().unwrap_or(if is_secure { 443 } else { 80 });
+        let proxies = match &self.options.proxies {
+            Some(proxies) => proxies.clone(),
+            None => Proxies::from_environment(),
+        };
+        let handshake = async {
+            let stream = proxy::connect(&proxies, &host, port, is_secure)
+                .await
+                .map_err(Failure::Lost)?;
+            client_async_tls(request, stream).await.map_err(lost)
+        };
+        let (stream, _) = timeout(duration(self.options.open_timeout), handshake)
             .await
             .map_err(|_| {
                 Failure::TimedOut("timed out while waiting for handshake response".to_owned())
-            })?
-            .map_err(lost)?;
+            })??;
         let (frames, frames_receiver) = mpsc::channel(1);
         let (replies_sender, replies) = mpsc::unbounded_channel();
         tokio::spawn(run_socket(stream, frames_receiver, replies_sender));
