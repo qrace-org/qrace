@@ -16,23 +16,23 @@ concurrency:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: [ "3.13" ]
-
     steps:
       - uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
-        with:
-          python-version: ${{ matrix.python-version }}
-          enable-cache: true
-      # rfqontrol and rfqontrol-tuner are built from their sources with it
       - name: Install Rust
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-      - name: Run tests
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy && rustup default stable
+      # HDF5 is built from its source, with cmake
+      - name: Install cmake
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Check and test
         env:
-          # lets git, and so uv, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab,
+          # lets git, and so cargo, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab,
           # each with a deploy token of that project whose username is tergite-backend
           GIT_CONFIG_COUNT: 2
           GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
@@ -40,35 +40,6 @@ jobs:
           GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
           GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
         run: |
-          uv sync --dev
-          uv run ruff format --check
-          uv run ruff check
-          uv run pytest tests -n 4 --dist=worksteal -m "not real_time"
-          uv run pytest tests -m real_time
-
-  # the Rust backend being built beside the Python one, whose tests compare the two and so
-  # need the Python backend's environment too
-  rust:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
-        with:
-          python-version: "3.13"
-          enable-cache: true
-      - name: Install Rust
-        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy && rustup default stable
-      - name: Check and test
-        env:
-          # as in the tests job
-          GIT_CONFIG_COUNT: 2
-          GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
-          GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
-          GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
-          GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
-        run: |
-          uv sync --dev
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
@@ -77,7 +48,7 @@ jobs:
     name: Update upstream
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'push' && vars.SHOULD_PUSH_UPSTREAM == 'true' }}
-    needs: [ tests, rust ]
+    needs: [ tests ]
     steps:
       - name: Checkout the commit
         uses: actions/checkout@v4

@@ -7,106 +7,66 @@ variables:
   # pinned with its checksum, so that what packages a release is checked against this file
   NFPM_VERSION: "2.48.0"
   NFPM_SHA256: 6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750
-  PYTHON_VERSION: "3.13"
+  RUSTUP_TOOLCHAIN: stable
   FF_NETWORK_PER_BUILD: 1
 
-.setup_venv: &setup_venv
-  image: python:${PYTHON_VERSION}
-  before_script:
-    - apt-get update
-    # install uv
-    - pip install uv
-    # Ensure uv uses the project-local venv for easier sourcing
-    - export UV_PROJECT_ENVIRONMENT="$CI_PROJECT_DIR/.venv"
-
-# lets git, and so uv, read rfqontrol and rfqontrol-tuner, private projects of this GitLab that
-# allow this one's job token; for the job alone, as a shell runner keeps its git config
+# lets git, and so cargo, read rfqontrol and rfqontrol-tuner, private projects of this GitLab
+# that allow this one's job token; for the job alone, as a shell runner keeps its git config
 # between jobs
 .read_rfqontrol: &read_rfqontrol
   - export GIT_CONFIG_COUNT=1
   - export GIT_CONFIG_KEY_0="url.https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/.insteadOf"
   - export GIT_CONFIG_VALUE_0="ssh://git@${CI_SERVER_HOST}/"
 
-# Rust, which rfqontrol's wheel is built with, where the image or the runner has none; a
-# shell runner keeps it in its home folder between builds
+# Rust, where the image or the runner has none; a shell runner keeps it in its home folder
+# between builds
 .install_rust: &install_rust
   - export PATH="$HOME/.cargo/bin:$PATH"
   - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
 
+# the official image, which has rustup, cargo, git and a C compiler; HDF5 is built from its
+# source, which takes cmake
+.rust: &rust
+  image: rust:1-trixie
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends cmake >/dev/null
+    - rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+  variables:
+    CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
+  cache:
+    key: "cargo-$CI_COMMIT_REF_SLUG"
+    paths:
+      - .cargo-home/registry
+      - .cargo-home/git
+      - target
+
 tests:
   stage: tests
-  <<: *setup_venv
-  variables:
-    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+  <<: *rust
   script:
     - *read_rfqontrol
-    - *install_rust
-    # Install project dependencies
-    - uv sync --dev
-    - source .venv/bin/activate
-    # Check formatting
-    - ruff format --check
-    - ruff check
-    # Run unit tests
-    - pytest tests -n 4 --dist=worksteal -m "not real_time"
-    - pytest tests -m real_time
-  cache:
-    key: "uv-cache-$CI_COMMIT_REF_SLUG"
-    paths:
-      - .cache/uv
-      - .venv
-
-# the Rust backend being built beside the Python one, whose tests compare the two and so need
-# the Python backend's environment too
-rust:
-  stage: tests
-  <<: *setup_venv
-  variables:
-    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
-    RUSTUP_TOOLCHAIN: stable
-  script:
-    - *read_rfqontrol
-    - *install_rust
-    # HDF5 is built from its source, with cmake
-    - apt-get install -y -qq --no-install-recommends cmake
-    - rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-    - uv sync --dev
     - cargo fmt --all --check
     - cargo clippy --workspace --all-targets --locked -- -D warnings
     - cargo test --workspace --locked
-  cache:
-    key: "rust-cache-$CI_COMMIT_REF_SLUG"
-    paths:
-      - .cache/uv
-      - .venv
-      - target
 
 # the recalibration on rfqontrol-tuner's own sweeps, in full
 full-recalibration:
   stage: tests
-  <<: *setup_venv
+  <<: *rust
   timeout: 3h
-  variables:
-    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
   script:
     - *read_rfqontrol
-    - *install_rust
-    - uv sync --dev
-    - source .venv/bin/activate
-    - pytest tests -m full_recalibration --full-recalibration
+    - cargo test --release --locked -p bcc-executor --test recalibration -- --ignored
   when: manual
 
 # On a v* tag, as .github/workflows/release.yml does on GitHub: the deb for amd64 and the macOS
-# installer of bcc, each built on its platform, as the Python they ship and some wheels are the
-# platform's, and rfqontrol's wheel of each platform, uploaded to this project's package registry and
+# installer of bcc, each built on its platform, uploaded to this project's package registry and
 # linked from the release.
 .package: &package
   stage: package
   needs: []
   timeout: 1h
-  variables: &package_variables
-    # the Python the packages ship; uv would otherwise take the newest it can download
-    UV_PYTHON: "3.13"
   artifacts:
     paths:
       - published/
@@ -114,17 +74,19 @@ full-recalibration:
   rules:
     - if: $CI_COMMIT_TAG =~ /^v/
 
-# built, installed and smoke-tested on Debian 13, the oldest Debian the package supports
+# built, installed and smoke-tested on Ubuntu 24.04, whose glibc is the oldest the package
+# supports
 package linux:
   <<: *package
-  image: debian:trixie
+  image: ubuntu:24.04
   variables:
-    <<: *package_variables
-    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+    CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
   cache:
-    key: "uv-cache-package-linux"
+    key: "cargo-package-linux"
     paths:
-      - .cache/uv
+      - .cargo-home/registry
+      - .cargo-home/git
+      - target
   script:
     - export VERSION=${CI_COMMIT_TAG#v}
     - *read_rfqontrol
@@ -135,17 +97,16 @@ package linux:
     - pkg/render.sh >/dev/null
     - mkdir -p dist
     - ARCH=amd64 nfpm package -f build/pkg-bcc/nfpm.yaml -p deb -t dist/
-    # build-linux.sh skips apt where the image has curl and git, so the deb's dependencies need fresh lists
+    # build-linux.sh skips apt where the image has what it needs, so the deb's dependencies need fresh lists
     - apt-get update -qq
     - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ./dist/*.deb
     - pkg/smoke-test.sh
-    - pkg/publish.sh dist/*.deb build/rfqontrol/*.whl
+    - pkg/publish.sh dist/*.deb
 
-# A Mac with uv, registered with the shell executor and tagged macos, whose home folder keeps
-# uv's cache between builds; only where PUBLISH_MACOS_ARM64 is
-# exactly true, so that a pipeline without such a runner does not wait on it. SIGN_IDENTITY,
-# set in the CI/CD variables, signs the installers. Not smoke-tested, as provisioning an
-# instance needs the root a shell runner lacks.
+# A Mac with cmake, registered with the shell executor and tagged macos; only where
+# PUBLISH_MACOS_ARM64 is exactly true, so that a pipeline without such a runner does not wait on
+# it. SIGN_IDENTITY, set in the CI/CD variables, signs the installers. Not smoke-tested, as
+# provisioning an instance needs the root a shell runner lacks.
 package macos:
   <<: *package
   tags: [macos]
@@ -157,7 +118,7 @@ package macos:
     - *install_rust
     - pkg/build.sh
     - pkg/macos/build.sh
-    - pkg/publish.sh dist/*.pkg build/rfqontrol/*.whl
+    - pkg/publish.sh dist/*.pkg
 
 release:
   stage: release
