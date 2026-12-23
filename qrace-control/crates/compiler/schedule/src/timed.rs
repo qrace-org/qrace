@@ -111,12 +111,6 @@ fn check_nested(
     name: &str,
     is_in_conditional: bool,
 ) -> Result<()> {
-    let get_unsupported = |what: &str, within: &str, hint: &str| {
-        Error::new(
-            ErrorKind::Unsupported,
-            format!("{name} is a {what} in a {within}, which is not implemented{hint}"),
-        )
-    };
     match &timed.operation {
         PulseOperation::ConditionalOperation {
             feedback_trigger_label,
@@ -126,69 +120,21 @@ fn check_nested(
             operations,
         } => {
             if is_in_conditional {
-                return Err(get_unsupported(
+                return Err(get_nested_unsupported(
+                    name,
                     "ConditionalOperation",
                     "ConditionalOperation",
                     "",
                 ));
             }
             check_operation(schedule, timed, name)?;
-            if feedback_trigger_label.is_empty() {
-                return Err(get_error(&format!(
-                    "{name} is a ConditionalOperation with no 'feedback_trigger_label'"
-                )));
-            }
-            let labels = std::iter::once(feedback_trigger_label);
-            let labels: Vec<&String> = labels.chain(other_feedback_trigger_labels).collect();
-            if labels.iter().any(|label| label.is_empty()) {
-                return Err(get_error(&format!(
-                    "{name} is a ConditionalOperation with an empty label among its \
-                     'other_feedback_trigger_labels'"
-                )));
-            }
-            let repeated = labels
-                .iter()
-                .enumerate()
-                .find(|(index, label)| labels[..*index].contains(label));
-            if let Some((_, label)) = repeated {
-                return Err(get_error(&format!(
-                    "{name} is a ConditionalOperation with the label '{label}' twice"
-                )));
-            }
-            let is_of_two = matches!(
-                feedback_trigger_operator,
-                TriggerOperator::Xor | TriggerOperator::Xnor
-            );
-            if is_of_two && labels.len() != 2 {
-                return Err(get_error(&format!(
-                    "{name} is a ConditionalOperation with the operator 'xor' or 'xnor' and {} \
-                     in all; either is on two labels",
-                    match labels.len() {
-                        1 => "one label".to_owned(),
-                        count => format!("{count} labels"),
-                    }
-                )));
-            }
-            if operations.is_empty() {
-                return Err(get_error(&format!(
-                    "{name} is a ConditionalOperation with no operations"
-                )));
-            }
-            // What is played ends before the time the hardware needs.
-            let end = timed.time + duration - HARDWARE_BUFFER_TIME;
-            for (inner_index, inner) in operations.iter().enumerate() {
-                let inner_name = format!("operation {inner_index} of {name}");
-                check_nested(schedule, inner, &inner_name, true)?;
-                let inner_end = inner.time + get_duration(&inner.operation);
-                if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
-                    return Err(get_error(&format!(
-                        "{inner_name} is from {} s to {inner_end} s, and what a \
-                         ConditionalOperation plays is within it but for its last \
-                         {HARDWARE_BUFFER_TIME} s: from {} s to {end} s",
-                        inner.time, timed.time
-                    )));
-                }
-            }
+            check_trigger_labels(
+                name,
+                feedback_trigger_label,
+                other_feedback_trigger_labels,
+                *feedback_trigger_operator,
+            )?;
+            check_conditional_body(schedule, timed, name, *duration, operations)
         }
         PulseOperation::LoopOperation {
             repetitions,
@@ -196,66 +142,175 @@ fn check_nested(
             operations,
         } => {
             if is_in_conditional {
-                return Err(get_unsupported(
+                return Err(get_nested_unsupported(
+                    name,
                     "LoopOperation",
                     "ConditionalOperation",
                     "; a loop that is written out can be in one",
                 ));
             }
             check_operation(schedule, timed, name)?;
-            if *repetitions == 0 {
-                return Err(get_error(&format!(
-                    "{name} is a LoopOperation that is done 0 times; a loop is done at least once"
-                )));
-            }
-            if operations.is_empty() {
-                return Err(get_error(&format!(
-                    "{name} is a LoopOperation with no operations"
-                )));
-            }
-            if *pass_duration < NANOSECOND - TIME_TOLERANCE {
-                return Err(get_error(&format!(
-                    "a pass of {name}, a LoopOperation, lasts {pass_duration} s; an instrument \
-                     runs a loop whose passes take a nanosecond or more. A loop that is \
-                     written out pass after pass, as one of a schedule without the strategy \
-                     'realtime' is, may have passes that take no time"
-                )));
-            }
-            let end = timed.time + pass_duration;
-            let shortest = pass_duration + get_stretch(operations) * f64::from(repetitions - 1);
-            if shortest < NANOSECOND - TIME_TOLERANCE {
-                return Err(get_error(&format!(
-                    "the last pass of {name}, a LoopOperation, lasts {shortest} s; a pass \
-                     takes a nanosecond or more"
-                )));
-            }
-            for (inner_index, inner) in operations.iter().enumerate() {
-                let inner_name = format!("operation {inner_index} of {name}");
-                if let PulseOperation::SteppedOperation { step, operation } = &inner.operation {
-                    check_stepped(schedule, inner, *step, operation, *repetitions, &inner_name)?;
-                    if matches!(**operation, PulseOperation::IdlePulse { .. }) {
-                        check_delay_is_alone(operations, inner_index, &inner_name)?;
-                    }
-                } else {
-                    check_nested(schedule, inner, &inner_name, is_in_conditional)?;
-                }
-                let inner_end = inner.time + get_duration(&inner.operation);
-                if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
-                    return Err(get_error(&format!(
-                        "{inner_name} is from {} s to {inner_end} s, and what a LoopOperation \
-                         repeats is within its first pass: from {} s to {end} s",
-                        inner.time, timed.time
-                    )));
-                }
-            }
+            check_loop_length(name, *repetitions, *pass_duration, operations)?;
+            check_loop_body(
+                schedule,
+                timed,
+                name,
+                *repetitions,
+                *pass_duration,
+                operations,
+            )
         }
-        PulseOperation::SteppedOperation { .. } => {
+        PulseOperation::SteppedOperation { .. } => Err(get_error(&format!(
+            "{name} is a SteppedOperation that is in no LoopOperation: what it steps with \
+             is the pass of the loop it is directly in"
+        ))),
+        _ => check_operation(schedule, timed, name),
+    }
+}
+
+fn get_nested_unsupported(name: &str, what: &str, within: &str, hint: &str) -> Error {
+    Error::new(
+        ErrorKind::Unsupported,
+        format!("{name} is a {what} in a {within}, which is not implemented{hint}"),
+    )
+}
+
+/// Checks the labels a `ConditionalOperation` waits for, and how many its operator takes.
+fn check_trigger_labels(
+    name: &str,
+    feedback_trigger_label: &String,
+    other_feedback_trigger_labels: &[String],
+    operator: TriggerOperator,
+) -> Result<()> {
+    if feedback_trigger_label.is_empty() {
+        return Err(get_error(&format!(
+            "{name} is a ConditionalOperation with no 'feedback_trigger_label'"
+        )));
+    }
+    let mut labels: Vec<&String> = vec![feedback_trigger_label];
+    labels.extend(other_feedback_trigger_labels);
+    if labels.iter().any(|label| label.is_empty()) {
+        return Err(get_error(&format!(
+            "{name} is a ConditionalOperation with an empty label among its \
+             'other_feedback_trigger_labels'"
+        )));
+    }
+    for (index, label) in labels.iter().enumerate() {
+        if labels[..index].contains(label) {
             return Err(get_error(&format!(
-                "{name} is a SteppedOperation that is in no LoopOperation: what it steps with \
-                 is the pass of the loop it is directly in"
+                "{name} is a ConditionalOperation with the label '{label}' twice"
             )));
         }
-        _ => check_operation(schedule, timed, name)?,
+    }
+    let is_of_two = matches!(operator, TriggerOperator::Xor | TriggerOperator::Xnor);
+    if is_of_two && labels.len() != 2 {
+        let count = match labels.len() {
+            1 => "one label".to_owned(),
+            count => format!("{count} labels"),
+        };
+        return Err(get_error(&format!(
+            "{name} is a ConditionalOperation with the operator 'xor' or 'xnor' and {count} \
+             in all; either is on two labels"
+        )));
+    }
+    Ok(())
+}
+
+/// Checks what a `ConditionalOperation` plays, each operation and when it is.
+fn check_conditional_body(
+    schedule: &TimedSchedule,
+    timed: &TimedOperation,
+    name: &str,
+    duration: f64,
+    operations: &[TimedOperation],
+) -> Result<()> {
+    if operations.is_empty() {
+        return Err(get_error(&format!(
+            "{name} is a ConditionalOperation with no operations"
+        )));
+    }
+    // What is played ends before the time the hardware needs.
+    let end = timed.time + duration - HARDWARE_BUFFER_TIME;
+    for (inner_index, inner) in operations.iter().enumerate() {
+        let inner_name = format!("operation {inner_index} of {name}");
+        check_nested(schedule, inner, &inner_name, true)?;
+        let inner_end = inner.time + get_duration(&inner.operation);
+        if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
+            return Err(get_error(&format!(
+                "{inner_name} is from {} s to {inner_end} s, and what a \
+                 ConditionalOperation plays is within it but for its last \
+                 {HARDWARE_BUFFER_TIME} s: from {} s to {end} s",
+                inner.time, timed.time
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that a loop is done, has something to do, and that its passes take long enough.
+fn check_loop_length(
+    name: &str,
+    repetitions: u32,
+    pass_duration: f64,
+    operations: &[TimedOperation],
+) -> Result<()> {
+    if repetitions == 0 {
+        return Err(get_error(&format!(
+            "{name} is a LoopOperation that is done 0 times; a loop is done at least once"
+        )));
+    }
+    if operations.is_empty() {
+        return Err(get_error(&format!(
+            "{name} is a LoopOperation with no operations"
+        )));
+    }
+    if pass_duration < NANOSECOND - TIME_TOLERANCE {
+        return Err(get_error(&format!(
+            "a pass of {name}, a LoopOperation, lasts {pass_duration} s; an instrument \
+             runs a loop whose passes take a nanosecond or more. A loop that is \
+             written out pass after pass, as one of a schedule without the strategy \
+             'realtime' is, may have passes that take no time"
+        )));
+    }
+    let shortest = pass_duration + get_stretch(operations) * f64::from(repetitions - 1);
+    if shortest < NANOSECOND - TIME_TOLERANCE {
+        return Err(get_error(&format!(
+            "the last pass of {name}, a LoopOperation, lasts {shortest} s; a pass \
+             takes a nanosecond or more"
+        )));
+    }
+    Ok(())
+}
+
+/// Checks what a loop repeats, each operation and when it is in the first pass.
+fn check_loop_body(
+    schedule: &TimedSchedule,
+    timed: &TimedOperation,
+    name: &str,
+    repetitions: u32,
+    pass_duration: f64,
+    operations: &[TimedOperation],
+) -> Result<()> {
+    let end = timed.time + pass_duration;
+    for (inner_index, inner) in operations.iter().enumerate() {
+        let inner_name = format!("operation {inner_index} of {name}");
+        if let PulseOperation::SteppedOperation { step, operation } = &inner.operation {
+            check_stepped(schedule, inner, *step, operation, repetitions, &inner_name)?;
+            if matches!(**operation, PulseOperation::IdlePulse { .. }) {
+                check_delay_is_alone(operations, inner_index, &inner_name)?;
+            }
+        } else {
+            // A loop is in no conditional, so neither is what it repeats.
+            check_nested(schedule, inner, &inner_name, false)?;
+        }
+        let inner_end = inner.time + get_duration(&inner.operation);
+        if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
+            return Err(get_error(&format!(
+                "{inner_name} is from {} s to {inner_end} s, and what a LoopOperation \
+                 repeats is within its first pass: from {} s to {end} s",
+                inner.time, timed.time
+            )));
+        }
     }
     Ok(())
 }
