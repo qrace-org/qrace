@@ -14,334 +14,166 @@
 
 import os
 import shutil
-import socket
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import rfqontrol
 
+from libs.device_parameters import DeviceCalibration
 from libs.device_parameters.dtos import BackendConfig
-
-from ..utils.fixtures import get_fixture_path
-
-_REAL_HARDWARE_QUANTIFY_CONFIG_FILE = get_fixture_path("generic-quantify-config.json")
-_REAL_HARDWARE_QUANTIFY_METADATA_FILE = get_fixture_path("real-quantify-config.yml")
-_BACKEND_CONFIG_PATH = get_fixture_path("backend_config.toml")
-_CALIBRATION_SEED_FILE = get_fixture_path("quantify.seed.toml")
-
-
-def test_attempts_to_connect_to_real_hardware(tmp_path):
-    """Loads the config for the real hardware in the appropriate way"""
-    with pytest.raises(socket.timeout):
-        backend_conf = BackendConfig.from_toml(
-            _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
-        )
-
-        from libs.quantum_executor.quantify.executor import QuantifyExecutor
-
-        QuantifyExecutor(
-            quantify_config_file=_REAL_HARDWARE_QUANTIFY_CONFIG_FILE,
-            quantify_metadata_file=_REAL_HARDWARE_QUANTIFY_METADATA_FILE,
-            backend_config=backend_conf,
-            **_get_calibration_kwargs(tmp_path),
-        )
-
-
-def test_recalibrate_refuses_more_than_one_cluster(tmp_path, mocker):
-    """tergite_tuner calibrates the whole device through one cluster"""
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
-    from libs.quantum_executor.quantify.utils.config import QuantifyMetadata
-
-    from ..utils.env import TEST_QUANTIFY_CONFIG_FILE, TEST_QUANTIFY_METADATA_FILE
-
-    calibrate = mocker.patch(
-        "libs.quantum_executor.quantify.calibrators.tuner.recalibrate",
-        return_value=None,
-    )
-    executor = QuantifyExecutor(
-        quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-        quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
-        backend_config=BackendConfig.from_toml(
-            _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
-        ),
-        **_get_calibration_kwargs(tmp_path),
-    )
-    cluster = executor.quantify_metadata.root["clusterA"]
-    executor.quantify_metadata = QuantifyMetadata(
-        {"clusterA": cluster, "clusterB": cluster}
-    )
-
-    with pytest.raises(ValueError, match="one cluster"):
-        executor.recalibrate()
-    calibrate.assert_not_called()
-
-
-def test_executors_of_two_quantify_configs_are_built_one_after_another(tmp_path):
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
-
-    from ..utils.env import TEST_QUANTIFY_CONFIG_FILE, TEST_QUANTIFY_METADATA_FILE
-
-    other_metadata_file = tmp_path / "quantify-metadata.yml"
-    shutil.copy(TEST_QUANTIFY_METADATA_FILE, other_metadata_file)
-    backend_config = BackendConfig.from_toml(
-        _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
-    )
-    QuantifyExecutor(
-        quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-        quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
-        backend_config=backend_config,
-        **_get_calibration_kwargs(tmp_path),
-    )
-
-    other_executor = QuantifyExecutor(
-        quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-        quantify_metadata_file=other_metadata_file,
-        backend_config=backend_config,
-        **_get_calibration_kwargs(tmp_path),
-    )
-
-    assert other_executor.quantify_metadata.root
-
-
-@pytest.mark.parametrize(
-    "tuner_error",
-    [None, RuntimeError("tuner failed"), TimeoutError("took longer than 4 seconds")],
-    ids=["succeeded", "failed", "timed-out"],
+from libs.quantum_executor.base.calibrator import CalibrationFiles, get_calibrator
+from libs.quantum_executor.base.circuits import QasmCircuit
+from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig
+from libs.quantum_executor.rfqontrol.executor import RfqontrolExecutor
+from tests.utils.circuits import get_qasm
+from tests.utils.env import (
+    TEST_CALIBRATION_DEVICE_CONFIG_FILE,
+    TEST_CALIBRATION_NODE_CONFIG_FILE,
+    TEST_CALIBRATION_SPI_CONFIG_FILE,
+    TEST_HARDWARE_CONFIG_FILE,
+    TEST_INSTRUMENTS_FILE,
+    TEST_SYSTEM_SEED_FILE,
 )
-def test_recalibration_runs_the_tuner_on_the_executors_own_instruments(
-    tmp_path, mocker, tuner_error
-):
-    """The executor's next job runs on the same cluster, coordinator and transmons,
-    whether the recalibration succeeded, failed or ran out of time"""
-    from qcodes import Instrument
-    from tergite_tuner.backend import ExtendedTransmon
+from tests.utils.fixtures import get_fixture_path
 
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
+_REAL_HARDWARE_CONFIG_FILE = get_fixture_path("generic-hardware-config.json")
+_REAL_HARDWARE_INSTRUMENTS_FILE = get_fixture_path("real-instruments.yml")
+_BACKEND_CONFIG_PATH = get_fixture_path("backend_config.toml")
+_CALIBRATION_SEED_FILE = get_fixture_path("system.seed.toml")
 
-    from ..utils.env import TEST_QUANTIFY_CONFIG_FILE, TEST_QUANTIFY_METADATA_FILE
 
-    passed = {}
+def test_attempts_to_connect_to_real_hardware(tmp_path, mocker):
+    """A device with real clusters has no chip, and its runs connect to them"""
+    mocker.patch("libs.quantum_executor.rfqontrol.executor.CLUSTER_TIMEOUT", 0.5)
+    executor = _create_executor(
+        tmp_path,
+        hardware_config_file=_REAL_HARDWARE_CONFIG_FILE,
+        instruments_file=_REAL_HARDWARE_INSTRUMENTS_FILE,
+        backend_config=_get_backend_config(simulator=None),
+    )
+    native_config = NativeQobjConfig.from_measurement_settings(
+        meas_level=1, meas_return="single", shots=1, n_qubits=3
+    )
+    circuit = QasmCircuit(
+        name="m", qasm=get_qasm("c[0] = measure $0;", num_clbits=1), num_clbits=1
+    )
+    (experiment,) = executor.to_circuit_experiments([circuit], native_config)
 
-    def recalibrate(**kwargs):
-        passed.update(
-            cluster=kwargs["cluster"],
-            coordinator=kwargs["coordinator"],
-            quantum_device=kwargs["quantum_device"],
+    with pytest.raises(rfqontrol.RfqontrolError):
+        executor.run_native(
+            experiment, native_config=native_config, logger=mocker.MagicMock()
         )
-        if tuner_error is not None:
-            raise tuner_error
 
-    mocker.patch(
-        "libs.quantum_executor.quantify.calibrators.tuner.recalibrate",
-        side_effect=recalibrate,
-    )
-    executor = QuantifyExecutor(
-        quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-        quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
-        backend_config=BackendConfig.from_toml(
-            _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
-        ),
-        **_get_calibration_kwargs(tmp_path),
-    )
-    coordinator = executor._coordinator
-    transmons = [
-        executor._quantum_device.get_element(name)
-        for name in executor._quantum_device.elements
-    ]
 
-    try:
-        executor.recalibrate()
-    except (RuntimeError, TimeoutError):
-        pass
+def test_a_dummy_cluster_without_a_chip_is_refused(tmp_path):
+    with pytest.raises(ValueError, match=r"clusterA is a dummy cluster.*simulator"):
+        _create_executor(tmp_path, backend_config=_get_backend_config(simulator=None))
 
-    assert passed["coordinator"] is coordinator is executor._coordinator
-    assert passed["quantum_device"] is executor._quantum_device
-    assert transmons
-    for transmon in transmons:
-        assert isinstance(transmon, ExtendedTransmon)
-        assert executor._quantum_device.get_element(transmon.name) is transmon
-    assert (
-        coordinator.get_component(f"ic_{passed['cluster'].name}").instrument
-        is passed["cluster"]
-    )
-    assert Instrument.is_valid(passed["cluster"])
-    executor._coordinator.stop()
+
+def test_a_chip_behind_a_real_cluster_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="dummy instruments, but clusterA is not one"):
+        _create_executor(
+            tmp_path,
+            hardware_config_file=_REAL_HARDWARE_CONFIG_FILE,
+            instruments_file=_REAL_HARDWARE_INSTRUMENTS_FILE,
+        )
+
+
+def test_executors_of_two_instruments_files_are_built_one_after_another(tmp_path):
+    other_instruments_file = tmp_path / "instruments.yml"
+    shutil.copy(TEST_INSTRUMENTS_FILE, other_instruments_file)
+    first = _create_executor(tmp_path)
+
+    second = _create_executor(tmp_path, instruments_file=other_instruments_file)
+
+    assert second.instruments.root
+    first.close()
+    second.close()
 
 
 def test_executors_leave_no_file_descriptors_of_their_clusters_open(tmp_path):
-    """qblox-instruments leaves a closed cluster's event loops open, three file
-    descriptors each, which a worker's executors would run out of"""
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
-
-    from ..utils.env import TEST_QUANTIFY_CONFIG_FILE, TEST_QUANTIFY_METADATA_FILE
-
-    backend_config = BackendConfig.from_toml(
-        _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
-    )
-
-    def create_executor() -> QuantifyExecutor:
-        return QuantifyExecutor(
-            quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-            quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
-            backend_config=backend_config,
-            **_get_calibration_kwargs(tmp_path),
-        )
-
-    create_executor().close()
+    """A worker's executors would run out of those their twins' clusters left open"""
+    _create_executor(tmp_path).close()
     open_count = len(os.listdir("/dev/fd"))
-    create_executor().close()
-    create_executor().close()
+
+    _create_executor(tmp_path).close()
+    _create_executor(tmp_path).close()
 
     assert len(os.listdir("/dev/fd")) == open_count
 
 
-def test_executor_refuses_a_missing_tuner_config(tmp_path):
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
+def test_executor_refuses_a_missing_calibrator_config(tmp_path):
+    pytest.importorskip("rfqontrol_tuner")
 
-    from ..utils.env import (
-        TEST_QUANTIFY_CONFIG_FILE,
-        TEST_QUANTIFY_METADATA_FILE,
-        TEST_QUANTIFY_SEED_FILE,
-    )
-
-    backend_config = BackendConfig.from_toml(
-        _BACKEND_CONFIG_PATH, seed_file=TEST_QUANTIFY_SEED_FILE
-    )
-    kwargs = {
-        **_get_calibration_kwargs(tmp_path),
-        "calib_spi_conf": tmp_path / "x.toml",
-    }
-
-    with pytest.raises(FileNotFoundError, match="tergite-tuner's config .*x.toml"):
-        QuantifyExecutor(
-            TEST_QUANTIFY_CONFIG_FILE,
-            TEST_QUANTIFY_METADATA_FILE,
-            backend_config,
-            **kwargs,
+    with pytest.raises(FileNotFoundError, match="rfqontrol-tuner's config .*x.toml"):
+        _create_executor(
+            tmp_path,
+            calibrator="rfqontrol-tuner",
+            calib_device_conf=tmp_path / "x.toml",
         )
 
 
 def test_an_executor_without_a_calibrator_never_recalibrates(tmp_path):
-    from qblox_scheduler.device_under_test.transmon_element import (
-        BasicTransmonElement,
-    )
-
-    from libs.quantum_executor.quantify.device import CoreCouplerEdge
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
-
-    from ..utils.env import TEST_QUANTIFY_CONFIG_FILE, TEST_QUANTIFY_METADATA_FILE
-
-    executor = QuantifyExecutor(
-        quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-        quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
-        backend_config=BackendConfig.from_toml(
-            _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
-        ),
-        **_get_calibration_kwargs(tmp_path),
-        calibrator="none",
-    )
-    device = executor._quantum_device
+    executor = _create_executor(tmp_path, calibrator="none")
 
     assert executor.recalibrate() is None
-    assert {type(device.get_element(name)) for name in device.elements} == {
-        BasicTransmonElement
-    }
-    assert {type(device.get_edge(name)) for name in device.edges} == {CoreCouplerEdge}
-    executor._coordinator.stop()
+    executor.close()
 
 
-@pytest.mark.parametrize("executor_type", ["quantify", "rfqontrol"])
-def test_an_executor_not_installed_is_refused_naming_its_extra(mocker, executor_type):
-    from services.scheduler.utils import _init_executor
-
-    mocker.patch.dict(
-        "sys.modules", {f"libs.quantum_executor.{executor_type}.executor": None}
-    )
-
-    with pytest.raises(
-        ModuleNotFoundError, match=rf"tergite-backend\[{executor_type}\]"
-    ):
-        _init_executor(mocker.MagicMock(executor_type=executor_type))
-
-
-def test_a_calibrator_not_installed_is_refused_naming_its_extra(tmp_path, mocker):
-    from libs.quantum_executor.base.calibrator import (
-        CalibrationFiles,
-        get_calibrator,
-    )
-
+def test_a_calibrator_not_installed_is_refused_naming_what_is_missing(tmp_path, mocker):
     mocker.patch(
         "importlib.import_module",
-        side_effect=ModuleNotFoundError("No module named 'bragi_quantum'", name="x"),
+        side_effect=ModuleNotFoundError(
+            "No module named 'rfqontrol_tuner'", name="rfqontrol_tuner"
+        ),
     )
 
-    with pytest.raises(ModuleNotFoundError, match=r"tergite-backend\[bragi\]"):
-        get_calibrator("bragi", CalibrationFiles(*[tmp_path] * 4), "quantify")
+    with pytest.raises(ModuleNotFoundError, match="needs rfqontrol_tuner"):
+        get_calibrator("rfqontrol-tuner", CalibrationFiles(*[tmp_path] * 4))
 
 
-@pytest.mark.parametrize("name", ["tuner", "bragi"])
-def test_a_calibrator_paired_with_an_executor_it_does_not_run_on_is_refused(
-    tmp_path, name
-):
-    from libs.quantum_executor.base.calibrator import (
-        CalibrationFiles,
-        get_calibrator,
-    )
-
-    with pytest.raises(
-        ValueError, match=rf"{name} runs on the quantify executor, not rfqontrol"
-    ):
-        get_calibrator(name, CalibrationFiles(*[tmp_path] * 4), "rfqontrol")
-
-
-def test_no_calibrator_is_got_for_none_whatever_the_executor(tmp_path):
-    from libs.quantum_executor.base.calibrator import (
-        CalibrationFiles,
-        get_calibrator,
-    )
-
-    assert (
-        get_calibrator("none", CalibrationFiles(*[tmp_path] * 4), "rfqontrol") is None
-    )
-
-
-def _get_calibration_kwargs(data_dir: Path) -> dict:
-    """Gets the data directory and calibration files a QuantifyExecutor needs"""
-    from ..utils.env import (
-        TEST_CALIBRATION_DEVICE_CONFIG_FILE,
-        TEST_CALIBRATION_NODE_CONFIG_FILE,
-        TEST_CALIBRATION_SPI_CONFIG_FILE,
-        TEST_QUANTIFY_SEED_FILE,
-    )
-
-    return dict(
-        data_dir=data_dir,
-        calib_node_conf=TEST_CALIBRATION_NODE_CONFIG_FILE,
-        calib_device_conf=TEST_CALIBRATION_DEVICE_CONFIG_FILE,
-        calib_spi_conf=TEST_CALIBRATION_SPI_CONFIG_FILE,
-        calib_seed_file=TEST_QUANTIFY_SEED_FILE,
-    )
+def test_no_calibrator_is_got_for_none(tmp_path):
+    assert get_calibrator("none", CalibrationFiles(*[tmp_path] * 4)) is None
 
 
 @pytest.mark.parametrize("is_pulse_limited", [True, False], ids=["limits", "no-limits"])
 def test_executor_adds_frames_and_defcals_only_where_the_device_has_pulse_limits(
     is_pulse_limited,
 ):
-    from libs.device_parameters import DeviceCalibration
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
-
-    from ..utils.env import TEST_QUANTIFY_SEED_FILE
-
     backend_config = BackendConfig.from_toml(
-        _BACKEND_CONFIG_PATH, seed_file=TEST_QUANTIFY_SEED_FILE
+        _BACKEND_CONFIG_PATH, seed_file=TEST_SYSTEM_SEED_FILE
     )
     if not is_pulse_limited:
         backend_config = backend_config.model_copy(update={"pulse_limits": None})
     # it reads no more of the executor than its backend and hardware configs
-    executor = SimpleNamespace(backend_config=backend_config, quantify_config=None)
+    executor = SimpleNamespace(backend_config=backend_config, hardware_config=None)
     calibration = DeviceCalibration.from_config(backend_config)
 
-    got = QuantifyExecutor.add_pulse_calibration(executor, calibration)
+    got = RfqontrolExecutor.add_pulse_calibration(executor, calibration)
 
     assert bool(got.frames) is is_pulse_limited
     assert bool(got.defcals) is is_pulse_limited
+
+
+def _get_backend_config(**updates) -> BackendConfig:
+    """Gets the test backend config with the test seed, its fields updated"""
+    config = BackendConfig.from_toml(
+        _BACKEND_CONFIG_PATH, seed_file=_CALIBRATION_SEED_FILE
+    )
+    return config.model_copy(update=updates)
+
+
+def _create_executor(data_dir: Path, **kwargs) -> RfqontrolExecutor:
+    """Gets an executor of the test device, its arguments those given or the test ones"""
+    arguments = dict(
+        hardware_config_file=TEST_HARDWARE_CONFIG_FILE,
+        instruments_file=TEST_INSTRUMENTS_FILE,
+        backend_config=_get_backend_config(),
+        data_dir=data_dir,
+        calib_node_conf=TEST_CALIBRATION_NODE_CONFIG_FILE,
+        calib_device_conf=TEST_CALIBRATION_DEVICE_CONFIG_FILE,
+        calib_spi_conf=TEST_CALIBRATION_SPI_CONFIG_FILE,
+        calib_seed_file=TEST_SYSTEM_SEED_FILE,
+    )
+    return RfqontrolExecutor(**{**arguments, **kwargs})

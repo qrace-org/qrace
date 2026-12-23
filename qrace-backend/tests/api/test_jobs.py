@@ -48,6 +48,7 @@ from tests.utils.api import (
 from tests.utils.bookings import (
     create_booking,
 )
+from tests.utils.circuits import get_circuit, get_circuit_job
 from tests.utils.env import (
     TEST_JWT_TTL,
     TEST_MAX_IDLE_TIME,
@@ -74,8 +75,8 @@ from tests.utils.params import (
     ALL_INVALID_UPLOAD_JOB_PARAMS,
     ALL_UPLOAD_JOB_PARAMS,
     FASTAPI_CLIENTS,
-    QUANTIFY_UPLOAD_JOB_PARAMS,
     SIMPLE_UPLOAD_JOB_PARAMS,
+    SYSTEM_UPLOAD_JOB_PARAMS,
     USERS,
     VIEW_JOB_PARAMS,
     VIEW_JOBS_PARAMS,
@@ -537,7 +538,7 @@ def test_booker_job_longer_than_the_time_left_fails(
         )
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_others_jobs_run_once_a_booker_whose_execution_failed_is_idle(
     client, worker, job, jobs_folder, mocker, fake_clock
 ):
@@ -1532,7 +1533,7 @@ def test_job_cancelled_directly_is_sent_to_mss(
 
 
 @pytest.mark.parametrize("route", ["cancel", "delete"])
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS[:1])
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS[:1])
 def test_api_answers_its_health_check_while_a_cancel_waits_on_mss(
     client, jobs_folder, worker, job, mocker, route
 ):
@@ -1753,7 +1754,7 @@ def test_cancelled_job_is_not_executed(
         )
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_cancelled_while_it_postprocesses_stays_cancelled(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -1783,7 +1784,7 @@ def test_job_cancelled_while_it_postprocesses_stays_cancelled(
 @pytest.mark.parametrize(
     "error", [RuntimeError("device lost"), TimeoutError("execution timed out")]
 )
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_cancelled_while_it_executes_stays_cancelled_if_the_execution_fails(
     client, jobs_folder, worker, job, mocker, fake_clock, error
 ):
@@ -1805,7 +1806,7 @@ def test_job_cancelled_while_it_executes_stays_cancelled_if_the_execution_fails(
 
 
 @pytest.mark.parametrize("task_name", ["preprocess", "execute", "postprocess"])
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_deleted_as_a_stage_ends_leaves_the_worker_running(
     client, jobs_folder, worker, job, mocker, fake_clock, task_name
 ):
@@ -1829,7 +1830,7 @@ def test_job_deleted_as_a_stage_ends_leaves_the_worker_running(
         assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_deleted_while_it_postprocesses_leaves_the_worker_running(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -1853,7 +1854,7 @@ def test_job_deleted_while_it_postprocesses_leaves_the_worker_running(
         assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_deleted_before_a_sweep_fails_it_leaves_the_worker_running(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -1878,7 +1879,7 @@ def test_job_deleted_before_a_sweep_fails_it_leaves_the_worker_running(
         assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_timed_out_in_execution_is_failed_once(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -1899,7 +1900,7 @@ def test_job_timed_out_in_execution_is_failed_once(
         assert failures_sent == ["timed out"]
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_job_that_ended_is_not_failed_by_a_sweep_that_picked_it_before(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -2010,7 +2011,7 @@ def test_job_whose_worker_died_fails_after_its_time_limit(
         assert stored_job.status == expected_status
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS[:1])
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS[:1])
 def test_files_of_a_deleted_job_are_deleted(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -2031,7 +2032,7 @@ def test_files_of_a_deleted_job_are_deleted(
 
 
 @pytest.mark.parametrize("should_preprocessing_fail", [False, True])
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS[:1])
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS[:1])
 def test_experiment_folder_of_a_deleted_job_is_deleted(
     client, jobs_folder, worker, job, mocker, fake_clock, should_preprocessing_fail
 ):
@@ -2057,7 +2058,7 @@ def test_experiment_folder_of_a_deleted_job_is_deleted(
         assert [folder for folder in job_folders if folder.exists()] == []
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS[:1])
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS[:1])
 def test_files_of_an_expired_job_are_deleted(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -2078,7 +2079,7 @@ def test_files_of_an_expired_job_are_deleted(
         assert [folder for folder in job_folders if folder.exists()] == []
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS[:1])
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS[:1])
 def test_job_at_a_stage_without_a_time_limit_outlives_the_store_ttl(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -2186,7 +2187,7 @@ def test_cancel_finished_job(client, jobs_folder, worker, job, mocker, fake_cloc
         assert get_stored_jobs()[0].status == JobStatus.SUCCESSFUL
 
 
-@pytest.mark.parametrize("client, worker, job", QUANTIFY_UPLOAD_JOB_PARAMS)
+@pytest.mark.parametrize("client, worker, job", SYSTEM_UPLOAD_JOB_PARAMS)
 def test_cancel_of_a_job_that_ends_meanwhile_is_refused(
     client, jobs_folder, worker, job, mocker, fake_clock
 ):
@@ -2424,3 +2425,38 @@ def _submit_another_job(
         jobs_folder=jobs_folder,
     )
     submit_jobs(client, data=[other_job_info])
+
+
+def test_job_whose_experiments_metadata_is_gone_is_preprocessed_again(
+    system_rest_client, system_worker, jobs_folder, mocker, fake_clock
+):
+    """As after a rollback from the Rust backend, whose metadata this one cannot read"""
+    preprocess = scheduler_tasks.preprocess_circuits
+
+    def preprocess_then_lose_first_metadata(executor, params, **kwargs):
+        duration, pickled = preprocess(executor, params, **kwargs)
+        if spy.call_count == 1:
+            Path(pickled).unlink()
+        return duration, pickled
+
+    spy = mocker.patch.object(
+        scheduler_tasks,
+        "preprocess_circuits",
+        side_effect=preprocess_then_lose_first_metadata,
+    )
+
+    job = get_circuit_job(
+        [get_circuit("x", "x $0;\nc[0] = measure $0;", num_clbits=1)], shots=8
+    )
+
+    with system_rest_client as client:
+        users = create_many_users(client, raw_users=USERS[:1])
+        metadata = get_job_submission_metadata(
+            client, jobs=[job], users=users, mocker=mocker, jobs_folder=jobs_folder
+        )
+        submit_jobs(client, data=metadata)
+        system_worker.run(is_burst=True)
+
+    [stored_job] = get_stored_jobs()
+    assert stored_job.status == JobStatus.SUCCESSFUL
+    assert spy.call_count == 2

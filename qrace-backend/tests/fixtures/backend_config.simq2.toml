@@ -99,7 +99,7 @@ qasm_def = "gate id q { U(0, 0, 0) q; }"
 parameters = [ ]
 
 
-# the chip as it is, behind the dummy clusters of dummy-quantify-config.json, within reach of
+# the chip as it is, behind the dummy clusters of dummy-hardware-config.json, within reach of
 # their LOs; the calibration does not see it. See docs/configuration.md
 [simulator.chip]
 # 0.002 against a resonator's off-resonance transmission of 0.3, before tergite-twin

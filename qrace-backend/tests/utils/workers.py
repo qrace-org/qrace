@@ -39,8 +39,8 @@ class TestWorker(Dispatcher):
 
 
 @pytest.fixture
-def quantify_worker() -> Generator[TestWorker, Any, None]:
-    """The worker of the quantify device"""
+def system_worker() -> Generator[TestWorker, Any, None]:
+    """The worker of the device on the twin of its clusters, system_test"""
     yield from _get_device_worker(TEST_DEFAULT_PREFIX)
 
 

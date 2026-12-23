@@ -12,6 +12,7 @@
 """Tests of dev/check_gate_level.py, which checks a device's configs for gate-level jobs"""
 
 import json
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,10 +22,10 @@ from libs.device_parameters import BackendConfig
 from tests.utils.circuits import get_gate_level_seed
 from tests.utils.env import (
     TEST_BACKEND_SETTINGS_FILE,
-    TEST_QUANTIFY_CONFIG_FILE,
-    TEST_QUANTIFY_SEED_FILE,
+    TEST_HARDWARE_CONFIG_FILE,
     TEST_SIM_2Q_SEED_FILE,
     TEST_SIMQ2_BACKEND_SETTINGS_FILE,
+    TEST_SYSTEM_SEED_FILE,
 )
 
 
@@ -46,7 +47,7 @@ def test_configs_gate_level_jobs_run_on_have_no_errors(tmp_path):
 def test_lo_beyond_the_nco_from_the_frequency_names_the_lo_to_set(tmp_path):
     """A port and clock whose LO is more than an NCO's 500 MHz from its frequency, as the
     test seed's q13 is from its drive's, is an error naming the LO to set"""
-    findings = _check(tmp_path, toml.load(TEST_QUANTIFY_SEED_FILE))
+    findings = _check(tmp_path, toml.load(TEST_SYSTEM_SEED_FILE))
 
     assert _get_messages(findings, "q13")[0] == (
         "the LO of q13:mw-q13.01 is 5306.0 MHz, so its NCO would be -628.9 MHz, "
@@ -97,7 +98,7 @@ def test_qubit_without_its_pi_pulse_amplitude_is_an_error_and_is_not_compiled(
 def test_port_the_hardware_config_lacks_does_not_compile(tmp_path):
     """A port gate-level jobs play that the hardware config does not connect is an error,
     the compiler's"""
-    hardware_config = json.loads(Path(TEST_QUANTIFY_CONFIG_FILE).read_text())
+    hardware_config = json.loads(Path(TEST_HARDWARE_CONFIG_FILE).read_text())
     graph = hardware_config["connectivity"]["graph"]
     graph["nodes"] = [node for node in graph["nodes"] if node["id"] != "q12:mw"]
     graph["links"] = [
@@ -143,7 +144,7 @@ def test_device_without_calibration_is_an_error():
     from dev.check_gate_level import Finding, check_configs
 
     backend_config = BackendConfig.from_toml(
-        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_QUANTIFY_SEED_FILE
+        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_SYSTEM_SEED_FILE
     )
     backend_config = backend_config.model_copy(update={"calibration_config": None})
 
@@ -160,13 +161,13 @@ def test_main_prints_what_it_found_and_exits_1_on_an_error(tmp_path, capsys):
     from dev.check_gate_level import main
 
     env_file = tmp_path / "device.env"
-    env_file.write_text("BCC_EXECUTOR_TYPE=quantify\n")
+    env_file.write_text("")
 
     exit_code = main([str(env_file)])
 
     lines = capsys.readouterr().out.splitlines()
     assert exit_code == 1
-    assert lines[0].startswith(f"{env_file} (quantify): ")
+    assert lines[0].startswith(f"{env_file}: ")
     assert "  error   q13: the LO of q13:mw-q13.01 is 5306.0 MHz" in "\n".join(lines)
 
 
@@ -179,12 +180,12 @@ def test_a_simulated_device_is_checked_as_one_on_clusters(
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_SIMQ2_BACKEND_SETTINGS_FILE)
     monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_SIM_2Q_SEED_FILE)
     env_file = tmp_path / "device.env"
-    env_file.write_text("BCC_EXECUTOR_TYPE=quantify\n")
+    env_file.write_text("")
 
     exit_code = main([str(env_file)])
 
     assert exit_code == 0
-    assert f"{env_file} (quantify): 0 errors" in capsys.readouterr().out
+    assert f"{env_file}: 0 errors" in capsys.readouterr().out
 
 
 def _check(
@@ -204,16 +205,18 @@ def _check(
 
 
 def _get_hardware_config(hardware_config: Optional[dict]) -> Any:
-    """The hardware config of the dict, or else the test one"""
-    from qblox_scheduler.backends.qblox_backend import (
-        QbloxHardwareCompilationConfig,
+    """The hardware config of the dict, or else the test one, as the executor reads it"""
+    from libs.quantum_executor.rfqontrol.executor import (
+        _get_hardware_config as read_hardware_config,
     )
 
-    from libs.quantum_executor.quantify.utils.config import load_quantify_config
-
     if hardware_config is None:
-        return load_quantify_config(TEST_QUANTIFY_CONFIG_FILE)
-    return QbloxHardwareCompilationConfig.model_validate(hardware_config)
+        return read_hardware_config(TEST_HARDWARE_CONFIG_FILE)
+    # as the executor reads it, from a file
+    with tempfile.TemporaryDirectory() as folder:
+        config_file = Path(folder) / "hardware-config.json"
+        config_file.write_text(json.dumps(hardware_config))
+        return read_hardware_config(config_file)
 
 
 def _get_messages(findings: List[Any], subject: str) -> List[str]:

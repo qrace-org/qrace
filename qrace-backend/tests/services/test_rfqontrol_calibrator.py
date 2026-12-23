@@ -49,29 +49,16 @@ _EXPECTED_SHARES = {
 _FULL_TIMEOUT = 7200
 
 
-def test_rfqontrol_tuner_runs_on_the_rfqontrol_executor_alone(tmp_path):
-    files = CalibrationFiles(
-        seed_file=tmp_path / "seed.toml",
-        device_config=get_fixture_path("chip_calib_device_config.toml"),
-        spi_config=get_fixture_path("dummy_spi_config.calib.toml"),
-        node_config=get_fixture_path("chip_node_config.rfqontrol-tuner.toml"),
-    )
-
-    with pytest.raises(ValueError, match="runs on the rfqontrol executor"):
-        get_calibrator("rfqontrol-tuner", files, "quantify")
-    assert get_calibrator("rfqontrol-tuner", files, "rfqontrol") is not None
-
-
 def test_a_missing_config_of_rfqontrol_tuner_is_named(tmp_path):
     files = CalibrationFiles(
         seed_file=tmp_path / "seed.toml",
         device_config=tmp_path / "device_config.toml",
         spi_config=tmp_path / "spi_config.toml",
-        node_config=get_fixture_path("chip_node_config.rfqontrol-tuner.toml"),
+        node_config=get_fixture_path("chip_node_config.toml"),
     )
 
     with pytest.raises(FileNotFoundError, match="rfqontrol-tuner's config"):
-        get_calibrator("rfqontrol-tuner", files, "rfqontrol")
+        get_calibrator("rfqontrol-tuner", files)
 
 
 def test_the_tuners_state_is_the_devices_calibration(tmp_path):
@@ -162,9 +149,7 @@ def test_rfqontrol_tuner_calibrates_the_chip_from_rough_guesses(tmp_path, mocker
     every qubit's node and the CZ's, parking the coupler"""
     seed_file = tmp_path / "sim_2q.rough.seed.toml"
     shutil.copy(get_fixture_path("sim_2q.rough.seed.toml"), seed_file)
-    executor = get_chip_executor(
-        tmp_path, seed_file, calibrator="rfqontrol-tuner", executor_type="rfqontrol"
-    )
+    executor = get_chip_executor(tmp_path, seed_file, calibrator="rfqontrol-tuner")
 
     calibration = executor.recalibrate()
 

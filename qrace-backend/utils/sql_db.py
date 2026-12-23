@@ -19,6 +19,7 @@ from typing import Any, Iterable, Iterator, Optional, Type
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, event
+from sqlalchemy.orm import InstrumentedAttribute
 from sqlmodel import Session, SQLModel, col, create_engine, desc
 
 from .exc import InvalidRequestError
@@ -134,10 +135,11 @@ def _get_field(model: Type[SQLModel], field: str):
     Raises:
         InvalidRequestError: field {field} does exist
     """
-    try:
-        return getattr(model, field)
-    except AttributeError as exp:
-        raise InvalidRequestError(f"field {field} does not exist") from exp
+    # a name of the model that is not a column, as metadata, is no field to sort by
+    value = getattr(model, field, None)
+    if not isinstance(value, InstrumentedAttribute):
+        raise InvalidRequestError(f"field {field} does not exist")
+    return value
 
 
 def _write_ahead(dbapi_connection: Any, _: Any) -> None:

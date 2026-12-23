@@ -87,7 +87,6 @@ main() {
 		# Written by @BINARY@-provision. Every other setting, and what it does, is in
 		# $share_dir/env.example.
 		BCC_DEFAULT_PREFIX=$name
-		BCC_EXECUTOR_TYPE=quantify
 		BCC_APP_SETTINGS=production
 		BCC_PORT=$port
 		BCC_MACHINE_ROOT_URL=http://$host:$port
@@ -103,8 +102,8 @@ main() {
 
 		BCC_BACKEND_SETTINGS=$dir/backend_config.toml
 		BCC_CALIBRATION_SEED=$data/calibration.seed.toml
-		BCC_QUANTIFY_CONFIG_FILE=$dir/quantify-config.json
-		BCC_QUANTIFY_METADATA_FILE=$dir/quantify-metadata.yml
+		BCC_HARDWARE_CONFIG_FILE=$dir/hardware-config.json
+		BCC_INSTRUMENTS_FILE=$dir/instruments.yml
 		BCC_CALIBRATION_DEVICE_CONFIG_FILE=$dir/device_config.calib.toml
 		BCC_CALIBRATION_NODE_CONFIG_FILE=$dir/node_config.calib.toml
 		BCC_CALIBRATION_SPI_CONFIG_FILE=$dir/spi_config.calib.toml
@@ -139,8 +138,8 @@ copy_examples() {
 		cluster)
 			install -m 0640 "$examples/backend_config.example.toml" "$dir/backend_config.toml"
 			install_seed "$examples/calibration.seed.example.toml"
-			install -m 0640 "$examples/quantify-config.example.json" "$dir/quantify-config.json"
-			install -m 0640 "$examples/quantify-metadata.example.yml" "$dir/quantify-metadata.yml"
+			install -m 0640 "$examples/hardware-config.example.json" "$dir/hardware-config.json"
+			install -m 0640 "$examples/instruments.example.yml" "$dir/instruments.yml"
 			install -m 0640 "$examples/calib_device_config.example.toml" "$dir/device_config.calib.toml"
 			install -m 0640 "$examples/node_config.example.toml" "$dir/node_config.calib.toml"
 			install -m 0640 "$examples/spi_config.example.toml" "$dir/spi_config.calib.toml"
@@ -160,10 +159,10 @@ copy_examples() {
 }
 
 # a simulated device's dummy clusters, whose chip its backend config holds, and the configs
-# tergite-tuner recalibrates it with
+# rfqontrol-tuner recalibrates it with
 copy_simulator_examples() {
-	install -m 0640 "$examples/dummy-quantify-config.json" "$dir/quantify-config.json"
-	install -m 0640 "$examples/dummy-quantify-metadata.yml" "$dir/quantify-metadata.yml"
+	install -m 0640 "$examples/dummy-hardware-config.json" "$dir/hardware-config.json"
+	install -m 0640 "$examples/dummy-instruments.yml" "$dir/instruments.yml"
 	install -m 0640 "$examples/chip_calib_device_config.toml" "$dir/device_config.calib.toml"
 	install -m 0640 "$examples/chip_node_config.toml" "$dir/node_config.calib.toml"
 	install -m 0640 "$examples/dummy_spi_config.calib.toml" "$dir/spi_config.calib.toml"

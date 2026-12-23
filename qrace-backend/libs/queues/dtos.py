@@ -225,33 +225,27 @@ class ExecutorOptions:
     """Key word args necessary for initializing an executor
 
     Attributes:
-        executor_type: the executor type to return
-        quantify_config_file: the path to the quantify configuration file of the executor
-        quantify_metadata_file: the path to the quantify metadata file of the executor
+        hardware_config_file: the path to the clusters' hardware config
+        instruments_file: the path to the file of the device's instruments
         backend_config: the backend configuration of the executor
         backend_name: name of backend
-        should_restore_currents: whether the executor should restore SPI currents
-        is_cluster_reset_allowed: whether the clusters for this executor can be reset
         data_directory: the directory where to save experiment data
         calibration_node_config: the configuration file for the nodes during calibration
         calibration_device_config: the configuration file for the entire devices during calibration
         calibration_spi_config: the configuration file for the spi during calibration
-        calibrator: what recalibrates the device: tuner, bragi, rfqontrol-tuner or none
+        calibrator: what recalibrates the device: rfqontrol-tuner or none
     """
 
-    executor_type: str
     backend_name: str
     backend_config: BackendConfig
-    quantify_config_file: Optional[PathLike] = None
-    quantify_metadata_file: Optional[PathLike] = None
-    should_restore_currents: bool = False
-    is_cluster_reset_allowed: bool = False
+    hardware_config_file: Optional[PathLike] = None
+    instruments_file: Optional[PathLike] = None
     data_directory: Optional[PathLike[str]] = None
     calibration_node_config: Optional[PathLike[str]] = None
     calibration_device_config: Optional[PathLike[str]] = None
     calibration_spi_config: Optional[PathLike[str]] = None
     calibration_seed_file: Optional[PathLike[str]] = None
-    calibrator: Literal["tuner", "bragi", "rfqontrol-tuner", "none"] = "tuner"
+    calibrator: Literal["rfqontrol-tuner", "none"] = "rfqontrol-tuner"
 
 
 _STAGE_VERBOSE_NAME_MAP: Dict[Stage, str] = {

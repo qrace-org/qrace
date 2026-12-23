@@ -9,8 +9,8 @@
 # Any modifications or derivative works of this code must retain this
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
-"""The samples of the gates' pulses, a nanosecond apart, as qblox-scheduler samples the
-quantify executor's: the programs play them, and the published defcals give them"""
+"""The samples of the gates' pulses, a nanosecond apart, as qblox-scheduler samples them:
+the programs play them, and the published defcals give them"""
 
 import math
 from typing import List

@@ -1,4 +1,4 @@
-quantify_wrong_format:
+wrong_format:
   clusterA:
     instrument_type: Cluster
     ip_address: 192.0.2.141

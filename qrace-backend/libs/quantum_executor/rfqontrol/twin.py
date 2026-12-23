@@ -10,8 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 """A simulated device's chip behind rfqontrol's twin of its cluster: the chip of its backend
-config's simulator section, wired as its hardware config connects the cluster to it, as the
-quantify executor wires tergite-twin's"""
+config's simulator section, wired as its hardware config connects the cluster to it"""
 
 import re
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
@@ -211,7 +210,7 @@ def _get_connections(
     """Gets each of the cluster's complex outputs the hardware config connects to a port,
     with the element and line of the port, e.g. q06 and mw"""
     graph = (hardware_config.get("connectivity") or {}).get("graph") or []
-    # a list of pairs, or networkx's node-link data, as qblox-scheduler writes it
+    # a list of pairs, or networkx's node-link data
     edges = (
         [(link["source"], link["target"]) for link in graph.get("links", [])]
         if isinstance(graph, dict)

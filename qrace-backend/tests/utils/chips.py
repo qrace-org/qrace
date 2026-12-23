@@ -9,7 +9,7 @@
 # Any modifications or derivative works of this code must retain this
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
-"""Utilities for testing on a simulated chip behind the dummy clusters"""
+"""Utilities for testing on a simulated chip on rfqontrol's twin of the clusters"""
 
 from pathlib import Path
 from typing import Dict, Optional
@@ -21,12 +21,13 @@ from libs.device_parameters import BackendConfig
 from libs.device_parameters.dtos import ChipConfig
 from libs.quantum_executor.base.circuits import QasmCircuit
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig
+from libs.quantum_executor.rfqontrol.executor import RfqontrolExecutor
 from tests.utils.circuits import get_gate_level_seed, get_qasm
 from tests.utils.env import (
     TEST_BACKEND_SETTINGS_FILE,
     TEST_CALIBRATION_SPI_CONFIG_FILE,
-    TEST_QUANTIFY_CONFIG_FILE,
-    TEST_QUANTIFY_METADATA_FILE,
+    TEST_HARDWARE_CONFIG_FILE,
+    TEST_INSTRUMENTS_FILE,
 )
 from tests.utils.fixtures import get_fixture_path
 
@@ -63,33 +64,11 @@ def get_chip_backend_config(directory: Path) -> BackendConfig:
     return BackendConfig.model_validate({**config.model_dump(), "simulator": simulator})
 
 
-def get_clusters_device(name: str, directory: Path):
-    """Gets a quantum device of the gate-level seed's calibration on the dummy clusters
-
-    Args:
-        name: the device's name, unique in the process
-        directory: where to write the seed
-
-    Returns:
-        the quantum device
-    """
-    from qblox_scheduler.device_under_test.quantum_device import QuantumDevice
-
-    from libs.quantum_executor.quantify.device import apply_calibration
-    from libs.quantum_executor.quantify.utils.config import load_quantify_config
-
-    device = QuantumDevice(name)
-    apply_calibration(device, get_chip_backend_config(directory))
-    device.hardware_config = load_quantify_config(TEST_QUANTIFY_CONFIG_FILE)
-    return device
-
-
 def get_chip_executor(
     directory: Path,
     seed_file: Path,
     phase_direction: Optional[str] = None,
-    calibrator: str = "tuner",
-    executor_type: str = "quantify",
+    calibrator: str = "none",
 ):
     """Gets the executor of the simulated chip device
 
@@ -99,20 +78,10 @@ def get_chip_executor(
         phase_direction: the phase direction of the chip's carriers and of the device
             config; none leaves it to the side the clusters' LOs sit on
         calibrator: the calibrator it recalibrates with
-        executor_type: the executor's type, quantify or rfqontrol
 
     Returns:
         the executor, for the caller to close
     """
-    if executor_type == "rfqontrol":
-        from libs.quantum_executor.rfqontrol.executor import (
-            RfqontrolExecutor as Executor,
-        )
-    else:
-        from libs.quantum_executor.quantify.executor import (
-            QuantifyExecutor as Executor,
-        )
-
     settings = toml.load(get_fixture_path("backend_config.simq2.toml"))
     if phase_direction is not None:
         settings["device_config"]["phase_directions"] = dict.fromkeys(
@@ -122,18 +91,14 @@ def get_chip_executor(
             qubit["phase_direction"] = phase_direction
     backend_config_file = directory / "backend_config.toml"
     backend_config_file.write_text(toml.dumps(settings))
-    return Executor(
-        quantify_config_file=TEST_QUANTIFY_CONFIG_FILE,
-        quantify_metadata_file=TEST_QUANTIFY_METADATA_FILE,
+    return RfqontrolExecutor(
+        hardware_config_file=TEST_HARDWARE_CONFIG_FILE,
+        instruments_file=TEST_INSTRUMENTS_FILE,
         backend_config=BackendConfig.from_toml(
             backend_config_file, seed_file=seed_file
         ),
         data_dir=directory / "data",
-        calib_node_conf=get_fixture_path(
-            "chip_node_config.rfqontrol-tuner.toml"
-            if calibrator == "rfqontrol-tuner"
-            else "chip_node_config.toml"
-        ),
+        calib_node_conf=get_fixture_path("chip_node_config.toml"),
         calib_device_conf=get_fixture_path("chip_calib_device_config.toml"),
         calib_spi_conf=TEST_CALIBRATION_SPI_CONFIG_FILE,
         calib_seed_file=seed_file,

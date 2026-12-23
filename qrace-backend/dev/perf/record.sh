@@ -103,7 +103,6 @@ write_env_file() {
   cp "$FIXTURES_PATH/sim_1q.seed.toml" "$WORK_PATH/calibration.seed.toml"
   {
     echo "BCC_DEFAULT_PREFIX=perf"
-    echo "BCC_EXECUTOR_TYPE=quantify"
     echo "BCC_APP_SETTINGS=production"
     echo "BCC_JWT_SECRET=$(openssl rand -hex 32)"
     echo "BCC_MACHINE_ROOT_URL=http://127.0.0.1:$BCC_PORT"
@@ -112,8 +111,8 @@ write_env_file() {
     echo "BCC_BOOKING_DB_URL=sqlite:///$WORK_PATH/bookings.db"
     echo "BCC_BACKEND_SETTINGS=$FIXTURES_PATH/backend_config.simq1.toml"
     echo "BCC_CALIBRATION_SEED=$WORK_PATH/calibration.seed.toml"
-    echo "BCC_QUANTIFY_CONFIG_FILE=$FIXTURES_PATH/dummy-quantify-config.json"
-    echo "BCC_QUANTIFY_METADATA_FILE=$FIXTURES_PATH/dummy-quantify-metadata.yml"
+    echo "BCC_HARDWARE_CONFIG_FILE=$FIXTURES_PATH/dummy-hardware-config.json"
+    echo "BCC_INSTRUMENTS_FILE=$FIXTURES_PATH/dummy-instruments.yml"
     echo "BCC_CALIBRATION_NODE_CONFIG_FILE=$FIXTURES_PATH/chip_node_config.toml"
     echo "BCC_CALIBRATION_DEVICE_CONFIG_FILE=$FIXTURES_PATH/chip_calib_device_config.toml"
     echo "BCC_CALIBRATION_SPI_CONFIG_FILE=$FIXTURES_PATH/dummy_spi_config.calib.toml"

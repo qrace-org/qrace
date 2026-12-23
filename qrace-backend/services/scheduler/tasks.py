@@ -32,6 +32,7 @@ from libs.quantum_executor.base.executor import (
     preprocess_circuits,
     run_job,
 )
+from libs.quantum_executor.base.job_files import get_expt_metadata_file
 from libs.quantum_executor.base.quantum_job import (
     MeasLvl,
     discriminate_circuit_results,
@@ -100,6 +101,7 @@ def execute(device: DeviceResources, job: Job) -> str:
     job_id = job.job_id
     with _fail_on_error(device, job_id):
         update_job_stage(device.jobs_store, job_id=job_id, stage=Stage.EXEC_W)
+        _preprocess_if_not_pickled(device, job_id)
 
         # Just a locking mechanism to ensure jobs don't interfere with each other
         with device.executor_lock:
@@ -195,6 +197,21 @@ def _fail_on_error(device: DeviceResources, job_id: str) -> Iterator[None]:
         logging.error(f"Job failed\nJob execution failed. exp: {exp}")
         _fail_job(device, job_id=job_id, reason="unexpected error during execution")
         raise
+
+
+def _preprocess_if_not_pickled(device: DeviceResources, job_id: str) -> None:
+    """Preprocesses the job again from its uploaded file if its experiments' metadata is
+    not there, as for one that the Rust backend preprocessed before a rollback to this one"""
+    pickled = get_expt_metadata_file(
+        job_id, folder=device.settings.preprocessed_job_pool
+    )
+    if not pickled.exists():
+        logging.info(
+            f"job {job_id} has no experiments' metadata, so is preprocessed again"
+        )
+        _estimate_duration(
+            device, _read_job_file(device.settings.job_upload_pool / job_id)
+        )
 
 
 def _read_job_file(job_file: Path) -> JobFile:

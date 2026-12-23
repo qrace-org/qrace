@@ -77,7 +77,7 @@ All signed CLAs are emails to us at <quantum-nextlabs@chalmers.se>.
 ## Set up and test
 
 Set up the project as the [README's quick start](./README.md#quick-start) does, up to
-`uv sync --dev --extra tuner`, then:
+`uv sync --dev`, then:
 
 ```shell
 source .venv/bin/activate
@@ -91,10 +91,9 @@ pytest tests -m real_time
   every commit.
 - Tests marked `real_time` depend on how fast the machine works through jobs against
   bookings, so they run alone, after the rest.
-- The two-qubit simulated device's recalibration test runs every node the backend does, the
-  longest over fewer points. Its test on the tuner's own points takes some 25 minutes, so it is
-  skipped unless `--full-recalibration` is passed. In CI, start the `full-recalibration` job
-  by hand, such as after upgrading tergite-tuner or tergite-twin:
+- The two-qubit simulated device's full recalibration test, from rough guesses through every
+  node, takes minutes, so it is skipped unless `--full-recalibration` is passed. In CI, start
+  the `full-recalibration` job by hand, such as after upgrading rfqontrol or rfqontrol-tuner:
 
   ```shell
   pytest tests -m full_recalibration --full-recalibration

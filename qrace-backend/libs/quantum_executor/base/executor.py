@@ -29,12 +29,12 @@ from libs.quantum_executor.base.pulse_limits import (
     check_pulse_limits,
     get_calibrated_frame_frequencies,
 )
-from libs.quantum_executor.base.qasm import to_native_circuit
 from libs.quantum_executor.base.quantum_job import (
     save_job_in_hdf5,
 )
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig, QuantumJob
 from libs.quantum_executor.base.quantum_job.typing import QExperimentResult
+from libs.quantum_executor.rfqontrol.circuits import read_circuit
 from libs.quantum_executor.utils.folders import create_exp_folder, generate_tuid
 from libs.quantum_executor.utils.logger import ExperimentLogger
 from utils.exc import UnsupportedCircuitError
@@ -198,6 +198,8 @@ def preprocess_circuits(
         metadata
 
     Raises:
+        UnsupportedCircuitError: a circuit the device does not take, needing what is not
+            calibrated, or refused by rfqontrol
         UnsupportedCircuitError: circuits {names} measure no qubit
         UnsupportedCircuitError: a pulse-level block beyond the device's limits; see
             pulse_limits.check_pulse_limits
@@ -217,20 +219,14 @@ def preprocess_circuits(
 
     try:
         # checked again here, where the job runs, whatever way its file came
-        dt = executor.backend_config.general_config.dt
-        max_qubits = len(executor.backend_config.device_config.qubit_numbers)
-        max_clbits = executor.backend_config.general_config.max_clbits
         check_pulse_limits(
             [
-                to_native_circuit(
-                    circuit, dt=dt, max_qubits=max_qubits, max_clbits=max_clbits
-                )
+                read_circuit(circuit, executor.backend_config).pulses
                 for circuit in params.circuits
             ],
             shots=params.shots,
             limits=executor.backend_config.pulse_limits,
             frame_frequencies=get_calibrated_frame_frequencies(executor.backend_config),
-            dt=dt,
         )
         experiments = executor.to_circuit_experiments(params.circuits, native_config)
         # an experiment without acquisitions has no results to save, which would leave

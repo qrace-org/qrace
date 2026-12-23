@@ -244,6 +244,18 @@ def test_view_bookings(client, pagination: "PaginationInfo"):
                 assert actual_output == expected
 
 
+@pytest.mark.parametrize("field", ["metadata", "model_config", "no_such_field"])
+@pytest.mark.parametrize("client", FASTAPI_CLIENTS)
+def test_view_bookings_sorted_by_other_than_a_column(client, field):
+    """Sorting bookings by a name that is no column of theirs is refused"""
+    with client as client:
+        for sort in ((field,), (f"-{field}",)):
+            response = view_booking_list(client, requester_id=str(uuid4()), sort=sort)
+
+            assert response.status_code == 400
+            assert response.json() == {"detail": f"field {field} does not exist"}
+
+
 @pytest.mark.parametrize("client, worker", CLIENT_AND_WORKER_TUPLES)
 def test_unauthenticated_view_bookings(client, worker):
     """Viewing bookings with non-existing user or outside MSS errors out"""

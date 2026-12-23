@@ -9,16 +9,15 @@
 # Any modifications or derivative works of this code must retain this
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
-"""Gate-level circuits and jobs, the seed they run on, and the unitaries of native gates"""
+"""Gate-level circuits and jobs, the seed they run on, and the unitaries of the gates of a circuit's schedule"""
 
 import uuid
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
 import toml
 
-from libs.quantum_executor.base import gates
-from tests.utils.env import TEST_QUANTIFY_SEED_FILE
+from tests.utils.env import TEST_SYSTEM_SEED_FILE
 
 # frequencies within reach of the dummy hardware config's local oscillators, which the
 # test seed's q13 and q14 are not, and a coupler of q12 and q13 whose CZ plays a pulse
@@ -107,7 +106,7 @@ def get_gate_level_seed() -> Dict[str, Any]:
     Returns:
         the seed, as toml loads it
     """
-    seed = toml.load(TEST_QUANTIFY_SEED_FILE)
+    seed = toml.load(TEST_SYSTEM_SEED_FILE)
     calibration = seed["calibration_config"]
     for qubit in calibration["qubit"]:
         qubit["frequency"] = REACHABLE_QUBIT_FREQUENCIES.get(
@@ -121,19 +120,24 @@ def get_gate_level_seed() -> Dict[str, Any]:
     return seed
 
 
-def get_unitary(native_gates: Sequence[gates.Gate], num_qubits: int) -> np.ndarray:
-    """Gets the unitary of the native gates, qubit 0 the least significant as in qiskit
+def get_unitary(
+    operations: Sequence[Mapping[str, Any]], qubit_names: Sequence[str]
+) -> np.ndarray:
+    """Gets the unitary of the gates of a schedule, qubit 0 the least significant as in
+    qiskit
 
     Args:
-        native_gates: the gates, each a Rxy, Rz or CZ
-        num_qubits: the number of qubits they act on
+        operations: the operations of rfqontrol's schedule, as its to_dict gives them:
+            Rxy, Rz and CZ gates, among idles
+        qubit_names: the element name of each qubit, in the order of the qubits
 
     Returns:
         the unitary of the gates applied in order
     """
-    unitary = np.eye(2**num_qubits, dtype=complex)
-    for gate in native_gates:
-        unitary = _get_gate_unitary(gate, num_qubits) @ unitary
+    unitary = np.eye(2 ** len(qubit_names), dtype=complex)
+    for operation in operations:
+        if operation["name"] != "IdlePulse":
+            unitary = _get_gate_unitary(operation, list(qubit_names)) @ unitary
     return unitary
 
 
@@ -185,22 +189,27 @@ def is_equal_up_to_phase(first: np.ndarray, second: np.ndarray) -> bool:
     return np.allclose(first * phase, second, atol=1e-9)
 
 
-def _get_gate_unitary(gate: gates.Gate, num_qubits: int) -> np.ndarray:
-    """Gets the unitary of one native gate on all the qubits"""
-    if isinstance(gate, gates.Rxy):
-        axis = np.cos(gate.phi) * _PAULI_X + np.sin(gate.phi) * _PAULI_Y
-        single = np.cos(gate.theta / 2) * _IDENTITY - 1j * np.sin(gate.theta / 2) * axis
-        return _get_unitary_on_qubit(single, gate.qubit, num_qubits)
-    if isinstance(gate, gates.Rz):
-        single = np.diag([np.exp(-0.5j * gate.theta), np.exp(0.5j * gate.theta)])
-        return _get_unitary_on_qubit(single, gate.qubit, num_qubits)
-    if isinstance(gate, gates.CZ):
+def _get_gate_unitary(gate: Mapping[str, Any], qubit_names: List[str]) -> np.ndarray:
+    """Gets the unitary of one gate, its angles in degrees, on all the qubits"""
+    num_qubits = len(qubit_names)
+    if gate["name"] == "CZ":
+        control, target = map(qubit_names.index, (gate["qC"], gate["qT"]))
         diagonal = [
-            -1 if (index >> gate.control) & 1 and (index >> gate.target) & 1 else 1
+            -1 if (index >> control) & 1 and (index >> target) & 1 else 1
             for index in range(2**num_qubits)
         ]
         return np.diag(diagonal).astype(complex)
-    raise TypeError(f"{gate} has no unitary")
+
+    theta = np.deg2rad(gate["theta"])
+    if gate["name"] == "Rz":
+        single = np.diag([np.exp(-0.5j * theta), np.exp(0.5j * theta)])
+    elif gate["name"] == "Rxy":
+        phi = np.deg2rad(gate["phi"])
+        axis = np.cos(phi) * _PAULI_X + np.sin(phi) * _PAULI_Y
+        single = np.cos(theta / 2) * _IDENTITY - 1j * np.sin(theta / 2) * axis
+    else:
+        raise TypeError(f"{gate} has no unitary")
+    return _get_unitary_on_qubit(single, qubit_names.index(gate["qubit"]), num_qubits)
 
 
 def _get_unitary_on_qubit(

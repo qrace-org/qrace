@@ -10,13 +10,14 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-"""The instruments of a device, which quantify-metadata.yml lists for every executor: its
-clusters, by name and address, and its SPI rack"""
+"""The instruments of a device, which instruments.yml lists: its clusters, by name and
+address, and its SPI rack"""
 
 import re
 from os import PathLike
 from typing import Dict, Optional, Union
 
+import yaml
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -114,9 +115,9 @@ class InstrumentConfig(BaseModel):
         return v
 
 
-class QuantifyMetadata(RootModel[Dict[str, InstrumentConfig]]):
+class Instruments(RootModel[Dict[str, InstrumentConfig]]):
     """
-    Quantify-specific metadata got from quantify-metadata.yml
+    The device's instruments by name, got from instruments.yml
     """
 
     @field_validator("root")
@@ -154,7 +155,7 @@ class QuantifyMetadata(RootModel[Dict[str, InstrumentConfig]]):
         return v
 
     def get_spi_rack(self) -> Optional[InstrumentConfig]:
-        """Gets the config of the SPI rack the metadata lists
+        """Gets the config of the SPI rack the file lists
 
         Returns:
             the SPI rack's config, or None if it lists none
@@ -167,22 +168,19 @@ class QuantifyMetadata(RootModel[Dict[str, InstrumentConfig]]):
         return racks[0] if racks else None
 
     @classmethod
-    def from_yaml(cls, file_path: Union[PathLike, str]) -> "QuantifyMetadata":
-        """Loads the metadata from a YAML file
+    def from_yaml(cls, file_path: Union[PathLike, str]) -> "Instruments":
+        """Loads the instruments from a YAML file
 
         Args:
             file_path: the path to the YAML file
 
         Returns:
-            the QuantifyMetadata represented in the YAML file
+            the Instruments represented in the YAML file
         """
-        # pyyaml is of the executors' extras, which read the file
-        import yaml
-
         with open(file_path, "r") as file:
-            metadata = yaml.safe_load(file)
+            instruments = yaml.safe_load(file)
 
-        return cls.model_validate(metadata)
+        return cls.model_validate(instruments)
 
     @property
     def experiment_delay(self) -> float:

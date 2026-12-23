@@ -7,6 +7,65 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a job waiting to execute failing after a rollback from the Rust backend: one whose experiments' metadata
+  is not there is preprocessed again from its uploaded file.
+- Fixed `calib_device_config.example.toml` giving the example device's couplers no control and target qubits or
+  parking currents, which stopped a recalibration of the examples at rfqontrol-tuner's config check
+
+## [2027.01.0-rc.2] - 2026-12-23
+
+### Added
+
+- Added gate modifiers, `for`, `while`, `if` and `switch` on values known before the circuit runs, subroutines, aliases,
+  classical variables, `qelib1.inc`, `end`, pragmas and the pulse-level `scale` instructions to what a circuit may hold.
+  A circuit writes out at most 100,000 operations. An `if` on a measured bit is refused, as the device does not
+  threshold measurements.
+
+### Removed
+
+- Removed `openpulse`, and with it `openqasm3` and antlr: rfqontrol reads each circuit
+- Removed the quantify executor and, with it, qblox-scheduler, qblox-instruments, tergite-twin and their dependencies,
+  the `quantify`, `tuner` and `bragi` extras, and the calibrators `tuner` (tergite-tuner) and `bragi` (bragi-quantum)
+- Removed the settings `BCC_EXECUTOR_TYPE`, `BCC_ARE_CLUSTERS_RESETTABLE` and `BCC_SHOULD_RESTORE_CURRENTS`, which only
+  the quantify executor used
+- Removed the logs of each schedule's timing table and Q1ASM programs from an experiment's folder; it logs the program
+  of each circuit instead
+
+### Changed
+
+- Changed the backend to give rfqontrol each circuit as it was written, with a device configuration of the device's
+  calibration, where it parsed the circuit and wrote a program of its own. Results, durations and the published
+  `defcal`s are unchanged. The upload check and preprocessing take about an eighth of the time they did.
+- Changed the reasons of some refusals, those of syntax errors among them, which are now rfqontrol's; a syntax error in
+  a `cal` block now has its line and column
+- Changed what is refused: an index that is not a whole number, as `q[0.5]`, which was cut down to one, a register
+  declared twice, a `defcal` of `reset` or of `measure`, an
+  assignment to a classical bit of other than a measurement, a capture or a subroutine's result, and a circuit that
+  nests blocks, calls and calibrations more than 64 deep in all or takes more than 10 million steps to convert, so
+  that no circuit can crash or tie up the API
+- Changed the pulse limits to count a `barrier;` in a `cal` block that names no frame as it is played, lining up every
+  frame of the block, so such a shot's blocks may count as longer
+- Changed rfqontrol to a dependency of the backend
+- Changed rfqontrol-tuner to a dependency of the backend, and the default `BCC_CALIBRATOR` from `tuner` to
+  `rfqontrol-tuner`; the installers ship its wheel, built as rfqontrol's is
+- Changed `quantify-config.json` to `hardware-config.json`, `quantify-metadata.yml` to `instruments.yml`, and their
+  settings to `BCC_HARDWARE_CONFIG_FILE` and `BCC_INSTRUMENTS_FILE`. The old names are not read. The files' formats are
+  unchanged. An env file or variable that still has the old keys, or `BCC_EXECUTOR_TYPE` other than `rfqontrol`, is
+  refused, naming the key that replaced it.
+- Changed a device with a dummy cluster to need a simulated chip, `[simulator.chip]`; without one it refuses to start
+
+### Fixed
+
+- Fixed the rfqontrol executor's shots ending at their last gate, 4 ns sooner than the quantify executor's, which gave
+  jobs a shorter estimated duration
+- Fixed `GET /bookings` sorted by `metadata`, or another name of the model that is no column, failing with 500; it
+  is refused with 400, as a field that does not exist is
+- Fixed `.env.example` giving `none` as the default `BCC_CALIBRATOR`
+- Fixed the discrimination of a qubit numbered below 10, whose LDA discriminator, keyed `q06` as qubits are named, was
+  looked up as `q6`; either key is now found
+
 ## [2027.01.0-rc.1] - 2026-12-23
 
 ### Added

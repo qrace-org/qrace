@@ -11,22 +11,23 @@
 # that they have been altered from the originals.
 """Tests of the limits a device's pulse-level jobs are kept to"""
 
+from typing import Optional
+
 import pytest
 
 from libs.device_parameters import BackendConfig
 from libs.device_parameters.dtos import PulseLimits
-from libs.quantum_executor.base import gates
 from libs.quantum_executor.base.circuits import QasmCircuit
 from libs.quantum_executor.base.pulse_limits import (
     check_pulse_limits,
     get_calibrated_frame_frequencies,
 )
-from libs.quantum_executor.base.qasm import to_native_circuit
+from libs.quantum_executor.base.pulses import PulseUse
+from libs.quantum_executor.rfqontrol.circuits import read_circuit
 from tests.utils.circuits import get_qasm
-from tests.utils.env import TEST_BACKEND_SETTINGS_FILE, TEST_QUANTIFY_SEED_FILE
+from tests.utils.env import TEST_BACKEND_SETTINGS_FILE, TEST_SYSTEM_SEED_FILE
 from utils.exc import UnsupportedCircuitError
 
-_DT = 1e-9
 _LIMITS = PulseLimits(
     max_amplitude={"drive": 0.5, "readout": 0.4},
     max_frequency_offset=10e6,
@@ -41,13 +42,14 @@ _FREQUENCIES = {"q12_drive": 5.0e9, "q12_readout": 7.0e9, "q12_q13_coupler": 4.0
 
 def test_a_job_without_pulses_is_not_checked():
     """A gate-level job runs on a device whatever its limits, even none"""
-    circuit = _get_native_circuit("x $0;\nc[0] = measure $0;")
+    circuit = _get_pulses("x $0;\nc[0] = measure $0;")
 
-    check_pulse_limits([circuit], shots=10, limits=None, frame_frequencies={}, dt=_DT)
+    assert circuit is None
+    check_pulse_limits([circuit], shots=10, limits=None, frame_frequencies={})
 
 
 def test_pulses_within_the_limits_pass():
-    circuit = _get_native_circuit(
+    circuit = _get_pulses(
         "cal {\n"
         "    play(q12_drive, gaussian(0.4, 40ns, 10ns));\n"
         "    shift_frequency(q12_drive, -5e6);\n"
@@ -117,7 +119,7 @@ def test_pulses_within_the_limits_pass():
     ],
 )
 def test_pulses_beyond_a_limit_are_refused(pulses, message):
-    circuit = _get_native_circuit(f"cal {{\n{pulses}\n}}")
+    circuit = _get_pulses(f"cal {{\n{pulses}\n}}")
 
     with pytest.raises(UnsupportedCircuitError, match=message):
         _check([circuit], shots=10)
@@ -126,7 +128,7 @@ def test_pulses_beyond_a_limit_are_refused(pulses, message):
 def test_the_energy_over_a_job_counts_each_shot_of_each_circuit():
     """A drive of 0.3 for 100 ns is 9e-9 a shot, within the limit of a shot, but its 60
     shots in each of two circuits are beyond the job's"""
-    circuit = _get_native_circuit("cal { play(q12_drive, constant(0.3, 100ns)); }")
+    circuit = _get_pulses("cal { play(q12_drive, constant(0.3, 100ns)); }")
 
     with pytest.raises(
         UnsupportedCircuitError,
@@ -137,7 +139,7 @@ def test_the_energy_over_a_job_counts_each_shot_of_each_circuit():
 
 
 def test_a_device_without_limits_takes_no_pulse_level_jobs():
-    circuit = _get_native_circuit("cal { play(q12_drive, constant(0.1, 4dt)); }")
+    circuit = _get_pulses("cal { play(q12_drive, constant(0.1, 4dt)); }")
 
     with pytest.raises(
         UnsupportedCircuitError,
@@ -145,13 +147,13 @@ def test_a_device_without_limits_takes_no_pulse_level_jobs():
         "pulse limits",
     ):
         check_pulse_limits(
-            [circuit], shots=1, limits=None, frame_frequencies=_FREQUENCIES, dt=_DT
+            [circuit], shots=1, limits=None, frame_frequencies=_FREQUENCIES
         )
 
 
 def test_the_calibrated_frequencies_are_named_after_the_frames():
     backend_config = BackendConfig.from_toml(
-        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_QUANTIFY_SEED_FILE
+        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_SYSTEM_SEED_FILE
     )
 
     got = get_calibrated_frame_frequencies(backend_config)
@@ -163,7 +165,7 @@ def test_the_calibrated_frequencies_are_named_after_the_frames():
 
 def test_a_device_without_a_calibration_has_no_calibrated_frequencies():
     backend_config = BackendConfig.from_toml(
-        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_QUANTIFY_SEED_FILE
+        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_SYSTEM_SEED_FILE
     ).model_copy(update={"calibration_config": None})
 
     assert get_calibrated_frame_frequencies(backend_config) == {}
@@ -176,11 +178,26 @@ def _check(circuits, shots: int) -> None:
         shots=shots,
         limits=_LIMITS,
         frame_frequencies=_FREQUENCIES,
-        dt=_DT,
     )
 
 
-def _get_native_circuit(statements: str) -> gates.NativeCircuit:
-    """Translates the statements, after a defcalgrammar of openpulse, with one bit"""
+def _get_pulses(statements: str) -> Optional[PulseUse]:
+    """Reads the pulses of the statements, after a defcalgrammar of openpulse, with one
+    bit, on a device whose frames are calibrated as the test frequencies say"""
     qasm = get_qasm(f'defcalgrammar "openpulse";\n{statements}', num_clbits=1)
-    return to_native_circuit(QasmCircuit(name="test", qasm=qasm, num_clbits=1), dt=_DT)
+    circuit = QasmCircuit(name="test", qasm=qasm, num_clbits=1)
+    return read_circuit(circuit, _get_backend_config()).pulses
+
+
+def _get_backend_config() -> BackendConfig:
+    """The test backend config, its frames of q12 and its coupler to q13 calibrated at
+    the test frequencies"""
+    backend_config = BackendConfig.from_toml(
+        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_SYSTEM_SEED_FILE
+    )
+    calibration = backend_config.calibration_config.model_copy(deep=True)
+    # q12 is the first qubit, and its coupler to q13 the first coupler
+    calibration.qubit[0]["frequency"] = _FREQUENCIES["q12_drive"]
+    calibration.readout_resonator[0]["frequency"] = _FREQUENCIES["q12_readout"]
+    calibration.coupler[0]["frequency"] = _FREQUENCIES["q12_q13_coupler"]
+    return backend_config.model_copy(update={"calibration_config": calibration})

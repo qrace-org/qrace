@@ -14,20 +14,24 @@ variables:
   image: python:${PYTHON_VERSION}
   before_script:
     - apt-get update
-    # install dependencies for recalibration
-    - apt-get install libgl1 -y
     # install uv
     - pip install uv
     # Ensure uv uses the project-local venv for easier sourcing
     - export UV_PROJECT_ENVIRONMENT="$CI_PROJECT_DIR/.venv"
 
-# lets git, and so uv, read bragi-quantum and rfqontrol, private projects of this GitLab that
+# lets git, and so uv, read rfqontrol and rfqontrol-tuner, private projects of this GitLab that
 # allow this one's job token; for the job alone, as a shell runner keeps its git config
 # between jobs
-.read_bragi: &read_bragi
+.read_rfqontrol: &read_rfqontrol
   - export GIT_CONFIG_COUNT=1
   - export GIT_CONFIG_KEY_0="url.https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/.insteadOf"
   - export GIT_CONFIG_VALUE_0="ssh://git@${CI_SERVER_HOST}/"
+
+# Rust, which rfqontrol's wheel is built with, where the image or the runner has none; a
+# shell runner keeps it in its home folder between builds
+.install_rust: &install_rust
+  - export PATH="$HOME/.cargo/bin:$PATH"
+  - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
 
 tests:
   stage: tests
@@ -35,8 +39,10 @@ tests:
   variables:
     UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
   script:
+    - *read_rfqontrol
+    - *install_rust
     # Install project dependencies
-    - uv sync --dev --extra tuner
+    - uv sync --dev
     - source .venv/bin/activate
     # Check formatting
     - ruff format --check
@@ -50,7 +56,7 @@ tests:
       - .cache/uv
       - .venv
 
-# the recalibration on tergite-tuner's own sweeps, in full, which takes some 25 minutes
+# the recalibration on rfqontrol-tuner's own sweeps, in full
 full-recalibration:
   stage: tests
   <<: *setup_venv
@@ -58,57 +64,16 @@ full-recalibration:
   variables:
     UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
   script:
-    - uv sync --dev --extra tuner
+    - *read_rfqontrol
+    - *install_rust
+    - uv sync --dev
     - source .venv/bin/activate
     - pytest tests -m full_recalibration --full-recalibration
   when: manual
 
-# A device that recalibrates with bragi-quantum, which it installs without tergite-tuner: its
-# recalibration on the device's simulated chip, and the config mapping
-bragi-tests:
-  stage: tests
-  <<: *setup_venv
-  variables:
-    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
-  script:
-    - *read_bragi
-    - uv sync --dev --extra bragi
-    - source .venv/bin/activate
-    - pytest tests/api/test_bragi_recalibration.py tests/services/test_bragi_calibrator.py tests/services/test_bragi_chip_calibration.py tests/services/test_device_elements.py
-  cache:
-    key: "uv-cache-bragi-$CI_COMMIT_REF_SLUG"
-    paths:
-      - .cache/uv
-      - .venv
-
-# Rust, which rfqontrol's wheel is built with, where the image or the runner has none; a
-# shell runner keeps it in its home folder between builds
-.install_rust: &install_rust
-  - export PATH="$HOME/.cargo/bin:$PATH"
-  - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
-
-# The rfqontrol executor, which builds rfqontrol from the commit uv.lock pins, and the tests
-# that check it plays as the quantify executor does
-rfqontrol-tests:
-  stage: tests
-  <<: *setup_venv
-  variables:
-    UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
-  script:
-    - *read_bragi
-    - *install_rust
-    - uv sync --dev --extra tuner --extra rfqontrol
-    - source .venv/bin/activate
-    - pytest tests/services/test_rfqontrol_executor.py tests/services/test_quantum_executor.py tests/test_settings.py tests/test_packaging.py
-  cache:
-    key: "uv-cache-rfqontrol-$CI_COMMIT_REF_SLUG"
-    paths:
-      - .cache/uv
-      - .venv
-
 # On a v* tag, as .github/workflows/release.yml does on GitHub: the deb for amd64 and the macOS
 # installer of bcc, each built on its platform, as the Python they ship and some wheels are the
-# platform's, bragi-quantum's wheels, and rfqontrol's wheel of each platform, uploaded to this project's package registry and
+# platform's, and rfqontrol's wheel of each platform, uploaded to this project's package registry and
 # linked from the release.
 .package: &package
   stage: package
@@ -137,7 +102,7 @@ package linux:
       - .cache/uv
   script:
     - export VERSION=${CI_COMMIT_TAG#v}
-    - *read_bragi
+    - *read_rfqontrol
     - pkg/build-linux.sh
     - curl -fsSL -o /tmp/nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
     - echo "$NFPM_SHA256  /tmp/nfpm.tar.gz" | sha256sum -c -
@@ -149,7 +114,7 @@ package linux:
     - apt-get update -qq
     - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ./dist/*.deb
     - pkg/smoke-test.sh
-    - pkg/publish.sh dist/*.deb build/bragi/*.whl build/rfqontrol/*.whl
+    - pkg/publish.sh dist/*.deb build/rfqontrol/*.whl
 
 # A Mac with uv, registered with the shell executor and tagged macos, whose home folder keeps
 # uv's cache between builds; only where PUBLISH_MACOS_ARM64 is
@@ -163,7 +128,7 @@ package macos:
     - if: $CI_COMMIT_TAG =~ /^v/ && $PUBLISH_MACOS_ARM64 == "true"
   script:
     - export VERSION=${CI_COMMIT_TAG#v}
-    - *read_bragi
+    - *read_rfqontrol
     - *install_rust
     - pkg/build.sh
     - pkg/macos/build.sh

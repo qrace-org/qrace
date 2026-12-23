@@ -3,7 +3,7 @@
 # linker, Rust, which rfqontrol's wheel is built with, and uv where missing: from the repo root, on Linux,
 # `docker run --rm -e UV_PYTHON=3.13 -v "$PWD":/src -w /src debian:trixie pkg/build-linux.sh`.
 # Not from a macOS checkout mounted so, as its disk folds case, which Python's terminfo files
-# differ by. There is no musl build: PyQt5, which quantify needs, has no musl wheels.
+# differ by.
 
 set -e
 

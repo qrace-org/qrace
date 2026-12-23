@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Optional
 
 from pytest_mock import MockerFixture
-from qblox_scheduler.quantify_utils import TUID
 
 from libs.quantum_executor.base import executor as base_executor
 from libs.quantum_executor.base.circuits import CircuitJobParams
@@ -42,7 +41,7 @@ def _preprocess_circuits(
     params: CircuitJobParams,
     job_id: str,
     results_folder: Path,
-    tuid: Optional[TUID] = None,
+    tuid: Optional[str] = None,
 ) -> tuple[float, str]:
     _, results_file = base_executor.preprocess_circuits(
         executor, params, job_id=job_id, results_folder=results_folder, tuid=tuid

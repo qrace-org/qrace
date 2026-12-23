@@ -13,9 +13,9 @@
 
 from typing import Any
 
-from tergite_twin.wiring import Wiring
+from rfqontrol.twin import Wiring
 
-from libs.quantum_executor.quantify.simulated_chip.twin import get_wiring
+from libs.quantum_executor.rfqontrol.twin import get_wiring
 
 
 def get_readout_wiring(*args: Any) -> Wiring:
@@ -29,4 +29,4 @@ def get_readout_wiring(*args: Any) -> Wiring:
     Returns:
         the wiring
     """
-    return get_wiring(*args).model_copy(update={"drives": {}, "fluxes": {}})
+    return Wiring.from_dict({**get_wiring(*args).to_dict(), "drives": {}, "fluxes": {}})

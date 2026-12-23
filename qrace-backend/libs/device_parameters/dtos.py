@@ -15,12 +15,10 @@
 # that they have been altered from the originals.
 import copy
 import logging
-import math
 from contextlib import suppress
 from functools import cached_property
 from os import PathLike
 from typing import (
-    TYPE_CHECKING,
     Annotated,
     Any,
     Callable,
@@ -50,11 +48,7 @@ from utils.datetime import utc_now_str
 
 from .utils import attach_units_many
 
-if TYPE_CHECKING:
-    from tergite_tuner import CalibrationResults
-
 _CalibValueType = TypeVar("_CalibValueType", int, float, str)
-_DOWNCONVERT_FREQUENCY = 4.4e9
 # the gates a gate-level job's circuits are transpiled to, which every executor compiles;
 # cz too on a device with couplers
 GATE_LEVEL_BASIS_GATES = ("rz", "sx", "x", "rx", "measure", "reset", "delay")
@@ -231,46 +225,6 @@ class QubitCalibration(BaseModel):
 
         return results
 
-    @classmethod
-    def from_calib_results(
-        cls, calib_results: "CalibrationResults", **kwargs
-    ) -> List["QubitCalibration"]:
-        """Generates new instances of QubitCalibration from the calibration results
-
-        Args:
-            calib_results: tergite-tuner's results of a recalibration
-
-        Returns:
-            the list of new instances of QubitCalibration
-        """
-        results: List[QubitCalibration] = []
-        for qubit, qubit_data in calib_results.transmons.items():
-            results.append(
-                QubitCalibration(
-                    id=qubit,
-                    frequency=CalibrationValue.from_scalar(
-                        qubit_data.clock_freqs.f01, unit="Hz"
-                    ),
-                    pi_pulse_amplitude=CalibrationValue.from_scalar(
-                        qubit_data.rxy.amp180
-                    ),
-                    pi_pulse_duration=CalibrationValue.from_scalar(
-                        qubit_data.rxy.duration, unit="s"
-                    ),
-                    pi_pulse_motzoi=CalibrationValue.from_scalar(qubit_data.rxy.motzoi),
-                    pulse_type=CalibrationValue.from_scalar("Gaussian"),
-                    pulse_sigma=CalibrationValue.from_scalar(qubit_data.rxy.sigma),
-                    t1_decoherence=CalibrationValue.from_scalar(
-                        qubit_data.t1_time, unit="us"
-                    ),
-                    t2_decoherence=CalibrationValue.from_scalar(
-                        qubit_data.t2_echo_time, unit="us"
-                    ),
-                )
-            )
-
-        return results
-
 
 class ResonatorCalibration(BaseModel):
     """Schema for the calibration data of the resonator"""
@@ -331,46 +285,6 @@ class ResonatorCalibration(BaseModel):
             resonator_conf["id"] = resonator_conf["id"]["value"]
             results.append(ResonatorCalibration.model_validate(resonator_conf))
 
-        return results
-
-    @classmethod
-    def from_calib_results(
-        cls, calib_results: "CalibrationResults", **kwargs
-    ) -> List["ResonatorCalibration"]:
-        """Generates new instances of ResonatorCalibration from the calibration results
-
-        Args:
-            calib_results: the calibration results
-
-        Returns:
-            the list of new instances of ResonatorCalibration
-        """
-        results: List[ResonatorCalibration] = []
-        for qubit, item in calib_results.transmons.items():
-            results.append(
-                ResonatorCalibration(
-                    id=qubit,
-                    acq_delay=CalibrationValue.from_scalar(
-                        item.measure.acq_delay, unit="s"
-                    ),
-                    acq_integration_time=CalibrationValue.from_scalar(
-                        item.measure.integration_time, unit="s"
-                    ),
-                    frequency=CalibrationValue.from_scalar(
-                        item.extended_clock_freqs.readout_2state_opt, unit="Hz"
-                    ),
-                    pulse_delay=CalibrationValue.from_scalar(
-                        item.measure.ro_pulse_delay, unit="s"
-                    ),
-                    pulse_duration=CalibrationValue.from_scalar(
-                        item.measure.pulse_duration, unit="s"
-                    ),
-                    pulse_amplitude=CalibrationValue.from_scalar(
-                        item.measure_2state_opt.pulse_amp
-                    ),
-                    pulse_type=CalibrationValue.from_scalar("Square"),
-                )
-            )
         return results
 
 
@@ -478,71 +392,6 @@ class CouplerCalibration(BaseModel):
 
         return results
 
-    @classmethod
-    def from_calib_results(
-        cls,
-        calib_results: "CalibrationResults",
-        name_id_map: Dict[str, int],
-        coupler_roles: Optional[Dict[str, Tuple[str, str]]] = None,
-        **kwargs,
-    ) -> List["CouplerCalibration"]:
-        """Generates new instances of CouplerCalibration from the calibration results
-
-        Args:
-            calib_results: the calibration results
-            name_id_map: the map for the names of couplers
-                    in calibration to their index in BCC
-            coupler_roles: each coupler's control and target qubits, by its name, as
-                tergite-tuner's device config gives them; a coupler without them takes
-                the order of its name
-            kwargs: extra args like:
-                coupler_index_map (dict[str, int]): the required map for the names of couplers
-                    in calibration to their index in BCC
-
-        Returns:
-            the list of new instances of CouplerCalibration
-        """
-        results: List[CouplerCalibration] = []
-        for coupler, item in calib_results.couplers.items():
-            try:
-                bcc_coupler_idx = name_id_map[coupler]
-            except KeyError:
-                # ignore couplers missing in the map
-                continue
-
-            control_qubit, target_qubit = (coupler_roles or {}).get(
-                coupler, coupler.split("_")
-            )
-            results.append(
-                CouplerCalibration(
-                    id=bcc_coupler_idx,
-                    full_name=coupler,
-                    control_qubit=control_qubit,
-                    target_qubit=target_qubit,
-                    # correcting the frequency by the downconvert frequency
-                    frequency=CalibrationValue.from_scalar(
-                        value=_DOWNCONVERT_FREQUENCY - item.cz_pulse_frequency,
-                        unit="Hz",
-                    ),
-                    cz_pulse_amplitude=CalibrationValue.from_scalar(
-                        item.cz_pulse_amplitude
-                    ),
-                    cz_pulse_dc_bias=CalibrationValue.from_scalar(item.parking_current),
-                    cz_pulse_duration_constant=CalibrationValue.from_scalar(
-                        item.cz_pulse_duration, unit="s"
-                    ),
-                    control_rz_lambda=CalibrationValue.from_scalar(
-                        math.radians(item.cz_dynamic_control), unit="rad"
-                    ),
-                    target_rz_lambda=CalibrationValue.from_scalar(
-                        math.radians(item.cz_dynamic_target), unit="rad"
-                    ),
-                    pulse_type=CalibrationValue.from_scalar("wacqt_cz"),
-                )
-            )
-
-        return results
-
 
 class PulseFrame(BaseModel):
     """A frame a pulse-level job may play on, at its calibrated frequency"""
@@ -646,53 +495,6 @@ class DeviceCalibration(BaseModel):
             ),
             discriminators=calib_config.discriminators,
             last_calibrated=utc_now_str(),
-        )
-
-    @classmethod
-    def from_calib_results(
-        cls,
-        calib_results: "CalibrationResults",
-        name_id_map: Dict[str, int],
-        coupler_roles: Optional[Dict[str, Tuple[str, str]]] = None,
-        **kwargs: Any,
-    ) -> "DeviceCalibration":
-        """Generates a new instance of DeviceCalibration from the calibration results
-
-        Args:
-            calib_results: the calibration results
-            name_id_map: the map for the names of couplers/qubits
-                    in calibration calib_results to their identifier in BCC
-            coupler_roles: each coupler's control and target qubits, by its name, as
-                tergite-tuner's device config gives them
-            kwargs: extra args like:
-
-            kwargs: extra args to add to the DeviceCalibration
-
-        Returns:
-            the new instance of DeviceCalibration
-        """
-        kwargs.setdefault("last_calibrated", utc_now_str())
-        kwargs.setdefault("version", "0.0.0")
-
-        return DeviceCalibration(
-            **kwargs,
-            qubits=QubitCalibration.from_calib_results(calib_results),
-            resonators=ResonatorCalibration.from_calib_results(calib_results),
-            couplers=CouplerCalibration.from_calib_results(
-                calib_results,
-                name_id_map=name_id_map,
-                coupler_roles=coupler_roles,
-            ),
-            discriminators={
-                "lda": {
-                    qubit: {
-                        "coef_0": item.lda_coef_0,
-                        "coef_1": item.lda_coef_1,
-                        "intercept": item.lda_intercept,
-                    }
-                    for qubit, item in calib_results.transmons.items()
-                }
-            },
         )
 
 

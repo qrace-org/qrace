@@ -125,6 +125,40 @@ def test_env_file_keys_are_bcc_prefixed(tmp_path, monkeypatch):
         load_test_devices(tmp_path, monkeypatch, ["sim"], {"PORT": "8123"})
 
 
+@pytest.mark.parametrize(
+    "file_values, message",
+    [
+        (
+            {"BCC_QUANTIFY_CONFIG_FILE": "q.json"},
+            "BCC_QUANTIFY_CONFIG_FILE is now BCC_HARDWARE_CONFIG_FILE",
+        ),
+        (
+            {"BCC_QUANTIFY_METADATA_FILE": "q.yml"},
+            "BCC_QUANTIFY_METADATA_FILE is now BCC_INSTRUMENTS_FILE",
+        ),
+        ({"BCC_EXECUTOR_TYPE": "quantify"}, "rfqontrol is the one executor"),
+    ],
+)
+def test_keys_of_the_quantify_executor_are_refused(
+    tmp_path, monkeypatch, file_values, message
+):
+    """An upgraded device's env file that names its files by their old keys, or the
+    quantify executor, is refused rather than run with the defaults"""
+    with pytest.raises(ValueError, match=message):
+        load_test_devices(tmp_path, monkeypatch, ["sim"], file_values)
+
+
+def test_an_env_file_that_chose_rfqontrol_still_loads(tmp_path, monkeypatch):
+    """A device that ran the rfqontrol executor keeps BCC_EXECUTOR_TYPE=rfqontrol"""
+    import settings
+
+    load_test_devices(
+        tmp_path, monkeypatch, ["sim"], {"BCC_EXECUTOR_TYPE": "rfqontrol"}
+    )
+
+    assert settings.get_device_settings("sim").default_prefix == "sim"
+
+
 def test_an_env_file_from_before_redis_was_dropped_still_loads(tmp_path, monkeypatch):
     """A provisioned instance's backend.env keeps BCC_TUNER_REDIS_URL after an upgrade"""
     import settings

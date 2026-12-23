@@ -267,7 +267,7 @@ _Note: The user must specify the backend they are booking when submitting reques
     its position in the queue it is in, and the jobs or time slots that   
     must complete before it runs.  
     This can be vital information for users.
-- It might be possible to cancel a job using [InstrumentController.stop()](https://quantify-os.org/docs/quantify-scheduler/v0.24.0/autoapi/quantify_scheduler/instrument_coordinator/index.html#quantify_scheduler.instrument_coordinator.InstrumentCoordinator.stop)
+- It might be possible to cancel a running job by stopping its clusters' sequencers.
   But that probably means we always need to call `InstrumentController.start()` always.  
   - This can be used in our software circuit breakers that stop a job in case something is seriously going wrong.
 

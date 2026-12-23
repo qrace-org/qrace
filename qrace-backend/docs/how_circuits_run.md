@@ -37,7 +37,8 @@ decay.
   the circuit, with the final measurements.
 - A pulse-level block (a `cal` block, or a gate with a `defcal`) holds the qubits its frames play on, both of a
   coupler's: what comes before it on them ends before it starts, and what comes after it on them starts once its frames
-  are done. Gates on other qubits run beside it.
+  are done. Gates on other qubits run beside it. A `barrier;` in a `cal` block that names no frame lines up every
+  frame the block uses.
 - A measurement holds its classical bit too, so two measurements into one bit keep their order.
 
 ## Times are on a 4 ns grid

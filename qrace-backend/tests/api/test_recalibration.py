@@ -13,11 +13,9 @@
 #
 """Tests for the API's recalibration routes"""
 
-import json
 import math
 import time
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -34,7 +32,7 @@ from tests.utils.env import TEST_DEFAULT_RECALIBRATION_INTERVAL
 from tests.utils.fixtures import load_fixture
 from tests.utils.params import (
     CLIENT_AND_WORKER_TUPLES,
-    QUANTIFY_CLIENT_AND_WORKER_TUPLES,
+    SYSTEM_CLIENT_AND_WORKER_TUPLES,
     USERS,
 )
 from tests.utils.recalibrations import (
@@ -57,7 +55,7 @@ def recalibrate_at_start(monkeypatch):
     monkeypatch.setenv("BCC_SHOULD_RECALIBRATE_AT_START", "true")
 
 
-@pytest.mark.parametrize("client, worker", QUANTIFY_CLIENT_AND_WORKER_TUPLES)
+@pytest.mark.parametrize("client, worker", SYSTEM_CLIENT_AND_WORKER_TUPLES)
 def test_recalibration_sends_the_calibration_to_mss(client, worker, mock_mss):
     with client as client:
         start_up_event_count = len(mock_mss.sent_events)
@@ -69,7 +67,7 @@ def test_recalibration_sends_the_calibration_to_mss(client, worker, mock_mss):
         assert recalibrated["data"]["qubits"]
 
 
-@pytest.mark.parametrize("client, worker", QUANTIFY_CLIENT_AND_WORKER_TUPLES)
+@pytest.mark.parametrize("client, worker", SYSTEM_CLIENT_AND_WORKER_TUPLES)
 def test_recalibration_reaches_what_the_device_runs_and_serves(
     client, worker, mock_mss
 ):
@@ -96,49 +94,8 @@ def test_recalibration_reaches_what_the_device_runs_and_serves(
         assert executor.backend_config.calibration_config == calibration_config
 
 
-@pytest.mark.parametrize("client, worker", QUANTIFY_CLIENT_AND_WORKER_TUPLES)
-def test_a_recalibration_starts_from_the_tuners_results_of_the_last(
-    client, worker, quantify_seed_file, mocker
-):
-    """The tuner keeps nothing between its sessions, and deletes its run's own results. Those
-    kept by earlier releases hold nulls, which must not replace the device config's values"""
-    from tests.utils.tuner import mock_run_node
-
-    sessions = []
-
-    def run_node(*args, **options):
-        session, data = mock_run_node(*args, **options)
-        # the tuner creates the session at its first node, which the later ones reuse
-        if options.get("session") is None:
-            sessions.append(session)
-        return session, data
-
-    mocker.patch(
-        "libs.quantum_executor.quantify.calibrators.tuner.run_node",
-        side_effect=run_node,
-    )
-    results_file = Path(quantify_seed_file).with_suffix(".tuner.json")
-    with client as client:
-        worker.run(is_burst=True, max_jobs=1)
-        results = results_file.read_text()
-        kept = json.loads(results)
-        kept["transmons"]["q12"]["rxy"] |= {"amp180": 0.123, "duration": None}
-        results_file.write_text(json.dumps(kept))
-        client.post("/recalibration/init", headers=create_mss_headers(is_admin=True))
-
-        worker.run(is_burst=True, max_jobs=1)
-
-    first, second = sessions
-    assert "null" not in results
-    assert first.calibration is None
-    assert second.calibration["transmons"]["q12"]["rxy"]["amp180"] == 0.123
-    duration = first.state.read("transmons", "q12", "rxy:duration")
-    assert duration is not None
-    assert second.state.read("transmons", "q12", "rxy:duration") == duration
-
-
-@pytest.mark.parametrize("client, worker", QUANTIFY_CLIENT_AND_WORKER_TUPLES)
-def test_init_recalibration_with_interval(client, worker, quantify_seed_file):
+@pytest.mark.parametrize("client, worker", SYSTEM_CLIENT_AND_WORKER_TUPLES)
+def test_init_recalibration_with_interval(client, worker, system_seed_file):
     """Init recalibration restarts the calibration sequence, changing the interval from the default"""
     with client as client:
         user_id = create_many_users(client, raw_users=USERS)[0]["id"]
@@ -163,7 +120,7 @@ def test_init_recalibration_with_interval(client, worker, quantify_seed_file):
         worker.run(is_burst=True, max_jobs=1)
 
         [finished, upcoming] = get_recalibrations()
-        with open(quantify_seed_file, "r") as file:
+        with open(system_seed_file, "r") as file:
             seed_file_content = toml.load(file)
 
         assert start_up_recalibration.interval == TEST_DEFAULT_RECALIBRATION_INTERVAL
@@ -173,8 +130,8 @@ def test_init_recalibration_with_interval(client, worker, quantify_seed_file):
         assert seed_file_content == _EXPECTED_RECALIBRATION_SEED_CONTENT
 
 
-@pytest.mark.parametrize("client, worker", QUANTIFY_CLIENT_AND_WORKER_TUPLES)
-def test_init_recalibration_without_interval(client, worker, quantify_seed_file):
+@pytest.mark.parametrize("client, worker", SYSTEM_CLIENT_AND_WORKER_TUPLES)
+def test_init_recalibration_without_interval(client, worker, system_seed_file):
     """Init recalibration restarts the calibration sequence without interval continues with the default interval"""
     with client as client:
         user_id = create_many_users(client, raw_users=USERS)[0]["id"]
@@ -189,7 +146,7 @@ def test_init_recalibration_without_interval(client, worker, quantify_seed_file)
         worker.run(is_burst=True, max_jobs=1)
 
         [finished, upcoming] = get_recalibrations()
-        with open(quantify_seed_file, "r") as file:
+        with open(system_seed_file, "r") as file:
             seed_file_content = toml.load(file)
 
         interval = TEST_DEFAULT_RECALIBRATION_INTERVAL
@@ -199,9 +156,9 @@ def test_init_recalibration_without_interval(client, worker, quantify_seed_file)
         assert seed_file_content == _EXPECTED_RECALIBRATION_SEED_CONTENT
 
 
-@pytest.mark.parametrize("client, worker", QUANTIFY_CLIENT_AND_WORKER_TUPLES)
+@pytest.mark.parametrize("client, worker", SYSTEM_CLIENT_AND_WORKER_TUPLES)
 def test_init_recalibration_with_start_time(
-    client, worker, quantify_seed_file, fake_clock
+    client, worker, system_seed_file, fake_clock
 ):
     """POST /recalibration/init restarts the recalibration sequence at a given start time in future"""
     with client as client:
@@ -221,7 +178,7 @@ def test_init_recalibration_with_start_time(
         worker.run(is_burst=True, max_jobs=1)
 
         [finished, _] = get_recalibrations()
-        with open(quantify_seed_file, "r") as file:
+        with open(system_seed_file, "r") as file:
             seed_file_content = toml.load(file)
 
         assert finished.status == "finished"
