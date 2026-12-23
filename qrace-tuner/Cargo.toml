@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "bindings/python"]
+members = ["crates/interface/*", "crates/tuner", "crates/libs/*", "bindings/python"]
 
 [workspace.package]
 version = "2026.12.0"
@@ -8,8 +8,8 @@ edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-rfqontrol-tuner = { path = "crates/rfqontrol-tuner" }
-rfqontrol-tuner-fit = { path = "crates/rfqontrol-tuner-fit" }
+rfqontrol-tuner = { path = "crates/tuner" }
+rfqontrol-tuner-fit = { path = "crates/libs/fit" }
 # One commit of rfqontrol, until it is published.
 rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "8d2011077f856b51bdacde7fe3a0b6db11b79fb3" }
 rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "8d2011077f856b51bdacde7fe3a0b6db11b79fb3" }

@@ -26,7 +26,7 @@ from rfqontrol.qblox import HardwareConfig
 from rfqontrol.twin import Chip, Twin, Wiring
 from rfqontrol_tuner import DeviceConfig, Event, NodeConfig, Progress, Session
 
-CHIP = Path(__file__).resolve().parents[3] / "crates/rfqontrol-tuner/tests/chips/two_transmons"
+CHIP = Path(__file__).resolve().parents[3] / "crates/tuner/tests/chips/two_transmons"
 CLUSTER = "cluster0"
 
 

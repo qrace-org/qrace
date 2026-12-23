@@ -30,8 +30,8 @@ import (
 const cluster = "cluster0"
 
 var (
-	chip      = filepath.Join("..", "..", "crates", "rfqontrol-tuner", "tests", "chips", "two_transmons")
-	resonator = filepath.Join("..", "..", "crates", "rfqontrol-tuner", "tests", "data", "resonator_spectroscopy", "20240904-151511-375")
+	chip      = filepath.Join("..", "..", "crates", "tuner", "tests", "chips", "two_transmons")
+	resonator = filepath.Join("..", "..", "crates", "tuner", "tests", "data", "resonator_spectroscopy", "20240904-151511-375")
 )
 
 func read(t *testing.T, name string) string {

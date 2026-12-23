@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The crates are grouped by what they are for: the C ABI in `crates/interface/c`, the tuner in
+  `crates/tuner` and the fitting layer in `crates/libs/fit`. Their names are unchanged.
+- The design and the roadmap moved from the repository root to `docs/src/design.md` and
+  `docs/src/roadmap.md`.
 - CI runs the tests in three jobs side by side, `parking.rs`, `searches.rs` and the rest, with
   `scripts/test.sh`: on one runner of few cores they took over the hour a job may run.
 - rfqontrol at 0f17fad, which places `stretch` outside a `box` and reads `get_phase` after device gates

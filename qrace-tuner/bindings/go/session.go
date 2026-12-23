@@ -13,7 +13,7 @@
 package tuner
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../crates/rfqontrol-tuner-ffi/include
+#cgo CFLAGS: -I${SRCDIR}/../../crates/interface/c/include
 #cgo LDFLAGS: -L${SRCDIR}/../../target/release -lrfqontrol_tuner_ffi -Wl,-rpath,${SRCDIR}/../../target/release
 #include <pthread.h>
 #include <stdlib.h>

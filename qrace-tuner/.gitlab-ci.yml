@@ -95,7 +95,7 @@ c-libraries:
     - folder="rfqontrol-tuner-${RELEASE_VERSION}-x86_64-linux"
     - mkdir -p "$folder/lib" "$folder/include" dist
     - cp target/release/librfqontrol_tuner_ffi.so target/release/librfqontrol_tuner_ffi.a "$folder/lib/"
-    - cp crates/rfqontrol-tuner-ffi/include/rfqontrol_tuner.h "$folder/include/"
+    - cp crates/interface/c/include/rfqontrol_tuner.h "$folder/include/"
     - cp LICENSE README.md CHANGELOG.md "$folder/"
     - tar -czf "dist/$folder.tar.gz" "$folder"
   artifacts:

@@ -27,8 +27,8 @@ measure a part of their grid, and find what the whole grid finds in 21% to 54% f
 
 ## Documentation
 
-- [Design](./DESIGN.md): what the library does and how its parts fit.
-- [Roadmap](./ROADMAP.md): the prototypes still to be built.
+- [Design](./docs/src/design.md): what the library does and how its parts fit.
+- [Roadmap](./docs/src/roadmap.md): the prototypes still to be built.
 - [Changelog](./CHANGELOG.md): what changed in each release.
 - [Contributing](./CONTRIBUTING.md): how the code is written and released.
 

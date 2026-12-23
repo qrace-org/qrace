@@ -23,7 +23,7 @@ import (
 	"github.com/chalmersnextlabs/rfqontrol-tuner/bindings/go/twin"
 )
 
-var chip = filepath.Join("..", "..", "..", "crates", "rfqontrol-tuner", "tests", "chips", "two_transmons")
+var chip = filepath.Join("..", "..", "..", "crates", "tuner", "tests", "chips", "two_transmons")
 
 func read(t *testing.T, name string) string {
 	t.Helper()

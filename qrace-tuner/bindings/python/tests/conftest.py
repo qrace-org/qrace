@@ -24,8 +24,8 @@ from rfqontrol.twin import Chip, Twin, Wiring
 from rfqontrol_tuner import DeviceConfig, NodeConfig, Session
 
 REPOSITORY = Path(__file__).resolve().parents[3]
-CHIP = REPOSITORY / "crates/rfqontrol-tuner/tests/chips/two_transmons"
-DATA = REPOSITORY / "crates/rfqontrol-tuner/tests/data"
+CHIP = REPOSITORY / "crates/tuner/tests/chips/two_transmons"
+DATA = REPOSITORY / "crates/tuner/tests/data"
 CLUSTER = "cluster0"
 
 

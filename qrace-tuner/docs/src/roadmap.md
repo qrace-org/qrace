@@ -4,8 +4,8 @@ What is left to do. Development is a series of prototypes, each more capable tha
 working software: it runs end to end, has automated tests, is shown working, and is
 pushed. Releases are tagged.
 
-The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
-prototypes grow into is in [DESIGN.md](./DESIGN.md).
+The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. What the
+prototypes grow into is in [the design](./design.md).
 
 What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
@@ -14,7 +14,7 @@ What each prototype needs of rfqontrol, whose roadmap numbers its own:
 | 15 | Its prototype 20: rfqontrol on real hardware. |
 
 A node is finished when it tunes every chip in `tests/chips/` on the twin, and each
-number it takes from tergite-tuner is sorted as [the design](./DESIGN.md#a-node) says: a default, worked out
+number it takes from tergite-tuner is sorted as [the design](./design.md#a-node) says: a default, worked out
 from the device, or the node configuration's.
 
 ## Prototype 15: real hardware

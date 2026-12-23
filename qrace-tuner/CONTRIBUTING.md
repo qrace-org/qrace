@@ -7,13 +7,13 @@
 [Chalmers Next Labs AB (CNL)](https://chalmersnextlabs.se) manages and maintains this project on behalf of all
 contributors.
 
-What the software is and how its parts fit is in [DESIGN.md](./DESIGN.md). The conventions here are
+What the software is and how its parts fit is in [the design](./docs/src/design.md). The conventions here are
 rfqontrol's, so the two read alike.
 
 ### How we work
 
 - **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
-  [ROADMAP.md](./ROADMAP.md). A prototype runs end to end and is shown working before the next one starts.
+  [the roadmap](./docs/src/roadmap.md). A prototype runs end to end and is shown working before the next one starts.
 - **A prototype is reviewed before the next.** Its automated tests pass, then someone who did not write it
   follows an acceptance script that uses it as a user would, and what they find is fixed. The scripts are
   working notes, kept out of the repository. `main` is then pushed to GitLab.
@@ -34,7 +34,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-`crates/rfqontrol-tuner-ffi/include/rfqontrol_tuner.h` is generated from the Rust source, and a test fails
+`crates/interface/c/include/rfqontrol_tuner.h` is generated from the Rust source, and a test fails
 when it is out of date. After changing the C ABI, write it again:
 
 ```shell
@@ -65,7 +65,7 @@ mdbook build docs
 ```
 
 No check of the library needs Python. The datasets tergite-tuner recorded, and its fits of them, are fixtures in
-`crates/rfqontrol-tuner/tests/data/<node>/`, written by a script that runs with tergite-tuner's Python and
+`crates/tuner/tests/data/<node>/`, written by a script that runs with tergite-tuner's Python and
 loads its fitting models from their file. A node whose analysis is ported adds its datasets to the script's
 `DATASETS`, and runs it from the root of this repository:
 
@@ -105,7 +105,7 @@ Code reads like an article: the overview first, the detail below it.
 7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
    mutable state, no read of the environment, no write anywhere the caller did not name. No panic crosses the
    C ABI: it is caught and returned as an error. Errors are the one error type.
-8. **One home per kind of thing.** Each crate knows only what DESIGN.md says it knows: the fitting crate nothing
+8. **One home per kind of thing.** Each crate knows only what the design says it knows: the fitting crate nothing
    of nodes or instruments. A node is a folder: its program, its sweeps, its analysis and its tests. `unsafe`
    appears in `rfqontrol-tuner-ffi` only. Shared test helpers live in `tests/utils/`.
 9. **Names are tergite-tuner's** wherever it has one: nodes, fits, and the fields of the device state and of
@@ -168,9 +168,9 @@ Code reads like an article: the overview first, the detail below it.
 - Every change users notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under `[Unreleased]`, in
   `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what a user would have hit before. The
   reasoning goes in the commit body.
-- [ROADMAP.md](./ROADMAP.md) lists only what is left to do. The commit that finishes an item deletes it there, and one
+- [The roadmap](./docs/src/roadmap.md) lists only what is left to do. The commit that finishes an item deletes it there, and one
   that finds or leaves a gap adds it.
-- A change to how the parts fit updates [DESIGN.md](./DESIGN.md) in the same commit.
+- A change to how the parts fit updates [the design](./docs/src/design.md) in the same commit.
 - Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
   the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the version of rfqontrol
   it is built on, and dates the `[Unreleased]` section.

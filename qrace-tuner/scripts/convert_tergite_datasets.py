@@ -18,7 +18,7 @@ Run it with the Python of a tergite-tuner checkout, from the root of this reposi
 tergite-tuner's fitting models are loaded from their file, so its package and the rest of its
 dependencies need not be installed: numpy, xarray, h5netcdf and lmfit are enough.
 
-Each dataset becomes a folder in crates/rfqontrol-tuner/tests/data/<node>/: its dataset.json, a .npy file
+Each dataset becomes a folder in crates/tuner/tests/data/<node>/: its dataset.json, a .npy file
 for each variable and each axis, and expected_fits.json, which holds tergite-tuner's fits of each element.
 """
 
@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-OUTPUT = Path("crates/rfqontrol-tuner/tests/data")
+OUTPUT = Path("crates/tuner/tests/data")
 
 # Each node's recorded datasets, relative to the root of tergite-tuner.
 DATASETS = {

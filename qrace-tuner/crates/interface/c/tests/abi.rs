@@ -28,12 +28,12 @@ use serde_json::{Value, json};
 const CLUSTER: &str = "cluster0";
 
 fn get_chip_folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../rfqontrol-tuner/tests/chips/two_transmons")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tuner/tests/chips/two_transmons")
 }
 
 fn get_recorded_folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../rfqontrol-tuner/tests/data/resonator_spectroscopy/20240904-151511-375")
+        .join("../../tuner/tests/data/resonator_spectroscopy/20240904-151511-375")
 }
 
 fn read(file: &str) -> String {

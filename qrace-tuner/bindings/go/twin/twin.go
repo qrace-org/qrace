@@ -21,7 +21,7 @@
 package twin
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../crates/rfqontrol-tuner-ffi/include -DRFQ_TUNER_TWIN
+#cgo CFLAGS: -I${SRCDIR}/../../../crates/interface/c/include -DRFQ_TUNER_TWIN
 #include <stdlib.h>
 #include "rfqontrol_tuner.h"
 */

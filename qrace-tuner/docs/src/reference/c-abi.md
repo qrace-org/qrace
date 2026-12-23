@@ -1,7 +1,7 @@
 # C ABI
 
 `rfqontrol-tuner-ffi` builds a static and a shared library, `librfqontrol_tuner_ffi`, with the header
-`crates/rfqontrol-tuner-ffi/include/rfqontrol_tuner.h`. Any language that can call C can use it. It is its
+`crates/interface/c/include/rfqontrol_tuner.h`. Any language that can call C can use it. It is its
 own library, beside rfqontrol's: a caller that needs both loads both.
 
 ```sh
@@ -56,7 +56,7 @@ int main(void) {
 }
 ```
 
-`crates/rfqontrol-tuner-ffi/examples/tune.c` is a whole program, which the tests build and run on the twin.
+`crates/interface/c/examples/tune.c` is a whole program, which the tests build and run on the twin.
 
 ## Rules
 

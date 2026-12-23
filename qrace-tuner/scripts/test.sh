@@ -23,7 +23,7 @@ parking | searches)
     ;;
 rest)
     others=""
-    for file in crates/rfqontrol-tuner/tests/*.rs; do
+    for file in crates/tuner/tests/*.rs; do
         name=$(basename "$file" .rs)
         case " $slow " in
         *" $name "*) ;;

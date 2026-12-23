@@ -2,8 +2,8 @@
 
 [Introduction](README.md)
 
-- [Design](DESIGN.md)
-- [Roadmap](ROADMAP.md)
+- [Design](design.md)
+- [Roadmap](roadmap.md)
 - [Reference]()
   - [Session](reference/session.md)
   - [C ABI](reference/c-abi.md)

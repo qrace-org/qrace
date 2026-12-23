@@ -29,7 +29,7 @@ from rfqontrol.qblox import HardwareConfig
 from rfqontrol.twin import Chip, Twin, Wiring
 from rfqontrol_tuner import DeviceConfig, Event, NodeConfig, Progress, Session, Status
 
-chip = Path("crates/rfqontrol-tuner/tests/chips/two_transmons")
+chip = Path("crates/tuner/tests/chips/two_transmons")
 
 def report(event: Progress) -> None:
     if event.event is Event.FINISHED:

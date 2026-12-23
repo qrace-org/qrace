@@ -11,7 +11,7 @@ what it measures is analysed in Rust.
 It replaces `tergite-tuner`, which does the same in Python on `qblox-scheduler`, and starts from its nodes,
 its graph, its analyses and its files. Applications such as tergite-backend call it; it knows nothing of them.
 
-What is left to build, and in what order, is in [ROADMAP.md](./ROADMAP.md). This is the design the prototypes
+What is left to build, and in what order, is in [the roadmap](./roadmap.md). This is the design the prototypes
 grow into: the datasets, the fitting layer, the session and its graph, the device state and file, the C ABI,
 and the single-qubit nodes through a DRAG pulse, its coherence and a two-state readout are built.
 
@@ -230,11 +230,11 @@ never reads a file the caller did not name. tergite-tuner's `.env` has no counte
 
 One Cargo workspace. A crate depends only on those listed above it.
 
-| Crate | Does | Knows nothing of |
-| --- | --- | --- |
-| `rfqontrol-tuner-fit` | Datasets, models, least squares, discriminant analysis | Nodes, instruments, rfqontrol |
-| `rfqontrol-tuner` | The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing | The C ABI |
-| `rfqontrol-tuner-ffi` | The C ABI and its generated header | |
+| Crate | Folder | Does | Knows nothing of |
+| --- | --- | --- | --- |
+| `rfqontrol-tuner-fit` | `crates/libs/fit` | Datasets, models, least squares, discriminant analysis | Nodes, instruments, rfqontrol |
+| `rfqontrol-tuner` | `crates/tuner` | The public Rust API: the session, the device state and its file, the nodes, the graph, running and analysing | The C ABI |
+| `rfqontrol-tuner-ffi` | `crates/interface/c` | The C ABI and its generated header | |
 
 `rfqontrol-tuner` uses the public API of the `rfqontrol` crate only: what any caller has. A thing it needs
 and rfqontrol lacks is added there, for every caller.

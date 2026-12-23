@@ -33,7 +33,7 @@ const cluster = "cluster0"
 
 func main() {
 	arguments := append(os.Args[1:], "", "", "")
-	folder := orDefault(arguments[0], filepath.Join("..", "..", "crates", "rfqontrol-tuner", "tests", "chips", "two_transmons"))
+	folder := orDefault(arguments[0], filepath.Join("..", "..", "crates", "tuner", "tests", "chips", "two_transmons"))
 	qubit := orDefault(arguments[1], "q06")
 	target := orDefault(arguments[2], "ramsey_correction")
 	if err := run(folder, qubit, target); err != nil {

@@ -14,7 +14,7 @@ from rfqontrol.qblox import HardwareConfig
 from rfqontrol.twin import Chip, Twin, Wiring
 from rfqontrol_tuner import DeviceConfig, NodeConfig, Session
 
-chip = Path("crates/rfqontrol-tuner/tests/chips/two_transmons")
+chip = Path("crates/tuner/tests/chips/two_transmons")
 
 with Twin.start(
     Chip.from_file(chip / "chip.toml"), Wiring.from_file(chip / "wiring.toml"), cluster="cluster0"
