@@ -187,6 +187,45 @@ rules, and code a change touches is brought in line with them.
 8. **Prefer a reputable library to our own code.** The commit that adds our own says why.
 9. **Obvious beats clever.**
 
+### Readable code
+
+The code is written for a reader who knows Python and is new to Rust. They follow it from the top
+and stop at any level: a detail is opened only when they need it. [Rust for Python
+readers](./docs/rust_for_python_readers.md) explains the Rust it uses.
+
+**Layers**
+
+1. **A folder says what it does.** Its `mod.rs`, or the file named after it, opens with a doc
+   comment saying what the folder is for, and declares its parts in the order a reader needs them.
+2. **A file opens with what it offers.** Its public functions come first, each a few named steps;
+   how a step is done is in a helper below, or in a submodule once the helpers are a topic of their
+   own.
+3. **A name saves opening the function.** It says what the function gives or does, so a caller reads
+   without looking inside. A comment needed to say what a function returns is a name to change.
+4. **A type is named for what it means**: `Booking`, `JobStatus`, `Acquisition`, not `Data`, `Info` or
+   `Helper`.
+
+**Plain constructs**
+
+5. **A loop or a `match` over a chain.** A `for` loop, `if let` or `match` rather than a chain of
+   iterator or `Option` adaptors (`fold`, `flat_map`, `and_then`, `map_or_else`), unless the chain
+   is one obvious step: `map` then `collect`, `filter` then `count`, `sum`.
+6. **One step a line.** An intermediate result gets a name rather than nesting calls inside calls.
+7. **Own rather than borrow into a struct.** A struct holds a `String` or a `Vec` rather than a
+   borrow with a lifetime, unless the performance suite shows the copy costs.
+8. **Functions and enums over traits and closures.** A plain function, or a `struct`/`enum` with a
+   `match`, rather than a trait, a generic or a closure passed around. A closure is for a short,
+   local step.
+9. **Rust's machinery stays low.** Lifetimes, `Arc`, `Mutex`, `Box<dyn …>` and generic bounds live
+   in the helpers that need them, not in the functions a reader starts from.
+10. **Comment where Rust does the work.** Where a lifetime, `Arc`/`Mutex`, `Rc`/`RefCell`, `Box<dyn
+    …>`, a generic bound or `unsafe` is needed, a comment says why in plain words: "the parser
+    borrows the program's text rather than copying it, so the tree cannot outlive it". Otherwise
+    comments stay few.
+
+A rewrite for readability keeps behaviour and speed: the snapshots and the performance suite check
+it.
+
 ### Style
 
 - **`cargo fmt` and `cargo clippy` are authoritative**; CI fails on any finding. `unsafe` code
