@@ -201,6 +201,15 @@ compiled = rfqontrol.compile(
 An input that is an array is given a list, with a list in it for each dimension after the first:
 `inputs={"places": [3, 1, 2]}`.
 
+`rfqontrol.inspect_program(program, includes=...)` reads what a program declares, without
+converting it: `qubit_registers` and `bit_registers` (each a `name`, a `size` and whether it
+`is_global`, in the order declared), the `highest_hardware_qubit` `$i` named anywhere, the
+`calibrations` (the `name`, `qubits`, `argument_count` and `has_result` of each `defcal`) and the
+`externs` (`name`, `argument_count`), those of included files among them. It only parses, so a
+register of any size is reported, and it is cheap enough to check every program that is
+uploaded. In Rust it is `rfqontrol::schedule::inspect_program`, in Go
+`qasm.Inspect` and in C `rfq_qasm_inspect`.
+
 `max_operations`, another keyword argument of both, is the most operations the schedule may
 have, those inside loops counted once: a program that needs more is `UNSUPPORTED` while it is
 converted. Without it there is no limit, and a loop that is written out, as every loop is under

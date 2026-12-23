@@ -20,4 +20,5 @@ mod lexer;
 mod parser;
 
 pub use ast::Program;
+pub use lexer::get_highest_hardware_qubit;
 pub use parser::parse;

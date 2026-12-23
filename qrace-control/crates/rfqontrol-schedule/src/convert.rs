@@ -18,6 +18,7 @@ mod conditions;
 mod expand;
 mod flow;
 mod gates;
+mod inspect;
 mod merge;
 mod modified;
 mod options;
@@ -75,6 +76,10 @@ const GLOBAL_PHASE: &str = "gphase";
 const MAX_GATES: usize = 100_000;
 /// The most modifiers one gate has, and the most gate definitions that use one another in a
 /// row: each is worked out inside the one before it.
+pub use inspect::{
+    CalibrationSummary, ExternSummary, ProgramSummary, RegisterSummary, inspect_program,
+};
+
 const MAX_DEPTH: usize = 64;
 
 /// Converts the syntax tree of an OpenQASM 3 program to a schedule that is run once.
@@ -851,7 +856,7 @@ impl Converter<'_> {
             }
             StatementKind::ExternDeclaration {
                 name, arguments, ..
-            } => return self.check_extern(span, name, arguments.len()),
+            } => self.check_extern(span, name, arguments.len()),
             other => {
                 let message = format!("{} is not converted yet", get_statement_name(other));
                 Err(get_error(ErrorKind::Unsupported, span, &message))

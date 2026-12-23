@@ -14,6 +14,7 @@
 package qasm
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 
@@ -155,6 +156,60 @@ func (options Options) Build() (*ffi.ConversionOptions, error) {
 		}
 	}
 	return built, nil
+}
+
+// ProgramSummary is what a program declares.
+type ProgramSummary struct {
+	// QubitRegisters are those of qubit and qreg, in the order they are declared in.
+	QubitRegisters []RegisterSummary `json:"qubit_registers"`
+	// BitRegisters are those of bit and creg, inputs and outputs among them.
+	BitRegisters []RegisterSummary `json:"bit_registers"`
+	// HighestHardwareQubit is the highest i of a hardware qubit $i that is named anywhere,
+	// or nil if none is.
+	HighestHardwareQubit *uint64              `json:"highest_hardware_qubit"`
+	Calibrations         []CalibrationSummary `json:"calibrations"`
+	Externs              []ExternSummary      `json:"externs"`
+}
+
+// RegisterSummary is a register a program declares. A size of 1 is that of one declared
+// without a size.
+type RegisterSummary struct {
+	Name     string `json:"name"`
+	Size     uint64 `json:"size"`
+	IsGlobal bool   `json:"is_global"`
+}
+
+// CalibrationSummary is a defcal of a program.
+type CalibrationSummary struct {
+	Name          string   `json:"name"`
+	Qubits        []string `json:"qubits"`
+	ArgumentCount uint64   `json:"argument_count"`
+	HasResult     bool     `json:"has_result"`
+}
+
+// ExternSummary is an extern declaration of a program.
+type ExternSummary struct {
+	Name          string `json:"name"`
+	ArgumentCount uint64 `json:"argument_count"`
+}
+
+// Inspect reads what a program, and the files it includes, declare, without converting it.
+// Of the options only Includes is used.
+//
+// It fails with rfqontrol.InvalidInput if a text does not parse, a file was not given, or the
+// size of a register is not a whole number known from constants.
+func Inspect(program string, options Options) (ProgramSummary, error) {
+	var summary ProgramSummary
+	built, err := Options{Includes: options.Includes}.Build()
+	if err != nil {
+		return summary, err
+	}
+	text, err := ffi.QasmInspect(program, built)
+	if err != nil {
+		return summary, err
+	}
+	err = json.Unmarshal([]byte(text), &summary)
+	return summary, err
 }
 
 // Parse parses an OpenQASM 3 program and returns its syntax tree as JSON text, in the shape

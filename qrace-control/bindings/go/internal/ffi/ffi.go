@@ -119,6 +119,24 @@ func QasmParse(program string) (string, error) {
 	})
 }
 
+// QasmInspect reads what a program declares. The options, which give the files it includes,
+// may be nil.
+func QasmInspect(program string, options *ConversionOptions) (string, error) {
+	cProgram, textErr := newText("program", program)
+	if textErr != nil {
+		return "", textErr
+	}
+	defer C.free(unsafe.Pointer(cProgram))
+	defer runtime.KeepAlive(options)
+	var pointer *C.RfqConversionOptions
+	if options != nil {
+		pointer = options.pointer
+	}
+	return callForJSON(func(json **C.char) C.RfqStatus {
+		return C.rfq_qasm_inspect(cProgram, pointer, json)
+	})
+}
+
 // SpiRack is an open handle. It is not safe for use by several goroutines at once.
 type SpiRack struct {
 	handle *C.RfqSpiRack

@@ -16,7 +16,9 @@ use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
 
 use rfqontrol::qasm::parse;
-use rfqontrol::schedule::{ConversionOptions, Input, LoopStrategy, convert_to_schedule_with};
+use rfqontrol::schedule::{
+    ConversionOptions, Input, LoopStrategy, convert_to_schedule_with, inspect_program,
+};
 use rfqontrol::{Error, ErrorKind, Result, compile_with};
 
 use crate::documents::{
@@ -50,6 +52,35 @@ pub unsafe extern "C" fn rfq_qasm_parse(qasm: *const c_char, json: *mut *mut c_c
         let tree = parse(program)?;
         // SAFETY: the caller guarantees `json` can be written to.
         unsafe { set_json(json, "json", &tree) }
+    })
+}
+
+/// Reads what a program, and the files it includes, declare, without converting it.
+///
+/// `options` is null, or gives the files the program includes. `*json` becomes an object of
+/// `qubit_registers` and `bit_registers` (each `name`, `size`, `is_global`),
+/// `highest_hardware_qubit` (a number or null), `calibrations` (`name`, `qubits`,
+/// `argument_count`, `has_result`) and `externs` (`name`, `argument_count`). Free it with
+/// `rfq_free_string`.
+///
+/// # Safety
+///
+/// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options, and
+/// `json` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_qasm_inspect(
+    qasm: *const c_char,
+    options: *const RfqConversionOptions,
+    json: *mut *mut c_char,
+) -> RfqStatus {
+    run(|| {
+        // SAFETY: the caller guarantees it is a zero-terminated string.
+        let program = unsafe { get_text(qasm, "qasm")? };
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_options(options) };
+        let summary = inspect_program(program, &options.includes)?;
+        // SAFETY: the caller guarantees `json` can be written to.
+        unsafe { set_json(json, "json", &summary) }
     })
 }
 

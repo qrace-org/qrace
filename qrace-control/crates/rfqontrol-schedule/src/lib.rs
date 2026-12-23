@@ -32,8 +32,9 @@ mod timed;
 
 pub use compile::compile_to_device;
 pub use convert::{
-    ConversionOptions, Input, OutputResult, OutputType, OutputValues, Outputs, convert_to_schedule,
-    convert_to_schedule_with, convert_to_schedule_with_outputs,
+    CalibrationSummary, ConversionOptions, ExternSummary, Input, OutputResult, OutputType,
+    OutputValues, Outputs, ProgramSummary, RegisterSummary, convert_to_schedule,
+    convert_to_schedule_with, convert_to_schedule_with_outputs, inspect_program,
 };
 pub use deferred::DeferredOperation;
 pub use device::QuantumDevice;

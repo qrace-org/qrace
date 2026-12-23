@@ -1410,6 +1410,22 @@ void rfq_outputs_free(struct RfqOutputs *outputs);
 // written to.
 RfqStatus rfq_qasm_parse(const char *qasm, char **json);
 
+// Reads what a program, and the files it includes, declare, without converting it.
+//
+// `options` is null, or gives the files the program includes. `*json` becomes an object of
+// `qubit_registers` and `bit_registers` (each `name`, `size`, `is_global`),
+// `highest_hardware_qubit` (a number or null), `calibrations` (`name`, `qubits`,
+// `argument_count`, `has_result`) and `externs` (`name`, `argument_count`). Free it with
+// `rfq_free_string`.
+//
+// # Safety
+//
+// `qasm` must be a zero-terminated string, `options` null or a handle of conversion options, and
+// `json` must point to memory a pointer can be written to.
+RfqStatus rfq_qasm_inspect(const char *qasm,
+                           const struct RfqConversionOptions *options,
+                           char **json);
+
 // Converts an OpenQASM 3 program to a schedule of gates that is run once, which
 // `rfq_compile_to_device` takes.
 //

@@ -120,6 +120,7 @@ int main(void) {
 | `rfq_conversion_options_add_include(options, name, text)`, `rfq_conversion_options_set_time_step(options, seconds)` | A [file it includes](./openqasm.md#included-files), and how long [`1dt`](./openqasm.md#the-unit-dt) is. |
 | `rfq_cluster_instructions_read(text, format, &instructions)` | Reads one cluster's instructions, JSON, as `rfq_cluster_instructions_to_json` writes them. |
 | `rfq_X_to_json(handle, &json)`, `rfq_X_free(handle)` | For each `X` above: write it as JSON; free it. |
+| `rfq_qasm_inspect(qasm, options, &json)` | What a program declares, from parsing it: see [`inspect_program`](./python.md). `options` gives the files it includes, and may be null. |
 | `rfq_qasm_parse(qasm, &json)` | Parses a program. `json` is the [syntax tree](./openqasm.md#the-syntax-tree). |
 | `rfq_convert_to_schedule(qasm, options, &schedule)` | Converts an [OpenQASM 3](./openqasm.md) program to a [schedule](./schedule.md) that is run once. `options` may be null. |
 | `rfq_compile_to_device(schedule, device_config, &timed)` | Compiles a schedule of gates to an `RfqTimedSchedule`. Needs no cluster. |

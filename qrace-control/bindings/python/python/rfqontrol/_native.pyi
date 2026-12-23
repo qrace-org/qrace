@@ -1702,6 +1702,72 @@ class CompiledInstructions:
 
 # Compiling.
 
+@final
+class RegisterSummary:
+    """A register a program declares."""
+
+    @property
+    def name(self) -> str: ...
+    @property
+    def size(self) -> int:
+        """How many it has: 1 if it is declared without a size."""
+    @property
+    def is_global(self) -> bool:
+        """Whether it is declared outside every block."""
+
+@final
+class CalibrationSummary:
+    """A `defcal` of a program."""
+
+    @property
+    def name(self) -> str:
+        """The gate, `measure`, `reset` or `delay`."""
+    @property
+    def qubits(self) -> list[str]:
+        """What it is defined on, as written: `$0`, or a name that stands for any qubit."""
+    @property
+    def argument_count(self) -> int: ...
+    @property
+    def has_result(self) -> bool:
+        """Whether it returns something, as a `defcal measure` does."""
+
+@final
+class ExternSummary:
+    """An `extern` declaration of a program."""
+
+    @property
+    def name(self) -> str: ...
+    @property
+    def argument_count(self) -> int: ...
+
+@final
+class ProgramSummary:
+    """What a program declares."""
+
+    @property
+    def qubit_registers(self) -> list[RegisterSummary]:
+        """The qubit registers, `qubit` and `qreg`, in the order they are declared in."""
+    @property
+    def bit_registers(self) -> list[RegisterSummary]:
+        """The bit registers, `bit` and `creg`, inputs and outputs among them."""
+    @property
+    def highest_hardware_qubit(self) -> int | None:
+        """The highest `i` of a hardware qubit `$i` that is named anywhere."""
+    @property
+    def calibrations(self) -> list[CalibrationSummary]: ...
+    @property
+    def externs(self) -> list[ExternSummary]: ...
+
+def inspect_program(
+    program: str, *, includes: abc.Mapping[str, str] | None = None
+) -> ProgramSummary:
+    """Reads what a program, and the files it includes, declare, without converting it.
+
+    Registers of any size are reported, and what a conversion would refuse is not looked
+    for. It fails with `INVALID_INPUT` if a text does not parse, a file was not given, or the
+    size of a register is not a whole number known from constants.
+    """
+
 def convert_to_schedule(
     program: str,
     *,

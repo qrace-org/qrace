@@ -646,3 +646,18 @@ func TestAProgramThatWritesOutTooMuchIsRefused(t *testing.T) {
 		t.Errorf("more than the operations allowed fails with %v", err)
 	}
 }
+
+func TestAProgramSaysWhatItDeclares(t *testing.T) {
+	program := `include "a.inc"; qubit[100000000] q; x $3;`
+
+	summary, err := qasm.Inspect(program, qasm.Options{Includes: map[string]string{"a.inc": "bit[2] c;"}})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(summary.QubitRegisters) != 1 || summary.QubitRegisters[0].Size != 100000000 ||
+		len(summary.BitRegisters) != 1 || summary.BitRegisters[0].Name != "c" ||
+		summary.HighestHardwareQubit == nil || *summary.HighestHardwareQubit != 3 {
+		t.Errorf("the summary is %+v", summary)
+	}
+}

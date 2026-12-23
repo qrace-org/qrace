@@ -300,6 +300,34 @@ pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
     read_tokens(text, Position { line: 1, column: 0 }, false)
 }
 
+/// The highest `i` of a hardware qubit `$i` that a program names, in its calibrations too.
+/// One too large for a `u64` is `u64::MAX`.
+pub fn get_highest_hardware_qubit(text: &str) -> Result<Option<u64>> {
+    let mut highest = None;
+    for token in get_tokens(text)? {
+        match token.kind {
+            TokenKind::HardwareQubit => highest = highest.max(Some(get_qubit_number(&token))),
+            TokenKind::CalibrationBlock => {
+                for inner in get_calibration_tokens(&token.text, token.start)? {
+                    if inner.kind == TokenKind::HardwareQubit {
+                        highest = highest.max(Some(get_qubit_number(&inner)));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(highest)
+}
+
+fn get_qubit_number(token: &Token) -> u64 {
+    token
+        .text
+        .trim_start_matches('$')
+        .parse()
+        .unwrap_or(u64::MAX)
+}
+
 /// The tokens of the body of a calibration, which starts at `start` in its program.
 pub(crate) fn get_calibration_tokens(text: &str, start: Position) -> Result<Vec<Token>> {
     read_tokens(text, start, true)
