@@ -388,24 +388,6 @@ typedef struct RfqChannelMap {
   size_t path1_length;
 } RfqChannelMap;
 
-// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
-// such as `amp180`. `kind`, an `RfqOverrideKind`, says which of the values it is.
-typedef struct RfqDeviceOverride {
-  // Zero-terminated.
-  const char *name;
-  uint32_t kind;
-  double number;
-  // Zero-terminated, or null if `kind` is not `RFQ_OVERRIDE_TEXT`.
-  const char *text;
-  bool flag;
-} RfqDeviceOverride;
-
-// A complex number.
-typedef struct RfqComplex {
-  double re;
-  double im;
-} RfqComplex;
-
 // Where an operation goes: `rel_time` seconds from the point `ref_pt` of the operation
 // labelled `ref_op` to its own point `ref_pt_new`. All zero and null, it starts when the one
 // before it ends, or at the start of the schedule for the first.
@@ -430,6 +412,24 @@ typedef struct RfqTimingConstraint {
   uint32_t ref_pt;
   uint32_t ref_pt_new;
 } RfqTimingConstraint;
+
+// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
+// such as `amp180`. `kind`, an `RfqOverrideKind`, says which of the values it is.
+typedef struct RfqDeviceOverride {
+  // Zero-terminated.
+  const char *name;
+  uint32_t kind;
+  double number;
+  // Zero-terminated, or null if `kind` is not `RFQ_OVERRIDE_TEXT`.
+  const char *text;
+  bool flag;
+} RfqDeviceOverride;
+
+// A complex number.
+typedef struct RfqComplex {
+  double re;
+  double im;
+} RfqComplex;
 
 // What one acquisition label measured. Its pointers are into an `RfqResults`, and valid until
 // that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
@@ -593,6 +593,73 @@ RfqStatus rfq_channels_get(const struct RfqChannels *channels, struct RfqChannel
 //
 // `channels` must be null or a handle that was not freed before.
 void rfq_channels_free(struct RfqChannels *channels);
+
+// Starts a schedule called `name`, which may be null for none, run `repetitions` times.
+//
+// On success `*builder` is a handle to free with `rfq_schedule_builder_free`; on failure it is
+// null.
+//
+// # Safety
+//
+// `name` must be null or a zero-terminated string, and `builder` point to memory a pointer can be
+// written to.
+RfqStatus rfq_schedule_builder_new(const char *name,
+                                   uint32_t repetitions,
+                                   struct RfqScheduleBuilder **builder);
+
+// Gives a clock the frequency the schedule runs it at, in hertz, in place of the device
+// configuration's.
+//
+// # Safety
+//
+// `builder` must be a handle of a builder that nothing else is using, and `clock` a
+// zero-terminated string.
+RfqStatus rfq_schedule_builder_set_clock(struct RfqScheduleBuilder *builder,
+                                         const char *clock,
+                                         double frequency);
+
+// Gives the schedule a length, in seconds: its operations end within it, and what follows it
+// waits for all of it.
+//
+// # Safety
+//
+// `builder` must be a handle of a builder that nothing else is using.
+RfqStatus rfq_schedule_builder_set_duration(struct RfqScheduleBuilder *builder, double duration);
+
+// Adds an operation where `placement` says, or, if it is null, where the one before it ends.
+// `constraints` are more places it may go. The operation is copied. The placement is checked
+// here: a label another operation has is `RFQ_INVALID_INPUT`. That each label it is placed
+// against is one an operation has is checked when the schedule is built.
+//
+// # Safety
+//
+// `builder` must be a handle of a builder that nothing else is using, `operation` a handle of an
+// operation, `placement` null or point to a placement, and `constraints` null or point to
+// `constraint_count` constraints, whose strings are null or zero-terminated.
+RfqStatus rfq_schedule_builder_add(struct RfqScheduleBuilder *builder,
+                                   const struct RfqOperation *operation,
+                                   const struct RfqPlacement *placement,
+                                   const struct RfqTimingConstraint *constraints,
+                                   size_t constraint_count);
+
+// Writes to `*schedule` the schedule of the operations added so far, checked. The builder is
+// left as it is, to add to and build again.
+//
+// On success `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
+//
+// # Safety
+//
+// `builder` must be a handle of a builder, and `schedule` point to memory a pointer can be
+// written to.
+RfqStatus rfq_schedule_builder_build(const struct RfqScheduleBuilder *builder,
+                                     struct RfqSchedule **schedule);
+
+// Frees a builder. Passing null does nothing.
+//
+// # Safety
+//
+// `builder` must be null or a handle that was not freed before.
+void rfq_schedule_builder_free(struct RfqScheduleBuilder *builder);
 
 // Reads a hardware configuration from JSON or YAML text.
 //
@@ -823,6 +890,287 @@ uint32_t rfq_last_error_column(void);
 // `operation` must be null or a handle that was not freed before.
 void rfq_operation_free(struct RfqOperation *operation);
 
+// Makes an integration of the input against weights: real ones for each path, spread evenly
+// over `duration`, or a square window if they are null. A null `duration` is a nanosecond per
+// weight. Its repetitions are averaged unless `average_segment_repetitions` points to false.
+//
+// # Safety
+//
+// `port`, `clock` and `acq_label` must be zero-terminated strings; `duration` and
+// `average_segment_repetitions` null or point to a value; `weights_a` and `weights_b` null or
+// point to `weights_count` doubles each; `operation` as for `rfq_operation_square_pulse`.
+RfqStatus rfq_operation_iq_integration(const char *port,
+                                       const char *clock,
+                                       const double *duration,
+                                       const char *acq_label,
+                                       const double *weights_a,
+                                       const double *weights_b,
+                                       size_t weights_count,
+                                       const bool *average_segment_repetitions,
+                                       struct RfqOperation **operation);
+
+// Makes an integration of the input whose result, rotated by `acq_rotation` degrees, is
+// compared with `acq_threshold`. `feedback_trigger_label` is the name the result is sent under
+// to a conditional operation, or null.
+//
+// # Safety
+//
+// As for `rfq_operation_iq_integration`, and `feedback_trigger_label` must be null or a
+// zero-terminated string.
+RfqStatus rfq_operation_thresholded_iq_integration(const char *port,
+                                                   const char *clock,
+                                                   double duration,
+                                                   const char *acq_label,
+                                                   double acq_rotation,
+                                                   double acq_threshold,
+                                                   const bool *average_segment_repetitions,
+                                                   const char *feedback_trigger_label,
+                                                   struct RfqOperation **operation);
+
+// Makes a recording of the raw input.
+//
+// # Safety
+//
+// As for `rfq_operation_iq_integration`.
+RfqStatus rfq_operation_trace(double duration,
+                              const char *port,
+                              const char *clock,
+                              const char *acq_label,
+                              struct RfqOperation **operation);
+
+// Makes a count of the triggers on an input. The window opens `fine_start_delay` seconds after
+// the operation starts and closes `fine_end_delay` seconds after it ends, finer than a
+// nanosecond.
+//
+// # Safety
+//
+// As for `rfq_operation_iq_integration`.
+RfqStatus rfq_operation_trigger_count(const char *port,
+                                      const char *clock,
+                                      double duration,
+                                      const char *acq_label,
+                                      const bool *average_segment_repetitions,
+                                      double fine_start_delay,
+                                      double fine_end_delay,
+                                      struct RfqOperation **operation);
+
+// Makes a count of the triggers on an input that keeps how many repetitions had each count.
+//
+// # Safety
+//
+// As for `rfq_operation_iq_integration`.
+RfqStatus rfq_operation_trigger_count_distribution(const char *port,
+                                                   const char *clock,
+                                                   double duration,
+                                                   const char *acq_label,
+                                                   double fine_start_delay,
+                                                   double fine_end_delay,
+                                                   struct RfqOperation **operation);
+
+// Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
+// `feedback_trigger_condition`, an `RfqTriggerCondition`, names.
+//
+// # Safety
+//
+// As for `rfq_operation_thresholded_iq_integration`.
+RfqStatus rfq_operation_thresholded_trigger_count(const char *port,
+                                                  const char *clock,
+                                                  double duration,
+                                                  uint32_t threshold,
+                                                  uint32_t feedback_trigger_condition,
+                                                  const char *acq_label,
+                                                  const bool *average_segment_repetitions,
+                                                  const char *feedback_trigger_label,
+                                                  struct RfqOperation **operation);
+
+// Makes a record of the time of one trigger on an input: the one `time_source`, an
+// `RfqTimeSource`, names, counted from what `time_ref`, an `RfqTimeRef`, names. A null clock is
+// `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
+// trigger the time is counted from with `RFQ_TIME_REF_PORT`, and null otherwise.
+//
+// # Safety
+//
+// As for `rfq_operation_thresholded_iq_integration`; `time_ref_port` null or a zero-terminated
+// string.
+RfqStatus rfq_operation_timetag(double duration,
+                                const char *port,
+                                const char *clock,
+                                const char *acq_label,
+                                const bool *average_segment_repetitions,
+                                uint32_t time_source,
+                                uint32_t time_ref,
+                                const char *time_ref_port,
+                                double fine_start_delay,
+                                double fine_end_delay,
+                                struct RfqOperation **operation);
+
+// Makes a record of the times of all the triggers on an input, as `rfq_operation_timetag`
+// counts them.
+//
+// # Safety
+//
+// As for `rfq_operation_timetag`.
+RfqStatus rfq_operation_timetag_trace(double duration,
+                                      const char *port,
+                                      const char *clock,
+                                      const char *acq_label,
+                                      uint32_t time_ref,
+                                      const char *time_ref_port,
+                                      double fine_start_delay,
+                                      double fine_end_delay,
+                                      struct RfqOperation **operation);
+
+// Makes the mark of the instant that time tags with `RFQ_TIME_REF_TIMESTAMP` are counted from.
+//
+// # Safety
+//
+// As for `rfq_operation_square_pulse`.
+RfqStatus rfq_operation_timestamp(const char *port,
+                                  const char *clock,
+                                  struct RfqOperation **operation);
+
+// Makes a shift of the phase of a clock.
+//
+// # Safety
+//
+// `clock` must be a zero-terminated string, and `operation` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_shift_clock_phase(double phase_shift,
+                                          const char *clock,
+                                          struct RfqOperation **operation);
+
+// Makes a setting of the phase of a clock, whatever it was shifted by before.
+//
+// # Safety
+//
+// As for `rfq_operation_shift_clock_phase`.
+RfqStatus rfq_operation_set_clock_phase(double phase,
+                                        const char *clock,
+                                        struct RfqOperation **operation);
+
+// Makes a wait of `duration` seconds and of each of the `count` stretches times its factor,
+// which compiling for a device solves.
+//
+// # Safety
+//
+// `names` and `factors` must be null or point to `count` of them, the names zero-terminated
+// strings, and `operation` point to memory a pointer can be written to.
+RfqStatus rfq_operation_stretch_delay(double duration,
+                                      const char *const *names,
+                                      const double *factors,
+                                      size_t count,
+                                      struct RfqOperation **operation);
+
+// Makes a point where lines meet, which the lines with a stretch end at.
+//
+// # Safety
+//
+// `operation` must point to memory a pointer can be written to.
+RfqStatus rfq_operation_synchronize(struct RfqOperation **operation);
+
+// Makes a reading of the phase a clock has by then, under a name.
+//
+// # Safety
+//
+// `clock` and `reading` must be zero-terminated strings, and `operation` point to memory a
+// pointer can be written to.
+RfqStatus rfq_operation_read_clock_phase(const char *clock,
+                                         const char *reading,
+                                         struct RfqOperation **operation);
+
+// Makes a shift of the phase of a clock by `phase_shift` degrees and by each of the `count`
+// readings times its factor.
+//
+// # Safety
+//
+// `clock` must be a zero-terminated string, `names` and `factors` null or point to `count` of
+// them, the names zero-terminated strings, and `operation` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_shift_clock_phase_by_readings(double phase_shift,
+                                                      const char *clock,
+                                                      const char *const *names,
+                                                      const double *factors,
+                                                      size_t count,
+                                                      struct RfqOperation **operation);
+
+// Makes a setting of the phase of a clock to `phase` degrees and each of the `count`
+// readings times its factor.
+//
+// # Safety
+//
+// As for `rfq_operation_shift_clock_phase_by_readings`.
+RfqStatus rfq_operation_set_clock_phase_by_readings(double phase,
+                                                    const char *clock,
+                                                    const char *const *names,
+                                                    const double *factors,
+                                                    size_t count,
+                                                    struct RfqOperation **operation);
+
+// Makes a reset of the phase of a clock to 0.
+//
+// # Safety
+//
+// As for `rfq_operation_shift_clock_phase`.
+RfqStatus rfq_operation_reset_clock_phase(const char *clock, struct RfqOperation **operation);
+
+// Makes a setting of the frequency of a clock; a null `frequency` returns it to its own.
+//
+// # Safety
+//
+// As for `rfq_operation_shift_clock_phase`, and `frequency` must be null or point to a double.
+RfqStatus rfq_operation_set_clock_frequency(const char *clock,
+                                            const double *frequency,
+                                            struct RfqOperation **operation);
+
+// Makes a schedule an operation of another, done as one. It is copied.
+//
+// # Safety
+//
+// `schedule` must be a handle of a schedule, and `operation` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_schedule(const struct RfqSchedule *schedule,
+                                 struct RfqOperation **operation);
+
+// Makes a pulse of which a parameter steps each pass of the loop it is in: what `operation`
+// is given in the first pass, and `step` more in each pass after it. The parameter is the
+// amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
+// `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds. `operation` is
+// copied.
+//
+// # Safety
+//
+// `operation` must be a handle of an operation, and `stepped` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_stepped(const struct RfqOperation *operation,
+                                double step,
+                                struct RfqOperation **stepped);
+
+// Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
+// an `RfqLoopStrategy`, says. The body is copied.
+//
+// # Safety
+//
+// `body` must be a handle of an operation, and `operation` point to memory a pointer can be
+// written to.
+RfqStatus rfq_operation_loop(const struct RfqOperation *body,
+                             uint32_t repetitions,
+                             uint32_t strategy,
+                             struct RfqOperation **operation);
+
+// Makes an operation that does `body` only if the measurements with the `labels`, one at least,
+// came to 1 as `operator`, an `RfqTriggerOperator`, says: with one label, if its last
+// measurement came to 1. The body is copied.
+//
+// # Safety
+//
+// `body` must be a handle of an operation, `labels` point to `label_count` zero-terminated
+// strings, and `operation` point to memory a pointer can be written to.
+RfqStatus rfq_operation_conditional(const struct RfqOperation *body,
+                                    const char *const *labels,
+                                    size_t label_count,
+                                    uint32_t operator_,
+                                    struct RfqOperation **operation);
+
 // Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
 // a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
 // one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
@@ -1002,229 +1350,6 @@ RfqStatus rfq_operation_voltage_offset(double offset_path_i,
                                        const char *clock,
                                        struct RfqOperation **operation);
 
-// Makes a shift of the phase of a clock.
-//
-// # Safety
-//
-// `clock` must be a zero-terminated string, and `operation` point to memory a pointer can be
-// written to.
-RfqStatus rfq_operation_shift_clock_phase(double phase_shift,
-                                          const char *clock,
-                                          struct RfqOperation **operation);
-
-// Makes a setting of the phase of a clock, whatever it was shifted by before.
-//
-// # Safety
-//
-// As for `rfq_operation_shift_clock_phase`.
-RfqStatus rfq_operation_set_clock_phase(double phase,
-                                        const char *clock,
-                                        struct RfqOperation **operation);
-
-// Makes a wait of `duration` seconds and of each of the `count` stretches times its factor,
-// which compiling for a device solves.
-//
-// # Safety
-//
-// `names` and `factors` must be null or point to `count` of them, the names zero-terminated
-// strings, and `operation` point to memory a pointer can be written to.
-RfqStatus rfq_operation_stretch_delay(double duration,
-                                      const char *const *names,
-                                      const double *factors,
-                                      size_t count,
-                                      struct RfqOperation **operation);
-
-// Makes a point where lines meet, which the lines with a stretch end at.
-//
-// # Safety
-//
-// `operation` must point to memory a pointer can be written to.
-RfqStatus rfq_operation_synchronize(struct RfqOperation **operation);
-
-// Makes a reading of the phase a clock has by then, under a name.
-//
-// # Safety
-//
-// `clock` and `reading` must be zero-terminated strings, and `operation` point to memory a
-// pointer can be written to.
-RfqStatus rfq_operation_read_clock_phase(const char *clock,
-                                         const char *reading,
-                                         struct RfqOperation **operation);
-
-// Makes a shift of the phase of a clock by `phase_shift` degrees and by each of the `count`
-// readings times its factor.
-//
-// # Safety
-//
-// `clock` must be a zero-terminated string, `names` and `factors` null or point to `count` of
-// them, the names zero-terminated strings, and `operation` point to memory a pointer can be
-// written to.
-RfqStatus rfq_operation_shift_clock_phase_by_readings(double phase_shift,
-                                                      const char *clock,
-                                                      const char *const *names,
-                                                      const double *factors,
-                                                      size_t count,
-                                                      struct RfqOperation **operation);
-
-// Makes a setting of the phase of a clock to `phase` degrees and each of the `count`
-// readings times its factor.
-//
-// # Safety
-//
-// As for `rfq_operation_shift_clock_phase_by_readings`.
-RfqStatus rfq_operation_set_clock_phase_by_readings(double phase,
-                                                    const char *clock,
-                                                    const char *const *names,
-                                                    const double *factors,
-                                                    size_t count,
-                                                    struct RfqOperation **operation);
-
-// Makes a reset of the phase of a clock to 0.
-//
-// # Safety
-//
-// As for `rfq_operation_shift_clock_phase`.
-RfqStatus rfq_operation_reset_clock_phase(const char *clock, struct RfqOperation **operation);
-
-// Makes a setting of the frequency of a clock; a null `frequency` returns it to its own.
-//
-// # Safety
-//
-// As for `rfq_operation_shift_clock_phase`, and `frequency` must be null or point to a double.
-RfqStatus rfq_operation_set_clock_frequency(const char *clock,
-                                            const double *frequency,
-                                            struct RfqOperation **operation);
-
-// Makes an integration of the input against weights: real ones for each path, spread evenly
-// over `duration`, or a square window if they are null. A null `duration` is a nanosecond per
-// weight. Its repetitions are averaged unless `average_segment_repetitions` points to false.
-//
-// # Safety
-//
-// `port`, `clock` and `acq_label` must be zero-terminated strings; `duration` and
-// `average_segment_repetitions` null or point to a value; `weights_a` and `weights_b` null or
-// point to `weights_count` doubles each; `operation` as for `rfq_operation_square_pulse`.
-RfqStatus rfq_operation_iq_integration(const char *port,
-                                       const char *clock,
-                                       const double *duration,
-                                       const char *acq_label,
-                                       const double *weights_a,
-                                       const double *weights_b,
-                                       size_t weights_count,
-                                       const bool *average_segment_repetitions,
-                                       struct RfqOperation **operation);
-
-// Makes an integration of the input whose result, rotated by `acq_rotation` degrees, is
-// compared with `acq_threshold`. `feedback_trigger_label` is the name the result is sent under
-// to a conditional operation, or null.
-//
-// # Safety
-//
-// As for `rfq_operation_iq_integration`, and `feedback_trigger_label` must be null or a
-// zero-terminated string.
-RfqStatus rfq_operation_thresholded_iq_integration(const char *port,
-                                                   const char *clock,
-                                                   double duration,
-                                                   const char *acq_label,
-                                                   double acq_rotation,
-                                                   double acq_threshold,
-                                                   const bool *average_segment_repetitions,
-                                                   const char *feedback_trigger_label,
-                                                   struct RfqOperation **operation);
-
-// Makes a recording of the raw input.
-//
-// # Safety
-//
-// As for `rfq_operation_iq_integration`.
-RfqStatus rfq_operation_trace(double duration,
-                              const char *port,
-                              const char *clock,
-                              const char *acq_label,
-                              struct RfqOperation **operation);
-
-// Makes a count of the triggers on an input. The window opens `fine_start_delay` seconds after
-// the operation starts and closes `fine_end_delay` seconds after it ends, finer than a
-// nanosecond.
-//
-// # Safety
-//
-// As for `rfq_operation_iq_integration`.
-RfqStatus rfq_operation_trigger_count(const char *port,
-                                      const char *clock,
-                                      double duration,
-                                      const char *acq_label,
-                                      const bool *average_segment_repetitions,
-                                      double fine_start_delay,
-                                      double fine_end_delay,
-                                      struct RfqOperation **operation);
-
-// Makes a count of the triggers on an input that keeps how many repetitions had each count.
-//
-// # Safety
-//
-// As for `rfq_operation_iq_integration`.
-RfqStatus rfq_operation_trigger_count_distribution(const char *port,
-                                                   const char *clock,
-                                                   double duration,
-                                                   const char *acq_label,
-                                                   double fine_start_delay,
-                                                   double fine_end_delay,
-                                                   struct RfqOperation **operation);
-
-// Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
-// `feedback_trigger_condition`, an `RfqTriggerCondition`, names.
-//
-// # Safety
-//
-// As for `rfq_operation_thresholded_iq_integration`.
-RfqStatus rfq_operation_thresholded_trigger_count(const char *port,
-                                                  const char *clock,
-                                                  double duration,
-                                                  uint32_t threshold,
-                                                  uint32_t feedback_trigger_condition,
-                                                  const char *acq_label,
-                                                  const bool *average_segment_repetitions,
-                                                  const char *feedback_trigger_label,
-                                                  struct RfqOperation **operation);
-
-// Makes a record of the time of one trigger on an input: the one `time_source`, an
-// `RfqTimeSource`, names, counted from what `time_ref`, an `RfqTimeRef`, names. A null clock is
-// `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
-// trigger the time is counted from with `RFQ_TIME_REF_PORT`, and null otherwise.
-//
-// # Safety
-//
-// As for `rfq_operation_thresholded_iq_integration`; `time_ref_port` null or a zero-terminated
-// string.
-RfqStatus rfq_operation_timetag(double duration,
-                                const char *port,
-                                const char *clock,
-                                const char *acq_label,
-                                const bool *average_segment_repetitions,
-                                uint32_t time_source,
-                                uint32_t time_ref,
-                                const char *time_ref_port,
-                                double fine_start_delay,
-                                double fine_end_delay,
-                                struct RfqOperation **operation);
-
-// Makes a record of the times of all the triggers on an input, as `rfq_operation_timetag`
-// counts them.
-//
-// # Safety
-//
-// As for `rfq_operation_timetag`.
-RfqStatus rfq_operation_timetag_trace(double duration,
-                                      const char *port,
-                                      const char *clock,
-                                      const char *acq_label,
-                                      uint32_t time_ref,
-                                      const char *time_ref_port,
-                                      double fine_start_delay,
-                                      double fine_end_delay,
-                                      struct RfqOperation **operation);
-
 // Makes a digital output high for a while.
 //
 // # Safety
@@ -1236,131 +1361,6 @@ RfqStatus rfq_operation_marker_pulse(double duration,
                                      double fine_start_delay,
                                      double fine_end_delay,
                                      struct RfqOperation **operation);
-
-// Makes the mark of the instant that time tags with `RFQ_TIME_REF_TIMESTAMP` are counted from.
-//
-// # Safety
-//
-// As for `rfq_operation_square_pulse`.
-RfqStatus rfq_operation_timestamp(const char *port,
-                                  const char *clock,
-                                  struct RfqOperation **operation);
-
-// Makes a schedule an operation of another, done as one. It is copied.
-//
-// # Safety
-//
-// `schedule` must be a handle of a schedule, and `operation` point to memory a pointer can be
-// written to.
-RfqStatus rfq_operation_schedule(const struct RfqSchedule *schedule,
-                                 struct RfqOperation **operation);
-
-// Makes a pulse of which a parameter steps each pass of the loop it is in: what `operation`
-// is given in the first pass, and `step` more in each pass after it. The parameter is the
-// amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
-// `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds. `operation` is
-// copied.
-//
-// # Safety
-//
-// `operation` must be a handle of an operation, and `stepped` point to memory a pointer can be
-// written to.
-RfqStatus rfq_operation_stepped(const struct RfqOperation *operation,
-                                double step,
-                                struct RfqOperation **stepped);
-
-// Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
-// an `RfqLoopStrategy`, says. The body is copied.
-//
-// # Safety
-//
-// `body` must be a handle of an operation, and `operation` point to memory a pointer can be
-// written to.
-RfqStatus rfq_operation_loop(const struct RfqOperation *body,
-                             uint32_t repetitions,
-                             uint32_t strategy,
-                             struct RfqOperation **operation);
-
-// Makes an operation that does `body` only if the measurements with the `labels`, one at least,
-// came to 1 as `operator`, an `RfqTriggerOperator`, says: with one label, if its last
-// measurement came to 1. The body is copied.
-//
-// # Safety
-//
-// `body` must be a handle of an operation, `labels` point to `label_count` zero-terminated
-// strings, and `operation` point to memory a pointer can be written to.
-RfqStatus rfq_operation_conditional(const struct RfqOperation *body,
-                                    const char *const *labels,
-                                    size_t label_count,
-                                    uint32_t operator_,
-                                    struct RfqOperation **operation);
-
-// Starts a schedule called `name`, which may be null for none, run `repetitions` times.
-//
-// On success `*builder` is a handle to free with `rfq_schedule_builder_free`; on failure it is
-// null.
-//
-// # Safety
-//
-// `name` must be null or a zero-terminated string, and `builder` point to memory a pointer can be
-// written to.
-RfqStatus rfq_schedule_builder_new(const char *name,
-                                   uint32_t repetitions,
-                                   struct RfqScheduleBuilder **builder);
-
-// Gives a clock the frequency the schedule runs it at, in hertz, in place of the device
-// configuration's.
-//
-// # Safety
-//
-// `builder` must be a handle of a builder that nothing else is using, and `clock` a
-// zero-terminated string.
-RfqStatus rfq_schedule_builder_set_clock(struct RfqScheduleBuilder *builder,
-                                         const char *clock,
-                                         double frequency);
-
-// Gives the schedule a length, in seconds: its operations end within it, and what follows it
-// waits for all of it.
-//
-// # Safety
-//
-// `builder` must be a handle of a builder that nothing else is using.
-RfqStatus rfq_schedule_builder_set_duration(struct RfqScheduleBuilder *builder, double duration);
-
-// Adds an operation where `placement` says, or, if it is null, where the one before it ends.
-// `constraints` are more places it may go. The operation is copied. The placement is checked
-// here: a label another operation has is `RFQ_INVALID_INPUT`. That each label it is placed
-// against is one an operation has is checked when the schedule is built.
-//
-// # Safety
-//
-// `builder` must be a handle of a builder that nothing else is using, `operation` a handle of an
-// operation, `placement` null or point to a placement, and `constraints` null or point to
-// `constraint_count` constraints, whose strings are null or zero-terminated.
-RfqStatus rfq_schedule_builder_add(struct RfqScheduleBuilder *builder,
-                                   const struct RfqOperation *operation,
-                                   const struct RfqPlacement *placement,
-                                   const struct RfqTimingConstraint *constraints,
-                                   size_t constraint_count);
-
-// Writes to `*schedule` the schedule of the operations added so far, checked. The builder is
-// left as it is, to add to and build again.
-//
-// On success `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
-//
-// # Safety
-//
-// `builder` must be a handle of a builder, and `schedule` point to memory a pointer can be
-// written to.
-RfqStatus rfq_schedule_builder_build(const struct RfqScheduleBuilder *builder,
-                                     struct RfqSchedule **schedule);
-
-// Frees a builder. Passing null does nothing.
-//
-// # Safety
-//
-// `builder` must be null or a handle that was not freed before.
-void rfq_schedule_builder_free(struct RfqScheduleBuilder *builder);
 
 // Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
 //

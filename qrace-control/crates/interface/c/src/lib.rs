@@ -21,6 +21,7 @@
 //! why. No panic leaves the library.
 
 mod answers;
+mod builder;
 mod documents;
 mod error;
 mod operations;
@@ -34,6 +35,7 @@ mod spirack;
 mod text;
 
 pub use answers::*;
+pub use builder::*;
 pub use documents::*;
 pub use error::{
     RfqStatus, rfq_last_error_column, rfq_last_error_detail, rfq_last_error_line,
