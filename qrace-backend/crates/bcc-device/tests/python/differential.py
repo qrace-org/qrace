@@ -27,6 +27,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from dataclasses import asdict
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -38,12 +39,15 @@ from tests.utils.env import setup_test_env  # noqa: E402
 setup_test_env()
 
 import toml  # noqa: E402
+from rfqontrol.qblox import HardwareConfig  # noqa: E402
 
 from dev.check_gate_level import check_configs  # noqa: E402
 from libs.device_parameters import BackendConfig  # noqa: E402
-from libs.quantum_executor.base.circuits import CircuitJobParams  # noqa: E402
+from libs.quantum_executor.base.circuits import (  # noqa: E402
+    CircuitJobParams,
+    QasmCircuit,
+)
 from libs.quantum_executor.base.executor import preprocess_circuits  # noqa: E402
-from libs.quantum_executor.base.pulses import PulseOperation  # noqa: E402,F401
 from libs.quantum_executor.rfqontrol.circuits import read_circuit  # noqa: E402
 from libs.quantum_executor.rfqontrol.defcals import (  # noqa: E402
     get_pulse_calibration,
@@ -52,8 +56,8 @@ from libs.quantum_executor.rfqontrol.executor import (  # noqa: E402
     RfqontrolExecutor,
     _get_hardware_config,
 )
-from rfqontrol.qblox import HardwareConfig  # noqa: E402
 from services.scheduler.service import _check_circuits  # noqa: E402
+from tests.utils.circuits import get_gate_level_seed  # noqa: E402
 from utils.exc import (  # noqa: E402
     InvalidCircuitError,
     InvalidRequestError,
@@ -169,7 +173,9 @@ def _get_test_circuits(folder: Path) -> list:
         jobs = json.loads(file.read_text())
         for job in jobs.values() if isinstance(jobs, dict) else jobs:
             params = job.get("params") if isinstance(job, dict) else None
-            for circuit in params.get("circuits") or [] if isinstance(params, dict) else []:
+            for circuit in (
+                params.get("circuits") or [] if isinstance(params, dict) else []
+            ):
                 if isinstance(circuit, dict) and isinstance(circuit.get("qasm"), str):
                     circuits.append(
                         {
@@ -204,8 +210,6 @@ def _write_fixture_devices(folder: Path) -> dict:
     hardware = str(_FIXTURES / "dummy-hardware-config.json")
     base = toml.load(_FIXTURES / "backend_config.toml")
     system = toml.load(_FIXTURES / "dummy_system.seed.toml")
-    from tests.utils.circuits import get_gate_level_seed
-
     gate_level = json.loads(json.dumps(get_gate_level_seed()))
     sim = toml.load(_FIXTURES / "backend_config.simq2.toml")
     sim_seed = toml.load(_FIXTURES / "sim_2q.seed.toml")
@@ -343,7 +347,9 @@ def _get_corpus_seed(device: dict) -> dict:
                 "cz_pulse_duration_before": flux["wait_time"],
                 "cz_pulse_duration_rise": 0.0,
                 "cz_pulse_duration_constant": len(samples) * 1e-9,
-                "control_rz_lambda": math.radians(edge["cz"]["parent_phase_correction"]),
+                "control_rz_lambda": math.radians(
+                    edge["cz"]["parent_phase_correction"]
+                ),
                 "target_rz_lambda": math.radians(edge["cz"]["child_phase_correction"]),
             }
         )
@@ -396,8 +402,6 @@ def _add_device_results(device: dict, executor: RfqontrolExecutor) -> None:
 
 
 def _run(executor, circuit: dict, shots: int, folder: Path) -> dict:
-    from libs.quantum_executor.base.circuits import QasmCircuit
-
     written = QasmCircuit(**circuit)
     params = CircuitJobParams(circuits=[written], shots=shots)
     return {
@@ -432,7 +436,7 @@ def _read(circuit, backend_config) -> dict:
     if read.pulses is not None:
         pulses = {
             "operations": [
-                {type(op).__name__: vars_of(op)} for op in read.pulses.operations
+                {type(op).__name__: asdict(op)} for op in read.pulses.operations
             ],
             "duration": read.pulses.duration,
         }
@@ -447,12 +451,6 @@ def _read(circuit, backend_config) -> dict:
         "frames": list(read.frames),
         "refusal": read.refusal,
     }
-
-
-def vars_of(op) -> dict:
-    from dataclasses import asdict
-
-    return asdict(op)
 
 
 def _upload(executor, params: CircuitJobParams, is_allowed: bool):
