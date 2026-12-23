@@ -625,6 +625,19 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
         chip.noise_seed = values.noise_seed.as_ref().copied();
         chip.flux_phase_bins = values.flux_phase_bins.as_ref().copied();
     }
+    // SAFETY: the caller guarantees what each helper requires.
+    unsafe {
+        add_transmons(&mut chip, transmons)?;
+        add_resonators(&mut chip, resonators)?;
+        add_couplers(&mut chip, couplers)?;
+    }
+    Ok(chip)
+}
+
+/// # Safety
+///
+/// Each `name` must be a zero-terminated string.
+unsafe fn add_transmons(chip: &mut Chip, transmons: &[RfqTwinTransmon]) -> Result<(), Failure> {
     for transmon in transmons {
         // SAFETY: the caller guarantees the string is zero-terminated.
         let name = unsafe { get_text(transmon.name, "name") }?;
@@ -643,8 +656,15 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
         };
         insert(&mut chip.transmons, name, value, "transmons")?;
     }
+    Ok(())
+}
+
+/// # Safety
+///
+/// Each `name` must be a zero-terminated string.
+unsafe fn add_resonators(chip: &mut Chip, resonators: &[RfqTwinResonator]) -> Result<(), Failure> {
     for resonator in resonators {
-        // SAFETY: as above.
+        // SAFETY: the caller guarantees the string is zero-terminated.
         let name = unsafe { get_text(resonator.name, "name") }?;
         let value = Resonator {
             frequency: resonator.frequency,
@@ -656,6 +676,13 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
         };
         insert(&mut chip.resonators, name, value, "resonators")?;
     }
+    Ok(())
+}
+
+/// # Safety
+///
+/// Each string must be zero-terminated, and each `t1` and `t2` null or a number.
+unsafe fn add_couplers(chip: &mut Chip, couplers: &[RfqTwinCoupler]) -> Result<(), Failure> {
     for coupler in couplers {
         // SAFETY: the caller guarantees each string is zero-terminated, and `t1` and `t2` null or
         // a number.
@@ -683,7 +710,7 @@ unsafe fn read_chip(values: &RfqTwinChipValues) -> Result<Chip, Failure> {
         };
         insert(&mut chip.couplers, name, value, "couplers")?;
     }
-    Ok(chip)
+    Ok(())
 }
 
 /// The wiring of values, unchecked.
@@ -727,6 +754,20 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         };
         insert(&mut wiring.drives, transmon, connector, "drive lines")?;
     }
+    // SAFETY: the caller guarantees what each helper requires.
+    unsafe {
+        add_feedlines(&mut wiring, feedlines)?;
+        add_flux_lines(&mut wiring, fluxes)?;
+        add_bias_lines(&mut wiring, biases)?;
+        add_crosstalk(&mut wiring, crosstalk)?;
+    }
+    Ok(wiring)
+}
+
+/// # Safety
+///
+/// Each array must hold its count, and each string be zero-terminated.
+unsafe fn add_feedlines(wiring: &mut Wiring, feedlines: &[RfqTwinFeedline]) -> Result<(), Failure> {
     for line in feedlines {
         // SAFETY: the caller guarantees the array holds its count, and each string is
         // zero-terminated.
@@ -744,6 +785,13 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         };
         wiring.feedlines.push(feedline);
     }
+    Ok(())
+}
+
+/// # Safety
+///
+/// Each string must be zero-terminated, and each `mixer_frequency` null or a number.
+unsafe fn add_flux_lines(wiring: &mut Wiring, fluxes: &[RfqTwinFluxLine]) -> Result<(), Failure> {
     for line in fluxes {
         // SAFETY: the caller guarantees each string is zero-terminated, and `mixer_frequency`
         // null or a number.
@@ -758,6 +806,13 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         };
         insert(&mut wiring.fluxes, coupler, value, "flux lines")?;
     }
+    Ok(())
+}
+
+/// # Safety
+///
+/// Each string must be zero-terminated, and each `resistance` null or a number.
+unsafe fn add_bias_lines(wiring: &mut Wiring, biases: &[RfqTwinBiasLine]) -> Result<(), Failure> {
     for line in biases {
         // SAFETY: the caller guarantees each string is zero-terminated, and `resistance` null or a
         // number.
@@ -776,6 +831,16 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         };
         insert(&mut wiring.biases, coupler, value, "biases")?;
     }
+    Ok(())
+}
+
+/// # Safety
+///
+/// Each string must be zero-terminated.
+unsafe fn add_crosstalk(
+    wiring: &mut Wiring,
+    crosstalk: &[RfqTwinCrosstalk],
+) -> Result<(), Failure> {
     for value in crosstalk {
         // SAFETY: the caller guarantees each string is zero-terminated.
         let (line, transmon) = unsafe {
@@ -791,7 +856,7 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
             phase: value.phase,
         });
     }
-    Ok(wiring)
+    Ok(())
 }
 
 /// # Safety
