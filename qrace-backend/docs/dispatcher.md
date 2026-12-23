@@ -1,13 +1,13 @@
 # The dispatcher: how jobs move through the workers
 
 This page is for contributors who change how jobs are scheduled. The booking rules as users
-see them are in [booking_and_queuing.md](booking_and_queuing.md). The code is
-`services/scheduler/dispatcher.py`.
+see them are in [booking_and_queuing.md](booking_and_queuing.md). The code is in
+`crates/bcc-scheduler`, its loop in `src/dispatcher.rs`.
 
 BCC has no queue. Each job is a row in the SQL `job` table. When a worker is free, it queries
 that table to decide what to run next, with the booking rules written into the query. A
 first-in-first-out queue cannot express a rule like "the booker's oldest job that fits in what
-is left of their booking", which is why the RQ queues were replaced.
+is left of their booking".
 
 ## A job's stages
 
@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## A worker's loop
 
-`Dispatcher.run` loops over the worker's devices. On each pass it looks for work on each
+`Dispatcher::run` loops over the worker's devices. On each pass it looks for work on each
 device in turn, and starts the next pass from the device after the last one that ran
 something, so a light worker serves every device fairly. It waits only when no device had
 anything to do.
@@ -89,21 +89,21 @@ off, its heavy work stops, but its jobs still postprocess.
 
 ### Claiming a job
 
-A claim is one transaction (`_claim_job`): pick the row, set its `stage` to the working step
+A claim is one transaction: pick the row, set its `stage` to the working step
 and `claimed_at` to now, commit. The worker then runs the stage outside the transaction.
 
 Two workers never claim the same row:
 
-- On SQLite, `open_immediate_session` starts the transaction with `BEGIN IMMEDIATE`, which
+- On SQLite, `Db::begin_immediate` starts the transaction with `BEGIN IMMEDIATE`, which
   takes the write lock.
 - On PostgreSQL, the query uses `SELECT … FOR UPDATE SKIP LOCKED`, and
-  `open_immediate_session` takes a transaction-scoped advisory lock, which serializes the
+  `begin_immediate` takes a transaction-scoped advisory lock, which serializes the
   other reads-then-writes as SQLite's write lock does: a job's updates, a booking's overlap
   check and the claim of a kept MSS event.
 
 ## Which job executes next
 
-`_pick_next_execution` chooses among the device's `EXEC_Q` jobs that are not cancelled or
+The claim of an execution chooses among the device's `EXEC_Q` jobs that are not cancelled or
 failed, oldest first. Every one of them has an `estimated_duration` from preprocessing.
 
 ```mermaid
@@ -130,7 +130,7 @@ flowchart TD
   `BCC_MAX_EXECUTION_QUEUE_TIME` fails it.
 - **`force_normal_queue=true`** on `POST /jobs` sets `is_booking_excluded`: the booker's job
   is treated like anyone else's.
-- **Too long for the booking.** When preprocessing ends (`mark_preprocessed`), a job of the
+- **Too long for the booking.** When preprocessing ends, a job of the
   active booker, not marked `force_normal_queue`, that is longer than the booking's time left
   fails at once. The booker can then book longer or resubmit with `force_normal_queue`. A job
   preprocessed before the booking starts is not checked; if it does not fit, it waits.
@@ -138,7 +138,7 @@ flowchart TD
 
 ## Waking the workers
 
-A worker with nothing to do blocks in `WakeUpListener.wait(timeout)`: a `select` on a UDP
+A worker with nothing to do waits (`src/wakeups.rs`) on a UDP
 socket bound to a free loopback port. The worker writes that port to
 `<storage root>/<device>/wakeups/<kind>-<pid>.port`. Whoever adds work reads the port files
 and sends each worker an empty datagram, always after committing the change. The worker
@@ -177,36 +177,37 @@ Cancelling a job wakes no one, because it adds no work.
 ### The wait's timeout
 
 Nothing sends a datagram when time passes, so each worker computes its own timeout
-(`Dispatcher._get_wait_seconds`):
+(`src/dispatcher.rs`):
 
 - A **light worker** waits at most `BCC_MAX_WORKER_WAIT_TIME` (5 s by default).
 - A **heavy worker** with a job in `EXEC_Q` wakes at the next moment the booking rule could
   pick a different job: the active booking's end, the booker turning idle, or the next
-  booking's start (`get_next_change_at`). It still waits at most `BCC_MAX_WORKER_WAIT_TIME`.
+  booking's start. It still waits at most `BCC_MAX_WORKER_WAIT_TIME`.
 
 That cap also bounds everything nothing announces: a due recalibration, a dead worker's job
 reaching its timeout, and a lost datagram.
 
 A starting worker deletes the port files of dead processes; a stopping one deletes its own.
-`Dispatcher.stop`, called on SIGTERM, sends the worker a datagram so it stops after the
-current stage instead of waiting out its timeout.
+A SIGTERM wakes the worker, so that it stops after the current stage instead of waiting out
+its timeout.
 
 ## Timeouts and stuck processes
 
 | Problem | What catches it |
 | --- | --- |
-| A stage runs too long | A `SIGALRM` timer of `BCC_MAX_PREPROCESSING_TIME`, `BCC_MAX_EXECUTION_TIME` or `BCC_MAX_POSTPROCESSING_TIME` fails the job. 0 means no limit. |
-| A worker is stuck in a call that never returns, so `SIGALRM` never fires | `bcc start` kills the worker when it passes its deadline, and restarts it alone. |
+| A stage runs too long | The limit, `BCC_MAX_PREPROCESSING_TIME`, `BCC_MAX_EXECUTION_TIME` or `BCC_MAX_POSTPROCESSING_TIME`, fails the job. 0 means no limit. A stage that cannot be interrupted, as a long compilation or a wait on a cluster, ends its worker, which `bcc start` restarts at once, after the job is failed. |
+| A worker is stuck in a call that never returns | `bcc start` kills the worker when it passes its deadline, and restarts it alone. |
 | A worker stops | `bcc start` restarts it alone, after 10 s, doubling up to 5 minutes while it keeps stopping. |
-| The API's event loop hangs | `bcc start` kills the API after 3 missed `/health` checks in a row, and stops the workers for systemd to restart the backend. |
+| The API hangs | `bcc start` kills the API after 3 missed `/health` checks in a row, and stops the workers for systemd to restart the backend. |
 | `bcc start` itself hangs | systemd's watchdog (`WatchdogSec=60s` in `bcc@.service`) restarts it. |
-| A worker died mid-stage | The next pass of any worker fails the job once its working stage is older than that stage's limit (`fail_overdue_jobs`). |
-| A job waits in `EXEC_Q` too long | Each pass fails jobs older than `BCC_MAX_EXECUTION_QUEUE_TIME` (a day by default; `fail_jobs_queued_too_long`). |
+| A worker died mid-stage | The next pass of any worker fails the job once its working stage is older than that stage's limit. |
+| A job waits in `EXEC_Q` too long | Each pass fails jobs older than `BCC_MAX_EXECUTION_QUEUE_TIME` (a day by default). |
 
 ### Worker deadlines
 
-Each worker keeps a deadline in shared memory (`WorkerDeadline`), and `bcc start` checks it
-every 5 s (`DEADLINE_CHECK_SECONDS` in `main.py`). The worker moves its deadline as it goes:
+Each worker sends `bcc start` its deadline over its standard input, a socket
+(`src/deadline.rs`), and `bcc start` checks it every 5 s. The worker moves its deadline as it
+goes:
 
 - before a stage: the stage's time limit, plus `BCC_MSS_RESPONSE_TIMEOUT` to tell MSS, plus a
   minute; no deadline for a stage without a limit;
@@ -218,10 +219,10 @@ every 5 s (`DEADLINE_CHECK_SECONDS` in `main.py`). The worker moves its deadline
 A worker past its deadline is killed with `SIGKILL`, since its `SIGTERM` handler could not
 run. `bcc start` then restarts it alone, as it does a worker that stopped, after its back-off:
 10 s, doubled for each stop in a row up to 5 minutes, and 10 s again after a run of 5
-minutes (`WORKER_RESTART_MIN_SECONDS` and `WORKER_RESTART_MAX_SECONDS` in `main.py`). The
+minutes. The
 killed worker's job is later failed as overdue.
 
-`bcc start` notifies systemd's watchdog (`WATCHDOG=1`, in `utils/systemd.py`) on every check
+`bcc start` notifies systemd's watchdog (`WATCHDOG=1`, in `src/systemd.rs`) on every check
 that finds the API running, a worker waiting to restart or not, so the watchdog restarts the
 backend only when `bcc start` itself hangs. A worker run alone as a unit's main process
 notifies the watchdog itself, from a thread, while its deadline holds.
@@ -240,9 +241,9 @@ notifies the watchdog itself, from a thread, while its deadline holds.
 - **Cancelling** sets the job's status to `cancelled`, which every claim's query excludes. A
   stage already running finishes; an execution's results are then dropped, so the job never
   reaches postprocessing.
-- **Ending is final.** `JobsStore.mark_ended` writes `successful`, `failed` or `cancelled`
+- **Ending is final.** `JobsStore::mark_ended` writes `successful`, `failed` or `cancelled`
   only to a job that has not ended, checking in the transaction that writes, and
-  `JobsStore.update` keeps an ended job's status. So a cancel, a stage's end and a sweep of
+  `JobsStore::update` keeps an ended job's status. So a cancel, a stage's end and a sweep of
   overdue jobs cannot overwrite one another, and MSS hears of a job's end once.
 - **Deleting** cancels the job if it has not ended, then deletes its row. A worker that
   finds the job of its stage deleted drops it and goes on.
@@ -250,7 +251,7 @@ notifies the watchdog itself, from a thread, while its deadline holds.
   experiments, its results, and its experiments' folder in the executor's data, which
   preprocessing records on the row (`experiment_folder`) before it compiles.
 - **Expiry**: an ended job's row is deleted `BCC_JOBS_STORE_TTL` seconds after it was last
-  written, by the next worker pass (`delete_expired_jobs`). A job that has not ended is kept,
+  written, by the next worker pass. A job that has not ended is kept,
   as it may wait unwritten at a stage whose time limit is 0.
 
 ## Recalibration
@@ -270,10 +271,10 @@ A recalibration is a row of the `recalibration` table: `scheduled` with a `due_a
   written to the calibration seed file so a restart keeps it. Later jobs use its frequencies,
   and the light workers discriminate with it.
 - **Abandoned rows**: a starting heavy worker fails rows left `started` by a worker that
-  stopped (`fail_abandoned_recalibrations`), unless another heavy worker holds the executor
+  stopped, unless another heavy worker holds the executor
   lock.
 - **Expiry**: an ended row is deleted `BCC_RECALIBRATIONS_TTL` seconds after it ended, by the
-  next worker pass (`delete_expired_recalibrations`); the device's last ended row is kept,
+  next worker pass; the device's last ended row is kept,
   as `/recalibration/info` shows it.
 
 ## The executor lock

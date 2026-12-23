@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 const COMMITTED: &str = include_str!("../../../dev/openapi/openapi.json");
 
 #[tokio::test]
-async fn committed_schema_matches_the_app() {
+async fn the_committed_schema_is_served_unchanged() {
     let api = TestApi::start().await;
 
     let response = api.anonymous("GET", "/openapi.json").await;

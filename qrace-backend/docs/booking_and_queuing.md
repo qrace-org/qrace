@@ -24,7 +24,7 @@ book a time slot to accept only one user's jobs and waitlist other users' jobs.
 
 ## Dependencies
 
-- [SQLite](https://www.sqlite.org/), or another database SQLAlchemy supports, which holds the bookings,
+- [SQLite](https://www.sqlite.org/), or PostgreSQL, which holds the bookings,
   the jobs, the device parameters and switch, and MSS's nonces
 
 
