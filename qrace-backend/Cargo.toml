@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "2027.1.0"
+version = "2027.2.0-rc.0"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.94"

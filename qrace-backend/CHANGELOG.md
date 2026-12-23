@@ -7,6 +7,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+## [2027.02.0-rc.0] - 2026-12-23
+
 ### Changed
 
 - The backend is now written in Rust, one `bcc` binary with rfqontrol and rfqontrol-tuner built in. The REST API,
