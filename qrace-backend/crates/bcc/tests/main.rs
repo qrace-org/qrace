@@ -22,8 +22,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use bcc::cli::start::worker_specs;
 use bcc::cli::{self, Command, WorkerKind};
-use bcc::start::worker_specs;
 use bcc_config::{Devices, SettingsContext};
 use bcc_scheduler::supervisor::{
     ApiHealth, ApiProcess, RestartBackOff, SupervisedWorker, Timing, supervise, terminate,

@@ -20,6 +20,10 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`
   into `.github/`; the packages install the examples where they did
 - Moved the libraries' crates into `crates/libs/`, `bcc-device` as `bcc-circuits`
+- Merged `bcc-api` into `bcc`, the interface: `bcc::http` serves the API, `bcc::cli` runs the
+  commands; the OpenAPI schema moved from `dev/openapi/` to `crates/bcc/openapi/`
+- Moved the JSON and value checks into `crates/libs/validation`, and the job file into the jobs
+  service, `crates/services/jobs`
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

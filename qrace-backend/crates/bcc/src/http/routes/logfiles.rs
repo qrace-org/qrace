@@ -1,0 +1,45 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The jobs' log files
+
+use crate::http::device::Device;
+use crate::http::middleware::auth::job_claims;
+use crate::http::reply::file;
+use crate::http::reply::{ApiError, Reply, not_found};
+use crate::http::request::Request;
+use bcc_validation::json::Json;
+use bcc_validation::values::Detail;
+
+pub(super) async fn download(
+    device: &Device,
+    request: &Request,
+    logfile_id: &str,
+) -> Result<Reply, ApiError> {
+    job_claims(device, request, logfile_id, true).await?;
+    let id = uuid::Uuid::try_parse(logfile_id).map_err(|error| {
+        let detail = Detail::new(
+            "uuid_parsing",
+            &["path", "logfile_id"],
+            format!("Input should be a valid UUID, {error}"),
+            Json::Str(logfile_id.to_owned()),
+        );
+        ApiError::Validation(vec![
+            detail.with_context("error", Json::Str(error.to_string())),
+        ])
+    })?;
+    let path = device.settings.log_file_pool().join(format!("{id}.hdf5"));
+    if tokio::fs::try_exists(&path).await? {
+        return file::respond(&path, request).await;
+    }
+    Err(not_found(format!("logfile {id} not found")))
+}

@@ -194,33 +194,19 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 name = "bcc"
 version = "2027.2.0-rc.0"
 dependencies = [
- "bcc-api",
- "bcc-circuits",
- "bcc-config",
- "bcc-scheduler",
- "clap",
- "serde_json",
- "tempfile",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "bcc-api"
-version = "2027.2.0-rc.0"
-dependencies = [
  "axum",
  "base64",
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
  "bcc-executor",
+ "bcc-jobs",
  "bcc-mss",
  "bcc-results",
  "bcc-scheduler",
+ "bcc-validation",
  "chrono",
+ "clap",
  "futures-util",
  "httpdate",
  "indexmap",
@@ -237,6 +223,7 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "tower",
  "tracing",
+ "tracing-subscriber",
  "uuid",
 ]
 
@@ -324,6 +311,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcc-jobs"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-circuits",
+ "bcc-config",
+ "bcc-validation",
+ "indexmap",
+ "serde_json",
+]
+
+[[package]]
 name = "bcc-mss"
 version = "2027.2.0-rc.0"
 dependencies = [
@@ -375,11 +373,12 @@ version = "2027.2.0-rc.0"
 dependencies = [
  "axum",
  "base64",
- "bcc-api",
+ "bcc",
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
  "bcc-executor",
+ "bcc-jobs",
  "bcc-mss",
  "bcc-results",
  "chrono",
@@ -395,6 +394,15 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "bcc-validation"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "chrono",
+ "indexmap",
+ "serde",
 ]
 
 [[package]]

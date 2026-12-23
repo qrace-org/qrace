@@ -8,11 +8,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-api.workspace = true
 bcc-config.workspace = true
 bcc-db.workspace = true
 bcc-circuits.workspace = true
 bcc-executor.workspace = true
+bcc-jobs.workspace = true
 bcc-mss.workspace = true
 bcc-results.workspace = true
 chrono.workspace = true
@@ -25,6 +25,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+bcc.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

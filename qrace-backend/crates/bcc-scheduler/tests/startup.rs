@@ -12,7 +12,7 @@
 
 //! What a worker starts on: the migrated database, the settings and the device's resources
 
-#[path = "../../bcc-api/tests/common/mod.rs"]
+#[path = "../../bcc/tests/common/mod.rs"]
 mod common;
 
 use bcc_circuits::CircuitPool;

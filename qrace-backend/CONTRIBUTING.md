@@ -100,10 +100,10 @@ Each crate's tests are in its `tests/` folder, with shared helpers in `tests/com
 beside their code in `src/`. `tests/fixtures/` holds the configs of the simulated devices and
 the reference data the crates share.
 
-- `crates/bcc-api/tests/` drives each route through the app, with a mock MSS.
+- `crates/bcc/tests/` drives each route through the app, with a mock MSS.
 - `crates/libs/circuits/tests/schedule_snapshots.rs` checks that random circuits still play what
   they did before the v2026.11 refactor.
-- `crates/bcc-api/tests/openapi.rs` checks that `dev/openapi/openapi.json`, the schema MSS and
+- `crates/bcc/tests/openapi.rs` checks that `crates/bcc/openapi/openapi.json`, the schema MSS and
   the SDK generate their models from, is served unchanged.
 
 ### Before a merge request
@@ -120,7 +120,7 @@ every push, and builds the packages on every `v*` tag.
 
 | Task | Where |
 | --- | --- |
-| New endpoint | a route in `crates/bcc-api/src/routes/`, its entry in `dev/openapi/openapi.json`, and a test in `crates/bcc-api/tests/` |
+| New endpoint | a route in `crates/bcc/src/http/routes/`, its entry in `crates/bcc/openapi/openapi.json`, and a test in `crates/bcc/tests/` |
 | New setting | a field of `DeviceSettings` in `crates/libs/config/src/settings.rs` **and** an entry in `examples/env.example` |
 | New table | the queries in `crates/libs/db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
 | New event to MSS | the events in `crates/libs/mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
@@ -173,7 +173,7 @@ rules, and code a change touches is brought in line with them.
    function with explicit arguments. No trait with one implementation.
 5. **Dependencies arrive as arguments.** Nothing reads a global or the environment, except
    where a process starts up (see [docs/design.md](./docs/design.md#startup)).
-6. **One home per kind of thing.** Status codes only in `bcc-api`; the crates below return
+6. **One home per kind of thing.** Status codes only in `crates/bcc/src/http`; the crates below return
    their own errors.
 7. **Everything a device owns is keyed by the device.** One process serves several devices.
 8. **Prefer a reputable library to our own code.** The commit that adds our own says why.
@@ -207,7 +207,7 @@ rules, and code a change touches is brought in line with them.
 
 Versions are `{year}.{month}.{patch}`, e.g. `2026.06.0`. A release bumps the version in
 the workspace's `Cargo.toml` (without the month's leading zero, as `2026.6.0`), updates
-`Cargo.lock` and the `info.version` of `dev/openapi/openapi.json`, and dates the `[Unreleased]`
+`Cargo.lock` and the `info.version` of `crates/bcc/openapi/openapi.json`, and dates the `[Unreleased]`
 section of the changelog.
 
 ## References

@@ -12,7 +12,7 @@
 
 //! The dispatcher: which job each worker claims, and what becomes of it
 
-#[path = "../../bcc-api/tests/common/mod.rs"]
+#[path = "../../bcc/tests/common/mod.rs"]
 mod common;
 
 use std::sync::{Arc, Mutex};

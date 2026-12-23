@@ -15,7 +15,7 @@ Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 
 | Part | Path | Role |
 | --- | --- | --- |
-| **API** | `crates/bcc-api/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
+| **API** | `crates/bcc/src/http/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
 | **Workers** | `crates/bcc-scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
 | **Executor** | `crates/libs/executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
 
@@ -99,7 +99,7 @@ How the stages, the booking rules, wake-ups and timeouts work:
 .
 ├── crates/
 │   ├── bcc/             # the `bcc` command: start, serve, worker, check-gate-level
-│   ├── bcc-api/         # HTTP: routes, authentication, error mapping
+│   ├── bcc/src/http/    # HTTP: routes, authentication, error mapping
 │   ├── bcc-scheduler/   # jobs' stages, the dispatcher, recalibration, the supervisor
 │   ├── bcc-executor/    # running circuits on the clusters or the twin
 │   ├── bcc-calibrator/  # recalibration with rfqontrol-tuner

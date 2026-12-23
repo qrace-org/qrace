@@ -156,7 +156,7 @@ sequenceDiagram
 
 ## Changing an event's schema
 
-`dev/openapi/openapi.json` publishes the events (`DeviceEvent`, with what each one carries)
+`crates/bcc/openapi/openapi.json` publishes the events (`DeviceEvent`, with what each one carries)
 and MSS's `EventResponse`. MSS and the SDK generate their models from it, so it is a
 contract:
 
