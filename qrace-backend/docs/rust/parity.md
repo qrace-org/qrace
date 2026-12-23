@@ -4,6 +4,8 @@ The last comparison of the two backends, made at commit 5b8b69d, the last to hol
 Apple M1 Pro (8 cores, 16 GB) with macOS 27.3. The Python backend and the harnesses that
 compare with it were removed after it; check out that commit to run them again.
 
+What the move gained and cost overall is in [gains-and-costs.md](./gains-and-costs.md).
+
 ## Behaviour
 
 | Comparison | What it covers | Differences |

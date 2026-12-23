@@ -7,6 +7,10 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+### Added
+
+- Added `docs/rust/gains-and-costs.md`, what moving to Rust gained and cost, with the figures measured
+
 ## [2027.02.0-rc.0] - 2026-12-23
 
 ### Changed
