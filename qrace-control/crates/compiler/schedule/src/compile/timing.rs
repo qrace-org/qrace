@@ -35,9 +35,11 @@ pub(super) fn set_times(block: &mut Block) -> Result<f64> {
     block.pass_duration = set_pass_times(block)?;
     // Added up pass by pass, as the passes themselves are placed.
     let stretch = get_block_stretch(block);
-    Ok((0..block.repetitions).fold(0.0, |duration, pass| {
-        duration + (block.pass_duration + stretch * f64::from(pass))
-    }))
+    let mut duration = 0.0;
+    for pass in 0..block.repetitions {
+        duration += block.pass_duration + stretch * f64::from(pass);
+    }
+    Ok(duration)
 }
 
 /// Sets the times of what a node is made of, and returns how long the node lasts.
@@ -74,7 +76,32 @@ fn set_pass_times(block: &mut Block) -> Result<f64> {
         ))
     })?;
 
-    for index in order {
+    set_early_times(block, &placements, &order, &durations);
+    let first = get_least(block.items.iter().map(|item| item.time));
+    if first < 0.0 {
+        for item in &mut block.items {
+            item.time -= first;
+        }
+    }
+    let mut end = 0.0_f64;
+    for (item, duration) in block.items.iter().zip(&durations) {
+        end = end.max(item.time + duration);
+    }
+    let length = get_length(block, end)?;
+    if block.is_in_order {
+        set_late_times(block, &placements, &durations, length)?;
+    }
+    Ok(length)
+}
+
+/// Puts each item as soon as what it is placed against allows.
+fn set_early_times(
+    block: &mut Block,
+    placements: &[Vec<Placement>],
+    order: &[usize],
+    durations: &[f64],
+) {
+    for &index in order {
         // The latest of the places the item may go, as qblox-scheduler takes it.
         let mut time = f64::NEG_INFINITY;
         for placement in &placements[index] {
@@ -92,21 +119,6 @@ fn set_pass_times(block: &mut Block) -> Result<f64> {
         }
         block.items[index].time = time;
     }
-    let first = get_least(block.items.iter().map(|item| item.time));
-    if first < 0.0 {
-        for item in &mut block.items {
-            item.time -= first;
-        }
-    }
-    let ends = block.items.iter().zip(&durations);
-    let end = ends.fold(0.0_f64, |end, (item, duration)| {
-        end.max(item.time + duration)
-    });
-    let length = get_length(block, end)?;
-    if block.is_in_order {
-        set_late_times(block, &placements, &durations, length)?;
-    }
-    Ok(length)
 }
 
 /// How long a pass of the block lasts, its operations ending at `end`: its given length, if it
@@ -154,9 +166,44 @@ fn set_late_times(
     durations: &[f64],
     length: f64,
 ) -> Result<()> {
+    let groups = get_groups(block, placements);
+    let mut latest = get_latest_starts(&groups, durations, length);
+    let orders = get_orders(&groups, placements, durations);
+    push_back(block, &orders, &mut latest)?;
+
+    for (index, item) in block.items.iter_mut().enumerate() {
+        let group = groups.group_of[index];
+        // A group that cannot move stays where it is to the last bit.
+        if latest[group] > groups.firsts[group] {
+            item.time = latest[group] + groups.get_offset(index);
+        }
+    }
+    Ok(())
+}
+
+/// The items of a block that move as one, each group named by the first of them.
+struct Groups {
+    /// The group of each item.
+    group_of: Vec<usize>,
+    /// The time of each item as soon as possible.
+    soon: Vec<f64>,
+    /// Where each group starts as soon as possible.
+    firsts: Vec<f64>,
+    /// Whether an item holds its group where it is: it names a point against the start of
+    /// the block.
+    is_pinned: Vec<bool>,
+}
+
+impl Groups {
+    /// Seconds from the start of an item's group to the start of the item.
+    fn get_offset(&self, index: usize) -> f64 {
+        self.soon[index] - self.firsts[self.group_of[index]]
+    }
+}
+
+fn get_groups(block: &Block, placements: &[Vec<Placement>]) -> Groups {
     let count = block.items.len();
     let soon: Vec<f64> = block.items.iter().map(|item| item.time).collect();
-    // The items that move as one, each named by the first of them.
     let mut groups: Vec<usize> = (0..count).collect();
     let mut is_pinned = vec![false; count];
     for (index, of_item) in placements.iter().enumerate() {
@@ -171,24 +218,43 @@ fn set_late_times(
         }
     }
     let group_of: Vec<usize> = (0..count).map(|index| find(&mut groups, index)).collect();
-    // Where each group starts as soon as possible, and the latest it may start.
     let mut firsts = vec![f64::INFINITY; count];
     for (index, &group) in group_of.iter().enumerate() {
         firsts[group] = firsts[group].min(soon[index]);
     }
-    let get_offset = |index: usize| soon[index] - firsts[group_of[index]];
-    let mut latest = vec![f64::INFINITY; count];
-    for (index, &group) in group_of.iter().enumerate() {
-        latest[group] = latest[group].min(length - durations[index] - get_offset(index));
+    Groups {
+        group_of,
+        soon,
+        firsts,
+        is_pinned,
     }
-    for (index, &group) in group_of.iter().enumerate() {
-        if is_pinned[index] {
-            latest[group] = firsts[group];
+}
+
+/// The latest each group may start so that all of it ends within the block.
+fn get_latest_starts(groups: &Groups, durations: &[f64], length: f64) -> Vec<f64> {
+    let mut latest = vec![f64::INFINITY; groups.group_of.len()];
+    for (index, &group) in groups.group_of.iter().enumerate() {
+        let bound = length - durations[index] - groups.get_offset(index);
+        latest[group] = latest[group].min(bound);
+    }
+    for (index, &group) in groups.group_of.iter().enumerate() {
+        if groups.is_pinned[index] {
+            latest[group] = groups.firsts[group];
         }
     }
+    latest
+}
+
+/// The orders between groups, each as (earlier, later, gap): the group `earlier` starts no
+/// later than the start of `later` plus `gap`.
+fn get_orders(
+    groups: &Groups,
+    placements: &[Vec<Placement>],
+    durations: &[f64],
+) -> Vec<(usize, usize, f64)> {
     let starts_block =
         matches!(placements.first().map(Vec::as_slice), Some([only]) if only.reference.is_none());
-    // Each a group that starts no later than another, by as much as it must.
+    let group_of = &groups.group_of;
     let mut orders = Vec::new();
     for (index, of_item) in placements.iter().enumerate().rev() {
         for placement in of_item {
@@ -200,18 +266,26 @@ fn set_late_times(
             if placement.is_exact || is_start_of_block || group_of[reference] == group_of[index] {
                 continue;
             }
-            let point = get_offset(reference) + get_point(placement.ref_pt, durations[reference]);
-            let new_point = get_offset(index) + get_point(placement.ref_pt_new, durations[index]);
+            let point =
+                groups.get_offset(reference) + get_point(placement.ref_pt, durations[reference]);
+            let new_point =
+                groups.get_offset(index) + get_point(placement.ref_pt_new, durations[index]);
             let gap = new_point - point - placement.rel_time;
             orders.push((group_of[reference], group_of[index], gap));
         }
     }
-    // Pushed back from the end, until each order is kept: as many rounds as there are groups
-    // at most, as each round settles one more of them at least.
+    orders
+}
+
+/// Pushes the latest starts back from the end, until each order is kept.
+fn push_back(block: &Block, orders: &[(usize, usize, f64)], latest: &mut [f64]) -> Result<()> {
+    // As many rounds as there are groups at most, as each round settles one more of them at
+    // least.
+    let count = block.items.len();
     let mut rounds = 0;
     loop {
         let mut is_settled = true;
-        for &(earlier, later, gap) in &orders {
+        for &(earlier, later, gap) in orders {
             let bound = latest[later] + gap;
             if bound < latest[earlier] {
                 latest[earlier] = bound;
@@ -219,7 +293,7 @@ fn set_late_times(
             }
         }
         if is_settled {
-            break;
+            return Ok(());
         }
         rounds += 1;
         if rounds > count {
@@ -230,14 +304,6 @@ fn set_late_times(
             )));
         }
     }
-    for (index, item) in block.items.iter_mut().enumerate() {
-        let group = group_of[index];
-        // A group that cannot move stays where it is to the last bit.
-        if latest[group] > firsts[group] {
-            item.time = latest[group] + get_offset(index);
-        }
-    }
-    Ok(())
 }
 
 /// The first item of the group an item is in, with the way to it made shorter.

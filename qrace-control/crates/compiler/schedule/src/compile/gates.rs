@@ -29,9 +29,12 @@ use super::{Block, Constraint, Item, Node, Reference, get_schedule_name};
 use crate::device::{
     BasicTransmonElement, DeviceElement, PhaseDirection, QuantumDevice, SchedulingStrategy,
 };
-use crate::gate::{DeviceOverrides, GateOperation, QubitGate};
+use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
 use crate::pulse::{PulseOperation, get_numerical_pulse};
-use crate::schedule::{LoopStrategy, Operation, ReferencePoint, Schedule};
+use crate::schedule::{
+    ConditionalOperation, LoopOperation, LoopStrategy, Operation, ReferencePoint, Schedulable,
+    Schedule,
+};
 
 const ROTATION_OVERRIDES: &[&str] = &["amp180", "beta", "duration", "port", "clock"];
 const FIXED_ROTATION_OVERRIDES: &[&str] = &[
@@ -41,7 +44,11 @@ const PHASE_OVERRIDES: &[&str] = &["clock"];
 const FIXED_PHASE_OVERRIDES: &[&str] = &["clock", "theta"];
 const RESET_OVERRIDES: &[&str] = &["duration"];
 static NO_OVERRIDES: DeviceOverrides = DeviceOverrides::new();
+
 /// A gate on one qubit, with what its values come from.
+///
+/// The `'a` says it only borrows: it looks at the gate and the device without copying them,
+/// and cannot outlive them.
 struct Target<'a> {
     gate: &'static str,
     qubit: &'a str,
@@ -62,10 +69,6 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
     let mut items = Vec::with_capacity(schedule.operations.len());
     for schedulable in &schedule.operations {
         let node = get_node(&schedulable.operation, device)?;
-        let reference = match &schedulable.ref_op {
-            Some(label) => Reference::Label(label.clone()),
-            None => Reference::Neighbour,
-        };
         if is_late && !schedulable.timing_constraints.is_empty() {
             return Err(Error::new(
                 ErrorKind::Unsupported,
@@ -77,39 +80,63 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
                 ),
             ));
         }
-        items.push(Item {
-            label: schedulable.label.clone(),
-            reference,
-            ref_pt: schedulable.ref_pt.unwrap_or(ref_pt),
-            ref_pt_new: schedulable.ref_pt_new.unwrap_or(ref_pt_new),
-            rel_time: schedulable.rel_time,
-            is_exact: schedulable.ref_pt_new.is_some(),
-            more: schedulable
-                .timing_constraints
-                .iter()
-                .map(|constraint| Constraint {
-                    reference: constraint.ref_schedulable.clone(),
-                    ref_pt: constraint.ref_pt.unwrap_or(ref_pt),
-                    ref_pt_new: constraint.ref_pt_new.unwrap_or(ref_pt_new),
-                    rel_time: constraint.rel_time,
-                    is_exact: constraint.ref_pt_new.is_some(),
-                })
-                .collect(),
-            node,
-            time: 0.0,
-        });
+        items.push(get_item(schedulable, node, ref_pt, ref_pt_new));
     }
     Ok(Block {
         duration: schedule.duration,
         is_late,
         is_in_order,
+        ..get_block_of(&schedule.name, items)
+    })
+}
+
+/// A node placed as a schedule places it, at the given points if it names none of its own.
+fn get_item(
+    schedulable: &Schedulable,
+    node: Node,
+    ref_pt: ReferencePoint,
+    ref_pt_new: ReferencePoint,
+) -> Item {
+    let reference = match &schedulable.ref_op {
+        Some(label) => Reference::Label(label.clone()),
+        None => Reference::Neighbour,
+    };
+    let mut more = Vec::with_capacity(schedulable.timing_constraints.len());
+    for constraint in &schedulable.timing_constraints {
+        more.push(Constraint {
+            reference: constraint.ref_schedulable.clone(),
+            ref_pt: constraint.ref_pt.unwrap_or(ref_pt),
+            ref_pt_new: constraint.ref_pt_new.unwrap_or(ref_pt_new),
+            rel_time: constraint.rel_time,
+            is_exact: constraint.ref_pt_new.is_some(),
+        });
+    }
+    Item {
+        label: schedulable.label.clone(),
+        reference,
+        ref_pt: schedulable.ref_pt.unwrap_or(ref_pt),
+        ref_pt_new: schedulable.ref_pt_new.unwrap_or(ref_pt_new),
+        rel_time: schedulable.rel_time,
+        is_exact: schedulable.ref_pt_new.is_some(),
+        more,
+        node,
+        time: 0.0,
+    }
+}
+
+/// A block done once, its items as soon as possible: what a gate is made of.
+fn get_block_of(name: &str, items: Vec<Item>) -> Block {
+    Block {
+        duration: None,
+        is_late: false,
+        is_in_order: false,
         repetitions: 1,
         pass_duration: 0.0,
         is_realtime: false,
         is_loop: false,
-        name: schedule.name.clone(),
+        name: name.to_owned(),
         items,
-    })
+    }
 }
 
 /// Whether a schedule is in order, as late as possible: an operation of it is placed against
@@ -129,11 +156,12 @@ fn is_in_order(schedule: &Schedule) -> Result<bool> {
     }
     let (mut has_earlier, mut has_later) = (false, false);
     for (index, schedulable) in schedule.operations.iter().enumerate() {
-        let constraints = schedulable.timing_constraints.iter();
-        let references = schedulable
-            .ref_op
-            .iter()
-            .chain(constraints.filter_map(|constraint| constraint.ref_schedulable.as_ref()));
+        // Every operation this one names: its own `ref_op`, and those of its constraints.
+        let mut references: Vec<&String> = Vec::new();
+        references.extend(&schedulable.ref_op);
+        for constraint in &schedulable.timing_constraints {
+            references.extend(&constraint.ref_schedulable);
+        }
         for label in references {
             match positions.get(label.as_str()) {
                 Some(&position) if position < index => has_earlier = true,
@@ -157,79 +185,81 @@ fn is_in_order(schedule: &Schedule) -> Result<bool> {
 }
 
 fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
-    let check_repetitions = |name: String, repetitions: u32| {
-        if repetitions == 0 {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!("{name} is done at least once; 'repetitions' is 0"),
-            ));
-        }
-        Ok(repetitions)
-    };
-    Ok(match operation {
-        Operation::Pulse(PulseOperation::LoopOperation { .. }) => {
-            return Err(get_error(
-                "a LoopOperation with 'operations' is of a timed schedule: in a schedule it has \
-                 a 'body'"
-                    .to_owned(),
-            ));
-        }
-        Operation::Pulse(PulseOperation::ConditionalOperation { .. }) => {
-            return Err(get_error(
-                "a ConditionalOperation with 'operations' is of a timed schedule: in a schedule \
-                 it has a 'body'"
-                    .to_owned(),
-            ));
-        }
-        Operation::Conditional(operation) => {
-            if operation.feedback_trigger_label.is_empty() {
-                return Err(get_error(
-                    "a ConditionalOperation has no 'feedback_trigger_label': it is the one of \
-                     the measurement it is done after"
-                        .to_owned(),
-                ));
-            }
-            let others = &operation.other_feedback_trigger_labels;
-            if others.iter().any(String::is_empty) {
-                return Err(get_error(
-                    "a ConditionalOperation has an empty label among its \
-                     'other_feedback_trigger_labels'"
-                        .to_owned(),
-                ));
-            }
-            Node::Conditional {
-                label: operation.feedback_trigger_label.clone(),
-                others: others.clone(),
-                operator: operation.feedback_trigger_operator,
-                body: Box::new(get_node(&operation.body, device)?),
-                duration: 0.0,
-            }
-        }
-        Operation::Pulse(pulse) => Node::Operation(pulse.clone()),
-        Operation::Deferred(operation) => Node::Deferred(operation.clone()),
-        Operation::Gate(gate) => get_gate_node(gate, device)?,
+    match operation {
+        Operation::Pulse(PulseOperation::LoopOperation { .. }) => Err(get_error(
+            "a LoopOperation with 'operations' is of a timed schedule: in a schedule it has a \
+             'body'"
+                .to_owned(),
+        )),
+        Operation::Pulse(PulseOperation::ConditionalOperation { .. }) => Err(get_error(
+            "a ConditionalOperation with 'operations' is of a timed schedule: in a schedule it \
+             has a 'body'"
+                .to_owned(),
+        )),
+        Operation::Conditional(operation) => get_conditional_node(operation, device),
+        Operation::Pulse(pulse) => Ok(Node::Operation(pulse.clone())),
+        Operation::Deferred(operation) => Ok(Node::Deferred(operation.clone())),
+        Operation::Gate(gate) => get_gate_node(gate, device),
         Operation::Schedule(inner) => {
             let mut block = get_block(inner, device)?;
-            block.repetitions =
-                check_repetitions(get_schedule_name(&inner.name), inner.repetitions)?;
-            Node::Block(block)
+            check_repetitions(&get_schedule_name(&inner.name), inner.repetitions)?;
+            block.repetitions = inner.repetitions;
+            Ok(Node::Block(block))
         }
-        Operation::Loop(operation) => Node::Block(Block {
-            duration: None,
-            is_late: false,
-            is_in_order: false,
-            repetitions: check_repetitions("a LoopOperation".to_owned(), operation.repetitions)?,
-            pass_duration: 0.0,
-            is_realtime: operation.strategy == Some(LoopStrategy::Realtime),
-            is_loop: true,
-            name: "LoopOperation".to_owned(),
-            items: vec![Item::new(get_node(&operation.body, device)?)],
-        }),
+        Operation::Loop(operation) => get_loop_node(operation, device),
+    }
+}
+
+fn get_conditional_node(operation: &ConditionalOperation, device: &QuantumDevice) -> Result<Node> {
+    if operation.feedback_trigger_label.is_empty() {
+        return Err(get_error(
+            "a ConditionalOperation has no 'feedback_trigger_label': it is the one of the \
+             measurement it is done after"
+                .to_owned(),
+        ));
+    }
+    let others = &operation.other_feedback_trigger_labels;
+    if others.iter().any(String::is_empty) {
+        return Err(get_error(
+            "a ConditionalOperation has an empty label among its \
+             'other_feedback_trigger_labels'"
+                .to_owned(),
+        ));
+    }
+    let body = get_node(&operation.body, device)?;
+    Ok(Node::Conditional {
+        label: operation.feedback_trigger_label.clone(),
+        others: others.clone(),
+        operator: operation.feedback_trigger_operator,
+        body: Box::new(body),
+        duration: 0.0,
     })
+}
+
+fn get_loop_node(operation: &LoopOperation, device: &QuantumDevice) -> Result<Node> {
+    check_repetitions("a LoopOperation", operation.repetitions)?;
+    let body = get_node(&operation.body, device)?;
+    Ok(Node::Block(Block {
+        repetitions: operation.repetitions,
+        is_realtime: operation.strategy == Some(LoopStrategy::Realtime),
+        is_loop: true,
+        ..get_block_of("LoopOperation", vec![Item::new(body)])
+    }))
+}
+
+fn check_repetitions(name: &str, repetitions: u32) -> Result<()> {
+    if repetitions == 0 {
+        return Err(get_error(format!(
+            "{name} is done at least once; 'repetitions' is 0"
+        )));
+    }
+    Ok(())
 }
 
 fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
     let name = gate.get_name();
+    // Two closures (Python's `lambda`) that hold on to `name` and `device`, for the gates
+    // that are a rotation or a phase shift by fixed angles.
     let get_fixed_rotation = |gate: &QubitGate, theta: f64, phi: f64| {
         let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
         target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
@@ -248,16 +278,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             device_overrides,
         } => {
             let target = get_target(name, qubit, device_overrides, device)?;
-            target.check_overrides(ROTATION_OVERRIDES)?;
-            check_is_finite(name, "theta", *theta)?;
-            check_is_finite(name, "phi", *phi)?;
-            // A sampled waveform is scaled by the angle as it is given.
-            let theta = match target.element.rxy.samples.is_empty() {
-                true => get_rounded(get_wrapped(*theta)),
-                false => *theta,
-            };
-            let phi = get_rounded(get_modulo(*phi, 360.0));
-            get_rotation(&target, theta, phi)
+            get_rxy_gate(&target, *theta, *phi)
         }
         GateOperation::Rz {
             theta,
@@ -265,14 +286,7 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             device_overrides,
         } => {
             let target = get_target(name, qubit, device_overrides, device)?;
-            target.check_overrides(PHASE_OVERRIDES)?;
-            check_is_finite(name, "theta", *theta)?;
-            // A device that holds the drive for the shift takes the angle as it is given.
-            let theta = match target.element.rz.duration == 0.0 {
-                true => get_wrapped(*theta),
-                false => *theta,
-            };
-            get_phase_shift(&target, theta)
+            get_rz_gate(&target, *theta)
         }
         GateOperation::X(gate) => get_fixed_rotation(gate, 180.0, 0.0),
         GateOperation::Y(gate) => get_fixed_rotation(gate, 180.0, 90.0),
@@ -289,71 +303,23 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             get_hadamard(&target)
         }),
         GateOperation::Cz(gate) => get_controlled_z(name, gate, device),
-        GateOperation::Cnot(gate) => {
-            let get_hadamard =
-                || get_hadamard(&get_target(name, &gate.target, &NO_OVERRIDES, device)?);
-            let controlled_z = get_controlled_z(name, gate, device)?;
-            Ok(Node::Block(Block {
-                duration: None,
-                is_late: false,
-                is_in_order: false,
-                repetitions: 1,
-                pass_duration: 0.0,
-                is_realtime: false,
-                is_loop: false,
-                name: name.to_owned(),
-                items: vec![
-                    Item::new(get_hadamard()?),
-                    Item::new(controlled_z),
-                    Item::new(get_hadamard()?),
-                ],
-            }))
-        }
+        GateOperation::Cnot(gate) => get_cnot(name, gate, device),
         GateOperation::Reset(gate) => get_on_each(name, &gate.qubits, |qubit| {
             let target = get_target(name, qubit, &gate.device_overrides, device)?;
-            target.check_overrides(RESET_OVERRIDES)?;
-            let duration =
-                target.get_number("duration", target.element.reset.duration, "reset.duration")?;
-            Ok(Node::Operation(PulseOperation::IdlePulse { duration }))
+            get_reset(&target)
         }),
         GateOperation::ConditionalReset {
             qubit,
             acq_label,
             average_segment_repetitions,
         } => {
-            let overrides = DeviceOverrides::new();
             let acquisition = Acquisition {
                 label: acq_label.as_deref(),
                 protocol: THRESHOLDED_PROTOCOL,
                 is_averaged: *average_segment_repetitions,
                 feedback_trigger_label: Some(qubit),
             };
-            let measurement =
-                get_measurement(&get_target(name, qubit, &overrides, device)?, &acquisition)?;
-            let flip = get_fixed_rotation(&QubitGate::new(qubit), 180.0, 0.0)?;
-            Ok(Node::Block(Block {
-                duration: None,
-                is_late: false,
-                is_in_order: false,
-                repetitions: 1,
-                pass_duration: 0.0,
-                is_realtime: false,
-                is_loop: false,
-                name: "conditional_reset".to_owned(),
-                items: vec![
-                    Item::new(measurement),
-                    Item {
-                        rel_time: crate::TRIGGER_DELAY,
-                        ..Item::new(Node::Conditional {
-                            label: qubit.clone(),
-                            others: Vec::new(),
-                            operator: crate::TriggerOperator::Or,
-                            body: Box::new(flip),
-                            duration: 0.0,
-                        })
-                    },
-                ],
-            }))
+            get_conditional_reset(name, qubit, &acquisition, device)
         }
         GateOperation::Measure {
             qubits,
@@ -369,20 +335,102 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
                 is_averaged: *average_segment_repetitions,
                 feedback_trigger_label: feedback_trigger_label.as_deref(),
             };
-            if feedback_trigger_label.is_some() && acquisition.protocol != THRESHOLDED_PROTOCOL {
-                return Err(get_error(format!(
-                    "Measure has a 'feedback_trigger_label' and the protocol '{}': only a \
-                     result of '{THRESHOLDED_PROTOCOL}' is sent to a ConditionalOperation",
-                    acquisition.protocol
-                )));
-            }
-            get_on_each(name, qubits, |qubit| {
-                let target = get_target(name, qubit, device_overrides, device)?;
-                target.check_overrides(MEASURE_OVERRIDES)?;
-                get_measurement(&target, &acquisition)
-            })
+            get_measure(name, qubits, &acquisition, device_overrides, device)
         }
     }
+}
+
+/// A rotation by any angle, about any axis of the equator.
+fn get_rxy_gate(target: &Target, theta: f64, phi: f64) -> Result<Node> {
+    target.check_overrides(ROTATION_OVERRIDES)?;
+    check_is_finite(target.gate, "theta", theta)?;
+    check_is_finite(target.gate, "phi", phi)?;
+    // A sampled waveform is scaled by the angle as it is given.
+    let theta = if target.element.rxy.samples.is_empty() {
+        get_rounded(get_wrapped(theta))
+    } else {
+        theta
+    };
+    let phi = get_rounded(get_modulo(phi, 360.0));
+    get_rotation(target, theta, phi)
+}
+
+/// A rotation about z by any angle.
+fn get_rz_gate(target: &Target, theta: f64) -> Result<Node> {
+    target.check_overrides(PHASE_OVERRIDES)?;
+    check_is_finite(target.gate, "theta", theta)?;
+    // A device that holds the drive for the shift takes the angle as it is given.
+    let theta = if target.element.rz.duration == 0.0 {
+        get_wrapped(theta)
+    } else {
+        theta
+    };
+    get_phase_shift(target, theta)
+}
+
+/// A CNOT is a controlled-Z between two Hadamards on the target.
+fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> Result<Node> {
+    let controlled_z = get_controlled_z(name, gate, device)?;
+    let target = get_target(name, &gate.target, &NO_OVERRIDES, device)?;
+    let before = get_hadamard(&target)?;
+    let after = get_hadamard(&target)?;
+    Ok(get_sequence(name, vec![before, controlled_z, after]))
+}
+
+fn get_reset(target: &Target) -> Result<Node> {
+    target.check_overrides(RESET_OVERRIDES)?;
+    let duration =
+        target.get_number("duration", target.element.reset.duration, "reset.duration")?;
+    Ok(Node::Operation(PulseOperation::IdlePulse { duration }))
+}
+
+/// A measurement, and then a flip that is done only if it came to 1.
+fn get_conditional_reset(
+    name: &'static str,
+    qubit: &str,
+    acquisition: &Acquisition,
+    device: &QuantumDevice,
+) -> Result<Node> {
+    let target = get_target(name, qubit, &NO_OVERRIDES, device)?;
+    let measurement = get_measurement(&target, acquisition)?;
+    let flip = get_fixed_rotation(&target, 180.0, 0.0)?;
+    let conditional = Node::Conditional {
+        label: qubit.to_owned(),
+        others: Vec::new(),
+        operator: crate::TriggerOperator::Or,
+        body: Box::new(flip),
+        duration: 0.0,
+    };
+    let items = vec![
+        Item::new(measurement),
+        Item {
+            rel_time: crate::TRIGGER_DELAY,
+            ..Item::new(conditional)
+        },
+    ];
+    Ok(Node::Block(get_block_of("conditional_reset", items)))
+}
+
+fn get_measure(
+    name: &'static str,
+    qubits: &[String],
+    acquisition: &Acquisition,
+    overrides: &DeviceOverrides,
+    device: &QuantumDevice,
+) -> Result<Node> {
+    if acquisition.feedback_trigger_label.is_some() && acquisition.protocol != THRESHOLDED_PROTOCOL
+    {
+        return Err(get_error(format!(
+            "Measure has a 'feedback_trigger_label' and the protocol '{}': only a result of \
+             '{THRESHOLDED_PROTOCOL}' is sent to a ConditionalOperation",
+            acquisition.protocol
+        )));
+    }
+    get_on_each(name, qubits, |qubit| {
+        let target = get_target(name, qubit, overrides, device)?;
+        target.check_overrides(MEASURE_OVERRIDES)?;
+        get_measurement(&target, acquisition)
+    })
 }
 
 fn get_target<'a>(
@@ -436,17 +484,8 @@ fn get_on_each(
         item.reference = Reference::Index(0);
         item.ref_pt = ReferencePoint::Start;
     }
-    Ok(Node::Block(Block {
-        duration: None,
-        is_late: false,
-        is_in_order: false,
-        repetitions: 1,
-        pass_duration: 0.0,
-        is_realtime: false,
-        is_loop: false,
-        name: format!("{gate} on {}", qubits.join(", ")),
-        items,
-    }))
+    let name = format!("{gate} on {}", qubits.join(", "));
+    Ok(Node::Block(get_block_of(&name, items)))
 }
 
 fn get_fixed_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
@@ -478,15 +517,14 @@ fn get_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
 
 /// A rotation whose waveform the device gives sample by sample.
 fn get_sampled_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
-    if let Some(key) = ["amp180", "beta", "duration"]
-        .into_iter()
-        .find(|key| target.overrides.contains_key(*key))
-    {
-        return Err(get_error(format!(
-            "'{key}' of {} on '{}' cannot be overridden: its waveform is given by \
-             'rxy.samples'",
-            target.gate, target.qubit
-        )));
+    for key in ["amp180", "beta", "duration"] {
+        if target.overrides.contains_key(key) {
+            return Err(get_error(format!(
+                "'{key}' of {} on '{}' cannot be overridden: its waveform is given by \
+                 'rxy.samples'",
+                target.gate, target.qubit
+            )));
+        }
     }
     let factor = Complex64::from_polar(1.0, phi.to_radians()) * (theta / 180.0);
     let samples = target
@@ -527,73 +565,56 @@ fn get_phase_shift(target: &Target, theta: f64) -> Result<Node> {
     let idle = PulseOperation::IdlePulse {
         duration: rz.duration,
     };
-    let shift = (theta != 0.0).then_some(shift);
-    let items = shift.into_iter().chain(std::iter::once(idle));
-    Ok(get_sequence("Rz", items.map(Node::Operation).collect()))
+    let mut nodes = Vec::new();
+    if theta != 0.0 {
+        nodes.push(Node::Operation(shift));
+    }
+    nodes.push(Node::Operation(idle));
+    Ok(get_sequence("Rz", nodes))
 }
 
 /// Nodes that follow one another, as one gate.
 fn get_sequence(name: &str, nodes: Vec<Node>) -> Node {
-    Node::Block(Block {
-        duration: None,
-        is_late: false,
-        is_in_order: false,
-        repetitions: 1,
-        pass_duration: 0.0,
-        is_realtime: false,
-        is_loop: false,
-        name: name.to_owned(),
-        items: nodes.into_iter().map(Item::new).collect(),
-    })
+    let items = nodes.into_iter().map(Item::new).collect();
+    Node::Block(get_block_of(name, items))
 }
 
 /// A Hadamard is a Z and then a Y90; the Z takes no time.
 fn get_hadamard(target: &Target) -> Result<Node> {
-    Ok(Node::Block(Block {
-        duration: None,
-        is_late: false,
-        is_in_order: false,
-        repetitions: 1,
-        pass_duration: 0.0,
-        is_realtime: false,
-        is_loop: false,
-        name: "Hadamard".to_owned(),
-        items: vec![
-            Item::new(get_fixed_phase_shift(target, 180.0)?),
-            Item::new(get_fixed_rotation(target, 90.0, 90.0)?),
-        ],
-    }))
+    let z = get_fixed_phase_shift(target, 180.0)?;
+    let y90 = get_fixed_rotation(target, 90.0, 90.0)?;
+    Ok(get_sequence("Hadamard", vec![z, y90]))
 }
 
 impl Target<'_> {
     /// Fails if the gate is given a value to override that it does not have.
     fn check_overrides(&self, allowed: &[&str]) -> Result<()> {
-        match self
-            .overrides
-            .keys()
-            .find(|key| !allowed.contains(&key.as_str()))
-        {
-            None => Ok(()),
-            Some(key) => Err(get_error(format!(
-                "{} has no '{key}' to override; it has {}",
-                self.gate,
-                get_list(allowed)
-            ))),
+        for key in self.overrides.keys() {
+            if !allowed.contains(&key.as_str()) {
+                return Err(get_error(format!(
+                    "{} has no '{key}' to override; it has {}",
+                    self.gate,
+                    get_list(allowed)
+                )));
+            }
         }
+        Ok(())
     }
 
     /// The gate's own value if it has one, else the device configuration's at `path`.
     fn get_number(&self, key: &str, device_value: Option<f64>, path: &str) -> Result<f64> {
-        match self.overrides.get(key) {
-            Some(value) => value
-                .as_f64()
-                .ok_or_else(|| self.get_type_error(key, "a number")),
-            None => device_value.ok_or_else(|| {
-                get_error(format!(
-                    "{} on '{}' needs '{path}', which the device configuration does not set",
-                    self.gate, self.qubit
-                ))
-            }),
+        if let Some(value) = self.overrides.get(key) {
+            return match value.as_f64() {
+                Some(number) => Ok(number),
+                None => Err(self.get_type_error(key, "a number")),
+            };
+        }
+        match device_value {
+            Some(number) => Ok(number),
+            None => Err(get_error(format!(
+                "{} on '{}' needs '{path}', which the device configuration does not set",
+                self.gate, self.qubit
+            ))),
         }
     }
 

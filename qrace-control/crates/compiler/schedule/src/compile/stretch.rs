@@ -44,35 +44,20 @@ pub(super) fn solve(block: &mut Block) -> Result<()> {
     }
     let mut equations = Vec::new();
     add_equations(block, &mut equations)?;
-    let names: Vec<&String> = equations
-        .iter()
-        .flat_map(|equation| equation.terms.keys())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let unknowns = names.len();
-    let mut rows = Vec::with_capacity(equations.len());
-    let mut lines = Vec::with_capacity(equations.len());
-    for equation in &equations {
-        let mut row = vec![0.0; unknowns + 1];
-        let mut line = Vec::new();
-        for (name, factor) in &equation.terms {
-            let column = names.binary_search(&name).unwrap_or(0);
-            row[column] = *factor;
-            line.push(column);
-        }
-        row[unknowns] = equation.nanoseconds;
-        rows.push(row);
-        lines.push(line);
+    let values = get_stretch_values(&equations)?;
+    set_delays(block, &values)
+}
+
+/// The length of each stretch that the equations name, in seconds.
+fn get_stretch_values(equations: &[Equation]) -> Result<BTreeMap<String, f64>> {
+    // Each stretch once, in the order of its name: a column of the equations.
+    let mut unique_names = BTreeSet::new();
+    for equation in equations {
+        unique_names.extend(equation.terms.keys());
     }
-    let solution = solve_shared(rows, unknowns, &lines).ok_or_else(|| {
-        get_error(
-            ErrorKind::InvalidInput,
-            "no lengths of the stretches fit: the lines between two synchronizations cannot \
-             all be made to end together"
-                .to_owned(),
-        )
-    })?;
+    let names: Vec<&String> = unique_names.into_iter().collect();
+    let solution = solve_equations(equations, &names)?;
+
     let mut values = BTreeMap::new();
     for (name, value) in names.iter().zip(solution) {
         let Some(value) = value else {
@@ -92,7 +77,37 @@ pub(super) fn solve(block: &mut Block) -> Result<()> {
         }
         values.insert((*name).clone(), value.max(0.0) * 1e-9);
     }
-    set_delays(block, &values)
+    Ok(values)
+}
+
+/// Solves the equations, in ns, for the stretch of each column; none for one that they do
+/// not determine.
+fn solve_equations(equations: &[Equation], names: &[&String]) -> Result<Vec<Option<f64>>> {
+    let unknowns = names.len();
+    let mut rows = Vec::with_capacity(equations.len());
+    let mut lines = Vec::with_capacity(equations.len());
+    for equation in equations {
+        // The last number of a row is what its terms come to together.
+        let mut row = vec![0.0; unknowns + 1];
+        let mut line = Vec::new();
+        for (name, factor) in &equation.terms {
+            let column = names.binary_search(&name).unwrap_or(0);
+            row[column] = *factor;
+            line.push(column);
+        }
+        row[unknowns] = equation.nanoseconds;
+        rows.push(row);
+        lines.push(line);
+    }
+    match solve_shared(rows, unknowns, &lines) {
+        Some(solution) => Ok(solution),
+        None => Err(get_error(
+            ErrorKind::InvalidInput,
+            "no lengths of the stretches fit: the lines between two synchronizations cannot \
+             all be made to end together"
+                .to_owned(),
+        )),
+    }
 }
 
 fn has_stretch_delay(block: &Block) -> bool {
@@ -124,21 +139,7 @@ fn get_length(node: &Node, equations: &mut Vec<Equation>) -> Result<f64> {
 /// Adds the equations of the lines of a block and of the blocks in it, and returns how long
 /// the block lasts with nothing waited for a stretch.
 fn add_equations(block: &Block, equations: &mut Vec<Equation>) -> Result<f64> {
-    let steps = block.items.iter().any(|item| {
-        matches!(
-            &item.node,
-            Node::Operation(PulseOperation::SteppedOperation { operation, .. })
-                if matches!(**operation, PulseOperation::IdlePulse { .. })
-        )
-    });
-    if block.is_loop && steps && has_stretch_delay(block) {
-        return Err(get_error(
-            ErrorKind::Unsupported,
-            "a stretch in a loop with a delay that steps differs from pass to pass: write the \
-             loop out"
-                .to_owned(),
-        ));
-    }
+    check_loop_can_stretch(block)?;
     let mut durations = Vec::with_capacity(block.items.len());
     for item in &block.items {
         durations.push(get_length(&item.node, equations)?);
@@ -149,31 +150,22 @@ fn add_equations(block: &Block, equations: &mut Vec<Equation>) -> Result<f64> {
         let message = format!("operations of {name} are placed against each other in a circle");
         get_error(ErrorKind::InvalidInput, message)
     })?;
-    // As soon as possible.
-    let mut times = vec![0.0_f64; block.items.len()];
-    for &index in &order {
-        times[index] = placements[index]
-            .iter()
-            .map(|placement| {
-                let (time, duration) = placement
-                    .reference
-                    .map_or((0.0, 0.0), |other| (times[other], durations[other]));
-                get_start(placement, time, duration, durations[index])
-            })
-            .fold(f64::NEG_INFINITY, f64::max);
+
+    let times = get_early_times(&placements, &order, &durations);
+    let mut end = 0.0_f64;
+    for (time, duration) in times.iter().zip(&durations) {
+        end = end.max(time + duration);
     }
-    let first = times.iter().copied().fold(0.0, f64::min);
-    times.iter_mut().for_each(|time| *time -= first);
-    let end = times
-        .iter()
-        .zip(&durations)
-        .fold(0.0_f64, |end, (time, duration)| end.max(time + duration));
-    let length = block.duration.map_or(end, |given| given.max(end));
-    if block
+    let length = match block.duration {
+        Some(given) => given.max(end),
+        None => end,
+    };
+
+    let has_deferred = block
         .items
         .iter()
-        .any(|item| matches!(item.node, Node::Deferred(_)))
-    {
+        .any(|item| matches!(item.node, Node::Deferred(_)));
+    if has_deferred {
         add_line_equations(
             block,
             &placements,
@@ -188,6 +180,56 @@ fn add_equations(block: &Block, equations: &mut Vec<Equation>) -> Result<f64> {
     Ok(length * passes)
 }
 
+fn check_loop_can_stretch(block: &Block) -> Result<()> {
+    let has_stepped_delay = block.items.iter().any(|item| {
+        matches!(
+            &item.node,
+            Node::Operation(PulseOperation::SteppedOperation { operation, .. })
+                if matches!(**operation, PulseOperation::IdlePulse { .. })
+        )
+    });
+    if block.is_loop && has_stepped_delay && has_stretch_delay(block) {
+        return Err(get_error(
+            ErrorKind::Unsupported,
+            "a stretch in a loop with a delay that steps differs from pass to pass: write the \
+             loop out"
+                .to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+/// The time of each item as soon as possible, the earliest of them at 0.
+fn get_early_times(placements: &[Vec<Placement>], order: &[usize], durations: &[f64]) -> Vec<f64> {
+    let mut times = vec![0.0_f64; durations.len()];
+    for &index in order {
+        // The latest of the places the item may go.
+        let mut latest = f64::NEG_INFINITY;
+        for placement in &placements[index] {
+            let (time, duration) = match placement.reference {
+                Some(other) => (times[other], durations[other]),
+                None => (0.0, 0.0),
+            };
+            let start = get_start(placement, time, duration, durations[index]);
+            latest = latest.max(start);
+        }
+        times[index] = latest;
+    }
+    let first = times.iter().copied().fold(0.0, f64::min);
+    for time in &mut times {
+        *time -= first;
+    }
+    times
+}
+
+/// What of the items of one block follows what, for the lines between its synchronizations.
+struct Lines {
+    /// For each item, those that follow it, and how long after its start each starts.
+    followers: Vec<Vec<(usize, f64)>>,
+    /// The delays with a stretch of each group of what follows one another, in order.
+    delays: BTreeMap<usize, Vec<usize>>,
+}
+
 /// Adds the equations of the lines of one block.
 fn add_line_equations(
     block: &Block,
@@ -198,19 +240,36 @@ fn add_line_equations(
     length: f64,
     equations: &mut Vec<Equation>,
 ) -> Result<()> {
+    let lines = get_lines(block, placements, order, durations);
+    for delays in lines.delays.values() {
+        let reach = get_reach(block, &lines.followers, order, times, delays);
+        check_are_in_line(block, &lines.followers, delays)?;
+        let left = get_time_left(block, &lines.followers, &reach, times, durations, length);
+        equations.push(get_equation(block, delays, left));
+    }
+    Ok(())
+}
+
+fn is_point(block: &Block, index: usize) -> bool {
+    matches!(
+        block.items[index].node,
+        Node::Deferred(DeferredOperation::Synchronize {})
+    )
+}
+
+fn get_lines(
+    block: &Block,
+    placements: &[Vec<Placement>],
+    order: &[usize],
+    durations: &[f64],
+) -> Lines {
     let count = block.items.len();
-    let is_point = |index: usize| {
-        matches!(
-            block.items[index].node,
-            Node::Deferred(DeferredOperation::Synchronize {})
-        )
-    };
     // The start of the first operation is the start of the block: what is placed against it
     // follows nothing.
     let starts_block =
         matches!(placements.first().map(Vec::as_slice), Some([only]) if only.reference.is_none());
-    // What follows each item: the item, and how long after its start the other starts.
     let mut followers = vec![Vec::new(); count];
+    // Each item starts as a group of its own; those that follow one another are joined.
     let mut groups: Vec<usize> = (0..count).collect();
     for (index, of_item) in placements.iter().enumerate() {
         for placement in of_item {
@@ -226,13 +285,12 @@ fn add_line_equations(
             }
             let after = get_start(placement, 0.0, durations[other], durations[index]);
             followers[other].push((index, after));
-            if !is_point(index) && !is_point(other) {
+            if !is_point(block, index) && !is_point(block, other) {
                 let (first, second) = (find(&mut groups, index), find(&mut groups, other));
                 groups[first.max(second)] = first.min(second);
             }
         }
     }
-    // The delays with a stretch of each group of what follows one another, in order.
     let mut delays: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for &index in order {
         if matches!(
@@ -245,29 +303,41 @@ fn add_line_equations(
                 .push(index);
         }
     }
-    for delays in delays.values() {
-        // The longest way from the start of the block through all of them.
-        let mut reach = vec![f64::NEG_INFINITY; count];
-        reach[delays[0]] = times[delays[0]];
-        let mut next = 1;
-        for &index in order {
-            if reach[index] == f64::NEG_INFINITY {
-                continue;
-            }
-            if delays.get(next) == Some(&index) {
-                next += 1;
-            }
-            for &(follower, after) in &followers[index] {
-                if !is_point(follower) {
-                    reach[follower] = reach[follower].max(reach[index] + after);
-                }
+    Lines { followers, delays }
+}
+
+/// The longest way from the start of the block through all of the delays of a group, to
+/// each item: minus infinity for what is not reached.
+fn get_reach(
+    block: &Block,
+    followers: &[Vec<(usize, f64)>],
+    order: &[usize],
+    times: &[f64],
+    delays: &[usize],
+) -> Vec<f64> {
+    let mut reach = vec![f64::NEG_INFINITY; block.items.len()];
+    reach[delays[0]] = times[delays[0]];
+    for &index in order {
+        if reach[index] == f64::NEG_INFINITY {
+            continue;
+        }
+        for &(follower, after) in &followers[index] {
+            if !is_point(block, follower) {
+                reach[follower] = reach[follower].max(reach[index] + after);
             }
         }
-        // Each is reached from the one before it, or they are side by side.
-        if delays
-            .windows(2)
-            .any(|pair| !is_after(&followers, &is_point, pair[0], pair[1]))
-        {
+    }
+    reach
+}
+
+/// Fails unless each delay of a group follows the one before it.
+fn check_are_in_line(
+    block: &Block,
+    followers: &[Vec<(usize, f64)>],
+    delays: &[usize],
+) -> Result<()> {
+    for pair in delays.windows(2) {
+        if !is_after(block, followers, pair[0], pair[1]) {
             return Err(get_error(
                 ErrorKind::Unsupported,
                 "delays with a stretch side by side between two synchronizations, as on two \
@@ -276,45 +346,56 @@ fn add_line_equations(
                     .to_owned(),
             ));
         }
-        // What is left until where the line ends.
-        let mut left = f64::INFINITY;
-        for index in (0..count).filter(|&index| reach[index] > f64::NEG_INFINITY) {
-            if followers[index].is_empty() {
-                left = left.min(length - (reach[index] + durations[index]));
-            }
-            for &(follower, after) in &followers[index] {
-                if is_point(follower) {
-                    left = left.min(times[follower] - (reach[index] + after));
-                }
-            }
-        }
-        let mut terms: BTreeMap<String, f64> = BTreeMap::new();
-        for &index in delays {
-            let Node::Deferred(DeferredOperation::StretchDelay { stretches, .. }) =
-                &block.items[index].node
-            else {
-                continue;
-            };
-            for (name, factor) in stretches {
-                *terms.entry(name.clone()).or_default() += factor;
-            }
-        }
-        terms.retain(|_, factor| *factor != 0.0);
-        equations.push(Equation {
-            terms,
-            nanoseconds: if left.is_finite() { left * 1e9 } else { 0.0 },
-        });
     }
     Ok(())
 }
 
-/// Whether `later` follows `earlier` without a `Synchronize` between them.
-fn is_after(
+/// What is left until where the line ends, in seconds.
+fn get_time_left(
+    block: &Block,
     followers: &[Vec<(usize, f64)>],
-    is_point: &impl Fn(usize) -> bool,
-    earlier: usize,
-    later: usize,
-) -> bool {
+    reach: &[f64],
+    times: &[f64],
+    durations: &[f64],
+    length: f64,
+) -> f64 {
+    let mut left = f64::INFINITY;
+    for index in 0..block.items.len() {
+        if reach[index] <= f64::NEG_INFINITY {
+            continue;
+        }
+        if followers[index].is_empty() {
+            left = left.min(length - (reach[index] + durations[index]));
+        }
+        for &(follower, after) in &followers[index] {
+            if is_point(block, follower) {
+                left = left.min(times[follower] - (reach[index] + after));
+            }
+        }
+    }
+    left
+}
+
+/// The stretches of the delays of a line, added up, against the time that is left for them.
+fn get_equation(block: &Block, delays: &[usize], left: f64) -> Equation {
+    let mut terms: BTreeMap<String, f64> = BTreeMap::new();
+    for &index in delays {
+        let Node::Deferred(DeferredOperation::StretchDelay { stretches, .. }) =
+            &block.items[index].node
+        else {
+            continue;
+        };
+        for (name, factor) in stretches {
+            *terms.entry(name.clone()).or_default() += factor;
+        }
+    }
+    terms.retain(|_, factor| *factor != 0.0);
+    let nanoseconds = if left.is_finite() { left * 1e9 } else { 0.0 };
+    Equation { terms, nanoseconds }
+}
+
+/// Whether `later` follows `earlier` without a `Synchronize` between them.
+fn is_after(block: &Block, followers: &[Vec<(usize, f64)>], earlier: usize, later: usize) -> bool {
     let mut seen = BTreeSet::new();
     let mut found = vec![earlier];
     while let Some(index) = found.pop() {
@@ -322,7 +403,7 @@ fn is_after(
             return true;
         }
         for &(follower, _) in &followers[index] {
-            if !is_point(follower) && seen.insert(follower) {
+            if !is_point(block, follower) && seen.insert(follower) {
                 found.push(follower);
             }
         }
@@ -353,9 +434,10 @@ fn set_node_delays(node: &mut Node, values: &BTreeMap<String, f64>) -> Result<()
             duration,
             stretches,
         }) => {
-            let seconds = stretches.iter().fold(*duration, |sum, (name, factor)| {
-                sum + factor * values.get(name).copied().unwrap_or(0.0)
-            });
+            let mut seconds = *duration;
+            for (name, factor) in stretches {
+                seconds += *factor * values.get(name).copied().unwrap_or(0.0);
+            }
             if seconds * 1e9 < -TOLERANCE_NS {
                 let message = format!(
                     "a delay with a stretch comes to {} ns, and a duration cannot be negative",

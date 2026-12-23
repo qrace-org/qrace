@@ -104,6 +104,8 @@ enum Node {
         /// The labels of more measurements, and which of them all came to 1.
         others: Vec<String>,
         operator: TriggerOperator,
+        /// Boxed (held through a pointer): a node holds a node, which would otherwise have no
+        /// size.
         body: Box<Node>,
         /// Seconds, the time the hardware needs at its end included; set by the timing pass.
         duration: f64,
@@ -146,16 +148,40 @@ pub(crate) fn compile_to_time(
 }
 
 fn compile(schedule: &Schedule, device: &QuantumDevice, is_to_time: bool) -> Result<TimedSchedule> {
+    check_repetitions(schedule)?;
+    let mut block = gates::get_block(schedule, device)?;
+    let clocks = clocks::get_clocks(schedule, &block, device)?;
+
+    // Before the times are set: a pass is placed after each pass before it.
+    let count = count_operations(&block);
+    check_operation_count(schedule, count)?;
+
+    stretch::solve(&mut block)?;
+    timing::set_times(&mut block)?;
+
+    let placed = get_placed_operations(&block, count)?;
+    let operations = set_phases(placed, is_to_time)?;
+    let timed = TimedSchedule {
+        name: schedule.name.clone(),
+        repetitions: schedule.repetitions,
+        clocks,
+        operations,
+    };
+    check_timed_schedule(&timed)?;
+    Ok(timed)
+}
+
+fn check_repetitions(schedule: &Schedule) -> Result<()> {
     if schedule.repetitions == 0 {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             "a schedule is run at least once; 'repetitions' is 0",
         ));
     }
-    let mut block = gates::get_block(schedule, device)?;
-    let clocks = clocks::get_clocks(schedule, &block, device)?;
-    // Before the times are set: a pass is placed after each pass before it.
-    let count = count_operations(&block);
+    Ok(())
+}
+
+fn check_operation_count(schedule: &Schedule, count: u64) -> Result<()> {
     if count > MAX_OPERATIONS {
         return Err(Error::new(
             ErrorKind::InvalidInput,
@@ -165,24 +191,18 @@ fn compile(schedule: &Schedule, device: &QuantumDevice, is_to_time: bool) -> Res
             ),
         ));
     }
-    stretch::solve(&mut block)?;
-    timing::set_times(&mut block)?;
+    Ok(())
+}
 
+/// The operations of the whole block at their times, in the order of time.
+fn get_placed_operations(block: &Block, count: u64) -> Result<Vec<Placed>> {
     let mut operations = Vec::with_capacity(count as usize);
-    add_operations(&block, 0.0, &mut operations)?;
+    add_operations(block, 0.0, &mut operations)?;
     // A stable sort: operations at the same nanosecond stay in the order they were written.
     operations.sort_by(|first, second| {
         get_nanosecond(first.get_time()).total_cmp(&get_nanosecond(second.get_time()))
     });
-    let operations = set_phases(operations, is_to_time)?;
-    let timed = TimedSchedule {
-        name: schedule.name.clone(),
-        repetitions: schedule.repetitions,
-        clocks,
-        operations,
-    };
-    check_timed_schedule(&timed)?;
-    Ok(timed)
+    Ok(operations)
 }
 
 /// An operation at its time, before the phases that were read are put in.
@@ -206,19 +226,22 @@ impl Placed {
 
 /// The operations of a loop the instrument runs or of a conditional, which read no phase.
 fn get_pulses(operations: Vec<Placed>, what: &str) -> Result<Vec<TimedOperation>> {
-    operations
-        .into_iter()
-        .map(|placed| match placed {
-            Placed::Pulse(timed) => Ok(timed),
-            Placed::Phase { .. } => Err(Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "a phase is read or put in {what}: it is read and used outside one, where \
-                     it is known when the schedule is compiled"
-                ),
-            )),
-        })
-        .collect()
+    let mut pulses = Vec::with_capacity(operations.len());
+    for placed in operations {
+        match placed {
+            Placed::Pulse(timed) => pulses.push(timed),
+            Placed::Phase { .. } => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "a phase is read or put in {what}: it is read and used outside one, \
+                         where it is known when the schedule is compiled"
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(pulses)
 }
 
 /// The phases of the clocks, as the operations are gone through in the order of time.
@@ -243,22 +266,21 @@ struct Phases {
 fn set_phases(operations: Vec<Placed>, is_to_time: bool) -> Result<Vec<TimedOperation>> {
     let mut phases = Phases::default();
     let mut done = Vec::with_capacity(operations.len());
-    let mut fault = None;
     for placed in operations {
-        let next = match placed {
-            Placed::Pulse(timed) => Ok(Some(timed)),
-            Placed::Phase { time, operation } => phases
-                .resolve(operation, is_to_time)
-                .map(|operation| operation.map(|operation| TimedOperation { time, operation })),
-        };
-        match next.and_then(|timed| timed.map(|timed| phases.apply(timed)).transpose()) {
-            Ok(timed) => done.extend(timed.flatten()),
-            Err(error) => {
-                fault.get_or_insert(error);
+        let timed = match placed {
+            Placed::Pulse(timed) => timed,
+            Placed::Phase { time, operation } => {
+                let Some(operation) = phases.resolve(operation, is_to_time)? else {
+                    continue;
+                };
+                TimedOperation { time, operation }
             }
+        };
+        if let Some(kept) = phases.apply(timed)? {
+            done.push(kept);
         }
     }
-    fault.map_or(Ok(done), Err)
+    Ok(done)
 }
 
 impl Phases {
@@ -268,51 +290,72 @@ impl Phases {
         operation: DeferredOperation,
         is_to_time: bool,
     ) -> Result<Option<PulseOperation>> {
-        let get_sum = |phase: f64, terms: &BTreeMap<String, f64>| {
-            terms.iter().try_fold(phase, |sum, (name, factor)| {
-                let reading = self.readings.get(name).copied();
-                let reading = reading.or(is_to_time.then_some(0.0)).ok_or_else(|| {
-                    let message = format!(
-                        "the phase reading '{name}' is used before a ReadClockPhase of that name"
-                    );
-                    Error::new(ErrorKind::InvalidInput, message)
-                })?;
-                Ok::<f64, Error>(sum + factor * reading)
-            })
-        };
-        Ok(match operation {
+        match operation {
             DeferredOperation::ReadClockPhase { clock, reading } => {
-                if self.unknown.contains(&clock) {
-                    return Err(get_unknown_phase("a ReadClockPhase", &clock));
-                }
-                let now = self.phases.get(&clock).copied().unwrap_or(0.0);
-                let mut phase = now.rem_euclid(360.0);
-                // A whole turn that a sum is short of by its rounding is none.
-                if phase > 360.0 - 1e-9 {
-                    phase = 0.0;
-                }
-                self.readings.insert(reading, phase);
-                None
+                self.read(clock, reading)?;
+                Ok(None)
             }
             DeferredOperation::ShiftClockPhaseByReadings {
                 clock,
                 phase_shift,
                 readings,
             } => {
-                let phase_shift = get_shortest(get_sum(phase_shift, &readings)?);
-                (phase_shift.abs() >= 1e-9)
-                    .then_some(PulseOperation::ShiftClockPhase { phase_shift, clock })
+                let sum = self.add_readings(phase_shift, &readings, is_to_time)?;
+                let phase_shift = get_shortest(sum);
+                if phase_shift.abs() < 1e-9 {
+                    return Ok(None);
+                }
+                Ok(Some(PulseOperation::ShiftClockPhase { phase_shift, clock }))
             }
             DeferredOperation::SetClockPhaseByReadings {
                 clock,
                 phase,
                 readings,
             } => {
-                let phase = get_sum(phase, &readings)?;
-                Some(PulseOperation::SetClockPhase { phase, clock })
+                let phase = self.add_readings(phase, &readings, is_to_time)?;
+                Ok(Some(PulseOperation::SetClockPhase { phase, clock }))
             }
-            DeferredOperation::StretchDelay { .. } | DeferredOperation::Synchronize {} => None,
-        })
+            DeferredOperation::StretchDelay { .. } | DeferredOperation::Synchronize {} => Ok(None),
+        }
+    }
+
+    /// Keeps the phase a clock has now under the name of the reading.
+    fn read(&mut self, clock: String, reading: String) -> Result<()> {
+        if self.unknown.contains(&clock) {
+            return Err(get_unknown_phase("a ReadClockPhase", &clock));
+        }
+        let now = self.phases.get(&clock).copied().unwrap_or(0.0);
+        let mut phase = now.rem_euclid(360.0);
+        // A whole turn that a sum is short of by its rounding is none.
+        if phase > 360.0 - 1e-9 {
+            phase = 0.0;
+        }
+        self.readings.insert(reading, phase);
+        Ok(())
+    }
+
+    /// A phase plus each reading it names, times its factor.
+    fn add_readings(
+        &self,
+        phase: f64,
+        terms: &BTreeMap<String, f64>,
+        is_to_time: bool,
+    ) -> Result<f64> {
+        let mut sum = phase;
+        for (name, factor) in terms {
+            let reading = match self.readings.get(name) {
+                Some(reading) => *reading,
+                None if is_to_time => 0.0,
+                None => {
+                    let message = format!(
+                        "the phase reading '{name}' is used before a ReadClockPhase of that name"
+                    );
+                    return Err(Error::new(ErrorKind::InvalidInput, message));
+                }
+            };
+            sum += factor * reading;
+        }
+        Ok(sum)
     }
 
     /// Notes what an operation does to the phases, and gives it as it is in the timed
@@ -514,9 +557,11 @@ fn get_loop_phases(operations: &[TimedOperation]) -> Result<(PhaseShifts, BTreeS
 
 /// How many operations a block is with its loops written out; no more than fits a number.
 fn count_operations(block: &Block) -> u64 {
-    let pass = block.items.iter().fold(0_u64, |count, item| {
-        count.saturating_add(count_node_operations(&item.node))
-    });
+    // Saturating: a sum that is too large stays at the largest number instead of wrapping.
+    let mut pass = 0_u64;
+    for item in &block.items {
+        pass = pass.saturating_add(count_node_operations(&item.node));
+    }
     if block.is_realtime && block.repetitions > 1 {
         // One pass, and the loop it is in.
         return pass.saturating_add(1);
@@ -613,22 +658,7 @@ fn add_node_operations(node: &Node, time: f64, operations: &mut Vec<Placed>) -> 
             operation: operation.clone(),
         }),
         Node::Block(inner) if inner.is_realtime && inner.repetitions > 1 => {
-            let mut pass = Vec::new();
-            for item in &inner.items {
-                add_node_operations(&item.node, time + item.time, &mut pass)?;
-            }
-            let mut pass = get_pulses(pass, "a loop that the instrument runs")?;
-            pass.sort_by(|first, second| {
-                get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
-            });
-            operations.push(Placed::Pulse(TimedOperation {
-                time,
-                operation: PulseOperation::LoopOperation {
-                    repetitions: inner.repetitions,
-                    pass_duration: inner.pass_duration,
-                    operations: pass,
-                },
-            }));
+            add_loop_operation(inner, time, operations)?;
         }
         Node::Block(inner) => add_operations(inner, time, operations)?,
         Node::Conditional {
@@ -640,23 +670,47 @@ fn add_node_operations(node: &Node, time: f64, operations: &mut Vec<Placed>) -> 
         } => {
             let mut inner = Vec::new();
             add_node_operations(body, time, &mut inner)?;
-            let mut inner = get_pulses(inner, "a ConditionalOperation")?;
-            inner.sort_by(|first, second| {
-                get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
-            });
+            let conditional = PulseOperation::ConditionalOperation {
+                feedback_trigger_label: label.clone(),
+                other_feedback_trigger_labels: others.clone(),
+                feedback_trigger_operator: *operator,
+                duration: *duration,
+                operations: get_sorted_pulses(inner, "a ConditionalOperation")?,
+            };
             operations.push(Placed::Pulse(TimedOperation {
                 time,
-                operation: PulseOperation::ConditionalOperation {
-                    feedback_trigger_label: label.clone(),
-                    other_feedback_trigger_labels: others.clone(),
-                    feedback_trigger_operator: *operator,
-                    duration: *duration,
-                    operations: inner,
-                },
+                operation: conditional,
             }));
         }
     }
     Ok(())
+}
+
+/// Adds a block that the instrument runs the passes of, as one operation with one pass.
+fn add_loop_operation(block: &Block, time: f64, operations: &mut Vec<Placed>) -> Result<()> {
+    let mut pass = Vec::new();
+    for item in &block.items {
+        add_node_operations(&item.node, time + item.time, &mut pass)?;
+    }
+    let loop_operation = PulseOperation::LoopOperation {
+        repetitions: block.repetitions,
+        pass_duration: block.pass_duration,
+        operations: get_sorted_pulses(pass, "a loop that the instrument runs")?,
+    };
+    operations.push(Placed::Pulse(TimedOperation {
+        time,
+        operation: loop_operation,
+    }));
+    Ok(())
+}
+
+/// The pulses of what is inside a loop or a conditional, in the order of time.
+fn get_sorted_pulses(operations: Vec<Placed>, what: &str) -> Result<Vec<TimedOperation>> {
+    let mut pulses = get_pulses(operations, what)?;
+    pulses.sort_by(|first, second| {
+        get_nanosecond(first.time).total_cmp(&get_nanosecond(second.time))
+    });
+    Ok(pulses)
 }
 
 /// What a schedule is called in an error: by its name, if it has one.
