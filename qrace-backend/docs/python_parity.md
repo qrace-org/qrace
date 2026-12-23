@@ -4,6 +4,9 @@ The last comparison of the two backends, made at commit 5b8b69d, the last to hol
 Apple M1 Pro (8 cores, 16 GB) with macOS 27.3. The Python backend and the harnesses that
 compare with it were removed after it; check out that commit to run them again.
 
+What the rewrite gained and cost overall is in
+[rewrite_gains_and_costs.md](./rewrite_gains_and_costs.md).
+
 ## Behaviour
 
 | Comparison | What it covers | Differences |
@@ -55,7 +58,7 @@ a circuit, medians:
 
 ## Where they differ
 
-What the comparisons do not count, and the [changelog](../../CHANGELOG.md) lists:
+What the comparisons do not count, and the [changelog](../CHANGELOG.md) lists:
 
 - A preprocessed job's metadata is JSON, not a pickle.
 - A shot's memory holds registers of 64 or more classical bits whole, where the Python

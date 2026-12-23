@@ -7,6 +7,15 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+### Added
+
+- Added `docs/rewrite_gains_and_costs.md`, what rewriting the backend in Rust gained and cost, with the figures
+  measured
+
+### Changed
+
+- Moved `docs/rust/parity.md` to `docs/python_parity.md`
+
 ## [2027.02.0-rc.0] - 2026-12-23
 
 ### Changed
