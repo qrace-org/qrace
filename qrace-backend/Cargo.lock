@@ -371,6 +371,8 @@ dependencies = [
 name = "bcc-scheduler"
 version = "2027.1.0"
 dependencies = [
+ "axum",
+ "base64",
  "bcc-api",
  "bcc-config",
  "bcc-db",
@@ -379,11 +381,15 @@ dependencies = [
  "bcc-mss",
  "bcc-results",
  "chrono",
+ "futures-util",
  "rustix",
  "serde_json",
+ "sqlx",
  "tempfile",
  "thiserror",
  "tokio",
+ "tokio-tungstenite",
+ "tower",
  "tracing",
  "tracing-subscriber",
  "uuid",
