@@ -14,7 +14,7 @@
 mod utils;
 
 use rfqontrol_tuner::{Session, Status};
-use utils::start_chip;
+use utils::{check_snapshot, start_chip};
 
 /// tergite_v8a's coupler, as Chalmers' papers give it, takes |11> through |20> of q07 and back near
 /// 182 MHz: the chain finds a working point whose conditional phase is near 180 degrees, and each
@@ -32,8 +32,8 @@ fn a_cz_of_closer_qubits_is_tuned_and_benchmarked() {
 
 /// Tunes q06_q07's CZ on a chip through its local phases, and checks it is calibrated: its frequency, near
 /// |f01(q06) - f12(q07)|, in `frequencies`.
-fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
-    let chip = start_chip(chip);
+fn check_cz(name: &str, frequencies: std::ops::Range<f64>) {
+    let chip = start_chip(name);
     let mut config = chip.get_session_config(&["q06", "q07"]);
     config.couplers = vec!["q06_q07".into()];
     let mut session = Session::open(config).unwrap();
@@ -86,4 +86,5 @@ fn check_cz(chip: &str, frequencies: std::ops::Range<f64>) {
         "{device_file}"
     );
     assert!(device_file.contains("shift_phase(q1_01,"), "{device_file}");
+    check_snapshot(&format!("cz_{name}"), session.get_state());
 }

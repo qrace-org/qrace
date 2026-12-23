@@ -10,6 +10,9 @@ Instructions for coding agents working in this repository.
 - Keep the library's outside behaviour: its Rust API, its C ABI and header, its wrappers, the files it reads
   and writes, and what it sends to an instrument. A change to any of them is a changelog entry.
 - rfqontrol is used through its public API only. What it lacks is added to rfqontrol, in its repository.
+- What the nodes calibrate is snapshotted on the test chips: rewrite the snapshots only for a change meant to
+  change it, with a changelog entry. Run the performance suite by hand before and after a change that may
+  touch speed or memory; it fails if a measure is more than a tenth worse than its baseline.
 - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and
   `cargo test --workspace --locked` before you commit, and the wrappers' checks when the C ABI or a wrapper
   changes.

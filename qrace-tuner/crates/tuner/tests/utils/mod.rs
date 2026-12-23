@@ -23,6 +23,10 @@ use rfqontrol::qblox::HardwareConfig;
 use rfqontrol_tuner::{DeviceConfig, NodeConfig, SessionConfig, SpiConfig};
 use rfqontrol_twin::{Emulators, Options, Twin};
 
+mod snapshot;
+#[allow(unused_imports)] // not every test checks a snapshot
+pub use snapshot::check_snapshot;
+
 pub const CLUSTER: &str = "cluster0";
 pub const TIMEOUT: Duration = Duration::from_secs(120);
 

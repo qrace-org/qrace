@@ -58,6 +58,27 @@ cd bindings/go && go vet ./... && go test -race ./...
 
 `uv run` builds the extension module with maturin; the Go packages link `target/release`'s shared library.
 
+What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a
+coupler to a benchmarked CZ, on the twin, check the device state they leave against
+`crates/tuner/tests/data/snapshots/`, and fail when it differs. On the platform a snapshot was taken on
+(each says which), a value must match to the last bits of a float. Another platform's mathematics moves a few
+of the twin's shots, so there a value may move by three of its fit errors, or 5% where it has none. A change
+meant to change what a node calibrates writes the snapshots again, and says what changed in the changelog:
+
+```shell
+RFQONTROL_TUNER_UPDATE_SNAPSHOTS=1 cargo test -p rfqontrol-tuner --test tune --test cz
+```
+
+Speed and memory are guarded by the performance suite: tuning two_transmons' qubits to a pi pulse and their
+coupler to a CZ, and the memory it takes, against a baseline recorded on one machine. It fails if a measure
+is more than a tenth worse. Run it by hand, before and after a change that may touch speed or memory, on the
+machine the baseline was recorded on (an Apple M1 Pro), or record one of your own first into a file that
+`RFQONTROL_TUNER_PERF_BASELINE` names, with `RFQONTROL_TUNER_PERF_RECORD=1`:
+
+```shell
+cargo test --release -p rfqontrol-tuner --test performance -- --ignored --nocapture
+```
+
 The documentation must build with no warning:
 
 ```shell

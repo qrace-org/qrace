@@ -16,7 +16,7 @@ mod utils;
 use rfqontrol_tuner::state::get_number;
 use rfqontrol_tuner::{Session, Status};
 use serde_json::json;
-use utils::{TestChip, start_chip};
+use utils::{TestChip, check_snapshot, start_chip};
 
 const TARGET: &str = "ramsey_correction";
 const NODES: [&str; 4] = [
@@ -157,6 +157,7 @@ fn check_tuning(name: &str, qubits: &[&str]) {
     let readout_fidelities = check_three_state_readout(name, &chip, &mut session, qubits);
     check_coherence(name, &chip, &mut session, qubits);
     check_benchmarking(name, &chip, &mut session, qubits, &readout_fidelities);
+    check_snapshot(&format!("tune_{name}"), session.get_state());
 }
 
 /// Calibrates each qubit's DRAG pulse further, and checks it against the chip's: the coefficient that

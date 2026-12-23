@@ -1,0 +1,216 @@
+{
+  "recorded_on": "macos aarch64",
+  "state": {
+    "couplers": {},
+    "cs": {
+      "QB12": {
+        "all_xy": "calibrated",
+        "motzoi_12_parameter": "calibrated",
+        "motzoi_parameter": "calibrated",
+        "n_rabi_12_oscillations": "calibrated",
+        "n_rabi_oscillations": "calibrated",
+        "purity_benchmarking": "calibrated",
+        "qubit_01_spectroscopy": "calibrated",
+        "qubit_12_spectroscopy": "calibrated",
+        "rabi_oscillations": "calibrated",
+        "rabi_oscillations_12": "calibrated",
+        "ramsey_correction": "calibrated",
+        "ramsey_correction_12": "calibrated",
+        "randomized_benchmarking": "calibrated",
+        "resonator_spectroscopy": "calibrated",
+        "resonator_spectroscopy_1": "calibrated",
+        "resonator_spectroscopy_2": "calibrated",
+        "ro_amplitude_three_state_optimization": "calibrated",
+        "ro_amplitude_two_state_optimization": "calibrated",
+        "ro_frequency_three_state_optimization": "calibrated",
+        "ro_frequency_two_state_optimization": "calibrated",
+        "t1": "calibrated",
+        "t2": "calibrated",
+        "t2_echo": "calibrated",
+        "three_state_discrimination": "calibrated"
+      },
+      "zeta": {
+        "all_xy": "calibrated",
+        "motzoi_12_parameter": "calibrated",
+        "motzoi_parameter": "calibrated",
+        "n_rabi_12_oscillations": "calibrated",
+        "n_rabi_oscillations": "calibrated",
+        "purity_benchmarking": "calibrated",
+        "qubit_01_spectroscopy": "calibrated",
+        "qubit_12_spectroscopy": "calibrated",
+        "rabi_oscillations": "calibrated",
+        "rabi_oscillations_12": "calibrated",
+        "ramsey_correction": "calibrated",
+        "ramsey_correction_12": "calibrated",
+        "randomized_benchmarking": "calibrated",
+        "resonator_spectroscopy": "calibrated",
+        "resonator_spectroscopy_1": "calibrated",
+        "resonator_spectroscopy_2": "calibrated",
+        "ro_amplitude_three_state_optimization": "calibrated",
+        "ro_amplitude_two_state_optimization": "calibrated",
+        "ro_frequency_three_state_optimization": "calibrated",
+        "ro_frequency_two_state_optimization": "calibrated",
+        "t1": "calibrated",
+        "t2": "calibrated",
+        "t2_echo": "calibrated",
+        "three_state_discrimination": "calibrated"
+      }
+    },
+    "transmons": {
+      "QB12": {
+        "Ql": 28151.119990037594,
+        "Ql_1": 28547.498487763703,
+        "Ql_1_error": 352.6206357757854,
+        "Ql_2": 28176.60757386199,
+        "Ql_2_error": 372.3331796948641,
+        "Ql_error": 285.49319605706336,
+        "VNA_f01_frequency": 5099100000.0,
+        "VNA_f12_frequency": 4879100000.0,
+        "all_xy_error": 0.01625246166980058,
+        "all_xy_error_error": 0.017185799903529336,
+        "centroid_I": 0.0076169847211823745,
+        "centroid_Q": 0.002745564664999673,
+        "clock_freqs": {
+          "f01": 5100001715.699085,
+          "f01_error": 2610.8300256936527,
+          "f12": 4880000344.399783,
+          "f12_error": 1419.807298059427,
+          "readout": 6810019470.916277
+        },
+        "extended_clock_freqs": {
+          "readout_1": 6809226550.029865,
+          "readout_2": 6808436187.450554,
+          "readout_2state_opt": 6810000760.8479,
+          "readout_3state_opt": 6809215150.251144
+        },
+        "fidelity": 0.9994559357764361,
+        "inv_cm_opt": 0.0,
+        "lda_coef_0": 7946.368281714661,
+        "lda_coef_1": 1663.4133140490371,
+        "lda_intercept": -24.91951207096048,
+        "measure": {
+          "acq_delay": 2.2e-07,
+          "integration_time": 1.5e-06,
+          "pulse_amp": 0.1,
+          "pulse_duration": 2e-06
+        },
+        "measure_2state_opt": {
+          "acq_rotation": 348.17699229987466,
+          "acq_threshold": 0.0030694335515001163,
+          "pulse_amp": 0.05954545454545455
+        },
+        "measure_3state_opt": {
+          "pulse_amp": 0.13999999999999999
+        },
+        "omega_01": 294.35042710164316,
+        "omega_12": 154.54119815203146,
+        "omega_20": 41.13634637651933,
+        "purity_fidelity": 0.9940192019193468,
+        "purity_fidelity_error": 0.0004623965444915427,
+        "r12": {
+          "ef_amp180": 0.4034329725024365,
+          "ef_duration": 5.6e-08,
+          "ef_motzoi": 0.014475190905954597
+        },
+        "reset": {
+          "duration": 0.0003
+        },
+        "resonator_minimum": 6810000000.0,
+        "resonator_minimum_1": 6809219470.916277,
+        "resonator_minimum_2": 6808433629.143454,
+        "rxy": {
+          "amp180": 0.5714005163822009,
+          "duration": 5.6e-08,
+          "motzoi": -0.051423611153433926
+        },
+        "spec": {
+          "spec_ampl_12_optimal": 0.002,
+          "spec_ampl_optimal": 0.002
+        },
+        "t1_time": 41.78463255090089,
+        "t1_time_error": 1.4624945101922333,
+        "t2_echo_time": 42.44096399138243,
+        "t2_echo_time_error": 3.891386517355298,
+        "t2_time": 41.11460907473694,
+        "t2_time_error": 2.1735096824755398
+      },
+      "zeta": {
+        "Ql": 19530.74905607602,
+        "Ql_1": 19864.758417065445,
+        "Ql_1_error": 233.53508216291075,
+        "Ql_2": 19710.33148336068,
+        "Ql_2_error": 284.48999559000845,
+        "Ql_error": 156.6381336505558,
+        "VNA_f01_frequency": 4801200000.0,
+        "VNA_f12_frequency": 4571300000.0,
+        "all_xy_error": 0.020330558273244557,
+        "all_xy_error_error": 0.013128759655770875,
+        "centroid_I": 0.008178002246815403,
+        "centroid_Q": 0.0032197116718082103,
+        "clock_freqs": {
+          "f01": 4799999493.896786,
+          "f01_error": 3522.3022134438584,
+          "f12": 4570002809.749941,
+          "f12_error": 4116.340360092056,
+          "readout": 6500077083.736838
+        },
+        "extended_clock_freqs": {
+          "readout_1": 6499115801.399226,
+          "readout_2": 6498154378.639381,
+          "readout_2state_opt": 6499141631.805312,
+          "readout_3state_opt": 6499101098.25757
+        },
+        "fidelity": 0.9994127568720114,
+        "inv_cm_opt": 0.0,
+        "lda_coef_0": -6266.604980704053,
+        "lda_coef_1": 1248.8285541162452,
+        "lda_intercept": 12.38598250486413,
+        "measure": {
+          "acq_delay": 2.2e-07,
+          "integration_time": 1.5e-06,
+          "pulse_amp": 0.1,
+          "pulse_duration": 2e-06
+        },
+        "measure_2state_opt": {
+          "acq_rotation": 191.2704322768828,
+          "acq_threshold": -0.0019383903853361522,
+          "pulse_amp": 0.05090909090909091
+        },
+        "measure_3state_opt": {
+          "pulse_amp": 0.13999999999999999
+        },
+        "omega_01": 315.35152518818524,
+        "omega_12": 182.8563246424858,
+        "omega_20": 53.05351900490399,
+        "purity_fidelity": 0.9957037488354251,
+        "purity_fidelity_error": 0.0004888305342170691,
+        "r12": {
+          "ef_amp180": 0.33756267693357545,
+          "ef_duration": 5.6e-08,
+          "ef_motzoi": 0.011338286828991592
+        },
+        "reset": {
+          "duration": 0.0003
+        },
+        "resonator_minimum": 6500100000.0,
+        "resonator_minimum_1": 6499077083.736838,
+        "resonator_minimum_2": 6498154519.061614,
+        "rxy": {
+          "amp180": 0.4760447306651019,
+          "duration": 5.6e-08,
+          "motzoi": -0.050221008862339225
+        },
+        "spec": {
+          "spec_ampl_12_optimal": 0.002,
+          "spec_ampl_optimal": 0.002
+        },
+        "t1_time": 60.37963335185213,
+        "t1_time_error": 1.7127616640864742,
+        "t2_echo_time": 50.40327282785259,
+        "t2_echo_time_error": 4.899388455229801,
+        "t2_time": 55.05092708686532,
+        "t2_time_error": 3.601262416430167
+      }
+    }
+  }
+}
