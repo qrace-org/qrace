@@ -70,12 +70,13 @@ start script as these are automatically loaded for you._
 
 A device recalibrates with the calibrator `BCC_CALIBRATOR` names:
 
-| `BCC_CALIBRATOR` | Install | Recalibrates with |
-| --- | --- | --- |
-| `none` (default) | the backend alone | nothing: the device keeps its seed's calibration |
-| `rfqontrol-tuner` | `uv sync --extra rfqontrol-tuner` | rfqontrol-tuner, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE`, `BCC_CALIBRATION_SPI_CONFIG_FILE` and `BCC_CALIBRATION_NODE_CONFIG_FILE` |
+| `BCC_CALIBRATOR` | Recalibrates with |
+| --- | --- |
+| `rfqontrol-tuner` (default) | rfqontrol-tuner, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE`, `BCC_CALIBRATION_SPI_CONFIG_FILE` and `BCC_CALIBRATION_NODE_CONFIG_FILE` |
+| `none` | nothing: the device keeps its seed's calibration |
 
-A device whose calibrator is not installed refuses to start, naming the extra to install.
+The backend installs rfqontrol-tuner. A device whose calibration configs are missing refuses to
+start, naming the file; set `BCC_CALIBRATOR=none` for one that is never recalibrated.
 
 rfqontrol-tuner reads device and SPI configs in tergite-tuner's formats. Its node config names
 only rfqontrol-tuner's nodes, as it refuses any other, and gives each sweep's range:

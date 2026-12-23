@@ -125,8 +125,8 @@ BCC_ENV_FILE="$PWD/loke.env:$PWD/thor.env" bcc start
 The deb and the macOS installer install `build/bcc`: uv's build of Python, with the
 dependencies `uv.lock` pins and the backend's wheel installed into it, and a `bcc` script
 that runs it. It builds for the machine's own OS and architecture, in a few minutes, and
-needs git to have access to Next Labs' copy of rfqontrol, and Rust
-(`pkg/build-linux.sh` installs it in a container). It leaves rfqontrol's wheel in
+needs git to have access to Next Labs' copies of rfqontrol and rfqontrol-tuner, and Rust
+(`pkg/build-linux.sh` installs it in a container). It leaves their wheels in
 `build/rfqontrol`.
 
 ```shell
@@ -140,9 +140,9 @@ The wheel that `uv tool install` installs runs the same `bcc` with no service ar
 outside the checkout.
 
 CI builds both packages on every `v*` tag, installs each, smoke-tests a device on clusters
-and simulated ones, and attaches them to the release with rfqontrol's wheel of each
-platform. GitHub's builds read rfqontrol with the `RFQONTROL_DEPLOY_TOKEN` secret, a deploy
-token of its project with the `read_repository` scope and the username `tergite-backend`
-(its CI tests read rfqontrol-tuner too, with `RFQONTROL_TUNER_DEPLOY_TOKEN`); GitLab's,
+and simulated ones, and attaches them to the release with rfqontrol's and rfqontrol-tuner's
+wheels of each platform. GitHub's builds read them with the `RFQONTROL_DEPLOY_TOKEN` and
+`RFQONTROL_TUNER_DEPLOY_TOKEN` secrets, deploy tokens of their projects with the
+`read_repository` scope and the username `tergite-backend`; GitLab's,
 with their job token, which each project's CI/CD settings must allow. The macOS runner gets
 Rust through rustup the first time, in its home folder.

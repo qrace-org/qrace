@@ -80,7 +80,7 @@ def get_calibrator(
         the calibrator; none for the name none
 
     Raises:
-        ModuleNotFoundError: the calibrator {name} needs tergite-backend[{name}] ...
+        ModuleNotFoundError: the calibrator {name} needs {module}, which is not installed
         FileNotFoundError: {owner}'s config {file} not found
     """
     if name == "none":
@@ -89,8 +89,8 @@ def get_calibrator(
         module = importlib.import_module(_CALIBRATOR_MODULE)
     except ModuleNotFoundError as exp:
         raise ModuleNotFoundError(
-            f"the calibrator {name} needs tergite-backend[{name}], but {exp.name} "
-            f"is not installed; install it, or set BCC_CALIBRATOR to none",
+            f"the calibrator {name} needs {exp.name}, which is not installed; "
+            f"reinstall the backend, or set BCC_CALIBRATOR to none",
             name=exp.name,
         ) from exp
     return module.create_calibrator(files)

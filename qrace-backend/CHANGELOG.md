@@ -36,7 +36,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Changed the pulse limits to count a `barrier;` in a `cal` block that names no frame as it is played, lining up every
   frame of the block, so such a shot's blocks may count as longer
 - Changed rfqontrol to a dependency of the backend
-- Changed the default `BCC_CALIBRATOR` from `tuner` to `none`
+- Changed rfqontrol-tuner to a dependency of the backend, and the default `BCC_CALIBRATOR` from `tuner` to
+  `rfqontrol-tuner`; the installers ship its wheel, built as rfqontrol's is
 - Changed `quantify-config.json` to `hardware-config.json`, `quantify-metadata.yml` to `instruments.yml`, and their
   settings to `BCC_HARDWARE_CONFIG_FILE` and `BCC_INSTRUMENTS_FILE`. The old names are not read. The files' formats are
   unchanged. An env file or variable that still has the old keys, or `BCC_EXECUTOR_TYPE` other than `rfqontrol`, is

@@ -66,11 +66,13 @@ jobs:
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: pkg/build.sh
         env: &read_rfqontrol
-          # lets git, and so uv, read rfqontrol on Next Labs' GitLab, with a deploy token of
-          # that project whose username is tergite-backend
-          GIT_CONFIG_COUNT: 1
+          # lets git, and so uv, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab, with a
+          # deploy token of each project whose username is tergite-backend
+          GIT_CONFIG_COUNT: 2
           GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
           GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
+          GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
+          GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
       - run: pkg/package.sh deb
       - name: Install the package and load an instance with it
         # the runner's apt lists can be out of date for the deb's dependencies
@@ -78,7 +80,7 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ./dist/*.deb
           sudo pkg/smoke-test.sh
-      # rfqontrol is not on PyPI, so the release ships its wheel of this platform
+      # rfqontrol and rfqontrol-tuner are not on PyPI, so the release ships their wheels of this platform
       - run: cp build/rfqontrol/*.whl dist/
       - uses: actions/upload-artifact@v4
         with:

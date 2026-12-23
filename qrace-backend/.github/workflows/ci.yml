@@ -40,7 +40,7 @@ jobs:
           GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
           GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
         run: |
-          uv sync --dev --extra rfqontrol-tuner
+          uv sync --dev
           uv run ruff format --check
           uv run ruff check
           uv run pytest tests -n 4 --dist=worksteal -m "not real_time"

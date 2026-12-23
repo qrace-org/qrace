@@ -42,13 +42,13 @@ cd tergite-backend
 - Install the dependencies and activate the environment
 
 ```shell
-uv sync --dev --extra rfqontrol-tuner
+uv sync --dev
 source .venv/bin/activate
 ```
 
-  `--extra rfqontrol-tuner` adds rfqontrol-tuner, which recalibrates the device when
-  `BCC_CALIBRATOR` names it; see [Calibrators](docs/configuration.md#calibrators). rfqontrol is
-  built from its source, which needs [Rust](https://rustup.rs).
+  rfqontrol and rfqontrol-tuner, which recalibrates the device (see
+  [Calibrators](docs/configuration.md#calibrators)), are built from their sources, which needs
+  [Rust](https://rustup.rs).
 
 - Generate the backend's key pair. MSS checks the backend's events with its public key.
 

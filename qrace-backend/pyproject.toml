@@ -63,13 +63,11 @@ dependencies = [
     "xarray",
     # reads jobs' circuits and runs them, on the clusters or on its twin of a chip
     "rfqontrol",
+    # recalibrates the device, unless the setting calibrator is none
+    "rfqontrol-tuner",
     # instruments.yml
     "pyyaml~=6.0.2",
 ]
-
-[project.optional-dependencies]
-# the calibrator the device recalibrates with, when the setting calibrator names it
-rfqontrol-tuner = ["rfqontrol-tuner"]
 
 [dependency-groups]
 dev = [

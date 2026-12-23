@@ -91,6 +91,8 @@ def sim_1q_rest_client(
     monkeypatch.setenv("BCC_DEFAULT_PREFIX", TEST_DEFAULT_PREFIX_SIM_1Q)
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_SIMQ1_BACKEND_SETTINGS_FILE)
     monkeypatch.setenv("BCC_CALIBRATION_SEED", f"{sim_1q_seed_file}")
+    # recalibrated only by the tests that set a calibrator
+    monkeypatch.setenv("BCC_CALIBRATOR", "none")
     use_test_durations(mocker)
     import settings
 
@@ -109,6 +111,8 @@ def sim_2q_rest_client(
     monkeypatch.setenv("BCC_DEFAULT_PREFIX", TEST_DEFAULT_PREFIX_SIM_2Q)
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_SIMQ2_BACKEND_SETTINGS_FILE)
     monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_SIM_2Q_SEED_FILE)
+    # recalibrated only by the tests that set a calibrator
+    monkeypatch.setenv("BCC_CALIBRATOR", "none")
     use_test_durations(mocker)
     import settings
 

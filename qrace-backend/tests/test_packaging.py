@@ -97,25 +97,21 @@ def _run_from_wheel(
     )
 
 
-# what the calibrator's extra installs, which the core never imports
-_NOT_IMPORTED = ("rfqontrol_tuner",)
-# what runs circuits, which only the heavy worker's executor imports
-_HEAVY = ("libs.quantum_executor.rfqontrol.executor", "rfqontrol.twin")
+# what runs circuits and recalibrates, which only the heavy worker's executor imports
+_HEAVY = (
+    "libs.quantum_executor.rfqontrol.executor",
+    "rfqontrol.twin",
+    "rfqontrol_tuner",
+)
 
 
-def test_the_core_imports_with_no_extra_installed():
-    """Every module but the executor's own imports without the calibrator's extra, and
-    without loading the executor, its twin or its results, so the API and the scheduler
-    start light; they load rfqontrol itself, which reads the circuits of jobs"""
+def test_the_core_imports_without_the_executor():
+    """Every module but the executor's own imports without loading the executor, its
+    twin, its results or the calibrator, so the API and the scheduler start light; they
+    load rfqontrol itself, which reads the circuits of jobs"""
     script = f"""
-import importlib, importlib.abc, pkgutil, sys
+import importlib, pkgutil, sys
 
-class Blocker(importlib.abc.MetaPathFinder):
-    def find_spec(self, name, path=None, target=None):
-        if name.split(".")[0] in {_NOT_IMPORTED!r}:
-            raise ModuleNotFoundError(f"No module named {{name!r}}", name=name)
-
-sys.meta_path.insert(0, Blocker())
 _EXECUTORS = ("libs.quantum_executor.rfqontrol",)
 import main, settings
 for package in ("api", "services", "utils", "libs"):

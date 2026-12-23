@@ -245,7 +245,7 @@ class ExecutorOptions:
     calibration_device_config: Optional[PathLike[str]] = None
     calibration_spi_config: Optional[PathLike[str]] = None
     calibration_seed_file: Optional[PathLike[str]] = None
-    calibrator: Literal["rfqontrol-tuner", "none"] = "none"
+    calibrator: Literal["rfqontrol-tuner", "none"] = "rfqontrol-tuner"
 
 
 _STAGE_VERBOSE_NAME_MAP: Dict[Stage, str] = {

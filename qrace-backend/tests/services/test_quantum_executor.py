@@ -121,15 +121,15 @@ def test_an_executor_without_a_calibrator_never_recalibrates(tmp_path):
     executor.close()
 
 
-def test_a_calibrator_not_installed_is_refused_naming_its_extra(tmp_path, mocker):
+def test_a_calibrator_not_installed_is_refused_naming_what_is_missing(tmp_path, mocker):
     mocker.patch(
         "importlib.import_module",
-        side_effect=ModuleNotFoundError("No module named 'rfqontrol_tuner'", name="x"),
+        side_effect=ModuleNotFoundError(
+            "No module named 'rfqontrol_tuner'", name="rfqontrol_tuner"
+        ),
     )
 
-    with pytest.raises(
-        ModuleNotFoundError, match=r"tergite-backend\[rfqontrol-tuner\]"
-    ):
+    with pytest.raises(ModuleNotFoundError, match="needs rfqontrol_tuner"):
         get_calibrator("rfqontrol-tuner", CalibrationFiles(*[tmp_path] * 4))
 
 

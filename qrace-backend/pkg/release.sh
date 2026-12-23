@@ -17,6 +17,8 @@ for file in $(cat published/*); do
 	tergite-backend-*.pkg) name="Backend for macOS (Apple silicon)" ;;
 	rfqontrol-*linux*.whl) name="rfqontrol for Linux (Python wheel, amd64)" ;;
 	rfqontrol-*macosx*.whl) name="rfqontrol for macOS (Python wheel, Apple silicon)" ;;
+	rfqontrol_tuner-*linux*.whl) name="rfqontrol-tuner for Linux (Python wheel, amd64)" ;;
+	rfqontrol_tuner-*macosx*.whl) name="rfqontrol-tuner for macOS (Python wheel, Apple silicon)" ;;
 	*) name=$file ;;
 	esac
 	links=$(jq --arg name "$name" --arg url "$api/packages/generic/tergite-backend/$version/${file//+/%2B}" \

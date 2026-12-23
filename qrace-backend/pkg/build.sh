@@ -27,8 +27,8 @@ cp -R "$(dirname "$(dirname "$(realpath "$python")")")" "$out/python"
 uv export --frozen --no-dev --no-emit-project --no-hashes \
 	-o build/requirements.txt >/dev/null
 pkg/build-rfqontrol.sh build/requirements.txt build/rfqontrol
-# rfqontrol as that wheel, not from git
-grep -v '^rfqontrol ' build/requirements.txt >build/requirements-pypi.txt
+# rfqontrol and rfqontrol-tuner as those wheels, not from git
+grep -v -e '^rfqontrol ' -e '^rfqontrol-tuner ' build/requirements.txt >build/requirements-pypi.txt
 # through the sdist, so that the wheel holds nothing a past build left in build/
 uv build --out-dir build/wheel >/dev/null
 uv pip install --python "$out/python/bin/python3" --break-system-packages --no-deps \
