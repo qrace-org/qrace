@@ -1,8 +1,10 @@
 # The dispatcher: how jobs move through the workers
 
 This page is for contributors who change how jobs are scheduled. The booking rules as users
-see them are in [booking_and_queuing.md](booking_and_queuing.md). The code is in
-`crates/bcc-scheduler`, its loop in `src/dispatcher.rs`.
+see them are in [booking_and_queuing.md](booking_and_queuing.md). A worker's loop is the
+scheduler lib, `crates/libs/scheduler`; what it runs for each device, and in what order, is
+`crates/bcc/src/cli/worker/dispatcher.rs`; the steps themselves and the queries that claim
+jobs are in the jobs service, `crates/services/jobs/src/steps.rs` and `queue.rs`.
 
 BCC has no queue. Each job is a row in the SQL `job` table. When a worker is free, it queries
 that table to decide what to run next, with the booking rules written into the query. A
@@ -138,7 +140,7 @@ flowchart TD
 
 ## Waking the workers
 
-A worker with nothing to do waits (`src/wakeups.rs`) on a UDP
+A worker with nothing to do waits (`crates/libs/scheduler/src/wakeups.rs`) on a UDP
 socket bound to a free loopback port. The worker writes that port to
 `<storage root>/<device>/wakeups/<kind>-<pid>.port`. Whoever adds work reads the port files
 and sends each worker an empty datagram, always after committing the change. The worker
@@ -177,7 +179,7 @@ Cancelling a job wakes no one, because it adds no work.
 ### The wait's timeout
 
 Nothing sends a datagram when time passes, so each worker computes its own timeout
-(`src/dispatcher.rs`):
+(`crates/bcc/src/cli/worker/dispatcher.rs`):
 
 - A **light worker** waits at most `BCC_MAX_WORKER_WAIT_TIME` (5 s by default).
 - A **heavy worker** with a job in `EXEC_Q` wakes at the next moment the booking rule could
@@ -206,7 +208,7 @@ its timeout.
 ### Worker deadlines
 
 Each worker sends `bcc start` its deadline over its standard input, a socket
-(`src/deadline.rs`), and `bcc start` checks it every 5 s. The worker moves its deadline as it
+(`crates/libs/scheduler/src/deadline.rs`), and `bcc start` checks it every 5 s. The worker moves its deadline as it
 goes:
 
 - before a stage: the stage's time limit, plus `BCC_MSS_RESPONSE_TIMEOUT` to tell MSS, plus a
@@ -222,7 +224,7 @@ run. `bcc start` then restarts it alone, as it does a worker that stopped, after
 minutes. The
 killed worker's job is later failed as overdue.
 
-`bcc start` notifies systemd's watchdog (`WATCHDOG=1`, in `src/systemd.rs`) on every check
+`bcc start` notifies systemd's watchdog (`WATCHDOG=1`, in `crates/libs/supervisor/src/systemd.rs`) on every check
 that finds the API running, a worker waiting to restart or not, so the watchdog restarts the
 backend only when `bcc start` itself hangs. A worker run alone as a unit's main process
 notifies the watchdog itself, from a thread, while its deadline holds.

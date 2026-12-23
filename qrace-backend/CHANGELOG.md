@@ -38,6 +38,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   device with to the devices service, and the dispatcher that composes them to `bcc worker`
 - Moved the rules behind the routes into the services: booking and cancelling a booking, and
   submitting, cancelling and deleting a job, and a deleted user's jobs
+- Redrew the code map in `docs/design.md` as interface, services and libs, with the way a job
+  upload travels through them
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

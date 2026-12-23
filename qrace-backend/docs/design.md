@@ -16,7 +16,7 @@ Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 | Part | Path | Role |
 | --- | --- | --- |
 | **API** | `crates/bcc/src/http/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
-| **Workers** | `crates/bcc-scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
+| **Workers** | `crates/bcc/src/cli/worker/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
 | **Executor** | `crates/libs/executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
 
 It is one Rust binary, `bcc`, with rfqontrol and rfqontrol-tuner linked into it.
@@ -95,33 +95,70 @@ How the stages, the booking rules, wake-ups and timeouts work:
 
 ## Code map
 
+The code is in three parts, so that a request can be followed down the tree:
+
+- **Interface**, `crates/bcc`: every way a user reaches the backend, its HTTP routes and its
+  commands.
+- **Services**, `crates/services`: what the backend is for, a crate each, each owning its
+  tables.
+- **Libs**, `crates/libs`: what the services use but are not about.
+
 ```
 .
 ├── crates/
-│   ├── bcc/             # the `bcc` command: start, serve, worker, check-gate-level
-│   ├── bcc/src/http/    # HTTP: routes, authentication, error mapping
-│   ├── bcc-scheduler/   # jobs' stages, the dispatcher, recalibration, the supervisor
-│   ├── bcc-executor/    # running circuits on the clusters or the twin
-│   ├── bcc-calibrator/  # recalibration with rfqontrol-tuner
-│   ├── bcc-circuits/      # reading, refusing and compiling circuits
-│   ├── bcc-results/     # result files, memory, discrimination
-│   ├── bcc-mss/         # the client to MSS, its events, signatures and job tokens
-│   ├── bcc-db/          # the SQL database: tables, queries, migrations
-│   └── bcc-config/      # each device's settings and config files
-├── tests/fixtures/      # the simulated devices' configs, shared by the tests
-├── pkg/                 # the deb, the macOS installer, provisioning
+│   ├── bcc/                    # the interface
+│   │   ├── openapi/            # the OpenAPI schema and its pages
+│   │   └── src/
+│   │       ├── http/           # the API: server, router, middleware, request, reply
+│   │       │   └── routes/     # a file a resource, each opening with its table of routes
+│   │       └── cli/            # the commands: start, serve, worker, check-gate-level
+│   │           └── worker/     # the dispatcher, which hands the services to the scheduler
+│   ├── services/
+│   │   ├── access/             # users, MSS's request signatures and nonces, job tokens
+│   │   ├── bookings/           # bookings and their rules
+│   │   ├── devices/            # what a device publishes, its switch, what a worker runs it with
+│   │   ├── jobs/               # jobs: upload, store, queue, stages, tasks, MSS updates
+│   │   └── recalibration/      # when recalibrations are due, and running one
+│   └── libs/
+│       ├── scheduler/          # a worker's loop, wake-ups and time limits
+│       ├── supervisor/         # what `bcc start` runs the processes under; systemd
+│       ├── circuits/           # reading, refusing and compiling circuits
+│       ├── executor/           # running circuits on the clusters or the twin
+│       ├── calibrator/         # recalibration with rfqontrol-tuner
+│       ├── results/            # result files, memory, discrimination
+│       ├── mss/                # the client to MSS, its keys, and the events kept for it
+│       ├── db/                 # the SQL database: connection, statements, migrations, locks
+│       ├── config/             # each device's settings and config files
+│       └── validation/         # checking JSON bodies and values as the Python API did
+├── examples/                   # example configs, which the packages install
+├── tests/fixtures/             # the simulated devices' configs, shared by the tests
+├── pkg/                        # the deb, the macOS installer, provisioning
 ├── docs/
-└── dev/                 # start_bcc.sh, the OpenAPI schema
+└── dev/                        # start_bcc.sh
 ```
+
+### Following a request
+
+A job upload enters at `POST /jobs` in `http/routes/jobs.rs`. The route reads the form,
+checks the job token with `http/middleware/auth.rs`, which asks the access service, and calls
+the jobs service's `actions::enqueue`, which stores the job and wakes the heavy worker.
+
+The heavy worker, `bcc worker`, runs `cli/worker/dispatcher.rs` under the scheduler lib. For
+each device in turn the dispatcher keeps the jobs and recalibrations right and calls the jobs
+service's `steps`, which claim the next job from `queue.rs`, run its stage's task from
+`tasks.rs` on the executor lib, and move it on with `stages.rs`. A recalibration due runs
+through the recalibration service's `run.rs`. MSS hears of each change through the jobs
+service's `updates.rs`.
 
 ### Layers
 
-The crates depend one way: `bcc` on the API and the scheduler, those on the executor, device,
-results, MSS and database crates, and all on `bcc-config`, which depends on none of them.
-Cargo refuses a cycle.
+Dependencies point inward: the interface calls services and libs; services call libs, and
+other services without a cycle; libs call neither. A lib that needs a service's behaviour takes
+it as an argument: the scheduler runs whatever implements its `Work` trait, which
+`cli/worker` gives it. Cargo refuses a cycle.
 
-- A **route** resolves what it depends on, calls one or two functions of the crates below and
-  returns the result. SQL, MSS's protocol and the executor live below it.
+- A **route** reads its request, checks its caller and calls a service. SQL, MSS's protocol and
+  the executor live below it, and status codes only in `http/reply`.
 - A function takes the device's resources as an argument and never reaches for a global. This
   is what lets one process serve several devices, and lets tests swap the executor, through the
   `Executor` trait.

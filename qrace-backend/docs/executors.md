@@ -15,7 +15,7 @@ driver on Qblox clusters, or on rfqontrol's twin of a simulated chip (see
 
 The executor holds the state a device's jobs run with: its instruments, real clusters or the
 twin of a simulated chip. A heavy worker drives it through the `Executor` trait
-(`crates/bcc-scheduler/src/executor.rs`):
+(`crates/libs/executor/src/shared.rs`):
 
 | Method | Does |
 | --- | --- |
@@ -218,7 +218,7 @@ current when it starts, as a real rack keeps it from the recalibration before.
    with the device's calibration, into what your backend runs, and keep that readout with it.
    Refuse anything you cannot play.
 3. **Load it** where the heavy worker builds its executor
-   (`crates/bcc-scheduler/src/resources.rs`), by a new setting in
+   (`crates/services/devices/src/resources.rs`), by a new setting in
    `crates/libs/config/src/settings.rs` or a section of the backend config.
 4. **Wire it up.** Add its settings to `examples/env.example` and example configs beside
    `hardware-config.example.json`, and have `pkg/provision.sh` write them for a new instance.
