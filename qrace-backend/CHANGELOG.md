@@ -11,6 +11,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Fixed a job waiting to execute failing after a rollback from the Rust backend: one whose experiments' metadata
   is not there is preprocessed again from its uploaded file.
+- Fixed `calib_device_config.example.toml` giving the example device's couplers no control and target qubits or
+  parking currents, which stopped a recalibration of the examples at rfqontrol-tuner's config check
 
 ## [2027.01.0-rc.2] - 2026-12-23
 
