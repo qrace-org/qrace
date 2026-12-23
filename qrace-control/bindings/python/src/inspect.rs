@@ -70,6 +70,8 @@ summary! {
         highest_hardware_qubit: Option<u64>,
         calibrations: Vec<CalibrationSummary>,
         externs: Vec<ExternSummary>,
+        /// The frames that `cal`s and `defcal`s name, in the order they are first named.
+        frames: Vec<String>,
     }
 }
 
@@ -108,6 +110,7 @@ pub(crate) fn inspect_program(
             .map(get_register)
             .collect(),
         highest_hardware_qubit: summary.highest_hardware_qubit,
+        frames: summary.frames,
         calibrations: (summary.calibrations.into_iter())
             .map(|one| CalibrationSummary {
                 name: one.name,

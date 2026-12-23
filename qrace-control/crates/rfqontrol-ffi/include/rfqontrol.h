@@ -1421,7 +1421,8 @@ RfqStatus rfq_qasm_parse(const char *qasm, char **json);
 // `options` is null, or gives the files the program includes. `*json` becomes an object of
 // `qubit_registers` and `bit_registers` (each `name`, `size`, `is_global`),
 // `highest_hardware_qubit` (a number or null), `calibrations` (`name`, `qubits`,
-// `argument_count`, `has_result`) and `externs` (`name`, `argument_count`). Free it with
+// `argument_count`, `has_result`), `externs` (`name`, `argument_count`) and `frames` (names).
+// Free it with
 // `rfq_free_string`.
 //
 // # Safety

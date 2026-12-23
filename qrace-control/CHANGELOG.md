@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Rust, `RfqontrolError.detail` (one of `rfqontrol.errors`) and `.reason` in Python,
   `rfq_last_error_detail` in C and `Error.Detail` in Go.
 - `inspect_program` in Rust and Python (`qasm.Inspect` in Go, `rfq_qasm_inspect` in C): the registers, highest hardware qubit, `defcal`s and
-  `extern`s of a program, from parsing it alone.
+  `extern`s of a program, and the frames its calibrations name, from parsing it alone.
 - `max_operations` among the conversion options (Python, Go `MaxOperations`, and
   `rfq_conversion_options_set_max_operations` in C): a program whose schedule would have more
   is refused as it is converted, so that a short program cannot ask for millions of passes.

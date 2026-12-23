@@ -1763,6 +1763,11 @@ class ProgramSummary:
     def calibrations(self) -> list[CalibrationSummary]: ...
     @property
     def externs(self) -> list[ExternSummary]: ...
+    @property
+    def frames(self) -> list[str]:
+        """The frames that `cal`s and `defcal`s name, in the order they are first named: what
+        they play on, change, read, capture on, delay or bar. Whether a device or the program
+        has them is not looked at."""
 
 def inspect_program(
     program: str, *, includes: abc.Mapping[str, str] | None = None

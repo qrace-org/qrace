@@ -169,6 +169,8 @@ type ProgramSummary struct {
 	HighestHardwareQubit *uint64              `json:"highest_hardware_qubit"`
 	Calibrations         []CalibrationSummary `json:"calibrations"`
 	Externs              []ExternSummary      `json:"externs"`
+	// Frames are those that cals and defcals name, in the order they are first named.
+	Frames []string `json:"frames"`
 }
 
 // RegisterSummary is a register a program declares. A size of 1 is that of one declared

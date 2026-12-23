@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    self, ClassicalType, ClassicalTypeKind, Expression, Span, Statement, StatementKind,
+    self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Operand, Span, Statement,
+    StatementKind,
 };
 use rfqontrol_qasm::{get_highest_hardware_qubit, parse};
 use serde::Serialize;
 
+use super::calibrations::is_of_calibration;
 use super::options::get_error_in_file;
 use super::values::{Value, Variables};
 use super::{GATE_LIBRARIES, MAX_DEPTH, get_error};
@@ -27,6 +29,10 @@ pub struct ProgramSummary {
     pub calibrations: Vec<CalibrationSummary>,
     /// The `extern` declarations, in the order they are in.
     pub externs: Vec<ExternSummary>,
+    /// The frames that `cal`s and `defcal`s name, in the order they are first named:
+    /// what they play on, change, read, capture on, delay or bar. Whether a device or the
+    /// program has them is not looked at.
+    pub frames: Vec<String>,
 }
 
 /// A register a program declares.
@@ -68,6 +74,8 @@ struct Inspection<'a> {
     failed: BTreeMap<String, Error>,
     /// The text of the file that is read.
     text: String,
+    /// Inside a calibration, the names that stand for its qubits, which are no frames.
+    calibration: Option<Vec<String>>,
 }
 
 /// Reads what a program, and the files it includes, declare. Nothing is converted, so
@@ -87,6 +95,7 @@ pub fn inspect_program(
         depth: 0,
         failed: BTreeMap::new(),
         text: String::new(),
+        calibration: None,
     };
     inspection.add_text(program)?;
     Ok(inspection.summary)
@@ -119,7 +128,85 @@ impl Inspection<'_> {
         Ok(())
     }
 
+    fn add_calibration(&mut self, qubits: Vec<String>, body: &[Statement]) -> Result<()> {
+        let outer = self.calibration.replace(qubits);
+        let result = self.add_block(body);
+        self.calibration = outer;
+        result
+    }
+
+    fn add_frame(&mut self, name: &str) {
+        if !self.summary.frames.iter().any(|frame| frame == name) {
+            self.summary.frames.push(name.to_owned());
+        }
+    }
+
+    /// The frames of the calls in an expression of a calibration.
+    fn add_frames_of(&mut self, expression: &Expression) {
+        match &expression.kind {
+            ExpressionKind::FunctionCall { name, arguments } => {
+                if is_of_calibration(&name.name)
+                    && name.name != "newframe"
+                    && let Some(ExpressionKind::Identifier { name }) =
+                        arguments.first().map(|argument| &argument.kind)
+                {
+                    self.add_frame(name);
+                }
+                for argument in arguments {
+                    self.add_frames_of(argument);
+                }
+            }
+            ExpressionKind::UnaryExpression { expression, .. } => self.add_frames_of(expression),
+            ExpressionKind::BinaryExpression { lhs, rhs, .. } => {
+                self.add_frames_of(lhs);
+                self.add_frames_of(rhs);
+            }
+            ExpressionKind::Cast { argument, .. } => self.add_frames_of(argument),
+            _ => {}
+        }
+    }
+
+    /// The frames that a statement of a calibration names.
+    fn add_frames(&mut self, statement: &StatementKind) {
+        let Some(qubits) = self.calibration.clone() else {
+            return;
+        };
+        match statement {
+            StatementKind::ExpressionStatement { expression }
+            | StatementKind::ClassicalAssignment {
+                rvalue: expression, ..
+            }
+            | StatementKind::ReturnStatement {
+                expression: Some(ast::Value::Expression(expression)),
+            }
+            | StatementKind::ClassicalDeclaration {
+                init_expression: Some(ast::Value::Expression(expression)),
+                ..
+            } => self.add_frames_of(expression),
+            StatementKind::DelayInstruction {
+                qubits: operands, ..
+            }
+            | StatementKind::QuantumBarrier { qubits: operands } => {
+                for operand in operands {
+                    let Operand::Identifier(identifier) = operand else {
+                        continue;
+                    };
+                    let name = &identifier.name;
+                    let is_qubit = name.starts_with('$')
+                        || qubits.contains(name)
+                        || (self.summary.qubit_registers.iter())
+                            .any(|register| register.name == *name);
+                    if !is_qubit {
+                        self.add_frame(name);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
+        self.add_frames(&statement.kind);
         match &statement.kind {
             StatementKind::Include { filename } => self.add_include(statement, filename)?,
             StatementKind::QubitDeclaration { qubit, size } => {
@@ -167,10 +254,13 @@ impl Inspection<'_> {
                     argument_count: arguments.len() as u64,
                     has_result: return_type.is_some(),
                 });
-                self.add_block(body)?;
+                let qubits = qubits.iter().map(|qubit| qubit.name.clone()).collect();
+                self.add_calibration(qubits, body)?;
             }
-            StatementKind::CalibrationStatement { body }
-            | StatementKind::CompoundStatement { statements: body }
+            StatementKind::CalibrationStatement { body } => {
+                self.add_calibration(Vec::new(), body)?;
+            }
+            StatementKind::CompoundStatement { statements: body }
             | StatementKind::Box { body, .. }
             | StatementKind::SubroutineDefinition { body, .. }
             | StatementKind::WhileLoop { block: body, .. }

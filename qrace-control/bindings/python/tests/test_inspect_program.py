@@ -52,3 +52,22 @@ def test_what_cannot_be_read_is_refused(program):
         inspect_program(program)
 
     assert raised.value.kind == ErrorKind.INVALID_INPUT
+
+
+def test_it_reports_the_frames_that_calibrations_name():
+    program = """OPENQASM 3.0;
+defcalgrammar "openpulse";
+qubit[2] q;
+defcal x a { play(q12_drive, scale(constant(0.1, 8ns), get_scale(other))); }
+cal {
+    barrier q12_drive, q, $1, blob;
+    if (true) { delay[8ns] q13_drive; }
+    bit c = capture_v1(q12_readout, 1us);
+    shift_phase(q12_drive, 1.0);
+}
+barrier q;
+"""
+
+    frames = inspect_program(program).frames
+
+    assert frames == ["q12_drive", "other", "blob", "q13_drive", "q12_readout"]
