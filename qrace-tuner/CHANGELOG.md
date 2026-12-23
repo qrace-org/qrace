@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `AGENTS.md` for coding agents, and the layout rules in `CONTRIBUTING.md`: where each kind of code goes.
+
 ### Changed
 
 - The crates are grouped by what they are for: the C ABI in `crates/interface/c`, the tuner in

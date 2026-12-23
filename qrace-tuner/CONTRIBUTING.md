@@ -86,6 +86,34 @@ loads its fitting models from their file. A node whose analysis is ported adds i
 - **No number about a chip is written into a program or an analysis.**
 - **A chip that a node cannot tune is a fixture too**: add it to `tests/chips/` with the fix.
 
+### Layout
+
+The folders show the architecture, so that the path from a caller to a node can be read off the tree.
+
+1. **Three parts.** `crates/interface` is how a caller reaches the library from another language: the C ABI,
+   with the wrappers in `bindings/`. `crates/tuner` is what the library is for: the Rust API, the session, the
+   device state and its file, and the nodes. `crates/libs` holds what the tuner builds on and that knows
+   nothing of it: the fitting layer.
+2. **Follow the caller.** What only a caller from another language needs is interface. What knows of a node,
+   a device or a session is the tuner. What would serve any caller, knowing neither, is a lib.
+3. **Inward only.** The interface calls the tuner; the tuner calls the libs; a lib calls nothing of ours.
+4. **A folder holds one kind of thing, and so does a file.** A module that writes a coupler's gates does not
+   also tune. A file past about a thousand lines of code is usually doing several things: split it along them,
+   into a folder of modules named for each.
+5. **Utils stay by their user.** A helper used in one module sits in it; once a second crate needs it, it
+   moves to a lib.
+6. **The root holds what tools look for there**, and the README, CONTRIBUTING, CHANGELOG and AGENTS. The
+   design, the roadmap and the reference are in `docs/src/`.
+
+| Task | Where |
+| --- | --- |
+| A node | `crates/tuner/src/nodes/<name>/`, listed in `nodes/mod.rs`, with its page in `docs/src/nodes/` |
+| How a session tunes, measures or searches | `crates/tuner/src/session/` |
+| A gate or a field of the device file | `crates/tuner/src/device_file/` |
+| A Clifford group | `crates/tuner/src/clifford/` |
+| A model or a fit that knows nothing of nodes | `crates/libs/fit` |
+| A function of the C ABI | `crates/interface/c`, then its header and the Go and Python wrappers |
+
 ### Code structure
 
 Code reads like an article: the overview first, the detail below it.
@@ -129,7 +157,9 @@ Code reads like an article: the overview first, the detail below it.
 - **Every function in the C ABI documents** who owns each pointer it takes or returns, and which function frees
   it.
 - **Tests**: the name says what is tested; a comment only when the why is not obvious. Unit tests sit in a `tests`
-  module at the bottom of the file they test; tests of a crate's public API sit in its `tests/` folder.
+  module at the bottom of the file they test, or, once they outgrow the code, in a `tests.rs` beside it
+  (`foo.rs` + `foo/tests.rs` with `#[cfg(test)] mod tests;`); tests of a crate's public API sit in its `tests/`
+  folder.
 - **License header** on every file, with a copyright line per contributing party:
 
   ```rust
