@@ -42,8 +42,9 @@ use std::rc::Rc;
 use rfqontrol_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 use rfqontrol_qasm::Program;
 use rfqontrol_qasm::ast::{
-    self, AssignmentOperator, ClassicalTypeKind, Expression, ExpressionKind, GateModifierName,
-    Identifier, Measurement, Operand, QuantumGateModifier, Span, Statement, StatementKind,
+    self, AssignmentOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind,
+    GateModifierName, Identifier, Measurement, Operand, QuantumGateModifier, Span, Statement,
+    StatementKind,
 };
 
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
@@ -517,6 +518,8 @@ impl Converter<'_> {
         }
     }
 
+    /// Every statement of a body that is called or included goes through this, so what an
+    /// arm works with is kept in a method of its own, and the frame of this one small.
     fn add_prepared_statement(&mut self, statement: &Statement) -> Result<()> {
         let span = statement.span;
         self.end_run_before(statement);
@@ -525,17 +528,7 @@ impl Converter<'_> {
         }
         match &statement.kind {
             StatementKind::Pragma { .. } => Ok(()),
-            StatementKind::Include { filename } => {
-                if GATE_LIBRARIES.contains(&filename.as_str()) {
-                    if filename == OLD_GATE_LIBRARY {
-                        self.has_old_library = true;
-                    } else {
-                        self.has_library = true;
-                    }
-                    return Ok(());
-                }
-                self.add_include(span, filename)
-            }
+            StatementKind::Include { filename } => self.add_included(span, filename),
             StatementKind::CompoundStatement { statements } => self.add_block(statements),
             StatementKind::Box {
                 duration: None,
@@ -544,10 +537,7 @@ impl Converter<'_> {
             StatementKind::Box {
                 duration: Some(duration),
                 body,
-            } => {
-                let seconds = self.variables.get_duration(duration)?;
-                self.add_box(span, Some(seconds), body)
-            }
+            } => self.add_box_of_duration(span, duration, body),
             // A gate that is given a duration is a box of that length with the gate in it.
             StatementKind::QuantumGate {
                 modifiers,
@@ -555,183 +545,41 @@ impl Converter<'_> {
                 arguments,
                 qubits,
                 duration: Some(duration),
-            } => {
-                let kind = StatementKind::QuantumGate {
-                    modifiers: modifiers.clone(),
-                    name: name.clone(),
-                    arguments: arguments.clone(),
-                    qubits: qubits.clone(),
-                    duration: None,
-                };
-                let gate = Statement {
-                    span,
-                    annotations: Vec::new(),
-                    kind,
-                };
-                let seconds = self.variables.get_duration(duration)?;
-                self.add_timed(span, "gate", seconds, |converter| {
-                    converter.add_prepared(&gate)
-                })
-            }
+            } => self.add_gate_of_duration(span, modifiers, name, arguments, qubits, duration),
             StatementKind::EndStatement => {
                 self.has_ended = true;
                 Ok(())
             }
             StatementKind::QubitDeclaration { qubit, size } => {
-                if self.variables.is_in_block() {
-                    let message = "qubits are declared outside every block";
-                    return Err(get_error(ErrorKind::InvalidInput, span, message));
-                }
-                self.check_is_new(qubit)?;
-                self.registers
-                    .add_qubits(qubit, size.as_ref(), &self.variables)
+                self.add_qubit_declaration(span, qubit, size.as_ref())
             }
             StatementKind::ClassicalDeclaration {
                 classical_type,
                 identifier,
                 init_expression,
-            } => {
-                let value = match init_expression {
-                    Some(ast::Value::Expression(value)) => Some(value),
-                    _ => None,
-                };
-                if self.add_stretch(classical_type, identifier, value)?
-                    || self.add_read_phase(classical_type, identifier, value)?
-                {
-                    return Ok(());
-                }
-                let ClassicalTypeKind::BitType { size } = &classical_type.kind else {
-                    let value = match init_expression {
-                        None => None,
-                        Some(ast::Value::Expression(value)) => Some(value),
-                        Some(ast::Value::Measurement(_)) => {
-                            let message = "a qubit is measured into a bit";
-                            return Err(get_error(ErrorKind::InvalidInput, span, message));
-                        }
-                    };
-                    self.check_is_new(identifier)?;
-                    if let Some(value) = value
-                        && self.get_call(value).is_none()
-                        && !matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. })
-                        && self.get_measured(value).is_some()
-                    {
-                        return self.add_computed_variable(classical_type, identifier, value);
-                    }
-                    if let Some(value) = value.filter(|value| self.get_call(value).is_some()) {
-                        let given = self.get_given(value)?;
-                        let what = "variable";
-                        return self.variables.add_given(
-                            classical_type,
-                            identifier,
-                            given,
-                            what,
-                            false,
-                        );
-                    }
-                    if let Some(value) = value {
-                        self.check_is_known(value, "a value from")?;
-                    }
-                    return self
-                        .variables
-                        .add_variable(classical_type, identifier, value);
-                };
-                self.check_is_new(identifier)?;
-                self.registers
-                    .add_bits(identifier, size.as_deref(), &self.variables)?;
-                self.variables.add_bits(&identifier.name);
-                let target = Operand::Identifier(identifier.clone());
-                // Bits of a block that is done again are new ones.
-                let labels = self.registers.get_bits(&target, &self.variables)?;
-                self.clear_bits(&labels);
-                match init_expression {
-                    None => Ok(()),
-                    Some(ast::Value::Measurement(measure)) => {
-                        self.add_measurement(span, measure, Some(&target))
-                    }
-                    Some(ast::Value::Expression(value)) if self.is_measuring_call(value) => {
-                        self.add_measuring_call(value, &target)
-                    }
-                    Some(ast::Value::Expression(value)) => {
-                        self.add_bits_value(span, &target, AssignmentOperator::Assign, value)?;
-                        add_new(&mut self.initialized_bits, labels);
-                        Ok(())
-                    }
-                }
-            }
+            } => self.add_classical_declaration(
+                span,
+                classical_type,
+                identifier,
+                init_expression.as_ref(),
+            ),
             StatementKind::ConstantDeclaration {
                 classical_type,
                 identifier,
                 init_expression,
-            } => {
-                let ast::Value::Expression(value) = init_expression else {
-                    let message = "a constant is not a measurement";
-                    return Err(get_error(ErrorKind::InvalidInput, span, message));
-                };
-                if self.add_stretch(classical_type, identifier, Some(value))?
-                    || self.add_read_phase(classical_type, identifier, Some(value))?
-                {
-                    return Ok(());
-                }
-                self.check_is_new(identifier)?;
-                if self.get_call(value).is_some() {
-                    let given = self.get_given(value)?;
-                    let what = "constant";
-                    return self
-                        .variables
-                        .add_given(classical_type, identifier, given, what, true);
-                }
-                self.variables
-                    .add_constant(classical_type, identifier, value)
-            }
+            } => self.add_constant_declaration(span, classical_type, identifier, init_expression),
             StatementKind::QuantumGate {
                 modifiers,
                 name,
                 arguments,
                 qubits,
                 duration: _,
-            } => {
-                let gate = name.name.as_str();
-                if self.add_by_calibration(span, modifiers, name, arguments, qubits)? {
-                    return Ok(());
-                }
-                let is_standard = gates::get_angle_count(gate).is_some()
-                    || gates::is_on_two_qubits(gate)
-                    || expand::get_counts(gate).is_none();
-                if modifiers.is_empty()
-                    && !self.definitions.contains_key(gate)
-                    && (is_standard || self.is_native_swap(gate))
-                {
-                    return self.add_gate(name, arguments, qubits);
-                }
-                let file = self.file.clone();
-                let call = Call {
-                    span,
-                    modifiers,
-                    name: Some(name),
-                    arguments,
-                    file: file.as_deref(),
-                };
-                self.add_expanded(&call, qubits)
-            }
+            } => self.add_gate_statement(span, modifiers, name, arguments, qubits),
             StatementKind::QuantumPhase {
                 modifiers,
                 argument,
                 qubits,
-            } => {
-                if modifiers.is_empty() && qubits.is_empty() {
-                    // A global phase changes nothing that is measured.
-                    return self.variables.get_angle(argument).map(|_| ());
-                }
-                let file = self.file.clone();
-                let call = Call {
-                    span,
-                    modifiers,
-                    name: None,
-                    arguments: std::slice::from_ref(argument),
-                    file: file.as_deref(),
-                };
-                self.add_expanded(&call, qubits)
-            }
+            } => self.add_phase(span, modifiers, argument, qubits),
             StatementKind::QuantumGateDefinition {
                 name,
                 arguments,
@@ -750,54 +598,11 @@ impl Converter<'_> {
                 body,
                 ..
             } => self.add_calibration_definition(span, name, arguments, qubits, body),
-            StatementKind::QuantumReset { qubits } => {
-                let qubits = self.registers.get_qubits(qubits, &self.variables)?;
-                if self.has_calibrated_reset() {
-                    return self.add_calibrated_reset(span, &qubits);
-                }
-                // By a device's rules, each qubit is reset on its own.
-                let size = match self.get_rules() {
-                    Some(_) => 1,
-                    None => qubits.len().max(1),
-                };
-                for qubits in qubits.chunks(size) {
-                    let reset = GateOperation::Reset(QubitsGate {
-                        qubits: qubits.to_vec(),
-                        device_overrides: DeviceOverrides::new(),
-                    });
-                    self.tracks.add(&mut self.schedule, Some(qubits), reset);
-                }
-                Ok(())
-            }
+            StatementKind::QuantumReset { qubits } => self.add_reset(span, qubits),
             StatementKind::DelayInstruction { duration, qubits } => {
-                let duration = match self.get_delay(duration)? {
-                    Delay::Waited(seconds) => seconds,
-                    Delay::Stretched(delay) => {
-                        let qubits = self.get_all_qubits(qubits)?;
-                        self.tracks
-                            .add(&mut self.schedule, qubits.as_deref(), delay);
-                        return Ok(());
-                    }
-                };
-                let qubits = self.get_all_qubits(qubits)?;
-                if self.add_delay_on_grid(duration, qubits.as_deref()) {
-                    return Ok(());
-                }
-                if duration > 0.0 {
-                    let idle = PulseOperation::IdlePulse { duration };
-                    self.tracks.add(&mut self.schedule, qubits.as_deref(), idle);
-                } else if let Some(qubits) = &qubits
-                    && self.timed_depth > 0
-                {
-                    self.tracks.touch(qubits);
-                }
-                Ok(())
+                self.add_delay_statement(duration, qubits)
             }
-            StatementKind::QuantumBarrier { qubits } => {
-                let qubits = self.get_all_qubits(qubits)?;
-                self.tracks.barrier(qubits.as_deref());
-                Ok(())
-            }
+            StatementKind::QuantumBarrier { qubits } => self.add_barrier(qubits),
             StatementKind::QuantumNop { operands } => self.get_all_qubits(operands).map(|_| ()),
             StatementKind::ForInLoop {
                 classical_type,
@@ -828,26 +633,7 @@ impl Converter<'_> {
                 Ok(())
             }
             StatementKind::AliasStatement { target, value } => {
-                self.check_is_new(target)?;
-                // A port, a frame or a waveform under another name, in a calibration.
-                if let ExpressionKind::Identifier { name } = &value.kind
-                    && self.pulses.has_any(name)
-                {
-                    if self.pulses.bodies.is_empty() {
-                        let message = format!(
-                            "'{name}' is of a calibration: an alias of it is written in a \
-                             'cal' or in the body of a 'defcal'"
-                        );
-                        return Err(get_error(ErrorKind::InvalidInput, value.span, &message));
-                    }
-                    if self.pulses.has(&target.name) {
-                        let message = format!("'{}' is declared twice", target.name);
-                        return Err(get_error(ErrorKind::InvalidInput, target.span, &message));
-                    }
-                    self.pulses.add_alias(&target.name, name);
-                    return Ok(());
-                }
-                self.registers.add_alias(target, value, &self.variables)
+                self.add_alias_statement(target, value)
             }
             StatementKind::ClassicalAssignment { lvalue, op, rvalue } => {
                 self.add_assignment(span, lvalue, *op, rvalue)
@@ -866,55 +652,371 @@ impl Converter<'_> {
             StatementKind::ReturnStatement { expression } => {
                 self.add_return(span, expression.as_ref())
             }
-            StatementKind::ExpressionStatement { expression }
-                if self.get_call(expression).is_some() =>
-            {
-                let Some((name, arguments)) = self.get_call(expression) else {
-                    return Ok(());
-                };
-                self.call(span, name, arguments, None).map(|_| ())
-            }
-            StatementKind::ExpressionStatement { expression }
-                if get_gate_name(expression).is_some() =>
-            {
-                let name = get_gate_name(expression).unwrap_or_default();
-                let message = format!("the gate '{name}' is on no qubit");
-                Err(get_error(ErrorKind::InvalidInput, span, &message))
-            }
-            StatementKind::ExpressionStatement {
-                expression:
-                    Expression {
-                        kind: ExpressionKind::FunctionCall { name, .. },
-                        ..
-                    },
-            } if !values::is_function(&name.name) => {
-                let message = if self.definitions.contains_key(&name.name) {
-                    format!(
-                        "'{0}' is a gate, which is written with its qubits: '{0} q;'",
-                        name.name
-                    )
-                } else if calibrations::is_of_calibration(&name.name) {
-                    format!(
-                        "'{}' is of a calibration: it is written in a 'cal' or in the body of a \
-                         'defcal'",
-                        name.name
-                    )
-                } else {
-                    format!(
-                        "there is no subroutine named '{}': one is defined before it is called",
-                        name.name
-                    )
-                };
-                Err(get_error(ErrorKind::InvalidInput, name.span, &message))
+            StatementKind::ExpressionStatement { expression } => {
+                self.add_expression_statement(statement, expression)
             }
             StatementKind::ExternDeclaration {
                 name, arguments, ..
             } => self.check_extern(span, name, arguments.len()),
-            other => {
-                let message = format!("{} is not converted yet", get_statement_name(other));
-                Err(get_error(ErrorKind::Unsupported, span, &message))
+        }
+    }
+
+    fn add_included(&mut self, span: Span, filename: &str) -> Result<()> {
+        if GATE_LIBRARIES.contains(&filename) {
+            if filename == OLD_GATE_LIBRARY {
+                self.has_old_library = true;
+            } else {
+                self.has_library = true;
+            }
+            return Ok(());
+        }
+        self.add_include(span, filename)
+    }
+
+    fn add_box_of_duration(
+        &mut self,
+        span: Span,
+        duration: &Expression,
+        body: &[Statement],
+    ) -> Result<()> {
+        let seconds = self.variables.get_duration(duration)?;
+        self.add_box(span, Some(seconds), body)
+    }
+
+    fn add_gate_of_duration(
+        &mut self,
+        span: Span,
+        modifiers: &[QuantumGateModifier],
+        name: &Identifier,
+        arguments: &[Expression],
+        qubits: &[Operand],
+        duration: &Expression,
+    ) -> Result<()> {
+        let kind = StatementKind::QuantumGate {
+            modifiers: modifiers.to_vec(),
+            name: name.clone(),
+            arguments: arguments.to_vec(),
+            qubits: qubits.to_vec(),
+            duration: None,
+        };
+        let gate = Statement {
+            span,
+            annotations: Vec::new(),
+            kind,
+        };
+        let seconds = self.variables.get_duration(duration)?;
+        self.add_timed(span, "gate", seconds, |converter| {
+            converter.add_prepared(&gate)
+        })
+    }
+
+    fn add_qubit_declaration(
+        &mut self,
+        span: Span,
+        qubit: &Identifier,
+        size: Option<&Expression>,
+    ) -> Result<()> {
+        if self.variables.is_in_block() {
+            let message = "qubits are declared outside every block";
+            return Err(get_error(ErrorKind::InvalidInput, span, message));
+        }
+        self.check_is_new(qubit)?;
+        self.registers.add_qubits(qubit, size, &self.variables)
+    }
+
+    fn add_classical_declaration(
+        &mut self,
+        span: Span,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        init_expression: Option<&ast::Value>,
+    ) -> Result<()> {
+        let value = match init_expression {
+            Some(ast::Value::Expression(value)) => Some(value),
+            _ => None,
+        };
+        if self.add_stretch(classical_type, identifier, value)?
+            || self.add_read_phase(classical_type, identifier, value)?
+        {
+            return Ok(());
+        }
+        match &classical_type.kind {
+            ClassicalTypeKind::BitType { size } => {
+                self.add_bit_declaration(span, identifier, size.as_deref(), init_expression)
+            }
+            _ => self.add_variable_declaration(span, classical_type, identifier, init_expression),
+        }
+    }
+
+    /// A declaration of what is no bit.
+    fn add_variable_declaration(
+        &mut self,
+        span: Span,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        init_expression: Option<&ast::Value>,
+    ) -> Result<()> {
+        let value = match init_expression {
+            None => None,
+            Some(ast::Value::Expression(value)) => Some(value),
+            Some(ast::Value::Measurement(_)) => {
+                let message = "a qubit is measured into a bit";
+                return Err(get_error(ErrorKind::InvalidInput, span, message));
+            }
+        };
+        self.check_is_new(identifier)?;
+        if let Some(value) = value
+            && self.get_call(value).is_none()
+            && !matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. })
+            && self.get_measured(value).is_some()
+        {
+            return self.add_computed_variable(classical_type, identifier, value);
+        }
+        if let Some(value) = value.filter(|value| self.get_call(value).is_some()) {
+            let given = self.get_given(value)?;
+            let what = "variable";
+            return self
+                .variables
+                .add_given(classical_type, identifier, given, what, false);
+        }
+        if let Some(value) = value {
+            self.check_is_known(value, "a value from")?;
+        }
+        self.variables
+            .add_variable(classical_type, identifier, value)
+    }
+
+    fn add_bit_declaration(
+        &mut self,
+        span: Span,
+        identifier: &Identifier,
+        size: Option<&Expression>,
+        init_expression: Option<&ast::Value>,
+    ) -> Result<()> {
+        self.check_is_new(identifier)?;
+        self.registers.add_bits(identifier, size, &self.variables)?;
+        self.variables.add_bits(&identifier.name);
+        let target = Operand::Identifier(identifier.clone());
+        // Bits of a block that is done again are new ones.
+        let labels = self.registers.get_bits(&target, &self.variables)?;
+        self.clear_bits(&labels);
+        match init_expression {
+            None => Ok(()),
+            Some(ast::Value::Measurement(measure)) => {
+                self.add_measurement(span, measure, Some(&target))
+            }
+            Some(ast::Value::Expression(value)) if self.is_measuring_call(value) => {
+                self.add_measuring_call(value, &target)
+            }
+            Some(ast::Value::Expression(value)) => {
+                self.add_bits_value(span, &target, AssignmentOperator::Assign, value)?;
+                add_new(&mut self.initialized_bits, labels);
+                Ok(())
             }
         }
+    }
+
+    fn add_constant_declaration(
+        &mut self,
+        span: Span,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        init_expression: &ast::Value,
+    ) -> Result<()> {
+        let ast::Value::Expression(value) = init_expression else {
+            let message = "a constant is not a measurement";
+            return Err(get_error(ErrorKind::InvalidInput, span, message));
+        };
+        if self.add_stretch(classical_type, identifier, Some(value))?
+            || self.add_read_phase(classical_type, identifier, Some(value))?
+        {
+            return Ok(());
+        }
+        self.check_is_new(identifier)?;
+        if self.get_call(value).is_some() {
+            let given = self.get_given(value)?;
+            let what = "constant";
+            return self
+                .variables
+                .add_given(classical_type, identifier, given, what, true);
+        }
+        self.variables
+            .add_constant(classical_type, identifier, value)
+    }
+
+    fn add_gate_statement(
+        &mut self,
+        span: Span,
+        modifiers: &[QuantumGateModifier],
+        name: &Identifier,
+        arguments: &[Expression],
+        qubits: &[Operand],
+    ) -> Result<()> {
+        let gate = name.name.as_str();
+        if self.add_by_calibration(span, modifiers, name, arguments, qubits)? {
+            return Ok(());
+        }
+        let is_standard = gates::get_angle_count(gate).is_some()
+            || gates::is_on_two_qubits(gate)
+            || expand::get_counts(gate).is_none();
+        if modifiers.is_empty()
+            && !self.definitions.contains_key(gate)
+            && (is_standard || self.is_native_swap(gate))
+        {
+            return self.add_gate(name, arguments, qubits);
+        }
+        let file = self.file.clone();
+        let call = Call {
+            span,
+            modifiers,
+            name: Some(name),
+            arguments,
+            file: file.as_deref(),
+        };
+        self.add_expanded(&call, qubits)
+    }
+
+    /// `gphase`, with the modifiers and the qubits it has.
+    fn add_phase(
+        &mut self,
+        span: Span,
+        modifiers: &[QuantumGateModifier],
+        argument: &Expression,
+        qubits: &[Operand],
+    ) -> Result<()> {
+        if modifiers.is_empty() && qubits.is_empty() {
+            // A global phase changes nothing that is measured.
+            return self.variables.get_angle(argument).map(|_| ());
+        }
+        let file = self.file.clone();
+        let call = Call {
+            span,
+            modifiers,
+            name: None,
+            arguments: std::slice::from_ref(argument),
+            file: file.as_deref(),
+        };
+        self.add_expanded(&call, qubits)
+    }
+
+    fn add_reset(&mut self, span: Span, qubits: &Operand) -> Result<()> {
+        let qubits = self.registers.get_qubits(qubits, &self.variables)?;
+        if self.has_calibrated_reset() {
+            return self.add_calibrated_reset(span, &qubits);
+        }
+        // By a device's rules, each qubit is reset on its own.
+        let size = match self.get_rules() {
+            Some(_) => 1,
+            None => qubits.len().max(1),
+        };
+        for qubits in qubits.chunks(size) {
+            let reset = GateOperation::Reset(QubitsGate {
+                qubits: qubits.to_vec(),
+                device_overrides: DeviceOverrides::new(),
+            });
+            self.tracks.add(&mut self.schedule, Some(qubits), reset);
+        }
+        Ok(())
+    }
+
+    fn add_delay_statement(&mut self, duration: &Expression, qubits: &[Operand]) -> Result<()> {
+        let duration = match self.get_delay(duration)? {
+            Delay::Waited(seconds) => seconds,
+            Delay::Stretched(delay) => {
+                let qubits = self.get_all_qubits(qubits)?;
+                self.tracks
+                    .add(&mut self.schedule, qubits.as_deref(), delay);
+                return Ok(());
+            }
+        };
+        let qubits = self.get_all_qubits(qubits)?;
+        if self.add_delay_on_grid(duration, qubits.as_deref()) {
+            return Ok(());
+        }
+        if duration > 0.0 {
+            let idle = PulseOperation::IdlePulse { duration };
+            self.tracks.add(&mut self.schedule, qubits.as_deref(), idle);
+        } else if let Some(qubits) = &qubits
+            && self.timed_depth > 0
+        {
+            self.tracks.touch(qubits);
+        }
+        Ok(())
+    }
+
+    fn add_barrier(&mut self, qubits: &[Operand]) -> Result<()> {
+        let qubits = self.get_all_qubits(qubits)?;
+        self.tracks.barrier(qubits.as_deref());
+        Ok(())
+    }
+
+    /// `let target = value;`
+    fn add_alias_statement(&mut self, target: &Identifier, value: &Expression) -> Result<()> {
+        self.check_is_new(target)?;
+        // A port, a frame or a waveform under another name, in a calibration.
+        if let ExpressionKind::Identifier { name } = &value.kind
+            && self.pulses.has_any(name)
+        {
+            if self.pulses.bodies.is_empty() {
+                let message = format!(
+                    "'{name}' is of a calibration: an alias of it is written in a \
+                     'cal' or in the body of a 'defcal'"
+                );
+                return Err(get_error(ErrorKind::InvalidInput, value.span, &message));
+            }
+            if self.pulses.has(&target.name) {
+                let message = format!("'{}' is declared twice", target.name);
+                return Err(get_error(ErrorKind::InvalidInput, target.span, &message));
+            }
+            self.pulses.add_alias(&target.name, name);
+            return Ok(());
+        }
+        self.registers.add_alias(target, value, &self.variables)
+    }
+
+    /// An expression that is a statement: a call of a subroutine, or a mistake.
+    fn add_expression_statement(
+        &mut self,
+        statement: &Statement,
+        expression: &Expression,
+    ) -> Result<()> {
+        if let Some((name, arguments)) = self.get_call(expression) {
+            return self.call(statement.span, name, arguments, None).map(|_| ());
+        }
+        Err(self.get_expression_error(statement, expression))
+    }
+
+    /// What is wrong with a statement that is an expression and calls no subroutine.
+    #[cold]
+    fn get_expression_error(&self, statement: &Statement, expression: &Expression) -> Error {
+        if let Some(name) = get_gate_name(expression) {
+            let message = format!("the gate '{name}' is on no qubit");
+            return get_error(ErrorKind::InvalidInput, statement.span, &message);
+        }
+        let ExpressionKind::FunctionCall { name, .. } = &expression.kind else {
+            return get_not_converted(statement.span, &statement.kind);
+        };
+        if values::is_function(&name.name) {
+            return get_not_converted(statement.span, &statement.kind);
+        }
+        let message = if self.definitions.contains_key(&name.name) {
+            format!(
+                "'{0}' is a gate, which is written with its qubits: '{0} q;'",
+                name.name
+            )
+        } else if calibrations::is_of_calibration(&name.name) {
+            format!(
+                "'{}' is of a calibration: it is written in a 'cal' or in the body of a \
+                 'defcal'",
+                name.name
+            )
+        } else {
+            format!(
+                "there is no subroutine named '{}': one is defined before it is called",
+                name.name
+            )
+        };
+        get_error(ErrorKind::InvalidInput, name.span, &message)
     }
 
     /// Gives a variable a value.
@@ -1914,6 +2016,12 @@ fn get_modifier_name(modifier: GateModifierName) -> &'static str {
         GateModifierName::Ctrl => "ctrl",
         GateModifierName::Negctrl => "negctrl",
     }
+}
+
+#[cold]
+fn get_not_converted(span: Span, kind: &StatementKind) -> Error {
+    let message = format!("{} is not converted yet", get_statement_name(kind));
+    get_error(ErrorKind::Unsupported, span, &message)
 }
 
 /// What a statement that is not converted is called in the error that says so.
