@@ -15,7 +15,7 @@
 
 use bcc_config::DeviceSettings;
 use bcc_config::pyjson::float_repr;
-use bcc_db::{Db, DbError};
+use bcc_db::{Db, DbError, ImmediateTransaction};
 use bcc_validation::values::{python_naive_time, python_time};
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
 
@@ -50,43 +50,11 @@ pub async fn book(
     end: DateTime<Utc>,
 ) -> Result<Booking, BookingError> {
     let device_name = settings.default_prefix.as_str();
-    let now = settings.utc_now();
-    if now
-        .checked_sub_signed(TimeDelta::seconds(1))
-        .is_some_and(|floor| start < floor)
-    {
-        return Err(BookingError::Refused(format!(
-            "start_utc ({}) is in the past",
-            python_time(start)
-        )));
-    }
-    let duration = seconds(start, end);
-    if duration > settings.max_time_slot_length {
-        return Err(BookingError::Refused(format!(
-            "duration is beyond the limit of {} seconds",
-            float_repr(settings.max_time_slot_length)
-        )));
-    }
-    if duration < settings.min_time_slot_length {
-        return Err(BookingError::Refused(format!(
-            "duration is too short compared to the minimum of {} seconds",
-            float_repr(settings.min_time_slot_length)
-        )));
-    }
-    let day_start = start.date_naive().and_time(NaiveTime::MIN).and_utc();
-    let day_end = day_start
-        .checked_add_days(Days::new(1))
-        .ok_or_else(|| BookingError::Unexpected("date value out of range".to_owned()))?;
+    let duration = check_times(settings, start, end)?;
+    let (day_start, day_end) = day_of(start)?;
 
     let mut transaction = db.begin_immediate().await?;
-    let others = overlapping(&mut transaction, device_name, start, end, None).await?;
-    if let Some(other) = others.first() {
-        return Err(BookingError::Conflict(format!(
-            "booking conflicts with another booking at {} to {}",
-            python_naive_time(other.start_utc),
-            python_naive_time(other.end_utc)
-        )));
-    }
+    check_free(&mut transaction, device_name, start, end).await?;
     let of_the_day = overlapping(
         &mut transaction,
         device_name,
@@ -116,6 +84,65 @@ pub async fn book(
     Ok(booking)
 }
 
+/// The seconds from `start` to `end`, refused if the device's limits do not allow them
+fn check_times(
+    settings: &DeviceSettings,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<f64, BookingError> {
+    let now = settings.utc_now();
+    // a second's grace, for a booking that is to start now
+    if let Some(floor) = now.checked_sub_signed(TimeDelta::seconds(1))
+        && start < floor
+    {
+        return Err(BookingError::Refused(format!(
+            "start_utc ({}) is in the past",
+            python_time(start)
+        )));
+    }
+    let duration = seconds(start, end);
+    if duration > settings.max_time_slot_length {
+        return Err(BookingError::Refused(format!(
+            "duration is beyond the limit of {} seconds",
+            float_repr(settings.max_time_slot_length)
+        )));
+    }
+    if duration < settings.min_time_slot_length {
+        return Err(BookingError::Refused(format!(
+            "duration is too short compared to the minimum of {} seconds",
+            float_repr(settings.min_time_slot_length)
+        )));
+    }
+    Ok(duration)
+}
+
+/// The start and the end of the day, in UTC, that the time is in
+fn day_of(time: DateTime<Utc>) -> Result<(DateTime<Utc>, DateTime<Utc>), BookingError> {
+    let day_start = time.date_naive().and_time(NaiveTime::MIN).and_utc();
+    let day_end = day_start
+        .checked_add_days(Days::new(1))
+        .ok_or_else(|| BookingError::Unexpected("date value out of range".to_owned()))?;
+    Ok((day_start, day_end))
+}
+
+/// Refuses a period that another booking has some of
+async fn check_free(
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<(), BookingError> {
+    let others = overlapping(transaction, device_name, start, end, None).await?;
+    if let Some(other) = others.first() {
+        return Err(BookingError::Conflict(format!(
+            "booking conflicts with another booking at {} to {}",
+            python_naive_time(other.start_utc),
+            python_naive_time(other.end_utc)
+        )));
+    }
+    Ok(())
+}
+
 /// Cancels the user's booking, or anyone's for an admin, unless it has started
 pub async fn cancel(
     db: &Db,
@@ -124,13 +151,24 @@ pub async fn cancel(
     user_id: &str,
     is_admin: bool,
 ) -> Result<(), BookingError> {
-    let booking = get(db, &settings.default_prefix, booking_id)
-        .await?
-        .filter(|booking| is_admin || booking.user_id.as_deref() == Some(user_id))
-        .ok_or_else(|| {
-            BookingError::NotFound(format!("the booking of id {booking_id} was not found"))
-        })?;
-    let now = settings.utc_now();
+    let found = get(db, &settings.default_prefix, booking_id).await?;
+    let booking = match found {
+        // to anyone else, another's booking is as if it were not there
+        Some(booking) if is_admin || booking.user_id.as_deref() == Some(user_id) => booking,
+        _ => {
+            return Err(BookingError::NotFound(format!(
+                "the booking of id {booking_id} was not found"
+            )));
+        }
+    };
+    check_not_started(&booking, settings.utc_now())?;
+    delete(db, &settings.default_prefix, booking_id).await?;
+    Ok(())
+}
+
+/// Refuses to cancel a booking that is under way or over
+fn check_not_started(booking: &Booking, now: DateTime<Utc>) -> Result<(), BookingError> {
+    let booking_id = &booking.id;
     if booking.start_utc <= now && now <= booking.end_utc {
         return Err(BookingError::Limit(format!(
             "the booking of id {booking_id} is already active"
@@ -141,7 +179,6 @@ pub async fn cancel(
             "the booking of id {booking_id} is already complete"
         )));
     }
-    delete(db, &settings.default_prefix, booking_id).await?;
     Ok(())
 }
 
