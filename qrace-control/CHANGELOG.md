@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `Schedule.assigned_bits` and `initialized_bits`: the bits a converted program gives a value
+  other than by measuring into them, which its acquisitions do not show.
 - The OpenQASM gate `i`, the identity, as `id`; a program may define its own.
 - What a program is refused for, in parts, beside the message: `Error.detail` (a `Detail`) in
   Rust, `RfqontrolError.detail` (one of `rfqontrol.errors`) and `.reason` in Python,

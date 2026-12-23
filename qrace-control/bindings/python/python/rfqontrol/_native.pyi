@@ -264,6 +264,13 @@ class Schedule:
         the order of the program; None for a measurement it keeps nowhere. Empty unless the
         device's `program_rules.acquisitions` is `numbered`."""
     @property
+    def assigned_bits(self) -> list[str]:
+        """The bits that a converted program assigns to other than by measurement, as `c` or
+        `c[1]`, with aliases resolved."""
+    @property
+    def initialized_bits(self) -> list[str]:
+        """The bits that a converted program declares with a value that is not measured."""
+    @property
     def calibration_blocks(self) -> list[CalibrationBlock]:
         """The calibrations of a program converted for a device with `program_rules`, in the
         order of the program: each `cal`, and each use of a `defcal`."""

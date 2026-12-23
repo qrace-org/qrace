@@ -362,6 +362,19 @@ document!(
                 .collect()
         }
 
+        /// The bits that a converted program assigns to other than by measurement, as `c` or
+        /// `c[1]`, with aliases resolved.
+        #[getter]
+        fn assigned_bits(&self) -> Vec<String> {
+            self.inner.assigned_bits.clone()
+        }
+
+        /// The bits that a converted program declares with a value that is not measured.
+        #[getter]
+        fn initialized_bits(&self) -> Vec<String> {
+            self.inner.initialized_bits.clone()
+        }
+
         /// A copy that is run `repetitions` times.
         fn with_repetitions(&self, repetitions: &Bound<'_, PyAny>) -> PyResult<Self> {
             let mut inner = self.inner.clone();

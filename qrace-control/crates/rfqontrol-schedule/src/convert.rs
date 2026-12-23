@@ -149,6 +149,8 @@ fn convert_with(
 ) -> Result<(Schedule, Outputs)> {
     let mut converter = Converter {
         schedule: Schedule::new("", 1),
+        assigned_bits: Vec::new(),
+        initialized_bits: Vec::new(),
         registers: Registers::default(),
         variables: Variables::default(),
         tracks: Tracks::default(),
@@ -242,6 +244,8 @@ fn convert_with(
     }
     converter.schedule.acquisitions = std::mem::take(&mut converter.ruled.acquisitions);
     converter.schedule.calibration_blocks = std::mem::take(&mut converter.ruled.blocks);
+    converter.schedule.assigned_bits = std::mem::take(&mut converter.assigned_bits);
+    converter.schedule.initialized_bits = std::mem::take(&mut converter.initialized_bits);
     Ok((converter.schedule, outputs))
 }
 
@@ -294,6 +298,10 @@ pub(crate) fn get_arity_error(
 #[derive(Clone)]
 struct Converter<'a> {
     schedule: Schedule,
+    /// The labels of the bits that were assigned to, and declared with a value, other than by
+    /// measurement.
+    assigned_bits: Vec<String>,
+    initialized_bits: Vec<String>,
     registers: Registers,
     variables: Variables,
     tracks: Tracks,
@@ -651,7 +659,9 @@ impl Converter<'_> {
                         self.add_measuring_call(value, &target)
                     }
                     Some(ast::Value::Expression(value)) => {
-                        self.add_bits_value(span, &target, AssignmentOperator::Assign, value)
+                        self.add_bits_value(span, &target, AssignmentOperator::Assign, value)?;
+                        add_new(&mut self.initialized_bits, labels);
+                        Ok(())
                     }
                 }
             }
@@ -953,7 +963,10 @@ impl Converter<'_> {
             if self.is_measuring_call(rvalue) && op == AssignmentOperator::Assign {
                 return self.add_measuring_call(rvalue, lvalue);
             }
-            return self.add_bits_value(span, lvalue, op, rvalue);
+            self.add_bits_value(span, lvalue, op, rvalue)?;
+            let labels = self.registers.get_bits(lvalue, &self.variables)?;
+            add_new(&mut self.assigned_bits, labels);
+            return Ok(());
         }
         if self.registers.has(name) {
             let message = format!("'{name}' is a qubit, and is given no value");
@@ -1035,7 +1048,9 @@ impl Converter<'_> {
             Operand::IndexedIdentifier(indexed) => &indexed.name.name,
         };
         self.check_is_unconditional(call.span, &format!("a value given to '{target}'"))?;
+        // What a subroutine gives that it did not measure.
         self.set_bit_states(&bits, states);
+        add_new(&mut self.assigned_bits, bits);
         Ok(())
     }
 
@@ -1811,6 +1826,15 @@ pub(crate) fn get_repeated(gate: &str, qubit: &str) -> Detail {
     Detail::RepeatedQubit {
         gate: gate.to_owned(),
         qubit: qubit.to_owned(),
+    }
+}
+
+/// Adds the labels that are not in a list yet.
+fn add_new(list: &mut Vec<String>, labels: Vec<String>) {
+    for label in labels {
+        if !list.contains(&label) {
+            list.push(label);
+        }
     }
 }
 

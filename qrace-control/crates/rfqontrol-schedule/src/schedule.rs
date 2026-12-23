@@ -57,6 +57,15 @@ pub struct Schedule {
     /// order of the program.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub calibration_blocks: Vec<CalibrationBlock>,
+    /// The bits that a converted program gives a value by assigning to them, by their
+    /// labels, `c` or `c[1]`, with aliases resolved, in the order first assigned. What is
+    /// acquired into a bit is not what such a bit holds, and the schedule's operations do not
+    /// say it. A measurement or a capture assigned to a bit is not among them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assigned_bits: Vec<String>,
+    /// The bits that are declared with a value that is not measured, by their labels.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub initialized_bits: Vec<String>,
     pub operations: Vec<Schedulable>,
 }
 
@@ -246,6 +255,8 @@ impl Schedule {
             duration: None,
             acquisitions: Vec::new(),
             calibration_blocks: Vec::new(),
+            assigned_bits: Vec::new(),
+            initialized_bits: Vec::new(),
             operations: Vec::new(),
         }
     }

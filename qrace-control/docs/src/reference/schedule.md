@@ -64,6 +64,16 @@ times are as the program writes them, before any grid, and a change of phase or 
 none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
 loop is written out, and has them pass by pass. In Python, `Schedule.calibration_blocks`.
 
+## Bits of a program that are assigned
+
+A converted schedule also says which bits the program gives a value other than by measuring into
+them, as its operations and acquisitions do not: `assigned_bits`, those assigned to (`c = 1;`,
+`c ^= 1;`, `c = d;`, and what a subroutine returns that it did not measure), and
+`initialized_bits`, those declared with such a value (`bit c = 1;`). Each is a bit's label, `c`
+or `c[1]`, with aliases resolved, listed once, in the order first given. A statement that is not
+converted, as one after `end` or in a branch a constant leaves out, gives none. In Python,
+`Schedule.assigned_bits` and `Schedule.initialized_bits`.
+
 ## Placing an operation
 
 An operation starts when the one added before it ends, and the first one at the start of the schedule.
