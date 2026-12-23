@@ -45,6 +45,9 @@ pub trait Executor: Send {
     /// The device's new calibration, or none if it does not recalibrate
     fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError>;
 
+    /// Keeps a new calibration, as one that the recalibration found
+    fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError>;
+
     fn add_pulse_calibration(
         &self,
         calibration: DeviceCalibration,
@@ -80,6 +83,10 @@ impl Executor for RfqontrolExecutor {
 
     fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
         RfqontrolExecutor::recalibrate(self)
+    }
+
+    fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError> {
+        RfqontrolExecutor::keep_calibration(self, calibration)
     }
 
     fn add_pulse_calibration(

@@ -309,16 +309,25 @@ impl RfqontrolExecutor {
             data_dir: &self.data_dir,
             timeout: self.twin.is_some().then_some(self.timeouts.tuner_twin),
         })?;
+        self.keep_calibration(&calibration)?;
+        Ok(Some(calibration))
+    }
+
+    /// Keeps a new calibration in the seed file, and runs the jobs after it on it
+    pub fn keep_calibration(
+        &mut self,
+        calibration: &DeviceCalibration,
+    ) -> Result<(), ExecutorError> {
         tracing::info!(
             "calibration complete. Saving to {}...",
             self.seed_file.display()
         );
-        save_calibration_seed(&calibration, &self.seed_file)?;
+        save_calibration_seed(calibration, &self.seed_file)?;
         // so that the jobs after it run on it, not on the calibration it began with
         let mut config = BackendConfig::clone(self.compiler.backend_config());
         config.calibration_config = Some(calibration.to_calibration_config()?);
         self.compiler = self.compiler.recalibrated(Arc::new(config))?;
-        Ok(Some(calibration))
+        Ok(())
     }
 
     /// Stops the twin of a simulated chip

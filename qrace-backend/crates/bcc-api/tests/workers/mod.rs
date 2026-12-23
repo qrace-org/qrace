@@ -29,6 +29,7 @@ use bcc_scheduler::{
 };
 use chrono::Utc;
 
+use crate::common::mss::fixture;
 use crate::common::*;
 
 /// Called with a job's ID as a stage of it begins or ends; an error fails the stage
@@ -40,11 +41,26 @@ pub struct Hooks {
     pub after_preprocess: Option<Hook>,
     pub before_run: Option<Hook>,
     pub after_run: Option<Hook>,
-    pub before_recalibrate: Option<Hook>,
+    /// what the recalibration finds, or fails with, in place of the calibrator
+    pub calibrator: Option<Calibrate>,
 }
 
 fn call(hook: &Option<Hook>, job_id: &str) -> Result<(), ExecutorError> {
     hook.as_ref().map_or(Ok(()), |hook| hook(job_id))
+}
+
+pub type Calibrate =
+    Arc<dyn Fn() -> Result<Option<DeviceCalibration>, ExecutorError> + Send + Sync>;
+
+/// Finds the calibration of expected_recalibration.seed.toml, as the Python tests' fake
+/// calibrator does
+pub fn fake_calibration() -> DeviceCalibration {
+    let config = BackendConfig::from_toml(
+        &fixture("backend_config.toml"),
+        &fixture("expected_recalibration.seed.toml"),
+    )
+    .expect("a backend config");
+    DeviceCalibration::from_config(&config).expect("a calibration")
 }
 
 /// An error that is none of the backend's own, as a lost device's
@@ -114,8 +130,18 @@ impl Executor for Watched {
     }
 
     fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
-        call(&self.hooks().before_recalibrate, "")?;
-        self.inner.lock().unwrap().recalibrate()
+        let Some(calibrate) = self.hooks().calibrator else {
+            return self.inner.lock().unwrap().recalibrate();
+        };
+        let calibration = calibrate()?;
+        if let Some(calibration) = &calibration {
+            self.keep_calibration(calibration)?;
+        }
+        Ok(calibration)
+    }
+
+    fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError> {
+        self.inner.lock().unwrap().keep_calibration(calibration)
     }
 
     fn add_pulse_calibration(
