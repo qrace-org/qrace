@@ -7,6 +7,9 @@ resolution-markers = [
     "sys_platform != 'win32'",
 ]
 
+[manifest]
+overrides = [{ name = "rfqontrol", directory = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" }]
+
 [[package]]
 name = "alembic"
 version = "1.20.1"
@@ -1061,8 +1064,12 @@ wheels = [
 
 [[package]]
 name = "rfqontrol"
-version = "2026.12.0"
-source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=0f17fadc6a9ebb3b65efe11a8dfdcfd49c7164ff#0f17fadc6a9ebb3b65efe11a8dfdcfd49c7164ff" }
+source = { directory = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "rfqontrol-tuner"
@@ -1297,7 +1304,7 @@ requires-dist = [
     { name = "pyjwt", specifier = "~=2.15.0" },
     { name = "python-dotenv", specifier = "~=1.2.2" },
     { name = "pyyaml", specifier = "~=6.0.2" },
-    { name = "rfqontrol", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=0f17fadc6a9ebb3b65efe11a8dfdcfd49c7164ff" },
+    { name = "rfqontrol", directory = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" },
     { name = "rfqontrol-tuner", marker = "extra == 'rfqontrol-tuner'", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=5883e5c847005ef596fca71b806474e02f7343c6" },
     { name = "sqlmodel", specifier = "~=0.0.24" },
     { name = "starlette", specifier = "~=1.6" },
