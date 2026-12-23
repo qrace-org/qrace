@@ -398,7 +398,7 @@ def test_a_syntax_error_is_refused_at_upload_saying_where_it_is(
     assert response.status_code == 422
     assert response.json()["detail"] == {
         "message": "circuit broken is not valid OpenQASM 3: "
-        "line 5, column 0: missing ';' at 'x'",
+        "line 5, column 0: expected ';' after a gate, found 'x'",
         "circuit_index": 0,
         "line": 5,
         "column": 0,
@@ -422,7 +422,12 @@ def test_a_syntax_error_is_refused_at_upload_saying_where_it_is(
             "U(0.1, 0.2) $0;\nc[0] = measure $0;",
             "gate U takes 3 parameters and 1 qubit, but got 2 parameters",
         ),
-        ("c[0] = measure $0;\nif (c[0]) { x $0; }", "if statements are not supported"),
+        (
+            "c[0] = measure $0;\nif (c[0]) { x $0; }",
+            "rfqontrol refuses the circuit: an 'if' on 'c[0]' needs the measurement to "
+            "be thresholded into a 0 or a 1, and this device integrates every "
+            "measurement: its 'program_rules.acquisitions' is 'numbered'",
+        ),
         (
             "rx(1/0) $0;\nc[0] = measure $0;",
             "gate rx has a parameter that cannot be computed: division by zero",

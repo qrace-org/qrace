@@ -21,19 +21,18 @@ import shutil
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import List, Optional
 
 from fastapi import UploadFile
 from sqlmodel import or_
 
+from libs.device_parameters import BackendConfig
 from libs.quantum_executor.base.circuits import QasmCircuit
-from libs.quantum_executor.base.device_checks import check_circuit_fits_device
-from libs.quantum_executor.base.gates import NativeCircuit, PulseBlock
 from libs.quantum_executor.base.pulse_limits import (
     check_pulse_limits,
     get_calibrated_frame_frequencies,
 )
-from libs.quantum_executor.base.qasm import to_native_circuit
+from libs.quantum_executor.rfqontrol.circuits import ReadCircuit, read_circuit
 from libs.queues.dtos import Job, JobStatus, Stage
 from utils.datetime import utc_now_str
 from utils.exc import (
@@ -172,7 +171,7 @@ def submit_job_file(
         ConflictError: job_id {job_id} already exists
         InvalidCircuitError: a circuit the device cannot run, such as one that is not
             valid OpenQASM 3 or needs a coupler the device lacks; see
-            qasm.to_native_circuit and device_checks.check_circuit_fits_device
+            circuits.read_circuit
         UnauthorizedError: the job's project may not send pulse-level jobs
         InvalidRequestError: a pulse-level block beyond the device's limits; see
             pulse_limits.check_pulse_limits
@@ -383,13 +382,13 @@ def get_recalibration_info(device: DeviceResources) -> RecalibrationInfo:
 def _check_circuits(
     device: DeviceResources, upload_file: UploadFile, credentials: MSSTokenClaims
 ) -> None:
-    """Refuses a job whose circuits do not translate into native gates or do not fit the
-    device's qubits and couplers, or a pulse-level job its project may not send or beyond
-    the device's limits; what the calibration holds, as which qubits are calibrated, is
-    left to the job's preprocessing, as the device may be recalibrated before it runs
+    """Refuses a job whose circuits the device does not take, as for their gates, qubits
+    or couplers, or a pulse-level job its project may not send or beyond the device's
+    limits; what the calibration holds, as which qubits are calibrated, is left to the
+    job's preprocessing, as the device may be recalibrated before it runs
 
     Raises:
-        InvalidCircuitError: a circuit that does not translate or fit, with the reason
+        InvalidCircuitError: a circuit the device does not take, with the reason
         UnauthorizedError: the job's project may not send pulse-level jobs
         InvalidRequestError: a pulse-level block beyond the device's limits
     """
@@ -397,68 +396,44 @@ def _check_circuits(
     job_file = JobFile.model_validate_json(upload_file.file.read())
     upload_file.file.seek(0)
     backend_config = device.executor_options.backend_config
-    dt = backend_config.general_config.dt
-    device_config = backend_config.device_config
     circuits = [
-        _get_fitting_circuit(
-            circuit,
-            index=index,
-            dt=dt,
-            max_clbits=backend_config.general_config.max_clbits,
-            qubit_ids=device_config.qubit_numbers,
-            couplings=[pair for pair, _ in device_config.qubit_ids_coupler_map],
-        )
+        _read_uploaded_circuit(circuit, index=index, backend_config=backend_config)
         for index, circuit in enumerate(job_file.params.circuits)
     ]
-    if not any(isinstance(g, PulseBlock) for c in circuits for g in c.gates):
+    if all(circuit.pulses is None for circuit in circuits):
         return
     if not credentials.is_pulse_allowed:
         raise UnauthorizedError("the job's project may not send pulse-level jobs")
     try:
         check_pulse_limits(
-            circuits,
+            [circuit.pulses for circuit in circuits],
             shots=job_file.params.shots,
             limits=backend_config.pulse_limits,
             frame_frequencies=get_calibrated_frame_frequencies(backend_config),
-            dt=dt,
         )
     except UnsupportedCircuitError as exp:
         raise InvalidRequestError(f"{exp}") from exp
 
 
-def _get_fitting_circuit(
-    circuit: QasmCircuit,
-    index: int,
-    dt: float,
-    max_clbits: int,
-    qubit_ids: Sequence[int],
-    couplings: Iterable[Tuple[int, int]],
-) -> NativeCircuit:
-    """Translates a job file's circuit into native gates that fit the device's qubits and
-    couplers
+def _read_uploaded_circuit(
+    circuit: QasmCircuit, index: int, backend_config: BackendConfig
+) -> ReadCircuit:
+    """Reads a job file's circuit for the device
 
     Args:
         circuit: the circuit, as uploaded
         index: the circuit's index in the job file's circuits
-        dt: the device's sample time in seconds
-        max_clbits: the most classical bits the device takes in a circuit
-        qubit_ids: the numbers in the device's qubits' ids, in order
-        couplings: the pairs of qubits the device's couplers couple, by the numbers in
-            their ids
+        backend_config: the device's backend config
 
     Returns:
-        the circuit of native gates
+        the circuit as read
 
     Raises:
-        InvalidCircuitError: the circuit does not translate or fit, with the reason and
+        InvalidCircuitError: the device does not take the circuit, with the reason and
             index
     """
     try:
-        native_circuit = to_native_circuit(
-            circuit, dt=dt, max_qubits=len(qubit_ids), max_clbits=max_clbits
-        )
-        check_circuit_fits_device(native_circuit, qubit_ids, couplings=couplings)
-        return native_circuit
+        return read_circuit(circuit, backend_config)
     except UnsupportedCircuitError as exp:
         raise InvalidCircuitError(
             f"{exp}", circuit_index=index, line=exp.line, column=exp.column

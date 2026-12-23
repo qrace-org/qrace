@@ -165,11 +165,10 @@ class Clocks:
         return self._states[clock][max(position, 0)]
 
 
-def get_timeline(schedule: Any, timed: Any) -> Timeline:
+def get_timeline(timed: Any) -> Timeline:
     """Gets what a schedule rfqontrol compiled for a device plays
 
     Args:
-        schedule: the schedule of the program, which gives its clocks' frequencies
         timed: the schedule compiled to the device, which times each operation
 
     Returns:
@@ -180,7 +179,7 @@ def get_timeline(schedule: Any, timed: Any) -> Timeline:
     """
     timeline = Timeline(
         repetitions=timed.repetitions,
-        frequencies=dict(schedule.to_dict()["clocks"]),
+        frequencies=dict(timed.clocks),
     )
     for operation in timed.operations:
         values = operation.to_dict()

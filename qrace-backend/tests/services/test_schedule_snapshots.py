@@ -23,6 +23,7 @@ from typing import Any, Dict, Generator
 import pytest
 import rfqontrol
 import toml
+from rfqontrol.operations import LoopStrategy
 
 from libs.device_parameters import BackendConfig
 from libs.quantum_executor.base.circuits import CircuitJobParams, QasmCircuit
@@ -56,7 +57,7 @@ _GRID_HALF = 2
 
 @pytest.fixture(scope="module")
 def timelines(tmp_path_factory) -> Generator[Dict[str, Timeline], Any, None]:
-    """What the program the executor compiles today of each snapshot's circuit plays, by
+    """What the executor compiles today of each snapshot's circuit plays, by
     its name"""
     backend_config = BackendConfig.from_toml(
         TEST_BACKEND_SETTINGS_FILE, seed_file=_SEED_FILE
@@ -141,9 +142,11 @@ def _get_timeline(executor: RfqontrolExecutor, circuit: Dict[str, Any]) -> Timel
     )
     (experiment,) = executor.to_circuit_experiments(params.circuits, native_config)
     schedule = rfqontrol.convert_to_schedule(
-        experiment.schedule.program.text,
+        experiment.schedule.qasm,
         time_step=general.dt,
         repetitions=native_config.shots,
+        device=executor._device_config,
+        loop_strategy=LoopStrategy.UNROLLED,
     )
     timed = rfqontrol.compile_to_device(schedule, executor._device_config)
-    return get_timeline(schedule, timed)
+    return get_timeline(timed)

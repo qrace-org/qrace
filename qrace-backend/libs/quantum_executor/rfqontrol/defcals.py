@@ -17,7 +17,7 @@ from typing import Any, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from libs.device_parameters.dtos import GateDefcal, PulseFrame
 
-from ..base import gates
+from ..base.frames import Frame
 from .device import (
     Coupler,
     Device,
@@ -100,7 +100,7 @@ def _get_frames(
     """Gets the frames of the calibrated frequencies, whose qubits are the device's"""
     frames = []
     for name, frequency in sorted(frequencies.items()):
-        frame = gates.Frame.from_name(name)
+        frame = Frame.from_name(name)
         if not set(frame.qubit_ids) <= set(qubit_numbers):
             continue
         frames.append(

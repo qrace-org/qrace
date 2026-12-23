@@ -9,21 +9,21 @@
 # Any modifications or derivative works of this code must retain this
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
-"""The rfqontrol executor: each circuit as an OpenQASM 3 program that rfqontrol compiles
-for the device's Qblox clusters and runs on them, or on its twin of a simulated chip"""
+"""The rfqontrol executor: each circuit, as it was written, compiled by rfqontrol for the
+device's Qblox clusters and run on them, or on its twin of a simulated chip"""
 
 import json
 import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import rfqontrol
 import toml
 import xarray
-from rfqontrol import DeviceConfig, SchedulingStrategy
+from rfqontrol.operations import LoopStrategy
 from rfqontrol.qblox import (
     AcquisitionResult,
     Cluster,
@@ -44,7 +44,6 @@ from ..base.calibrator import (
 )
 from ..base.circuits import CircuitExperiment, QasmCircuit
 from ..base.executor import QuantumExecutor
-from ..base.qasm import to_native_circuit
 from ..base.quantum_job import get_experiment_name
 from ..base.quantum_job.dtos import MeasRet, NativeQobjConfig
 from ..base.quantum_job.typing import QExperimentResult
@@ -55,10 +54,11 @@ from ..utils.instruments import (
     Instruments,
 )
 from ..utils.logger import ExperimentLogger
+from .circuits import MAX_OPERATIONS, ReadCircuit, read_circuit
+from .configuration import get_device_config
 from .defcals import add_pulse_calibration
-from .device import get_ahead_qubits, get_device, get_frame_frequencies
+from .device import get_device, get_element_name, get_frame_frequencies
 from .hardware import CalibrationHardware
-from .program import Program, get_program
 from .twin import get_biases, get_chip, get_modules, get_wiring
 
 # how long, in seconds, the twin may take to answer a program beyond how long it plays: it
@@ -79,12 +79,14 @@ class CompiledProgram:
     """A circuit's program, compiled for the clusters
 
     Attributes:
-        program: the program, and where its acquisitions are kept
+        qasm: the program, the circuit as it was written
+        labels: the label of each acquisition channel's results, in the channels' order
         instructions: each cluster's instructions, by its name
         shot_duration: the seconds one shot takes
     """
 
-    program: Program
+    qasm: str
+    labels: Tuple[str, ...]
     instructions: Mapping[str, ClusterInstructions]
     shot_duration: float
 
@@ -142,10 +144,6 @@ class RfqontrolExecutor(QuantumExecutor):
         self.hardware_config = _get_hardware_config(hardware_config_file)
         # read once, and checked there, for rfqontrol to compile with
         self._hardware_config = HardwareConfig.from_dict(self.hardware_config)
-        self._device_config = DeviceConfig(
-            name=backend_config.general_config.name,
-            scheduling_strategy=SchedulingStrategy.ALAP,
-        )
         self.instruments = Instruments.from_yaml(instruments_file)
         self._clusters = {
             name: conf
@@ -162,8 +160,8 @@ class RfqontrolExecutor(QuantumExecutor):
     def to_circuit_experiments(
         self, circuits: List[QasmCircuit], native_config: NativeQobjConfig, /
     ) -> List[CircuitExperiment[CompiledProgram]]:
-        """Compiles the circuits of a gate-level job to programs for the clusters, each
-        circuit qubit i being the i-th qubit by its number
+        """Compiles the circuits of a gate-level job for the clusters, each circuit qubit i
+        being the i-th qubit by its number
 
         Args:
             circuits: the circuits of the job
@@ -173,34 +171,20 @@ class RfqontrolExecutor(QuantumExecutor):
             an experiment per circuit, whose duration its compilation gives
 
         Raises:
-            UnsupportedCircuitError: a circuit has a gate or qubits the device lacks, or
-                rfqontrol refuses its program
+            UnsupportedCircuitError: a circuit has a gate or qubits the device lacks, needs
+                what is not calibrated, or is refused by rfqontrol
         """
-        general = self.backend_config.general_config
-        qubit_ids = self.backend_config.device_config.qubit_numbers
         experiments = []
         for idx, circuit in enumerate(circuits):
-            native = to_native_circuit(
-                circuit,
-                dt=general.dt,
-                max_qubits=len(qubit_ids),
-                max_clbits=general.max_clbits,
-            )
-            program = get_program(
-                native,
-                self._device,
-                qubit_ids,
-                self._ahead,
-                self._frame_frequencies,
-                general.dt,
-            )
-            compiled = self._get_compiled(program, native_config.shots)
+            read = read_circuit(circuit, self.backend_config)
+            self._check_calibration(read)
+            compiled = self._get_compiled(circuit.qasm, read, native_config.shots)
             experiments.append(
                 CircuitExperiment(
                     name=get_experiment_name(circuit.name, idx + 1),
                     schedule=compiled,
                     duration=round(compiled.shot_duration * native_config.shots, 12),
-                    readout=native.to_readout(qubit_ids),
+                    readout=read.readout,
                 )
             )
         return experiments
@@ -227,7 +211,7 @@ class RfqontrolExecutor(QuantumExecutor):
         if delay > 0:
             time.sleep(delay)
         compiled = experiment.schedule
-        logger.info(f"Program of {experiment.name}:\n{compiled.program.text}")
+        logger.info(f"Program of {experiment.name}:\n{compiled.qasm}")
         answer_timeout = CLUSTER_TIMEOUT if self._twin is None else TWIN_TIMEOUT
         timeout = experiment.duration + answer_timeout
         clusters = {
@@ -248,7 +232,7 @@ class RfqontrolExecutor(QuantumExecutor):
                 cluster.close()
         return _get_dataset(
             results,
-            compiled.program.labels,
+            compiled.labels,
             is_averaged=native_config.meas_return == MeasRet.AVERAGED,
         )
 
@@ -307,30 +291,64 @@ class RfqontrolExecutor(QuantumExecutor):
     def _apply_calibration(self) -> None:
         """Takes the device's pulses from its backend config's calibration"""
         self._device = get_device(self.backend_config)
-        self._ahead = get_ahead_qubits(
-            self._device, self.backend_config, self.hardware_config
-        )
         self._frame_frequencies = get_frame_frequencies(self.backend_config)
+        self._device_config = get_device_config(
+            self.backend_config, self.hardware_config
+        )
 
-    def _get_compiled(self, program: Program, shots: int) -> CompiledProgram:
-        """Compiles a program to each cluster's instructions
+    def _check_calibration(self, read: ReadCircuit) -> None:
+        """Refuses a circuit that needs a frame or a pulse the calibration lacks
+
+        Raises:
+            UnsupportedCircuitError: frame {name} is not one of the device's: {names}
+            UnsupportedCircuitError: qubit {name} is not calibrated
+            UnsupportedCircuitError: qubits {a} and {b} have no coupler
+        """
+        for frame in read.frames:
+            if frame not in self._frame_frequencies:
+                names = ", ".join(sorted(self._frame_frequencies)) or "none"
+                raise UnsupportedCircuitError(
+                    f"frame {frame} is not one of the device's: {names}"
+                )
+        for need in read.needs:
+            # a CZ plays on its coupler's flux and shifts the phases of its drives
+            is_read = need.kind == "read"
+            for qubit_id in need.qubit_ids:
+                qubit = self._device.qubits.get(qubit_id)
+                if qubit is None or not (qubit.is_read if is_read else qubit.is_driven):
+                    raise UnsupportedCircuitError(
+                        f"qubit {get_element_name(qubit_id)} is not calibrated"
+                    )
+            if need.kind == "coupler" and not self._device.get_coupler(*need.qubit_ids):
+                first, second = map(get_element_name, need.qubit_ids)
+                raise UnsupportedCircuitError(
+                    f"qubits {first} and {second} have no coupler"
+                )
+
+    def _get_compiled(
+        self, qasm: str, read: ReadCircuit, shots: int
+    ) -> CompiledProgram:
+        """Compiles a circuit's program to each cluster's instructions
 
         Raises:
             UnsupportedCircuitError: rfqontrol refuses the program
         """
-        # as late as possible, so that a gate ends as the next on its qubits starts
         try:
             schedule = rfqontrol.convert_to_schedule(
-                program.text,
+                qasm,
                 time_step=self.backend_config.general_config.dt,
                 repetitions=shots,
+                device=self._device_config,
+                loop_strategy=LoopStrategy.UNROLLED,
+                max_operations=MAX_OPERATIONS,
             )
             timed = rfqontrol.compile_to_device(schedule, self._device_config)
             compiled = rfqontrol.qblox.compile(timed, self._hardware_config)
         except rfqontrol.RfqontrolError as exp:
             raise UnsupportedCircuitError(f"rfqontrol refuses the circuit: {exp}")
         return CompiledProgram(
-            program=program,
+            qasm=qasm,
+            labels=read.labels,
             instructions=compiled.clusters,
             shot_duration=timed.duration,
         )
@@ -459,7 +477,7 @@ def _get_hardware_config(file: Path) -> Dict[str, Any]:
 
 
 def _get_dataset(
-    results: Mapping[str, AcquisitionResult], labels: List[str], is_averaged: bool
+    results: Mapping[str, AcquisitionResult], labels: Sequence[str], is_averaged: bool
 ) -> xarray.Dataset:
     """Gets the dataset of a run's results, a data variable per acquisition channel, its
     IQ point of each shot, or their mean

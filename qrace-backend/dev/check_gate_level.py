@@ -33,23 +33,18 @@ from pathlib import Path
 from typing import Any, Dict, FrozenSet, Iterator, List, Optional, Sequence, Set
 
 import rfqontrol
-from rfqontrol import DeviceConfig
 from rfqontrol.qblox import HardwareConfig
 
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from libs.device_parameters.dtos import CalibrationValue, CouplerCalibration
-from libs.quantum_executor.base import gates
+from libs.quantum_executor.rfqontrol.configuration import get_device_config
 from libs.quantum_executor.rfqontrol.device import (
     Device,
-    get_ahead_qubits,
     get_device,
     get_element_name,
-    get_frame_frequencies,
 )
 from libs.quantum_executor.rfqontrol.executor import _get_hardware_config
-from libs.quantum_executor.rfqontrol.program import get_program
 from utils.config import DeviceSettings, read_device_settings
-from utils.exc import UnsupportedCircuitError
 
 # the frequencies a Qblox sequencer's NCO may be set to, either way
 NCO_LIMIT_HZ = 500e6
@@ -240,14 +235,14 @@ def _check_compilation(
             continue
         yield from _check_port_clock(
             compiler,
-            native_gates=[gates.Rxy(index, math.pi, 0.0)],
+            statement=f"x ${index};",
             port_clock=f"{name}:mw-{name}.01",
             frequency=_get_value(qubits[qubit_id].frequency),
             lo_frequencies=lo_frequencies,
         )
         yield from _check_port_clock(
             compiler,
-            native_gates=[gates.Measure(index, clbit=0, channel=0)],
+            statement=f"c[0] = measure ${index};",
             port_clock=f"{name}:res-{name}.ro",
             frequency=_get_value(resonators[qubit_id].frequency),
             lo_frequencies=lo_frequencies,
@@ -258,9 +253,9 @@ def _check_compilation(
             continue
         yield from _check_port_clock(
             compiler,
-            native_gates=[
-                gates.CZ(element_names.index(parent), element_names.index(child))
-            ],
+            statement=(
+                f"cz ${element_names.index(parent)}, ${element_names.index(child)};"
+            ),
             port_clock=f"{coupler.name}:fl-{coupler.name}.cz",
             frequency=coupler.frequency,
             lo_frequencies=lo_frequencies,
@@ -271,52 +266,39 @@ class _Compiler:
     """Compiles gates for the device as the executor does"""
 
     def __init__(self, backend_config: BackendConfig, hardware_config: Dict[str, Any]):
-        self.backend_config = backend_config
+        self.dt = backend_config.general_config.dt
         self.device: Device = get_device(backend_config)
-        self.ahead = get_ahead_qubits(self.device, backend_config, hardware_config)
-        self.frame_frequencies = get_frame_frequencies(backend_config)
+        self.device_config = get_device_config(backend_config, hardware_config)
         self.hardware_config = HardwareConfig.from_dict(hardware_config)
 
-    def compile(self, native_gates: List[gates.Gate]) -> None:
-        """Compiles a circuit of the gates, its qubit i being the device's i-th qubit
+    def compile(self, statement: str) -> None:
+        """Compiles a circuit of the statement, its qubit $i being the device's i-th
+        qubit
 
         Args:
-            native_gates: the circuit's gates
+            statement: the OpenQASM 3 of the circuit's gates
 
         Raises:
-            UnsupportedCircuitError: the gates have no calibrated pulses
             RfqontrolError: rfqontrol refuses the program
         """
-        general = self.backend_config.general_config
-        qubit_ids = list(self.backend_config.device_config.qubit_numbers)
-        program = get_program(
-            gates.NativeCircuit(
-                name="check",
-                num_qubits=len(qubit_ids),
-                num_clbits=1,
-                gates=tuple(native_gates),
-            ),
-            self.device,
-            qubit_ids,
-            self.ahead,
-            self.frame_frequencies,
-            general.dt,
+        program = f'OPENQASM 3.0;\ninclude "stdgates.inc";\nbit[1] c;\n{statement}\n'
+        schedule = rfqontrol.convert_to_schedule(
+            program, time_step=self.dt, device=self.device_config
         )
-        schedule = rfqontrol.convert_to_schedule(program.text, time_step=general.dt)
-        timed = rfqontrol.compile_to_device(schedule, DeviceConfig(name=general.name))
+        timed = rfqontrol.compile_to_device(schedule, self.device_config)
         rfqontrol.qblox.compile(timed, self.hardware_config)
 
 
 def _check_port_clock(
     compiler: _Compiler,
-    native_gates: List[gates.Gate],
+    statement: str,
     port_clock: str,
     frequency: Optional[float],
     lo_frequencies: Dict[str, float],
 ) -> Iterator[Finding]:
-    """What is refused of a circuit of the gates, which plays the port and clock at the
-    frequency: an NCO frequency beyond a sequencer's, naming the LO where the hardware
-    config sets the port and clock one, or else what the compiler refuses"""
+    """What is refused of a circuit of the statement, which plays the port and clock at
+    the frequency: an NCO frequency beyond a sequencer's, naming the LO where the
+    hardware config sets the port and clock one, or else what the compiler refuses"""
     subject = port_clock.split(":")[0]
     lo_frequency = lo_frequencies.get(port_clock)
     if lo_frequency is not None and frequency is not None:
@@ -332,8 +314,8 @@ def _check_port_clock(
             )
             return
     try:
-        compiler.compile(native_gates)
-    except (rfqontrol.RfqontrolError, UnsupportedCircuitError) as exp:
+        compiler.compile(statement)
+    except rfqontrol.RfqontrolError as exp:
         yield Finding(True, subject, f"does not compile on {port_clock}: {exp}")
 
 

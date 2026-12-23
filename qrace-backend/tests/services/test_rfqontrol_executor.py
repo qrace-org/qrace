@@ -19,14 +19,12 @@ import toml
 
 pytest.importorskip("rfqontrol")
 
-from libs.quantum_executor.base import gates  # noqa: E402
 from libs.quantum_executor.base.circuits import QasmCircuit  # noqa: E402
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig  # noqa: E402
 from libs.quantum_executor.rfqontrol.executor import (  # noqa: E402
     RfqontrolExecutor,
     _get_hardware_config,
 )
-from libs.quantum_executor.rfqontrol.program import get_program  # noqa: E402
 from libs.quantum_executor.rfqontrol.twin import get_chip, get_wiring  # noqa: E402
 from tests.utils.chips import (  # noqa: E402
     BELL_STATE,
@@ -127,14 +125,28 @@ def test_the_acquisitions_are_a_variable_per_channel(
 
 def test_the_measurements_of_a_run_of_them_start_together(executor):
     """As late as possible"""
-    program = _get_program(executor, "h $0;\nh $1;\ncz $0, $1;\nh $1;")
+    played = _get_played(
+        executor,
+        "h $0;\nh $1;\ncz $0, $1;\nh $1;\nc[0] = measure $0;\nc[1] = measure $1;",
+    )
 
-    body = program.text[program.text.index("qubit[2] q;") :]
-    statements = [line for line in body.splitlines() if line]
-    first = statements.index("m[0] = measure q[0];")
-    assert statements[first - 1] == "barrier q[0], q[1];"
-    assert statements[first + 1] == "m[1] = measure q[1];"
-    assert program.labels == ("m[0]", "m[1]")
+    first, second = [time for name, _, time, _ in played if name == "SquarePulse"]
+    assert first == second
+
+
+def test_a_circuit_on_a_frame_the_device_lacks_is_refused(executor):
+    native_config = NativeQobjConfig.from_measurement_settings(
+        meas_level=1, meas_return="single", shots=_SHOTS, n_qubits=2
+    )
+    qasm = get_qasm(
+        'defcalgrammar "openpulse";\ncal { play(q15_drive, constant(0.1, 4dt)); }\n'
+        "c[0] = measure $0;",
+        num_clbits=1,
+    )
+    circuit = QasmCircuit(name="x", qasm=qasm, num_clbits=1)
+
+    with pytest.raises(UnsupportedCircuitError, match="frame q15_drive is not one of"):
+        executor.to_circuit_experiments([circuit], native_config)
 
 
 def test_a_circuit_on_a_qubit_the_device_lacks_is_refused(executor):
@@ -214,23 +226,6 @@ def test_the_twins_chip_is_the_backend_configs_with_its_flux_rounding():
         chip_config.model_validate({**chip_config.model_dump(), "flux_phase_bins": 2})
 
 
-def _get_program(executor: RfqontrolExecutor, body: str):
-    """Gets the program of a circuit that measures both qubits after the body"""
-    from libs.quantum_executor.base.qasm import to_native_circuit
-
-    qasm = get_qasm(body + "\nc[0] = measure $0;\nc[1] = measure $1;", num_clbits=2)
-    circuit = to_native_circuit(QasmCircuit(name="t", qasm=qasm, num_clbits=2), dt=1e-9)
-    assert any(isinstance(gate, gates.CZ) for gate in circuit.gates)
-    return get_program(
-        circuit,
-        executor._device,
-        executor.backend_config.device_config.qubit_numbers,
-        executor._ahead,
-        executor._frame_frequencies,
-        1e-9,
-    )
-
-
 @pytest.mark.parametrize("phase_direction", [None, "ahead"])
 @pytest.mark.parametrize(
     "statement", ["x $0;", "sx $1;", "rz(0.3) $0;", "cz $0, $1;", "cz $1, $0;"]
@@ -301,38 +296,41 @@ def test_a_device_publishes_its_frames_and_its_gates_defcals(executor):
     ]
 
 
-def _get_timed_operations(executor: RfqontrolExecutor, body: str):
-    """Gets the operations rfqontrol times of a circuit that measures both qubits after
-    the body, but the idles, each with its time, port, clock, phase shift and samples"""
+def _get_timed(executor: RfqontrolExecutor, body: str):
+    """Gets the operations rfqontrol times of a circuit on two bits, on the executor's
+    device configuration"""
     import rfqontrol
+    from rfqontrol.operations import LoopStrategy
 
-    from libs.quantum_executor.base.qasm import to_native_circuit
-
-    qasm = get_qasm(body + "\nc[0] = measure $0;\nc[1] = measure $1;", num_clbits=2)
-    circuit = to_native_circuit(QasmCircuit(name="t", qasm=qasm, num_clbits=2), dt=1e-9)
-    program = get_program(
-        circuit,
-        executor._device,
-        executor.backend_config.device_config.qubit_numbers,
-        executor._ahead,
-        executor._frame_frequencies,
-        1e-9,
+    schedule = rfqontrol.convert_to_schedule(
+        get_qasm(body, num_clbits=2),
+        time_step=1e-9,
+        device=executor._device_config,
+        loop_strategy=LoopStrategy.UNROLLED,
     )
-    schedule = rfqontrol.convert_to_schedule(program.text, time_step=1e-9)
-    timed = rfqontrol.compile_to_device(schedule, executor._device_config)
-    operations = [operation.to_dict() for operation in timed.operations]
-    return [
+    return rfqontrol.compile_to_device(schedule, executor._device_config).operations
+
+
+def _get_timed_operations(executor: RfqontrolExecutor, body: str):
+    """Gets the operations of a circuit that measures both qubits after the body, but the
+    idles, each with its time, port, clock, phase shift and samples"""
+    body += "\nc[0] = measure $0;\nc[1] = measure $1;"
+    operations = [operation.to_dict() for operation in _get_timed(executor, body)]
+    return sorted(
         (
-            operation["name"],
-            operation["time"],
-            operation.get("port"),
-            operation.get("clock"),
-            operation.get("phase_shift"),
-            str(operation.get("samples")),
-        )
-        for operation in operations
-        if operation["name"] != "IdlePulse"
-    ]
+            (
+                operation["name"],
+                round(operation["time"], 12),
+                operation.get("port") or "",
+                operation.get("clock") or "",
+                operation.get("phase_shift") or 0.0,
+                str(operation.get("samples")),
+            )
+            for operation in operations
+            if operation["name"] != "IdlePulse"
+        ),
+        key=lambda entry: entry[1:4],
+    )
 
 
 def test_each_shot_starts_after_the_qubits_relax(executor):
@@ -435,23 +433,8 @@ def _get_played(executor: RfqontrolExecutor, body: str, relaxed: bool = True):
     """Gets what rfqontrol plays of a circuit on two bits, but its idles and phase
     shifts: each operation's name, port, and its start and duration in ns, from the end
     of the shot's relaxation if relaxed"""
-    import rfqontrol
-
-    from libs.quantum_executor.base.qasm import to_native_circuit
     from libs.quantum_executor.rfqontrol.device import RELAXATION_DURATION
 
-    qasm = get_qasm(body, num_clbits=2)
-    circuit = to_native_circuit(QasmCircuit(name="t", qasm=qasm, num_clbits=2), dt=1e-9)
-    program = get_program(
-        circuit,
-        executor._device,
-        executor.backend_config.device_config.qubit_numbers,
-        executor._ahead,
-        executor._frame_frequencies,
-        1e-9,
-    )
-    schedule = rfqontrol.convert_to_schedule(program.text, time_step=1e-9)
-    timed = rfqontrol.compile_to_device(schedule, executor._device_config)
     start = RELAXATION_DURATION if relaxed else 0.0
     return [
         (
@@ -460,7 +443,7 @@ def _get_played(executor: RfqontrolExecutor, body: str, relaxed: bool = True):
             round((operation.time - start) * 1e9),
             round(operation.duration * 1e9),
         )
-        for operation in timed.operations
+        for operation in _get_timed(executor, body)
         if operation.to_dict()["name"] not in ("IdlePulse", "ShiftClockPhase")
     ]
 

@@ -97,14 +97,16 @@ def _run_from_wheel(
     )
 
 
-# what the calibrator's extra installs, which the core never imports, and rfqontrol, which
-# only the heavy worker's executor imports, so that the API does not
-_NOT_IMPORTED = ("rfqontrol_tuner", "rfqontrol")
+# what the calibrator's extra installs, which the core never imports
+_NOT_IMPORTED = ("rfqontrol_tuner",)
+# what runs circuits, which only the heavy worker's executor imports
+_HEAVY = ("libs.quantum_executor.rfqontrol.executor", "rfqontrol.twin")
 
 
 def test_the_core_imports_with_no_extra_installed():
-    """Every module but the executor's own imports without the control stack, so the API
-    and the scheduler do not load it, nor need the calibrator's extra"""
+    """Every module but the executor's own imports without the calibrator's extra, and
+    without loading the executor, its twin or its results, so the API and the scheduler
+    start light; they load rfqontrol itself, which reads the circuits of jobs"""
     script = f"""
 import importlib, importlib.abc, pkgutil, sys
 
@@ -120,6 +122,8 @@ for package in ("api", "services", "utils", "libs"):
     for module in pkgutil.walk_packages([package], prefix=package + "."):
         if not module.name.startswith(_EXECUTORS):
             importlib.import_module(module.name)
+loaded = [name for name in {_HEAVY!r} if name in sys.modules]
+assert not loaded, loaded
 print("imported")
 """
     result = subprocess.run(
