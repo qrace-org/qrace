@@ -18,9 +18,14 @@ use rfqontrol_qasm::ast::{Expression, Identifier, Span};
 
 use super::calls::get_builtin_counts;
 use super::{SAMPLE_TIME, get_argument_count, get_positive, in_function};
-use crate::convert::pulses::{Waveform, get_real};
+use crate::convert::pulses::{Frame, Waveform, get_real};
 use crate::convert::{Converter, Measured, Place, get_error, rules, tracks};
 use crate::pulse::PulseOperation;
+
+pub(super) const IQ_CAPTURE: &str = "capture_v1";
+pub(super) const BIT_CAPTURE: &str = "capture_v2";
+pub(super) const TRACE_CAPTURE: &str = "capture_v3";
+pub(super) const OTHER_CAPTURES: &[&str] = &["capture", "capture_v0", "capture_v4"];
 
 impl Converter<'_> {
     /// An acquisition on a frame, kept under `label`. `bit` is the bit it is assigned to
@@ -49,52 +54,16 @@ impl Converter<'_> {
         is_averaged: bool,
     ) -> Result<()> {
         let function = name.name.as_str();
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
-        let Some(label) = label else {
-            let message = format!(
-                "what '{function}' measures is kept nowhere: return it from a 'defcal measure' \
-                 or assign it to a bit"
-            );
-            let detail = Detail::DiscardedCapture {
-                function: function.to_owned(),
-            };
-            return Err(invalid(&message).with_detail(detail));
-        };
-        if OTHER_CAPTURES.contains(&function) {
-            let message = format!(
-                "'{function}' is not converted; there are {IQ_CAPTURE}, {BIT_CAPTURE} and \
-                 {TRACE_CAPTURE}"
-            );
-            let detail = Detail::UnsupportedCapture {
-                function: function.to_owned(),
-            };
-            return Err(unsupported(&message).with_detail(detail));
-        }
-        let wrong = |message: &str| {
-            let takes = get_builtin_counts(function);
-            invalid(message).with_detail(get_argument_count(function, takes, arguments.len()))
-        };
+        let label = get_kept_label(span, function, label)?;
+        let wrong = |message: &str| get_wrong_arguments(span, function, arguments.len(), message);
         let [frame, length, others @ ..] = arguments else {
             let message = format!("'{function}' takes a frame and a duration or a filter");
             return Err(wrong(&message));
         };
         let frame = self.get_frame(frame)?;
-        let filter = match self.get_filter(length)? {
-            Filter::Duration(duration) => {
-                self.add_block_time(&frame.track, duration);
-                Filter::Duration(self.get_capture_duration(&frame, duration))
-            }
-            Filter::Weights(weights) => {
-                self.add_block_time(&frame.track, weights.len() as f64 * SAMPLE_TIME);
-                Filter::Weights(weights)
-            }
-        };
-        let is_published = self.get_published(&frame).is_some();
+        let filter = self.add_filter_time(&frame, length)?;
+        let acq_label = self.get_capture_label(label);
         let (port, clock) = (frame.port.clone(), frame.clock.clone());
-        // What is kept for a bit, and what an acquisition is kept under.
-        let kept = label;
-        let acq_label = self.get_capture_label(kept);
         let acquisition = match (function, filter, others) {
             (IQ_CAPTURE, Filter::Duration(duration), []) => PulseOperation::IqIntegration {
                 port,
@@ -115,19 +84,7 @@ impl Converter<'_> {
                 average_segment_repetitions: is_averaged,
             },
             (BIT_CAPTURE, Filter::Duration(duration), [] | [_, _]) => {
-                let rotation = match others.first() {
-                    // A cluster takes a rotation of 0 to 360 degrees.
-                    Some(rotation) => self
-                        .variables
-                        .get_angle(rotation)?
-                        .to_degrees()
-                        .rem_euclid(360.0),
-                    None => 0.0,
-                };
-                let threshold = match others.get(1) {
-                    Some(threshold) => get_real(threshold, &self.variables)?,
-                    None => 0.0,
-                };
+                let (rotation, threshold) = self.get_discrimination(others)?;
                 PulseOperation::ThresholdedIqIntegration {
                     port,
                     clock,
@@ -150,7 +107,7 @@ impl Converter<'_> {
                     "'{function}' with a filter that is not constant(1.0, duration) is not \
                      converted yet"
                 );
-                return Err(unsupported(&message));
+                return Err(get_error(ErrorKind::Unsupported, span, &message));
             }
             (BIT_CAPTURE, _, _) => {
                 let message = format!(
@@ -167,28 +124,66 @@ impl Converter<'_> {
         // A capture that is a 0 or a 1 is what a cluster plays on.
         let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
         let sender = format!("{}-{}", frame.port, frame.clock);
-        if is_published {
-            // It starts when the frame is free, and the frame stays free.
-            let aside = rules::get_capture_track(&frame);
+        self.add_acquisition(&frame, bit, acquisition);
+        self.set_captured(label, &sender, is_played_on);
+        Ok(())
+    }
+
+    /// The filter of a capture, having noted the time it takes in the calibration.
+    fn add_filter_time(&mut self, frame: &Frame, length: &Expression) -> Result<Filter> {
+        match self.get_filter(length)? {
+            Filter::Duration(duration) => {
+                self.add_block_time(&frame.track, duration);
+                Ok(Filter::Duration(self.get_capture_duration(frame, duration)))
+            }
+            Filter::Weights(weights) => {
+                self.add_block_time(&frame.track, weights.len() as f64 * SAMPLE_TIME);
+                Ok(Filter::Weights(weights))
+            }
+        }
+    }
+
+    /// The rotation, in degrees, and the threshold that make a 0 or a 1 of what is captured:
+    /// both given, or both 0.
+    fn get_discrimination(&mut self, given: &[Expression]) -> Result<(f64, f64)> {
+        let rotation = match given.first() {
+            // A cluster takes a rotation of 0 to 360 degrees.
+            Some(rotation) => self
+                .variables
+                .get_angle(rotation)?
+                .to_degrees()
+                .rem_euclid(360.0),
+            None => 0.0,
+        };
+        let threshold = match given.get(1) {
+            Some(threshold) => get_real(threshold, &self.variables)?,
+            None => 0.0,
+        };
+        Ok((rotation, threshold))
+    }
+
+    /// Adds an acquisition on a frame, at the time the frame's calibration gives it.
+    fn add_acquisition(&mut self, frame: &Frame, bit: Option<&str>, acquisition: PulseOperation) {
+        if self.get_published(frame).is_none() {
+            self.add_on_frame(frame, bit, acquisition);
+            return;
+        }
+        // It starts when the frame is free, and the frame stays free.
+        let aside = rules::get_capture_track(frame);
+        self.tracks
+            .align(Some(&[frame.track.clone(), aside.clone()]));
+        let mut busy = vec![aside.clone()];
+        // Acquisitions that are numbered are each kept on their own, whatever bit they
+        // are into.
+        let ordered = bit.filter(|_| !self.is_numbered());
+        busy.extend(ordered.map(tracks::get_bit_name));
+        self.tracks
+            .add(&mut self.schedule, Some(&busy), acquisition);
+        if self.does_capture_hold_frame() {
             self.tracks
                 .align(Some(&[frame.track.clone(), aside.clone()]));
-            let mut busy = vec![aside.clone()];
-            // Acquisitions that are numbered are each kept on their own, whatever bit they
-            // are into.
-            let ordered = bit.filter(|_| !self.is_numbered());
-            busy.extend(ordered.map(tracks::get_bit_name));
-            self.tracks
-                .add(&mut self.schedule, Some(&busy), acquisition);
-            if self.does_capture_hold_frame() {
-                self.tracks
-                    .align(Some(&[frame.track.clone(), aside.clone()]));
-            }
-            self.pulses.used.push(aside);
-        } else {
-            self.add_on_frame(&frame, bit, acquisition);
         }
-        self.set_captured(kept, &sender, is_played_on);
-        Ok(())
+        self.pulses.used.push(aside);
     }
 
     /// Notes what a capture measured into: the bit of that label, if it is one, holds it,
@@ -267,19 +262,42 @@ impl Converter<'_> {
     }
 }
 
-pub(super) const IQ_CAPTURE: &str = "capture_v1";
-
-pub(super) const BIT_CAPTURE: &str = "capture_v2";
-
-pub(super) const TRACE_CAPTURE: &str = "capture_v3";
-
-pub(super) const OTHER_CAPTURES: &[&str] = &["capture", "capture_v0", "capture_v4"];
-
 /// What a capture integrates over.
 pub(super) enum Filter {
     Duration(f64),
     /// A weight for each nanosecond.
     Weights(Vec<f64>),
+}
+
+/// The label a capture is kept under. Fails for one that is kept nowhere or is not converted.
+fn get_kept_label<'a>(span: Span, function: &str, label: Option<&'a str>) -> Result<&'a str> {
+    let Some(label) = label else {
+        let message = format!(
+            "what '{function}' measures is kept nowhere: return it from a 'defcal measure' \
+             or assign it to a bit"
+        );
+        let detail = Detail::DiscardedCapture {
+            function: function.to_owned(),
+        };
+        return Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail));
+    };
+    if OTHER_CAPTURES.contains(&function) {
+        let message = format!(
+            "'{function}' is not converted; there are {IQ_CAPTURE}, {BIT_CAPTURE} and \
+             {TRACE_CAPTURE}"
+        );
+        let detail = Detail::UnsupportedCapture {
+            function: function.to_owned(),
+        };
+        return Err(get_error(ErrorKind::Unsupported, span, &message).with_detail(detail));
+    }
+    Ok(label)
+}
+
+fn get_wrong_arguments(span: Span, function: &str, given: usize, message: &str) -> Error {
+    let takes = get_builtin_counts(function);
+    let detail = get_argument_count(function, takes, given);
+    get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
 }
 
 /// The same error, of what a capture is assigned to.

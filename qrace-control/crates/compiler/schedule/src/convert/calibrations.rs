@@ -705,7 +705,7 @@ impl Converter<'_> {
         check_annotations(statement)?;
         match &statement.kind {
             StatementKind::Pragma { .. } => {}
-            // A bit that is declared with what is captured into it: declared, then captured.
+            // A bit that is declared with what is captured into it.
             StatementKind::ClassicalDeclaration {
                 classical_type,
                 identifier,
@@ -717,23 +717,7 @@ impl Converter<'_> {
             } if is_capture(&name.name)
                 && matches!(classical_type.kind, ClassicalTypeKind::BitType { .. }) =>
             {
-                let declaration = Statement {
-                    span,
-                    annotations: Vec::new(),
-                    kind: StatementKind::ClassicalDeclaration {
-                        classical_type: classical_type.clone(),
-                        identifier: identifier.clone(),
-                        init_expression: None,
-                    },
-                };
-                self.add_prepared_statement(&declaration)?;
-                let lvalue = Operand::Identifier(identifier.clone());
-                let bits = self.registers.get_bits(&lvalue, &self.variables);
-                let bits = bits.map_err(of_capture)?;
-                let [bit] = bits.as_slice() else {
-                    return Err(get_capture_target(span, &identifier.name, bits.len()));
-                };
-                self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
+                self.add_captured_declaration(span, classical_type, identifier, name, arguments)?;
             }
             StatementKind::ClassicalDeclaration {
                 classical_type,
@@ -745,16 +729,8 @@ impl Converter<'_> {
                 identifier,
                 ..
             } if !is_type_of_calibration(classical_type) => {
-                // A constant, a variable, an array or bits, which are not named as a port,
-                // a frame or a waveform is.
-                if self.pulses.has(&identifier.name) {
-                    let message = format!("'{}' is declared twice", identifier.name);
-                    return Err(get_error(
-                        ErrorKind::InvalidInput,
-                        identifier.span,
-                        &message,
-                    ));
-                }
+                // It is added as anywhere in a program.
+                self.check_is_not_declared(identifier)?;
                 return Ok(false);
             }
             StatementKind::ClassicalDeclaration {
@@ -802,10 +778,7 @@ impl Converter<'_> {
                         ..
                     })),
             } if is_capture(&name.name) => {
-                let is_averaged = self.pulses.is_averaged;
-                self.add_capture(span, name, arguments, label, None, is_averaged)?;
-                self.pulses.is_returned = true;
-                self.jump = Some(Jump::Return);
+                self.add_returned_capture(span, name, arguments, label)?;
             }
             StatementKind::ReturnStatement { .. } => {
                 let message = "a 'defcal' that returns what is not a capture is not converted yet";
@@ -820,16 +793,7 @@ impl Converter<'_> {
                         ..
                     },
             } if is_capture(&name.name) => {
-                let bits = self.registers.get_bits(lvalue, &self.variables);
-                let bits = bits.map_err(of_capture)?;
-                let [bit] = bits.as_slice() else {
-                    let name = match lvalue {
-                        Operand::Identifier(identifier) => &identifier.name,
-                        Operand::IndexedIdentifier(indexed) => &indexed.name.name,
-                    };
-                    return Err(get_capture_target(span, name, bits.len()));
-                };
-                self.add_capture(span, name, arguments, Some(bit), Some(bit), false)?;
+                self.add_assigned_capture(span, lvalue, name, arguments)?;
             }
             StatementKind::ClassicalAssignment {
                 rvalue:
@@ -839,36 +803,10 @@ impl Converter<'_> {
                     },
                 ..
             } if FRAME_INSTRUCTIONS.contains(&name.name.as_str()) => {
-                let function = name.name.clone();
-                let message = format!("'{function}' measures nothing to be assigned");
-                let detail = Detail::NotACapture { function };
-                let error = get_error(ErrorKind::InvalidInput, span, &message);
-                return Err(error.with_detail(detail));
+                return Err(get_not_a_capture(span, &name.name));
             }
             StatementKind::DelayInstruction { duration, qubits } => {
-                let duration = self.variables.get_duration(duration)?;
-                let busy = self.get_busy(qubits)?;
-                if duration > 0.0 {
-                    let idle = PulseOperation::IdlePulse { duration };
-                    for track in busy.iter().flatten() {
-                        if track.starts_with(rules::FRAME_PREFIX) {
-                            self.add_block_time(track, duration);
-                        }
-                    }
-                    // A published frame waits on its own, whatever is delayed with it.
-                    match busy {
-                        Some(busy) if busy.iter().all(|one| self.is_published_track(one)) => {
-                            let idle = PulseOperation::IdlePulse {
-                                duration: self.get_frame_delay(duration),
-                            };
-                            for track in busy {
-                                let idle = idle.clone();
-                                self.tracks.add(&mut self.schedule, Some(&[track]), idle);
-                            }
-                        }
-                        busy => self.tracks.add(&mut self.schedule, busy.as_deref(), idle),
-                    }
-                }
+                self.add_calibration_delay(duration, qubits)?;
             }
             StatementKind::QuantumBarrier { qubits } => {
                 let busy = self.get_busy(qubits)?;
@@ -893,6 +831,107 @@ impl Converter<'_> {
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// `bit b = capture_v2(...);`: the bit is declared, and then captured into.
+    fn add_captured_declaration(
+        &mut self,
+        span: Span,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        name: &Identifier,
+        arguments: &[Expression],
+    ) -> Result<()> {
+        let declaration = Statement {
+            span,
+            annotations: Vec::new(),
+            kind: StatementKind::ClassicalDeclaration {
+                classical_type: classical_type.clone(),
+                identifier: identifier.clone(),
+                init_expression: None,
+            },
+        };
+        self.add_prepared_statement(&declaration)?;
+        let lvalue = Operand::Identifier(identifier.clone());
+        self.add_assigned_capture(span, &lvalue, name, arguments)
+    }
+
+    /// `b = capture_v2(...);`
+    fn add_assigned_capture(
+        &mut self,
+        span: Span,
+        lvalue: &Operand,
+        name: &Identifier,
+        arguments: &[Expression],
+    ) -> Result<()> {
+        let bits = self.registers.get_bits(lvalue, &self.variables);
+        let bits = bits.map_err(of_capture)?;
+        let [bit] = bits.as_slice() else {
+            let target = match lvalue {
+                Operand::Identifier(identifier) => &identifier.name,
+                Operand::IndexedIdentifier(indexed) => &indexed.name.name,
+            };
+            return Err(get_capture_target(span, target, bits.len()));
+        };
+        self.add_capture(span, name, arguments, Some(bit), Some(bit), false)
+    }
+
+    /// `return capture_v2(...);`, what a `defcal measure` measures.
+    fn add_returned_capture(
+        &mut self,
+        span: Span,
+        name: &Identifier,
+        arguments: &[Expression],
+        label: Option<&str>,
+    ) -> Result<()> {
+        let is_averaged = self.pulses.is_averaged;
+        self.add_capture(span, name, arguments, label, None, is_averaged)?;
+        self.pulses.is_returned = true;
+        self.jump = Some(Jump::Return);
+        Ok(())
+    }
+
+    /// A constant, a variable, an array or bits are not named as a port, a frame or a
+    /// waveform is.
+    fn check_is_not_declared(&self, identifier: &Identifier) -> Result<()> {
+        if !self.pulses.has(&identifier.name) {
+            return Ok(());
+        }
+        let message = format!("'{}' is declared twice", identifier.name);
+        Err(get_error(
+            ErrorKind::InvalidInput,
+            identifier.span,
+            &message,
+        ))
+    }
+
+    /// `delay[duration] frames;`
+    fn add_calibration_delay(&mut self, duration: &Expression, qubits: &[Operand]) -> Result<()> {
+        let duration = self.variables.get_duration(duration)?;
+        let busy = self.get_busy(qubits)?;
+        if duration <= 0.0 {
+            return Ok(());
+        }
+        let idle = PulseOperation::IdlePulse { duration };
+        for track in busy.iter().flatten() {
+            if track.starts_with(rules::FRAME_PREFIX) {
+                self.add_block_time(track, duration);
+            }
+        }
+        // A published frame waits on its own, whatever is delayed with it.
+        match busy {
+            Some(busy) if busy.iter().all(|one| self.is_published_track(one)) => {
+                let idle = PulseOperation::IdlePulse {
+                    duration: self.get_frame_delay(duration),
+                };
+                for track in busy {
+                    let idle = idle.clone();
+                    self.tracks.add(&mut self.schedule, Some(&[track]), idle);
+                }
+            }
+            busy => self.tracks.add(&mut self.schedule, busy.as_deref(), idle),
+        }
+        Ok(())
     }
 
     /// A port, a frame, a waveform or a constant of a calibration. `given` is what an
@@ -1000,6 +1039,15 @@ impl Converter<'_> {
         }
         Ok(Some(busy))
     }
+}
+
+/// The error of assigning what an instruction of a frame gives, which is nothing.
+fn get_not_a_capture(span: Span, function: &str) -> Error {
+    let message = format!("'{function}' measures nothing to be assigned");
+    let detail = Detail::NotACapture {
+        function: function.to_owned(),
+    };
+    get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
 }
 
 /// Whether a function is one that only a calibration calls: what plays on a frame, changes

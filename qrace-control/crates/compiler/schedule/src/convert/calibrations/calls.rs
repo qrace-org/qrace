@@ -13,7 +13,7 @@
 //! The built-in functions of OpenPulse that are statements: playing on a frame and changing it.
 
 use num_complex::Complex64;
-use rfqontrol_error::{Detail, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Expression, ExpressionKind, Identifier, Span};
 
 use super::captures::{BIT_CAPTURE, IQ_CAPTURE, TRACE_CAPTURE, is_capture};
@@ -52,119 +52,147 @@ impl Converter<'_> {
             return self.add_capture(span, name, arguments, None, None, false);
         }
         match (function, arguments) {
-            ("play", [frame, waveform]) => {
-                let frame = self.get_frame(frame)?;
-                let mut waveform = self.pulses.get_waveform(waveform, &self.variables)?;
-                if let Some(scale) = self.pulses.scales.get(&frame.track) {
-                    waveform = waveform.get_scaled(Complex64::new(*scale, 0.0));
-                }
-                let waveform = self.get_frame_waveform(&frame, waveform);
-                let pulse = waveform.get_pulse(&frame);
-                let duration = crate::pulse::get_duration(&pulse);
-                self.add_block_time(&frame.track, duration);
-                self.add_on_frame(&frame, None, pulse);
-                self.add_frame_padding(&frame, duration);
-            }
-            ("set_scale" | "shift_scale", [frame, scale]) => {
-                let frame = self.get_frame(frame)?;
-                let mut factor = get_real(scale, &self.variables)?;
-                if function == "shift_scale" {
-                    factor += self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0);
-                }
-                if !factor.is_finite() {
-                    let message = "the scale of a frame is a finite number";
-                    return Err(get_error(ErrorKind::InvalidInput, scale.span, message));
-                }
-                self.pulses.scales.insert(frame.track.clone(), factor);
-            }
+            ("play", [frame, waveform]) => self.add_play(frame, waveform),
+            ("set_scale" | "shift_scale", [frame, scale]) => self.add_scale(function, frame, scale),
             ("set_scale" | "shift_scale", _) => {
-                return Err(wrong(&format!("'{function}' takes a frame and a number")));
+                Err(wrong(&format!("'{function}' takes a frame and a number")))
             }
-            ("shift_phase", [frame, angle]) => {
-                let frame = self.get_frame(frame)?;
-                if let Some(phase) = self.get_phase_sum(angle)? {
-                    self.check_phase_is_as_given(span, &frame)?;
-                    return self.add_phase_of_reads(angle.span, &frame, phase, false);
-                }
-                let degrees = self.variables.get_angle(angle)?.to_degrees();
-                self.add_phase_shift(&frame, degrees * self.get_phase_sign(&frame));
-                self.add_frame_update(&frame);
+            ("shift_phase", [frame, angle]) => self.add_shift_phase(span, frame, angle),
+            ("set_phase", [frame, angle]) => self.add_set_phase(span, frame, angle),
+            ("set_frequency" | "shift_frequency", [frame, frequency]) => {
+                self.add_frequency(function, frame, frequency)
             }
-            ("set_phase", [frame, angle]) => {
-                let frame = self.get_frame(frame)?;
-                if let Some(phase) = self.get_phase_sum(angle)? {
-                    self.check_phase_is_as_given(span, &frame)?;
-                    return self.add_phase_of_reads(angle.span, &frame, phase, true);
-                }
-                let degrees = self.variables.get_angle(angle)?.to_degrees();
-                let degrees = degrees * self.get_phase_sign(&frame);
-                // The carrier runs on: the phase is set by a shift from what it is by then,
-                // which is known when the gates before it are pulses.
-                let set = PulseOperation::SetClockPhase {
-                    phase: degrees,
-                    clock: frame.clock.clone(),
-                };
-                self.note_phase(&frame);
-                self.pulses
-                    .current_phases
-                    .insert(frame.clock.clone(), degrees);
-                self.add_on_frame(&frame, None, set);
-                self.add_frame_update(&frame);
-            }
-            ("set_frequency" | "shift_frequency", [written, frequency]) => {
-                let frame = self.get_frame(written)?;
-                let mut hertz = get_real(frequency, &self.variables)?;
-                if function == "shift_frequency" {
-                    hertz += self
-                        .pulses
-                        .frequencies
-                        .get(&frame.clock)
-                        .copied()
-                        .unwrap_or(0.0);
-                }
-                if !hertz.is_finite() || hertz < 0.0 {
-                    let message = "the frequency of a frame is 0 Hz or more";
-                    let error = get_error(ErrorKind::InvalidInput, frequency.span, message);
-                    let ExpressionKind::Identifier { name } = &written.kind else {
-                        return Err(error);
-                    };
-                    return Err(with_frequency(error, name.clone(), hertz));
-                }
-                self.pulses.frequencies.insert(frame.clock.clone(), hertz);
-                let change = PulseOperation::SetClockFrequency {
-                    clock: frame.clock.clone(),
-                    frequency: Some(hertz),
-                };
-                self.add_on_frame(&frame, None, change);
-                self.add_frame_update(&frame);
-            }
-            ("play", _) => return Err(wrong("'play' takes a frame and a waveform")),
+            ("play", _) => Err(wrong("'play' takes a frame and a waveform")),
             ("shift_phase" | "set_phase", _) => {
-                return Err(wrong(&format!("'{function}' takes a frame and an angle")));
+                Err(wrong(&format!("'{function}' takes a frame and an angle")))
             }
-            ("set_frequency" | "shift_frequency", _) => {
-                return Err(wrong(&format!(
-                    "'{function}' takes a frame and a frequency"
-                )));
-            }
+            ("set_frequency" | "shift_frequency", _) => Err(wrong(&format!(
+                "'{function}' takes a frame and a frequency"
+            ))),
             (NEW_FRAME, _) => {
                 let message = "what 'newframe' makes is kept: 'frame name = newframe(...);'";
-                return Err(invalid(message));
+                Err(invalid(message))
             }
-            _ => {
-                let message = format!(
-                    "there is no '{function}' in a calibration; there are play, shift_phase, \
-                     set_phase, set_frequency, shift_frequency, set_scale, shift_scale, \
-                     {IQ_CAPTURE}, {BIT_CAPTURE} and {TRACE_CAPTURE}"
-                );
-                let detail = Detail::UnknownFunction {
-                    name: function.to_owned(),
-                };
-                return Err(invalid(&message).with_detail(detail));
-            }
+            _ => Err(get_unknown_function(span, function)),
         }
+    }
+
+    /// `play(frame, waveform)`
+    fn add_play(&mut self, frame: &Expression, waveform: &Expression) -> Result<()> {
+        let frame = self.get_frame(frame)?;
+        let mut waveform = self.pulses.get_waveform(waveform, &self.variables)?;
+        if let Some(scale) = self.pulses.scales.get(&frame.track) {
+            waveform = waveform.get_scaled(Complex64::new(*scale, 0.0));
+        }
+        let waveform = self.get_frame_waveform(&frame, waveform);
+        let pulse = waveform.get_pulse(&frame);
+        let duration = crate::pulse::get_duration(&pulse);
+        self.add_block_time(&frame.track, duration);
+        self.add_on_frame(&frame, None, pulse);
+        self.add_frame_padding(&frame, duration);
         Ok(())
     }
+
+    /// `set_scale(frame, factor)` or `shift_scale(frame, more)`
+    fn add_scale(&mut self, function: &str, frame: &Expression, scale: &Expression) -> Result<()> {
+        let frame = self.get_frame(frame)?;
+        let mut factor = get_real(scale, &self.variables)?;
+        if function == "shift_scale" {
+            factor += self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0);
+        }
+        if !factor.is_finite() {
+            let message = "the scale of a frame is a finite number";
+            return Err(get_error(ErrorKind::InvalidInput, scale.span, message));
+        }
+        self.pulses.scales.insert(frame.track.clone(), factor);
+        Ok(())
+    }
+
+    /// `shift_phase(frame, angle)`
+    fn add_shift_phase(
+        &mut self,
+        span: Span,
+        frame: &Expression,
+        angle: &Expression,
+    ) -> Result<()> {
+        let frame = self.get_frame(frame)?;
+        // An angle that depends on what `get_phase` read is worked out later.
+        if let Some(phase) = self.get_phase_sum(angle)? {
+            self.check_phase_is_as_given(span, &frame)?;
+            return self.add_phase_of_reads(angle.span, &frame, phase, false);
+        }
+        let degrees = self.variables.get_angle(angle)?.to_degrees();
+        self.add_phase_shift(&frame, degrees * self.get_phase_sign(&frame));
+        self.add_frame_update(&frame);
+        Ok(())
+    }
+
+    /// `set_phase(frame, angle)`
+    fn add_set_phase(&mut self, span: Span, frame: &Expression, angle: &Expression) -> Result<()> {
+        let frame = self.get_frame(frame)?;
+        if let Some(phase) = self.get_phase_sum(angle)? {
+            self.check_phase_is_as_given(span, &frame)?;
+            return self.add_phase_of_reads(angle.span, &frame, phase, true);
+        }
+        let degrees = self.variables.get_angle(angle)?.to_degrees();
+        let degrees = degrees * self.get_phase_sign(&frame);
+        // The carrier runs on: the phase is set by a shift from what it is by then,
+        // which is known when the gates before it are pulses.
+        let set = PulseOperation::SetClockPhase {
+            phase: degrees,
+            clock: frame.clock.clone(),
+        };
+        self.note_phase(&frame);
+        self.pulses
+            .current_phases
+            .insert(frame.clock.clone(), degrees);
+        self.add_on_frame(&frame, None, set);
+        self.add_frame_update(&frame);
+        Ok(())
+    }
+
+    /// `set_frequency(frame, hertz)` or `shift_frequency(frame, more)`
+    fn add_frequency(
+        &mut self,
+        function: &str,
+        written: &Expression,
+        frequency: &Expression,
+    ) -> Result<()> {
+        let frame = self.get_frame(written)?;
+        let mut hertz = get_real(frequency, &self.variables)?;
+        if function == "shift_frequency" {
+            let now = self.pulses.frequencies.get(&frame.clock).copied();
+            hertz += now.unwrap_or(0.0);
+        }
+        if !hertz.is_finite() || hertz < 0.0 {
+            let message = "the frequency of a frame is 0 Hz or more";
+            let error = get_error(ErrorKind::InvalidInput, frequency.span, message);
+            let ExpressionKind::Identifier { name } = &written.kind else {
+                return Err(error);
+            };
+            return Err(with_frequency(error, name.clone(), hertz));
+        }
+        self.pulses.frequencies.insert(frame.clock.clone(), hertz);
+        let change = PulseOperation::SetClockFrequency {
+            clock: frame.clock.clone(),
+            frequency: Some(hertz),
+        };
+        self.add_on_frame(&frame, None, change);
+        self.add_frame_update(&frame);
+        Ok(())
+    }
+}
+
+fn get_unknown_function(span: Span, function: &str) -> Error {
+    let message = format!(
+        "there is no '{function}' in a calibration; there are play, shift_phase, \
+         set_phase, set_frequency, shift_frequency, set_scale, shift_scale, \
+         {IQ_CAPTURE}, {BIT_CAPTURE} and {TRACE_CAPTURE}"
+    );
+    let detail = Detail::UnknownFunction {
+        name: function.to_owned(),
+    };
+    get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
 }
 
 /// How many arguments each function that is built in to a calibration takes, by its name.
