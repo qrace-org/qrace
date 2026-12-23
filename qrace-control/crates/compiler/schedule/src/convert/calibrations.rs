@@ -18,35 +18,35 @@
 //! frame has ended. A gate that a `defcal` is for starts when its qubits and the frames of
 //! the body are free, and its qubits are free again when those frames are.
 
+mod calls;
+mod captures;
+mod frames;
+
 use std::collections::BTreeMap;
 
-use num_complex::Complex64;
 use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     self, Annotation, AssignmentOperator, CalibrationArgument, ClassicalType, ClassicalTypeKind,
     Expression, ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
 };
 
+use self::calls::get_builtin_counts;
+use self::captures::{BIT_CAPTURE, get_capture_target, is_capture, of_capture};
 use super::flow::Jump;
-use super::pulses::{Argument, Body, Calibration, Frame, Target, Waveform, get_real};
+use super::pulses::{Argument, Body, Calibration, Target};
 use super::registers::Registers;
 use super::values::{FRAME_READS, Value, Variables};
 use super::{
-    BIT_PROTOCOL, Converter, MAX_DEPTH, Measured, Place, expand, gates, get_arity_error, get_error,
+    BIT_PROTOCOL, Converter, MAX_DEPTH, Place, expand, gates, get_arity_error, get_error,
     get_repeated, get_statement_name, rules, tracks,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
-use crate::schedule::Operation;
 
 const GRAMMAR: &str = "openpulse";
 const MEASURE: &str = "measure";
 const RESET: &str = "reset";
 const NEW_FRAME: &str = "newframe";
-const IQ_CAPTURE: &str = "capture_v1";
-const BIT_CAPTURE: &str = "capture_v2";
-const TRACE_CAPTURE: &str = "capture_v3";
-const OTHER_CAPTURES: &[&str] = &["capture", "capture_v0", "capture_v4"];
 /// What a calibration does to a frame, which measures nothing.
 const FRAME_INSTRUCTIONS: &[&str] = &[
     "play",
@@ -63,13 +63,6 @@ const SAMPLE_TIME: f64 = 1e-9;
 const ANNOTATIONS: &str = "rfqontrol";
 const PORT_ANNOTATION: &str = "rfqontrol.port";
 const CLOCK_ANNOTATION: &str = "rfqontrol.clock";
-/// What a capture integrates over.
-enum Filter {
-    Duration(f64),
-    /// A weight for each nanosecond.
-    Weights(Vec<f64>),
-}
-
 /// The angles of a gate, and for each set of qubits it is on, the qubits and the number of
 /// its `defcal`.
 type Calibrated = (Vec<f64>, Vec<(Vec<String>, Option<usize>)>);
@@ -666,47 +659,6 @@ impl Converter<'_> {
             .add_given(classical_type, &identifier, value, "argument", true)
     }
 
-    /// The frames that every calibration sees and this body names, as what is busy;
-    /// without `with_barriers`, not those that it only names in a `barrier`.
-    fn get_frames_on(&self, body: &[Statement], with_barriers: bool) -> Vec<String> {
-        let mut names: Vec<&str> = Vec::new();
-        let mut operands = Vec::new();
-        let mut statements = Vec::new();
-        add_all_statements(body, &mut statements);
-        for statement in statements {
-            match &statement.kind {
-                StatementKind::ExpressionStatement { expression }
-                | StatementKind::ReturnStatement {
-                    expression: Some(ast::Value::Expression(expression)),
-                }
-                | StatementKind::ClassicalAssignment {
-                    rvalue: expression, ..
-                } => names.extend(get_first_argument_name(expression)),
-                StatementKind::DelayInstruction { qubits, .. } => operands.extend(qubits),
-                StatementKind::QuantumBarrier { qubits } if with_barriers => {
-                    operands.extend(qubits);
-                }
-                // A frame that the body gives another name is one it may be on.
-                StatementKind::AliasStatement {
-                    value:
-                        Expression {
-                            kind: ExpressionKind::Identifier { name },
-                            ..
-                        },
-                    ..
-                } => names.push(name),
-                _ => {}
-            }
-        }
-        for operand in operands {
-            if let Operand::Identifier(identifier) = operand {
-                names.push(&identifier.name);
-            }
-        }
-        let frames = names.iter().filter_map(|name| self.pulses.get_frame(name));
-        frames.map(|frame| frame.track.clone()).collect()
-    }
-
     /// Does the statements of a `cal` or of the body of a `defcal`: those of a calibration,
     /// and beside them what a program has everywhere. `span` is where the calibration is, or
     /// what uses it. A capture that the body returns is kept under `label`.
@@ -1019,549 +971,6 @@ impl Converter<'_> {
         }
     }
 
-    /// `frame name = newframe(port, frequency, phase);`
-    fn add_frame(
-        &mut self,
-        span: Span,
-        name: &str,
-        arguments: &[Expression],
-        clock: Option<&str>,
-    ) -> Result<()> {
-        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let [port, frequency, phase] = arguments else {
-            let message = "'newframe' takes a port, a frequency and a phase";
-            return Err(invalid(span, message));
-        };
-        let ExpressionKind::Identifier { name: port_name } = &port.kind else {
-            return Err(invalid(port.span, "expected the name of a port"));
-        };
-        let Some(port_of_frame) = self.pulses.get_port(port_name).cloned() else {
-            let message =
-                format!("'{port_name}' is not a port; one is declared 'port {port_name};'");
-            return Err(invalid(port.span, &message));
-        };
-        let hertz = get_real(frequency, &self.variables)?;
-        if !hertz.is_finite() || hertz < 0.0 {
-            let message = "the frequency of a frame is 0 Hz or more";
-            let frame = name.to_owned();
-            return Err(with_frequency(
-                invalid(frequency.span, message),
-                frame,
-                hertz,
-            ));
-        }
-        let phase = self.variables.get_angle(phase)?.to_degrees();
-        let frame = self.pulses.add_frame(name, &port_of_frame, clock);
-        if let Some(&other) = self.schedule.clocks.get(&frame.clock)
-            && other != hertz
-        {
-            let message = format!(
-                "the frame '{name}' is on the clock '{}', which another frame made with {other} Hz",
-                frame.clock
-            );
-            return Err(invalid(span, &message));
-        }
-        if let Some(&other) = self.pulses.phases.get(&frame.clock) {
-            if other != phase {
-                let message = format!(
-                    "the frame '{name}' is on the clock '{}', which another frame made with a \
-                     phase of {other} degrees",
-                    frame.clock
-                );
-                return Err(invalid(span, &message));
-            }
-            // The clock is the one that frame made, with the phase it has by now.
-            if let Some(start) = &self.pulses.start {
-                self.tracks.start_with(&frame.track, start);
-            }
-            return Ok(());
-        }
-        self.schedule.clocks.insert(frame.clock.clone(), hertz);
-        self.pulses.frequencies.insert(frame.clock.clone(), hertz);
-        self.pulses.phases.insert(frame.clock.clone(), phase);
-        // A frame of the body of a `defcal` starts with the gate, not with the schedule.
-        if let Some(start) = &self.pulses.start {
-            self.tracks.start_with(&frame.track, start);
-        }
-        self.add_phase_shift(&frame, phase);
-        Ok(())
-    }
-
-    /// A call that is a statement: one that plays on a frame or changes it.
-    fn add_call(&mut self, span: Span, name: &Identifier, arguments: &[Expression]) -> Result<()> {
-        self.add_any_call(span, name, arguments)
-            .map_err(|error| in_function(error, &name.name))
-    }
-
-    fn add_any_call(
-        &mut self,
-        span: Span,
-        name: &Identifier,
-        arguments: &[Expression],
-    ) -> Result<()> {
-        let function = name.name.as_str();
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let wrong = |message: &str| {
-            let takes = get_builtin_counts(function);
-            let detail = get_argument_count(function, takes, arguments.len());
-            get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
-        };
-        if is_capture(function) {
-            // What it measures is kept nowhere, which is refused.
-            return self.add_capture(span, name, arguments, None, None, false);
-        }
-        match (function, arguments) {
-            ("play", [frame, waveform]) => {
-                let frame = self.get_frame(frame)?;
-                let mut waveform = self.pulses.get_waveform(waveform, &self.variables)?;
-                if let Some(scale) = self.pulses.scales.get(&frame.track) {
-                    waveform = waveform.get_scaled(Complex64::new(*scale, 0.0));
-                }
-                let waveform = self.get_frame_waveform(&frame, waveform);
-                let pulse = waveform.get_pulse(&frame);
-                let duration = crate::pulse::get_duration(&pulse);
-                self.add_block_time(&frame.track, duration);
-                self.add_on_frame(&frame, None, pulse);
-                self.add_frame_padding(&frame, duration);
-            }
-            ("set_scale" | "shift_scale", [frame, scale]) => {
-                let frame = self.get_frame(frame)?;
-                let mut factor = get_real(scale, &self.variables)?;
-                if function == "shift_scale" {
-                    factor += self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0);
-                }
-                if !factor.is_finite() {
-                    let message = "the scale of a frame is a finite number";
-                    return Err(get_error(ErrorKind::InvalidInput, scale.span, message));
-                }
-                self.pulses.scales.insert(frame.track.clone(), factor);
-            }
-            ("set_scale" | "shift_scale", _) => {
-                return Err(wrong(&format!("'{function}' takes a frame and a number")));
-            }
-            ("shift_phase", [frame, angle]) => {
-                let frame = self.get_frame(frame)?;
-                if let Some(phase) = self.get_phase_sum(angle)? {
-                    self.check_phase_is_as_given(span, &frame)?;
-                    return self.add_phase_of_reads(angle.span, &frame, phase, false);
-                }
-                let degrees = self.variables.get_angle(angle)?.to_degrees();
-                self.add_phase_shift(&frame, degrees * self.get_phase_sign(&frame));
-                self.add_frame_update(&frame);
-            }
-            ("set_phase", [frame, angle]) => {
-                let frame = self.get_frame(frame)?;
-                if let Some(phase) = self.get_phase_sum(angle)? {
-                    self.check_phase_is_as_given(span, &frame)?;
-                    return self.add_phase_of_reads(angle.span, &frame, phase, true);
-                }
-                let degrees = self.variables.get_angle(angle)?.to_degrees();
-                let degrees = degrees * self.get_phase_sign(&frame);
-                // The carrier runs on: the phase is set by a shift from what it is by then,
-                // which is known when the gates before it are pulses.
-                let set = PulseOperation::SetClockPhase {
-                    phase: degrees,
-                    clock: frame.clock.clone(),
-                };
-                self.note_phase(&frame);
-                self.pulses
-                    .current_phases
-                    .insert(frame.clock.clone(), degrees);
-                self.add_on_frame(&frame, None, set);
-                self.add_frame_update(&frame);
-            }
-            ("set_frequency" | "shift_frequency", [written, frequency]) => {
-                let frame = self.get_frame(written)?;
-                let mut hertz = get_real(frequency, &self.variables)?;
-                if function == "shift_frequency" {
-                    hertz += self
-                        .pulses
-                        .frequencies
-                        .get(&frame.clock)
-                        .copied()
-                        .unwrap_or(0.0);
-                }
-                if !hertz.is_finite() || hertz < 0.0 {
-                    let message = "the frequency of a frame is 0 Hz or more";
-                    let error = get_error(ErrorKind::InvalidInput, frequency.span, message);
-                    let ExpressionKind::Identifier { name } = &written.kind else {
-                        return Err(error);
-                    };
-                    return Err(with_frequency(error, name.clone(), hertz));
-                }
-                self.pulses.frequencies.insert(frame.clock.clone(), hertz);
-                let change = PulseOperation::SetClockFrequency {
-                    clock: frame.clock.clone(),
-                    frequency: Some(hertz),
-                };
-                self.add_on_frame(&frame, None, change);
-                self.add_frame_update(&frame);
-            }
-            ("play", _) => return Err(wrong("'play' takes a frame and a waveform")),
-            ("shift_phase" | "set_phase", _) => {
-                return Err(wrong(&format!("'{function}' takes a frame and an angle")));
-            }
-            ("set_frequency" | "shift_frequency", _) => {
-                return Err(wrong(&format!(
-                    "'{function}' takes a frame and a frequency"
-                )));
-            }
-            (NEW_FRAME, _) => {
-                let message = "what 'newframe' makes is kept: 'frame name = newframe(...);'";
-                return Err(invalid(message));
-            }
-            _ => {
-                let message = format!(
-                    "there is no '{function}' in a calibration; there are play, shift_phase, \
-                     set_phase, set_frequency, shift_frequency, set_scale, shift_scale, \
-                     {IQ_CAPTURE}, {BIT_CAPTURE} and {TRACE_CAPTURE}"
-                );
-                let detail = Detail::UnknownFunction {
-                    name: function.to_owned(),
-                };
-                return Err(invalid(&message).with_detail(detail));
-            }
-        }
-        Ok(())
-    }
-
-    /// What a frame is at, if `name` is a function that reads it; none if it is another
-    /// function or no calibration is being converted.
-    pub(super) fn get_frame_read(
-        &mut self,
-        span: Span,
-        name: &str,
-        arguments: &[Expression],
-    ) -> Result<Option<Value>> {
-        if self.pulses.bodies.is_empty() || !FRAME_READS.contains(&name) {
-            return Ok(None);
-        }
-        let [frame] = arguments else {
-            let message = format!("'{name}' takes a frame");
-            let detail = get_argument_count(name, &[1], arguments.len());
-            return Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail));
-        };
-        let frame = self.get_frame(frame)?;
-        let read = match name {
-            "get_phase" if self.deferred_clocks.contains(&frame.clock) => {
-                self.read_phase(span, &frame)?;
-                return Ok(None);
-            }
-            "get_phase" => {
-                self.check_phase_is_as_given(span, &frame)?;
-                self.get_phase(span, &frame)?
-            }
-            "get_scale" => self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0),
-            _ => self
-                .pulses
-                .frequencies
-                .get(&frame.clock)
-                .copied()
-                .unwrap_or(0.0),
-        };
-        Ok(Some(Value::Float(read)))
-    }
-
-    /// Refuses what takes the phase of a frame's clock where the program's is its negative.
-    fn check_phase_is_as_given(&self, span: Span, frame: &Frame) -> Result<()> {
-        if self.get_phase_sign(frame) == 1.0 {
-            return Ok(());
-        }
-        let message = "a phase that is read is not used on a frame whose phase the device \
-                       negates";
-        Err(get_error(ErrorKind::Unsupported, span, message))
-    }
-
-    /// Shifts the phase of the clock of a frame.
-    fn add_phase_shift(&mut self, frame: &Frame, degrees: f64) {
-        if degrees == 0.0 {
-            return;
-        }
-        let shift = PulseOperation::ShiftClockPhase {
-            phase_shift: degrees,
-            clock: frame.clock.clone(),
-        };
-        self.note_phase(frame);
-        *self
-            .pulses
-            .current_phases
-            .entry(frame.clock.clone())
-            .or_default() += degrees;
-        self.add_on_frame(frame, None, shift);
-    }
-
-    /// An acquisition on a frame, kept under `label`. `bit` is the bit it is assigned to
-    /// where it stands, which is busy with it. An averaged one keeps the mean of the
-    /// repetitions, and else each repetition.
-    fn add_capture(
-        &mut self,
-        span: Span,
-        name: &Identifier,
-        arguments: &[Expression],
-        label: Option<&str>,
-        bit: Option<&str>,
-        is_averaged: bool,
-    ) -> Result<()> {
-        self.add_any_capture(span, name, arguments, label, bit, is_averaged)
-            .map_err(|error| in_function(error, &name.name))
-    }
-
-    fn add_any_capture(
-        &mut self,
-        span: Span,
-        name: &Identifier,
-        arguments: &[Expression],
-        label: Option<&str>,
-        bit: Option<&str>,
-        is_averaged: bool,
-    ) -> Result<()> {
-        let function = name.name.as_str();
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
-        let Some(label) = label else {
-            let message = format!(
-                "what '{function}' measures is kept nowhere: return it from a 'defcal measure' \
-                 or assign it to a bit"
-            );
-            let detail = Detail::DiscardedCapture {
-                function: function.to_owned(),
-            };
-            return Err(invalid(&message).with_detail(detail));
-        };
-        if OTHER_CAPTURES.contains(&function) {
-            let message = format!(
-                "'{function}' is not converted; there are {IQ_CAPTURE}, {BIT_CAPTURE} and \
-                 {TRACE_CAPTURE}"
-            );
-            let detail = Detail::UnsupportedCapture {
-                function: function.to_owned(),
-            };
-            return Err(unsupported(&message).with_detail(detail));
-        }
-        let wrong = |message: &str| {
-            let takes = get_builtin_counts(function);
-            invalid(message).with_detail(get_argument_count(function, takes, arguments.len()))
-        };
-        let [frame, length, others @ ..] = arguments else {
-            let message = format!("'{function}' takes a frame and a duration or a filter");
-            return Err(wrong(&message));
-        };
-        let frame = self.get_frame(frame)?;
-        let filter = match self.get_filter(length)? {
-            Filter::Duration(duration) => {
-                self.add_block_time(&frame.track, duration);
-                Filter::Duration(self.get_capture_duration(&frame, duration))
-            }
-            Filter::Weights(weights) => {
-                self.add_block_time(&frame.track, weights.len() as f64 * SAMPLE_TIME);
-                Filter::Weights(weights)
-            }
-        };
-        let is_published = self.get_published(&frame).is_some();
-        let (port, clock) = (frame.port.clone(), frame.clock.clone());
-        // What is kept for a bit, and what an acquisition is kept under.
-        let kept = label;
-        let acq_label = self.get_capture_label(kept);
-        let acquisition = match (function, filter, others) {
-            (IQ_CAPTURE, Filter::Duration(duration), []) => PulseOperation::IqIntegration {
-                port,
-                clock,
-                duration: Some(duration),
-                acq_label,
-                weights_a: None,
-                weights_b: None,
-                average_segment_repetitions: is_averaged,
-            },
-            (IQ_CAPTURE, Filter::Weights(weights), []) => PulseOperation::IqIntegration {
-                port,
-                clock,
-                duration: None,
-                acq_label,
-                weights_a: Some(weights.clone()),
-                weights_b: Some(weights),
-                average_segment_repetitions: is_averaged,
-            },
-            (BIT_CAPTURE, Filter::Duration(duration), [] | [_, _]) => {
-                let rotation = match others.first() {
-                    // A cluster takes a rotation of 0 to 360 degrees.
-                    Some(rotation) => self
-                        .variables
-                        .get_angle(rotation)?
-                        .to_degrees()
-                        .rem_euclid(360.0),
-                    None => 0.0,
-                };
-                let threshold = match others.get(1) {
-                    Some(threshold) => get_real(threshold, &self.variables)?,
-                    None => 0.0,
-                };
-                PulseOperation::ThresholdedIqIntegration {
-                    port,
-                    clock,
-                    duration,
-                    acq_label,
-                    acq_rotation: rotation,
-                    acq_threshold: threshold,
-                    average_segment_repetitions: is_averaged,
-                    feedback_trigger_label: None,
-                }
-            }
-            (TRACE_CAPTURE, Filter::Duration(duration), []) => PulseOperation::Trace {
-                duration,
-                port,
-                clock,
-                acq_label,
-            },
-            (BIT_CAPTURE | TRACE_CAPTURE, Filter::Weights(_), _) => {
-                let message = format!(
-                    "'{function}' with a filter that is not constant(1.0, duration) is not \
-                     converted yet"
-                );
-                return Err(unsupported(&message));
-            }
-            (BIT_CAPTURE, _, _) => {
-                let message = format!(
-                    "'{BIT_CAPTURE}' takes a frame and a duration, or those and both a rotation \
-                     and a threshold"
-                );
-                return Err(wrong(&message));
-            }
-            _ => {
-                let message = format!("'{function}' takes a frame and a duration or a filter");
-                return Err(wrong(&message));
-            }
-        };
-        // A capture that is a 0 or a 1 is what a cluster plays on.
-        let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
-        let sender = format!("{}-{}", frame.port, frame.clock);
-        if is_published {
-            // It starts when the frame is free, and the frame stays free.
-            let aside = rules::get_capture_track(&frame);
-            self.tracks
-                .align(Some(&[frame.track.clone(), aside.clone()]));
-            let mut busy = vec![aside.clone()];
-            // Acquisitions that are numbered are each kept on their own, whatever bit they
-            // are into.
-            let ordered = bit.filter(|_| !self.is_numbered());
-            busy.extend(ordered.map(tracks::get_bit_name));
-            self.tracks
-                .add(&mut self.schedule, Some(&busy), acquisition);
-            if self.does_capture_hold_frame() {
-                self.tracks
-                    .align(Some(&[frame.track.clone(), aside.clone()]));
-            }
-            self.pulses.used.push(aside);
-        } else {
-            self.add_on_frame(&frame, bit, acquisition);
-        }
-        self.set_captured(kept, &sender, is_played_on);
-        Ok(())
-    }
-
-    /// Notes what a capture measured into: the bit of that label, if it is one, holds it,
-    /// and an `if` on the bit is played on what `sender`, the port and clock of the capture,
-    /// sends. The capture is what was last added to the schedule.
-    fn set_captured(&mut self, label: &str, sender: &str, is_played_on: bool) {
-        let place = is_played_on.then_some(Place {
-            schedule_id: self.schedule_id,
-            position: self.schedule.operations.len().saturating_sub(1),
-            inner: None,
-        });
-        // The bit of a measurement that a 'defcal' does has its qubit and its number.
-        if let Some(measured) = self.measured.get_mut(label) {
-            measured.place = place;
-            // One capture is that of the measurement; more into the bit are acquisitions of
-            // their own.
-            if measured.is_captured {
-                measured.index = self.computation.count_acquisition(label);
-            }
-            measured.is_captured = true;
-            return;
-        }
-        if !self.registers.has_bit_label(label) {
-            return;
-        }
-        self.measurements += 1;
-        self.last_measurements
-            .insert(sender.to_owned(), self.measurements);
-        let measured = Measured {
-            number: self.measurements,
-            qubit: sender.to_owned(),
-            label: label.to_owned(),
-            place,
-            is_conditional: self.conditional_frames.is_some(),
-            index: self.computation.count_acquisition(label),
-            is_captured: true,
-        };
-        self.bit_values.remove(label);
-        self.computation.bits.remove(label);
-        self.measured.insert(label.to_owned(), measured);
-    }
-
-    /// What a capture integrates over: a duration, or a waveform of real weights.
-    fn get_filter(&self, expression: &Expression) -> Result<Filter> {
-        let span = expression.span;
-        let duration = if self.pulses.is_waveform(expression) {
-            let weights: Vec<Complex64> =
-                match self.pulses.get_waveform(expression, &self.variables)? {
-                    Waveform::Constant {
-                        amplitude,
-                        duration,
-                    } if amplitude == Complex64::new(1.0, 0.0) => {
-                        return get_positive(span, duration).map(Filter::Duration);
-                    }
-                    Waveform::Constant {
-                        amplitude,
-                        duration,
-                    } => vec![amplitude; (duration / SAMPLE_TIME).round() as usize],
-                    Waveform::Samples(samples) => samples,
-                    Waveform::Gaussian { .. } | Waveform::Drag { .. } => {
-                        let message = "a filter that is a gaussian or a drag is not converted yet";
-                        return Err(get_error(ErrorKind::Unsupported, span, message));
-                    }
-                };
-            if weights.iter().any(|weight| weight.im != 0.0) {
-                let message = "a filter with an imaginary part is not converted yet";
-                return Err(get_error(ErrorKind::Unsupported, span, message));
-            }
-            return Ok(Filter::Weights(
-                weights.iter().map(|weight| weight.re).collect(),
-            ));
-        } else {
-            self.variables.get_duration(expression)?
-        };
-        get_positive(span, duration).map(Filter::Duration)
-    }
-
-    fn get_frame(&self, expression: &Expression) -> Result<Frame> {
-        let ExpressionKind::Identifier { name } = &expression.kind else {
-            let message = "expected the name of a frame";
-            return Err(get_error(ErrorKind::InvalidInput, expression.span, message));
-        };
-        self.pulses.get_frame(name).cloned().ok_or_else(|| {
-            let message = format!(
-                "'{name}' is not a frame; one is made with 'frame {name} = newframe(port, \
-                 frequency, phase);'"
-            );
-            let detail = Detail::UnknownFrame { name: name.clone() };
-            get_error(ErrorKind::InvalidInput, expression.span, &message).with_detail(detail)
-        })
-    }
-
-    /// Adds an operation that keeps a frame busy, and a bit with it if one is given.
-    pub(super) fn add_on_frame(
-        &mut self,
-        frame: &Frame,
-        bit: Option<&str>,
-        operation: impl Into<Operation>,
-    ) {
-        let track = frame.track.clone();
-        let mut busy = vec![track.clone()];
-        busy.extend(bit.map(tracks::get_bit_name));
-        self.tracks.add(&mut self.schedule, Some(&busy), operation);
-        self.pulses.used.push(track);
-    }
-
     /// What a `delay` or a `barrier` of a calibration is on: frames, and qubits as well.
     /// With no operands, everything.
     fn get_busy(&mut self, operands: &[Operand]) -> Result<Option<Vec<String>>> {
@@ -1756,20 +1165,6 @@ fn check_annotations(statement: &Statement) -> Result<()> {
     Ok(())
 }
 
-/// How many arguments each function that is built in to a calibration takes, by its name.
-fn get_builtin_counts(name: &str) -> &'static [usize] {
-    match name {
-        "constant" | "scale" | "phase_shift" | "mix" | "sum" => &[2],
-        "play" | "set_phase" | "shift_phase" | "set_frequency" | "shift_frequency" => &[2],
-        "set_scale" | "shift_scale" | IQ_CAPTURE | TRACE_CAPTURE => &[2],
-        "gaussian" | "sech" | NEW_FRAME => &[3],
-        "drag" | "sine" | "gaussian_square" => &[4],
-        BIT_CAPTURE => &[2, 4],
-        "get_phase" | "get_frequency" | "get_scale" => &[1],
-        _ => &[],
-    }
-}
-
 /// What a function that is given another number of arguments than it takes is refused for.
 pub(super) fn get_argument_count(function: &str, takes: &[usize], given: usize) -> Detail {
     Detail::ArgumentCount {
@@ -1787,29 +1182,6 @@ pub(super) fn in_function(mut error: Error, name: &str) -> Error {
     error
 }
 
-/// The same error, of what a capture is assigned to.
-fn of_capture(mut error: Error) -> Error {
-    if let Some(
-        Detail::UndeclaredBit { of_capture, .. }
-        | Detail::IndexOutOfRange { of_capture, .. }
-        | Detail::NotARegister { of_capture, .. },
-    ) = error.detail.as_deref_mut()
-    {
-        *of_capture = true;
-    }
-    error
-}
-
-/// The error of a capture that is assigned to `size` bits of `name`.
-fn get_capture_target(span: Span, name: &str, size: usize) -> Error {
-    let detail = Detail::CaptureTarget {
-        name: name.to_owned(),
-        size: size as u64,
-    };
-    let message = "a capture is measured into one bit";
-    get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
-}
-
 /// The error of a frame that would have a frequency below 0 Hz.
 fn with_frequency(error: Error, frame: String, hertz: f64) -> Error {
     if hertz.is_finite() {
@@ -1817,10 +1189,6 @@ fn with_frequency(error: Error, frame: String, hertz: f64) -> Error {
     } else {
         error
     }
-}
-
-fn is_capture(name: &str) -> bool {
-    [IQ_CAPTURE, BIT_CAPTURE, TRACE_CAPTURE].contains(&name) || OTHER_CAPTURES.contains(&name)
 }
 
 fn get_positive(span: Span, duration: f64) -> Result<f64> {
