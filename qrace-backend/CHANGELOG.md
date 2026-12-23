@@ -21,8 +21,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - `--workers`, and `bcc serve --reload`, are accepted but have no effect, and `bcc` says so as it starts.
   `WEB_CONCURRENCY` is not read.
 - A preprocessed job's metadata is kept as JSON instead of a Python pickle. A job still waiting to execute after an
-  upgrade is preprocessed again from its uploaded file, and so it is after a rollback to a Python release after
-  2027.01.0-rc.2. Rolled back to 2027.01.0-rc.2 itself, such a job fails; drain the queue first.
+  upgrade is preprocessed again from its uploaded file, and so it is after a rollback to 2027.01.0-rc.3 or a later
+  Python release. Rolled back to 2027.01.0-rc.2 or earlier, such a job fails; drain the queue first.
 - A worker whose stage runs past its time limit and cannot be interrupted fails the job and exits, and `bcc start`
   restarts it at once.
 - A shot's memory holds registers of 64 or more classical bits whole.
@@ -34,10 +34,14 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Removed the Python backend and its dependencies.
 
+## [2027.01.0-rc.3] - 2026-12-23
+
 ### Fixed
 
-- Fixed recalibration failing on the example calibration config, which did not name the control and target qubits of
-  the example couplers.
+- Fixed a job waiting to execute failing after a rollback from the Rust backend: one whose experiments' metadata
+  is not there is preprocessed again from its uploaded file.
+- Fixed `calib_device_config.example.toml` giving the example device's couplers no control and target qubits or
+  parking currents, which stopped a recalibration of the examples at rfqontrol-tuner's config check
 
 ## [2027.01.0-rc.2] - 2026-12-23
 
