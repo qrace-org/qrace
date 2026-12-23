@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The supervisor of `bcc start`
-//! that `bcc start` runs: the API and each worker as child processes, a stopped or stuck worker
+//! The supervision: the API and each worker as child processes, a stopped or stuck worker
 //! restarted alone after its back-off
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -24,9 +23,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use bcc_scheduler::WorkerDeadline;
 use rustix::process::{Pid, Signal, kill_process};
 
-use crate::{WorkerDeadline, systemd};
+use crate::systemd;
 
 /// The exit code of a worker that gave up on a stage past its time limit, which the job
 /// failed for: restarted at once, as it did not fail by itself

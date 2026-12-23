@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bcc_scheduler::WorkerDeadline;
-use bcc_scheduler::systemd::{keep_watchdog_fed_while_on_time, notify_socket, watchdog_of};
+use bcc_supervisor::systemd::{keep_watchdog_fed_while_on_time, notify_socket, watchdog_of};
 
 fn socket() -> (tempfile::TempDir, String, UnixDatagram) {
     let folder = tempfile::tempdir().unwrap();

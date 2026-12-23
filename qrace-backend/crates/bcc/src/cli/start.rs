@@ -21,8 +21,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use bcc_config::Devices;
-use bcc_scheduler::supervisor::{ApiHealth, ApiProcess, SupervisedWorker, Timing, supervise};
-use bcc_scheduler::systemd;
+use bcc_supervisor::{ApiHealth, ApiProcess, SupervisedWorker, Timing, supervise, systemd};
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::cli::StartArgs;

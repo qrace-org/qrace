@@ -19,6 +19,7 @@ bcc-jobs.workspace = true
 bcc-mss.workspace = true
 bcc-recalibration.workspace = true
 bcc-scheduler.workspace = true
+bcc-supervisor.workspace = true
 bcc-validation.workspace = true
 chrono.workspace = true
 clap.workspace = true

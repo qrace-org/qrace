@@ -24,6 +24,7 @@ bcc-mss = { path = "crates/libs/mss" }
 bcc-recalibration = { path = "crates/services/recalibration" }
 bcc-results = { path = "crates/libs/results" }
 bcc-scheduler = { path = "crates/bcc-scheduler" }
+bcc-supervisor = { path = "crates/libs/supervisor" }
 bcc-validation = { path = "crates/libs/validation" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 clap = { version = "4.6", features = ["derive"] }

@@ -13,10 +13,9 @@
 //! Telling systemd that the process is alive, for a unit with WatchdogSec, which restarts it
 //! when told nothing for that long; a datagram on NOTIFY_SOCKET, as sd_notify sends it
 
-use std::env;
 use std::os::unix::net::UnixDatagram;
-use std::thread;
 use std::time::Duration;
+use std::{env, thread};
 
 /// Sends systemd the message, e.g. WATCHDOG=1, if it runs this process; else nothing. A
 /// message systemd has no room for, as it has not read those before, is dropped.

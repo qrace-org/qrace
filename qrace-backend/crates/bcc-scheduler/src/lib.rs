@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The workers that run the jobs: the dispatcher that claims them from the database, the
-//! stages it runs them through, and the supervisor that `bcc start` runs them with
+//! The workers that run the jobs: the dispatcher that claims them from the database, and the
+//! stages it runs them through
 
 mod deadline;
 mod dispatcher;
@@ -20,8 +20,6 @@ mod joblog;
 mod logs;
 mod resources;
 mod stages;
-pub mod supervisor;
-pub mod systemd;
 mod tasks;
 pub mod wakeups;
 

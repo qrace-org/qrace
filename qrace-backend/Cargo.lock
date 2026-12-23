@@ -208,6 +208,7 @@ dependencies = [
  "bcc-recalibration",
  "bcc-results",
  "bcc-scheduler",
+ "bcc-supervisor",
  "bcc-validation",
  "chrono",
  "clap",
@@ -456,6 +457,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "bcc-supervisor"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-scheduler",
+ "rustix",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

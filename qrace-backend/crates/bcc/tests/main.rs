@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use bcc::cli::start::worker_specs;
 use bcc::cli::{self, Command, WorkerKind};
 use bcc_config::{Devices, SettingsContext};
-use bcc_scheduler::supervisor::{
+use bcc_supervisor::{
     ApiHealth, ApiProcess, RestartBackOff, SupervisedWorker, Timing, supervise, terminate,
 };
 

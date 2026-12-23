@@ -1,0 +1,19 @@
+[package]
+name = "bcc-supervisor"
+description = "The supervisor that runs the Backend Control Computer's API and workers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bcc-scheduler.workspace = true
+rustix = { version = "1", features = ["process"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

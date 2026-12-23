@@ -1,6 +1,6 @@
 [package]
 name = "bcc-scheduler"
-description = "The workers of the Backend Control Computer and the supervisor that runs them"
+description = "The workers of the Backend Control Computer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
