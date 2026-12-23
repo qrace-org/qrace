@@ -7,6 +7,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+## [2027.01.0-rc.2] - 2026-12-23
+
 ### Added
 
 - Added gate modifiers, `for`, `while`, `if` and `switch` on values known before the circuit runs, subroutines, aliases,
@@ -33,8 +35,10 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Changed the reasons of some refusals, those of syntax errors among them, which are now rfqontrol's; a syntax error in
   a `cal` block now has its line and column
 - Changed what is refused: an index that is not a whole number, as `q[0.5]`, which was cut down to one, a register
-  declared twice, a `defcal` of `reset` or of `measure`, and an
-  assignment to a classical bit of other than a measurement, a capture or a subroutine's result
+  declared twice, a `defcal` of `reset` or of `measure`, an
+  assignment to a classical bit of other than a measurement, a capture or a subroutine's result, and a circuit that
+  nests blocks, calls and calibrations more than 64 deep in all or takes more than 10 million steps to convert, so
+  that no circuit can crash or tie up the API
 - Changed the pulse limits to count a `barrier;` in a `cal` block that names no frame as it is played, lining up every
   frame of the block, so such a shot's blocks may count as longer
 - Changed rfqontrol to a dependency of the backend
