@@ -142,7 +142,7 @@ includes either file. Angles are radians in a program and degrees in a schedule.
 | `rz(λ)`, `p(λ)`, `phase(λ)`, `u1(λ)` | `Rz(λ)` |
 | `U(θ, φ, λ)`, `u3(θ, φ, λ)`, `u(θ, φ, λ)` | `Rz(λ)`, then `Rxy(θ, 90)`, then `Rz(φ)` |
 | `u2(φ, λ)` | `U(π/2, φ, λ)` |
-| `id`, `u0(γ)` | Nothing. It takes no time: use `delay`. |
+| `id`, `i`, `u0(γ)` | Nothing. It takes no time: use `delay`. `i` is in neither gate file, so a program may define it. |
 
 A gate is what OpenQASM says it is but for a global phase, which nothing measures. A rotation by a
 whole number of turns is left out, so `U(0, 0, λ)` is one `Rz`. `gphase` does nothing.
@@ -1135,7 +1135,7 @@ A gate with a modifier is done by a `defcal` where it is another gate by name:
 
 | Gate | Done by the `defcal` of |
 | --- | --- |
-| `inv @ g`, for `g` one of `id`, `u0`, `x`, `y`, `z`, `h`, `cx`, `cy`, `cz`, `ch`, `swap`, `ccx`, `cswap`, `c3x`, `c4x`, `rccx` | `g` |
+| `inv @ g`, for `g` one of `id`, `i`, `u0`, `x`, `y`, `z`, `h`, `cx`, `cy`, `cz`, `ch`, `swap`, `ccx`, `cswap`, `c3x`, `c4x`, `rccx` | `g` |
 | `inv @ g(θ)`, for `g` one of `rx`, `ry`, `rz`, `p`, `phase`, `u1`, `cp`, `cphase`, `cu1`, `crx`, `cry`, `crz`, `rxx`, `rzz` | `g(-θ)` |
 | `inv @ s`, `inv @ sdg`, `inv @ t`, `inv @ tdg`, `inv @ sx`, `inv @ sxdg` | `sdg`, `s`, `tdg`, `t`, `sxdg`, `sx` |
 | `ctrl @ g`, for `g` one of `x`, `y`, `z`, `h`, `p`, `phase`, `u1`, `rx`, `ry`, `rz`, `sx`, `cx`, `ccx`, `c3x`, `swap` | `cx`, `cy`, `cz`, `ch`, `cp`, `cphase`, `cu1`, `crx`, `cry`, `crz`, `csx`, `ccx`, `c3x`, `c4x`, `cswap` |

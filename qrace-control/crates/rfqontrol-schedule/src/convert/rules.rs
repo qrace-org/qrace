@@ -333,7 +333,7 @@ impl<'a> Converter<'a> {
             ]
         };
         Some(match (gate, angles) {
-            ("id" | "u0", _) => Vec::new(),
+            ("id" | "i" | "u0", _) => Vec::new(),
             ("x", []) => vec![rxy(180.0, 0.0)],
             ("y", []) => vec![rxy(180.0, 90.0)],
             ("sx", []) => vec![rxy(90.0, 0.0)],
@@ -605,7 +605,8 @@ impl<'a> Converter<'a> {
         }
         let ends = match &statement.kind {
             StatementKind::QuantumGate { name, .. } => {
-                !matches!(name.name.as_str(), "id" | "u0")
+                !matches!(name.name.as_str(), "id" | "i" | "u0")
+                    || self.definitions.contains_key(&name.name)
                     || self.pulses.has_calibration(&name.name)
             }
             StatementKind::DelayInstruction { .. }

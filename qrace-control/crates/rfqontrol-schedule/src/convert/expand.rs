@@ -52,7 +52,7 @@ const OLD_LIBRARY_ALONE: &[&str] = &[
     "u", "u0", "sxdg", "cu1", "cu3", "csx", "rxx", "rzz", "rccx", "rc3x", "c3x", "c3sqrtx", "c4x",
 ];
 /// The gates that are their own inverse.
-const OWN_INVERSES: &[&str] = &["x", "y", "z", "h", "id", "u0"];
+const OWN_INVERSES: &[&str] = &["x", "y", "z", "h", "id", "i", "u0"];
 /// The gates whose inverse is another gate.
 const INVERSES: &[(&str, &str)] = &[
     ("s", "sdg"),

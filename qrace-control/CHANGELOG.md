@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The OpenQASM gate `i`, the identity, as `id`; a program may define its own.
 - What a program is refused for, in parts, beside the message: `Error.detail` (a `Detail`) in
   Rust, `RfqontrolError.detail` (one of `rfqontrol.errors`) and `.reason` in Python,
   `rfq_last_error_detail` in C and `Error.Detail` in Go.

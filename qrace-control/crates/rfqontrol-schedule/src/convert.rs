@@ -1351,7 +1351,9 @@ impl Converter<'_> {
             (_, true) => Some(OLD_GATE_LIBRARY),
             _ => None,
         };
-        if let (Some(library), true) = (library, expand::get_counts(gate).is_some()) {
+        // `i` is built in as `id` is, and is in neither file, so a program may define it.
+        let is_of_library = expand::get_counts(gate).is_some() && gate != "i";
+        if let (Some(library), true) = (library, is_of_library) {
             let message =
                 format!("'{gate}' is a gate of \"{library}\", which the program includes");
             return Err(invalid(name.span, &message));

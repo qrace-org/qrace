@@ -39,6 +39,8 @@ const ONE_QUBIT_GATES: &[(&str, usize)] = &[
     ("sx", 0),
     ("sxdg", 0),
     ("id", 0),
+    // What Qiskit also calls the identity.
+    ("i", 0),
 ];
 /// The gates on a control and a target qubit that are converted.
 const TWO_QUBIT_GATES: &[&str] = &["cx", "CX", "cz"];

@@ -37,8 +37,8 @@ const MAX_TIMES: u64 = 10_000;
 
 /// Gates that undo themselves.
 const OWN_INVERSES: &[&str] = &[
-    "id", "x", "y", "z", "h", "cx", "CX", "cy", "cz", "ch", "swap", "ccx", "cswap", "u0", "c3x",
-    "c4x", "rccx",
+    "id", "i", "x", "y", "z", "h", "cx", "CX", "cy", "cz", "ch", "swap", "ccx", "cswap", "u0",
+    "c3x", "c4x", "rccx",
 ];
 
 /// Gates that are undone by the same gate with the angle the other way.

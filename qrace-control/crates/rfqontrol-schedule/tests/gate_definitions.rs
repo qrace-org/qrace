@@ -1195,3 +1195,17 @@ fn a_gate_of_a_library_the_program_does_not_include_may_be_defined() {
         "line 2, column 6: 'h' is a gate of \"qelib1.inc\", which the program includes"
     );
 }
+
+#[test]
+fn i_is_the_identity_that_a_program_may_define() {
+    let convert = |text: &str| {
+        let text = format!("include \"stdgates.inc\";\nqubit q;\n{text}");
+        convert_to_schedule(&parse(&text).expect("it parses")).expect("it converts")
+    };
+
+    let identity = convert("i q; inv @ i q; for int i in [0:1] { i q; }");
+    let defined = convert("gate i a { x a; } i q;");
+
+    assert!(identity.operations.is_empty());
+    assert_eq!(defined.operations, convert("x q;").operations);
+}

@@ -103,7 +103,7 @@ pub(crate) fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
         ("tdg", []) => get_phase_gate(-PI / 4.0),
         ("sx", []) => get_power(&X, 0.5),
         ("sxdg", []) => get_power(&X, -0.5),
-        ("id", []) | ("u0", [_]) => [[ONE, ZERO], [ZERO, ONE]],
+        ("id" | "i", []) | ("u0", [_]) => [[ONE, ZERO], [ZERO, ONE]],
         _ => return None,
     };
     Some(matrix)
