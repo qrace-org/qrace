@@ -7,9 +7,6 @@ resolution-markers = [
     "sys_platform != 'win32'",
 ]
 
-[manifest]
-overrides = [{ name = "rfqontrol", directory = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" }]
-
 [[package]]
 name = "alembic"
 version = "1.20.1"
@@ -1064,17 +1061,13 @@ wheels = [
 
 [[package]]
 name = "rfqontrol"
-source = { directory = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" }
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
+version = "2026.12.0"
+source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=a1d29361be023d8c2dd208e127317d1c97322947#a1d29361be023d8c2dd208e127317d1c97322947" }
 
 [[package]]
 name = "rfqontrol-tuner"
 version = "2026.12.0"
-source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=5883e5c847005ef596fca71b806474e02f7343c6#5883e5c847005ef596fca71b806474e02f7343c6" }
+source = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=e0011ec542619a8e8c6fd648ff61ee2bc9f46941#e0011ec542619a8e8c6fd648ff61ee2bc9f46941" }
 dependencies = [
     { name = "numpy" },
     { name = "rfqontrol" },
@@ -1300,8 +1293,8 @@ requires-dist = [
     { name = "pyjwt", specifier = "~=2.15.0" },
     { name = "python-dotenv", specifier = "~=1.2.2" },
     { name = "pyyaml", specifier = "~=6.0.2" },
-    { name = "rfqontrol", directory = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" },
-    { name = "rfqontrol-tuner", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=5883e5c847005ef596fca71b806474e02f7343c6" },
+    { name = "rfqontrol", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?subdirectory=bindings%2Fpython&rev=a1d29361be023d8c2dd208e127317d1c97322947" },
+    { name = "rfqontrol-tuner", git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git?subdirectory=bindings%2Fpython&rev=e0011ec542619a8e8c6fd648ff61ee2bc9f46941" },
     { name = "sqlmodel", specifier = "~=0.0.24" },
     { name = "starlette", specifier = "~=1.6" },
     { name = "toml", specifier = ">=0.10.2" },

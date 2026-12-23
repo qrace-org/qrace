@@ -98,14 +98,10 @@ Documentation = "https://github.com/tergite/tergite-backend/tree/main/docs"
 Issues = "https://github.com/tergite/tergite-backend/issues"
 Changelog = "https://github.com/tergite/tergite-backend/blob/main/CHANGELOG.md"
 
-[tool.uv]
-# rfqontrol-tuner pins rfqontrol by its git URL, which the source below replaces
-override-dependencies = ["rfqontrol"]
-
 [tool.uv.sources]
 # until its wheels ship with each release; built from its Python bindings, with Rust
-rfqontrol = { path = "/Users/martinahindura/work/code/cnl/rfqontrol-device-gates/bindings/python" }
-rfqontrol-tuner = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git", subdirectory = "bindings/python", rev = "5883e5c847005ef596fca71b806474e02f7343c6" }
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", subdirectory = "bindings/python", rev = "a1d29361be023d8c2dd208e127317d1c97322947" }
+rfqontrol-tuner = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git", subdirectory = "bindings/python", rev = "e0011ec542619a8e8c6fd648ff61ee2bc9f46941" }
 
 [tool.setuptools]
 # the bcc command's, beside the packages
