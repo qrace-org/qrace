@@ -16,10 +16,12 @@
 //! and without the CZ after each.
 
 use super::super::common::get_variable;
+use super::super::coupler_spectroscopy::get_roles;
 use super::super::randomized_benchmarking::{
     SECTORS, check_lengths, get_known_p, get_lengths_at, get_sectors, get_seeds_at,
 };
-use super::{Element, NEEDS, Node, READS_FROM, get_parking_current, get_roles};
+use super::super::{Element, Node};
+use super::{NEEDS, READS_FROM, get_parking_current};
 use crate::clifford::{self, Random};
 use crate::config::DeviceConfig;
 use crate::fit::models::decay;
