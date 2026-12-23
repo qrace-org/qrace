@@ -12,12 +12,13 @@
 
 //! The `bcc` command
 
+use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::Arc;
 
 use bcc::cli::{self, Command, ServeArgs};
-use bcc_api::{AcceptAll, ServeOptions};
-use bcc_config::{Devices, SettingsContext};
+use bcc_api::ServeOptions;
+use bcc_config::{Devices, SettingsContext, read_device_settings};
+use bcc_device::gate_level;
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -27,11 +28,33 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
-    if let Err(message) = run(&cli.command) {
+    let outcome = match &cli.command {
+        Command::CheckGateLevel(args) => check_gate_level(&args.env_files),
+        command => run(command).map(|()| ExitCode::SUCCESS),
+    };
+    outcome.unwrap_or_else(|message| {
         eprintln!("bcc: {message}");
-        return ExitCode::FAILURE;
+        ExitCode::FAILURE
+    })
+}
+
+/// Checks the devices of the env files, printing what it found of each; fails if it found an
+/// error
+fn check_gate_level(env_files: &[PathBuf]) -> Result<ExitCode, String> {
+    let context = SettingsContext::from_process().map_err(|error| error.to_string())?;
+    let mut status = ExitCode::SUCCESS;
+    for env_file in env_files {
+        let resolved = gate_level::resolve(env_file, &context.current_dir);
+        let settings =
+            read_device_settings(&resolved, &context).map_err(|error| error.to_string())?;
+        let findings = gate_level::check_device(&settings).map_err(|error| error.to_string())?;
+        let (report, has_errors) = gate_level::report(env_file, &findings);
+        print!("{report}");
+        if has_errors {
+            status = ExitCode::FAILURE;
+        }
     }
-    ExitCode::SUCCESS
+    Ok(status)
 }
 
 fn run(command: &Command) -> Result<(), String> {
@@ -95,6 +118,6 @@ fn serve(devices: &Devices, args: &ServeArgs) -> Result<(), String> {
         .build()
         .map_err(|error| error.to_string())?;
     runtime
-        .block_on(bcc_api::serve(devices, &options, Arc::new(AcceptAll)))
+        .block_on(bcc_api::serve(devices, &options))
         .map_err(|error| error.to_string())
 }

@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use clap::error::ErrorKind;
 use clap::{ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
-const COMMANDS: [&str; 3] = ["start", "serve", "worker"];
+const COMMANDS: [&str; 4] = ["start", "serve", "worker", "check-gate-level"];
 
 /// Manage the Backend Control Computer (BCC); start is the default command.
 #[derive(Debug, Parser)]
@@ -45,6 +45,15 @@ pub enum Command {
     /// Run one worker
     #[command(infer_long_args = true, args_override_self = true)]
     Worker(WorkerArgs),
+    /// Check that devices' configs can run gate-level jobs, without their instruments
+    CheckGateLevel(CheckArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct CheckArgs {
+    /// The env file of each device to check.
+    #[arg(value_name = "ENV_FILES")]
+    pub env_files: Vec<PathBuf>,
 }
 
 #[derive(Debug, Args)]
@@ -118,6 +127,7 @@ impl Command {
             Self::Start(args) => &args.env.env_files,
             Self::Serve(args) => &args.env.env_files,
             Self::Worker(args) => &args.env.env_files,
+            Self::CheckGateLevel(args) => &args.env_files,
         }
     }
 
@@ -126,6 +136,7 @@ impl Command {
             Self::Start(_) => "start",
             Self::Serve(_) => "serve",
             Self::Worker(_) => "worker",
+            Self::CheckGateLevel(_) => "check-gate-level",
         }
     }
 }

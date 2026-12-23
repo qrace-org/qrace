@@ -15,9 +15,7 @@
 
 mod common;
 
-use std::sync::Arc;
-
-use bcc_api::{AcceptAll, Api};
+use bcc_api::Api;
 use common::*;
 use serde_json::json;
 
@@ -217,7 +215,7 @@ async fn api_workers_start_a_device_one_at_a_time() {
 
     let starts = (0..3).map(|_| {
         let devices = api.devices.clone();
-        tokio::spawn(async move { Api::start(&devices, Arc::new(AcceptAll)).await.is_ok() })
+        tokio::spawn(async move { Api::start(&devices).await.is_ok() })
     });
 
     for start in starts.collect::<Vec<_>>() {

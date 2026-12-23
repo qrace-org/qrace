@@ -10,12 +10,15 @@ publish.workspace = true
 [dependencies]
 bcc-api = { path = "../bcc-api" }
 bcc-config.workspace = true
+bcc-device.workspace = true
 clap.workspace = true
 tokio.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

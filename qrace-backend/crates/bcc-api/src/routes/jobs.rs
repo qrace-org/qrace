@@ -18,6 +18,7 @@ use bcc_config::datetime::utc_now_str;
 use bcc_config::folders::delete_job_files;
 use bcc_config::pyjson::to_model_json;
 use bcc_db::{Job, JobStatus, Stage};
+use bcc_device::check_upload;
 use bcc_mss::jwt::Claims;
 use bcc_mss::{DeviceEvent, EventData, send_mss_event};
 use serde::Serialize;
@@ -48,25 +49,19 @@ fn is_uuid4(text: &str) -> bool {
     })
 }
 
-/// Has the checker read the job's circuits, away from the threads that serve requests
+/// Refuses circuits the device does not take, reading them away from the threads that
+/// serve requests
 async fn check_circuits(
     api: &Api,
     device: &Device,
     job: JobFile,
     is_pulse_allowed: bool,
 ) -> Result<(), ApiError> {
-    let checker = Arc::clone(&api.checker);
     let config = Arc::clone(&device.backend_config);
-    let permit = Arc::clone(&api.checks)
-        .acquire_owned()
+    api.circuits
+        .run(move || check_upload(&config, &job.params, is_pulse_allowed))
         .await
-        .map_err(|error| ApiError::Unexpected(error.to_string()))?;
-    tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        checker.check(&config, &job, is_pulse_allowed)
-    })
-    .await
-    .map_err(|error| ApiError::Internal(error.to_string()))??;
+        .map_err(|error| ApiError::Internal(error.to_string()))??;
     Ok(())
 }
 

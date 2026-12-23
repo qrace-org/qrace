@@ -16,7 +16,6 @@
 //! and the clients cannot tell the two apart.
 
 mod auth;
-mod checker;
 mod cors;
 mod file;
 mod http;
@@ -28,6 +27,5 @@ mod server;
 mod state;
 mod validate;
 
-pub use checker::{AcceptAll, CircuitChecker, CircuitRefusal};
 pub use server::{Api, ServeError, ServeOptions, serve};
 pub use state::StartError;

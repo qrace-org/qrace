@@ -17,10 +17,10 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 use bcc_config::pyjson::{to_model_json, to_response};
 use bcc_db::{DbError, JobError};
+use bcc_device::UploadError;
 use bcc_mss::MssError;
 use serde::Serialize;
 
-use crate::checker::CircuitRefusal;
 use crate::json::Json;
 use crate::validate::Detail;
 
@@ -166,8 +166,8 @@ pub(crate) enum ApiError {
     Circuit {
         message: String,
         circuit_index: usize,
-        line: Option<u64>,
-        column: Option<u64>,
+        line: Option<u32>,
+        column: Option<u32>,
     },
     /// a server error the Python backend expects, whose message it keeps to itself
     Unexpected(String),
@@ -201,8 +201,8 @@ struct Failure<T> {
 struct CircuitDetail<'a> {
     message: &'a str,
     circuit_index: usize,
-    line: Option<u64>,
-    column: Option<u64>,
+    line: Option<u32>,
+    column: Option<u32>,
 }
 
 fn failure<T: Serialize>(status: StatusCode, detail: T) -> Reply {
@@ -294,10 +294,11 @@ impl From<MssError> for ApiError {
     }
 }
 
-impl From<CircuitRefusal> for ApiError {
-    fn from(refusal: CircuitRefusal) -> Self {
-        match refusal {
-            CircuitRefusal::InvalidCircuit {
+impl From<UploadError> for ApiError {
+    fn from(error: UploadError) -> Self {
+        let message = error.to_string();
+        match error {
+            UploadError::InvalidCircuit {
                 message,
                 circuit_index,
                 line,
@@ -308,9 +309,9 @@ impl From<CircuitRefusal> for ApiError {
                 line,
                 column,
             },
-            CircuitRefusal::Unauthorized(message) => forbidden(message),
-            CircuitRefusal::InvalidRequest(message) => bad_request(message),
-            CircuitRefusal::Internal(message) => Self::Unexpected(message),
+            UploadError::PulseNotAllowed => forbidden(message),
+            UploadError::PulseLimit(_) => bad_request(message),
+            UploadError::Internal(_) => Self::Unexpected(message),
         }
     }
 }

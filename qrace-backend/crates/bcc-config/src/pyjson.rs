@@ -16,6 +16,8 @@
 //! as an API response is written, and pydantic's `model_dump_json`, as a row of the database
 //! is.
 
+mod dumps;
+
 use std::io;
 
 use serde::Serialize;
@@ -70,9 +72,13 @@ pub fn to_response<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<Strin
     write(value, Style::Response)
 }
 
-/// The value as `json.dumps` writes it by default, with spaces and ASCII alone
+/// The value as `json.dumps` writes it by default, with spaces and ASCII alone, and a float that
+/// is not finite as `Infinity`, `-Infinity` or `NaN`
 pub fn to_dumps<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
-    write(value, Style::Dumps)
+    // serde_json writes such a float as null before the formatter sees it
+    let mut text = String::new();
+    value.serialize(dumps::Dumps { text: &mut text })?;
+    Ok(text)
 }
 
 /// The value as pydantic's `model_dump_json` writes it
@@ -175,6 +181,26 @@ mod tests {
             assert_eq!(to_response(&value).unwrap(), repr);
             assert_eq!(to_model_json(&value).unwrap(), model);
         }
+    }
+
+    #[test]
+    fn dumps_writes_floats_that_are_not_finite_as_python_does() {
+        #[derive(serde::Serialize)]
+        struct Floats {
+            list: Vec<f64>,
+            single: Option<f32>,
+            none: Option<f64>,
+        }
+        let value = Floats {
+            list: vec![f64::INFINITY, f64::NEG_INFINITY, f64::NAN, 1.5],
+            single: Some(f32::INFINITY),
+            none: None,
+        };
+
+        assert_eq!(
+            to_dumps(&value).unwrap(),
+            r#"{"list": [Infinity, -Infinity, NaN, 1.5], "single": Infinity, "none": null}"#
+        );
     }
 
     #[test]

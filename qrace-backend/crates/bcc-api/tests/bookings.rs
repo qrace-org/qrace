@@ -16,7 +16,7 @@ mod common;
 
 use std::sync::Arc;
 
-use bcc_api::{AcceptAll, Api};
+use bcc_api::Api;
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
 use common::*;
 use serde_json::{Value, json};
@@ -371,10 +371,7 @@ async fn bookings_are_validated_against_bcc_current_date() {
     let current = [("CURRENT_DATE", "2025-10-01T00:00:00Z")];
     let devices = settings(folder.path(), DEVICES[0], &mock.url, &current);
     let mut api = TestApi::start().await;
-    api.router = Api::start(&devices, Arc::new(AcceptAll))
-        .await
-        .unwrap()
-        .router();
+    api.router = Api::start(&devices).await.unwrap().router();
     let now: DateTime<Utc> = current[0].1.parse().unwrap();
     let user = uuid4();
     let hour = TimeDelta::hours(1);

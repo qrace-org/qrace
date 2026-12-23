@@ -20,10 +20,9 @@ use axum::extract::{ConnectInfo, Request as HttpRequest, State};
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use bcc_config::Devices;
+use bcc_device::CircuitPool;
 use indexmap::IndexMap;
-use tokio::sync::Semaphore;
 
-use crate::checker::CircuitChecker;
 use crate::cors::Cors;
 use crate::http::{ApiError, Reply, Request, percent_decode};
 use crate::routes::{self, Matched, Openapi};
@@ -54,17 +53,13 @@ pub struct Api {
     cors: Option<Cors>,
     forwarded_allow_ips: String,
     pub(crate) openapi: Openapi,
-    pub(crate) checker: Arc<dyn CircuitChecker>,
-    /// how many uploads are checked at a time
-    pub(crate) checks: Arc<Semaphore>,
+    /// the threads that read the circuits of uploads
+    pub(crate) circuits: CircuitPool,
 }
 
 impl Api {
     /// Starts each of the devices
-    pub async fn start(
-        devices: &Devices,
-        checker: Arc<dyn CircuitChecker>,
-    ) -> Result<Self, StartError> {
+    pub async fn start(devices: &Devices) -> Result<Self, StartError> {
         let cors = Cors::new(
             devices
                 .iter()
@@ -83,8 +78,8 @@ impl Api {
             forwarded_allow_ips: std::env::var("FORWARDED_ALLOW_IPS")
                 .unwrap_or_else(|_| "127.0.0.1".to_owned()),
             openapi: Openapi::read(),
-            checker,
-            checks: Arc::new(Semaphore::new(processors)),
+            circuits: CircuitPool::new(processors)
+                .map_err(|error| StartError::Io("circuit threads".to_owned(), error))?,
         })
     }
 
@@ -277,12 +272,8 @@ async fn stop_signal() {
 }
 
 /// Starts the devices and serves their API until the process is told to stop
-pub async fn serve(
-    devices: &Devices,
-    options: &ServeOptions,
-    checker: Arc<dyn CircuitChecker>,
-) -> Result<(), ServeError> {
-    let mut api = Api::start(devices, checker).await?;
+pub async fn serve(devices: &Devices, options: &ServeOptions) -> Result<(), ServeError> {
+    let mut api = Api::start(devices).await?;
     if let Some(trusted) = &options.forwarded_allow_ips {
         api.forwarded_allow_ips.clone_from(trusted);
     }

@@ -18,13 +18,11 @@
 #[path = "../../../bcc-mss/tests/common/mss.rs"]
 pub mod mss;
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use base64::Engine;
-use bcc_api::{AcceptAll, Api};
+use bcc_api::Api;
 use bcc_config::{Devices, SettingsContext};
 use bcc_db::{Booking, Db, DeviceParameters, Job, JobStatus, JobsStore, Stage, User};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -209,9 +207,7 @@ impl TestApi {
         let folder = tempfile::tempdir().expect("a folder");
         let mss = MockMss::start().await;
         let devices = settings(folder.path(), DEVICES[device], &mss.url, &[]);
-        let api = Api::start(&devices, Arc::new(AcceptAll))
-            .await
-            .expect("an API");
+        let api = Api::start(&devices).await.expect("an API");
         let db = Db::connect(&devices.default_device().booking_db_url)
             .await
             .expect("a database");

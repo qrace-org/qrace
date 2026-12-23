@@ -13,6 +13,7 @@
 //! The job file a job is uploaded as, checked as the Python backend's `JobFile` checks it,
 //! with its error as pydantic writes it
 
+use bcc_device::{CircuitJobParams, QasmCircuit};
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
 
@@ -22,25 +23,12 @@ use crate::validate::{Coerced, Refusal, to_int, to_str};
 const QOBJ_REFUSAL: &str = "the backend takes OpenQASM 3 circuits only, not a qobj; \
                             upgrade the tergite SDK to send them";
 
-/// A circuit of a job, written in OpenQASM 3
-#[derive(Debug, Clone, PartialEq)]
-pub struct Circuit {
-    pub name: String,
-    pub qasm: String,
-    pub num_clbits: Option<i64>,
-    pub metadata: Map<String, Value>,
-}
-
 /// A job file
 #[derive(Debug, Clone, PartialEq)]
 pub struct JobFile {
     pub job_id: String,
-    pub circuits: Vec<Circuit>,
-    /// at least 1; a number beyond 64 bits is the largest that fits
-    pub shots: i64,
-    pub meas_level: u8,
-    /// `single` or `avg`
-    pub meas_return: String,
+    /// its `shots` are at least 1; a number beyond 64 bits is the largest that fits
+    pub params: CircuitJobParams,
 }
 
 struct Error {
@@ -224,7 +212,7 @@ impl Errors {
         self.coerced(loc, value, to_str(value))
     }
 
-    fn circuit(&mut self, loc: &[String], value: &Json) -> Option<Circuit> {
+    fn circuit(&mut self, loc: &[String], value: &Json) -> Option<QasmCircuit> {
         let object = self.object(loc, value)?;
         let name = self.required(object, loc, "name", Self::text);
         let qasm = self.required(object, loc, "qasm", Self::text);
@@ -238,7 +226,7 @@ impl Errors {
                 errors.refuse(loc, "greater_than_equal", message, value);
                 return None;
             }
-            Some(Some(number))
+            Some(Some(number.unsigned_abs()))
         });
         let metadata =
             self.optional(
@@ -263,7 +251,7 @@ impl Errors {
                 },
             );
         self.forbid_extra(object, loc, &["name", "qasm", "num_clbits", "metadata"]);
-        Some(Circuit {
+        Some(QasmCircuit {
             name: name?,
             qasm: qasm?,
             num_clbits: num_clbits?,
@@ -271,7 +259,7 @@ impl Errors {
         })
     }
 
-    fn circuits(&mut self, loc: &[String], value: &Json) -> Option<Vec<Circuit>> {
+    fn circuits(&mut self, loc: &[String], value: &Json) -> Option<Vec<QasmCircuit>> {
         let Json::Array(items) = value else {
             self.refuse(loc, "list_type", "Input should be a valid array", value);
             return None;
@@ -281,7 +269,7 @@ impl Errors {
             self.refuse(loc, "too_short", message, value);
             return None;
         }
-        let circuits: Vec<Option<Circuit>> = items
+        let circuits: Vec<Option<QasmCircuit>> = items
             .iter()
             .enumerate()
             .map(|(index, item)| self.circuit(&[loc, &[index.to_string()]].concat(), item))
@@ -289,7 +277,7 @@ impl Errors {
         circuits.into_iter().collect()
     }
 
-    fn params(&mut self, loc: &[String], value: &Json) -> Option<JobFile> {
+    fn params(&mut self, loc: &[String], value: &Json) -> Option<CircuitJobParams> {
         if matches!(value, Json::Object(entries) if entries.contains_key("qobj")) {
             let message = format!("Value error, {QOBJ_REFUSAL}");
             self.refuse(loc, "value_error", &message, value);
@@ -304,7 +292,7 @@ impl Errors {
                 errors.refuse(loc, "greater_than", message, value);
                 return None;
             }
-            Some(shots)
+            Some(shots.unsigned_abs())
         });
         let meas_level = self.optional(object, loc, "meas_level", 2, |errors, loc, value| {
             let level = match value {
@@ -338,8 +326,7 @@ impl Errors {
         );
         let known = ["circuits", "shots", "meas_level", "meas_return"];
         self.forbid_extra(object, loc, &known);
-        Some(JobFile {
-            job_id: String::new(),
+        Some(CircuitJobParams {
             circuits: circuits?,
             shots: shots?,
             meas_level: meas_level?,
@@ -354,7 +341,7 @@ impl Errors {
         self.forbid_extra(object, &[], &["job_id", "params"]);
         Some(JobFile {
             job_id: job_id?,
-            ..params?
+            params: params?,
         })
     }
 
