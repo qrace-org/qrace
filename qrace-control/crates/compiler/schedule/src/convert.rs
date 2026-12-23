@@ -11,6 +11,21 @@
 // that they have been altered from the originals.
 
 //! From an OpenQASM 3 syntax tree to a schedule.
+//!
+//! A `Converter` goes through the statements of the program, one at a time, and adds the
+//! operations each comes to. `add_prepared_statement` is where each kind of statement is sent
+//! to the module that converts it:
+//!
+//! - gates: `quantum`, `gates`, `two_qubits`, `modified`, `definitions`, `expand`, `power`,
+//!   `unitary`, and `rules` for those the device decides;
+//! - measurements and what depends on them: `measure`, `bits`, `conditions`, `outputs`;
+//! - pulses, `cal` and `defcal`: `calibrations`, `pulses`;
+//! - time: `timing`, `tracks`, `sweeps`, `merge`;
+//! - classical code: `declarations`, `values`, `assignments`, `flow`, `subroutines`,
+//!   `registers`.
+//!
+//! What only asks what a program declares is in `inspect`, and what a caller can set is in
+//! `options`.
 
 mod assignments;
 mod bits;
@@ -41,12 +56,17 @@ mod unitary;
 mod values;
 mod work;
 
+// `Cell` is a value that can be changed through a `&` borrow. `Rc` is a value with several
+// owners, freed when the last goes.
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use conditions::{Played, Segment};
 use flow::Jump;
+pub use inspect::{
+    CalibrationSummary, ExternSummary, ProgramSummary, RegisterSummary, inspect_program,
+};
 pub use options::{ConversionOptions, Input};
 pub use outputs::{OutputResult, OutputType, OutputValues, Outputs};
 use pulses::Pulses;
@@ -74,10 +94,6 @@ const GLOBAL_PHASE: &str = "gphase";
 const MAX_GATES: usize = 100_000;
 /// The most modifiers one gate has, and the most gate definitions that use one another in a
 /// row: each is worked out inside the one before it.
-pub use inspect::{
-    CalibrationSummary, ExternSummary, ProgramSummary, RegisterSummary, inspect_program,
-};
-
 const MAX_DEPTH: usize = 64;
 /// The most levels of blocks, calls, gate definitions, calibrations and includes that are
 /// inside one another, all of them counted together. Each limit of [`MAX_DEPTH`] is of one of
@@ -145,122 +161,47 @@ fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, 
     convert_with(program, options, &Needs::default())
 }
 
+/// Converts the whole program once. It starts over, with other options or `needs`, when the
+/// program turns out to be one that has to be converted another way.
 fn convert_with(
     program: &Program,
     options: &ConversionOptions,
     needs: &Needs,
 ) -> Result<(Schedule, Outputs)> {
-    let work = Work::default();
-    let mut converter = Converter {
-        work: work.clone(),
-        solving: 0,
-        boxed: 0,
-        schedule: Schedule::new("", 1),
-        assigned_bits: Vec::new(),
-        initialized_bits: Vec::new(),
-        registers: Registers::counting(work),
-        variables: Variables::default(),
-        tracks: Tracks::default(),
-        definitions: BTreeMap::new(),
-        pulses: Pulses::default(),
-        has_library: false,
-        has_old_library: false,
-        has_ended: false,
-        runs: 0,
-        jump: None,
-        subroutines: BTreeMap::new(),
-        frames: Vec::new(),
-        levels: 0,
-        timed_depth: 0,
-        schedule_id: 0,
-        schedules: 0,
-        measured: BTreeMap::new(),
-        bit_values: BTreeMap::new(),
-        has_bit_values: false,
-        last_measurements: BTreeMap::new(),
-        parents: BTreeMap::new(),
-        measurements: 0,
-        late_labels: Vec::new(),
-        conditional_frames: None,
-        conditions: Vec::new(),
-        segment: None,
-        options,
-        has_to_write_out: Cell::new(false),
-        used_inputs: BTreeSet::new(),
-        included: Vec::new(),
-        trees: Rc::new(options::parse_includes(
-            &program.statements,
-            &options.includes,
-        )),
-        file: None,
-        computation: outputs::Computation::default(),
-        stretches: Stretches::default(),
-        recorder: None,
-        phase_reads: BTreeMap::new(),
-        deferred_clocks: needs.deferred_clocks.clone(),
-        readings: 0,
-        needs_syncs: Cell::new(false),
-        ruled: rules::Ruled::default(),
-    };
-    if needs.has_syncs {
-        converter.tracks.keep_syncs();
-    }
-    converter.check_time_step()?;
-    converter.add_rules(program)?;
-    converter
-        .stretches
-        .note(&program.statements, &converter.trees);
-    converter.variables.set_time_step(options.time_step);
-    options::check_are_at_top(&program.statements)?;
-    let converted = converter
-        .add_statements(&program.statements)
-        .and_then(|()| {
-            converter.add_waiting_measurements();
-            converter.add_shot_end();
-            converter.check_inputs()
-        });
+    let mut converter = Converter::new(program, options, needs);
+    converter.read_whole_program(program)?;
+    let converted = converter.add_program(program);
+
     if converter.has_to_write_out.get() {
-        let mut options = options.clone();
-        options.loop_strategy = Some(LoopStrategy::Unrolled);
-        return convert_with(program, &options, needs);
+        return convert_with(program, &get_unrolled(options), needs);
     }
     // The passes of a loop the instrument runs are alike, and these may not be.
-    let get_unrolled = || {
-        let mut options = options.clone();
-        options.loop_strategy = Some(LoopStrategy::Unrolled);
-        options
-    };
     if converter.needs_syncs.get() && !needs.has_syncs {
         let needs = Needs {
             has_syncs: true,
             deferred_clocks: needs.deferred_clocks.clone(),
         };
-        return convert_with(program, &get_unrolled(), &needs);
+        return convert_with(program, &get_unrolled(options), &needs);
     }
+    // Only now: an error above may be one that converting again gets rid of.
     converted?;
     let deferred_clocks = converter.check_phase_reads()?;
     if !deferred_clocks.is_empty() {
         let needs = Needs {
             has_syncs: needs.has_syncs,
+            // `|` is the union of two sets.
             deferred_clocks: &needs.deferred_clocks | &deferred_clocks,
         };
-        return convert_with(program, &get_unrolled(), &needs);
+        return convert_with(program, &get_unrolled(options), &needs);
     }
-    converter.tracks.add_all_syncs(&mut converter.schedule);
-    converter.set_late_labels();
-    converter.set_solved_stretches()?;
-    let outputs = converter.get_outputs()?;
-    // What is inside loops and conditionals counts too.
-    if let Some(max) = options.max_operations
-        && get_operation_count(&converter.schedule) > max
-    {
-        return Err(get_too_large(None, max));
-    }
-    converter.schedule.acquisitions = std::mem::take(&mut converter.ruled.acquisitions);
-    converter.schedule.calibration_blocks = std::mem::take(&mut converter.ruled.blocks);
-    converter.schedule.assigned_bits = std::mem::take(&mut converter.assigned_bits);
-    converter.schedule.initialized_bits = std::mem::take(&mut converter.initialized_bits);
-    Ok((converter.schedule, outputs))
+    converter.finish()
+}
+
+/// The same options, with every loop written out pass after pass.
+fn get_unrolled(options: &ConversionOptions) -> ConversionOptions {
+    let mut options = options.clone();
+    options.loop_strategy = Some(LoopStrategy::Unrolled);
+    options
 }
 
 /// An error that says where in the program it is, as the parser's do.
@@ -323,6 +264,9 @@ pub(crate) fn get_arity_error(
     })
 }
 
+/// What is known while a program is converted.
+///
+/// The `'a` is for what is borrowed from the caller rather than copied: the options.
 #[derive(Clone)]
 struct Converter<'a> {
     schedule: Schedule,
@@ -348,7 +292,8 @@ struct Converter<'a> {
     /// The `break`, `continue` or `return` that was met, until the loop or the subroutine it
     /// is in takes it.
     jump: Option<Jump>,
-    /// The subroutines the program defines, by name.
+    /// The subroutines the program defines, by name. `Rc`: a call holds on to its
+    /// subroutine while the converter changes, without copying its body.
     subroutines: BTreeMap<String, Rc<Subroutine>>,
     /// The calls of subroutines that are being done, the innermost last.
     frames: Vec<Frame>,
@@ -394,13 +339,14 @@ struct Converter<'a> {
     /// What the program was given.
     options: &'a ConversionOptions,
     /// Whether an `if` is on what was measured in a loop: the program is then converted
-    /// again with its loops written out.
+    /// again with its loops written out. `Cell`: it is set where the converter is only
+    /// borrowed to be read.
     has_to_write_out: Cell<bool>,
     /// The names of the inputs the program declared so far.
     used_inputs: BTreeSet<String>,
     /// The files that include one another that the statement that is converted is in.
     included: Vec<String>,
-    /// The files that are included, parsed.
+    /// The files that are included, parsed. `Rc`: a copy of the converter shares them.
     trees: Rc<options::Trees>,
     /// The file that what is converted is written in; none for the program itself.
     file: Option<Rc<str>>,
@@ -478,7 +424,102 @@ impl Call<'_> {
     }
 }
 
-impl Converter<'_> {
+impl<'a> Converter<'a> {
+    /// A converter that has done nothing yet.
+    fn new(program: &Program, options: &'a ConversionOptions, needs: &Needs) -> Self {
+        let work = Work::default();
+        let trees = options::parse_includes(&program.statements, &options.includes);
+        let mut converter = Converter {
+            work: work.clone(),
+            solving: 0,
+            boxed: 0,
+            schedule: Schedule::new("", 1),
+            assigned_bits: Vec::new(),
+            initialized_bits: Vec::new(),
+            registers: Registers::counting(work),
+            variables: Variables::default(),
+            tracks: Tracks::default(),
+            definitions: BTreeMap::new(),
+            pulses: Pulses::default(),
+            has_library: false,
+            has_old_library: false,
+            has_ended: false,
+            runs: 0,
+            jump: None,
+            subroutines: BTreeMap::new(),
+            frames: Vec::new(),
+            levels: 0,
+            timed_depth: 0,
+            schedule_id: 0,
+            schedules: 0,
+            measured: BTreeMap::new(),
+            bit_values: BTreeMap::new(),
+            has_bit_values: false,
+            last_measurements: BTreeMap::new(),
+            parents: BTreeMap::new(),
+            measurements: 0,
+            late_labels: Vec::new(),
+            conditional_frames: None,
+            conditions: Vec::new(),
+            segment: None,
+            options,
+            has_to_write_out: Cell::new(false),
+            used_inputs: BTreeSet::new(),
+            included: Vec::new(),
+            trees: Rc::new(trees),
+            file: None,
+            computation: outputs::Computation::default(),
+            stretches: Stretches::default(),
+            recorder: None,
+            phase_reads: BTreeMap::new(),
+            deferred_clocks: needs.deferred_clocks.clone(),
+            readings: 0,
+            needs_syncs: Cell::new(false),
+            ruled: rules::Ruled::default(),
+        };
+        if needs.has_syncs {
+            converter.tracks.keep_syncs();
+        }
+        converter
+    }
+
+    /// Reads what applies to the whole program, before its first statement is added.
+    fn read_whole_program(&mut self, program: &Program) -> Result<()> {
+        self.check_time_step()?;
+        self.add_rules(program)?;
+        self.stretches.note(&program.statements, &self.trees);
+        self.variables.set_time_step(self.options.time_step);
+        options::check_are_at_top(&program.statements)
+    }
+
+    /// Adds every statement of the program, and what its end still waits for.
+    fn add_program(&mut self, program: &Program) -> Result<()> {
+        self.add_statements(&program.statements)?;
+        self.add_waiting_measurements();
+        self.add_shot_end();
+        self.check_inputs()
+    }
+
+    /// Gives the schedule and the outputs, once all statements are added.
+    fn finish(mut self) -> Result<(Schedule, Outputs)> {
+        self.tracks.add_all_syncs(&mut self.schedule);
+        self.set_late_labels();
+        self.set_solved_stretches()?;
+        let outputs = self.get_outputs()?;
+        // What is inside loops and conditionals counts too.
+        if let Some(max) = self.options.max_operations
+            && get_operation_count(&self.schedule) > max
+        {
+            return Err(get_too_large(None, max));
+        }
+        // `take` moves a list out and leaves an empty one behind.
+        self.schedule.acquisitions = std::mem::take(&mut self.ruled.acquisitions);
+        self.schedule.calibration_blocks = std::mem::take(&mut self.ruled.blocks);
+        self.schedule.assigned_bits = std::mem::take(&mut self.assigned_bits);
+        self.schedule.initialized_bits = std::mem::take(&mut self.initialized_bits);
+        Ok((self.schedule, outputs))
+    }
+
     fn add_statements(&mut self, statements: &[Statement]) -> Result<()> {
         for statement in statements {
             if self.has_ended {
