@@ -34,6 +34,13 @@ _ROOT_PATH = Path(__file__).parents[1]
 _SQLITE_URL_PREFIX = "sqlite:///"
 
 
+# the settings renamed with the quantify executor's removal, by their old keys
+_RENAMED_KEYS = {
+    "BCC_QUANTIFY_CONFIG_FILE": "BCC_HARDWARE_CONFIG_FILE",
+    "BCC_QUANTIFY_METADATA_FILE": "BCC_INSTRUMENTS_FILE",
+}
+
+
 class DeviceSettings(BaseSettings):
     """The settings of one device, from its env file and the env variables
 
@@ -336,12 +343,14 @@ def read_device_settings(env_file: Path) -> DeviceSettings:
 
     Raises:
         ValueError: if the file has a key without the BCC_ prefix, which would be ignored
+        ValueError: {key} is now {key}, or BCC_EXECUTOR_TYPE={type} is gone
     """
     file_values = dotenv_values(env_file)
     _check_keys_are_prefixed(env_file, file_values)
     default_prefix = os.environ.get("BCC_DEFAULT_PREFIX") or file_values.get(
         "BCC_DEFAULT_PREFIX"
     )
+    _check_no_removed_keys(env_file, file_values, default_prefix)
     # init values, which pydantic-settings reads over the environment and the env file
     device_values = _get_device_env_values(default_prefix)
     return DeviceSettings(_env_file=env_file, **device_values)
@@ -368,6 +377,36 @@ def _check_keys_are_prefixed(
             f"{env_file}: {', '.join(bare_keys)} must be written BCC_<NAME>, "
             f"as only BCC_ prefixed keys are read"
         )
+
+
+def _check_no_removed_keys(
+    env_file: Path, file_values: dict[str, Optional[str]], default_prefix: Optional[str]
+) -> None:
+    """Refuses the keys of settings that were renamed or removed with the quantify
+    executor, which would otherwise be ignored, naming what replaced them"""
+    device_env_prefix = _get_device_env_prefix(default_prefix)
+    values = {key: value for key, value in file_values.items() if value}
+    values.update({key: value for key, value in os.environ.items() if value})
+    if device_env_prefix is not None:
+        values.update(
+            {
+                f"BCC_{key.removeprefix(device_env_prefix)}": value
+                for key, value in os.environ.items()
+                if key.startswith(device_env_prefix) and value
+            }
+        )
+    problems = [
+        f"{key} is now {replacement}"
+        for key, replacement in _RENAMED_KEYS.items()
+        if key in values
+    ]
+    executor_type = values.get("BCC_EXECUTOR_TYPE")
+    if executor_type is not None and executor_type != "rfqontrol":
+        problems.append(
+            f"BCC_EXECUTOR_TYPE={executor_type} is gone: rfqontrol is the one executor"
+        )
+    if problems:
+        raise ValueError(f"{env_file} or the environment: {'; '.join(problems)}")
 
 
 def _get_device_env_values(default_prefix: Optional[str]) -> dict[str, str]:

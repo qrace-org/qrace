@@ -37,8 +37,14 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Changed the default `BCC_CALIBRATOR` from `tuner` to `none`
 - Changed `quantify-config.json` to `hardware-config.json`, `quantify-metadata.yml` to `instruments.yml`, and their
   settings to `BCC_HARDWARE_CONFIG_FILE` and `BCC_INSTRUMENTS_FILE`. The old names are not read. The files' formats are
-  unchanged.
+  unchanged. An env file or variable that still has the old keys, or `BCC_EXECUTOR_TYPE` other than `rfqontrol`, is
+  refused, naming the key that replaced it.
 - Changed a device with a dummy cluster to need a simulated chip, `[simulator.chip]`; without one it refuses to start
+
+### Fixed
+
+- Fixed the rfqontrol executor's shots ending at their last gate, 4 ns sooner than the quantify executor's, which gave
+  jobs a shorter estimated duration
 
 ## [2026.12.0-rc.5] - 2026-12-18
 

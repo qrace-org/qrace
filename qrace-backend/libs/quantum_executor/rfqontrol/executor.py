@@ -199,7 +199,7 @@ class RfqontrolExecutor(QuantumExecutor):
                 CircuitExperiment(
                     name=get_experiment_name(circuit.name, idx + 1),
                     schedule=compiled,
-                    duration=compiled.shot_duration * native_config.shots,
+                    duration=round(compiled.shot_duration * native_config.shots, 12),
                     readout=native.to_readout(qubit_ids),
                 )
             )

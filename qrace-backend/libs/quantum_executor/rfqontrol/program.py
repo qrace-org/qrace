@@ -183,6 +183,8 @@ class _Writer:
             lines.append("}")
         lines.append(f"delay[{_format_duration(RELAXATION_DURATION)}];")
         lines += self.statements
+        # every shot ends a grid interval after its last gate, as the quantify executor's did
+        lines.append(f"delay[{_format_duration(TIMEGRID)}];")
         missing = sorted(set(range(len(self.labels))) - set(self.labels))
         if missing:
             raise UnsupportedCircuitError(f"acquisitions {missing} are kept nowhere")
