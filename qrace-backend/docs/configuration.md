@@ -16,41 +16,40 @@ cp .env.example .env
 
 We use two templates for how to configure this application to control the
 [QBLOX instruments](https://qblox-qblox-instruments.readthedocs-hosted.com/en/main/index.html) that control the quantum computer:
-[`quantify-config.example.json`](../quantify-config.example.json), qblox-scheduler's hardware compilation config,
-and [`quantify-metadata.example.yml`](../quantify-metadata.example.yml), the clusters' addresses and modules.
+[`hardware-config.example.json`](../hardware-config.example.json), a Qblox hardware compilation config, which rfqontrol reads,
+and [`instruments.example.yml`](../instruments.example.yml), the clusters' addresses and modules.
 
 Its `config_type` is `"QbloxHardwareCompilationConfig"`; quantify-scheduler's
 `"quantify_scheduler.backends.qblox_backend.QbloxHardwareCompilationConfig"` still loads, with a
 deprecation warning.
 
-Just copy them to `quantify-config.json` and `quantify-metadata.yml`, in the root folder of the project, and update their variables and you are good to go.
+Just copy them to `hardware-config.json` and `instruments.yml`, in the root folder of the project, and update their variables and you are good to go.
 
 ```shell
-cp quantify-config.example.json quantify-config.json
-cp quantify-metadata.example.yml quantify-metadata.yml
+cp hardware-config.example.json hardware-config.json
+cp instruments.example.yml instruments.yml
 ```
 
 ### Dummy QBLOX Instrumments
 
 You may wish to run some dummy QBLOX instruments if you don't have access to the physical QBLOX instruments
 
-We already have a preconfigured [`dummy-quantify-config.json`](../tests/fixtures/dummy-quantify-config.json) and
-[`dummy-quantify-metadata.yml`](../tests/fixtures/dummy-quantify-metadata.yml) for this in the `tests/fixtures` folder.
+We already have a preconfigured [`dummy-hardware-config.json`](../tests/fixtures/dummy-hardware-config.json) and
+[`dummy-instruments.yml`](../tests/fixtures/dummy-instruments.yml) for this in the `tests/fixtures` folder.
 
 Copy them to the root folder of the project.
 
 ```shell
-cp tests/fixtures/dummy-quantify-config.json quantify-config.json
-cp tests/fixtures/dummy-quantify-metadata.yml quantify-metadata.yml
+cp tests/fixtures/dummy-hardware-config.json hardware-config.json
+cp tests/fixtures/dummy-instruments.yml instruments.yml
 ```
 
-_NOTE: You can find out more about the configuration properties in the quantify-config file by 
-visiting the [qblox-scheduler docs](https://docs.qblox.com)
-and the [QCoDeS drivers docs](https://microsoft.github.io/Qcodes/)._  
+_NOTE: You can find out more about the configuration properties in the hardware config by 
+visiting the [Qblox docs](https://docs.qblox.com)._  
 
 _NOTE: You could choose to use different names for these files e.g. `foobar.json`.
-You however need to explicitly set these names in the `.env` file, e.g. `BCC_QUANTIFY_CONFIG_FILE=foobar.json`
-and `BCC_QUANTIFY_METADATA_FILE=foobar.yml`_  
+You however need to explicitly set these names in the `.env` file, e.g. `BCC_HARDWARE_CONFIG_FILE=foobar.json`
+and `BCC_INSTRUMENTS_FILE=foobar.yml`_  
 
 ### General Backend Configuration
 
@@ -64,79 +63,44 @@ A `[simulator]` section in it makes the device a simulated one, a chip behind du
 device's readout instruments can acquire per shot; it is 1024 if left out. A circuit that
 declares more is refused at upload with 422.
 
-_NOTE: You don't need to pass the `.env` file, the `backend_config.toml` file or the quantify files to the 
+_NOTE: You don't need to pass the `.env` file, the `backend_config.toml` file or the instrument files to the 
 start script as these are automatically loaded for you._  
 
 ### Calibrators
 
-A device recalibrates with the calibrator `BCC_CALIBRATOR` names, which the backend's extra
-of the same name installs with the executor it runs on; the core backend installs no
-calibrator and no executor. The quantify executor is the `quantify` extra, and `tuner` and
-`bragi` install it too; both calibrators run on it alone. The rfqontrol executor,
-`BCC_EXECUTOR_TYPE=rfqontrol`, is the `rfqontrol` extra, and `rfqontrol-tuner` installs it
-too, whose calibrator runs on it alone:
+A device recalibrates with the calibrator `BCC_CALIBRATOR` names:
 
 | `BCC_CALIBRATOR` | Install | Recalibrates with |
 | --- | --- | --- |
-| `tuner` (default) | `pip install "tergite-backend[tuner]"` | tergite-tuner, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE`, `BCC_CALIBRATION_SPI_CONFIG_FILE` and `BCC_CALIBRATION_NODE_CONFIG_FILE` |
-| `bragi` | `uv sync --extra bragi` | bragi-quantum, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE` |
-| `rfqontrol-tuner` | `uv sync --extra rfqontrol-tuner` | rfqontrol-tuner, from tergite-tuner's three files, as `tuner` |
-| `none` | `pip install "tergite-backend[quantify]"`, or `[rfqontrol]` | nothing: the device keeps its seed's calibration |
+| `none` (default) | the backend alone | nothing: the device keeps its seed's calibration |
+| `rfqontrol-tuner` | `uv sync --extra rfqontrol-tuner` | rfqontrol-tuner, from `BCC_CALIBRATION_DEVICE_CONFIG_FILE`, `BCC_CALIBRATION_SPI_CONFIG_FILE` and `BCC_CALIBRATION_NODE_CONFIG_FILE` |
 
-A device whose executor or calibrator is not installed refuses to start, naming the extra to
-install, and so does one whose calibrator does not run on its executor.
-The calibrator runs on the device's own cluster, instrument coordinator and quantum device,
-and leaves them open; rfqontrol-tuner on the rfqontrol executor's clusters or twin.
+A device whose calibrator is not installed refuses to start, naming the extra to install.
 
-rfqontrol-tuner reads tergite-tuner's device and SPI configs as they are. Its node config
-names only rfqontrol-tuner's nodes, as it refuses any other, and gives each sweep's range,
-which tergite-tuner has its own of: `tests/fixtures/chip_node_config.rfqontrol-tuner.toml` is
-the simulated chip's. It runs tergite-tuner's nodes of a recalibration, from the device config's
-guesses the first time and from the last recalibration's results after, which it keeps beside
-the seed as `<seed>.rfqontrol-tuner.json`. A coupler whose CZ plays through a mixer, as
-tergite-tuner assumes of every one, has its frequency in the device config,
-`cz_mixer_frequency = 4.4e9`, which tergite-tuner keeps and does not use. The benchmarking
-runs last, so that a qubit whose fit fails it still has its couplers calibrated. It recalibrates the couplers where an SPI rack sets
-their currents: a simulated chip's twin emulates the rack the metadata lists, its DACs those of
-the SPI config. Without one, the couplers keep their calibration. Every calibrator implements `Calibrator`, in
-`libs/quantum_executor/base/calibrator.py`, on the hardware of the executors it runs on.
+rfqontrol-tuner reads device and SPI configs in tergite-tuner's formats. Its node config names
+only rfqontrol-tuner's nodes, as it refuses any other, and gives each sweep's range:
+`tests/fixtures/chip_node_config.toml` is the simulated chip's. It runs the nodes of a
+recalibration from the device config's guesses the first time and from the last
+recalibration's results after, which it keeps beside the seed as
+`<seed>.rfqontrol-tuner.json`. A coupler whose CZ plays through a mixer has its frequency in
+the device config, `cz_mixer_frequency = 4.4e9`. The benchmarking runs last, so that a qubit
+whose fit fails it still has its couplers calibrated. It recalibrates the couplers where an SPI
+rack sets their currents: a simulated chip's twin emulates the rack the instruments file lists,
+its DACs those of the SPI config. Without one, the couplers keep their calibration. A
+calibrator implements `Calibrator`, in `libs/quantum_executor/base/calibrator.py`, on the
+executor's hardware.
 
-The installers hold rfqontrol. It is not on PyPI yet, so each release also ships its wheel
-for Linux (amd64) and macOS (Apple silicon), built from the commit that release pins, which
-pip installs beside the backend:
+The installers hold rfqontrol, but no calibrator. rfqontrol is not on PyPI yet, so each release
+also ships its wheel for Linux (amd64) and macOS (Apple silicon), built from the commit that
+release pins, which pip installs beside the backend:
 
 ```shell
 pip install rfqontrol \
   --find-links https://github.com/tergite/tergite-backend/releases/expanded_assets/v<version>
 ```
 
-From a checkout, the `rfqontrol` extra installs it from git, with uv only, with access to Next
-Labs' copy of it, and with Rust, which it builds with.
-
-The installers hold both calibrators. bragi-quantum is not on PyPI yet, so each release also
-ships its wheels, built from the commit that release pins, which pip installs beside the
-backend:
-
-```shell
-pip install "bragi-quantum~=1.1" \
-  --find-links https://github.com/tergite/tergite-backend/releases/expanded_assets/v<version>
-```
-
-From a checkout, its extra installs from git, with uv only and with access to Next Labs'
-copy of bragi-quantum. It reads the tuner's device config: its rough parameters, under the
-names it gives them, where the seed has no calibration. A coupler's `control_qubit`,
-`target_qubit` and `cz_phase_path` in the device config say which of its qubits the CZ takes
-to |2>: the control by `via_20`, the target by `via_02`, or the first of its name if they
-are left out. The node config is the tuner's alone: bragi sweeps as its own node registry
-says, but for the CZ's frequency and amplitude, which it looks for with a pulse of half the
-CZ's duration, up to an amplitude of 0.7. bragi keeps its results in `{seed}.bragi.json`,
-beside the seed, and starts the next recalibration from them; it writes nothing else. On a
-simulated device, it plays the recalibration on the device's own simulated chip.
-
-A recalibration leaves each coupler at the current it finds it at. So the SPI config is the
-tuner's alone too, and bragi is given no SPI rack: none of the nodes it runs here needs a
-coupler's current. Before 1.1.0+nextlabs.3 it would also have ramped every coupler to 0 A as
-it opened the rack, and unparked them all at each scheduled recalibration.
+From a checkout, uv installs it from git, with access to Next Labs' copy of it, and with Rust,
+which it builds with.
 
 #### Phase Directions
 
@@ -199,14 +163,14 @@ device that sets none.
 #### Simulated Devices
 
 A `[simulator.chip]` section in its `backend_config.toml` puts a simulated chip behind the
-device's dummy cluster: its jobs compile for the cluster, as on hardware, and tergite-twin's
+device's dummy cluster: its jobs compile for the cluster, as on hardware, and rfqontrol's
 twin of the cluster plays the compiled programs on the chip's true parameters, which its
-calibration does not see, so the calibration may be off as a real chip's is. Its quantify
-metadata lists dummy instruments only, and one cluster; the hardware config's connectivity
+calibration does not see, so the calibration may be off as a real chip's is. Its instruments
+file lists dummy instruments only, and one cluster; the hardware config's connectivity
 wires each qubit's `:mw`, `:res` and each coupler's `:fl` port to the chip, and the qubits'
 frequencies must lie within reach of their LOs. The `readout_iq` of the QuTiP simulators it
 replaced, and a resonator's `amplitude` and `phase` of the simulator before tergite-twin, are
-refused.
+refused. A device with a dummy cluster must have the section: without it, it refuses to start.
 
 - Each drive line's output plays on a transmon of three levels with the chip's frequency,
   anharmonicity, Rabi frequency, T1 and T2, and its `phase_direction`, if given. A transmon
@@ -225,7 +189,7 @@ refused.
   off its sweet spot, where the flux moves its frequency at the modulation's own frequency.
 - Two driven transmons pick up their parked coupler's static ZZ, unless
   `should_simulate_static_zz = false`.
-- If the quantify metadata lists an SPI rack, a dummy, the DC currents tergite-tuner sets on
+- If the instruments file lists an SPI rack, a dummy, the DC currents the calibrator sets on
   it move each coupler `flux_per_current` flux quanta an ampere, and its transmons'
   frequencies with it; without one, each coupler sits at its `flux_offset`, as at a current
   set and watched by hand.
@@ -234,10 +198,9 @@ refused.
   `noise_seed`, with which its runs repeat.
 - A CZ's flux pulse plays at its carrier's phase rounded to one of `flux_phase_bins` a turn,
   64 if left out, so that the shots whose phases run on share what they play: a population
-  is then off by about 1e-3, well under a thousand shots' noise. On the rfqontrol executor,
-  `flux_phase_bins = 0` plays each exactly, at some 100 ms a shot of 20 CZs; tergite-twin
-  always rounds to 64.
-- It recalibrates with tergite-tuner as a chip on clusters does, from its tuner configs:
+  is then off by about 1e-3, well under a thousand shots' noise. `flux_phase_bins = 0` plays
+  each exactly, at some 100 ms a shot of 20 CZs.
+- It recalibrates with rfqontrol-tuner as a chip on clusters does, from its calibration configs:
   the device config's VNA frequencies are the rough guesses the tuner sweeps around, so the
   chip's true frequencies must lie within its sweeps of them.
 
@@ -250,7 +213,7 @@ readout_noise = 0.0067
 should_simulate_static_zz = true
 # repeats its shots' levels and noise on every start; fresh each time if left out
 noise_seed = 1
-# the bins a turn of a CZ's carrier phase is rounded to; 0 plays it exactly (rfqontrol only)
+# the bins a turn of a CZ's carrier phase is rounded to; 0 plays it exactly
 flux_phase_bins = 64
 
 [simulator.chip.qubits.q12]
@@ -283,7 +246,7 @@ q13 = 0.1e9
 
 The test fixtures hold two simulated devices, `sim_1q`, a transmon, and
 `sim_2q`, two and their coupler, with the dummy cluster they play behind and
-tergite-tuner's configs to recalibrate them. Their seeds are what the tuner found from the
+the calibrator's configs to recalibrate them. Their seeds are what tergite-tuner found from the
 rough guesses of `chip_calib_device_config.toml`; each recalibrates, in a minute or three, as a
 device on clusters does: an interval after it starts, or as it starts where
 `BCC_SHOULD_RECALIBRATE_AT_START=true` (`tests/services/test_simulated_chip_calibration.py`
@@ -294,8 +257,8 @@ of the project, with the `.env`, keys and activated environment of the
 ```shell
 cp tests/fixtures/backend_config.simq2.toml backend_config.toml
 cp tests/fixtures/sim_2q.seed.toml calibration.seed.toml
-cp tests/fixtures/dummy-quantify-config.json quantify-config.json
-cp tests/fixtures/dummy-quantify-metadata.yml quantify-metadata.yml
+cp tests/fixtures/dummy-hardware-config.json hardware-config.json
+cp tests/fixtures/dummy-instruments.yml instruments.yml
 cp tests/fixtures/chip_calib_device_config.toml device_config.calib.toml
 cp tests/fixtures/chip_node_config.toml node_config.calib.toml
 cp tests/fixtures/dummy_spi_config.calib.toml spi_config.calib.toml

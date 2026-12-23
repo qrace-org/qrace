@@ -42,13 +42,13 @@ cd tergite-backend
 - Install the dependencies and activate the environment
 
 ```shell
-uv sync --dev --extra tuner
+uv sync --dev --extra rfqontrol-tuner
 source .venv/bin/activate
 ```
 
-  `--extra tuner` installs the quantify executor and tergite-tuner, which recalibrates
-  the device; see [Calibrators](docs/configuration.md#calibrators) for the others.
-  `--extra rfqontrol` installs the rfqontrol executor, `BCC_EXECUTOR_TYPE=rfqontrol`.
+  `--extra rfqontrol-tuner` adds rfqontrol-tuner, which recalibrates the device when
+  `BCC_CALIBRATOR` names it; see [Calibrators](docs/configuration.md#calibrators). rfqontrol is
+  built from its source, which needs [Rust](https://rustup.rs).
 
 - Generate the backend's key pair. MSS checks the backend's events with its public key.
 
@@ -80,6 +80,7 @@ openssl rsa -pubout -in private-mss-key.pem -out public-mss-key.pem
 cat > .env <<EOF
 BCC_DEFAULT_PREFIX=sim_2q
 BCC_JWT_SECRET=$(openssl rand -hex 32)
+BCC_CALIBRATOR=rfqontrol-tuner
 EOF
 ```
 
@@ -88,8 +89,8 @@ EOF
 ```shell
 cp tests/fixtures/backend_config.simq2.toml backend_config.toml
 cp tests/fixtures/sim_2q.seed.toml calibration.seed.toml
-cp tests/fixtures/dummy-quantify-config.json quantify-config.json
-cp tests/fixtures/dummy-quantify-metadata.yml quantify-metadata.yml
+cp tests/fixtures/dummy-hardware-config.json hardware-config.json
+cp tests/fixtures/dummy-instruments.yml instruments.yml
 cp tests/fixtures/chip_calib_device_config.toml device_config.calib.toml
 cp tests/fixtures/chip_node_config.toml node_config.calib.toml
 cp tests/fixtures/dummy_spi_config.calib.toml spi_config.calib.toml

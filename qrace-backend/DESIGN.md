@@ -9,7 +9,7 @@ details. How to set up, test and follow the code conventions is in
 
 `tergite-backend`, the Backend Control Computer (BCC), is the device-facing half of the
 [Tergite stack](https://tergite.github.io/). It runs the jobs of one or more quantum devices:
-real ones on Qblox clusters through [quantify](https://quantify-os.org/), or simulated ones.
+real ones on Qblox clusters through rfqontrol, or simulated ones.
 Users reach it only to upload a job; everything else goes through MSS, the Main Service
 Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 
@@ -222,12 +222,10 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 
 ## What is planned
 
-The executor and its calibrators are the only parts that import a control stack, so they are
-the only parts that change to run a device on another. They come from extras: the core
-installs no control stack, and a calibrator implements `Calibrator`
-(`libs/quantum_executor/base/calibrator.py`) on the hardware of the executors it runs on.
-An executor on rfqontrol runs beside the quantify one, by `BCC_EXECUTOR_TYPE`;
-[ROADMAP.md](ROADMAP.md) plans what is left of it and a calibrator on rfqontrol-tuner.
+The executor and its calibrator are the only parts that import the control stack, rfqontrol, so
+they are the only parts that change to run a device on another. The calibrator comes from an
+extra, and implements `Calibrator` (`libs/quantum_executor/base/calibrator.py`) on the
+executor's hardware. [ROADMAP.md](ROADMAP.md) plans what is left.
 
 ## Further reading
 
@@ -241,4 +239,4 @@ An executor on rfqontrol runs beside the quantify one, by `BCC_EXECUTOR_TYPE`;
 | [docs/booking_and_queuing.md](docs/booking_and_queuing.md) | bookings and queueing as users see them |
 | [docs/configuration.md](docs/configuration.md) | the config files, simulated devices |
 | [docs/deployment.md](docs/deployment.md) | installing and running as a service |
-| [ROADMAP.md](ROADMAP.md) | what is planned: other control stacks than quantify |
+| [ROADMAP.md](ROADMAP.md) | what is planned |
