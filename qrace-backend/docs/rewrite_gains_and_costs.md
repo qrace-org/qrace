@@ -2,27 +2,28 @@
 
 The backend was rewritten from Python into Rust in 2027.02.0-rc.0. This page records what that
 gained, in numbers where they were measured, and what it cost. The behaviour of the two was
-compared before the Python was removed; that record is [parity.md](./parity.md).
+compared before the Python was removed; that record is [python_parity.md](./python_parity.md).
 
-Unless a figure says otherwise, the Python backend is 2027.01.0-rc.3, the Rust one is
-2027.02.0-rc.0, and both ran on an Apple M1 Pro (8 cores, 16 GB) with macOS 27.3.
+All figures are from an Apple M1 Pro (8 cores, 16 GB) with macOS 27.3. Speed and memory were
+compared at commit 5b8b69d, the last to hold both backends; size, build and test times compare
+2027.01.0-rc.3 with 2027.02.0-rc.0.
 
 ## In short
 
 The case for the move is resources and speed. Serving two devices, the backend takes a tenth of
 the memory (75 MB against 796 MB), starts 110 times as fast, returns a job's result in 22 to
 35 % less time and runs 29 to 39 % more jobs a second. The API alone takes an eighth of the
-memory (15 MB against 126 MB) and takes a job's upload in under a third of the time. It installs
-as one 25 MB binary instead of 176 MB of Python packages and an interpreter. What it cost is
-Python as the reference to compare against, the team's knowledge of the code, and more
-third-party code and build resources.
+memory (15 MiB against 125 MiB), takes a job's upload in about a quarter of the time and serves
+5 to 8 times as many requests a second. It installs as one 25 MB binary instead of 176 MB of
+Python packages and an interpreter. What it cost is Python as the reference to compare against,
+the team's knowledge of the code, and more third-party code and build resources.
 
 ## Gains
 
 ### Speed and memory
 
 Each backend serving a real-device config (`system_test`) and a simulated qubit (`sim_1q`),
-with a mock MSS, medians of five runs ([parity.md](./parity.md#performance)):
+with a mock MSS, medians of five runs ([python_parity.md](./python_parity.md#performance)):
 
 | Figure | Python | Rust | Change |
 | --- | --- | --- | --- |
@@ -35,16 +36,30 @@ with a mock MSS, medians of five runs ([parity.md](./parity.md#performance)):
 | `sim_1q` upload to result, p50 | 111.8 ms | 87.0 ms | 22 % less |
 | `sim_1q` queued jobs a second | 12.4 | 16.0 | 29 % more |
 
-The API alone, `python -m main serve` against `bcc serve` on the same two devices, with no
-workers, medians of five runs of [api_perf.py](./api_perf.py):
+The API alone, `python -m main serve` against `bcc serve` with a mock MSS and no workers,
+measured with `dev/perf/rust_api.py`. Start is the median of five; the rest are from one
+process, latency with one connection, throughput with 16. Where two runs differed by more than
+a tenth, both are given.
 
 | Figure | Python | Rust | Change |
 | --- | --- | --- | --- |
-| start until `/health` answers | 1.77 s | 0.05 s | 35 times as fast |
-| memory, idle | 126 MB | 15 MB | an eighth |
-| memory, after 300 requests | 129 MB | 19 MB | a seventh |
-| `GET /health`, p50 | 0.46 ms | 0.26 ms | 43 % less |
-| a job's upload, p50 | 3.19 ms | 0.92 ms | 71 % less |
+| start until `/health` answers | 1.8 s | 0.04 s | 45 times as fast |
+| memory, idle | 125 MiB | 15 MiB | an eighth |
+| memory, after the load below | 131 MiB | 27 MiB | a fifth |
+| `GET /health`, p50 / p99 | 0.29 / 0.34 ms | 0.06 / 0.14 ms | |
+| `GET /health`, a second | 6,000 | 50,000 | 8 times as many |
+| `GET /static-properties`, p50 / p99 | 1.05 / 1.3–1.9 ms | 0.82 / 0.92 ms | |
+| `GET /static-properties`, a second | 950 | 6,000–6,700 | 6 to 7 times |
+| `GET /jobs` of 100 stored, p50 / p99 | 2.64 / 3.7–4.3 ms | 1.48 / 1.60 ms | |
+| `GET /jobs` of 100 stored, a second | 400 | 2,640 | 6.6 times |
+| `POST /jobs` of 10 circuits, p50 / p99 | 4.12 / 5.4 ms | 1.08 / 2.15 ms | 74 % less at p50 |
+| `POST /jobs` of 10 circuits, a second | 261 | 1,280–1,950 | 5 to 7 times |
+
+`dev/perf/` went with the Python, as it runs both backends. To measure again, from a checkout
+of commit 5b8b69d, the last to hold both:
+
+    cargo build --release -p bcc
+    uv run --frozen python -m dev.perf.rust_api target/release/bcc
 
 Checking an upload takes 1.4 to 2.8 times less time a circuit, and preprocessing it 1.4 to 2.7
 times less: least on circuits of 200 layers, most on pulse-level ones.
@@ -75,10 +90,10 @@ change.
 
 ### Python as the reference to compare against
 
-The comparisons in [parity.md](./parity.md) ran the two backends side by side. With the Python
-removed, they can only be run again by checking out commit 5b8b69d. What keeps the behaviour
-fixed from now on are the references recorded from Python in `tests/fixtures/reference` and the
-Rust tests, 423 against Python's 1172.
+The comparisons in [python_parity.md](./python_parity.md) ran the two backends side by side.
+With the Python removed, they, and `dev/perf/`, can only be run again from a checkout of commit
+5b8b69d. What keeps the behaviour fixed from now on are the references recorded from Python in
+`tests/fixtures/reference` and the Rust tests, 423 against Python's 1172.
 
 ### Knowing the code
 

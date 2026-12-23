@@ -112,7 +112,7 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 | [docs/deployment.md](./docs/deployment.md) | install and run the backend as a service |
 | [docs/how_circuits_run.md](./docs/how_circuits_run.md) | know what the backend does to a circuit that can change its results |
 | [docs/booking_and_queuing.md](./docs/booking_and_queuing.md) | know how bookings decide which job runs |
-| [docs/rust/gains-and-costs.md](./docs/rust/gains-and-costs.md) | know what moving to Rust gained and cost |
+| [docs/rewrite_gains_and_costs.md](./docs/rewrite_gains_and_costs.md) | know what rewriting the backend in Rust gained and cost |
 | [docs/](./docs) | dig into the internals: the dispatcher, MSS events, auth, executors |
 
 ## Contribution Guidelines
