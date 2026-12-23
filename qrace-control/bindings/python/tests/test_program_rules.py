@@ -60,7 +60,7 @@ def test_a_qubit_that_the_device_does_not_have_is_refused():
 
 
 def test_a_branch_on_a_numbered_acquisition_is_refused():
-    with pytest.raises(RfqontrolError, match="ThresholdedIQIntegration"):
+    with pytest.raises(RfqontrolError, match="needs the measurement to be thresholded"):
         _get_played("bit c; c = measure $0; if (c) { x $1; }")
 
 

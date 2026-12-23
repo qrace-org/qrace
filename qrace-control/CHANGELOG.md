@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A program that has an `if` on a measured bit is refused at conversion, in those words, for a
+  device whose `program_rules.acquisitions` is `numbered`.
 - OpenQASM `extern` of a built-in function of a calibration, such as a waveform generator or
   `capture_v1`, which changes nothing.
 - `Schedule.calibration_blocks`: each `cal` and use of a `defcal` of a program converted for a

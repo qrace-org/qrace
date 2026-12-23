@@ -81,6 +81,8 @@ pub(super) struct Ruled {
     measurements: u32,
     captures: u32,
     pub(super) acquisitions: Vec<Acquisition>,
+    /// The measurements that are integrated, so give no 0 or 1 to play on.
+    pub(super) integrated: BTreeSet<u64>,
     /// The calibrations that were timed.
     pub(super) blocks: Vec<CalibrationBlock>,
     /// How long each frame of the calibration that is timed has been busy, by its track.
@@ -583,6 +585,9 @@ impl<'a> Converter<'a> {
                 .add(&mut self.schedule, Some(&busy), measurement);
             if let Some(bit) = bit {
                 self.set_measured(&on_qubit, std::slice::from_ref(&bit), true);
+                if self.is_numbered() {
+                    self.ruled.integrated.insert(self.measurements);
+                }
                 self.ruled.bit_qubits.insert(bit, qubit);
             }
         }

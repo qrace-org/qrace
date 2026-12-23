@@ -426,6 +426,14 @@ impl Converter<'_> {
                 );
                 return Err(unsupported(&message));
             }
+            if self.ruled.integrated.contains(&measured.number) {
+                let message = format!(
+                    "an 'if' on '{bit}' needs the measurement to be thresholded into a 0 or a \
+                     1, and this device integrates every measurement: its \
+                     'program_rules.acquisitions' is 'numbered'"
+                );
+                return Err(unsupported(&message));
+            }
             if measured.place.is_none() {
                 let message = format!(
                     "an 'if' on '{bit}', which a calibration measured into, is converted when \
