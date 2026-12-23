@@ -122,10 +122,6 @@ async fn bookings_from_before_they_were_keyed_by_device_go_to_the_migrating_one(
     assert_eq!(ids, ["b1"]);
 }
 
-#[test]
-#[ignore = "phase 4"]
-fn a_worker_migrates_the_database_it_starts_on() {}
-
 #[tokio::test]
 async fn an_unknown_revision_is_refused_as_alembic_refuses_it() {
     let folder = tempfile::tempdir().unwrap();

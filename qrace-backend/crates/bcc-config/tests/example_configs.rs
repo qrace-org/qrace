@@ -51,7 +51,3 @@ fn example_backend_config_and_seed_are_one_device() {
         .collect();
     assert_eq!(couplers, expected);
 }
-
-#[test]
-#[ignore = "phase 4"]
-fn a_worker_starts_on_the_examples_as_they_are() {}

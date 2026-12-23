@@ -15,6 +15,9 @@
 mod common;
 mod workers;
 
+use bcc_api::Api;
+use bcc_scheduler::Dispatcher;
+use chrono::Utc;
 use common::*;
 use serde_json::{Value, json};
 use workers::*;
@@ -228,4 +231,46 @@ async fn unauthenticated_get_dynamic_props() {
 
     let expected = json!({"detail": "user not authenticated"});
     assert_eq!(response.both(), (401, expected));
+}
+
+/// Whether a heavy worker of the device finds work in one pass
+async fn has_heavy_work(api: &TestApi) -> bool {
+    let pool = bcc_device::CircuitPool::new(1).unwrap();
+    let (device, _) = resources(api, &pool).await;
+    let mut dispatcher = Dispatcher::new(vec![device], true, false, None, pool);
+    dispatcher.run(true, Some(1)).await.unwrap().has_run
+}
+
+#[tokio::test]
+async fn heavy_worker_waits_while_its_device_is_off() {
+    let (switched_off, on) = (TestApi::start().await, TestApi::start().await);
+    switched_off.admin("POST", "/switch/off").await;
+    // the API cancels its own as it stops; each has one that is due
+    for api in [&switched_off, &on] {
+        api.db
+            .schedule_recalibration(&api.device, &uuid4(), Utc::now(), Some(60.0))
+            .await
+            .unwrap();
+    }
+
+    let has_run = (
+        has_heavy_work(&switched_off).await,
+        has_heavy_work(&on).await,
+    );
+
+    assert_eq!(has_run, (false, true));
+}
+
+/// A device restarted more often than its interval would otherwise never recalibrate
+#[tokio::test]
+async fn a_restarted_device_keeps_the_recalibration_it_had_scheduled() {
+    let api = TestApi::start().await;
+    let scheduled = || api.db.next_recalibration(&api.device);
+    let first = scheduled().await.unwrap().expect("a recalibration");
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+
+    Api::start(&api.devices).await.expect("the API again");
+
+    let second = scheduled().await.unwrap().expect("a recalibration");
+    assert_eq!(second.due_at, first.due_at);
 }

@@ -212,20 +212,12 @@ fn each_device_has_its_own_executor_lock() {
 fn switching_a_device_off_leaves_the_others_on() {}
 
 #[test]
-#[ignore = "phase 4"]
-fn heavy_worker_waits_while_its_device_is_off() {}
-
-#[test]
 #[ignore = "phase 3"]
 fn each_device_has_its_own_jobs() {}
 
 #[test]
 #[ignore = "phase 3"]
 fn a_booking_on_one_device_leaves_the_others_free() {}
-
-#[test]
-#[ignore = "phase 4"]
-fn a_restarted_device_keeps_the_recalibration_it_had_scheduled() {}
 
 #[test]
 #[ignore = "phase 3"]

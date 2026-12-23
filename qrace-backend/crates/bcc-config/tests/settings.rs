@@ -114,12 +114,6 @@ fn instruments_file_is_broken() {
 }
 
 #[test]
-#[ignore = "phase 4"]
-fn hardware_config_is_broken() {
-    // rfqontrol's HardwareConfig refuses it
-}
-
-#[test]
 fn max_worker_wait_time_must_be_above_zero() {
     let folder = tempfile::tempdir().unwrap();
     for wait in ["0", "-1"] {
