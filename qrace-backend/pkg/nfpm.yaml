@@ -24,9 +24,15 @@ deb:
 depends:
   - openssl
 
+overrides:
+  deb:
+    # openssl for bcc-provision's keys; the binary is built on Ubuntu 24.04's glibc
+    depends:
+      - openssl
+      - libc6 (>= 2.39)
+
 contents:
-  # uv's Python with the backend installed into it, and the bcc that runs it, which finds the
-  # folder through the link
+  # the bcc binary, which finds its folder through the link
   - src: build/bcc/
     dst: /usr/lib/@PACKAGE@/
     type: tree

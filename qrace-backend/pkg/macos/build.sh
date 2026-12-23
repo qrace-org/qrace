@@ -20,8 +20,7 @@ trap 'rm -rf "$root" "$scripts"' EXIT
 
 share=$root/usr/local/share/$package
 install -d "$root/usr/local/bin" "$root/usr/local/sbin" "$root/usr/local/lib" "$share/examples"
-# uv's Python with the backend installed into it, and the bcc that runs it, which finds the
-# folder through the link
+# the bcc binary, which finds its folder through the link
 cp -R build/bcc "$root/usr/local/lib/$package"
 ln -s "../lib/$package/$binary" "$root/usr/local/bin/$binary"
 install -m 0755 "$rendered/provision.sh" "$root/usr/local/sbin/$binary-provision"
