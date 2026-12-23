@@ -7,6 +7,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+## [2027.01.0-rc.3] - 2026-12-23
+
 ### Fixed
 
 - Fixed a job waiting to execute failing after a rollback from the Rust backend: one whose experiments' metadata
