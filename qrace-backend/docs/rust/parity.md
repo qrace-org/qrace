@@ -1,0 +1,68 @@
+# The Rust backend against the Python one
+
+The last comparison of the two backends, made at commit 5b8b69d, the last to hold both, on an
+Apple M1 Pro (8 cores, 16 GB) with macOS 27.3. The Python backend and the harnesses that
+compare with it were removed after it; check out that commit to run them again.
+
+## Behaviour
+
+| Comparison | What it covers | Differences |
+| --- | --- | --- |
+| `python -m tests.parity.run <bcc>` | 558 requests to both APIs on the same env files: answers, events to MSS, rows written | 0 |
+| `python -m tests.parity.lifecycle <bcc>` | 15 jobs and a recalibration through `bcc start` and `main.py start`: states, results, events | 0 |
+| `bcc-device` differential | 5611 circuit cases on 14 devices, rfqontrol's backend corpus among them: reading, upload checks, compiled programs | 0 |
+| `bcc-results` differential | result files, object by object, and job results, byte for byte | 0 |
+| `bcc-executor` differential | jobs on the twin: durations, measurements to the bit, results | 0 |
+
+The test suites, all passing:
+
+| Suite | Result |
+| --- | --- |
+| Python, `pytest tests -m "not real_time"` | 1156 passed, 1 skipped |
+| Python, `pytest tests -m real_time` | 16 passed |
+| Python, full recalibration | 1 passed |
+| Rust, `cargo test --workspace` | 427 passed, 6 ignored (the differential and timing comparisons, and the full recalibration) |
+| Rust, full recalibration | 1 passed |
+
+## Performance
+
+`python -m tests.parity.perf <bcc> --runs 5`: each backend serving `system_test` and `sim_1q`,
+with a mock MSS, the medians of five runs.
+
+| Figure | Python | Rust |
+| --- | --- | --- |
+| start until every worker is ready (s) | 5.57 | 0.05 |
+| memory of its processes, idle (MB) | 796 | 75 |
+| memory of its processes, after the jobs (MB) | 816 | 105 |
+| `system_test` upload to result, p50 (ms) | 84.4 | 59.6 |
+| `system_test` upload to result, p95 (ms) | 95.8 | 61.8 |
+| `system_test` queued jobs a second | 17.6 | 24.4 |
+| `sim_1q` upload to result, p50 (ms) | 111.8 | 87.0 |
+| `sim_1q` upload to result, p95 (ms) | 116.9 | 89.3 |
+| `sim_1q` queued jobs a second | 12.4 | 16.0 |
+
+The check of an upload and its preprocessing (`bcc-device`'s timing comparison), milliseconds
+a circuit, medians:
+
+| Job | Upload, Python | Upload, Rust | Preprocessing, Python | Preprocessing, Rust |
+| --- | --- | --- | --- | --- |
+| bell | 0.205 | 0.085 | 0.743 | 0.379 |
+| 20 layers | 0.756 | 0.488 | 3.441 | 2.334 |
+| 200 layers | 6.107 | 4.382 | 30.322 | 22.056 |
+| loop of 1000 | 3.129 | 1.629 | 15.302 | 10.431 |
+| pulse-level | 0.297 | 0.108 | 0.613 | 0.231 |
+| job of 100 bells | 0.175 | 0.071 | 0.664 | 0.359 |
+
+## Where they differ
+
+What the comparisons do not count, and the [changelog](../../CHANGELOG.md) lists:
+
+- A preprocessed job's metadata is JSON, not a pickle.
+- A shot's memory holds registers of 64 or more classical bits whole, where the Python
+  backend's integers overflow.
+- Errors that the Python backend reported as a bare Python exception are worded differently in
+  logs and in a recalibration's `error`.
+- A worker stuck past a stage's time limit exits and is restarted at once, as Rust cannot
+  interrupt it.
+- `--workers` and `--reload` have no effect.
+- The proxy to MSS comes from the environment only, not the macOS system settings.

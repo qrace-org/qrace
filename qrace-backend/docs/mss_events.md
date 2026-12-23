@@ -4,7 +4,7 @@ BCC and MSS talk over two channels, one in each direction:
 
 - **MSS → BCC**: signed HTTP calls. See [auth.md](auth.md).
 - **BCC → MSS**: events over a websocket of MSS's, `/devices/ws/{device}`. This page
-  describes them. The code is in `services/external/mss/`.
+  describes them. The code is in `crates/bcc-mss`.
 
 MSS keeps users, projects, QPU seconds and the job's record. BCC keeps the bookings, its own
 copy of the users who have booked or submitted, the jobs it runs and the device's parameters.
@@ -41,7 +41,7 @@ MSS never sends requests on the socket. It only answers BCC's events.
 ```mermaid
 flowchart LR
     subgraph bcc ["one BCC process tree serving device loke"]
-      API["API process(es)<br/>MssClient for loke"]
+      API["API<br/>MssClient for loke"]
       Heavy["heavy worker<br/>MssClient for loke"]
       Light1["light worker 1<br/>MssClient for loke"]
       Light2["light worker 2<br/>MssClient for loke"]
@@ -53,10 +53,10 @@ flowchart LR
     Light2 -- "socket" --> MSS
 ```
 
-- **One socket per device per process.** The API (each of its processes), the heavy worker
+- **One socket per device per process.** The API, the heavy worker
   and every light worker each hold their own `MssClient` and socket for a device. MSS keeps
   them all; they do not displace each other.
-- **Opened lazily**, on the first event. The library pings every 20 s and drops a connection
+- **Opened lazily**, on the first event. The client pings every 20 s and drops a connection
   whose ping goes unanswered for 20 s. The next event reconnects.
 - **Kept open by the heavy worker.** Each pass of its loop reopens its device's socket if it
   has closed, as when MSS restarts, so that MSS counts the device online again within about
@@ -73,7 +73,7 @@ flowchart LR
 
 ## Sending an event
 
-`MssClient.send_event` sends an event and waits for its reply as one operation. If the
+`MssClient::send_event_json` sends an event and waits for its reply as one operation. If the
 connection drops before the reply, it reconnects and sends the same event again.
 
 ```mermaid
@@ -100,8 +100,8 @@ sequenceDiagram
 | `BCC_MSS_CONNECTION_TIMEOUT` | 5 s | Time to open one connection. |
 | `BCC_MSS_MAX_RECONNECTION_DELAY` | 60 s | Longest sleep between reconnections. |
 
-- **Errors**: past the deadline or out of attempts, `MssTimeoutError`. A reply whose status
-  is not `success`, `MssRejectedError`.
+- **Errors**: past the deadline or out of attempts, `MssError::Timeout`. A reply whose status
+  is not `success`, `MssError::Rejected`.
 - **At least once.** If MSS handled an event but its reply was lost, BCC sends it again with
   the same id. Each event carries the whole job, device or calibration, so handling it twice
   leaves the same state.
@@ -109,10 +109,18 @@ sequenceDiagram
   across processes.
 - **Blocking.** The sending worker or route waits for the reply, up to the deadline.
 
+## Proxies
+
+The websocket goes through an HTTP proxy that the environment names, by `CONNECT`, as the
+common websocket clients choose it: `ws_proxy` or `wss_proxy`, then `socks_proxy`,
+`https_proxy`, and for a `ws://` URL `http_proxy`, in either case, a lowercase name winning.
+`no_proxy` lists the hosts and domains reached directly (`*` for all). `all_proxy` is not read, and
+SOCKS proxies are not supported.
+
 ## When MSS cannot be reached
 
 Neither a job nor a worker depends on MSS answering (`send_mss_event`, in
-`services/external/mss/events.py`):
+`crates/bcc-mss/src/events.rs`):
 
 - An event that runs out of time or attempts is **kept** as a row of the `mss_event` table,
   and the worker carries on.
@@ -153,10 +161,10 @@ and MSS's `EventResponse`. MSS and the SDK generate their models from it, so it 
 contract:
 
 - **Nothing undeclared is sent.** The device, calibration and job models declare every field
-  they send and drop any other. A test fails if an event's schema allows undeclared fields.
+  they send and drop any other.
 - **Changes are additive.** A new field is optional with a default, so an MSS without it
   ignores it and an older BCC without it is still read. A field is never renamed, retyped or
   removed in one release: it is deprecated for one release first.
 - **In order**: add the field here and in the spec; then MSS copies the spec
-  (`dev/openapi/sync.sh`), regenerates its models and stores the field; then the SDK
+  (its `dev/openapi/sync.sh`), regenerates its models and stores the field; then the SDK
   regenerates its models.

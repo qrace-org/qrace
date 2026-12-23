@@ -74,5 +74,5 @@ Interactive docs are at `/docs`.
 | `/recalibration` | MSS admin | `/init`, `/info`, `/cancel` |
 | `/switch` | MSS admin, or MSS for `/status` | `/off`, `/on`, `/status` |
 
-Admin-only routes use `get_verified_mss_admin_user_id`, which requires `x-mss-is-admin`. A job's or booking's
+Admin-only routes require `x-mss-is-admin`. A job's or booking's
 routes also check that the user owns it, or is an admin.

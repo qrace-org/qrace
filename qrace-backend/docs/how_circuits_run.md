@@ -2,7 +2,7 @@
 
 What the backend does to a circuit, beyond the gates it names, that can change the counts or IQ points a job
 returns. A change to any of these changes users' results, so it is recorded here and in the changelog.
-`tests/services/test_schedule_snapshots.py` checks the schedules of random circuits against those the backend compiled
+`crates/bcc-device/tests/schedule_snapshots.rs` checks the schedules of random circuits against those the backend compiled
 before its refactor of v2026.11, qubit by qubit.
 
 ## Each shot starts after 500 µs

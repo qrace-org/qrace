@@ -12,6 +12,10 @@ Just copy the [`.env.example`](../.env.example) to `.env` and update the variabl
 cp .env.example .env
 ```
 
+Without `BCC_ENV_FILE`, `bcc` reads the `.env` of the folder it is started in. A file a setting
+does not name is looked for by its default name in the folder holding the `bcc` binary, or, for a
+binary that cargo built, in the checkout.
+
 ## QBLOX Instruments Configuration
 
 We use two templates for how to configure this application to control the
@@ -88,20 +92,10 @@ the device config, `cz_mixer_frequency = 4.4e9`. The benchmarking runs last, so 
 whose fit fails it still has its couplers calibrated. It recalibrates the couplers where an SPI
 rack sets their currents: a simulated chip's twin emulates the rack the instruments file lists,
 its DACs those of the SPI config. Without one, the couplers keep their calibration. A
-calibrator implements `Calibrator`, in `libs/quantum_executor/base/calibrator.py`, on the
-executor's hardware.
+calibrator is `RfqontrolTunerCalibrator`, in `crates/bcc-calibrator`.
 
-The installers hold rfqontrol, but no calibrator. rfqontrol is not on PyPI yet, so each release
-also ships its wheel for Linux (amd64) and macOS (Apple silicon), built from the commit that
-release pins, which pip installs beside the backend:
-
-```shell
-pip install rfqontrol \
-  --find-links https://github.com/tergite/tergite-backend/releases/expanded_assets/v<version>
-```
-
-From a checkout, uv installs it from git, with access to Next Labs' copy of it, and with Rust,
-which it builds with.
+rfqontrol and rfqontrol-tuner are built into the `bcc` binary. Building it needs access to Next
+Labs' copies of them ([deployment.md](deployment.md#build-from-source)).
 
 #### Phase Directions
 
@@ -158,7 +152,7 @@ before they write a job.
 
 The commented section in [`backend_config.example.toml`](../backend_config.example.toml)
 shows the shape; its values are placeholders, to be replaced with limits chosen for the chip,
-its fridge and its amplifiers. `uv run python -m dev.check_gate_level <device>.env` warns of a
+its fridge and its amplifiers. `bcc check-gate-level <device>.env` warns of a
 device that sets none.
 
 #### Simulated Devices
@@ -250,9 +244,9 @@ The test fixtures hold two simulated devices, `sim_1q`, a transmon, and
 the calibrator's configs to recalibrate them. Their seeds are what tergite-tuner found from the
 rough guesses of `chip_calib_device_config.toml`; each recalibrates, in a minute or three, as a
 device on clusters does: an interval after it starts, or as it starts where
-`BCC_SHOULD_RECALIBRATE_AT_START=true` (`tests/services/test_simulated_chip_calibration.py`
+`BCC_SHOULD_RECALIBRATE_AT_START=true` (`crates/bcc-executor/tests/recalibration.rs`
 calibrates the two-qubit one from `sim_2q.rough.seed.toml`). To run `sim_2q`, from the root
-of the project, with the `.env`, keys and activated environment of the
+of the project, with the `.env` and keys of the
 [README's Quick Start](../README.md#quick-start):
 
 ```shell

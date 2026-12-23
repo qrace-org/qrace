@@ -15,9 +15,11 @@ Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 
 | Part | Path | Role |
 | --- | --- | --- |
-| **API** | `api/` | The FastAPI app that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
-| **Workers** | `services/scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
-| **Executor** | `libs/quantum_executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
+| **API** | `crates/bcc-api/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
+| **Workers** | `crates/bcc-scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
+| **Executor** | `crates/bcc-executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
+
+It is one Rust binary, `bcc`, with rfqontrol and rfqontrol-tuner linked into it.
 
 ## How it fits in
 
@@ -95,46 +97,34 @@ How the stages, the booking rules, wake-ups and timeouts work:
 
 ```
 .
-├── main.py              # the `bcc` command: start, serve, worker
-├── settings.py          # each device's settings, read from its env file
-├── api/                 # HTTP: the FastAPI app, routers, dependencies, error mapping
-├── services/            # the domain
-│   ├── scheduler/       # jobs, their stages, the dispatcher, recalibration
-│   ├── booking/         # bookings, users, job tokens
-│   ├── devices/         # device properties, calibration, switch
-│   └── external/mss/    # the client to MSS, its events and signatures
-├── libs/                # no app code, only utils
-│   ├── quantum_executor/  # compiling and running circuits
-│   ├── device_parameters/ # BackendConfig, Device, DeviceCalibration
-│   └── queues/            # Job, Stage, JobStatus
-├── utils/               # config, SQL, logging, errors
-├── migrations/          # Alembic revisions
-├── tests/
+├── crates/
+│   ├── bcc/             # the `bcc` command: start, serve, worker, check-gate-level
+│   ├── bcc-api/         # HTTP: routes, authentication, error mapping
+│   ├── bcc-scheduler/   # jobs' stages, the dispatcher, recalibration, the supervisor
+│   ├── bcc-executor/    # running circuits on the clusters or the twin
+│   ├── bcc-calibrator/  # recalibration with rfqontrol-tuner
+│   ├── bcc-device/      # reading, refusing and compiling circuits
+│   ├── bcc-results/     # result files, memory, discrimination
+│   ├── bcc-mss/         # the client to MSS, its events, signatures and job tokens
+│   ├── bcc-db/          # the SQL database: tables, queries, migrations
+│   └── bcc-config/      # each device's settings and config files
+├── tests/fixtures/      # the simulated devices' configs, shared by the tests
 ├── pkg/                 # the deb, the macOS installer, provisioning
 ├── docs/
-└── dev/                 # start_bcc.sh, performance checks, tooling
+└── dev/                 # start_bcc.sh, the OpenAPI schema
 ```
 
 ### Layers
 
-Imports run one way: `api → services → libs`, with `utils` usable by all.
-`tests/test_styleguide.py` enforces this.
+The crates depend one way: `bcc` on the API and the scheduler, those on the executor, device,
+results, MSS and database crates, and all on `bcc-config`, which depends on none of them.
+Cargo refuses a cycle.
 
-- A **router** resolves its dependencies, calls one or two service functions and returns the
-  result. SQL, MSS's protocol and the executors live below it.
-- A **service** takes the device's resources as an argument and never reaches for a global.
-  This is what lets one process serve several devices, and lets tests swap the executor.
-- Services raise domain errors (`utils/exc.py`), never `HTTPException`. `api/errors.py` maps
-  them to status codes.
-
-### A service's shape
-
-| File | Contains |
-| --- | --- |
-| `__init__.py` | the facade: re-exports only, with `__all__`. Other code imports from here. |
-| `dtos.py` | Pydantic and SQLModel models: requests, responses, tables. |
-| `service.py` | the business logic, as module-level functions. |
-| `store.py` | the service's tables and how it queries them. |
+- A **route** resolves what it depends on, calls one or two functions of the crates below and
+  returns the result. SQL, MSS's protocol and the executor live below it.
+- A function takes the device's resources as an argument and never reaches for a global. This
+  is what lets one process serve several devices, and lets tests swap the executor, through the
+  `Executor` trait.
 
 ## Runtime
 
@@ -144,7 +134,7 @@ Imports run one way: `api → services → libs`, with `utils` usable by all.
 
 | Process | Does |
 | --- | --- |
-| API | answers HTTP, with uvicorn |
+| API | answers HTTP, on a Tokio runtime |
 | Heavy worker, one per device | preprocessing, execution and recalibration: the work that needs the instruments |
 | Light workers | postprocessing for every device: the work that does not |
 
@@ -157,10 +147,9 @@ reachable without it, and systemd then shows, and limits, a backend that keeps f
 
 ### Startup
 
-Only the *composition roots* read `settings`: the API's lifespan and dependencies
-(`api/dependencies.py`) and the workers' start-up (`main.py`, `api/worker.py`). Each turns a
-device's settings into a `DeviceResources` (the settings, SQL engine, job store, MSS client,
-keys, executor options, and in a heavy worker the executor) and passes it down.
+Each process reads each device's settings once, as it starts, and passes them down with what
+it opens from them: the database, job store, MSS client, keys, and in a heavy worker the
+executor.
 
 - The **API** creates each device's folders, migrates the database and schedules the first
   recalibration.
@@ -170,13 +159,13 @@ keys, executor options, and in a heavy worker the executor) and passes it down.
 
 ### A request's path
 
-1. `DeviceRoutingMiddleware` routes `/<device>/...` to that device; any other path goes to
-   the first device.
-2. `CORSMiddleware`, if a device sets `BCC_CORS_ORIGINS`.
-3. `add_request_id` sets `X-Request-ID`.
-4. Dependencies give the route its device's resources and check MSS's signature or the job
-   token ([docs/auth.md](docs/auth.md)).
-5. Error handlers turn domain errors into status codes.
+1. A request under `/<device>/...` goes to that device; any other path goes to the first
+   device.
+2. CORS, if a device sets `BCC_CORS_ORIGINS`.
+3. The reply is given the `X-Request-ID` header.
+4. The route is given its device's resources, after MSS's signature or the job token is
+   checked ([docs/auth.md](docs/auth.md)).
+5. An error becomes its status code and `detail`.
 
 ## Devices
 
@@ -199,8 +188,9 @@ several: [docs/deployment.md](docs/deployment.md#serve-several-devices-from-one-
 | `mss_nonce` | MSS's request ids, against replays |
 | `mss_event` | events kept while MSS was unreachable |
 
-Alembic migrates it at start. `tests/test_migrations.py` fails if a model changed without a
-revision. On SQLite the database runs in WAL mode, so it wants a local disk.
+The API and the heavy workers migrate it as they start, recording the revision in
+`alembic_version`, as the Python backend did, so a database it left is taken over as it is.
+`crates/bcc-db/tests/migrations.rs` checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.
 
 **Files**, under `<BCC_STORAGE_ROOT>/<device>/`: each job's upload, preprocessed experiments,
 results (as HDF5) and experiment folder in the executor's data, kept until the job is deleted
@@ -222,10 +212,9 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 
 ## What is planned
 
-The executor and its calibrator are the only parts that import the control stack, rfqontrol, so
-they are the only parts that change to run a device on another. The calibrator comes from an
-extra, and implements `Calibrator` (`libs/quantum_executor/base/calibrator.py`) on the
-executor's hardware. [ROADMAP.md](ROADMAP.md) plans what is left.
+The executor and its calibrator are the only parts that drive the control stack, so they are
+the only parts that change to run a device on another, behind the `Executor` trait.
+[ROADMAP.md](ROADMAP.md) plans what is left.
 
 ## Further reading
 

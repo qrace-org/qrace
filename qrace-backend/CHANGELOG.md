@@ -7,6 +7,35 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+## [2027.02.0-rc.0] - 2026-12-23
+
+### Changed
+
+- The backend is now written in Rust, one `bcc` binary with rfqontrol and rfqontrol-tuner built in. The REST API,
+  MSS events, settings, config files, database, result files, package names and paths are as before, so an
+  installed instance upgrades in place.
+- It is faster and smaller. Serving two devices, it starts in 0.05 s instead of 5.6 s, takes 75 MB of memory idle
+  instead of 800 MB, returns a job's result in 60 ms instead of 84 ms (87 ms instead of 112 ms on a simulated
+  qubit), and runs about 1.3 to 1.4 times as many queued jobs a second.
+- The deb needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
+- Without the packages, install it with `cargo install`, no longer with `uv`. Releases no longer ship rfqontrol and
+  rfqontrol-tuner wheels.
+- `--workers`, and `bcc serve --reload`, are accepted but have no effect, and `bcc` says so as it starts.
+  `WEB_CONCURRENCY` is not read.
+- A preprocessed job's metadata is kept as JSON instead of a Python pickle. A job still waiting to execute after an
+  upgrade is preprocessed again from its uploaded file, and so it is after a rollback to 2027.01.0-rc.3 or a later
+  Python release. Rolled back to 2027.01.0-rc.2 or earlier, such a job fails; drain the queue first.
+- A worker whose stage runs past its time limit and cannot be interrupted fails the job and exits, and `bcc start`
+  restarts it at once.
+- A shot's memory holds registers of 64 or more classical bits whole.
+- Errors that the Python backend reported as a bare Python exception, such as a `KeyError`, in logs and a
+  recalibration's `error`, are worded differently.
+- The proxy to MSS is taken from the environment's variables only, not from the macOS system settings.
+
+### Removed
+
+- Removed the Python backend and its dependencies.
+
 ## [2027.01.0-rc.3] - 2026-12-23
 
 ### Fixed

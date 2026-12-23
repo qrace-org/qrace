@@ -11,7 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Starts the backend from this checkout with `main.py start`, passing on its arguments: from the
+# Builds and starts the backend of this checkout (`bcc start`), passing on its arguments: from the
 # repo root, `./dev/start_bcc.sh` or `./dev/start_bcc.sh --light-workers 2`. It reads the env file
 # BCC_ENV_FILE names, .env by default, which a SOPS file encrypted with a Hashicorp Vault key
 # may be: that needs sops, VAULT_ADDR and VAULT_TOKEN.
@@ -30,4 +30,4 @@ if [ -f "$env_file" ] && grep -q "sops_hc_vault__" "$env_file"; then
 	export BCC_ENV_FILE=/dev/null
 fi
 
-exec python main.py start "$@"
+exec cargo run --release --locked -p bcc -- start "$@"

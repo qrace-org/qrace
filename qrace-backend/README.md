@@ -15,21 +15,17 @@ If you are reading this on GitHub, then you are looking at a mirror.
 
 ## Dependencies
 
-- [Python 3.13](https://www.python.org/), which uv installs for you if you do not have it
-- [uv](https://docs.astral.sh/uv/)
-- [git](https://git-scm.com/downloads) and OpenSSL, which macOS and most Linux distributions
-  come with
+To build it from a checkout:
+
+- [Rust](https://rustup.rs), 1.94 or newer
+- a C compiler and [cmake](https://cmake.org), which builds HDF5
+- [git](https://git-scm.com/downloads), with access to Next Labs' copies of rfqontrol and
+  rfqontrol-tuner, and OpenSSL, which macOS and most Linux distributions come with
 
 ## Quick Start
 
 This starts the backend from a checkout with a simulated two-qubit device, `sim_2q`, so it needs
 no hardware. To install it as a service instead, see [docs/deployment.md](./docs/deployment.md).
-
-- Install [uv](https://docs.astral.sh/uv/getting-started/installation/), if you don't have it.
-
-```shell
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
 
 - Clone the repo, beside [tergite-frontend](https://github.com/tergite/tergite-frontend) if you
   run MSS from its Quick Start
@@ -39,16 +35,11 @@ git clone https://github.com/tergite/tergite-backend.git
 cd tergite-backend
 ```
 
-- Install the dependencies and activate the environment
+- Build `bcc`, which takes a few minutes the first time
 
 ```shell
-uv sync --dev
-source .venv/bin/activate
+cargo build --release --locked -p bcc
 ```
-
-  rfqontrol and rfqontrol-tuner, which recalibrates the device (see
-  [Calibrators](docs/configuration.md#calibrators)), are built from their sources, which needs
-  [Rust](https://rustup.rs).
 
 - Generate the backend's key pair. MSS checks the backend's events with its public key.
 

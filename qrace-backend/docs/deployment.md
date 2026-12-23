@@ -61,28 +61,27 @@ Qblox clusters and simulated devices.
 
 On macOS the same folders are under `/usr/local/`, and a LaunchDaemon runs each instance.
 
-## Run or install with uv
+The deb needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13).
 
-Without the packages, [uv](https://docs.astral.sh/uv/) can run `bcc` straight from the
-repository, or install it as a [tool](https://docs.astral.sh/uv/guides/tools/). uv fetches the
-Python it needs. This runs BCC in the foreground, not as a service.
+## Build from source
 
-Run it once, without installing it:
-
-```shell
-uvx --from git+https://github.com/tergite/tergite-backend@v<version> bcc start --env-file backend.env
-```
-
-Or install it on the `PATH`; `uv tool uninstall tergite-backend` removes it:
+Without the packages, build the `bcc` binary with [Rust](https://rustup.rs) (the version
+`Cargo.toml` names, or newer), a C compiler and [cmake](https://cmake.org), which builds HDF5.
+git needs access to Next Labs' copies of rfqontrol and rfqontrol-tuner. This runs BCC in the
+foreground, not as a service.
 
 ```shell
-uv tool install git+https://github.com/tergite/tergite-backend@v<version>
+CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --locked \
+  --git https://github.com/tergite/tergite-backend --tag v<version> bcc
 bcc start --env-file backend.env
 ```
 
-Outside a checkout, the default paths of the other files do not exist, so the env file must
-give each of them as an absolute path, as `bcc-provision` writes them: `BCC_STORAGE_ROOT`,
-`BCC_BOOKING_DB_URL`, `BCC_PRIVATE_KEY_FILE`, `BCC_MSS_PUBLIC_KEY_PATH`,
+`cargo uninstall bcc` removes it. In a checkout, `cargo build --release -p bcc` builds
+`target/release/bcc`.
+
+Installed outside a checkout, the default paths of the other files do not exist, so the env
+file must give each of them as an absolute path, as `bcc-provision` writes them:
+`BCC_STORAGE_ROOT`, `BCC_BOOKING_DB_URL`, `BCC_PRIVATE_KEY_FILE`, `BCC_MSS_PUBLIC_KEY_PATH`,
 `BCC_BACKEND_SETTINGS`, `BCC_CALIBRATION_SEED`, `BCC_HARDWARE_CONFIG_FILE`,
 `BCC_INSTRUMENTS_FILE` and the three `BCC_CALIBRATION_*_CONFIG_FILE`s.
 
@@ -93,9 +92,12 @@ give each of them as an absolute path, as `bcc-provision` writes them: `BCC_STOR
 | `bcc start` (the default) | the API, a heavy worker per device and `--light-workers` light workers (default 1); restarts a worker that stops alone, and stops them all if the API stops |
 | `bcc serve` | the API alone |
 | `bcc worker --kind heavy` / `--kind light` | one worker alone |
+| `bcc check-gate-level <env files>` | a check of devices' configs for gate-level jobs, without their instruments |
 
-`start` and `serve` take `--port`, `--host`, `--forwarded-allow-ips` and `--workers` (API
-processes; `$WEB_CONCURRENCY` or 1).
+`start` and `serve` take `--port`, `--host` and `--forwarded-allow-ips`. The API is one process
+that serves requests on every processor: `--workers`, and `serve`'s `--reload`, are still
+accepted, but have no effect, and `bcc` says so as it starts. Restart it to read a changed
+config.
 
 `bcc` reads the env file named by `--env-file` or `BCC_ENV_FILE`, or else the `.env` in the
 folder it starts in.
@@ -122,27 +124,20 @@ BCC_ENV_FILE="$PWD/loke.env:$PWD/thor.env" bcc start
 
 ## Build the packages
 
-The deb and the macOS installer install `build/bcc`: uv's build of Python, with the
-dependencies `uv.lock` pins and the backend's wheel installed into it, and a `bcc` script
-that runs it. It builds for the machine's own OS and architecture, in a few minutes, and
-needs git to have access to Next Labs' copies of rfqontrol and rfqontrol-tuner, and Rust
-(`pkg/build-linux.sh` installs it in a container). It leaves their wheels in
-`build/rfqontrol`.
+The deb and the macOS installer install the `bcc` binary, which `pkg/build.sh` builds into
+`build/bcc` for the machine's own OS and architecture, in a few minutes. It needs what
+[building from source](#build-from-source) needs; `pkg/build-linux.sh` installs that in a
+container. `pkg/package.sh deb` makes the deb from it, with nfpm in docker, and
+`VERSION=<version> pkg/macos/build.sh` the macOS installer.
 
 ```shell
 pkg/build.sh
 BCC_ENV_FILE="$PWD/.env" build/bcc/bcc start
 ```
 
-The wheel that `uv tool install` installs runs the same `bcc` with no service around it:
-`main.py` and `settings.py` are top-level modules, and the migrations a namespace package that
-`utils/sql_db.py` points Alembic at. `tests/test_packaging.py` builds the wheel and runs it
-outside the checkout.
-
 CI builds both packages on every `v*` tag, installs each, smoke-tests a device on clusters
-and simulated ones, and attaches them to the release with rfqontrol's and rfqontrol-tuner's
-wheels of each platform. GitHub's builds read them with the `RFQONTROL_DEPLOY_TOKEN` and
-`RFQONTROL_TUNER_DEPLOY_TOKEN` secrets, deploy tokens of their projects with the
-`read_repository` scope and the username `tergite-backend`; GitLab's,
-with their job token, which each project's CI/CD settings must allow. The macOS runner gets
-Rust through rustup the first time, in its home folder.
+and simulated ones, and attaches them to the release. GitHub's builds read rfqontrol and
+rfqontrol-tuner with the `RFQONTROL_DEPLOY_TOKEN` and `RFQONTROL_TUNER_DEPLOY_TOKEN` secrets,
+deploy tokens of their projects with the `read_repository` scope and the username
+`tergite-backend`; GitLab's, with their job token, which each project's CI/CD settings must
+allow. The macOS runner gets Rust through rustup the first time, in its home folder.

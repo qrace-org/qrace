@@ -1,0 +1,109 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What a heavy worker runs a device's jobs and recalibrations with
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
+use bcc_device::CircuitJobParams;
+use bcc_executor::{
+    ExecutorError, RfqontrolExecutor, create_experiment_folder, preprocess_circuits, run_job,
+};
+
+/// A device's quantum executor. Its calls block, and those that compile circuits need the
+/// stack of a [`CircuitPool`](bcc_device::CircuitPool) thread.
+pub trait Executor: Send {
+    fn backend_config(&self) -> Arc<BackendConfig>;
+
+    /// The TUID and folder of a new job's experiments
+    fn create_experiment_folder(&self) -> Result<(String, PathBuf), ExecutorError>;
+
+    /// Compiles the job's circuits, keeping what its run needs in the folder, and gets the
+    /// seconds they would take
+    fn preprocess(
+        &self,
+        params: &CircuitJobParams,
+        job_id: &str,
+        results_folder: &Path,
+        tuid: String,
+    ) -> Result<f64, ExecutorError>;
+
+    /// Runs the preprocessed job, and gets the path of its results file
+    fn run(&self, job_id: &str, inputs_folder: &Path) -> Result<PathBuf, ExecutorError>;
+
+    /// The device's new calibration, or none if it does not recalibrate
+    fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError>;
+
+    /// Keeps a new calibration, as one that the recalibration found
+    fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError>;
+
+    fn add_pulse_calibration(
+        &self,
+        calibration: DeviceCalibration,
+    ) -> Result<DeviceCalibration, ExecutorError>;
+
+    /// Frees what the executor holds
+    fn close(&mut self) {}
+}
+
+impl Executor for RfqontrolExecutor {
+    fn backend_config(&self) -> Arc<BackendConfig> {
+        RfqontrolExecutor::backend_config(self).clone()
+    }
+
+    fn create_experiment_folder(&self) -> Result<(String, PathBuf), ExecutorError> {
+        create_experiment_folder(self.data_dir())
+    }
+
+    fn preprocess(
+        &self,
+        params: &CircuitJobParams,
+        job_id: &str,
+        results_folder: &Path,
+        tuid: String,
+    ) -> Result<f64, ExecutorError> {
+        let (duration, _) = preprocess_circuits(self, params, job_id, results_folder, Some(tuid))?;
+        Ok(duration)
+    }
+
+    fn run(&self, job_id: &str, inputs_folder: &Path) -> Result<PathBuf, ExecutorError> {
+        run_job(self, job_id, inputs_folder)
+    }
+
+    fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
+        RfqontrolExecutor::recalibrate(self)
+    }
+
+    fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError> {
+        RfqontrolExecutor::keep_calibration(self, calibration)
+    }
+
+    fn add_pulse_calibration(
+        &self,
+        calibration: DeviceCalibration,
+    ) -> Result<DeviceCalibration, ExecutorError> {
+        RfqontrolExecutor::add_pulse_calibration(self, calibration)
+    }
+
+    fn close(&mut self) {
+        RfqontrolExecutor::close(self);
+    }
+}
+
+/// An executor that the circuit threads take in turn
+pub type SharedExecutor = Arc<Mutex<Box<dyn Executor>>>;
+
+pub fn share(executor: impl Executor + 'static) -> SharedExecutor {
+    Arc::new(Mutex::new(Box::new(executor)))
+}

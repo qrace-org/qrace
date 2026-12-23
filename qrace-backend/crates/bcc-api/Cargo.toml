@@ -1,0 +1,44 @@
+[package]
+name = "bcc-api"
+description = "The REST API of the Backend Control Computer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+bcc-config.workspace = true
+bcc-db.workspace = true
+bcc-device.workspace = true
+bcc-mss = { path = "../bcc-mss" }
+chrono.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+httpdate = "1"
+indexmap.workspace = true
+md-5 = "0.10"
+rand = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "signal"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+base64 = "0.22"
+bcc-executor = { path = "../bcc-executor" }
+bcc-results = { path = "../bcc-results" }
+bcc-scheduler = { path = "../bcc-scheduler" }
+sqlx = { workspace = true }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+tempfile.workspace = true
+toml.workspace = true
+num-complex = "0.4"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio-tungstenite = "0.26"
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

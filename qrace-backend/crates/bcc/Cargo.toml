@@ -1,0 +1,26 @@
+[package]
+name = "bcc"
+description = "The command that runs the Backend Control Computer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bcc-api = { path = "../bcc-api" }
+bcc-config.workspace = true
+bcc-device.workspace = true
+bcc-scheduler = { path = "../bcc-scheduler" }
+tracing = "0.1"
+clap.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

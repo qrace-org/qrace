@@ -77,69 +77,54 @@ All signed CLAs are emails to us at <quantum-nextlabs@chalmers.se>.
 ## Set up and test
 
 Set up the project as the [README's quick start](./README.md#quick-start) does, up to
-`uv sync --dev`, then:
+`cargo build`, then:
 
 ```shell
-source .venv/bin/activate
-ruff format --check
-ruff check
-pytest tests -n 4 --dist=worksteal -m "not real_time"
-pytest tests -m real_time
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
 
-- `ruff format` and `ruff check --fix` fix what they find. `pre-commit install` runs them on
-  every commit.
-- Tests marked `real_time` depend on how fast the machine works through jobs against
-  bookings, so they run alone, after the rest.
+- `cargo fmt --all` fixes the formatting.
 - The two-qubit simulated device's full recalibration test, from rough guesses through every
-  node, takes minutes, so it is skipped unless `--full-recalibration` is passed. In CI, start
-  the `full-recalibration` job by hand, such as after upgrading rfqontrol or rfqontrol-tuner:
+  node, takes minutes, so it is ignored unless asked for. In CI, start the `full-recalibration`
+  job by hand, such as after upgrading rfqontrol or rfqontrol-tuner:
 
   ```shell
-  pytest tests -m full_recalibration --full-recalibration
+  cargo test --release --locked -p bcc-executor --test recalibration -- --ignored
   ```
 
 ### Where the tests are
 
-| Folder | Tests |
-| --- | --- |
-| `tests/api/` | each router, through the test client |
-| `tests/services/` | the executors, the dispatcher and the other services |
-| `tests/` | everything else, including `test_migrations.py`, `test_packaging.py` and `test_styleguide.py` |
-| `tests/utils/` | shared helpers and fixtures, one file per job: `clients.py`, `workers.py`, `mss.py` (a mock MSS), `executors/`, `jobs.py`, … |
+Each crate's tests are in its `tests/` folder, with shared helpers in `tests/common/`, and a few
+beside their code in `src/`. `tests/fixtures/` holds the configs of the simulated devices and
+the reference data the crates share.
 
-- `tests/conftest.py` calls `setup_test_env()` **before any app import**, because `settings`
-  reads the env file when it is imported. Keep that order when adding fixtures.
-- `tests/services/test_schedule_snapshots.py` checks that random circuits still play what they
-  did before the v2026.11 refactor. `dev/schedule_snapshots/generate.sh` regenerates the
-  snapshots.
-- `tests/test_styleguide.py` checks the style rules below that a parser can see.
-  `tests/fixtures/styleguide_baseline.txt` lists code that broke them when the test was
-  added. It only shrinks: a fix deletes its line, and nothing adds one.
+- `crates/bcc-api/tests/` drives each route through the app, with a mock MSS.
+- `crates/bcc-device/tests/schedule_snapshots.rs` checks that random circuits still play what
+  they did before the v2026.11 refactor.
+- `crates/bcc-api/tests/openapi.rs` checks that `dev/openapi/openapi.json`, the schema MSS and
+  the SDK generate their models from, is served unchanged.
 
 ### Before a merge request
 
 - the full test suite;
 - tergite-frontend's [`dev/e2e_native_test.sh`](https://github.com/tergite/tergite-frontend/blob/main/dev/e2e_native_test.sh)
   against this checkout: `BACKEND_PATH=../tergite-backend ./dev/e2e_native_test.sh`;
-- for performance-sensitive changes, `./dev/perf/record.sh <dir>`, then
-  `python3 dev/perf/compare.py dev/perf/baselines <dir>`. The numbers are your machine's, so
-  on a busy machine record the base commit too and compare the two;
 - the change tried on a running BCC with a simulated device and MSS.
 
-CI (GitLab, mirrored by GitHub Actions) runs ruff and the test suite on every push, and builds
-the packages on every `v*` tag.
+CI (GitLab, mirrored by GitHub Actions) checks the formatting, runs clippy and the tests on
+every push, and builds the packages on every `v*` tag.
 
 ## Where to start
 
 | Task | Where |
 | --- | --- |
-| New endpoint | a router in `api/routers/`, a service function, and a `tests/api/test_*.py` case |
-| New setting | a field on `DeviceSettings` in `utils/config.py` **and** an entry in `.env.example` |
-| New table | a SQLModel table in the service's `store.py` or `dtos.py`, imported by `migrations/env.py`, and an Alembic revision |
-| New domain error | a subclass in `utils/exc.py`, and its status code in `api/errors.py` |
-| New event to MSS | a member of `DeviceEventName` in `services/external/mss/dtos.py`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
-| New job stage or scheduling rule | `services/scheduler/dispatcher.py`; see [docs/dispatcher.md](./docs/dispatcher.md) |
+| New endpoint | a route in `crates/bcc-api/src/routes/`, its entry in `dev/openapi/openapi.json`, and a test in `crates/bcc-api/tests/` |
+| New setting | a field of `DeviceSettings` in `crates/bcc-config/src/settings.rs` **and** an entry in `.env.example` |
+| New table | the queries in `crates/bcc-db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
+| New event to MSS | the events in `crates/bcc-mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
+| New job stage or scheduling rule | `crates/bcc-scheduler/src/dispatcher.rs` and `crates/bcc-db/src/dispatch.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
 | New executor | [docs/executors.md](./docs/executors.md#adding-an-executor) |
 
 Read [DESIGN.md](./DESIGN.md) first for how the code is laid out.
@@ -153,44 +138,35 @@ rules, and code a change touches is brought in line with them.
 
 1. **A public function is a short list of calls**, each to a function named for the one thing
    it does. Don't extract one-liners, and don't split performance-critical loops.
-2. **Callees sit below their callers.** A file runs: constants, public functions in the order
-   a caller uses them, then private helpers (`_name`) in the order they are first called.
-3. **A comment that labels a phase is a missing function.** `# Construct the pulse schedule`
+2. **Callees sit below their callers.** A file runs: constants, types, public functions in the
+   order a caller uses them, then private helpers in the order they are first called.
+3. **A comment that labels a phase is a missing function.** `// Construct the pulse schedule`
    becomes the name of a function.
-4. **Data is a struct; state gets a class.** Data is a Pydantic model, a frozen `@dataclass`,
-   an `Enum` or an `Exception`, with only derived views and `from_*`/`to_*` conversions. A
-   component that owns state across calls (a websocket, an instrument coordinator, the
-   dispatcher) is a class.
-5. **Stateless behaviour is a module-level function** with explicit arguments. No objects that
-   only carry other objects, no `Protocol` or ABC with one implementation, no inheritance to
-   share behaviour.
-6. **Dependencies arrive as arguments.** Nothing reads a global or `settings`, except the
-   composition roots (see [DESIGN.md](./DESIGN.md#startup)). Code that needs the database or MSS
-   is given the engine, store or client, never a URL.
-7. **One home per kind of thing.** Routes in `api/routers/`. `HTTPException` only in `api/`;
-   services raise the domain errors of `utils/exc.py`. Imports run `api → services → libs`.
-   Dev and test tooling in `dev/`.
-8. **Everything a device owns is keyed by the device.** One process serves several devices.
-9. **Prefer a reputable library to our own code.** The commit that adds our own says why.
-10. **Obvious beats clever.** Plain `if`/`else` over loops over tuples of fields or merged
-    dicts. A value that is only defined stays where it is used.
+4. **Data is a struct; state gets a type that owns it.** A component that owns state across
+   calls (a websocket, the dispatcher) is a type with methods; stateless behaviour is a free
+   function with explicit arguments. No trait with one implementation.
+5. **Dependencies arrive as arguments.** Nothing reads a global or the environment, except
+   where a process starts up (see [DESIGN.md](./DESIGN.md#startup)).
+6. **One home per kind of thing.** Status codes only in `bcc-api`; the crates below return
+   their own errors.
+7. **Everything a device owns is keyed by the device.** One process serves several devices.
+8. **Prefer a reputable library to our own code.** The commit that adds our own says why.
+9. **Obvious beats clever.**
 
 ### Style
 
-- **`ruff format` and `ruff check` are authoritative**; CI fails on any finding.
+- **`cargo fmt` and `cargo clippy` are authoritative**; CI fails on any finding. `unsafe` code
+  is forbidden.
 - **Names**: variables are nouns naming their content (`job_filter`, not `data`); functions
-  are verbs; booleans start with `is_`/`should_`. A thing that is constructed is a class;
+  are verbs; booleans start with `is_`/`should_`. A thing that is constructed is a type;
   anything else is got, so `get_*`, not `build_*`/`make_*`.
-- **Constants at the top** of the file, after imports.
-- **Type hints everywhere.** DTOs are Pydantic models, never bare dicts across a service
-  boundary.
-- **Docstrings**: one line where one line does; Google style (`Args:`, `Returns:`, `Raises:`)
-  where a function takes several arguments or raises domain errors.
+- **Docs**: a `//!` line or paragraph at the top of each file, and `///` on what another
+  module uses, where its name does not say it all.
 - **Comments must earn their place**: the constraint, the gotcha, the *why* the code cannot
   say. Never restate the code or narrate a fix's history.
-- **No banner comments** (`# --- section ---`).
+- **No banner comments** (`// --- section ---`).
 - **Tests**: the name says what it tests.
-- **Licence header**: every Python file carries the Tergite Apache-2.0 header.
+- **Licence header**: every source file carries the Tergite Apache-2.0 header.
 
 ### Commits and changelog
 
@@ -204,7 +180,8 @@ rules, and code a change touches is brought in line with them.
 ### Releases
 
 Versions are `{year}.{month}.{patch}`, e.g. `2026.06.0`. A release bumps the version in
-`pyproject.toml` and `api/__init__.py`, regenerates `uv.lock`, and dates the `[Unreleased]`
+the workspace's `Cargo.toml` (without the month's leading zero, as `2026.6.0`), updates
+`Cargo.lock` and the `info.version` of `dev/openapi/openapi.json`, and dates the `[Unreleased]`
 section of the changelog.
 
 ## References

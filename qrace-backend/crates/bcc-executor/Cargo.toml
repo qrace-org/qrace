@@ -1,0 +1,32 @@
+[package]
+name = "bcc-executor"
+description = "Runs a device's circuits on its Qblox clusters, or on rfqontrol's twin of them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bcc-calibrator = { path = "../bcc-calibrator" }
+bcc-config.workspace = true
+bcc-device.workspace = true
+bcc-results = { path = "../bcc-results" }
+chrono.workspace = true
+indexmap.workspace = true
+num-complex = "0.4"
+regex.workspace = true
+rfqontrol.workspace = true
+rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "8d2011077f856b51bdacde7fe3a0b6db11b79fb3" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

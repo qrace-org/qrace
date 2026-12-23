@@ -1,8 +1,7 @@
 name: Release
-# Builds the deb for amd64 and the pkg for macOS arm64 of bcc, each on that platform, as the
-# Python they ship and some wheels are the platform's, smoke-tests them, and attaches them, with
-# rfqontrol's wheel of each platform, to the GitHub release of a v* tag. Run by hand, it leaves them as the
-# run's artifacts instead. The rpm packaging in pkg/ is kept but not built.
+# Builds the deb for amd64 and the pkg for macOS arm64 of bcc, each on that platform,
+# smoke-tests them, and attaches them to the GitHub release of a v* tag. Run by hand, it leaves
+# them as the run's artifacts instead. The rpm packaging in pkg/ is kept but not built.
 
 on:
   push:
@@ -13,11 +12,6 @@ on:
       version:
         description: "Version to stamp on the installers, e.g. 2026.09.0"
         required: true
-
-env:
-  # the Python the packages ship; uv would otherwise take the newest it can download, whose
-  # wheels may not exist yet
-  UV_PYTHON: "3.13"
 
 jobs:
   version:
@@ -59,15 +53,12 @@ jobs:
       ARCH: amd64
     steps:
       - uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
-      # rfqontrol's wheel is built with it
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: pkg/build.sh
         env: &read_rfqontrol
-          # lets git, and so uv, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab, with a
-          # deploy token of each project whose username is tergite-backend
+          # lets git, and so cargo, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab,
+          # with a deploy token of each project whose username is tergite-backend
           GIT_CONFIG_COUNT: 2
           GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
           GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
@@ -80,8 +71,6 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ./dist/*.deb
           sudo pkg/smoke-test.sh
-      # rfqontrol and rfqontrol-tuner are not on PyPI, so the release ships their wheels of this platform
-      - run: cp build/rfqontrol/*.whl dist/
       - uses: actions/upload-artifact@v4
         with:
           name: bcc-linux-amd64
@@ -95,8 +84,6 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: pkg/build.sh
@@ -108,13 +95,10 @@ jobs:
           dscl . -read /Users/_bcc UniqueID
           sudo pkg/smoke-test.sh
           sudo /usr/local/share/*/uninstall.sh
-      - run: cp build/rfqontrol/*.whl dist/
       - uses: actions/upload-artifact@v4
         with:
           name: bcc-macos-arm64
-          path: |
-            dist/*.pkg
-            dist/*.whl
+          path: dist/*.pkg
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
