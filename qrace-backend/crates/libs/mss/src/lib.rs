@@ -22,6 +22,6 @@ pub mod keys;
 mod proxy;
 
 pub use client::{MssClient, MssClientOptions, MssError};
-pub use events::{DeviceEvent, EventData, SwitchData, send_kept_mss_events, send_mss_event};
+pub use events::{DeviceEvent, Event, EventData, SwitchData, send_kept_mss_events, send_mss_event};
 pub use keys::{KeyError, PrivateKey, PublicKey};
 pub use proxy::Proxies;

@@ -20,7 +20,6 @@ use bcc_config::pyjson::to_model_json;
 use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer};
-use serde_json::value::RawValue;
 
 use crate::{MssClient, MssError, kept};
 
@@ -30,8 +29,6 @@ use crate::{MssClient, MssError, kept};
 pub enum EventData {
     Initialized(Box<Device>),
     Recalibrated(Box<DeviceCalibration>),
-    /// the job, written as JSON by the jobs, whose model this does not know
-    JobUpdated(Box<RawValue>),
     SwitchedOff(SwitchData),
     SwitchedOn(SwitchData),
 }
@@ -52,11 +49,17 @@ impl EventData {
         match self {
             Self::Initialized(_) => "initialized",
             Self::Recalibrated(_) => "recalibrated",
-            Self::JobUpdated(_) => "job_updated",
             Self::SwitchedOff(_) => "switched_off",
             Self::SwitchedOn(_) => "switched_on",
         }
     }
+}
+
+/// An event to send MSS, written as `{"id": ..., "name": ..., "data": ...}`; the job updates,
+/// whose data this lib does not know, are the jobs service's
+pub trait Event: Serialize {
+    fn id(&self) -> &str;
+    fn name(&self) -> &'static str;
 }
 
 /// An event of a device
@@ -80,33 +83,41 @@ impl DeviceEvent {
     }
 }
 
+impl Event for DeviceEvent {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn name(&self) -> &'static str {
+        self.data.name()
+    }
+}
+
 /// Sends the event to MSS, or keeps it for [`send_kept_mss_events`]: when MSS cannot be
 /// reached, or other events of the device wait to be sent before it. MSS's refusal is
 /// logged, as sending it again would not change MSS's answer.
 pub async fn send_mss_event(
     db: &Db,
     client: &MssClient,
-    event: &DeviceEvent,
+    event: &impl Event,
 ) -> Result<(), DbError> {
     let device = client.device();
-    let name = event.data.name();
-    let json = event
-        .to_json()
-        .map_err(|error| DbError::Sql(sqlx_encode_error(error)))?;
+    let (id, name) = (event.id(), event.name());
+    let json = to_model_json(event).map_err(|error| DbError::Sql(sqlx_encode_error(error)))?;
     // held from the look at what is kept to the sending or keeping, so that no event of
     // this process overtakes another
     let mut connection = client.connection().await;
     if kept::is_any_kept(db, device).await? {
-        return kept::keep(db, device, &event.id, name, &json).await;
+        return kept::keep(db, device, id, name, &json).await;
     }
-    match connection.send_event_json(&event.id, &json, "", None).await {
+    match connection.send_event_json(id, &json, "", None).await {
         Ok(_) => {}
         Err(MssError::Timeout(error)) => {
-            tracing::warn!("kept {name} event {} for MSS: {error}", event.id);
-            kept::keep(db, device, &event.id, name, &json).await?;
+            tracing::warn!("kept {name} event {} for MSS: {error}", id);
+            kept::keep(db, device, id, name, &json).await?;
         }
         Err(MssError::Rejected(error)) => {
-            tracing::error!("MSS refused {name} event {}: {error}", event.id);
+            tracing::error!("MSS refused {name} event {}: {error}", id);
         }
     }
     Ok(())

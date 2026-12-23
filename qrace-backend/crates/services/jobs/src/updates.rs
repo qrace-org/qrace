@@ -12,17 +12,36 @@
 
 //! What MSS is told of the jobs: each change it should see
 
-use bcc_config::pyjson::to_model_json;
-use bcc_db::{Db, DbError, SqlError};
-use bcc_mss::{DeviceEvent, EventData, MssClient, send_mss_event};
-use serde_json::value::RawValue;
+use bcc_db::{Db, DbError};
+use bcc_mss::{Event, MssClient, send_mss_event};
+use serde::Serialize;
 
 use crate::Job;
 
+/// The event that tells MSS of a job's change
+#[derive(Serialize)]
+struct JobUpdated<'j> {
+    id: String,
+    name: &'static str,
+    data: &'j Job,
+}
+
+impl Event for JobUpdated<'_> {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn name(&self) -> &'static str {
+        self.name
+    }
+}
+
 /// Sends MSS the job, or keeps it for MSS until MSS can be reached
 pub async fn send(db: &Db, mss: &MssClient, job: &Job) -> Result<(), DbError> {
-    let encoding = |error: serde_json::Error| DbError::Sql(SqlError::Encode(Box::new(error)));
-    let json = RawValue::from_string(to_model_json(job).map_err(encoding)?).map_err(encoding)?;
-    let event = DeviceEvent::new(EventData::JobUpdated(json));
+    let event = JobUpdated {
+        id: uuid::Uuid::new_v4().to_string(),
+        name: "job_updated",
+        data: job,
+    };
     send_mss_event(db, mss, &event).await
 }
