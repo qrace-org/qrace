@@ -49,6 +49,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Fixed the rfqontrol executor's shots ending at their last gate, 4 ns sooner than the quantify executor's, which gave
   jobs a shorter estimated duration
+- Fixed `GET /bookings` sorted by `metadata`, or another name of the model that is no column, failing with 500; it
+  is refused with 400, as a field that does not exist is
+- Fixed `.env.example` giving `none` as the default `BCC_CALIBRATOR`
 
 ## [2027.01.0-rc.1] - 2026-12-23
 
