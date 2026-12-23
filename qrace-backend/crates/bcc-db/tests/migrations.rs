@@ -10,48 +10,36 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_migrations.py, and that each backend can run on the other's database
+//! The migrations make the schema that the Python backend's Alembic revisions made, recorded in
+//! tests/fixtures/reference/db, and upgrade the databases it left
 
 mod common;
 
+use std::collections::BTreeMap;
+
 use bcc_db::{DbError, HEAD, current_revision, migrate, upgrade_to};
-use common::{connect, python, run_python, schema, url};
+use common::{connect, reference, schema, url};
+use sqlx::AssertSqlSafe;
 
 const REVISIONS: [&str; 11] = [
     "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011",
 ];
 
 #[tokio::test]
-async fn the_migrations_match_the_models() {
-    let folder = tempfile::tempdir().unwrap();
-    let url = url(folder.path(), "bcc.db");
-    let (db, _) = connect(&url).await;
-
-    migrate(&db, Some("alpha")).await.unwrap();
-    db.close().await;
-
-    python(&["check", &url]);
-}
-
-#[tokio::test]
-async fn each_revision_makes_the_schema_alembic_makes() {
+async fn each_revision_makes_the_schema_alembic_made() {
+    type Schema = Vec<(String, Option<String>)>;
+    let schemas: BTreeMap<String, Schema> =
+        serde_json::from_str(&reference("schemas.json")).unwrap();
     let folder = tempfile::tempdir().unwrap();
     for revision in REVISIONS {
-        let ours = url(folder.path(), &format!("rust-{revision}.db"));
-        let theirs = url(folder.path(), &format!("python-{revision}.db"));
-        let (db, pool) = connect(&ours).await;
+        let url = url(folder.path(), &format!("{revision}.db"));
+        let (db, pool) = connect(&url).await;
 
         upgrade_to(&db, revision, Some("alpha")).await.unwrap();
-        python(&["upgrade", &theirs, revision]);
 
-        let (their_db, their_pool) = connect(&theirs).await;
-        assert_eq!(schema(&pool).await, schema(&their_pool).await, "{revision}");
+        assert_eq!(schema(&pool).await, schemas[revision], "{revision}");
         assert_eq!(
             current_revision(&db).await.unwrap().as_deref(),
-            Some(revision)
-        );
-        assert_eq!(
-            current_revision(&their_db).await.unwrap().as_deref(),
             Some(revision)
         );
     }
@@ -123,7 +111,7 @@ async fn bookings_from_before_they_were_keyed_by_device_go_to_the_migrating_one(
 }
 
 #[tokio::test]
-async fn an_unknown_revision_is_refused_as_alembic_refuses_it() {
+async fn an_unknown_revision_is_refused() {
     let folder = tempfile::tempdir().unwrap();
     let url = url(folder.path(), "bcc.db");
     let (db, pool) = connect(&url).await;
@@ -155,30 +143,14 @@ async fn migrations_of_one_database_from_several_connections_all_succeed() {
 }
 
 #[tokio::test]
-async fn python_reads_and_writes_a_database_rust_migrated() {
-    let folder = tempfile::tempdir().unwrap();
-    let url = url(folder.path(), "bcc.db");
-    let (db, _) = connect(&url).await;
-    migrate(&db, None).await.unwrap();
-
-    // Python's own start-up has nothing left to do
-    python(&["migrate", &url, "alpha"]);
-    python(&["write", &url]);
-
-    let read: serde_json::Value = serde_json::from_str(&python(&["read", &url])).unwrap();
-    assert_eq!(read["bookings"], serde_json::json!([["b1", "alpha", "u1"]]));
-    assert_eq!(read["email"], "ada@example.com");
-    assert_eq!(read["jobs"][0][1], "EXEC_Q");
-    db.close().await;
-}
-
-#[tokio::test]
 async fn rust_reads_a_database_python_migrated_and_wrote() {
     let folder = tempfile::tempdir().unwrap();
     let url = url(folder.path(), "bcc.db");
-    python(&["migrate", &url, "alpha"]);
-    python(&["write", &url]);
     let (db, pool) = connect(&url).await;
+    sqlx::raw_sql(AssertSqlSafe(reference("written-by-python.sql")))
+        .execute(&pool)
+        .await
+        .unwrap();
     let before = schema(&pool).await;
 
     migrate(&db, Some("alpha")).await.unwrap();
@@ -193,38 +165,4 @@ async fn rust_reads_a_database_python_migrated_and_wrote() {
     assert_eq!(bcc_db::time::to_sqlite(time), start);
     assert_eq!(start, "2030-01-02 03:04:05.123000");
     assert_eq!(duration, 3600.0);
-}
-
-#[tokio::test]
-async fn python_upgrades_a_database_rust_left_at_an_older_revision() {
-    let folder = tempfile::tempdir().unwrap();
-    for revision in ["0001", "0004", "0009"] {
-        let url = url(folder.path(), &format!("{revision}.db"));
-        let (db, _) = connect(&url).await;
-        upgrade_to(&db, revision, None).await.unwrap();
-        db.close().await;
-
-        python(&["migrate", &url, "alpha"]);
-        python(&["check", &url]);
-    }
-}
-
-#[tokio::test]
-async fn python_refuses_nothing_rust_would_take() {
-    let folder = tempfile::tempdir().unwrap();
-    let url = url(folder.path(), "bcc.db");
-    let (db, pool) = connect(&url).await;
-    migrate(&db, None).await.unwrap();
-    sqlx::query("UPDATE alembic_version SET version_num = '9999'")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    let output = run_python(&["migrate", &url, "alpha"]);
-
-    assert!(!output.status.success());
-    assert!(
-        String::from_utf8_lossy(&output.stderr)
-            .contains("Can't locate revision identified by '9999'")
-    );
 }

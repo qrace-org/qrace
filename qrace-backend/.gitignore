@@ -16,6 +16,7 @@ tmp/
 # ssh keys
 *.pem
 !tests/fixtures/*.pem
+!tests/fixtures/reference/mss/*.pem
 
 # the device's configs and calibration, which are each installation's own
 backend_config.toml

@@ -11,6 +11,6 @@
 # that they have been altered from the originals.
 
 # rfqontrol is a private git dependency, which the git command reads with the user's, or CI's,
-# git config and SSH setup, as uv does
+# git config and SSH setup
 [net]
 git-fetch-with-cli = true

@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! tests/test_sql_db.py. `TEST_BOOKING_DB_URL` names another database to run on, as the
-//! Python tests take it
+//! How the database is opened and locked. `TEST_BOOKING_DB_URL` names another database to run on
 
 mod common;
 
