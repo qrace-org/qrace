@@ -115,6 +115,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Subroutines that call one another 64 deep no longer overflow a 2 MiB stack in a debug build.
+- `complex[complex[...]]` types nested without end no longer overflow the stack of the parser,
+  which refuses them.
 - An emulated sequencer with `sync_en` whose program has a `wait_sync` waits for every armed one with
   `sync_en` to be started, so that sequencers started one by one, with states read in between, play together.
 - A conditional no longer counts a result sent less than 364 ns before the acquisition it plays on

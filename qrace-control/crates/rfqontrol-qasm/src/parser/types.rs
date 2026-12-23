@@ -108,7 +108,10 @@ impl Parser {
             return Ok(None);
         }
         let start = self.index;
+        // `complex[complex[...]]` is refused, but only once its innermost type was read.
+        self.enter()?;
         let base = self.parse_scalar_type()?;
+        self.leave();
         if !matches!(base.kind, ClassicalTypeKind::FloatType { .. }) {
             return Err(self.get_error(start, "the parts of a complex number are of a float type"));
         }

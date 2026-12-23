@@ -385,8 +385,13 @@ fn parse_on_a_stack_of(bytes: usize, program: String) -> Result<usize, String> {
 
 #[test]
 fn the_deepest_programs_allowed_are_parsed_and_written() {
-    // A build for tests uses several times the stack of a release build.
-    let stack = 2 * 1024 * 1024;
+    // What the converter promises to work in: a build for tests uses several times the stack
+    // of a release build.
+    let stack = if cfg!(debug_assertions) {
+        1024 * 1024
+    } else {
+        256 * 1024
+    };
     let programs = [
         format!("a = {}b{};", "(".repeat(62), ")".repeat(62)),
         format!("a = {}b;", "-".repeat(62)),
@@ -422,6 +427,7 @@ fn a_program_nested_deeper_than_the_limit_is_refused_and_does_not_overflow() {
         format!("array[int, 1] a = {}1;", "{".repeat(10_000)),
         format!("a = {}1;", "durationof({ b = ".repeat(10_000)),
         format!("switch (a) {{ {}", "default { switch (a) { ".repeat(10_000)),
+        format!("a = {}1;", "complex[".repeat(10_000)),
     ];
 
     for program in programs {
