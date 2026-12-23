@@ -44,19 +44,18 @@ pub struct SettingsContext {
     pub environment: Environment,
     /// the folder relative paths are read from
     pub current_dir: PathBuf,
-    /// the folder the default files are in
+    /// the folder the default files are in, which the settings name where none is given:
+    /// that of the executable, or, of one `cargo` built, the checkout it was built in
     pub app_root: PathBuf,
 }
 
 impl SettingsContext {
-    /// The context of this process: its env variables and folder, and, as the root of the
-    /// default files, the folder of its executable
+    /// The context of this process: its env variables and folder, and the root of the
+    /// default files
     pub fn from_process() -> std::io::Result<Self> {
         let current_dir = std::env::current_dir()?;
-        let app_root = std::env::current_exe()?
-            .canonicalize()?
-            .parent()
-            .map_or_else(|| current_dir.clone(), Path::to_path_buf);
+        let app_root = get_app_root(&std::env::current_exe()?.canonicalize()?)
+            .unwrap_or_else(|| current_dir.clone());
         let environment = std::env::vars_os()
             .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
             .collect();
@@ -66,6 +65,20 @@ impl SettingsContext {
             app_root,
         })
     }
+}
+
+/// The folder of the default files of an executable: its own, or, of one in a `target`
+/// folder of cargo's, the folder holding `target`, where a checkout's files are
+fn get_app_root(executable: &Path) -> Option<PathBuf> {
+    let folder = executable.parent()?;
+    let checkout = folder
+        .ancestors()
+        .find(|ancestor| {
+            ancestor.file_name().is_some_and(|name| name == "target")
+                && ancestor.join("CACHEDIR.TAG").is_file()
+        })
+        .and_then(Path::parent);
+    Some(checkout.unwrap_or(folder).to_path_buf())
 }
 
 /// A value kept out of debug output
@@ -856,4 +869,26 @@ fn get_mss_device_events_endpoint(root_url: &str, default_prefix: &str) -> Resul
     Ok(format!(
         "{scheme}://{host}{port}/devices/ws/{default_prefix}"
     ))
+}
+
+#[cfg(test)]
+mod app_root_tests {
+    use super::*;
+
+    #[test]
+    fn a_cargo_build_reads_the_checkouts_files_and_an_installed_binary_those_beside_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let target = folder.path().join("target");
+        std::fs::create_dir_all(target.join("release")).expect("folders");
+        std::fs::write(target.join("CACHEDIR.TAG"), "").expect("a tag");
+
+        let built = get_app_root(&target.join("release/bcc"));
+        let installed = get_app_root(Path::new("/usr/lib/tergite-backend/bcc"));
+
+        assert_eq!(built.as_deref(), Some(folder.path()));
+        assert_eq!(
+            installed.as_deref(),
+            Some(Path::new("/usr/lib/tergite-backend"))
+        );
+    }
 }
