@@ -23,8 +23,8 @@ use std::sync::Arc;
 use bcc_config::device_parameters::BackendConfig;
 use indexmap::{IndexMap, IndexSet};
 use rfqontrol::schedule::{
-    self, ConversionOptions, LoopStrategy, ProgramSummary, PulseOperation as Op, QuantumDevice,
-    Schedule,
+    self, Complex64, ConversionOptions, LoopStrategy, ProgramSummary, PulseOperation as Op,
+    QuantumDevice, Schedule,
 };
 use rfqontrol::{Detail, qasm};
 use serde::{Deserialize, Serialize};
@@ -597,10 +597,7 @@ fn play(name: &str, pulse: &Op, duration: f64, dt: f64) -> Result<PulseOperation
             let kept = samples.len().saturating_sub(1);
             let magnitudes: Vec<f64> = samples[..kept]
                 .iter()
-                .map(|sample| {
-                    let value = sample * amplitude;
-                    value.re.hypot(value.im)
-                })
+                .map(|sample| magnitude(sample * amplitude))
                 .collect();
             if magnitudes.is_empty() {
                 return Err(CircuitError::Internal(
@@ -630,6 +627,18 @@ fn play(name: &str, pulse: &Op, duration: f64, dt: f64) -> Result<PulseOperation
         peak,
         energy: total * dt,
     })
+}
+
+/// numpy's absolute value of a complex number, which the energies and peaks are got with; it
+/// differs from `hypot` in the last bit of many
+fn magnitude(value: Complex64) -> f64 {
+    let (re, im) = (value.re.abs(), value.im.abs());
+    let (larger, smaller) = (re.max(im), re.min(im));
+    if larger == 0.0 || !larger.is_finite() {
+        return value.re.hypot(value.im);
+    }
+    let ratio = smaller / larger;
+    ratio.mul_add(ratio, 1.0).sqrt() * larger
 }
 
 /// numpy's sum of floats, which adds in pairs
