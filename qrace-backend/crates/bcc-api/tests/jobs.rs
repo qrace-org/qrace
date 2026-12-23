@@ -736,7 +736,9 @@ async fn submit_jobs_in_idle_booking() {
 async fn submit_jobs_in_idle_booking_before_another() {
     let (api, mut worker, users) = with_worker(3).await;
     assert_eq!(api.book(&users[0], 0.0, 2.0).await.status, 200);
-    assert_eq!(api.book(&users[0], 3.0, 3.0).await.status, 200);
+    // the others' 1 s and 0.3 s jobs start once the booker has been idle for 1 s, at about
+    // 1.8 s, and end at about 3.1 s; the next booking leaves them half a second more
+    assert_eq!(api.book(&users[0], 3.6, 3.0).await.status, 200);
     let next_start = api.stored_bookings().await[1].start_utc;
     // the booker's are the first and the fourth
     let durations = [0.2, 3.0, 4.0, 2.9, 1.0, 0.3, 0.15];
