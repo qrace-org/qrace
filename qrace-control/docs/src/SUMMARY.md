@@ -6,6 +6,7 @@
 - [Roadmap](ROADMAP.md)
 - [Reference]()
   - [OpenQASM 3](reference/openqasm.md)
+  - [What a program is refused for](reference/errors.md)
   - [Schedule](reference/schedule.md)
   - [Device configuration](reference/device-configuration.md)
   - [Timed schedule](reference/timed-schedule.md)

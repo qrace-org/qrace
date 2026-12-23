@@ -26,6 +26,7 @@ package ffi
 import "C"
 
 import (
+	"encoding/json"
 	"runtime"
 	"strings"
 	"unsafe"
@@ -368,6 +369,7 @@ func call(action func() C.RfqStatus) error {
 		Message: C.GoString(C.rfq_last_error_message()),
 		Line:    int(C.rfq_last_error_line()),
 		Column:  int(C.rfq_last_error_column()),
+		Detail:  getLastDetail(),
 	}
 }
 
@@ -440,4 +442,17 @@ func newText(name, text string) (*C.char, error) {
 		return nil, input.Invalid("'%s' holds a zero byte", name)
 	}
 	return C.CString(text), nil
+}
+
+// getLastDetail reads what the last failure refuses a program for, or nil if it says none.
+func getLastDetail() *rfqontrol.Detail {
+	text := C.rfq_last_error_detail()
+	if text == nil {
+		return nil
+	}
+	detail := new(rfqontrol.Detail)
+	if json.Unmarshal([]byte(C.GoString(text)), detail) != nil {
+		return nil
+	}
+	return detail
 }

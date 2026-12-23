@@ -25,8 +25,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::rc::Rc;
 
+use super::calibrations::get_argument_count;
 use num_complex::Complex64;
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     BinaryOperator, ClassicalType, Expression, ExpressionKind, Span, Statement, UnaryOperator,
 };
@@ -457,6 +458,19 @@ impl Pulses {
             .any(|calibration| calibration.name == name)
     }
 
+    /// The arguments and qubits that the `defcal`s of a gate take: `given`, if one of them
+    /// takes that, else those of the last one written; none if there is none.
+    pub(super) fn get_arity(&self, name: &str, given: (usize, usize)) -> Option<(usize, usize)> {
+        let arities = (self.calibrations.iter())
+            .filter(|calibration| calibration.name == name)
+            .map(|calibration| (calibration.arguments.len(), calibration.qubits.len()));
+        let arities: Vec<(usize, usize)> = arities.collect();
+        if arities.contains(&given) {
+            return Some(given);
+        }
+        arities.last().copied()
+    }
+
     /// The `defcal` for a gate on these qubits with these angles: the one that names most of
     /// the qubits, then most of the angles, then the last one written.
     pub(super) fn find_calibration(
@@ -606,15 +620,15 @@ impl Pulses {
         variables: &Variables,
     ) -> Result<Waveform> {
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let wrong = |takes: usize, message: &str| {
+            invalid(message).with_detail(get_argument_count(name, &[takes], arguments.len()))
+        };
         let get_length = |expression: &Expression, what: &str| -> Result<f64> {
             let length = variables.get_duration(expression)?;
             if length <= 0.0 {
                 let message = format!("the {what} of a waveform is above 0");
-                return Err(get_error(
-                    ErrorKind::InvalidInput,
-                    expression.span,
-                    &message,
-                ));
+                let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
+                return Err(error.with_detail(Detail::EmptyWaveform {}));
             }
             Ok(length)
         };
@@ -703,28 +717,41 @@ impl Pulses {
                     _ => pairs.map(|(first, second)| first + second).collect(),
                 }))
             }
-            ("sine", _) => Err(invalid(
+            ("sine", _) => Err(wrong(
+                4,
                 "'sine' takes an amplitude, a duration, a frequency and a phase",
             )),
-            ("sech", _) => Err(invalid("'sech' takes an amplitude, a duration and a sigma")),
-            ("gaussian_square", _) => Err(invalid(
+            ("sech", _) => Err(wrong(
+                3,
+                "'sech' takes an amplitude, a duration and a sigma",
+            )),
+            ("gaussian_square", _) => Err(wrong(
+                4,
                 "'gaussian_square' takes an amplitude, a duration, the duration of its flat \
                  part and a sigma",
             )),
-            ("mix" | "sum", _) => Err(invalid(&format!("'{name}' takes two waveforms"))),
-            ("constant", _) => Err(invalid("'constant' takes an amplitude and a duration")),
-            ("gaussian", _) => Err(invalid(
+            ("mix" | "sum", _) => Err(wrong(2, &format!("'{name}' takes two waveforms"))),
+            ("constant", _) => Err(wrong(2, "'constant' takes an amplitude and a duration")),
+            ("gaussian", _) => Err(wrong(
+                3,
                 "'gaussian' takes an amplitude, a duration and a sigma",
             )),
-            ("drag", _) => Err(invalid(
+            ("drag", _) => Err(wrong(
+                4,
                 "'drag' takes an amplitude, a duration, a sigma and a beta",
             )),
-            ("scale", _) => Err(invalid("'scale' takes a waveform and a factor")),
-            ("phase_shift", _) => Err(invalid("'phase_shift' takes a waveform and an angle")),
-            _ => Err(invalid(&format!(
-                "there is no waveform named '{name}'; there are constant, gaussian, drag, sine, \
-                 sech, gaussian_square, mix, sum, scale and phase_shift"
-            ))),
+            ("scale", _) => Err(wrong(2, "'scale' takes a waveform and a factor")),
+            ("phase_shift", _) => Err(wrong(2, "'phase_shift' takes a waveform and an angle")),
+            _ => {
+                let message = format!(
+                    "there is no waveform named '{name}'; there are constant, gaussian, drag, \
+                     sine, sech, gaussian_square, mix, sum, scale and phase_shift"
+                );
+                let detail = Detail::UnknownWaveform {
+                    name: name.to_owned(),
+                };
+                Err(invalid(&message).with_detail(detail))
+            }
         }
     }
 }

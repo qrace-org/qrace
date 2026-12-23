@@ -800,6 +800,12 @@ void rfq_cluster_instructions_free(struct RfqClusterInstructions *instructions);
 // calls a function of this library. Never null.
 const char *rfq_last_error_message(void);
 
+// What the last failure on the calling thread refuses a program for, in parts, as a JSON
+// object with its `kind` and fields, or null if it has none.
+//
+// The library owns the string, as that of `rfq_last_error_message`.
+const char *rfq_last_error_detail(void);
+
 // The line of the program text that the last failure on the calling thread is in, from 1.
 //
 // 0 if the failure is not at a place in a program: only parsing and converting one give a

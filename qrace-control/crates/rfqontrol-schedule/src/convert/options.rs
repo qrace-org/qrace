@@ -18,7 +18,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     ClassicalType, ClassicalTypeKind, IOKeyword, Identifier, Span, Statement, StatementKind,
 };
@@ -114,7 +114,9 @@ fn is_input(value: &serde_json::Value) -> bool {
 ///
 /// `file` is none for the program itself, which a file uses a definition of.
 pub(super) fn get_error_in_file(error: Error, file: Option<&str>, span: Span) -> Error {
-    get_error(error.kind, span, &get_message_in_file(&error, file))
+    let mut wrapped = get_error(error.kind, span, &get_message_in_file(&error, file));
+    wrapped.detail = error.detail;
+    wrapped
 }
 
 fn get_message_in_file(error: &Error, file: Option<&str>) -> String {
@@ -212,11 +214,10 @@ impl Converter<'_> {
         }
         let Some(input) = self.options.inputs.get(name) else {
             let message = format!("the input '{name}' is given no value");
-            return Err(get_error(
-                ErrorKind::InvalidInput,
-                identifier.span,
-                &message,
-            ));
+            let detail = Detail::MissingInput { name: name.clone() };
+            return Err(
+                get_error(ErrorKind::InvalidInput, identifier.span, &message).with_detail(detail),
+            );
         };
         self.used_inputs.insert(name.clone());
         if let ClassicalTypeKind::ArrayType {
@@ -240,7 +241,8 @@ impl Converter<'_> {
                 "the file '{filename}' is included and was not given: the files of a program \
                  are given with it, by name"
             );
-            return Err(invalid(&message));
+            let file = filename.to_owned();
+            return Err(invalid(&message).with_detail(Detail::MissingInclude { file }));
         };
         if self.included.iter().any(|open| open == filename) {
             let message = format!("the file '{filename}' is included from inside itself");

@@ -20,6 +20,7 @@ use rfqontrol::{Error, ErrorKind, Result};
 
 thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
+    static LAST_ERROR_DETAIL: RefCell<Option<CString>> = const { RefCell::new(None) };
     /// The line and the column of the last failure, or zeros if it has no place.
     static LAST_ERROR_POSITION: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
 }
@@ -57,6 +58,20 @@ pub extern "C" fn rfq_last_error_message() -> *const c_char {
     LAST_ERROR_MESSAGE.with(|message| message.borrow().as_ptr())
 }
 
+/// What the last failure on the calling thread refuses a program for, in parts, as a JSON
+/// object with its `kind` and fields, or null if it has none.
+///
+/// The library owns the string, as that of `rfq_last_error_message`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rfq_last_error_detail() -> *const c_char {
+    LAST_ERROR_DETAIL.with(|detail| {
+        let detail = detail.borrow();
+        detail
+            .as_ref()
+            .map_or(std::ptr::null(), |detail| detail.as_ptr())
+    })
+}
+
 /// The line of the program text that the last failure on the calling thread is in, from 1.
 ///
 /// 0 if the failure is not at a place in a program: only parsing and converting one give a
@@ -83,6 +98,12 @@ pub(crate) fn run(action: impl FnOnce() -> Result<()> + UnwindSafe) -> RfqStatus
                 .position
                 .map_or((0, 0), |place| (place.line, place.column));
             LAST_ERROR_POSITION.with(|last| last.set(position));
+            let detail = error.detail.as_deref();
+            // JSON has no zero byte: one in a name is written as an escape.
+            let detail = detail
+                .and_then(|detail| serde_json::to_string(detail).ok())
+                .and_then(|detail| CString::new(detail).ok());
+            LAST_ERROR_DETAIL.with(|last| *last.borrow_mut() = detail);
             get_status(&error)
         }
         Err(_) => {
@@ -110,4 +131,5 @@ fn set_last_error_message(message: &str) {
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
     LAST_ERROR_MESSAGE.with(|last| *last.borrow_mut() = message);
     LAST_ERROR_POSITION.with(|last| last.set((0, 0)));
+    LAST_ERROR_DETAIL.with(|last| *last.borrow_mut() = None);
 }

@@ -661,3 +661,17 @@ func TestAProgramSaysWhatItDeclares(t *testing.T) {
 		t.Errorf("the summary is %+v", summary)
 	}
 }
+
+func TestARefusalSaysWhatItIsAboutInParts(t *testing.T) {
+	_, err := convertToSchedule(`include "stdgates.inc"; qubit q; rx q;`)
+
+	var failure *rfqontrol.Error
+	if !errors.As(err, &failure) || failure.Detail == nil {
+		t.Fatalf("a gate without its angle fails with %v", err)
+	}
+	detail := failure.Detail
+	if detail.Kind != "gate_arity" || detail.Gate != "rx" || detail.TakesArguments != 1 ||
+		detail.GivenArguments != 0 {
+		t.Errorf("the detail is %+v", detail)
+	}
+}

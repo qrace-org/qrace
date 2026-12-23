@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- What a program is refused for, in parts, beside the message: `Error.detail` (a `Detail`) in
+  Rust, `RfqontrolError.detail` (one of `rfqontrol.errors`) and `.reason` in Python,
+  `rfq_last_error_detail` in C and `Error.Detail` in Go.
 - `inspect_program` in Rust and Python (`qasm.Inspect` in Go, `rfq_qasm_inspect` in C): the registers, highest hardware qubit, `defcal`s and
   `extern`s of a program, from parsing it alone.
 - `max_operations` among the conversion options (Python, Go `MaxOperations`, and

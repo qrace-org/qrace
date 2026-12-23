@@ -15,7 +15,7 @@
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
-use rfqontrol::Error;
+use rfqontrol::{Detail, Error};
 
 use crate::enums::{ErrorKind, to_member};
 
@@ -24,14 +24,35 @@ create_exception!(
     RfqontrolError,
     PyException,
     "Raised by every failing call. `kind` is an `ErrorKind`. `line` and `column` are \
-     where in the text of a program the failure is, from 1, or None."
+     where in the text of a program the failure is, from 1, or None. `reason` is the message \
+     without the kind and the place, and `detail` what a program is refused for in parts, one \
+     of `rfqontrol.errors`, or None."
 );
 
 pub(crate) fn to_py_err(error: &Error) -> PyErr {
     let place = error
         .position
         .map(|position| (position.line, position.column));
-    get_py_err(error.kind.into(), &error.to_string(), place)
+    let exception = get_py_err(error.kind.into(), &error.to_string(), place);
+    Python::attach(|py| {
+        // As with the kind and the place, an exception without these is still the right one.
+        let value = exception.value(py);
+        let _ = value.setattr("reason", &error.message);
+        let detail = error.detail.as_deref();
+        let _ = value.setattr(
+            "detail",
+            detail.and_then(|detail| get_detail(py, detail).ok()),
+        );
+    });
+    exception
+}
+
+fn get_detail<'py>(py: Python<'py>, detail: &Detail) -> PyResult<Bound<'py, PyAny>> {
+    let text =
+        serde_json::to_string(detail).map_err(|error| PyException::new_err(error.to_string()))?;
+    py.import("rfqontrol.errors")?
+        .getattr("_read")?
+        .call1((text,))
 }
 
 pub(crate) fn get_invalid_input_err(message: &str) -> PyErr {
@@ -55,6 +76,11 @@ fn get_py_err(kind: ErrorKind, message: &str, place: Option<(u32, u32)>) -> PyEr
         if let Ok(kind) = to_member(py, kind) {
             let _ = value.setattr("kind", kind);
         }
+        let reason = message
+            .split_once(": ")
+            .map_or(message, |(_, reason)| reason);
+        let _ = value.setattr("reason", reason);
+        let _ = value.setattr("detail", py.None());
         let _ = value.setattr("line", place.map(|(line, _)| line));
         let _ = value.setattr("column", place.map(|(_, column)| column));
     });

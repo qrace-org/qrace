@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
+pub use rfqontrol_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 
 /// OpenQASM 3: the parser and the syntax tree.
 pub mod qasm {

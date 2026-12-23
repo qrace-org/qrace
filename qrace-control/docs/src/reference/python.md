@@ -87,6 +87,10 @@ and copy.
 The enums, such as `SequencerState`, `ModuleParameter` and `Span`, are `enum.Enum` classes made from
 the Rust ones. A field or an argument takes a member, not its name; `from_dict` takes its value.
 
+A failing call raises `RfqontrolError`, with a `kind`, the `line` and `column` of a program it is
+at, the `reason` without either, and, for many refusals of a program, a
+[`detail`](./errors.md) that says what it is about.
+
 ## Configurations, schedules and instructions
 
 A hardware configuration, a device configuration, a schedule and instructions are types of their own,

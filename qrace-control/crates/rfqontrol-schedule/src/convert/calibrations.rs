@@ -21,7 +21,7 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     self, Annotation, AssignmentOperator, CalibrationArgument, ClassicalType, ClassicalTypeKind,
     Expression, ExpressionKind, Identifier, Operand, Span, Statement, StatementKind,
@@ -32,8 +32,8 @@ use super::pulses::{Argument, Body, Calibration, Frame, Target, Waveform, get_re
 use super::registers::Registers;
 use super::values::{FRAME_READS, Value, Variables};
 use super::{
-    BIT_PROTOCOL, Converter, MAX_DEPTH, Measured, Place, expand, gates, get_error,
-    get_statement_name, rules, tracks,
+    BIT_PROTOCOL, Converter, MAX_DEPTH, Measured, Place, expand, gates, get_arity_error, get_error,
+    get_repeated, get_statement_name, rules, tracks,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
@@ -70,22 +70,32 @@ impl Converter<'_> {
         argument_count: usize,
     ) -> Result<()> {
         let function = name.name.as_str();
-        let message = match get_builtin_counts(function) {
-            [] => format!(
-                "'extern {function}' is not of a built-in function: only those, such as the \
+        let unknown = Detail::UnknownExtern {
+            name: function.to_owned(),
+        };
+        let (message, detail) = match get_builtin_counts(function) {
+            [] => (
+                format!(
+                    "'extern {function}' is not of a built-in function: only those, such as the \
                  ones that make waveforms and captures, can be declared"
+                ),
+                unknown,
             ),
             counts if !counts.contains(&argument_count) => {
+                let detail = get_argument_count(function, counts, argument_count);
                 let counts: Vec<String> = counts.iter().map(ToString::to_string).collect();
-                format!(
-                    "'extern {function}' is declared with {argument_count} arguments, and the \
+                (
+                    format!(
+                        "'extern {function}' is declared with {argument_count} arguments, and the \
                      built-in one takes {}",
-                    counts.join(" or ")
+                        counts.join(" or ")
+                    ),
+                    detail,
                 )
             }
             _ => return Ok(()),
         };
-        Err(get_error(ErrorKind::Unsupported, span, &message))
+        Err(get_error(ErrorKind::Unsupported, span, &message).with_detail(detail))
     }
 
     pub(super) fn check_grammar(&self, span: Span, name: &str) -> Result<()> {
@@ -93,7 +103,10 @@ impl Converter<'_> {
             return Ok(());
         }
         let message = format!("the grammar '{name}' is not known; only \"{GRAMMAR}\" is");
-        Err(get_error(ErrorKind::Unsupported, span, &message))
+        let detail = Detail::UnknownGrammar {
+            name: name.to_owned(),
+        };
+        Err(get_error(ErrorKind::Unsupported, span, &message).with_detail(detail))
     }
 
     /// `cal { body }`: what every calibration after it sees, and what is done at once.
@@ -259,7 +272,19 @@ impl Converter<'_> {
                     count => format!("{count} angles"),
                 }
             );
-            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+            // As many as the last `defcal` of the gate takes, unless one takes what is given.
+            let given = (angles.len(), operands.len());
+            let takes = self.pulses.get_arity(gate, given);
+            return Err(match takes.filter(|takes| *takes != given) {
+                Some(takes) => get_arity_error(span, gate, takes, given, &message),
+                None => {
+                    let detail = Detail::NoCalibration {
+                        gate: gate.to_owned(),
+                        qubits: places[0].0.clone(),
+                    };
+                    get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
+                }
+            });
         }
         for (qubits, found) in &places {
             if let Some(twice) = qubits
@@ -267,7 +292,8 @@ impl Converter<'_> {
                 .find(|qubit| qubits.iter().filter(|other| other == qubit).count() > 1)
             {
                 let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-                return Err(get_error(ErrorKind::InvalidInput, span, &message));
+                let error = get_error(ErrorKind::InvalidInput, span, &message);
+                return Err(error.with_detail(get_repeated(gate, twice)));
             }
             match found {
                 Some(index) => {
@@ -821,7 +847,10 @@ impl Converter<'_> {
                 "a program on this device declares no ports or frames; it plays on {}",
                 get_list(&frames)
             );
-            return Err(get_error(ErrorKind::Unsupported, span, &message));
+            let detail = Detail::FrameDeclaration {
+                name: name.to_owned(),
+            };
+            return Err(get_error(ErrorKind::Unsupported, span, &message).with_detail(detail));
         }
         match (&classical_type.kind, value) {
             (ClassicalTypeKind::PortType, None) => {
@@ -924,6 +953,11 @@ impl Converter<'_> {
     fn add_call(&mut self, span: Span, name: &Identifier, arguments: &[Expression]) -> Result<()> {
         let function = name.name.as_str();
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let wrong = |message: &str| {
+            let takes = get_builtin_counts(function);
+            let detail = get_argument_count(function, takes, arguments.len());
+            get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
+        };
         if is_capture(function) {
             // What it measures is kept nowhere, which is refused.
             return self.add_capture(span, name, arguments, None, None, false);
@@ -955,7 +989,7 @@ impl Converter<'_> {
                 self.pulses.scales.insert(frame.track.clone(), factor);
             }
             ("set_scale" | "shift_scale", _) => {
-                return Err(invalid(&format!("'{function}' takes a frame and a number")));
+                return Err(wrong(&format!("'{function}' takes a frame and a number")));
             }
             ("shift_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
@@ -1011,12 +1045,12 @@ impl Converter<'_> {
                 self.add_on_frame(&frame, None, change);
                 self.add_frame_update(&frame);
             }
-            ("play", _) => return Err(invalid("'play' takes a frame and a waveform")),
+            ("play", _) => return Err(wrong("'play' takes a frame and a waveform")),
             ("shift_phase" | "set_phase", _) => {
-                return Err(invalid(&format!("'{function}' takes a frame and an angle")));
+                return Err(wrong(&format!("'{function}' takes a frame and an angle")));
             }
             ("set_frequency" | "shift_frequency", _) => {
-                return Err(invalid(&format!(
+                return Err(wrong(&format!(
                     "'{function}' takes a frame and a frequency"
                 )));
             }
@@ -1030,7 +1064,10 @@ impl Converter<'_> {
                      set_phase, set_frequency, shift_frequency, set_scale, shift_scale, \
                      {IQ_CAPTURE}, {BIT_CAPTURE} and {TRACE_CAPTURE}"
                 );
-                return Err(invalid(&message));
+                let detail = Detail::UnknownFunction {
+                    name: function.to_owned(),
+                };
+                return Err(invalid(&message).with_detail(detail));
             }
         }
         Ok(())
@@ -1049,7 +1086,8 @@ impl Converter<'_> {
         }
         let [frame] = arguments else {
             let message = format!("'{name}' takes a frame");
-            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+            let detail = get_argument_count(name, &[1], arguments.len());
+            return Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail));
         };
         let frame = self.get_frame(frame)?;
         let read = match name {
@@ -1120,18 +1158,28 @@ impl Converter<'_> {
                 "'{function}' is not converted; there are {IQ_CAPTURE}, {BIT_CAPTURE} and \
                  {TRACE_CAPTURE}"
             );
-            return Err(unsupported(&message));
+            let detail = Detail::UnsupportedCapture {
+                function: function.to_owned(),
+            };
+            return Err(unsupported(&message).with_detail(detail));
         }
         let Some(label) = label else {
             let message = format!(
                 "what '{function}' measures is kept nowhere: return it from a 'defcal measure' \
                  or assign it to a bit"
             );
-            return Err(invalid(&message));
+            let detail = Detail::DiscardedCapture {
+                function: function.to_owned(),
+            };
+            return Err(invalid(&message).with_detail(detail));
+        };
+        let wrong = |message: &str| {
+            let takes = get_builtin_counts(function);
+            invalid(message).with_detail(get_argument_count(function, takes, arguments.len()))
         };
         let [frame, length, others @ ..] = arguments else {
             let message = format!("'{function}' takes a frame and a duration or a filter");
-            return Err(invalid(&message));
+            return Err(wrong(&message));
         };
         let frame = self.get_frame(frame)?;
         let filter = match self.get_filter(length)? {
@@ -1211,11 +1259,11 @@ impl Converter<'_> {
                     "'{BIT_CAPTURE}' takes a frame and a duration, or those and both a rotation \
                      and a threshold"
                 );
-                return Err(invalid(&message));
+                return Err(wrong(&message));
             }
             _ => {
                 let message = format!("'{function}' takes a frame and a duration or a filter");
-                return Err(invalid(&message));
+                return Err(wrong(&message));
             }
         };
         // A capture that is a 0 or a 1 is what a cluster plays on.
@@ -1330,7 +1378,8 @@ impl Converter<'_> {
                 "'{name}' is not a frame; one is made with 'frame {name} = newframe(port, \
                  frequency, phase);'"
             );
-            get_error(ErrorKind::InvalidInput, expression.span, &message)
+            let detail = Detail::UnknownFrame { name: name.clone() };
+            get_error(ErrorKind::InvalidInput, expression.span, &message).with_detail(detail)
         })
     }
 
@@ -1541,6 +1590,15 @@ fn get_builtin_counts(name: &str) -> &'static [usize] {
         BIT_CAPTURE => &[2, 4],
         "get_phase" | "get_frequency" | "get_scale" => &[1],
         _ => &[],
+    }
+}
+
+/// What a function that is given another number of arguments than it takes is refused for.
+pub(super) fn get_argument_count(function: &str, takes: &[usize], given: usize) -> Detail {
+    Detail::ArgumentCount {
+        function: function.to_owned(),
+        takes: takes.iter().map(|count| *count as u64).collect(),
+        given: given as u64,
     }
 }
 

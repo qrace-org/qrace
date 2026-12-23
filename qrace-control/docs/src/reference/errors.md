@@ -1,0 +1,44 @@
+# What a program is refused for
+
+Every failure has a kind and a message, and one in a program its line and column. A refusal of a
+program that a caller may want to word itself also has a **detail**: what it is about, in parts,
+so that the message need not be read.
+
+- Rust: `Error::detail`, a `Detail`.
+- Python: `RfqontrolError.detail`, an object of a class of `rfqontrol.errors`, or None.
+  `RfqontrolError.reason` is the message without the kind and the place.
+- Go: `Error.Detail`, a `*rfqontrol.Detail` with a `Kind`, or nil.
+- C: `rfq_last_error_detail()`, a JSON object with its `kind` and fields, or null.
+
+Not every refusal has one. Messages are not an interface; details are.
+
+| `kind` | Python class | Fields | When |
+| --- | --- | --- | --- |
+| `uncoupled_qubits` | `UncoupledQubits` | `gate`, `qubits` (two elements) | Compiling a two-qubit gate on qubits that no edge joins. `gate` is that of the schedule, as `CZ`. |
+| `repeated_qubit` | `RepeatedQubit` | `gate`, `qubit` | A gate on one qubit twice. |
+| `gate_arity` | `GateArity` | `gate`, `takes_arguments`, `takes_qubits`, `given_arguments`, `given_qubits` | A built-in, defined or `defcal` gate given another number of arguments or qubit operands; a register is one operand. |
+| `no_calibration` | `NoCalibration` | `gate`, `qubits` | A gate that only `defcal`s define, none for these qubits and arguments, though one takes as many. |
+| `unknown_gate` | `UnknownGate` | `name` | A gate that is not built in, defined or given a `defcal`. |
+| `argument_count` | `ArgumentCount` | `function`, `takes` (the numbers it may take), `given` | A waveform, `play`, `capture_v1` or another function of a calibration. |
+| `computation` | `Computation` | `fault` (`division_by_zero`, `overflow`, `not_finite`), `gate` | An expression with no value. `gate` is set for an argument of a gate without modifiers. |
+| `unknown_value` | `UnknownValue` | `name`, `gate` | A name used as a value that is no constant or variable. |
+| `measured_value` | `MeasuredValue` | `name`, `gate` | A value from what is measured, where it has to be known. |
+| `index_out_of_range` | `IndexOutOfRange` | `name`, `is_of_bits`, `size`, `index` | An index past a register or an alias. |
+| `undeclared_qubit`, `undeclared_bit` | `UndeclaredQubit`, `UndeclaredBit` | `name` | |
+| `qubit_not_on_device` | `QubitNotOnDevice` | `number`, `device_qubits` | A qubit past those of a device with `program_rules`. |
+| `unknown_frame` | `UnknownFrame` | `name` | |
+| `frame_declaration` | `FrameDeclaration` | `name` | A port or frame declared for a device that publishes frames. |
+| `unknown_waveform` | `UnknownWaveform` | `name` | |
+| `empty_waveform` | `EmptyWaveform` | | A waveform, or its sigma, of no length. |
+| `unknown_function` | `UnknownFunction` | `name` | |
+| `unknown_extern` | `UnknownExtern` | `name` | |
+| `discarded_capture` | `DiscardedCapture` | `function` | |
+| `unsupported_capture` | `UnsupportedCapture` | `function` | |
+| `not_a_duration` | `NotADuration` | | |
+| `missing_input` | `MissingInput` | `name` | |
+| `missing_include` | `MissingInclude` | `file` | |
+| `unknown_grammar` | `UnknownGrammar` | `name` | |
+| `measurement_size` | `MeasurementSize` | `qubits`, `bits` (numbers) | |
+| `register_size` | `RegisterSize` | `name`, `written` | From `inspect_program`. |
+| `too_many_operations` | `TooManyOperations` | `max` | See `max_operations`. |
+| `unthresholded_condition` | `UnthresholdedCondition` | `bit` | An `if` on a measurement of a device with numbered acquisitions. |

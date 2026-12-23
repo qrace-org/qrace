@@ -23,6 +23,8 @@ from collections import abc
 from types import TracebackType
 from typing import Any, TypeAlias, final
 
+from rfqontrol.errors import Detail
+
 class ErrorKind(enum.Enum):
     """What kind of failure an `RfqontrolError` is."""
 
@@ -39,6 +41,10 @@ class RfqontrolError(Exception):
     """Raised by every failing call."""
 
     kind: ErrorKind
+    reason: str
+    """The message without the kind of error and the place it starts with."""
+    detail: Detail | None
+    """What a program is refused for, in parts, one of `rfqontrol.errors`."""
     line: int | None
     """The line of the program text the failure is in, from 1, if it is in one."""
     column: int | None

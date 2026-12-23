@@ -661,6 +661,9 @@ dependencies = [
 [[package]]
 name = "rfqontrol-error"
 version = "2026.12.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "rfqontrol-ffi"

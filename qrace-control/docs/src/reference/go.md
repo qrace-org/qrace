@@ -424,4 +424,5 @@ if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Timeout}) {
 ```
 
 The kinds are `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`,
-`Internal` and `Stopped`. Goroutines may share a `Cluster`; their calls run one at a time.
+`Internal` and `Stopped`. A refusal of a program may also have a
+[`Detail`](./errors.md). Goroutines may share a `Cluster`; their calls run one at a time.

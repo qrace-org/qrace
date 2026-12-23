@@ -18,7 +18,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     self, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier,
     IndexElement, IndexItem, Measurement, Operand, QuantumGateModifier, RangeDefinition, Span,
@@ -186,11 +186,13 @@ impl Converter<'_> {
                                  is measured is not known before the program is run",
                                 name.name
                             );
-                            return Err(get_error(
-                                ErrorKind::Unsupported,
-                                expression.span,
-                                &message,
-                            ));
+                            let detail = Detail::MeasuredValue {
+                                name: name.name.clone(),
+                                gate: None,
+                            };
+                            let error =
+                                get_error(ErrorKind::Unsupported, expression.span, &message);
+                            return Err(error.with_detail(detail));
                         }
                         let message = format!(
                             "a value from the bits that '{called}' returns is not converted \

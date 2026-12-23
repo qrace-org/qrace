@@ -48,7 +48,8 @@ int main(void) {
   `rfq_last_error_message()` returns the reason: a string the library owns, valid until the
   calling thread next calls the library. Read it on the thread that made the failing call.
   `rfq_last_error_line()` and `rfq_last_error_column()` are where in the text of a program that
-  failure is, from 1, or 0 if it is not at a place in one.
+  failure is, from 1, or 0 if it is not at a place in one, and `rfq_last_error_detail()` what a
+  program is [refused for](./errors.md), as JSON, or null.
 - **Documents are handles, read and checked once.** A hardware configuration, a device
   configuration, a schedule, a timed schedule and a cluster's instructions
   are each read from text with their `rfq_X_read(text, format, &handle)`, which refuses one that
@@ -158,6 +159,7 @@ int main(void) {
 | `rfq_ramp_control_is_ramping(control, &is_ramping)` | Whether a call that ramps is under way. |
 | `rfq_last_error_message()` | The message of the calling thread's last failure. |
 | `rfq_last_error_line()`, `rfq_last_error_column()` | Where in a program that failure is, or 0. |
+| `rfq_last_error_detail()` | What that failure [refuses a program for](./errors.md), JSON, or null. The library owns it. |
 | `rfq_free_string(text)` | Frees a string the library returned. |
 
 | Status | Value |

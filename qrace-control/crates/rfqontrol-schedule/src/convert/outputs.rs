@@ -690,10 +690,9 @@ impl Outputs {
                             "the output '{}' in shot {shot}: {}",
                             output.name, error.message
                         );
-                        match error.position {
-                            Some(position) => Error::at(error.kind, position, message),
-                            None => Error::new(error.kind, message),
-                        }
+                        let mut shot_error = error.clone();
+                        shot_error.message = message;
+                        shot_error
                     })?;
                     push(&mut result.values, value);
                 }

@@ -39,7 +39,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use rfqontrol_error::{Error, ErrorKind, Position, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 use rfqontrol_qasm::Program;
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, ClassicalTypeKind, Expression, ExpressionKind, GateModifierName,
@@ -251,7 +251,44 @@ pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
         line: span.start_line,
         column: span.start_column + 1,
     };
-    Error::at(kind, position, message)
+    let error = Error::at(kind, position, message);
+    let fault = match message {
+        "division by zero" | "a division by zero" => ValueFault::DivisionByZero,
+        "the number is too large" => ValueFault::Overflow,
+        "the value is not a finite number" => ValueFault::NotFinite,
+        _ => return error,
+    };
+    error.with_detail(Detail::Computation { fault, gate: None })
+}
+
+/// The same error, saying which gate it is the argument of, where it says so of none yet.
+pub(crate) fn in_gate(mut error: Error, name: &str) -> Error {
+    if let Some(
+        Detail::Computation { gate, .. }
+        | Detail::UnknownValue { gate, .. }
+        | Detail::MeasuredValue { gate, .. },
+    ) = error.detail.as_deref_mut()
+    {
+        gate.get_or_insert_with(|| name.to_owned());
+    }
+    error
+}
+
+/// The error of a gate that takes `takes` arguments and qubits and is given `given`.
+pub(crate) fn get_arity_error(
+    span: Span,
+    gate: &str,
+    takes: (usize, usize),
+    given: (usize, usize),
+    message: &str,
+) -> Error {
+    get_error(ErrorKind::InvalidInput, span, message).with_detail(Detail::GateArity {
+        gate: gate.to_owned(),
+        takes_arguments: takes.0 as u64,
+        takes_qubits: takes.1 as u64,
+        given_arguments: given.0 as u64,
+        given_qubits: given.1 as u64,
+    })
 }
 
 #[derive(Clone)]
@@ -439,7 +476,20 @@ impl Converter<'_> {
 
     /// Adds a statement whose calls of subroutines are done.
     fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
-        self.add_prepared_statement(statement)?;
+        self.add_prepared_statement(statement)
+            .map_err(|mut error| {
+                if let StatementKind::QuantumGate { modifiers, .. } = &statement.kind
+                    && !modifiers.is_empty()
+                    && let Some(
+                        Detail::Computation { gate, .. }
+                        | Detail::UnknownValue { gate, .. }
+                        | Detail::MeasuredValue { gate, .. },
+                    ) = error.detail.as_deref_mut()
+                {
+                    *gate = None;
+                }
+                error
+            })?;
         self.check_is_small(statement.span)?;
         // A gate that is nothing, such as `id`, is on its qubits all the same: a box that
         // it is in, or the duration it has, holds them.
@@ -1034,7 +1084,14 @@ impl Converter<'_> {
         }
         let Some(angle_count) = gates::get_angle_count(gate) else {
             let message = format!("there is no gate named '{gate}'");
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            let detail = Detail::UnknownGate {
+                name: gate.to_owned(),
+            };
+            return Err(get_error(ErrorKind::InvalidInput, name.span, &message).with_detail(detail));
+        };
+        let get_wrong = |message: &str| {
+            let (takes, given) = ((angle_count, 1), (arguments.len(), operands.len()));
+            get_arity_error(name.span, gate, takes, given, message)
         };
         if arguments.len() != angle_count {
             let message = format!(
@@ -1042,16 +1099,17 @@ impl Converter<'_> {
                 get_count(angle_count, "angle", "angles"),
                 arguments.len()
             );
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            return Err(get_wrong(&message));
         }
         let [operand] = operands else {
             let message = format!(
                 "'{gate}' is on one qubit, or on each qubit of one register, not on {} operands",
                 operands.len()
             );
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            return Err(get_wrong(&message));
         };
-        let angles = get_angles(arguments, &self.variables)?;
+        let angles =
+            get_angles(arguments, &self.variables).map_err(|error| in_gate(error, gate))?;
         let qubits = self.registers.get_qubits(operand, &self.variables)?;
         // A gate on a register is the gate on each of its qubits, which do not wait for one
         // another.
@@ -1087,16 +1145,20 @@ impl Converter<'_> {
         operands: &[Operand],
     ) -> Result<()> {
         let gate = name.name.as_str();
+        let get_wrong = |message: &str| {
+            let given = (arguments.len(), operands.len());
+            get_arity_error(name.span, gate, (0, 2), given, message)
+        };
         if !arguments.is_empty() {
             let message = format!("'{gate}' takes 0 angles, not {}", arguments.len());
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            return Err(get_wrong(&message));
         }
         let [control, target] = operands else {
             let message = format!(
                 "'{gate}' is on a control and a target qubit, not on {}",
                 get_count(operands.len(), "operand", "operands")
             );
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+            return Err(get_wrong(&message));
         };
         let controls = self.registers.get_qubits(control, &self.variables)?;
         let targets = self.registers.get_qubits(target, &self.variables)?;
@@ -1119,7 +1181,10 @@ impl Converter<'_> {
             let (control, target) = (get_qubit(&controls, pair), get_qubit(&targets, pair));
             if control == target {
                 let message = format!("'{gate}' is on one qubit twice");
-                return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
+                let detail = get_repeated(gate, &control);
+                return Err(
+                    get_error(ErrorKind::InvalidInput, name.span, &message).with_detail(detail)
+                );
             }
             if self.add_native_two_qubit_gate(gate, &control, &target) {
                 continue;
@@ -1198,7 +1263,11 @@ impl Converter<'_> {
                 get_count(qubits.len(), "qubit is", "qubits are"),
                 get_count(bits.len(), "bit", "bits")
             );
-            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+            let detail = Detail::MeasurementSize {
+                qubits: qubits.len() as u64,
+                bits: bits.len() as u64,
+            };
+            return Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail));
         }
         if self.has_calibrated_measurement() {
             self.set_measured(&qubits, &bits, false);
@@ -1323,7 +1392,10 @@ impl Converter<'_> {
                 depth = depth.max(definition.depth + 1);
             } else if expand::get_counts(&called.name).is_none() {
                 let message = format!("there is no gate named '{}'", called.name);
-                return Err(invalid(called.span, &message));
+                let detail = Detail::UnknownGate {
+                    name: called.name.clone(),
+                };
+                return Err(invalid(called.span, &message).with_detail(detail));
             }
         }
         if depth > MAX_DEPTH {
@@ -1481,7 +1553,7 @@ impl Converter<'_> {
                 let (controls, others) = qubits.split_at(count);
                 if let Some(twice) = controls.iter().find(|control| others.contains(control)) {
                     let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-                    return Err(invalid(call.span, &message));
+                    return Err(invalid(call.span, &message).with_detail(get_repeated(gate, twice)));
                 }
                 let gates = self.expand(&inner, others, variables)?;
                 let controlled = gates.into_iter().map(|gate| gate.get_controlled(controls));
@@ -1528,7 +1600,15 @@ impl Converter<'_> {
         };
         let Some((angle_count, qubit_count)) = counts else {
             let message = format!("there is no gate named '{gate}'");
-            return Err(invalid(name.span, &message));
+            let detail = Detail::UnknownGate {
+                name: gate.to_owned(),
+            };
+            return Err(invalid(name.span, &message).with_detail(detail));
+        };
+        let get_wrong = |message: &str| {
+            let takes = (angle_count, qubit_count);
+            let given = (call.arguments.len(), qubits.len());
+            get_arity_error(name.span, gate, takes, given, message)
         };
         if call.arguments.len() != angle_count {
             let message = format!(
@@ -1536,7 +1616,7 @@ impl Converter<'_> {
                 get_count(angle_count, "angle", "angles"),
                 call.arguments.len()
             );
-            return Err(invalid(name.span, &message));
+            return Err(get_wrong(&message));
         }
         if qubits.len() != qubit_count {
             let message = format!(
@@ -1544,14 +1624,14 @@ impl Converter<'_> {
                 get_count(qubit_count, "qubit", "qubits"),
                 qubits.len()
             );
-            return Err(invalid(name.span, &message));
+            return Err(get_wrong(&message));
         }
         let is_twice = |(index, qubit): &(usize, &String)| qubits[..*index].contains(qubit);
         if let Some((_, twice)) = qubits.iter().enumerate().find(is_twice) {
             let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-            return Err(invalid(call.span, &message));
+            return Err(invalid(call.span, &message).with_detail(get_repeated(gate, twice)));
         }
-        let angles = get_angles(call.arguments, variables)?;
+        let angles = get_angles(call.arguments, variables).map_err(|error| in_gate(error, gate))?;
         let Some(definition) = definition else {
             return Ok(expand::get_standard_gate(gate, &angles, qubits));
         };
@@ -1725,6 +1805,13 @@ fn check_gate_count(count: usize, span: Span) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn get_repeated(gate: &str, qubit: &str) -> Detail {
+    Detail::RepeatedQubit {
+        gate: gate.to_owned(),
+        qubit: qubit.to_owned(),
+    }
+}
+
 fn get_too_large(span: Option<Span>, max: u64) -> Error {
     let message = format!(
         "the program writes out more than {max} operations: its loops and subroutines are run \
@@ -1734,6 +1821,7 @@ fn get_too_large(span: Option<Span>, max: u64) -> Error {
         Some(span) => get_error(ErrorKind::Unsupported, span, &message),
         None => Error::new(ErrorKind::Unsupported, message),
     }
+    .with_detail(Detail::TooManyOperations { max })
 }
 
 /// How many operations a schedule has, each one inside another counted too.

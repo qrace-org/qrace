@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     self, Expression, ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier,
     Operand, RangeDefinition, Span, Statement, StatementKind,
@@ -321,11 +321,9 @@ impl Registers {
             None if self.qubits.contains_key(name) || name.starts_with(HARDWARE_PREFIX) => true,
             None => {
                 let message = format!("'{name}' is not a declared qubit or bit");
-                return Err(get_error(
-                    ErrorKind::InvalidInput,
-                    identifier.span,
-                    &message,
-                ));
+                let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
+                let name = name.clone();
+                return Err(error.with_detail(Detail::UndeclaredQubit { name }));
             }
         };
         let is_register = match indexed.map(|indexed| indexed.indices.as_slice()) {
@@ -357,7 +355,13 @@ impl Registers {
     fn get_aliased(alias: &Alias, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
         let size = u32::try_from(alias.members.len()).unwrap_or(u32::MAX);
         let size = alias.is_register.then_some(size);
-        let numbers = get_members(operand, size, variables)?;
+        let numbers = get_members(operand, size, variables).map_err(|error| {
+            if alias.is_of_qubits {
+                error
+            } else {
+                of_bits(error)
+            }
+        })?;
         let get_member = |number: &u32| alias.members[*number as usize].clone();
         Ok(numbers.iter().map(get_member).collect())
     }
@@ -473,7 +477,11 @@ impl Registers {
                 "the program uses qubit {number}, and the device has {} qubits, from 0",
                 self.names.len()
             );
-            get_error(ErrorKind::InvalidInput, span, &message)
+            let detail = Detail::QubitNotOnDevice {
+                number: u64::from(number),
+                device_qubits: self.names.len() as u64,
+            };
+            get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
         })
     }
 
@@ -566,11 +574,12 @@ impl Registers {
             } else {
                 format!("'{name}' is not a declared qubit")
             };
-            return Err(get_error(
-                ErrorKind::InvalidInput,
-                identifier.span,
-                &message,
-            ));
+            let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
+            return Err(if self.has_bits(name) {
+                error
+            } else {
+                error.with_detail(Detail::UndeclaredQubit { name: name.clone() })
+            });
         };
         let numbers = get_members(operand, register.size, variables)?;
         let first = register.first;
@@ -596,22 +605,31 @@ impl Registers {
             } else {
                 format!("'{name}' is not a declared bit")
             };
-            return Err(get_error(
-                ErrorKind::InvalidInput,
-                identifier.span,
-                &message,
-            ));
+            let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
+            return Err(if self.has(name) {
+                error
+            } else {
+                error.with_detail(Detail::UndeclaredBit { name: name.clone() })
+            });
         };
         if size.is_none() {
             get_members(operand, None, variables)?;
             return Ok(vec![name.clone()]);
         }
-        let numbers = get_members(operand, *size, variables)?;
+        let numbers = get_members(operand, *size, variables).map_err(of_bits)?;
         Ok(numbers
             .iter()
             .map(|number| format!("{name}[{number}]"))
             .collect())
     }
+}
+
+/// The same error, of an index into bits.
+fn of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error {
+    if let Some(Detail::IndexOutOfRange { is_of_bits, .. }) = error.detail.as_deref_mut() {
+        *is_of_bits = true;
+    }
+    error
 }
 
 fn get_mixed_error(span: Span) -> rfqontrol_error::Error {
@@ -696,7 +714,13 @@ fn get_selected(
             .filter(|member| *member < size)
             .ok_or_else(|| {
                 let message = format!("{called} has {size} members; there is no {number}");
-                invalid(expression.span, &message)
+                let detail = Detail::IndexOutOfRange {
+                    name: name.map(ToString::to_string),
+                    is_of_bits: false,
+                    size: u64::from(size),
+                    index: number,
+                };
+                invalid(expression.span, &message).with_detail(detail)
             })
     };
     let members = match index {

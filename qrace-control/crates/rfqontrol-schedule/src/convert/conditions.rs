@@ -17,7 +17,7 @@
 //! that none did, that all did, that not all did, or that two of them differ or are the same.
 //! A condition that is none of these is not played.
 
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     BinaryOperator, ClassicalTypeKind, CompoundStatement, Expression, ExpressionKind, Span,
     Statement, UnaryOperator,
@@ -432,7 +432,8 @@ impl Converter<'_> {
                      1, and this device integrates every measurement: its \
                      'program_rules.acquisitions' is 'numbered'"
                 );
-                return Err(unsupported(&message));
+                let detail = Detail::UnthresholdedCondition { bit: bit.clone() };
+                return Err(unsupported(&message).with_detail(detail));
             }
             if measured.place.is_none() {
                 let message = format!(

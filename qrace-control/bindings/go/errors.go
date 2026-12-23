@@ -75,6 +75,44 @@ type Error struct {
 	Message string
 	Line    int
 	Column  int
+	// Detail is what a program is refused for, in parts, or nil if the failure says none.
+	Detail *Detail
+}
+
+// Detail is what a program is refused for, in parts, for a caller that words it itself. Kind
+// says which refusal it is, such as "gate_arity" or "unknown_gate", and which of the fields
+// say more: see the reference of the errors.
+type Detail struct {
+	Kind string `json:"kind"`
+	// Name is the gate, value, qubit, bit, frame, waveform, function, extern, input or
+	// grammar, or the register or alias; empty for an alias indexed where it is made.
+	Name     string `json:"name"`
+	Gate     string `json:"gate"`
+	Function string `json:"function"`
+	Bit      string `json:"bit"`
+	File     string `json:"file"`
+	Written  string `json:"written"`
+	Fault    string `json:"fault"`
+	Qubit    string `json:"qubit"`
+	// Qubits are the names of the qubits for uncoupled_qubits and no_calibration, and a
+	// number of them for measurement_size: a []string or a float64.
+	Qubits         any    `json:"qubits"`
+	Bits           uint64 `json:"bits"`
+	TakesArguments uint64 `json:"takes_arguments"`
+	TakesQubits    uint64 `json:"takes_qubits"`
+	GivenArguments uint64 `json:"given_arguments"`
+	GivenQubits    uint64 `json:"given_qubits"`
+	// Takes and Given are the numbers of arguments of argument_count.
+	Takes    []uint64 `json:"takes"`
+	Given    uint64   `json:"given"`
+	IsOfBits bool     `json:"is_of_bits"`
+	Size     uint64   `json:"size"`
+	Index    int64    `json:"index"`
+	Max      uint64   `json:"max"`
+	// DeviceQubits is how many qubits the device of qubit_not_on_device has; its qubit
+	// is Number.
+	DeviceQubits uint64 `json:"device_qubits"`
+	Number       uint64 `json:"number"`
 }
 
 func (e *Error) Error() string {

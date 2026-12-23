@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    self, ClassicalType, ClassicalTypeKind, Expression, Statement, StatementKind,
+    self, ClassicalType, ClassicalTypeKind, Expression, Span, Statement, StatementKind,
 };
 use rfqontrol_qasm::{get_highest_hardware_qubit, parse};
 use serde::Serialize;
@@ -64,6 +64,10 @@ struct Inspection<'a> {
     summary: ProgramSummary,
     included: Vec<String>,
     depth: usize,
+    /// Why each constant that could not be worked out could not, by its name.
+    failed: BTreeMap<String, Error>,
+    /// The text of the file that is read.
+    text: String,
 }
 
 /// Reads what a program, and the files it includes, declare. Nothing is converted, so
@@ -81,6 +85,8 @@ pub fn inspect_program(
         summary: ProgramSummary::default(),
         included: Vec::new(),
         depth: 0,
+        failed: BTreeMap::new(),
+        text: String::new(),
     };
     inspection.add_text(program)?;
     Ok(inspection.summary)
@@ -91,7 +97,10 @@ impl Inspection<'_> {
         let tree = parse(text)?;
         let highest = get_highest_hardware_qubit(text)?;
         self.summary.highest_hardware_qubit = self.summary.highest_hardware_qubit.max(highest);
-        self.add_statements(&tree.statements)
+        let outer = std::mem::replace(&mut self.text, text.to_owned());
+        let result = self.add_statements(&tree.statements);
+        self.text = outer;
+        result
     }
 
     fn add_block(&mut self, statements: &[Statement]) -> Result<()> {
@@ -134,7 +143,10 @@ impl Inspection<'_> {
             } => {
                 // One that cannot be worked out matters only if a size is written with it,
                 // which then fails.
-                let _ = (self.constants).add_constant(classical_type, identifier, value);
+                let added = (self.constants).add_constant(classical_type, identifier, value);
+                if let Err(error) = added {
+                    self.failed.insert(identifier.name.clone(), error);
+                }
             }
             StatementKind::ExternDeclaration {
                 name, arguments, ..
@@ -191,10 +203,14 @@ impl Inspection<'_> {
         let span = statement.span;
         let invalid = |message: String| get_error(ErrorKind::InvalidInput, span, &message);
         let Some(text) = self.includes.get(filename) else {
+            let detail = Detail::MissingInclude {
+                file: filename.to_owned(),
+            };
             return Err(invalid(format!(
                 "the file '{filename}' is included and was not given: the files of a program \
                  are given with it, by name"
-            )));
+            ))
+            .with_detail(detail));
         };
         if self.included.iter().any(|open| open == filename) || self.included.len() >= MAX_DEPTH {
             return Err(invalid(format!(
@@ -215,18 +231,36 @@ impl Inspection<'_> {
         Ok(())
     }
 
+    /// What a size comes to: one written with a constant that could not be worked out
+    /// fails as the constant did.
+    fn get_size_value(&self, expression: &Expression) -> Result<Value> {
+        let value = self.constants.get_value(expression);
+        value.map_err(|error| match error.detail.as_deref() {
+            Some(Detail::UnknownValue { name, .. }) => {
+                self.failed.get(name).cloned().unwrap_or(error)
+            }
+            _ => error,
+        })
+    }
+
     fn get_register(&self, name: &str, size: Option<&Expression>) -> Result<RegisterSummary> {
         let size = match size {
             None => 1,
-            Some(expression) => match self.constants.get_value(expression)? {
+            Some(expression) => match self.get_size_value(expression)? {
                 Value::Integer(size) if size >= 0 => size.unsigned_abs(),
                 _ => {
                     let message = format!("the size of '{name}' is a whole number, 0 or more");
-                    return Err(get_error(
-                        ErrorKind::InvalidInput,
-                        expression.span,
-                        &message,
-                    ));
+                    let detail = Detail::RegisterSize {
+                        name: name.to_owned(),
+                        // The span of a size is from its bracket.
+                        written: get_written(&self.text, expression.span)
+                            .trim_start_matches('[')
+                            .trim_end_matches(']')
+                            .trim()
+                            .to_owned(),
+                    };
+                    let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
+                    return Err(error.with_detail(detail));
                 }
             },
         };
@@ -236,4 +270,28 @@ impl Inspection<'_> {
             is_global: self.depth == 0,
         })
     }
+}
+
+/// The text of a program that a span is of, from its first character to its last.
+fn get_written(text: &str, span: Span) -> String {
+    let lines = text.split('\n').enumerate();
+    let lines = lines.filter(|(line, _)| {
+        (span.start_line..=span.end_line).contains(&(u32::try_from(*line).unwrap_or(u32::MAX) + 1))
+    });
+    let mut written = String::new();
+    for (line, content) in lines {
+        let line = u32::try_from(line).unwrap_or(u32::MAX) + 1;
+        let from = if line == span.start_line {
+            span.start_column as usize
+        } else {
+            0
+        };
+        let to = if line == span.end_line {
+            span.end_column as usize
+        } else {
+            content.chars().count()
+        };
+        written.extend(content.chars().take(to).skip(from));
+    }
+    written
 }

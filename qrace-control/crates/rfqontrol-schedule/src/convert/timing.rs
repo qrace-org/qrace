@@ -213,8 +213,11 @@ impl Converter<'_> {
             return Ok((0.0, touched));
         }
         let timed = match &self.options.device {
-            Some(device) => compile_to_time(&fork.schedule, device)
-                .map_err(|error| get_error(error.kind, span, &error.message))?,
+            Some(device) => compile_to_time(&fork.schedule, device).map_err(|error| {
+                let mut placed = get_error(error.kind, span, &error.message);
+                placed.detail = error.detail;
+                placed
+            })?,
             None => {
                 let device = QuantumDevice {
                     name: String::new(),

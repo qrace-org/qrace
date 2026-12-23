@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::{E, PI, TAU};
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
     ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier, Span, TimeUnit,
@@ -792,7 +792,8 @@ impl Variables {
                 ErrorKind::InvalidInput,
                 expression.span,
                 "expected a duration, such as 100ns",
-            )),
+            )
+            .with_detail(Detail::NotADuration {})),
         }
     }
 
@@ -1107,7 +1108,11 @@ impl Variables {
                 "a value from '{name}' is not converted yet: what is measured is not known \
                  before the program is run"
             );
-            return get_error(ErrorKind::Unsupported, span, &message);
+            let detail = Detail::MeasuredValue {
+                name: name.to_owned(),
+                gate: None,
+            };
+            return get_error(ErrorKind::Unsupported, span, &message).with_detail(detail);
         }
         if !is_hidden && self.has_array(name) {
             let message = format!("'{name}' is an array; an element of it is '{name}[0]'");
@@ -1124,7 +1129,12 @@ impl Variables {
                  see only the constants of the program"
             )
         } else {
-            format!("'{name}' is not a constant or a variable")
+            let message = format!("'{name}' is not a constant or a variable");
+            let detail = Detail::UnknownValue {
+                name: name.to_owned(),
+                gate: None,
+            };
+            return get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail);
         };
         get_error(ErrorKind::InvalidInput, span, &message)
     }
@@ -1164,7 +1174,11 @@ pub(super) fn get_not_known(name: &str, span: Span) -> Error {
         "a value from '{name}' is not converted yet: what is measured is not known before the \
          program is run"
     );
-    get_error(ErrorKind::Unsupported, span, &message)
+    let detail = Detail::MeasuredValue {
+        name: name.to_owned(),
+        gate: None,
+    };
+    get_error(ErrorKind::Unsupported, span, &message).with_detail(detail)
 }
 
 pub(super) fn get_unary(op: UnaryOperator, value: Value) -> std::result::Result<Value, Refusal> {

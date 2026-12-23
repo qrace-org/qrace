@@ -14,6 +14,10 @@
 
 use std::fmt;
 
+mod detail;
+
+pub use detail::{Detail, ValueFault};
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// What went wrong, and a message for a person.
@@ -24,6 +28,9 @@ pub struct Error {
     pub message: String,
     /// Where in the text of a program the error is, if it is in one.
     pub position: Option<Position>,
+    /// What a program is refused for, in parts, for a caller that words it itself. Not all
+    /// refusals have one.
+    pub detail: Option<Box<Detail>>,
 }
 
 /// A place in a text. Lines and columns count from 1, as editors show them; a column is a
@@ -60,6 +67,7 @@ impl Error {
             kind,
             message: message.into(),
             position: None,
+            detail: None,
         }
     }
 
@@ -69,7 +77,15 @@ impl Error {
             kind,
             message: message.into(),
             position: Some(position),
+            detail: None,
         }
+    }
+
+    /// The same error with what it is about in parts.
+    #[must_use]
+    pub fn with_detail(mut self, detail: Detail) -> Self {
+        self.detail = Some(Box::new(detail));
+        self
     }
 }
 

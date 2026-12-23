@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use serde_json::Value;
 
 use super::{Block, Constraint, Item, Node, Reference, get_schedule_name};
@@ -731,6 +731,10 @@ fn get_edge<'a>(
              joins; it has {}",
             get_list(&edges)
         ))
+        .with_detail(Detail::UncoupledQubits {
+            gate: gate.to_string(),
+            qubits: [control.to_string(), target.to_string()],
+        })
     })
 }
 

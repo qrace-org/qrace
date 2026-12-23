@@ -27,7 +27,7 @@ use rfqontrol_qasm::ast::{
 
 use super::registers::Registers;
 use super::values::{Number, Value};
-use super::{Converter, get_count, get_error};
+use super::{Converter, get_arity_error, get_count, get_error, in_gate};
 
 /// The most qubits one modifier has a gate with a `defcal` controlled by.
 const MAX_CONTROLS: usize = 8;
@@ -232,7 +232,9 @@ impl Converter<'_> {
             if pushed.times > MAX_TIMES {
                 return Err(get_too_many(gate));
             }
-            let values = self.get_values(arguments)?;
+            let values = self
+                .get_values(arguments)
+                .map_err(|error| in_gate(error, gate))?;
             self.add_defined_gate(span, gate, &values, operands, &pushed)?;
             return Ok(true);
         }
@@ -244,7 +246,9 @@ impl Converter<'_> {
         if !self.pulses.has_calibration(&named) {
             return Ok(false);
         }
-        let values = self.get_values(arguments)?;
+        let values = self
+            .get_values(arguments)
+            .map_err(|error| in_gate(error, gate))?;
         let Some((named, values, times)) = get_named(gate, &values, &changes) else {
             return Ok(false);
         };
@@ -284,7 +288,9 @@ impl Converter<'_> {
         }
         let values = match values {
             Some(values) => values.to_vec(),
-            None => self.get_values(arguments)?,
+            None => self
+                .get_values(arguments)
+                .map_err(|error| in_gate(error, gate))?,
         };
         if is_calibrated {
             let is_added = self.add_calibrated_gate(span, gate, &values, operands)?;
@@ -440,7 +446,12 @@ impl Converter<'_> {
                 get_count(definition.angles.len(), "angle", "angles"),
                 values.len()
             );
-            return Err(invalid(span, &message));
+            let takes = (
+                definition.angles.len(),
+                pushed.control_count + definition.qubits.len(),
+            );
+            let given = (values.len(), operands.len());
+            return Err(get_arity_error(span, gate, takes, given, &message));
         }
         let mut angles = BTreeMap::new();
         for (name, value) in definition.angles.iter().zip(values) {
@@ -469,7 +480,9 @@ impl Converter<'_> {
                 },
                 registers.len()
             );
-            return Err(invalid(span, &message));
+            let takes = (definition.angles.len(), qubit_count);
+            let given = (values.len(), registers.len());
+            return Err(get_arity_error(span, gate, takes, given, &message));
         }
         let count = registers.iter().map(Vec::len).max().unwrap_or(1);
         if registers
