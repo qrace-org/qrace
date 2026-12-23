@@ -9,7 +9,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
-- Added the start of a Rust rewrite of the backend, built beside the Python one, which still runs it.
+- Added the start of a Rust rewrite of the backend, built beside the Python one, which still runs it. Its
+  `bcc serve` serves the REST API as the Python one does; it runs no jobs yet.
 
 ## [2027.01.0-rc.2] - 2026-12-23
 

@@ -23,7 +23,9 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from services.booking.service import create_mss_jwt_token, get_mss_token_claims
 from services.external.mss.auth import get_private_key, sign_message
 
-_PSS = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH)
+_PSS = padding.PSS(
+    mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH
+)
 _OAEP = padding.OAEP(
     mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None
 )
