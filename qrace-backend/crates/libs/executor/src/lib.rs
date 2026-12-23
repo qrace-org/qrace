@@ -21,6 +21,7 @@ mod error;
 mod executor;
 mod folders;
 mod jobs;
+mod shared;
 pub mod twin;
 
 pub use error::{ExecutorError, UNEXPECTED_ERROR};
@@ -30,3 +31,4 @@ pub use jobs::{
     ExperimentMetadata, create_experiment_folder, get_expt_metadata_file, preprocess_circuits,
     run_job,
 };
+pub use shared::{Executor, SharedExecutor, share};

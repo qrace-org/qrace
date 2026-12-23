@@ -32,6 +32,10 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   migrations and locks, and the events kept for MSS moved to `bcc-mss`
 - Moved the supervisor of `bcc start`, and what tells systemd a process is alive, into
   `crates/libs/supervisor`
+- Split `bcc-scheduler` by what each part is about: the loop, wake-ups and time limits stay in
+  `crates/libs/scheduler`, behind a `Work` trait; the job stages and their upkeep go to the
+  jobs service, running a recalibration to the recalibration service, what a worker runs a
+  device with to the devices service, and the dispatcher that composes them to `bcc worker`
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

@@ -323,11 +323,16 @@ dependencies = [
 name = "bcc-devices"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
  "bcc-config",
  "bcc-db",
+ "bcc-executor",
  "bcc-mss",
+ "bcc-results",
  "serde_json",
  "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -361,7 +366,11 @@ dependencies = [
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
+ "bcc-devices",
+ "bcc-executor",
  "bcc-mss",
+ "bcc-results",
+ "bcc-scheduler",
  "bcc-validation",
  "chrono",
  "indexmap",
@@ -371,6 +380,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -406,8 +416,16 @@ dependencies = [
 name = "bcc-recalibration"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
+ "bcc-config",
  "bcc-db",
+ "bcc-devices",
+ "bcc-executor",
+ "bcc-scheduler",
  "chrono",
+ "thiserror",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -430,33 +448,10 @@ dependencies = [
 name = "bcc-scheduler"
 version = "2027.2.0-rc.0"
 dependencies = [
- "axum",
- "base64",
- "bcc",
- "bcc-access",
- "bcc-bookings",
- "bcc-circuits",
- "bcc-config",
- "bcc-db",
- "bcc-devices",
- "bcc-executor",
- "bcc-jobs",
- "bcc-mss",
- "bcc-recalibration",
- "bcc-results",
- "chrono",
- "futures-util",
  "rustix",
- "serde_json",
- "sqlx",
  "tempfile",
  "thiserror",
  "tokio",
- "tokio-tungstenite",
- "tower",
- "tracing",
- "tracing-subscriber",
- "uuid",
 ]
 
 [[package]]

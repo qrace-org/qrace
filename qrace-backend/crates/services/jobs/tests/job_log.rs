@@ -14,7 +14,7 @@
 
 use std::path::{Path, PathBuf};
 
-use bcc_scheduler::JobLog;
+use bcc_jobs::JobLog;
 
 fn log_files(folder: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(folder)

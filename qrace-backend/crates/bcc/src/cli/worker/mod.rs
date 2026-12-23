@@ -12,19 +12,25 @@
 
 //! `bcc worker`: runs the heavy work of one device, or every device's postprocessing
 
+mod dispatcher;
+mod load;
+
 use std::env;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 
 use bcc_circuits::CircuitPool;
 use bcc_config::{DeviceSettings, Devices};
-use bcc_scheduler::{Dispatcher, PythonFormat, StopHandle, WorkerDeadline, load};
+use bcc_scheduler::{Scheduler, StopHandle, WorkerDeadline};
 use bcc_supervisor::{STUCK_EXIT_CODE, start_own_watchdog, systemd};
+pub use dispatcher::{DispatchError, Dispatcher};
+pub use load::load;
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
+use crate::cli::logs::PythonFormat;
 use crate::cli::{WorkerArgs, WorkerKind};
 
 /// The env variable that tells a worker that `bcc start` runs it, reading its deadlines from
@@ -80,14 +86,15 @@ async fn work(
             .map_err(|error| error.to_string())?;
         devices.push(device);
     }
-    let mut dispatcher = Dispatcher::new(devices, is_heavy, !is_heavy, deadline, pool);
-    stop_on_sigterm(dispatcher.stop_handle())?;
+    let mut dispatcher = Dispatcher::new(devices, is_heavy, !is_heavy, pool);
+    let mut scheduler = Scheduler::new(deadline);
+    stop_on_sigterm(scheduler.stop_handle())?;
     // whatever the log level, as uvicorn announces its start
     let name = if is_heavy { "heavy" } else { "light" };
     println!("bcc: the {name} worker is ready");
     systemd::notify("READY=1");
-    let outcome = dispatcher
-        .run(false, None)
+    let outcome = scheduler
+        .run(&mut dispatcher, false, None)
         .await
         .map_err(|error| error.to_string())?;
     Ok(outcome.is_stuck)

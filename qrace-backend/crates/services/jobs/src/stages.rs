@@ -10,14 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! A job's way through the stages: the status and timestamps each sets, its failure, and
-//! what MSS is told of it
+//! A job's way through the stages: the status and timestamps each sets, and its failure
 
 use bcc_config::DeviceSettings;
 use bcc_config::datetime::utc_now_str;
-use bcc_jobs::{Job, JobError, JobStatus, JobsStore, Stage, TimestampPair, Timestamps, updates};
+use bcc_devices::DeviceResources;
 
-use crate::{DeviceResources, JobLog};
+use crate::{
+    Job, JobError, JobLog, JobStatus, JobsStore, Stage, TimestampPair, Timestamps, store_of,
+};
 
 /// The name of the stage in the job supervisor log
 pub fn verbose_name(stage: Stage) -> &'static str {
@@ -110,8 +111,7 @@ pub async fn mark_job_failed(
     reason: &str,
 ) -> Result<Option<Job>, JobError> {
     let now = utc_now_str();
-    let ended = device
-        .jobs
+    let ended = store_of(device)
         .mark_ended(job_id, |job| {
             job.status = JobStatus::Failed;
             job.failure_reason = Some(reason.to_owned());
@@ -131,9 +131,4 @@ pub async fn mark_job_failed(
         ),
     );
     Ok(Some(job))
-}
-
-/// Sends MSS the job, or keeps it for MSS until MSS can be reached
-pub async fn update_job_in_mss(device: &DeviceResources, job: Job) -> Result<(), bcc_db::DbError> {
-    updates::send(&device.db, &device.mss, &job).await
 }

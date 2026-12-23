@@ -14,7 +14,6 @@
 
 use std::io;
 use std::sync::Arc;
-use std::time::Duration;
 
 use bcc_config::device_parameters::BackendConfig;
 use bcc_config::folders::{create_device_folders, wake_workers};
@@ -22,7 +21,6 @@ use bcc_config::{ConfigError, DeviceSettings};
 use bcc_db::{Db, DbError, FileLock, migrate};
 use bcc_jobs::JobsStore;
 use bcc_mss::{KeyError, MssClient, PrivateKey, PublicKey};
-use chrono::{DateTime, Utc};
 
 /// Why a device could not be started
 #[derive(Debug, thiserror::Error)]
@@ -87,41 +85,7 @@ impl Device {
             db,
             settings,
         };
-        device.restart_recalibration().await?;
+        bcc_recalibration::restart(&device.db, &device.settings).await?;
         Ok(device)
     }
-
-    /// The first recalibration is now or, where the settings say not to recalibrate at
-    /// start, an interval from now, unless one scheduled before is due sooner
-    async fn restart_recalibration(&self) -> Result<(), DbError> {
-        let interval = self.settings.default_recalibration_interval;
-        let mut first_at = Utc::now();
-        if !self.settings.should_recalibrate_at_start {
-            first_at = after(first_at, interval);
-        }
-        // else a device restarted more often than its interval would never recalibrate
-        if let Some(scheduled) = bcc_recalibration::next(&self.db, self.name()).await? {
-            first_at = first_at.min(scheduled.due_at);
-        }
-        self.schedule_recalibration(first_at, interval).await
-    }
-
-    pub async fn schedule_recalibration(
-        &self,
-        due_at: DateTime<Utc>,
-        interval: f64,
-    ) -> Result<(), DbError> {
-        let id = uuid::Uuid::new_v4().to_string();
-        bcc_recalibration::schedule(&self.db, self.name(), &id, due_at, Some(interval)).await?;
-        self.wake_heavy_worker();
-        Ok(())
-    }
-}
-
-fn after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
-    Duration::try_from_secs_f64(seconds)
-        .ok()
-        .and_then(|duration| chrono::Duration::from_std(duration).ok())
-        .and_then(|duration| time.checked_add_signed(duration))
-        .unwrap_or(time)
 }

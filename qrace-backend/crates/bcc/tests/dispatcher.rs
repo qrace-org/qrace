@@ -18,12 +18,14 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use bcc::cli::worker::{Dispatcher, load};
 use bcc_circuits::CircuitPool;
 use bcc_config::Devices;
 use bcc_db::{Db, migrate};
+use bcc_devices::DeviceResources;
 use bcc_jobs::{Job, JobStatus, Stage, queue};
 use bcc_results::ResultsError;
-use bcc_scheduler::{DeviceResources, Dispatcher, load};
+use bcc_scheduler::Scheduler;
 use chrono::Utc;
 use common::mss::MockMss;
 use common::*;
@@ -44,13 +46,13 @@ async fn device_in(
 }
 
 fn light(devices: Vec<DeviceResources>, pool: CircuitPool) -> Dispatcher {
-    let mut dispatcher = Dispatcher::new(devices, false, true, None, pool);
+    let mut dispatcher = Dispatcher::new(devices, false, true, pool);
     dispatcher.should_wait_while_offline = false;
     dispatcher
 }
 
 fn heavy(devices: Vec<DeviceResources>, pool: CircuitPool) -> Dispatcher {
-    let mut dispatcher = Dispatcher::new(devices, true, false, None, pool);
+    let mut dispatcher = Dispatcher::new(devices, true, false, pool);
     dispatcher.should_wait_while_offline = false;
     dispatcher
 }
@@ -73,7 +75,10 @@ async fn executed_job(device: &DeviceResources, folder: &std::path::Path) {
         created_at: Some(Utc::now().to_rfc3339()),
         updated_at: Some(Utc::now().to_rfc3339()),
     };
-    device.jobs.insert(&job, false).await.expect("a job");
+    bcc_jobs::store_of(device)
+        .insert(&job, false)
+        .await
+        .expect("a job");
     let results = folder.join(format!("{}.hdf5", job.job_id));
     std::fs::write(&results, "").expect("a results file");
     let is_set = queue::set_executed(
@@ -107,7 +112,10 @@ async fn a_light_worker_takes_its_devices_in_turn() {
         devices.push(device);
     }
 
-    light(devices, pool).run(true, None).await.unwrap();
+    Scheduler::default()
+        .run(&mut light(devices, pool), true, None)
+        .await
+        .unwrap();
 
     assert_eq!(
         *postprocessed.lock().unwrap(),
@@ -142,7 +150,10 @@ async fn a_pass_sweeps_the_devices_expired_mss_nonces() {
     assert!(claim().await.unwrap());
     tokio::time::sleep(Duration::from_millis(10)).await;
 
-    light(vec![device], pool).run(true, None).await.unwrap();
+    Scheduler::default()
+        .run(&mut light(vec![device], pool), true, None)
+        .await
+        .unwrap();
 
     let pool = sqlite(folder.path()).await;
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM mss_nonce")
@@ -173,11 +184,12 @@ async fn a_heavy_worker_reconnects_its_device_once_mss_is_back() {
     let pool = CircuitPool::new(1).unwrap();
     let device = device_in(folder.path(), "alpha", &mss.url, &[], &pool).await;
     let mut worker = heavy(vec![device], pool);
+    let mut scheduler = Scheduler::default();
 
-    worker.run(true, None).await.unwrap();
+    scheduler.run(&mut worker, true, None).await.unwrap();
     mss.set_unreachable(true).await;
     mss.set_unreachable(false).await;
-    worker.run(true, None).await.unwrap();
+    scheduler.run(&mut worker, true, None).await.unwrap();
 
     assert_eq!(open_connections(&mss), [false, true]);
 }
@@ -189,7 +201,10 @@ async fn a_light_worker_leaves_the_connection_to_the_heavy_worker() {
     let pool = CircuitPool::new(1).unwrap();
     let device = device_in(folder.path(), "alpha", &mss.url, &[], &pool).await;
 
-    light(vec![device], pool).run(true, None).await.unwrap();
+    Scheduler::default()
+        .run(&mut light(vec![device], pool), true, None)
+        .await
+        .unwrap();
 
     assert!(open_connections(&mss).is_empty());
 }
@@ -202,14 +217,15 @@ async fn a_heavy_worker_that_cannot_reach_mss_waits_before_trying_again() {
     let extra = [("MSS_MAX_RECONNECTION_DELAY", "1")];
     let device = device_in(folder.path(), "alpha", &mss.url, &extra, &pool).await;
     let mut worker = heavy(vec![device], pool);
+    let mut scheduler = Scheduler::default();
 
     mss.set_unreachable(true).await;
-    worker.run(true, None).await.unwrap();
+    scheduler.run(&mut worker, true, None).await.unwrap();
     mss.set_unreachable(false).await;
-    worker.run(true, None).await.unwrap();
+    scheduler.run(&mut worker, true, None).await.unwrap();
     let within_the_delay = open_connections(&mss).len();
     tokio::time::sleep(Duration::from_millis(1100)).await;
-    worker.run(true, None).await.unwrap();
+    scheduler.run(&mut worker, true, None).await.unwrap();
 
     assert_eq!((within_the_delay, open_connections(&mss).len()), (0, 1));
 }

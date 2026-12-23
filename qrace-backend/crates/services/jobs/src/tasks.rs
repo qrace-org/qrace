@@ -10,23 +10,24 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The stages of a job, and a recalibration, each on the device's executor
+//! The tasks of a job's stages, each on the device's executor
 
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 use bcc_circuits::{CircuitPool, PoolError};
 use bcc_config::device_parameters::DeviceCalibration;
+use bcc_config::pyrepr::repr_of;
 use bcc_db::DbError;
-use bcc_devices::{DevicesError, parameters};
-use bcc_executor::{ExecutorError, UNEXPECTED_ERROR};
-use bcc_jobs::{Job, JobError, JobFile, JobResult, JobResultCircuit, JobStatus, Memory, Stage};
+use bcc_devices::{DeviceResources, DevicesError, parameters};
+use bcc_executor::{Executor, ExecutorError, SharedExecutor, UNEXPECTED_ERROR};
 use bcc_results::{MeasLevel, ResultsError, get_job_result};
 
-use crate::executor::{Executor, SharedExecutor};
-use crate::logs::repr_of;
-use crate::resources::DeviceResources;
-use crate::stages::{mark_job_failed, update_job_in_mss, update_job_stage};
+use crate::stages::{mark_job_failed, update_job_stage};
+use crate::{
+    Job, JobError, JobFile, JobResult, JobResultCircuit, JobStatus, Memory, Stage, store_of,
+    updates,
+};
 
 /// Why a stage did not finish
 #[derive(Debug, thiserror::Error)]
@@ -75,21 +76,13 @@ impl TaskError {
     /// The error as Python's `repr` writes the exception it stands for
     pub fn repr(&self) -> String {
         let message = self.to_string();
-        let name = match self {
-            Self::Deleted(_) => "ItemNotFoundError",
-            Self::Cancelled => "JobAlreadyCancelled",
-            Self::Invalid(_) => "ValidationError",
-            Self::Executor(ExecutorError::Circuit(_)) => "UnsupportedCircuitError",
-            Self::Executor(ExecutorError::Rfqontrol(_)) => "RfqontrolError",
-            Self::Executor(ExecutorError::Calibrator(_)) => "TunerError",
-            _ => "RuntimeError",
-        };
         match self {
             // the backend's own errors, whose repr is their name and message
-            Self::Deleted(_) | Self::Cancelled | Self::Executor(ExecutorError::Circuit(_)) => {
-                format!("{name}: {message}")
-            }
-            _ => repr_of(name, &message),
+            Self::Deleted(_) => format!("ItemNotFoundError: {message}"),
+            Self::Cancelled => format!("JobAlreadyCancelled: {message}"),
+            Self::Invalid(_) => repr_of("ValidationError", &message),
+            Self::Executor(error) => error.repr(),
+            _ => repr_of("RuntimeError", &message),
         }
     }
 
@@ -133,13 +126,13 @@ async fn fail_on_error<T>(
         _ => tracing::error!("Job failed\nJob execution failed. exp: {error}"),
     }
     if let Some(job) = mark_job_failed(device, job_id, &error.failure_reason()).await? {
-        update_job_in_mss(device, job).await?;
+        updates::send(&device.db, &device.mss, &job).await?;
     }
     Err(error)
 }
 
 /// Prepares the job for execution, setting its estimated duration
-pub(crate) async fn preprocess(
+pub async fn preprocess(
     device: &DeviceResources,
     pool: &CircuitPool,
     job: &Job,
@@ -158,10 +151,9 @@ async fn preprocess_job(
     let bytes = std::fs::read(job_file)
         .map_err(|error| TaskError::Other(format!("{}: {error}", job_file.display())))?;
     let file = JobFile::from_json(&bytes).map_err(TaskError::Invalid)?;
-    update_job_stage(&device.jobs, &job.job_id, Stage::PreProcW).await?;
+    update_job_stage(&store_of(device), &job.job_id, Stage::PreProcW).await?;
     let duration = estimate_duration(device, pool, file).await?;
-    let job = device
-        .jobs
+    let job = store_of(device)
         .update(&job.job_id, |job| job.estimated_duration = Some(duration))
         .await?;
     Ok(job)
@@ -184,8 +176,7 @@ async fn estimate_duration(
         .run(move || locked(&shared, |executor| executor.create_experiment_folder()))
         .await??;
     // before compiling, which may fail, so that the folder goes with the job anyway
-    device
-        .jobs
+    store_of(device)
         .set_experiment_folder(&file.job_id, &folder.display().to_string())
         .await?;
     let results_folder = device.settings.preprocessed_job_pool();
@@ -200,7 +191,7 @@ async fn estimate_duration(
 }
 
 /// Runs the preprocessed job, and gets the path of its results file
-pub(crate) async fn execute(
+pub async fn execute(
     device: &DeviceResources,
     pool: &CircuitPool,
     job: &Job,
@@ -215,7 +206,7 @@ async fn execute_job(
     job: &Job,
 ) -> Result<PathBuf, TaskError> {
     let job_id = job.job_id.clone();
-    update_job_stage(&device.jobs, &job_id, Stage::ExecW).await?;
+    update_job_stage(&store_of(device), &job_id, Stage::ExecW).await?;
     let results_file = {
         // so that nothing else runs on the device meanwhile
         let executor = executor_of(device)?;
@@ -228,7 +219,7 @@ async fn execute_job(
         pool.run(move || locked(&executor, |executor| executor.run(&id, &inputs)))
             .await??
     };
-    if device.jobs.get_one(&job_id).await?.status == JobStatus::Cancelled {
+    if store_of(device).get_one(&job_id).await?.status == JobStatus::Cancelled {
         return Err(TaskError::Cancelled);
     }
     tracing::info!("Job executed successfully");
@@ -236,7 +227,7 @@ async fn execute_job(
 }
 
 /// Makes the job's result from its results file, and tells MSS
-pub(crate) async fn postprocess(
+pub async fn postprocess(
     device: &DeviceResources,
     pool: &CircuitPool,
     job: &Job,
@@ -253,7 +244,7 @@ pub(crate) async fn postprocess(
     std::fs::rename(results_file, &new_file)
         .map_err(|error| TaskError::Other(format!("{}: {error}", results_file.display())))?;
     tracing::info!("Moved the logfile to {}", new_file.display());
-    update_job_stage(&device.jobs, &job.job_id, Stage::PstProcW).await?;
+    update_job_stage(&store_of(device), &job.job_id, Stage::PstProcW).await?;
 
     let read = device.read_results.clone();
     let quantum_job = pool.run(move || read(&new_file)).await??;
@@ -271,8 +262,7 @@ pub(crate) async fn postprocess(
         device.settings.machine_root_url, job.job_id
     );
     let now = bcc_config::datetime::utc_now_str();
-    let ended = device
-        .jobs
+    let ended = store_of(device)
         .mark_ended(&job.job_id, |job| {
             job.status = JobStatus::Successful;
             job.result = Some(result);
@@ -281,7 +271,7 @@ pub(crate) async fn postprocess(
         })
         .await;
     match ended {
-        Ok(job) => update_job_in_mss(device, job).await?,
+        Ok(job) => updates::send(&device.db, &device.mss, &job).await?,
         Err(JobError::AlreadyEnded(..)) => {}
         Err(error) => return Err(error.into()),
     }
@@ -323,41 +313,4 @@ fn to_db_result(result: bcc_results::JobResult) -> JobResult {
         meas_return: Some(result.meas_return.to_owned()),
         circuits: Some(circuits),
     }
-}
-
-/// Recalibrates the device, and saves and sends MSS the calibration it found
-pub(crate) async fn recalibrate(
-    device: &DeviceResources,
-    pool: &CircuitPool,
-) -> Result<(), TaskError> {
-    let executor = executor_of(device)?;
-    // so that the recalibration runs without interference
-    let _lock = device
-        .lock_executor()
-        .await
-        .map_err(|error| TaskError::Other(error.to_string()))?;
-    let calibration = pool
-        .run(move || {
-            locked(&executor, |executor| {
-                executor
-                    .recalibrate()?
-                    .map(|calibration| executor.add_pulse_calibration(calibration))
-                    .transpose()
-            })
-        })
-        .await??;
-    if let Some(calibration) = calibration {
-        save_calibration(device, calibration).await?;
-    }
-    Ok(())
-}
-
-/// Saves the device's new calibration and sends it to MSS
-async fn save_calibration(
-    device: &DeviceResources,
-    calibration: DeviceCalibration,
-) -> Result<(), TaskError> {
-    let name = &device.backend_config.general_config.name;
-    parameters::publish_calibration(&device.db, &device.mss, name, calibration).await?;
-    Ok(())
 }

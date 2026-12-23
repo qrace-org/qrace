@@ -14,6 +14,7 @@
 
 mod args;
 pub mod check_gate_level;
+mod logs;
 pub mod serve;
 pub mod start;
 pub mod worker;

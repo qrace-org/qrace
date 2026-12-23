@@ -15,10 +15,9 @@
 #[path = "../../bcc/tests/common/mod.rs"]
 mod common;
 
+use bcc::cli::worker::load;
 use bcc_circuits::CircuitPool;
-use bcc_scheduler::load;
-use common::mss;
-use common::*;
+use common::{mss, *};
 
 /// No test reaches MSS here
 const NO_MSS: &str = "http://127.0.0.1:1";

@@ -1,0 +1,246 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The steps a worker takes a job through: claiming the next job waiting for a stage, running
+//! the stage's task within its time limit, and moving the job on
+
+use bcc_circuits::CircuitPool;
+use bcc_config::folders::wake_workers;
+use bcc_devices::DeviceResources;
+use bcc_scheduler::Limits;
+use chrono::Utc;
+
+use crate::stages::{mark_job_failed, update_job_stage};
+use crate::tasks::{self, TaskError};
+use crate::{ExecutionClaim, Job, JobError, JobStatus, Stage, queue, store_of, updates, upkeep};
+
+/// Preprocesses the device's oldest job waiting for it; whether there was one
+pub async fn preprocess_next(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+) -> Result<bool, JobError> {
+    let claimed =
+        queue::claim_oldest(&device.db, device.name(), Stage::PreProcQ, Utc::now()).await?;
+    let Some(job) = claimed.map(|claimed| claimed.job) else {
+        return Ok(false);
+    };
+    let job_file = device.settings.job_upload_pool().join(&job.job_id);
+    let limit = device.settings.max_preprocessing_time;
+    let outcome = limited(
+        device,
+        pool,
+        limits,
+        limit,
+        tasks::preprocess(device, pool, &job, &job_file),
+    )
+    .await;
+    let outcome = match outcome {
+        Some(Ok(preprocessed)) => mark_preprocessed(device, &preprocessed)
+            .await
+            .map_err(TaskError::from),
+        Some(Err(error)) => {
+            log_failure("preprocess", &error);
+            Ok(())
+        }
+        None => fail_job(device, &job.job_id, "timed out")
+            .await
+            .map_err(TaskError::from),
+    };
+    ignore_deletion(&job.job_id, outcome)?;
+    Ok(true)
+}
+
+/// Executes the job the bookings let run next on the device; whether there was one
+pub async fn execute_next(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+) -> Result<bool, JobError> {
+    let claim = ExecutionClaim {
+        now: Utc::now(),
+        max_idle: upkeep::max_idle_time(device),
+    };
+    let claimed = queue::claim_next_execution(&device.db, device.name(), claim).await?;
+    let Some(job) = claimed.map(|claimed| claimed.job) else {
+        return Ok(false);
+    };
+    let limit = device.settings.max_execution_time;
+    let outcome = limited(
+        device,
+        pool,
+        limits,
+        limit,
+        tasks::execute(device, pool, &job),
+    )
+    .await;
+    let outcome = match outcome {
+        Some(Ok(results_file)) => mark_executed(device, &job.job_id, &results_file).await,
+        Some(Err(error)) => {
+            log_failure("execute", &error);
+            Ok(())
+        }
+        None => fail_job(device, &job.job_id, "timed out")
+            .await
+            .map_err(TaskError::from),
+    };
+    ignore_deletion(&job.job_id, outcome)?;
+    Ok(true)
+}
+
+/// Postprocesses the device's oldest executed job; whether there was one
+pub async fn postprocess_next(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+) -> Result<bool, JobError> {
+    let claimed =
+        queue::claim_oldest(&device.db, device.name(), Stage::PstProcQ, Utc::now()).await?;
+    let Some(claimed) = claimed else {
+        return Ok(false);
+    };
+    let job = claimed.job;
+    let results_file = claimed.results_file.unwrap_or_default();
+    let limit = device.settings.max_postprocessing_time;
+    let outcome = limited(
+        device,
+        pool,
+        limits,
+        limit,
+        tasks::postprocess(device, pool, &job, results_file.as_ref()),
+    )
+    .await
+    .unwrap_or_else(|| Err(TaskError::Other(took_longer(limit))));
+    let outcome = match outcome {
+        Ok(()) => mark_postprocessed(device, &job.job_id).await,
+        // the job was deleted
+        Err(error @ TaskError::Deleted(_)) => Err(error),
+        Err(error) => {
+            tracing::error!("{error}");
+            fail_job(device, &job.job_id, "error during post processing")
+                .await
+                .map_err(TaskError::from)
+        }
+    };
+    ignore_deletion(&job.job_id, outcome)?;
+    Ok(true)
+}
+
+/// Runs the task within the limit, allowing past it MSS's response timeout, for telling MSS
+/// of the step
+async fn limited<T>(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+    seconds: i64,
+    task: impl Future<Output = T>,
+) -> Option<T> {
+    let extra = device.settings.mss_response_timeout;
+    limits.run(seconds, extra, task, || pool.until_free()).await
+}
+
+fn took_longer(seconds: i64) -> String {
+    format!("took longer than {seconds} seconds")
+}
+
+fn log_failure(task: &str, error: &TaskError) {
+    match error {
+        TaskError::Deleted(job_id) => {
+            tracing::info!("job {job_id} was deleted while a worker had it");
+        }
+        error => tracing::error!("{task} failed: {}", error.repr()),
+    }
+}
+
+/// Leaves quietly a job found deleted, as a user may delete one at any stage
+pub(crate) fn ignore_deletion(
+    job_id: &str,
+    outcome: Result<(), TaskError>,
+) -> Result<(), JobError> {
+    match outcome {
+        Ok(()) => Ok(()),
+        Err(TaskError::Deleted(_)) => {
+            tracing::info!("job {job_id} was deleted while a worker had it");
+            Ok(())
+        }
+        Err(TaskError::Db(error)) => Err(error.into()),
+        Err(TaskError::Job(error)) => Err(error),
+        Err(error) => {
+            tracing::error!("job {job_id}: {error}");
+            Ok(())
+        }
+    }
+}
+
+/// Marks the job failed, and tells MSS, unless it has ended
+pub(crate) async fn fail_job(
+    device: &DeviceResources,
+    job_id: &str,
+    reason: &str,
+) -> Result<(), JobError> {
+    if let Some(job) = mark_job_failed(device, job_id, reason).await? {
+        updates::send(&device.db, &device.mss, &job).await?;
+    }
+    Ok(())
+}
+
+/// Leaves the preprocessed job for the bookings to let execute, or fails a booker's that is
+/// too long for what is left of their booking
+async fn mark_preprocessed(device: &DeviceResources, job: &Job) -> Result<(), JobError> {
+    let now = Utc::now();
+    let booking = bcc_bookings::active(&device.db, device.name(), now).await?;
+    if let Some(booking) = booking {
+        let left = (booking.end_utc - now).num_microseconds().unwrap_or(0) as f64 / 1e6;
+        if booking.user_id == job.user_id
+            && !queue::is_booking_excluded(&device.db, device.name(), &job.job_id).await?
+            && job.estimated_duration.unwrap_or(0.0) > left
+        {
+            let reason = "job too long for the time left in the booking";
+            return fail_job(device, &job.job_id, reason).await;
+        }
+    }
+    update_job_stage(&store_of(device), &job.job_id, Stage::ExecQ).await?;
+    Ok(())
+}
+
+/// Leaves the executed job for a light worker to postprocess its results file
+async fn mark_executed(
+    device: &DeviceResources,
+    job_id: &str,
+    results_file: &std::path::Path,
+) -> Result<(), TaskError> {
+    // before the stage, which lets a light worker claim the job and read its results file
+    let found = queue::set_executed(
+        &device.db,
+        device.name(),
+        job_id,
+        Utc::now(),
+        &results_file.display().to_string(),
+    )
+    .await?;
+    if !found {
+        return Err(TaskError::Deleted(job_id.to_owned()));
+    }
+    update_job_stage(&store_of(device), job_id, Stage::PstProcQ).await?;
+    wake_workers(&device.settings, "light");
+    Ok(())
+}
+
+/// Moves the postprocessed job to its final stage, and tells MSS
+async fn mark_postprocessed(device: &DeviceResources, job_id: &str) -> Result<(), TaskError> {
+    let mut job = update_job_stage(&store_of(device), job_id, Stage::FinalQ).await?;
+    if job.status == JobStatus::Successful {
+        job = update_job_stage(&store_of(device), job_id, Stage::FinalW).await?;
+    }
+    updates::send(&device.db, &device.mss, &job).await?;
+    Ok(())
+}

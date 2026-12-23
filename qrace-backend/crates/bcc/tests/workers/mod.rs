@@ -20,13 +20,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use bcc::cli::worker::{Dispatcher, load};
 use bcc_circuits::{CircuitJobParams, CircuitPool};
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_executor::ExecutorError;
+use bcc_devices::DeviceResources;
+use bcc_executor::{Executor, ExecutorError, SharedExecutor, share};
 use bcc_jobs::Job;
-use bcc_scheduler::{
-    DeviceResources, Dispatcher, Executor, RunOutcome, SharedExecutor, load, next_change_at, share,
-};
+use bcc_scheduler::{RunOutcome, Scheduler};
 use chrono::Utc;
 
 use crate::common::mss::fixture;
@@ -158,6 +158,7 @@ impl Executor for Watched {
 /// A dispatcher of the API's device, running its heavy and light work
 pub struct TestWorker {
     pub dispatcher: Dispatcher,
+    pub scheduler: Scheduler,
     pub hooks: Arc<Mutex<Hooks>>,
 }
 
@@ -179,7 +180,7 @@ pub async fn resources(api: &TestApi, pool: &CircuitPool) -> (DeviceResources, A
 }
 
 pub fn dispatcher_of(device: DeviceResources, pool: CircuitPool) -> Dispatcher {
-    let mut dispatcher = Dispatcher::new(vec![device], true, true, None, pool);
+    let mut dispatcher = Dispatcher::new(vec![device], true, true, pool);
     dispatcher.should_wait_while_offline = false;
     dispatcher
 }
@@ -190,6 +191,7 @@ impl TestWorker {
         let (device, hooks) = resources(api, &pool).await;
         Self {
             dispatcher: dispatcher_of(device, pool),
+            scheduler: Scheduler::default(),
             hooks,
         }
     }
@@ -209,12 +211,19 @@ impl TestWorker {
 
     /// Runs what is due until nothing is
     pub async fn run(&mut self) -> RunOutcome {
-        self.dispatcher.run(true, None).await.expect("a pass")
+        self.scheduler
+            .run(&mut self.dispatcher, true, None)
+            .await
+            .expect("a pass")
     }
 
     /// Runs one stage
     pub async fn run_one(&mut self) {
-        let outcome = self.dispatcher.run(true, Some(1)).await.expect("a pass");
+        let outcome = self
+            .scheduler
+            .run(&mut self.dispatcher, true, Some(1))
+            .await
+            .expect("a pass");
         assert!(outcome.has_run, "nothing was due");
     }
 
@@ -225,8 +234,10 @@ impl TestWorker {
         while Instant::now() < deadline {
             self.run().await;
             let device = self.device();
-            let jobs = device.jobs.clone();
-            let next = next_change_at(&device).await.expect("a query");
+            let jobs = bcc_jobs::store_of(&device);
+            let next = bcc_jobs::upkeep::next_change_at(&device)
+                .await
+                .expect("a query");
             let Some(next) = next else {
                 return;
             };
@@ -279,7 +290,7 @@ pub fn job_updates(api: &TestApi) -> Vec<serde_json::Value> {
 
 /// Leaves the job at the stage, claimed a day ago by a worker that has since died
 pub async fn claim_long_ago(api: &TestApi, job_id: &str, stage: bcc_jobs::Stage) {
-    bcc_scheduler::update_job_stage(&api.jobs(), job_id, stage)
+    bcc_jobs::stages::update_job_stage(&api.jobs(), job_id, stage)
         .await
         .expect("a stage");
     set_time_back(api, "claimed_at", job_id, chrono::TimeDelta::days(1)).await;

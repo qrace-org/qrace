@@ -1,0 +1,57 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! When a device recalibrates: first as its API starts, then as scheduled
+
+use std::time::Duration;
+
+use bcc_config::DeviceSettings;
+use bcc_config::folders::wake_workers;
+use bcc_db::{Db, DbError};
+use chrono::{DateTime, Utc};
+
+/// The first recalibration is now or, where the settings say not to recalibrate at
+/// start, an interval from now, unless one scheduled before is due sooner
+pub async fn restart(db: &Db, settings: &DeviceSettings) -> Result<(), DbError> {
+    let interval = settings.default_recalibration_interval;
+    let mut first_at = Utc::now();
+    if !settings.should_recalibrate_at_start {
+        first_at = after(first_at, interval);
+    }
+    // else a device restarted more often than its interval would never recalibrate
+    if let Some(scheduled) = crate::next(db, &settings.default_prefix).await? {
+        first_at = first_at.min(scheduled.due_at);
+    }
+    schedule_next(db, settings, first_at, interval).await
+}
+
+/// Schedules the device's next recalibration in place of those scheduled, and wakes its
+/// heavy worker for it
+pub async fn schedule_next(
+    db: &Db,
+    settings: &DeviceSettings,
+    due_at: DateTime<Utc>,
+    interval: f64,
+) -> Result<(), DbError> {
+    let id = uuid::Uuid::new_v4().to_string();
+    crate::schedule(db, &settings.default_prefix, &id, due_at, Some(interval)).await?;
+    wake_workers(settings, "heavy");
+    Ok(())
+}
+
+fn after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
+    Duration::try_from_secs_f64(seconds)
+        .ok()
+        .and_then(|duration| chrono::Duration::from_std(duration).ok())
+        .and_then(|duration| time.checked_add_signed(duration))
+        .unwrap_or(time)
+}

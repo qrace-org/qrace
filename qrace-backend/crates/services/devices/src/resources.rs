@@ -20,14 +20,11 @@ use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use bcc_config::folders::create_device_folders;
 use bcc_config::{ConfigError, DeviceSettings};
 use bcc_db::{Db, DbError, FileLock, migrate};
-use bcc_devices::{DevicesError, parameters};
-use bcc_executor::{ExecutorError, ExecutorOptions, RfqontrolExecutor, get_expt_metadata_file};
-use bcc_jobs::{JobError, JobsStore, Stage, queue};
+use bcc_executor::{ExecutorError, ExecutorOptions, RfqontrolExecutor, SharedExecutor, share};
 use bcc_mss::{KeyError, MssClient, PrivateKey, PublicKey};
 use bcc_results::{QuantumJob, ResultsError, read_job_from_hdf5};
-use chrono::Utc;
 
-use crate::executor::{SharedExecutor, share};
+use crate::DevicesError;
 
 /// Reads a job's results file, as postprocessing does
 pub type ResultsReader = Arc<dyn Fn(&Path) -> Result<QuantumJob, ResultsError> + Send + Sync>;
@@ -37,7 +34,6 @@ pub type ResultsReader = Arc<dyn Fn(&Path) -> Result<QuantumJob, ResultsError> +
 pub struct DeviceResources {
     pub settings: DeviceSettings,
     pub db: Db,
-    pub jobs: JobsStore,
     pub mss: Arc<MssClient>,
     /// the backend config, of its executor where it has one
     pub backend_config: Arc<BackendConfig>,
@@ -53,8 +49,6 @@ pub enum StartupError {
     Config(#[from] ConfigError),
     #[error(transparent)]
     Db(#[from] DbError),
-    #[error(transparent)]
-    Job(#[from] JobError),
     #[error(transparent)]
     Key(#[from] KeyError),
     #[error(transparent)]
@@ -89,7 +83,7 @@ impl DeviceResources {
 }
 
 /// Readies the device's folders and database, and gets its resources, without an executor
-async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, StartupError> {
+pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, StartupError> {
     create_device_folders(settings)?;
     let lock_file = settings.start_up_lock_file();
     // as the API may not have yet, under the lock it migrates under
@@ -113,7 +107,6 @@ async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, StartupEr
     let backend_config =
         BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)?;
     Ok(DeviceResources {
-        jobs: JobsStore::new(db.clone(), &settings.default_prefix),
         mss: Arc::new(MssClient::from_settings(settings, private_key)),
         backend_config: Arc::new(backend_config),
         executor: None,
@@ -123,21 +116,13 @@ async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, StartupEr
     })
 }
 
-/// Loads what a worker runs the device's work with; a heavy worker also gets the executor,
-/// fails what recalibrations a worker before left started, sends jobs that the Python
-/// backend preprocessed back to preprocessing, and publishes the device
-pub async fn load(
-    settings: &DeviceSettings,
-    should_load_executor: bool,
+/// Starts the device's executor, which gives the backend config, and gets the calibration
+/// it adds its pulses to
+pub async fn start_executor(
+    device: &mut DeviceResources,
     pool: &CircuitPool,
-) -> Result<DeviceResources, StartupError> {
-    let mut device = connect(settings).await?;
-    if !should_load_executor {
-        return Ok(device);
-    }
-    // a heavy worker alone recalibrates, so one starting finds any left by the last
-    fail_abandoned_recalibrations(&device).await?;
-    let options = ExecutorOptions::from_settings(settings)?;
+) -> Result<DeviceCalibration, StartupError> {
+    let options = ExecutorOptions::from_settings(&device.settings)?;
     let name = options.backend_config.general_config.name.clone();
     let executor = pool.run(move || RfqontrolExecutor::new(options)).await??;
     device.backend_config = executor.backend_config().clone();
@@ -148,59 +133,5 @@ pub async fn load(
     let calibration = DeviceCalibration::from_config(&device.backend_config)?;
     let calibration = executor.add_pulse_calibration(calibration)?;
     device.executor = Some(share(executor));
-    requeue_jobs_without_metadata(&device).await?;
-    parameters::publish(
-        &device.db,
-        &device.mss,
-        &device.backend_config,
-        &calibration,
-    )
-    .await?;
-    Ok(device)
-}
-
-/// Sends the preprocessed jobs that have no experiments' metadata, as those the Python
-/// backend pickled, back to preprocessing, from their uploaded files
-async fn requeue_jobs_without_metadata(device: &DeviceResources) -> Result<(), StartupError> {
-    let pool = device.settings.preprocessed_job_pool();
-    for job_id in queue::waiting_ids(&device.db, device.name(), Stage::ExecQ).await? {
-        if get_expt_metadata_file(&job_id, &pool).exists() {
-            continue;
-        }
-        let moved = queue::move_waiting(
-            &device.db,
-            device.name(),
-            &job_id,
-            Stage::ExecQ,
-            Stage::PreProcQ,
-        )
-        .await?;
-        if moved {
-            tracing::info!("job {job_id} has no experiments' metadata, so is preprocessed again");
-            let _ = std::fs::remove_file(pool.join(format!("{job_id}-expt-metadata.pickle")));
-        }
-    }
-    Ok(())
-}
-
-/// Fails the device's recalibrations that a worker started and stopped before they ended,
-/// unless one is running, which holds the executor's lock
-pub(crate) async fn fail_abandoned_recalibrations(
-    device: &DeviceResources,
-) -> Result<(), StartupError> {
-    let file = device.executor_lock_file();
-    let lock = FileLock::try_acquire(&file)
-        .map_err(|error| StartupError::Other(format!("{}: {error}", file.display())))?;
-    let Some(_lock) = lock else {
-        tracing::warn!("a recalibration is running, so none was abandoned");
-        return Ok(());
-    };
-    bcc_recalibration::fail_started(
-        &device.db,
-        device.name(),
-        "the worker running it stopped before it ended",
-        Utc::now(),
-    )
-    .await?;
-    Ok(())
+    Ok(calibration)
 }

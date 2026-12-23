@@ -8,11 +8,16 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+bcc-circuits.workspace = true
 bcc-config.workspace = true
 bcc-db.workspace = true
+bcc-executor.workspace = true
 bcc-mss.workspace = true
+bcc-results.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+tracing = "0.1"
 
 [lints]
 workspace = true

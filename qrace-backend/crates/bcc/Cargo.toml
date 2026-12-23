@@ -8,13 +8,14 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 bcc-access.workspace = true
 bcc-bookings.workspace = true
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 bcc-circuits.workspace = true
 bcc-config.workspace = true
 bcc-db.workspace = true
 bcc-devices.workspace = true
+bcc-executor.workspace = true
 bcc-jobs.workspace = true
 bcc-mss.workspace = true
 bcc-recalibration.workspace = true
@@ -38,7 +39,6 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 base64 = "0.22"
-bcc-executor.workspace = true
 bcc-results.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 num-complex = "0.4"

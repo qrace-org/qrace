@@ -924,8 +924,8 @@ async fn worker_deadline_covers_the_whole_time_limit_of_its_stage() {
     let (device, hooks) = resources(&api, &pool).await;
     let limit = device.settings.max_execution_time;
     let deadline = bcc_scheduler::WorkerDeadline::new();
-    let mut dispatcher =
-        bcc_scheduler::Dispatcher::new(vec![device], true, true, Some(deadline.clone()), pool);
+    let mut dispatcher = bcc::cli::worker::Dispatcher::new(vec![device], true, true, pool);
+    let mut scheduler = bcc_scheduler::Scheduler::new(Some(deadline.clone()));
     dispatcher.should_wait_while_offline = false;
     let left = Arc::new(Mutex::new(0.0));
     let seen = left.clone();
@@ -935,7 +935,7 @@ async fn worker_deadline_covers_the_whole_time_limit_of_its_stage() {
     }));
     let user = api.new_user().await;
     submit_timed(&api, &user, 0.2).await;
-    dispatcher.run(true, None).await.unwrap();
+    scheduler.run(&mut dispatcher, true, None).await.unwrap();
     assert!(*left.lock().unwrap() > limit as f64);
 }
 
@@ -1021,7 +1021,7 @@ fn deletes(api: &TestApi) -> impl Fn(&str) + Send + Sync + 'static {
 fn read_after(
     job_id: String,
     act: impl Fn(&str) + Send + Sync + 'static,
-) -> bcc_scheduler::ResultsReader {
+) -> bcc_devices::ResultsReader {
     std::sync::Arc::new(move |path| {
         act(&job_id);
         bcc_results::read_job_from_hdf5(path)
@@ -1112,9 +1112,9 @@ async fn job_deleted_before_a_sweep_fails_it_leaves_the_worker_running() {
     let device = worker.device();
     // as one deleted between the sweep's picking it and failing it
     api.jobs().delete(&job_id).await.expect("a deletion");
-    let failed = bcc_scheduler::mark_job_failed(&device, &job_id, "timed out").await;
+    let failed = bcc_jobs::stages::mark_job_failed(&device, &job_id, "timed out").await;
     assert!(matches!(failed, Err(bcc_jobs::JobError::NotFound(_))));
-    bcc_scheduler::fail_overdue_jobs(&device)
+    bcc_jobs::upkeep::fail_overdue(&device)
         .await
         .expect("a sweep");
     assert!(stored(&api).await.is_empty());
@@ -1139,7 +1139,7 @@ async fn job_that_ended_is_not_failed_by_a_sweep_that_picked_it_before() {
     let (api, mut worker, users) = with_worker(1).await;
     let job_id = submit_timed(&api, &users[0], 0.2).await;
     worker.run().await;
-    let failed = bcc_scheduler::mark_job_failed(&worker.device(), &job_id, "timed out").await;
+    let failed = bcc_jobs::stages::mark_job_failed(&worker.device(), &job_id, "timed out").await;
     assert!(failed.expect("a query").is_none());
     let job = job(&api, &job_id).await;
     assert_eq!(
@@ -1164,7 +1164,7 @@ async fn job_waiting_to_execute_past_the_limit_fails() {
         worker.set(|settings| settings.max_execution_queue_time = limit);
         // as if it was queued 61s ago
         set_updated_long_ago(&api, &job_id, 61).await;
-        bcc_scheduler::fail_jobs_queued_too_long(&worker.device())
+        bcc_jobs::upkeep::fail_queued_too_long(&worker.device())
             .await
             .expect("a sweep");
         let job = job(&api, &job_id).await;
@@ -1183,7 +1183,7 @@ async fn job_whose_worker_died_fails_after_its_time_limit() {
         worker.run_one().await;
         claim_long_ago(&api, &job_id, Stage::ExecW).await;
         worker.set(|settings| settings.max_execution_time = limit);
-        bcc_scheduler::fail_overdue_jobs(&worker.device())
+        bcc_jobs::upkeep::fail_overdue(&worker.device())
             .await
             .expect("a sweep");
         assert_eq!(job(&api, &job_id).await.status, status);
@@ -1270,10 +1270,14 @@ async fn waiting_workers_are_woken_for_a_new_job() {
         let (mut device, _) = resources(&api, &pool).await;
         device.settings.max_worker_wait_time = 60.0;
         let mut dispatcher =
-            bcc_scheduler::Dispatcher::new(vec![device], is_heavy, !is_heavy, None, pool);
-        stops.push(dispatcher.stop_handle());
+            bcc::cli::worker::Dispatcher::new(vec![device], is_heavy, !is_heavy, pool);
+        let mut scheduler = bcc_scheduler::Scheduler::default();
+        stops.push(scheduler.stop_handle());
         threads.push(tokio::spawn(async move {
-            dispatcher.run(false, None).await.expect("a run");
+            scheduler
+                .run(&mut dispatcher, false, None)
+                .await
+                .expect("a run");
         }));
     }
     // until both wait

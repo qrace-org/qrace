@@ -63,7 +63,7 @@ async fn init(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     query.finish()?;
     let due_at = due_at.map_or_else(Utc::now, |time| time.to_utc());
     let interval = interval.unwrap_or(device.settings.default_recalibration_interval);
-    device.schedule_recalibration(due_at, interval).await?;
+    bcc_recalibration::schedule_next(&device.db, &device.settings, due_at, interval).await?;
     success(None)
 }
 

@@ -16,11 +16,10 @@
 //! UDP, not a Unix socket in the device's folder, whose path can pass the 104 bytes macOS
 //! allows. `bcc_config::folders::wake_workers` sends them.
 
-use std::fs;
-use std::io;
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::{fs, io};
 
 use rustix::process::{Pid, test_kill_process};
 use tokio::sync::Notify;

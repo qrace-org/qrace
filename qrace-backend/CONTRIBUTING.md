@@ -122,9 +122,9 @@ every push, and builds the packages on every `v*` tag.
 | --- | --- |
 | New endpoint | a route in `crates/bcc/src/http/routes/`, its entry in `crates/bcc/openapi/openapi.json`, and a test in `crates/bcc/tests/` |
 | New setting | a field of `DeviceSettings` in `crates/libs/config/src/settings.rs` **and** an entry in `examples/env.example` |
-| New table | the queries in `crates/libs/db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
+| New table | the queries in the service that owns it, `crates/services/<service>/src/`, and a new revision in `crates/libs/db/src/migrations.rs` with its SQL for both databases |
 | New event to MSS | the events in `crates/libs/mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
-| New job stage or scheduling rule | `crates/bcc-scheduler/src/dispatcher.rs` and `crates/libs/db/src/dispatch.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
+| New job stage or scheduling rule | `crates/services/jobs/src/steps.rs` and `queue.rs`, and the order a worker takes them in, `crates/bcc/src/cli/worker/dispatcher.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
 | New executor | [docs/executors.md](./docs/executors.md#adding-an-executor) |
 
 Read [docs/design.md](./docs/design.md) first for how the code is laid out.
@@ -143,11 +143,13 @@ The folders show the architecture, so that how a request travels can be read off
 2. **Follow the user.** Something a user reaches directly, with a request or a command, is
    interface. Something only reached through other code is a service, if it is what the
    backend is for, or a lib, if it is plumbing. A worker is started by `bcc start`, so it is
-   not interface: its loop is the scheduler lib, and what it runs is the jobs service.
-3. **Inward only.** The interface calls services and libs; services call libs; libs call
-   neither. A lib that needs a service's behaviour takes it as an argument.
+   not interface: `cli/worker` hands the jobs and recalibration services to the scheduler
+   lib, which runs them.
+3. **Inward only.** The interface calls services and libs; services call libs, and other
+   services without a cycle; libs call neither. A lib that needs a service's behaviour takes
+   it as an argument.
 4. **A service owns its data.** Its tables' queries sit in its folder; the database lib only
-   connects, migrates and locks.
+   connects, runs statements, migrates and locks.
 5. **A folder holds one kind of thing.** `routes/` holds routes and nothing else; reading a
    request lives in `requests/`, the logic a route calls in a service.
 6. **Routes are declared.** Each file in `routes/` opens with its table of method, path and
@@ -170,7 +172,8 @@ rules, and code a change touches is brought in line with them.
    becomes the name of a function.
 4. **Data is a struct; state gets a type that owns it.** A component that owns state across
    calls (a websocket, the dispatcher) is a type with methods; stateless behaviour is a free
-   function with explicit arguments. No trait with one implementation.
+   function with explicit arguments. No trait with one implementation, but the one a lib
+   declares for what it is given, as the scheduler's `Work`.
 5. **Dependencies arrive as arguments.** Nothing reads a global or the environment, except
    where a process starts up (see [docs/design.md](./docs/design.md#startup)).
 6. **One home per kind of thing.** Status codes only in `crates/bcc/src/http`; the crates below return

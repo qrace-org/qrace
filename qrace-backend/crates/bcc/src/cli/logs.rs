@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The log lines of the workers, as Python's logging writes the Python workers' own
+//! The log lines of `bcc`, as Python's logging writes the Python backend's own
 
 use std::fmt;
 
@@ -66,18 +66,4 @@ where
         let time = Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
         writeln!(writer, "{time} [{level:<8}] {name}: {}", message.0)
     }
-}
-
-/// An error as Python's `repr` writes the exception of the name
-pub fn repr_of(name: &str, message: &str) -> String {
-    let quote = if message.contains('\'') && !message.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    let escaped = message
-        .replace('\\', "\\\\")
-        .replace('\n', "\\n")
-        .replace(quote, &format!("\\{quote}"));
-    format!("{name}({quote}{escaped}{quote})")
 }

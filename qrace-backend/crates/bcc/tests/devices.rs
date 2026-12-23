@@ -15,8 +15,9 @@
 mod common;
 mod workers;
 
+use bcc::cli::worker::Dispatcher;
 use bcc::http::Api;
-use bcc_scheduler::Dispatcher;
+use bcc_scheduler::Scheduler;
 use chrono::Utc;
 use common::*;
 use serde_json::{Value, json};
@@ -126,8 +127,11 @@ async fn the_heavy_worker_starts_without_mss_and_publishes_once_it_is_back() {
     let pool = bcc_circuits::CircuitPool::new(1).unwrap();
     let (device, _) = resources(&api, &pool).await;
     api.mss.set_unreachable(false).await;
-    let mut light = bcc_scheduler::Dispatcher::new(vec![device], false, true, None, pool);
-    light.run(true, None).await.unwrap();
+    let mut light = Dispatcher::new(vec![device], false, true, pool);
+    Scheduler::default()
+        .run(&mut light, true, None)
+        .await
+        .unwrap();
 
     let sent = api.mss.sent_events();
     assert_eq!(names(&sent)[..2], ["initialized", "recalibrated"]);
@@ -237,8 +241,13 @@ async fn unauthenticated_get_dynamic_props() {
 async fn has_heavy_work(api: &TestApi) -> bool {
     let pool = bcc_circuits::CircuitPool::new(1).unwrap();
     let (device, _) = resources(api, &pool).await;
-    let mut dispatcher = Dispatcher::new(vec![device], true, false, None, pool);
-    dispatcher.run(true, Some(1)).await.unwrap().has_run
+    let mut dispatcher = Dispatcher::new(vec![device], true, false, pool);
+    let mut scheduler = Scheduler::default();
+    scheduler
+        .run(&mut dispatcher, true, Some(1))
+        .await
+        .unwrap()
+        .has_run
 }
 
 #[tokio::test]

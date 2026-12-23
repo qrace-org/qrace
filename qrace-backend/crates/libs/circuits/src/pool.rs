@@ -71,6 +71,11 @@ impl CircuitPool {
         receiver.await.map_err(|_| PoolError::Closed)?
     }
 
+    /// Waits until a thread of the pool is free, running nothing
+    pub async fn until_free(&self) {
+        let _ = self.run(|| ()).await;
+    }
+
     /// Runs the task on a thread of the pool, and blocks until it is done
     pub fn run_blocking<T: Send + 'static>(
         &self,

@@ -22,6 +22,7 @@ pub mod hardware;
 pub mod instruments;
 mod lax;
 pub mod pyjson;
+pub mod pyrepr;
 pub mod pytoml;
 mod settings;
 

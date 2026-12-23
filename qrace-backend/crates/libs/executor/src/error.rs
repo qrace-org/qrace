@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use bcc_calibrator::CalibratorError;
 use bcc_circuits::{CircuitError, DeviceError, SetupError};
 use bcc_config::ConfigError;
+use bcc_config::pyrepr::repr_of;
 use bcc_results::ResultsError;
 
 /// What a failed job says of an error that is not of its own making
@@ -50,6 +51,18 @@ pub enum ExecutorError {
 }
 
 impl ExecutorError {
+    /// The error as Python's `repr` writes the exception it stands for
+    pub fn repr(&self) -> String {
+        let message = self.to_string();
+        match self {
+            // the backend's own, whose repr is its name and message
+            Self::Circuit(_) => format!("UnsupportedCircuitError: {message}"),
+            Self::Rfqontrol(_) => repr_of("RfqontrolError", &message),
+            Self::Calibrator(_) => repr_of("TunerError", &message),
+            _ => repr_of("RuntimeError", &message),
+        }
+    }
+
     pub(crate) fn io(file: impl Into<PathBuf>, error: std::io::Error) -> Self {
         Self::Io {
             file: file.into(),

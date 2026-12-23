@@ -10,14 +10,17 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The devices: what each publishes of itself, and whether it is switched off
+//! The devices: what each publishes of itself, whether it is switched off, and what a worker
+//! runs one with
 
 pub mod parameters;
+pub mod resources;
 pub mod switch;
 
 use bcc_config::ConfigError;
 use bcc_db::DbError;
 pub use parameters::DeviceParameters;
+pub use resources::{DeviceResources, ResultsReader, StartupError};
 
 /// Why a device's parameters could not be read or published
 #[derive(Debug, thiserror::Error)]

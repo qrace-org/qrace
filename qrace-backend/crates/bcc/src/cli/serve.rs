@@ -33,7 +33,7 @@ fn set_up_logging(level: &str) {
         .with_target("uvicorn.access", LevelFilter::INFO);
     // a subscriber set already stays
     let _ = tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().event_format(bcc_scheduler::PythonFormat))
+        .with(tracing_subscriber::fmt::layer().event_format(crate::cli::logs::PythonFormat))
         .with(filter)
         .try_init();
 }

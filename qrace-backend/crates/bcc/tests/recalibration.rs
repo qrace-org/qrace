@@ -232,7 +232,11 @@ async fn a_recalibration_that_swallows_errors_still_stops_at_its_time_limit() {
         }));
     });
     let started = std::time::Instant::now();
-    let outcome = worker.dispatcher.run(true, Some(1)).await.unwrap();
+    let outcome = worker
+        .scheduler
+        .run(&mut worker.dispatcher, true, Some(1))
+        .await
+        .unwrap();
     assert!(started.elapsed() < std::time::Duration::from_secs(7));
     assert!(outcome.is_stuck);
     let failed = &recalibrations(&api).await[0];

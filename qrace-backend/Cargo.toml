@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bcc", "crates/bcc-scheduler", "crates/libs/*", "crates/services/*"]
+members = ["crates/bcc", "crates/libs/*", "crates/services/*"]
 
 [workspace.package]
 version = "2027.2.0-rc.0"
@@ -10,7 +10,6 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
-bcc = { path = "crates/bcc" }
 bcc-access = { path = "crates/services/access" }
 bcc-bookings = { path = "crates/services/bookings" }
 bcc-calibrator = { path = "crates/libs/calibrator" }
@@ -23,7 +22,7 @@ bcc-jobs = { path = "crates/services/jobs" }
 bcc-mss = { path = "crates/libs/mss" }
 bcc-recalibration = { path = "crates/services/recalibration" }
 bcc-results = { path = "crates/libs/results" }
-bcc-scheduler = { path = "crates/bcc-scheduler" }
+bcc-scheduler = { path = "crates/libs/scheduler" }
 bcc-supervisor = { path = "crates/libs/supervisor" }
 bcc-validation = { path = "crates/libs/validation" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }

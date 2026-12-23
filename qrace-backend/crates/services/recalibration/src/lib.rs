@@ -10,10 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The recalibrations of the devices: when each is due, and how each went
+//! The recalibrations of the devices: when each is due, how a heavy worker runs one, and how
+//! each went
 
+mod due;
+mod run;
 mod store;
 
+pub use due::{restart, schedule_next};
+pub use run::{RecalibrationError, delete_expired, fail_abandoned, run_due};
 pub use store::{
     Recalibration, claim_due, current, delete_ended_before, end, fail_started, next, previous,
     schedule, stop,

@@ -10,14 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What a heavy worker runs a device's jobs and recalibrations with
+//! The executor as a heavy worker shares it between its jobs and recalibrations, which tests
+//! put a stand-in for
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use bcc_circuits::CircuitJobParams;
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_executor::{
+
+use crate::{
     ExecutorError, RfqontrolExecutor, create_experiment_folder, preprocess_circuits, run_job,
 };
 
