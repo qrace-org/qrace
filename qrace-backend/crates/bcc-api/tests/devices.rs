@@ -61,7 +61,7 @@ fn frame(value: &Value) -> (String, String, Value) {
 
 #[tokio::test]
 async fn the_heavy_worker_publishes_the_frames_and_defcals_of_pulse_level_jobs() {
-    for device in 0..DEVICES.len() {
+    for (device, (name, ..)) in DEVICES.iter().enumerate() {
         let api = TestApi::of(device).await;
         let _worker = start_heavy_worker(&api).await;
         let sent = api.mss.sent_events();
@@ -69,7 +69,7 @@ async fn the_heavy_worker_publishes_the_frames_and_defcals_of_pulse_level_jobs()
             .iter()
             .find(|event| event["name"] == "recalibrated")
             .expect("a calibration")["data"];
-        if DEVICES[device].0 != "system_test" {
+        if *name != "system_test" {
             // the simulators take no pulse-level jobs
             assert_eq!(calibration["frames"], Value::Null);
             assert_eq!(calibration["defcals"], Value::Null);
