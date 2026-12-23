@@ -1,0 +1,332 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The pulses of a device's gates on the rfqontrol executor, from its calibration
+
+use std::collections::BTreeSet;
+
+use bcc_config::ConfigError;
+use bcc_config::device_parameters::{
+    BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, PhaseDirection, Scalar,
+};
+use indexmap::IndexMap;
+use serde_json::Value;
+
+use crate::limits::get_calibrated_frame_frequencies;
+
+/// A Qblox sequencer's grid, which the calibration's durations are rounded to
+pub const TIMEGRID: f64 = 4e-9;
+/// How long a reset idles a transmon
+pub const RESET_DURATION: f64 = 300e-6;
+/// How long every shot starts idle, for the transmons to relax
+pub const RELAXATION_DURATION: f64 = 500e-6;
+/// The standard deviations a DRAG pulse's duration spans
+pub(crate) const DRAG_NR_SIGMA: f64 = 4.0;
+
+/// A calibration the device's pulses cannot be got from
+#[derive(Debug, thiserror::Error)]
+pub enum DeviceError {
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+    /// what the Python backend raises as a `ValueError` or an `OverflowError`
+    #[error("{0}")]
+    Value(String),
+}
+
+/// A transmon's calibrated pulses, each in seconds, hertz and parts of full scale; none where
+/// the calibration lacks one
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Qubit {
+    /// its name in the hardware config, e.g. q06
+    pub name: String,
+    pub frequency: Option<f64>,
+    pub amp180: Option<f64>,
+    /// of its pi pulse, on the grid
+    pub duration: Option<f64>,
+    /// its DRAG coefficient, in seconds
+    pub beta: f64,
+    pub readout_frequency: Option<f64>,
+    pub readout_amplitude: Option<f64>,
+    pub readout_duration: Option<f64>,
+    /// how long after the readout pulse starts its integration does, on the grid
+    pub acq_delay: f64,
+    pub integration_time: Option<f64>,
+}
+
+impl Qubit {
+    /// Whether its pi pulse is calibrated
+    pub fn is_driven(&self) -> bool {
+        self.frequency.is_some() && self.amp180.is_some() && self.duration.is_some()
+    }
+
+    /// Whether its readout is calibrated
+    pub fn is_read(&self) -> bool {
+        self.readout_frequency.is_some()
+            && self.readout_amplitude.is_some()
+            && self.readout_duration.is_some()
+            && self.integration_time.is_some()
+    }
+}
+
+/// A coupler's calibrated CZ: a wait, a soft square pulse on its flux line at its frequency,
+/// a wait again, then a phase correction of each of its transmons
+#[derive(Debug, Clone, PartialEq)]
+pub struct Coupler {
+    /// e.g. q06_q07, its parent first
+    pub name: String,
+    pub parent: i64,
+    pub child: i64,
+    pub frequency: f64,
+    pub amplitude: f64,
+    pub duration: f64,
+    pub wait: f64,
+    /// in radians
+    pub parent_phase: f64,
+    pub child_phase: f64,
+}
+
+/// The calibrated pulses of a device's transmons and couplers
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Device {
+    /// by the number in the qubit's id
+    pub qubits: IndexMap<i64, Qubit>,
+    /// by the numbers of parent and child
+    pub couplers: IndexMap<(i64, i64), Coupler>,
+}
+
+impl Device {
+    /// The coupler between two qubits, in either order
+    pub fn get_coupler(&self, first: i64, second: i64) -> Option<&Coupler> {
+        self.couplers
+            .get(&(first, second))
+            .or_else(|| self.couplers.get(&(second, first)))
+    }
+}
+
+/// The name of the qubit's transmon in the hardware config, e.g. q06 for qubit 6
+pub fn get_element_name(qubit_id: i64) -> String {
+    format!("q{qubit_id:02}")
+}
+
+/// The device's calibrated pulses, none of a device not calibrated
+pub fn get_device(config: &BackendConfig) -> Result<Device, DeviceError> {
+    if config.calibration_config.is_none() {
+        return Ok(Device::default());
+    }
+    let calibration = DeviceCalibration::from_config(config)?;
+    let resonators: IndexMap<Option<i64>, _> = calibration
+        .resonators
+        .iter()
+        .flatten()
+        .map(|resonator| (resonator.id, resonator))
+        .collect();
+    let mut qubits = IndexMap::new();
+    for qubit in &calibration.qubits {
+        let Some(id) = qubit.id else {
+            continue;
+        };
+        let resonator = resonators.get(&qubit.id);
+        let duration = on_grid(qubit.pi_pulse_duration.as_ref())?;
+        let beta = match (number(qubit.pi_pulse_motzoi.as_ref()), duration) {
+            (Some(motzoi), Some(duration)) => motzoi * duration / (2.0 * DRAG_NR_SIGMA),
+            _ => 0.0,
+        };
+        qubits.insert(
+            id,
+            Qubit {
+                name: get_element_name(id),
+                frequency: number(qubit.frequency.as_ref()),
+                amp180: number(qubit.pi_pulse_amplitude.as_ref()),
+                duration,
+                beta,
+                readout_frequency: number(resonator.and_then(|r| r.frequency.as_ref())),
+                readout_amplitude: number(resonator.and_then(|r| r.pulse_amplitude.as_ref())),
+                readout_duration: on_grid(resonator.and_then(|r| r.pulse_duration.as_ref()))?,
+                acq_delay: on_grid(resonator.and_then(|r| r.acq_delay.as_ref()))?.unwrap_or(0.0),
+                integration_time: on_grid(resonator.and_then(|r| r.acq_integration_time.as_ref()))?,
+            },
+        );
+    }
+    let mut couplers = IndexMap::new();
+    for coupler in calibration.couplers.iter().flatten() {
+        if let Some(settings) = get_coupler(coupler)?
+            && qubits.contains_key(&settings.parent)
+            && qubits.contains_key(&settings.child)
+        {
+            couplers.insert((settings.parent, settings.child), settings);
+        }
+    }
+    Ok(Device { qubits, couplers })
+}
+
+/// The calibrated frequency of each frame a job may play on; a frame of no calibrated
+/// frequency, or of 0 Hz, is left out
+pub fn get_frame_frequencies(config: &BackendConfig) -> Result<IndexMap<String, f64>, DeviceError> {
+    Ok(get_calibrated_frame_frequencies(config)?
+        .into_iter()
+        .filter(|(_, frequency)| *frequency != 0.0 && !frequency.is_nan())
+        .collect())
+}
+
+/// Which way a positive phase shift moves the carrier at the transmon, from where its drive's
+/// LO is: ahead when the LO is below its frequency; behind if the config or the frequency does
+/// not say
+pub fn get_default_phase_direction(
+    name: &str,
+    frequency: Option<f64>,
+    hardware_config: Option<&Value>,
+) -> PhaseDirection {
+    let is_lo_below = || {
+        let frequency = frequency.filter(|frequency| !frequency.is_nan())?;
+        let modulation = hardware_config?
+            .get("hardware_options")?
+            .get("modulation_frequencies")?
+            .get(format!("{name}:mw-{name}.01"))?;
+        if modulation.is_null() {
+            return None;
+        }
+        Some(match modulation.get("lo_freq").filter(|lo| !lo.is_null()) {
+            Some(lo) => lo.as_f64()? < frequency,
+            None => {
+                modulation
+                    .get("interm_freq")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0)
+                    > 0.0
+            }
+        })
+    };
+    if is_lo_below() == Some(true) {
+        PhaseDirection::Ahead
+    } else {
+        PhaseDirection::Behind
+    }
+}
+
+/// The qubits whose carrier a positive phase shift moves ahead, whose phase shifts are
+/// negated: as the backend config says, or else as their LO is
+pub fn get_ahead_qubits(
+    device: &Device,
+    config: &BackendConfig,
+    hardware_config: Option<&Value>,
+) -> BTreeSet<i64> {
+    let directions: IndexMap<i64, PhaseDirection> = config
+        .device_config
+        .phase_directions
+        .iter()
+        .filter_map(|(qubit, direction)| Some((parse_qubit_name(qubit)?, *direction)))
+        .collect();
+    device
+        .qubits
+        .iter()
+        .filter(|(id, qubit)| {
+            let direction = directions.get(*id).copied().unwrap_or_else(|| {
+                get_default_phase_direction(&qubit.name, qubit.frequency, hardware_config)
+            });
+            direction == PhaseDirection::Ahead
+        })
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// The number of a qubit's name, as q06
+pub(crate) fn parse_qubit_name(name: &str) -> Option<i64> {
+    name.trim_start_matches('q').trim().parse().ok()
+}
+
+/// The duration on the sequencers' grid
+pub fn to_timegrid(duration: f64) -> Result<f64, DeviceError> {
+    Ok(to_whole(duration / TIMEGRID)? * TIMEGRID)
+}
+
+/// The nearest whole number, halves to the even one, as Python's `round`
+pub(crate) fn to_whole(value: f64) -> Result<f64, DeviceError> {
+    if value.is_nan() {
+        return Err(DeviceError::Value(
+            "cannot convert float NaN to integer".to_owned(),
+        ));
+    }
+    if value.is_infinite() {
+        return Err(DeviceError::Value(
+            "cannot convert float infinity to integer".to_owned(),
+        ));
+    }
+    Ok(value.round_ties_even())
+}
+
+/// A coupler's CZ; none if it is not calibrated
+fn get_coupler(coupler: &CouplerCalibration) -> Result<Option<Coupler>, DeviceError> {
+    let (Some(full_name), Some(frequency)) = (
+        coupler.full_name.as_deref().filter(|name| !name.is_empty()),
+        coupler.frequency.as_ref(),
+    ) else {
+        return Ok(None);
+    };
+    let invalid = |name: &str| {
+        DeviceError::Value(format!("invalid literal for int() with base 10: '{name}'"))
+    };
+    let names: Vec<&str> = full_name.split('_').collect();
+    let [parent, child] = names[..] else {
+        return Err(DeviceError::Value(format!(
+            "{full_name} does not name two qubits"
+        )));
+    };
+    let parent = parse_qubit_name(parent).ok_or_else(|| invalid(parent))?;
+    let child = parse_qubit_name(child).ok_or_else(|| invalid(child))?;
+    let control_phase = phase(coupler.control_rz_lambda.as_ref())?;
+    let target_phase = phase(coupler.target_rz_lambda.as_ref())?;
+    let control = coupler.control_qubit.as_deref().unwrap_or("None");
+    let control = parse_qubit_name(control).ok_or_else(|| invalid(control))?;
+    let (parent_phase, child_phase) = if control == parent {
+        (control_phase, target_phase)
+    } else {
+        (target_phase, control_phase)
+    };
+    let duration = number(coupler.cz_pulse_duration_rise.as_ref()).unwrap_or(0.0)
+        + number(coupler.cz_pulse_duration_constant.as_ref()).unwrap_or(0.0);
+    Ok(Some(Coupler {
+        name: format!("{}_{}", get_element_name(parent), get_element_name(child)),
+        parent,
+        child,
+        frequency: frequency.value,
+        amplitude: number(coupler.cz_pulse_amplitude.as_ref()).unwrap_or(0.0),
+        duration: to_timegrid(duration)?,
+        wait: to_timegrid(number(coupler.cz_pulse_duration_before.as_ref()).unwrap_or(0.0))?,
+        parent_phase: finite(parent_phase),
+        child_phase: finite(child_phase),
+    }))
+}
+
+/// A rotation correction, none or NaN being no correction
+fn phase(value: Option<&CalibrationValue<Scalar>>) -> Result<f64, DeviceError> {
+    Ok(match value.map(|value| &value.value) {
+        None => 0.0,
+        Some(Scalar::Int(number)) => *number as f64,
+        Some(Scalar::Float(number)) => *number,
+        Some(Scalar::Str(text)) => text.trim().parse().map_err(|_| {
+            DeviceError::Value(format!("could not convert string to float: '{text}'"))
+        })?,
+    })
+}
+
+fn finite(phase: f64) -> f64 {
+    if phase.is_nan() { 0.0 } else { phase }
+}
+
+/// The calibrated value, as a number
+pub(crate) fn number(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
+    value.map(|value| value.value)
+}
+
+fn on_grid(value: Option<&CalibrationValue<f64>>) -> Result<Option<f64>, DeviceError> {
+    number(value).map(to_timegrid).transpose()
+}

@@ -1,0 +1,255 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Why a circuit is not taken, in the words the device's users have been told it in
+
+use rfqontrol::{Detail, Error, ValueFault};
+
+/// The calls of a calibration that act on a frame, each taking it and one argument
+const FRAME_INSTRUCTIONS: [&str; 5] = [
+    "play",
+    "shift_phase",
+    "set_phase",
+    "shift_frequency",
+    "set_frequency",
+];
+const FRAME_NAMES: &str = "q12_drive, q12_readout and q12_q13_coupler";
+const CAPTURE_USAGE: &str = "capture_v1(q12_readout, 2us)";
+pub(crate) const NOT_CAPTURE_V1: &str =
+    "only a capture, as capture_v1, may be assigned in a pulse-level block";
+pub(crate) const NOT_A_NUMBER: &str = "Identifier is not a number";
+
+/// A circuit the device does not take, with the reason
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub message: String,
+    /// the line of the circuit's syntax error, from 1, if it is one whose place is known
+    pub line: Option<u32>,
+    /// the column of that syntax error, from 0
+    pub column: Option<u32>,
+}
+
+impl Refusal {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            line: None,
+            column: None,
+        }
+    }
+}
+
+/// Why a circuit was not read or compiled
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CircuitError {
+    /// what the Python backend raises as `UnsupportedCircuitError`
+    #[error("{}", .0.message)]
+    Unsupported(Refusal),
+    /// what it raises as another exception, which its API answers with 500 and its worker
+    /// fails a job for with "unexpected error during execution"
+    #[error("{0}")]
+    Internal(String),
+}
+
+impl CircuitError {
+    pub(crate) fn unsupported(message: impl Into<String>) -> Self {
+        Self::Unsupported(Refusal::new(message))
+    }
+}
+
+/// The wording of what rfqontrol refuses a circuit for; none where the device's users have
+/// not been told it
+pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
+    Some(match detail {
+        Detail::UncoupledQubits {
+            qubits: [first, second],
+            ..
+        } => format!("qubits {first} and {second} have no coupler"),
+        Detail::RepeatedQubit { qubit, .. } => {
+            format!("qubits {qubit} and {qubit} have no coupler")
+        }
+        Detail::GateArity {
+            gate,
+            takes_arguments,
+            takes_qubits,
+            given_arguments,
+            given_qubits,
+        } => {
+            let mut given = Vec::new();
+            if given_arguments != takes_arguments {
+                given.push(quantity(*given_arguments, "parameter"));
+            }
+            if given_qubits != takes_qubits {
+                given.push(quantity(*given_qubits, "qubit"));
+            }
+            format!(
+                "gate {gate} takes {} and {}, but got {}",
+                quantity(*takes_arguments, "parameter"),
+                quantity(*takes_qubits, "qubit"),
+                given.join(" and ")
+            )
+        }
+        Detail::UnknownGate { name } => format!("gate {name} is not supported"),
+        Detail::NoCalibration { gate, .. } => format!("gate {gate} is not supported"),
+        Detail::Computation { fault, gate: None } => {
+            format!("an expression cannot be computed: {}", value_fault(*fault)?)
+        }
+        Detail::Computation {
+            fault,
+            gate: Some(gate),
+        } => format!(
+            "gate {gate} has a parameter that cannot be computed: {}",
+            value_fault(*fault)?
+        ),
+        Detail::NotANumber { gate }
+        | Detail::UnknownValue {
+            gate: Some(gate), ..
+        }
+        | Detail::MeasuredValue {
+            gate: Some(gate), ..
+        } => format!("gate {gate} has a parameter that is not a number"),
+        Detail::UnknownValue {
+            is_duration: true, ..
+        }
+        | Detail::NotADuration {} => {
+            "a duration of other than a number and a unit is not supported".to_owned()
+        }
+        Detail::UnknownValue {
+            function: Some(_), ..
+        } => NOT_A_NUMBER.to_owned(),
+        Detail::NotAWaveform { found, .. } => {
+            format!("waveform {} is not supported", node_type(found))
+        }
+        Detail::IndexOutOfRange {
+            of_capture: true, ..
+        }
+        | Detail::NotARegister {
+            of_capture: true, ..
+        }
+        | Detail::UndeclaredBit {
+            of_capture: true, ..
+        }
+        | Detail::CaptureTarget { .. } => {
+            "a capture is assigned to one declared classical bit".to_owned()
+        }
+        Detail::IndexOutOfRange {
+            name: Some(name),
+            is_of_bits,
+            ..
+        }
+        | Detail::NotARegister {
+            name, is_of_bits, ..
+        } => {
+            let kind = if *is_of_bits {
+                "classical bit"
+            } else {
+                "qubit"
+            };
+            format!("{kind} {name} is indexed by other than one number of its own")
+        }
+        Detail::UndeclaredBit { name, .. } => format!("classical bit {name} is not declared"),
+        Detail::RegisterSizesDiffer { .. } => {
+            "a gate on registers of different sizes is not supported".to_owned()
+        }
+        Detail::UndeclaredQubit { name } => format!("qubit {name} is not declared"),
+        Detail::MeasurementSize { qubits, bits } => {
+            format!("a measurement of {qubits} qubits into {bits} classical bits is not supported")
+        }
+        Detail::RegisterSize { written, .. } => {
+            format!("a register's size must be a whole number, not {written}")
+        }
+        Detail::MissingInclude { file } => format!("include {file} is not supported"),
+        Detail::MissingInput { .. } => "inputs and outputs are not supported".to_owned(),
+        Detail::UnknownGrammar { name } => {
+            format!("calibration grammar {name} is not supported")
+        }
+        Detail::UnknownExtern { name } => format!("extern {name} is not supported"),
+        Detail::UnknownFrame { name } => {
+            format!("{name} is not a frame the device publishes: they are named {FRAME_NAMES}")
+        }
+        Detail::FrameDeclaration { .. } => "frames other than the device's are not supported: \
+             play on q12_drive, q12_readout or q12_q13_coupler"
+            .to_owned(),
+        Detail::UnknownWaveform { name } => format!("waveform {name} is not supported"),
+        Detail::EmptyWaveform {} => "a waveform of no samples is not supported".to_owned(),
+        Detail::ArgumentCount {
+            function, takes, ..
+        } => match function.as_str() {
+            "capture_v1" => {
+                format!("capture_v1 takes a readout frame and a duration, as {CAPTURE_USAGE}")
+            }
+            name if FRAME_INSTRUCTIONS.contains(&name) => {
+                format!("{name} takes a frame and one argument")
+            }
+            name => {
+                let counts: Vec<String> = takes.iter().map(ToString::to_string).collect();
+                format!("waveform {name} takes {} arguments", counts.join(" or "))
+            }
+        },
+        Detail::UnknownFunction { name } => {
+            format!("{name} in a pulse-level block is not supported")
+        }
+        Detail::DiscardedCapture { function } if function == "capture_v1" => format!(
+            "a capture_v1 that keeps no result is not supported: assign it to a classical \
+             bit, as c[0] = {CAPTURE_USAGE}"
+        ),
+        Detail::DiscardedCapture { function } => {
+            format!("{function} in a pulse-level block is not supported")
+        }
+        Detail::UnsupportedCapture { .. } | Detail::NotACapture { .. } => NOT_CAPTURE_V1.to_owned(),
+        _ => return None,
+    })
+}
+
+/// The reason rfqontrol gives, where it has no wording of the device's
+pub(crate) fn get_generic_refusal(error: &Error) -> String {
+    format!("rfqontrol refuses the circuit: {}", error.message)
+}
+
+fn value_fault(fault: ValueFault) -> Option<&'static str> {
+    match fault {
+        ValueFault::DivisionByZero => Some("division by zero"),
+        ValueFault::Overflow => Some("overflow"),
+        ValueFault::NotFinite => Some("math domain error"),
+        _ => None,
+    }
+}
+
+/// The node of OpenPulse's syntax tree each way of writing a value is
+fn node_type(found: &str) -> &str {
+    match found {
+        "name" => "Identifier",
+        "integer" => "IntegerLiteral",
+        "float" => "FloatLiteral",
+        "imaginary" => "ImaginaryLiteral",
+        "duration" => "DurationLiteral",
+        "boolean" => "BooleanLiteral",
+        "bitstring" => "BitstringLiteral",
+        "unary" => "UnaryExpression",
+        "binary" => "BinaryExpression",
+        "index" => "IndexExpression",
+        "cast" => "Cast",
+        "concatenation" => "Concatenation",
+        "durationof" => "DurationOf",
+        "sizeof" => "SizeOf",
+        other => other,
+    }
+}
+
+/// The count of the noun in words, as 1 qubit or 2 qubits
+fn quantity(count: u64, noun: &str) -> String {
+    if count == 1 {
+        format!("{count} {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}

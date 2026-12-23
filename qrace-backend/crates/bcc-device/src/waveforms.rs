@@ -1,0 +1,150 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The samples of the gates' pulses, a nanosecond apart, as qblox-scheduler samples them: the
+//! programs play them, and the published defcals give them
+
+use std::f64::consts::PI;
+
+use bcc_config::pyjson::float_repr;
+use rfqontrol::schedule::Complex64;
+
+use crate::device::{Coupler, DRAG_NR_SIGMA, DeviceError, Qubit, to_whole};
+
+/// rfqontrol plays a waveform of samples at one a nanosecond
+pub const SAMPLE_TIME: f64 = 1e-9;
+/// more samples than any calibrated pulse has, which are not allocated
+const MAX_SAMPLES: f64 = 1e7;
+
+/// The samples of the qubit's pi pulse: a DRAG pulse, its Gaussian cut off `DRAG_NR_SIGMA`
+/// standard deviations each side and lowered by the average of its ends, as each of its parts
+/// is
+pub fn get_drag_samples(qubit: &Qubit) -> Result<Vec<Complex64>, DeviceError> {
+    let (Some(duration), Some(amp180)) = (qubit.duration, qubit.amp180) else {
+        return Ok(Vec::new());
+    };
+    let count = count_of(duration)?;
+    let sigma = duration / (2.0 * DRAG_NR_SIGMA);
+    let middle = duration / 2.0;
+    let variance = sigma * sigma;
+    let times: Vec<f64> = (0..count)
+        .map(|k| k as f64 * SAMPLE_TIME - middle)
+        .collect();
+    let mut gauss: Vec<f64> = times
+        .iter()
+        .map(|t| amp180 * (-0.5 * (t * t) / variance).exp())
+        .collect();
+    let mut derivative: Vec<f64> = times
+        .iter()
+        .zip(&gauss)
+        .map(|(t, g)| -qubit.beta * t / variance * g)
+        .collect();
+    if count > 0 {
+        let gauss_offset = (gauss[0] + gauss[gauss.len() - 1]) / 2.0;
+        let derivative_offset = (derivative[0] + derivative[derivative.len() - 1]) / 2.0;
+        gauss.iter_mut().for_each(|g| *g -= gauss_offset);
+        derivative.iter_mut().for_each(|d| *d -= derivative_offset);
+    }
+    Ok(gauss
+        .into_iter()
+        .zip(derivative)
+        .map(|(g, d)| Complex64::new(g, d))
+        .collect())
+}
+
+/// The samples of the coupler's CZ pulse: a square convolved with a symmetric Hann window of
+/// half its samples
+pub fn get_soft_square_samples(coupler: &Coupler) -> Result<Vec<f64>, DeviceError> {
+    let count = count_of(coupler.duration)?;
+    let samples = vec![coupler.amplitude; count];
+    if count <= 1 {
+        return Ok(samples);
+    }
+    let width = count / 2;
+    let window: Vec<f64> = if width > 1 {
+        (0..width)
+            .map(|k| 0.5 - 0.5 * (2.0 * PI * k as f64 / (width - 1) as f64).cos())
+            .collect()
+    } else {
+        vec![1.0]
+    };
+    let total = python_sum(window.iter().copied());
+    let mut full = vec![0.0; count + width - 1];
+    for (i, sample) in samples.iter().enumerate() {
+        for (k, weight) in window.iter().enumerate() {
+            full[i + k] += sample * weight;
+        }
+    }
+    let start = (width - 1) / 2;
+    Ok(full[start..start + count]
+        .iter()
+        .map(|value| value / total)
+        .collect())
+}
+
+/// Samples as an OpenQASM array literal, each exactly as it is
+pub fn format_samples(samples: &[Complex64]) -> String {
+    let numbers: Vec<String> = samples
+        .iter()
+        .map(|sample| format_number(*sample))
+        .collect();
+    format!("{{{}}}", numbers.join(", "))
+}
+
+/// A number exactly, as Python writes a float, its imaginary part with im
+pub fn format_number(value: Complex64) -> String {
+    if value.im == 0.0 {
+        return float_repr(value.re);
+    }
+    let sign = if value.im.is_sign_negative() {
+        "-"
+    } else {
+        "+"
+    };
+    format!(
+        "{} {sign} {}im",
+        float_repr(value.re),
+        float_repr(value.im.abs())
+    )
+}
+
+/// Python's `sum` of floats, which compensates for what rounding loses
+pub(crate) fn python_sum(values: impl IntoIterator<Item = f64>) -> f64 {
+    let mut values = values.into_iter();
+    let Some(first) = values.next() else {
+        return 0.0;
+    };
+    let (mut total, mut lost) = (0.0 + first, 0.0);
+    for value in values {
+        let next = total + value;
+        lost += if total.abs() >= value.abs() {
+            (total - next) + value
+        } else {
+            (value - next) + total
+        };
+        total = next;
+    }
+    if lost != 0.0 && lost.is_finite() {
+        total += lost;
+    }
+    total
+}
+
+fn count_of(duration: f64) -> Result<usize, DeviceError> {
+    let count = to_whole(duration / SAMPLE_TIME)?;
+    if count > MAX_SAMPLES {
+        return Err(DeviceError::Value(format!(
+            "a pulse of {duration} s has too many samples"
+        )));
+    }
+    Ok(count.max(0.0) as usize)
+}
