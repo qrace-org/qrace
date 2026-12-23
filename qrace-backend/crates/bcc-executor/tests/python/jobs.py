@@ -13,7 +13,6 @@
 compares each with what the Rust executor made of it"""
 
 import json
-import pickle
 import sys
 from pathlib import Path
 

@@ -43,7 +43,9 @@ def get_type(tid):
             strpad=tid.get_strpad(),
         )
     elif cls == h5py.h5t.INTEGER:
-        found.update(order=tid.get_order(), sign=tid.get_sign(), precision=tid.get_precision())
+        found.update(
+            order=tid.get_order(), sign=tid.get_sign(), precision=tid.get_precision()
+        )
     elif cls == h5py.h5t.FLOAT:
         found.update(order=tid.get_order(), precision=tid.get_precision())
     return found
