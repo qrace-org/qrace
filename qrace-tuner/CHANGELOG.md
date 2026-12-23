@@ -14,8 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - rfqontrol at 0f17fad, which places `stretch` outside a `box` and reads `get_phase` after device gates
   when it compiles, arms a cluster without starting it, and whose twin folds shots whose drive lines'
   phases differ.
-- rfqontrol at a1d2936, which says what a program is refused for in typed details, lets a device
-  configuration say how a program's gates and frames run, and lists what a program declares.
+- rfqontrol at 8d20110, which says what a program is refused for in typed details, lets a device
+  configuration say how a program's gates and frames run, lists what a program declares, and bounds how
+  deep a program nests and how long converting it takes.
 
 ## [2026.12.0] - 2026-12-22
 
