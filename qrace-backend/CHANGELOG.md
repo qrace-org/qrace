@@ -29,7 +29,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Gave each part of the business its service in `crates/services/`, owning its tables: `access`
   (users, MSS's signatures, job tokens), `bookings`, `devices` (parameters, switch), `jobs`
   (store, queue, MSS updates) and `recalibration`; `bcc-db` keeps the connection, statements,
-  migrations and locks
+  migrations and locks, and the events kept for MSS moved to `bcc-mss`
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

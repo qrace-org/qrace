@@ -17,7 +17,7 @@ mod common;
 use std::time::Duration;
 
 use bcc_db::{Db, migrate};
-use bcc_mss::{DeviceEvent, EventData, SwitchData, send_kept_mss_events, send_mss_event};
+use bcc_mss::{DeviceEvent, EventData, SwitchData, kept, send_kept_mss_events, send_mss_event};
 use common::mss::MockMss;
 
 async fn database(folder: &tempfile::TempDir) -> Db {
@@ -50,7 +50,7 @@ async fn an_event_mss_cannot_take_is_kept_until_it_can() {
 
     assert_eq!((is_reached_while_down, is_reached), (false, true));
     assert_eq!(mss.sent_ids(), [event.id]);
-    assert!(!db.is_any_event_kept("loke").await.unwrap());
+    assert!(!kept::is_any_kept(&db, "loke").await.unwrap());
 }
 
 #[tokio::test]
@@ -83,7 +83,7 @@ async fn an_event_mss_refuses_is_dropped() {
         .await
         .unwrap();
 
-    assert!(!db.is_any_event_kept("loke").await.unwrap());
+    assert!(!kept::is_any_kept(&db, "loke").await.unwrap());
 }
 
 #[tokio::test]
@@ -96,7 +96,7 @@ async fn a_kept_event_another_sender_claimed_is_left_to_it_until_its_claim_lapse
     mss.set_unreachable(true).await;
     send_mss_event(&db, &client, &event).await.unwrap();
     mss.set_unreachable(false).await;
-    db.claim_oldest_event("loke", Duration::from_secs(2))
+    kept::claim_oldest(&db, "loke", Duration::from_secs(2))
         .await
         .unwrap()
         .unwrap();

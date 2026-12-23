@@ -22,7 +22,7 @@ use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 
-use crate::{MssClient, MssError};
+use crate::{MssClient, MssError, kept};
 
 /// What an event carries, which names it
 #[derive(Debug, Clone, Serialize)]
@@ -96,14 +96,14 @@ pub async fn send_mss_event(
     // held from the look at what is kept to the sending or keeping, so that no event of
     // this process overtakes another
     let mut connection = client.connection().await;
-    if db.is_any_event_kept(device).await? {
-        return db.keep_event(device, &event.id, name, &json).await;
+    if kept::is_any_kept(db, device).await? {
+        return kept::keep(db, device, &event.id, name, &json).await;
     }
     match connection.send_event_json(&event.id, &json, "", None).await {
         Ok(_) => {}
         Err(MssError::Timeout(error)) => {
             tracing::warn!("kept {name} event {} for MSS: {error}", event.id);
-            db.keep_event(device, &event.id, name, &json).await?;
+            kept::keep(db, device, &event.id, name, &json).await?;
         }
         Err(MssError::Rejected(error)) => {
             tracing::error!("MSS refused {name} event {}: {error}", event.id);
@@ -128,7 +128,7 @@ pub async fn send_kept_mss_events(
     let claim_ttl = Duration::try_from_secs_f64(2.0 * client.response_timeout())
         .unwrap_or(Duration::MAX.min(Duration::from_secs(u32::MAX.into())));
     loop {
-        let Some(event) = db.claim_oldest_event(client.device(), claim_ttl).await? else {
+        let Some(event) = kept::claim_oldest(db, client.device(), claim_ttl).await? else {
             return Ok(true);
         };
         let sent = client
@@ -144,7 +144,7 @@ pub async fn send_kept_mss_events(
                     event.name,
                     event.id
                 );
-                db.release_event(event.sequence).await?;
+                kept::release(db, event.sequence).await?;
                 return Ok(false);
             }
             Err(MssError::Rejected(error)) => {
@@ -155,6 +155,6 @@ pub async fn send_kept_mss_events(
                 );
             }
         }
-        db.delete_event(event.sequence).await?;
+        kept::delete(db, event.sequence).await?;
     }
 }

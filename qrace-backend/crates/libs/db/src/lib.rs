@@ -18,7 +18,6 @@ mod db;
 mod error;
 mod lock;
 mod migrations;
-mod mss;
 pub mod sql;
 pub mod time;
 
@@ -26,5 +25,4 @@ pub use db::{Db, ImmediateTransaction};
 pub use error::DbError;
 pub use lock::FileLock;
 pub use migrations::{HEAD, current_revision, migrate, upgrade_to};
-pub use mss::KeptEvent;
 pub use sqlx::Error as SqlError;

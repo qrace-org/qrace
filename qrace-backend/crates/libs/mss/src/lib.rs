@@ -17,6 +17,7 @@
 
 mod client;
 mod events;
+pub mod kept;
 pub mod keys;
 mod proxy;
 
