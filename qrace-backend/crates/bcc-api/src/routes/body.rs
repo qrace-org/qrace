@@ -44,7 +44,6 @@ pub(super) fn read(request: &Request) -> Result<Option<Json>, ApiError> {
     let body = body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(body);
     let text = std::str::from_utf8(body).map_err(|_| unreadable())?;
     match json::parse(body, Dialect::Python) {
-        Ok(Json::Null) => Ok(None),
         Ok(value) => Ok(Some(value)),
         Err(error) if error.is_too_deep() => Err(unreadable()),
         Err(error) => {
