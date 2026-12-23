@@ -57,6 +57,32 @@ pub async fn run_due(
     let Some(id) = claimed else {
         return Ok(false);
     };
+    let failure = recalibrate_within_limit(device, pool, limits).await;
+    let status = if failure.is_some() {
+        "failed"
+    } else {
+        "finished"
+    };
+    if let Some(failure) = &failure {
+        tracing::error!("recalibration failed: {}", failure.message);
+    }
+    let error = failure.as_ref().map(|failure| failure.repr.as_str());
+    crate::end(&device.db, &id, status, error, Utc::now()).await?;
+    Ok(true)
+}
+
+/// What went wrong: the message that is logged, and Python's `repr` that is recorded
+struct Failure {
+    message: String,
+    repr: String,
+}
+
+/// Recalibrates the device within its time limit; none if it succeeded
+async fn recalibrate_within_limit(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+) -> Option<Failure> {
     let limit = device.settings.max_recalibration_queue_time;
     let outcome = limits
         .run(
@@ -66,26 +92,18 @@ pub async fn run_due(
             || pool.until_free(),
         )
         .await;
-    let failure = match outcome {
+    match outcome {
         Some(Ok(())) => None,
-        Some(Err(error)) => Some((error.to_string(), error.repr())),
+        Some(Err(error)) => Some(Failure {
+            message: error.to_string(),
+            repr: error.repr(),
+        }),
         None => {
             let message = took_longer(limit);
             let repr = repr_of("TimeLimitReached", &message);
-            Some((message, repr))
+            Some(Failure { message, repr })
         }
-    };
-    let status = if failure.is_some() {
-        "failed"
-    } else {
-        "finished"
-    };
-    if let Some((message, _)) = &failure {
-        tracing::error!("recalibration failed: {message}");
     }
-    let error = failure.as_ref().map(|(_, repr)| repr.as_str());
-    crate::end(&device.db, &id, status, error, Utc::now()).await?;
-    Ok(true)
 }
 
 fn took_longer(seconds: i64) -> String {
@@ -103,20 +121,24 @@ async fn recalibrate(
         .lock_executor()
         .await
         .map_err(|error| RecalibrationError::Other(error.to_string()))?;
+    // on a thread of the pool, as the executor's work does not yield to other tasks
     let calibration = pool
-        .run(move || {
-            locked(&executor, |executor| {
-                executor
-                    .recalibrate()?
-                    .map(|calibration| executor.add_pulse_calibration(calibration))
-                    .transpose()
-            })
-        })
+        .run(move || locked(&executor, run_recalibration))
         .await??;
     if let Some(calibration) = calibration {
         save_calibration(device, calibration).await?;
     }
     Ok(())
+}
+
+/// Recalibrates on the executor; none if it found no new calibration
+fn run_recalibration(
+    executor: &mut Box<dyn Executor>,
+) -> Result<Option<DeviceCalibration>, ExecutorError> {
+    let Some(calibration) = executor.recalibrate()? else {
+        return Ok(None);
+    };
+    Ok(Some(executor.add_pulse_calibration(calibration)?))
 }
 
 /// Saves the device's new calibration and sends it to MSS
@@ -129,6 +151,10 @@ async fn save_calibration(
     Ok(())
 }
 
+/// Runs `work` with the executor to itself
+// the executor is behind a `Mutex`, shared with the worker's other stages, and is a
+// `Box<dyn Executor>`: an rfqontrol or a simulated one. A lock that a panicking thread held
+// is taken all the same (`into_inner`)
 fn locked<T>(executor: &SharedExecutor, work: impl FnOnce(&mut Box<dyn Executor>) -> T) -> T {
     work(&mut executor.lock().unwrap_or_else(PoisonError::into_inner))
 }
@@ -143,9 +169,11 @@ fn executor_of(device: &DeviceResources) -> Result<SharedExecutor, Recalibration
 /// Deletes the device's recalibrations that ended over BCC_RECALIBRATIONS_TTL ago, but the
 /// last that ended, which /recalibration/info shows
 pub async fn delete_expired(device: &DeviceResources) -> Result<(), DbError> {
-    let expired_at = TimeDelta::try_milliseconds((device.settings.recalibrations_ttl * 1e3) as i64)
-        .and_then(|ttl| Utc::now().checked_sub_signed(ttl));
-    if let Some(expired_at) = expired_at {
+    let milliseconds = (device.settings.recalibrations_ttl * 1e3) as i64;
+    let Some(ttl) = TimeDelta::try_milliseconds(milliseconds) else {
+        return Ok(());
+    };
+    if let Some(expired_at) = Utc::now().checked_sub_signed(ttl) {
         crate::delete_ended_before(&device.db, device.name(), expired_at).await?;
     }
     Ok(())

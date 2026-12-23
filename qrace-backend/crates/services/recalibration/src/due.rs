@@ -48,10 +48,13 @@ pub async fn schedule_next(
     Ok(())
 }
 
+/// The time `seconds` after `time`, or `time` itself where that is no time
 fn after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
-    Duration::try_from_secs_f64(seconds)
-        .ok()
-        .and_then(|duration| chrono::Duration::from_std(duration).ok())
-        .and_then(|duration| time.checked_add_signed(duration))
-        .unwrap_or(time)
+    let Ok(duration) = Duration::try_from_secs_f64(seconds) else {
+        return time;
+    };
+    let Ok(duration) = chrono::Duration::from_std(duration) else {
+        return time;
+    };
+    time.checked_add_signed(duration).unwrap_or(time)
 }
