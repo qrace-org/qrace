@@ -7,6 +7,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+## [2027.01.0-rc.1] - 2026-12-23
+
 ### Added
 
 - Added `ROADMAP.md`: a calibrator interface that every executor shares, an extra for each control stack, so
