@@ -23,7 +23,7 @@ from libs.quantum_executor.base.pulse_limits import (
 )
 from libs.quantum_executor.base.qasm import to_native_circuit
 from tests.utils.circuits import get_qasm
-from tests.utils.env import TEST_BACKEND_SETTINGS_FILE, TEST_QUANTIFY_SEED_FILE
+from tests.utils.env import TEST_BACKEND_SETTINGS_FILE, TEST_SYSTEM_SEED_FILE
 from utils.exc import UnsupportedCircuitError
 
 _DT = 1e-9
@@ -151,7 +151,7 @@ def test_a_device_without_limits_takes_no_pulse_level_jobs():
 
 def test_the_calibrated_frequencies_are_named_after_the_frames():
     backend_config = BackendConfig.from_toml(
-        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_QUANTIFY_SEED_FILE
+        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_SYSTEM_SEED_FILE
     )
 
     got = get_calibrated_frame_frequencies(backend_config)
@@ -163,7 +163,7 @@ def test_the_calibrated_frequencies_are_named_after_the_frames():
 
 def test_a_device_without_a_calibration_has_no_calibrated_frequencies():
     backend_config = BackendConfig.from_toml(
-        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_QUANTIFY_SEED_FILE
+        TEST_BACKEND_SETTINGS_FILE, seed_file=TEST_SYSTEM_SEED_FILE
     ).model_copy(update={"calibration_config": None})
 
     assert get_calibrated_frame_frequencies(backend_config) == {}

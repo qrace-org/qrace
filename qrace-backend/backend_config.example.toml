@@ -1,8 +1,8 @@
 # backend_config.toml
 # A device of three transmons in a row, q12, q13 and q14, coupled by u0, between q12 and q13,
 # and u1, between q13 and q14, on the Qblox cluster cluster0; the other example configs,
-# calibration.seed.example.toml, quantify-config.example.json, quantify-metadata.example.yml
-# and tergite-tuner's calib_device_config.example.toml, node_config.example.toml and
+# calibration.seed.example.toml, hardware-config.example.json, instruments.example.yml
+# and the calibrator's calib_device_config.example.toml, node_config.example.toml and
 # spi_config.example.toml, describe the same device. bcc-provision names it after the instance.
 [general_config]
 name = "loke"
@@ -96,7 +96,7 @@ coupling_map = [ [ 0, 1], [1, 0] ]
 qasm_def = "gate x q { U(pi, 0, pi) q; }"
 parameters = [ ]
 
-# Makes this a simulated device, a chip of these true parameters behind tergite-twin's digital twin of its
+# Makes this a simulated device, a chip of these true parameters behind rfqontrol-twin's digital twin of its
 # dummy cluster, which the calibration does not see; tests/fixtures/backend_config.simq2.toml
 # has a whole one.
 # See docs/configuration.md.

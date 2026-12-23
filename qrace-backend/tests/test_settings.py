@@ -5,11 +5,15 @@ import json
 from pathlib import Path
 
 import pytest
+import rfqontrol
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from rfqontrol.qblox import HardwareConfig
 
 import settings
 from api import app
+from libs.quantum_executor.rfqontrol.executor import _get_hardware_config
+from libs.quantum_executor.utils.instruments import Instruments
 from services.external.mss import (
     DeviceEvent,
     DeviceEventName,
@@ -20,51 +24,45 @@ from services.external.mss import (
 from services.scheduler.utils import get_executor, get_executor_options
 from tests.utils.env import (
     TEST_BACKEND_SETTINGS_FILE,
-    TEST_BROKEN_QUANTIFY_CONFIG_FILE,
-    TEST_BROKEN_QUANTIFY_METADATA_FILE,
+    TEST_BROKEN_HARDWARE_CONFIG_FILE,
+    TEST_BROKEN_INSTRUMENTS_FILE,
     TEST_DEFAULT_PREFIX_SIM_1Q,
-    TEST_QUANTIFY_CONFIG_FILE,
-    TEST_QUANTIFY_METADATA_FILE,
-    TEST_QUANTIFY_SEED_FILE,
+    TEST_HARDWARE_CONFIG_FILE,
+    TEST_INSTRUMENTS_FILE,
     TEST_SIMQ1_BACKEND_SETTINGS_FILE,
+    TEST_SYSTEM_SEED_FILE,
 )
 from tests.utils.fixtures import get_fixture_path
 from utils.datetime import get_utc_now
 from utils.exc import MssTimeoutError
 
-_QUANTIFY_CONFIG_FILE = get_fixture_path("generic-quantify-config.json")
-_QUANTIFY_METADATA_FILE = get_fixture_path("generic-quantify-config.yml")
+_HARDWARE_CONFIG_FILE = get_fixture_path("generic-hardware-config.json")
+_INSTRUMENTS_FILE = get_fixture_path("generic-instruments.yml")
 
 
-def test_load_quantify_config_files():
-    """ExecutorConfig can load YAML Quantify Metadata File and Quantify Config File"""
-    from libs.quantum_executor.quantify.utils.config import (
-        QuantifyMetadata,
-        load_quantify_config,
+def test_load_instruments_and_hardware_config_files():
+    """The instruments file and the hardware config of a real device load"""
+    instruments = Instruments.from_yaml(_INSTRUMENTS_FILE)
+    hardware_config = HardwareConfig.from_dict(
+        _get_hardware_config(_HARDWARE_CONFIG_FILE)
     )
 
-    conf_metadata = QuantifyMetadata.from_yaml(_QUANTIFY_METADATA_FILE)
-    conf = load_quantify_config(_QUANTIFY_CONFIG_FILE)
-
-    # Both configuration files are validated in QuantifyMetadata
-    assert conf_metadata
-    assert conf
+    assert instruments.root
+    assert hardware_config
 
 
-def test_load_quantify_config_of_quantify_schedulers_config_type(tmp_path):
-    from libs.quantum_executor.quantify.utils.config import load_quantify_config
-
-    config = json.loads(Path(_QUANTIFY_CONFIG_FILE).read_text())
+def test_load_hardware_config_of_quantify_schedulers_config_type(tmp_path):
+    """A config written for quantify-scheduler, under its config_type, still loads"""
+    config = json.loads(Path(_HARDWARE_CONFIG_FILE).read_text())
     config["config_type"] = (
         "quantify_scheduler.backends.qblox_backend.QbloxHardwareCompilationConfig"
     )
-    config_file = tmp_path / "quantify-config.json"
+    config_file = tmp_path / "hardware-config.json"
     config_file.write_text(json.dumps(config))
 
-    loaded = load_quantify_config(config_file)
+    loaded = HardwareConfig.from_dict(_get_hardware_config(config_file))
 
-    expected = load_quantify_config(_QUANTIFY_CONFIG_FILE)
-    assert loaded.model_dump() == expected.model_dump()
+    assert loaded
 
 
 @pytest.fixture(autouse=True)
@@ -141,7 +139,6 @@ def test_mss_client_waits_no_longer_than_the_settings_say(mocker, monkeypatch):
 
 def test_calibration_seed_required_for_simulator(patched_mss_websockets, monkeypatch):
     """Raises validation errors if calibration seed is not set for simulator."""
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "quantify")
     monkeypatch.setenv("BCC_DEFAULT_PREFIX", TEST_DEFAULT_PREFIX_SIM_1Q)
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_SIMQ1_BACKEND_SETTINGS_FILE)
     monkeypatch.setenv("BCC_CALIBRATION_SEED", get_fixture_path("non-existent.toml"))
@@ -158,7 +155,6 @@ def test_calibration_seed_required_for_simulator(patched_mss_websockets, monkeyp
 
 def test_calibration_seed_broken_for_simulator(patched_mss_websockets, monkeypatch):
     """Raises validation errors if calibration seed provided is broken for simulator only."""
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "quantify")
     monkeypatch.setenv("BCC_DEFAULT_PREFIX", TEST_DEFAULT_PREFIX_SIM_1Q)
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_SIMQ1_BACKEND_SETTINGS_FILE)
     monkeypatch.setenv("BCC_CALIBRATION_SEED", get_fixture_path("broken.seed.toml"))
@@ -173,51 +169,28 @@ def test_calibration_seed_broken_for_simulator(patched_mss_websockets, monkeypat
         pass
 
 
-def test_quantify_metadata_is_broken(monkeypatch):
-    """The heavy worker's executor build raises if the quantify metadata file is broken"""
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "quantify")
+def test_instruments_file_is_broken(monkeypatch):
+    """The heavy worker's executor build raises if the instruments file is broken"""
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_BACKEND_SETTINGS_FILE)
-    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_QUANTIFY_SEED_FILE)
-    monkeypatch.setenv("BCC_QUANTIFY_CONFIG_FILE", TEST_QUANTIFY_CONFIG_FILE)
-    monkeypatch.setenv("BCC_QUANTIFY_METADATA_FILE", TEST_BROKEN_QUANTIFY_METADATA_FILE)
+    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_SYSTEM_SEED_FILE)
+    monkeypatch.setenv("BCC_HARDWARE_CONFIG_FILE", TEST_HARDWARE_CONFIG_FILE)
+    monkeypatch.setenv("BCC_INSTRUMENTS_FILE", TEST_BROKEN_INSTRUMENTS_FILE)
     _reload_settings()
 
     with pytest.raises(ValidationError):
         get_executor(get_executor_options(settings.get_device_settings()))
 
 
-def test_quantify_config_is_broken(monkeypatch):
-    """The heavy worker's executor build raises if the quantify config file is broken"""
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "quantify")
+def test_hardware_config_is_broken(monkeypatch):
+    """The heavy worker's executor build raises if the hardware config is broken"""
     monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_BACKEND_SETTINGS_FILE)
-    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_QUANTIFY_SEED_FILE)
-    monkeypatch.setenv("BCC_QUANTIFY_CONFIG_FILE", TEST_BROKEN_QUANTIFY_CONFIG_FILE)
-    monkeypatch.setenv("BCC_QUANTIFY_METADATA_FILE", TEST_QUANTIFY_METADATA_FILE)
+    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_SYSTEM_SEED_FILE)
+    monkeypatch.setenv("BCC_HARDWARE_CONFIG_FILE", TEST_BROKEN_HARDWARE_CONFIG_FILE)
+    monkeypatch.setenv("BCC_INSTRUMENTS_FILE", TEST_INSTRUMENTS_FILE)
     _reload_settings()
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(rfqontrol.RfqontrolError):
         get_executor(get_executor_options(settings.get_device_settings()))
-
-
-def test_executor_options_allow_resetting_the_clusters_when_set(monkeypatch):
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "quantify")
-    monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_BACKEND_SETTINGS_FILE)
-    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_QUANTIFY_SEED_FILE)
-    monkeypatch.setenv("BCC_ARE_CLUSTERS_RESETTABLE", "true")
-    _reload_settings()
-
-    assert get_executor_options(settings.get_device_settings()).is_cluster_reset_allowed
-
-
-def test_executor_type_rfqontrol_is_taken(monkeypatch):
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", "rfqontrol")
-    monkeypatch.setenv("BCC_BACKEND_SETTINGS", TEST_BACKEND_SETTINGS_FILE)
-    monkeypatch.setenv("BCC_CALIBRATION_SEED", TEST_QUANTIFY_SEED_FILE)
-    _reload_settings()
-
-    assert get_executor_options(settings.get_device_settings()).executor_type == (
-        "rfqontrol"
-    )
 
 
 @pytest.mark.parametrize("max_worker_wait_time", ["0", "-1"])
@@ -229,32 +202,20 @@ def test_max_worker_wait_time_must_be_above_zero(monkeypatch, max_worker_wait_ti
         _reload_settings()
 
 
-@pytest.mark.parametrize("executor_type", ["qiskit_pulse_1q", "qiskit_pulse_2q"])
-def test_executor_type_other_than_quantify_or_rfqontrol_is_refused(
-    monkeypatch, executor_type
-):
-    """A simulated device is executor type quantify or rfqontrol with a simulator
-    section"""
-    monkeypatch.setenv("BCC_EXECUTOR_TYPE", executor_type)
-
-    with pytest.raises(ValidationError, match="executor_type"):
-        _reload_settings()
-
-
 def test_relative_paths_are_read_from_the_folder_the_settings_are_read_in(
     monkeypatch, tmp_path
 ):
     """A heavy worker then moves to its device's own folder, where they would point
     elsewhere"""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("BCC_QUANTIFY_CONFIG_FILE", "quantify-config.json")
+    monkeypatch.setenv("BCC_HARDWARE_CONFIG_FILE", "hardware-config.json")
     monkeypatch.setenv("BCC_CALIBRATION_SEED", "calibration.seed.toml")
     monkeypatch.setenv("BCC_BOOKING_DB_URL", "sqlite:///booking_db.db")
 
     _reload_settings()
 
     device = settings.get_device_settings()
-    assert device.quantify_config_file == Path.cwd() / "quantify-config.json"
+    assert device.hardware_config_file == Path.cwd() / "hardware-config.json"
     assert device.calibration_seed == str(Path.cwd() / "calibration.seed.toml")
     assert device.booking_db_url == f"sqlite:///{Path.cwd() / 'booking_db.db'}"
 

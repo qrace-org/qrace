@@ -36,7 +36,7 @@ from tests.utils.chips import (  # noqa: E402
     get_outcome_shares,
 )
 from tests.utils.circuits import get_qasm  # noqa: E402
-from tests.utils.env import TEST_QUANTIFY_CONFIG_FILE  # noqa: E402
+from tests.utils.env import TEST_HARDWARE_CONFIG_FILE  # noqa: E402
 from tests.utils.fixtures import get_fixture_path  # noqa: E402
 from utils.exc import UnsupportedCircuitError  # noqa: E402
 
@@ -50,9 +50,7 @@ def executor(tmp_path_factory):
     directory = tmp_path_factory.mktemp("rfqontrol")
     seed_file = directory / "seed.toml"
     seed_file.write_text(toml.dumps(toml.load(get_fixture_path("sim_2q.seed.toml"))))
-    executor = get_chip_executor(
-        directory, seed_file, calibrator="none", executor_type="rfqontrol"
-    )
+    executor = get_chip_executor(directory, seed_file, calibrator="none")
     yield executor
     executor.close()
 
@@ -67,10 +65,8 @@ def executor(tmp_path_factory):
         (BELL_STATE, BELL_STATE_SHARES),
     ],
 )
-def test_the_chip_ends_in_the_states_the_quantify_executor_leaves_it_in(
-    executor, mocker, body, expected
-):
-    """The quantify executor's pulses, from the same calibration, on rfqontrol's twin"""
+def test_the_chip_ends_in_the_states_the_circuit_says(executor, mocker, body, expected):
+    """The device's calibrated pulses, on rfqontrol's twin"""
     shares = get_outcome_shares(executor, body, mocker)
 
     for outcome, share in shares.items():
@@ -100,23 +96,6 @@ def test_a_set_phase_sets_the_frame_to_it_as_openpulse_says(
         assert share == pytest.approx(expected.get(outcome, 0.0), abs=tolerance)
 
 
-@pytest.mark.parametrize("body, expected, tolerance", _SET_PHASES)
-def test_a_set_phase_sets_the_frame_to_it_on_the_quantify_executor_too(
-    tmp_path, mocker, body, expected, tolerance
-):
-    seed_file = tmp_path / "seed.toml"
-    seed_file.write_text(toml.dumps(toml.load(get_fixture_path("sim_2q.seed.toml"))))
-    quantify = get_chip_executor(tmp_path, seed_file, calibrator="none")
-
-    try:
-        shares = get_outcome_shares(quantify, body, mocker)
-    finally:
-        quantify.close()
-
-    for outcome, share in shares.items():
-        assert share == pytest.approx(expected.get(outcome, 0.0), abs=tolerance)
-
-
 @pytest.mark.parametrize(
     "meas_return, expected_dims, expected_shape",
     [
@@ -124,7 +103,7 @@ def test_a_set_phase_sets_the_frame_to_it_on_the_quantify_executor_too(
         ("avg", ("acq_index_0",), (1,)),
     ],
 )
-def test_the_acquisitions_are_shaped_as_the_quantify_executor_shapes_them(
+def test_the_acquisitions_are_a_variable_per_channel(
     executor, mocker, meas_return, expected_dims, expected_shape
 ):
     native_config = NativeQobjConfig.from_measurement_settings(
@@ -147,7 +126,7 @@ def test_the_acquisitions_are_shaped_as_the_quantify_executor_shapes_them(
 
 
 def test_the_measurements_of_a_run_of_them_start_together(executor):
-    """As the quantify executor's schedule, as late as possible, starts them"""
+    """As late as possible"""
     program = _get_program(executor, "h $0;\nh $1;\ncz $0, $1;\nh $1;")
 
     body = program.text[program.text.index("qubit[2] q;") :]
@@ -170,11 +149,11 @@ def test_a_circuit_on_a_qubit_the_device_lacks_is_refused(executor):
 
 
 def test_the_twin_is_wired_as_the_hardware_config_connects_the_cluster():
-    """As the quantify executor wires tergite-twin's: drives, the coupler's flux line
+    """Drives, the coupler's flux line
     through the CZ mixer, and the feedline its readout module plays and reads"""
     wiring = get_wiring(
         get_chip_config(),
-        _get_hardware_config(TEST_QUANTIFY_CONFIG_FILE),
+        _get_hardware_config(TEST_HARDWARE_CONFIG_FILE),
         "clusterA",
     ).to_dict()
 
@@ -192,17 +171,17 @@ def test_the_twin_is_wired_as_the_hardware_config_connects_the_cluster():
 
 
 def test_the_hardware_configs_graph_is_read_as_the_pairs_rfqontrol_takes():
-    """qblox-scheduler writes the graph as networkx's node-link data"""
-    config = json.loads(open(TEST_QUANTIFY_CONFIG_FILE).read())
+    """A config may hold the graph as networkx's node-link data"""
+    config = json.loads(open(TEST_HARDWARE_CONFIG_FILE).read())
     links = config["connectivity"]["graph"]["links"]
 
-    graph = _get_hardware_config(TEST_QUANTIFY_CONFIG_FILE)["connectivity"]["graph"]
+    graph = _get_hardware_config(TEST_HARDWARE_CONFIG_FILE)["connectivity"]["graph"]
 
     assert graph == [[link["source"], link["target"]] for link in links]
 
 
 def test_a_readout_module_with_no_input_wired_reads_through_its_first(executor):
-    """As qblox-scheduler takes it, for a hardware config that wires only the output"""
+    """For a hardware config that wires only the output"""
     native_config = NativeQobjConfig.from_measurement_settings(
         meas_level=1, meas_return="single", shots=_SHOTS, n_qubits=2
     )
@@ -233,24 +212,6 @@ def test_the_twins_chip_is_the_backend_configs_with_its_flux_rounding():
     assert get_chip(exact).flux_phase_bins is None
     with pytest.raises(ValueError, match="flux_phase_bins"):
         chip_config.model_validate({**chip_config.model_dump(), "flux_phase_bins": 2})
-
-
-def test_an_rfqontrol_executor_is_initialized_for_its_type(mocker):
-    from services.scheduler.utils import _init_executor
-
-    executor_class = mocker.patch(
-        "libs.quantum_executor.rfqontrol.executor.RfqontrolExecutor"
-    )
-    options = mocker.MagicMock(executor_type="rfqontrol")
-
-    assert _init_executor(options) is executor_class.return_value
-
-
-def test_an_unknown_executor_type_is_refused(mocker):
-    from services.scheduler.utils import _init_executor
-
-    with pytest.raises(ValueError, match="unknown executor type 'qiskit'"):
-        _init_executor(mocker.MagicMock(executor_type="qiskit"))
 
 
 def _get_program(executor: RfqontrolExecutor, body: str):
@@ -288,7 +249,6 @@ def test_a_published_defcal_plays_what_its_gate_plays(
         seed_file,
         phase_direction=phase_direction,
         calibrator="none",
-        executor_type="rfqontrol",
     )
     try:
         _, defcals = get_pulse_calibration(
@@ -402,7 +362,7 @@ def test_measurements_of_one_qubit_follow_each_other_on_rfqontrol(executor):
 
 
 def test_two_measurements_into_one_bit_keep_their_order(executor):
-    """A measurement holds its bit, as on the quantify executor"""
+    """A measurement holds its bit"""
     played = _get_played(executor, "c[0] = measure $0;\nc[0] = measure $1;")
 
     (q12_end,) = [
@@ -514,9 +474,7 @@ def test_the_twins_couplers_start_at_their_calibrated_parking_currents(tmp_path)
     seed["calibration_config"]["coupler"][0]["cz_pulse_dc_bias"] = -2e-4
     seed_file = tmp_path / "seed.toml"
     seed_file.write_text(toml.dumps(seed))
-    executor = get_chip_executor(
-        tmp_path, seed_file, calibrator="none", executor_type="rfqontrol"
-    )
+    executor = get_chip_executor(tmp_path, seed_file, calibrator="none")
 
     try:
         address = executor._twin.rack_addresses["spi_rack"]

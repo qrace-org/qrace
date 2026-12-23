@@ -16,9 +16,9 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-from qblox_scheduler.enums import BinMode
 
-from libs.quantum_executor.quantify.simulated_chip.timeline import (
+from tests.utils.snapshots import to_samples
+from tests.utils.timeline import (
     Acquisition,
     ClockChange,
     Clocks,
@@ -27,7 +27,6 @@ from libs.quantum_executor.quantify.simulated_chip.timeline import (
     Timeline,
     get_turns,
 )
-from tests.utils.snapshots import to_samples
 
 # how far apart samples, frequencies, in hertz, and phases, in turns, may be and be equal
 _SAMPLE_TOLERANCE = 1e-9
@@ -99,7 +98,6 @@ def to_timeline(snapshot: Dict[str, Any], waveforms: Dict[str, Any]) -> Timeline
                     if name != "index"
                 }
                 | {
-                    "bin_mode": BinMode(acquisition["bin_mode"]),
                     "loops": tuple(Loop(*loop) for loop in acquisition["loops"]),
                 }
             )
@@ -129,7 +127,7 @@ def get_qubit_events(timeline: Timeline) -> Dict[str, List[QubitEvent]]:
             frequency=clocks.get_frequency(acquisition.clock, acquisition.start),
             duration=acquisition.duration,
             protocol=acquisition.protocol,
-            bin_mode=str(acquisition.bin_mode.value),
+            bin_mode=acquisition.bin_mode,
         )
         for acquisition in timeline.acquisitions
     ]

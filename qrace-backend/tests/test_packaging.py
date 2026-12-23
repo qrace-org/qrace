@@ -13,7 +13,6 @@
 
 import configparser
 import os
-import re
 import sqlite3
 import subprocess
 import sys
@@ -83,37 +82,6 @@ def test_wheel_migrates_database(wheel_site, tmp_path):
     assert {"job", "alembic_version"} <= tables
 
 
-@pytest.mark.parametrize("calibrator", ["tuner", "bragi"])
-def test_devices_import_without_what_the_packages_leave_out(calibrator):
-    pytest.importorskip(
-        {"tuner": "tergite_tuner", "bragi": "bragi_quantum"}[calibrator]
-    )
-    build_script = (_ROOT / "pkg" / "build.sh").read_text()
-    pruned = re.search(r'^pruned="(.*)"$', build_script, re.MULTILINE)[1].split()
-    stand_ins = _ROOT / "pkg" / "stand-ins"
-    stood_in = {path.stem.lower() for path in stand_ins.iterdir()}
-    missing = [name for name in pruned if name not in stood_in]
-    script = (
-        "import sys\n"
-        f"sys.modules.update(dict.fromkeys({[*missing, 'PyQt5']!r}))\n"
-        "import libs.quantum_executor.quantify.executor\n"
-        f"import libs.quantum_executor.quantify.calibrators.{calibrator}\n"
-        "import pyqtgraph\n"
-        "print(pyqtgraph.__file__)\n"
-    )
-
-    result = subprocess.run(
-        [sys.executable, "-c", script],
-        cwd=_ROOT,
-        env={**os.environ, "PYTHONPATH": str(stand_ins)},
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == str(stand_ins / "pyqtgraph" / "__init__.py")
-
-
 def _run_from_wheel(
     site: Path, cwd: Path, code: str
 ) -> subprocess.CompletedProcess[str]:
@@ -129,34 +97,24 @@ def _run_from_wheel(
     )
 
 
-# what only the executors' and calibrators' extras install, which the core never imports
-_EXTRAS_ONLY = (
-    "qblox_scheduler",
-    "qblox_instruments",
-    "tergite_twin",
-    "threadpoolctl",
-    "networkx",
-    "tabulate",
-    "yaml",
-    "tergite_tuner",
-    "bragi",
-    "rfqontrol",
-)
+# what the calibrator's extra installs, which the core never imports, and rfqontrol, which
+# only the heavy worker's executor imports, so that the API does not
+_NOT_IMPORTED = ("rfqontrol_tuner", "rfqontrol")
 
 
 def test_the_core_imports_with_no_extra_installed():
-    """Every module but the executors' own imports with no extra installed, so the API and
-    the scheduler start whichever executor a device has, or none"""
+    """Every module but the executor's own imports without the control stack, so the API
+    and the scheduler do not load it, nor need the calibrator's extra"""
     script = f"""
 import importlib, importlib.abc, pkgutil, sys
 
 class Blocker(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path=None, target=None):
-        if name.split(".")[0] in {_EXTRAS_ONLY!r}:
+        if name.split(".")[0] in {_NOT_IMPORTED!r}:
             raise ModuleNotFoundError(f"No module named {{name!r}}", name=name)
 
 sys.meta_path.insert(0, Blocker())
-_EXECUTORS = ("libs.quantum_executor.quantify", "libs.quantum_executor.rfqontrol")
+_EXECUTORS = ("libs.quantum_executor.rfqontrol",)
 import main, settings
 for package in ("api", "services", "utils", "libs"):
     for module in pkgutil.walk_packages([package], prefix=package + "."):

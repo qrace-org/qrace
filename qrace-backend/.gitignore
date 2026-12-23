@@ -153,18 +153,14 @@ tests/data/
 data/
 pytest-data/
 
-# qblox-scheduler
+# Qblox programs
 *.hex
 *.q1asm
 
 # env
 *.env
-quantify-config.yml
-!**/fixtures/quantify-config.yml
-quantify-config.**.yml
-!quantify-config.example.yml
-quantify-config.json
-quantify-metadata.yml
+hardware-config.json
+instruments.yml
 calibration.seed.toml
 
 # backend configs

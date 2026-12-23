@@ -10,7 +10,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 """The OpenQASM 3 program that rfqontrol compiles of a circuit the backend parsed: its
-gates, each done by a defcal of the pulses the quantify executor plays for it, and its
+gates, each done by a defcal of its calibrated pulses, and its
 blocks of pulses, on the frames of the hardware config's ports and clocks"""
 
 import math
@@ -78,12 +78,11 @@ def get_program(
     """Gets the program of a circuit, each circuit qubit i being the device's qubit
     qubit_ids[i], which the program declares as q[i]
 
-    Every shot starts idle for the transmons to relax. A gate is done by a defcal of the
-    pulses the quantify executor plays for it; a phase shift on the drive of a qubit whose
-    carrier it moves ahead is negated, as there. The measurements of a run of them start
-    together, as the quantify executor's schedule, as late as possible, starts them, but
-    one into a bit that one before it measures into follows it. A measurement and a capture
-    are each kept under a bit of their own, every shot.
+    Every shot starts idle for the transmons to relax. A gate is done by a defcal of its
+    calibrated pulses; a phase shift on the drive of a qubit whose carrier it moves ahead
+    is negated. The measurements of a run of them start together, but one into a bit that
+    one before it measures into follows it. A measurement and a capture are each kept
+    under a bit of their own, every shot.
 
     Args:
         circuit: the circuit, as the backend parsed it
@@ -272,6 +271,9 @@ class _Writer:
         return -1 if qubit_id in self.ahead else 1
 
     def _add_rxy_defcal(self, index: int) -> None:
+        # written once, as formatting a pulse's samples takes longer than the gate
+        if f"rxy {index}" in self.defcals:
+            return
         qubit_id, qubit = self._get_qubit(index)
         drive = self._get_drive_frame(qubit)
         # the samples the published x plays, so that a job's copy of it plays the same
@@ -315,6 +317,8 @@ class _Writer:
         )
 
     def _add_cz_defcal(self, control: int, target: int) -> None:
+        if f"cz {control} {target}" in self.defcals:
+            return
         control_id, control_qubit = self._get_qubit(control)
         target_id, target_qubit = self._get_qubit(target)
         coupler = self.device.get_coupler(control_id, target_id)
@@ -414,7 +418,7 @@ class _Writer:
 
     def _get_block_statements(self, op: gates.PulseOperation, frame: str) -> List[str]:
         """Gets the statements of a block's operation on a frame, which hold the frame as
-        long as the quantify executor's do"""
+        long as a sequencer takes over it"""
         grid = f"delay[{_format_duration(TIMEGRID)}] {frame};"
         is_ahead_drive = (
             op.frame.kind == "drive" and op.frame.qubit_ids[0] in self.ahead
@@ -432,11 +436,16 @@ class _Writer:
                     _format_complex(first) if first.imag else _format_number(first.real)
                 )
                 duration = _format_duration(len(op.samples) * SAMPLE_TIME)
-                return [f"play({frame}, constant({level}, {duration}));"]
+                play = f"play({frame}, constant({level}, {duration}));"
+                return [play, *_get_padding(frame, len(op.samples) * SAMPLE_TIME)]
             self.waveforms += 1
             name = f"w{self.waveforms}"
             samples = ", ".join(_format_complex(sample) for sample in op.samples)
-            return [f"waveform {name} = {{{samples}}};", f"play({frame}, {name});"]
+            return [
+                f"waveform {name} = {{{samples}}};",
+                f"play({frame}, {name});",
+                *_get_padding(frame, len(op.samples) * SAMPLE_TIME),
+            ]
         if isinstance(op, gates.ShiftPhase):
             return [f"shift_phase({frame}, {_format_number(sign * op.phase)});", grid]
         if isinstance(op, gates.SetPhase):
@@ -451,7 +460,7 @@ class _Writer:
             )
             return [f"{verb}({frame}, {_format_number(op.frequency)});", grid]
         if isinstance(op, gates.FrameDelay):
-            return [f"delay[{_format_duration(op.duration)}] {frame};"]
+            return [f"delay[{_format_duration(_to_grid_after(op.duration))}] {frame};"]
         if isinstance(op, gates.Capture):
             qubit = get_element_name(op.frame.qubit_ids[0])
             port, frequency, _ = self.frames.declared[frame]
@@ -463,11 +472,27 @@ class _Writer:
             self.labels[op.channel] = f"{CAPTURED}[{self.captured}]"
             statement = (
                 f"{CAPTURED}[{self.captured}] = capture_v1({acquisition}, "
-                f"{_format_duration(math.ceil(round(op.duration / TIMEGRID, 9)) * TIMEGRID)});"
+                f"{_format_duration(_to_grid_after(op.duration))});"
             )
             self.captured += 1
-            return [f"barrier {frame}, {acquisition};", statement]
+            # the capture holds the readout's frame as it does the acquisition's
+            barrier = f"barrier {frame}, {acquisition};"
+            return [barrier, statement, barrier]
         raise UnsupportedCircuitError(f"{type(op).__name__} is not supported")
+
+
+def _to_grid_after(seconds: float) -> float:
+    """The first time on the sequencers' grid at or after the given one, in seconds"""
+    return math.ceil(round(seconds / TIMEGRID, 6)) * TIMEGRID
+
+
+def _get_padding(frame: str, seconds: float) -> List[str]:
+    """The delay, if any, that brings a frame from the end of an operation of the given
+    duration to the grid, where what follows on it starts"""
+    padding = _to_grid_after(seconds) - seconds
+    if padding < SAMPLE_TIME / 2:
+        return []
+    return [f"delay[{_format_duration(padding)}] {frame};"]
 
 
 def _format_number(value: float) -> str:

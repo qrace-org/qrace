@@ -44,7 +44,6 @@ from ..base.calibrator import (
 )
 from ..base.circuits import CircuitExperiment, QasmCircuit
 from ..base.executor import QuantumExecutor
-from ..base.pulse_limits import get_calibrated_frame_frequencies
 from ..base.qasm import to_native_circuit
 from ..base.quantum_job import get_experiment_name
 from ..base.quantum_job.dtos import MeasRet, NativeQobjConfig
@@ -53,11 +52,11 @@ from ..utils.instruments import (
     CLUSTER_INSTRUMENT_TYPE,
     SPI_RACK_INSTRUMENT_TYPE,
     InstrumentConfig,
-    QuantifyMetadata,
+    Instruments,
 )
 from ..utils.logger import ExperimentLogger
 from .defcals import add_pulse_calibration
-from .device import get_ahead_qubits, get_device
+from .device import get_ahead_qubits, get_device, get_frame_frequencies
 from .hardware import CalibrationHardware
 from .program import Program, get_program
 from .twin import get_biases, get_chip, get_modules, get_wiring
@@ -66,8 +65,6 @@ from .twin import get_biases, get_chip, get_modules, get_wiring
 # simulates each shot, which takes far longer than the shot, as the CZ's benchmarking's
 # sequences of many two-qubit Cliffords do
 _TWIN_TIMEOUT = 1800.0
-# the executor's type, as BCC_EXECUTOR_TYPE names it
-EXECUTOR_TYPE = "rfqontrol"
 # how long a cluster may take to answer, and to finish beyond what its program plays
 CLUSTER_TIMEOUT = 10.0
 # the same of the twin of a simulated chip, which answers once it has played the chip
@@ -98,8 +95,8 @@ class RfqontrolExecutor(QuantumExecutor):
 
     def __init__(
         self,
-        quantify_config_file: Path,
-        quantify_metadata_file: Path,
+        hardware_config_file: Path,
+        instruments_file: Path,
         backend_config: BackendConfig,
         *,
         data_dir: Path,
@@ -108,13 +105,12 @@ class RfqontrolExecutor(QuantumExecutor):
         calib_spi_conf: Optional[Path] = None,
         calib_seed_file: Optional[Path] = None,
         calibrator: CalibratorName = "none",
-        **kwargs: Any,
     ) -> None:
         """
         Args:
-            quantify_config_file: the clusters' hardware config, qblox-scheduler's, which
-                rfqontrol reads as it is
-            quantify_metadata_file: the instruments: the clusters' addresses
+            hardware_config_file: the clusters' Qblox hardware compilation config, which
+                rfqontrol reads
+            instruments_file: the instruments: the clusters' addresses and modules
             backend_config: the device's backend config, with its calibration
             data_dir: the directory where to save experiment data
             calib_node_conf: the calibrator's settings of each node
@@ -125,8 +121,10 @@ class RfqontrolExecutor(QuantumExecutor):
                 recalibrates it
 
         Raises:
-            ValueError: the calibrator {name} runs on the {executors} executor, not ...
-            ValueError: a simulated chip plays behind one cluster, but the metadata lists {n}
+            ValueError: a dummy cluster plays on a simulated chip, but there is none
+            ValueError: a simulated chip plays behind dummy instruments, but {name} is not
+            ValueError: a simulated chip plays behind one cluster, but the instruments file
+                lists {n}
             RfqontrolError: the twin cannot start, or a cluster cannot be reached
         """
         super().__init__(data_dir=data_dir, backend_config=backend_config)
@@ -140,19 +138,18 @@ class RfqontrolExecutor(QuantumExecutor):
                 spi_config=Path(calib_spi_conf or ""),
                 node_config=Path(calib_node_conf or ""),
             ),
-            EXECUTOR_TYPE,
         )
-        self.hardware_config = _get_hardware_config(quantify_config_file)
+        self.hardware_config = _get_hardware_config(hardware_config_file)
         # read once, and checked there, for rfqontrol to compile with
         self._hardware_config = HardwareConfig.from_dict(self.hardware_config)
         self._device_config = DeviceConfig(
             name=backend_config.general_config.name,
             scheduling_strategy=SchedulingStrategy.ALAP,
         )
-        self.metadata = QuantifyMetadata.from_yaml(quantify_metadata_file)
+        self.instruments = Instruments.from_yaml(instruments_file)
         self._clusters = {
             name: conf
-            for name, conf in self.metadata.root.items()
+            for name, conf in self.instruments.root.items()
             if conf.instrument_type == CLUSTER_INSTRUMENT_TYPE
         }
         self._rack = self._get_rack()
@@ -226,7 +223,7 @@ class RfqontrolExecutor(QuantumExecutor):
         Returns:
             xarray.Dataset of results, one data variable per acquisition channel
         """
-        delay = self.metadata.experiment_delay
+        delay = self.instruments.experiment_delay
         if delay > 0:
             time.sleep(delay)
         compiled = experiment.schedule
@@ -313,7 +310,7 @@ class RfqontrolExecutor(QuantumExecutor):
         self._ahead = get_ahead_qubits(
             self._device, self.backend_config, self.hardware_config
         )
-        self._frame_frequencies = get_calibrated_frame_frequencies(self.backend_config)
+        self._frame_frequencies = get_frame_frequencies(self.backend_config)
 
     def _get_compiled(self, program: Program, shots: int) -> CompiledProgram:
         """Compiles a program to each cluster's instructions
@@ -321,7 +318,7 @@ class RfqontrolExecutor(QuantumExecutor):
         Raises:
             UnsupportedCircuitError: rfqontrol refuses the program
         """
-        # as late as possible, as qblox-scheduler compiles the quantify executor's jobs
+        # as late as possible, so that a gate ends as the next on its qubits starts
         try:
             schedule = rfqontrol.convert_to_schedule(
                 program.text,
@@ -340,18 +337,41 @@ class RfqontrolExecutor(QuantumExecutor):
 
     def _start_twin(self) -> Optional[Twin]:
         """Starts the twin of the simulated chip of the backend config's simulator
-        section, behind the metadata's one cluster; none for a device on clusters
+        section, behind the instruments' one dummy cluster; none for a device on clusters
 
         Raises:
-            ValueError: a simulated chip plays behind one cluster, but the metadata lists {n}
+            ValueError: a dummy cluster plays on a simulated chip, but there is none
+            ValueError: a simulated chip plays behind dummy instruments, but {name} is not
+            ValueError: a simulated chip plays behind one cluster, but the instruments file
+                lists {n}
         """
         simulator = self.backend_config.simulator
         if simulator is None:
+            dummies = [name for name, conf in self._clusters.items() if conf.is_dummy]
+            if dummies:
+                raise ValueError(
+                    f"{', '.join(dummies)} is a dummy cluster, which plays on a simulated "
+                    "chip: add a [simulator.chip] section to the backend config, or set "
+                    "is_dummy to false for a real cluster"
+                )
             return None
+        real = [
+            name
+            for name, conf in {
+                **self._clusters,
+                **dict([self._rack] if self._rack else []),
+            }.items()
+            if not conf.is_dummy
+        ]
+        if real:
+            raise ValueError(
+                "a simulated chip plays behind dummy instruments, but "
+                f"{', '.join(real)} is not one"
+            )
         if len(self._clusters) != 1:
             raise ValueError(
-                f"a simulated chip plays behind one cluster, but the instruments' "
-                f"metadata lists {len(self._clusters)}"
+                f"a simulated chip plays behind one cluster, but the instruments file "
+                f"lists {len(self._clusters)}"
             )
         ((name, conf),) = self._clusters.items()
         if self._rack is not None and self._spi_config_file.is_file():
@@ -392,17 +412,17 @@ class RfqontrolExecutor(QuantumExecutor):
         logging.info(f"parked the twin's couplers at {currents}")
 
     def _get_rack(self) -> Optional[Tuple[str, InstrumentConfig]]:
-        """Gets the SPI rack the metadata lists, by its name, if it lists one"""
+        """Gets the SPI rack of the instruments, by its name, if there is one"""
         racks = [
             (name, conf)
-            for name, conf in self.metadata.root.items()
+            for name, conf in self.instruments.root.items()
             if conf.instrument_type == SPI_RACK_INSTRUMENT_TYPE
         ]
         return racks[0] if racks else None
 
     def _get_spi_port(self) -> Optional[str]:
         """Gets the port of the SPI rack that sets the couplers' currents: the twin's
-        emulated rack for a simulated chip, else the metadata's real one; none if there
+        emulated rack for a simulated chip, else the instruments' real one; none if there
         is none, or it is a dummy"""
         if self._rack is None:
             return None
@@ -427,7 +447,7 @@ class RfqontrolExecutor(QuantumExecutor):
 
 def _get_hardware_config(file: Path) -> Dict[str, Any]:
     """Reads the clusters' hardware config, its connectivity as the pairs rfqontrol takes
-    where it is networkx's node-link data, as qblox-scheduler writes it"""
+    where it is networkx's node-link data"""
     config = json.loads(Path(file).read_text())
     connectivity = config.get("connectivity") or {}
     graph = connectivity.get("graph")

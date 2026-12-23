@@ -18,8 +18,14 @@ from libs.device_parameters import BackendConfig, DeviceCalibration
 from libs.device_parameters.dtos import GateDefcal, PulseFrame
 
 from ..base import gates
-from ..base.pulse_limits import get_calibrated_frame_frequencies
-from .device import Coupler, Device, get_ahead_qubits, get_device, get_element_name
+from .device import (
+    Coupler,
+    Device,
+    get_ahead_qubits,
+    get_device,
+    get_element_name,
+    get_frame_frequencies,
+)
 from .waveforms import (
     SAMPLE_TIME,
     format_number,
@@ -79,7 +85,7 @@ def get_pulse_calibration(
     """
     if backend_config.calibration_config is None:
         return [], []
-    frequencies = get_calibrated_frame_frequencies(backend_config)
+    frequencies = get_frame_frequencies(backend_config)
     qubit_numbers = backend_config.device_config.qubit_numbers
     device = get_device(backend_config)
     ahead = get_ahead_qubits(device, backend_config, hardware_config or {})
@@ -132,7 +138,8 @@ def _get_defcals(
             continue
         flux = f"{coupler.name}_coupler"
         if flux not in frequencies:
-            continue
+            # it has no frame to play on, so its cz is its phase corrections alone
+            flux = None
         body = _get_cz_body(coupler, flux, ahead)
         indices = [
             qubit_numbers.index(coupler.parent),
@@ -142,12 +149,12 @@ def _get_defcals(
         yield _get_defcal("cz", indices[::-1], body)
 
 
-def _get_cz_body(coupler: Coupler, flux: str, ahead: Set[int]) -> str:
+def _get_cz_body(coupler: Coupler, flux: Optional[str], ahead: Set[int]) -> str:
     """Gets the statements of a coupler's cz: its flux pulse between its waits, and then
     its qubits' phase corrections, negated on a carrier they move ahead, as a cal block
-    negates them again"""
+    negates them again; the corrections alone where its flux has no frame"""
     lines = []
-    if coupler.duration > 0:
+    if flux is not None and coupler.duration > 0:
         wait = _get_wait(flux, coupler.wait)
         lines.append(
             f"waveform square = {format_samples(get_soft_square_samples(coupler))};"
@@ -159,7 +166,8 @@ def _get_cz_body(coupler: Coupler, flux: str, ahead: Set[int]) -> str:
         f"{get_element_name(qubit_id)}_drive"
         for qubit_id in (coupler.parent, coupler.child)
     ]
-    lines.append(f"barrier {flux}, {', '.join(drives)};")
+    if flux is not None:
+        lines.append(f"barrier {flux}, {', '.join(drives)};")
     for qubit_id, drive, phase in (
         (coupler.parent, drives[0], coupler.parent_phase),
         (coupler.child, drives[1], coupler.child_phase),

@@ -10,8 +10,9 @@ cluster0:
   # Ip address of the cluster
   ip_address: 192.168.78.101
 
-  # whether to attempt connecting to the real cluster or to return dummy result for test purposes
-  is_dummy: true
+  # true for a simulated device's cluster, which rfqontrol's twin plays with the chip of the
+  # backend config's [simulator.chip]; a device with no chip must have false
+  is_dummy: false
 
   # Delay in seconds to wait before each experiment execution within a single job.
   # Applies to every experiment in the job, including the first one.
@@ -19,7 +20,7 @@ cluster0:
   # Default is 0 (no delay).
   experiment_delay: 10
 
-  # this would only be used to set up dummy cluster modules, those of quantify-config.json:
+  # the modules of a simulated device's cluster, those of hardware-config.json:
   # the qubits' drive lines, then the couplers' flux lines, then the readout of all three
   modules:
     "7":
@@ -41,7 +42,7 @@ spi_rack0:
   instrument_type: SPI-Rack
   # on Posix port looks like this
   port: "/dev/ttyACM0"
-  # true, as the cluster's, until the device's real SPI rack is on the port
+  # true until the device's real SPI rack is on the port
   is_dummy: true
   parking_current: 1e-4
 

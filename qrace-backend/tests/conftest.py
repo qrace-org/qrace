@@ -58,15 +58,6 @@ def _run_in_the_test_root():
 
 
 @pytest.fixture(autouse=True, scope="session")
-def _close_cached_instruments():
-    """Closes the dummy clusters MockQuantifyExecutor keeps from test to test"""
-    yield
-    from libs.quantum_executor.quantify.executor import QuantifyExecutor
-
-    QuantifyExecutor._close_cached_instruments()
-
-
-@pytest.fixture(autouse=True, scope="session")
 def _configure_logging_for_tests():
     """Configure logging for tests"""
     # so that the errors are seen in the terminal

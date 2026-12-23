@@ -23,8 +23,8 @@ _ROOT = Path(__file__).parents[1]
 _EXAMPLES = {
     "backend_settings": _ROOT / "backend_config.example.toml",
     "calibration_seed": _ROOT / "calibration.seed.example.toml",
-    "quantify_config_file": _ROOT / "quantify-config.example.json",
-    "quantify_metadata_file": _ROOT / "quantify-metadata.example.yml",
+    "hardware_config_file": _ROOT / "hardware-config.example.json",
+    "instruments_file": _ROOT / "instruments.example.yml",
     "calibration_device_config_file": _ROOT / "calib_device_config.example.toml",
     "calibration_node_config_file": _ROOT / "node_config.example.toml",
     "calibration_spi_config_file": _ROOT / "spi_config.example.toml",

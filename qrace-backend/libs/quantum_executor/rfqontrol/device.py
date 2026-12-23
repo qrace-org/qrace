@@ -9,8 +9,7 @@
 # Any modifications or derivative works of this code must retain this
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
-"""The pulses of a device's gates on the rfqontrol executor, from its calibration: those
-the quantify executor's transmons and couplers play, as qblox-scheduler plays them"""
+"""The pulses of a device's gates on the rfqontrol executor, from its calibration"""
 
 import math
 from dataclasses import dataclass
@@ -19,14 +18,16 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from libs.device_parameters.dtos import CalibrationValue, CouplerCalibration
 
+from ..base.pulse_limits import get_calibrated_frame_frequencies
+
 # a Qblox sequencer's grid, which the calibration's durations are rounded to
 TIMEGRID = 4e-9
-# how long a reset idles a transmon, as the quantify executor's does
+# how long a reset idles a transmon
 RESET_DURATION = 300e-6
 # how long every shot starts idle, for the transmons to relax
 RELAXATION_DURATION = 500e-6
 # the standard deviations a DRAG pulse's duration spans: its sigma is the duration over twice
-# this, and its motzoi times sigma is qblox-scheduler's beta
+# this, and its motzoi times sigma is the beta of a Qblox DRAG pulse
 DRAG_NR_SIGMA = 4
 
 
@@ -40,7 +41,7 @@ class Qubit:
         frequency: its drive frequency, of its 0-1 transition
         amp180: the amplitude of its pi pulse
         duration: the duration of its pi pulse, on the grid
-        beta: its DRAG coefficient, in seconds, as qblox-scheduler's
+        beta: its DRAG coefficient, in seconds
         readout_frequency: its resonator's
         readout_amplitude: the amplitude of its readout pulse
         readout_duration: the duration of its readout pulse, on the grid
@@ -77,7 +78,7 @@ class Qubit:
 
 @dataclass(frozen=True)
 class Coupler:
-    """A coupler's calibrated CZ, as the quantify executor plays it: a wait, a soft square
+    """A coupler's calibrated CZ: a wait, a soft square
     pulse on its flux line at its frequency, a wait again, then a phase correction of each
     of its transmons
 
@@ -181,6 +182,23 @@ def get_device(backend_config: BackendConfig) -> Device:
         if settings is not None and {settings.parent, settings.child} <= set(qubits):
             couplers[(settings.parent, settings.child)] = settings
     return Device(qubits=qubits, couplers=couplers)
+
+
+def get_frame_frequencies(backend_config: BackendConfig) -> Dict[str, float]:
+    """Gets the calibrated frequency of each frame a job may play on; a frame of no
+    calibrated frequency, or of 0 Hz, as an uncalibrated coupler's, is left out
+
+    Args:
+        backend_config: the device's backend config, with its calibration
+
+    Returns:
+        the frequencies in hertz, by the frames' names, e.g. q12_drive
+    """
+    return {
+        name: frequency
+        for name, frequency in get_calibrated_frame_frequencies(backend_config).items()
+        if frequency and not math.isnan(frequency)
+    }
 
 
 def get_default_phase_direction(

@@ -69,9 +69,9 @@ class DeviceSettings(BaseSettings):
 
     backend_settings: str = str(_ROOT_PATH / "backend_config.toml")
     calibration_seed: str = str(_ROOT_PATH / "calibration.seed.toml")
-    # what recalibrates the device: tuner, bragi, rfqontrol-tuner, each installed by the
-    # backend's extra of its name, or none
-    calibrator: Literal["tuner", "bragi", "rfqontrol-tuner", "none"] = "tuner"
+    # what recalibrates the device: rfqontrol-tuner, installed by the backend's extra of its
+    # name, or none
+    calibrator: Literal["rfqontrol-tuner", "none"] = "none"
     calibration_node_config_file: Path = _ROOT_PATH / "node_config.calib.toml"
     calibration_device_config_file: Path = _ROOT_PATH / "device_config.calib.toml"
     calibration_spi_config_file: Path = _ROOT_PATH / "spi_config.calib.toml"
@@ -95,18 +95,10 @@ class DeviceSettings(BaseSettings):
     private_key_file: Path = _ROOT_PATH / "private-bcc-key.pem"
     private_key_password: Optional[bytes] = None
 
-    # what runs the circuits: quantify, with qblox-scheduler, or rfqontrol; a backend config
-    # with a simulator section runs either on a simulated chip
-    executor_type: Literal["quantify", "rfqontrol"] = "quantify"
-    # the cluster or other instrument set-up; see quantify-config.example.yml and
-    # quantify-metadata.example.yml
-    quantify_config_file: Path = _ROOT_PATH / "quantify-config.json"
-    quantify_metadata_file: Path = _ROOT_PATH / "quantify-metadata.yml"
-    # whether to restore the SPI currents during circuit execution
-    should_restore_currents: bool = False
-    is_cluster_reset_allowed: bool = Field(
-        False, validation_alias="BCC_ARE_CLUSTERS_RESETTABLE"
-    )
+    # the clusters' hardware config and the instruments; see hardware-config.example.json
+    # and instruments.example.yml
+    hardware_config_file: Path = _ROOT_PATH / "hardware-config.json"
+    instruments_file: Path = _ROOT_PATH / "instruments.yml"
 
     max_time_slot_length: float = 6 * 60 * 60
     min_time_slot_length: float = 2 * 60
@@ -222,8 +214,8 @@ class DeviceSettings(BaseSettings):
         "calibration_node_config_file",
         "calibration_device_config_file",
         "calibration_spi_config_file",
-        "quantify_config_file",
-        "quantify_metadata_file",
+        "hardware_config_file",
+        "instruments_file",
     )
     @classmethod
     def make_path_absolute(cls, path: str | Path) -> str | Path:

@@ -57,16 +57,16 @@ TEST_CALIBRATION_NODE_CONFIG_FILE = _PROJECT_ROOT / "node_config.example.toml"
 TEST_CALIBRATION_SPI_CONFIG_FILE = get_fixture_path("dummy_spi_config.calib.toml")
 TEST_CALIBRATION_DEVICE_CONFIG_FILE = _PROJECT_ROOT / "calib_device_config.example.toml"
 
-TEST_QUANTIFY_CONFIG_FILE = get_fixture_path("dummy-quantify-config.json")
-TEST_QUANTIFY_METADATA_FILE = get_fixture_path("dummy-quantify-metadata.yml")
-TEST_BROKEN_QUANTIFY_METADATA_FILE = get_fixture_path("broken-quantify-metadata.yml")
-TEST_BROKEN_QUANTIFY_CONFIG_FILE = get_fixture_path("broken-quantify-config.json")
+TEST_HARDWARE_CONFIG_FILE = get_fixture_path("dummy-hardware-config.json")
+TEST_INSTRUMENTS_FILE = get_fixture_path("dummy-instruments.yml")
+TEST_BROKEN_INSTRUMENTS_FILE = get_fixture_path("broken-instruments.yml")
+TEST_BROKEN_HARDWARE_CONFIG_FILE = get_fixture_path("broken-hardware-config.json")
 
 TEST_BACKEND_SETTINGS_FILE = get_fixture_path("backend_config.toml")
 TEST_SIMQ1_BACKEND_SETTINGS_FILE = get_fixture_path("backend_config.simq1.toml")
 TEST_SIMQ2_BACKEND_SETTINGS_FILE = get_fixture_path("backend_config.simq2.toml")
 
-TEST_QUANTIFY_SEED_FILE = get_fixture_path("dummy_quantify.seed.toml")
+TEST_SYSTEM_SEED_FILE = get_fixture_path("dummy_system.seed.toml")
 TEST_SIM_1Q_SEED_FILE = get_fixture_path("sim_1q.seed.toml")
 TEST_SIM_2Q_SEED_FILE = get_fixture_path("sim_2q.seed.toml")
 TEST_MSS_PUBLIC_KEY_PATH = get_fixture_path("mss_public_key.pem")
@@ -118,10 +118,10 @@ def setup_test_env():
     environ["BCC_DEFAULT_PREFIX"] = TEST_DEFAULT_PREFIX
     environ["BCC_STORAGE_ROOT"] = TEST_STORAGE_ROOT
     environ["BCC_BACKEND_SETTINGS"] = TEST_BACKEND_SETTINGS_FILE
-    environ["BCC_CALIBRATION_SEED"] = TEST_QUANTIFY_SEED_FILE
+    environ["BCC_CALIBRATION_SEED"] = TEST_SYSTEM_SEED_FILE
 
-    environ["BCC_QUANTIFY_CONFIG_FILE"] = TEST_QUANTIFY_CONFIG_FILE
-    environ["BCC_QUANTIFY_METADATA_FILE"] = TEST_QUANTIFY_METADATA_FILE
+    environ["BCC_HARDWARE_CONFIG_FILE"] = TEST_HARDWARE_CONFIG_FILE
+    environ["BCC_INSTRUMENTS_FILE"] = TEST_INSTRUMENTS_FILE
     environ["BCC_CALIBRATION_NODE_CONFIG_FILE"] = f"{TEST_CALIBRATION_NODE_CONFIG_FILE}"
     environ["BCC_CALIBRATION_DEVICE_CONFIG_FILE"] = (
         f"{TEST_CALIBRATION_DEVICE_CONFIG_FILE}"
@@ -140,7 +140,7 @@ def setup_test_env():
     environ["BCC_PORT"] = f"{TEST_BCC_PORT}"
 
     environ["BCC_MSS_APP_TOKEN"] = TEST_MSS_APP_TOKEN
-    environ["BCC_QUANTIFY_CONFIG_FILE"] = TEST_QUANTIFY_CONFIG_FILE
+    environ["BCC_HARDWARE_CONFIG_FILE"] = TEST_HARDWARE_CONFIG_FILE
 
     environ["BCC_MAX_TIME_SLOT_LENGTH"] = f"{TEST_MAX_TIME_SLOT_LENGTH}"
     environ["BCC_MIN_TIME_SLOT_LENGTH"] = f"{TEST_MIN_TIME_SLOT_LENGTH}"

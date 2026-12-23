@@ -18,7 +18,7 @@ import numpy as np
 import toml
 
 from libs.quantum_executor.base import gates
-from tests.utils.env import TEST_QUANTIFY_SEED_FILE
+from tests.utils.env import TEST_SYSTEM_SEED_FILE
 
 # frequencies within reach of the dummy hardware config's local oscillators, which the
 # test seed's q13 and q14 are not, and a coupler of q12 and q13 whose CZ plays a pulse
@@ -107,7 +107,7 @@ def get_gate_level_seed() -> Dict[str, Any]:
     Returns:
         the seed, as toml loads it
     """
-    seed = toml.load(TEST_QUANTIFY_SEED_FILE)
+    seed = toml.load(TEST_SYSTEM_SEED_FILE)
     calibration = seed["calibration_config"]
     for qubit in calibration["qubit"]:
         qubit["frequency"] = REACHABLE_QUBIT_FREQUENCIES.get(

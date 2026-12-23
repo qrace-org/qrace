@@ -18,15 +18,15 @@ from pytest_lazy_fixtures import lf as lazy_fixture
 from tests.utils.fixtures import load_fixture
 
 FASTAPI_CLIENTS = [
-    lazy_fixture("quantify_rest_client"),
+    lazy_fixture("system_rest_client"),
     lazy_fixture("sim_1q_rest_client"),
     lazy_fixture("sim_2q_rest_client"),
 ]
 # those of the device on clusters alone, which recalibrates, as the simulated ones do not
-QUANTIFY_CLIENT_AND_WORKER_TUPLES = [
-    (lazy_fixture("quantify_rest_client"), lazy_fixture("quantify_worker")),
+SYSTEM_CLIENT_AND_WORKER_TUPLES = [
+    (lazy_fixture("system_rest_client"), lazy_fixture("system_worker")),
 ]
-CLIENT_AND_WORKER_TUPLES = QUANTIFY_CLIENT_AND_WORKER_TUPLES + [
+CLIENT_AND_WORKER_TUPLES = SYSTEM_CLIENT_AND_WORKER_TUPLES + [
     (lazy_fixture("sim_1q_rest_client"), lazy_fixture("sim_1q_worker")),
     (lazy_fixture("sim_2q_rest_client"), lazy_fixture("sim_2q_worker")),
 ]
@@ -48,12 +48,12 @@ INVALID_CREATE_BOOKINGS_PARAMS = [
 
 SIM_1Q_JOBS_FOR_UPLOAD = load_fixture("jobs_to_upload_simulator_1q.json")
 SIM_2Q_JOBS_FOR_UPLOAD = load_fixture("jobs_to_upload_simulator_2q.json")
-QUANTIFY_JOBS_FOR_UPLOAD = load_fixture("jobs_to_upload.json")
+SYSTEM_JOBS_FOR_UPLOAD = load_fixture("jobs_to_upload.json")
 INVALID_JOBS_FOR_UPLOAD = load_fixture("invalid_jobs_to_upload.json")
 
-QUANTIFY_UPLOAD_JOB_PARAMS = [
-    (lazy_fixture("quantify_rest_client"), lazy_fixture("quantify_worker"), job)
-    for job in QUANTIFY_JOBS_FOR_UPLOAD
+SYSTEM_UPLOAD_JOB_PARAMS = [
+    (lazy_fixture("system_rest_client"), lazy_fixture("system_worker"), job)
+    for job in SYSTEM_JOBS_FOR_UPLOAD
 ]
 SIM_1Q_UPLOAD_JOB_PARAMS = [
     (lazy_fixture("sim_1q_rest_client"), lazy_fixture("sim_1q_worker"), job)
@@ -64,12 +64,12 @@ SIM_2Q_UPLOAD_JOB_PARAMS = [
     for job in SIM_2Q_JOBS_FOR_UPLOAD
 ]
 STATIC_PROPERTIES_PARAMS = [
-    (lazy_fixture("quantify_rest_client"), load_fixture("static_properties.json")),
+    (lazy_fixture("system_rest_client"), load_fixture("static_properties.json")),
     (lazy_fixture("sim_1q_rest_client"), load_fixture("static_properties.simq1.json")),
     (lazy_fixture("sim_2q_rest_client"), load_fixture("static_properties.simq2.json")),
 ]
 DYNAMIC_PROPERTIES_PARAMS = [
-    (lazy_fixture("quantify_rest_client"), load_fixture("dynamic_properties.json")),
+    (lazy_fixture("system_rest_client"), load_fixture("dynamic_properties.json")),
     (
         lazy_fixture("sim_1q_rest_client"),
         load_fixture("dynamic_properties.simq1.json"),
@@ -81,11 +81,11 @@ DYNAMIC_PROPERTIES_PARAMS = [
 ]
 
 SIMPLE_UPLOAD_JOB_PARAMS = (
-    QUANTIFY_UPLOAD_JOB_PARAMS + SIM_1Q_UPLOAD_JOB_PARAMS + SIM_2Q_UPLOAD_JOB_PARAMS
+    SYSTEM_UPLOAD_JOB_PARAMS + SIM_1Q_UPLOAD_JOB_PARAMS + SIM_2Q_UPLOAD_JOB_PARAMS
 )
 
 ALL_UPLOAD_JOB_PARAMS = (
-    [(*args, {"0x0": 750}, "system_test") for args in QUANTIFY_UPLOAD_JOB_PARAMS]
+    [(*args, {"0x0": 750}, "system_test") for args in SYSTEM_UPLOAD_JOB_PARAMS]
     + [(*args, {"0x0": 750}, "sim_1q") for args in SIM_1Q_UPLOAD_JOB_PARAMS]
     + [(*args, {"0x0": 400, "0x3": 400}, "sim_2q") for args in SIM_2Q_UPLOAD_JOB_PARAMS]
     # the bell state of 00 and 11 == ~512
@@ -93,7 +93,7 @@ ALL_UPLOAD_JOB_PARAMS = (
 
 # client, worker, job, device_name
 VIEW_JOBS_PARAMS = (
-    [(*args, "system_test") for args in QUANTIFY_UPLOAD_JOB_PARAMS]
+    [(*args, "system_test") for args in SYSTEM_UPLOAD_JOB_PARAMS]
     + [(*args, "sim_1q") for args in SIM_1Q_UPLOAD_JOB_PARAMS]
     + [(*args, "sim_2q") for args in SIM_2Q_UPLOAD_JOB_PARAMS]
 )

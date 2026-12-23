@@ -41,7 +41,7 @@ def test_online_date_defaults_to_when_the_config_is_made():
     "backend_config_file, seed_file",
     [
         ("backend_config.simq2.toml", "sim_2q.seed.toml"),
-        ("backend_config.toml", "dummy_quantify.seed.toml"),
+        ("backend_config.toml", "dummy_system.seed.toml"),
     ],
 )
 def test_couplers_of_a_config_take_their_qubits_from_its_coupling_dict(
@@ -197,7 +197,7 @@ def test_device_lists_the_gates_gate_level_jobs_compile(settings, seed, expected
 def test_a_simulator_section_takes_a_chip():
     config = BackendConfig.from_toml(
         get_fixture_path("backend_config.simq2.toml"),
-        get_fixture_path("dummy_quantify.seed.toml"),
+        get_fixture_path("dummy_system.seed.toml"),
     )
 
     assert sorted(config.simulator.chip.qubits) == ["q12", "q13"]
@@ -210,7 +210,7 @@ def test_a_simulator_section_takes_a_chip():
 def test_a_simulated_chip_takes_a_noise_seed():
     config = BackendConfig.from_toml(
         get_fixture_path("backend_config.simq1.toml"),
-        get_fixture_path("dummy_quantify.seed.toml"),
+        get_fixture_path("dummy_system.seed.toml"),
     )
 
     assert config.simulator.chip.noise_seed == 1

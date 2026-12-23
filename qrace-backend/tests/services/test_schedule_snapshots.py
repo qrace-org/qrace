@@ -11,8 +11,8 @@
 # that they have been altered from the originals.
 """Tests that random circuits play on each qubit what they played before the refactor
 
-The snapshots are of the schedules the backend at e9f2dea1 compiled from the PulseQobjs
-of the SDK of v2026.06.0; dev/schedule_snapshots/generate.sh writes them. That backend
+The snapshots are of the schedules the backend at e9f2dea1 compiled with quantify-scheduler
+from the PulseQobjs of the SDK of v2026.06.0. That backend
 delayed each instruction by a grid interval per instruction before it on its channel, so
 what is compared is what each qubit gets, and how long it idles, not exactly when.
 """
@@ -21,16 +21,18 @@ import json
 from typing import Any, Dict, Generator
 
 import pytest
+import rfqontrol
 import toml
 
 from libs.device_parameters import BackendConfig
 from libs.quantum_executor.base.circuits import CircuitJobParams, QasmCircuit
 from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig
-from libs.quantum_executor.quantify.simulated_chip.timeline import (
-    Timeline,
-    get_timeline,
+from libs.quantum_executor.rfqontrol.executor import RfqontrolExecutor
+from tests.utils.env import (
+    TEST_BACKEND_SETTINGS_FILE,
+    TEST_HARDWARE_CONFIG_FILE,
+    TEST_INSTRUMENTS_FILE,
 )
-from tests.utils.env import TEST_BACKEND_SETTINGS_FILE, TEST_QUANTIFY_CONFIG_FILE
 from tests.utils.fixtures import get_fixture_path
 from tests.utils.schedules import (
     get_differences,
@@ -39,6 +41,7 @@ from tests.utils.schedules import (
     get_times_of_flight,
     to_timeline,
 )
+from tests.utils.timeline import Timeline, get_timeline
 
 _SEED_FILE = get_fixture_path("schedule_snapshots/device.seed.toml")
 with open(get_fixture_path("schedule_snapshots/pre_refactor.json")) as _file:
@@ -52,23 +55,25 @@ _GRID_HALF = 2
 
 
 @pytest.fixture(scope="module")
-def timelines() -> Generator[Dict[str, Timeline], Any, None]:
-    """What the schedule compiled today of each snapshot's circuit plays, by its name"""
-    from qblox_scheduler.device_under_test.quantum_device import QuantumDevice
-
-    from libs.quantum_executor.quantify.device import apply_calibration
-    from libs.quantum_executor.quantify.utils.config import load_quantify_config
-
+def timelines(tmp_path_factory) -> Generator[Dict[str, Timeline], Any, None]:
+    """What the program the executor compiles today of each snapshot's circuit plays, by
+    its name"""
     backend_config = BackendConfig.from_toml(
         TEST_BACKEND_SETTINGS_FILE, seed_file=_SEED_FILE
     )
-    device = QuantumDevice("test_schedule_snapshots")
-    device.hardware_config = load_quantify_config(TEST_QUANTIFY_CONFIG_FILE)
-    apply_calibration(device, backend_config)
-    yield {
-        name: _get_timeline(device, backend_config, circuit)
-        for name, circuit in _CIRCUITS.items()
-    }
+    executor = RfqontrolExecutor(
+        TEST_HARDWARE_CONFIG_FILE,
+        TEST_INSTRUMENTS_FILE,
+        backend_config,
+        data_dir=tmp_path_factory.mktemp("snapshots"),
+    )
+    try:
+        yield {
+            name: _get_timeline(executor, circuit)
+            for name, circuit in _CIRCUITS.items()
+        }
+    finally:
+        executor.close()
 
 
 @pytest.mark.parametrize("name", sorted(_CIRCUITS))
@@ -118,16 +123,8 @@ def test_acquisitions_start_the_calibrated_delay_after_their_readout_pulses(time
     assert off_delay == {}
 
 
-def _get_timeline(
-    device: Any, backend_config: BackendConfig, circuit: Dict[str, Any]
-) -> Timeline:
-    """Gets what the schedule the device's executor compiles of the snapshot's circuit
-    plays"""
-    from qblox_scheduler.backends.graph_compilation import SerialCompiler
-
-    from libs.quantum_executor.quantify.experiments import get_circuit_experiments
-    from libs.quantum_executor.quantify.scheduling import get_compilation_config
-
+def _get_timeline(executor: RfqontrolExecutor, circuit: Dict[str, Any]) -> Timeline:
+    """Gets what the program the executor compiles of the snapshot's circuit plays"""
     params = CircuitJobParams(
         circuits=[
             QasmCircuit(
@@ -138,14 +135,15 @@ def _get_timeline(
         ],
         shots=circuit["shots"],
     )
+    general = executor.backend_config.general_config
     native_config = NativeQobjConfig.from_circuit_job_params(
-        params, n_qubits=backend_config.general_config.num_qubits
+        params, n_qubits=general.num_qubits
     )
-    compiler = SerialCompiler("test_schedule_snapshots")
-    (experiment,) = get_circuit_experiments(
-        device, backend_config, compiler, params.circuits, native_config
+    (experiment,) = executor.to_circuit_experiments(params.circuits, native_config)
+    schedule = rfqontrol.convert_to_schedule(
+        experiment.schedule.program.text,
+        time_step=general.dt,
+        repetitions=native_config.shots,
     )
-    compiled = compiler.compile(
-        experiment.schedule, config=get_compilation_config(device)
-    )
-    return get_timeline(compiled)
+    timed = rfqontrol.compile_to_device(schedule, executor._device_config)
+    return get_timeline(schedule, timed)

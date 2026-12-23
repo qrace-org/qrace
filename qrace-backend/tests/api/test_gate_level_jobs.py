@@ -11,7 +11,7 @@
 # that they have been altered from the originals.
 """Tests of gate-level jobs, whose circuits are OpenQASM 3, uploaded to POST /jobs
 
-On the quantify executor, the dummy clusters acquire nothing meaningful, so each
+The twin of the system device's chip does not have the calibration the test seed gives, so each
 transmon's acquisitions are made those of a state the test chooses.
 """
 
@@ -52,10 +52,10 @@ _SIM_2Q_CLIENT_AND_WORKER = pytest.param(
     lazy_fixture("sim_2q_worker"),
     id="sim_2q",
 )
-_QUANTIFY_CLIENT_AND_WORKER = [
+_SYSTEM_CLIENT_AND_WORKER = [
     pytest.param(
-        lazy_fixture("quantify_rest_client"),
-        lazy_fixture("quantify_worker"),
+        lazy_fixture("system_rest_client"),
+        lazy_fixture("system_worker"),
     )
 ]
 
@@ -110,7 +110,7 @@ _DISCRIMINATED_JOBS = [
 
 
 @pytest.fixture
-def quantify_seed_file(tmp_path) -> Generator[str, Any, None]:
+def system_seed_file(tmp_path) -> Generator[str, Any, None]:
     """The test seed, its qubits' frequencies reachable on the dummy clusters and its
     first coupler calibrated"""
     seed = get_gate_level_seed()
@@ -121,11 +121,11 @@ def quantify_seed_file(tmp_path) -> Generator[str, Any, None]:
 
 
 @pytest.mark.parametrize("circuits, excited, expected", _DISCRIMINATED_JOBS)
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
-def test_quantify_discriminated_memory_is_in_clbit_order(
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_discriminated_memory_is_in_clbit_order(
     client, worker, circuits, excited, expected, jobs_folder, mocker, fake_clock
 ):
-    from tests.utils.executors.quantify import use_excited_transmons
+    from tests.utils.executors.states import use_excited_transmons
 
     use_excited_transmons(mocker, excited=excited)
     job = get_circuit_job(circuits, shots=_SHOTS)
@@ -137,11 +137,11 @@ def test_quantify_discriminated_memory_is_in_clbit_order(
     assert got.result.memory == expected
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
-def test_quantify_iq_memory_of_each_shot_is_in_clbit_order(
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_iq_memory_of_each_shot_is_in_clbit_order(
     client, worker, jobs_folder, mocker, fake_clock
 ):
-    from tests.utils.executors.quantify import get_iq_point, use_excited_transmons
+    from tests.utils.executors.states import get_iq_point, use_excited_transmons
 
     use_excited_transmons(mocker, excited={"q12"})
     circuit = get_circuit(
@@ -160,8 +160,8 @@ def test_quantify_iq_memory_of_each_shot_is_in_clbit_order(
 @pytest.mark.parametrize(
     "meas_level, meas_return", [(2, "single"), (1, "avg")], ids=["counts", "averaged"]
 )
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
-def test_quantify_result_says_how_the_job_ran(
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_result_says_how_the_job_ran(
     client, worker, meas_level, meas_return, jobs_folder, mocker, fake_clock
 ):
     """A client reads the memory back without the job's payload"""
@@ -188,11 +188,11 @@ def test_quantify_result_says_how_the_job_ran(
     ]
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
-def test_quantify_averaged_iq_memory_has_one_point_per_clbit(
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_averaged_iq_memory_has_one_point_per_clbit(
     client, worker, jobs_folder, mocker, fake_clock
 ):
-    from tests.utils.executors.quantify import get_iq_point, use_excited_transmons
+    from tests.utils.executors.states import get_iq_point, use_excited_transmons
 
     use_excited_transmons(mocker, excited={"q12"})
     circuit = get_circuit(
@@ -208,11 +208,11 @@ def test_quantify_averaged_iq_memory_has_one_point_per_clbit(
     assert got.result.memory == [[_to_pairs(clbit_points)]]
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_circuit_without_num_clbits_has_those_its_qasm_declares(
     client, worker, jobs_folder, mocker, fake_clock
 ):
-    from tests.utils.executors.quantify import use_excited_transmons
+    from tests.utils.executors.states import use_excited_transmons
 
     use_excited_transmons(mocker, excited={"q12"})
     circuit = get_circuit("x", "x $0;\nc[1] = measure $0;", num_clbits=2)
@@ -227,7 +227,7 @@ def test_a_circuit_without_num_clbits_has_those_its_qasm_declares(
     assert got.result.memory == [["0x2"] * _SHOTS]
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_circuit_that_measures_nothing_fails_its_job(
     client, worker, jobs_folder, mocker, fake_clock
 ):
@@ -246,7 +246,7 @@ def test_circuit_that_measures_nothing_fails_its_job(
     assert got.failure_reason == "circuits idle measure no qubit"
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 @pytest.mark.parametrize(
     "body, message",
     [
@@ -280,7 +280,7 @@ def test_a_circuit_that_does_not_fit_the_device_is_refused_at_upload(
     assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 @pytest.mark.parametrize(
     "body, message",
     [
@@ -339,7 +339,7 @@ def test_a_huge_register_is_refused_at_upload_without_being_made(
     "client, worker, body, message",
     [
         pytest.param(
-            *_QUANTIFY_CLIENT_AND_WORKER[0].values,
+            *_SYSTEM_CLIENT_AND_WORKER[0].values,
             "bit[1024] d;\nc[0] = measure $0;",
             "circuit wide has 1025 classical bits, but the device takes at most 1024",
             id="default-limit",
@@ -369,7 +369,7 @@ def test_a_circuit_of_more_clbits_than_the_device_takes_is_refused_at_upload(
 @pytest.mark.parametrize(
     "client, worker, num_clbits",
     [
-        pytest.param(*_QUANTIFY_CLIENT_AND_WORKER[0].values, 1024, id="default-limit"),
+        pytest.param(*_SYSTEM_CLIENT_AND_WORKER[0].values, 1024, id="default-limit"),
         pytest.param(*_SIM_2Q_CLIENT_AND_WORKER.values, 8, id="device-s-own-limit"),
     ],
 )
@@ -385,7 +385,7 @@ def test_a_circuit_of_as_many_clbits_as_the_device_takes_is_taken(
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_syntax_error_is_refused_at_upload_saying_where_it_is(
     client, worker, jobs_folder, mocker, fake_clock
 ):
@@ -406,7 +406,7 @@ def test_a_syntax_error_is_refused_at_upload_saying_where_it_is(
     assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 @pytest.mark.parametrize(
     "body, message",
     [
@@ -483,7 +483,7 @@ def test_a_circuit_that_does_not_translate_is_refused_at_upload_with_the_reason(
     assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_circuit_whose_num_clbits_differs_from_its_qasm_is_refused_at_upload(
     client, worker, jobs_folder, mocker, fake_clock
 ):
@@ -510,7 +510,7 @@ def test_a_circuit_whose_num_clbits_differs_from_its_qasm_is_refused_at_upload(
         {"circuits": [get_circuit("x", "x $0;", 0)], "shots": 10, "qobj": {}},
     ],
 )
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_invalid_circuit_job_is_refused_at_upload(
     client, worker, params, jobs_folder, mocker, fake_clock
 ):
@@ -691,11 +691,9 @@ def test_simulator_iq_memory_has_a_point_per_measured_clbit(
     assert np.shape(got.result.memory[0]) == expected_shape
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
-def test_quantify_runs_a_gate_by_its_defcal(
-    client, worker, jobs_folder, mocker, fake_clock
-):
-    from tests.utils.executors.quantify import use_excited_transmons
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_runs_a_gate_by_its_defcal(client, worker, jobs_folder, mocker, fake_clock):
+    from tests.utils.executors.states import use_excited_transmons
 
     use_excited_transmons(mocker, excited={"q12"})
     circuit = get_circuit(
@@ -721,8 +719,8 @@ def test_quantify_runs_a_gate_by_its_defcal(
     assert got.result.memory == [["0x1"] * _SHOTS]
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
-def test_quantify_captures_the_iq_point_of_each_shot_of_a_cal_block(
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
+def test_captures_the_iq_point_of_each_shot_of_a_cal_block(
     client, worker, jobs_folder, mocker, fake_clock
 ):
     circuit = get_circuit(
@@ -771,7 +769,7 @@ def test_a_device_without_pulse_limits_refuses_a_pulse_level_job_at_upload(
     )
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_pulse_level_job_its_project_may_not_send_is_refused_at_upload(
     client, worker, jobs_folder, mocker, fake_clock
 ):
@@ -789,7 +787,7 @@ def test_a_pulse_level_job_its_project_may_not_send_is_refused_at_upload(
     assert get_stored_jobs() == []
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_pulse_level_job_beyond_the_limits_is_refused_at_upload(
     client, worker, jobs_folder, mocker, fake_clock
 ):
@@ -807,7 +805,7 @@ def test_a_pulse_level_job_beyond_the_limits_is_refused_at_upload(
     )
 
 
-@pytest.mark.parametrize("client, worker", _QUANTIFY_CLIENT_AND_WORKER)
+@pytest.mark.parametrize("client, worker", _SYSTEM_CLIENT_AND_WORKER)
 def test_a_pulse_level_job_is_checked_again_before_it_runs(
     client, worker, jobs_folder, mocker, fake_clock
 ):

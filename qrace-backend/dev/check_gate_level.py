@@ -32,23 +32,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, Iterator, List, Optional, Sequence, Set
 
-from qblox_scheduler.backends.graph_compilation import SerialCompiler
-from qblox_scheduler.device_under_test.quantum_device import QuantumDevice
+import rfqontrol
+from rfqontrol import DeviceConfig
+from rfqontrol.qblox import HardwareConfig
 
 from libs.device_parameters import BackendConfig, DeviceCalibration
 from libs.device_parameters.dtos import CalibrationValue, CouplerCalibration
 from libs.quantum_executor.base import gates
-from libs.quantum_executor.base.quantum_job.dtos import NativeQobjConfig
-from libs.quantum_executor.quantify.circuits import get_circuit_schedule
-from libs.quantum_executor.quantify.device import (
-    apply_calibration,
-    get_edge_names,
+from libs.quantum_executor.rfqontrol.device import (
+    Device,
+    get_ahead_qubits,
+    get_device,
     get_element_name,
-    remove_elements,
+    get_frame_frequencies,
 )
-from libs.quantum_executor.quantify.scheduling import get_compilation_config
-from libs.quantum_executor.quantify.utils.config import load_quantify_config
+from libs.quantum_executor.rfqontrol.executor import _get_hardware_config
+from libs.quantum_executor.rfqontrol.program import get_program
 from utils.config import DeviceSettings, read_device_settings
+from utils.exc import UnsupportedCircuitError
 
 # the frequencies a Qblox sequencer's NCO may be set to, either way
 NCO_LIMIT_HZ = 500e6
@@ -87,12 +88,12 @@ def check_device(settings: DeviceSettings) -> List[Finding]:
     backend_config = BackendConfig.from_toml(
         settings.backend_settings, seed_file=settings.calibration_seed
     )
-    hardware_config = load_quantify_config(settings.quantify_config_file)
+    hardware_config = _get_hardware_config(settings.hardware_config_file)
     return check_configs(backend_config, hardware_config)
 
 
 def check_configs(backend_config: BackendConfig, hardware_config: Any) -> List[Finding]:
-    """Checks a device's backend config, with its calibration, and its quantify hardware
+    """Checks a device's backend config, with its calibration, and its clusters' hardware
     config for gate-level jobs
 
     The compilation of a transmon or coupler whose calibration falls short is not
@@ -100,7 +101,7 @@ def check_configs(backend_config: BackendConfig, hardware_config: Any) -> List[F
 
     Args:
         backend_config: the device's backend config, with its calibration seed
-        hardware_config: the device's quantify hardware config
+        hardware_config: the device's hardware config
 
     Returns:
         what the check found
@@ -148,10 +149,7 @@ def main(env_files: Sequence[str]) -> int:
         settings = read_device_settings(Path(env_file).resolve())
         findings = check_device(settings)
         errors = sum(finding.is_error for finding in findings)
-        print(
-            f"{env_file} ({settings.executor_type}): {errors} errors, "
-            f"{len(findings) - errors} warnings"
-        )
+        print(f"{env_file}: {errors} errors, {len(findings) - errors} warnings")
         for finding in findings:
             level = "error  " if finding.is_error else "warning"
             print(f"  {level} {finding.subject}: {finding.message}")
@@ -230,76 +228,96 @@ def _check_compilation(
     """What the compiler refuses of each port and clock gate-level jobs play, and the NCO
     frequencies beyond what a sequencer takes, but of the subjects with errors already
     """
-    qubit_ids = backend_config.device_config.qubit_numbers
+    qubit_ids = list(backend_config.device_config.qubit_numbers)
     element_names = [get_element_name(qubit_id) for qubit_id in qubit_ids]
     lo_frequencies = _get_lo_frequencies(hardware_config)
     qubits = {qubit.id: qubit for qubit in calibration.qubits}
     resonators = {resonator.id: resonator for resonator in calibration.resonators or []}
+    compiler = _Compiler(backend_config, hardware_config)
 
-    device = QuantumDevice(f"{backend_config.general_config.name}_gate_level_check")
-    device.hardware_config = hardware_config
-    apply_calibration(device, backend_config)
-    try:
-        for index, (qubit_id, name) in enumerate(zip(qubit_ids, element_names)):
-            if name in subjects_with_errors:
-                continue
-            yield from _check_port_clock(
-                device,
-                element_names,
-                native_gates=[gates.Rxy(index, math.pi, 0.0)],
-                port_clock=f"{name}:mw-{name}.01",
-                frequency=_get_value(qubits[qubit_id].frequency),
-                lo_frequencies=lo_frequencies,
-            )
-            yield from _check_port_clock(
-                device,
-                element_names,
-                native_gates=[gates.Measure(index, clbit=0, channel=0)],
-                port_clock=f"{name}:res-{name}.ro",
-                frequency=_get_value(resonators[qubit_id].frequency),
-                lo_frequencies=lo_frequencies,
-            )
-        for edge in get_edge_names(device):
-            parent, child = edge.split("_")
-            if {edge, parent, child} & subjects_with_errors:
-                continue
-            coupler = next(
-                c
-                for c in calibration.couplers
-                if _get_qubit_pair(c.full_name) == _get_qubit_pair(edge)
-            )
-            yield from _check_port_clock(
-                device,
-                element_names,
-                native_gates=[
-                    gates.CZ(element_names.index(parent), element_names.index(child))
-                ],
-                port_clock=f"{edge}:fl-{edge}.cz",
-                frequency=_get_value(coupler.frequency),
-                lo_frequencies=lo_frequencies,
-            )
-    finally:
-        remove_elements(device)
+    for index, (qubit_id, name) in enumerate(zip(qubit_ids, element_names)):
+        if name in subjects_with_errors:
+            continue
+        yield from _check_port_clock(
+            compiler,
+            native_gates=[gates.Rxy(index, math.pi, 0.0)],
+            port_clock=f"{name}:mw-{name}.01",
+            frequency=_get_value(qubits[qubit_id].frequency),
+            lo_frequencies=lo_frequencies,
+        )
+        yield from _check_port_clock(
+            compiler,
+            native_gates=[gates.Measure(index, clbit=0, channel=0)],
+            port_clock=f"{name}:res-{name}.ro",
+            frequency=_get_value(resonators[qubit_id].frequency),
+            lo_frequencies=lo_frequencies,
+        )
+    for coupler in compiler.device.couplers.values():
+        parent, child = coupler.name.split("_")
+        if {coupler.name, parent, child} & subjects_with_errors:
+            continue
+        yield from _check_port_clock(
+            compiler,
+            native_gates=[
+                gates.CZ(element_names.index(parent), element_names.index(child))
+            ],
+            port_clock=f"{coupler.name}:fl-{coupler.name}.cz",
+            frequency=coupler.frequency,
+            lo_frequencies=lo_frequencies,
+        )
+
+
+class _Compiler:
+    """Compiles gates for the device as the executor does"""
+
+    def __init__(self, backend_config: BackendConfig, hardware_config: Dict[str, Any]):
+        self.backend_config = backend_config
+        self.device: Device = get_device(backend_config)
+        self.ahead = get_ahead_qubits(self.device, backend_config, hardware_config)
+        self.frame_frequencies = get_frame_frequencies(backend_config)
+        self.hardware_config = HardwareConfig.from_dict(hardware_config)
+
+    def compile(self, native_gates: List[gates.Gate]) -> None:
+        """Compiles a circuit of the gates, its qubit i being the device's i-th qubit
+
+        Args:
+            native_gates: the circuit's gates
+
+        Raises:
+            UnsupportedCircuitError: the gates have no calibrated pulses
+            RfqontrolError: rfqontrol refuses the program
+        """
+        general = self.backend_config.general_config
+        qubit_ids = list(self.backend_config.device_config.qubit_numbers)
+        program = get_program(
+            gates.NativeCircuit(
+                name="check",
+                num_qubits=len(qubit_ids),
+                num_clbits=1,
+                gates=tuple(native_gates),
+            ),
+            self.device,
+            qubit_ids,
+            self.ahead,
+            self.frame_frequencies,
+            general.dt,
+        )
+        schedule = rfqontrol.convert_to_schedule(program.text, time_step=general.dt)
+        timed = rfqontrol.compile_to_device(schedule, DeviceConfig(name=general.name))
+        rfqontrol.qblox.compile(timed, self.hardware_config)
 
 
 def _check_port_clock(
-    device: QuantumDevice,
-    element_names: List[str],
+    compiler: _Compiler,
     native_gates: List[gates.Gate],
     port_clock: str,
     frequency: Optional[float],
     lo_frequencies: Dict[str, float],
 ) -> Iterator[Finding]:
-    """What the compiler refuses of a circuit of the gates, on the transmons of the names,
-    which plays the port and clock at the frequency, and its NCO frequencies beyond a
-    sequencer's, naming the LO where the hardware config sets the port and clock one"""
+    """What is refused of a circuit of the gates, which plays the port and clock at the
+    frequency: an NCO frequency beyond a sequencer's, naming the LO where the hardware
+    config sets the port and clock one, or else what the compiler refuses"""
     subject = port_clock.split(":")[0]
-    try:
-        nco_frequencies = _get_nco_frequencies(device, element_names, native_gates)
-    except Exception as exp:
-        yield Finding(True, subject, f"does not compile on {port_clock}: {exp}")
-        return
-
     lo_frequency = lo_frequencies.get(port_clock)
     if lo_frequency is not None and frequency is not None:
         nco_frequency = frequency - lo_frequency
@@ -313,60 +331,20 @@ def _check_port_clock(
                 f"{frequency / 1e6:.1f} MHz",
             )
             return
-    for nco_frequency in nco_frequencies:
-        if abs(nco_frequency) > NCO_LIMIT_HZ:
-            yield Finding(
-                True,
-                subject,
-                f"compiles {port_clock} to an NCO of {nco_frequency / 1e6:.1f} MHz, beyond "
-                f"±{NCO_LIMIT_HZ / 1e6:.0f} MHz",
-            )
+    try:
+        compiler.compile(native_gates)
+    except (rfqontrol.RfqontrolError, UnsupportedCircuitError) as exp:
+        yield Finding(True, subject, f"does not compile on {port_clock}: {exp}")
 
 
-def _get_nco_frequencies(
-    device: QuantumDevice, element_names: List[str], native_gates: List[gates.Gate]
-) -> List[float]:
-    """Compiles a circuit of the gates, its qubit i on the transmon of the i-th name, as a
-    gate-level job does, and gets the NCO frequency of each sequencer it plays on"""
-    circuit = gates.NativeCircuit(
-        name="check",
-        num_qubits=len(element_names),
-        num_clbits=1,
-        gates=tuple(native_gates),
-    )
-    native_config = NativeQobjConfig.from_measurement_settings(
-        meas_level=2, meas_return="single", shots=1, n_qubits=len(element_names)
-    )
-    schedule = get_circuit_schedule(
-        circuit,
-        native_config,
-        element_names=element_names,
-        edge_names=get_edge_names(device),
-        calibrated_elements=list(device.elements),
-    )
-    compiled = SerialCompiler(name="gate_level_check").compile(
-        schedule, config=get_compilation_config(device)
-    )
-    return [
-        sequencer.modulation_freq
-        for instrument in compiled.compiled_instructions.values()
-        if isinstance(instrument, dict)
-        for module in instrument.values()
-        if isinstance(module, dict)
-        for sequencer in module.get("sequencers", {}).values()
-        if getattr(sequencer, "modulation_freq", None) is not None
-    ]
-
-
-def _get_lo_frequencies(hardware_config: Any) -> Dict[str, float]:
+def _get_lo_frequencies(hardware_config: Dict[str, Any]) -> Dict[str, float]:
     """The LO frequency the hardware config sets for each port and clock that has one"""
-    modulation_frequencies = (
-        getattr(hardware_config.hardware_options, "modulation_frequencies", None) or {}
-    )
+    options = hardware_config.get("hardware_options") or {}
+    modulation_frequencies = options.get("modulation_frequencies") or {}
     return {
-        port_clock: float(entry.lo_freq)
+        port_clock: float(entry["lo_freq"])
         for port_clock, entry in modulation_frequencies.items()
-        if getattr(entry, "lo_freq", None) is not None
+        if entry.get("lo_freq") is not None
     }
 
 

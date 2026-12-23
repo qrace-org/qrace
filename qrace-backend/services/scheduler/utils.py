@@ -91,14 +91,11 @@ def get_executor_options(device_settings: DeviceSettings) -> ExecutorOptions:
         seed_file=device_settings.calibration_seed,
     )
     return ExecutorOptions(
-        executor_type=device_settings.executor_type,
         backend_name=backend_config.name,
         backend_config=backend_config,
         calibration_seed_file=device_settings.calibration_seed,
-        quantify_config_file=device_settings.quantify_config_file,
-        quantify_metadata_file=device_settings.quantify_metadata_file,
-        should_restore_currents=device_settings.should_restore_currents,
-        is_cluster_reset_allowed=device_settings.is_cluster_reset_allowed,
+        hardware_config_file=device_settings.hardware_config_file,
+        instruments_file=device_settings.instruments_file,
         data_directory=device_settings.executor_data_dir,
         calibration_node_config=device_settings.calibration_node_config_file,
         calibration_device_config=device_settings.calibration_device_config_file,
@@ -108,7 +105,7 @@ def get_executor_options(device_settings: DeviceSettings) -> ExecutorOptions:
 
 
 def get_executor(executor_options: ExecutorOptions) -> "QuantumExecutor":
-    """Gets a new quantum executor of the given options, its instruments reset
+    """Gets a new quantum executor of the given options
 
     Args:
         executor_options: the options of the executor
@@ -116,7 +113,7 @@ def get_executor(executor_options: ExecutorOptions) -> "QuantumExecutor":
     Returns:
         the new quantum executor
     """
-    executor = _init_executor(executor_options, should_reset=True)
+    executor = _init_executor(executor_options)
     err_logger.info(
         f"QuantumExecutor initialised for backend '{executor_options.backend_name}'.'"
     )
@@ -320,48 +317,22 @@ def apply_linear_discriminator(
     return (scores.ravel() > 0).astype(np.int_)
 
 
-def _init_executor(
-    options: ExecutorOptions, should_reset: bool = False
-) -> "QuantumExecutor":
+def _init_executor(options: ExecutorOptions) -> "QuantumExecutor":
     """Initializes the executor
 
     Args:
         options: the executor options useful to initialize the executor
-        should_reset: whether to reset the executor; default = False
 
     Returns:
         An initialized quantum executor
-
-    Raises:
-        ModuleNotFoundError: the {type} executor needs tergite-backend[{type}] ...
-        ValueError: unknown executor type {type}
     """
-    executor_type = options.executor_type
-    try:
-        if executor_type == "quantify":
-            from libs.quantum_executor.quantify.executor import (
-                QuantifyExecutor as Executor,
-            )
-        elif executor_type == "rfqontrol":
-            from libs.quantum_executor.rfqontrol.executor import (
-                RfqontrolExecutor as Executor,
-            )
-        else:
-            raise ValueError(f"unknown executor type {executor_type!r}")
-    except ModuleNotFoundError as exp:
-        raise ModuleNotFoundError(
-            f"the {executor_type} executor needs tergite-backend[{executor_type}], but "
-            f"{exp.name} is not installed; install it",
-            name=exp.name,
-        ) from exp
+    # imported only here, so that the API process does not import rfqontrol
+    from libs.quantum_executor.rfqontrol.executor import RfqontrolExecutor
 
-    return Executor(
-        quantify_config_file=options.quantify_config_file,
-        quantify_metadata_file=options.quantify_metadata_file,
+    return RfqontrolExecutor(
+        hardware_config_file=options.hardware_config_file,
+        instruments_file=options.instruments_file,
         backend_config=options.backend_config,
-        should_reset=should_reset,
-        should_restore_currents=options.should_restore_currents,
-        is_cluster_reset_allowed=options.is_cluster_reset_allowed,
         data_dir=options.data_directory,
         calib_node_conf=options.calibration_node_config,
         calib_device_conf=options.calibration_device_config,
