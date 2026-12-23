@@ -17,7 +17,7 @@ pub mod datetime;
 pub mod device_parameters;
 pub mod dotenv;
 mod error;
-mod folders;
+pub mod folders;
 pub mod hardware;
 pub mod instruments;
 mod lax;
