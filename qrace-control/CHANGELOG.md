@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `AGENTS.md`, and the layout rules in `CONTRIBUTING.md`.
+- A snapshot of what each circuit of tergite-backend's corpus compiles to, which `cargo test` checks, and a
+  performance suite run by hand that fails if a measure is more than a tenth worse than its baseline:
+  `cargo test --release -p rfqontrol --test performance -- --ignored --nocapture`.
 - A program nests at most 64 levels deep, its blocks, calls, gate definitions, calibrations and
   includes counted together, and a deeper one is refused with the detail `too_deep`. A program that
   is accepted is converted in less than 1 MiB of stack in a debug build and 256 KiB in a release

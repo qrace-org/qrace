@@ -645,6 +645,7 @@ dependencies = [
  "rfqontrol-qblox",
  "rfqontrol-schedule",
  "rfqontrol-spirack",
+ "rfqontrol-twin",
  "serde_json",
 ]
 

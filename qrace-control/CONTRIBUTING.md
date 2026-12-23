@@ -39,8 +39,27 @@ cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulat
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
 
-How long the twin takes to recalibrate a coupled pair is measured by a benchmark; run it before and
-after a change to the emulator or the twin, with the name of one measurement to run only that one:
+What rfqontrol sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus
+(`tests/reference/backend_corpus`) compiles to the instructions it compiled to before, or is refused with
+the same error, and `cargo test` fails when one does not. A change meant to change what is sent writes the
+snapshot again, and says what changed in the changelog:
+
+```shell
+RFQONTROL_UPDATE_SNAPSHOTS=1 cargo test -p rfqontrol --test snapshots
+```
+
+Speed and memory are guarded by the performance suite: each stage's time over the corpus, the twin's runs of
+20 CZs, and the memory each takes, against a baseline recorded on one machine. It fails if a measure is more
+than a tenth worse. Run it by hand, before and after a change that may touch speed or memory, on the machine
+the baseline was recorded on (an Apple M1 Pro), or record one of your own first into a file that
+`RFQONTROL_PERF_BASELINE` names, with `RFQONTROL_PERF_RECORD=1`:
+
+```shell
+cargo test --release -p rfqontrol --test performance -- --ignored --nocapture
+```
+
+The twin's benchmarks measure more of it; run one before and after a change to the emulator or the twin,
+with the name of one measurement to run only that one:
 
 ```shell
 cargo bench -p rfqontrol-twin -- 'CZ chevron'

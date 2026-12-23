@@ -9,6 +9,9 @@ Instructions for coding agents working in this repository.
   for the part you change.
 - Keep the library's outside behaviour: its Rust API, its C ABI and header, its wrappers, and what it sends to
   an instrument. A change to any of them is a changelog entry.
+- What is sent to an instrument is snapshotted on tergite-backend's corpus: rewrite the snapshot only for a
+  change meant to change it, with a changelog entry. Run the performance suite by hand before and after a
+  change that may touch speed or memory; it fails if a measure is more than a tenth worse than its baseline.
 - A stage is compared with its Python reference on fixtures; regenerate them only when the reference itself
   changed, as CONTRIBUTING says.
 - Run `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and
