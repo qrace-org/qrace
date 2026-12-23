@@ -14,9 +14,14 @@
 
 mod common;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use bcc_config::{Devices, SettingsContext};
 use bcc_mss::{DeviceEvent, EventData, MssClient, MssError, SwitchData};
 use common::mss::MockMss;
 use serde_json::Value;
+use tokio::net::TcpListener;
 
 fn switched_on() -> DeviceEvent {
     DeviceEvent::new(EventData::SwitchedOn(SwitchData {
@@ -139,4 +144,95 @@ async fn messages_that_are_not_the_reply_are_skipped() {
         .unwrap();
 
     assert_eq!(response["status"], "success");
+}
+
+/// The client of a device whose MSS is at this address, waiting as these variables say
+fn client_of_settings(address: &str, extra: &[(&str, &str)]) -> (tempfile::TempDir, MssClient) {
+    let folder = tempfile::tempdir().unwrap();
+    let key = |name: &str| common::mss::fixture(name).display().to_string();
+    let mut values = vec![
+        ("DEFAULT_PREFIX", "loke".to_owned()),
+        ("JWT_SECRET", "secret".to_owned()),
+        ("MSS_PUBLIC_KEY_PATH", key("mss_public_key.pem")),
+        ("PRIVATE_KEY_FILE", key("private-bcc-key.pem")),
+        ("MSS_MACHINE_ROOT_URL", format!("http://{address}")),
+        ("MSS_RESPONSE_TIMEOUT", "3600".to_owned()),
+        ("MSS_CONNECTION_TIMEOUT", "0.05".to_owned()),
+    ];
+    values.extend(
+        extra
+            .iter()
+            .map(|(name, value)| (*name, (*value).to_owned())),
+    );
+    let text: String = values
+        .iter()
+        .map(|(name, value)| format!("BCC_{name}={value}\n"))
+        .collect();
+    let env_file = folder.path().join("device.env");
+    std::fs::write(&env_file, text).unwrap();
+    let context = SettingsContext {
+        environment: Default::default(),
+        current_dir: folder.path().to_owned(),
+        app_root: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+    };
+    let devices = Devices::load(&[env_file], &context).unwrap();
+    let client = MssClient::from_settings(
+        devices.default_device(),
+        common::mss::private_key("private-bcc-key.pem"),
+    );
+    (folder, client)
+}
+
+/// A server that counts its connections and closes each before the handshake
+async fn refusing_server() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let count = Arc::new(AtomicUsize::new(0));
+    let counted = count.clone();
+    tokio::spawn(async move {
+        while listener.accept().await.is_ok() {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    (address, count)
+}
+
+#[tokio::test]
+async fn mss_client_reconnects_as_often_as_the_settings_say() {
+    let (address, connections) = refusing_server().await;
+    let (_folder, client) = client_of_settings(
+        &address,
+        &[
+            ("MSS_CONNECTION_MAX_ATTEMPTS", "2"),
+            ("MSS_MAX_RECONNECTION_DELAY", "0.01"),
+        ],
+    );
+
+    let error = send(&client, &switched_on()).await.unwrap_err();
+
+    assert!(
+        matches!(&error, MssError::Timeout(text) if text == "maximum connection attempts 3 exceeded"),
+        "{error}"
+    );
+    assert_eq!(connections.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test]
+async fn mss_client_waits_no_longer_than_the_settings_say() {
+    let (address, connections) = refusing_server().await;
+    let (_folder, client) = client_of_settings(
+        &address,
+        &[
+            ("MSS_CONNECTION_MAX_ATTEMPTS", "3"),
+            ("MSS_MAX_RECONNECTION_DELAY", "0.5"),
+        ],
+    );
+    let started = std::time::Instant::now();
+
+    send(&client, &switched_on()).await.unwrap_err();
+
+    // three delays of half a second, none after the last attempt
+    let waited = started.elapsed().as_secs_f64();
+    assert!((1.5..3.0).contains(&waited), "{waited}");
+    assert_eq!(connections.load(Ordering::SeqCst), 4);
 }

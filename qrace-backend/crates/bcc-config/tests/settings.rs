@@ -64,14 +64,6 @@ fn load_hardware_config_of_quantify_schedulers_config_type() {
     assert!(!loaded.as_object().unwrap().is_empty());
 }
 
-#[test]
-#[ignore = "phase 3"]
-fn mss_client_reconnects_as_often_as_the_settings_say() {}
-
-#[test]
-#[ignore = "phase 3"]
-fn mss_client_waits_no_longer_than_the_settings_say() {}
-
 fn start_simulator_with_seed(seed: &str) -> String {
     let folder = tempfile::tempdir().unwrap();
     let devices = read(

@@ -92,14 +92,6 @@ fn bcc_env_file_names_each_device_an_api_worker_serves() {
 }
 
 #[test]
-#[ignore = "phase 3"]
-fn app_keeps_each_device_resources_while_it_runs() {}
-
-#[test]
-#[ignore = "phase 3"]
-fn each_device_path_reaches_that_device() {}
-
-#[test]
 fn device_env_variables_override_the_shared_ones() {
     let folder = tempfile::tempdir().unwrap();
 
@@ -206,19 +198,3 @@ fn each_device_has_its_own_executor_lock() {
         devices.get(Some("Beta")).unwrap().executor_data_dir()
     );
 }
-
-#[test]
-#[ignore = "phase 3"]
-fn switching_a_device_off_leaves_the_others_on() {}
-
-#[test]
-#[ignore = "phase 3"]
-fn each_device_has_its_own_jobs() {}
-
-#[test]
-#[ignore = "phase 3"]
-fn a_booking_on_one_device_leaves_the_others_free() {}
-
-#[test]
-#[ignore = "phase 3"]
-fn each_route_group_reaches_the_device_its_path_names() {}
