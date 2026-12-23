@@ -22,6 +22,7 @@ use rfqontrol_qasm::ast::{
 };
 
 use super::values::Variables;
+use super::work::Work;
 use super::{get_error, rules};
 
 /// The most qubits, or bits, one declaration makes.
@@ -53,6 +54,8 @@ pub(crate) struct Registers {
     names: Rc<[String]>,
     /// Whether a qubit or bit that is not in a register takes an index of its own, 0 or -1.
     scalar_index: bool,
+    /// Counts the qubits that are named: a register is as many as it has.
+    work: Work,
 }
 
 /// The most qubits that a `delay` on all of them is given to one by one.
@@ -543,11 +546,26 @@ impl Registers {
     }
 
     /// The device elements an operand stands for.
+    /// Registers that count the qubits they are asked for with `work`.
+    pub(super) fn counting(work: Work) -> Self {
+        Self {
+            work,
+            ..Self::default()
+        }
+    }
+
+    /// The qubits an operand names.
     pub(crate) fn get_qubits(
         &mut self,
         operand: &Operand,
         variables: &Variables,
     ) -> Result<Vec<String>> {
+        let qubits = self.find_qubits(operand, variables)?;
+        self.work.spend(qubits.len() as u64, operand.get_span())?;
+        Ok(qubits)
+    }
+
+    fn find_qubits(&mut self, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
         let (identifier, indices) = get_parts(operand);
         let name = &identifier.name;
         if let Some(number) = name.strip_prefix(HARDWARE_PREFIX) {
@@ -617,6 +635,12 @@ impl Registers {
 
     /// The labels the bits of an operand are returned under: `c`, or `c[0]` in a register.
     pub(crate) fn get_bits(&self, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
+        let bits = self.find_bits(operand, variables)?;
+        self.work.spend(bits.len() as u64, operand.get_span())?;
+        Ok(bits)
+    }
+
+    fn find_bits(&self, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
         let (identifier, _) = get_parts(operand);
         let name = &identifier.name;
         if let Some(alias) = self.get_alias(name).filter(|alias| !alias.is_of_qubits) {

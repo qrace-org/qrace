@@ -325,6 +325,7 @@ impl Converter<'_> {
         values: Option<&[Value]>,
         operands: &[Operand],
     ) -> Result<bool> {
+        self.work.spend(1, span)?;
         let is_calibrated = self.pulses.has_calibration(gate);
         let is_library = self.is_library_gate(gate);
         if !is_calibrated && !is_library && !self.is_done_gate_by_gate(gate) {
@@ -509,6 +510,8 @@ impl Converter<'_> {
         let outside = self.open_turn(span, gate, done, turn, pushed)?;
         let result = self.add_from_file(Some(span), done.definition.file.as_ref(), |converter| {
             for _ in 0..pushed.times {
+                // A body that writes nothing takes its time all the same.
+                converter.work.spend(1, span)?;
                 converter.add_body(&done.body)?;
             }
             Ok(())

@@ -34,6 +34,7 @@ mod tracks;
 mod two_qubits;
 mod unitary;
 mod values;
+mod work;
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -61,6 +62,7 @@ use subroutines::{Frame, Subroutine};
 use timing::{Delay, Recorded, Stretches};
 use tracks::Tracks;
 use values::{Number, Value, Variables};
+use work::Work;
 
 /// The gate libraries a program may include. Their gates are known without them too.
 const GATE_LIBRARIES: &[&str] = &["stdgates.inc", OLD_GATE_LIBRARY];
@@ -153,11 +155,15 @@ fn convert_with(
     options: &ConversionOptions,
     needs: &Needs,
 ) -> Result<(Schedule, Outputs)> {
+    let work = Work::default();
     let mut converter = Converter {
+        work: work.clone(),
+        solving: 0,
+        boxed: 0,
         schedule: Schedule::new("", 1),
         assigned_bits: Vec::new(),
         initialized_bits: Vec::new(),
-        registers: Registers::default(),
+        registers: Registers::counting(work),
         variables: Variables::default(),
         tracks: Tracks::default(),
         definitions: BTreeMap::new(),
@@ -206,7 +212,9 @@ fn convert_with(
     }
     converter.check_time_step()?;
     converter.add_rules(program)?;
-    converter.stretches.note(&program.statements);
+    converter
+        .stretches
+        .note(&program.statements, &converter.trees);
     converter.variables.set_time_step(options.time_step);
     options::check_are_at_top(&program.statements)?;
     let converted = converter
@@ -351,6 +359,13 @@ struct Converter<'a> {
     frames: Vec<Frame>,
     /// How many levels deep what is converted is, of what [`MAX_LEVELS`] counts.
     levels: usize,
+    /// The steps that converting has taken.
+    work: Work,
+    /// How many boxes whose stretches are solved what is converted is inside.
+    solving: usize,
+    /// How many operations are written that are not in the schedule that is added to: those
+    /// of the schedules around it, and of the boxes that are closed.
+    boxed: usize,
     /// How many boxes and gates with a duration are open.
     timed_depth: usize,
     /// Which schedule is added to: 0 is the program's, and every box, gate with a duration and
@@ -521,6 +536,7 @@ impl Converter<'_> {
     }
 
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
+        self.work.spend(1, statement.span)?;
         self.prepare_statement(statement)?;
         if self.has_ended {
             return Ok(());
@@ -554,7 +570,7 @@ impl Converter<'_> {
     /// Stops as soon as what is written is more than the options allow. What one statement
     /// adds is bounded, by the limits on gates and registers, so this is not far past it.
     fn check_is_small(&self, span: Span) -> Result<()> {
-        let written = self.schedule.operations.len() + self.get_waiting_count();
+        let written = self.boxed + self.schedule.operations.len() + self.get_waiting_count();
         match self.options.max_operations {
             Some(max) if written as u64 > max => Err(get_too_large(Some(span), max)),
             _ => Ok(()),
@@ -1622,6 +1638,7 @@ impl Converter<'_> {
                 is_made.resize(placed.len(), !gate.is_written());
             }
         }
+        self.work.spend(placed.len() as u64, call.span)?;
         for (gate, qubits) in merge::merge(placed, &is_made) {
             self.tracks.add(&mut self.schedule, Some(&qubits), gate);
         }
@@ -1790,6 +1807,7 @@ impl Converter<'_> {
         variables: &Variables,
         levels: usize,
     ) -> Result<Vec<Applied>> {
+        self.work.spend(1, call.span)?;
         let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let Some(name) = call.name else {
             let [argument] = call.arguments else {

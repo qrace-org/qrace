@@ -333,7 +333,6 @@ impl Converter<'_> {
         let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
         let tree = get_tree(&self.trees, filename).map_err(wrap)?;
         check_are_at_top(&tree.statements).map_err(wrap)?;
-        self.stretches.note(&tree.statements);
         self.included.push(filename.to_owned());
         let outer = self.file.replace(Rc::from(filename));
         let result = self.add_body(&tree.statements);
@@ -443,6 +442,7 @@ impl Converter<'_> {
             let idle = PulseOperation::IdlePulse { duration: seconds };
             tracks.add(&mut inner, Some(&[]), idle);
         }
+        self.boxed += self.schedule.operations.len();
         let schedule = std::mem::replace(&mut self.schedule, inner);
         let tracks = std::mem::replace(&mut self.tracks, tracks);
         self.timed_depth += 1;
@@ -462,6 +462,7 @@ impl Converter<'_> {
         self.timed_depth -= 1;
         let mut inner = std::mem::replace(&mut self.schedule, outer.schedule);
         let tracks = std::mem::replace(&mut self.tracks, outer.tracks);
+        self.boxed -= self.schedule.operations.len();
         result?;
         self.schedule.clocks.append(&mut inner.clocks);
         let touched = tracks.get_touched();
@@ -470,6 +471,7 @@ impl Converter<'_> {
         if is_on_none || inner.operations.is_empty() {
             return Ok(());
         }
+        self.boxed += inner.operations.len();
         self.tracks
             .add(&mut self.schedule, touched.as_deref(), inner);
         // What is measured in it is played on after it, from where it is.

@@ -331,8 +331,15 @@ class TooManyOperations(Detail):
 
 @dataclass(frozen=True, slots=True)
 class TooDeep(Detail):
-    """Blocks, calls, gate definitions, calibrations and includes inside one another, more
-    of them than are converted."""
+    """Blocks, calls, gate definitions, calibrations and includes inside one another, or
+    boxes whose stretches are solved, more of them than are converted."""
+
+    max: int
+
+
+@dataclass(frozen=True, slots=True)
+class TooMuchWork(Detail):
+    """Converting takes more steps than the most there are."""
 
     max: int
 

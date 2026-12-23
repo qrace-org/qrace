@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is accepted is converted in less than 1 MiB of stack in a debug build and 256 KiB in a release
   build. Some that were converted before are refused, such as a subroutine that calls itself in an
   `if` in a `for` more than 21 times, or a gate definition 64 deep that is used in a block.
+- Converting takes at most 10 000 000 steps, statements, passes of loops, gates of definitions and
+  the qubits and values they are on counted together, and a program that needs more is refused
+  with the detail `too_much_work`. Boxes whose stretches are solved are inside one another at most
+  3 deep.
 - `Schedule.assigned_bits` and `initialized_bits`: the bits a converted program gives a value
   other than by measuring into them, which its acquisitions do not show.
 - The OpenQASM gate `i`, the identity, as `id`; a program may define its own.
@@ -122,6 +126,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - No program overflows the stack and aborts the process: not one whose subroutines, calibrations,
   gate definitions, blocks and includes nest in one another, nor gate definitions that come to use
   one another.
+- The time converting takes no longer grows exponentially with boxes inside one another in a
+  program that has a stretch: a box with no stretch to solve is converted once. It no longer grows
+  with the square of the passes of a loop that has a box with a stretch.
+- `max_operations` counts the operations of boxes and of what is around them as they are written,
+  not only when the program is converted.
 - `complex[complex[...]]` types nested without end no longer overflow the stack of the parser,
   which refuses them.
 - An emulated sequencer with `sync_en` whose program has a `wait_sync` waits for every armed one with

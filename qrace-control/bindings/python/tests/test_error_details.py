@@ -189,6 +189,15 @@ def test_how_deep_a_program_nests_is_a_detail():
     assert raised.value.detail == errors.TooDeep(64)
 
 
+def test_how_long_a_program_takes_to_convert_is_bounded():
+    program = "for int i in [0:999999] { for int j in [0:999999] { break; } }"
+
+    with pytest.raises(RfqontrolError) as raised:
+        convert_to_schedule(_HEADER + program)
+
+    assert raised.value.detail == errors.TooMuchWork(10_000_000)
+
+
 @pytest.mark.parametrize(
     "program, expected",
     [

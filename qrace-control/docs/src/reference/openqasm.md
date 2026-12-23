@@ -828,7 +828,8 @@ loops written out.
 - lengths that do not fit: a negative stretch or delay, or lines that cannot end together
   (`InvalidInput`);
 - in a box: an `if` on what is measured, a frame or a bit that different qubits of it use, a `cal`, and a
-  box without a duration that has a stretch in another with one;
+  box without a duration that has a stretch in another with one, and a fourth box with a stretch
+  inside three;
 - outside a box: a delay with a stretch in an `if` on what is measured, or in a `durationof`, and delays
   with a stretch side by side on two frames of a qubit between two synchronizations.
 
@@ -1169,6 +1170,13 @@ files so.
 
 The deepest program that is accepted is parsed and converted in less than 1 MiB of stack in a debug
 build and 256 KiB in a release build: half of what a secondary thread of macOS has.
+
+Converting takes at most 10 000 000 steps, so that no program takes it for ever: a step is a
+statement or a pass of a loop that is converted, a gate that a definition comes to, or a qubit or a
+value that one of these is on. A program that needs more is refused with
+[`too_much_work`](./errors.md). Boxes whose [stretches](#stretches) are solved are inside one
+another at most 3 deep; a box with no delay by a stretch in it, but in boxes with a duration, is
+not one of them.
 
 ## Not converted yet
 

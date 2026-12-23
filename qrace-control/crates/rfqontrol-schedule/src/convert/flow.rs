@@ -61,6 +61,8 @@ impl Converter<'_> {
             return Ok(());
         }
         let values = self.get_loop_values(span, set)?;
+        // The list of them takes its time, also where the loop leaves off before its end.
+        self.work.spend(values.len() as u64, span)?;
         // Where each pass is in the schedule, of a loop that the instrument may run.
         let mut passes = self.can_loop(set).then(Vec::new);
         for value in values {
@@ -322,6 +324,7 @@ impl Converter<'_> {
 
     /// Counts one more run of the body of a loop or of a subroutine.
     pub(super) fn count_run(&mut self, span: Span) -> Result<()> {
+        self.work.spend(1, span)?;
         self.runs += 1;
         if self.runs > MAX_RUNS {
             let message = format!(

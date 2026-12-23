@@ -158,9 +158,11 @@ pub enum Detail {
     },
     /// More operations than the conversion was allowed to write.
     TooManyOperations { max: u64 },
-    /// Blocks, calls, gate definitions, calibrations and includes inside one another, more
-    /// of them than are converted.
+    /// Blocks, calls, gate definitions, calibrations and includes inside one another, or
+    /// boxes whose stretches are solved, more of them than are converted.
     TooDeep { max: u64 },
+    /// Converting takes more steps than the most there are.
+    TooMuchWork { max: u64 },
     /// A branch on a measurement that the device integrates and does not threshold.
     UnthresholdedCondition { bit: String },
 }

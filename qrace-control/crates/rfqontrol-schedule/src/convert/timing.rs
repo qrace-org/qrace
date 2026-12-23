@@ -19,14 +19,16 @@
 //! and it is then converted with the lengths they come to.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     self, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier,
     Span, Statement, StatementKind, UnaryOperator,
 };
 
 use super::calibrations::add_all_statements;
+use super::options::Trees;
 use super::pulses::Frame;
 use super::values::{PhaseSum, Value};
 use super::{Converter, get_error};
@@ -38,11 +40,18 @@ use crate::linear::{TOLERANCE_NS, solve_shared};
 use crate::pulse::get_duration;
 use crate::schedule::{Operation, Schedule};
 
+/// How many boxes that have stretches to solve may be inside one another.
+const MAX_SOLVING: usize = 3;
+
 /// The stretches of a program.
 #[derive(Clone, Default)]
 pub(super) struct Stretches {
     /// Whether the program declares a stretch anywhere.
     is_used: bool,
+    /// The names that are a stretch, or a duration with one in it, anywhere in the program.
+    stretchy_names: Rc<BTreeSet<String>>,
+    /// Whether a subroutine delays by one of these.
+    is_stretchy_subroutine: bool,
     /// The number of the next `stretch` that is declared.
     next: usize,
     /// What each stretch that was solved is, in seconds, by its number.
@@ -64,10 +73,14 @@ pub(super) enum Delay {
 }
 
 impl Stretches {
-    /// Notes whether statements of the program, or of a file it includes, declare a stretch.
-    pub(super) fn note(&mut self, statements: &[Statement]) {
+    /// Notes, before anything is converted, what of the program and of the files it includes
+    /// is a stretch or may delay by one.
+    pub(super) fn note(&mut self, program: &[Statement], trees: &Trees) {
         let mut all = Vec::new();
-        add_all_statements(statements, &mut all);
+        add_all_statements(program, &mut all);
+        for tree in trees.values().flatten() {
+            add_all_statements(&tree.statements, &mut all);
+        }
         let subroutines: Vec<&[Statement]> = all
             .iter()
             .filter_map(|statement| match &statement.kind {
@@ -75,16 +88,110 @@ impl Stretches {
                 _ => None,
             })
             .collect();
+        let mut in_subroutines = Vec::new();
         for body in subroutines {
-            add_all_statements(body, &mut all);
+            add_all_statements(body, &mut in_subroutines);
         }
-        self.is_used |= all.iter().any(|statement| {
-            matches!(
-                &statement.kind,
-                StatementKind::ClassicalDeclaration { classical_type, .. }
-                    if matches!(classical_type.kind, ClassicalTypeKind::StretchType)
-            )
+        all.extend(&in_subroutines);
+        let mut names = BTreeSet::new();
+        // Of each duration, the names its value has: it is stretchy if one of them is.
+        let mut uses: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        let mut found = Vec::new();
+        for statement in &all {
+            let StatementKind::ClassicalDeclaration {
+                classical_type,
+                identifier,
+                init_expression,
+            } = &statement.kind
+            else {
+                continue;
+            };
+            let name = identifier.name.as_str();
+            match (&classical_type.kind, init_expression) {
+                (ClassicalTypeKind::StretchType, _) => {
+                    self.is_used = true;
+                    found.push(name);
+                }
+                (ClassicalTypeKind::DurationType, Some(ast::Value::Expression(value))) => {
+                    let mut used = Vec::new();
+                    add_names(value, &mut used);
+                    for used in used {
+                        uses.entry(used).or_default().push(name);
+                    }
+                }
+                _ => {}
+            }
+        }
+        while let Some(name) = found.pop() {
+            if names.insert(name.to_owned()) {
+                found.extend(uses.get(name).into_iter().flatten());
+            }
+        }
+        self.stretchy_names = Rc::new(names);
+        self.is_stretchy_subroutine = in_subroutines.iter().any(|statement| {
+            matches!(&statement.kind, StatementKind::DelayInstruction { duration, .. }
+                if self.is_stretchy(duration))
         });
+    }
+
+    fn is_stretchy(&self, expression: &Expression) -> bool {
+        let mut names = Vec::new();
+        add_names(expression, &mut names);
+        names.iter().any(|name| self.stretchy_names.contains(*name))
+    }
+
+    /// Whether the statements of a box may have a delay by a stretch for the box to solve:
+    /// one of their own, or of a block, a loop, a branch or a box without a duration among
+    /// them. A box with a duration solves its own. This says so of more boxes than have one,
+    /// and of none less.
+    fn needs_solving(&self, body: &[Statement]) -> bool {
+        if self.is_stretchy_subroutine {
+            return true;
+        }
+        body.iter().any(|statement| match &statement.kind {
+            StatementKind::DelayInstruction { duration, .. } => self.is_stretchy(duration),
+            StatementKind::CompoundStatement { statements: body }
+            | StatementKind::CalibrationStatement { body }
+            | StatementKind::Box {
+                duration: None,
+                body,
+                ..
+            }
+            | StatementKind::WhileLoop { block: body, .. }
+            | StatementKind::ForInLoop { block: body, .. } => self.needs_solving(body),
+            StatementKind::BranchingStatement {
+                if_block,
+                else_block,
+                ..
+            } => self.needs_solving(if_block) || self.needs_solving(else_block),
+            StatementKind::SwitchStatement { cases, default, .. } => {
+                let blocks = cases.iter().map(|(_, block)| block).chain(default);
+                blocks
+                    .into_iter()
+                    .any(|block| self.needs_solving(&block.statements))
+            }
+            _ => false,
+        })
+    }
+}
+
+/// The names that an expression has.
+fn add_names<'a>(expression: &'a Expression, names: &mut Vec<&'a str>) {
+    match &expression.kind {
+        ExpressionKind::Identifier { name } => names.push(name),
+        ExpressionKind::BinaryExpression { lhs, rhs, .. }
+        | ExpressionKind::Concatenation { lhs, rhs } => {
+            add_names(lhs, names);
+            add_names(rhs, names);
+        }
+        ExpressionKind::UnaryExpression { expression, .. } => add_names(expression, names),
+        ExpressionKind::Cast { argument, .. } => add_names(argument, names),
+        ExpressionKind::FunctionCall { arguments, .. } => {
+            for argument in arguments {
+                add_names(argument, names);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -167,12 +274,28 @@ fn check_is_quantum(statements: &[Statement]) -> Result<()> {
 }
 
 impl Converter<'_> {
+    /// The steps a copy takes, which are more as what is copied grows.
+    fn get_fork_work(&self) -> u64 {
+        let copied = self.stretches.names.len() + self.measured.len() + self.bit_values.len();
+        16 + copied as u64
+    }
+
     /// A copy that what is converted in changes nothing of this one: its schedule and what
     /// is busy are empty.
     fn fork(&mut self) -> Self {
         let schedule = std::mem::replace(&mut self.schedule, Schedule::new("", 1));
         let tracks = std::mem::take(&mut self.tracks);
+        // What is only added to, and grows with the program as it is unrolled, is not copied:
+        // what the copy adds is dropped with it.
+        let parents = std::mem::take(&mut self.parents);
+        let late_labels = std::mem::take(&mut self.late_labels);
+        let acquisitions = std::mem::take(&mut self.ruled.acquisitions);
+        let blocks = std::mem::take(&mut self.ruled.blocks);
         let mut fork = self.clone();
+        self.parents = parents;
+        self.late_labels = late_labels;
+        self.ruled.acquisitions = acquisitions;
+        self.ruled.blocks = blocks;
         self.schedule = schedule;
         self.tracks = tracks;
         fork.schedule.clocks = fork.pulses.frequencies.clone();
@@ -195,6 +318,7 @@ impl Converter<'_> {
         span: Span,
         statements: &[Statement],
     ) -> Result<(f64, Option<Vec<String>>)> {
+        self.work.spend(self.get_fork_work(), span)?;
         let mut fork = Box::new(self.fork());
         fork.recorder = None;
         fork.stretches.is_filling = false;
@@ -285,6 +409,9 @@ impl Converter<'_> {
                 let stretch = self.stretches.next;
                 self.stretches.next += 1;
                 let name = &identifier.name;
+                // They are all gone through for the name.
+                let count = self.stretches.names.len() as u64;
+                self.work.spend(count, identifier.span)?;
                 let is_taken = self.stretches.names.values().any(|taken| taken == name);
                 let name = match is_taken {
                     true => format!("{name}.{stretch}"),
@@ -572,8 +699,9 @@ impl Converter<'_> {
         seconds: Option<f64>,
         body: &[Statement],
     ) -> Result<()> {
-        if self.stretches.is_used {
-            return self.add_stretched_box(span, seconds, body);
+        // A box that has no stretch to solve is converted once, whatever is in it.
+        if self.stretches.is_used && self.stretches.needs_solving(body) {
+            return self.add_solved_box(span, seconds, body);
         }
         self.add_plain_box(span, seconds, body)
     }
@@ -593,8 +721,24 @@ impl Converter<'_> {
         }
     }
 
-    /// A box of a program that has stretches: its own are solved, and it is converted with
-    /// what they are.
+    /// A box that may have stretches to solve. It is converted twice, and what is in it
+    /// more often where one such box is in another, so they nest only so deep.
+    fn add_solved_box(
+        &mut self,
+        span: Span,
+        seconds: Option<f64>,
+        body: &[Statement],
+    ) -> Result<()> {
+        if self.solving >= MAX_SOLVING {
+            return Err(get_too_deep_to_solve(span));
+        }
+        self.solving += 1;
+        let result = self.add_stretched_box(span, seconds, body);
+        self.solving -= 1;
+        result
+    }
+
+    /// The stretches of a box are solved, and it is converted with what they are.
     fn add_stretched_box(
         &mut self,
         span: Span,
@@ -603,6 +747,7 @@ impl Converter<'_> {
     ) -> Result<()> {
         // A body that has a box in it comes back here, so the copy it is tried in is not on
         // the stack.
+        self.work.spend(self.get_fork_work(), span)?;
         let mut trial = self.fork_to_solve();
         let conditional_frames = trial.conditional_frames;
         trial.add_block(body)?;
@@ -640,6 +785,13 @@ impl Converter<'_> {
         seconds: Option<f64>,
         entries: Vec<Recorded>,
     ) -> Result<f64> {
+        // The equations take the time of their number and that of the stretches, squared.
+        let count = entries
+            .iter()
+            .filter(|entry| !entry.length.terms.is_empty())
+            .count() as u64;
+        let work = count.saturating_mul(count).saturating_mul(count) / 64;
+        self.work.spend(work.max(entries.len() as u64), span)?;
         let (total, values) = solve(span, seconds, entries, &self.stretches.values)?;
         self.stretches.values.extend(values);
         // In a box whose stretches are solved, this one is one statement of the outer one.
@@ -894,6 +1046,17 @@ fn add_operation_shifts(operation: &Operation, clocks: &mut BTreeSet<String>) {
     }
 }
 
+/// The error of a box with stretches inside too many others.
+#[inline(never)]
+fn get_too_deep_to_solve(span: Span) -> Error {
+    let message = format!(
+        "boxes whose stretches are solved are inside one another more than {MAX_SOLVING} deep"
+    );
+    get_error(ErrorKind::Unsupported, span, &message).with_detail(Detail::TooDeep {
+        max: MAX_SOLVING as u64,
+    })
+}
+
 /// What a `delay` waits, whose stretches come to `seconds`.
 fn get_waited(span: Span, seconds: f64) -> Result<f64> {
     if seconds * 1e9 < -TOLERANCE_NS {
@@ -943,10 +1106,10 @@ fn solve(
         .cloned()
         .collect();
     let is_on_all = |entry: &Recorded| {
-        entry
-            .qubits
-            .as_ref()
-            .is_none_or(|qubits| all.iter().all(|qubit| qubits.contains(qubit)))
+        entry.qubits.as_ref().is_none_or(|qubits| {
+            let own: BTreeSet<&String> = qubits.iter().collect();
+            all.iter().all(|qubit| own.contains(qubit))
+        })
     };
     // Where nothing is on part of the qubits alone, there is nothing to synchronize.
     let has_parts = entries.iter().any(|entry| !is_on_all(entry));

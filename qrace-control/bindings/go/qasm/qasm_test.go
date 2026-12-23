@@ -210,10 +210,11 @@ func TestDtIsAsLongAsTheTimeStepThatIsGiven(t *testing.T) {
 
 func TestARefusalHasItsParts(t *testing.T) {
 	for program, want := range map[string]rfqontrol.Detail{
-		"qubit[2] a; qubit[3] b; cz a, b;":    {Kind: "register_sizes_differ", Gate: "cz", Sizes: []uint64{2, 3}},
-		"bit c; c[0] = measure $0;":           {Kind: "not_a_register", Name: "c", IsOfBits: true},
-		"delay[len] $0;":                      {Kind: "unknown_value", Name: "len", IsDuration: true},
-		"def f() { if (true) { f(); } } f();": {Kind: "too_deep", Max: 64},
+		"qubit[2] a; qubit[3] b; cz a, b;":                               {Kind: "register_sizes_differ", Gate: "cz", Sizes: []uint64{2, 3}},
+		"bit c; c[0] = measure $0;":                                      {Kind: "not_a_register", Name: "c", IsOfBits: true},
+		"delay[len] $0;":                                                 {Kind: "unknown_value", Name: "len", IsDuration: true},
+		"def f() { if (true) { f(); } } f();":                            {Kind: "too_deep", Max: 64},
+		"for int i in [0:999999] { for int j in [0:999999] { break; } }": {Kind: "too_much_work", Max: 10_000_000},
 	} {
 		_, err := convertToSchedule(program)
 		var failure *rfqontrol.Error
