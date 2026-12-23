@@ -376,11 +376,26 @@ pub(crate) unsafe fn read_results(
 ///
 /// The arrays of `given` must have its lengths.
 unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionResult, Error> {
+    let (protocol, bin_mode) = read_kinds(label, given)?;
+    check_values_kind(label, given.kind, protocol, bin_mode)?;
+    // SAFETY: as the caller guarantees.
+    let values = unsafe { read_values(label, given) }?;
+    Ok(AcquisitionResult {
+        protocol,
+        bin_mode,
+        repetitions: given.repetitions,
+        values,
+    })
+}
+
+fn refuse(label: &str, fault: String) -> Error {
+    let message = format!("the result '{label}' {fault}");
+    Error::new(ErrorKind::InvalidInput, message)
+}
+
+/// The protocol and the bin mode of a result, from the numbers that C gives them as.
+fn read_kinds(label: &str, given: &GivenResult) -> Result<(AcquisitionProtocol, BinMode), Error> {
     use AcquisitionProtocol as Protocol;
-    let refuse = |fault: String| {
-        let message = format!("the result '{label}' {fault}");
-        Error::new(ErrorKind::InvalidInput, message)
-    };
     let protocols = [
         Protocol::SsbIntegrationComplex,
         Protocol::NumericalSeparatedWeightedIntegration,
@@ -392,13 +407,24 @@ unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionRes
         Protocol::TimetagTrace,
     ];
     // In the order of the values of their enums.
-    let protocol = *protocols
-        .get(given.protocol as usize)
-        .ok_or_else(|| refuse(format!("has no protocol {}", given.protocol)))?;
-    let bin_mode = *[BinMode::Average, BinMode::Append, BinMode::Distribution]
-        .get(given.bin_mode as usize)
-        .ok_or_else(|| refuse(format!("has no bin mode {}", given.bin_mode)))?;
-    let kind = given.kind;
+    let Some(&protocol) = protocols.get(given.protocol as usize) else {
+        return Err(refuse(label, format!("has no protocol {}", given.protocol)));
+    };
+    let bin_modes = [BinMode::Average, BinMode::Append, BinMode::Distribution];
+    let Some(&bin_mode) = bin_modes.get(given.bin_mode as usize) else {
+        return Err(refuse(label, format!("has no bin mode {}", given.bin_mode)));
+    };
+    Ok((protocol, bin_mode))
+}
+
+/// Checks that the values given are of the kind the protocol and bin mode have.
+fn check_values_kind(
+    label: &str,
+    kind: u32,
+    protocol: AcquisitionProtocol,
+    bin_mode: BinMode,
+) -> Result<(), Error> {
+    use AcquisitionProtocol as Protocol;
     let is_kind = |expected: RfqValuesKind| kind == expected as u32;
     let is_distribution = bin_mode == BinMode::Distribution;
     let fits = match protocol {
@@ -418,13 +444,24 @@ unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionRes
         Protocol::TimetagTrace => is_kind(RfqValuesKind::RFQ_VALUES_TIME_TRACES),
     };
     if !fits {
-        return Err(refuse(format!(
-            "has values of kind {kind}, which its protocol and bin mode do not have"
-        )));
+        return Err(refuse(
+            label,
+            format!("has values of kind {kind}, which its protocol and bin mode do not have"),
+        ));
     }
+    Ok(())
+}
+
+/// Copies the values of a result out of the arrays that hold them.
+///
+/// # Safety
+///
+/// The arrays of `given` must have its lengths.
+unsafe fn read_values(label: &str, given: &GivenResult) -> Result<AcquisitionValues, Error> {
+    let is_kind = |expected: RfqValuesKind| given.kind == expected as u32;
     // SAFETY: as the caller guarantees.
     let numbers = || unsafe { get_array(given.values, given.length, "values") };
-    let values = if is_kind(RfqValuesKind::RFQ_VALUES_DISTRIBUTION) {
+    Ok(if is_kind(RfqValuesKind::RFQ_VALUES_DISTRIBUTION) {
         let length = given.distribution_length;
         // SAFETY: as the caller guarantees.
         unsafe {
@@ -451,20 +488,15 @@ unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionRes
         let mut start = 0;
         let traces = ends.iter().map(|&end| {
             let trace = numbers.get(start..end).ok_or_else(|| {
-                refuse(format!(
-                    "has a time trace that ends at {end}, outside its values"
-                ))
+                refuse(
+                    label,
+                    format!("has a time trace that ends at {end}, outside its values"),
+                )
             })?;
             start = end;
             Ok(trace.to_vec())
         });
         AcquisitionValues::TimeTraces(traces.collect::<Result<_, Error>>()?)
-    };
-    Ok(AcquisitionResult {
-        protocol,
-        bin_mode,
-        repetitions: given.repetitions,
-        values,
     })
 }
 
