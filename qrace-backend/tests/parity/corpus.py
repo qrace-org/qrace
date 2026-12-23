@@ -588,14 +588,20 @@ def run_bookings(client: Client, base: datetime) -> None:
             "INSERT INTO booking VALUES (?, ?, ?, ?, ?, ?)",
             (booking_id, ALICE, start, end, 1.0, "system_test"),
         )
-        call(f"cancel {booking_id}", "POST", f"/bookings/{booking_id}/cancel", user=ALICE)
+        call(
+            f"cancel {booking_id}", "POST", f"/bookings/{booking_id}/cancel", user=ALICE
+        )
     client.backend.query("DELETE FROM booking WHERE id IN ('running', 'ended')")
 
 
 def run_devices(client: Client) -> None:
     """Device properties before and after they are published"""
     call = client.call
-    for path in ("/static-properties", "/dynamic-properties", "/sim_1q/static-properties"):
+    for path in (
+        "/static-properties",
+        "/dynamic-properties",
+        "/sim_1q/static-properties",
+    ):
         call(f"unpublished {path}", "GET", path, user=ALICE)
         call(f"unsigned {path}", "GET", path)
     token = client.token("t", ALICE, JOBS[0])
@@ -647,7 +653,10 @@ def job_file_variants() -> List[Union[str, bytes]]:
         {"job_id": None, "params": None},
         {"job_id": job, "params": 9},
         {"job_id": job, "params": []},
-        {"job_id": job, "params": "a string that is quite long, longer than fifty chars"},
+        {
+            "job_id": job,
+            "params": "a string that is quite long, longer than fifty chars",
+        },
         {"job_id": job, "params": {}},
         {"job_id": job, "params": {"qobj": {"experiments": []}}},
         {"job_id": job, "params": params, "extra": True},
@@ -710,6 +719,55 @@ def job_file_variants() -> List[Union[str, bytes]]:
     return texts + [b'{"a": "\xff"}', b"\xef\xbb\xbf{}"]
 
 
+# statements of circuits the device refuses, each for its own reason
+_REFUSED_BODIES = (
+    "x $3;\nc[0] = measure $0;",
+    "cz $1, $2;\nc[0] = measure $1;",
+    "qubit[100000000] q;\nc[0] = measure q[0];",
+    "bit[100000000] d;\nc[0] = measure $0;",
+    "h $0\nx $0;\nc[0] = measure $0;",
+    "rx $0;\nc[0] = measure $0;",
+    "cx $0;\nc[0] = measure $0;",
+    "c[0] = measure $0;\nif (c[0]) { x $0; }",
+    "rx(1/0) $0;\nc[0] = measure $0;",
+    "rz(10**400) $0;\nc[0] = measure $0;",
+    "ry(log(0)) $0;\nc[0] = measure $0;",
+    "qubit[-2] q;\nc[0] = measure $0;",
+    "bit[2.5] d;\nc[0] = measure $0;",
+    "foo $0;\nc[0] = measure $0;",
+    "if (true) { x $0; ",
+    '"é $0;',
+)
+_PULSE_BODIES = (
+    "cal { play(q12_drive, constant(0.1, 40ns)); }\nc[0] = measure $0;",
+    "cal { play(q12_drive, constant(0.9, 40ns)); }\nc[0] = measure $0;",
+    "cal { delay[4dt] q99_drive; }\nc[0] = measure $0;",
+    "cal { play(q12_drive, constant(0.1, 1s)); }\nc[0] = measure $0;",
+)
+
+
+def run_circuits(client: Client) -> None:
+    """Uploads whose circuits are refused"""
+    token = client.token("t", ALICE, JOBS[8])
+    pulse_token = client.token("t", ALICE, JOBS[8], pulse=True)
+
+    def upload(label: str, body: str, token: str, path: str = "/jobs") -> None:
+        qasm = f'OPENQASM 3.0;\ninclude "stdgates.inc";\nbit[1] c;\n{body}\n'
+        circuit = {"name": "bad", "qasm": qasm, "num_clbits": 1, "metadata": {}}
+        job = _job(JOBS[8], circuits=[circuit])
+        client.upload(label, job, token=token, path=path)
+
+    for index, body in enumerate(_REFUSED_BODIES):
+        upload(f"circuit {index}", body, token)
+    for index, body in enumerate(_PULSE_BODIES):
+        body = f'defcalgrammar "openpulse";\n{body}'
+        upload(f"pulse circuit {index} not allowed", body, token)
+        if index:
+            upload(f"pulse circuit {index}", body, pulse_token)
+    body = f'defcalgrammar "openpulse";\n{_PULSE_BODIES[0]}'
+    upload("pulse circuit on a simulator", body, pulse_token, path="/sim_1q/jobs")
+
+
 def run_jobs(client: Client) -> None:
     """Uploading, viewing, cancelling and deleting jobs, and their log files"""
     call = client.call
@@ -727,11 +785,15 @@ def run_jobs(client: Client) -> None:
     )
     client.upload("upload no token no file", None, token=None)
     client.upload(
-        "upload bad query without auth", _job(JOBS[1]), token=None,
+        "upload bad query without auth",
+        _job(JOBS[1]),
+        token=None,
         path="/jobs?force_normal_queue=maybe",
     )
     client.upload(
-        "upload bad query", _job(JOBS[1]), token=token,
+        "upload bad query",
+        _job(JOBS[1]),
+        token=token,
         path="/jobs?force_normal_queue=maybe",
     )
     call("upload as json", "POST", "/jobs", body=_job(JOBS[1]), token=token)
@@ -770,9 +832,7 @@ def run_jobs(client: Client) -> None:
         token=client.token("t", ALICE, JOBS[2]),
         path="/jobs?force_normal_queue=true",
     )
-    client.upload(
-        "upload of bob", _job(JOBS[3]), token=client.token("t", BOB, JOBS[3])
-    )
+    client.upload("upload of bob", _job(JOBS[3]), token=client.token("t", BOB, JOBS[3]))
     client.upload(
         "upload of unknown user",
         _job(JOBS[4]),
@@ -794,7 +854,9 @@ def run_jobs(client: Client) -> None:
         ("aud", {"job": JOBS[5], "sub": ALICE, "aud": "x"}),
     ):
         forged = jwt.encode(claims, JWT_SECRET, algorithm="HS256")
-        client.upload(f"upload token {label}", _job(claims.get("job", JOBS[4])), token=forged)
+        client.upload(
+            f"upload token {label}", _job(claims.get("job", JOBS[4])), token=forged
+        )
     client.upload(
         "upload to sim_1q",
         _job(JOBS[6]),
@@ -809,7 +871,9 @@ def run_jobs(client: Client) -> None:
         ("stranger", "nobody", None),
         ("admin user", ADMIN, None),
     ):
-        call(f"view by {label}", "GET", f"/jobs/{JOBS[1]}", user=user, admin=admin_header)
+        call(
+            f"view by {label}", "GET", f"/jobs/{JOBS[1]}", user=user, admin=admin_header
+        )
     call("view unknown", "GET", f"/jobs/{JOBS[9]}", user=ALICE)
     call("view unsigned", "GET", f"/jobs/{JOBS[1]}")
     call("view on other device", "GET", f"/sim_1q/jobs/{JOBS[1]}", user=ALICE)
@@ -888,10 +952,18 @@ def run_jobs(client: Client) -> None:
         "/logfiles/abc",
         token=client.token("t", ALICE, "abc"),
     )
-    call("logfile missing file", "GET", f"/logfiles/{JOBS[8]}",
-         token=client.token("t", ALICE, JOBS[8]))
-    call("logfile of no job", "GET", f"/logfiles/{JOBS[10]}",
-         token=client.token("t", ALICE, JOBS[10]))
+    call(
+        "logfile missing file",
+        "GET",
+        f"/logfiles/{JOBS[8]}",
+        token=client.token("t", ALICE, JOBS[8]),
+    )
+    call(
+        "logfile of no job",
+        "GET",
+        f"/logfiles/{JOBS[10]}",
+        token=client.token("t", ALICE, JOBS[10]),
+    )
     call("logfile of another user", "GET", url, token=client.token("t", BOB, JOBS[7]))
     for value in (
         "bytes=0-3",
@@ -908,16 +980,26 @@ def run_jobs(client: Client) -> None:
         "bytes=4-6,0-4",
         "bytes=0-0,100-",
     ):
-        call(f"logfile range {value}", "GET", url, token=log_token,
-             headers={"range": value})
+        call(
+            f"logfile range {value}",
+            "GET",
+            url,
+            token=log_token,
+            headers={"range": value},
+        )
     etag = client.call("e", "GET", url, token=log_token, should_record=False)
     for label, if_range in (
         ("etag", etag.headers["etag"]),
         ("date", etag.headers["last-modified"]),
         ("stale", '"nope"'),
     ):
-        call(f"logfile if-range {label}", "GET", url, token=log_token,
-             headers={"range": "bytes=0-1", "if-range": if_range})
+        call(
+            f"logfile if-range {label}",
+            "GET",
+            url,
+            token=log_token,
+            headers={"range": "bytes=0-1", "if-range": if_range},
+        )
     call("logfile HEAD", "HEAD", url, token=log_token)
 
     cancel = f"/jobs/{JOBS[1]}/cancel"
@@ -933,8 +1015,12 @@ def run_jobs(client: Client) -> None:
     call("cancel by token", "POST", cancel, body={"reason": "né"}, token=token)
     call("cancel again", "POST", cancel, user=ALICE, body={})
     call(
-        "cancel by admin", "POST", f"/jobs/{JOBS[2]}/cancel", user="nobody",
-        admin="true", body={"reason": None, "x": 1},
+        "cancel by admin",
+        "POST",
+        f"/jobs/{JOBS[2]}/cancel",
+        user="nobody",
+        admin="true",
+        body={"reason": None, "x": 1},
     )
     call("view cancelled", "GET", f"/jobs/{JOBS[1]}", user=ALICE)
     call("delete by other", "DELETE", f"/jobs/{JOBS[1]}", user=BOB)
@@ -1029,7 +1115,9 @@ def run_switch(client: Client) -> None:
     # a job cancelled while MSS does not answer keeps its event, and those after it
     token = client.token("t", ALICE, JOBS[10])
     client.upload("upload to cancel", _job(JOBS[10]), token=token)
-    call("cancel while silent", "POST", f"/jobs/{JOBS[10]}/cancel", body={}, token=token)
+    call(
+        "cancel while silent", "POST", f"/jobs/{JOBS[10]}/cancel", body={}, token=token
+    )
     mss.mode = "accept"
     token = client.token("t", ALICE, JOBS[11])
     client.upload("upload behind kept", _job(JOBS[11]), token=token)
@@ -1083,6 +1171,7 @@ def run_all(backend: Backend, base: Optional[datetime] = None) -> Dict[str, Any]
     run_bookings(client, base)
     run_devices(client)
     run_jobs(client)
+    run_circuits(client)
     run_recalibration(client)
     run_switch(client)
     events = [

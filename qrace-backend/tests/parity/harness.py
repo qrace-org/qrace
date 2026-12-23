@@ -35,7 +35,9 @@ DEVICES = {
     "system_test": ("backend_config.toml", "dummy_system.seed.toml"),
     "sim_1q": ("backend_config.simq1.toml", "sim_1q.seed.toml"),
 }
-_PSS = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH)
+_PSS = padding.PSS(
+    mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH
+)
 
 
 def load_private_key(name: str):
@@ -116,7 +118,9 @@ class MockMss:
 
     async def _handle(self, websocket) -> None:
         headers = websocket.request.headers
-        message = f"{headers['x-id']}-{headers['x-request-id']}-{headers['x-timestamp']}"
+        message = (
+            f"{headers['x-id']}-{headers['x-request-id']}-{headers['x-timestamp']}"
+        )
         try:
             BCC_PUBLIC_KEY.verify(
                 base64.b64decode(headers["x-signature"]),
@@ -174,7 +178,9 @@ class Backend:
             )
             env_files += ["--env-file", str(env_file)]
         environment = {
-            key: value for key, value in os.environ.items() if not key.startswith("BCC_")
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("BCC_")
         }
         environment["BCC_ENV_FILE"] = env_files[1]
         self.log = (folder / "api.log").open("w")
