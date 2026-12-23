@@ -276,7 +276,7 @@ mod tests {
 
     /// Every 97th element and those that start each class, as tergite-tuner's `TwoQubitClifford`'s
     /// `gate_decomposition` gives them, each unitary's entries as real and imaginary parts, with `|q0 q1>`.
-    const REFERENCE: &str = include_str!("../tests/data/two_qubit_cliffords.json");
+    const REFERENCE: &str = include_str!("../../tests/data/two_qubit_cliffords.json");
 
     #[test]
     fn each_element_is_tergite_tuner_s_of_its_index() {

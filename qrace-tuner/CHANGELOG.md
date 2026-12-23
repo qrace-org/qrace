@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `crates/tuner` and the fitting layer in `crates/libs/fit`. Their names are unchanged.
 - The design and the roadmap moved from the repository root to `docs/src/design.md` and
   `docs/src/roadmap.md`.
+- The two-qubit Clifford group is also reached as `clifford::two_qubit`, beside the one-qubit group;
+  `two_qubit_clifford` stays.
 - CI runs the tests in three jobs side by side, `parking.rs`, `searches.rs` and the rest, with
   `scripts/test.sh`: on one runner of few cores they took over the hour a job may run.
 - rfqontrol at 0f17fad, which places `stretch` outside a `box` and reads `get_phase` after device gates

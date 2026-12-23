@@ -13,6 +13,8 @@
 //! The Clifford group on one qubit, as tergite-tuner's: 24 elements, each a sequence of turns about an axis
 //! in the xy plane, and random sequences of them that end in the element that inverts the rest.
 
+pub mod two_qubit;
+
 use std::f64::consts::FRAC_PI_2;
 use std::sync::LazyLock;
 

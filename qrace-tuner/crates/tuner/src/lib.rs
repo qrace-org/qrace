@@ -24,10 +24,10 @@ mod error;
 pub mod nodes;
 mod session;
 pub mod state;
-pub mod two_qubit_clifford;
 
 use std::collections::BTreeMap;
 
+pub use clifford::two_qubit as two_qubit_clifford;
 pub use config::{DeviceConfig, Format, NodeConfig, SessionConfig, SpiConfig, SpiDac};
 pub use error::{Error, ErrorKind};
 pub use rfqontrol_tuner_fit as fit;
