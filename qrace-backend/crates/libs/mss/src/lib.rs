@@ -11,13 +11,12 @@
 // that they have been altered from the originals.
 
 //! The Backend Control Computer's side of the Main Service Server: the keys that sign and
-//! check what passes between them, the jobs' tokens, and the events sent over a websocket
+//! check what passes between them, and the events sent over a websocket
 //!
 //! Everything is as the Python backend does it, so that MSS cannot tell the two apart.
 
 mod client;
 mod events;
-pub mod jwt;
 pub mod keys;
 mod proxy;
 

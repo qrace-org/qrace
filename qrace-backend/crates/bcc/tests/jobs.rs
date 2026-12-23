@@ -74,12 +74,12 @@ async fn submit_with_token(api: &TestApi, user: &str) -> (String, String) {
 async fn job_token_expires_after_jwt_ttl() {
     let api = TestApi::start().await;
     let job_id = uuid4();
-    let claims = bcc_mss::jwt::Claims {
+    let claims = bcc_access::tokens::Claims {
         job_id: job_id.clone(),
         user_id: uuid4(),
         is_pulse_allowed: false,
     };
-    let token = bcc_mss::jwt::encode(&claims, JWT_SECRET, -1.0);
+    let token = bcc_access::tokens::encode(&claims, JWT_SECRET, -1.0);
 
     let response = cancel_with_token(&api, &job_id, &token, json!({})).await;
 

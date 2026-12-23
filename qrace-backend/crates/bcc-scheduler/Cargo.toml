@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+bcc-access.workspace = true
 bcc-config.workspace = true
 bcc-db.workspace = true
 bcc-devices.workspace = true

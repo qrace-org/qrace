@@ -196,6 +196,7 @@ version = "2027.2.0-rc.0"
 dependencies = [
  "axum",
  "base64",
+ "bcc-access",
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
@@ -226,6 +227,24 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "bcc-access"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "base64",
+ "bcc-db",
+ "bcc-mss",
+ "chrono",
+ "hmac 0.12.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -345,7 +364,6 @@ dependencies = [
  "chrono",
  "des",
  "futures-util",
- "hmac 0.12.1",
  "md-5 0.10.6",
  "pkcs8",
  "rand 0.8.8",
@@ -386,6 +404,7 @@ dependencies = [
  "axum",
  "base64",
  "bcc",
+ "bcc-access",
  "bcc-circuits",
  "bcc-config",
  "bcc-db",

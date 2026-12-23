@@ -26,7 +26,7 @@ mod recalibrations;
 pub mod sql;
 pub mod time;
 
-pub use bookings::{Booking, BookingColumn, BookingQuery, User};
+pub use bookings::{Booking, BookingColumn, BookingQuery};
 pub use db::{Db, ImmediateTransaction};
 pub use dispatch::{ClaimedJob, ExecutionClaim};
 pub use error::DbError;

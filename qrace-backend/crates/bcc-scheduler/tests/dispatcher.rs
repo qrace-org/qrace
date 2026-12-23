@@ -138,7 +138,7 @@ async fn a_pass_sweeps_the_devices_expired_mss_nonces() {
     let pool = CircuitPool::new(1).unwrap();
     let device = device_in(folder.path(), "alpha", &mss.url, &[], &pool).await;
     let db = device.db.clone();
-    let claim = || db.claim_nonce("alpha", "nonce", Duration::from_millis(1));
+    let claim = || bcc_access::nonces::claim(&db, "alpha", "nonce", Duration::from_millis(1));
     assert!(claim().await.unwrap());
     tokio::time::sleep(Duration::from_millis(10)).await;
 

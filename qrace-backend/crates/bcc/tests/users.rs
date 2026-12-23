@@ -69,7 +69,7 @@ async fn token_is_the_job_jwt_encrypted_for_mss() {
 
     let token = decrypt_token(response.json()["access_token"].as_str().unwrap());
     assert_eq!(response.json()["token_type"], "bearer");
-    assert!(bcc_mss::jwt::decode(&token, JWT_SECRET).is_ok());
+    assert!(bcc_access::tokens::decode(&token, JWT_SECRET).is_ok());
     let claims = claims(&token);
     assert_eq!(
         (claims["sub"].as_str(), claims["job"].as_str()),

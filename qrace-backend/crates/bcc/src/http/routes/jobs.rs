@@ -14,13 +14,13 @@
 
 use std::sync::Arc;
 
+use bcc_access::Claims;
 use bcc_circuits::check_upload;
 use bcc_config::datetime::utc_now_str;
 use bcc_config::folders::delete_job_files;
 use bcc_config::pyjson::to_model_json;
 use bcc_db::{Job, JobStatus, Stage};
 use bcc_jobs::JobFile;
-use bcc_mss::jwt::Claims;
 use bcc_mss::{DeviceEvent, EventData, send_mss_event};
 use bcc_validation::json::{self, Dialect, Json};
 use bcc_validation::values::{Detail, to_bool, to_int, to_str};

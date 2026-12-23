@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 bcc = { path = "crates/bcc" }
+bcc-access = { path = "crates/services/access" }
 bcc-calibrator = { path = "crates/libs/calibrator" }
 bcc-circuits = { path = "crates/libs/circuits" }
 bcc-config = { path = "crates/libs/config" }

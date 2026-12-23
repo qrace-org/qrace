@@ -18,12 +18,10 @@ mod common;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use bcc_mss::jwt::{self, Claims};
 use bcc_mss::{KeyError, PrivateKey, PublicKey};
 use common::mss::{fixture, private_key};
 use serde_json::Value;
 
-const SECRET: &str = "a secret of thirty-two bytes or more, as HS256 wants";
 const MESSAGE: &str = "user|nonce|1.5|true|GET|/é";
 
 /// What the Python backend made
@@ -92,24 +90,4 @@ fn encrypted_and_traditional_keys_are_read() {
             assert!(matches!(missing, Err(KeyError::PasswordMissing)), "{name}");
         }
     }
-}
-
-#[test]
-fn tokens_are_issued_and_read() {
-    let claims = Claims {
-        job_id: "a job é".to_owned(),
-        user_id: "a user".to_owned(),
-        is_pulse_allowed: true,
-    };
-
-    let ours = jwt::encode(&claims, SECRET, 100.0);
-
-    assert_eq!(jwt::decode(&ours, SECRET).unwrap(), claims);
-    assert_eq!(
-        jwt::decode(&python("token"), SECRET).unwrap(),
-        Claims {
-            is_pulse_allowed: false,
-            ..claims
-        }
-    );
 }

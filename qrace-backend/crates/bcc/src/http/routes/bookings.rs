@@ -12,6 +12,7 @@
 
 //! The bookings of the device
 
+use bcc_access::users;
 use bcc_config::pyjson::float_repr;
 use bcc_db::{Booking, BookingColumn, BookingQuery};
 use bcc_validation::json::Json;
@@ -158,7 +159,7 @@ async fn cancel(device: &Device, request: &Request, booking_id: &str) -> Result<
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     let is_mss_admin = is_mss_admin(request);
-    let user = device.db.get_user(&user_id).await?;
+    let user = users::get(&device.db, &user_id).await?;
     if user.is_none() && !is_mss_admin {
         return Err(not_found(format!("the user of id {user_id} was not found")));
     }

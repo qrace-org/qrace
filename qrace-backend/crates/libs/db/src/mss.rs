@@ -10,8 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! What is kept for MSS and from it: the nonces of its signed requests, and the events it
-//! could not be sent yet
+//! The events kept for MSS until it can be sent them
 
 use std::time::Duration;
 
@@ -31,36 +30,6 @@ pub struct KeptEvent {
 }
 
 impl Db {
-    /// Claims a request's nonce for `ttl`, so that the request cannot be replayed; false if
-    /// another request claimed it first
-    pub async fn claim_nonce(
-        &self,
-        device_name: &str,
-        nonce: &str,
-        ttl: Duration,
-    ) -> Result<bool, DbError> {
-        let inserted = self
-            .execute(
-                "INSERT INTO mss_nonce (device_name, nonce, expires_at) VALUES ($1, $2, $3)",
-                &[device_name.into(), nonce.into(), (Utc::now() + ttl).into()],
-            )
-            .await;
-        match inserted {
-            Ok(_) => Ok(true),
-            Err(error) if error.is_integrity_error() => Ok(false),
-            Err(error) => Err(error),
-        }
-    }
-
-    pub async fn delete_expired_nonces(&self) -> Result<(), DbError> {
-        self.execute(
-            "DELETE FROM mss_nonce WHERE expires_at < $1",
-            &[Utc::now().into()],
-        )
-        .await?;
-        Ok(())
-    }
-
     pub async fn is_any_event_kept(&self, device_name: &str) -> Result<bool, DbError> {
         let rows = self
             .fetch(

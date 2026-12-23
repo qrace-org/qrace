@@ -23,8 +23,9 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use base64::Engine;
 use bcc::http::Api;
+use bcc_access::User;
 use bcc_config::{Devices, SettingsContext};
-use bcc_db::{Booking, Db, Job, JobStatus, JobsStore, Stage, User};
+use bcc_db::{Booking, Db, Job, JobStatus, JobsStore, Stage};
 use bcc_devices::{DeviceParameters, parameters};
 use chrono::{DateTime, TimeDelta, Utc};
 use mss::{MockMss, fixture, private_key};
@@ -408,7 +409,7 @@ impl TestApi {
     }
 
     pub async fn user(&self, id: &str) -> Option<User> {
-        self.db.get_user(id).await.expect("a query")
+        bcc_access::users::get(&self.db, id).await.expect("a query")
     }
 
     pub async fn switch_off(&self) {

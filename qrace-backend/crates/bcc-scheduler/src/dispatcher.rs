@@ -26,6 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use bcc_access::nonces;
 use bcc_circuits::CircuitPool;
 use bcc_config::folders::{delete_job_files, wake_workers};
 use bcc_db::{Db, DbError, ExecutionClaim, Job, JobError, JobStatus, Stage};
@@ -232,7 +233,7 @@ impl Dispatcher {
         self.sync_with_mss(&device).await?;
         fail_overdue_jobs(&device).await?;
         fail_jobs_queued_too_long(&device).await?;
-        device.db.delete_expired_nonces().await?;
+        nonces::delete_expired(&device.db).await?;
         delete_expired_jobs(&device).await?;
         delete_expired_recalibrations(&device).await?;
         if self.should_run_light && self.run_next_postprocessing(&device).await? {

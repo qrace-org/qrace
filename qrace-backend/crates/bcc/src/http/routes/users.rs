@@ -12,8 +12,8 @@
 
 //! The users, their profiles and their job tokens
 
-use bcc_db::{JobError, JobStatus, User};
-use bcc_mss::jwt::{self, Claims};
+use bcc_access::{Claims, User, tokens, users};
+use bcc_db::{JobError, JobStatus};
 use bcc_validation::values::{to_bool, to_int};
 use chrono::Utc;
 use rand::Rng;
@@ -45,7 +45,7 @@ pub(super) struct Page<T> {
 
 async fn view_profile(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let user_id = mss_user(device, request).await?;
-    let user = device.db.get_user(&user_id).await?;
+    let user = users::get(&device.db, &user_id).await?;
     model(&user.ok_or_else(|| not_found("user not found"))?)
 }
 
@@ -71,7 +71,7 @@ async fn erase(device: &Device, user_id: &str) -> Result<(), ApiError> {
         }
     }
     device.jobs.clear_user(user_id).await?;
-    device.db.delete_user(user_id, Utc::now()).await?;
+    users::delete(&device.db, user_id, Utc::now()).await?;
     device.wake_heavy_worker();
     Ok(())
 }
@@ -115,7 +115,7 @@ async fn token(device: &Device, request: &Request) -> Result<Reply, ApiError> {
         user_id: user.id,
         is_pulse_allowed: is_pulse_allowed.unwrap_or_default(),
     };
-    let token = jwt::encode(
+    let token = tokens::encode(
         &claims,
         device.settings.jwt_secret.expose(),
         device.settings.jwt_ttl,
@@ -138,7 +138,7 @@ pub(super) async fn get_or_create(device: &Device, user_id: &str) -> Result<User
             .map(|_| char::from(random.gen_range(b'a'..=b'z')))
             .collect()
     };
-    Ok(device.db.get_or_create_user(user_id, &domain).await?)
+    Ok(users::get_or_create(&device.db, user_id, &domain).await?)
 }
 
 async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
@@ -159,7 +159,7 @@ async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
         email,
         is_admin: is_admin.unwrap_or_default(),
     };
-    if !device.db.create_user(&user).await? {
+    if !users::create(&device.db, &user).await? {
         return Err(conflict(format!(
             "a user with the id {} or the email {} already exists",
             user.id, user.email
@@ -174,6 +174,6 @@ async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let skip = query.read("skip", to_int).unwrap_or(0);
     let limit = query.read("limit", to_int);
     query.finish()?;
-    let data = device.db.list_users(skip, limit).await?;
+    let data = users::list(&device.db, skip, limit).await?;
     model(&Page { skip, limit, data })
 }
