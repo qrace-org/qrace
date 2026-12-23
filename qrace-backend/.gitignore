@@ -183,3 +183,6 @@ spi_config.toml
 main.dist/
 main.build/
 main.onefile-build/
+
+# the Rust backend
+/target/
