@@ -485,19 +485,7 @@ impl Converter<'_> {
     /// Adds a statement whose calls of subroutines are done.
     fn add_prepared(&mut self, statement: &Statement) -> Result<()> {
         self.add_prepared_statement(statement)
-            .map_err(|mut error| {
-                if let StatementKind::QuantumGate { modifiers, .. } = &statement.kind
-                    && !modifiers.is_empty()
-                    && let Some(
-                        Detail::Computation { gate, .. }
-                        | Detail::UnknownValue { gate, .. }
-                        | Detail::MeasuredValue { gate, .. },
-                    ) = error.detail.as_deref_mut()
-                {
-                    *gate = None;
-                }
-                error
-            })?;
+            .map_err(|error| get_modified_error(statement, error))?;
         self.check_is_small(statement.span)?;
         // A gate that is nothing, such as `id`, is on its qubits all the same: a box that
         // it is in, or the duration it has, holds them.
@@ -1827,6 +1815,43 @@ pub(crate) fn get_repeated(gate: &str, qubit: &str) -> Detail {
         gate: gate.to_owned(),
         qubit: qubit.to_owned(),
     }
+}
+
+/// The error of a statement that applies a gate with modifiers, as its detail says it: an
+/// argument is of no one gate, and the qubits that control the gate are among those it takes
+/// and is given.
+fn get_modified_error(statement: &Statement, mut error: Error) -> Error {
+    let StatementKind::QuantumGate {
+        modifiers,
+        name,
+        qubits,
+        ..
+    } = &statement.kind
+    else {
+        return error;
+    };
+    if modifiers.is_empty() {
+        return error;
+    }
+    match error.detail.as_deref_mut() {
+        Some(
+            Detail::Computation { gate, .. }
+            | Detail::UnknownValue { gate, .. }
+            | Detail::MeasuredValue { gate, .. },
+        ) => *gate = None,
+        Some(Detail::GateArity {
+            gate,
+            takes_qubits,
+            given_qubits,
+            ..
+        }) if *gate == name.name => {
+            let controls = (qubits.len() as u64).saturating_sub(*given_qubits);
+            *takes_qubits += controls;
+            *given_qubits += controls;
+        }
+        _ => {}
+    }
+    error
 }
 
 /// Adds the labels that are not in a list yet.

@@ -18,6 +18,7 @@ _CASES = [
     ("qubit[2] q; cz q[0], q[0];", errors.RepeatedQubit("cz", "q0")),
     ("qubit[3] q; ccx q[0], q[1], q[0];", errors.RepeatedQubit("ccx", "q0")),
     ("qubit q; rx q;", errors.GateArity("rx", 1, 1, 0, 1)),
+    ("qubit q; ctrl @ x q;", errors.GateArity("x", 0, 2, 0, 1)),
     ("qubit[2] q; x q[0], q[1];", errors.GateArity("x", 0, 1, 0, 2)),
     ("qubit q; cz q;", errors.GateArity("cz", 0, 2, 0, 1)),
     ("qubit q; cp(1) q;", errors.GateArity("cp", 1, 2, 1, 1)),

@@ -16,7 +16,7 @@ Not every refusal has one. Messages are not an interface; details are.
 | --- | --- | --- | --- |
 | `uncoupled_qubits` | `UncoupledQubits` | `gate`, `qubits` (two elements) | Compiling a two-qubit gate on qubits that no edge joins. `gate` is that of the schedule, as `CZ`. |
 | `repeated_qubit` | `RepeatedQubit` | `gate`, `qubit` | A gate on one qubit twice. |
-| `gate_arity` | `GateArity` | `gate`, `takes_arguments`, `takes_qubits`, `given_arguments`, `given_qubits` | A built-in, defined or `defcal` gate given another number of arguments or qubit operands; a register is one operand. |
+| `gate_arity` | `GateArity` | `gate`, `takes_arguments`, `takes_qubits`, `given_arguments`, `given_qubits` | A built-in, defined or `defcal` gate given another number of arguments or qubit operands; a register is one operand. With modifiers, the qubits that control the gate count among its qubits. |
 | `no_calibration` | `NoCalibration` | `gate`, `qubits` | A gate that only `defcal`s define, none for these qubits and arguments, though one takes as many. |
 | `unknown_gate` | `UnknownGate` | `name` | A gate that is not built in, defined or given a `defcal`. |
 | `argument_count` | `ArgumentCount` | `function`, `takes` (the numbers it may take), `given` | A waveform, `play`, `capture_v1` or another function of a calibration. |
