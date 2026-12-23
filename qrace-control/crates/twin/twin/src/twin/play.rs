@@ -262,6 +262,8 @@ pub(super) fn play_stretch(
 /// played once for each bin of it. A line's pulses keep their phases against each other, which
 /// repeat each shot. In a cell whose modes each keep their excitations, each line is reckoned
 /// from itself, and nothing changes.
+///
+/// The `'a` says the pulses that come back borrow what the given ones borrow.
 pub(super) fn get_binned<'a>(cell: &Cell, pulses: &[Pulse<'a>]) -> Vec<Pulse<'a>> {
     if cell.is_each_number_kept() {
         return pulses.to_vec();

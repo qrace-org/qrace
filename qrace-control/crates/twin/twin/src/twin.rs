@@ -88,6 +88,8 @@ impl Dacs for rfqontrol_emulator::spirack::RackEmulator {
 pub struct SpiRack {
     /// Its modules, by address.
     pub modules: BTreeMap<u8, RackModuleType>,
+    /// What gives the currents: an emulator on a pseudo-terminal or on TCP (`dyn Dacs` is
+    /// either), which its owner shares with the twin (`Arc`).
     pub dacs: Arc<dyn Dacs>,
 }
 
@@ -97,7 +99,8 @@ pub struct Emulators {
     pub cluster: ClusterEmulator,
     /// The other clusters of a twin of several, by name.
     pub others: BTreeMap<String, ClusterEmulator>,
-    /// Each SPI rack the wiring biases a coupler from, by name.
+    /// Each SPI rack the wiring biases a coupler from, by name. `Arc`: the twin reads the
+    /// currents of the same emulator.
     pub racks: BTreeMap<String, Arc<TcpRackEmulator>>,
 }
 

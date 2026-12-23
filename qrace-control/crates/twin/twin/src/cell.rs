@@ -110,6 +110,8 @@ type FoldKey = (usize, [u64; 2], u64, usize);
 type InSample = (usize, Complex64, f64, f64);
 
 /// A tone, or a pulse, on a line of a cell.
+///
+/// The `'a` says it borrows its samples from what was played rather than copying them.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Pulse<'a> {
     pub(crate) mode: usize,
@@ -161,6 +163,8 @@ pub(crate) struct Cell {
     /// The basis states, by their excitations, which the Hamiltonian keeps apart.
     blocks: Vec<Vec<usize>>,
     idles: HashMap<i64, Blocked>,
+    /// `Arc` in the maps below: a caller keeps using a matrix while the cell, which is
+    /// changed to work out others, holds on to it too, and no copy of it is made.
     dampings: HashMap<i64, Arc<Sparse>>,
     tones: HashMap<ToneKey, Played>,
     pulses: HashMap<PulsesKey, Vec<(f64, Matrix)>>,
