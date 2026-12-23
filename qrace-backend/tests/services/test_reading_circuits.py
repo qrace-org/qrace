@@ -731,6 +731,7 @@ _NOT_CAPTURE = "only a capture, as capture_v1, may be assigned in a pulse-level 
         ("qubit q;\nx q[3];", f"qubit q {_NOT_INDEXED}"),
         ("bit d;\nd[1] = measure $0;", f"classical bit d {_NOT_INDEXED}"),
         ("d = measure $0;", "classical bit d is not declared"),
+        ("qubit[k] q;", "Identifier is not a number"),
         (
             "let a = $0;\nlet b = a ++ $1;\nlet e = b ++ $2;\ncz b, e;",
             "a gate on registers of different sizes is not supported",

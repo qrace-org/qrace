@@ -80,6 +80,7 @@ _CAPTURE_USAGE = "capture_v1(q12_readout, 2us)"
 _NOT_CAPTURE_V1 = (
     "only a capture, as capture_v1, may be assigned in a pulse-level block"
 )
+_NOT_A_NUMBER = "Identifier is not a number"
 _UNKEPT_MEASUREMENT = "a measurement that keeps no result is not supported"
 _UNDECLARED_CAPTURE_BIT = "a capture is assigned to one declared classical bit"
 # the node of OpenPulse's syntax tree each way of writing a value is, as a refusal of a
@@ -292,6 +293,7 @@ def _get_summary(circuit: QasmCircuit) -> ProgramSummary:
         UnsupportedCircuitError: include {file} is not supported
         UnsupportedCircuitError: a register's size must be a whole number, not {size}
         UnsupportedCircuitError: an expression cannot be computed: {reason}
+        UnsupportedCircuitError: Identifier is not a number
     """
     try:
         return rfqontrol.inspect_program(circuit.qasm)
@@ -300,6 +302,9 @@ def _get_summary(circuit: QasmCircuit) -> ProgramSummary:
             exp.detail, (errors.MissingInclude, errors.RegisterSize, errors.Computation)
         ):
             raise UnsupportedCircuitError(_get_refusal(exp.detail)) from exp
+        # what is evaluated here is a register's size
+        if isinstance(exp.detail, errors.UnknownValue):
+            raise UnsupportedCircuitError(_NOT_A_NUMBER) from exp
 
         prefix = f"circuit {circuit.name} is not valid OpenQASM 3"
         if exp.line is None:
@@ -522,7 +527,7 @@ def _get_refusal(detail: errors.Detail) -> Optional[str]:
         case errors.UnknownValue(is_duration=True) | errors.NotADuration():
             return "a duration of other than a number and a unit is not supported"
         case errors.UnknownValue(function=str()):
-            return "Identifier is not a number"
+            return _NOT_A_NUMBER
         case errors.NotAWaveform(found=found):
             return f"waveform {_NODE_TYPES.get(found, found)} is not supported"
         case (
