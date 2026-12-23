@@ -13,71 +13,45 @@
 //! The API's documentation: its committed OpenAPI schema and the pages that show it
 
 use axum::http::StatusCode;
-use bcc_config::pyjson::to_response;
 
-use super::Name;
-use crate::http::reply::Reply;
+use crate::http::reply::{ApiError, Reply};
+use crate::http::router::{Route, routes};
 use crate::http::server::Api;
-use bcc_validation::json::{self, Dialect, Json};
+
+pub(super) const ROUTES: &[Route] = routes![
+    GET | HEAD "/openapi.json" => openapi(api, prefix),
+    GET | HEAD "/docs" => swagger(prefix),
+    GET | HEAD "/docs/oauth2-redirect" => oauth2_redirect(),
+    GET | HEAD "/redoc" => redoc(prefix),
+];
 
 /// The schema the Python backend generates, which a test of its keeps this file equal to
-const SCHEMA: &str = include_str!("../../../openapi/openapi.json");
 const SWAGGER: &str = include_str!("../../../openapi/docs.html");
 const REDOC: &str = include_str!("../../../openapi/redoc.html");
 const OAUTH2_REDIRECT: &str = include_str!("../../../openapi/oauth2-redirect.html");
 const HTML: &str = "text/html; charset=utf-8";
 
-pub(super) fn is_documentation(name: Name) -> bool {
-    matches!(
-        name,
-        Name::Openapi | Name::Docs | Name::DocsRedirect | Name::Redoc
-    )
-}
-
-/// The schema as each device's routes serve it
-pub(crate) struct Openapi {
-    schema: String,
-}
-
-impl Openapi {
-    pub fn read() -> Self {
-        let schema = json::parse(SCHEMA.as_bytes(), Dialect::Python)
-            .ok()
-            .and_then(|schema| to_response(&schema).ok())
-            .unwrap_or_default();
-        Self { schema }
-    }
-
-    /// The schema, naming the device's prefix as its server
-    fn under(&self, prefix: &str) -> String {
-        let schema = self.schema.strip_suffix('}').unwrap_or_default();
-        let server = Json::Str(prefix.to_owned());
-        let server = to_response(&server).unwrap_or_default();
-        format!("{schema},\"servers\":[{{\"url\":{server}}}]}}")
-    }
-}
-
-pub(super) fn openapi(api: &Api, prefix: &str) -> Reply {
+async fn openapi(api: &Api, prefix: &str) -> Result<Reply, ApiError> {
     let schema = if prefix.is_empty() {
         api.openapi.schema.clone()
     } else {
         api.openapi.under(prefix)
     };
-    Reply::json(StatusCode::OK, schema)
+    Ok(Reply::json(StatusCode::OK, schema))
 }
 
 fn page(html: &str, prefix: &str) -> Reply {
     Reply::new(StatusCode::OK, HTML, html.replace("{root_path}", prefix))
 }
 
-pub(super) fn swagger(prefix: &str) -> Reply {
-    page(SWAGGER, prefix)
+async fn swagger(prefix: &str) -> Result<Reply, ApiError> {
+    Ok(page(SWAGGER, prefix))
 }
 
-pub(super) fn redoc(prefix: &str) -> Reply {
-    page(REDOC, prefix)
+async fn redoc(prefix: &str) -> Result<Reply, ApiError> {
+    Ok(page(REDOC, prefix))
 }
 
-pub(super) fn oauth2_redirect() -> Reply {
-    Reply::new(StatusCode::OK, HTML, OAUTH2_REDIRECT)
+async fn oauth2_redirect() -> Result<Reply, ApiError> {
+    Ok(Reply::new(StatusCode::OK, HTML, OAUTH2_REDIRECT))
 }

@@ -19,23 +19,32 @@ use bcc_config::datetime::utc_now_str;
 use bcc_config::folders::delete_job_files;
 use bcc_config::pyjson::to_model_json;
 use bcc_db::{Job, JobStatus, Stage};
+use bcc_jobs::JobFile;
 use bcc_mss::jwt::Claims;
 use bcc_mss::{DeviceEvent, EventData, send_mss_event};
+use bcc_validation::json::{self, Dialect, Json};
+use bcc_validation::values::{Detail, to_bool, to_int, to_str};
 use serde::Serialize;
 
-use super::{devices, success};
+use super::devices;
 use crate::http::device::Device;
 use crate::http::middleware::auth::{
     bearer_token, check_online, get_job, is_mss_admin, job_claims, mss_user, token_claims,
 };
-use crate::http::reply::{ApiError, Reply, bad_request, conflict, forbidden, model};
+use crate::http::reply::{ApiError, Reply, bad_request, conflict, forbidden, model, success};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
 use crate::http::request::multipart::{FormValue, read_form};
+use crate::http::router::{Route, routes};
 use crate::http::server::Api;
-use bcc_jobs::JobFile;
-use bcc_validation::json::{self, Dialect, Json};
-use bcc_validation::values::{Detail, to_bool, to_int, to_str};
+
+pub(super) const ROUTES: &[Route] = routes![
+    POST "/jobs" => submit(api, device, request),
+    GET "/jobs/{job_id}" => view_one(device, request, job_id),
+    POST "/jobs/{job_id}/cancel" => cancel(device, request, job_id),
+    DELETE "/jobs/{job_id}" => remove(device, request, job_id),
+    GET "/jobs" => view(device, request),
+];
 
 const PAGE_SIZE: i64 = 100;
 const MAX_PAGE_SIZE: i64 = 1000;
@@ -104,11 +113,7 @@ async fn enqueue(
     Ok(job)
 }
 
-pub(super) async fn submit(
-    api: &Api,
-    device: &Device,
-    request: &Request,
-) -> Result<Reply, ApiError> {
+async fn submit(api: &Api, device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let upload = read_form(request)?.take("upload_file");
     check_online(device).await?;
     let no_job_id = || bad_request("The job does not have a valid UUID4 job_id");
@@ -133,11 +138,7 @@ pub(super) async fn submit(
     model(&enqueue(api, device, &content, job_file, claims, force).await?)
 }
 
-pub(super) async fn view_one(
-    device: &Device,
-    request: &Request,
-    job_id: &str,
-) -> Result<Reply, ApiError> {
+async fn view_one(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     model(&get_job(device, job_id, &user_id, is_mss_admin(request)).await?)
@@ -159,11 +160,7 @@ async fn end_cancelled(device: &Device, job_id: &str, reason: String) -> Result<
     Ok(())
 }
 
-pub(super) async fn cancel(
-    device: &Device,
-    request: &Request,
-    job_id: &str,
-) -> Result<Reply, ApiError> {
+async fn cancel(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
     let body = body::read(request)?;
     check_online(device).await?;
     let (user_id, is_admin) = match mss_user(device, request).await {
@@ -191,11 +188,7 @@ pub(super) async fn cancel(
     success(format!("Job of id {job_id} cancelled"))
 }
 
-pub(super) async fn remove(
-    device: &Device,
-    request: &Request,
-    job_id: &str,
-) -> Result<Reply, ApiError> {
+async fn remove(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     let job = get_job(device, job_id, &user_id, is_mss_admin(request)).await?;
@@ -227,7 +220,7 @@ fn without_nulls(job: &Job) -> Result<Json, ApiError> {
     Ok(value.without_nulls())
 }
 
-pub(super) async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     let mut query = Query::of(request);

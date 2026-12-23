@@ -16,11 +16,17 @@ use bcc_mss::{DeviceEvent, EventData, SwitchData};
 use chrono::Utc;
 use serde::Serialize;
 
-use super::success;
 use crate::http::device::Device;
 use crate::http::middleware::auth::{check_online, mss_admin, mss_user};
-use crate::http::reply::{ApiError, Reply, plain};
+use crate::http::reply::{ApiError, Reply, plain, success};
 use crate::http::request::Request;
+use crate::http::router::{Route, routes};
+
+pub(super) const ROUTES: &[Route] = routes![
+    POST "/switch/off" => off(device, request),
+    POST "/switch/on" => on(device, request),
+    GET "/switch/status" => status(device, request),
+];
 
 async fn tell_mss(device: &Device, data: EventData, error_prefix: &str) -> Result<(), ApiError> {
     let event = DeviceEvent::new(data);
@@ -32,7 +38,7 @@ async fn tell_mss(device: &Device, data: EventData, error_prefix: &str) -> Resul
     Ok(())
 }
 
-pub(super) async fn off(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn off(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     check_online(device).await?;
     device.db.switch_off(device.name()).await?;
@@ -41,7 +47,7 @@ pub(super) async fn off(device: &Device, request: &Request) -> Result<Reply, Api
     success(None)
 }
 
-pub(super) async fn on(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn on(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     device.db.switch_on(device.name()).await?;
     let data = EventData::SwitchedOn(SwitchData { date: Utc::now() });
@@ -55,7 +61,7 @@ struct Status {
     status: &'static str,
 }
 
-pub(super) async fn status(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn status(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
     let is_off = device.db.is_switched_off(device.name()).await?;
     plain(&Status {

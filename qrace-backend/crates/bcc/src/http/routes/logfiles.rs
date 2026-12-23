@@ -12,19 +12,20 @@
 
 //! The jobs' log files
 
-use crate::http::device::Device;
-use crate::http::middleware::auth::job_claims;
-use crate::http::reply::file;
-use crate::http::reply::{ApiError, Reply, not_found};
-use crate::http::request::Request;
 use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
 
-pub(super) async fn download(
-    device: &Device,
-    request: &Request,
-    logfile_id: &str,
-) -> Result<Reply, ApiError> {
+use crate::http::device::Device;
+use crate::http::middleware::auth::job_claims;
+use crate::http::reply::{ApiError, Reply, file, not_found};
+use crate::http::request::Request;
+use crate::http::router::{Route, routes};
+
+pub(super) const ROUTES: &[Route] = routes![
+    GET "/logfiles/{logfile_id}" => download(device, request, logfile_id),
+];
+
+async fn download(device: &Device, request: &Request, logfile_id: &str) -> Result<Reply, ApiError> {
     job_claims(device, request, logfile_id, true).await?;
     let id = uuid::Uuid::try_parse(logfile_id).map_err(|error| {
         let detail = Detail::new(

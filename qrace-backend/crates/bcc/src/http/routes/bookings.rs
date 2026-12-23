@@ -14,18 +14,27 @@
 
 use bcc_config::pyjson::float_repr;
 use bcc_db::{Booking, BookingColumn, BookingQuery};
+use bcc_validation::json::Json;
+use bcc_validation::values::{Detail, python_naive_time, python_time, to_datetime, to_int};
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
 use serde::Serialize;
 
-use super::success;
 use super::users::{Page, get_or_create};
 use crate::http::device::Device;
 use crate::http::middleware::auth::{check_online, is_mss_admin, mss_user};
-use crate::http::reply::{ApiError, Reply, bad_request, conflict, model, not_found, unprocessable};
+use crate::http::reply::{
+    ApiError, Reply, bad_request, conflict, model, not_found, success, unprocessable,
+};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
-use bcc_validation::json::Json;
-use bcc_validation::values::{Detail, python_naive_time, python_time, to_datetime, to_int};
+use crate::http::router::{Route, routes};
+
+pub(super) const ROUTES: &[Route] = routes![
+    POST "/bookings" => create(device, request),
+    POST "/bookings/{booking_id}/cancel" => cancel(device, request, booking_id),
+    GET "/bookings" => view(device, request),
+    GET "/bookings/config" => config(device, request),
+];
 
 /// The start and end a new booking asks for
 fn times(body: Option<Json>) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError> {
@@ -134,7 +143,7 @@ async fn book(
     Ok(booking)
 }
 
-pub(super) async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let body = body::read(request)?;
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
@@ -145,11 +154,7 @@ pub(super) async fn create(device: &Device, request: &Request) -> Result<Reply, 
     model(&booking)
 }
 
-pub(super) async fn cancel(
-    device: &Device,
-    request: &Request,
-    booking_id: &str,
-) -> Result<Reply, ApiError> {
+async fn cancel(device: &Device, request: &Request, booking_id: &str) -> Result<Reply, ApiError> {
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     let is_mss_admin = is_mss_admin(request);
@@ -199,7 +204,7 @@ fn sort(fields: &[String]) -> Result<Vec<(BookingColumn, bool)>, ApiError> {
         .collect()
 }
 
-pub(super) async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
     let mut query = Query::of(request);
     let skip = query.read("skip", to_int).unwrap_or(0);
@@ -227,7 +232,7 @@ struct BookingsConfig {
     max_idle_time: i64,
 }
 
-pub(super) async fn config(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn config(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
     let settings = &device.settings;
     model(&BookingsConfig {

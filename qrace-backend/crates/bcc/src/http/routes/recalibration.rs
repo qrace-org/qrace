@@ -13,16 +13,22 @@
 //! The device's recalibration, which only MSS's admins see and schedule
 
 use bcc_config::datetime::format_utc;
+use bcc_validation::values::{to_datetime, to_float};
 use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer};
 
-use super::success;
 use crate::http::device::Device;
 use crate::http::middleware::auth::{check_online, mss_admin};
-use crate::http::reply::{ApiError, Reply, model};
+use crate::http::reply::{ApiError, Reply, model, success};
 use crate::http::request::Request;
 use crate::http::request::body::Query;
-use bcc_validation::values::{to_datetime, to_float};
+use crate::http::router::{Route, routes};
+
+pub(super) const ROUTES: &[Route] = routes![
+    POST "/recalibration/init" => init(device, request),
+    GET "/recalibration/info" => info(device, request),
+    POST "/recalibration/cancel" => cancel(device, request),
+];
 
 fn time<S: Serializer>(time: &Option<DateTime<Utc>>, serializer: S) -> Result<S::Ok, S::Error> {
     time.map(format_utc).serialize(serializer)
@@ -48,7 +54,7 @@ struct Info {
     interval: Option<f64>,
 }
 
-pub(super) async fn init(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn init(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     check_online(device).await?;
     let mut query = Query::of(request);
@@ -61,7 +67,7 @@ pub(super) async fn init(device: &Device, request: &Request) -> Result<Reply, Ap
     success(None)
 }
 
-pub(super) async fn info(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn info(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     let name = device.name();
     let mut info = Info::default();
@@ -88,7 +94,7 @@ pub(super) async fn info(device: &Device, request: &Request) -> Result<Reply, Ap
     model(&info)
 }
 
-pub(super) async fn cancel(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn cancel(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     check_online(device).await?;
     device.db.stop_recalibration(device.name()).await?;

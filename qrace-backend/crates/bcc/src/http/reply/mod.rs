@@ -22,10 +22,9 @@ use bcc_circuits::UploadError;
 use bcc_config::pyjson::{to_model_json, to_response};
 use bcc_db::{DbError, JobError};
 use bcc_mss::MssError;
-use serde::Serialize;
-
 use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
+use serde::Serialize;
 
 pub(crate) struct Reply {
     pub status: StatusCode,
@@ -249,6 +248,21 @@ impl From<UploadError> for ApiError {
             UploadError::Internal(_) => Self::Unexpected(message),
         }
     }
+}
+
+/// The answer of a route that only says it did what was asked
+#[derive(serde::Serialize)]
+pub(crate) struct Success {
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+pub(crate) fn success(detail: impl Into<Option<String>>) -> Result<Reply, ApiError> {
+    model(&Success {
+        status: "success",
+        detail: detail.into(),
+    })
 }
 
 #[cfg(test)]

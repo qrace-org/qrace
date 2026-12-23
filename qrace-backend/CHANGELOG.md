@@ -24,6 +24,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   commands; the OpenAPI schema moved from `dev/openapi/` to `crates/bcc/openapi/`
 - Moved the JSON and value checks into `crates/libs/validation`, and the job file into the jobs
   service, `crates/services/jobs`
+- Declared each route file's routes as a table of method, path and handler, which the router
+  matches in the Python backend's order
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

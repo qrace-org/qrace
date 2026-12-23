@@ -12,12 +12,12 @@
 
 //! A request's body and query, read and checked as FastAPI reads and checks them
 
+use bcc_validation::json::{self, Dialect, Json};
+use bcc_validation::values::{Coerced, Detail, to_str};
 use indexmap::IndexMap;
 
 use crate::http::reply::{ApiError, bad_request};
 use crate::http::request::Request;
-use bcc_validation::json::{self, Dialect, Json};
-use bcc_validation::values::{Coerced, Detail, to_str};
 
 const BODY: &str = "body";
 

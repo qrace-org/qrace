@@ -17,8 +17,10 @@
 
 mod device;
 mod middleware;
+mod openapi;
 mod reply;
 mod request;
+mod router;
 mod routes;
 mod server;
 

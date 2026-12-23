@@ -20,6 +20,12 @@ use crate::http::device::Device;
 use crate::http::middleware::auth::mss_user;
 use crate::http::reply::{ApiError, Reply, not_found, plain};
 use crate::http::request::Request;
+use crate::http::router::{Route, routes};
+
+pub(super) const ROUTES: &[Route] = routes![
+    GET "/static-properties" => static_properties(device, request),
+    GET "/dynamic-properties" => dynamic_properties(device, request),
+];
 
 /// What the heavy worker last published of the device
 async fn published(device: &Device) -> Result<DeviceParameters, ApiError> {
@@ -37,18 +43,12 @@ pub(super) async fn calibration(device: &Device) -> Result<DeviceCalibration, Ap
     read(&published(device).await?.calibration_info)
 }
 
-pub(super) async fn static_properties(
-    device: &Device,
-    request: &Request,
-) -> Result<Reply, ApiError> {
+async fn static_properties(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
     plain(&read::<DeviceInfo>(&published(device).await?.device_info)?)
 }
 
-pub(super) async fn dynamic_properties(
-    device: &Device,
-    request: &Request,
-) -> Result<Reply, ApiError> {
+async fn dynamic_properties(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
     plain(&calibration(device).await?)
 }

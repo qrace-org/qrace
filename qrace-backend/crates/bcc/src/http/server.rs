@@ -25,9 +25,10 @@ use indexmap::IndexMap;
 
 use crate::http::device::{Device, StartError};
 use crate::http::middleware::cors::Cors;
+use crate::http::openapi::Openapi;
 use crate::http::reply::{ApiError, Reply};
 use crate::http::request::{Request, percent_decode};
-use crate::http::routes::{self, Matched, Openapi};
+use crate::http::router::{self, Call, Matched};
 
 /// Why the API could not be served
 #[derive(Debug, thiserror::Error)]
@@ -137,7 +138,7 @@ impl Api {
                 format!("{}/", request.path)
             };
             let other = path.strip_prefix(prefix).unwrap_or(&path);
-            if routes::has_path(other) {
+            if router::has_path(other) {
                 let host = request.header("host").unwrap_or_default();
                 let mut url = format!("{}://{host}{path}", self.scheme(request, client));
                 if !request.query.is_empty() {
@@ -158,9 +159,16 @@ impl Api {
         let (device, prefix, rest) = self
             .route(&request.path)
             .ok_or_else(|| ApiError::Internal("no device is served".to_owned()))?;
-        match routes::find(&request.method, rest) {
-            Matched::Route(index, parameter) => {
-                routes::handle(self, device, &prefix, index, parameter, request).await
+        match router::find(&request.method, rest) {
+            Matched::Route(route, parameter) => {
+                let call = Call {
+                    api: self,
+                    device,
+                    prefix: &prefix,
+                    parameter,
+                    request,
+                };
+                (route.handle)(&call).await
             }
             Matched::WrongMethod(allowed) => {
                 let body = "{\"detail\":\"Method Not Allowed\"}".to_owned();

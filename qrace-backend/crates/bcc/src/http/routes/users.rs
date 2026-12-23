@@ -14,17 +14,26 @@
 
 use bcc_db::{JobError, JobStatus, User};
 use bcc_mss::jwt::{self, Claims};
+use bcc_validation::values::{to_bool, to_int};
 use chrono::Utc;
 use rand::Rng;
 use serde::Serialize;
 
-use super::success;
 use crate::http::device::Device;
 use crate::http::middleware::auth::{check_online, mss_admin, mss_user};
-use crate::http::reply::{ApiError, Reply, conflict, forbidden, model, not_found};
+use crate::http::reply::{ApiError, Reply, conflict, forbidden, model, not_found, success};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
-use bcc_validation::values::{to_bool, to_int};
+use crate::http::router::{Route, routes};
+
+pub(super) const ROUTES: &[Route] = routes![
+    GET "/me" => view_profile(device, request),
+    DELETE "/me" => delete_profile(device, request),
+    POST "/token" => token(device, request),
+    POST "/users" => create(device, request),
+    DELETE "/users/{user_id}" => remove(device, request, user_id),
+    GET "/users" => view(device, request),
+];
 
 /// A page of the records asked for
 #[derive(Serialize)]
@@ -34,7 +43,7 @@ pub(super) struct Page<T> {
     pub data: Vec<T>,
 }
 
-pub(super) async fn view_profile(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn view_profile(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let user_id = mss_user(device, request).await?;
     let user = device.db.get_user(&user_id).await?;
     model(&user.ok_or_else(|| not_found("user not found"))?)
@@ -67,18 +76,14 @@ async fn erase(device: &Device, user_id: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub(super) async fn delete_profile(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn delete_profile(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     check_online(device).await?;
     let user_id = mss_user(device, request).await?;
     erase(device, &user_id).await?;
     success("Profile deleted".to_owned())
 }
 
-pub(super) async fn remove(
-    device: &Device,
-    request: &Request,
-    user_id: &str,
-) -> Result<Reply, ApiError> {
+async fn remove(device: &Device, request: &Request, user_id: &str) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     erase(device, user_id).await?;
     success("User deleted".to_owned())
@@ -90,7 +95,7 @@ struct Token {
     token_type: &'static str,
 }
 
-pub(super) async fn token(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn token(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let body = body::read(request)?;
     let mss_user_id = mss_user(device, request).await?;
     let mut fields = Fields::of(body)?;
@@ -136,7 +141,7 @@ pub(super) async fn get_or_create(device: &Device, user_id: &str) -> Result<User
     Ok(device.db.get_or_create_user(user_id, &domain).await?)
 }
 
-pub(super) async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     let body = body::read(request)?;
     mss_admin(device, request).await?;
     let mut fields = Fields::of(body)?;
@@ -163,7 +168,7 @@ pub(super) async fn create(device: &Device, request: &Request) -> Result<Reply, 
     model(&user)
 }
 
-pub(super) async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     let mut query = Query::of(request);
     let skip = query.read("skip", to_int).unwrap_or(0);
