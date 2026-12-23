@@ -667,10 +667,7 @@ async fn simulated_iq_memory_is_in_clbit_order() {
         panic!("one circuit");
     };
     assert_eq!(shots.len(), usize::try_from(SIMULATED_SHOTS).unwrap());
-    let parameters = run
-        .api
-        .db
-        .get_device_parameters("sim_2q")
+    let parameters = bcc_devices::parameters::get(&run.api.db, "sim_2q")
         .await
         .unwrap()
         .unwrap();

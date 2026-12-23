@@ -16,13 +16,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use bcc_circuits::{CircuitPool, PoolError};
-use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
+use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use bcc_config::folders::create_device_folders;
-use bcc_config::pyjson::to_model_json;
 use bcc_config::{ConfigError, DeviceSettings};
-use bcc_db::{Db, DbError, DeviceParameters, FileLock, JobError, JobsStore, Stage, migrate};
+use bcc_db::{Db, DbError, FileLock, JobError, JobsStore, Stage, migrate};
+use bcc_devices::{DevicesError, parameters};
 use bcc_executor::{ExecutorError, ExecutorOptions, RfqontrolExecutor, get_expt_metadata_file};
-use bcc_mss::{DeviceEvent, EventData, KeyError, MssClient, PrivateKey, PublicKey, send_mss_event};
+use bcc_mss::{KeyError, MssClient, PrivateKey, PublicKey};
 use bcc_results::{QuantumJob, ResultsError, read_job_from_hdf5};
 use chrono::Utc;
 
@@ -56,6 +56,8 @@ pub enum StartupError {
     Job(#[from] JobError),
     #[error(transparent)]
     Key(#[from] KeyError),
+    #[error(transparent)]
+    Devices(#[from] DevicesError),
     #[error(transparent)]
     Executor(#[from] ExecutorError),
     #[error(transparent)]
@@ -146,7 +148,13 @@ pub async fn load(
     let calibration = executor.add_pulse_calibration(calibration)?;
     device.executor = Some(share(executor));
     requeue_jobs_without_metadata(&device).await?;
-    save_all_device_params(&device, &calibration).await?;
+    parameters::publish(
+        &device.db,
+        &device.mss,
+        &device.backend_config,
+        &calibration,
+    )
+    .await?;
     Ok(device)
 }
 
@@ -194,30 +202,5 @@ pub(crate) async fn fail_abandoned_recalibrations(
             Utc::now(),
         )
         .await?;
-    Ok(())
-}
-
-/// Saves the device's properties and calibration, and sends them to MSS, or keeps them for
-/// it while it cannot be reached
-pub async fn save_all_device_params(
-    device: &DeviceResources,
-    calibration: &DeviceCalibration,
-) -> Result<(), StartupError> {
-    let info = Device::from_config(&device.backend_config)?;
-    let json = |error: serde_json::Error| StartupError::Other(error.to_string());
-    let parameters = DeviceParameters {
-        device_info: to_model_json(&info).map_err(json)?,
-        calibration_info: to_model_json(calibration).map_err(json)?,
-    };
-    device
-        .db
-        .save_device_parameters(&info.name, &parameters)
-        .await?;
-    for data in [
-        EventData::Initialized(Box::new(info)),
-        EventData::Recalibrated(Box::new(calibration.clone())),
-    ] {
-        send_mss_event(&device.db, &device.mss, &DeviceEvent::new(data)).await?;
-    }
     Ok(())
 }

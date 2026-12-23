@@ -199,6 +199,7 @@ dependencies = [
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
+ "bcc-devices",
  "bcc-executor",
  "bcc-jobs",
  "bcc-mss",
@@ -285,6 +286,17 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "bcc-devices"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-config",
+ "bcc-db",
+ "bcc-mss",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]
@@ -377,6 +389,7 @@ dependencies = [
  "bcc-circuits",
  "bcc-config",
  "bcc-db",
+ "bcc-devices",
  "bcc-executor",
  "bcc-jobs",
  "bcc-mss",

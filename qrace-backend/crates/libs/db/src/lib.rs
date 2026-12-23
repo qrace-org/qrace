@@ -15,7 +15,6 @@
 
 mod bookings;
 mod db;
-mod devices;
 mod dispatch;
 mod error;
 mod job;
@@ -24,12 +23,11 @@ mod lock;
 mod migrations;
 mod mss;
 mod recalibrations;
-mod sql;
+pub mod sql;
 pub mod time;
 
 pub use bookings::{Booking, BookingColumn, BookingQuery, User};
 pub use db::{Db, ImmediateTransaction};
-pub use devices::DeviceParameters;
 pub use dispatch::{ClaimedJob, ExecutionClaim};
 pub use error::DbError;
 pub use job::{

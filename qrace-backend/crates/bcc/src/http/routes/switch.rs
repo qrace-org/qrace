@@ -12,6 +12,7 @@
 
 //! Switching the device off and on, which MSS is told of at once
 
+use bcc_devices::switch;
 use bcc_mss::{DeviceEvent, EventData, SwitchData};
 use chrono::Utc;
 use serde::Serialize;
@@ -41,7 +42,7 @@ async fn tell_mss(device: &Device, data: EventData, error_prefix: &str) -> Resul
 async fn off(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
     check_online(device).await?;
-    device.db.switch_off(device.name()).await?;
+    switch::turn_off(&device.db, device.name()).await?;
     let data = EventData::SwitchedOff(SwitchData { date: Utc::now() });
     tell_mss(device, data, "error sending switch off data: ").await?;
     success(None)
@@ -49,7 +50,7 @@ async fn off(device: &Device, request: &Request) -> Result<Reply, ApiError> {
 
 async fn on(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
-    device.db.switch_on(device.name()).await?;
+    switch::turn_on(&device.db, device.name()).await?;
     let data = EventData::SwitchedOn(SwitchData { date: Utc::now() });
     tell_mss(device, data, "error sending switch on data: ").await?;
     device.wake_heavy_worker();
@@ -63,7 +64,7 @@ struct Status {
 
 async fn status(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
-    let is_off = device.db.is_switched_off(device.name()).await?;
+    let is_off = switch::is_off(&device.db, device.name()).await?;
     plain(&Status {
         status: if is_off { "OFF" } else { "ON" },
     })

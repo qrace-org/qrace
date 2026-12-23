@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 use bcc_circuits::CircuitPool;
 use bcc_config::folders::{delete_job_files, wake_workers};
 use bcc_db::{Db, DbError, ExecutionClaim, Job, JobError, JobStatus, Stage};
+use bcc_devices::switch;
 use bcc_mss::send_kept_mss_events;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::sync::Notify;
@@ -240,7 +241,7 @@ impl Dispatcher {
         if !self.should_run_heavy {
             return Ok(false);
         }
-        if self.should_wait_while_offline && device.db.is_switched_off(device.name()).await? {
+        if self.should_wait_while_offline && switch::is_off(&device.db, device.name()).await? {
             return Ok(false);
         }
         // recalibration last, when the device has no job to run

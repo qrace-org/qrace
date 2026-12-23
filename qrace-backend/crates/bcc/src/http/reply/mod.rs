@@ -21,6 +21,7 @@ use axum::response::Response;
 use bcc_circuits::UploadError;
 use bcc_config::pyjson::{to_model_json, to_response};
 use bcc_db::{DbError, JobError};
+use bcc_devices::DevicesError;
 use bcc_mss::MssError;
 use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
@@ -183,6 +184,16 @@ impl ApiError {
                 tracing::error!("{message}");
                 Reply::text(StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error")
             }
+        }
+    }
+}
+
+impl From<DevicesError> for ApiError {
+    fn from(error: DevicesError) -> Self {
+        match error {
+            DevicesError::NotFound(_) => not_found(error.to_string()),
+            DevicesError::Db(error) => error.into(),
+            error => Self::Unexpected(error.to_string()),
         }
     }
 }

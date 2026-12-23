@@ -17,13 +17,10 @@ use std::sync::PoisonError;
 
 use bcc_circuits::{CircuitPool, PoolError};
 use bcc_config::device_parameters::DeviceCalibration;
-use bcc_config::pyjson::to_model_json;
-use bcc_db::{
-    DbError, DeviceParameters, Job, JobError, JobResult, JobResultCircuit, JobStatus, Memory, Stage,
-};
+use bcc_db::{DbError, Job, JobError, JobResult, JobResultCircuit, JobStatus, Memory, Stage};
+use bcc_devices::{DevicesError, parameters};
 use bcc_executor::{ExecutorError, UNEXPECTED_ERROR};
 use bcc_jobs::JobFile;
-use bcc_mss::{DeviceEvent, EventData, send_mss_event};
 use bcc_results::{MeasLevel, ResultsError, get_job_result};
 
 use crate::executor::{Executor, SharedExecutor};
@@ -54,6 +51,15 @@ pub enum TaskError {
     Results(#[from] ResultsError),
     #[error("{0}")]
     Other(String),
+}
+
+impl From<DevicesError> for TaskError {
+    fn from(error: DevicesError) -> Self {
+        match error {
+            DevicesError::Db(error) => Self::Db(error),
+            error => Self::Other(error.to_string()),
+        }
+    }
 }
 
 impl From<JobError> for TaskError {
@@ -284,20 +290,7 @@ pub(crate) async fn postprocess(
 
 async fn calibration_of(device: &DeviceResources) -> Result<DeviceCalibration, TaskError> {
     let name = &device.backend_config.general_config.name;
-    let parameters = parameters_of(device, name).await?;
-    serde_json::from_str(&parameters.calibration_info)
-        .map_err(|error| TaskError::Other(error.to_string()))
-}
-
-async fn parameters_of(
-    device: &DeviceResources,
-    name: &str,
-) -> Result<DeviceParameters, TaskError> {
-    device
-        .db
-        .get_device_parameters(name)
-        .await?
-        .ok_or_else(|| TaskError::Other(format!("'{name}' not found")))
+    Ok(parameters::calibration(&device.db, name).await?)
 }
 
 fn to_db_result(result: bcc_results::JobResult) -> JobResult {
@@ -364,12 +357,7 @@ async fn save_calibration(
     device: &DeviceResources,
     calibration: DeviceCalibration,
 ) -> Result<(), TaskError> {
-    let name = device.backend_config.general_config.name.clone();
-    let mut parameters = parameters_of(device, &name).await?;
-    parameters.calibration_info =
-        to_model_json(&calibration).map_err(|error| TaskError::Other(error.to_string()))?;
-    device.db.save_device_parameters(&name, &parameters).await?;
-    let event = DeviceEvent::new(EventData::Recalibrated(Box::new(calibration)));
-    send_mss_event(&device.db, &device.mss, &event).await?;
+    let name = &device.backend_config.general_config.name;
+    parameters::publish_calibration(&device.db, &device.mss, name, calibration).await?;
     Ok(())
 }

@@ -24,7 +24,8 @@ use axum::http::{HeaderMap, Method, Request, StatusCode};
 use base64::Engine;
 use bcc::http::Api;
 use bcc_config::{Devices, SettingsContext};
-use bcc_db::{Booking, Db, DeviceParameters, Job, JobStatus, JobsStore, Stage, User};
+use bcc_db::{Booking, Db, Job, JobStatus, JobsStore, Stage, User};
+use bcc_devices::{DeviceParameters, parameters};
 use chrono::{DateTime, TimeDelta, Utc};
 use mss::{MockMss, fixture, private_key};
 use serde_json::{Value, json};
@@ -433,8 +434,7 @@ impl TestApi {
             device_info: bcc_config::pyjson::to_model_json(&device).expect("JSON"),
             calibration_info: bcc_config::pyjson::to_model_json(&calibration).expect("JSON"),
         };
-        self.db
-            .save_device_parameters(&config.name, &parameters)
+        parameters::save(&self.db, &config.name, &parameters)
             .await
             .expect("a row");
     }

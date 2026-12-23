@@ -33,7 +33,7 @@ pub use dispatcher::{
 pub use executor::{Executor, SharedExecutor, share};
 pub use joblog::JobLog;
 pub use logs::{PythonFormat, repr_of};
-pub use resources::{DeviceResources, ResultsReader, StartupError, load, save_all_device_params};
+pub use resources::{DeviceResources, ResultsReader, StartupError, load};
 pub use stages::{
     log_job_error, mark_job_failed, update_job_in_mss, update_job_stage, verbose_name,
 };

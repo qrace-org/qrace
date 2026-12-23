@@ -22,7 +22,7 @@ use crate::{Db, DbError, ImmediateTransaction, time};
 
 /// A value of a statement's parameter, `$1` and on
 #[derive(Debug, Clone)]
-pub(crate) enum Value {
+pub enum Value {
     Text(Option<String>),
     Int(Option<i64>),
     Float(Option<f64>),
@@ -85,27 +85,27 @@ impl From<Option<DateTime<Utc>>> for Value {
 }
 
 /// A row of a result, read by the position of its columns
-pub(crate) enum Row {
+pub enum Row {
     Sqlite(SqliteRow),
     Postgres(PgRow),
 }
 
 impl Row {
-    pub(crate) fn opt_text(&self, index: usize) -> Result<Option<String>, DbError> {
+    pub fn opt_text(&self, index: usize) -> Result<Option<String>, DbError> {
         Ok(match self {
             Self::Sqlite(row) => row.try_get(index)?,
             Self::Postgres(row) => row.try_get(index)?,
         })
     }
 
-    pub(crate) fn text(&self, index: usize) -> Result<String, DbError> {
+    pub fn text(&self, index: usize) -> Result<String, DbError> {
         Ok(match self {
             Self::Sqlite(row) => row.try_get(index)?,
             Self::Postgres(row) => row.try_get(index)?,
         })
     }
 
-    pub(crate) fn int(&self, index: usize) -> Result<i64, DbError> {
+    pub fn int(&self, index: usize) -> Result<i64, DbError> {
         Ok(match self {
             Self::Sqlite(row) => row.try_get(index)?,
             // the sequences the Python backend makes are 32 bits wide in PostgreSQL
@@ -116,28 +116,28 @@ impl Row {
         })
     }
 
-    pub(crate) fn opt_float(&self, index: usize) -> Result<Option<f64>, DbError> {
+    pub fn opt_float(&self, index: usize) -> Result<Option<f64>, DbError> {
         Ok(match self {
             Self::Sqlite(row) => row.try_get(index)?,
             Self::Postgres(row) => row.try_get(index)?,
         })
     }
 
-    pub(crate) fn float(&self, index: usize) -> Result<f64, DbError> {
+    pub fn float(&self, index: usize) -> Result<f64, DbError> {
         Ok(match self {
             Self::Sqlite(row) => row.try_get(index)?,
             Self::Postgres(row) => row.try_get(index)?,
         })
     }
 
-    pub(crate) fn bool(&self, index: usize) -> Result<bool, DbError> {
+    pub fn bool(&self, index: usize) -> Result<bool, DbError> {
         Ok(match self {
             Self::Sqlite(row) => row.try_get(index)?,
             Self::Postgres(row) => row.try_get(index)?,
         })
     }
 
-    pub(crate) fn opt_time(&self, index: usize) -> Result<Option<DateTime<Utc>>, DbError> {
+    pub fn opt_time(&self, index: usize) -> Result<Option<DateTime<Utc>>, DbError> {
         match self {
             Self::Sqlite(row) => row
                 .try_get::<Option<String>, _>(index)?
@@ -152,7 +152,7 @@ impl Row {
         }
     }
 
-    pub(crate) fn time(&self, index: usize) -> Result<DateTime<Utc>, DbError> {
+    pub fn time(&self, index: usize) -> Result<DateTime<Utc>, DbError> {
         self.opt_time(index)?
             .ok_or_else(|| DbError::Sql(sqlx::Error::Decode("a time is missing".into())))
     }
@@ -191,7 +191,7 @@ fn postgres_query(sql: &str, values: &[Value]) -> Query<'static, Postgres, PgArg
 
 impl Db {
     /// Runs the statement and gives the number of rows it changed
-    pub(crate) async fn execute(&self, sql: &str, values: &[Value]) -> Result<u64, DbError> {
+    pub async fn execute(&self, sql: &str, values: &[Value]) -> Result<u64, DbError> {
         Ok(match self {
             Self::Sqlite(pool) => sqlite_query(sql, values)
                 .execute(pool)
@@ -204,7 +204,7 @@ impl Db {
         })
     }
 
-    pub(crate) async fn fetch(&self, sql: &str, values: &[Value]) -> Result<Vec<Row>, DbError> {
+    pub async fn fetch(&self, sql: &str, values: &[Value]) -> Result<Vec<Row>, DbError> {
         Ok(match self {
             Self::Sqlite(pool) => sqlite_query(sql, values)
                 .fetch_all(pool)
@@ -223,7 +223,7 @@ impl Db {
 }
 
 impl ImmediateTransaction {
-    pub(crate) async fn execute(&mut self, sql: &str, values: &[Value]) -> Result<u64, DbError> {
+    pub async fn execute(&mut self, sql: &str, values: &[Value]) -> Result<u64, DbError> {
         Ok(match self {
             Self::Sqlite(transaction) => sqlite_query(sql, values)
                 .execute(&mut **transaction)
@@ -236,7 +236,7 @@ impl ImmediateTransaction {
         })
     }
 
-    pub(crate) async fn fetch(&mut self, sql: &str, values: &[Value]) -> Result<Vec<Row>, DbError> {
+    pub async fn fetch(&mut self, sql: &str, values: &[Value]) -> Result<Vec<Row>, DbError> {
         Ok(match self {
             Self::Sqlite(transaction) => sqlite_query(sql, values)
                 .fetch_all(&mut **transaction)
@@ -258,7 +258,7 @@ impl ImmediateTransaction {
 ///
 /// SQLite takes a negative limit as none, and a negative offset as 0, as the Python
 /// backend's queries leave them to it; PostgreSQL refuses both, as it does the Python's.
-pub(crate) fn page(db: &Db, skip: i64, limit: Option<i64>, values: &mut Vec<Value>) -> String {
+pub fn page(db: &Db, skip: i64, limit: Option<i64>, values: &mut Vec<Value>) -> String {
     let mut clause = String::new();
     let limit = match (db, limit) {
         (Db::Sqlite(_), None) => Some(-1),

@@ -13,8 +13,7 @@
 //! The device's properties
 
 use bcc_config::device_parameters::{Device as DeviceInfo, DeviceCalibration};
-use bcc_db::DeviceParameters;
-use serde::de::DeserializeOwned;
+use bcc_devices::{DeviceParameters, parameters};
 
 use crate::http::device::Device;
 use crate::http::middleware::auth::mss_user;
@@ -30,22 +29,19 @@ pub(super) const ROUTES: &[Route] = routes![
 /// What the heavy worker last published of the device
 async fn published(device: &Device) -> Result<DeviceParameters, ApiError> {
     let name = &device.backend_config.name;
-    let parameters = device.db.get_device_parameters(name).await?;
+    let parameters = parameters::get(&device.db, name).await?;
     parameters.ok_or_else(|| not_found(format!("'{name}' not found")))
-}
-
-fn read<T: DeserializeOwned>(json: &str) -> Result<T, ApiError> {
-    Ok(serde_json::from_str(json)?)
 }
 
 /// The calibration the device has now
 pub(super) async fn calibration(device: &Device) -> Result<DeviceCalibration, ApiError> {
-    read(&published(device).await?.calibration_info)
+    Ok(parameters::calibration(&device.db, &device.backend_config.name).await?)
 }
 
 async fn static_properties(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     mss_user(device, request).await?;
-    plain(&read::<DeviceInfo>(&published(device).await?.device_info)?)
+    let info: DeviceInfo = serde_json::from_str(&published(device).await?.device_info)?;
+    plain(&info)
 }
 
 async fn dynamic_properties(device: &Device, request: &Request) -> Result<Reply, ApiError> {

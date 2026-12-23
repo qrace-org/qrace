@@ -15,6 +15,7 @@ bcc-calibrator = { path = "crates/libs/calibrator" }
 bcc-circuits = { path = "crates/libs/circuits" }
 bcc-config = { path = "crates/libs/config" }
 bcc-db = { path = "crates/libs/db" }
+bcc-devices = { path = "crates/services/devices" }
 bcc-executor = { path = "crates/libs/executor" }
 bcc-jobs = { path = "crates/services/jobs" }
 bcc-mss = { path = "crates/libs/mss" }

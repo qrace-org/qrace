@@ -15,6 +15,7 @@
 use std::time::Duration;
 
 use bcc_db::Job;
+use bcc_devices::switch;
 use bcc_mss::jwt::{self, Claims};
 use chrono::Utc;
 
@@ -82,7 +83,7 @@ pub(crate) async fn mss_admin(device: &Device, request: &Request) -> Result<Stri
 }
 
 pub(crate) async fn check_online(device: &Device) -> Result<(), ApiError> {
-    if device.db.is_switched_off(device.name()).await? {
+    if switch::is_off(&device.db, device.name()).await? {
         return Err(ApiError::Status(
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             format!("{} is offline", device.name()),
