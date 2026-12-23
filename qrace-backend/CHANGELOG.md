@@ -7,6 +7,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
+## [2027.01.0-rc.2] - 2026-12-23
+
 ### Added
 
 - Added gate modifiers, `for`, `while`, `if` and `switch` on values known before the circuit runs, subroutines, aliases,
