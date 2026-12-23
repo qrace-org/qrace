@@ -203,3 +203,22 @@ def _get_job(
 def _get_states(qubit_id: int, iq_points: np.ndarray) -> np.ndarray:
     """Discriminates each IQ point by its real part: 1 if positive"""
     return (np.real(iq_points) > 0).astype(int)
+
+
+@pytest.mark.parametrize("key", ["q06", "q6"])
+def test_a_qubit_below_10_is_discriminated_by_either_name(key):
+    from libs.device_parameters import DeviceCalibration
+    from services.scheduler.utils import apply_linear_discriminator
+
+    calibration = DeviceCalibration(
+        name="d",
+        version="0",
+        qubits=[],
+        discriminators={"lda": {key: {"coef_0": 1.0, "coef_1": 0.0, "intercept": 0.0}}},
+        last_calibrated="2026-12-23T00:00:00",
+    )
+    points = np.array([-1 + 0j, 1 + 0j])
+
+    states = apply_linear_discriminator(calibration, 6, points)
+
+    assert states.tolist() == [0, 1]

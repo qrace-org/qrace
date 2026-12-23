@@ -304,7 +304,10 @@ def apply_linear_discriminator(
     """
     # TODO: We are having two "qubit_id" (e.g. q12 = 0, q13 = 1)
     #  and we should have some more meaningful representation
-    lda = device_calibration.discriminators["lda"][f"q{qubit_idx}"]
+    discriminators = device_calibration.discriminators["lda"]
+    # qubits are named with two digits, q06, but a seed may have written q6
+    name = f"q{qubit_idx:02d}"
+    lda = discriminators[name if name in discriminators else f"q{qubit_idx}"]
     coefficients = np.array([lda["coef_0"], lda["coef_1"]])
     intercept = np.array(lda["intercept"])
 
