@@ -58,12 +58,10 @@ dependencies = [
     "pydantic-settings~=2.16.2",
     "python-dotenv~=1.2.2",
     "alembic~=1.16",
-    # parses gate-level jobs' OpenQASM 3, and the OpenPulse it may hold
-    "openpulse>=1.0.1",
     "numpy>=2.0",
     "h5py>=3.14.0",
     "xarray",
-    # runs the circuits, on the clusters or on its twin of a chip
+    # reads jobs' circuits and runs them, on the clusters or on its twin of a chip
     "rfqontrol",
     # instruments.yml
     "pyyaml~=6.0.2",
