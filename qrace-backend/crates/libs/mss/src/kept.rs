@@ -72,9 +72,8 @@ pub async fn claim_oldest(
     let Some(row) = rows.first() else {
         return Ok(None);
     };
-    if row
-        .opt_time(4)?
-        .is_some_and(|claimed_at| claimed_at > now - claim_ttl)
+    if let Some(claimed_at) = row.opt_time(4)?
+        && claimed_at > now - claim_ttl
     {
         return Ok(None);
     }
