@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   each program qubit is, a delay at the start of each repetition, a grid for delays, gates decomposed
   into `Rxy`, `Rz` and `CZ`, measurements that start together in runs, numbered integrated
   acquisitions, OpenPulse's sampling of waveforms, and frames the device publishes to calibrations.
+  `shot_end_delay` waits at the end of each repetition, `frame_grid` ends what is on a published
+  frame on a grid, and `capture_holds_frame` keeps a frame busy while it is captured on.
 - A transmon takes `rxy.samples`, a sampled rotation, and `rz.phase_direction` and `rz.duration`; an
   edge takes `cz.flux_pulse`, a sampled flux pulse with waits.
 - `Schedule.acquisitions`, the bit each numbered acquisition is for, and in Python

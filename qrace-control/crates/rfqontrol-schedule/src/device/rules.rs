@@ -30,6 +30,9 @@ pub struct ProgramRules {
     /// Seconds that every qubit and frame waits at the start of each repetition, for the
     /// qubits to relax.
     pub shot_start_delay: f64,
+    /// Seconds that every qubit and frame waits after the last statement of each
+    /// repetition.
+    pub shot_end_delay: f64,
     /// The grid, in seconds, that a `delay` on qubits is rounded to; one that rounds to
     /// zero is left out, and each of its qubits waits on its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -47,6 +50,13 @@ pub struct ProgramRules {
     /// The grid, in seconds, that the duration of a capture on a frame is rounded up to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capture_grid: Option<f64>,
+    /// The grid, in seconds, that what is done on a published frame ends on: a play is
+    /// followed by a wait up to the next point of it, and a delay is rounded up to it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frame_grid: Option<f64>,
+    /// Whether a capture on a published frame holds the frame until it ends: the next
+    /// operation on it then waits for the capture, and the capture for what is on it.
+    pub capture_holds_frame: bool,
 }
 
 /// A frame the device publishes: a program's calibration plays on it without declaring it.
@@ -130,6 +140,12 @@ impl ProgramRules {
         };
         if !is_length(self.shot_start_delay) {
             return invalid("shot_start_delay' is not 0 s or more");
+        }
+        if !is_length(self.shot_end_delay) {
+            return invalid("shot_end_delay' is not 0 s or more");
+        }
+        if !is_grid(self.frame_grid) {
+            return invalid("frame_grid' is not above 0 s");
         }
         if !is_length(self.frame_update_duration) {
             return invalid("frame_update_duration' is not 0 s or more");

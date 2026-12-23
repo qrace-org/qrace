@@ -430,6 +430,50 @@ impl<'a> Converter<'a> {
         Ok(true)
     }
 
+    /// Waits, after the last statement of a repetition, as long as the device's rules say.
+    pub(super) fn add_shot_end(&mut self) {
+        let Some(rules) = self.get_rules() else {
+            return;
+        };
+        if rules.shot_end_delay > 0.0 {
+            let idle = PulseOperation::IdlePulse {
+                duration: rules.shot_end_delay,
+            };
+            self.tracks.add(&mut self.schedule, None, idle);
+        }
+    }
+
+    /// The wait that brings a published frame from the end of a play of `duration` to the
+    /// grid; none for a frame of the program, or if it ends on the grid.
+    pub(super) fn add_frame_padding(&mut self, frame: &Frame, duration: f64) {
+        let grid = self
+            .get_published(frame)
+            .and_then(|_| self.get_rules()?.frame_grid);
+        let Some(grid) = grid else {
+            return;
+        };
+        let padding = get_ceiled_on_grid(duration, grid) - duration;
+        // Less than half a nanosecond is what is left of rounding.
+        if padding >= 0.5e-9 {
+            let idle = PulseOperation::IdlePulse { duration: padding };
+            self.add_on_frame(frame, None, idle);
+        }
+    }
+
+    /// Whether a capture on a published frame holds the frame.
+    pub(super) fn does_capture_hold_frame(&self) -> bool {
+        self.get_rules()
+            .is_some_and(|rules| rules.capture_holds_frame)
+    }
+
+    /// How long a delay of `seconds` on a published frame is.
+    pub(super) fn get_frame_delay(&self, seconds: f64) -> f64 {
+        match self.get_rules().and_then(|rules| rules.frame_grid) {
+            Some(grid) => get_ceiled_on_grid(seconds, grid),
+            None => seconds,
+        }
+    }
+
     /// Adds the measurements that wait: those of a run start together.
     pub(super) fn add_waiting_measurements(&mut self) {
         let waiting = std::mem::take(&mut self.ruled.waiting);

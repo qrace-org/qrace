@@ -195,6 +195,7 @@ fn convert_with(
         .add_statements(&program.statements)
         .and_then(|()| {
             converter.add_waiting_measurements();
+            converter.add_shot_end();
             converter.check_inputs()
         });
     if converter.has_to_write_out.get() {

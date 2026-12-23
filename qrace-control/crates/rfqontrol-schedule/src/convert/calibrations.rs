@@ -707,6 +707,9 @@ impl Converter<'_> {
                     // A published frame waits on its own, whatever is delayed with it.
                     match busy {
                         Some(busy) if busy.iter().all(|one| self.is_published_track(one)) => {
+                            let idle = PulseOperation::IdlePulse {
+                                duration: self.get_frame_delay(duration),
+                            };
                             for track in busy {
                                 let idle = idle.clone();
                                 self.tracks.add(&mut self.schedule, Some(&[track]), idle);
@@ -892,7 +895,10 @@ impl Converter<'_> {
                     waveform = waveform.get_scaled(Complex64::new(*scale, 0.0));
                 }
                 let waveform = self.get_frame_waveform(&frame, waveform);
-                self.add_on_frame(&frame, None, waveform.get_pulse(&frame));
+                let pulse = waveform.get_pulse(&frame);
+                let duration = crate::pulse::get_duration(&pulse);
+                self.add_on_frame(&frame, None, pulse);
+                self.add_frame_padding(&frame, duration);
             }
             ("set_scale" | "shift_scale", [frame, scale]) => {
                 let frame = self.get_frame(frame)?;
@@ -1181,6 +1187,10 @@ impl Converter<'_> {
             busy.extend(ordered.map(tracks::get_bit_name));
             self.tracks
                 .add(&mut self.schedule, Some(&busy), acquisition);
+            if self.does_capture_hold_frame() {
+                self.tracks
+                    .align(Some(&[frame.track.clone(), aside.clone()]));
+            }
             self.pulses.used.push(aside);
         } else {
             self.add_on_frame(&frame, bit, acquisition);

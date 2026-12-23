@@ -11,7 +11,7 @@
 # that they have been altered from the originals.
 """Writes the corpus that shows a device configuration to play what a program writer plays.
 
-The writer is tergite-backend's, which parses a circuit and writes an OpenQASM 3 program of
+The writer is tergite-backend's, on its branch that runs on rfqontrol alone, which parses a circuit and writes an OpenQASM 3 program of
 `defcal`s for it. For each circuit this keeps the circuit, that program, and the device
 configuration built of the same calibration. Run it with the backend's environment:
 
@@ -36,9 +36,6 @@ sys.path.insert(0, str(BACKEND))
 
 from libs.device_parameters import BackendConfig  # noqa: E402
 from libs.quantum_executor.base.circuits import QasmCircuit  # noqa: E402
-from libs.quantum_executor.base.pulse_limits import (  # noqa: E402
-    get_calibrated_frame_frequencies,
-)
 from libs.quantum_executor.base import gates  # noqa: E402
 from libs.quantum_executor.base.qasm import to_native_circuit  # noqa: E402
 from libs.quantum_executor.rfqontrol import device as devices  # noqa: E402
@@ -109,7 +106,8 @@ def get_device_config(backend_config, ahead):
             "port": f"{coupler.name}:fl",
             "clock": f"{coupler.name}.cz",
         }
-        if coupler.duration > 0:
+        # an uncalibrated coupler, at 0 Hz, plays no flux pulse
+        if coupler.duration > 0 and coupler.frequency:
             flux["samples"] = [_complex(s) for s in get_soft_square_samples(coupler)]
         edges[coupler.name] = {
             "edge_type": "CompositeSquareEdge",
@@ -123,7 +121,7 @@ def get_device_config(backend_config, ahead):
         }
 
     frames = {}
-    for name, frequency in get_calibrated_frame_frequencies(backend_config).items():
+    for name, frequency in devices.get_frame_frequencies(backend_config).items():
         frame = gates.Frame.from_name(name)
         if not set(frame.qubit_ids) <= set(qubit_ids):
             continue
@@ -151,6 +149,8 @@ def get_device_config(backend_config, ahead):
         "program_rules": {
             "qubits": [devices.get_element_name(q) for q in qubit_ids],
             "shot_start_delay": devices.RELAXATION_DURATION,
+            # every shot ends a grid interval after its last gate
+            "shot_end_delay": devices.TIMEGRID,
             "delay_grid": devices.TIMEGRID,
             "gates": "cz_and_rotations",
             "measurements": "runs",
@@ -159,6 +159,8 @@ def get_device_config(backend_config, ahead):
             "frames": frames,
             "frame_update_duration": devices.TIMEGRID,
             "capture_grid": devices.TIMEGRID,
+            "frame_grid": devices.TIMEGRID,
+            "capture_holds_frame": True,
         },
     }
 
@@ -495,7 +497,7 @@ class LargeCircuits(Circuits):
 def get_fixture_config(folder):
     """The backend config of the fixtures' three qubits and two couplers"""
     return BackendConfig.from_toml(
-        FIXTURES / "backend_config.toml", FIXTURES / "quantify.seed.toml"
+        FIXTURES / "backend_config.toml", FIXTURES / "system.seed.toml"
     )
 
 
@@ -504,7 +506,7 @@ def get_grid_config(folder, hardware_config):
     with values of its own, and frequencies within reach of its line's LO"""
     values = random.Random(SEED)
     config = toml.load(FIXTURES / "backend_config.toml")
-    seed = toml.load(FIXTURES / "quantify.seed.toml")["calibration_config"]
+    seed = toml.load(FIXTURES / "system.seed.toml")["calibration_config"]
     lines = hardware_config["hardware_options"]["modulation_frequencies"]
     names = [f"q{q:02d}" for q in GRID_QUBITS]
     config["general_config"].update(num_qubits=len(names), num_couplers=len(GRID_COUPLERS))
@@ -592,7 +594,7 @@ def get_case(name, qasm, build, device_index, max_clbits):
     ahead, config, _ = build
     qubit_ids = config.device_config.qubit_numbers
     device = devices.get_device(config)
-    frequencies = get_calibrated_frame_frequencies(config)
+    frequencies = devices.get_frame_frequencies(config)
     num_clbits = sum(map(int, re.findall(r"^bit\[(\d+)\]", qasm, re.MULTILINE)))
     try:
         circuit = QasmCircuit(name=name, qasm=qasm, num_clbits=num_clbits)
@@ -614,7 +616,7 @@ def get_case(name, qasm, build, device_index, max_clbits):
 def main():
     seed_file = FIXTURES / "sim_2q.seed.toml"
     two_qubits = BackendConfig.from_toml(FIXTURES / "backend_config.simq2.toml", seed_file)
-    hardware_config = _get_hardware_config(FIXTURES / "dummy-quantify-config.json")
+    hardware_config = _get_hardware_config(FIXTURES / "dummy-hardware-config.json")
     OUTPUT.with_name("hardware.json").write_text(json.dumps(hardware_config, indent=1) + "\n")
     with tempfile.TemporaryDirectory() as folder:
         three_qubits = get_fixture_config(Path(folder))
