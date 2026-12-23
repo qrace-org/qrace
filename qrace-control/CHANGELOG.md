@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `program_rules` of a device configuration, used when a conversion is given the device: which element
+  each program qubit is, a delay at the start of each repetition, a grid for delays, gates decomposed
+  into `Rxy`, `Rz` and `CZ`, measurements that start together in runs, numbered integrated
+  acquisitions, OpenPulse's sampling of waveforms, and frames the device publishes to calibrations.
+- A transmon takes `rxy.samples`, a sampled rotation, and `rz.phase_direction` and `rz.duration`; an
+  edge takes `cz.flux_pulse`, a sampled flux pulse with waits.
+- `Schedule.acquisitions`, the bit each numbered acquisition is for, and in Python
+  `TimedOperation.operation`, `TimedSchedule.leaf_operations` and `Schedule.acquisitions`.
 - `Cluster::arm` (`arm`, `rfq_qblox_arm`, `Arm`) arms the sequencers of instructions without starting them,
   so that clusters joined by SYNQ are each armed before any is started.
 - A twin of several clusters: a wiring puts lines on modules of more than one, and its `synq` names those

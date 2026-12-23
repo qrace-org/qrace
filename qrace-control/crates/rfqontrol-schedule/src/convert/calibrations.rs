@@ -33,7 +33,7 @@ use super::registers::Registers;
 use super::values::{FRAME_READS, Value, Variables};
 use super::{
     BIT_PROTOCOL, Converter, MAX_DEPTH, Measured, Place, expand, gates, get_error,
-    get_statement_name, tracks,
+    get_statement_name, rules, tracks,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitsGate};
 use crate::pulse::PulseOperation;
@@ -77,7 +77,16 @@ impl Converter<'_> {
         }
         // What a 'cal' declares stays, so the variables are hidden and not put aside.
         let before = self.variables.set_sees_only_constants(true);
+        let held = self.get_held(&self.get_frames_on(body, false));
+        if !held.is_empty() {
+            self.tracks.align(Some(&held));
+        }
+        let outer_held = std::mem::replace(&mut self.pulses.held, held.clone());
         let result = self.add_calibration_statements(span, body, None);
+        self.pulses.held = outer_held;
+        if !held.is_empty() {
+            self.tracks.align(Some(&held));
+        }
         self.variables.set_sees_only_constants(before);
         result
     }
@@ -137,7 +146,10 @@ impl Converter<'_> {
         for qubit in qubits {
             check_is_once(qubit)?;
             targets.push(match qubit.name.strip_prefix(HARDWARE_PREFIX) {
-                Some(number) => Target::Qubit(format!("q{}", get_qubit_number(qubit, number)?)),
+                Some(number) => {
+                    let number = get_qubit_number(qubit, number)?;
+                    Target::Qubit(self.registers.get_element(number, qubit.span)?)
+                }
                 None => Target::Any(qubit.name.clone()),
             });
         }
@@ -389,8 +401,17 @@ impl Converter<'_> {
         // The body starts when the qubits and the frames it is on are free.
         let mut busy = qubits.to_vec();
         busy.extend(bit.map(tracks::get_bit_name));
-        busy.extend(self.get_frames_of(&calibration.body));
+        let held = self.get_held(&self.get_frames_on(&calibration.body, false));
+        // Of the frames a device publishes, only those something is done on are held.
+        let frames = self.get_frames_on(&calibration.body, true);
+        busy.extend(
+            frames
+                .into_iter()
+                .filter(|track| !self.is_published_track(track)),
+        );
+        busy.extend(held.iter().cloned());
         self.tracks.align(Some(&busy));
+        let outer_held = std::mem::replace(&mut self.pulses.held, held);
 
         let inside = self.variables.get_for_gate(BTreeMap::new(), true);
         let outside = std::mem::replace(&mut self.variables, inside);
@@ -417,13 +438,17 @@ impl Converter<'_> {
         self.registers.close_block();
         self.variables = outside;
         self.pulses.qubits = outer_names;
+        self.pulses.held = outer_held;
         let used = std::mem::replace(&mut self.pulses.used, outer_used);
         // What the body used, what uses the body used too.
         self.pulses.used.extend(used.iter().cloned());
         result?;
 
         // The qubits are free again when every frame of the body is.
-        busy.extend(used);
+        busy.extend(
+            used.into_iter()
+                .filter(|track| !self.is_published_track(track)),
+        );
         busy.sort();
         busy.dedup();
         self.tracks.align(Some(&busy));
@@ -460,8 +485,9 @@ impl Converter<'_> {
             .add_given(classical_type, &identifier, value, "argument", true)
     }
 
-    /// The frames that every calibration sees and this body names, as what is busy.
-    fn get_frames_of(&self, body: &[Statement]) -> Vec<String> {
+    /// The frames that every calibration sees and this body names, as what is busy;
+    /// without `with_barriers`, not those that it only names in a `barrier`.
+    fn get_frames_on(&self, body: &[Statement], with_barriers: bool) -> Vec<String> {
         let mut names: Vec<&str> = Vec::new();
         let mut operands = Vec::new();
         let mut statements = Vec::new();
@@ -475,8 +501,10 @@ impl Converter<'_> {
                 | StatementKind::ClassicalAssignment {
                     rvalue: expression, ..
                 } => names.extend(get_first_argument_name(expression)),
-                StatementKind::DelayInstruction { qubits, .. }
-                | StatementKind::QuantumBarrier { qubits } => operands.extend(qubits),
+                StatementKind::DelayInstruction { qubits, .. } => operands.extend(qubits),
+                StatementKind::QuantumBarrier { qubits } if with_barriers => {
+                    operands.extend(qubits);
+                }
                 // A frame that the body gives another name is one it may be on.
                 StatementKind::AliasStatement {
                     value:
@@ -669,7 +697,16 @@ impl Converter<'_> {
                 let busy = self.get_busy(qubits)?;
                 if duration > 0.0 {
                     let idle = PulseOperation::IdlePulse { duration };
-                    self.tracks.add(&mut self.schedule, busy.as_deref(), idle);
+                    // A published frame waits on its own, whatever is delayed with it.
+                    match busy {
+                        Some(busy) if busy.iter().all(|one| self.is_published_track(one)) => {
+                            for track in busy {
+                                let idle = idle.clone();
+                                self.tracks.add(&mut self.schedule, Some(&[track]), idle);
+                            }
+                        }
+                        busy => self.tracks.add(&mut self.schedule, busy.as_deref(), idle),
+                    }
                 }
             }
             StatementKind::QuantumBarrier { qubits } => {
@@ -716,6 +753,24 @@ impl Converter<'_> {
                 identifier.span,
                 &message,
             ));
+        }
+        if matches!(
+            classical_type.kind,
+            ClassicalTypeKind::PortType | ClassicalTypeKind::FrameType
+        ) && self
+            .get_rules()
+            .is_some_and(|rules| !rules.frames.is_empty())
+        {
+            let frames = self
+                .get_rules()
+                .into_iter()
+                .flat_map(|rules| rules.frames.keys());
+            let frames: Vec<String> = frames.cloned().collect();
+            let message = format!(
+                "a program on this device declares no ports or frames; it plays on {}",
+                get_list(&frames)
+            );
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
         }
         match (&classical_type.kind, value) {
             (ClassicalTypeKind::PortType, None) => {
@@ -829,6 +884,7 @@ impl Converter<'_> {
                 if let Some(scale) = self.pulses.scales.get(&frame.track) {
                     waveform = waveform.get_scaled(Complex64::new(*scale, 0.0));
                 }
+                let waveform = self.get_frame_waveform(&frame, waveform);
                 self.add_on_frame(&frame, None, waveform.get_pulse(&frame));
             }
             ("set_scale" | "shift_scale", [frame, scale]) => {
@@ -849,17 +905,21 @@ impl Converter<'_> {
             ("shift_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
                 if let Some(phase) = self.get_phase_sum(angle)? {
+                    self.check_phase_is_as_given(span, &frame)?;
                     return self.add_phase_of_reads(angle.span, &frame, phase, false);
                 }
                 let degrees = self.variables.get_angle(angle)?.to_degrees();
-                self.add_phase_shift(&frame, degrees);
+                self.add_phase_shift(&frame, degrees * self.get_phase_sign(&frame));
+                self.add_frame_update(&frame);
             }
             ("set_phase", [frame, angle]) => {
                 let frame = self.get_frame(frame)?;
                 if let Some(phase) = self.get_phase_sum(angle)? {
+                    self.check_phase_is_as_given(span, &frame)?;
                     return self.add_phase_of_reads(angle.span, &frame, phase, true);
                 }
                 let degrees = self.variables.get_angle(angle)?.to_degrees();
+                let degrees = degrees * self.get_phase_sign(&frame);
                 // The carrier runs on: the phase is set by a shift from what it is by then,
                 // which is known when the gates before it are pulses.
                 let set = PulseOperation::SetClockPhase {
@@ -871,6 +931,7 @@ impl Converter<'_> {
                     .current_phases
                     .insert(frame.clock.clone(), degrees);
                 self.add_on_frame(&frame, None, set);
+                self.add_frame_update(&frame);
             }
             ("set_frequency" | "shift_frequency", [frame, frequency]) => {
                 let frame = self.get_frame(frame)?;
@@ -893,6 +954,7 @@ impl Converter<'_> {
                     frequency: Some(hertz),
                 };
                 self.add_on_frame(&frame, None, change);
+                self.add_frame_update(&frame);
             }
             ("play", _) => return Err(invalid("'play' takes a frame and a waveform")),
             ("shift_phase" | "set_phase", _) => {
@@ -940,7 +1002,10 @@ impl Converter<'_> {
                 self.read_phase(span, &frame)?;
                 return Ok(None);
             }
-            "get_phase" => self.get_phase(span, &frame)?,
+            "get_phase" => {
+                self.check_phase_is_as_given(span, &frame)?;
+                self.get_phase(span, &frame)?
+            }
             "get_scale" => self.pulses.scales.get(&frame.track).copied().unwrap_or(1.0),
             _ => self
                 .pulses
@@ -950,6 +1015,16 @@ impl Converter<'_> {
                 .unwrap_or(0.0),
         };
         Ok(Some(Value::Float(read)))
+    }
+
+    /// Refuses what takes the phase of a frame's clock where the program's is its negative.
+    fn check_phase_is_as_given(&self, span: Span, frame: &Frame) -> Result<()> {
+        if self.get_phase_sign(frame) == 1.0 {
+            return Ok(());
+        }
+        let message = "a phase that is read is not used on a frame whose phase the device \
+                       negates";
+        Err(get_error(ErrorKind::Unsupported, span, message))
     }
 
     /// Shifts the phase of the clock of a frame.
@@ -1004,8 +1079,17 @@ impl Converter<'_> {
             return Err(invalid(&message));
         };
         let frame = self.get_frame(frame)?;
-        let filter = self.get_filter(length)?;
-        let (port, clock, acq_label) = (frame.port.clone(), frame.clock.clone(), label.to_owned());
+        let filter = match self.get_filter(length)? {
+            Filter::Duration(duration) => {
+                Filter::Duration(self.get_capture_duration(&frame, duration))
+            }
+            weights => weights,
+        };
+        let is_published = self.get_published(&frame).is_some();
+        let (port, clock) = (frame.port.clone(), frame.clock.clone());
+        // What is kept for a bit, and what an acquisition is kept under.
+        let kept = label;
+        let acq_label = self.get_capture_label(kept);
         let acquisition = match (function, filter, others) {
             (IQ_CAPTURE, Filter::Duration(duration), []) => PulseOperation::IqIntegration {
                 port,
@@ -1078,8 +1162,23 @@ impl Converter<'_> {
         // A capture that is a 0 or a 1 is what a cluster plays on.
         let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
         let sender = format!("{}-{}", frame.port, frame.clock);
-        self.add_on_frame(&frame, bit, acquisition);
-        self.set_captured(label, &sender, is_played_on);
+        if is_published {
+            // It starts when the frame is free, and the frame stays free.
+            let aside = rules::get_capture_track(&frame);
+            self.tracks
+                .align(Some(&[frame.track.clone(), aside.clone()]));
+            let mut busy = vec![aside.clone()];
+            // Acquisitions that are numbered are each kept on their own, whatever bit they
+            // are into.
+            let ordered = bit.filter(|_| !self.is_numbered());
+            busy.extend(ordered.map(tracks::get_bit_name));
+            self.tracks
+                .add(&mut self.schedule, Some(&busy), acquisition);
+            self.pulses.used.push(aside);
+        } else {
+            self.add_on_frame(&frame, bit, acquisition);
+        }
+        self.set_captured(kept, &sender, is_played_on);
         Ok(())
     }
 
@@ -1190,7 +1289,8 @@ impl Converter<'_> {
     /// With no operands, everything.
     fn get_busy(&mut self, operands: &[Operand]) -> Result<Option<Vec<String>>> {
         if operands.is_empty() {
-            return Ok(None);
+            let held = &self.pulses.held;
+            return Ok((!held.is_empty()).then(|| held.clone()));
         }
         let mut busy = Vec::new();
         for operand in operands {
@@ -1206,7 +1306,8 @@ impl Converter<'_> {
             } else if let Some(qubit) = self.pulses.qubits.get(name) {
                 busy.push(qubit.clone());
             } else if let Some(number) = name.strip_prefix(HARDWARE_PREFIX) {
-                busy.push(format!("q{}", get_qubit_number(identifier, number)?));
+                let number = get_qubit_number(identifier, number)?;
+                busy.push(self.registers.get_element(number, identifier.span)?);
             } else {
                 busy.extend(self.registers.get_qubits(operand, &self.variables)?);
             }

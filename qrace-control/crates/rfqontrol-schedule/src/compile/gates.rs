@@ -20,11 +20,11 @@ use serde_json::Value;
 
 use super::{Block, Constraint, Item, Node, Reference, get_schedule_name};
 use crate::device::{
-    BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge, QuantumDevice,
-    SchedulingStrategy,
+    BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge, FluxPulse, PhaseDirection,
+    QuantumDevice, SchedulingStrategy,
 };
 use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
-use crate::pulse::{BASEBAND_CLOCK, PulseOperation};
+use crate::pulse::{BASEBAND_CLOCK, PulseOperation, get_numerical_pulse};
 use crate::schedule::{LoopStrategy, Operation, ReferencePoint, Schedule};
 
 const ROTATION_OVERRIDES: &[&str] = &["amp180", "beta", "duration", "port", "clock"];
@@ -295,7 +295,11 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             target.check_overrides(ROTATION_OVERRIDES)?;
             check_is_finite(name, "theta", *theta)?;
             check_is_finite(name, "phi", *phi)?;
-            let theta = get_rounded(get_wrapped(*theta));
+            // A sampled waveform is scaled by the angle as it is given.
+            let theta = match target.element.rxy.samples.is_empty() {
+                true => get_rounded(get_wrapped(*theta)),
+                false => *theta,
+            };
             let phi = get_rounded(get_modulo(*phi, 360.0));
             get_rotation(&target, theta, phi)
         }
@@ -307,7 +311,12 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             let target = get_target(name, qubit, device_overrides, device)?;
             target.check_overrides(PHASE_OVERRIDES)?;
             check_is_finite(name, "theta", *theta)?;
-            get_phase_shift(&target, get_wrapped(*theta))
+            // A device that holds the drive for the shift takes the angle as it is given.
+            let theta = match target.element.rz.duration == 0.0 {
+                true => get_wrapped(*theta),
+                false => *theta,
+            };
+            get_phase_shift(&target, theta)
         }
         GateOperation::X(gate) => get_fixed_rotation(gate, 180.0, 0.0),
         GateOperation::Y(gate) => get_fixed_rotation(gate, 180.0, 90.0),
@@ -492,6 +501,9 @@ fn get_fixed_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
 
 fn get_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
     let rxy = &target.element.rxy;
+    if !rxy.samples.is_empty() {
+        return get_sampled_rotation(target, theta, phi);
+    }
     let amp180 = target.get_number("amp180", rxy.amp180, "rxy.amp180")?;
     let microwave = target.element.ports.microwave.clone();
     Ok(Node::Operation(PulseOperation::DragPulse {
@@ -508,6 +520,36 @@ fn get_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
     }))
 }
 
+/// A rotation whose waveform the device gives sample by sample.
+fn get_sampled_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
+    if let Some(key) = ["amp180", "beta", "duration"]
+        .into_iter()
+        .find(|key| target.overrides.contains_key(*key))
+    {
+        return Err(get_error(format!(
+            "'{key}' of {} on '{}' cannot be overridden: its waveform is given by \
+             'rxy.samples'",
+            target.gate, target.qubit
+        )));
+    }
+    let factor = Complex64::from_polar(1.0, phi.to_radians()) * (theta / 180.0);
+    let samples = target
+        .element
+        .rxy
+        .samples
+        .iter()
+        .map(|sample| sample * factor);
+    let microwave = target.element.ports.microwave.clone();
+    Ok(Node::Operation(get_numerical_pulse(
+        samples.collect(),
+        target.get_text(
+            "port",
+            microwave.unwrap_or_else(|| format!("{}:mw", target.qubit)),
+        )?,
+        target.get_text("clock", format!("{}.01", target.qubit))?,
+    )))
+}
+
 fn get_fixed_phase_shift(target: &Target, theta: f64) -> Result<Node> {
     let theta = target.get_number("theta", Some(theta), "")?;
     get_phase_shift(target, theta)
@@ -515,10 +557,38 @@ fn get_fixed_phase_shift(target: &Target, theta: f64) -> Result<Node> {
 
 /// A rotation about z by `theta` is a shift of the clock's phase the other way.
 fn get_phase_shift(target: &Target, theta: f64) -> Result<Node> {
-    Ok(Node::Operation(PulseOperation::ShiftClockPhase {
-        phase_shift: -theta,
+    let rz = target.element.rz;
+    let shift = PulseOperation::ShiftClockPhase {
+        phase_shift: match rz.phase_direction {
+            PhaseDirection::Ahead => -theta,
+            PhaseDirection::Behind => theta,
+        },
         clock: target.get_text("clock", format!("{}.01", target.qubit))?,
-    }))
+    };
+    if rz.duration == 0.0 {
+        return Ok(Node::Operation(shift));
+    }
+    let idle = PulseOperation::IdlePulse {
+        duration: rz.duration,
+    };
+    let shift = (theta != 0.0).then_some(shift);
+    let items = shift.into_iter().chain(std::iter::once(idle));
+    Ok(get_sequence("Rz", items.map(Node::Operation).collect()))
+}
+
+/// Nodes that follow one another, as one gate.
+fn get_sequence(name: &str, nodes: Vec<Node>) -> Node {
+    Node::Block(Block {
+        duration: None,
+        is_late: false,
+        is_in_order: false,
+        repetitions: 1,
+        pass_duration: 0.0,
+        is_realtime: false,
+        is_loop: false,
+        name: name.to_owned(),
+        items: nodes.into_iter().map(Item::new).collect(),
+    })
 }
 
 /// A Hadamard is a Z and then a Y90; the Z takes no time.
@@ -562,6 +632,11 @@ fn get_controlled_z(
         overrides: &gate.device_overrides,
     };
     values.check_overrides(CONTROLLED_Z_OVERRIDES)?;
+    if let Some(flux) = &edge.cz.flux_pulse {
+        let child = get_target(name, child, &gate.device_overrides, device)?.element;
+        let update = values.element.rz.duration.max(child.rz.duration);
+        return get_controlled_z_in_turn(&values, edge, flux, update);
+    }
     let flux = values.element.ports.flux.clone();
     let square = PulseOperation::SquarePulse {
         amplitude: Complex64::new(
@@ -657,6 +732,53 @@ fn get_edge<'a>(
             get_list(&edges)
         ))
     })
+}
+
+/// A controlled-Z of a [`FluxPulse`]: the pulse between its waits, the phase corrections,
+/// and the time the qubits' phases take to be updated.
+fn get_controlled_z_in_turn(
+    values: &Target,
+    edge: &CompositeSquareEdge,
+    flux: &FluxPulse,
+    update: f64,
+) -> Result<Node> {
+    let (parent, child) = (&edge.parent_element_name, &edge.child_element_name);
+    let get_idle =
+        |duration: f64| (duration > 0.0).then_some(PulseOperation::IdlePulse { duration });
+    let mut operations = Vec::new();
+    if !flux.samples.is_empty() {
+        let port = flux.port.clone();
+        let port = port.unwrap_or_else(|| format!("{parent}:fl"));
+        let clock = flux.clock.clone();
+        let clock = clock.unwrap_or_else(|| BASEBAND_CLOCK.to_owned());
+        operations.extend(get_idle(flux.wait_time));
+        operations.push(get_numerical_pulse(
+            flux.samples.clone(),
+            values.get_text("square_port", port)?,
+            values.get_text("square_clock", clock)?,
+        ));
+        operations.extend(get_idle(flux.wait_time));
+    }
+    for (key, correction, qubit) in [
+        (
+            "virt_z_parent_qubit",
+            edge.cz.parent_phase_correction,
+            parent,
+        ),
+        ("virt_z_child_qubit", edge.cz.child_phase_correction, child),
+    ] {
+        let correction = Some(correction.unwrap_or(0.0));
+        let phase_shift = values.get_number(&format!("{key}_phase"), correction, "")?;
+        if phase_shift != 0.0 {
+            operations.push(PulseOperation::ShiftClockPhase {
+                phase_shift,
+                clock: values.get_text(&format!("{key}_clock"), format!("{qubit}.01"))?,
+            });
+        }
+    }
+    operations.extend(get_idle(update));
+    let nodes = operations.into_iter().map(Node::Operation);
+    Ok(get_sequence("CZ", nodes.collect()))
 }
 
 /// A readout pulse, and an acquisition that starts `acq_delay` after the pulse does.

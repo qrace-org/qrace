@@ -237,6 +237,11 @@ class Schedule:
     @property
     def repetitions(self) -> int:
         """How many times the whole schedule is run."""
+    @property
+    def acquisitions(self) -> dict[str, str | None]:
+        """The bit each numbered acquisition of a converted program is for, by its label, in
+        the order of the program; None for a measurement it keeps nowhere. Empty unless the
+        device's `program_rules.acquisitions` is `numbered`."""
     def with_repetitions(self, repetitions: int) -> "Schedule":
         """A copy that is run `repetitions` times, at least once."""
 
@@ -1591,6 +1596,11 @@ class TimedOperation:
     @property
     def duration(self) -> float:
         """Seconds it lasts; 0 for one that happens at an instant."""
+    @property
+    def operation(self) -> Operation:
+        """What is done, as a class of `rfqontrol.operations`: a `SquarePulse`, an
+        `IQIntegration`, and so on. One made of others, a `LoopOperation` or a
+        `ConditionalOperation`, is refused: see `TimedSchedule.leaf_operations`."""
 
 @final
 class TimedSchedule:
@@ -1621,6 +1631,10 @@ class TimedSchedule:
     @property
     def operations(self) -> list[TimedOperation]:
         """Its operations, in the order it has them; made on each access."""
+    @property
+    def leaf_operations(self) -> list[TimedOperation]:
+        """The operations that are not made of others: those of a `ConditionalOperation`,
+        and those of the first pass of a `LoopOperation`, in its place."""
     def with_repetitions(self, repetitions: int) -> "TimedSchedule":
         """A copy that is run `repetitions` times, at least once."""
 

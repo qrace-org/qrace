@@ -108,8 +108,8 @@ What a caller needs of them are attributes:
 | Type | Has |
 | --- | --- |
 | `DeviceConfig` | `name`, `scheduling_strategy` (a `SchedulingStrategy`), `elements` (the names of its qubits). `DeviceConfig(name="chip")` is one of no qubits, for a schedule of pulses alone. |
-| `Schedule` | `name`, `repetitions`, and `with_repetitions(n)`: a copy run `n` times. |
-| `TimedSchedule` | `name`, `repetitions`, `clocks`, `duration` (seconds until its last operation ends), `operations` (each a `TimedOperation` with `time` and `duration`) and `with_repetitions(n)`. |
+| `Schedule` | `name`, `repetitions`, `acquisitions` (label to bit or `None`, for a device that numbers them), and `with_repetitions(n)`: a copy run `n` times. |
+| `TimedSchedule` | `name`, `repetitions`, `clocks`, `duration` (seconds until its last operation ends), `operations` (each a `TimedOperation` with `time`, `duration` and `operation`, the typed operation of `rfqontrol.operations`), `leaf_operations` (those inside inner schedules and loops too, a loop's first pass only) and `with_repetitions(n)`. |
 | `CompiledInstructions` | `clusters`, each cluster's `ClusterInstructions` by name, the same objects on each access, and `generic`. |
 | `ClusterInstructions` | `repetitions`. |
 

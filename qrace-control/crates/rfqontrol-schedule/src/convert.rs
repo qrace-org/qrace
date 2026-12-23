@@ -25,6 +25,7 @@ mod outputs;
 mod power;
 mod pulses;
 mod registers;
+mod rules;
 mod subroutines;
 mod sweeps;
 mod timing;
@@ -180,17 +181,22 @@ fn convert_with(
         deferred_clocks: needs.deferred_clocks.clone(),
         readings: 0,
         needs_syncs: Cell::new(false),
+        ruled: rules::Ruled::default(),
     };
     if needs.has_syncs {
         converter.tracks.keep_syncs();
     }
     converter.check_time_step()?;
+    converter.add_rules(program)?;
     converter.stretches.note(&program.statements);
     converter.variables.set_time_step(options.time_step);
     options::check_are_at_top(&program.statements)?;
     let converted = converter
         .add_statements(&program.statements)
-        .and_then(|()| converter.check_inputs());
+        .and_then(|()| {
+            converter.add_waiting_measurements();
+            converter.check_inputs()
+        });
     if converter.has_to_write_out.get() {
         let mut options = options.clone();
         options.loop_strategy = Some(LoopStrategy::Unrolled);
@@ -222,6 +228,7 @@ fn convert_with(
     converter.set_late_labels();
     converter.set_solved_stretches()?;
     let outputs = converter.get_outputs()?;
+    converter.schedule.acquisitions = std::mem::take(&mut converter.ruled.acquisitions);
     Ok((converter.schedule, outputs))
 }
 
@@ -314,6 +321,8 @@ struct Converter<'a> {
     readings: usize,
     /// Whether a stretch was found outside a box.
     needs_syncs: Cell<bool>,
+    /// What converting by the rules of the device keeps.
+    ruled: rules::Ruled,
 }
 
 /// A measurement of a qubit into a bit.
@@ -344,7 +353,7 @@ struct Place {
 }
 
 /// `gate name(angles) qubits { body }`
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct Definition {
     angles: Vec<String>,
     qubits: Vec<String>,
@@ -435,6 +444,7 @@ impl Converter<'_> {
 
     fn add_prepared_statement(&mut self, statement: &Statement) -> Result<()> {
         let span = statement.span;
+        self.end_run_before(statement);
         if self.add_in_calibration(statement)? {
             return Ok(());
         }
@@ -610,7 +620,10 @@ impl Converter<'_> {
                 let is_standard = gates::get_angle_count(gate).is_some()
                     || gates::is_on_two_qubits(gate)
                     || expand::get_counts(gate).is_none();
-                if modifiers.is_empty() && is_standard && !self.definitions.contains_key(gate) {
+                if modifiers.is_empty()
+                    && !self.definitions.contains_key(gate)
+                    && (is_standard || self.is_native_swap(gate))
+                {
                     return self.add_gate(name, arguments, qubits);
                 }
                 let file = self.file.clone();
@@ -665,11 +678,18 @@ impl Converter<'_> {
                 if self.has_calibrated_reset() {
                     return self.add_calibrated_reset(span, &qubits);
                 }
-                let reset = GateOperation::Reset(QubitsGate {
-                    qubits: qubits.clone(),
-                    device_overrides: DeviceOverrides::new(),
-                });
-                self.tracks.add(&mut self.schedule, Some(&qubits), reset);
+                // By a device's rules, each qubit is reset on its own.
+                let size = match self.get_rules() {
+                    Some(_) => 1,
+                    None => qubits.len().max(1),
+                };
+                for qubits in qubits.chunks(size) {
+                    let reset = GateOperation::Reset(QubitsGate {
+                        qubits: qubits.to_vec(),
+                        device_overrides: DeviceOverrides::new(),
+                    });
+                    self.tracks.add(&mut self.schedule, Some(qubits), reset);
+                }
                 Ok(())
             }
             StatementKind::DelayInstruction { duration, qubits } => {
@@ -683,6 +703,9 @@ impl Converter<'_> {
                     }
                 };
                 let qubits = self.get_all_qubits(qubits)?;
+                if self.add_delay_on_grid(duration, qubits.as_deref()) {
+                    return Ok(());
+                }
                 if duration > 0.0 {
                     let idle = PulseOperation::IdlePulse { duration };
                     self.tracks.add(&mut self.schedule, qubits.as_deref(), idle);
@@ -979,7 +1002,7 @@ impl Converter<'_> {
         operands: &[Operand],
     ) -> Result<()> {
         let gate = name.name.as_str();
-        if gates::is_on_two_qubits(gate) {
+        if gates::is_on_two_qubits(gate) || self.is_native_swap(gate) {
             return self.add_two_qubit_gate(name, arguments, operands);
         }
         let Some(angle_count) = gates::get_angle_count(gate) else {
@@ -1013,7 +1036,9 @@ impl Converter<'_> {
 
     fn add_one_qubit_gate(&mut self, gate: &str, angles: &[f64], qubit: &String) {
         let on_qubit = std::slice::from_ref(qubit);
-        let operations = if gate == HADAMARD {
+        let operations = if let Some(native) = self.get_native_gates(gate, angles, qubit) {
+            native
+        } else if gate == HADAMARD {
             vec![GateOperation::H(QubitsGate {
                 qubits: on_qubit.to_vec(),
                 device_overrides: DeviceOverrides::new(),
@@ -1069,6 +1094,9 @@ impl Converter<'_> {
                 let message = format!("'{gate}' is on one qubit twice");
                 return Err(get_error(ErrorKind::InvalidInput, name.span, &message));
             }
+            if self.add_native_two_qubit_gate(gate, &control, &target) {
+                continue;
+            }
             let operation = gates::get_two_qubit_gate(gate, &control, &target);
             self.tracks
                 .add(&mut self.schedule, Some(&[control, target]), operation);
@@ -1106,6 +1134,20 @@ impl Converter<'_> {
         qubits: Vec<String>,
         bits: Option<Vec<String>>,
     ) -> Result<()> {
+        if let Some(bits) = &bits
+            && bits.len() == qubits.len()
+            && !self.has_calibrated_measurement()
+            && self.add_ruled_measurement(&qubits, Some(bits))?
+        {
+            return Ok(());
+        }
+        if bits.is_none()
+            && !self.has_calibrated_measurement()
+            && self.add_ruled_measurement(&qubits, None)?
+        {
+            return Ok(());
+        }
+        self.add_waiting_measurements();
         let Some(bits) = bits else {
             self.set_measured(&qubits, &[], false);
             if self.has_calibrated_measurement() {

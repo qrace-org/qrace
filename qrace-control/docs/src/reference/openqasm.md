@@ -59,6 +59,10 @@ A program that does not make sense is `InvalidInput`; one that has what is not c
 
 ## Qubits
 
+A device's [`program_rules`](./device-configuration.md#program-rules), when the conversion is given
+the device, change what a qubit is named, what gates become, which frames calibrations have and how
+acquisitions are named. What this page says is what is done without them.
+
 Qubits are numbered from 0 in the order they are declared, and qubit `n` is the element `q<n>` of the
 device configuration. A hardware qubit `$n` is the element `q<n>` too.
 

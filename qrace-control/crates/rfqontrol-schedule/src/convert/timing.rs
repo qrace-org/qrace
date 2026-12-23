@@ -222,6 +222,7 @@ impl Converter<'_> {
                     edges: BTreeMap::new(),
                     cfg_sched_repetitions: None,
                     keep_original_schedule: None,
+                    program_rules: None,
                     hardware_config: None,
                     scheduling_strategy: SchedulingStrategy::default(),
                 };

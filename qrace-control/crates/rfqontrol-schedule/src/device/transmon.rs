@@ -15,9 +15,11 @@
 //! A number that sets what is played has no default: a gate that needs one that is not set is
 //! refused.
 
+use num_complex::Complex64;
 use serde::{Deserialize, Serialize};
 
 use super::{array, number};
+use crate::complex;
 use crate::label;
 
 /// A transmon with a microwave line, a flux line and a readout resonator.
@@ -37,6 +39,36 @@ pub struct BasicTransmonElement {
     pub ports: Ports,
     #[serde(default)]
     pub clock_freqs: ClocksFrequencies,
+    /// How a rotation about z is done. An extension of rfqontrol.
+    #[serde(default, skip_serializing_if = "RzPhase::is_default")]
+    pub rz: RzPhase,
+}
+
+/// A rotation about z: a shift of the phase of the drive's clock.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RzPhase {
+    /// Which way a positive shift of the clock moves the carrier.
+    pub phase_direction: PhaseDirection,
+    /// Seconds the drive is held after the shift.
+    pub duration: f64,
+}
+
+impl RzPhase {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Which way a positive phase shift of a clock moves the carrier it mixes into.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PhaseDirection {
+    /// `rz(theta)` shifts the clock by `-theta`, as qblox-scheduler does.
+    #[default]
+    Ahead,
+    /// `rz(theta)` shifts the clock by `theta`.
+    Behind,
 }
 
 /// A reset by waiting.
@@ -65,6 +97,11 @@ pub struct RxyDrag {
     /// Seconds.
     #[serde(default, with = "number")]
     pub duration: Option<f64>,
+    /// The waveform of a rotation by 180 degrees, a sample for each nanosecond, played
+    /// instead of the DRAG pulse: a rotation by `theta` about the axis at `phi` is these
+    /// times `theta/180`, turned by `phi`. An extension of rfqontrol.
+    #[serde(default, with = "complex::list", skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<Complex64>,
 }
 
 /// A readout: a square pulse on the resonator and an acquisition of what comes back.

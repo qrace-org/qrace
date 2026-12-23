@@ -60,6 +60,9 @@ convert it with `qblox-scheduler migrate-configs`.
 | `rxy.amp180` | | rotations about x and y, `H` | The amplitude of a rotation by 180 degrees. |
 | `rxy.beta` | | the same | The DRAG coefficient. |
 | `rxy.duration` | s | the same | The length of the pulse. |
+| `rxy.samples` | | the same | The waveform of a rotation by 180 degrees, a `[real, imag]` pair per nanosecond, played instead of a DRAG pulse; `amp180`, `beta` and `duration` are then not used. A rfqontrol extension. |
+| `rz.phase_direction` | | `Rz` and the gates made of it | `ahead`, which it is if left out, or `behind`: which way a positive shift of the `<element>.01` clock moves the carrier. `behind` negates the shift. An extension. |
+| `rz.duration` | s | the same | How long the drive is held for each shift of its phase. 0 if left out; if not, an angle is not wrapped to one turn. An extension. |
 | `measure.pulse_type` | | `Measure` | `SquarePulse`, which it is if left out. Anything else is `Unsupported`. |
 | `measure.pulse_amp` | | `Measure` | The amplitude of the readout pulse. |
 | `measure.pulse_duration` | s | `Measure` | The length of the readout pulse. |
@@ -130,6 +133,7 @@ target to the control. Of several edges from the same parent to the same child, 
 | `parent_element_name`, `child_element_name` | Two elements of the device, not the same one. The flux pulse is on the parent's. |
 | `cz.square_amp`, `cz.square_duration` | The amplitude and the length, in seconds, of the flux pulse. Needed by a `CZ`. |
 | `cz.parent_phase_correction`, `cz.child_phase_correction` | Degrees each qubit's clock is shifted by. 0 if left out. |
+| `cz.flux_pulse` | An extension, instead of `square_amp` and `square_duration`: `samples`, a `[real, imag]` pair per nanosecond; `wait_time`, seconds of idling before and after them; and `port` and `clock`, `<parent>:fl` and `cl0.baseband` if left out. The phase corrections follow the second wait, one after the other, each taking its element's `rz.duration` and following its `phase_direction`. |
 
 | Gate | Operations of the [timed schedule](./timed-schedule.md#operations) |
 | --- | --- |
@@ -142,6 +146,26 @@ and `virt_z_child_qubit_clock`.
 
 A flux line is wired as a [real output](./qblox-compiler.md#hardware-configuration) of a baseband
 module, and its bias is set on an [SPI rack](./spi-rack.md).
+
+## Program rules
+
+`program_rules`, an rfqontrol extension beside `elements` and `edges`, says how a program of
+[OpenQASM](./openqasm.md) is converted for the device. It is used when a conversion is given the
+device (`ConversionOptions::device`, `convert_to_schedule(..., device=device)` in Python). Each
+field has a default that changes nothing.
+
+| Field | Meaning |
+| --- | --- |
+| `qubits` | The element that qubit `i` of a program is, declared or written `$i`. A program may then use both ways. A qubit the list does not reach is refused. |
+| `shot_start_delay` | Seconds every qubit and frame waits at the start of each repetition. |
+| `delay_grid` | Seconds a `delay` on qubits is rounded to: to the nearest point, of two the even one. One that rounds to 0 is left out. |
+| `gates` | `built_in`, the default, or `cz_and_rotations`: every gate becomes `Rxy`, `Rz` and `CZ`. The gates of `stdgates.inc` are decomposed as `qelib1.inc` of OpenQASM 2 does it, `h` is `rz(pi); ry(pi/2)`, `cx` is a `CZ` between two `h` on the target, `swap` three `cx`, and a rotation by a whole turn is kept. The body of a definition or a modifier is converted gate by gate. |
+| `measurements` | `per_statement`, the default, or `runs`: the measurements of consecutive statements start together, up to one into a bit that the run already measures into. |
+| `acquisitions` | `per_bit`, the default, or `numbered`: each acquisition is integrated and not discriminated, under `m[0]`, `m[1]` for measurements and `p[0]`, `p[1]` for captures, and the schedule's `acquisitions` says which bit each is for. Loops are written out. A branch on such a result is refused, and `output` values are not worked out from them. |
+| `waveforms` | `cluster`, the default: functions such as `gaussian` are sampled as a cluster plays them. `openpulse`: at the middle of each nanosecond, from their definitions as written. |
+| `frames` | Frames a program's calibrations play on without declaring them, by name: `port`, `clock`, `frequency` (Hz, set again at the start of a repetition if a program changes it), `elements` the frame is of, and `negates_phase`, which negates what a program gives `shift_phase` and `set_phase`. A device that has any refuses a program that declares ports or frames. A calibration holds the elements of the frames it plays on until it ends. |
+| `frame_update_duration` | Seconds a published frame is held for each change of its phase or frequency. |
+| `capture_grid` | Seconds the duration of a capture on a published frame is rounded up to. |
 
 ## Clocks
 

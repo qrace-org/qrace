@@ -578,6 +578,28 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
     Some(not_finite.0)
 }
 
+/// The pulse of a waveform that has a sample for each nanosecond.
+pub(crate) fn get_numerical_pulse(
+    mut samples: Vec<Complex64>,
+    port: String,
+    clock: String,
+) -> PulseOperation {
+    // A numerical pulse is a line through its points: one more point, with the last value
+    // again, keeps the last sample for its whole nanosecond.
+    samples.extend(samples.last().copied());
+    // Divided, not multiplied by 1e-9: 3 ns is then the number written 3e-9.
+    let times = (0..samples.len()).map(|index| index as f64 / 1e9);
+    PulseOperation::NumericalPulse {
+        t_samples: times.collect(),
+        samples,
+        port,
+        clock,
+        amplitude: Complex64::new(1.0, 0.0),
+        interpolation: Interpolation::Linear,
+        phase: 0.0,
+    }
+}
+
 /// Seconds an operation lasts. Zero for those that happen at an instant.
 pub fn get_duration(operation: &PulseOperation) -> f64 {
     match operation {

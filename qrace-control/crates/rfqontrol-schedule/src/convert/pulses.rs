@@ -33,7 +33,8 @@ use rfqontrol_qasm::ast::{
 
 use super::get_error;
 use super::values::Variables;
-use crate::pulse::{Interpolation, PulseOperation};
+use crate::device::{DeviceFrame, WaveformSampling};
+use crate::pulse::{PulseOperation, get_numerical_pulse};
 
 /// How many samples of a waveform that is written as a list there are in a second.
 const SAMPLES_PER_SECOND: f64 = 1e9;
@@ -120,23 +121,7 @@ impl Waveform {
                     phase,
                 }
             }
-            Self::Samples(samples) => {
-                // A numerical pulse is a line through its points: one more point, with the
-                // last value again, keeps the last sample for its whole nanosecond.
-                let mut points = samples.clone();
-                points.extend(samples.last().copied());
-                // Divided, not multiplied by 1e-9: 3 ns is then the number written 3e-9.
-                let times = (0..points.len()).map(|index| index as f64 / SAMPLES_PER_SECOND);
-                PulseOperation::NumericalPulse {
-                    samples: points,
-                    t_samples: times.collect(),
-                    port,
-                    clock,
-                    amplitude: Complex64::new(1.0, 0.0),
-                    interpolation: Interpolation::Linear,
-                    phase: 0.0,
-                }
-            }
+            Self::Samples(samples) => get_numerical_pulse(samples.clone(), port, clock),
         }
     }
 
@@ -385,6 +370,11 @@ pub(super) struct Pulses {
     pub(super) scales: BTreeMap<String, f64>,
     /// How many samples the waveforms that were worked out sample by sample have, in all.
     samples: Cell<usize>,
+    /// How the device samples a waveform that is written as a function.
+    pub(super) sampling: WaveformSampling,
+    /// What the calibration in hand holds for the published frames it is on: what a
+    /// `barrier` of it without operands is on, where there is any.
+    pub(super) held: Vec<String>,
 }
 
 impl Default for Pulses {
@@ -405,6 +395,8 @@ impl Default for Pulses {
             bodies: Vec::new(),
             scales: BTreeMap::new(),
             samples: Cell::new(0),
+            sampling: WaveformSampling::default(),
+            held: Vec::new(),
         }
     }
 }
@@ -482,6 +474,21 @@ impl Pulses {
                 Some((closeness, index))
             });
         found.max().map(|(_, index)| index)
+    }
+
+    /// Adds a frame that the device publishes, which every calibration sees.
+    pub(super) fn add_published(&mut self, name: &str, published: &DeviceFrame) {
+        let frame = Frame {
+            track: format!("frame {name}"),
+            port: published.port.clone(),
+            clock: published.clock.clone(),
+        };
+        self.frequencies
+            .insert(published.clock.clone(), published.frequency);
+        self.phases.insert(published.clock.clone(), 0.0);
+        if let Some(scope) = self.scopes.first_mut() {
+            scope.frames.insert(name.to_owned(), frame);
+        }
     }
 
     /// Adds a port of this name, which is `port` in qblox-scheduler if that is given.
@@ -611,6 +618,11 @@ impl Pulses {
             }
             Ok(length)
         };
+        if self.sampling == WaveformSampling::Openpulse
+            && let Some(waveform) = get_openpulse_waveform(span, name, arguments, variables)?
+        {
+            return Ok(waveform);
+        }
         match (name, arguments) {
             ("constant", [amplitude, duration]) => Ok(Waveform::Constant {
                 amplitude: get_complex(amplitude, variables)?,
@@ -715,6 +727,80 @@ impl Pulses {
             ))),
         }
     }
+}
+
+/// A generator of OpenPulse, sampled at the middle of each nanosecond from its definition
+/// as it is written, or none for a function that is not sampled another way than a cluster
+/// samples it.
+fn get_openpulse_waveform(
+    span: Span,
+    name: &str,
+    arguments: &[Expression],
+    variables: &Variables,
+) -> Result<Option<Waveform>> {
+    // A length of time as the number of its nanoseconds times one: what a program that
+    // computes the samples itself has.
+    let get_length = |expression: &Expression| -> Result<f64> {
+        let seconds = variables.get_duration(expression)?;
+        Ok((seconds * 1e15).round() / 1e6 * 1e-9)
+    };
+    let get_samples = |duration: f64, sample: &dyn Fn(f64) -> Complex64| -> Result<Waveform> {
+        let count = get_sample_count(duration, span)?;
+        let times = (0..count).map(|index| (index as f64 + 0.5) * 1e-9);
+        Ok(Waveform::Samples(times.map(sample).collect()))
+    };
+    let waveform = match (name, arguments) {
+        ("gaussian", [amplitude, duration, sigma]) => {
+            let amplitude = get_complex(amplitude, variables)?;
+            let (duration, sigma) = (get_length(duration)?, get_length(sigma)?);
+            get_samples(duration, &|time| {
+                let exponent = -(time - duration / 2.0).powi(2) / (2.0 * sigma.powi(2));
+                amplitude * exponent.exp()
+            })?
+        }
+        ("drag", [amplitude, duration, sigma, beta]) => {
+            let amplitude = get_complex(amplitude, variables)?;
+            let (duration, sigma) = (get_length(duration)?, get_length(sigma)?);
+            let beta = get_real(beta, variables)?;
+            get_samples(duration, &|time| {
+                let from_middle = time - duration / 2.0;
+                let exponent = -from_middle.powi(2) / (2.0 * sigma.powi(2));
+                let slope = -beta * from_middle / sigma.powi(2);
+                amplitude * exponent.exp() * Complex64::new(1.0, slope)
+            })?
+        }
+        ("sech", [amplitude, duration, sigma]) => {
+            let amplitude = get_complex(amplitude, variables)?;
+            let (duration, sigma) = (get_length(duration)?, get_length(sigma)?);
+            get_samples(duration, &|time| {
+                amplitude / ((time - duration / 2.0) / sigma).cosh()
+            })?
+        }
+        ("gaussian_square", [amplitude, duration, width, sigma]) => {
+            let amplitude = get_complex(amplitude, variables)?;
+            let (duration, width) = (get_length(duration)?, get_length(width)?);
+            let sigma = get_length(sigma)?;
+            if width > duration {
+                return Ok(None);
+            }
+            get_samples(duration, &|time| {
+                let from_flat = ((time - duration / 2.0).abs() - width / 2.0).max(0.0);
+                amplitude * (-from_flat.powi(2) / (2.0 * sigma.powi(2))).exp()
+            })?
+        }
+        ("sine", [amplitude, duration, frequency, phase]) => {
+            let amplitude = get_complex(amplitude, variables)?;
+            let duration = get_length(duration)?;
+            let frequency = get_real(frequency, variables)?;
+            let phase = variables.get_angle(phase)?;
+            get_samples(duration, &|time| {
+                amplitude * (TAU * frequency * time + phase).sin()
+            })?
+        }
+        // What is not sampled here, and what is wrong with the arguments of what is.
+        _ => return Ok(None),
+    };
+    Ok(Some(waveform))
 }
 
 /// A number of seconds as nanoseconds, to the thousandth.

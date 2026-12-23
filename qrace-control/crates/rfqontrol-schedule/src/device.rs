@@ -14,16 +14,24 @@
 
 mod array;
 mod number;
+mod rules;
 mod transmon;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::complex;
+
+pub use rules::{
+    AcquisitionNaming, DeviceFrame, GateSet, MeasurementStart, ProgramRules, WaveformSampling,
+};
 pub use transmon::{
-    BasicTransmonElement, ClocksFrequencies, DispersiveMeasurement, IdlingReset, Ports, RxyDrag,
+    BasicTransmonElement, ClocksFrequencies, DispersiveMeasurement, IdlingReset, PhaseDirection,
+    Ports, RxyDrag, RzPhase,
 };
 
 /// What marks a file of quantify-scheduler, which names its Python classes this way.
@@ -51,6 +59,9 @@ pub struct QuantumDevice {
     pub hardware_config: Option<serde_json::Value>,
     #[serde(default)]
     pub scheduling_strategy: SchedulingStrategy,
+    /// How a program is converted for this device. An extension of rfqontrol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_rules: Option<ProgramRules>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -92,6 +103,29 @@ pub struct ControlledZ {
     /// Degrees.
     #[serde(default, with = "number")]
     pub child_phase_correction: Option<f64>,
+    /// A flux pulse of any shape, played instead of the square one. An extension of
+    /// rfqontrol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flux_pulse: Option<FluxPulse>,
+}
+
+/// The flux pulse of a controlled-Z that is done in turn: a wait, the pulse, a wait, then
+/// the shifts of the qubits' phases, and then `rz.duration` of the qubit that has the
+/// longer one.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FluxPulse {
+    /// A sample for each nanosecond; with none, nothing is played and there are no waits.
+    #[serde(with = "complex::list", skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<Complex64>,
+    /// Seconds waited before the pulse and again after it.
+    pub wait_time: f64,
+    /// `<parent>:fl` when not set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<String>,
+    /// `cl0.baseband` when not set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clock: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +248,23 @@ fn check_device(device: QuantumDevice) -> Result<QuantumDevice> {
                 format!("the edge '{key}' of the device configuration joins '{parent}' to itself"),
             ));
         }
+        if let Some(flux) = &edge.cz.flux_pulse {
+            if edge.cz.square_amp.is_some() || edge.cz.square_duration.is_some() {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("the edge '{key}' has both a 'flux_pulse' and a square pulse"),
+                ));
+            }
+            if !(flux.wait_time.is_finite() && flux.wait_time >= 0.0) {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!("'cz.flux_pulse.wait_time' of the edge '{key}' is not 0 s or more"),
+                ));
+            }
+        }
+    }
+    if let Some(rules) = &device.program_rules {
+        rules.check()?;
     }
     Ok(device)
 }

@@ -261,6 +261,7 @@ document!(
                     edges: BTreeMap::new(),
                     cfg_sched_repetitions: None,
                     keep_original_schedule: None,
+                    program_rules: None,
                     hardware_config: None,
                     scheduling_strategy: strategy.unwrap_or_default(),
                 },
@@ -299,6 +300,18 @@ document!(
         #[getter]
         fn repetitions(&self) -> u32 {
             self.inner.repetitions
+        }
+
+        /// The bit each numbered acquisition of a converted program is for, by its label, in
+        /// the order of the program; None for a measurement it keeps nowhere. Empty unless
+        /// the device's `program_rules.acquisitions` is `numbered`.
+        #[getter]
+        fn acquisitions<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+            let acquisitions = PyDict::new(py);
+            for acquisition in &self.inner.acquisitions {
+                acquisitions.set_item(&acquisition.label, &acquisition.bit)?;
+            }
+            Ok(acquisitions)
         }
 
         /// A copy that is run `repetitions` times.
@@ -351,6 +364,17 @@ document!(
                 .collect()
         }
 
+        /// The operations that are not made of others: those of a `ConditionalOperation`,
+        /// and those of the first pass of a `LoopOperation`, in its place.
+        #[getter]
+        fn leaf_operations(&self) -> Vec<TimedOperation> {
+            (self.inner.get_leaf_operations().into_iter())
+                .map(|inner| TimedOperation {
+                    inner: inner.clone(),
+                })
+                .collect()
+        }
+
         /// A copy that is run `repetitions` times.
         fn with_repetitions(&self, repetitions: &Bound<'_, PyAny>) -> PyResult<Self> {
             let mut inner = self.inner.clone();
@@ -376,6 +400,14 @@ document!(
         #[getter]
         fn duration(&self) -> f64 {
             get_duration(&self.inner.operation)
+        }
+
+        /// What is done, as a class of `rfqontrol.operations`: a `SquarePulse`, an
+        /// `IQIntegration`, and so on. One made of others, a `LoopOperation` or a
+        /// `ConditionalOperation`, is refused: see `TimedSchedule.leaf_operations`.
+        #[getter]
+        fn operation<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+            self.inner.operation.to_object(py)
         }
     }
 );

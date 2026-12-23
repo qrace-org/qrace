@@ -49,7 +49,22 @@ pub struct Schedule {
     /// within it, and what follows it waits for all of it. qblox-scheduler has no such field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
+    /// What each numbered acquisition of a converted program is for, in the order of the
+    /// program: see [`AcquisitionNaming::Numbered`](crate::device::AcquisitionNaming).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acquisitions: Vec<Acquisition>,
     pub operations: Vec<Schedulable>,
+}
+
+/// The label an acquisition of a program is kept under, and the bit the program measures
+/// or captures into.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Acquisition {
+    pub label: String,
+    /// None for a measurement that the program keeps nowhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bit: Option<String>,
 }
 
 /// An operation and where it goes: `rel_time` seconds from the point `ref_pt` of the
@@ -209,6 +224,7 @@ impl Schedule {
             repetitions,
             clocks: BTreeMap::new(),
             duration: None,
+            acquisitions: Vec::new(),
             operations: Vec::new(),
         }
     }

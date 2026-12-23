@@ -48,6 +48,12 @@ A schedule or a device configuration that cannot be used fails with `InvalidInpu
 what is not implemented with `Unsupported`. The message names the gate, the qubit and the value. No
 number of the timed schedule is infinite: a value too large to compute with is refused.
 
+## Acquisitions of a program
+
+A schedule converted for a device whose [`program_rules`](./device-configuration.md#program-rules)
+number the acquisitions has `acquisitions`: for each, its `label` and the `bit` of the program it is
+for, or null. It says nothing to the compiler.
+
 ## Placing an operation
 
 An operation starts when the one added before it ends, and the first one at the start of the schedule.

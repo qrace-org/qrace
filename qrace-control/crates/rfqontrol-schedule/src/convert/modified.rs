@@ -207,7 +207,8 @@ impl Converter<'_> {
         operands: &[Operand],
     ) -> Result<bool> {
         let gate = name.name.as_str();
-        if !self.pulses.has_calibrations() && !self.is_done_gate_by_gate(gate) {
+        let is_library = modifiers.is_empty() && self.is_library_gate(gate);
+        if !is_library && !self.pulses.has_calibrations() && !self.is_done_gate_by_gate(gate) {
             return Ok(false);
         }
         if modifiers.is_empty() {
@@ -277,7 +278,8 @@ impl Converter<'_> {
         operands: &[Operand],
     ) -> Result<bool> {
         let is_calibrated = self.pulses.has_calibration(gate);
-        if !is_calibrated && !self.is_done_gate_by_gate(gate) {
+        let is_library = self.is_library_gate(gate);
+        if !is_calibrated && !is_library && !self.is_done_gate_by_gate(gate) {
             return Ok(false);
         }
         let values = match values {
@@ -285,7 +287,10 @@ impl Converter<'_> {
             None => self.get_values(arguments)?,
         };
         if is_calibrated {
-            return self.add_calibrated_gate(span, gate, &values, operands);
+            let is_added = self.add_calibrated_gate(span, gate, &values, operands)?;
+            if is_added || !(is_library || self.is_done_gate_by_gate(gate)) {
+                return Ok(is_added);
+            }
         }
         let plain = Pushed {
             times: 1,
@@ -348,7 +353,7 @@ impl Converter<'_> {
     /// given a duration, or to a call of a subroutine.
     fn is_done_gate_by_gate(&self, gate: &str) -> bool {
         let mut seen = BTreeSet::new();
-        self.is_stepping(gate, &mut seen)
+        self.is_done_by_library(gate) || self.is_stepping(gate, &mut seen)
     }
 
     fn is_stepping<'a>(&'a self, gate: &'a str, seen: &mut BTreeSet<&'a str>) -> bool {
@@ -425,7 +430,8 @@ impl Converter<'_> {
         pushed: &Pushed,
     ) -> Result<()> {
         let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let Some(definition) = self.definitions.get(gate).cloned() else {
+        let definition = self.definitions.get(gate);
+        let Some(definition) = definition.or_else(|| self.ruled.library.get(gate)).cloned() else {
             return Ok(());
         };
         if values.len() != definition.angles.len() {

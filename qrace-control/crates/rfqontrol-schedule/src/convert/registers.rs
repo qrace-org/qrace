@@ -13,15 +13,16 @@
 //! The qubits and bits of a program: which device element and which label each stands for.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     Expression, ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier, Operand,
-    RangeDefinition, Span,
+    RangeDefinition, Span, Statement, StatementKind,
 };
 
-use super::get_error;
 use super::values::Variables;
+use super::{get_error, rules};
 
 /// The most qubits, or bits, one declaration makes.
 pub(crate) const MAX_SIZE: u32 = 65_536;
@@ -30,7 +31,7 @@ const HARDWARE_PREFIX: char = '$';
 /// The declared qubits and bits, and the aliases of them.
 ///
 /// Qubits are numbered in the order they are declared, and qubit `n` is the device element
-/// `q<n>`, as the hardware qubit `$n` is.
+/// `q<n>`, or the one the device's rules number so, as the hardware qubit `$n` is.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Registers {
     qubits: BTreeMap<String, Register>,
@@ -48,7 +49,12 @@ pub(crate) struct Registers {
     frame: Option<usize>,
     qubit_count: u32,
     has_hardware_qubits: bool,
+    /// The element of each qubit, by its number, where the device says which.
+    names: Rc<[String]>,
 }
+
+/// The most qubits that a `delay` on all of them is given to one by one.
+const MAX_NAMED: u32 = 10_000;
 
 #[derive(Debug, Clone, Copy)]
 struct Register {
@@ -362,7 +368,7 @@ impl Registers {
         size: Option<&Expression>,
         variables: &Variables,
     ) -> Result<()> {
-        if self.has_hardware_qubits {
+        if self.has_hardware_qubits && self.names.is_empty() {
             return Err(get_mixed_error(identifier.span));
         }
         let size = get_size(size, variables)?;
@@ -449,6 +455,68 @@ impl Registers {
         }
     }
 
+    /// Says which element each qubit is, by its number; with none, qubit `n` is `q<n>`.
+    pub(crate) fn set_names(&mut self, names: &[String]) {
+        self.names = names.into();
+    }
+
+    /// The element of a qubit's number.
+    pub(crate) fn get_element(&self, number: u32, span: Span) -> Result<String> {
+        if self.names.is_empty() {
+            return Ok(format!("q{number}"));
+        }
+        let name = usize::try_from(number)
+            .ok()
+            .and_then(|index| self.names.get(index));
+        name.cloned().ok_or_else(|| {
+            let message = format!(
+                "the program uses qubit {number}, and the device has {} qubits, from 0",
+                self.names.len()
+            );
+            get_error(ErrorKind::InvalidInput, span, &message)
+        })
+    }
+
+    /// The elements of the qubits of a program of these statements: as many as it
+    /// declares, or as reach its highest hardware qubit.
+    pub(crate) fn get_program_qubits(&self, statements: &[&Statement]) -> Vec<String> {
+        let mut declared = 0_u32;
+        let mut hardware = 0_u32;
+        for statement in statements {
+            let operands: &[Operand] = match &statement.kind {
+                StatementKind::QubitDeclaration { size, .. } => {
+                    let size = match size.as_ref().map(|size| &size.kind) {
+                        Some(ExpressionKind::IntegerLiteral { value }) => {
+                            u32::try_from(*value).unwrap_or(0)
+                        }
+                        _ => 1,
+                    };
+                    declared = declared.saturating_add(size);
+                    &[]
+                }
+                StatementKind::QuantumGate { qubits, .. }
+                | StatementKind::QuantumBarrier { qubits }
+                | StatementKind::DelayInstruction { qubits, .. } => qubits,
+                StatementKind::QuantumReset { qubits } => std::slice::from_ref(qubits),
+                _ => &[],
+            };
+            for number in operands.iter().filter_map(rules::get_hardware_number) {
+                hardware = hardware.max(number.saturating_add(1));
+            }
+        }
+        let count = declared.max(hardware);
+        let count = match self.names.len() {
+            0 => count,
+            names => count.min(u32::try_from(names).unwrap_or(u32::MAX)),
+        };
+        (0..count.min(MAX_NAMED))
+            .filter_map(|number| {
+                let name = self.names.get(number as usize).cloned();
+                name.or_else(|| self.names.is_empty().then(|| format!("q{number}")))
+            })
+            .collect()
+    }
+
     /// The device elements an operand stands for.
     pub(crate) fn get_qubits(
         &mut self,
@@ -458,7 +526,8 @@ impl Registers {
         let (identifier, indices) = get_parts(operand);
         let name = &identifier.name;
         if let Some(number) = name.strip_prefix(HARDWARE_PREFIX) {
-            if !self.qubits.is_empty() && !self.allows_hardware {
+            // Where the device numbers the qubits, `$i` and declared ones are the same.
+            if self.names.is_empty() && !self.qubits.is_empty() && !self.allows_hardware {
                 return Err(get_mixed_error(identifier.span));
             }
             if indices.is_some() || number.parse::<u32>().is_err() {
@@ -472,7 +541,8 @@ impl Registers {
             }
             // A calibration names them whatever the program declares.
             self.has_hardware_qubits |= !self.allows_hardware;
-            return Ok(vec![format!("q{number}")]);
+            let number = number.parse().unwrap_or_default();
+            return Ok(vec![self.get_element(number, operand.get_span())?]);
         }
         if let Some(alias) = self.get_alias(name).filter(|alias| alias.is_of_qubits) {
             return Self::get_aliased(alias, operand, variables);
@@ -493,10 +563,11 @@ impl Registers {
             ));
         };
         let numbers = get_members(operand, register.size, variables)?;
-        Ok(numbers
+        let first = register.first;
+        numbers
             .iter()
-            .map(|number| format!("q{}", register.first + number))
-            .collect())
+            .map(|number| self.get_element(first + number, operand.get_span()))
+            .collect()
     }
 
     /// The labels the bits of an operand are returned under: `c`, or `c[0]` in a register.

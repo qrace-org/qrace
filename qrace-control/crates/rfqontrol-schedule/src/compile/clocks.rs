@@ -71,6 +71,12 @@ fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) 
 /// The frequency of each clock of the device; none when it is not set.
 fn get_device_clocks(device: &QuantumDevice) -> BTreeMap<String, DeviceClock> {
     let mut clocks = BTreeMap::new();
+    // The clock of a published frame that no element has, such as a coupler's.
+    for (name, frame) in device.program_rules.iter().flat_map(|rules| &rules.frames) {
+        let path = format!("'program_rules.frames.{name}.frequency'");
+        let frequency = Some(frame.frequency);
+        clocks.insert(frame.clock.clone(), DeviceClock { frequency, path });
+    }
     for (name, element) in &device.elements {
         let DeviceElement::BasicTransmonElement(element) = element;
         let frequencies = &element.clock_freqs;
