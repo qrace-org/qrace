@@ -54,10 +54,10 @@ contents:
     dst: /usr/share/@PACKAGE@/examples/backend_config.example.toml
   - src: calibration.seed.example.toml
     dst: /usr/share/@PACKAGE@/examples/calibration.seed.example.toml
-  - src: quantify-config.example.json
-    dst: /usr/share/@PACKAGE@/examples/quantify-config.example.json
-  - src: quantify-metadata.example.yml
-    dst: /usr/share/@PACKAGE@/examples/quantify-metadata.example.yml
+  - src: hardware-config.example.json
+    dst: /usr/share/@PACKAGE@/examples/hardware-config.example.json
+  - src: instruments.example.yml
+    dst: /usr/share/@PACKAGE@/examples/instruments.example.yml
   - src: calib_device_config.example.toml
     dst: /usr/share/@PACKAGE@/examples/calib_device_config.example.toml
   - src: node_config.example.toml
@@ -72,10 +72,10 @@ contents:
     dst: /usr/share/@PACKAGE@/examples/sim_1q.seed.toml
   - src: tests/fixtures/sim_2q.seed.toml
     dst: /usr/share/@PACKAGE@/examples/sim_2q.seed.toml
-  - src: tests/fixtures/dummy-quantify-config.json
-    dst: /usr/share/@PACKAGE@/examples/dummy-quantify-config.json
-  - src: tests/fixtures/dummy-quantify-metadata.yml
-    dst: /usr/share/@PACKAGE@/examples/dummy-quantify-metadata.yml
+  - src: tests/fixtures/dummy-hardware-config.json
+    dst: /usr/share/@PACKAGE@/examples/dummy-hardware-config.json
+  - src: tests/fixtures/dummy-instruments.yml
+    dst: /usr/share/@PACKAGE@/examples/dummy-instruments.yml
   - src: tests/fixtures/chip_calib_device_config.toml
     dst: /usr/share/@PACKAGE@/examples/chip_calib_device_config.toml
   - src: tests/fixtures/chip_node_config.toml

@@ -27,9 +27,20 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
+      # rfqontrol and rfqontrol-tuner are built from their sources with it
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: Run tests
+        env:
+          # lets git, and so uv, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab,
+          # each with a deploy token of that project whose username is tergite-backend
+          GIT_CONFIG_COUNT: 2
+          GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
+          GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
+          GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
+          GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
         run: |
-          uv sync --dev --extra tuner
+          uv sync --dev --extra rfqontrol-tuner
           uv run ruff format --check
           uv run ruff check
           uv run pytest tests -n 4 --dist=worksteal -m "not real_time"

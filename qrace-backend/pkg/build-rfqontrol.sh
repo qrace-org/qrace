@@ -2,7 +2,7 @@
 # Builds the wheel of rfqontrol, which is not on PyPI, from the commit uv.lock pins, for the
 # packages to install and the release to ship: from the repo root, with git able to read
 # rfqontrol's repository and a Rust toolchain, `pkg/build-rfqontrol.sh <requirements> <out>`,
-# <requirements> being what `uv export` writes with the rfqontrol extra. The wheel holds a
+# <requirements> being what `uv export` writes. The wheel holds a
 # native library, so it is of this machine's OS and architecture.
 
 set -e

@@ -15,7 +15,6 @@ for file in $(cat published/*); do
 	case $file in
 	tergite-backend_*.deb) name="Backend for Debian 13 and Ubuntu 24.04 onwards (amd64)" ;;
 	tergite-backend-*.pkg) name="Backend for macOS (Apple silicon)" ;;
-	bragi_*.whl) name="bragi-quantum's ${file%%-*} (Python wheel)" ;;
 	rfqontrol-*linux*.whl) name="rfqontrol for Linux (Python wheel, amd64)" ;;
 	rfqontrol-*macosx*.whl) name="rfqontrol for macOS (Python wheel, Apple silicon)" ;;
 	*) name=$file ;;

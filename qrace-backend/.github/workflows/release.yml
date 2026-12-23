@@ -1,7 +1,7 @@
 name: Release
 # Builds the deb for amd64 and the pkg for macOS arm64 of bcc, each on that platform, as the
 # Python they ship and some wheels are the platform's, smoke-tests them, and attaches them, with
-# bragi-quantum's wheels and rfqontrol's wheel of each platform, to the GitHub release of a v* tag. Run by hand, it leaves them as the
+# rfqontrol's wheel of each platform, to the GitHub release of a v* tag. Run by hand, it leaves them as the
 # run's artifacts instead. The rpm packaging in pkg/ is kept but not built.
 
 on:
@@ -65,15 +65,12 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: pkg/build.sh
-        env: &read_bragi
-          # lets git, and so uv, read bragi-quantum and rfqontrol on Next Labs' GitLab, each
-          # with a deploy token of that project whose username is tergite-backend; git takes
-          # the longest match, so rfqontrol's own
-          GIT_CONFIG_COUNT: 2
-          GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.BRAGI_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/.insteadOf"
-          GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/"
-          GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
-          GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
+        env: &read_rfqontrol
+          # lets git, and so uv, read rfqontrol on Next Labs' GitLab, with a deploy token of
+          # that project whose username is tergite-backend
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
+          GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
       - run: pkg/package.sh deb
       - name: Install the package and load an instance with it
         # the runner's apt lists can be out of date for the deb's dependencies
@@ -81,9 +78,8 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ./dist/*.deb
           sudo pkg/smoke-test.sh
-      # bragi-quantum and rfqontrol are not on PyPI, so the release ships their wheels;
-      # bragi-quantum's suit any platform, rfqontrol's is this one's
-      - run: cp build/bragi/*.whl build/rfqontrol/*.whl dist/
+      # rfqontrol is not on PyPI, so the release ships its wheel of this platform
+      - run: cp build/rfqontrol/*.whl dist/
       - uses: actions/upload-artifact@v4
         with:
           name: bcc-linux-amd64
@@ -102,7 +98,7 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: pkg/build.sh
-        env: *read_bragi
+        env: *read_rfqontrol
       - run: pkg/macos/build.sh
       - name: Install the package and load an instance with it
         run: |
