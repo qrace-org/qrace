@@ -15,6 +15,9 @@
 
 mod common;
 
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::Duration;
+
 use bcc_api::Api;
 use common::*;
 use serde_json::json;
@@ -210,19 +213,45 @@ async fn unexpected_error_answers_500() {
 }
 
 // fewer threads than starts, as on a small machine: a start that waited for the lock on one
-// of them would leave the holder none, and the test would hang
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn api_workers_start_a_device_one_at_a_time() {
-    let api = TestApi::start().await;
-
-    let starts = (0..3).map(|_| {
-        let devices = api.devices.clone();
-        tokio::spawn(async move { Api::start(&devices).await.is_ok() })
+// of them would leave the holder none. The runtime runs on a thread of its own, so that
+// such a hang fails the test once the minute is out rather than holding up the run.
+#[test]
+fn api_workers_start_a_device_one_at_a_time() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let _ = sender.send(runtime.block_on(start_a_device_thrice()));
     });
 
-    for start in starts.collect::<Vec<_>>() {
-        assert!(start.await.unwrap());
+    let (started, next_job_status) = match receiver.recv_timeout(Duration::from_secs(60)) {
+        Ok(outcome) => outcome,
+        Err(RecvTimeoutError::Timeout) => {
+            panic!("the starts did not end within a minute: they wait for each other")
+        }
+        Err(RecvTimeoutError::Disconnected) => panic!("the starts panicked"),
+    };
+    assert_eq!(started, [true, true, true]);
+    assert_eq!(next_job_status, "scheduled");
+}
+
+/// Starts the device three times at once: whether each started, and then the status of
+/// its next recalibration
+async fn start_a_device_thrice() -> (Vec<bool>, serde_json::Value) {
+    let api = TestApi::start().await;
+    let starts: Vec<_> = (0..3)
+        .map(|_| {
+            let devices = api.devices.clone();
+            tokio::spawn(async move { Api::start(&devices).await.is_ok() })
+        })
+        .collect();
+    let mut started = Vec::new();
+    for start in starts {
+        started.push(start.await.unwrap_or(false));
     }
     let info = api.admin("GET", "/recalibration/info").await;
-    assert_eq!(info.json()["next_job_status"], "scheduled");
+    (started, info.json()["next_job_status"].clone())
 }
