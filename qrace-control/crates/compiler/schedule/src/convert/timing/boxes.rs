@@ -165,17 +165,81 @@ pub(super) fn solve(
     entries: Vec<Recorded>,
     known: &BTreeMap<usize, f64>,
 ) -> Result<(f64, BTreeMap<usize, f64>)> {
-    let unsupported = |span: Span, message: &str| get_error(ErrorKind::Unsupported, span, message);
-    let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
     if let Some(fault) = entries.iter().find_map(|entry| entry.fault.clone()) {
         return Err(fault);
     }
-    let all: BTreeSet<String> = entries
-        .iter()
-        .filter_map(|entry| entry.qubits.as_ref())
-        .flatten()
-        .cloned()
-        .collect();
+    let cuts = get_cuts(&entries)?;
+    let unknowns = Unknowns::new(&entries, &cuts, seconds);
+    let (equations, shared) = get_equations(&cuts, &unknowns, seconds, known);
+
+    let none = "no lengths of the stretches fill the box: what is on its qubits cannot all be \
+                made to end together";
+    let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+    let solution = solve_shared(equations, unknowns.count, &shared).ok_or_else(|| invalid(none))?;
+    let Some(solution) = solution.into_iter().collect::<Option<Vec<f64>>>() else {
+        return Err(get_error(
+            ErrorKind::Unsupported,
+            span,
+            "the stretches of this box are not determined: more than one choice of lengths \
+             fills it, such as stretches on both sides of a synchronization",
+        ));
+    };
+    let values = get_values(span, &unknowns.stretches, &solution)?;
+
+    let Some(total) = get_total(&cuts, &unknowns, seconds, &solution) else {
+        return Err(invalid(none));
+    };
+    let total = seconds.unwrap_or_else(|| get_rounded(total * 1e-9));
+    Ok((total, values))
+}
+
+/// What the equations of a box are solved for: its stretches, and then, in a box with a
+/// duration, how long each cut with a stretch is.
+struct Unknowns {
+    stretches: Vec<usize>,
+    count: usize,
+}
+
+impl Unknowns {
+    fn new(entries: &[Recorded], cuts: &[Vec<Line>], seconds: Option<f64>) -> Self {
+        // Each stretch once, in the order of its number.
+        let mut unique = BTreeSet::new();
+        for entry in entries {
+            unique.extend(entry.length.terms.keys().copied());
+        }
+        let stretches: Vec<usize> = unique.into_iter().collect();
+        let free_cuts = match seconds {
+            Some(_) => cuts.iter().filter(|cut| is_stretchy(cut)).count(),
+            None => 0,
+        };
+        let count = stretches.len() + free_cuts;
+        Self { stretches, count }
+    }
+
+    fn get_column(&self, stretch: &usize) -> usize {
+        self.stretches.binary_search(stretch).unwrap_or(0)
+    }
+}
+
+fn is_stretchy(cut: &[Line]) -> bool {
+    cut.iter().any(|line| !line.length.terms.is_empty())
+}
+
+/// How long the longest line of a cut is with nothing waited for a stretch.
+fn get_longest(cut: &[Line]) -> f64 {
+    let mut longest = 0.0_f64;
+    for line in cut {
+        longest = longest.max(line.length.constant);
+    }
+    longest
+}
+
+/// Cuts the statements of a box where all its qubits are synchronized, into lines.
+fn get_cuts(entries: &[Recorded]) -> Result<Vec<Vec<Line>>> {
+    let mut all: BTreeSet<String> = BTreeSet::new();
+    for entry in entries {
+        all.extend(entry.qubits.iter().flatten().cloned());
+    }
     let is_on_all = |entry: &Recorded| {
         entry.qubits.as_ref().is_none_or(|qubits| {
             let own: BTreeSet<&String> = qubits.iter().collect();
@@ -185,21 +249,24 @@ pub(super) fn solve(
     // Where nothing is on part of the qubits alone, there is nothing to synchronize.
     let has_parts = entries.iter().any(|entry| !is_on_all(entry));
     let mut cuts: Vec<Vec<Line>> = vec![Vec::new()];
+    // The qubits that use each frame or bit.
     let mut held: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for entry in &entries {
+    for entry in entries {
         let qubits = match &entry.qubits {
             Some(qubits) if !is_on_all(entry) => qubits.iter().cloned().collect(),
             _ => all.clone(),
         };
         if qubits.is_empty() && !all.is_empty() {
-            return Err(unsupported(
+            return Err(get_error(
+                ErrorKind::Unsupported,
                 entry.span,
                 "what plays on frames alone in a box with a stretch is not converted",
             ));
         }
         for other in &entry.others {
             if held.entry(other.clone()).or_insert_with(|| qubits.clone()) != &qubits {
-                return Err(unsupported(
+                return Err(get_error(
+                    ErrorKind::Unsupported,
                     entry.span,
                     "a frame or a bit that different qubits of a box with a stretch use is not \
                      converted",
@@ -215,120 +282,131 @@ pub(super) fn solve(
             length,
             span: entry.span,
         };
+        // What is on all qubits is a cut of its own.
         if has_parts && is_on_all(entry) {
             cuts.push(vec![line]);
             cuts.push(Vec::new());
             continue;
         }
-        let Some(cut) = cuts.last_mut() else {
-            continue;
-        };
-        let same = cut.iter().position(|other| other.qubits == line.qubits);
-        match same {
-            Some(index) => {
-                let other = &mut cut[index].length;
-                *other = std::mem::take(other).add(&line.length, 1.0);
-            }
-            None if cut
-                .iter()
-                .any(|other| !other.qubits.is_disjoint(&line.qubits)) =>
-            {
-                return Err(unsupported(
-                    line.span,
-                    "a box with a stretch is converted where the statements between two \
-                     synchronizations of all its qubits are on the same qubits or on none in \
-                     common",
-                ));
-            }
-            None => cut.push(line),
+        if let Some(cut) = cuts.last_mut() {
+            add_line(cut, line)?;
         }
     }
+    Ok(cuts)
+}
 
-    // The unknowns: the stretches, then how long each cut with a stretch is.
-    let stretches: Vec<usize> = entries
+/// Adds a line to a cut: to the line on the same qubits, or as a line of its own.
+fn add_line(cut: &mut Vec<Line>, line: Line) -> Result<()> {
+    for other in cut.iter_mut() {
+        if other.qubits == line.qubits {
+            other.length = std::mem::take(&mut other.length).add(&line.length, 1.0);
+            return Ok(());
+        }
+    }
+    if cut
         .iter()
-        .flat_map(|entry| entry.length.terms.keys().copied())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let is_stretchy = |cut: &Vec<Line>| cut.iter().any(|line| !line.length.terms.is_empty());
-    let get_longest = |cut: &Vec<Line>| {
-        cut.iter()
-            .map(|line| line.length.constant)
-            .fold(0.0, f64::max)
-    };
-    let free_cuts = match seconds {
-        Some(_) => cuts.iter().filter(|cut| is_stretchy(cut)).count(),
-        None => 0,
-    };
-    let unknowns = stretches.len() + free_cuts;
-    let get_column = |stretch: &usize| stretches.binary_search(stretch).unwrap_or(0);
+        .any(|other| !other.qubits.is_disjoint(&line.qubits))
+    {
+        return Err(get_error(
+            ErrorKind::Unsupported,
+            line.span,
+            "a box with a stretch is converted where the statements between two \
+             synchronizations of all its qubits are on the same qubits or on none in common",
+        ));
+    }
+    cut.push(line);
+    Ok(())
+}
+
+/// The equations of a box, each a row, and for each the stretches that are one length where
+/// the equations leave them open.
+fn get_equations(
+    cuts: &[Vec<Line>],
+    unknowns: &Unknowns,
+    seconds: Option<f64>,
+    known: &BTreeMap<usize, f64>,
+) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+    let count = unknowns.count;
+    let stretch_count = unknowns.stretches.len();
     let mut equations: Vec<Vec<f64>> = Vec::new();
     let mut shared: Vec<Vec<usize>> = Vec::new();
+    // How long the cuts without a stretch are together.
     let mut fixed = 0.0;
-    let mut cut_column = stretches.len();
-    for cut in &cuts {
+    let mut cut_column = stretch_count;
+    for cut in cuts {
         if !is_stretchy(cut) {
             fixed += get_longest(cut);
             continue;
         }
         for line in cut.iter().filter(|line| !line.length.terms.is_empty()) {
-            let mut equation = vec![0.0; unknowns + 1];
+            let mut equation = vec![0.0; count + 1];
             for (stretch, coefficient) in &line.length.terms {
-                equation[get_column(stretch)] = *coefficient;
+                equation[unknowns.get_column(stretch)] = *coefficient;
             }
-            equation[unknowns] = -line.length.constant;
+            equation[count] = -line.length.constant;
             match seconds {
                 Some(_) => equation[cut_column] = -1.0,
-                None => equation[unknowns] += get_longest(cut),
+                None => equation[count] += get_longest(cut),
             }
             equations.push(equation);
-            shared.push(line.length.terms.keys().map(get_column).collect());
+            let columns = line.length.terms.keys();
+            shared.push(
+                columns
+                    .map(|stretch| unknowns.get_column(stretch))
+                    .collect(),
+            );
         }
         if seconds.is_some() {
             cut_column += 1;
         }
     }
+    // In a box with a duration, the cuts add up to it.
     if let Some(seconds) = seconds {
-        let mut equation = vec![0.0; unknowns + 1];
-        equation[stretches.len()..unknowns].fill(1.0);
-        equation[unknowns] = seconds * 1e9 - fixed;
+        let mut equation = vec![0.0; count + 1];
+        equation[stretch_count..count].fill(1.0);
+        equation[count] = seconds * 1e9 - fixed;
         equations.push(equation);
     }
-    for (column, stretch) in stretches.iter().enumerate() {
+    // A stretch that an earlier box solved is what it was there.
+    for (column, stretch) in unknowns.stretches.iter().enumerate() {
         if let Some(value) = known.get(stretch) {
-            let mut equation = vec![0.0; unknowns + 1];
+            let mut equation = vec![0.0; count + 1];
             equation[column] = 1.0;
-            equation[unknowns] = value * 1e9;
+            equation[count] = value * 1e9;
             equations.push(equation);
         }
     }
+    (equations, shared)
+}
 
-    let none = "no lengths of the stretches fill the box: what is on its qubits cannot all be \
-                made to end together";
-    let solution = solve_shared(equations, unknowns, &shared).ok_or_else(|| invalid(none))?;
-    let Some(solution) = solution.into_iter().collect::<Option<Vec<f64>>>() else {
-        return Err(unsupported(
-            span,
-            "the stretches of this box are not determined: more than one choice of lengths \
-             fills it, such as stretches on both sides of a synchronization",
-        ));
-    };
+/// The length of each stretch in seconds, none of which may be negative.
+fn get_values(span: Span, stretches: &[usize], solution: &[f64]) -> Result<BTreeMap<usize, f64>> {
     let mut values = BTreeMap::new();
     for (column, &stretch) in stretches.iter().enumerate() {
         if solution[column] < -TOLERANCE_NS {
-            return Err(invalid(&format!(
+            let message = format!(
                 "a stretch of the box would be {} ns: what is on its qubits takes longer than \
                  the box",
                 (solution[column] * 1e3).round() / 1e3
-            )));
+            );
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
         values.insert(stretch, get_rounded(solution[column].max(0.0) * 1e-9));
     }
-    // Each cut is as long as its lines with a stretch, and none of the others is longer.
+    Ok(values)
+}
+
+/// How long the cuts are together, in ns. Each is as long as its lines with a stretch; none
+/// if one of the others is longer.
+fn get_total(
+    cuts: &[Vec<Line>],
+    unknowns: &Unknowns,
+    seconds: Option<f64>,
+    solution: &[f64],
+) -> Option<f64> {
     let mut total = 0.0;
-    let mut cut_column = stretches.len();
-    for cut in &cuts {
+    let mut cut_column = unknowns.stretches.len();
+    for cut in cuts {
         if !is_stretchy(cut) {
             total += get_longest(cut);
             continue;
@@ -340,14 +418,13 @@ pub(super) fn solve(
             }
             None => get_longest(cut),
         };
-        let too_long = cut.iter().any(|line| {
+        let is_too_long = cut.iter().any(|line| {
             line.length.terms.is_empty() && line.length.constant > length + TOLERANCE_NS
         });
-        if too_long {
-            return Err(invalid(none));
+        if is_too_long {
+            return None;
         }
         total += length;
     }
-    let total = seconds.unwrap_or_else(|| get_rounded(total * 1e-9));
-    Ok((total, values))
+    Some(total)
 }

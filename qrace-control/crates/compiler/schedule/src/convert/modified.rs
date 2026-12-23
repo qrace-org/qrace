@@ -567,7 +567,6 @@ impl Converter<'_> {
         operands: &[Operand],
         pushed: &Pushed,
     ) -> Result<Option<Box<DoneBody>>> {
-        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let definition = self.definitions.get(gate);
         let Some(definition) = definition.or_else(|| self.ruled.library.get(gate)).cloned() else {
             return Ok(None);
@@ -585,21 +584,7 @@ impl Converter<'_> {
             let given = (values.len(), operands.len());
             return Err(get_arity_error(span, gate, takes, given, &message));
         }
-        let mut angles = BTreeMap::new();
-        for (name, value) in definition.angles.iter().zip(values) {
-            let angle = match value {
-                Value::Integer(angle) => *angle as f64,
-                Value::Float(angle) => *angle,
-                Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => {
-                    let message = format!("the argument '{name}' of '{gate}' is an angle");
-                    let detail = Detail::NotANumber {
-                        gate: gate.to_owned(),
-                    };
-                    return Err(invalid(span, &message).with_detail(detail));
-                }
-            };
-            angles.insert(name.clone(), Value::Float(angle));
-        }
+        let angles = get_angles(span, gate, &definition, values)?;
         let mut registers = Vec::with_capacity(operands.len());
         for operand in operands {
             registers.push(self.registers.get_qubits(operand, &self.variables)?);
@@ -619,70 +604,8 @@ impl Converter<'_> {
             let given = (values.len(), registers.len());
             return Err(get_arity_error(span, gate, takes, given, &message));
         }
-        let count = registers.iter().map(Vec::len).max().unwrap_or(1);
-        if registers
-            .iter()
-            .any(|qubits| qubits.len() != count && qubits.len() != 1)
-        {
-            let sizes: Vec<String> = registers
-                .iter()
-                .map(|qubits| qubits.len().to_string())
-                .collect();
-            let message = format!(
-                "'{gate}' is on registers of {} qubits; they have as many, or one qubit",
-                sizes.join(" and ")
-            );
-            let detail = get_sizes_differ(gate, registers.iter().map(|qubits| qubits.len()));
-            return Err(invalid(span, &message).with_detail(detail));
-        }
-        // The body names its own qubits, and no other. Each of its gates has the modifiers
-        // of the gate, and the qubits that control the gate before its own.
-        let controls = (0..pushed.control_count).map(|index| {
-            Operand::Identifier(Identifier {
-                span,
-                name: get_control_name(index),
-            })
-        });
-        let controls: Vec<Operand> = controls.collect();
-        let mut body = Vec::with_capacity(definition.body.len());
-        for statement in &definition.body {
-            let mut statement = statement.clone();
-            let (StatementKind::QuantumGate {
-                modifiers, qubits, ..
-            }
-            | StatementKind::QuantumPhase {
-                modifiers, qubits, ..
-            }) = &mut statement.kind
-            else {
-                continue;
-            };
-            for operand in qubits.iter() {
-                let Operand::Identifier(identifier) = operand else {
-                    let message = "a qubit of a gate definition is not indexed";
-                    return Err(invalid(statement.span, message));
-                };
-                if !definition.qubits.contains(&identifier.name) {
-                    let message =
-                        format!("'{}' is not a qubit of the gate '{gate}'", identifier.name);
-                    return Err(invalid(identifier.span, &message));
-                }
-            }
-            let mut all = pushed.controls.clone();
-            if pushed.is_inverse {
-                all.push(QuantumGateModifier {
-                    span: statement.span,
-                    modifier: GateModifierName::Inv,
-                    argument: None,
-                });
-            }
-            all.append(modifiers);
-            *modifiers = all;
-            qubits.splice(0..0, controls.iter().cloned());
-            body.push(statement);
-        }
-        if pushed.is_inverse {
-            body.reverse();
-        }
+        let count = get_application_count(span, gate, &registers)?;
+        let body = get_modified_body(span, gate, &definition, pushed)?;
         Ok(Some(Box::new(DoneBody {
             definition,
             angles,
@@ -691,6 +614,112 @@ impl Converter<'_> {
             count,
         })))
     }
+}
+
+/// The angles a gate is given, by the names its definition has for them.
+fn get_angles(
+    span: Span,
+    gate: &str,
+    definition: &Definition,
+    values: &[Value],
+) -> Result<BTreeMap<String, Value>> {
+    let mut angles = BTreeMap::new();
+    for (name, value) in definition.angles.iter().zip(values) {
+        let angle = match value {
+            Value::Integer(angle) => *angle as f64,
+            Value::Float(angle) => *angle,
+            Value::Duration(_) | Value::Bool(_) | Value::Bit(_) => {
+                let message = format!("the argument '{name}' of '{gate}' is an angle");
+                let detail = Detail::NotANumber {
+                    gate: gate.to_owned(),
+                };
+                let error = get_error(ErrorKind::InvalidInput, span, &message);
+                return Err(error.with_detail(detail));
+            }
+        };
+        angles.insert(name.clone(), Value::Float(angle));
+    }
+    Ok(angles)
+}
+
+/// How many times a gate on registers is done: each register has as many qubits, or one.
+fn get_application_count(span: Span, gate: &str, registers: &[Vec<String>]) -> Result<usize> {
+    let count = registers.iter().map(Vec::len).max().unwrap_or(1);
+    let is_uneven = registers
+        .iter()
+        .any(|qubits| qubits.len() != count && qubits.len() != 1);
+    if !is_uneven {
+        return Ok(count);
+    }
+    let sizes: Vec<String> = registers
+        .iter()
+        .map(|qubits| qubits.len().to_string())
+        .collect();
+    let message = format!(
+        "'{gate}' is on registers of {} qubits; they have as many, or one qubit",
+        sizes.join(" and ")
+    );
+    let detail = get_sizes_differ(gate, registers.iter().map(|qubits| qubits.len()));
+    Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail))
+}
+
+/// The statements of a definition's body as they are done under the modifiers of the gate.
+///
+/// The body names its own qubits, and no other. Each of its gates has the modifiers of the
+/// gate, and the qubits that control the gate before its own.
+fn get_modified_body(
+    span: Span,
+    gate: &str,
+    definition: &Definition,
+    pushed: &Pushed,
+) -> Result<Vec<Statement>> {
+    let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+    let controls = (0..pushed.control_count).map(|index| {
+        Operand::Identifier(Identifier {
+            span,
+            name: get_control_name(index),
+        })
+    });
+    let controls: Vec<Operand> = controls.collect();
+    let mut body = Vec::with_capacity(definition.body.len());
+    for statement in &definition.body {
+        let mut statement = statement.clone();
+        let (StatementKind::QuantumGate {
+            modifiers, qubits, ..
+        }
+        | StatementKind::QuantumPhase {
+            modifiers, qubits, ..
+        }) = &mut statement.kind
+        else {
+            continue;
+        };
+        for operand in qubits.iter() {
+            let Operand::Identifier(identifier) = operand else {
+                let message = "a qubit of a gate definition is not indexed";
+                return Err(invalid(statement.span, message));
+            };
+            if !definition.qubits.contains(&identifier.name) {
+                let message = format!("'{}' is not a qubit of the gate '{gate}'", identifier.name);
+                return Err(invalid(identifier.span, &message));
+            }
+        }
+        let mut all = pushed.controls.clone();
+        if pushed.is_inverse {
+            all.push(QuantumGateModifier {
+                span: statement.span,
+                modifier: GateModifierName::Inv,
+                argument: None,
+            });
+        }
+        all.append(modifiers);
+        *modifiers = all;
+        qubits.splice(0..0, controls.iter().cloned());
+        body.push(statement);
+    }
+    if pushed.is_inverse {
+        body.reverse();
+    }
+    Ok(body)
 }
 
 #[cfg(test)]

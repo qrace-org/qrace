@@ -173,116 +173,112 @@ pub(crate) fn get_binary(
     lhs: Value,
     rhs: Value,
 ) -> std::result::Result<Value, Refusal> {
-    use BinaryOperator::{
-        Add, And, BitAnd, BitOr, BitXor, Divide, Equal, Greater, GreaterEqual, Less, LessEqual,
-        Modulo, Multiply, NotEqual, Or, Power, ShiftLeft, ShiftRight, Subtract,
-    };
-    use Value::{Bit, Bool, Duration, Float, Integer};
+    use BinaryOperator::{And, Equal, Greater, GreaterEqual, Less, LessEqual, NotEqual, Or};
+    use Value::{Bit, Bool};
 
     // A bit is true or false beside one, and beside another bit; beside a number, it is 0 or 1.
     let (lhs, rhs) = match (lhs, rhs) {
-        (Bit(lhs), Bit(rhs)) => {
-            return match op {
-                BitAnd => Ok(Bit(lhs && rhs)),
-                BitOr => Ok(Bit(lhs || rhs)),
-                BitXor => Ok(Bit(lhs != rhs)),
-                Equal | NotEqual | And | Or => get_binary(op, Bool(lhs), Bool(rhs)),
-                _ => get_binary(op, Integer(i64::from(lhs)), Integer(i64::from(rhs))),
-            };
-        }
-        (Bit(lhs), Bool(_)) => (Bool(lhs), rhs),
-        (Bool(_), Bit(rhs)) => (lhs, Bool(rhs)),
-        (Bit(lhs), _) => (Integer(i64::from(lhs)), rhs),
-        (_, Bit(rhs)) => (lhs, Integer(i64::from(rhs))),
-        sides => sides,
+        (Bit(lhs), Bit(rhs)) => return combine_bits(op, lhs, rhs),
+        sides => without_bits(sides),
     };
     if let (Bool(lhs), Bool(rhs)) = (lhs, rhs) {
-        return match op {
-            Equal => Ok(Bool(lhs == rhs)),
-            NotEqual | BitXor => Ok(Bool(lhs != rhs)),
-            And | BitAnd => Ok(Bool(lhs && rhs)),
-            Or | BitOr => Ok(Bool(lhs || rhs)),
-            _ => Err(get_invalid("true and false are not numbers")),
-        };
+        return combine_bools(op, lhs, rhs);
     }
     if matches!(lhs, Bool(_)) || matches!(rhs, Bool(_)) {
         let message = "true or false is not combined with a number or a duration";
         return Err(get_invalid(message));
     }
-    if matches!(op, And | Or) {
-        return Err(get_invalid("'&&' and '||' take true or false"));
+    match op {
+        And | Or => Err(get_invalid("'&&' and '||' take true or false")),
+        Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual => compare(op, lhs, rhs),
+        _ => calculate(op, lhs, rhs),
     }
-    if matches!(
-        op,
-        Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
-    ) {
-        let order = match (lhs, rhs) {
-            (Integer(lhs), Integer(rhs)) => Some(lhs.cmp(&rhs)),
-            (Duration(lhs), Duration(rhs)) => lhs.partial_cmp(&rhs),
-            (lhs, rhs) => match (get_real(lhs), get_real(rhs)) {
-                (Some(lhs), Some(rhs)) => lhs.partial_cmp(&rhs),
-                _ => {
-                    let message = "a duration is compared with a duration, not a number";
-                    return Err(get_invalid(message));
-                }
-            },
-        };
-        let Some(order) = order else {
-            return Err(get_invalid("the values cannot be compared"));
-        };
-        return Ok(Bool(match op {
-            Equal => order.is_eq(),
-            NotEqual => order.is_ne(),
-            Less => order.is_lt(),
-            LessEqual => order.is_le(),
-            Greater => order.is_gt(),
-            _ => order.is_ge(),
-        }));
+}
+
+fn combine_bits(op: BinaryOperator, lhs: bool, rhs: bool) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{And, BitAnd, BitOr, BitXor, Equal, NotEqual, Or};
+    use Value::{Bit, Bool, Integer};
+
+    match op {
+        BitAnd => Ok(Bit(lhs && rhs)),
+        BitOr => Ok(Bit(lhs || rhs)),
+        BitXor => Ok(Bit(lhs != rhs)),
+        Equal | NotEqual | And | Or => get_binary(op, Bool(lhs), Bool(rhs)),
+        _ => get_binary(op, Integer(i64::from(lhs)), Integer(i64::from(rhs))),
     }
-    let too_large = || get_invalid("the number is too large");
-    match (op, lhs, rhs) {
-        (BitAnd, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs & rhs)),
-        (BitOr, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs | rhs)),
-        (BitXor, Integer(lhs), Integer(rhs)) => Ok(Integer(lhs ^ rhs)),
-        (ShiftLeft | ShiftRight, Integer(lhs), Integer(rhs)) => {
-            match u32::try_from(rhs).ok().filter(|bits| *bits < MAX_WIDTH) {
-                // A shift that drops a bit that is set, or sets the sign, is past 63 bits.
-                Some(bits) if op == ShiftLeft => Some(lhs << bits)
-                    .filter(|shifted| shifted >> bits == lhs && (*shifted < 0) == (lhs < 0))
-                    .map(Integer)
-                    .ok_or_else(too_large),
-                Some(bits) => Ok(Integer(lhs >> bits)),
-                None => Err(get_invalid("a shift is by 0 to 63 bits")),
+}
+
+/// A bit beside what is no bit, as what it is there: true or false, or a number.
+fn without_bits(sides: (Value, Value)) -> (Value, Value) {
+    use Value::{Bit, Bool, Integer};
+
+    match sides {
+        (Bit(lhs), rhs @ Bool(_)) => (Bool(lhs), rhs),
+        (lhs @ Bool(_), Bit(rhs)) => (lhs, Bool(rhs)),
+        (Bit(lhs), rhs) => (Integer(i64::from(lhs)), rhs),
+        (lhs, Bit(rhs)) => (lhs, Integer(i64::from(rhs))),
+        sides => sides,
+    }
+}
+
+fn combine_bools(op: BinaryOperator, lhs: bool, rhs: bool) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{And, BitAnd, BitOr, BitXor, Equal, NotEqual, Or};
+    use Value::Bool;
+
+    match op {
+        Equal => Ok(Bool(lhs == rhs)),
+        NotEqual | BitXor => Ok(Bool(lhs != rhs)),
+        And | BitAnd => Ok(Bool(lhs && rhs)),
+        Or | BitOr => Ok(Bool(lhs || rhs)),
+        _ => Err(get_invalid("true and false are not numbers")),
+    }
+}
+
+/// `==`, `<` and the like, of two numbers or two durations.
+fn compare(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{Equal, Greater, Less, LessEqual, NotEqual};
+    use Value::{Bool, Duration, Integer};
+
+    let order = match (lhs, rhs) {
+        (Integer(lhs), Integer(rhs)) => Some(lhs.cmp(&rhs)),
+        (Duration(lhs), Duration(rhs)) => lhs.partial_cmp(&rhs),
+        (lhs, rhs) => match (get_real(lhs), get_real(rhs)) {
+            (Some(lhs), Some(rhs)) => lhs.partial_cmp(&rhs),
+            _ => {
+                let message = "a duration is compared with a duration, not a number";
+                return Err(get_invalid(message));
             }
-        }
+        },
+    };
+    let Some(order) = order else {
+        return Err(get_invalid("the values cannot be compared"));
+    };
+    Ok(Bool(match op {
+        Equal => order.is_eq(),
+        NotEqual => order.is_ne(),
+        Less => order.is_lt(),
+        LessEqual => order.is_le(),
+        Greater => order.is_gt(),
+        _ => order.is_ge(),
+    }))
+}
+
+/// Arithmetic and the operators on the bits of whole numbers.
+fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{
+        Add, BitAnd, BitOr, BitXor, Divide, Modulo, Multiply, ShiftLeft, ShiftRight, Subtract,
+    };
+    use Value::{Duration, Float, Integer};
+
+    match (op, lhs, rhs) {
+        (op, Integer(lhs), Integer(rhs)) => calculate_whole(op, lhs, rhs),
         (BitAnd | BitOr | BitXor | ShiftLeft | ShiftRight, _, _) => Err(get_invalid(
             "'&', '|', '^', '<<' and '>>' take whole numbers",
         )),
-        (Add, Integer(lhs), Integer(rhs)) => {
-            lhs.checked_add(rhs).map(Integer).ok_or_else(too_large)
-        }
-        (Subtract, Integer(lhs), Integer(rhs)) => {
-            lhs.checked_sub(rhs).map(Integer).ok_or_else(too_large)
-        }
-        (Multiply, Integer(lhs), Integer(rhs)) => {
-            lhs.checked_mul(rhs).map(Integer).ok_or_else(too_large)
-        }
-        (Divide | Modulo, Integer(_) | Float(_) | Duration(_), Integer(0)) => {
+        (Divide | Modulo, Float(_) | Duration(_), Integer(0)) => {
             Err(get_invalid("division by zero"))
         }
-        // As in C: the division of whole numbers is a whole number.
-        (Divide, Integer(lhs), Integer(rhs)) => {
-            lhs.checked_div(rhs).map(Integer).ok_or_else(too_large)
-        }
-        (Modulo, Integer(lhs), Integer(rhs)) => {
-            lhs.checked_rem(rhs).map(Integer).ok_or_else(too_large)
-        }
         (Modulo, _, _) => Err(get_invalid("'%' takes whole numbers")),
-        (Power, Integer(lhs), Integer(rhs)) if rhs >= 0 => u32::try_from(rhs)
-            .ok()
-            .and_then(|rhs| lhs.checked_pow(rhs))
-            .map(Integer)
-            .ok_or_else(too_large),
         (Add, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs + rhs)),
         (Subtract, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs - rhs)),
         (Divide, Duration(lhs), Duration(rhs)) => Ok(Float(lhs / rhs)),
@@ -313,6 +309,54 @@ pub(crate) fn get_binary(
             }))
         }
     }
+}
+
+/// An operator on two whole numbers: the result is whole, but for a negative power.
+fn calculate_whole(op: BinaryOperator, lhs: i64, rhs: i64) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{
+        Add, BitAnd, BitOr, BitXor, Divide, Modulo, Multiply, ShiftLeft, ShiftRight, Subtract,
+    };
+    use Value::{Float, Integer};
+
+    // Each `checked_` method gives none when the result does not fit.
+    let result = match op {
+        BitAnd => Some(lhs & rhs),
+        BitOr => Some(lhs | rhs),
+        BitXor => Some(lhs ^ rhs),
+        ShiftLeft | ShiftRight => return shift(op, lhs, rhs),
+        Add => lhs.checked_add(rhs),
+        Subtract => lhs.checked_sub(rhs),
+        Multiply => lhs.checked_mul(rhs),
+        Divide | Modulo if rhs == 0 => return Err(get_invalid("division by zero")),
+        // As in C: the division of whole numbers is a whole number.
+        Divide => lhs.checked_div(rhs),
+        Modulo => lhs.checked_rem(rhs),
+        _ if rhs >= 0 => match u32::try_from(rhs) {
+            Ok(exponent) => lhs.checked_pow(exponent),
+            Err(_) => None,
+        },
+        _ => return Ok(Float((lhs as f64).powf(rhs as f64))),
+    };
+    match result {
+        Some(result) => Ok(Integer(result)),
+        None => Err(get_invalid("the number is too large")),
+    }
+}
+
+fn shift(op: BinaryOperator, lhs: i64, rhs: i64) -> std::result::Result<Value, Refusal> {
+    let bits = match u32::try_from(rhs) {
+        Ok(bits) if bits < MAX_WIDTH => bits,
+        _ => return Err(get_invalid("a shift is by 0 to 63 bits")),
+    };
+    if op != BinaryOperator::ShiftLeft {
+        return Ok(Value::Integer(lhs >> bits));
+    }
+    // A shift that drops a bit that is set, or sets the sign, is past 63 bits.
+    let shifted = lhs << bits;
+    if shifted >> bits != lhs || (shifted < 0) != (lhs < 0) {
+        return Err(get_invalid("the number is too large"));
+    }
+    Ok(Value::Integer(shifted))
 }
 
 /// 2^63: a whole number is below it.
