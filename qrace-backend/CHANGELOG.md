@@ -7,23 +7,6 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ## [Unreleased]
 
-## [2027.01.0-rc.1] - 2026-12-23
-
-### Added
-
-- Added `ROADMAP.md`
-- Added the rfqontrol executor. It compiles each circuit, gate-level or pulse-level, as an OpenQASM 3 program whose
-  `defcal`s play the calibrated pulses, and runs it with rfqontrol's driver. A simulated device runs on rfqontrol's twin of
-  its chip.
-- Added the rfqontrol-tuner calibrator, `BCC_CALIBRATOR=rfqontrol-tuner`, installed by the `rfqontrol-tuner` extra. It
-  reads device and SPI configs in tergite-tuner's formats and a node config of its own nodes, and keeps its results beside
-  the seed for the next recalibration. A simulated chip's twin emulates the SPI rack of the instruments file, and the
-  executor parks the twin's couplers at their calibrated currents when it starts, as a real rack keeps them.
-- Added rfqontrol to the installers, and its wheels for Linux and macOS to each release, built from the commit `uv.lock`
-  pins by `pkg/build-rfqontrol.sh`; building them needs Rust
-- Added `flux_phase_bins` to a simulated chip: the twin rounds a CZ's carrier phase to that many bins a turn, 64 by
-  default, and 0 plays it exactly
-
 ### Removed
 
 - Removed the quantify executor and, with it, qblox-scheduler, qblox-instruments, tergite-twin and their dependencies,
@@ -47,6 +30,55 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Fixed the rfqontrol executor's shots ending at their last gate, 4 ns sooner than the quantify executor's, which gave
   jobs a shorter estimated duration
+
+## [2027.01.0-rc.1] - 2026-12-23
+
+### Added
+
+- Added `ROADMAP.md`: a calibrator interface that every executor shares, an extra for each control stack, so
+  that a device installs only its own, and an executor and calibrator on rfqontrol and rfqontrol-tuner
+- Added the rfqontrol executor, `BCC_EXECUTOR_TYPE=rfqontrol`, installed by the `rfqontrol` extra. It
+  compiles each circuit, gate-level or pulse-level, as an OpenQASM 3 program whose `defcal`s play the
+  quantify executor's pulses, runs it with rfqontrol's driver, and saves its acquisitions as the quantify
+  executor does. A simulated device runs it on rfqontrol's twin of its chip. It has no calibrator yet.
+- Added rfqontrol to the installers, and its wheels for Linux and macOS to each release, built from the
+  commit `uv.lock` pins by `pkg/build-rfqontrol.sh`; building them needs Rust. GitLab CI runs the
+  rfqontrol executor's tests.
+- Added `flux_phase_bins` to a simulated chip: rfqontrol's twin rounds a CZ's carrier phase to that many bins a
+  turn, 64 by default as tergite-twin does, so a shot of 20 CZs takes some 15 ms where it took 100; 0 plays it
+  exactly.
+- Added the rfqontrol executor's published frames and `defcal`s, of `x`, `sx`, `rz` and `cz`: the samples and
+  phase shifts its gates play, so that a job's copy of one plays what the gate plays.
+- Added the rfqontrol-tuner calibrator, `BCC_CALIBRATOR=rfqontrol-tuner`, installed by the `rfqontrol-tuner`
+  extra, on the rfqontrol executor. It reads tergite-tuner's device and SPI configs, and a node config of
+  rfqontrol-tuner's nodes, runs tergite-tuner's nodes of a recalibration, and keeps its results beside the
+  seed for the next. A simulated chip's twin emulates the metadata's SPI rack, so the tuner parks its couplers
+  on the chip. A coupler's `cz_mixer_frequency`, 4.4 GHz, says its CZ plays through the mixer tergite-tuner
+  assumes. On the twin, a recalibration from rough guesses, CZ included, takes 7.5 minutes, where
+  tergite-tuner's takes 17 on fewer points. The executor parks the twin's couplers at their calibrated
+  currents when it starts, as a real rack keeps them.
+
+### Fixed
+
+- Fixed two measurements into one bit on the rfqontrol executor: they started together; the second now
+  follows the first, as on the quantify executor.
+- Fixed `set_phase` in a `cal` block on the quantify executor: it sets the frame's phase, as OpenPulse says,
+  undoing the `rz`s, CZ phase corrections and shifts before it. It reset the clock's phase instead, which also
+  dropped the phase the carrier had turned through since the shot began.
+
+### Changed
+
+- The rfqontrol executor times a program as late as possible, as the quantify executor does: a gate ends as the
+  next on its qubits starts, and each qubit's last gate ends with the circuit.
+- Changed the core backend to install no control stack: qblox-scheduler, qblox-instruments,
+  tergite-twin and what only they need moved to the new `quantify` extra, which `tuner` and
+  `bragi` install too. A device whose executor is not installed refuses to start, naming the
+  extra.
+- Changed the calibrators' interface, `Calibrator`, to `libs/quantum_executor/base/calibrator.py`,
+  free of any control stack, on the hardware of the executors each runs on. A device whose
+  calibrator does not run on its executor refuses to start, naming both.
+- Changed the experiment logger to log only messages; the quantify executor's own logs its
+  schedules' timing tables and Q1ASM programs.
 
 ## [2026.12.0-rc.5] - 2026-12-18
 
