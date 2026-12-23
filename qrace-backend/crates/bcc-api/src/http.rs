@@ -15,9 +15,9 @@
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::Response;
+use bcc_circuits::UploadError;
 use bcc_config::pyjson::{to_model_json, to_response};
 use bcc_db::{DbError, JobError};
-use bcc_device::UploadError;
 use bcc_mss::MssError;
 use serde::Serialize;
 

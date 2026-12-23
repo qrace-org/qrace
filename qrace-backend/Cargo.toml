@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/bcc", "crates/bcc-api", "crates/bcc-scheduler", "crates/libs/*"]
 
 [workspace.package]
 version = "2027.2.0-rc.0"
@@ -10,9 +10,15 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
-bcc-config = { path = "crates/bcc-config" }
-bcc-db = { path = "crates/bcc-db" }
-bcc-device = { path = "crates/bcc-device" }
+bcc-api = { path = "crates/bcc-api" }
+bcc-calibrator = { path = "crates/libs/calibrator" }
+bcc-circuits = { path = "crates/libs/circuits" }
+bcc-config = { path = "crates/libs/config" }
+bcc-db = { path = "crates/libs/db" }
+bcc-executor = { path = "crates/libs/executor" }
+bcc-mss = { path = "crates/libs/mss" }
+bcc-results = { path = "crates/libs/results" }
+bcc-scheduler = { path = "crates/bcc-scheduler" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 clap = { version = "4.6", features = ["derive"] }
 indexmap = { version = "2", features = ["serde"] }

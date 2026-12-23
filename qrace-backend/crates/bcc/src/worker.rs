@@ -16,8 +16,8 @@ use std::env;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 
+use bcc_circuits::CircuitPool;
 use bcc_config::{DeviceSettings, Devices};
-use bcc_device::CircuitPool;
 use bcc_scheduler::supervisor::{STUCK_EXIT_CODE, start_own_watchdog};
 use bcc_scheduler::{Dispatcher, PythonFormat, StopHandle, WorkerDeadline, load, systemd};
 use tokio::signal::unix::{SignalKind, signal};

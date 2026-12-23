@@ -15,14 +15,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use bcc_circuits::CircuitJobParams;
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
-use bcc_device::CircuitJobParams;
 use bcc_executor::{
     ExecutorError, RfqontrolExecutor, create_experiment_folder, preprocess_circuits, run_job,
 };
 
 /// A device's quantum executor. Its calls block, and those that compile circuits need the
-/// stack of a [`CircuitPool`](bcc_device::CircuitPool) thread.
+/// stack of a [`CircuitPool`](bcc_circuits::CircuitPool) thread.
 pub trait Executor: Send {
     fn backend_config(&self) -> Arc<BackendConfig>;
 

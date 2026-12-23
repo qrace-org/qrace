@@ -20,9 +20,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use bcc_circuits::{CircuitJobParams, CircuitPool};
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use bcc_db::Job;
-use bcc_device::{CircuitJobParams, CircuitPool};
 use bcc_executor::ExecutorError;
 use bcc_scheduler::{
     DeviceResources, Dispatcher, Executor, RunOutcome, SharedExecutor, load, next_change_at, share,

@@ -8,13 +8,13 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-api = { path = "../bcc-api" }
+bcc-api.workspace = true
 bcc-config.workspace = true
 bcc-db.workspace = true
-bcc-device.workspace = true
-bcc-executor = { path = "../bcc-executor" }
-bcc-mss = { path = "../bcc-mss" }
-bcc-results = { path = "../bcc-results" }
+bcc-circuits.workspace = true
+bcc-executor.workspace = true
+bcc-mss.workspace = true
+bcc-results.workspace = true
 chrono.workspace = true
 rustix = { version = "1", features = ["net", "process", "stdio"] }
 serde_json.workspace = true

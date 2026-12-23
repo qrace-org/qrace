@@ -195,8 +195,8 @@ name = "bcc"
 version = "2027.2.0-rc.0"
 dependencies = [
  "bcc-api",
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "bcc-scheduler",
  "clap",
  "serde_json",
@@ -213,9 +213,9 @@ version = "2027.2.0-rc.0"
 dependencies = [
  "axum",
  "base64",
+ "bcc-circuits",
  "bcc-config",
  "bcc-db",
- "bcc-device",
  "bcc-executor",
  "bcc-mss",
  "bcc-results",
@@ -244,8 +244,8 @@ dependencies = [
 name = "bcc-calibrator"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "rfqontrol",
  "rfqontrol-tuner",
  "serde_json",
@@ -253,6 +253,22 @@ dependencies = [
  "thiserror",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
+]
+
+[[package]]
+name = "bcc-circuits"
+version = "2027.2.0-rc.0"
+dependencies = [
+ "bcc-config",
+ "indexmap",
+ "regex",
+ "rfqontrol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
@@ -285,28 +301,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcc-device"
-version = "2027.2.0-rc.0"
-dependencies = [
- "bcc-config",
- "indexmap",
- "regex",
- "rfqontrol",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
 name = "bcc-executor"
 version = "2027.2.0-rc.0"
 dependencies = [
  "bcc-calibrator",
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "bcc-results",
  "chrono",
  "indexmap",
@@ -357,8 +357,8 @@ dependencies = [
 name = "bcc-results"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-circuits",
  "bcc-config",
- "bcc-device",
  "hdf5-metno",
  "indexmap",
  "ndarray",
@@ -376,9 +376,9 @@ dependencies = [
  "axum",
  "base64",
  "bcc-api",
+ "bcc-circuits",
  "bcc-config",
  "bcc-db",
- "bcc-device",
  "bcc-executor",
  "bcc-mss",
  "bcc-results",

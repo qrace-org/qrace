@@ -18,9 +18,9 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use bcc_circuits::CircuitPool;
 use bcc_config::Devices;
 use bcc_db::{Db, Job, JobStatus, Stage, migrate};
-use bcc_device::CircuitPool;
 use bcc_results::ResultsError;
 use bcc_scheduler::{DeviceResources, Dispatcher, load};
 use chrono::Utc;

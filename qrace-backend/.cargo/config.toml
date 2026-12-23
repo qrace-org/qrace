@@ -14,3 +14,8 @@
 # git config and SSH setup
 [net]
 git-fetch-with-cli = true
+
+# the repository's folder, in which the tests find the examples and fixtures, whatever the depth
+# of their crate
+[env]
+REPOSITORY_ROOT = { value = "", relative = true }

@@ -17,7 +17,7 @@ Server in [tergite-frontend](https://github.com/tergite/tergite-frontend).
 | --- | --- | --- |
 | **API** | `crates/bcc-api/` | The REST API that MSS and the SDK call: jobs, bookings, users, device properties, recalibration, switch. It reads each uploaded job's circuits with rfqontrol, to refuse what the device cannot run. |
 | **Workers** | `crates/bcc-scheduler/` | Run each job's stages and the recalibrations, taking them from the SQL database. |
-| **Executor** | `crates/bcc-executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
+| **Executor** | `crates/libs/executor/` | Compiles OpenQASM 3 circuits to the device's native programs and runs them, and recalibrates the device with its calibrator. |
 
 It is one Rust binary, `bcc`, with rfqontrol and rfqontrol-tuner linked into it.
 
@@ -103,7 +103,7 @@ How the stages, the booking rules, wake-ups and timeouts work:
 │   ├── bcc-scheduler/   # jobs' stages, the dispatcher, recalibration, the supervisor
 │   ├── bcc-executor/    # running circuits on the clusters or the twin
 │   ├── bcc-calibrator/  # recalibration with rfqontrol-tuner
-│   ├── bcc-device/      # reading, refusing and compiling circuits
+│   ├── bcc-circuits/      # reading, refusing and compiling circuits
 │   ├── bcc-results/     # result files, memory, discrimination
 │   ├── bcc-mss/         # the client to MSS, its events, signatures and job tokens
 │   ├── bcc-db/          # the SQL database: tables, queries, migrations
@@ -190,7 +190,7 @@ several: [deployment.md](./deployment.md#serve-several-devices-from-one-process)
 
 The API and the heavy workers migrate it as they start, recording the revision in
 `alembic_version`, as the Python backend did, so a database it left is taken over as it is.
-`crates/bcc-db/tests/migrations.rs` checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.
+`crates/libs/db/tests/migrations.rs` checks the resulting schema. On SQLite the database runs in WAL mode, so it wants a local disk.
 
 **Files**, under `<BCC_STORAGE_ROOT>/<device>/`: each job's upload, preprocessed experiments,
 results (as HDF5) and experiment folder in the executor's data, kept until the job is deleted

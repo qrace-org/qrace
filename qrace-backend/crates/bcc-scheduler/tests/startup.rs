@@ -15,7 +15,7 @@
 #[path = "../../bcc-api/tests/common/mod.rs"]
 mod common;
 
-use bcc_device::CircuitPool;
+use bcc_circuits::CircuitPool;
 use bcc_scheduler::load;
 use common::mss;
 use common::*;
@@ -62,15 +62,21 @@ async fn hardware_config_is_broken() {
 #[tokio::test]
 async fn a_worker_starts_on_the_examples_as_they_are() {
     let folder = tempfile::tempdir().unwrap();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = std::path::PathBuf::from(env!("REPOSITORY_ROOT"));
     let example = |name: &str| root.join(name).display().to_string();
     let examples = [
-        ("BACKEND_SETTINGS", example("examples/backend_config.example.toml")),
+        (
+            "BACKEND_SETTINGS",
+            example("examples/backend_config.example.toml"),
+        ),
         (
             "HARDWARE_CONFIG_FILE",
             example("examples/hardware-config.example.json"),
         ),
-        ("INSTRUMENTS_FILE", example("examples/instruments.example.yml")),
+        (
+            "INSTRUMENTS_FILE",
+            example("examples/instruments.example.yml"),
+        ),
         (
             "CALIBRATION_SPI_CONFIG_FILE",
             example("examples/spi_config.example.toml"),

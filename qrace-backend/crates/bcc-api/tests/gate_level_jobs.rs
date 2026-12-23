@@ -309,10 +309,10 @@ async fn a_pulse_level_job_beyond_the_limits_is_refused_at_upload() {
     assert_eq!(response.both(), (400, json!({"detail": detail})));
 }
 
-/// Its Python test stubs the calibrated frequencies out; bcc-device's own tests cover the
+/// Its Python test stubs the calibrated frequencies out; bcc-circuits's own tests cover the
 /// frame the calibration leaves out
 #[tokio::test]
-#[ignore = "needs the calibrated frequencies stubbed, as bcc-device's tests do"]
+#[ignore = "needs the calibrated frequencies stubbed, as bcc-circuits's tests do"]
 async fn a_pulse_level_job_on_a_frame_not_calibrated_is_refused_at_upload() {}
 
 const SIM_1Q: usize = 1;

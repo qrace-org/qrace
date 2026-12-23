@@ -15,7 +15,7 @@
 
 #![allow(dead_code)]
 
-#[path = "../../../bcc-mss/tests/common/mss.rs"]
+#[path = "../../../libs/mss/tests/common/mss.rs"]
 pub mod mss;
 
 use axum::Router;
@@ -151,7 +151,7 @@ pub fn settings(
     let (name, backend, seed) = device;
     let fixture = |name: &str| fixture(name).display().to_string();
     let root = |name: &str| {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root = std::path::PathBuf::from(env!("REPOSITORY_ROOT"));
         root.join(name).display().to_string()
     };
     let port = mss_url.rsplit(':').next().unwrap_or_default();
@@ -220,7 +220,7 @@ pub fn settings(
     let context = SettingsContext {
         environment: Default::default(),
         current_dir: folder.to_owned(),
-        app_root: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        app_root: std::path::PathBuf::from(env!("REPOSITORY_ROOT")),
     };
     Devices::load(&[env_file], &context).expect("the test settings")
 }

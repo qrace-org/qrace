@@ -92,7 +92,7 @@ the device config, `cz_mixer_frequency = 4.4e9`. The benchmarking runs last, so 
 whose fit fails it still has its couplers calibrated. It recalibrates the couplers where an SPI
 rack sets their currents: a simulated chip's twin emulates the rack the instruments file lists,
 its DACs those of the SPI config. Without one, the couplers keep their calibration. A
-calibrator is `RfqontrolTunerCalibrator`, in `crates/bcc-calibrator`.
+calibrator is `RfqontrolTunerCalibrator`, in `crates/libs/calibrator`.
 
 rfqontrol and rfqontrol-tuner are built into the `bcc` binary. Building it needs access to Next
 Labs' copies of them ([deployment.md](deployment.md#build-from-source)).
@@ -244,7 +244,7 @@ The test fixtures hold two simulated devices, `sim_1q`, a transmon, and
 the calibrator's configs to recalibrate them. Their seeds are what tergite-tuner found from the
 rough guesses of `chip_calib_device_config.toml`; each recalibrates, in a minute or three, as a
 device on clusters does: an interval after it starts, or as it starts where
-`BCC_SHOULD_RECALIBRATE_AT_START=true` (`crates/bcc-executor/tests/recalibration.rs`
+`BCC_SHOULD_RECALIBRATE_AT_START=true` (`crates/libs/executor/tests/recalibration.rs`
 calibrates the two-qubit one from `sim_2q.rough.seed.toml`). To run `sim_2q`, from the root
 of the project, with the `.env` and keys of the
 [README's Quick Start](../README.md#quick-start):

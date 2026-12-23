@@ -920,7 +920,7 @@ async fn finished_job_is_sent_to_mss_with_its_results() {
 async fn worker_deadline_covers_the_whole_time_limit_of_its_stage() {
     use std::sync::{Arc, Mutex};
     let api = TestApi::start().await;
-    let pool = bcc_device::CircuitPool::new(1).unwrap();
+    let pool = bcc_circuits::CircuitPool::new(1).unwrap();
     let (device, hooks) = resources(&api, &pool).await;
     let limit = device.settings.max_execution_time;
     let deadline = bcc_scheduler::WorkerDeadline::new();
@@ -1266,7 +1266,7 @@ async fn waiting_workers_are_woken_for_a_new_job() {
     let mut stops = Vec::new();
     let mut threads = Vec::new();
     for is_heavy in [true, false] {
-        let pool = bcc_device::CircuitPool::new(1).unwrap();
+        let pool = bcc_circuits::CircuitPool::new(1).unwrap();
         let (mut device, _) = resources(&api, &pool).await;
         device.settings.max_worker_wait_time = 60.0;
         let mut dispatcher =

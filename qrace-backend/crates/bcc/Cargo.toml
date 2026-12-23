@@ -8,10 +8,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-bcc-api = { path = "../bcc-api" }
+bcc-api.workspace = true
 bcc-config.workspace = true
-bcc-device.workspace = true
-bcc-scheduler = { path = "../bcc-scheduler" }
+bcc-circuits.workspace = true
+bcc-scheduler.workspace = true
 tracing = "0.1"
 clap.workspace = true
 tokio = { workspace = true, features = ["signal"] }

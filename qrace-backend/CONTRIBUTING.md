@@ -101,7 +101,7 @@ beside their code in `src/`. `tests/fixtures/` holds the configs of the simulate
 the reference data the crates share.
 
 - `crates/bcc-api/tests/` drives each route through the app, with a mock MSS.
-- `crates/bcc-device/tests/schedule_snapshots.rs` checks that random circuits still play what
+- `crates/libs/circuits/tests/schedule_snapshots.rs` checks that random circuits still play what
   they did before the v2026.11 refactor.
 - `crates/bcc-api/tests/openapi.rs` checks that `dev/openapi/openapi.json`, the schema MSS and
   the SDK generate their models from, is served unchanged.
@@ -121,10 +121,10 @@ every push, and builds the packages on every `v*` tag.
 | Task | Where |
 | --- | --- |
 | New endpoint | a route in `crates/bcc-api/src/routes/`, its entry in `dev/openapi/openapi.json`, and a test in `crates/bcc-api/tests/` |
-| New setting | a field of `DeviceSettings` in `crates/bcc-config/src/settings.rs` **and** an entry in `examples/env.example` |
-| New table | the queries in `crates/bcc-db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
-| New event to MSS | the events in `crates/bcc-mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
-| New job stage or scheduling rule | `crates/bcc-scheduler/src/dispatcher.rs` and `crates/bcc-db/src/dispatch.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
+| New setting | a field of `DeviceSettings` in `crates/libs/config/src/settings.rs` **and** an entry in `examples/env.example` |
+| New table | the queries in `crates/libs/db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
+| New event to MSS | the events in `crates/libs/mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
+| New job stage or scheduling rule | `crates/bcc-scheduler/src/dispatcher.rs` and `crates/libs/db/src/dispatch.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
 | New executor | [docs/executors.md](./docs/executors.md#adding-an-executor) |
 
 Read [docs/design.md](./docs/design.md) first for how the code is laid out.

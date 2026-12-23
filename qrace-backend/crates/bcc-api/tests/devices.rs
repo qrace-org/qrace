@@ -123,7 +123,7 @@ async fn the_heavy_worker_publishes_the_frames_and_defcals_of_pulse_level_jobs()
 async fn the_heavy_worker_starts_without_mss_and_publishes_once_it_is_back() {
     let api = TestApi::start().await;
     api.mss.set_unreachable(true).await;
-    let pool = bcc_device::CircuitPool::new(1).unwrap();
+    let pool = bcc_circuits::CircuitPool::new(1).unwrap();
     let (device, _) = resources(&api, &pool).await;
     api.mss.set_unreachable(false).await;
     let mut light = bcc_scheduler::Dispatcher::new(vec![device], false, true, None, pool);
@@ -235,7 +235,7 @@ async fn unauthenticated_get_dynamic_props() {
 
 /// Whether a heavy worker of the device finds work in one pass
 async fn has_heavy_work(api: &TestApi) -> bool {
-    let pool = bcc_device::CircuitPool::new(1).unwrap();
+    let pool = bcc_circuits::CircuitPool::new(1).unwrap();
     let (device, _) = resources(api, &pool).await;
     let mut dispatcher = Dispatcher::new(vec![device], true, false, None, pool);
     dispatcher.run(true, Some(1)).await.unwrap().has_run

@@ -19,6 +19,7 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Moved the example configs into `examples/`, `.env.example` to `examples/env.example`,
   `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`
   into `.github/`; the packages install the examples where they did
+- Moved the libraries' crates into `crates/libs/`, `bcc-device` as `bcc-circuits`
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

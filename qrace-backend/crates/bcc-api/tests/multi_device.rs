@@ -14,8 +14,6 @@
 
 mod common;
 
-use std::path::Path;
-
 use bcc_api::Api;
 use bcc_config::{Devices, SettingsContext};
 use bcc_db::{Db, Job, JobStatus, JobsStore, Stage};
@@ -61,7 +59,7 @@ async fn two_devices(
     let context = SettingsContext {
         environment: Default::default(),
         current_dir: folder.path().to_owned(),
-        app_root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        app_root: std::path::PathBuf::from(env!("REPOSITORY_ROOT")),
     };
     let devices = Devices::load(&env_files, &context).expect("the settings");
     let api = Api::start(&devices).await.expect("an API");

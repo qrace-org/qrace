@@ -16,12 +16,12 @@ use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 use bcc_api::jobfile::JobFile;
+use bcc_circuits::{CircuitPool, PoolError};
 use bcc_config::device_parameters::DeviceCalibration;
 use bcc_config::pyjson::to_model_json;
 use bcc_db::{
     DbError, DeviceParameters, Job, JobError, JobResult, JobResultCircuit, JobStatus, Memory, Stage,
 };
-use bcc_device::{CircuitPool, PoolError};
 use bcc_executor::{ExecutorError, UNEXPECTED_ERROR};
 use bcc_mss::{DeviceEvent, EventData, send_mss_event};
 use bcc_results::{MeasLevel, ResultsError, get_job_result};

@@ -15,12 +15,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use bcc_circuits::{CircuitPool, PoolError};
 use bcc_config::device_parameters::{BackendConfig, Device, DeviceCalibration};
 use bcc_config::folders::create_device_folders;
 use bcc_config::pyjson::to_model_json;
 use bcc_config::{ConfigError, DeviceSettings};
 use bcc_db::{Db, DbError, DeviceParameters, FileLock, JobError, JobsStore, Stage, migrate};
-use bcc_device::{CircuitPool, PoolError};
 use bcc_executor::{ExecutorError, ExecutorOptions, RfqontrolExecutor, get_expt_metadata_file};
 use bcc_mss::{DeviceEvent, EventData, KeyError, MssClient, PrivateKey, PublicKey, send_mss_event};
 use bcc_results::{QuantumJob, ResultsError, read_job_from_hdf5};

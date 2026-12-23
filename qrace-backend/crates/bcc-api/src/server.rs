@@ -19,8 +19,8 @@ use axum::Router;
 use axum::extract::{ConnectInfo, Request as HttpRequest, State};
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
+use bcc_circuits::CircuitPool;
 use bcc_config::Devices;
-use bcc_device::CircuitPool;
 use indexmap::IndexMap;
 
 use crate::cors::Cors;

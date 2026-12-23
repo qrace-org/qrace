@@ -11,8 +11,8 @@ publish.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 bcc-config.workspace = true
 bcc-db.workspace = true
-bcc-device.workspace = true
-bcc-mss = { path = "../bcc-mss" }
+bcc-circuits.workspace = true
+bcc-mss.workspace = true
 chrono.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 httpdate = "1"
@@ -28,9 +28,9 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 base64 = "0.22"
-bcc-executor = { path = "../bcc-executor" }
-bcc-results = { path = "../bcc-results" }
-bcc-scheduler = { path = "../bcc-scheduler" }
+bcc-executor.workspace = true
+bcc-results.workspace = true
+bcc-scheduler.workspace = true
 sqlx = { workspace = true }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tempfile.workspace = true

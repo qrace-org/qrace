@@ -13,7 +13,7 @@
 //! The job file a job is uploaded as, checked as the Python backend's `JobFile` checks it,
 //! with its error as pydantic writes it
 
-use bcc_device::{CircuitJobParams, QasmCircuit};
+use bcc_circuits::{CircuitJobParams, QasmCircuit};
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
 

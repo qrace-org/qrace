@@ -4,7 +4,7 @@ BCC and MSS talk over two channels, one in each direction:
 
 - **MSS → BCC**: signed HTTP calls. See [auth.md](auth.md).
 - **BCC → MSS**: events over a websocket of MSS's, `/devices/ws/{device}`. This page
-  describes them. The code is in `crates/bcc-mss`.
+  describes them. The code is in `crates/libs/mss`.
 
 MSS keeps users, projects, QPU seconds and the job's record. BCC keeps the bookings, its own
 copy of the users who have booked or submitted, the jobs it runs and the device's parameters.
@@ -120,7 +120,7 @@ SOCKS proxies are not supported.
 ## When MSS cannot be reached
 
 Neither a job nor a worker depends on MSS answering (`send_mss_event`, in
-`crates/bcc-mss/src/events.rs`):
+`crates/libs/mss/src/events.rs`):
 
 - An event that runs out of time or attempts is **kept** as a row of the `mss_event` table,
   and the worker carries on.

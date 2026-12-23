@@ -17,8 +17,8 @@ use std::process::ExitCode;
 
 use bcc::cli::{self, Command, ServeArgs};
 use bcc_api::ServeOptions;
+use bcc_circuits::gate_level;
 use bcc_config::{Devices, SettingsContext, read_device_settings};
-use bcc_device::gate_level;
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
