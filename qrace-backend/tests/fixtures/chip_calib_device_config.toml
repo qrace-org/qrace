@@ -13,6 +13,7 @@ attenuation = 0
 [device.resonator]
 q12 = { VNA_frequency = 7.2595e9 }
 q13 = { VNA_frequency = 7.2009e9 }
+q14 = { VNA_frequency = 7.0995e9 }
 
 [device.qubit.all]
 attenuation = 0
@@ -43,6 +44,11 @@ VNA_f12_frequency = 4.3004e9
 VNA_f01_frequency = 5.1991e9
 VNA_f12_frequency = 5.0016e9
 
+# backend_config.toml's third qubit and second coupler
+[device.qubit.q14]
+VNA_f01_frequency = 4.7009e9
+VNA_f12_frequency = 4.5010e9
+
 [device.coupler.all]
 attenuation = 0
 # the CZ's pulse plays through a 4.4 GHz mixer, as tergite-tuner plays it; rfqontrol-tuner reads it,
@@ -55,6 +61,15 @@ cz_pulse_width = 4e-9
 parking_current = 0
 # the chip's CZ swaps |11> with |02>, q13 going to |2>: the control's |2> via 20
 control_qubit = "q13"
+target_qubit = "q12"
+cz_phase_path = "via_20"
+cz_pulse_frequency = 489.6e6
+cz_pulse_duration = 300e-9
+cz_half_duration = 150e-9
+
+[device.coupler.q12_q14]
+parking_current = 0
+control_qubit = "q14"
 target_qubit = "q12"
 cz_phase_path = "via_20"
 cz_pulse_frequency = 489.6e6
