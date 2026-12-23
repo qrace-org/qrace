@@ -40,6 +40,8 @@ pub fn dumps(table: &Map<String, Value>) -> String {
     text
 }
 
+/// Sub-tables still to write, by their names
+// `'a`: they are borrowed from the table being written, not copied
 type Sections<'a> = Vec<(String, &'a Map<String, Value>)>;
 
 /// Writes the values and arrays of tables of a table, and gets its sub-tables
@@ -112,9 +114,11 @@ fn dump_value(value: &Value) -> String {
     match value {
         Value::String(text) => dump_string(text),
         Value::Bool(flag) => flag.to_string(),
-        Value::Number(number) => match number.as_f64().filter(|_| number.is_f64()) {
-            Some(float) => float_repr(float).replace("e+0", "e+").replace("e-0", "e-"),
-            None => number.to_string(),
+        Value::Number(number) => match number.as_f64() {
+            Some(float) if number.is_f64() => {
+                float_repr(float).replace("e+0", "e+").replace("e-0", "e-")
+            }
+            _ => number.to_string(),
         },
         Value::Array(items) => {
             let items: String = items

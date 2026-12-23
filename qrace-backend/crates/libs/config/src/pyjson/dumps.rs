@@ -19,6 +19,7 @@ use serde_json::Error;
 
 use super::{Style, float_repr};
 
+// `'a`: it writes into a string borrowed from its caller, as each value within does in turn
 pub(super) struct Dumps<'a> {
     pub(super) text: &'a mut String,
 }

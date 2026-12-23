@@ -14,7 +14,7 @@
 
 use std::fs;
 use std::net::UdpSocket;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::{ConfigError, DeviceSettings};
 
@@ -45,9 +45,7 @@ pub fn wake_workers(settings: &DeviceSettings, kind: &str) {
             continue;
         }
         // a file half written, or deleted meanwhile, costs that worker its wait's timeout
-        let port = fs::read_to_string(entry.path())
-            .ok()
-            .and_then(|text| text.trim().parse::<u16>().ok());
+        let port = port_in(&entry.path());
         if let Some(port) = port
             && let Ok(sender) = UdpSocket::bind("127.0.0.1:0")
         {
@@ -64,28 +62,42 @@ pub fn delete_job_files(
     job_id: &str,
     experiment_folder: Option<&Path>,
 ) -> std::io::Result<()> {
-    for file in [
-        settings.job_upload_pool().join(job_id),
-        settings
-            .preprocessed_job_pool()
-            .join(format!("{job_id}-expt-metadata.json")),
-        // the Python backend's, which may have preprocessed the job before an upgrade
-        settings
-            .preprocessed_job_pool()
-            .join(format!("{job_id}-expt-metadata.pickle")),
-        settings.log_file_pool().join(format!("{job_id}.hdf5")),
-    ] {
+    for file in job_files(settings, job_id) {
         match fs::remove_file(file) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
     }
-    // removed only inside the executor's data, whatever the job's row says
-    if let Some(folder) = experiment_folder.and_then(|folder| folder.canonicalize().ok())
+    if let Some(folder) = experiment_folder {
+        remove_experiment_folder(settings, folder);
+    }
+    Ok(())
+}
+
+/// The port a waiting worker's file gives
+fn port_in(file: &Path) -> Option<u16> {
+    let text = fs::read_to_string(file).ok()?;
+    text.trim().parse().ok()
+}
+
+/// The files the device may keep of the job
+fn job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 4] {
+    let preprocessed = settings.preprocessed_job_pool();
+    [
+        settings.job_upload_pool().join(job_id),
+        preprocessed.join(format!("{job_id}-expt-metadata.json")),
+        // the Python backend's, which may have preprocessed the job before an upgrade
+        preprocessed.join(format!("{job_id}-expt-metadata.pickle")),
+        settings.log_file_pool().join(format!("{job_id}.hdf5")),
+    ]
+}
+
+/// Removes the folder, only if inside the executor's data, whatever the job's row says
+fn remove_experiment_folder(settings: &DeviceSettings, folder: &Path) {
+    if let Ok(folder) = folder.canonicalize()
         && let Ok(data) = settings.executor_data_dir().canonicalize()
         && folder.starts_with(data)
     {
         let _ = fs::remove_dir_all(folder);
     }
-    Ok(())
 }

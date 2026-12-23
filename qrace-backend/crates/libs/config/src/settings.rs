@@ -56,9 +56,13 @@ impl SettingsContext {
         let current_dir = std::env::current_dir()?;
         let app_root = get_app_root(&std::env::current_exe()?.canonicalize()?)
             .unwrap_or_else(|| current_dir.clone());
-        let environment = std::env::vars_os()
-            .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
-            .collect();
+        // a variable that is not Unicode is left out
+        let mut environment = Environment::new();
+        for (key, value) in std::env::vars_os() {
+            if let (Ok(key), Ok(value)) = (key.into_string(), value.into_string()) {
+                environment.insert(key, value);
+            }
+        }
         Ok(Self {
             environment,
             current_dir,
@@ -71,14 +75,20 @@ impl SettingsContext {
 /// folder of cargo's, the folder holding `target`, where a checkout's files are
 fn get_app_root(executable: &Path) -> Option<PathBuf> {
     let folder = executable.parent()?;
-    let checkout = folder
-        .ancestors()
-        .find(|ancestor| {
-            ancestor.file_name().is_some_and(|name| name == "target")
-                && ancestor.join("CACHEDIR.TAG").is_file()
-        })
-        .and_then(Path::parent);
-    Some(checkout.unwrap_or(folder).to_path_buf())
+    for ancestor in folder.ancestors() {
+        if is_target_folder(ancestor)
+            && let Some(checkout) = ancestor.parent()
+        {
+            return Some(checkout.to_path_buf());
+        }
+    }
+    Some(folder.to_path_buf())
+}
+
+/// Whether the folder is one that cargo builds into
+fn is_target_folder(folder: &Path) -> bool {
+    let is_named_target = matches!(folder.file_name(), Some(name) if name == "target");
+    is_named_target && folder.join("CACHEDIR.TAG").is_file()
 }
 
 /// A value kept out of debug output
@@ -168,8 +178,10 @@ pub struct DeviceSettings {
 impl DeviceSettings {
     /// The time now in UTC, or `BCC_CURRENT_DATE` where set
     pub fn utc_now(&self) -> DateTime<Utc> {
-        self.current_date
-            .map_or_else(Utc::now, |date| date.with_timezone(&Utc))
+        match self.current_date {
+            Some(date) => date.with_timezone(&Utc),
+            None => Utc::now(),
+        }
     }
 
     /// The folder the quantum executor keeps its experiments' data in
@@ -254,13 +266,11 @@ impl Devices {
     /// Reads the devices of the env files `BCC_ENV_FILE` names, separated as in `PATH`, or
     /// of `.env`
     pub fn load_from_environment(context: &SettingsContext) -> Result<Self, ConfigError> {
-        let env_files: Vec<PathBuf> = context
-            .environment
-            .get("BCC_ENV_FILE")
-            .map_or(".env", String::as_str)
-            .split(':')
-            .map(PathBuf::from)
-            .collect();
+        let listed = match context.environment.get("BCC_ENV_FILE") {
+            Some(listed) => listed,
+            None => ".env",
+        };
+        let env_files: Vec<PathBuf> = listed.split(':').map(PathBuf::from).collect();
         Self::load(&env_files, context)
     }
 
@@ -274,9 +284,11 @@ impl Devices {
 
     /// The settings of the named device, or else of the default one
     pub fn get(&self, name: Option<&str>) -> Option<&DeviceSettings> {
-        match name.filter(|name| !name.is_empty()) {
-            Some(name) => self.0.iter().find(|device| device.default_prefix == name),
-            None => self.0.first(),
+        match name {
+            Some(name) if !name.is_empty() => {
+                self.0.iter().find(|device| device.default_prefix == name)
+            }
+            _ => self.0.first(),
         }
     }
 
@@ -285,6 +297,7 @@ impl Devices {
         &self.0[0]
     }
 
+    // `impl Iterator`: some iterator over the devices, whose own type callers need not know
     pub fn iter(&self) -> impl Iterator<Item = &DeviceSettings> {
         self.0.iter()
     }
@@ -301,13 +314,7 @@ pub fn read_device_settings(
 ) -> Result<DeviceSettings, ConfigError> {
     let file_values = read_env_file(env_file, &context.environment)?;
     check_keys_are_prefixed(env_file, &file_values)?;
-    let default_prefix = non_empty(context.environment.get("BCC_DEFAULT_PREFIX")).or_else(|| {
-        file_values
-            .iter()
-            .find(|(key, _)| key == "BCC_DEFAULT_PREFIX")
-            .and_then(|(_, value)| value.as_deref())
-            .filter(|value| !value.is_empty())
-    });
+    let default_prefix = find_default_prefix(&file_values, &context.environment);
     let device_env_prefix = default_prefix.map(get_device_env_prefix);
     check_no_removed_keys(
         env_file,
@@ -315,26 +322,48 @@ pub fn read_device_settings(
         &context.environment,
         device_env_prefix.as_deref(),
     )?;
-    let lower = |key: &str, value: &str| (key.to_lowercase(), value.to_owned());
     let source = Source {
         device_env_prefix,
         environment: &context.environment,
-        shared: context
-            .environment
-            .iter()
-            .filter(|(_, value)| !value.is_empty())
-            .map(|(key, value)| lower(key, value))
-            .collect(),
-        file: file_values
-            .iter()
-            .filter_map(|(key, value)| {
-                let value = value.as_deref().filter(|value| !value.is_empty())?;
-                Some(lower(key, value))
-            })
-            .collect(),
+        shared: by_lowercase_name(
+            context
+                .environment
+                .iter()
+                .map(|(key, value)| (key, Some(value))),
+        ),
+        file: by_lowercase_name(file_values.iter().map(|(key, value)| (key, value.as_ref()))),
         errors: Vec::new(),
     };
     source.read(context)
+}
+
+/// The device's `default_prefix`, which names it: the environment's, or else the env file's
+fn find_default_prefix<'v>(
+    file_values: &'v [(String, Option<String>)],
+    environment: &'v Environment,
+) -> Option<&'v str> {
+    // `'v`: the name found is borrowed from one of the two, not copied
+    if let Some(prefix) = non_empty(environment.get("BCC_DEFAULT_PREFIX")) {
+        return Some(prefix);
+    }
+    let (_, value) = file_values
+        .iter()
+        .find(|(key, _)| key == "BCC_DEFAULT_PREFIX")?;
+    non_empty(value.as_ref())
+}
+
+/// The values that are not empty, by their keys in lower case
+// generic over the iterator, as the environment and the env file keep their values differently
+fn by_lowercase_name<'v>(
+    values: impl Iterator<Item = (&'v String, Option<&'v String>)>,
+) -> BTreeMap<String, String> {
+    let mut by_name = BTreeMap::new();
+    for (key, value) in values {
+        if let Some(value) = non_empty(value) {
+            by_name.insert(key.to_lowercase(), value.to_owned());
+        }
+    }
+    by_name
 }
 
 fn read_env_file(
@@ -379,24 +408,13 @@ fn check_no_removed_keys(
     environment: &Environment,
     device_env_prefix: Option<&str>,
 ) -> Result<(), ConfigError> {
-    let mut values: BTreeMap<String, &str> = file_values
-        .iter()
-        .filter_map(|(key, value)| Some((key.clone(), value.as_deref()?)))
-        .filter(|(_, value)| !value.is_empty())
-        .collect();
-    let set = || environment.iter().filter(|(_, value)| !value.is_empty());
-    values.extend(set().map(|(key, value)| (key.clone(), value.as_str())));
-    if let Some(prefix) = device_env_prefix {
-        values.extend(set().filter_map(|(key, value)| {
-            let name = key.strip_prefix(prefix)?;
-            Some((format!("BCC_{name}"), value.as_str()))
-        }));
+    let values = set_keys(file_values, environment, device_env_prefix);
+    let mut problems = Vec::new();
+    for (key, replacement) in RENAMED_KEYS {
+        if values.contains_key(key) {
+            problems.push(format!("{key} is now {replacement}"));
+        }
     }
-    let mut problems: Vec<String> = RENAMED_KEYS
-        .iter()
-        .filter(|(key, _)| values.contains_key(*key))
-        .map(|(key, replacement)| format!("{key} is now {replacement}"))
-        .collect();
     if let Some(executor) = values.get("BCC_EXECUTOR_TYPE")
         && *executor != "rfqontrol"
     {
@@ -414,6 +432,37 @@ fn check_no_removed_keys(
     )))
 }
 
+/// Every setting that is set, by its `BCC_<NAME>` key, from the env file and the environment
+fn set_keys<'v>(
+    file_values: &'v [(String, Option<String>)],
+    environment: &'v Environment,
+    device_env_prefix: Option<&str>,
+) -> BTreeMap<String, &'v str> {
+    // `'v`: the values are borrowed from the file's and the environment's, not copied
+    let mut values = BTreeMap::new();
+    for (key, value) in file_values {
+        if let Some(value) = non_empty(value.as_ref()) {
+            values.insert(key.clone(), value);
+        }
+    }
+    for (key, value) in environment {
+        if !value.is_empty() {
+            values.insert(key.clone(), value.as_str());
+        }
+    }
+    // the device's own variables last, as they override the others
+    if let Some(prefix) = device_env_prefix {
+        for (key, value) in environment {
+            if let Some(name) = key.strip_prefix(prefix)
+                && !value.is_empty()
+            {
+                values.insert(format!("BCC_{name}"), value.as_str());
+            }
+        }
+    }
+    values
+}
+
 /// `BCC_<PREFIX>_`, `<PREFIX>` being the default prefix in upper case with `_` for any
 /// character but letters and digits
 fn get_device_env_prefix(default_prefix: &str) -> String {
@@ -428,6 +477,7 @@ fn get_device_env_prefix(default_prefix: &str) -> String {
 type Parsed<T> = Result<T, (&'static str, String)>;
 
 /// The values a device's settings are read from, by precedence
+// `'a`: it borrows the process's environment rather than copying it for each device
 struct Source<'a> {
     device_env_prefix: Option<String>,
     environment: &'a Environment,
@@ -440,13 +490,21 @@ struct Source<'a> {
 
 impl Source<'_> {
     fn raw(&self, name: &str) -> Option<String> {
-        let device = self.device_env_prefix.as_ref().and_then(|prefix| {
-            non_empty(self.environment.get(&format!("{prefix}{name}"))).map(str::to_owned)
-        });
         let key = format!("bcc_{}", name.to_lowercase());
-        device
-            .or_else(|| self.shared.get(&key).cloned())
-            .or_else(|| self.file.get(&key).cloned())
+        if let Some(value) = self.device_value(name) {
+            return Some(value);
+        }
+        self.shared
+            .get(&key)
+            .or_else(|| self.file.get(&key))
+            .cloned()
+    }
+
+    /// The device's own env variable of the name
+    fn device_value(&self, name: &str) -> Option<String> {
+        let prefix = self.device_env_prefix.as_ref()?;
+        let value = self.environment.get(&format!("{prefix}{name}"));
+        non_empty(value).map(str::to_owned)
     }
 
     fn fail(&mut self, field: &str, kind: &'static str, msg: String, input: Option<&str>) {
@@ -458,6 +516,8 @@ impl Source<'_> {
         });
     }
 
+    /// The setting read with `parse`, noting what it refuses; none if unset or refused
+    // `T` is whatever the setting is read as, and `FnOnce` a parser that is called once
     fn parsed<T>(
         &mut self,
         field: &str,
@@ -549,9 +609,10 @@ impl Source<'_> {
     }
 
     fn path(&mut self, field: &str, default: PathBuf, context: &SettingsContext) -> PathBuf {
-        let path = self
-            .raw(&field.to_uppercase())
-            .map_or(default, PathBuf::from);
+        let path = match self.raw(&field.to_uppercase()) {
+            Some(given) => PathBuf::from(given),
+            None => default,
+        };
         absolute(&context.current_dir, &path)
     }
 
@@ -564,7 +625,10 @@ impl Source<'_> {
         message: impl FnOnce(&Path) -> String,
     ) -> PathBuf {
         let given = self.raw(&field.to_uppercase());
-        let path = given.as_deref().map_or(default, PathBuf::from);
+        let path = match &given {
+            Some(given) => PathBuf::from(given),
+            None => default,
+        };
         let path = resolve(&context.current_dir.join(path));
         if !path.exists() {
             let msg = format!("Value error, {}", message(&path));
@@ -573,6 +637,57 @@ impl Source<'_> {
         path
     }
 
+    fn calibrator(&mut self) -> Calibrator {
+        self.parsed("calibrator", "CALIBRATOR", |raw| match raw {
+            "rfqontrol-tuner" => Ok(Calibrator::RfqontrolTuner),
+            "none" => Ok(Calibrator::None),
+            _ => Err((
+                "literal_error",
+                "Input should be 'rfqontrol-tuner' or 'none'".to_owned(),
+            )),
+        })
+        .unwrap_or(Calibrator::RfqontrolTuner)
+    }
+
+    fn worker_wait_time(&mut self) -> f64 {
+        let seconds = self.float("max_worker_wait_time", 5.0);
+        if seconds.is_nan() || seconds <= 0.0 {
+            let raw = self.raw("MAX_WORKER_WAIT_TIME");
+            self.fail(
+                "max_worker_wait_time",
+                "greater_than",
+                "Input should be greater than 0".to_owned(),
+                raw.as_deref(),
+            );
+        }
+        seconds
+    }
+
+    /// The origins listed, separated by commas
+    fn cors_origins(&mut self) -> Vec<String> {
+        let mut cors_origins = Vec::new();
+        for origin in self.raw("CORS_ORIGINS").unwrap_or_default().split(',') {
+            let origin = origin.trim();
+            if !origin.is_empty() {
+                cors_origins.push(origin.to_owned());
+            }
+        }
+        cors_origins
+    }
+
+    fn current_date(&mut self) -> Option<DateTime<FixedOffset>> {
+        self.parsed("current_date", "CURRENT_DATE", |raw| {
+            lax::parse_datetime(raw).map_err(|reason| {
+                (
+                    "datetime_from_date_parsing",
+                    format!("Input should be a valid datetime or date, {reason}"),
+                )
+            })
+        })
+    }
+
+    /// Reads every setting, then gives all that are refused together
+    // one line a setting, in the order that their errors are listed in
     fn read(mut self, context: &SettingsContext) -> Result<DeviceSettings, ConfigError> {
         let root = context.app_root.clone();
         let default_prefix = self.required("default_prefix");
@@ -601,16 +716,7 @@ impl Source<'_> {
             root.join("calibration.seed.toml"),
             context,
         );
-        let calibrator = self
-            .parsed("calibrator", "CALIBRATOR", |raw| match raw {
-                "rfqontrol-tuner" => Ok(Calibrator::RfqontrolTuner),
-                "none" => Ok(Calibrator::None),
-                _ => Err((
-                    "literal_error",
-                    "Input should be 'rfqontrol-tuner' or 'none'".to_owned(),
-                )),
-            })
-            .unwrap_or(Calibrator::RfqontrolTuner);
+        let calibrator = self.calibrator();
         let calibration_node_config_file = self.path(
             "calibration_node_config_file",
             root.join("node_config.calib.toml"),
@@ -665,16 +771,7 @@ impl Source<'_> {
         let max_recalibration_queue_time = self.int_limit("max_recalibration_queue_time", 5400);
         let max_execution_queue_time = self.int_limit("max_execution_queue_time", 86_400);
         let max_worker_start_time = self.int_limit("max_worker_start_time", 600);
-        let max_worker_wait_time = self.float("max_worker_wait_time", 5.0);
-        if max_worker_wait_time.is_nan() || max_worker_wait_time <= 0.0 {
-            let raw = self.raw("MAX_WORKER_WAIT_TIME");
-            self.fail(
-                "max_worker_wait_time",
-                "greater_than",
-                "Input should be greater than 0".to_owned(),
-                raw.as_deref(),
-            );
-        }
+        let max_worker_wait_time = self.worker_wait_time();
         let default_recalibration_interval = self.float("default_recalibration_interval", 86_400.0);
         let recalibrations_ttl = self.float("recalibrations_ttl", 1_209_600.0);
         let should_recalibrate_at_start = self.bool("should_recalibrate_at_start", false);
@@ -684,23 +781,9 @@ impl Source<'_> {
         );
         let jwt_secret = Secret(self.required("jwt_secret"));
         let jwt_ttl = self.limit("jwt_ttl", 900.0);
-        let cors_origins = self.raw("CORS_ORIGINS").map_or_else(Vec::new, |origins| {
-            origins
-                .split(',')
-                .map(str::trim)
-                .filter(|origin| !origin.is_empty())
-                .map(str::to_owned)
-                .collect()
-        });
+        let cors_origins = self.cors_origins();
         let log_level = self.string("log_level", "ERROR").trim().to_uppercase();
-        let current_date = self.parsed("current_date", "CURRENT_DATE", |raw| {
-            lax::parse_datetime(raw).map_err(|reason| {
-                (
-                    "datetime_from_date_parsing",
-                    format!("Input should be a valid datetime or date, {reason}"),
-                )
-            })
-        });
+        let current_date = self.current_date();
 
         if !self.errors.is_empty() {
             return Err(ValidationError {
@@ -819,42 +902,9 @@ fn make_sqlite_path_absolute(url: String, folder: &Path) -> String {
 /// MSS's websocket for a device's events, at the host of MSS's URL, as Python's `urlsplit`
 /// reads it
 fn get_mss_device_events_endpoint(root_url: &str, default_prefix: &str) -> Result<String, String> {
-    let (scheme, rest) = match root_url.split_once(':') {
-        Some((scheme, rest))
-            if scheme.starts_with(|c: char| c.is_ascii_alphabetic())
-                && scheme
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) =>
-        {
-            (scheme.to_lowercase(), rest)
-        }
-        _ => (String::new(), root_url),
-    };
-    let netloc = rest.strip_prefix("//").map_or("", |rest| {
-        &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())]
-    });
-    let host_and_port = netloc.rsplit_once('@').map_or(netloc, |(_, after)| after);
-    let (host, port) = match host_and_port.strip_prefix('[') {
-        Some(bracketed) => {
-            let (host, after) = bracketed.split_once(']').unwrap_or((bracketed, ""));
-            (host, after.split_once(':').map_or("", |(_, port)| port))
-        }
-        None => host_and_port.split_once(':').unwrap_or((host_and_port, "")),
-    };
-    let port = match port {
-        "" => None,
-        port if port.bytes().all(|byte| byte.is_ascii_digit()) => {
-            let number: u16 = port
-                .parse()
-                .map_err(|_| "Port out of range 0-65535".to_owned())?;
-            (number != 0).then_some(number)
-        }
-        port => {
-            return Err(format!(
-                "Port could not be cast to integer value as '{port}'"
-            ));
-        }
-    };
+    let (scheme, rest) = split_scheme(root_url);
+    let (host, port) = split_netloc(rest);
+    let port = parse_port(port)?;
     let scheme = if matches!(scheme.as_str(), "https" | "wss") {
         "wss"
     } else {
@@ -865,10 +915,63 @@ fn get_mss_device_events_endpoint(root_url: &str, default_prefix: &str) -> Resul
     } else {
         host.to_lowercase()
     };
-    let port = port.map_or_else(String::new, |port| format!(":{port}"));
+    let port = match port {
+        Some(port) => format!(":{port}"),
+        None => String::new(),
+    };
     Ok(format!(
         "{scheme}://{host}{port}/devices/ws/{default_prefix}"
     ))
+}
+
+/// A URL's scheme, in lower case, and what follows it; no scheme where it has none
+fn split_scheme(url: &str) -> (String, &str) {
+    let is_scheme = |text: &str| {
+        text.starts_with(|c: char| c.is_ascii_alphabetic())
+            && text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    };
+    match url.split_once(':') {
+        Some((scheme, rest)) if is_scheme(scheme) => (scheme.to_lowercase(), rest),
+        _ => (String::new(), url),
+    }
+}
+
+/// The host and port, as written, of what follows a URL's scheme: those between `//` and
+/// the path, query or fragment, without any user and password
+fn split_netloc(rest: &str) -> (&str, &str) {
+    let netloc = match rest.strip_prefix("//") {
+        Some(rest) => &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())],
+        None => "",
+    };
+    let host_and_port = match netloc.rsplit_once('@') {
+        Some((_user, host_and_port)) => host_and_port,
+        None => netloc,
+    };
+    // an IPv6 host is written in brackets
+    let Some(bracketed) = host_and_port.strip_prefix('[') else {
+        return host_and_port.split_once(':').unwrap_or((host_and_port, ""));
+    };
+    let (host, after) = bracketed.split_once(']').unwrap_or((bracketed, ""));
+    let (_, port) = after.split_once(':').unwrap_or((after, ""));
+    (host, port)
+}
+
+/// The port number; none for no port, or port 0
+fn parse_port(port: &str) -> Result<Option<u16>, String> {
+    if port.is_empty() {
+        return Ok(None);
+    }
+    if !port.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!(
+            "Port could not be cast to integer value as '{port}'"
+        ));
+    }
+    let number: u16 = port
+        .parse()
+        .map_err(|_| "Port out of range 0-65535".to_owned())?;
+    Ok((number != 0).then_some(number))
 }
 
 #[cfg(test)]

@@ -37,7 +37,11 @@ impl Scalar {
         match self {
             Scalar::Int(number) => (*number).into(),
             Scalar::Float(number) => {
-                serde_json::Number::from_f64(*number).map_or(Value::Null, Value::Number)
+                // JSON has no number that is not finite
+                match serde_json::Number::from_f64(*number) {
+                    Some(number) => Value::Number(number),
+                    None => Value::Null,
+                }
             }
             Scalar::Str(text) => text.clone().into(),
         }
@@ -200,23 +204,7 @@ impl DeviceCalibration {
             "CouplerCalibration",
             |record| read_coupler(record, coupling),
         )?;
-        let discriminators = seed
-            .discriminators
-            .iter()
-            .map(|(name, qubits)| {
-                let qubits = qubits
-                    .iter()
-                    .map(|(qubit, values)| {
-                        let values = values
-                            .iter()
-                            .map(|(key, value)| (key.clone(), value.to_value()))
-                            .collect::<Map<_, _>>();
-                        (qubit.clone(), Value::Object(values))
-                    })
-                    .collect::<Map<_, _>>();
-                (name.clone(), Value::Object(qubits))
-            })
-            .collect();
+        let discriminators = discriminators_of(seed);
         Ok(Self {
             name: config.general_config.name.clone(),
             version: config.general_config.version.clone(),
@@ -235,47 +223,16 @@ impl DeviceCalibration {
         let qubits = to_tables(&self.qubits)?;
         let resonators = to_tables(self.resonators.as_deref().unwrap_or_default())?;
         let couplers = to_tables(self.couplers.as_deref().unwrap_or_default())?;
-        let units = |tables: &[Map<String, Value>]| -> Value {
-            let Some(first) = tables.first() else {
-                return Value::Object(Map::new());
-            };
-            let skipped = ["id", "name", "short_name", "control_qubit", "target_qubit"];
-            Value::Object(
-                first
-                    .iter()
-                    .filter(|(key, value)| !value.is_null() && !skipped.contains(&key.as_str()))
-                    .map(|(key, value)| {
-                        let unit = value.get("unit").unwrap_or(value);
-                        (key.clone(), unit.clone())
-                    })
-                    .collect(),
-            )
-        };
-        let scalars = |tables: &[Map<String, Value>]| -> Value {
-            tables
-                .iter()
-                .map(|table| {
-                    let record = table
-                        .iter()
-                        .filter(|(_, value)| !value.is_null())
-                        .map(|(key, value)| {
-                            (key.clone(), value.get("value").unwrap_or(value).clone())
-                        })
-                        .collect::<Map<_, _>>();
-                    Value::Object(record)
-                })
-                .collect()
-        };
         let mut unit_tables = Map::new();
-        unit_tables.insert("qubit".to_owned(), units(&qubits));
-        unit_tables.insert("coupler".to_owned(), units(&couplers));
-        unit_tables.insert("readout_resonator".to_owned(), units(&resonators));
+        unit_tables.insert("qubit".to_owned(), units_of(&qubits));
+        unit_tables.insert("coupler".to_owned(), units_of(&couplers));
+        unit_tables.insert("readout_resonator".to_owned(), units_of(&resonators));
         unit_tables.insert("discriminators".to_owned(), Value::Object(Map::new()));
         let mut config = Map::new();
         config.insert("units".to_owned(), unit_tables.into());
-        config.insert("qubit".to_owned(), scalars(&qubits));
-        config.insert("coupler".to_owned(), scalars(&couplers));
-        config.insert("readout_resonator".to_owned(), scalars(&resonators));
+        config.insert("qubit".to_owned(), values_of(&qubits));
+        config.insert("coupler".to_owned(), values_of(&couplers));
+        config.insert("readout_resonator".to_owned(), values_of(&resonators));
         if let Some(discriminators) = &self.discriminators {
             config.insert("discriminators".to_owned(), discriminators.clone().into());
         }
@@ -312,20 +269,70 @@ pub fn save_calibration_seed(
     std::fs::write(file, pytoml::dumps(&seed)).map_err(|error| ConfigError::io(file, error))
 }
 
+/// Each record as a table of its fields
+// generic over `T`: a qubit's, resonator's or coupler's calibration
 fn to_tables<T: Serialize>(items: &[T]) -> Result<Vec<Map<String, Value>>, ConfigError> {
-    items
-        .iter()
-        .map(|item| {
-            serde_json::to_value(item)
-                .and_then(serde_json::from_value)
-                .map_err(|error| ConfigError::Refused(error.to_string()))
-        })
-        .collect()
+    let mut tables = Vec::with_capacity(items.len());
+    for item in items {
+        let table = serde_json::to_value(item)
+            .and_then(serde_json::from_value)
+            .map_err(|error| ConfigError::Refused(error.to_string()))?;
+        tables.push(table);
+    }
+    Ok(tables)
+}
+
+/// Each field's unit, as the first of the records gives it
+fn units_of(tables: &[Map<String, Value>]) -> Value {
+    let mut units = Map::new();
+    let skipped = ["id", "name", "short_name", "control_qubit", "target_qubit"];
+    if let Some(first) = tables.first() {
+        for (key, value) in first {
+            if !value.is_null() && !skipped.contains(&key.as_str()) {
+                let unit = value.get("unit").unwrap_or(value);
+                units.insert(key.clone(), unit.clone());
+            }
+        }
+    }
+    Value::Object(units)
+}
+
+/// The records with each field's value without its unit
+fn values_of(tables: &[Map<String, Value>]) -> Value {
+    let mut records = Vec::with_capacity(tables.len());
+    for table in tables {
+        let mut record = Map::new();
+        for (key, value) in table {
+            if !value.is_null() {
+                record.insert(key.clone(), value.get("value").unwrap_or(value).clone());
+            }
+        }
+        records.push(Value::Object(record));
+    }
+    records.into()
+}
+
+/// The seed's discriminators: by their kind, then by qubit
+fn discriminators_of(seed: &CalibrationConfig) -> Map<String, Value> {
+    let mut discriminators = Map::new();
+    for (name, qubits) in &seed.discriminators {
+        let mut by_qubit = Map::new();
+        for (qubit, values) in qubits {
+            let mut table = Map::new();
+            for (key, value) in values {
+                table.insert(key.clone(), value.to_value());
+            }
+            by_qubit.insert(qubit.clone(), Value::Object(table));
+        }
+        discriminators.insert(name.clone(), Value::Object(by_qubit));
+    }
+    discriminators
 }
 
 type Seed = IndexMap<String, Scalar>;
 
 /// One record of the seed, its values with their units, and what is invalid in it
+// `'a`: it borrows the seed's record and the list its errors go to, for one reading of it
 struct Record<'a> {
     values: &'a Seed,
     units: Option<&'a IndexMap<String, String>>,
@@ -335,10 +342,11 @@ struct Record<'a> {
 
 impl Record<'_> {
     fn unit(&self, name: &str) -> String {
-        self.units
-            .and_then(|units| units.get(name))
-            .cloned()
-            .unwrap_or_default()
+        let unit = match self.units {
+            Some(units) => units.get(name),
+            None => None,
+        };
+        unit.cloned().unwrap_or_default()
     }
 
     fn fail(&mut self, name: &str, kind: &'static str, msg: String) {
@@ -353,6 +361,8 @@ impl Record<'_> {
         });
     }
 
+    /// The value coerced by `coerce`, noting what it refuses; none if missing or refused
+    // `T` is whatever it is coerced to, and `FnOnce` a coercion that is called once
     fn coerced<T>(&mut self, name: &str, coerce: impl FnOnce(&Value) -> Coerced<T>) -> Option<T> {
         match coerce(&self.values.get(name)?.to_value()) {
             Ok(value) => Some(value),
@@ -429,6 +439,8 @@ impl Record<'_> {
     }
 }
 
+/// Reads each record of a kind, refusing the first that is invalid
+// `read` is the reader of that kind, giving a `T`
 fn records<T>(
     seed: &CalibrationConfig,
     kind: &str,
@@ -508,30 +520,41 @@ fn read_resonator(record: &mut Record) -> ResonatorCalibration {
     }
 }
 
+/// The coupler's full name, as the seed gives it, or else of its qubits in the device
+/// config's coupling_dict
+fn full_name_of(
+    record: &mut Record,
+    id: Option<i64>,
+    coupling_dict: &IndexMap<String, (String, String)>,
+) -> Option<String> {
+    let full_name = record.coerced("full_name", to_str);
+    if record.values.contains_key("full_name") {
+        return full_name;
+    }
+    let short_name = format!("u{}", id?);
+    let Some((first, second)) = coupling_dict.get(&short_name) else {
+        record.fail(
+            "full_name",
+            "value_error",
+            format!(
+                "Value error, coupler {short_name} is in neither the seed's names nor the \
+                 device config's coupling_dict"
+            ),
+        );
+        return None;
+    };
+    Some(format!("{first}_{second}"))
+}
+
 fn read_coupler(
     record: &mut Record,
     coupling_dict: &IndexMap<String, (String, String)>,
 ) -> CouplerCalibration {
     let id = record.id('u', false);
-    let mut full_name = record.coerced("full_name", to_str);
-    if !record.values.contains_key("full_name")
-        && let Some(id) = id
-    {
-        let short_name = format!("u{id}");
-        match coupling_dict.get(&short_name) {
-            Some((first, second)) => full_name = Some(format!("{first}_{second}")),
-            None => record.fail(
-                "full_name",
-                "value_error",
-                format!(
-                    "Value error, coupler {short_name} is in neither the seed's names nor the \
-                     device config's coupling_dict"
-                ),
-            ),
-        }
-    }
+    let full_name = full_name_of(record, id, coupling_dict);
     let mut control_qubit = record.coerced("control_qubit", to_str);
     let mut target_qubit = record.coerced("target_qubit", to_str);
+    // a coupler that does not say its control and target takes its name's order
     if let Some(name) = &full_name
         && control_qubit.is_none()
     {
