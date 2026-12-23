@@ -4,6 +4,7 @@
 
 - [Design](design.md)
 - [Roadmap](roadmap.md)
+- [Rust for Python readers](rust-for-python-readers.md)
 - [Reference]()
   - [OpenQASM 3](reference/openqasm.md)
   - [What a program is refused for](reference/errors.md)

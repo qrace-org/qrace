@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `AGENTS.md`, and the layout rules in `CONTRIBUTING.md`.
+- Readable-code rules in `CONTRIBUTING.md`, and a page of the book on the Rust this code uses, for Python readers.
 - A snapshot of what each circuit of tergite-backend's corpus compiles to, which `cargo test` checks, and a
   performance suite run by hand that fails if a measure is more than a tenth worse than its baseline:
   `cargo test --release -p rfqontrol --test performance -- --ignored --nocapture`.
