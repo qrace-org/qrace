@@ -304,14 +304,14 @@ impl Converter<'_> {
     /// Does the statements of a block, which has constants, variables and aliases of its own.
     pub(super) fn add_block(&mut self, block: &[Statement]) -> Result<()> {
         self.open_block();
-        let result = self.add_statements(block);
+        let result = self.add_body(block);
         self.close_block();
         result
     }
 
     /// Runs the body of a loop once, and says whether the loop goes on.
     fn run_body(&mut self, block: &[Statement]) -> Result<bool> {
-        let result = self.add_statements(block);
+        let result = self.add_body(block);
         let jump = self.jump;
         if jump != Some(Jump::Return) {
             self.jump = None;

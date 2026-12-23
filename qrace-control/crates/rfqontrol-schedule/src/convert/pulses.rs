@@ -572,9 +572,19 @@ impl Pulses {
         variables: &Variables,
     ) -> Result<Waveform> {
         let span = expression.span;
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let waveform = self.get_any_waveform(expression, variables)?;
-        if let Waveform::Samples(samples) = &waveform {
+        let waveform = match &expression.kind {
+            ExpressionKind::FunctionCall { name, arguments } => self
+                .get_waveform_of_call(span, &name.name, arguments, variables)
+                .map_err(|error| in_function(error, &name.name)),
+            _ => self.get_written_waveform(expression, variables),
+        };
+        self.count_samples(span, waveform)
+    }
+
+    /// Counts the samples of a waveform that is worked out sample by sample.
+    #[inline(never)]
+    fn count_samples(&self, span: Span, waveform: Result<Waveform>) -> Result<Waveform> {
+        if let Ok(Waveform::Samples(samples)) = &waveform {
             let count = self.samples.get().saturating_add(samples.len());
             self.samples.set(count);
             if count > MAX_ALL_SAMPLES {
@@ -582,13 +592,19 @@ impl Pulses {
                     "the waveforms of the program that are worked out sample by sample have \
                      more than {MAX_ALL_SAMPLES} samples in all"
                 );
-                return Err(invalid(&message));
+                return Err(get_error(ErrorKind::InvalidInput, span, &message));
             }
         }
-        Ok(waveform)
+        waveform
     }
 
-    fn get_any_waveform(&self, expression: &Expression, variables: &Variables) -> Result<Waveform> {
+    /// A waveform that is not a call.
+    #[inline(never)]
+    fn get_written_waveform(
+        &self,
+        expression: &Expression,
+        variables: &Variables,
+    ) -> Result<Waveform> {
         let span = expression.span;
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         match &expression.kind {
@@ -605,9 +621,6 @@ impl Pulses {
                 let samples = values.iter().map(|value| get_complex(value, variables));
                 Ok(Waveform::Samples(samples.collect::<Result<_>>()?))
             }
-            ExpressionKind::FunctionCall { name, arguments } => self
-                .get_waveform_of_call(span, &name.name, arguments, variables)
-                .map_err(|error| in_function(error, &name.name)),
             _ => {
                 let message = "expected a waveform: a name of one, a list of samples, or a call \
                      such as gaussian(0.5, 20ns, 5ns)";
@@ -616,7 +629,59 @@ impl Pulses {
         }
     }
 
+    /// The waveform a call makes. A waveform may be made of others, one inside another, so
+    /// what takes waveforms is in methods of its own, and the frames they keep small.
     fn get_waveform_of_call(
+        &self,
+        span: Span,
+        name: &str,
+        arguments: &[Expression],
+        variables: &Variables,
+    ) -> Result<Waveform> {
+        match (name, arguments) {
+            ("scale", [waveform, factor]) => {
+                let waveform = self.get_waveform(waveform, variables)?;
+                Ok(waveform.get_scaled(get_complex(factor, variables)?))
+            }
+            ("phase_shift", [waveform, angle]) => {
+                self.get_shifted_waveform(waveform, angle, variables)
+            }
+            ("mix" | "sum", [first, second]) => {
+                self.get_combined_waveform(span, name, [first, second], variables)
+            }
+            _ => self.get_generated_waveform(span, name, arguments, variables),
+        }
+    }
+
+    fn get_shifted_waveform(
+        &self,
+        waveform: &Expression,
+        angle: &Expression,
+        variables: &Variables,
+    ) -> Result<Waveform> {
+        let waveform = self.get_waveform(waveform, variables)?;
+        let angle = variables.get_angle(angle)?;
+        Ok(waveform.get_scaled(Complex64::from_polar(1.0, angle)))
+    }
+
+    /// The samples of two waveforms, multiplied for `mix` and added for `sum`.
+    fn get_combined_waveform(
+        &self,
+        span: Span,
+        name: &str,
+        of: [&Expression; 2],
+        variables: &Variables,
+    ) -> Result<Waveform> {
+        let first = self.get_waveform(of[0], variables)?;
+        let (length, first) = (first.get_duration(), first.get_samples(of[0].span)?);
+        let second = self.get_waveform(of[1], variables)?;
+        let (other_length, second) = (second.get_duration(), second.get_samples(of[1].span)?);
+        combine_samples(span, name, (length, &first), (other_length, &second))
+    }
+
+    /// What a call makes that takes no waveform.
+    #[inline(never)]
+    fn get_generated_waveform(
         &self,
         span: Span,
         name: &str,
@@ -657,15 +722,6 @@ impl Pulses {
                 sigma: get_length(sigma, "sigma")?,
                 beta: get_real(beta, variables)?,
             }),
-            ("scale", [waveform, factor]) => {
-                let waveform = self.get_waveform(waveform, variables)?;
-                Ok(waveform.get_scaled(get_complex(factor, variables)?))
-            }
-            ("phase_shift", [waveform, angle]) => {
-                let waveform = self.get_waveform(waveform, variables)?;
-                let angle = variables.get_angle(angle)?;
-                Ok(waveform.get_scaled(Complex64::from_polar(1.0, angle)))
-            }
             ("sine", [amplitude, duration, frequency, phase]) => {
                 let amplitude = get_complex(amplitude, variables)?;
                 let times = get_times(get_length(duration, "duration")?, span)?;
@@ -699,27 +755,6 @@ impl Pulses {
                 };
                 let times = get_times(duration, span)?;
                 Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
-            }
-            ("mix" | "sum", [first, second]) => {
-                let get_sampled = |waveform: &Expression| -> Result<(f64, Vec<Complex64>)> {
-                    let found = self.get_waveform(waveform, variables)?;
-                    Ok((found.get_duration(), found.get_samples(waveform.span)?))
-                };
-                let (length, first) = get_sampled(first)?;
-                let (other_length, second) = get_sampled(second)?;
-                if first.len() != second.len() {
-                    let message = format!(
-                        "'{name}' takes two waveforms of one length: these are {} ns and {} ns",
-                        get_nanoseconds(length),
-                        get_nanoseconds(other_length)
-                    );
-                    return Err(invalid(&message));
-                }
-                let pairs = first.iter().zip(&second);
-                Ok(Waveform::Samples(match name {
-                    "mix" => pairs.map(|(first, second)| first * second).collect(),
-                    _ => pairs.map(|(first, second)| first + second).collect(),
-                }))
             }
             ("sine", _) => Err(wrong(
                 4,
@@ -758,6 +793,29 @@ impl Pulses {
             }
         }
     }
+}
+
+/// The samples of two waveforms of a length each, multiplied for `mix` and added for `sum`.
+#[inline(never)]
+fn combine_samples(
+    span: Span,
+    name: &str,
+    (length, first): (f64, &[Complex64]),
+    (other_length, second): (f64, &[Complex64]),
+) -> Result<Waveform> {
+    if first.len() != second.len() {
+        let message = format!(
+            "'{name}' takes two waveforms of one length: these are {} ns and {} ns",
+            get_nanoseconds(length),
+            get_nanoseconds(other_length)
+        );
+        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+    }
+    let pairs = first.iter().zip(second);
+    Ok(Waveform::Samples(match name {
+        "mix" => pairs.map(|(first, second)| first * second).collect(),
+        _ => pairs.map(|(first, second)| first + second).collect(),
+    }))
 }
 
 /// A generator of OpenPulse, sampled at the middle of each nanosecond from its definition

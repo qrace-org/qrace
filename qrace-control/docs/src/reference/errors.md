@@ -49,4 +49,5 @@ Not every refusal has one. Messages are not an interface; details are.
 | `measurement_size` | `MeasurementSize` | `qubits`, `bits` (numbers) | |
 | `register_size` | `RegisterSize` | `name`, `written` | From `inspect_program`. |
 | `too_many_operations` | `TooManyOperations` | `max` | See `max_operations`. |
+| `too_deep` | `TooDeep` | `max` | Blocks, calls, gate definitions, calibrations and includes inside one another, more than [`max` of them](./openqasm.md#limits). |
 | `unthresholded_condition` | `UnthresholdedCondition` | `bit` | An `if` on a measurement of a device with numbered acquisitions. |

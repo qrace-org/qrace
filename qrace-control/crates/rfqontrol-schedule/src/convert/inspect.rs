@@ -16,16 +16,17 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Operand, Span, Statement,
-    StatementKind,
+    self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Operand, Program, Span,
+    Statement, StatementKind,
 };
 use rfqontrol_qasm::{get_highest_hardware_qubit, parse};
 use serde::Serialize;
 
 use super::calibrations::is_of_calibration;
 use super::options::get_error_in_file;
+use super::options::{Trees, get_tree, parse_includes};
 use super::values::{Value, Variables};
-use super::{GATE_LIBRARIES, MAX_DEPTH, get_error};
+use super::{GATE_LIBRARIES, MAX_DEPTH, MAX_LEVELS, get_error, get_too_deep};
 
 /// What a program declares.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -78,10 +79,14 @@ pub struct ExternSummary {
 
 struct Inspection<'a> {
     includes: &'a BTreeMap<String, String>,
+    /// The files that are included, parsed.
+    trees: Trees,
     constants: Variables,
     summary: ProgramSummary,
     included: Vec<String>,
     depth: usize,
+    /// How many blocks and files are inside one another.
+    levels: usize,
     /// Why each constant that could not be worked out could not, by its name.
     failed: BTreeMap<String, Error>,
     /// The text of the file that is read.
@@ -99,23 +104,27 @@ pub fn inspect_program(
     program: &str,
     includes: &BTreeMap<String, String>,
 ) -> Result<ProgramSummary> {
+    // What does not parse is said before what a file that it includes is wrong with.
+    let tree = parse(program)?;
     let mut inspection = Inspection {
         includes,
+        trees: parse_includes(&tree.statements, includes),
         constants: Variables::default(),
         summary: ProgramSummary::default(),
         included: Vec::new(),
         depth: 0,
+        levels: 0,
         failed: BTreeMap::new(),
         text: String::new(),
         calibration: None,
     };
-    inspection.add_text(program)?;
+    inspection.add_tree(program, &tree)?;
     Ok(inspection.summary)
 }
 
 impl Inspection<'_> {
-    fn add_text(&mut self, text: &str) -> Result<()> {
-        let tree = parse(text)?;
+    /// Reads the text of a program or of a file, and the tree it was parsed into.
+    fn add_tree(&mut self, text: &str, tree: &Program) -> Result<()> {
         let highest = get_highest_hardware_qubit(text)?;
         self.summary.highest_hardware_qubit = self.summary.highest_hardware_qubit.max(highest);
         let outer = std::mem::replace(&mut self.text, text.to_owned());
@@ -125,11 +134,19 @@ impl Inspection<'_> {
     }
 
     fn add_block(&mut self, statements: &[Statement]) -> Result<()> {
+        let Some(first) = statements.first() else {
+            return Ok(());
+        };
+        if self.levels >= MAX_LEVELS {
+            return Err(get_too_deep(first.span));
+        }
+        self.levels += 1;
         self.constants.open_block();
         self.depth += 1;
         let result = self.add_statements(statements);
         self.depth -= 1;
         self.constants.close_block();
+        self.levels -= 1;
         result
     }
 
@@ -319,8 +336,13 @@ impl Inspection<'_> {
                 "the file '{filename}' is included from inside itself, or too deep"
             )));
         }
+        if self.levels >= MAX_LEVELS {
+            return Err(get_too_deep(span));
+        }
+        self.levels += 1;
         self.included.push(filename.to_owned());
-        let result = self.add_text(text);
+        let result = get_tree(&self.trees, filename).and_then(|tree| self.add_tree(text, &tree));
+        self.levels -= 1;
         self.included.pop();
         result.map_err(|error: Error| get_error_in_file(error, Some(filename), span))
     }

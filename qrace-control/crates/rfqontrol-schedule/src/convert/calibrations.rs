@@ -70,6 +70,26 @@ enum Filter {
     Weights(Vec<f64>),
 }
 
+/// The angles of a gate, and for each set of qubits it is on, the qubits and the number of
+/// its `defcal`.
+type Calibrated = (Vec<f64>, Vec<(Vec<String>, Option<usize>)>);
+
+/// What a `defcal` whose body is being done has of what uses it.
+struct OpenCalibration {
+    calibration: Box<Calibration>,
+    /// The values of the arguments that the body has by name.
+    values: Vec<(String, Value)>,
+    /// The qubits and tracks that the body starts on.
+    busy: Vec<String>,
+    outside: Variables,
+    outer_names: BTreeMap<String, String>,
+    outer_used: Vec<String>,
+    outer_start: Option<String>,
+    outer_held: Vec<String>,
+    outer_returned: bool,
+    is_timed: bool,
+}
+
 impl Converter<'_> {
     /// Accepts `extern` of a function that is built in, which changes nothing, and
     /// refuses any other: a program cannot bring functions of its own.
@@ -235,6 +255,64 @@ impl Converter<'_> {
         values: &[Value],
         operands: &[Operand],
     ) -> Result<bool> {
+        let Some(found) = self.find_calibrations(span, gate, values, operands)? else {
+            return Ok(false);
+        };
+        let (angles, places) = &*found;
+        for (qubits, found) in places {
+            self.add_on_qubits(span, gate, values, angles, qubits, *found)?;
+        }
+        Ok(true)
+    }
+
+    /// Adds a gate on one set of qubits: by the `defcal` of that number, if there is one.
+    fn add_on_qubits(
+        &mut self,
+        span: Span,
+        gate: &str,
+        values: &[Value],
+        angles: &[f64],
+        qubits: &[String],
+        found: Option<usize>,
+    ) -> Result<()> {
+        check_are_distinct(span, gate, qubits)?;
+        match found {
+            Some(index) => self
+                .run_calibration(span, index, values, qubits, None, None)
+                .map(|_| ()),
+            None => self.add_without_calibration(span, gate, angles, qubits),
+        }
+    }
+
+    /// Adds a gate on qubits that none of its `defcal`s is for.
+    #[inline(never)]
+    fn add_without_calibration(
+        &mut self,
+        span: Span,
+        gate: &str,
+        angles: &[f64],
+        qubits: &[String],
+    ) -> Result<()> {
+        if angles.iter().any(|angle| !angle.to_degrees().is_finite()) {
+            let message = format!(
+                "'{gate}' has no 'defcal' for {}, and without one its arguments are angles",
+                get_list(qubits)
+            );
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        self.add_uncalibrated_gate(span, gate, angles, qubits)
+    }
+
+    /// The angles of a gate, and for each set of qubits it is on the number of its `defcal`;
+    /// none if the gate is not to be added by its `defcal`s.
+    #[inline(never)]
+    fn find_calibrations(
+        &mut self,
+        span: Span,
+        gate: &str,
+        values: &[Value],
+        operands: &[Operand],
+    ) -> Result<Option<Box<Calibrated>>> {
         // An argument of a 'defcal' may be of any type; one that is no number is no angle.
         let get_angle = |value: &Value| match value {
             Value::Integer(number) => *number as f64,
@@ -254,7 +332,7 @@ impl Converter<'_> {
         {
             // The gate has no `defcal` for qubits written like this; what is wrong with
             // them is said where the gate is added without one.
-            return Ok(false);
+            return Ok(None);
         }
         // One qubit goes with each qubit of the registers beside it.
         let get_qubits = |index: usize| -> Vec<String> {
@@ -272,7 +350,7 @@ impl Converter<'_> {
             .collect();
         if places.iter().all(|(_, found)| found.is_none()) {
             if expand::get_counts(gate).is_some() || self.definitions.contains_key(gate) {
-                return Ok(false);
+                return Ok(None);
             }
             let message = format!(
                 "no 'defcal' of '{gate}' is for {} with {}",
@@ -296,33 +374,7 @@ impl Converter<'_> {
                 }
             });
         }
-        for (qubits, found) in &places {
-            if let Some(twice) = qubits
-                .iter()
-                .find(|qubit| qubits.iter().filter(|other| other == qubit).count() > 1)
-            {
-                let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-                let error = get_error(ErrorKind::InvalidInput, span, &message);
-                return Err(error.with_detail(get_repeated(gate, twice)));
-            }
-            match found {
-                Some(index) => {
-                    self.run_calibration(span, *index, values, qubits, None, None)?;
-                }
-                None => {
-                    if angles.iter().any(|angle| !angle.to_degrees().is_finite()) {
-                        let message = format!(
-                            "'{gate}' has no 'defcal' for {}, and without one its arguments are \
-                             angles",
-                            get_list(qubits)
-                        );
-                        return Err(get_error(ErrorKind::InvalidInput, span, &message));
-                    }
-                    self.add_uncalibrated_gate(span, gate, &angles, qubits)?;
-                }
-            }
-        }
-        Ok(true)
+        Ok(Some(Box::new((angles, places))))
     }
 
     /// Adds a gate that has a `defcal` for other qubits than these.
@@ -459,7 +511,30 @@ impl Converter<'_> {
         label: Option<&str>,
         bit: Option<&str>,
     ) -> Result<bool> {
-        let calibration = self.pulses.calibrations[index].clone();
+        // A body that uses a calibration comes back here, so what there is to do before and
+        // after it is in methods of its own, and the frame of this one small.
+        let mut open = self.open_calibration(index, given, qubits, bit);
+        let values = std::mem::take(&mut open.values);
+        let calibration = &open.calibration;
+        let result = self.add_from_file(Some(span), calibration.file.as_ref(), |converter| {
+            for (name, value) in values {
+                converter.add_calibration_argument(span, calibration, &name, value)?;
+            }
+            converter.add_calibration_statements(span, &calibration.body, label)
+        });
+        self.close_calibration(open, qubits, result)
+    }
+
+    /// Makes the converter see what the body of a `defcal` sees, on these qubits.
+    #[inline(never)]
+    fn open_calibration(
+        &mut self,
+        index: usize,
+        given: &[Value],
+        qubits: &[String],
+        bit: Option<&str>,
+    ) -> Box<OpenCalibration> {
+        let calibration = Box::new(self.pulses.calibrations[index].clone());
         let mut values = Vec::new();
         for (argument, value) in calibration.arguments.iter().zip(given) {
             if let Argument::Name(name) = argument {
@@ -501,12 +576,40 @@ impl Converter<'_> {
         self.pulses.open_scope();
         let outer_returned = std::mem::replace(&mut self.pulses.is_returned, false);
         let is_timed = self.open_calibration_block();
-        let result = self.add_from_file(Some(span), calibration.file.as_ref(), |converter| {
-            for (name, value) in values {
-                converter.add_calibration_argument(span, &calibration, &name, value)?;
-            }
-            converter.add_calibration_statements(span, &calibration.body, label)
-        });
+        Box::new(OpenCalibration {
+            calibration,
+            values,
+            busy,
+            outside,
+            outer_names,
+            outer_used,
+            outer_start,
+            outer_held,
+            outer_returned,
+            is_timed,
+        })
+    }
+
+    /// Comes back from the body of a `defcal`, which gave `result`, to what uses it.
+    #[inline(never)]
+    fn close_calibration(
+        &mut self,
+        open: Box<OpenCalibration>,
+        qubits: &[String],
+        result: Result<()>,
+    ) -> Result<bool> {
+        let OpenCalibration {
+            calibration,
+            values: _,
+            mut busy,
+            outside,
+            outer_names,
+            outer_used,
+            outer_start,
+            outer_held,
+            outer_returned,
+            is_timed,
+        } = *open;
         if is_timed {
             self.close_calibration_block(Some(&calibration.name), qubits);
         }
@@ -623,7 +726,7 @@ impl Converter<'_> {
         });
         let allowed = self.registers.set_allows_hardware(true);
         let is_opened = self.tracks.open_unit(self.schedule.operations.len());
-        let result = self.add_statements(body);
+        let result = self.add_body(body);
         if is_opened {
             self.tracks.close_unit();
         }
@@ -638,6 +741,8 @@ impl Converter<'_> {
 
     /// Adds a statement that only a calibration has, or that it has in its own way, and says
     /// whether it did: one that it did not is added as it is anywhere in a program.
+    // Kept apart, as what every nested statement goes through: it keeps a small frame.
+    #[inline(never)]
     pub(super) fn add_in_calibration(&mut self, statement: &Statement) -> Result<bool> {
         let Some(body) = self.pulses.bodies.last().cloned() else {
             return Ok(false);
@@ -1512,6 +1617,18 @@ fn is_type_of_calibration(classical_type: &ClassicalType) -> bool {
             | ClassicalTypeKind::FrameType
             | ClassicalTypeKind::WaveformType
     )
+}
+
+/// Refuses a gate that is on one qubit twice.
+#[inline(never)]
+fn check_are_distinct(span: Span, gate: &str, qubits: &[String]) -> Result<()> {
+    let is_twice = |qubit: &&String| qubits.iter().filter(|other| other == qubit).count() > 1;
+    let Some(twice) = qubits.iter().find(is_twice) else {
+        return Ok(());
+    };
+    let message = format!("'{gate}' is on one qubit twice: '{twice}'");
+    let error = get_error(ErrorKind::InvalidInput, span, &message);
+    Err(error.with_detail(get_repeated(gate, twice)))
 }
 
 /// Adds the statements of a body and of every block in it, whether or not it is run.

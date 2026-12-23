@@ -22,13 +22,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use rfqontrol_error::{Detail, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     Expression, ExpressionKind, GateModifierName, Identifier, Operand, QuantumGateModifier, Span,
-    StatementKind,
+    Statement, StatementKind,
 };
 
 use super::registers::Registers;
+use super::values::Variables;
 use super::values::{Number, Value};
 use super::{
-    Converter, get_arity_error, get_count, get_error, get_repeated, get_sizes_differ, in_gate,
+    Converter, Definition, get_arity_error, get_count, get_error, get_repeated, get_sizes_differ,
+    in_gate,
 };
 
 /// The most qubits one modifier has a gate with a `defcal` controlled by.
@@ -82,6 +84,28 @@ struct Pushed {
     is_inverse: bool,
     /// How many times the body is done.
     times: u64,
+}
+
+/// A definition that is to be done gate by gate.
+struct DoneBody {
+    definition: Definition,
+    angles: BTreeMap<String, Value>,
+    /// The qubits of each operand.
+    registers: Vec<Vec<String>>,
+    /// Its statements, with the modifiers of the gate.
+    body: Vec<Statement>,
+    /// How many turns the registers take.
+    count: usize,
+}
+
+impl Pushed {
+    /// No modifier: the body is done once.
+    fn once() -> Self {
+        Self {
+            times: 1,
+            ..Self::default()
+        }
+    }
 }
 
 /// What a modifier does to a gate, with its argument worked out.
@@ -200,6 +224,8 @@ impl Converter<'_> {
     /// Adds a gate by a `defcal`, and says whether it did: it did not if neither the gate,
     /// nor the gate it is by name with its modifiers, nor a gate of its body has one for
     /// these qubits.
+    // Kept apart, as what every nested statement goes through: it keeps a small frame.
+    #[inline(never)]
     pub(super) fn add_by_calibration(
         &mut self,
         span: Span,
@@ -216,6 +242,22 @@ impl Converter<'_> {
         if modifiers.is_empty() {
             return self.add_plain_gate(span, gate, arguments, None, operands);
         }
+        self.add_modified_gate(span, modifiers, name, arguments, operands)
+    }
+
+    /// Adds a gate that has modifiers as [`Converter::add_by_calibration`] does. It is apart,
+    /// so that a gate without them, which calibrations use one another by, keeps a small
+    /// frame on the stack.
+    #[inline(never)]
+    fn add_modified_gate(
+        &mut self,
+        span: Span,
+        modifiers: &[QuantumGateModifier],
+        name: &Identifier,
+        arguments: &[Expression],
+        operands: &[Operand],
+    ) -> Result<bool> {
+        let gate = name.name.as_str();
         let Some(changes) = self.get_changes(modifiers)? else {
             return Ok(false);
         };
@@ -288,24 +330,31 @@ impl Converter<'_> {
         if !is_calibrated && !is_library && !self.is_done_gate_by_gate(gate) {
             return Ok(false);
         }
-        let values = match values {
-            Some(values) => values.to_vec(),
-            None => self
-                .get_values(arguments)
-                .map_err(|error| in_gate(error, gate))?,
-        };
+        let values = self.get_gate_values(gate, arguments, values)?;
         if is_calibrated {
             let is_added = self.add_calibrated_gate(span, gate, &values, operands)?;
             if is_added || !(is_library || self.is_done_gate_by_gate(gate)) {
                 return Ok(is_added);
             }
         }
-        let plain = Pushed {
-            times: 1,
-            ..Pushed::default()
-        };
-        self.add_defined_gate(span, gate, &values, operands, &plain)?;
+        self.add_defined_gate(span, gate, &values, operands, &Pushed::once())?;
         Ok(true)
+    }
+
+    /// The values of the arguments of a gate: `values` if it has them already.
+    #[inline(never)]
+    fn get_gate_values(
+        &self,
+        gate: &str,
+        arguments: &[Expression],
+        values: Option<&[Value]>,
+    ) -> Result<Vec<Value>> {
+        match values {
+            Some(values) => Ok(values.to_vec()),
+            None => self
+                .get_values(arguments)
+                .map_err(|error| in_gate(error, gate)),
+        }
     }
 
     fn get_values(&self, arguments: &[Expression]) -> Result<Vec<Value>> {
@@ -437,10 +486,88 @@ impl Converter<'_> {
         operands: &[Operand],
         pushed: &Pushed,
     ) -> Result<()> {
+        // A body that uses a definition comes back here, so what there is to do before the
+        // body and around it is in methods of its own, and the frame of this one small.
+        let Some(done) = self.get_done_body(span, gate, values, operands, pushed)? else {
+            return Ok(());
+        };
+        for turn in 0..done.count {
+            self.add_turn(span, gate, &done, turn, pushed)?;
+        }
+        Ok(())
+    }
+
+    /// Does the body of a definition once, on the qubits of that turn of its registers.
+    fn add_turn(
+        &mut self,
+        span: Span,
+        gate: &str,
+        done: &DoneBody,
+        turn: usize,
+        pushed: &Pushed,
+    ) -> Result<()> {
+        let outside = self.open_turn(span, gate, done, turn, pushed)?;
+        let result = self.add_from_file(Some(span), done.definition.file.as_ref(), |converter| {
+            for _ in 0..pushed.times {
+                converter.add_body(&done.body)?;
+            }
+            Ok(())
+        });
+        self.registers.close_block();
+        self.variables = *outside;
+        result
+    }
+
+    /// Makes the converter see what the body of a definition sees, and gives back what it
+    /// saw.
+    #[inline(never)]
+    fn open_turn(
+        &mut self,
+        span: Span,
+        gate: &str,
+        done: &DoneBody,
+        turn: usize,
+        pushed: &Pushed,
+    ) -> Result<Box<Variables>> {
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let qubits: Vec<&String> = done
+            .registers
+            .iter()
+            .map(|qubits| &qubits[turn % qubits.len()])
+            .collect();
+        let is_twice = |(index, qubit): &(usize, &&String)| qubits[..*index].contains(qubit);
+        if let Some((_, twice)) = qubits.iter().enumerate().find(is_twice) {
+            let message = format!("'{gate}' is on one qubit twice: '{twice}'");
+            return Err(invalid(span, &message).with_detail(get_repeated(gate, twice)));
+        }
+        let inside = self
+            .variables
+            .get_for_gate(done.angles.clone(), !self.pulses.bodies.is_empty());
+        let outside = std::mem::replace(&mut self.variables, inside);
+        self.registers.open_block();
+        let names = (0..pushed.control_count).map(get_control_name);
+        let names = names.chain(done.definition.qubits.iter().cloned());
+        for (name, qubit) in names.zip(&qubits) {
+            self.registers
+                .add_argument(&name, Registers::get_qubit_argument(qubit));
+        }
+        Ok(Box::new(outside))
+    }
+
+    /// What doing a definition gate by gate takes; none if there is no such definition.
+    #[inline(never)]
+    fn get_done_body(
+        &mut self,
+        span: Span,
+        gate: &str,
+        values: &[Value],
+        operands: &[Operand],
+        pushed: &Pushed,
+    ) -> Result<Option<Box<DoneBody>>> {
         let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let definition = self.definitions.get(gate);
         let Some(definition) = definition.or_else(|| self.ruled.library.get(gate)).cloned() else {
-            return Ok(());
+            return Ok(None);
         };
         if values.len() != definition.angles.len() {
             let message = format!(
@@ -553,40 +680,13 @@ impl Converter<'_> {
         if pushed.is_inverse {
             body.reverse();
         }
-        for turn in 0..count {
-            let qubits: Vec<&String> = registers
-                .iter()
-                .map(|qubits| &qubits[turn % qubits.len()])
-                .collect();
-            let is_twice = |(index, qubit): &(usize, &&String)| qubits[..*index].contains(qubit);
-            if let Some((_, twice)) = qubits.iter().enumerate().find(is_twice) {
-                let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-                return Err(invalid(span, &message).with_detail(get_repeated(gate, twice)));
-            }
-            let inside = self
-                .variables
-                .get_for_gate(angles.clone(), !self.pulses.bodies.is_empty());
-            let outside = std::mem::replace(&mut self.variables, inside);
-            self.registers.open_block();
-            let names = (0..pushed.control_count).map(get_control_name);
-            let names = names.chain(definition.qubits.iter().cloned());
-            for (name, qubit) in names.zip(&qubits) {
-                self.registers
-                    .add_argument(&name, Registers::get_qubit_argument(qubit));
-            }
-            let result = self.add_from_file(Some(span), definition.file.as_ref(), |converter| {
-                for _ in 0..pushed.times {
-                    for statement in &body {
-                        converter.add_statement(statement)?;
-                    }
-                }
-                Ok(())
-            });
-            self.registers.close_block();
-            self.variables = outside;
-            result?;
-        }
-        Ok(())
+        Ok(Some(Box::new(DoneBody {
+            definition,
+            angles,
+            registers,
+            body,
+            count,
+        })))
     }
 }
 

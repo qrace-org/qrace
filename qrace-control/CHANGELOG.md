@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A program nests at most 64 levels deep, its blocks, calls, gate definitions, calibrations and
+  includes counted together, and a deeper one is refused with the detail `too_deep`. A program that
+  is accepted is converted in less than 1 MiB of stack in a debug build and 256 KiB in a release
+  build. Some that were converted before are refused, such as a subroutine that calls itself in an
+  `if` in a `for` more than 21 times, or a gate definition 64 deep that is used in a block.
 - `Schedule.assigned_bits` and `initialized_bits`: the bits a converted program gives a value
   other than by measuring into them, which its acquisitions do not show.
 - The OpenQASM gate `i`, the identity, as `id`; a program may define its own.
@@ -114,7 +119,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Subroutines that call one another 64 deep no longer overflow a 2 MiB stack in a debug build.
+- No program overflows the stack and aborts the process: not one whose subroutines, calibrations,
+  gate definitions, blocks and includes nest in one another, nor gate definitions that come to use
+  one another.
 - `complex[complex[...]]` types nested without end no longer overflow the stack of the parser,
   which refuses them.
 - An emulated sequencer with `sync_en` whose program has a `wait_sync` waits for every armed one with

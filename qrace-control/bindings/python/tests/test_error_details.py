@@ -182,6 +182,13 @@ def test_the_operations_allowed_are_a_detail():
     assert raised.value.detail == errors.TooManyOperations(1)
 
 
+def test_how_deep_a_program_nests_is_a_detail():
+    with pytest.raises(RfqontrolError) as raised:
+        convert_to_schedule(_HEADER + "def f() { if (true) { f(); } } f();")
+
+    assert raised.value.detail == errors.TooDeep(64)
+
+
 @pytest.mark.parametrize(
     "program, expected",
     [

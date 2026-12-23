@@ -1157,6 +1157,19 @@ An `extern` of a built-in function, such as `extern gaussian(complex, duration, 
 waveform;` or `extern capture_v1(frame, duration) -> bit;` in a `cal` block, changes nothing if it has as many
 arguments as the function takes; an `extern` of anything else is `Unsupported`.
 
+## Limits
+
+A program nests at most 64 levels deep, all of these counted together: the body of a block, a loop,
+a branch, a case, a box, a subroutine, a calibration or a `durationof`; an included file; a gate
+definition that is done; a gate that is given a duration; and a call that is given to another call.
+A deeper one is refused with [`too_deep`](./errors.md), so that no program can overflow the stack:
+so a subroutine that calls itself in an `if` in a `for` does so 21 times, though calls alone may be
+64 deep, and each `else if` of a chain is a level. `inspect_program` counts blocks and included
+files so.
+
+The deepest program that is accepted is parsed and converted in less than 1 MiB of stack in a debug
+build and 256 KiB in a release build: half of what a secondary thread of macOS has.
+
 ## Not converted yet
 
 These are `Unsupported`:

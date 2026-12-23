@@ -76,21 +76,21 @@ impl Converter<'_> {
         Ok(self.get_bits_value(&labels, is_register))
     }
 
-    /// Keeps what the bits an expression names are for when the expression is worked out,
-    /// if it names bits; returns whether it does.
-    pub(super) fn prepare_bits(&mut self, expression: &Expression) -> Result<bool> {
+    /// The bits that an expression names, if it names bits whose values are to be kept.
+    pub(super) fn get_named_bits(&self, expression: &Expression) -> Option<Operand> {
         if !self.has_bit_values {
-            return Ok(false);
+            return None;
         }
-        let Some(operand) = self.get_bits_operand(expression) else {
-            return Ok(false);
-        };
-        self.prepare_operand(&operand)?;
-        match self.get_known_bits(&operand)? {
-            Some(value) => self.variables.set_result(expression.span, value),
-            None => self.variables.clear_result(expression.span),
+        self.get_bits_operand(expression)
+    }
+
+    /// Keeps what bits are for when the expression that names them, at `span`, is worked out.
+    pub(super) fn keep_bits(&mut self, span: Span, operand: &Operand) -> Result<()> {
+        match self.get_known_bits(operand)? {
+            Some(value) => self.variables.set_result(span, value),
+            None => self.variables.clear_result(span),
         }
-        Ok(true)
+        Ok(())
     }
 
     /// Forgets what the bits of those labels were given and what was measured into them.

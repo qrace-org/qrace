@@ -20,7 +20,8 @@ use std::rc::Rc;
 
 use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    ClassicalType, ClassicalTypeKind, IOKeyword, Identifier, Span, Statement, StatementKind,
+    ClassicalType, ClassicalTypeKind, IOKeyword, Identifier, Program, Span, Statement,
+    StatementKind,
 };
 use rfqontrol_qasm::parse;
 use serde::{Deserialize, Serialize};
@@ -192,6 +193,82 @@ fn get_not_at_top(span: Span, what: &str) -> Error {
     get_error(ErrorKind::InvalidInput, span, &message)
 }
 
+/// The files that a program includes, and those that these do, as the parser read them.
+pub(super) type Trees = BTreeMap<String, Result<Rc<Program>>>;
+
+/// Parses the files that are included, before any of them is converted or read: the parser
+/// then runs where little is on the stack, however deep the includes are. What is wrong with
+/// a file is said where it is included.
+pub(super) fn parse_includes(
+    statements: &[Statement],
+    includes: &BTreeMap<String, String>,
+) -> Trees {
+    let mut trees = Trees::new();
+    let mut names = Vec::new();
+    add_included_names(statements, &mut names);
+    while let Some(name) = names.pop() {
+        if trees.contains_key(&name) || GATE_LIBRARIES.contains(&name.as_str()) {
+            continue;
+        }
+        let Some(text) = includes.get(&name) else {
+            continue;
+        };
+        let tree = parse(text).map(Rc::new);
+        if let Ok(tree) = &tree {
+            add_included_names(&tree.statements, &mut names);
+        }
+        trees.insert(name, tree);
+    }
+    trees
+}
+
+/// The names of the files that statements include, wherever in them.
+fn add_included_names(statements: &[Statement], names: &mut Vec<String>) {
+    for statement in statements {
+        match &statement.kind {
+            StatementKind::Include { filename } => names.push(filename.clone()),
+            StatementKind::CompoundStatement { statements: body }
+            | StatementKind::Box { body, .. }
+            | StatementKind::SubroutineDefinition { body, .. }
+            | StatementKind::CalibrationDefinition { body, .. }
+            | StatementKind::CalibrationStatement { body }
+            | StatementKind::WhileLoop { block: body, .. }
+            | StatementKind::ForInLoop { block: body, .. } => add_included_names(body, names),
+            StatementKind::BranchingStatement {
+                if_block,
+                else_block,
+                ..
+            } => {
+                add_included_names(if_block, names);
+                add_included_names(else_block, names);
+            }
+            StatementKind::SwitchStatement { cases, default, .. } => {
+                for (_, case) in cases {
+                    add_included_names(&case.statements, names);
+                }
+                if let Some(default) = default {
+                    add_included_names(&default.statements, names);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The tree of a file that is given and included.
+pub(super) fn get_tree(trees: &Trees, filename: &str) -> Result<Rc<Program>> {
+    let tree = trees.get(filename);
+    tree.expect("every file that is included is parsed before the program is read")
+        .clone()
+}
+
+/// What is around what is given a duration.
+struct Untimed {
+    schedule: Schedule,
+    tracks: Tracks,
+    id: u64,
+}
+
 impl Converter<'_> {
     /// Declares `input <type> <identifier>;`, which is a constant of the value that was
     /// given, or `output <type> <identifier>;`, which for bits is a declaration of them.
@@ -236,14 +313,14 @@ impl Converter<'_> {
     pub(super) fn add_include(&mut self, span: Span, filename: &str) -> Result<()> {
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         self.check_is_at_top(span, "'include'")?;
-        let Some(text) = self.options.includes.get(filename) else {
+        if !self.options.includes.contains_key(filename) {
             let message = format!(
                 "the file '{filename}' is included and was not given: the files of a program \
                  are given with it, by name"
             );
             let file = filename.to_owned();
             return Err(invalid(&message).with_detail(Detail::MissingInclude { file }));
-        };
+        }
         if self.included.iter().any(|open| open == filename) {
             let message = format!("the file '{filename}' is included from inside itself");
             return Err(invalid(&message));
@@ -254,12 +331,12 @@ impl Converter<'_> {
         }
         // The error of a file is at the place that includes it, and says where in the file.
         let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
-        let tree = parse(text).map_err(wrap)?;
+        let tree = get_tree(&self.trees, filename).map_err(wrap)?;
         check_are_at_top(&tree.statements).map_err(wrap)?;
         self.stretches.note(&tree.statements);
         self.included.push(filename.to_owned());
         let outer = self.file.replace(Rc::from(filename));
-        let result = self.add_statements(&tree.statements);
+        let result = self.add_body(&tree.statements);
         self.file = outer;
         self.included.pop();
         result.map_err(wrap)
@@ -336,6 +413,16 @@ impl Converter<'_> {
         seconds: f64,
         add: impl FnOnce(&mut Self) -> Result<()>,
     ) -> Result<()> {
+        // A body that has a box in it comes back here, so what there is to do before and
+        // after it is in methods of its own, and the frame of this one small.
+        let outer = self.open_timed(span, what, seconds);
+        let result = add(self);
+        self.close_timed(outer, result)
+    }
+
+    /// Makes what is added go to a schedule of its own, of that length.
+    #[inline(never)]
+    fn open_timed(&mut self, span: Span, what: &str, seconds: f64) -> Box<Untimed> {
         let mut name = format!(
             "{what} at line {}, column {}",
             span.start_line,
@@ -356,15 +443,25 @@ impl Converter<'_> {
             let idle = PulseOperation::IdlePulse { duration: seconds };
             tracks.add(&mut inner, Some(&[]), idle);
         }
-        let outer = std::mem::replace(&mut self.schedule, inner);
-        let outer_tracks = std::mem::replace(&mut self.tracks, tracks);
+        let schedule = std::mem::replace(&mut self.schedule, inner);
+        let tracks = std::mem::replace(&mut self.tracks, tracks);
         self.timed_depth += 1;
-        let outer_id = self.enter_schedule();
-        let result = add(self);
-        let inner_id = std::mem::replace(&mut self.schedule_id, outer_id);
+        let id = self.enter_schedule();
+        Box::new(Untimed {
+            schedule,
+            tracks,
+            id,
+        })
+    }
+
+    /// Puts the schedule of its own, to which `result` was added, in the one around it.
+    #[inline(never)]
+    fn close_timed(&mut self, outer: Box<Untimed>, result: Result<()>) -> Result<()> {
+        let outer = *outer;
+        let inner_id = std::mem::replace(&mut self.schedule_id, outer.id);
         self.timed_depth -= 1;
-        let mut inner = std::mem::replace(&mut self.schedule, outer);
-        let tracks = std::mem::replace(&mut self.tracks, outer_tracks);
+        let mut inner = std::mem::replace(&mut self.schedule, outer.schedule);
+        let tracks = std::mem::replace(&mut self.tracks, outer.tracks);
         result?;
         self.schedule.clocks.append(&mut inner.clocks);
         let touched = tracks.get_touched();
@@ -377,7 +474,7 @@ impl Converter<'_> {
             .add(&mut self.schedule, touched.as_deref(), inner);
         // What is measured in it is played on after it, from where it is.
         let place = Place {
-            schedule_id: outer_id,
+            schedule_id: outer.id,
             position: self.schedule.operations.len().saturating_sub(1),
             inner: None,
         };

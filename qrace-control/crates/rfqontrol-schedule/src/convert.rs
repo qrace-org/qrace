@@ -82,6 +82,11 @@ pub use inspect::{
 };
 
 const MAX_DEPTH: usize = 64;
+/// The most levels of blocks, calls, gate definitions, calibrations and includes that are
+/// inside one another, all of them counted together. Each limit of [`MAX_DEPTH`] is of one of
+/// them, and they multiply, so this one bounds the stack: the deepest program that is accepted
+/// is converted in less than 1 MiB of stack in a debug build and 256 KiB in a release build.
+const MAX_LEVELS: usize = 64;
 
 /// Converts the syntax tree of an OpenQASM 3 program to a schedule that is run once.
 ///
@@ -164,6 +169,7 @@ fn convert_with(
         jump: None,
         subroutines: BTreeMap::new(),
         frames: Vec::new(),
+        levels: 0,
         timed_depth: 0,
         schedule_id: 0,
         schedules: 0,
@@ -181,6 +187,10 @@ fn convert_with(
         has_to_write_out: Cell::new(false),
         used_inputs: BTreeSet::new(),
         included: Vec::new(),
+        trees: Rc::new(options::parse_includes(
+            &program.statements,
+            &options.includes,
+        )),
         file: None,
         computation: outputs::Computation::default(),
         stretches: Stretches::default(),
@@ -266,6 +276,15 @@ pub(crate) fn get_error(kind: ErrorKind, span: Span, message: &str) -> Error {
     error.with_detail(Detail::Computation { fault, gate: None })
 }
 
+/// The error of a program that nests more than [`MAX_LEVELS`] deep.
+fn get_too_deep(span: Span) -> Error {
+    let message =
+        format!("a program that nests blocks, calls and calibrations more than {MAX_LEVELS} deep");
+    get_error(ErrorKind::Unsupported, span, &message).with_detail(Detail::TooDeep {
+        max: MAX_LEVELS as u64,
+    })
+}
+
 /// The same error, saying which gate it is the argument of, where it says so of none yet.
 pub(crate) fn in_gate(mut error: Error, name: &str) -> Error {
     // What has no detail of its own is an argument that is no number.
@@ -330,6 +349,8 @@ struct Converter<'a> {
     subroutines: BTreeMap<String, Rc<Subroutine>>,
     /// The calls of subroutines that are being done, the innermost last.
     frames: Vec<Frame>,
+    /// How many levels deep what is converted is, of what [`MAX_LEVELS`] counts.
+    levels: usize,
     /// How many boxes and gates with a duration are open.
     timed_depth: usize,
     /// Which schedule is added to: 0 is the program's, and every box, gate with a duration and
@@ -369,6 +390,8 @@ struct Converter<'a> {
     used_inputs: BTreeSet<String>,
     /// The files that include one another that the statement that is converted is in.
     included: Vec<String>,
+    /// The files that are included, parsed.
+    trees: Rc<options::Trees>,
     /// The file that what is converted is written in; none for the program itself.
     file: Option<Rc<str>>,
     /// What is worked out from what is measured, for the outputs.
@@ -457,6 +480,26 @@ impl Converter<'_> {
             }
             self.add_statement(statement)?;
         }
+        Ok(())
+    }
+
+    /// Does the statements of a body, which is a level inside what is converted.
+    fn add_body(&mut self, statements: &[Statement]) -> Result<()> {
+        let Some(first) = statements.first() else {
+            return Ok(());
+        };
+        self.enter_level(first.span)?;
+        let result = self.add_statements(statements);
+        self.levels -= 1;
+        result
+    }
+
+    /// Goes one level deeper, and refuses to go past [`MAX_LEVELS`].
+    fn enter_level(&mut self, span: Span) -> Result<()> {
+        if self.levels >= MAX_LEVELS {
+            return Err(get_too_deep(span));
+        }
+        self.levels += 1;
         Ok(())
     }
 
@@ -705,9 +748,13 @@ impl Converter<'_> {
             kind,
         };
         let seconds = self.variables.get_duration(duration)?;
-        self.add_timed(span, "gate", seconds, |converter| {
+        // As a box is, it is a level: what the gate comes to is done inside its duration.
+        self.enter_level(span)?;
+        let result = self.add_timed(span, "gate", seconds, |converter| {
             converter.add_prepared(&gate)
-        })
+        });
+        self.levels -= 1;
+        result
     }
 
     fn add_qubit_declaration(
@@ -1567,7 +1614,7 @@ impl Converter<'_> {
                 .iter()
                 .map(|qubits| qubits[turn % qubits.len()].clone())
                 .collect();
-            for gate in self.expand(call, &qubits, &self.variables)? {
+            for gate in self.expand(call, &qubits, &self.variables, self.levels)? {
                 if !expand::add_gates(&gate, &mut placed, MAX_GATES) {
                     // More than the limit, however many more there would be.
                     check_gate_count(MAX_GATES + 1, call.span)?;
@@ -1582,30 +1629,102 @@ impl Converter<'_> {
     }
 
     /// What a gate with its modifiers is, on `qubits`: the control qubits of its first
-    /// modifier first, and those of the gate itself last.
+    /// modifier first, and those of the gate itself last. `levels` is how deep it is.
+    ///
+    /// The modifiers are gone through one after another, not one inside another: what the
+    /// stack takes does not grow with them.
     fn expand(
         &self,
         call: &Call<'_>,
         qubits: &[String],
         variables: &Variables,
+        levels: usize,
     ) -> Result<Vec<Applied>> {
-        let gate = call.get_name();
-        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let Some((modifier, rest)) = call.modifiers.split_first() else {
-            return self.expand_gate(call, qubits, variables);
-        };
-        let name = get_modifier_name(modifier.modifier);
+        // From the first modifier in, what each takes of the qubits.
+        let mut rest = qubits;
+        let mut controls = Vec::with_capacity(call.modifiers.len());
+        for modifier in call.modifiers {
+            let (of_modifier, others) = self.split_controls(call, modifier, rest, variables)?;
+            controls.push(of_modifier);
+            rest = others;
+        }
         let inner = Call {
-            modifiers: rest,
+            modifiers: &[],
             ..*call
         };
+        let mut gates = self.expand_gate(&inner, rest, variables, levels)?;
+        // And from the last one out, what each does to the gates.
+        for (modifier, controls) in call.modifiers.iter().zip(controls).rev() {
+            gates = self.apply_modifier(call, modifier, controls, gates, variables)?;
+        }
+        Ok(gates)
+    }
+
+    /// The qubits of `qubits` that a modifier has control the gate, and the others.
+    fn split_controls<'q>(
+        &self,
+        call: &Call<'_>,
+        modifier: &QuantumGateModifier,
+        qubits: &'q [String],
+        variables: &Variables,
+    ) -> Result<(&'q [String], &'q [String])> {
+        let gate = call.get_name();
+        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        let name = get_modifier_name(modifier.modifier);
+        match modifier.modifier {
+            GateModifierName::Inv => return Ok((&[], qubits)),
+            GateModifierName::Pow => {
+                if modifier.argument.is_none() {
+                    return Err(invalid(modifier.span, "'pow' takes an exponent"));
+                }
+                return Ok((&[], qubits));
+            }
+            GateModifierName::Ctrl | GateModifierName::Negctrl => {}
+        }
+        let count = match &modifier.argument {
+            None => 1,
+            Some(argument) => {
+                let count = usize::try_from(variables.get_integer(argument)?).unwrap_or(0);
+                if count == 0 {
+                    let message = format!("'{name}' takes 1 control qubit or more");
+                    return Err(invalid(argument.span, &message));
+                }
+                count
+            }
+        };
+        if qubits.len() < count {
+            let message = format!(
+                "'{name}' needs {}; '{gate}' is on {}",
+                get_count(count, "control qubit", "control qubits"),
+                get_count(qubits.len(), "qubit", "qubits")
+            );
+            return Err(invalid(modifier.span, &message));
+        }
+        let (controls, others) = qubits.split_at(count);
+        if let Some(twice) = controls.iter().find(|control| others.contains(control)) {
+            let message = format!("'{gate}' is on one qubit twice: '{twice}'");
+            return Err(invalid(call.span, &message).with_detail(get_repeated(gate, twice)));
+        }
+        Ok((controls, others))
+    }
+
+    /// What a modifier makes of the gates inside it. `controls` are the qubits it has control
+    /// them.
+    fn apply_modifier(
+        &self,
+        call: &Call<'_>,
+        modifier: &QuantumGateModifier,
+        controls: &[String],
+        gates: Vec<Applied>,
+        variables: &Variables,
+    ) -> Result<Vec<Applied>> {
+        let gate = call.get_name();
         let gates = match modifier.modifier {
-            GateModifierName::Inv => expand::get_inverse(&self.expand(&inner, qubits, variables)?),
+            GateModifierName::Inv => expand::get_inverse(&gates),
             GateModifierName::Pow => {
                 let Some(argument) = &modifier.argument else {
-                    return Err(invalid(modifier.span, "'pow' takes an exponent"));
+                    unreachable!("a 'pow' without an exponent is refused before this");
                 };
-                let gates = self.expand(&inner, qubits, variables)?;
                 // A float that is a whole number is one: the gates are done that many times.
                 let exponent = match variables.get_number(argument)? {
                     Number::Float(exponent) if exponent.fract() == 0.0 => {
@@ -1648,31 +1767,6 @@ impl Converter<'_> {
                 }
             }
             GateModifierName::Ctrl | GateModifierName::Negctrl => {
-                let count = match &modifier.argument {
-                    None => 1,
-                    Some(argument) => {
-                        let count = usize::try_from(variables.get_integer(argument)?).unwrap_or(0);
-                        if count == 0 {
-                            let message = format!("'{name}' takes 1 control qubit or more");
-                            return Err(invalid(argument.span, &message));
-                        }
-                        count
-                    }
-                };
-                if qubits.len() < count {
-                    let message = format!(
-                        "'{name}' needs {}; '{gate}' is on {}",
-                        get_count(count, "control qubit", "control qubits"),
-                        get_count(qubits.len(), "qubit", "qubits")
-                    );
-                    return Err(invalid(modifier.span, &message));
-                }
-                let (controls, others) = qubits.split_at(count);
-                if let Some(twice) = controls.iter().find(|control| others.contains(control)) {
-                    let message = format!("'{gate}' is on one qubit twice: '{twice}'");
-                    return Err(invalid(call.span, &message).with_detail(get_repeated(gate, twice)));
-                }
-                let gates = self.expand(&inner, others, variables)?;
                 let controlled = gates.into_iter().map(|gate| gate.get_controlled(controls));
                 if modifier.modifier == GateModifierName::Ctrl {
                     controlled.collect()
@@ -1694,6 +1788,7 @@ impl Converter<'_> {
         call: &Call<'_>,
         qubits: &[String],
         variables: &Variables,
+        levels: usize,
     ) -> Result<Vec<Applied>> {
         let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let Some(name) = call.name else {
@@ -1758,9 +1853,14 @@ impl Converter<'_> {
             .cloned()
             .zip(angles.into_iter().map(Value::Float));
         let inside = variables.get_for_gate(values.collect(), !self.pulses.bodies.is_empty());
+        // How deep definitions are when they are done is not only how deep they were when
+        // they were defined: a body may name a gate that is defined after it.
+        if levels >= MAX_LEVELS {
+            return Err(get_too_deep(call.span));
+        }
         // An error of a body that is in another file than what uses it says where in the file.
         let file = definition.file.as_deref();
-        self.expand_body(gate, definition, call, qubits, &inside)
+        self.expand_body(gate, definition, call, qubits, &inside, levels + 1)
             .map_err(|error| match file == call.file {
                 true => error,
                 false => options::get_error_in_file(error, file, call.span),
@@ -1775,6 +1875,7 @@ impl Converter<'_> {
         call: &Call<'_>,
         qubits: &[String],
         inside: &Variables,
+        levels: usize,
     ) -> Result<Vec<Applied>> {
         let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let mut gates = Vec::new();
@@ -1841,7 +1942,7 @@ impl Converter<'_> {
                 };
                 its_qubits.push(qubits[position].clone());
             }
-            gates.extend(self.expand(&inner, &its_qubits, inside)?);
+            gates.extend(self.expand(&inner, &its_qubits, inside, levels)?);
             check_gate_count(gates.len(), call.span)?;
         }
         Ok(gates)

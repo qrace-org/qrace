@@ -195,14 +195,14 @@ impl Converter<'_> {
         span: Span,
         statements: &[Statement],
     ) -> Result<(f64, Option<Vec<String>>)> {
-        let mut fork = self.fork();
+        let mut fork = Box::new(self.fork());
         fork.recorder = None;
         fork.stretches.is_filling = false;
         fork.stretches.is_measuring = true;
         fork.conditional_frames = None;
         fork.conditions.clear();
         fork.segment = None;
-        fork.add_statements(statements)?;
+        fork.add_body(statements)?;
         if fork.has_ended || fork.jump.is_some() {
             let message = "a statement that leaves what it is in is not timed";
             return Err(get_error(ErrorKind::Unsupported, span, message));
@@ -572,29 +572,74 @@ impl Converter<'_> {
         seconds: Option<f64>,
         body: &[Statement],
     ) -> Result<()> {
-        let add_plain = |converter: &mut Self| match seconds {
-            Some(seconds) => {
-                converter.add_timed(span, "box", seconds, |converter| converter.add_block(body))
-            }
-            None => converter.add_block(body),
-        };
-        if !self.stretches.is_used {
-            return add_plain(self);
+        if self.stretches.is_used {
+            return self.add_stretched_box(span, seconds, body);
         }
-        let mut trial = self.fork();
-        trial.recorder = Some(Vec::new());
-        trial.stretches.is_filling = false;
+        self.add_plain_box(span, seconds, body)
+    }
+
+    /// A box whose stretches, if it has any, need no solving.
+    fn add_plain_box(
+        &mut self,
+        span: Span,
+        seconds: Option<f64>,
+        body: &[Statement],
+    ) -> Result<()> {
+        match seconds {
+            Some(seconds) => {
+                self.add_timed(span, "box", seconds, |converter| converter.add_block(body))
+            }
+            None => self.add_block(body),
+        }
+    }
+
+    /// A box of a program that has stretches: its own are solved, and it is converted with
+    /// what they are.
+    fn add_stretched_box(
+        &mut self,
+        span: Span,
+        seconds: Option<f64>,
+        body: &[Statement],
+    ) -> Result<()> {
+        // A body that has a box in it comes back here, so the copy it is tried in is not on
+        // the stack.
+        let mut trial = self.fork_to_solve();
         let conditional_frames = trial.conditional_frames;
         trial.add_block(body)?;
         self.keep_reads(&trial);
         let entries = trial.recorder.take().unwrap_or_default();
         if entries.iter().all(|entry| entry.length.terms.is_empty()) {
-            return add_plain(self);
+            return self.add_plain_box(span, seconds, body);
         }
         if trial.conditional_frames != conditional_frames || trial.segment.is_some() {
             let message = "an 'if' on what is measured in a box with a stretch is not converted";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
+        drop(trial);
+        let total = self.solve_box(span, seconds, entries)?;
+        let was_filling = std::mem::replace(&mut self.stretches.is_filling, true);
+        let result = self.add_timed(span, "box", total, |converter| converter.add_block(body));
+        self.stretches.is_filling = was_filling;
+        result
+    }
+
+    /// A copy in which the statements of a box are recorded, and nothing of them filled in.
+    #[inline(never)]
+    fn fork_to_solve(&mut self) -> Box<Self> {
+        let mut trial = Box::new(self.fork());
+        trial.recorder = Some(Vec::new());
+        trial.stretches.is_filling = false;
+        trial
+    }
+
+    /// Solves the stretches of a box from its statements, and gives how long it takes.
+    #[inline(never)]
+    fn solve_box(
+        &mut self,
+        span: Span,
+        seconds: Option<f64>,
+        entries: Vec<Recorded>,
+    ) -> Result<f64> {
         let (total, values) = solve(span, seconds, entries, &self.stretches.values)?;
         self.stretches.values.extend(values);
         // In a box whose stretches are solved, this one is one statement of the outer one.
@@ -603,10 +648,7 @@ impl Converter<'_> {
                            is not converted: give it a duration";
             return Err(get_error(ErrorKind::Unsupported, span, message));
         }
-        let was_filling = std::mem::replace(&mut self.stretches.is_filling, true);
-        let result = self.add_timed(span, "box", total, |converter| converter.add_block(body));
-        self.stretches.is_filling = was_filling;
-        result
+        Ok(total)
     }
 
     /// `get_phase(frame)`, in radians, from 0 to a turn.

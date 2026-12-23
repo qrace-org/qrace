@@ -885,186 +885,246 @@ impl Variables {
 
     /// What an expression of constants and variables comes to.
     pub(crate) fn get_value(&self, expression: &Expression) -> Result<Value> {
+        // An expression is worked out part inside part, and the deepest one is worked out at
+        // the bottom of the deepest program: what each kind of part takes is in a method of
+        // its own, so that the frame of this one is small.
         let span = expression.span;
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let value = match &expression.kind {
-            ExpressionKind::IntegerLiteral { value } => {
-                Value::Integer(i64::try_from(*value).map_err(|_| {
-                    let message = format!("{value} is too large a whole number");
-                    invalid(&message)
-                })?)
-            }
-            ExpressionKind::FloatLiteral { value } => Value::Float(*value),
-            ExpressionKind::BooleanLiteral { value } => Value::Bool(*value),
+            ExpressionKind::IntegerLiteral { value } => get_whole(span, *value),
+            ExpressionKind::FloatLiteral { value } => Ok(Value::Float(*value)),
+            ExpressionKind::BooleanLiteral { value } => Ok(Value::Bool(*value)),
             // The bit on the right is bit 0.
-            ExpressionKind::BitstringLiteral { value, .. } => {
-                Value::Integer(i64::try_from(*value).map_err(|_| {
-                    let message = "a string of bits as a number has 63 bits at most";
-                    invalid(message)
-                })?)
-            }
-            ExpressionKind::DurationLiteral { value, unit } => {
-                // Divided, not multiplied by 1e-9: 200 ns is then the number written 200e-9.
-                let per_second = match unit {
-                    TimeUnit::Ns => 1e9,
-                    TimeUnit::Us => 1e6,
-                    TimeUnit::Ms => 1e3,
-                    TimeUnit::S => 1.0,
-                    TimeUnit::Dt => {
-                        let Some(time_step) = self.time_step else {
-                            let message = "the unit 'dt' has no length here: give the time \
-                                           step with the program, or write ns, us, ms or s";
-                            return Err(get_error(ErrorKind::Unsupported, span, message));
-                        };
-                        // To the attosecond: 40dt of 1 ns is then the number written 40e-9.
-                        let seconds = (value * time_step * 1e18).round() / 1e18;
-                        if !seconds.is_finite() {
-                            return Err(invalid("the value is not a finite number"));
-                        }
-                        return Ok(Value::Duration(seconds));
-                    }
-                };
-                Value::Duration(value / per_second)
-            }
-            ExpressionKind::Identifier { name } => match get_built_in(name) {
-                Some(number) => Value::Float(number),
-                None => {
-                    let Some(variable) = self.get_seen(name) else {
-                        // Bits that were given a value, which is kept as that of a call is.
-                        return self
-                            .get_result(span)
-                            .ok_or_else(|| self.get_unknown(name, span));
-                    };
-                    if variable.computed.is_some() {
-                        return Err(get_not_known(name, span));
-                    }
-                    variable
-                        .value
-                        .ok_or_else(|| invalid(&format!("'{name}' has no value yet")))?
-                }
-            },
+            ExpressionKind::BitstringLiteral { value, .. } => get_bit_string(span, *value),
+            ExpressionKind::DurationLiteral { value, unit } => self.get_length(span, *value, *unit),
+            ExpressionKind::Identifier { name } => self.get_named(span, name),
             ExpressionKind::UnaryExpression { op, expression } => {
-                get_unary(*op, self.get_value(expression)?)
-                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+                self.get_of_one(span, *op, expression)
             }
             ExpressionKind::BinaryExpression { op, lhs, rhs }
                 if matches!(op, BinaryOperator::And | BinaryOperator::Or) =>
             {
-                // As in C: the right side is not looked at when the left one decides.
-                let is_and = *op == BinaryOperator::And;
-                let get_side = |side: &Expression| {
-                    self.get_value(side)?.get_flag().ok_or_else(|| {
-                        let message = "'&&' and '||' take true or false";
-                        get_error(ErrorKind::InvalidInput, side.span, message)
-                    })
-                };
-                let decided = get_side(lhs)? != is_and;
-                Value::Bool(if decided { !is_and } else { get_side(rhs)? })
+                self.get_logic(*op, lhs, rhs)
             }
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
-                let (lhs, rhs) = (self.get_value(lhs)?, self.get_value(rhs)?);
-                get_binary(*op, lhs, rhs)
-                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+                self.get_of_two(span, *op, lhs, rhs)
             }
             ExpressionKind::FunctionCall { name, .. } if FRAME_READS.contains(&&*name.name) => {
-                if self.get_reading(span).is_some() {
-                    let message = format!(
-                        "this 'get_phase' is read when the schedule is compiled: {PHASE_USES}"
-                    );
-                    return Err(get_error(ErrorKind::Unsupported, span, &message));
-                }
-                let Some(value) = self.get_result(span) else {
-                    let message = format!(
-                        "'{}' is not converted yet here: what a frame is at is read in a \
-                         statement of a 'cal' or of the body of a 'defcal'",
-                        name.name
-                    );
-                    return Err(get_error(ErrorKind::Unsupported, span, &message));
-                };
-                value
+                self.get_frame_result(span, name)
             }
             ExpressionKind::FunctionCall { name, .. } if self.subroutines.contains(&name.name) => {
-                let Some(value) = self.get_result(span) else {
-                    let message = format!(
-                        "a call of the subroutine '{}' is not converted yet here: in the size \
-                         of an argument, or in a gate that is worked out as one gate, with a \
-                         power that is not a whole number or more controls than a gate has",
-                        name.name
-                    );
-                    return Err(get_error(ErrorKind::Unsupported, span, &message));
-                };
-                value
+                self.get_call_result(span, name)
             }
             ExpressionKind::FunctionCall { name, arguments } => {
-                let arguments = arguments
-                    .iter()
-                    .map(|argument| self.get_value(argument))
-                    .collect::<Result<Vec<_>>>()?;
-                get_function(&name.name, &arguments)
-                    .map_err(|(kind, message)| get_error(kind, span, &message))?
+                self.get_of_function(span, name, arguments)
             }
             ExpressionKind::Cast {
                 classical_type,
                 argument,
-            } => {
-                let value = self.get_value(argument)?;
-                if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
-                    return self.get_as_bits(span, size.as_deref(), value);
-                }
-                let Some(kind) = self.get_type(classical_type)? else {
-                    let message =
-                        "only a cast to float, angle, int, uint, bool or bit is evaluated";
-                    return Err(get_error(ErrorKind::Unsupported, span, message));
-                };
-                get_typed(kind, value, true).map_err(|fault| {
-                    let message = format!("the value that is cast {fault}");
-                    invalid(&message)
-                })?
-            }
-            ExpressionKind::DurationOf { .. } => {
-                let Some(value) = self.get_result(span) else {
-                    let message = "'durationof' is not converted yet here: in a gate definition";
-                    return Err(get_error(ErrorKind::Unsupported, span, message));
-                };
-                value
-            }
+            } => self.get_cast(span, classical_type, argument),
+            ExpressionKind::DurationOf { .. } => self.get_duration_result(span),
             ExpressionKind::SizeOf { target, index } => {
-                self.get_size(span, target, index.as_deref())?
+                self.get_size(span, target, index.as_deref())
             }
-            _ => {
-                if let Some(element) = self.get_element(expression)? {
-                    return Ok(element);
-                }
-                if let Some(bits) = self.get_result(span) {
-                    return Ok(bits);
-                }
-                if let Some(bit) = self.get_bit_of_variable(expression)? {
-                    return Ok(bit);
-                }
-                // A part of bits, such as `c[0]`, is a value that is measured, and a part of
-                // an array may be of one that is not seen here.
-                // A name that is of nothing is a mistake, with an index as without one.
-                if let Some(((name, named), _)) = arrays::get_indexed(expression)
-                    && self.get(name).is_none()
-                {
-                    return Err(self.get_unknown(name, named));
-                }
-                if matches!(expression.kind, ExpressionKind::ArrayLiteral { .. }) {
-                    let message = "a list in braces is the value of an array where it is \
+            _ => self.get_other(expression),
+        };
+        check_is_finite(span, value)
+    }
+
+    #[inline(never)]
+    fn get_of_one(&self, span: Span, op: UnaryOperator, operand: &Expression) -> Result<Value> {
+        let value = self.get_value(operand)?;
+        get_unary(op, value).map_err(|(kind, message)| get_error(kind, span, &message))
+    }
+
+    #[inline(never)]
+    fn get_of_two(
+        &self,
+        span: Span,
+        op: BinaryOperator,
+        lhs: &Expression,
+        rhs: &Expression,
+    ) -> Result<Value> {
+        let (lhs, rhs) = (self.get_value(lhs)?, self.get_value(rhs)?);
+        get_binary_at(span, op, lhs, rhs)
+    }
+
+    #[inline(never)]
+    fn get_of_function(
+        &self,
+        span: Span,
+        name: &Identifier,
+        arguments: &[Expression],
+    ) -> Result<Value> {
+        let arguments = arguments
+            .iter()
+            .map(|argument| self.get_value(argument))
+            .collect::<Result<Vec<_>>>()?;
+        get_function(&name.name, &arguments)
+            .map_err(|(kind, message)| get_error(kind, span, &message))
+    }
+
+    #[inline(never)]
+    fn get_cast(
+        &self,
+        span: Span,
+        classical_type: &ClassicalType,
+        argument: &Expression,
+    ) -> Result<Value> {
+        let value = self.get_value(argument)?;
+
+        if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
+            return self.get_as_bits(span, size.as_deref(), value);
+        }
+        let Some(kind) = self.get_type(classical_type)? else {
+            let message = "only a cast to float, angle, int, uint, bool or bit is evaluated";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        };
+        get_typed(kind, value, true).map_err(|fault| {
+            let message = format!("the value that is cast {fault}");
+            get_error(ErrorKind::InvalidInput, span, &message)
+        })
+    }
+
+    #[inline(never)]
+    fn get_duration_result(&self, span: Span) -> Result<Value> {
+        let Some(value) = self.get_result(span) else {
+            let message = "'durationof' is not converted yet here: in a gate definition";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        };
+        Ok(value)
+    }
+
+    /// What an index, an array or what else there is comes to.
+    #[inline(never)]
+    fn get_other(&self, expression: &Expression) -> Result<Value> {
+        let span = expression.span;
+
+        if let Some(element) = self.get_element(expression)? {
+            return Ok(element);
+        }
+        if let Some(bits) = self.get_result(span) {
+            return Ok(bits);
+        }
+        if let Some(bit) = self.get_bit_of_variable(expression)? {
+            return Ok(bit);
+        }
+        // A part of bits, such as `c[0]`, is a value that is measured, and a part of
+        // an array may be of one that is not seen here.
+        // A name that is of nothing is a mistake, with an index as without one.
+        if let Some(((name, named), _)) = arrays::get_indexed(expression)
+            && self.get(name).is_none()
+        {
+            return Err(self.get_unknown(name, named));
+        }
+        if matches!(expression.kind, ExpressionKind::ArrayLiteral { .. }) {
+            let message = "a list in braces is the value of an array where it is \
                                    declared, with a list in it for each dimension after the first";
-                    return Err(invalid(message));
-                }
-                let message = "only numbers, durations, true and false, constants, variables \
+            return Err(get_error(ErrorKind::InvalidInput, span, message));
+        }
+        let message = "only numbers, durations, true and false, constants, variables \
                                and what is worked out of them are evaluated";
-                return Err(get_error(ErrorKind::Unsupported, span, message));
+        Err(get_error(ErrorKind::Unsupported, span, message))
+    }
+
+    #[inline(never)]
+    fn get_length(&self, span: Span, value: f64, unit: TimeUnit) -> Result<Value> {
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+
+        // Divided, not multiplied by 1e-9: 200 ns is then the number written 200e-9.
+        let per_second = match unit {
+            TimeUnit::Ns => 1e9,
+            TimeUnit::Us => 1e6,
+            TimeUnit::Ms => 1e3,
+            TimeUnit::S => 1.0,
+            TimeUnit::Dt => {
+                let Some(time_step) = self.time_step else {
+                    let message = "the unit 'dt' has no length here: give the time \
+                                           step with the program, or write ns, us, ms or s";
+                    return Err(get_error(ErrorKind::Unsupported, span, message));
+                };
+                // To the attosecond: 40dt of 1 ns is then the number written 40e-9.
+                let seconds = (value * time_step * 1e18).round() / 1e18;
+                if !seconds.is_finite() {
+                    return Err(invalid("the value is not a finite number"));
+                }
+                return Ok(Value::Duration(seconds));
             }
         };
-        match value {
-            Value::Float(number) | Value::Duration(number) if !number.is_finite() => {
-                Err(invalid("the value is not a finite number"))
+        Ok(Value::Duration(value / per_second))
+    }
+
+    #[inline(never)]
+    fn get_named(&self, span: Span, name: &str) -> Result<Value> {
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+        Ok(match get_built_in(name) {
+            Some(number) => Value::Float(number),
+            None => {
+                let Some(variable) = self.get_seen(name) else {
+                    // Bits that were given a value, which is kept as that of a call is.
+                    return self
+                        .get_result(span)
+                        .ok_or_else(|| self.get_unknown(name, span));
+                };
+                if variable.computed.is_some() {
+                    return Err(get_not_known(name, span));
+                }
+                variable
+                    .value
+                    .ok_or_else(|| invalid(&format!("'{name}' has no value yet")))?
             }
-            value => Ok(value),
+        })
+    }
+
+    #[inline(never)]
+    fn get_logic(&self, op: BinaryOperator, lhs: &Expression, rhs: &Expression) -> Result<Value> {
+        // As in C: the right side is not looked at when the left one decides.
+        let is_and = op == BinaryOperator::And;
+        if (self.get_side(lhs)?) != is_and {
+            return Ok(Value::Bool(!is_and));
         }
+        Ok(Value::Bool(self.get_side(rhs)?))
+    }
+
+    /// A side of `&&` or `||`.
+    #[inline(never)]
+    fn get_side(&self, side: &Expression) -> Result<bool> {
+        let flag = self.get_value(side)?.get_flag();
+        flag.ok_or_else(|| {
+            let message = "'&&' and '||' take true or false";
+            get_error(ErrorKind::InvalidInput, side.span, message)
+        })
+    }
+
+    #[inline(never)]
+    fn get_frame_result(&self, span: Span, name: &Identifier) -> Result<Value> {
+        if self.get_reading(span).is_some() {
+            let message =
+                format!("this 'get_phase' is read when the schedule is compiled: {PHASE_USES}");
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
+        }
+        let Some(value) = self.get_result(span) else {
+            let message = format!(
+                "'{}' is not converted yet here: what a frame is at is read in a \
+                         statement of a 'cal' or of the body of a 'defcal'",
+                name.name
+            );
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
+        };
+        Ok(value)
+    }
+
+    #[inline(never)]
+    fn get_call_result(&self, span: Span, name: &Identifier) -> Result<Value> {
+        let Some(value) = self.get_result(span) else {
+            let message = format!(
+                "a call of the subroutine '{}' is not converted yet here: in the size \
+                         of an argument, or in a gate that is worked out as one gate, with a \
+                         power that is not a whole number or more controls than a gate has",
+                name.name
+            );
+            return Err(get_error(ErrorKind::Unsupported, span, &message));
+        };
+        Ok(value)
     }
 
     /// The innermost constant or variable of a name.
@@ -1590,4 +1650,38 @@ fn get_input_value(kind: Type, identifier: &Identifier, input: &Input) -> Result
         return Err(invalid(&message));
     }
     Ok(value)
+}
+
+#[inline(never)]
+fn get_whole(span: Span, value: u64) -> Result<Value> {
+    let number = i64::try_from(value).map_err(|_| {
+        let message = format!("{value} is too large a whole number");
+        get_error(ErrorKind::InvalidInput, span, &message)
+    })?;
+    Ok(Value::Integer(number))
+}
+
+#[inline(never)]
+fn get_bit_string(span: Span, value: u64) -> Result<Value> {
+    let number = i64::try_from(value).map_err(|_| {
+        let message = "a string of bits as a number has 63 bits at most";
+        get_error(ErrorKind::InvalidInput, span, message)
+    })?;
+    Ok(Value::Integer(number))
+}
+
+#[inline(never)]
+fn check_is_finite(span: Span, value: Result<Value>) -> Result<Value> {
+    match value {
+        Ok(Value::Float(number) | Value::Duration(number)) if !number.is_finite() => {
+            let message = "the value is not a finite number";
+            Err(get_error(ErrorKind::InvalidInput, span, message))
+        }
+        value => value,
+    }
+}
+
+#[inline(never)]
+fn get_binary_at(span: Span, op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value> {
+    get_binary(op, lhs, rhs).map_err(|(kind, message)| get_error(kind, span, &message))
 }

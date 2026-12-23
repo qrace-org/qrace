@@ -63,6 +63,70 @@ struct Arguments {
     changed: Vec<(String, String)>,
 }
 
+/// What is left to do of an expression, to do what it calls.
+enum Step<'e> {
+    Look(&'e Expression),
+    /// Keeps what the bits it names are, once what their index calls is done.
+    Bits(Span, Box<Operand>),
+    /// The right side of an operator, whose left side is done.
+    Right(BinaryOperator, &'e Expression, &'e Expression),
+}
+
+/// Adds expressions to what is left to do, the first of them to be done first.
+fn push_all<'e>(expressions: &'e [Expression], steps: &mut Vec<Step<'e>>) {
+    steps.extend(expressions.iter().rev().map(Step::Look));
+}
+
+fn push_index<'e>(index: &'e IndexElement, steps: &mut Vec<Step<'e>>) {
+    match index {
+        IndexElement::DiscreteSet(set) => push_all(&set.values, steps),
+        IndexElement::Items(items) => {
+            for item in items.iter().rev() {
+                match item {
+                    IndexItem::Expression(expression) => steps.push(Step::Look(expression)),
+                    IndexItem::RangeDefinition(range) => {
+                        steps.extend(get_range_parts(range).rev().map(Step::Look));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The expressions of a range, in the order they are done.
+fn get_range_parts(range: &RangeDefinition) -> impl DoubleEndedIterator<Item = &Expression> {
+    let parts = [&range.start, &range.step, &range.end];
+    parts.into_iter().flat_map(|part| part.as_ref())
+}
+
+/// Adds the sizes of a type to what is left to do.
+fn push_sizes<'e>(classical_type: &'e ClassicalType, steps: &mut Vec<Step<'e>>) {
+    match &classical_type.kind {
+        ClassicalTypeKind::IntType { size }
+        | ClassicalTypeKind::UintType { size }
+        | ClassicalTypeKind::FloatType { size }
+        | ClassicalTypeKind::AngleType { size }
+        | ClassicalTypeKind::BitType { size } => {
+            steps.extend(size.iter().map(|size| Step::Look(size)));
+        }
+        ClassicalTypeKind::ArrayType {
+            base_type,
+            dimensions,
+        } => {
+            push_all(dimensions, steps);
+            push_sizes(base_type, steps);
+        }
+        _ => {}
+    }
+}
+
+/// What a subroutine whose body is being done has of where it is called.
+struct Outer {
+    variables: Variables,
+    registers: Option<usize>,
+    changed: Vec<(String, String)>,
+}
+
 /// What a call of a subroutine came to.
 pub(super) struct Returned {
     pub(super) value: Option<Value>,
@@ -146,37 +210,99 @@ impl Converter<'_> {
 
     /// Does the subroutines that an expression calls, in the order they are written, and
     /// keeps what each returns for when the expression is worked out.
+    ///
+    /// The parts of the expression that are still to be looked at are kept in a list, not on
+    /// the stack, so how deep the expression is does not add to what a call in it takes.
     pub(super) fn prepare(&mut self, expression: &Expression) -> Result<()> {
         let has_calls = !self.subroutines.is_empty() || !self.pulses.bodies.is_empty();
         let is_timed = super::timing::has_duration_of(expression);
-        if (!has_calls && !self.has_bit_values && !is_timed) || self.has_ended {
+        if !has_calls && !self.has_bit_values && !is_timed {
             return Ok(());
         }
-        if self.prepare_bits(expression)? {
+        let mut steps = vec![Step::Look(expression)];
+        while let Some(step) = steps.pop() {
+            // Nothing after an `end` is done.
+            if self.has_ended {
+                break;
+            }
+            match step {
+                Step::Look(expression) => self.look_at(expression, &mut steps)?,
+                Step::Bits(span, operand) => self.keep_bits(span, &operand)?,
+                Step::Right(op, lhs, rhs) => self.look_right(op, lhs, rhs, &mut steps)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// Looks at one part of an expression, and adds what is in it to what is left to do, the
+    /// last to be done first.
+    fn look_at<'e>(&mut self, expression: &'e Expression, steps: &mut Vec<Step<'e>>) -> Result<()> {
+        if let Some(operand) = self.get_named_bits(expression) {
+            steps.push(Step::Bits(expression.span, Box::new(operand)));
+            if let ExpressionKind::IndexExpression { index, .. } = &expression.kind {
+                push_index(index, steps);
+            }
             return Ok(());
         }
-        // Calls in expressions come back here, so what an arm works with is kept in a method
-        // of its own, and the frame of this one small.
         match &expression.kind {
             ExpressionKind::DurationOf { target } => {
-                self.prepare_duration_of(expression.span, target)
+                return self.prepare_duration_of(expression.span, target);
             }
             ExpressionKind::FunctionCall { name, arguments } => {
-                self.prepare_call(expression.span, name, arguments)
+                return self.prepare_call(expression.span, name, arguments, steps);
             }
-            ExpressionKind::BinaryExpression { op, lhs, rhs } => self.prepare_binary(*op, lhs, rhs),
-            ExpressionKind::Concatenation { lhs, rhs } => self.prepare_both(lhs, rhs),
-            ExpressionKind::UnaryExpression { expression, .. } => self.prepare(expression),
+            ExpressionKind::BinaryExpression { op, lhs, rhs } => {
+                steps.push(Step::Right(*op, lhs, rhs));
+                steps.push(Step::Look(lhs));
+            }
+            ExpressionKind::Concatenation { lhs, rhs } => {
+                steps.push(Step::Look(rhs));
+                steps.push(Step::Look(lhs));
+            }
+            ExpressionKind::UnaryExpression { expression, .. } => {
+                steps.push(Step::Look(expression));
+            }
             ExpressionKind::Cast {
                 classical_type,
                 argument,
-            } => self.prepare_cast(classical_type, argument),
-            ExpressionKind::IndexExpression { collection, index } => {
-                self.prepare_indexed(collection, index)
+            } => {
+                steps.push(Step::Look(argument));
+                push_sizes(classical_type, steps);
             }
-            ExpressionKind::ArrayLiteral { values } => self.prepare_all(values),
-            _ => Ok(()),
+            ExpressionKind::IndexExpression { collection, index } => {
+                push_index(index, steps);
+                steps.push(Step::Look(collection));
+            }
+            ExpressionKind::ArrayLiteral { values } => push_all(values, steps),
+            _ => {}
         }
+        Ok(())
+    }
+
+    /// Looks at the right side of an operator, after its left side.
+    fn look_right<'e>(
+        &mut self,
+        op: BinaryOperator,
+        lhs: &'e Expression,
+        rhs: &'e Expression,
+        steps: &mut Vec<Step<'e>>,
+    ) -> Result<()> {
+        // As the right side of '&&' and '||' is not looked at when the left side decides,
+        // what it calls is not done then.
+        let decides = match op {
+            BinaryOperator::And => Some(false),
+            BinaryOperator::Or => Some(true),
+            _ => None,
+        };
+        // What is measured decides nothing here.
+        if let Some(decides) = decides
+            && self.get_measured(lhs).is_none()
+            && self.variables.get_value(lhs)?.get_flag() == Some(decides)
+        {
+            return Ok(());
+        }
+        steps.push(Step::Look(rhs));
+        Ok(())
     }
 
     fn prepare_duration_of(&mut self, span: Span, target: &[Statement]) -> Result<()> {
@@ -186,14 +312,15 @@ impl Converter<'_> {
     }
 
     /// Does the call of a subroutine in an expression, or reads what a frame is at.
-    fn prepare_call(
+    fn prepare_call<'e>(
         &mut self,
         span: Span,
         name: &Identifier,
-        arguments: &[Expression],
+        arguments: &'e [Expression],
+        steps: &mut Vec<Step<'e>>,
     ) -> Result<()> {
         let Some(subroutine) = self.subroutines.get(&name.name) else {
-            return self.prepare_function(span, name, arguments);
+            return self.prepare_function(span, name, arguments, steps);
         };
         // For bits, whether it is a register of them.
         let is_register = subroutine
@@ -211,11 +338,12 @@ impl Converter<'_> {
         self.set_returned(span, name, is_register, returned)
     }
 
-    fn prepare_function(
+    fn prepare_function<'e>(
         &mut self,
         span: Span,
         name: &Identifier,
-        arguments: &[Expression],
+        arguments: &'e [Expression],
+        steps: &mut Vec<Step<'e>>,
     ) -> Result<()> {
         // What a frame is at is read as a call is done: before the expression.
         let read = self.get_frame_read(span, &name.name, arguments)?;
@@ -223,7 +351,8 @@ impl Converter<'_> {
             self.variables.set_result(span, value);
             return Ok(());
         }
-        self.prepare_all(arguments)
+        push_all(arguments, steps);
+        Ok(())
     }
 
     /// Keeps what a call returned for when its expression is worked out.
@@ -260,50 +389,6 @@ impl Converter<'_> {
         Ok(())
     }
 
-    fn prepare_binary(
-        &mut self,
-        op: BinaryOperator,
-        lhs: &Expression,
-        rhs: &Expression,
-    ) -> Result<()> {
-        self.prepare(lhs)?;
-        // As the right side of '&&' and '||' is not looked at when the left side decides,
-        // what it calls is not done then.
-        let decides = match op {
-            BinaryOperator::And => Some(false),
-            BinaryOperator::Or => Some(true),
-            _ => None,
-        };
-        // What is measured decides nothing here.
-        if let Some(decides) = decides
-            && !self.has_ended
-            && self.get_measured(lhs).is_none()
-            && self.variables.get_value(lhs)?.get_flag() == Some(decides)
-        {
-            return Ok(());
-        }
-        self.prepare(rhs)
-    }
-
-    fn prepare_both(&mut self, lhs: &Expression, rhs: &Expression) -> Result<()> {
-        self.prepare(lhs)?;
-        self.prepare(rhs)
-    }
-
-    fn prepare_cast(
-        &mut self,
-        classical_type: &ClassicalType,
-        argument: &Expression,
-    ) -> Result<()> {
-        self.prepare_type(classical_type)?;
-        self.prepare(argument)
-    }
-
-    fn prepare_indexed(&mut self, collection: &Expression, index: &IndexElement) -> Result<()> {
-        self.prepare(collection)?;
-        self.prepare_index(index)
-    }
-
     fn prepare_all(&mut self, expressions: &[Expression]) -> Result<()> {
         expressions
             .iter()
@@ -321,11 +406,7 @@ impl Converter<'_> {
     }
 
     pub(super) fn prepare_range(&mut self, range: &RangeDefinition) -> Result<()> {
-        let parts = [&range.start, &range.step, &range.end];
-        parts
-            .into_iter()
-            .flatten()
-            .try_for_each(|part| self.prepare(part))
+        get_range_parts(range).try_for_each(|part| self.prepare(part))
     }
 
     pub(super) fn prepare_operand(&mut self, operand: &Operand) -> Result<()> {
@@ -483,7 +564,11 @@ impl Converter<'_> {
         // Every level of calls that call one another is in this frame, so each step is a
         // method of its own.
         let subroutine = self.get_subroutine(span, name, arguments)?;
-        let given = self.get_given_arguments(span, &name.name, &subroutine, arguments)?;
+        // The calls among the arguments are done inside this one.
+        self.enter_level(span)?;
+        let given = self.get_given_arguments(span, &name.name, &subroutine, arguments);
+        self.levels -= 1;
+        let given = given?;
         let frame = self.run_subroutine(span, &name.name, &subroutine, given, bits)?;
         self.get_returned(span, &name.name, &subroutine, frame)
     }
@@ -626,7 +711,27 @@ impl Converter<'_> {
         subroutine: &Subroutine,
         given: Box<Arguments>,
         bits: Option<Vec<String>>,
-    ) -> Result<Option<Frame>> {
+    ) -> Result<Option<Box<Frame>>> {
+        // A body that calls comes back here, so what there is to do before and after it is
+        // in methods of its own, and the frame of this one small.
+        let outer = self.enter_body(called, subroutine, given, bits);
+        let result = self.add_from_file(Some(span), subroutine.file.as_ref(), |converter| {
+            converter.add_body(&subroutine.body)
+        });
+        let frame = self.leave_body(outer);
+        result?;
+        Ok(frame)
+    }
+
+    /// Makes the converter see what the body of a subroutine sees.
+    #[inline(never)]
+    fn enter_body(
+        &mut self,
+        called: &str,
+        subroutine: &Subroutine,
+        given: Box<Arguments>,
+        bits: Option<Vec<String>>,
+    ) -> Box<Outer> {
         let Arguments {
             inside,
             qubits,
@@ -647,18 +752,24 @@ impl Converter<'_> {
             states: None,
             has_measured: false,
         });
-        let result = self.add_from_file(Some(span), subroutine.file.as_ref(), |converter| {
-            converter.add_statements(&subroutine.body)
-        });
+        Box::new(Outer {
+            variables: outside,
+            registers: outer,
+            changed,
+        })
+    }
+
+    /// Comes back from the body of a subroutine to where it is called.
+    #[inline(never)]
+    fn leave_body(&mut self, outer: Box<Outer>) -> Option<Box<Frame>> {
         let frame = self.frames.pop();
-        self.registers.leave_subroutine(outer);
-        let inside = std::mem::replace(&mut self.variables, outside);
-        for (name, outer) in &changed {
+        self.registers.leave_subroutine(outer.registers);
+        let inside = std::mem::replace(&mut self.variables, outer.variables);
+        for (name, outer) in &outer.changed {
             self.variables.set_from_argument(outer, &inside, name);
         }
         self.jump = None;
-        result?;
-        Ok(frame)
+        frame.map(Box::new)
     }
 
     /// Bits are given as every other value is: the body has bits of its own, which are what
@@ -676,7 +787,7 @@ impl Converter<'_> {
         span: Span,
         called: &str,
         subroutine: &Subroutine,
-        frame: Option<Frame>,
+        frame: Option<Box<Frame>>,
     ) -> Result<Returned> {
         let (value, states, has_measured) = frame.map_or((None, None, false), |frame| {
             (frame.value, frame.states, frame.has_measured)
