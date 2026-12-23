@@ -67,6 +67,8 @@ pub struct ClusterEmulator {
     bench: Arc<Mutex<Bench>>,
     /// Which of the clusters of the bench it is.
     index: usize,
+    /// Set to stop the threads that serve the ports, which each hold it (`Arc`). `bench`
+    /// is held by them too, one thread at a time changing it (`Mutex`).
     is_stopping: Arc<AtomicBool>,
     /// The thread that accepts clients on each port, with the address of the port.
     listeners: Vec<(SocketAddr, JoinHandle<()>)>,
@@ -88,7 +90,8 @@ struct Bench {
     clusters: Vec<State>,
     /// Those joined by SYNQ cables, by their indices.
     synq: Vec<usize>,
-    /// What joins the outputs to the inputs.
+    /// What joins the outputs to the inputs: cables, or a chip behind them, which a caller
+    /// gives (`Box<dyn Link>` holds either).
     link: Box<dyn Link>,
 }
 

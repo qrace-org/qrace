@@ -90,6 +90,8 @@ enum Pending {
 }
 
 /// The processor of a sequencer, which runs its program as far as the trigger network allows.
+///
+/// The `'a` is for the assembled program, which it reads without copying it.
 pub(crate) struct Core<'a> {
     program: &'a Program,
     counter: usize,

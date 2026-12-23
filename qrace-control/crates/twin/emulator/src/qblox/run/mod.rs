@@ -99,11 +99,15 @@ pub(crate) struct ModuleResult {
 }
 
 /// Every sequencer of a run with its timeline.
+///
+/// The `'a` says it only borrows: it is made anew each round, of what the run holds, and
+/// copies none of it.
 struct Played<'a> {
     modules: &'a [ModuleSetup],
     /// By the slot of the module and the index of the sequencer.
     timelines: BTreeMap<(u32, usize), &'a Timeline>,
     /// The envelopes worked out so far, which a repetition of a program plays again.
+    /// `RefCell`: they are added to by what only borrows this.
     envelopes: &'a RefCell<EnvelopeCache>,
 }
 
@@ -121,6 +125,34 @@ type Measurements = BTreeMap<(u32, usize, usize), Measurement>;
 /// goes on in rounds: each runs every sequencer as far as it can, and measures what was
 /// acquired early enough to be counted at the first condition that is waited on.
 pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32, ModuleResult> {
+    let mut cores = get_cores(modules);
+    link.start_run();
+    let envelopes = RefCell::new(EnvelopeCache::new());
+    let mut measurements = Measurements::new();
+    let mut progressed = Progressed::default();
+
+    let errors = run_rounds(
+        modules,
+        &mut cores,
+        link,
+        &envelopes,
+        &mut measurements,
+        &mut progressed,
+    );
+
+    let played = Played {
+        modules,
+        timelines: get_timelines(&cores),
+        envelopes: &envelopes,
+    };
+    measure_in_order(&played, link, i64::MAX, &mut measurements, &mut progressed);
+    let mut results = get_run_results(&played, errors);
+    add_acquisitions(&played, link, &mut measurements, &mut results);
+    results
+}
+
+/// A processor for each sequencer, by the slot of its module and its index.
+fn get_cores(modules: &[ModuleSetup]) -> BTreeMap<(u32, usize), Core<'_>> {
     let mut cores = BTreeMap::new();
     for module in modules {
         for sequencer in &module.sequencers {
@@ -132,23 +164,37 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             cores.insert((module.get_id(), sequencer.index), core);
         }
     }
-    link.start_run();
-    let envelopes = RefCell::new(EnvelopeCache::new());
+    cores
+}
+
+/// Runs the sequencers in rounds until none waits on a condition, and gives the error each
+/// ended with, if any.
+fn run_rounds(
+    modules: &[ModuleSetup],
+    cores: &mut BTreeMap<(u32, usize), Core<'_>>,
+    link: &mut dyn Link,
+    envelopes: &RefCell<EnvelopeCache>,
+    measurements: &mut Measurements,
+    progressed: &mut Progressed,
+) -> BTreeMap<(u32, usize), Option<RunError>> {
     // The trigger network is on a cluster's backplane: no trigger passes to another cluster.
     let mut networks = BTreeMap::<usize, Network>::new();
     for module in modules {
         networks.entry(module.cluster).or_default();
     }
-    let mut measurements = Measurements::new();
-    let mut progressed = Progressed::default();
     let mut edges_sent_until = BTreeMap::new();
     let mut errors = BTreeMap::new();
     loop {
+        // The earliest time a sequencer waits at.
         let mut first_blocked: Option<i64> = None;
-        for (key, core) in &mut cores {
+        for (key, core) in cores.iter_mut() {
             match core.run(&networks[&get_cluster(key.0)]) {
                 Progress::Blocked(time) => {
-                    first_blocked = Some(first_blocked.map_or(time, |first| first.min(time)));
+                    let earliest = match first_blocked {
+                        Some(first) => first.min(time),
+                        None => time,
+                    };
+                    first_blocked = Some(earliest);
                 }
                 Progress::Done(error) => {
                     errors.insert(*key, error);
@@ -156,21 +202,15 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             }
         }
         let Some(known_until) = first_blocked else {
-            break;
+            return errors;
         };
         let played = Played {
             modules,
-            timelines: get_timelines(&cores),
-            envelopes: &envelopes,
+            timelines: get_timelines(cores),
+            envelopes,
         };
-        measure_in_order(
-            &played,
-            link,
-            known_until,
-            &mut measurements,
-            &mut progressed,
-        );
-        let mut triggers = send_triggers(&played, known_until, &measurements, &mut progressed);
+        measure_in_order(&played, link, known_until, measurements, progressed);
+        let mut triggers = send_triggers(&played, known_until, measurements, progressed);
         triggers.extend(send_counted_triggers(
             &played,
             link,
@@ -182,14 +222,15 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             network.add(sent.map(|(_, trigger)| *trigger).collect(), known_until);
         }
     }
-    let played = Played {
-        modules,
-        timelines: get_timelines(&cores),
-        envelopes: &envelopes,
-    };
-    measure_in_order(&played, link, i64::MAX, &mut measurements, &mut progressed);
+}
+
+/// The result of each sequencer as far as running its program goes: its flags and its log.
+fn get_run_results(
+    played: &Played<'_>,
+    mut errors: BTreeMap<(u32, usize), Option<RunError>>,
+) -> BTreeMap<u32, ModuleResult> {
     let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
-    for module in modules {
+    for module in played.modules {
         for sequencer in &module.sequencers {
             let key = (module.get_id(), sequencer.index);
             let mut result = SequencerResult::default();
@@ -202,31 +243,38 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
             sequencers.insert(sequencer.index, result);
         }
     }
-    for module in modules.iter().filter(|module| is_acquiring(module)) {
+    results
+}
+
+/// Adds what each module that has inputs acquired, and what its scope recorded.
+fn add_acquisitions(
+    played: &Played<'_>,
+    link: &mut dyn Link,
+    measurements: &mut Measurements,
+    results: &mut BTreeMap<u32, ModuleResult>,
+) {
+    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
         let result = results.entry(module.get_id()).or_default();
         for sequencer in &module.sequencers {
             let acquired = result.sequencers.entry(sequencer.index).or_default();
-            acquire(
-                &played,
-                module,
-                sequencer,
-                link,
-                &mut measurements,
-                acquired,
-            );
+            acquire(played, module, sequencer, link, measurements, acquired);
         }
-        result.scope = record_scope(&played, module, link);
+        result.scope = record_scope(played, module, link);
         let triggering = result.sequencers.get_mut(&module.scope.sequencer);
         if let (Some(scope), Some(triggering)) = (&result.scope, triggering) {
-            for path in 0..PATH_COUNT {
-                triggering.info_flags.push(SCOPE_DONE_FLAGS[path]);
-                if scope.is_out_of_range[path] {
-                    triggering.info_flags.push(SCOPE_OUT_OF_RANGE_FLAGS[path]);
-                }
-            }
+            add_scope_flags(scope, triggering);
         }
     }
-    results
+}
+
+/// The flags of a recorded trace, on the sequencer the scope follows.
+fn add_scope_flags(scope: &ScopeTrace, triggering: &mut SequencerResult) {
+    for path in 0..PATH_COUNT {
+        triggering.info_flags.push(SCOPE_DONE_FLAGS[path]);
+        if scope.is_out_of_range[path] {
+            triggering.info_flags.push(SCOPE_OUT_OF_RANGE_FLAGS[path]);
+        }
+    }
 }
 
 /// Sends each trigger that the sequencers that send their results counted, and was not sent yet,

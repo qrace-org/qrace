@@ -63,6 +63,8 @@ pub(crate) type EnvelopeCache = HashMap<Vec<u64>, Option<Vec<Complex64>>>;
 const MAX_CACHED_ENVELOPES: usize = 4096;
 
 /// The output of a sequencer over its run.
+///
+/// The `'a` says it borrows the run's timeline and settings, and is a view of them.
 pub(crate) struct SequencerOutput<'a> {
     pub(crate) setup: &'a SequencerSetup,
     pub(crate) timeline: &'a Timeline,
