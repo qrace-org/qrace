@@ -27,6 +27,8 @@ use bcc_results::{QuantumJob, ResultsError, read_job_from_hdf5};
 use crate::DevicesError;
 
 /// Reads a job's results file, as postprocessing does
+// a function held in a field, so that tests can put their own in its place: `Box`-like
+// `dyn Fn` for any such function, in an `Arc` to be cloned to the thread that reads
 pub type ResultsReader = Arc<dyn Fn(&Path) -> Result<QuantumJob, ResultsError> + Send + Sync>;
 
 /// What one device runs on
@@ -34,6 +36,7 @@ pub type ResultsReader = Arc<dyn Fn(&Path) -> Result<QuantumJob, ResultsError> +
 pub struct DeviceResources {
     pub settings: DeviceSettings,
     pub db: Db,
+    // the `Arc`s: the resources are cloned for each piece of work, and the clones share these
     pub mss: Arc<MssClient>,
     /// the backend config, of its executor where it has one
     pub backend_config: Arc<BackendConfig>,
@@ -85,18 +88,7 @@ impl DeviceResources {
 /// Readies the device's folders and database, and gets its resources, without an executor
 pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, StartupError> {
     create_device_folders(settings)?;
-    let lock_file = settings.start_up_lock_file();
-    // as the API may not have yet, under the lock it migrates under
-    let db = {
-        let path = lock_file.clone();
-        let _lock = tokio::task::spawn_blocking(move || FileLock::acquire(&path))
-            .await
-            .map_err(|error| StartupError::Other(error.to_string()))?
-            .map_err(|error| StartupError::Other(format!("{}: {error}", lock_file.display())))?;
-        let db = Db::connect(&settings.booking_db_url).await?;
-        migrate(&db, Some(&settings.default_prefix)).await?;
-        db
-    };
+    let db = connect_db(settings).await?;
     let password = settings
         .private_key_password
         .as_ref()
@@ -114,6 +106,20 @@ pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, Start
         db,
         settings: settings.clone(),
     })
+}
+
+/// Connects to the device's database, and brings its schema up to date
+async fn connect_db(settings: &DeviceSettings) -> Result<Db, StartupError> {
+    // as the API may not have yet, under the lock it migrates under
+    let lock_file = settings.start_up_lock_file();
+    let path = lock_file.clone();
+    let _lock = tokio::task::spawn_blocking(move || FileLock::acquire(&path))
+        .await
+        .map_err(|error| StartupError::Other(error.to_string()))?
+        .map_err(|error| StartupError::Other(format!("{}: {error}", lock_file.display())))?;
+    let db = Db::connect(&settings.booking_db_url).await?;
+    migrate(&db, Some(&settings.default_prefix)).await?;
+    Ok(db)
 }
 
 /// Starts the device's executor, which gives the backend config, and gets the calibration
