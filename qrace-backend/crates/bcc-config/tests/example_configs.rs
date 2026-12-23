@@ -22,8 +22,8 @@ use common::root;
 #[test]
 fn example_backend_config_and_seed_are_one_device() {
     let config = BackendConfig::from_toml(
-        &root().join("backend_config.example.toml"),
-        &root().join("calibration.seed.example.toml"),
+        &root().join("examples/backend_config.example.toml"),
+        &root().join("examples/calibration.seed.example.toml"),
     )
     .unwrap();
 

@@ -37,12 +37,12 @@ struct Device {
 }
 
 const EXAMPLES: Device = Device {
-    backend_config: "backend_config.example.toml",
-    seed: "calibration.seed.example.toml",
-    hardware_config: "hardware-config.example.json",
-    device_config: "calib_device_config.example.toml",
-    spi_config: "spi_config.example.toml",
-    node_config: "node_config.example.toml",
+    backend_config: "examples/backend_config.example.toml",
+    seed: "examples/calibration.seed.example.toml",
+    hardware_config: "examples/hardware-config.example.json",
+    device_config: "examples/calib_device_config.example.toml",
+    spi_config: "examples/spi_config.example.toml",
+    node_config: "examples/node_config.example.toml",
 };
 
 const fn simulator(backend_config: &'static str, seed: &'static str) -> Device {

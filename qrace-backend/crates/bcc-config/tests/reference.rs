@@ -103,8 +103,8 @@ fn the_device_parameters_are_written_byte_for_byte_as_python_writes_them() {
     .map(|(config, seed)| (fixture(config), fixture(seed)))
     .chain([
         (
-            root().join("backend_config.example.toml"),
-            root().join("calibration.seed.example.toml"),
+            root().join("examples/backend_config.example.toml"),
+            root().join("examples/calibration.seed.example.toml"),
         ),
         (fixture("backend_config.toml"), edge),
     ])

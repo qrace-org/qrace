@@ -6,10 +6,10 @@ Documentation about configuring BCC
 
 To configure the entire application, we use `.env` files.   
 
-Just copy the [`.env.example`](../.env.example) to `.env` and update the variables there in.
+Just copy the [`examples/env.example`](../examples/env.example) to `.env` and update the variables there in.
 
 ```shell
-cp .env.example .env
+cp examples/env.example .env
 ```
 
 Without `BCC_ENV_FILE`, `bcc` reads the `.env` of the folder it is started in. A file a setting
@@ -20,8 +20,8 @@ binary that cargo built, in the checkout.
 
 We use two templates for how to configure this application to control the
 [QBLOX instruments](https://qblox-qblox-instruments.readthedocs-hosted.com/en/main/index.html) that control the quantum computer:
-[`hardware-config.example.json`](../hardware-config.example.json), a Qblox hardware compilation config, which rfqontrol reads,
-and [`instruments.example.yml`](../instruments.example.yml), the clusters' addresses and modules.
+[`hardware-config.example.json`](../examples/hardware-config.example.json), a Qblox hardware compilation config, which rfqontrol reads,
+and [`instruments.example.yml`](../examples/instruments.example.yml), the clusters' addresses and modules.
 
 Its `config_type` is `"QbloxHardwareCompilationConfig"`; quantify-scheduler's
 `"quantify_scheduler.backends.qblox_backend.QbloxHardwareCompilationConfig"` still loads, with a
@@ -30,8 +30,8 @@ deprecation warning.
 Just copy them to `hardware-config.json` and `instruments.yml`, in the root folder of the project, and update their variables and you are good to go.
 
 ```shell
-cp hardware-config.example.json hardware-config.json
-cp instruments.example.yml instruments.yml
+cp examples/hardware-config.example.json hardware-config.json
+cp examples/instruments.example.yml instruments.yml
 ```
 
 ### Dummy QBLOX Instrumments
@@ -58,7 +58,7 @@ and `BCC_INSTRUMENTS_FILE=foobar.yml`_
 ### General Backend Configuration
 
 We configure all backends using the `backend_config.toml`.   
-We use the [`backend_config.example.toml`](../backend_config.example.toml) as a template.  
+We use the [`backend_config.example.toml`](../examples/backend_config.example.toml) as a template.  
 
 A `[simulator]` section in it makes the device a simulated one, a chip behind dummy clusters; see
 [Simulated Devices](#simulated-devices).
@@ -150,7 +150,7 @@ For a sense of the energies: a constant pulse of 0.3 for 100 ns is 0.3² × 100e
 The device publishes the limits to MSS as its `pulse_limits`, so that users can read them
 before they write a job.
 
-The commented section in [`backend_config.example.toml`](../backend_config.example.toml)
+The commented section in [`backend_config.example.toml`](../examples/backend_config.example.toml)
 shows the shape; its values are placeholders, to be replaced with limits chosen for the chip,
 its fridge and its amplifiers. `bcc check-gate-level <device>.env` warns of a
 device that sets none.

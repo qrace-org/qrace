@@ -121,13 +121,13 @@ every push, and builds the packages on every `v*` tag.
 | Task | Where |
 | --- | --- |
 | New endpoint | a route in `crates/bcc-api/src/routes/`, its entry in `dev/openapi/openapi.json`, and a test in `crates/bcc-api/tests/` |
-| New setting | a field of `DeviceSettings` in `crates/bcc-config/src/settings.rs` **and** an entry in `.env.example` |
+| New setting | a field of `DeviceSettings` in `crates/bcc-config/src/settings.rs` **and** an entry in `examples/env.example` |
 | New table | the queries in `crates/bcc-db/src/`, and a new revision in `migrations.rs` with its SQL for both databases |
 | New event to MSS | the events in `crates/bcc-mss/src/events.rs`; see [docs/mss_events.md](./docs/mss_events.md#changing-an-events-schema) |
 | New job stage or scheduling rule | `crates/bcc-scheduler/src/dispatcher.rs` and `crates/bcc-db/src/dispatch.rs`; see [docs/dispatcher.md](./docs/dispatcher.md) |
 | New executor | [docs/executors.md](./docs/executors.md#adding-an-executor) |
 
-Read [DESIGN.md](./DESIGN.md) first for how the code is laid out.
+Read [docs/design.md](./docs/design.md) first for how the code is laid out.
 
 ## Conventions
 
@@ -172,7 +172,7 @@ rules, and code a change touches is brought in line with them.
    calls (a websocket, the dispatcher) is a type with methods; stateless behaviour is a free
    function with explicit arguments. No trait with one implementation.
 5. **Dependencies arrive as arguments.** Nothing reads a global or the environment, except
-   where a process starts up (see [DESIGN.md](./DESIGN.md#startup)).
+   where a process starts up (see [docs/design.md](./docs/design.md#startup)).
 6. **One home per kind of thing.** Status codes only in `bcc-api`; the crates below return
    their own errors.
 7. **Everything a device owns is keyed by the device.** One process serves several devices.

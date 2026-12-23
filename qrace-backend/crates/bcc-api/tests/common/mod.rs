@@ -196,11 +196,11 @@ pub fn settings(
         ("INSTRUMENTS_FILE", fixture("dummy-instruments.yml")),
         (
             "CALIBRATION_NODE_CONFIG_FILE",
-            root("node_config.example.toml"),
+            root("examples/node_config.example.toml"),
         ),
         (
             "CALIBRATION_DEVICE_CONFIG_FILE",
-            root("calib_device_config.example.toml"),
+            root("examples/calib_device_config.example.toml"),
         ),
         (
             "CALIBRATION_SPI_CONFIG_FILE",

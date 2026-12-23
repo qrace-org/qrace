@@ -31,22 +31,22 @@ fn an_executor_starts_on_the_examples_as_they_are() {
                 .join(name)
         };
         let seed_file = folder.path().join("seed.toml");
-        std::fs::copy(root("calibration.seed.example.toml"), &seed_file).unwrap();
+        std::fs::copy(root("examples/calibration.seed.example.toml"), &seed_file).unwrap();
         // the clusters of the example are not reached until a job runs
         let executor = RfqontrolExecutor::new(ExecutorOptions {
-            hardware_config_file: root("hardware-config.example.json"),
-            instruments_file: root("instruments.example.yml"),
+            hardware_config_file: root("examples/hardware-config.example.json"),
+            instruments_file: root("examples/instruments.example.yml"),
             backend_config: BackendConfig::from_toml(
-                &root("backend_config.example.toml"),
+                &root("examples/backend_config.example.toml"),
                 &seed_file,
             )
             .unwrap(),
             data_dir: folder.path().join("data"),
             calibration: CalibrationFiles {
                 seed_file,
-                device_config: root("calib_device_config.example.toml"),
-                spi_config: root("spi_config.example.toml"),
-                node_config: root("node_config.example.toml"),
+                device_config: root("examples/calib_device_config.example.toml"),
+                spi_config: root("examples/spi_config.example.toml"),
+                node_config: root("examples/node_config.example.toml"),
             },
             calibrator: Calibrator::RfqontrolTuner,
             timeouts: Timeouts::default(),

@@ -53,22 +53,22 @@ contents:
     file_info:
       mode: 0755
 
-  - src: .env.example
+  - src: examples/env.example
     dst: /usr/share/@PACKAGE@/env.example
   # what provisioning copies into an instance, for its device
-  - src: backend_config.example.toml
+  - src: examples/backend_config.example.toml
     dst: /usr/share/@PACKAGE@/examples/backend_config.example.toml
-  - src: calibration.seed.example.toml
+  - src: examples/calibration.seed.example.toml
     dst: /usr/share/@PACKAGE@/examples/calibration.seed.example.toml
-  - src: hardware-config.example.json
+  - src: examples/hardware-config.example.json
     dst: /usr/share/@PACKAGE@/examples/hardware-config.example.json
-  - src: instruments.example.yml
+  - src: examples/instruments.example.yml
     dst: /usr/share/@PACKAGE@/examples/instruments.example.yml
-  - src: calib_device_config.example.toml
+  - src: examples/calib_device_config.example.toml
     dst: /usr/share/@PACKAGE@/examples/calib_device_config.example.toml
-  - src: node_config.example.toml
+  - src: examples/node_config.example.toml
     dst: /usr/share/@PACKAGE@/examples/node_config.example.toml
-  - src: spi_config.example.toml
+  - src: examples/spi_config.example.toml
     dst: /usr/share/@PACKAGE@/examples/spi_config.example.toml
   - src: tests/fixtures/backend_config.simq1.toml
     dst: /usr/share/@PACKAGE@/examples/backend_config.simq1.toml

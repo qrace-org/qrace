@@ -65,19 +65,19 @@ async fn a_worker_starts_on_the_examples_as_they_are() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let example = |name: &str| root.join(name).display().to_string();
     let examples = [
-        ("BACKEND_SETTINGS", example("backend_config.example.toml")),
+        ("BACKEND_SETTINGS", example("examples/backend_config.example.toml")),
         (
             "HARDWARE_CONFIG_FILE",
-            example("hardware-config.example.json"),
+            example("examples/hardware-config.example.json"),
         ),
-        ("INSTRUMENTS_FILE", example("instruments.example.yml")),
+        ("INSTRUMENTS_FILE", example("examples/instruments.example.yml")),
         (
             "CALIBRATION_SPI_CONFIG_FILE",
-            example("spi_config.example.toml"),
+            example("examples/spi_config.example.toml"),
         ),
     ];
     let seed = folder.path().join("calibration.seed.toml");
-    std::fs::copy(root.join("calibration.seed.example.toml"), &seed).unwrap();
+    std::fs::copy(root.join("examples/calibration.seed.example.toml"), &seed).unwrap();
     let seed = seed.display().to_string();
     let mut extra: Vec<(&str, &str)> = examples
         .iter()

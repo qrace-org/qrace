@@ -26,10 +26,8 @@ ln -s "../lib/$package/$binary" "$root/usr/local/bin/$binary"
 install -m 0755 "$rendered/provision.sh" "$root/usr/local/sbin/$binary-provision"
 install -m 0755 "$rendered/macos/uninstall.sh" "$share/"
 install -m 0644 "$rendered/macos/launchd.plist" "$share/"
-install -m 0644 .env.example "$share/env.example"
-install -m 0644 backend_config.example.toml calibration.seed.example.toml \
-	hardware-config.example.json instruments.example.yml calib_device_config.example.toml \
-	node_config.example.toml spi_config.example.toml \
+install -m 0644 examples/env.example "$share/env.example"
+install -m 0644 examples/*.example.* \
 	tests/fixtures/backend_config.simq1.toml tests/fixtures/backend_config.simq2.toml \
 	tests/fixtures/sim_1q.seed.toml tests/fixtures/sim_2q.seed.toml \
 	tests/fixtures/dummy-hardware-config.json tests/fixtures/dummy-instruments.yml \

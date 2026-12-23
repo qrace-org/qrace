@@ -51,11 +51,11 @@ pub fn test_environment(folder: &Path) -> Environment {
         ("INSTRUMENTS_FILE", fixture_str("dummy-instruments.yml")),
         (
             "CALIBRATION_NODE_CONFIG_FILE",
-            path("node_config.example.toml"),
+            path("examples/node_config.example.toml"),
         ),
         (
             "CALIBRATION_DEVICE_CONFIG_FILE",
-            path("calib_device_config.example.toml"),
+            path("examples/calib_device_config.example.toml"),
         ),
         (
             "CALIBRATION_SPI_CONFIG_FILE",

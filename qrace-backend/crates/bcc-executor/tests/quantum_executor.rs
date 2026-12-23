@@ -46,9 +46,9 @@ fn options(folder: &Path) -> ExecutorOptions {
         data_dir: folder.to_path_buf(),
         calibration: CalibrationFiles {
             seed_file: fixture("system.seed.toml"),
-            device_config: root.join("calib_device_config.example.toml"),
+            device_config: root.join("examples/calib_device_config.example.toml"),
             spi_config: fixture("dummy_spi_config.calib.toml"),
-            node_config: root.join("node_config.example.toml"),
+            node_config: root.join("examples/node_config.example.toml"),
         },
         calibrator: Calibrator::None,
         timeouts: Timeouts::default(),

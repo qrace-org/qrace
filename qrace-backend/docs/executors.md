@@ -9,7 +9,7 @@ and compilation side in `crates/bcc-device`). It
 compiles each circuit as an OpenQASM 3 program with rfqontrol and runs it with rfqontrol's own
 driver on Qblox clusters, or on rfqontrol's twin of a simulated chip (see
 [below](#simulated-devices)). It recalibrates with rfqontrol-tuner; what is left of it is in
-[ROADMAP.md](../ROADMAP.md).
+[roadmap.md](./roadmap.md).
 
 ## What an executor does
 
@@ -220,7 +220,7 @@ current when it starts, as a real rack keeps it from the recalibration before.
 3. **Load it** where the heavy worker builds its executor
    (`crates/bcc-scheduler/src/resources.rs`), by a new setting in
    `crates/bcc-config/src/settings.rs` or a section of the backend config.
-4. **Wire it up.** Add its settings to `.env.example` and example configs beside
+4. **Wire it up.** Add its settings to `examples/env.example` and example configs beside
    `hardware-config.example.json`, and have `pkg/provision.sh` write them for a new instance.
    Document it here.
 5. **Test it.** Run the whole suite.

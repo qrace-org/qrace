@@ -9,12 +9,16 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
+- Added `AGENTS.md`, and the layout rules to `CONTRIBUTING.md`
 - Added `docs/rewrite_gains_and_costs.md`, what rewriting the backend in Rust gained and cost, with the figures
   measured
 
 ### Changed
 
 - Moved `docs/rust/parity.md` to `docs/python_parity.md`
+- Moved the example configs into `examples/`, `.env.example` to `examples/env.example`,
+  `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`
+  into `.github/`; the packages install the examples where they did
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

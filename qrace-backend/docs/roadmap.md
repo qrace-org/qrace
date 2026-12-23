@@ -1,7 +1,7 @@
 # Tergite Backend — Roadmap
 
 What is planned, in the order it is to be done. The commit that finishes an item deletes it
-here; one that finds a gap adds it. How the backend works today is in [DESIGN.md](DESIGN.md).
+here; one that finds a gap adds it. How the backend works today is in [design.md](./design.md).
 
 ## 1. A real device
 

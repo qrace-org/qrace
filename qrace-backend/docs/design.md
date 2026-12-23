@@ -1,9 +1,9 @@
 # Tergite Backend — Design
 
 A map of the backend for contributors: what its parts are, how a job moves through them, and
-where to find things in the code. Each topic links to a page in [docs/](docs) with the
+where to find things in the code. Each topic links to a page in [this folder](.) with the
 details. How to set up, test and follow the code conventions is in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## What it is
 
@@ -54,9 +54,9 @@ flowchart LR
 
 BCC and MSS meet in three places:
 
-1. **MSS calls BCC** over HTTP, signed with MSS's key. See [docs/auth.md](docs/auth.md).
+1. **MSS calls BCC** over HTTP, signed with MSS's key. See [auth.md](./auth.md).
 2. **BCC tells MSS** what happened (a device started, recalibrated, a job ended) with events on
-   a websocket. See [docs/mss_events.md](docs/mss_events.md).
+   a websocket. See [mss_events.md](./mss_events.md).
 3. **Job tokens.** MSS gets a token from BCC for each job and hands it to the user's SDK,
    which uploads the job to BCC directly with it.
 
@@ -90,8 +90,8 @@ table to decide what to run next, with the booking rules in the query. Workers t
 nothing to do sleep until the API or another worker wakes them with a UDP datagram.
 
 How the stages, the booking rules, wake-ups and timeouts work:
-[docs/dispatcher.md](docs/dispatcher.md). The booking rules as users see them:
-[docs/booking_and_queuing.md](docs/booking_and_queuing.md).
+[dispatcher.md](./dispatcher.md). The booking rules as users see them:
+[booking_and_queuing.md](./booking_and_queuing.md).
 
 ## Code map
 
@@ -143,7 +143,7 @@ that doubles from 10 s up to 5 minutes while it keeps stopping, so one device's 
 worker leaves the other devices running. The API stopping, or stuck, stops them all, so the
 service manager restarts the backend as a whole: the API serves every device, so none is
 reachable without it, and systemd then shows, and limits, a backend that keeps failing. See
-[docs/dispatcher.md](docs/dispatcher.md#timeouts-and-stuck-processes).
+[dispatcher.md](./dispatcher.md#timeouts-and-stuck-processes).
 
 ### Startup
 
@@ -164,7 +164,7 @@ executor.
 2. CORS, if a device sets `BCC_CORS_ORIGINS`.
 3. The reply is given the `X-Request-ID` header.
 4. The route is given its device's resources, after MSS's signature or the job token is
-   checked ([docs/auth.md](docs/auth.md)).
+   checked ([auth.md](./auth.md)).
 5. An error becomes its status code and `detail`.
 
 ## Devices
@@ -172,7 +172,7 @@ executor.
 One process tree can serve several devices, one env file each. A device is named by its
 `BCC_DEFAULT_PREFIX`, and everything it owns (jobs, bookings, switch, recalibrations,
 executor, files) is keyed by that name. Databases may be shared between devices. How to run
-several: [docs/deployment.md](docs/deployment.md#serve-several-devices-from-one-process).
+several: [deployment.md](./deployment.md#serve-several-devices-from-one-process).
 
 ## Data
 
@@ -199,7 +199,7 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 `BCC_JOB_SUPERVISOR_LOG_BACKUP_COUNT` say.
 
 **Configuration**: each device's env file and the files it names. See
-[docs/configuration.md](docs/configuration.md).
+[configuration.md](./configuration.md).
 
 ## Known rough edges
 
@@ -214,18 +214,18 @@ the job supervisor log, rotated as `BCC_JOB_SUPERVISOR_LOG_MAX_BYTES` and
 
 The executor and its calibrator are the only parts that drive the control stack, so they are
 the only parts that change to run a device on another, behind the `Executor` trait.
-[ROADMAP.md](ROADMAP.md) plans what is left.
+[roadmap.md](./roadmap.md) plans what is left.
 
 ## Further reading
 
 | Page | For |
 | --- | --- |
-| [docs/dispatcher.md](docs/dispatcher.md) | how jobs move through the workers: stages, booking rules, wake-ups, timeouts, recalibration |
-| [docs/mss_events.md](docs/mss_events.md) | the websocket events to MSS, retries, outages, changing their schema |
-| [docs/auth.md](docs/auth.md) | signatures, job tokens, and who may call which endpoint |
-| [docs/executors.md](docs/executors.md) | compiling and running circuits, pulse-level jobs, the simulated chip, adding an executor |
-| [docs/how_circuits_run.md](docs/how_circuits_run.md) | what the backend does to a circuit that can change its results |
-| [docs/booking_and_queuing.md](docs/booking_and_queuing.md) | bookings and queueing as users see them |
-| [docs/configuration.md](docs/configuration.md) | the config files, simulated devices |
-| [docs/deployment.md](docs/deployment.md) | installing and running as a service |
-| [ROADMAP.md](ROADMAP.md) | what is planned |
+| [dispatcher.md](./dispatcher.md) | how jobs move through the workers: stages, booking rules, wake-ups, timeouts, recalibration |
+| [mss_events.md](./mss_events.md) | the websocket events to MSS, retries, outages, changing their schema |
+| [auth.md](./auth.md) | signatures, job tokens, and who may call which endpoint |
+| [executors.md](./executors.md) | compiling and running circuits, pulse-level jobs, the simulated chip, adding an executor |
+| [how_circuits_run.md](./how_circuits_run.md) | what the backend does to a circuit that can change its results |
+| [booking_and_queuing.md](./booking_and_queuing.md) | bookings and queueing as users see them |
+| [configuration.md](./configuration.md) | the config files, simulated devices |
+| [deployment.md](./deployment.md) | installing and running as a service |
+| [roadmap.md](./roadmap.md) | what is planned |
