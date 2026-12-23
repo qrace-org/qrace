@@ -67,6 +67,8 @@ rust:
   script:
     - *read_rfqontrol
     - *install_rust
+    # HDF5 is built from its source, with cmake
+    - apt-get install -y -qq --no-install-recommends cmake
     - rustup toolchain install stable --profile minimal --component rustfmt --component clippy
     - uv sync --dev
     - cargo fmt --all --check
