@@ -79,6 +79,7 @@ pub fn watchdog_of(microseconds: Option<&str>, pid: Option<&str>, own: u32) -> O
 
 /// Tells systemd the process is alive every interval for as long as it is on time, which a
 /// thread does beside the work, so that systemd restarts a process that falls behind
+// the two functions are arguments so that tests can give their own
 pub fn keep_watchdog_fed_while_on_time(
     is_on_time: impl Fn() -> bool,
     interval: Duration,

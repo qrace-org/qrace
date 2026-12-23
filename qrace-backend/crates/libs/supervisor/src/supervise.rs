@@ -93,6 +93,8 @@ impl RestartBackOff {
 /// A child process that the supervisor restarts alone when it stops
 pub struct SupervisedWorker {
     pub name: String,
+    // makes the command anew at each start; `Box<dyn Fn>` as the caller's closure has a type
+    // of its own, of which the worker need not know
     command: Box<dyn Fn() -> Command + Send>,
     /// the seconds it may take to start, until it sets its deadline itself; 0 is no limit
     start_seconds: f64,
@@ -162,11 +164,13 @@ impl SupervisedWorker {
     }
 
     fn has_exited(&mut self) -> bool {
-        self.is_running()
-            && self
-                .child
-                .as_mut()
-                .is_some_and(|child| !matches!(child.try_wait(), Ok(None)))
+        if !self.is_running() {
+            return false;
+        }
+        match self.child.as_mut() {
+            Some(child) => !matches!(child.try_wait(), Ok(None)),
+            None => false,
+        }
     }
 
     /// Kills the worker if it is past its deadline, and, if it has stopped, sets when it is
@@ -175,22 +179,31 @@ impl SupervisedWorker {
         if !self.is_running() {
             return;
         }
-        let Some(child) = self.child.as_mut() else {
-            return;
-        };
-        let mut status = child.try_wait().ok().flatten();
-        let past = -self.deadline.seconds_left();
-        if status.is_none() && past > 0.0 {
-            say(&format!(
-                "bcc: the {} process is {past:.0}s past its deadline, so stuck; killing it",
-                self.name
-            ));
-            let _ = child.kill();
-            status = child.wait().ok();
+        if let Some(status) = self.stopped_or_killed() {
+            self.plan_restart(status);
         }
-        let Some(status) = status else {
-            return;
-        };
+    }
+
+    /// The status of the worker if it has stopped, or was past its deadline and is now killed
+    fn stopped_or_killed(&mut self) -> Option<ExitStatus> {
+        let child = self.child.as_mut()?;
+        if let Ok(Some(status)) = child.try_wait() {
+            return Some(status);
+        }
+        let past = -self.deadline.seconds_left();
+        if past <= 0.0 {
+            return None;
+        }
+        say(&format!(
+            "bcc: the {} process is {past:.0}s past its deadline, so stuck; killing it",
+            self.name
+        ));
+        let _ = child.kill();
+        child.wait().ok()
+    }
+
+    /// Sets when the worker that stopped with the status is to start again
+    fn plan_restart(&mut self, status: ExitStatus) {
         let code = exit_code(status);
         let delay = if code == i32::from(STUCK_EXIT_CODE) {
             Duration::ZERO
@@ -227,10 +240,13 @@ fn seconds_text(duration: Duration) -> String {
 
 /// A process's exit code, as Python's multiprocessing gives it: a signal's number negated
 pub fn exit_code(status: ExitStatus) -> i32 {
-    status
-        .code()
-        .or_else(|| status.signal().map(|signal| -signal))
-        .unwrap_or(-1)
+    if let Some(code) = status.code() {
+        return code;
+    }
+    match status.signal() {
+        Some(signal) => -signal,
+        None => -1,
+    }
 }
 
 fn say(line: &str) {
@@ -273,25 +289,28 @@ impl ApiHealth {
     }
 
     fn ask(&self) -> bool {
-        let answer = || -> std::io::Result<bool> {
-            let address = self
-                .address
-                .to_socket_addrs()?
-                .next()
-                .ok_or_else(|| std::io::Error::other("no address"))?;
-            let mut stream = TcpStream::connect_timeout(&address, self.timeout)?;
-            stream.set_read_timeout(Some(self.timeout))?;
-            stream.set_write_timeout(Some(self.timeout))?;
-            let request = format!(
-                "GET /health HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
-                self.address
-            );
-            stream.write_all(request.as_bytes())?;
-            let mut head = [0; 12];
-            stream.read_exact(&mut head)?;
-            Ok(head.ends_with(b" 200"))
-        };
-        answer().unwrap_or(false)
+        self.get_health().unwrap_or(false)
+    }
+
+    /// Asks `GET /health` over a connection of its own; whether it answered 200
+    fn get_health(&self) -> std::io::Result<bool> {
+        let address = self
+            .address
+            .to_socket_addrs()?
+            .next()
+            .ok_or_else(|| std::io::Error::other("no address"))?;
+        let mut stream = TcpStream::connect_timeout(&address, self.timeout)?;
+        stream.set_read_timeout(Some(self.timeout))?;
+        stream.set_write_timeout(Some(self.timeout))?;
+        let request = format!(
+            "GET /health HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+            self.address
+        );
+        stream.write_all(request.as_bytes())?;
+        // as far as the status code of `HTTP/1.1 200`
+        let mut head = [0; 12];
+        stream.read_exact(&mut head)?;
+        Ok(head.ends_with(b" 200"))
     }
 }
 
@@ -331,59 +350,100 @@ pub fn supervise(
     should_stop: &AtomicBool,
     notify: impl Fn(&str),
 ) -> Option<Stopped> {
-    let stopped = 'watch: loop {
-        for worker in workers.iter_mut() {
-            worker.restart_if_due();
-        }
-        let next_check = Instant::now() + timing.check;
-        while Instant::now() < next_check {
-            if should_stop.load(Ordering::SeqCst) {
-                break 'watch None;
-            }
-            if let Some(code) = api.as_mut().and_then(api_exit) {
-                break 'watch Some(Stopped { name: "api", code });
-            }
-            // a worker that stopped is looked at without waiting for the check
-            if workers.iter_mut().any(SupervisedWorker::has_exited) {
-                break;
-            }
-            thread::sleep(POLL.min(timing.check));
-        }
-        if let Some(code) = api.as_mut().and_then(api_exit) {
-            break Some(Stopped { name: "api", code });
-        }
-        for worker in workers.iter_mut() {
-            worker.check();
-        }
-        if let Some(api) = api.as_mut()
-            && api.health.is_unresponsive()
-        {
-            say(&format!(
-                "bcc: the api process missed {HEALTH_CHECK_MAX_MISSES} health checks in a \
-                 row, so stuck; killing it"
-            ));
-            let _ = api.child.kill();
-            let code = api.child.wait().map_or(-1, exit_code);
-            break Some(Stopped { name: "api", code });
-        }
-        // for a unit with WatchdogSec, which restarts a bcc start that hangs itself
-        notify("WATCHDOG=1");
-    };
+    let stopped = watch(workers, api.as_mut(), timing, should_stop, notify);
     stop_all(workers, api);
     stopped
 }
 
-fn api_exit(api: &mut ApiProcess) -> Option<i32> {
-    api.child.try_wait().ok().flatten().map(exit_code)
+/// Looks after the children until the API stops, which is given, or until told to stop
+fn watch(
+    workers: &mut [SupervisedWorker],
+    mut api: Option<&mut ApiProcess>,
+    timing: Timing,
+    should_stop: &AtomicBool,
+    notify: impl Fn(&str),
+) -> Option<Stopped> {
+    loop {
+        for worker in workers.iter_mut() {
+            worker.restart_if_due();
+        }
+        wait_for_check(workers, api.as_deref_mut(), timing, should_stop);
+        if should_stop.load(Ordering::SeqCst) {
+            return None;
+        }
+        if let Some(stopped) = api.as_deref_mut().and_then(stopped_api) {
+            return Some(stopped);
+        }
+        for worker in workers.iter_mut() {
+            worker.check();
+        }
+        if let Some(stopped) = api.as_deref_mut().and_then(kill_if_unresponsive) {
+            return Some(stopped);
+        }
+        // for a unit with WatchdogSec, which restarts a bcc start that hangs itself
+        notify("WATCHDOG=1");
+    }
+}
+
+/// Sleeps until the next check is due, or sooner once there is something to look at
+fn wait_for_check(
+    workers: &mut [SupervisedWorker],
+    mut api: Option<&mut ApiProcess>,
+    timing: Timing,
+    should_stop: &AtomicBool,
+) {
+    let next_check = Instant::now() + timing.check;
+    while Instant::now() < next_check {
+        if should_stop.load(Ordering::SeqCst) {
+            return;
+        }
+        if api.as_deref_mut().and_then(stopped_api).is_some() {
+            return;
+        }
+        // a worker that stopped is looked at without waiting for the check
+        if workers.iter_mut().any(SupervisedWorker::has_exited) {
+            return;
+        }
+        thread::sleep(POLL.min(timing.check));
+    }
+}
+
+/// The API's process, if it has stopped
+fn stopped_api(api: &mut ApiProcess) -> Option<Stopped> {
+    let status = api.child.try_wait().ok().flatten()?;
+    Some(Stopped {
+        name: "api",
+        code: exit_code(status),
+    })
+}
+
+/// Kills the API's process if it has stopped answering its health check
+fn kill_if_unresponsive(api: &mut ApiProcess) -> Option<Stopped> {
+    if !api.health.is_unresponsive() {
+        return None;
+    }
+    say(&format!(
+        "bcc: the api process missed {HEALTH_CHECK_MAX_MISSES} health checks in a \
+         row, so stuck; killing it"
+    ));
+    let _ = api.child.kill();
+    let code = match api.child.wait() {
+        Ok(status) => exit_code(status),
+        Err(_) => -1,
+    };
+    Some(Stopped { name: "api", code })
 }
 
 /// Terminates the children, and waits for them: a worker ends after the stage under way
 fn stop_all(workers: &mut [SupervisedWorker], api: Option<ApiProcess>) {
-    let mut children: Vec<&mut Child> = workers
-        .iter_mut()
-        .filter(|worker| worker.is_running())
-        .filter_map(|worker| worker.child.as_mut())
-        .collect();
+    let mut children: Vec<&mut Child> = Vec::new();
+    for worker in workers {
+        if worker.is_running()
+            && let Some(child) = worker.child.as_mut()
+        {
+            children.push(child);
+        }
+    }
     let mut api = api;
     if let Some(api) = api.as_mut() {
         children.push(&mut api.child);
@@ -398,9 +458,13 @@ fn stop_all(workers: &mut [SupervisedWorker], api: Option<ApiProcess>) {
 
 /// Sends the child SIGTERM, unless it has been waited for
 pub fn terminate(child: &mut Child) {
-    if matches!(child.try_wait(), Ok(None))
-        && let Some(pid) = i32::try_from(child.id()).ok().and_then(Pid::from_raw)
-    {
+    if !matches!(child.try_wait(), Ok(None)) {
+        return;
+    }
+    let Ok(number) = i32::try_from(child.id()) else {
+        return;
+    };
+    if let Some(pid) = Pid::from_raw(number) {
         let _ = kill_process(pid, Signal::TERM);
     }
 }
@@ -414,6 +478,7 @@ pub fn start_own_watchdog(watchdog_seconds: f64, start_seconds: f64) -> WorkerDe
     } else {
         f64::INFINITY
     });
+    // the thread gets its own handle to the same deadline
     let watched = deadline.clone();
     let interval = Duration::try_from_secs_f64(watchdog_seconds / 2.0).unwrap_or_default();
     thread::Builder::new()
