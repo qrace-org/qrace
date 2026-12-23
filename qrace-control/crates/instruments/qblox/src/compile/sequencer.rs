@@ -61,6 +61,9 @@ const NCO_FREQUENCY_STEPS_PER_HERTZ: f64 = 4.0;
 const FULL_SCALE: f64 = 32768.0;
 
 /// What a sequencer is compiled from.
+///
+/// The `'a` says it only borrows: it is a view of what the compiler already holds, and
+/// copies none of it.
 pub(crate) struct SequencerInput<'a> {
     pub(crate) schedule: &'a TimedSchedule,
     pub(crate) sequencer: &'a Sequencer,
@@ -106,6 +109,54 @@ struct Group {
 
 pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstructions> {
     let sequencer = input.sequencer;
+    let operations = get_corrected_operations(input)?;
+    let acquisitions = get_acquisitions(&operations);
+    let is_timetag = timetag::is_timetag(sequencer);
+    check_operations(input, &operations, &acquisitions)?;
+
+    let mut generated = generate_data(sequencer, &operations)?;
+    let real_mode_enabled =
+        sequencer.channel.kind == ChannelKind::RealOutput && has_path_q_output(&operations);
+    check_sample_counts(sequencer, &generated)?;
+    let bin_count = place_bins(input, &mut generated.groups)?;
+
+    let settings = if is_timetag {
+        timetag::get_settings(input, &operations)?
+    } else {
+        let mut settings = get_settings(input)?;
+        settings.real_mode_enabled = real_mode_enabled;
+        set_acquisition_settings(&mut settings, &acquisitions)
+            .map_err(|error| get_error(sequencer, error.message))?;
+        settings
+    };
+
+    let program = write_program(
+        input,
+        &settings,
+        &operations,
+        &generated.data,
+        &mut generated.groups,
+    )?;
+    let acquisition_specs = get_acquisition_specs(&operations, &generated, bin_count);
+    Ok(SequencerInstructions {
+        settings,
+        acq_hardware_mapping: get_acquisition_mapping(
+            &operations,
+            &generated.data,
+            &generated.groups,
+        ),
+        sequence: Sequence {
+            program,
+            waveforms: generated.waveforms.get_waveforms(),
+            weights: generated.weights.get_waveforms(),
+            acquisitions: acquisition_specs,
+        },
+    })
+}
+
+/// What the port and clock do, with the correction of distortion that is made in software.
+fn get_corrected_operations(input: &SequencerInput) -> Result<Vec<Operation>> {
+    let sequencer = input.sequencer;
     let mut operations = get_operations(
         input.schedule,
         &sequencer.port,
@@ -120,77 +171,125 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
         correct_distortion(&mut operations, correction)
             .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
     }
-    let acquisitions: Vec<&Acquisition> = operations
-        .iter()
-        .filter_map(|operation| match &operation.kind {
-            OperationKind::Acquisition(acquisition) => Some(acquisition),
-            _ => None,
-        })
-        .collect();
-    let is_timetag = timetag::is_timetag(sequencer);
-    if is_timetag {
-        timetag::check_operations(sequencer, &operations)?;
-    } else {
-        timetag::check_needs_no_timetag(sequencer, &operations)?;
-        if !acquisitions.is_empty() && !has_acquisitions(sequencer.module_type) {
-            return Err(get_error(
-                sequencer,
-                format!("it acquires, and a {} has no inputs", sequencer.module_type),
-            ));
-        }
-        check_counts(sequencer, &acquisitions)?;
-        check_markers(sequencer, &operations, input.rf_output_mode)?;
-    }
+    Ok(operations)
+}
 
-    // Those with a bin for each time they are done share the first acquisition; a trace and
-    // each label of a distribution have one of their own after it, in the order they come.
-    let has_binned = acquisitions
-        .iter()
-        .any(|acquisition| acquisition.is_binned());
-    let mut next_index = BINNED_ACQUISITION_INDEX + u32::from(has_binned);
-    let mut own_indices: Vec<(&str, u32)> = Vec::new();
-    let mut waveforms = WaveformStore::default();
-    let mut weights = WaveformStore::default();
-    let mut groups: Vec<Group> = Vec::new();
-    let mut data = Vec::with_capacity(operations.len());
-    let passes = get_passes(&operations).map_err(|error| get_error(sequencer, error.message))?;
-    for (operation, passes) in operations.iter().zip(&passes) {
-        data.push(match &operation.kind {
-            OperationKind::Pulse(pulse) => {
-                get_pulse_data(pulse, &mut waveforms).map_err(|error| {
-                    get_error(
-                        sequencer,
-                        format!(
-                            "{} at {} ns: {}",
-                            pulse.name,
-                            operation.time - 4,
-                            error.message
-                        ),
-                    )
-                })?
+fn get_acquisitions(operations: &[Operation]) -> Vec<&Acquisition> {
+    let mut acquisitions = Vec::new();
+    for operation in operations {
+        if let OperationKind::Acquisition(acquisition) = &operation.kind {
+            acquisitions.push(acquisition);
+        }
+    }
+    acquisitions
+}
+
+/// Checks that the sequencer can do its operations: a QTM does other things than the rest.
+fn check_operations(
+    input: &SequencerInput,
+    operations: &[Operation],
+    acquisitions: &[&Acquisition],
+) -> Result<()> {
+    let sequencer = input.sequencer;
+    if timetag::is_timetag(sequencer) {
+        return timetag::check_operations(sequencer, operations);
+    }
+    timetag::check_needs_no_timetag(sequencer, operations)?;
+    if !acquisitions.is_empty() && !has_acquisitions(sequencer.module_type) {
+        return Err(get_error(
+            sequencer,
+            format!("it acquires, and a {} has no inputs", sequencer.module_type),
+        ));
+    }
+    check_counts(sequencer, acquisitions)?;
+    check_markers(sequencer, operations, input.rf_output_mode)
+}
+
+/// What the operations of a sequencer come to, before its program is written.
+#[derive(Default)]
+struct Generated {
+    /// One for each operation, in the order of the operations.
+    data: Vec<Data>,
+    waveforms: WaveformStore,
+    weights: WaveformStore,
+    groups: Vec<Group>,
+}
+
+/// The indices of the acquisitions that are not binned with the others: a trace and each
+/// label of a distribution have one of their own, in the order they come.
+struct OwnIndices<'a> {
+    /// `'a`: the labels are borrowed from the operations rather than copied.
+    taken: Vec<(&'a str, u32)>,
+    next: u32,
+}
+
+impl<'a> OwnIndices<'a> {
+    fn get(&mut self, label: &'a str) -> u32 {
+        for (taken_label, index) in &self.taken {
+            if *taken_label == label {
+                return *index;
             }
+        }
+        let index = self.next;
+        self.taken.push((label, index));
+        self.next += 1;
+        index
+    }
+}
+
+/// Samples the pulses and weights, and groups the integrations.
+fn generate_data(sequencer: &Sequencer, operations: &[Operation]) -> Result<Generated> {
+    // Those with a bin for each time they are done share the first acquisition; those with
+    // one of their own come after it.
+    let has_binned = operations.iter().any(|operation| {
+        matches!(&operation.kind, OperationKind::Acquisition(acquisition) if acquisition.is_binned())
+    });
+    let mut own_indices = OwnIndices {
+        taken: Vec::new(),
+        next: BINNED_ACQUISITION_INDEX + u32::from(has_binned),
+    };
+    let mut generated = Generated::default();
+    let passes = get_passes(operations).map_err(|error| get_error(sequencer, error.message))?;
+    for (operation, passes) in operations.iter().zip(&passes) {
+        let data = match &operation.kind {
+            OperationKind::Pulse(pulse) => get_pulse_data(pulse, &mut generated.waveforms)
+                .map_err(|error| {
+                    let message = format!(
+                        "{} at {} ns: {}",
+                        pulse.name,
+                        operation.time - 4,
+                        error.message
+                    );
+                    get_error(sequencer, message)
+                })?,
             OperationKind::Acquisition(acquisition) => {
                 let index = if acquisition.is_binned() {
                     BINNED_ACQUISITION_INDEX
-                } else if let Some((_, index)) = own_indices
-                    .iter()
-                    .find(|(label, _)| *label == acquisition.label)
-                {
-                    *index
                 } else {
-                    own_indices.push((&acquisition.label, next_index));
-                    next_index += 1;
-                    next_index - 1
+                    own_indices.get(&acquisition.label)
                 };
-                get_acquisition_data(acquisition, *passes, index, &mut weights, &mut groups)
-                    .map_err(|error| get_error(sequencer, error.message))?
+                get_acquisition_data(
+                    acquisition,
+                    *passes,
+                    index,
+                    &mut generated.weights,
+                    &mut generated.groups,
+                )
+                .map_err(|error| get_error(sequencer, error.message))?
             }
             _ => Data::None,
-        });
+        };
+        generated.data.push(data);
     }
-    let real_mode_enabled =
-        sequencer.channel.kind == ChannelKind::RealOutput && has_path_q_output(&operations);
-    for (store, what) in [(&waveforms, "waveforms"), (&weights, "weights")] {
+    Ok(generated)
+}
+
+fn check_sample_counts(sequencer: &Sequencer, generated: &Generated) -> Result<()> {
+    let stores = [
+        (&generated.waveforms, "waveforms"),
+        (&generated.weights, "weights"),
+    ];
+    for (store, what) in stores {
         if store.get_sample_count() > MAX_SAMPLE_SIZE_WAVEFORMS {
             return Err(get_error(
                 sequencer,
@@ -201,41 +300,40 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             ));
         }
     }
+    Ok(())
+}
 
-    let mut bin_count = 0;
-    for group in &mut groups {
+/// Gives each group its place among the bins, and returns how many bins there are.
+fn place_bins(input: &SequencerInput, groups: &mut [Group]) -> Result<u32> {
+    let mut bin_count: u32 = 0;
+    for group in groups {
         group.bin_offset = bin_count;
         let repetitions = if group.is_appended {
             input.schedule.repetitions
         } else {
             1
         };
-        bin_count = group
-            .count
-            .checked_mul(repetitions)
-            .and_then(|bins| bins.checked_add(bin_count))
-            .ok_or_else(|| {
-                get_error(
-                    sequencer,
-                    "it acquires more bins than can be counted".to_owned(),
-                )
-            })?;
+        let bins = group.count.checked_mul(repetitions);
+        let Some(total) = bins.and_then(|bins| bins.checked_add(bin_count)) else {
+            return Err(get_error(
+                input.sequencer,
+                "it acquires more bins than can be counted".to_owned(),
+            ));
+        };
+        bin_count = total;
     }
-    let settings = if is_timetag {
-        timetag::get_settings(input, &operations)?
-    } else {
-        let mut settings = get_settings(input)?;
-        settings.real_mode_enabled = real_mode_enabled;
-        set_acquisition_settings(&mut settings, &acquisitions)
-            .map_err(|error| get_error(sequencer, error.message))?;
-        settings
-    };
+    Ok(bin_count)
+}
 
-    let program = write_program(input, &settings, &operations, &data, &mut groups)?;
-
-    let mut acquisition_specs = BTreeMap::new();
-    if !groups.is_empty() {
-        acquisition_specs.insert(
+/// The acquisitions the sequencer is set up with, by their index, and the bins of each.
+fn get_acquisition_specs(
+    operations: &[Operation],
+    generated: &Generated,
+    bin_count: u32,
+) -> BTreeMap<String, AcquisitionSpec> {
+    let mut specs = BTreeMap::new();
+    if !generated.groups.is_empty() {
+        specs.insert(
             BINNED_ACQUISITION_INDEX.to_string(),
             AcquisitionSpec {
                 num_bins: bin_count,
@@ -243,7 +341,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             },
         );
     }
-    for (operation, data) in operations.iter().zip(&data) {
+    for (operation, data) in operations.iter().zip(&generated.data) {
         let (OperationKind::Acquisition(acquisition), Data::Acquisition { index, .. }) =
             (&operation.kind, data)
         else {
@@ -257,7 +355,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
         } else {
             1
         };
-        acquisition_specs.insert(
+        specs.insert(
             index.to_string(),
             AcquisitionSpec {
                 num_bins,
@@ -265,17 +363,7 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
             },
         );
     }
-
-    Ok(SequencerInstructions {
-        settings,
-        sequence: Sequence {
-            program,
-            waveforms: waveforms.get_waveforms(),
-            weights: weights.get_waveforms(),
-            acquisitions: acquisition_specs,
-        },
-        acq_hardware_mapping: get_acquisition_mapping(&operations, &data, &groups),
-    })
+    specs
 }
 
 /// The gain of each path of a pulse.

@@ -17,7 +17,7 @@
 //! its triggers and records when they came, both in steps finer than the nanosecond grid.
 
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_schedule::{TimeRef, get_port};
+use rfqontrol_schedule::{TimeRef, TriggerCondition, get_port};
 
 use super::assign::{
     Sequencer, get_channel_of_port, get_connected_input_indices, get_connected_output_indices,
@@ -380,132 +380,24 @@ pub(super) fn get_settings(
     operations: &[Operation],
 ) -> Result<SequencerSettings> {
     let sequencer = input.sequencer;
-    let key = get_port_clock(&sequencer.port, &sequencer.clock);
-    let options = input.options;
-    let unused = [
-        (
-            "modulation_frequencies",
-            options.modulation_frequencies.contains_key(&key),
-        ),
-        (
-            "mixer_corrections",
-            options.mixer_corrections.contains_key(&key),
-        ),
-        (
-            "sequencer_options",
-            options.sequencer_options.contains_key(&key),
-        ),
-        (
-            "nco_prop_delay_comp",
-            options.nco_prop_delay_comp.contains_key(&key),
-        ),
-        ("input_gain", options.input_gain.contains_key(&key)),
-        ("output_att", options.output_att.contains_key(&key)),
-        ("input_att", options.input_att.contains_key(&key)),
-    ];
-    if let Some((option, _)) = unused.iter().find(|(_, is_set)| *is_set) {
-        return Err(get_error(
-            sequencer,
-            format!("the hardware options set '{option}' for it, which a QTM has not"),
-        ));
-    }
-    let is_input = sequencer.channel.kind == ChannelKind::DigitalInput;
-    let analog_threshold = options
-        .digitization_thresholds
-        .get(&key)
-        .and_then(|thresholds| thresholds.analog_threshold);
-    if let Some(threshold) = analog_threshold {
-        if !is_input {
-            return Err(get_error(
-                sequencer,
-                format!(
-                    "the hardware options set 'digitization_thresholds' for it, which is of \
-                     an input; the port is wired to '{}'",
-                    sequencer.channel.name
-                ),
-            ));
-        }
-        if !threshold.is_finite() {
-            return Err(get_error(
-                sequencer,
-                "its 'analog_threshold' is not a number of volts".to_owned(),
-            ));
-        }
-    }
-
-    let acquisitions = operations
-        .iter()
-        .filter_map(|operation| match &operation.kind {
-            OperationKind::Acquisition(acquisition) => Some(acquisition),
-            _ => None,
-        });
+    check_has_no_unused_options(input)?;
+    let analog_threshold = get_analog_threshold(input)?;
+    let write_address = input
+        .feedback
+        .get_write_address(&sequencer.port, &sequencer.clock);
     let mut timetag = TimetagSettings {
         analog_threshold,
         ..TimetagSettings::default()
     };
-    let write_address = input
-        .feedback
-        .get_write_address(&sequencer.port, &sequencer.clock);
-    for acquisition in acquisitions {
-        let timing = &acquisition.timing;
-        match acquisition.protocol {
-            AcquisitionProtocol::Trace => {
-                timetag.scope_trace_type = Some(ScopeTraceType::Scope);
-                let duration = u32::try_from(acquisition.duration).map_err(|_| {
-                    get_error(
-                        sequencer,
-                        format!("'{}' lasts too long for a trace", acquisition.label),
-                    )
-                })?;
-                timetag.trace_acq_duration = Some(duration);
-            }
-            AcquisitionProtocol::TimetagTrace => {
-                timetag.scope_trace_type = Some(ScopeTraceType::Timetag);
-            }
-            _ => {}
-        }
+    for operation in operations {
+        let OperationKind::Acquisition(acquisition) = &operation.kind else {
+            continue;
+        };
+        add_trace_settings(&mut timetag, sequencer, acquisition)?;
         if acquisition.is_timetag() {
-            timetag.time_source = timing.time_source;
-            timetag.time_ref = timing.time_ref;
-            if let Some(port) = &timing.time_ref_port {
-                // The channel of a port that does nothing is not set up as an input.
-                let is_used = input
-                    .schedule
-                    .get_leaf_operations()
-                    .iter()
-                    .any(|timed| get_port(&timed.operation) == Some(port.as_str()));
-                if !is_used {
-                    return Err(get_error(
-                        sequencer,
-                        format!(
-                            "'{}' counts its times from the first trigger on the port \
-                             '{port}', which the schedule acquires nothing on",
-                            acquisition.label
-                        ),
-                    ));
-                }
-                let channel = get_channel_of_port(input.config, port, sequencer)
-                    .map_err(|error| get_error(sequencer, error.message))?;
-                timetag.time_ref_channel = Some(channel);
-            }
+            add_time_settings(&mut timetag, input, acquisition)?;
         }
-        // A count has its thresholds whether it sends its result or not. One that does, does
-        // so below the threshold, or at it and above.
-        if let Some(count) = acquisition.count_threshold {
-            timetag.thresholded_acq_trigger_write_threshold_low = Some(count.threshold);
-            timetag.thresholded_acq_trigger_write_threshold_high = Some(count.threshold);
-        }
-        if let (Some(count), Some(address)) = (acquisition.count_threshold, write_address) {
-            use rfqontrol_schedule::TriggerCondition;
-            match count.condition {
-                TriggerCondition::LessThan => {
-                    timetag.thresholded_acq_trigger_write_address_low = address;
-                }
-                TriggerCondition::GreaterThanEqualTo => {
-                    timetag.thresholded_acq_trigger_write_address_high = address;
-                }
-            }
-        }
+        add_threshold_settings(&mut timetag, acquisition, write_address);
     }
     let has_thresholds = timetag
         .thresholded_acq_trigger_write_threshold_low
@@ -554,6 +446,157 @@ pub(super) fn get_settings(
         ttl_acq_auto_bin_incr_en: None,
         timetag: Some(timetag),
     })
+}
+
+/// Refuses the hardware options that are of other modules.
+fn check_has_no_unused_options(input: &SequencerInput) -> Result<()> {
+    let sequencer = input.sequencer;
+    let key = get_port_clock(&sequencer.port, &sequencer.clock);
+    let options = input.options;
+    let unused = [
+        (
+            "modulation_frequencies",
+            options.modulation_frequencies.contains_key(&key),
+        ),
+        (
+            "mixer_corrections",
+            options.mixer_corrections.contains_key(&key),
+        ),
+        (
+            "sequencer_options",
+            options.sequencer_options.contains_key(&key),
+        ),
+        (
+            "nco_prop_delay_comp",
+            options.nco_prop_delay_comp.contains_key(&key),
+        ),
+        ("input_gain", options.input_gain.contains_key(&key)),
+        ("output_att", options.output_att.contains_key(&key)),
+        ("input_att", options.input_att.contains_key(&key)),
+    ];
+    for (option, is_set) in unused {
+        if is_set {
+            return Err(get_error(
+                sequencer,
+                format!("the hardware options set '{option}' for it, which a QTM has not"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The threshold, in volts, that the hardware options give an input, if they give one.
+fn get_analog_threshold(input: &SequencerInput) -> Result<Option<f64>> {
+    let sequencer = input.sequencer;
+    let key = get_port_clock(&sequencer.port, &sequencer.clock);
+    let thresholds = input.options.digitization_thresholds.get(&key);
+    let Some(threshold) = thresholds.and_then(|thresholds| thresholds.analog_threshold) else {
+        return Ok(None);
+    };
+    if sequencer.channel.kind != ChannelKind::DigitalInput {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "the hardware options set 'digitization_thresholds' for it, which is of \
+                 an input; the port is wired to '{}'",
+                sequencer.channel.name
+            ),
+        ));
+    }
+    if !threshold.is_finite() {
+        return Err(get_error(
+            sequencer,
+            "its 'analog_threshold' is not a number of volts".to_owned(),
+        ));
+    }
+    Ok(Some(threshold))
+}
+
+/// Sets what a trace, of the signal or of the times of triggers, takes.
+fn add_trace_settings(
+    timetag: &mut TimetagSettings,
+    sequencer: &Sequencer,
+    acquisition: &Acquisition,
+) -> Result<()> {
+    match acquisition.protocol {
+        AcquisitionProtocol::Trace => {
+            timetag.scope_trace_type = Some(ScopeTraceType::Scope);
+            let duration = u32::try_from(acquisition.duration).map_err(|_| {
+                get_error(
+                    sequencer,
+                    format!("'{}' lasts too long for a trace", acquisition.label),
+                )
+            })?;
+            timetag.trace_acq_duration = Some(duration);
+        }
+        AcquisitionProtocol::TimetagTrace => {
+            timetag.scope_trace_type = Some(ScopeTraceType::Timetag);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Sets which trigger of a window is timed, and what its time is counted from.
+fn add_time_settings(
+    timetag: &mut TimetagSettings,
+    input: &SequencerInput,
+    acquisition: &Acquisition,
+) -> Result<()> {
+    let sequencer = input.sequencer;
+    let timing = &acquisition.timing;
+    timetag.time_source = timing.time_source;
+    timetag.time_ref = timing.time_ref;
+    let Some(port) = &timing.time_ref_port else {
+        return Ok(());
+    };
+    // The channel of a port that does nothing is not set up as an input.
+    let is_used = input
+        .schedule
+        .get_leaf_operations()
+        .iter()
+        .any(|timed| get_port(&timed.operation) == Some(port.as_str()));
+    if !is_used {
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' counts its times from the first trigger on the port '{port}', which \
+                 the schedule acquires nothing on",
+                acquisition.label
+            ),
+        ));
+    }
+    let channel = get_channel_of_port(input.config, port, sequencer)
+        .map_err(|error| get_error(sequencer, error.message))?;
+    timetag.time_ref_channel = Some(channel);
+    Ok(())
+}
+
+/// Sets the threshold of a count, and where its result is sent if it is sent.
+///
+/// A count has its thresholds whether it sends its result or not. One that does, does so
+/// below the threshold, or at it and above.
+fn add_threshold_settings(
+    timetag: &mut TimetagSettings,
+    acquisition: &Acquisition,
+    write_address: Option<u32>,
+) {
+    let Some(count) = acquisition.count_threshold else {
+        return;
+    };
+    timetag.thresholded_acq_trigger_write_threshold_low = Some(count.threshold);
+    timetag.thresholded_acq_trigger_write_threshold_high = Some(count.threshold);
+    let Some(address) = write_address else {
+        return;
+    };
+    match count.condition {
+        TriggerCondition::LessThan => {
+            timetag.thresholded_acq_trigger_write_address_low = address;
+        }
+        TriggerCondition::GreaterThanEqualTo => {
+            timetag.thresholded_acq_trigger_write_address_high = address;
+        }
+    }
 }
 
 /// Sets the thresholds that a count is compared with to send its result, before anything
