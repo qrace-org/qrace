@@ -77,10 +77,9 @@ fn run(command: &Command) -> Result<(), String> {
     }
     match command {
         Command::Serve(args) => serve(&devices, args),
-        _ => Err(format!(
-            "{} is not yet implemented in the Rust backend",
-            command.name()
-        )),
+        Command::Worker(args) => bcc::worker::run(&devices, args),
+        Command::Start(args) => bcc::start::run(&devices, args),
+        Command::CheckGateLevel(_) => unreachable!("checked before"),
     }
 }
 
@@ -94,10 +93,10 @@ fn set_up_logging(level: &str) {
     };
     let filter = Targets::new()
         .with_default(level)
-        .with_target("bcc_api::server", LevelFilter::INFO);
+        .with_target("uvicorn.access", LevelFilter::INFO);
     // a subscriber set already stays
     let _ = tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer())
+        .with(tracing_subscriber::fmt::layer().event_format(bcc_scheduler::PythonFormat))
         .with(filter)
         .try_init();
 }

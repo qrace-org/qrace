@@ -13,3 +13,5 @@
 //! The `bcc` command: its arguments, and the running of the Backend Control Computer
 
 pub mod cli;
+pub mod start;
+pub mod worker;

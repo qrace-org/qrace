@@ -197,11 +197,13 @@ dependencies = [
  "bcc-api",
  "bcc-config",
  "bcc-device",
+ "bcc-scheduler",
  "clap",
  "serde_json",
  "tempfile",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
+ "tracing",
  "tracing-subscriber",
 ]
 
@@ -358,6 +360,28 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "bcc-scheduler"
+version = "2027.1.0"
+dependencies = [
+ "bcc-api",
+ "bcc-config",
+ "bcc-db",
+ "bcc-device",
+ "bcc-executor",
+ "bcc-mss",
+ "bcc-results",
+ "chrono",
+ "rustix",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

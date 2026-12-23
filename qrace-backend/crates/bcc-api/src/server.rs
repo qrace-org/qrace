@@ -248,9 +248,19 @@ async fn serve_request(State(api): State<Arc<Api>>, request: HttpRequest) -> Res
             .into_response(),
     };
     let client = client.map_or_else(|| "-".to_owned(), |client| client.to_string());
-    tracing::info!("{client} - \"{line}\" {}", response.status().as_u16());
+    let status = response.status();
+    // as uvicorn logs each request, whatever the log level
+    tracing::info!(
+        target: ACCESS_LOG,
+        "{client} - \"{line}\" {} {}",
+        status.as_u16(),
+        status.canonical_reason().unwrap_or_default()
+    );
     response
 }
+
+/// The target of the lines that log each request served
+pub const ACCESS_LOG: &str = "uvicorn.access";
 
 /// Resolves when the process is told to stop
 async fn stop_signal() {

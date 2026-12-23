@@ -11,8 +11,10 @@ publish.workspace = true
 bcc-api = { path = "../bcc-api" }
 bcc-config.workspace = true
 bcc-device.workspace = true
+bcc-scheduler = { path = "../bcc-scheduler" }
+tracing = "0.1"
 clap.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["signal"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt", "std"] }
 
 [dev-dependencies]
