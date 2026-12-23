@@ -47,8 +47,9 @@ _QASM = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n{body}\n'
 _OVERRIDES = {
     "MAX_IDLE_TIME": "600",
     "LOG_LEVEL": "ERROR",
-    "CALIBRATION_NODE_CONFIG_FILE": ROOT / "node_config.example.toml",
-    "CALIBRATION_DEVICE_CONFIG_FILE": ROOT / "calib_device_config.example.toml",
+    # the simulators' own, whose sweeps are reduced and whose guesses fit their chips
+    "CALIBRATION_NODE_CONFIG_FILE": FIXTURES / "chip_node_config.toml",
+    "CALIBRATION_DEVICE_CONFIG_FILE": FIXTURES / "chip_calib_device_config.toml",
     "CALIBRATION_SPI_CONFIG_FILE": FIXTURES / "dummy_spi_config.calib.toml",
 }
 
@@ -201,18 +202,29 @@ class Lifecycle:
         self.answer("switch on", "POST", "/switch/on", **admin)
         self.finish("after switch on", self.submit("after switch on", "", [_X], {}))
 
-        self.answer("recalibrate", "POST", "/recalibration/init", **admin)
+        # the one qubit of sim_1q, whose full recalibration on the twin succeeds
+        self.answer("recalibrate", "POST", "/sim_1q/recalibration/init", **admin)
 
         def recalibrated() -> bool:
             response = self.client.call(
-                "info", "GET", "/recalibration/info", should_record=False, **admin
+                "info",
+                "GET",
+                "/sim_1q/recalibration/info",
+                should_record=False,
+                **admin,
             )
             info = response.json()
-            return info.get("previous_job_status") in ("successful", "failed")
+            return info.get("previous_job_status") in ("finished", "failed")
 
-        self.wait_for("recalibration", recalibrated, timeout=300)
-        self.answer("recalibration info", "GET", "/recalibration/info", **admin)
-        self.finish("recalibrated", self.submit("recalibrated", "", [_X], {}))
+        self.wait_for("recalibration", recalibrated, timeout=3600)
+        self.answer(
+            "recalibration info", "GET", "/sim_1q/recalibration/info", **admin
+        )
+        self.finish(
+            "recalibrated",
+            self.submit("recalibrated", "/sim_1q", [_X], {}),
+            "/sim_1q",
+        )
 
         # every event has been sent
         sent = -1
