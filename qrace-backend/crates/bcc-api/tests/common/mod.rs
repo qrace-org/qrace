@@ -226,9 +226,23 @@ impl TestApi {
     }
 
     pub async fn of(device: usize) -> Self {
+        Self::with(device, |_| Vec::new()).await
+    }
+
+    /// An API of the device, with the settings the function gives, of files it may make
+    /// in the folder
+    pub async fn with(
+        device: usize,
+        extra: impl FnOnce(&std::path::Path) -> Vec<(&'static str, String)>,
+    ) -> Self {
         let folder = tempfile::tempdir().expect("a folder");
         let mss = MockMss::start().await;
-        let devices = settings(folder.path(), DEVICES[device], &mss.url, &[]);
+        let extra = extra(folder.path());
+        let extra: Vec<(&str, &str)> = extra
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        let devices = settings(folder.path(), DEVICES[device], &mss.url, &extra);
         let api = Api::start(&devices).await.expect("an API");
         let db = Db::connect(&devices.default_device().booking_db_url)
             .await
