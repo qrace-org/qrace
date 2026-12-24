@@ -15,7 +15,7 @@
 //! backend whole
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -31,48 +31,20 @@ use crate::cli::worker::SUPERVISED_ENV;
 pub fn run(devices: &Devices, args: &StartArgs) -> Result<(), String> {
     let binary = env::current_exe().map_err(|error| error.to_string())?;
     let env_files = absolute_paths(&args.env.env_files)?;
-    // a light worker loads every device, so the longest any of them allows
-    let start_seconds = devices
-        .iter()
-        .map(|settings| settings.max_worker_start_time)
-        .max()
-        .unwrap_or_default() as f64;
     let timing = Timing::default();
     let should_stop = stop_flag()?;
-    let workers_of = worker_specs(devices, args.light_workers);
-    let mut workers: Vec<SupervisedWorker> = workers_of
-        .into_iter()
-        .map(|(name, worker_args)| {
-            let command = command_of(&binary, &env_files, worker_args, true);
-            SupervisedWorker::new(name, command, start_seconds, timing)
-        })
-        .collect();
-    let port = args.api.port.unwrap_or(devices.default_device().port);
-    let mut api_args = vec![
-        "serve".to_owned(),
-        "--host".to_owned(),
-        args.api.host.clone(),
-        format!("--port={port}"),
-    ];
-    if let Some(trusted) = &args.api.forwarded_allow_ips {
-        api_args.push(format!("--forwarded-allow-ips={trusted}"));
-    }
+    let mut workers = supervised_workers(devices, args, &binary, &env_files, timing);
     for worker in &mut workers {
         worker
             .start()
             .map_err(|error| format!("cannot start the {} process: {error}", worker.name))?;
     }
-    let api = command_of(&binary, &env_files, api_args, false)().spawn();
-    let child = match api {
-        Ok(child) => child,
+    let api = match start_api(devices, args, &binary, &env_files, timing) {
+        Ok(api) => api,
         Err(error) => {
             stop_workers(&mut workers, timing);
             return Err(format!("cannot start the api process: {error}"));
         }
-    };
-    let api = ApiProcess {
-        child,
-        health: ApiHealth::new(&args.api.host, port, timing.health_timeout),
     };
     systemd::notify("READY=1");
     let stopped = supervise(
@@ -91,6 +63,52 @@ pub fn run(devices: &Devices, args: &StartArgs) -> Result<(), String> {
     }
 }
 
+/// The workers to supervise, not yet started
+fn supervised_workers(
+    devices: &Devices,
+    args: &StartArgs,
+    binary: &Path,
+    env_files: &[PathBuf],
+    timing: Timing,
+) -> Vec<SupervisedWorker> {
+    // a light worker loads every device, so the longest any of them allows
+    let start_seconds = devices
+        .iter()
+        .map(|settings| settings.max_worker_start_time)
+        .max()
+        .unwrap_or_default() as f64;
+    let mut workers = Vec::new();
+    for (name, worker_args) in worker_specs(devices, args.light_workers) {
+        let command = command_of(binary, env_files, worker_args, true);
+        workers.push(SupervisedWorker::new(name, command, start_seconds, timing));
+    }
+    workers
+}
+
+/// Starts `bcc serve` as a child process, whose health is then asked over HTTP
+fn start_api(
+    devices: &Devices,
+    args: &StartArgs,
+    binary: &Path,
+    env_files: &[PathBuf],
+    timing: Timing,
+) -> std::io::Result<ApiProcess> {
+    let port = args.api.port.unwrap_or(devices.default_device().port);
+    let mut api_args = vec![
+        "serve".to_owned(),
+        "--host".to_owned(),
+        args.api.host.clone(),
+        format!("--port={port}"),
+    ];
+    if let Some(trusted) = &args.api.forwarded_allow_ips {
+        api_args.push(format!("--forwarded-allow-ips={trusted}"));
+    }
+    let child = command_of(binary, env_files, api_args, false)().spawn()?;
+    let health = ApiHealth::new(&args.api.host, port, timing.health_timeout);
+    Ok(ApiProcess { child, health })
+}
+
+/// Stops the workers, as when the API could not be started
 fn stop_workers(workers: &mut [SupervisedWorker], timing: Timing) {
     supervise(workers, None, timing, &AtomicBool::new(true), |_| {});
 }
@@ -117,8 +135,10 @@ pub fn worker_specs(devices: &Devices, light_workers: i64) -> Vec<(String, Vec<S
 }
 
 /// A function that makes the command of a child process of the arguments and env files
+// a function rather than one `Command`, as the supervisor makes a new one at each restart; it
+// owns copies of its inputs (`'static`) and may move to another thread (`Send`)
 fn command_of(
-    binary: &std::path::Path,
+    binary: &Path,
     env_files: &[PathBuf],
     arguments: Vec<String>,
     is_supervised: bool,
@@ -155,6 +175,7 @@ fn absolute_paths(files: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Set on SIGTERM or SIGINT, after which the children are stopped
+// an `Arc`, as the thread that waits for the signal and the supervisor both hold the flag
 fn stop_flag() -> Result<Arc<AtomicBool>, String> {
     let flag = Arc::new(AtomicBool::new(false));
     let runtime = tokio::runtime::Builder::new_current_thread()

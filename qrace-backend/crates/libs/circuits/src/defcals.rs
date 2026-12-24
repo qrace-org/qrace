@@ -23,7 +23,7 @@ use rfqontrol::schedule::Complex64;
 use serde_json::Value;
 
 use crate::device::{
-    Coupler, Device, DeviceError, get_ahead_qubits, get_device, get_element_name,
+    Coupler, Device, DeviceError, Qubit, get_ahead_qubits, get_device, get_element_name,
     get_frame_frequencies, to_whole,
 };
 use crate::frame::Frame;
@@ -127,7 +127,6 @@ fn defcals(
 ) -> Result<Vec<GateDefcal>, DeviceError> {
     let mut result = Vec::new();
     for (index, &qubit_id) in qubit_numbers.iter().enumerate() {
-        let index = index as i64;
         let frame = format!("{}_drive", get_element_name(qubit_id));
         let Some(qubit) = device.qubits.get(&qubit_id) else {
             continue;
@@ -135,24 +134,7 @@ fn defcals(
         if !qubit.is_driven() || !frequencies.contains_key(&frame) {
             continue;
         }
-        let pi_pulse = get_drag_samples(qubit)?;
-        for (gate, scale) in [("x", 1.0), ("sx", 0.5)] {
-            let scaled: Vec<Complex64> = pi_pulse
-                .iter()
-                // as Python multiplies a float by a complex number, a complex one of no
-                // imaginary part
-                .map(|s| Complex64::new(scale, 0.0) * s)
-                .collect();
-            let samples = format_samples(&scaled);
-            let body = format!("waveform {gate}_pulse = {samples};\nplay({frame}, {gate}_pulse);");
-            result.push(defcal(gate, vec![index], &body, ""));
-        }
-        result.push(defcal(
-            "rz",
-            vec![index],
-            &format!("shift_phase({frame}, theta);"),
-            "angle theta",
-        ));
+        result.extend(drive_defcals(qubit, index as i64, &frame)?);
     }
     for coupler in device.couplers.values() {
         let (Some(parent), Some(child)) = (
@@ -171,6 +153,48 @@ fn defcals(
     Ok(result)
 }
 
+/// The defcals of a driven qubit's x, sx and rz, on its drive frame
+fn drive_defcals(qubit: &Qubit, index: i64, frame: &str) -> Result<Vec<GateDefcal>, DeviceError> {
+    let pi_pulse = get_drag_samples(qubit)?;
+    let mut result = Vec::new();
+    for (gate, scale) in [("x", 1.0), ("sx", 0.5)] {
+        let scaled: Vec<Complex64> = pi_pulse
+            .iter()
+            // as Python multiplies a float by a complex number, a complex one of no
+            // imaginary part
+            .map(|s| Complex64::new(scale, 0.0) * s)
+            .collect();
+        let samples = format_samples(&scaled);
+        let body = format!("waveform {gate}_pulse = {samples};\nplay({frame}, {gate}_pulse);");
+        result.push(defcal(gate, vec![index], &body, ""));
+    }
+    result.push(defcal(
+        "rz",
+        vec![index],
+        &format!("shift_phase({frame}, theta);"),
+        "angle theta",
+    ));
+    Ok(result)
+}
+
+/// The statements that play a coupler's flux pulse, its wait before and after
+fn flux_lines(coupler: &Coupler, flux: &str) -> Result<Vec<String>, DeviceError> {
+    let samples = to_whole(coupler.wait / SAMPLE_TIME)?;
+    let wait = (samples > 0.0).then(|| format!("delay[{}dt] {flux};", samples as i64));
+    let soft_square: Vec<Complex64> = get_soft_square_samples(coupler)?
+        .into_iter()
+        .map(|sample| Complex64::new(sample, 0.0))
+        .collect();
+    let mut lines = vec![format!(
+        "waveform square = {};",
+        format_samples(&soft_square)
+    )];
+    lines.extend(wait.clone());
+    lines.push(format!("play({flux}, square);"));
+    lines.extend(wait);
+    Ok(lines)
+}
+
 /// The statements of a coupler's cz: its flux pulse between its waits, and then its qubits'
 /// phase corrections, negated on a carrier they move ahead; the corrections alone where its flux
 /// has no frame
@@ -183,19 +207,7 @@ fn cz_body(
     if let Some(flux) = flux
         && coupler.duration > 0.0
     {
-        let samples = to_whole(coupler.wait / SAMPLE_TIME)?;
-        let wait = (samples > 0.0).then(|| format!("delay[{}dt] {flux};", samples as i64));
-        let soft_square: Vec<Complex64> = get_soft_square_samples(coupler)?
-            .into_iter()
-            .map(|sample| Complex64::new(sample, 0.0))
-            .collect();
-        lines.push(format!(
-            "waveform square = {};",
-            format_samples(&soft_square)
-        ));
-        lines.extend(wait.clone());
-        lines.push(format!("play({flux}, square);"));
-        lines.extend(wait);
+        lines = flux_lines(coupler, flux)?;
     }
     let drives = [coupler.parent, coupler.child]
         .map(|qubit_id| format!("{}_drive", get_element_name(qubit_id)));

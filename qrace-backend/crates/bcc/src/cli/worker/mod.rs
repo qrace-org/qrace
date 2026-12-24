@@ -41,11 +41,7 @@ pub const SUPERVISED_ENV: &str = "BCC_SUPERVISED_WORKER";
 pub fn run(devices: &Devices, args: &WorkerArgs) -> Result<(), String> {
     let is_heavy = args.kind == WorkerKind::Heavy;
     let is_supervised = env::var_os(SUPERVISED_ENV).is_some_and(|value| value == "1");
-    let own: &DeviceSettings = args
-        .device
-        .as_deref()
-        .and_then(|name| devices.get(Some(name)))
-        .unwrap_or_else(|| devices.default_device());
+    let own = own_device(devices, args);
     let deadline = if is_supervised {
         Some(supervisor_deadline()?)
     } else {
@@ -70,6 +66,17 @@ pub fn run(devices: &Devices, args: &WorkerArgs) -> Result<(), String> {
         std::process::exit(STUCK_EXIT_CODE.into());
     }
     Ok(())
+}
+
+/// The settings of the device the arguments name, else of the default device
+fn own_device<'d>(devices: &'d Devices, args: &WorkerArgs) -> &'d DeviceSettings {
+    // the lifetime `'d` says that the settings returned are borrowed from `devices`
+    if let Some(name) = args.device.as_deref()
+        && let Some(settings) = devices.get(Some(name))
+    {
+        return settings;
+    }
+    devices.default_device()
 }
 
 async fn work(

@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use bcc_config::DeviceSettings;
 use bcc_config::device_parameters::{
-    BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration,
+    BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, QubitCalibration,
 };
 use bcc_config::hardware::load_hardware_config;
 use indexmap::IndexMap;
@@ -153,77 +153,101 @@ pub fn check_configs(
 
 /// The calibration each qubit's gates, readout and counts need, that it lacks
 fn check_qubits(config: &BackendConfig, calibration: &DeviceCalibration) -> Vec<Finding> {
-    let qubits: IndexMap<Option<i64>, _> = calibration.qubits.iter().map(|q| (q.id, q)).collect();
-    let resonators: IndexMap<Option<i64>, _> = calibration
-        .resonators
-        .iter()
-        .flatten()
-        .map(|r| (r.id, r))
-        .collect();
-    let lda = calibration
-        .discriminators
-        .as_ref()
-        .and_then(|discriminators| discriminators.get("lda"));
     let mut findings = Vec::new();
     for qubit_id in config.device_config.qubit_numbers() {
         let name = get_element_name(qubit_id);
-        let Some(qubit) = qubits.get(&Some(qubit_id)) else {
+        // the last of an id, where one is calibrated twice
+        let qubit = calibration
+            .qubits
+            .iter()
+            .rfind(|qubit| qubit.id == Some(qubit_id));
+        let Some(qubit) = qubit else {
             findings.push(Finding::error(name, "has no calibration"));
             continue;
         };
-        let values = [
-            &qubit.frequency,
-            &qubit.pi_pulse_amplitude,
-            &qubit.pi_pulse_duration,
-        ];
-        for (field, value) in REQUIRED_QUBIT_FIELDS.iter().zip(values) {
-            if get_value(value.as_ref()).is_none() {
-                findings.push(Finding::error(
-                    &name,
-                    format!("has no {field}, which its X gates need"),
-                ));
-            }
-        }
-        match resonators.get(&Some(qubit_id)) {
-            None => findings.push(Finding::error(
-                &name,
-                "has no readout resonator calibration",
-            )),
-            Some(resonator) => {
-                let values = [
-                    &resonator.frequency,
-                    &resonator.pulse_amplitude,
-                    &resonator.pulse_duration,
-                    &resonator.acq_integration_time,
-                ];
-                for (field, value) in REQUIRED_RESONATOR_FIELDS.iter().zip(values) {
-                    if get_value(value.as_ref()).is_none() {
-                        findings.push(Finding::error(
-                            &name,
-                            format!("has no resonator {field}, which its readout needs"),
-                        ));
-                    }
-                }
-            }
-        }
-        let lda_key = format!("q{qubit_id}");
-        let fields = lda.and_then(|lda| lda.get(&lda_key));
-        let missing: Vec<&str> = LDA_FIELDS
-            .into_iter()
-            .filter(|field| fields.and_then(|fields| fields.get(field)).is_none())
-            .collect();
-        if !missing.is_empty() {
+        check_gate_fields(&name, qubit, &mut findings);
+        check_resonator_fields(&name, qubit_id, calibration, &mut findings);
+        check_lda_fields(&name, qubit_id, calibration, &mut findings);
+    }
+    findings
+}
+
+fn check_gate_fields(name: &str, qubit: &QubitCalibration, findings: &mut Vec<Finding>) {
+    let values = [
+        &qubit.frequency,
+        &qubit.pi_pulse_amplitude,
+        &qubit.pi_pulse_duration,
+    ];
+    for (field, value) in REQUIRED_QUBIT_FIELDS.iter().zip(values) {
+        if get_value(value.as_ref()).is_none() {
             findings.push(Finding::error(
-                &name,
-                format!(
-                    "has no {} in discriminators.lda.{lda_key}, so its counts (meas_level 2) \
-                     cannot be discriminated",
-                    missing.join(", ")
-                ),
+                name,
+                format!("has no {field}, which its X gates need"),
             ));
         }
     }
-    findings
+}
+
+fn check_resonator_fields(
+    name: &str,
+    qubit_id: i64,
+    calibration: &DeviceCalibration,
+    findings: &mut Vec<Finding>,
+) {
+    let resonator = calibration
+        .resonators
+        .iter()
+        .flatten()
+        .rfind(|resonator| resonator.id == Some(qubit_id));
+    let Some(resonator) = resonator else {
+        findings.push(Finding::error(name, "has no readout resonator calibration"));
+        return;
+    };
+    let values = [
+        &resonator.frequency,
+        &resonator.pulse_amplitude,
+        &resonator.pulse_duration,
+        &resonator.acq_integration_time,
+    ];
+    for (field, value) in REQUIRED_RESONATOR_FIELDS.iter().zip(values) {
+        if get_value(value.as_ref()).is_none() {
+            findings.push(Finding::error(
+                name,
+                format!("has no resonator {field}, which its readout needs"),
+            ));
+        }
+    }
+}
+
+/// The discriminator that turns the qubit's readouts into counts
+fn check_lda_fields(
+    name: &str,
+    qubit_id: i64,
+    calibration: &DeviceCalibration,
+    findings: &mut Vec<Finding>,
+) {
+    let lda_key = format!("q{qubit_id}");
+    let fields = match &calibration.discriminators {
+        Some(discriminators) => discriminators.get("lda").and_then(|lda| lda.get(&lda_key)),
+        None => None,
+    };
+    let mut missing = Vec::new();
+    for field in LDA_FIELDS {
+        let is_there = matches!(fields, Some(fields) if fields.get(field).is_some());
+        if !is_there {
+            missing.push(field);
+        }
+    }
+    if !missing.is_empty() {
+        findings.push(Finding::error(
+            name,
+            format!(
+                "has no {} in discriminators.lda.{lda_key}, so its counts (meas_level 2) \
+                 cannot be discriminated",
+                missing.join(", ")
+            ),
+        ));
+    }
 }
 
 /// The coupled pairs that get no CZ, and the couplers whose CZ cannot be played or plays no
@@ -256,7 +280,10 @@ fn check_couplers(
                 "has no frequency, which its CZ is played at",
             ));
         } else if duration <= 0.0
-            || get_value(coupler.cz_pulse_amplitude.as_ref()).is_none_or(|a| a == 0.0)
+            || matches!(
+                get_value(coupler.cz_pulse_amplitude.as_ref()),
+                None | Some(0.0)
+            )
         {
             findings.push(Finding::error(
                 name,
@@ -288,26 +315,24 @@ fn check_compilation(
         let drive = calibration
             .qubits
             .iter()
-            .find(|qubit| qubit.id == Some(qubit_id))
-            .and_then(|qubit| get_value(qubit.frequency.as_ref()));
+            .find(|qubit| qubit.id == Some(qubit_id));
         findings.extend(check_port_clock(
             &compiler,
             &format!("x ${index};"),
             &format!("{name}:mw-{name}.01"),
-            drive,
+            drive.and_then(|qubit| get_value(qubit.frequency.as_ref())),
             &lo_frequencies,
         ));
         let readout = calibration
             .resonators
             .iter()
             .flatten()
-            .find(|resonator| resonator.id == Some(qubit_id))
-            .and_then(|resonator| get_value(resonator.frequency.as_ref()));
+            .find(|resonator| resonator.id == Some(qubit_id));
         findings.extend(check_port_clock(
             &compiler,
             &format!("c[0] = measure ${index};"),
             &format!("{name}:res-{name}.ro"),
-            readout,
+            readout.and_then(|resonator| get_value(resonator.frequency.as_ref())),
             &lo_frequencies,
         ));
     }
@@ -319,15 +344,10 @@ fn check_compilation(
         {
             continue;
         }
-        let index = |element: &str| {
-            names
-                .iter()
-                .position(|name| name == element)
-                .ok_or_else(|| SetupError::Config(format!("'{element}' is not in list")))
-        };
+        let statement = cz_statement(&names, parent, child)?;
         findings.extend(check_port_clock(
             &compiler,
-            &format!("cz ${}, ${};", index(parent)?, index(child)?),
+            &statement,
             &format!("{0}:fl-{0}.cz", coupler.name),
             Some(coupler.frequency),
             &lo_frequencies,
@@ -336,10 +356,22 @@ fn check_compilation(
     Ok(findings)
 }
 
+/// A cz of the two elements, by their places among the device's
+fn cz_statement(names: &[String], parent: &str, child: &str) -> Result<String, SetupError> {
+    let index = |element: &str| {
+        names
+            .iter()
+            .position(|name| name == element)
+            .ok_or_else(|| SetupError::Config(format!("'{element}' is not in list")))
+    };
+    Ok(format!("cz ${}, ${};", index(parent)?, index(child)?))
+}
+
 /// Compiles gates for the device as the executor does
 struct GateCompiler {
     dt: f64,
     device: Device,
+    // `Arc`: as `get_device_config`'s callers share it
     device_config: Arc<QuantumDevice>,
     hardware: HardwareConfig,
 }
@@ -397,46 +429,52 @@ fn check_port_clock(
             ));
         }
     }
-    compiler.compile(statement).err().map(|error| {
-        Finding::error(
+    match compiler.compile(statement) {
+        Ok(()) => None,
+        Err(error) => Some(Finding::error(
             subject,
             format!("does not compile on {port_clock}: {error}"),
-        )
-    })
+        )),
+    }
 }
 
 /// The LO frequency the hardware config sets for each port and clock that has one
 fn lo_frequencies(hardware_config: &Value) -> IndexMap<String, f64> {
-    hardware_config
+    let mut frequencies = IndexMap::new();
+    let entries = hardware_config
         .pointer("/hardware_options/modulation_frequencies")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .filter_map(|(port_clock, entry)| {
-            Some((port_clock.clone(), entry.get("lo_freq")?.as_f64()?))
-        })
-        .collect()
+        .and_then(Value::as_object);
+    for (port_clock, entry) in entries.into_iter().flatten() {
+        if let Some(lo) = entry.get("lo_freq").and_then(Value::as_f64) {
+            frequencies.insert(port_clock.clone(), lo);
+        }
+    }
+    frequencies
 }
 
 /// The numbers of the two qubits a coupler's name joins, e.g. {6, 7} for q06_q07
 fn qubit_pair(name: Option<&str>) -> Result<BTreeSet<i64>, SetupError> {
-    name.filter(|name| !name.is_empty())
-        .into_iter()
-        .flat_map(|name| name.split('_'))
-        .map(|qubit| {
-            parse_qubit_name(qubit).ok_or_else(|| {
-                SetupError::Config(format!(
-                    "invalid literal for int() with base 10: '{}'",
-                    qubit.trim_start_matches('q')
-                ))
-            })
-        })
-        .collect()
+    let mut pair = BTreeSet::new();
+    let name = name.unwrap_or_default();
+    if name.is_empty() {
+        return Ok(pair);
+    }
+    for qubit in name.split('_') {
+        let Some(id) = parse_qubit_name(qubit) else {
+            return Err(SetupError::Config(format!(
+                "invalid literal for int() with base 10: '{}'",
+                qubit.trim_start_matches('q')
+            )));
+        };
+        pair.insert(id);
+    }
+    Ok(pair)
 }
 
 /// The calibration value's number, or none if it has none
 fn get_value(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
-    value
-        .map(|value| value.value)
-        .filter(|value| !value.is_nan())
+    match value {
+        Some(value) if !value.value.is_nan() => Some(value.value),
+        _ => None,
+    }
 }

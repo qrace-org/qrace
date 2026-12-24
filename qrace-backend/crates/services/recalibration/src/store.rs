@@ -13,7 +13,7 @@
 //! The recalibrations of a device, done, under way or due
 
 use bcc_db::sql::{Row, Value};
-use bcc_db::{Db, DbError};
+use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, TimeDelta, Utc};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,6 +92,17 @@ pub async fn schedule(
     let mut transaction = db.begin_immediate().await?;
     transaction.execute(UNSCHEDULE, &device).await?;
     transaction.execute(STOP_REPEATING, &device).await?;
+    insert_scheduled(&mut transaction, id, device_name, due_at, interval).await?;
+    transaction.commit().await
+}
+
+async fn insert_scheduled(
+    transaction: &mut ImmediateTransaction,
+    id: &str,
+    device_name: &str,
+    due_at: DateTime<Utc>,
+    interval: Option<f64>,
+) -> Result<(), DbError> {
     transaction
         .execute(
             "INSERT INTO recalibration (id, device_name, status, due_at, interval) \
@@ -104,7 +115,15 @@ pub async fn schedule(
             ],
         )
         .await?;
-    transaction.commit().await
+    Ok(())
+}
+
+/// The time `seconds` after `time`, or `time` itself where that is no time
+fn seconds_after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
+    let Some(delta) = TimeDelta::try_milliseconds((seconds * 1e3) as i64) else {
+        return time;
+    };
+    time.checked_add_signed(delta).unwrap_or(time)
 }
 
 pub async fn stop(db: &Db, device_name: &str) -> Result<(), DbError> {
@@ -142,22 +161,12 @@ pub async fn claim_due(
             &[now.into(), (&id).into()],
         )
         .await?;
-    if let Some(seconds) = interval.filter(|seconds| *seconds != 0.0) {
-        let due_at = TimeDelta::try_milliseconds((seconds * 1e3) as i64)
-            .and_then(|delta| now.checked_add_signed(delta))
-            .unwrap_or(now);
-        transaction
-            .execute(
-                "INSERT INTO recalibration (id, device_name, status, due_at, interval) \
-                 VALUES ($1, $2, 'scheduled', $3, $4)",
-                &[
-                    next_id.into(),
-                    device_name.into(),
-                    due_at.into(),
-                    interval.into(),
-                ],
-            )
-            .await?;
+    // an interval of 0 is none
+    if let Some(seconds) = interval
+        && seconds != 0.0
+    {
+        let due_at = seconds_after(now, seconds);
+        insert_scheduled(&mut transaction, next_id, device_name, due_at, interval).await?;
     }
     transaction.commit().await?;
     Ok(Some(id))

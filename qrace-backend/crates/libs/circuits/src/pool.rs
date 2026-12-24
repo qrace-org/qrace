@@ -25,6 +25,8 @@ use tokio::sync::oneshot;
 /// and 1 MiB in a debug one; the parser and compiler are given far more
 pub const STACK_SIZE: usize = 8 << 20;
 
+/// A piece of work for a thread
+// `Box<dyn FnOnce>`: any closure, run once; `Send`: it moves to another thread
 type Task = Box<dyn FnOnce() + Send>;
 
 /// Why a task gave no result
@@ -46,6 +48,8 @@ impl CircuitPool {
     /// A pool of so many threads, one at least
     pub fn new(threads: usize) -> std::io::Result<Self> {
         let (tasks, queue) = mpsc::channel::<Task>();
+        // the threads share the one receiving end: `Arc` for each to hold it, `Mutex` for one
+        // at a time to take from it
         let queue = Arc::new(Mutex::new(queue));
         for index in 0..threads.max(1) {
             let queue = queue.clone();
@@ -59,6 +63,8 @@ impl CircuitPool {
 
     /// Runs the task on a thread of the pool, and waits for its result without holding up the
     /// async runtime
+    // `Send + 'static`: the task and its result move to another thread, which may outlive the
+    // caller, so they borrow nothing of its
     pub async fn run<T: Send + 'static>(
         &self,
         task: impl FnOnce() -> T + Send + 'static,
@@ -114,11 +120,11 @@ fn work(queue: &Mutex<Receiver<Task>>) {
 }
 
 fn message_of(panic: &(dyn Any + Send)) -> String {
-    panic
-        .downcast_ref::<&str>()
-        .map(|message| (*message).to_owned())
-        .or_else(|| panic.downcast_ref::<String>().cloned())
-        .unwrap_or_default()
+    // a panic's message is a `&str` or a `String`, by how it was raised
+    if let Some(message) = panic.downcast_ref::<&str>() {
+        return (*message).to_owned();
+    }
+    panic.downcast_ref::<String>().cloned().unwrap_or_default()
 }
 
 #[cfg(test)]

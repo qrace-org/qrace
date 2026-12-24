@@ -70,6 +70,7 @@ impl Detail {
 pub struct Refusal {
     pub kind: &'static str,
     pub message: String,
+    // `Box`: kept elsewhere, so that a refusal, which every coercion can return, stays small
     pub context: Option<(&'static str, Box<Json>)>,
 }
 
@@ -111,10 +112,15 @@ fn without_underscores(raw: &str) -> Option<String> {
             && bytes[index - 1].is_ascii_digit()
             && bytes.get(index + 1).is_some_and(u8::is_ascii_digit)
     };
-    raw.char_indices()
-        .filter(|&(index, c)| c != '_' || !between_digits(index))
-        .map(|(_, c)| (c != '_').then_some(c))
-        .collect()
+    let mut digits = String::new();
+    for (index, c) in raw.char_indices() {
+        if c != '_' {
+            digits.push(c);
+        } else if !between_digits(index) {
+            return None;
+        }
+    }
+    Some(digits)
 }
 
 /// An integer written as text: its sign and digits, which may have a fraction of zeros
@@ -126,8 +132,10 @@ fn int_digits(raw: &str) -> Option<String> {
         None => &digits,
     };
     let unsigned = whole.strip_prefix(['+', '-']).unwrap_or(whole);
-    (!unsigned.is_empty() && unsigned.bytes().all(|byte| byte.is_ascii_digit()))
-        .then(|| whole.trim_start_matches('+').to_owned())
+    if unsigned.is_empty() || !unsigned.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(whole.trim_start_matches('+').to_owned())
 }
 
 /// The digits of an integer of any size
@@ -162,11 +170,16 @@ fn to_big_int(value: &Json) -> Coerced<String> {
 /// An integer, one beyond 64 bits as the nearest that fits
 pub fn to_int(value: &Json) -> Coerced<i64> {
     let digits = to_big_int(value)?;
-    Ok(digits.parse().unwrap_or(if digits.starts_with('-') {
+    let nearest = if digits.starts_with('-') {
         i64::MIN
     } else {
         i64::MAX
-    }))
+    };
+    Ok(digits.parse().unwrap_or(nearest))
+}
+
+fn float_from_text(text: &str) -> Option<f64> {
+    without_underscores(text.trim())?.parse().ok()
 }
 
 pub fn to_float(value: &Json) -> Coerced<f64> {
@@ -175,14 +188,12 @@ pub fn to_float(value: &Json) -> Coerced<f64> {
         Json::Int(digits) => digits.parse().map_err(|_| refused()),
         Json::Float(number) => Ok(*number),
         Json::Bool(flag) => Ok(f64::from(u8::from(*flag))),
-        Json::Str(text) => without_underscores(text.trim())
-            .and_then(|text| text.parse().ok())
-            .ok_or_else(|| {
-                Refusal::new(
-                    "float_parsing",
-                    "Input should be a valid number, unable to parse string as a number",
-                )
-            }),
+        Json::Str(text) => float_from_text(text).ok_or_else(|| {
+            Refusal::new(
+                "float_parsing",
+                "Input should be a valid number, unable to parse string as a number",
+            )
+        }),
         _ => Err(refused()),
     }
 }
@@ -223,17 +234,24 @@ pub struct Timestamp {
 impl Timestamp {
     /// The time in UTC, one without an offset being UTC's already
     pub fn to_utc(self) -> DateTime<Utc> {
-        let offset = self.offset.map_or(0, |offset| offset.local_minus_utc());
+        let offset = match self.offset {
+            Some(offset) => offset.local_minus_utc(),
+            None => 0,
+        };
         (self.local - chrono::Duration::seconds(offset.into())).and_utc()
     }
 }
 
 fn digits(text: &[u8], from: usize, count: usize) -> Option<u32> {
     let digits = text.get(from..from + count)?;
-    digits.iter().try_fold(0, |number, byte| {
-        byte.is_ascii_digit()
-            .then(|| number * 10 + u32::from(byte - b'0'))
-    })
+    let mut number = 0;
+    for byte in digits {
+        if !byte.is_ascii_digit() {
+            return None;
+        }
+        number = number * 10 + u32::from(byte - b'0');
+    }
+    Some(number)
 }
 
 /// The date that a text starts with, or why it has none
@@ -260,7 +278,10 @@ fn date(text: &[u8]) -> Result<NaiveDate, &'static str> {
 fn time_and_offset(text: &[u8]) -> Option<(NaiveTime, Option<FixedOffset>)> {
     let pair = |from: usize| digits(text, from, 2);
     let hour = pair(0)?;
-    let minute = (text.get(2) == Some(&b':')).then(|| pair(3))??;
+    if text.get(2) != Some(&b':') {
+        return None;
+    }
+    let minute = pair(3)?;
     let mut at = 5;
     let (mut second, mut micros) = (0, 0);
     if text.get(at) == Some(&b':') {
@@ -282,31 +303,33 @@ fn time_and_offset(text: &[u8]) -> Option<(NaiveTime, Option<FixedOffset>)> {
         }
     }
     let time = NaiveTime::from_hms_micro_opt(hour, minute, second, micros)?;
-    let rest = &text[at..];
-    let offset = match rest.first() {
-        None => None,
-        Some(b'Z' | b'z') if rest.len() == 1 => FixedOffset::east_opt(0),
-        Some(_) => {
-            let (sign, rest) = match rest {
-                [b'+', rest @ ..] => (1, rest),
-                [b'-', rest @ ..] => (-1, rest),
-                // the minus sign
-                [0xe2, 0x88, 0x92, rest @ ..] => (-1, rest),
-                _ => return None,
-            };
-            let hours = digits(rest, 0, 2)?;
-            let minutes = match rest.len() {
-                4 => digits(rest, 2, 2)?,
-                5 if rest[2] == b':' => digits(rest, 3, 2)?,
-                _ => return None,
-            };
-            if hours > 23 || minutes > 59 {
-                return None;
-            }
-            FixedOffset::east_opt(sign * (hours * 3600 + minutes * 60) as i32)
-        }
+    let offset = match &text[at..] {
+        [] => None,
+        [b'Z' | b'z'] => FixedOffset::east_opt(0),
+        written => Some(offset_of(written)?),
     };
     Some((time, offset))
+}
+
+/// The offset written as `+HHMM` or `+HH:MM`, or none for text that is no offset
+fn offset_of(written: &[u8]) -> Option<FixedOffset> {
+    let (sign, rest) = match written {
+        [b'+', rest @ ..] => (1, rest),
+        [b'-', rest @ ..] => (-1, rest),
+        // the minus sign
+        [0xe2, 0x88, 0x92, rest @ ..] => (-1, rest),
+        _ => return None,
+    };
+    let hours = digits(rest, 0, 2)?;
+    let minutes = match rest.len() {
+        4 => digits(rest, 2, 2)?,
+        5 if rest[2] == b':' => digits(rest, 3, 2)?,
+        _ => return None,
+    };
+    if hours > 23 || minutes > 59 {
+        return None;
+    }
+    FixedOffset::east_opt(sign * (hours * 3600 + minutes * 60) as i32)
 }
 
 /// Seconds since 1970, or milliseconds, as a large number is taken to be
@@ -316,10 +339,12 @@ fn from_epoch(number: f64) -> Option<Timestamp> {
     } else {
         number
     };
+    if !seconds.is_finite() {
+        return None;
+    }
     let time = Utc
         .timestamp_micros((seconds * 1e6).round() as i64)
-        .single()
-        .filter(|_| seconds.is_finite())?;
+        .single()?;
     Some(Timestamp {
         local: time.naive_utc(),
         offset: FixedOffset::east_opt(0),
@@ -348,14 +373,17 @@ fn parse_datetime(text: &str) -> Result<Timestamp, &'static str> {
             offset: None,
         });
     }
-    matches!(bytes[10], b'T' | b't' | b' ' | b'_')
-        .then(|| time_and_offset(&bytes[11..]))
-        .flatten()
-        .map(|(time, offset)| Timestamp {
+    let time = match bytes[10] {
+        b'T' | b't' | b' ' | b'_' => time_and_offset(&bytes[11..]),
+        _ => None,
+    };
+    match time {
+        Some((time, offset)) => Ok(Timestamp {
             local: day.and_time(time),
             offset,
-        })
-        .ok_or("unexpected extra characters at the end of the input")
+        }),
+        None => Err("unexpected extra characters at the end of the input"),
+    }
 }
 
 pub fn to_datetime(value: &Json) -> Coerced<Timestamp> {

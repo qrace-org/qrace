@@ -45,52 +45,7 @@ pub fn get_calibration(
 ) -> Result<DeviceCalibration, CalibratorError> {
     let transmons = &state.transmons;
     let general = &backend_config.general_config;
-    let tuned = |name: &str| match tuned_couplers {
-        Some(couplers) => couplers.contains(name),
-        None => state.couplers.contains_key(name),
-    };
-    let mut coupler_ids = BTreeMap::new();
-    for (key, (first, second)) in &backend_config.device_config.coupling_dict {
-        let id: i64 = parse_id(key, 'u')?;
-        coupler_ids.insert(format!("{first}_{second}"), id);
-    }
-    let mut couplers = Vec::new();
-    for (name, record) in &state.couplers {
-        if let Some(&id) = coupler_ids.get(name)
-            && tuned(name)
-        {
-            let role = coupler_roles.get(name).cloned().or_else(|| {
-                name.split_once('_').map(|(first, second)| {
-                    let second = second.split('_').next().unwrap_or(second);
-                    (first.to_owned(), second.to_owned())
-                })
-            });
-            couplers.push(get_coupler(name, record, id, role)?);
-        }
-    }
-    if backend_config.calibration_config.is_some() {
-        let kept = DeviceCalibration::from_config(backend_config)?.couplers;
-        couplers.extend(
-            kept.into_iter()
-                .flatten()
-                .filter(|coupler| !coupler.full_name.as_deref().is_some_and(&tuned)),
-        );
-    }
-    couplers.sort_by_key(|coupler| coupler.id);
-    let discriminators: Map<String, Value> = transmons
-        .iter()
-        .map(|(name, record)| {
-            let value = |field: &str| record.get(field).cloned().unwrap_or(Value::Null);
-            let lda = json!({
-                "coef_0": value("lda_coef_0"),
-                "coef_1": value("lda_coef_1"),
-                "intercept": value("lda_intercept"),
-            });
-            (name.clone(), lda)
-        })
-        .collect();
-    let mut all_discriminators = Map::new();
-    all_discriminators.insert("lda".to_owned(), discriminators.into());
+    let couplers = get_couplers(state, backend_config, coupler_roles, tuned_couplers)?;
     Ok(DeviceCalibration {
         name: general.name.clone(),
         version: general.version.clone(),
@@ -105,11 +60,85 @@ pub fn get_calibration(
                 .collect::<Result<_, _>>()?,
         ),
         couplers: Some(couplers),
-        discriminators: Some(all_discriminators),
+        discriminators: Some(get_discriminators(state)),
         frames: None,
         defcals: None,
         last_calibrated: utc_now_str(),
     })
+}
+
+/// The couplers' calibrations: from the state for those the tuner calibrated, and those the
+/// device has for the others, in the order of their ids
+fn get_couplers(
+    state: &DeviceState,
+    backend_config: &BackendConfig,
+    coupler_roles: &BTreeMap<String, (String, String)>,
+    tuned_couplers: Option<&BTreeSet<String>>,
+) -> Result<Vec<CouplerCalibration>, CalibratorError> {
+    let is_tuned = |name: &str| match tuned_couplers {
+        Some(couplers) => couplers.contains(name),
+        None => state.couplers.contains_key(name),
+    };
+    let mut coupler_ids = BTreeMap::new();
+    for (key, (first, second)) in &backend_config.device_config.coupling_dict {
+        let id: i64 = parse_id(key, 'u')?;
+        coupler_ids.insert(format!("{first}_{second}"), id);
+    }
+
+    let mut couplers = Vec::new();
+    for (name, record) in &state.couplers {
+        if let Some(&id) = coupler_ids.get(name)
+            && is_tuned(name)
+        {
+            let role = match coupler_roles.get(name) {
+                Some(role) => Some(role.clone()),
+                None => role_from_name(name),
+            };
+            couplers.push(get_coupler(name, record, id, role)?);
+        }
+    }
+
+    if backend_config.calibration_config.is_some() {
+        let kept = DeviceCalibration::from_config(backend_config)?.couplers;
+        for coupler in kept.into_iter().flatten() {
+            let is_replaced = match &coupler.full_name {
+                Some(name) => is_tuned(name),
+                None => false,
+            };
+            if !is_replaced {
+                couplers.push(coupler);
+            }
+        }
+    }
+    couplers.sort_by_key(|coupler| coupler.id);
+    Ok(couplers)
+}
+
+/// The control and target qubits of a coupler named after them, as `q12_q13`
+fn role_from_name(name: &str) -> Option<(String, String)> {
+    let (first, rest) = name.split_once('_')?;
+    let second = match rest.split_once('_') {
+        Some((second, _)) => second,
+        None => rest,
+    };
+    Some((first.to_owned(), second.to_owned()))
+}
+
+/// Each qubit's discriminator of its readout's states, by the kind of discriminator
+fn get_discriminators(state: &DeviceState) -> Map<String, Value> {
+    let mut lda_by_qubit = Map::new();
+    for (name, record) in &state.transmons {
+        let value = |field: &str| record.get(field).cloned().unwrap_or(Value::Null);
+        let lda = json!({
+            "coef_0": value("lda_coef_0"),
+            "coef_1": value("lda_coef_1"),
+            "intercept": value("lda_intercept"),
+        });
+        lda_by_qubit.insert(name.clone(), lda);
+    }
+    let mut discriminators = Map::new();
+    discriminators.insert("lda".to_owned(), lda_by_qubit.into());
+    discriminators
 }
 
 fn parse_id(name: &str, prefix: char) -> Result<i64, CalibratorError> {
@@ -124,9 +153,10 @@ fn number(record: &Record, field: &str) -> Result<Option<f64>, CalibratorError> 
         |value: &Value| CalibratorError::Invalid(format!("{field} is {value}, not a number"));
     match get_value(record, field) {
         None | Some(Value::Null) => Ok(None),
-        Some(value @ Value::Number(number)) => {
-            number.as_f64().map(Some).ok_or_else(|| refused(value))
-        }
+        Some(value @ Value::Number(number)) => match number.as_f64() {
+            Some(number) => Ok(Some(number)),
+            None => Err(refused(value)),
+        },
         Some(value) => Err(refused(value)),
     }
 }

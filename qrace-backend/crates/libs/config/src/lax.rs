@@ -27,10 +27,15 @@ fn without_underscores(raw: &str) -> Option<String> {
             && bytes[index - 1].is_ascii_digit()
             && bytes.get(index + 1).is_some_and(u8::is_ascii_digit)
     };
-    raw.char_indices()
-        .filter(|&(index, c)| c != '_' || !between_digits(index))
-        .map(|(_, c)| (c != '_').then_some(c))
-        .collect()
+    let mut digits = String::new();
+    for (index, c) in raw.char_indices() {
+        if c != '_' {
+            digits.push(c);
+        } else if !between_digits(index) {
+            return None;
+        }
+    }
+    Some(digits)
 }
 
 pub(crate) fn parse_float(raw: &str) -> Option<f64> {
@@ -58,38 +63,56 @@ pub(crate) fn parse_bool(raw: &str) -> Option<bool> {
 
 /// An ISO 8601 date or time, or seconds since 1970; a time without an offset is UTC's
 pub(crate) fn parse_datetime(raw: &str) -> Result<DateTime<FixedOffset>, &'static str> {
-    let utc = |naive: NaiveDateTime| Utc.from_utc_datetime(&naive).fixed_offset();
     if let Ok(time) = DateTime::parse_from_rfc3339(&raw.replacen(' ', "T", 1)) {
         return Ok(time);
     }
-    for format in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
-        let normalised = raw.replacen([' ', 't', '_'], "T", 1);
-        if let Ok(naive) = NaiveDateTime::parse_from_str(&normalised, format) {
-            return Ok(utc(naive));
-        }
-        let zulu = normalised.strip_suffix(['Z', 'z']);
-        if let Some(naive) = zulu.and_then(|zulu| NaiveDateTime::parse_from_str(zulu, format).ok())
-        {
-            return Ok(utc(naive));
-        }
-        if let Ok(time) = DateTime::parse_from_str(&normalised, &format!("{format}%#z")) {
-            return Ok(time);
-        }
+    if let Some(time) = parse_date_and_time(raw) {
+        return Ok(time);
     }
     if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
         return Ok(utc(date.and_time(NaiveTime::MIN)));
     }
-    if let Some(time) = parse_float(raw)
-        .filter(|seconds| seconds.is_finite())
-        .and_then(|seconds| Utc.timestamp_micros((seconds * 1e6) as i64).single())
-    {
-        return Ok(time.fixed_offset());
+    if let Some(time) = parse_epoch(raw) {
+        return Ok(time);
     }
     Err(if raw.len() < 10 {
         "input is too short"
     } else {
         "invalid datetime"
     })
+}
+
+fn utc(naive: NaiveDateTime) -> DateTime<FixedOffset> {
+    Utc.from_utc_datetime(&naive).fixed_offset()
+}
+
+/// The date and time, in the forms that RFC 3339's parser does not take
+fn parse_date_and_time(raw: &str) -> Option<DateTime<FixedOffset>> {
+    for format in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
+        let normalised = raw.replacen([' ', 't', '_'], "T", 1);
+        if let Ok(naive) = NaiveDateTime::parse_from_str(&normalised, format) {
+            return Some(utc(naive));
+        }
+        if let Some(zulu) = normalised.strip_suffix(['Z', 'z'])
+            && let Ok(naive) = NaiveDateTime::parse_from_str(zulu, format)
+        {
+            return Some(utc(naive));
+        }
+        if let Ok(time) = DateTime::parse_from_str(&normalised, &format!("{format}%#z")) {
+            return Some(time);
+        }
+    }
+    None
+}
+
+/// The time of a number of seconds since 1970
+fn parse_epoch(raw: &str) -> Option<DateTime<FixedOffset>> {
+    let seconds = parse_float(raw)?;
+    if !seconds.is_finite() {
+        return None;
+    }
+    let time = Utc.timestamp_micros((seconds * 1e6) as i64).single()?;
+    Some(time.fixed_offset())
 }
 
 /// A coercion's result, or pydantic's error type and message
@@ -108,31 +131,23 @@ pub(crate) fn to_str(value: &Value) -> Coerced<String> {
 
 pub(crate) fn to_float(value: &Value) -> Coerced<f64> {
     match value {
-        Value::Number(number) => number.as_f64().map_or_else(
-            || refuse("float_type", "Input should be a valid number"),
-            Ok,
-        ),
+        Value::Number(number) => match number.as_f64() {
+            Some(float) => Ok(float),
+            None => refuse("float_type", "Input should be a valid number"),
+        },
         Value::Bool(flag) => Ok(f64::from(u8::from(*flag))),
-        Value::String(text) => parse_float(text).map_or_else(
-            || {
-                refuse(
-                    "float_parsing",
-                    "Input should be a valid number, unable to parse string as a number",
-                )
-            },
-            Ok,
-        ),
+        Value::String(text) => match parse_float(text) {
+            Some(float) => Ok(float),
+            None => refuse(
+                "float_parsing",
+                "Input should be a valid number, unable to parse string as a number",
+            ),
+        },
         _ => refuse("float_type", "Input should be a valid number"),
     }
 }
 
 pub(crate) fn to_int(value: &Value) -> Coerced<i64> {
-    let unparsed = || {
-        refuse(
-            "int_parsing",
-            "Input should be a valid integer, unable to parse string as an integer",
-        )
-    };
     match value {
         Value::Number(number) => match number.as_i64() {
             Some(integer) => Ok(integer),
@@ -145,7 +160,13 @@ pub(crate) fn to_int(value: &Value) -> Coerced<i64> {
             },
         },
         Value::Bool(flag) => Ok(i64::from(*flag)),
-        Value::String(text) => parse_int(text).map_or_else(unparsed, Ok),
+        Value::String(text) => match parse_int(text) {
+            Some(integer) => Ok(integer),
+            None => refuse(
+                "int_parsing",
+                "Input should be a valid integer, unable to parse string as an integer",
+            ),
+        },
         _ => refuse("int_type", "Input should be a valid integer"),
     }
 }
@@ -161,18 +182,18 @@ pub(crate) fn to_bool(value: &Value) -> Coerced<bool> {
         Value::String(text) => parse_bool(text),
         _ => None,
     };
-    parsed.map_or_else(
-        || {
-            refuse(
-                "bool_parsing",
-                "Input should be a valid boolean, unable to interpret input",
-            )
-        },
-        Ok,
-    )
+    match parsed {
+        Some(flag) => Ok(flag),
+        None => refuse(
+            "bool_parsing",
+            "Input should be a valid boolean, unable to interpret input",
+        ),
+    }
 }
 
 /// The fields of one table being validated, which collects what is invalid in them
+// two lifetimes: `'v` of the values it reads, which outlive it, and `'e` of the borrow of
+// the list its errors go to
 pub(crate) struct Fields<'v, 'e> {
     table: Option<&'v Map<String, Value>>,
     loc: Vec<Loc>,
@@ -199,7 +220,7 @@ impl<'v, 'e> Fields<'v, 'e> {
     }
 
     pub(crate) fn get(&self, name: &str) -> Option<&'v Value> {
-        self.table.and_then(|table| table.get(name))
+        self.table?.get(name)
     }
 
     fn location(&self, name: &str) -> Vec<Loc> {
@@ -227,6 +248,7 @@ impl<'v, 'e> Fields<'v, 'e> {
     }
 
     /// The field's value, coerced; none where it is missing or invalid
+    // `T` is whatever the value is coerced to, and `FnOnce` a coercion that is called once
     pub(crate) fn optional<T>(
         &mut self,
         name: &str,
@@ -301,12 +323,15 @@ impl<'v, 'e> Fields<'v, 'e> {
 
     /// The keys that are none of the known, and their values
     pub(crate) fn others(&self, known: &[&str]) -> Map<String, Value> {
-        self.table
-            .into_iter()
-            .flatten()
-            .filter(|(key, _)| !known.contains(&key.as_str()))
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect()
+        let mut others = Map::new();
+        if let Some(table) = self.table {
+            for (key, value) in table {
+                if !known.contains(&key.as_str()) {
+                    others.insert(key.clone(), value.clone());
+                }
+            }
+        }
+        others
     }
 
     /// Reads each value of the field's table; none where the field is missing or null
@@ -321,6 +346,7 @@ impl<'v, 'e> Fields<'v, 'e> {
     }
 
     /// Coerces each value of the field's table, keyed by strings
+    // `FnMut`: a reader called for each entry, which may keep state between them
     pub(crate) fn optional_map<T>(
         &mut self,
         name: &str,
@@ -368,15 +394,14 @@ impl<'v, 'e> Fields<'v, 'e> {
             return None;
         };
         let loc = self.location(name);
-        let result = items
-            .iter()
-            .enumerate()
-            .filter_map(|(index, item)| {
-                let mut loc = loc.clone();
-                loc.push(index.into());
-                read(item, loc, self.errors)
-            })
-            .collect();
+        let mut result = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            let mut loc = loc.clone();
+            loc.push(index.into());
+            if let Some(read) = read(item, loc, self.errors) {
+                result.push(read);
+            }
+        }
         Some(result)
     }
 }

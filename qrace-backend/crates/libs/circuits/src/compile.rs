@@ -29,7 +29,7 @@ use crate::defcals::add_pulse_calibration;
 use crate::device::{Device, DeviceError, get_device, get_element_name, get_frame_frequencies};
 use crate::limits::{check_pulse_limits, get_calibrated_frame_frequencies};
 use crate::pulses::PulseOperation;
-use crate::reading::{MAX_OPERATIONS, NeedKind, ReadCircuit, ReadingContext};
+use crate::reading::{GateNeed, MAX_OPERATIONS, NeedKind, ReadCircuit, ReadingContext};
 use crate::refusal::CircuitError;
 use crate::waveforms::python_sum;
 
@@ -70,6 +70,7 @@ pub enum SetupError {
 /// clusters' hardware config. A new calibration needs a new one, see [`Compiler::recalibrated`]
 #[derive(Debug, Clone)]
 pub struct Compiler {
+    // `Arc`: cloning a compiler, or recalibrating it, shares these rather than copying them
     config: Arc<BackendConfig>,
     hardware_document: Arc<Value>,
     hardware: Arc<HardwareConfig>,
@@ -155,11 +156,7 @@ impl Compiler {
     /// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
     pub fn preprocess(&self, params: &CircuitJobParams) -> Result<Preprocessed, CircuitError> {
         // checked again here, where the job runs, whatever way its file came
-        let reads = params
-            .circuits
-            .iter()
-            .map(|circuit| self.reading.read(circuit))
-            .collect::<Result<Vec<_>, _>>()?;
+        let reads = self.read_all(&params.circuits)?;
         let frequencies = get_calibrated_frame_frequencies(&self.config)
             .map_err(|error| CircuitError::Internal(error.to_string()))?;
         check_pulse_limits(
@@ -169,26 +166,19 @@ impl Compiler {
             &frequencies,
         )?;
         let experiments = self.compile_read(&params.circuits, reads, params.shots)?;
-        // an experiment without acquisitions has no results to save, which would leave every
-        // other circuit's results without their own on reading them back
-        let unmeasured: Vec<&str> = params
-            .circuits
-            .iter()
-            .zip(&experiments)
-            .filter(|(_, experiment)| experiment.readout.measurements.is_empty())
-            .map(|(circuit, _)| circuit.name.as_str())
-            .collect();
-        if !unmeasured.is_empty() {
-            return Err(CircuitError::unsupported(format!(
-                "circuits {} measure no qubit",
-                unmeasured.join(", ")
-            )));
-        }
+        check_every_circuit_measures(&params.circuits, &experiments)?;
         let duration = python_sum(experiments.iter().map(|experiment| experiment.duration));
         Ok(Preprocessed {
             experiments,
             duration,
         })
+    }
+
+    fn read_all(&self, circuits: &[QasmCircuit]) -> Result<Vec<ReadCircuit>, CircuitError> {
+        circuits
+            .iter()
+            .map(|circuit| self.reading.read(circuit))
+            .collect()
     }
 
     /// Compiles the circuits of a job for the clusters, each circuit qubit i being the i-th
@@ -214,12 +204,11 @@ impl Compiler {
         reads: Vec<ReadCircuit>,
         shots: u64,
     ) -> Result<Vec<CircuitExperiment<CompiledProgram>>, CircuitError> {
-        circuits
-            .iter()
-            .zip(reads)
-            .enumerate()
-            .map(|(index, (circuit, read))| self.experiment(index, circuit, read, shots))
-            .collect()
+        let mut experiments = Vec::with_capacity(circuits.len());
+        for (index, (circuit, read)) in circuits.iter().zip(reads).enumerate() {
+            experiments.push(self.experiment(index, circuit, read, shots)?);
+        }
+        Ok(experiments)
     }
 
     fn experiment(
@@ -265,48 +254,57 @@ impl Compiler {
     /// Refuses a circuit that needs a frame or a pulse the calibration lacks
     fn check_calibration(&self, read: &ReadCircuit) -> Result<(), CircuitError> {
         for frame in &read.frames {
-            if !self.frame_frequencies.contains_key(frame) {
-                let mut names: Vec<&str> =
-                    self.frame_frequencies.keys().map(String::as_str).collect();
-                names.sort_unstable();
-                let names = if names.is_empty() {
-                    "none".to_owned()
-                } else {
-                    names.join(", ")
-                };
+            self.check_frame(frame)?;
+        }
+        for need in &read.needs {
+            self.check_need(need)?;
+        }
+        Ok(())
+    }
+
+    /// Requires the frame to be one of the device's calibrated ones
+    fn check_frame(&self, frame: &str) -> Result<(), CircuitError> {
+        if self.frame_frequencies.contains_key(frame) {
+            return Ok(());
+        }
+        let mut names: Vec<&str> = self.frame_frequencies.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        let names = if names.is_empty() {
+            "none".to_owned()
+        } else {
+            names.join(", ")
+        };
+        Err(CircuitError::unsupported(format!(
+            "frame {frame} is not one of the device's: {names}"
+        )))
+    }
+
+    /// Requires the calibration to have the pulse that a gate needs
+    fn check_need(&self, need: &GateNeed) -> Result<(), CircuitError> {
+        // a CZ plays on its coupler's flux and shifts the phases of its drives
+        let is_read = need.kind == NeedKind::Read;
+        for &qubit_id in &need.qubit_ids {
+            let is_calibrated = match self.device.qubits.get(&qubit_id) {
+                Some(qubit) if is_read => qubit.is_read(),
+                Some(qubit) => qubit.is_driven(),
+                None => false,
+            };
+            if !is_calibrated {
                 return Err(CircuitError::unsupported(format!(
-                    "frame {frame} is not one of the device's: {names}"
+                    "qubit {} is not calibrated",
+                    get_element_name(qubit_id)
                 )));
             }
         }
-        for need in &read.needs {
-            // a CZ plays on its coupler's flux and shifts the phases of its drives
-            let is_read = need.kind == NeedKind::Read;
-            for &qubit_id in &need.qubit_ids {
-                let is_calibrated = self.device.qubits.get(&qubit_id).is_some_and(|qubit| {
-                    if is_read {
-                        qubit.is_read()
-                    } else {
-                        qubit.is_driven()
-                    }
-                });
-                if !is_calibrated {
-                    return Err(CircuitError::unsupported(format!(
-                        "qubit {} is not calibrated",
-                        get_element_name(qubit_id)
-                    )));
-                }
-            }
-            if need.kind == NeedKind::Coupler
-                && let [first, second] = need.qubit_ids[..]
-                && self.device.get_coupler(first, second).is_none()
-            {
-                return Err(CircuitError::unsupported(format!(
-                    "qubits {} and {} have no coupler",
-                    get_element_name(first),
-                    get_element_name(second)
-                )));
-            }
+        if need.kind == NeedKind::Coupler
+            && let [first, second] = need.qubit_ids[..]
+            && self.device.get_coupler(first, second).is_none()
+        {
+            return Err(CircuitError::unsupported(format!(
+                "qubits {} and {} have no coupler",
+                get_element_name(first),
+                get_element_name(second)
+            )));
         }
         Ok(())
     }
@@ -323,12 +321,7 @@ impl Compiler {
         };
         let timed = self.schedule(qasm, shots).map_err(refused)??;
         let compiled = qblox::compile(&timed, &self.hardware).map_err(refused)?;
-        // the longest of the operations, as the Python binding's duration is
-        let shot_duration = timed
-            .operations
-            .iter()
-            .map(|timed| timed.time + schedule::get_duration(&timed.operation))
-            .fold(0.0, f64::max);
+        let shot_duration = shot_duration(&timed);
         Ok(CompiledProgram {
             qasm: qasm.to_owned(),
             labels,
@@ -338,6 +331,8 @@ impl Compiler {
     }
 
     /// The circuit's timed schedule, run `shots` times
+    // two layers of `Result`: the outer is rfqontrol's error, for the caller to word, and the
+    // inner one that is worded already
     fn schedule(
         &self,
         qasm: &str,
@@ -365,6 +360,38 @@ impl Compiler {
             &self.device_config,
         )?))
     }
+}
+
+/// Refuses circuits without acquisitions: their experiments have no results to save, which
+/// would leave every other circuit's results without their own on reading them back
+fn check_every_circuit_measures(
+    circuits: &[QasmCircuit],
+    experiments: &[CircuitExperiment<CompiledProgram>],
+) -> Result<(), CircuitError> {
+    let mut unmeasured = Vec::new();
+    for (circuit, experiment) in circuits.iter().zip(experiments) {
+        if experiment.readout.measurements.is_empty() {
+            unmeasured.push(circuit.name.as_str());
+        }
+    }
+    if unmeasured.is_empty() {
+        return Ok(());
+    }
+    Err(CircuitError::unsupported(format!(
+        "circuits {} measure no qubit",
+        unmeasured.join(", ")
+    )))
+}
+
+/// The seconds a shot takes: to the end of the longest of the operations, as the Python
+/// binding's duration is
+fn shot_duration(timed: &TimedSchedule) -> f64 {
+    let mut longest: f64 = 0.0;
+    for operation in &timed.operations {
+        let end = operation.time + schedule::get_duration(&operation.operation);
+        longest = longest.max(end);
+    }
+    longest
 }
 
 /// `round(value, 12)`, which rounds the value's exact decimal expansion

@@ -136,7 +136,8 @@ pub async fn postprocess_next(
 }
 
 /// Runs the task within the limit, allowing past it MSS's response timeout, for telling MSS
-/// of the step
+/// of the step; none if it ran out of time
+// generic over the task's result: `impl Future` is any `async` call not yet awaited
 async fn limited<T>(
     device: &DeviceResources,
     pool: &CircuitPool,

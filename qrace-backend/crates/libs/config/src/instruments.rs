@@ -75,56 +75,7 @@ impl Instruments {
         };
         for (name, value) in document {
             let mut fields = Fields::at(value, vec![name.as_str().into()], &mut errors);
-            let instrument_type = fields.required_str("instrument_type");
-            if let Some(kind) = &instrument_type
-                && !TOP_LEVEL_TYPES.contains(&kind.as_str())
-            {
-                fields.value_error(
-                    "instrument_type",
-                    format!(
-                        "Invalid top-level instrument_type '{kind}'. Allowed types: {}",
-                        set_repr(&TOP_LEVEL_TYPES)
-                    ),
-                );
-            }
-            let reference = fields.optional_str("ref");
-            let modules = fields.optional_table("modules", |fields, _| {
-                let instrument_type = fields.required_str("instrument_type");
-                if let Some(kind) = &instrument_type
-                    && !MODULE_TYPES.contains(&kind.as_str())
-                {
-                    fields.value_error(
-                        "instrument_type",
-                        format!(
-                            "Invalid module instrument_type '{kind}'. Allowed types: {}",
-                            set_repr(&MODULE_TYPES)
-                        ),
-                    );
-                }
-                ModuleConfig {
-                    instrument_type: instrument_type.unwrap_or_default(),
-                    extra: fields.others(&["instrument_type"]),
-                }
-            });
-            let instrument = InstrumentConfig {
-                instrument_type: instrument_type.unwrap_or_default(),
-                reference,
-                modules,
-                ip_address: fields.optional_str("ip_address"),
-                is_dummy: fields.optional_bool("is_dummy"),
-                port: fields.optional_str("port"),
-                experiment_delay: fields.float_or("experiment_delay", 0.0),
-                extra: fields.others(&[
-                    "instrument_type",
-                    "ref",
-                    "modules",
-                    "ip_address",
-                    "is_dummy",
-                    "port",
-                    "experiment_delay",
-                ]),
-            };
-            instruments.insert(name.clone(), instrument);
+            instruments.insert(name.clone(), read_instrument(&mut fields));
         }
         let title = "Instruments";
         if !errors.is_empty() {
@@ -135,20 +86,7 @@ impl Instruments {
             .into());
         }
         for (name, instrument) in &instruments {
-            let is_missing = |value: &Option<String>| value.as_deref().unwrap_or("").is_empty();
-            let problem = match instrument.instrument_type.as_str() {
-                "Cluster" if !is_cluster_name(name) => Some(format!(
-                    "Cluster name '{name}' does not match expected pattern 'cluster<number>'."
-                )),
-                "Cluster" if is_missing(&instrument.ip_address) => {
-                    Some(format!("Cluster '{name}' must specify an ip_address."))
-                }
-                "SPI-Rack" if is_missing(&instrument.port) => {
-                    Some(format!("SPI-Rack '{name}' must specify a serial 'port'."))
-                }
-                _ => None,
-            };
-            if let Some(problem) = problem {
+            if let Some(problem) = problem_of(name, instrument) {
                 return Err(ValidationError::value(title, problem).into());
             }
         }
@@ -162,8 +100,10 @@ impl Instruments {
 
     /// Seconds to wait between consecutive experiments, the first cluster's
     pub fn experiment_delay(&self) -> f64 {
-        self.of_type("Cluster")
-            .map_or(0.0, |(_, cluster)| cluster.experiment_delay)
+        match self.of_type("Cluster") {
+            Some((_, cluster)) => cluster.experiment_delay,
+            None => 0.0,
+        }
     }
 
     fn of_type(&self, kind: &str) -> Option<(&str, &InstrumentConfig)> {
@@ -174,9 +114,83 @@ impl Instruments {
     }
 }
 
+/// Reads an instrument's fields, noting what is invalid in them
+fn read_instrument(fields: &mut Fields) -> InstrumentConfig {
+    let instrument_type = fields.required_str("instrument_type");
+    if let Some(kind) = &instrument_type
+        && !TOP_LEVEL_TYPES.contains(&kind.as_str())
+    {
+        fields.value_error(
+            "instrument_type",
+            format!(
+                "Invalid top-level instrument_type '{kind}'. Allowed types: {}",
+                set_repr(&TOP_LEVEL_TYPES)
+            ),
+        );
+    }
+    let reference = fields.optional_str("ref");
+    let modules = fields.optional_table("modules", |fields, _| read_module(fields));
+    InstrumentConfig {
+        instrument_type: instrument_type.unwrap_or_default(),
+        reference,
+        modules,
+        ip_address: fields.optional_str("ip_address"),
+        is_dummy: fields.optional_bool("is_dummy"),
+        port: fields.optional_str("port"),
+        experiment_delay: fields.float_or("experiment_delay", 0.0),
+        extra: fields.others(&[
+            "instrument_type",
+            "ref",
+            "modules",
+            "ip_address",
+            "is_dummy",
+            "port",
+            "experiment_delay",
+        ]),
+    }
+}
+
+fn read_module(fields: &mut Fields) -> ModuleConfig {
+    let instrument_type = fields.required_str("instrument_type");
+    if let Some(kind) = &instrument_type
+        && !MODULE_TYPES.contains(&kind.as_str())
+    {
+        fields.value_error(
+            "instrument_type",
+            format!(
+                "Invalid module instrument_type '{kind}'. Allowed types: {}",
+                set_repr(&MODULE_TYPES)
+            ),
+        );
+    }
+    ModuleConfig {
+        instrument_type: instrument_type.unwrap_or_default(),
+        extra: fields.others(&["instrument_type"]),
+    }
+}
+
+/// What is wrong with a valid instrument, by its type
+fn problem_of(name: &str, instrument: &InstrumentConfig) -> Option<String> {
+    let is_missing = |value: &Option<String>| value.as_deref().unwrap_or("").is_empty();
+    match instrument.instrument_type.as_str() {
+        "Cluster" if !is_cluster_name(name) => Some(format!(
+            "Cluster name '{name}' does not match expected pattern 'cluster<number>'."
+        )),
+        "Cluster" if is_missing(&instrument.ip_address) => {
+            Some(format!("Cluster '{name}' must specify an ip_address."))
+        }
+        "SPI-Rack" if is_missing(&instrument.port) => {
+            Some(format!("SPI-Rack '{name}' must specify a serial 'port'."))
+        }
+        _ => None,
+    }
+}
+
 fn is_cluster_name(name: &str) -> bool {
-    name.get(..7)
-        .is_some_and(|start| start.eq_ignore_ascii_case("cluster"))
+    let Some(start) = name.get(..7) else {
+        return false;
+    };
+    start.eq_ignore_ascii_case("cluster")
         && name.len() > 7
         && name[7..].bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
@@ -195,8 +209,10 @@ fn to_json(value: serde_yaml_ng::Value) -> Value {
         Yaml::Number(number) => {
             if let Some(integer) = number.as_i64() {
                 integer.into()
+            } else if let Some(float) = number.as_f64() {
+                Value::from(float)
             } else {
-                number.as_f64().map_or(Value::Null, Value::from)
+                Value::Null
             }
         }
         Yaml::String(text) => text.into(),
@@ -204,19 +220,20 @@ fn to_json(value: serde_yaml_ng::Value) -> Value {
         Yaml::Mapping(mapping) => Value::Object(
             mapping
                 .into_iter()
-                .map(|(key, value)| {
-                    let key = match key {
-                        Yaml::String(key) => key,
-                        other => format!(
-                            "{NOT_A_STRING}{}",
-                            serde_yaml_ng::to_string(&other).unwrap_or_default().trim()
-                        ),
-                    };
-                    (key, to_json(value))
-                })
+                .map(|(key, value)| (to_json_key(key), to_json(value)))
                 .collect(),
         ),
         Yaml::Tagged(tagged) => to_json(tagged.value),
+    }
+}
+
+fn to_json_key(key: serde_yaml_ng::Value) -> String {
+    match key {
+        serde_yaml_ng::Value::String(key) => key,
+        other => format!(
+            "{NOT_A_STRING}{}",
+            serde_yaml_ng::to_string(&other).unwrap_or_default().trim()
+        ),
     }
 }
 

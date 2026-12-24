@@ -66,6 +66,7 @@ pub struct CalibrationFiles {
 
 /// The executor's instruments, or its twin's, that a recalibration runs on
 #[derive(Debug, Clone)]
+// `'a`: it only borrows these from the executor, for the time of one recalibration
 pub struct CalibrationHardware<'a> {
     /// The backend's config, with the calibration the device has now
     pub backend_config: &'a BackendConfig,
@@ -153,58 +154,16 @@ impl RfqontrolTunerCalibrator {
     ) -> Result<DeviceCalibration, CalibratorError> {
         let backend_config = hardware.backend_config;
         let device = &backend_config.device_config;
-        let couplers: Vec<String> = match (hardware.spi_port, &self.spi_config) {
-            (Some(_), Some(_)) => device
-                .coupling_dict
-                .values()
-                .map(|(first, second)| format!("{first}_{second}"))
-                .collect(),
-            _ => Vec::new(),
-        };
+        let couplers = self.couplers_to_tune(hardware);
         let results_file = self.results_file();
         let start = if results_file.exists() {
             Some(DeviceState::read(&results_file)?)
         } else {
             None
         };
-        let mut nodes = QUBIT_NODES.to_vec();
-        if !couplers.is_empty() {
-            nodes.extend(COUPLER_NODES);
-        }
-        nodes.extend(BENCHMARKING_NODES);
+        let nodes = nodes_to_run(!couplers.is_empty());
         tracing::info!("recalibrating {:?} and {couplers:?}...", device.qubit_ids);
-        let has_couplers = !couplers.is_empty();
-        let mut session = Session::open(SessionConfig {
-            qubits: device.qubit_ids.clone(),
-            couplers: couplers.clone(),
-            spi: self.spi_config.clone().filter(|_| has_couplers),
-            spi_port: hardware
-                .spi_port
-                .filter(|_| has_couplers)
-                .map(str::to_owned),
-            device: self.device_config.clone(),
-            nodes: self.node_config.clone(),
-            hardware: hardware.hardware_config.clone(),
-            clusters: hardware.clusters.clone(),
-            start,
-            output: Some(
-                hardware
-                    .data_dir
-                    .join("rfqontrol-tuner")
-                    .join(utc_now_str()),
-            ),
-            timeout: hardware.timeout.unwrap_or(SessionConfig::DEFAULT_TIMEOUT),
-            depends_on: BTreeMap::new(),
-        })?;
-        for (node, run) in session.run_nodes(&nodes)? {
-            for (element, fits) in &run.fits {
-                if let Err(failure) = fits {
-                    tracing::warn!("{node}: {element} not calibrated: {failure}");
-                }
-            }
-        }
-        let state = session.get_state().clone();
-        drop(session);
+        let state = self.run_nodes(hardware, &couplers, start, &nodes)?;
         std::fs::write(&results_file, to_compact_json(&state)?).map_err(|error| {
             CalibratorError::Io {
                 file: results_file.clone(),
@@ -219,20 +178,85 @@ impl RfqontrolTunerCalibrator {
         )
     }
 
+    /// The device's couplers, where an SPI rack and its config can set their currents
+    fn couplers_to_tune(&self, hardware: &CalibrationHardware<'_>) -> Vec<String> {
+        if hardware.spi_port.is_none() || self.spi_config.is_none() {
+            return Vec::new();
+        }
+        let coupling_dict = &hardware.backend_config.device_config.coupling_dict;
+        coupling_dict
+            .values()
+            .map(|(first, second)| format!("{first}_{second}"))
+            .collect()
+    }
+
+    /// Runs the tuner's nodes from the starting state, and gets the state they leave
+    fn run_nodes(
+        &self,
+        hardware: &CalibrationHardware<'_>,
+        couplers: &[String],
+        start: Option<DeviceState>,
+        nodes: &[&str],
+    ) -> Result<DeviceState, CalibratorError> {
+        // the SPI rack is opened only for couplers
+        let (spi, spi_port) = if couplers.is_empty() {
+            (None, None)
+        } else {
+            let port = hardware.spi_port.map(str::to_owned);
+            (self.spi_config.clone(), port)
+        };
+        let output = hardware
+            .data_dir
+            .join("rfqontrol-tuner")
+            .join(utc_now_str());
+        let mut session = Session::open(SessionConfig {
+            qubits: hardware.backend_config.device_config.qubit_ids.clone(),
+            couplers: couplers.to_vec(),
+            spi,
+            spi_port,
+            device: self.device_config.clone(),
+            nodes: self.node_config.clone(),
+            hardware: hardware.hardware_config.clone(),
+            clusters: hardware.clusters.clone(),
+            start,
+            output: Some(output),
+            timeout: hardware.timeout.unwrap_or(SessionConfig::DEFAULT_TIMEOUT),
+            depends_on: BTreeMap::new(),
+        })?;
+        for (node, run) in session.run_nodes(nodes)? {
+            for (element, fits) in &run.fits {
+                if let Err(failure) = fits {
+                    tracing::warn!("{node}: {element} not calibrated: {failure}");
+                }
+            }
+        }
+        // the session, and so its hold on the instruments, is dropped on return
+        Ok(session.get_state().clone())
+    }
+
     /// Each coupler's control and target qubits, by its name, as the device config gives
     /// them, those of couplers it gives none left out
     pub fn coupler_roles(&self) -> BTreeMap<String, (String, String)> {
-        let text = |value: &Value| value.as_str().map(str::to_owned);
-        self.device_config
-            .couplers
-            .iter()
-            .filter_map(|(name, coupler)| {
-                let control = text(coupler.get("control_qubit")?)?;
-                let target = text(coupler.get("target_qubit")?)?;
-                Some((name.clone(), (control, target)))
-            })
-            .collect()
+        let mut roles = BTreeMap::new();
+        for (name, coupler) in &self.device_config.couplers {
+            let control = coupler.get("control_qubit").and_then(Value::as_str);
+            let target = coupler.get("target_qubit").and_then(Value::as_str);
+            if let (Some(control), Some(target)) = (control, target) {
+                roles.insert(name.clone(), (control.to_owned(), target.to_owned()));
+            }
+        }
+        roles
     }
+}
+
+/// The nodes of a recalibration, in order
+fn nodes_to_run(has_couplers: bool) -> Vec<&'static str> {
+    let mut nodes = QUBIT_NODES.to_vec();
+    if has_couplers {
+        nodes.extend(COUPLER_NODES);
+    }
+    nodes.extend(BENCHMARKING_NODES);
+    nodes
 }
 
 /// The state as the Python binding's `to_json` writes it: compact, every table's keys
@@ -252,10 +276,11 @@ pub fn to_compact_json(state: &DeviceState) -> Result<String, CalibratorError> {
 fn sorted(table: Map<String, Value>) -> Map<String, Value> {
     let mut entries: Vec<_> = table.into_iter().collect();
     entries.sort_by(|first, second| first.0.cmp(&second.0));
-    entries
-        .into_iter()
-        .map(|(key, value)| (key, sorted_value(value)))
-        .collect()
+    let mut sorted = Map::new();
+    for (key, value) in entries {
+        sorted.insert(key, sorted_value(value));
+    }
+    sorted
 }
 
 fn sorted_value(value: Value) -> Value {

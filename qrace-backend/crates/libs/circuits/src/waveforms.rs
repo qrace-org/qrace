@@ -43,22 +43,27 @@ pub fn get_drag_samples(qubit: &Qubit) -> Result<Vec<Complex64>, DeviceError> {
         .iter()
         .map(|t| amp180 * (-0.5 * (t * t) / variance).exp())
         .collect();
-    let mut derivative: Vec<f64> = times
-        .iter()
-        .zip(&gauss)
-        .map(|(t, g)| -qubit.beta * t / variance * g)
-        .collect();
-    if count > 0 {
-        let gauss_offset = (gauss[0] + gauss[gauss.len() - 1]) / 2.0;
-        let derivative_offset = (derivative[0] + derivative[derivative.len() - 1]) / 2.0;
-        gauss.iter_mut().for_each(|g| *g -= gauss_offset);
-        derivative.iter_mut().for_each(|d| *d -= derivative_offset);
+    let mut derivative = Vec::with_capacity(count);
+    for (t, g) in times.iter().zip(&gauss) {
+        derivative.push(-qubit.beta * t / variance * g);
     }
-    Ok(gauss
-        .into_iter()
-        .zip(derivative)
-        .map(|(g, d)| Complex64::new(g, d))
-        .collect())
+    if count > 0 {
+        lower_by_ends(&mut gauss);
+        lower_by_ends(&mut derivative);
+    }
+    let mut samples = Vec::with_capacity(count);
+    for (g, d) in gauss.into_iter().zip(derivative) {
+        samples.push(Complex64::new(g, d));
+    }
+    Ok(samples)
+}
+
+/// Lowers the samples by the average of the first and the last
+fn lower_by_ends(samples: &mut [f64]) {
+    let offset = (samples[0] + samples[samples.len() - 1]) / 2.0;
+    for sample in samples {
+        *sample -= offset;
+    }
 }
 
 /// The samples of the coupler's CZ pulse: a square convolved with a symmetric Hann window of

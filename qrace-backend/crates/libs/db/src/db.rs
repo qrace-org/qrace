@@ -37,6 +37,7 @@ pub enum Db {
 /// A transaction that holds the database's write lock from its beginning
 #[derive(Debug)]
 pub enum ImmediateTransaction {
+    // `'static`: it owns its connection from the pool, so borrows nothing
     Sqlite(Transaction<'static, Sqlite>),
     Postgres(Transaction<'static, Postgres>),
 }
@@ -51,10 +52,12 @@ impl Db {
     pub async fn connect(url: &str) -> Result<Self, DbError> {
         let unsupported = || DbError::UnsupportedUrl(url.to_owned());
         let (scheme, rest) = url.split_once("://").ok_or_else(unsupported)?;
-        match scheme
-            .split_once('+')
-            .map_or(scheme, |(dialect, _)| dialect)
-        {
+        // SQLAlchemy may name a driver after the dialect, as in `sqlite+aiosqlite`
+        let dialect = match scheme.split_once('+') {
+            Some((dialect, _driver)) => dialect,
+            None => scheme,
+        };
+        match dialect {
             "sqlite" => {
                 let path = rest.split('?').next().unwrap_or_default();
                 let path = path.strip_prefix('/').unwrap_or(path);

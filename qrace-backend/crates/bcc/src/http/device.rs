@@ -40,6 +40,7 @@ pub(crate) struct Device {
     pub db: Db,
     pub jobs: JobsStore,
     pub mss: MssClient,
+    // an `Arc`, as the threads that read uploaded circuits hold the config too
     pub backend_config: Arc<BackendConfig>,
     pub mss_public_key: PublicKey,
 }
@@ -58,16 +59,8 @@ impl Device {
     pub async fn start(settings: DeviceSettings) -> Result<Self, StartError> {
         create_device_folders(&settings)?;
         // one API at a time, as starting a device migrates its database and restarts its
-        // recalibration
-        let lock_file = settings.start_up_lock_file();
-        // waited for on a blocking thread: on the runtime's, the waiters could take every
-        // thread, leaving none for the holder to finish on
-        let path = lock_file.clone();
-        let _lock = tokio::task::spawn_blocking(move || FileLock::acquire(&path))
-            .await
-            .map_err(io::Error::other)
-            .and_then(|lock| lock)
-            .map_err(|error| StartError::Io(lock_file.display().to_string(), error))?;
+        // recalibration; the lock is held until `_lock` leaves scope, at the end
+        let _lock = lock_start_up(&settings).await?;
         let db = Db::connect(&settings.booking_db_url).await?;
         migrate(&db, Some(&settings.default_prefix)).await?;
         let password = settings
@@ -88,4 +81,19 @@ impl Device {
         bcc_recalibration::restart(&device.db, &device.settings).await?;
         Ok(device)
     }
+}
+
+/// Takes the device's start-up lock, waiting for whoever holds it
+async fn lock_start_up(settings: &DeviceSettings) -> Result<FileLock, StartError> {
+    let lock_file = settings.start_up_lock_file();
+    // waited for on a blocking thread: on the runtime's, the waiters could take every
+    // thread, leaving none for the holder to finish on
+    let path = lock_file.clone();
+    let joined = tokio::task::spawn_blocking(move || FileLock::acquire(&path)).await;
+    // the outer error is the thread's, the inner one the lock's
+    let lock = match joined {
+        Ok(lock) => lock,
+        Err(error) => Err(io::Error::other(error)),
+    };
+    lock.map_err(|error| StartError::Io(lock_file.display().to_string(), error))
 }

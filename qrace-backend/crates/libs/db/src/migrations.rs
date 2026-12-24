@@ -136,7 +136,8 @@ async fn run_sqlite(
     }
     // a database from before Alembic has the first tables already, as SQLModel made them
     let is_skipped = previous.is_none() && has_sqlite_table(connection, "user").await?;
-    for step in revision.sqlite.iter().filter(|_| !is_skipped) {
+    let steps = if is_skipped { &[] } else { revision.sqlite };
+    for step in steps {
         match step {
             Step::Sql(sql) => {
                 sqlx::raw_sql(*sql).execute(&mut *connection).await?;
@@ -173,7 +174,8 @@ async fn run_postgres(
             .await?;
     }
     let is_skipped = previous.is_none() && has_postgres_table(connection, "\"user\"").await?;
-    for step in revision.postgres.iter().filter(|_| !is_skipped) {
+    let steps = if is_skipped { &[] } else { revision.postgres };
+    for step in steps {
         match step {
             Step::Sql(sql) => {
                 sqlx::raw_sql(*sql).execute(&mut *connection).await?;

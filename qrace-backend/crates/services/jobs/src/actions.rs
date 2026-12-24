@@ -22,6 +22,7 @@ use bcc_mss::MssClient;
 use crate::{Job, JobError, JobStatus, JobsStore, Stage, updates};
 
 /// A job file uploaded to the device
+// it borrows the request's bytes rather than copying a file that may be large, hence `'u`
 pub struct Upload<'u> {
     pub job_id: String,
     pub user_id: String,

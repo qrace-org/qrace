@@ -25,6 +25,7 @@ use crate::http::routes::TABLES;
 use crate::http::server::Api;
 
 /// What a route's handler may take
+// it only borrows, for `'c`, the time one request is being answered
 pub(crate) struct Call<'c> {
     pub api: &'c Api,
     pub device: &'c Device,
@@ -35,12 +36,16 @@ pub(crate) struct Call<'c> {
     pub request: &'c Request,
 }
 
+// what a handler returns: each `async fn` has its own unnameable future type, so they are
+// boxed (`Box<dyn Future>`) to share one; `Pin` is what `.await` asks of a boxed future, and
+// `Send` lets it move between the server's threads
 pub(crate) type Answer<'c> = Pin<Box<dyn Future<Output = Result<Reply, ApiError>> + Send + 'c>>;
 
 /// A route: its methods, its path, a segment in braces being its parameter, and its handler
 pub(crate) struct Route {
     pub methods: &'static [Method],
     pub path: &'static str,
+    // a plain function, which takes a call borrowed for any length of time (`for<'c>`)
     pub handle: for<'c> fn(&'c Call<'c>) -> Answer<'c>,
 }
 
@@ -100,7 +105,10 @@ pub(crate) fn find<'p>(method: &Method, path: &'p str) -> Matched<'p> {
         }
         wrong_method.get_or_insert_with(|| allowed(route));
     }
-    wrong_method.map_or(Matched::None, Matched::WrongMethod)
+    match wrong_method {
+        Some(allowed) => Matched::WrongMethod(allowed),
+        None => Matched::None,
+    }
 }
 
 /// Whether any route has the path

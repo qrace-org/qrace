@@ -55,19 +55,9 @@ const UPDATE: &str = "UPDATE job SET user_id = $1, status = $2, updated_at = $3,
 
 /// The values of the columns that hold the job, `$1` to `$7`
 fn columns(job: &Job, now: DateTime<Utc>) -> Result<Vec<Value>, JobError> {
-    let created_at = match job.created_at.as_deref().filter(|text| !text.is_empty()) {
-        Some(text) => DateTime::parse_from_rfc3339(text)
-            .map(|time| time.to_utc())
-            .or_else(|_| {
-                chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f")
-                    .map(|naive| naive.and_utc())
-            })
-            .map_err(|_| {
-                <serde_json::Error as serde::de::Error>::custom(format!(
-                    "Invalid isoformat string: '{text}'"
-                ))
-            })?,
-        None => now,
+    let created_at = match job.created_at.as_deref() {
+        Some(text) if !text.is_empty() => read_time(text)?,
+        _ => now,
     };
     Ok(vec![
         Value::Text(job.user_id.clone()),
@@ -78,6 +68,22 @@ fn columns(job: &Job, now: DateTime<Utc>) -> Result<Vec<Value>, JobError> {
         job.estimated_duration.into(),
         created_at.into(),
     ])
+}
+
+/// A time written with an offset, or without one, which is then UTC
+fn read_time(text: &str) -> Result<DateTime<Utc>, JobError> {
+    if let Ok(time) = DateTime::parse_from_rfc3339(text) {
+        return Ok(time.to_utc());
+    }
+    match chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f") {
+        Ok(naive) => Ok(naive.and_utc()),
+        Err(_) => {
+            let error = <serde_json::Error as serde::de::Error>::custom(format!(
+                "Invalid isoformat string: '{text}'"
+            ));
+            Err(error.into())
+        }
+    }
 }
 
 impl JobsStore {
@@ -132,6 +138,8 @@ impl JobsStore {
     }
 
     /// Changes the job; the status of one that has ended stays
+    // the caller says what to change as a closure, run once (`FnOnce`), so that the read, the
+    // change and the write happen in one transaction
     pub async fn update(
         &self,
         job_id: &str,
@@ -233,13 +241,11 @@ impl JobsStore {
                 &values,
             )
             .await?;
-        let jobs = rows
-            .iter()
-            .map(|row| {
-                let folder = row.opt_text(1)?.filter(|folder| !folder.is_empty());
-                Ok((row.text(0)?, folder.map(PathBuf::from)))
-            })
-            .collect::<Result<Vec<_>, DbError>>()?;
+        let mut jobs = Vec::new();
+        for row in &rows {
+            let folder = row.opt_text(1)?.filter(|folder| !folder.is_empty());
+            jobs.push((row.text(0)?, folder.map(PathBuf::from)));
+        }
         transaction
             .execute(&format!("DELETE FROM job WHERE {EXPIRED}"), &values)
             .await?;

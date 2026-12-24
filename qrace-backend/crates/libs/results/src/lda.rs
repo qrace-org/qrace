@@ -24,11 +24,11 @@ pub fn apply_linear_discriminator(
     qubit_id: i64,
     iq_points: &[Complex64],
 ) -> Result<Vec<u8>, ResultsError> {
-    let discriminators = calibration
-        .discriminators
-        .as_ref()
-        .and_then(|discriminators| discriminators.get("lda"))
-        .ok_or_else(|| invalid("'lda'"))?;
+    let lda_of_qubits = match &calibration.discriminators {
+        Some(discriminators) => discriminators.get("lda"),
+        None => None,
+    };
+    let discriminators = lda_of_qubits.ok_or_else(|| invalid("'lda'"))?;
     // qubits are named with two digits, q06, but a seed may have written q6
     let padded = format!("q{qubit_id:02}");
     let name = if discriminators.get(&padded).is_some() {
@@ -39,10 +39,11 @@ pub fn apply_linear_discriminator(
     let lda = discriminators
         .get(&name)
         .ok_or_else(|| invalid(format!("'{name}'")))?;
-    let number = |key: &str| {
-        lda.get(key)
-            .and_then(Value::as_f64)
-            .ok_or_else(|| invalid(format!("'{key}' of {name}'s discriminator is not a number")))
+    let number = |key: &str| match lda.get(key).map(Value::as_f64) {
+        Some(Some(number)) => Ok(number),
+        _ => Err(invalid(format!(
+            "'{key}' of {name}'s discriminator is not a number"
+        ))),
     };
     let (coef_0, coef_1, intercept) = (number("coef_0")?, number("coef_1")?, number("intercept")?);
     Ok(iq_points

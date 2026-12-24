@@ -30,6 +30,8 @@ use tokio_rustls::rustls::{ClientConfig, RootCertStore};
 const MAX_RESPONSE: usize = 64 * 1024;
 
 /// A connection to the websocket server, directly or through a proxy
+// a name for anything that can be read and written like a socket, so that the plain and the
+// TLS connections can both be one `Box<dyn Stream>`
 pub(crate) trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
 
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
@@ -53,16 +55,12 @@ impl Proxies {
     pub fn from_vars(vars: impl IntoIterator<Item = (String, String)>) -> Self {
         // each *_proxy variable, as the scheme it names, whether its suffix is lowercase,
         // and its value
-        let named: Vec<(String, bool, String)> = vars
-            .into_iter()
-            .filter_map(|(name, value)| {
-                let start = name.len().checked_sub(6).filter(|start| *start > 0)?;
-                let suffix = name.get(start..)?;
-                suffix
-                    .eq_ignore_ascii_case("_proxy")
-                    .then(|| (name[..start].to_lowercase(), suffix == "_proxy", value))
-            })
-            .collect();
+        let mut named = Vec::new();
+        for (name, value) in vars {
+            if let Some((scheme, is_lowercase)) = proxy_variable(&name) {
+                named.push((scheme, is_lowercase, value));
+            }
+        }
         let mut proxies = BTreeMap::new();
         for (scheme, _, value) in &named {
             if !value.is_empty() {
@@ -98,10 +96,12 @@ impl Proxies {
         } else {
             &["ws", "socks", "https", "http"]
         };
-        schemes
-            .iter()
-            .find_map(|scheme| self.0.get(*scheme))
-            .map(String::as_str)
+        for scheme in schemes {
+            if let Some(address) = self.0.get(*scheme) {
+                return Some(address);
+            }
+        }
+        None
     }
 
     fn is_bypassed(&self, host: &str, port: u16) -> bool {
@@ -113,25 +113,43 @@ impl Proxies {
         }
         let host = host.to_lowercase();
         let with_port = format!("{host}:{port}");
-        no_proxy.split(',').any(|name| {
-            let name = name.trim().trim_start_matches('.').to_lowercase();
-            if name.is_empty() {
-                return false;
-            }
-            let domain = format!(".{name}");
-            [&host, &with_port]
-                .into_iter()
-                .any(|host| *host == name || host.ends_with(&domain))
-        })
+        no_proxy
+            .split(',')
+            .any(|name| is_named_by(name, &host, &with_port))
     }
+}
+
+/// Of a `*_proxy` variable's name, the scheme it names and whether its suffix is lowercase
+fn proxy_variable(name: &str) -> Option<(String, bool)> {
+    let start = name.len().checked_sub("_proxy".len())?;
+    let suffix = name.get(start..)?;
+    if start == 0 || !suffix.eq_ignore_ascii_case("_proxy") {
+        return None;
+    }
+    Some((name[..start].to_lowercase(), suffix == "_proxy"))
+}
+
+/// Whether an entry of `no_proxy` names the host, or a domain it is in
+fn is_named_by(entry: &str, host: &str, host_with_port: &str) -> bool {
+    let name = entry.trim().trim_start_matches('.').to_lowercase();
+    if name.is_empty() {
+        return false;
+    }
+    let domain = format!(".{name}");
+    [host, host_with_port]
+        .into_iter()
+        .any(|host| host == name || host.ends_with(&domain))
 }
 
 fn parse(address: &str) -> Result<Proxy, String> {
     let refuse = |reason: String| format!("{address} isn't a valid proxy: {reason}");
-    let (scheme, rest) = address.split_once("://").ok_or_else(|| {
-        let scheme = address.split_once(':').map_or("", |(scheme, _)| scheme);
-        refuse(format!("scheme {scheme} isn't supported"))
-    })?;
+    let Some((scheme, rest)) = address.split_once("://") else {
+        let scheme = match address.split_once(':') {
+            Some((scheme, _)) => scheme,
+            None => "",
+        };
+        return Err(refuse(format!("scheme {scheme} isn't supported")));
+    };
     let scheme = scheme.to_lowercase();
     if scheme.starts_with("socks") {
         return Err(format!(
@@ -150,17 +168,8 @@ fn parse(address: &str) -> Result<Proxy, String> {
         Some((user_info, host_port)) => (Some(user_info), host_port),
         None => (None, authority),
     };
-    let (host, port) = match host_port.strip_prefix('[') {
-        Some(bracketed) => {
-            let (host, after) = bracketed
-                .split_once(']')
-                .ok_or_else(|| refuse("hostname isn't provided".to_owned()))?;
-            (host, after.strip_prefix(':'))
-        }
-        None => match host_port.split_once(':') {
-            Some((host, port)) => (host, Some(port)),
-            None => (host_port, None),
-        },
+    let Some((host, port)) = split_port(host_port) else {
+        return Err(refuse("hostname isn't provided".to_owned()));
     };
     if host.is_empty() {
         return Err(refuse("hostname isn't provided".to_owned()));
@@ -182,6 +191,19 @@ fn parse(address: &str) -> Result<Proxy, String> {
         port,
         credentials: user_info.map(str::to_owned),
     })
+}
+
+/// The host and the port of `host:port`, an IPv6 host being in brackets; none for a
+/// bracket that is not closed
+fn split_port(host_port: &str) -> Option<(&str, Option<&str>)> {
+    if let Some(bracketed) = host_port.strip_prefix('[') {
+        let (host, after) = bracketed.split_once(']')?;
+        return Some((host, after.strip_prefix(':')));
+    }
+    match host_port.split_once(':') {
+        Some((host, port)) => Some((host, Some(port))),
+        None => Some((host_port, None)),
+    }
 }
 
 fn authority(host: &str, port: u16) -> String {
@@ -216,6 +238,15 @@ pub(crate) async fn connect(
         Box::new(stream)
     };
 
+    let request = connect_request(&proxy, host, port, is_secure);
+    stream.write_all(request.as_bytes()).await.map_err(failed)?;
+    stream.flush().await.map_err(failed)?;
+    read_response(&mut stream).await?;
+    Ok(stream)
+}
+
+/// The request that asks the proxy to connect to `host:port`
+fn connect_request(proxy: &Proxy, host: &str, port: u16, is_secure: bool) -> String {
     let default_port = if is_secure { 443 } else { 80 };
     let target = authority(host, port);
     let host_header = if port == default_port {
@@ -234,10 +265,7 @@ pub(crate) async fn connect(
         ));
     }
     request.push_str("\r\n");
-    stream.write_all(request.as_bytes()).await.map_err(failed)?;
-    stream.flush().await.map_err(failed)?;
-    read_response(&mut stream).await?;
-    Ok(stream)
+    request
 }
 
 /// Reads the proxy's answer, a byte at a time so as to take none of what follows it
@@ -250,16 +278,20 @@ async fn read_response(stream: &mut (impl AsyncRead + Unpin)) -> Result<(), Stri
         }
         response.push(stream.read_u8().await.map_err(|_| invalid())?);
     }
-    let status = response
-        .strip_prefix(b"HTTP/1.1 ")
-        .or_else(|| response.strip_prefix(b"HTTP/1.0 "))
-        .and_then(|rest| rest.get(..3))
-        .and_then(|status| std::str::from_utf8(status).ok()?.parse::<u16>().ok())
-        .ok_or_else(invalid)?;
+    let status = status_code(&response).ok_or_else(invalid)?;
     if !(200..300).contains(&status) {
         return Err(format!("proxy rejected connection: HTTP {status}"));
     }
     Ok(())
+}
+
+/// The status code of an answer of HTTP/1.0 or 1.1
+fn status_code(response: &[u8]) -> Option<u16> {
+    let rest = match response.strip_prefix(b"HTTP/1.1 ") {
+        Some(rest) => rest,
+        None => response.strip_prefix(b"HTTP/1.0 ")?,
+    };
+    std::str::from_utf8(rest.get(..3)?).ok()?.parse().ok()
 }
 
 // the builder is deprecated for one that names a provider, whose ring provider is

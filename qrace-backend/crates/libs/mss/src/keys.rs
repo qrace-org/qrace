@@ -81,10 +81,6 @@ impl PrivateKey {
     /// Reads a key in PKCS#8 or in the traditional PEM of PKCS#1, encrypted or not
     pub fn from_pem(pem: &str, password: Option<&[u8]>) -> Result<Self, KeyError> {
         let pem = pem.trim_start();
-        let unencrypted = |key: Result<RsaPrivateKey, KeyError>| match password {
-            Some(password) if !password.is_empty() => Err(KeyError::PasswordUnwanted),
-            _ => key.map(Self),
-        };
         if pem.starts_with("-----BEGIN ENCRYPTED PRIVATE KEY-----") {
             let password = password.ok_or(KeyError::PasswordMissing)?;
             return RsaPrivateKey::from_pkcs8_encrypted_pem(pem, password)
@@ -99,9 +95,26 @@ impl PrivateKey {
                     .map(Self)
                     .map_err(|_| KeyError::PasswordWrong);
             }
-            return unencrypted(RsaPrivateKey::from_pkcs1_pem(pem).map_err(invalid));
+            return Self::unencrypted(
+                RsaPrivateKey::from_pkcs1_pem(pem).map_err(invalid),
+                password,
+            );
         }
-        unencrypted(RsaPrivateKey::from_pkcs8_pem(pem).map_err(invalid))
+        Self::unencrypted(
+            RsaPrivateKey::from_pkcs8_pem(pem).map_err(invalid),
+            password,
+        )
+    }
+
+    /// A key read without a password, refused if one was given for it
+    fn unencrypted(
+        key: Result<RsaPrivateKey, KeyError>,
+        password: Option<&[u8]>,
+    ) -> Result<Self, KeyError> {
+        match password {
+            Some(password) if !password.is_empty() => Err(KeyError::PasswordUnwanted),
+            _ => key.map(Self),
+        }
     }
 
     /// The signature of the message, in base64
@@ -173,6 +186,14 @@ fn decode_base64(text: &str) -> Option<Vec<u8>> {
 
 /// Decrypts a traditional PEM, whose key OpenSSL derives from the password with MD5
 fn decrypt_traditional(pem: &str, password: &[u8]) -> Result<Vec<u8>, KeyError> {
+    let (name, iv, body) = read_encrypted_pem(pem)?;
+    let data = STANDARD.decode(body).map_err(invalid)?;
+    let key = derive_key(password, &iv, key_length(name)?);
+    decrypt_cbc(name, &key, &iv, data)
+}
+
+/// The cipher's name, the initialisation vector and the base64 body of an encrypted PEM
+fn read_encrypted_pem(pem: &str) -> Result<(&str, Vec<u8>, String), KeyError> {
     let mut cipher = None;
     let mut body = String::new();
     for line in pem.lines().map(str::trim) {
@@ -183,18 +204,35 @@ fn decrypt_traditional(pem: &str, password: &[u8]) -> Result<Vec<u8>, KeyError> 
         }
     }
     let (name, iv) = cipher.ok_or_else(|| invalid("an encrypted key without DEK-Info"))?;
-    let iv = (0..iv.len() / 2)
-        .map(|index| u8::from_str_radix(iv.get(2 * index..2 * index + 2)?, 16).ok())
-        .collect::<Option<Vec<u8>>>()
-        .filter(|iv| iv.len() >= 8)
-        .ok_or_else(|| invalid("a bad initialisation vector"))?;
-    let mut data = STANDARD.decode(body).map_err(invalid)?;
-    let key_length = match name {
-        "AES-128-CBC" => 16,
-        "AES-192-CBC" | "DES-EDE3-CBC" => 24,
-        "AES-256-CBC" => 32,
-        other => return Err(invalid(format!("the cipher {other} is not supported"))),
+    let iv = match read_hex(iv) {
+        Some(iv) if iv.len() >= 8 => iv,
+        _ => return Err(invalid("a bad initialisation vector")),
     };
+    Ok((name, iv, body))
+}
+
+/// The bytes written as pairs of hex digits
+fn read_hex(text: &str) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    for index in 0..text.len() / 2 {
+        let pair = text.get(2 * index..2 * index + 2)?;
+        bytes.push(u8::from_str_radix(pair, 16).ok()?);
+    }
+    Some(bytes)
+}
+
+fn key_length(cipher_name: &str) -> Result<usize, KeyError> {
+    match cipher_name {
+        "AES-128-CBC" => Ok(16),
+        "AES-192-CBC" | "DES-EDE3-CBC" => Ok(24),
+        "AES-256-CBC" => Ok(32),
+        other => Err(invalid(format!("the cipher {other} is not supported"))),
+    }
+}
+
+/// The key that OpenSSL's `EVP_BytesToKey` makes of the password, salted with the start of
+/// the initialisation vector
+fn derive_key(password: &[u8], iv: &[u8], key_length: usize) -> Vec<u8> {
     let mut key = Vec::new();
     let mut digest = Vec::new();
     while key.len() < key_length {
@@ -207,17 +245,26 @@ fn decrypt_traditional(pem: &str, password: &[u8]) -> Result<Vec<u8>, KeyError> 
         key.extend_from_slice(&digest);
     }
     key.truncate(key_length);
+    key
+}
 
+fn decrypt_cbc(
+    cipher_name: &str,
+    key: &[u8],
+    iv: &[u8],
+    mut data: Vec<u8>,
+) -> Result<Vec<u8>, KeyError> {
+    // a macro, as each cipher is a type of its own
     macro_rules! decrypt {
         ($cipher:ty) => {
-            cbc::Decryptor::<$cipher>::new_from_slices(&key, &iv)
+            cbc::Decryptor::<$cipher>::new_from_slices(key, iv)
                 .map_err(invalid)?
                 .decrypt_padded_mut::<Pkcs7>(&mut data)
                 .map_err(|_| KeyError::PasswordWrong)?
                 .len()
         };
     }
-    let length = match name {
+    let length = match cipher_name {
         "AES-128-CBC" => decrypt!(aes::Aes128),
         "AES-192-CBC" => decrypt!(aes::Aes192),
         "AES-256-CBC" => decrypt!(aes::Aes256),

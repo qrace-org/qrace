@@ -34,28 +34,41 @@ pub fn save_job_in_hdf5(job: &QuantumJob, path: &Path) -> Result<(), ResultsErro
     let file = File::with_options()
         .with_fapl(|fapl| fapl.libver_earliest())
         .create(path)?;
-    write_string(&file, "tuid", &job.tuid)?;
-    write_scalar(&file, "meas_return", &i64::from(job.meas_return))?;
-    write_scalar(&file, "meas_level", &i64::from(job.meas_level))?;
-    write_scalar(&file, "meas_return_cols", &job.meas_return_cols)?;
-    write_scalar(&file, "n_qubits", &job.n_qubits)?;
-    write_scalar(&file, "memory_slot_size", &job.memory_slot_size)?;
+    write_attributes(&file, job)?;
+    write_readouts(&file, job)?;
+    write_experiments(&file, job)
+}
+
+/// Writes the job's own values as the file's attributes
+fn write_attributes(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
+    write_string(file, "tuid", &job.tuid)?;
+    write_scalar(file, "meas_return", &i64::from(job.meas_return))?;
+    write_scalar(file, "meas_level", &i64::from(job.meas_level))?;
+    write_scalar(file, "meas_return_cols", &job.meas_return_cols)?;
+    write_scalar(file, "n_qubits", &job.n_qubits)?;
+    write_scalar(file, "memory_slot_size", &job.memory_slot_size)?;
     let job_id = job
         .job_id
         .as_deref()
         .ok_or_else(|| invalid("a job with no job_id cannot be saved"))?;
-    write_string(&file, "job_id", job_id)?;
+    write_string(file, "job_id", job_id)?;
     if let Some(shots) = job.shots {
-        write_scalar(&file, "shots", &shots)?;
+        write_scalar(file, "shots", &shots)?;
     }
-    write_scalar(&file, "local", &false)?;
+    write_scalar(file, "local", &false)
+}
 
+/// Writes where each experiment's acquisitions go, as JSON in the header
+fn write_readouts(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
     let header = file.create_group("header")?;
     let readouts = header.create_group("readouts")?;
     let json =
         bcc_config::pyjson::to_dumps(&job.readouts).map_err(|error| invalid(error.to_string()))?;
-    write_string(&readouts, "readouts", &json)?;
+    write_string(&readouts, "readouts", &json)
+}
 
+/// Writes each experiment's acquisitions, a group per channel
+fn write_experiments(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
     // as h5py leaves them: the experiments' order is tracked, and HDF5 gives each experiment's
     // group the same, but not its channels' groups
     let experiments = file
@@ -91,12 +104,16 @@ pub fn read_job_from_hdf5(path: &Path) -> Result<QuantumJob, ResultsError> {
     let n_qubits = read_scalar(&file, "n_qubits")?;
     let names = file.attr_names()?;
     let has = |name: &str| names.iter().any(|found| found == name);
-    let job_id = has("job_id")
-        .then(|| read_string(&file, "job_id"))
-        .transpose()?;
-    let shots = has("shots")
-        .then(|| read_scalar(&file, "shots"))
-        .transpose()?;
+    let job_id = if has("job_id") {
+        Some(read_string(&file, "job_id")?)
+    } else {
+        None
+    };
+    let shots = if has("shots") {
+        Some(read_scalar(&file, "shots")?)
+    } else {
+        None
+    };
     let memory_slot_size = if has("memory_slot_size") {
         read_scalar(&file, "memory_slot_size")?
     } else {
@@ -133,6 +150,7 @@ fn save_acquisitions(group: &Group, acquisitions: &Acquisitions) -> Result<(), R
     Ok(())
 }
 
+// generic over `T`: any type HDF5 can hold, such as `i64` or a string
 fn write_scalar<T: H5Type>(at: &Location, name: &str, value: &T) -> Result<(), ResultsError> {
     at.new_attr::<T>().create(name)?.write_scalar(value)?;
     Ok(())
@@ -161,26 +179,7 @@ fn read_results(file: &File) -> Result<IndexMap<String, Dataset>, ResultsError> 
     let mut names = experiments.member_names()?;
     names.sort_unstable();
     for name in names {
-        let experiment = experiments.group(&name)?;
-        let mut channels = experiment.member_names()?;
-        channels.sort_unstable();
-        let mut dataset = Dataset::new();
-        for slot in channels {
-            let Some(channel) = slot
-                .strip_prefix("slot~")
-                .and_then(|number| number.parse::<u32>().ok())
-            else {
-                continue;
-            };
-            let data = experiment.group(&slot)?.dataset("measurement")?;
-            dataset.insert(
-                channel,
-                Acquisitions {
-                    shape: data.shape(),
-                    values: data.read_raw()?,
-                },
-            );
-        }
+        let dataset = read_experiment(&experiments.group(&name)?)?;
         if !dataset.is_empty() {
             results.push((name, dataset));
         }
@@ -190,11 +189,35 @@ fn read_results(file: &File) -> Result<IndexMap<String, Dataset>, ResultsError> 
     Ok(results.into_iter().collect())
 }
 
+/// The acquisitions of the experiment's channels, one a group `slot~<channel>`
+fn read_experiment(experiment: &Group) -> Result<Dataset, ResultsError> {
+    let mut slots = experiment.member_names()?;
+    slots.sort_unstable();
+    let mut dataset = Dataset::new();
+    for slot in slots {
+        let Some(channel) = channel_number(&slot) else {
+            continue;
+        };
+        let data = experiment.group(&slot)?.dataset("measurement")?;
+        let acquisitions = Acquisitions {
+            shape: data.shape(),
+            values: data.read_raw()?,
+        };
+        dataset.insert(channel, acquisitions);
+    }
+    Ok(dataset)
+}
+
+fn channel_number(slot: &str) -> Option<u32> {
+    slot.strip_prefix("slot~")?.parse().ok()
+}
+
 /// Where the experiment sorts: by the index in its name, and those without one after, by name
 fn experiment_order(name: &str) -> (u8, i64, String) {
-    let index = name
-        .rsplit_once(KEY_DELIMITER)
-        .and_then(|(_, index)| index.trim().parse::<i64>().ok());
+    let index = match name.rsplit_once(KEY_DELIMITER) {
+        Some((_, index)) => index.trim().parse::<i64>().ok(),
+        None => None,
+    };
     match index {
         Some(index) => (0, index, String::new()),
         None => (1, 0, name.to_owned()),

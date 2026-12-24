@@ -139,16 +139,20 @@ impl Row {
 
     pub fn opt_time(&self, index: usize) -> Result<Option<DateTime<Utc>>, DbError> {
         match self {
-            Self::Sqlite(row) => row
-                .try_get::<Option<String>, _>(index)?
-                .map(|text| {
-                    time::from_sqlite(&text)
-                        .map_err(|error| DbError::Sql(sqlx::Error::Decode(Box::new(error))))
-                })
-                .transpose(),
-            Self::Postgres(row) => Ok(row
-                .try_get::<Option<NaiveDateTime>, _>(index)?
-                .map(|naive| naive.and_utc())),
+            // SQLite keeps a time as text
+            Self::Sqlite(row) => {
+                let Some(text) = row.try_get::<Option<String>, _>(index)? else {
+                    return Ok(None);
+                };
+                match time::from_sqlite(&text) {
+                    Ok(time) => Ok(Some(time)),
+                    Err(error) => Err(DbError::Sql(sqlx::Error::Decode(Box::new(error)))),
+                }
+            }
+            Self::Postgres(row) => {
+                let naive = row.try_get::<Option<NaiveDateTime>, _>(index)?;
+                Ok(naive.map(|naive| naive.and_utc()))
+            }
         }
     }
 
@@ -158,6 +162,7 @@ impl Row {
     }
 }
 
+// `'static`: the query owns copies of the statement and the values, so borrows neither
 fn sqlite_query(
     sql: &str,
     values: &[Value],

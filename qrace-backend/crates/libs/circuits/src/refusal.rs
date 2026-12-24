@@ -83,21 +83,11 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
             takes_qubits,
             given_arguments,
             given_qubits,
-        } => {
-            let mut given = Vec::new();
-            if given_arguments != takes_arguments {
-                given.push(quantity(*given_arguments, "parameter"));
-            }
-            if given_qubits != takes_qubits {
-                given.push(quantity(*given_qubits, "qubit"));
-            }
-            format!(
-                "gate {gate} takes {} and {}, but got {}",
-                quantity(*takes_arguments, "parameter"),
-                quantity(*takes_qubits, "qubit"),
-                given.join(" and ")
-            )
-        }
+        } => arity_refusal(
+            gate,
+            [*takes_arguments, *takes_qubits],
+            [*given_arguments, *given_qubits],
+        ),
         Detail::UnknownGate { name } => format!("gate {name} is not supported"),
         Detail::NoCalibration { gate, .. } => format!("gate {gate} is not supported"),
         Detail::Computation { fault, gate: None } => {
@@ -208,6 +198,26 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
         Detail::UnsupportedCapture { .. } | Detail::NotACapture { .. } => NOT_CAPTURE_V1.to_owned(),
         _ => return None,
     })
+}
+
+/// A gate given other numbers of parameters or qubits than it takes, each as
+/// `[parameters, qubits]`
+fn arity_refusal(gate: &str, takes: [u64; 2], given: [u64; 2]) -> String {
+    let [takes_arguments, takes_qubits] = takes;
+    let [given_arguments, given_qubits] = given;
+    let mut wrong = Vec::new();
+    if given_arguments != takes_arguments {
+        wrong.push(quantity(given_arguments, "parameter"));
+    }
+    if given_qubits != takes_qubits {
+        wrong.push(quantity(given_qubits, "qubit"));
+    }
+    format!(
+        "gate {gate} takes {} and {}, but got {}",
+        quantity(takes_arguments, "parameter"),
+        quantity(takes_qubits, "qubit"),
+        wrong.join(" and ")
+    )
 }
 
 /// The reason rfqontrol gives, where it has no wording of the device's

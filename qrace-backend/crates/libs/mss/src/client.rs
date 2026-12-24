@@ -21,6 +21,7 @@ use serde_json::Value;
 use tokio::sync::{Mutex, MutexGuard, mpsc};
 use tokio::time::{Instant, MissedTickBehavior, timeout};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::handshake::client::Request;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async_tls};
@@ -72,6 +73,8 @@ pub struct MssClient {
     device: String,
     private_key: PrivateKey,
     options: MssClientOptions,
+    // the one connection, if open; its users take turns (`Mutex`, tokio's, as it is held
+    // while waiting for MSS)
     state: Mutex<Option<Socket>>,
 }
 
@@ -88,7 +91,10 @@ impl Socket {
     }
 }
 
+/// Sends the websocket the frames to send, passes on MSS's messages and pings it, until the
+/// connection ends
 async fn run_socket(
+    // `Box<dyn Stream>`: a plain TCP connection, or one through a proxy, with or without TLS
     stream: WebSocketStream<MaybeTlsStream<Box<dyn Stream>>>,
     mut frames: mpsc::Receiver<String>,
     replies: mpsc::UnboundedSender<Vec<u8>>,
@@ -145,6 +151,16 @@ enum Failure {
 
 fn duration(seconds: f64) -> Duration {
     Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::from_secs(u32::MAX.into()))
+}
+
+/// Gives up once the most connections have been tried
+fn check_attempts_left(attempts: i64, max_attempts: Option<i64>) -> Result<(), String> {
+    match max_attempts {
+        Some(most) if attempts >= most => {
+            Err(format!("maximum connection attempts {most} exceeded"))
+        }
+        _ => Ok(()),
+    }
 }
 
 impl MssClient {
@@ -232,8 +248,18 @@ impl MssClient {
             .await
     }
 
+    /// Opens a websocket to MSS, and starts the task that runs it
     async fn connect(&self) -> Result<Socket, Failure> {
-        let lost = |error: WsError| Failure::Lost(error.to_string());
+        let request = self.signed_request()?;
+        let stream = self.handshake(request).await?;
+        let (frames, frames_receiver) = mpsc::channel(1);
+        let (replies_sender, replies) = mpsc::unbounded_channel();
+        tokio::spawn(run_socket(stream, frames_receiver, replies_sender));
+        Ok(Socket { frames, replies })
+    }
+
+    /// The request that opens the websocket, signed so that MSS knows which device it is
+    fn signed_request(&self) -> Result<Request, Failure> {
         let request_id = uuid::Uuid::new_v4().to_string();
         let now = chrono::Utc::now().timestamp_micros() as f64 / 1e6;
         let timestamp = float_repr(now);
@@ -242,6 +268,7 @@ impl MssClient {
             .private_key
             .sign(message.as_bytes())
             .map_err(|error| Failure::Lost(error.to_string()))?;
+        let lost = |error: WsError| Failure::Lost(error.to_string());
         let mut request = self.uri.as_str().into_client_request().map_err(lost)?;
         for (name, value) in [
             ("x-request-id", &request_id),
@@ -253,6 +280,15 @@ impl MssClient {
                 .map_err(|error| Failure::Lost(error.to_string()))?;
             request.headers_mut().insert(name, value);
         }
+        Ok(request)
+    }
+
+    /// Connects, through a proxy if the environment gives one, and upgrades to a websocket,
+    /// within the time opening may take
+    async fn handshake(
+        &self,
+        request: Request,
+    ) -> Result<WebSocketStream<MaybeTlsStream<Box<dyn Stream>>>, Failure> {
         let uri = request.uri();
         let is_secure = uri.scheme_str() == Some("wss");
         let (Some(host), Some(scheme)) = (uri.host(), uri.scheme_str()) else {
@@ -271,21 +307,21 @@ impl MssClient {
             let stream = proxy::connect(&proxies, &host, port, is_secure)
                 .await
                 .map_err(Failure::Lost)?;
-            client_async_tls(request, stream).await.map_err(lost)
+            client_async_tls(request, stream)
+                .await
+                .map_err(|error| Failure::Lost(error.to_string()))
         };
         let (stream, _) = timeout(duration(self.options.open_timeout), handshake)
             .await
             .map_err(|_| {
                 Failure::TimedOut("timed out while waiting for handshake response".to_owned())
             })??;
-        let (frames, frames_receiver) = mpsc::channel(1);
-        let (replies_sender, replies) = mpsc::unbounded_channel();
-        tokio::spawn(run_socket(stream, frames_receiver, replies_sender));
-        Ok(Socket { frames, replies })
+        Ok(stream)
     }
 }
 
 /// The client's connection, held by the one sending on it
+// it holds the client's lock until dropped, so it cannot outlive the client (`'a`)
 pub(crate) struct Connection<'a> {
     asked_at: Instant,
     socket: MutexGuard<'a, Option<Socket>>,
@@ -331,10 +367,9 @@ impl Connection<'_> {
         let options = &self.client.options;
         let max_delay = options.max_reconnection_delay;
         let mut delay = max_delay.min(1.0);
-        let max_attempts = max_reconnections
-            .or(options.max_reconnections)
-            .map(|most| most.saturating_add(1));
-        let exceeded = |most: i64| format!("maximum connection attempts {most} exceeded");
+        // the first connection, and each reconnection; none for no limit
+        let max_reconnections = max_reconnections.or(options.max_reconnections);
+        let max_attempts = max_reconnections.map(|most| most.saturating_add(1));
         let mut attempts = 0;
         loop {
             if Instant::now() > deadline {
@@ -343,9 +378,7 @@ impl Connection<'_> {
                     float_repr(options.response_timeout)
                 ));
             }
-            if let Some(most) = max_attempts.filter(|most| attempts >= *most) {
-                return Err(exceeded(most));
-            }
+            check_attempts_left(attempts, max_attempts)?;
             if self.socket.is_none() {
                 attempts += 1;
             }
@@ -354,9 +387,7 @@ impl Connection<'_> {
                 Err(Failure::TimedOut(error)) => return Err(error),
                 Err(Failure::Lost(error)) => {
                     *self.socket = None;
-                    if let Some(most) = max_attempts.filter(|most| attempts >= *most) {
-                        return Err(exceeded(most));
-                    }
+                    check_attempts_left(attempts, max_attempts)?;
                     tracing::warn!("Connection lost ({error}). Reconnecting in {delay} seconds...");
                     tokio::time::sleep(duration(delay)).await;
                     delay = (delay * 2.0).min(max_delay);

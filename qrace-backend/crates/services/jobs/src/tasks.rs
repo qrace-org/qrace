@@ -96,6 +96,10 @@ impl TaskError {
     }
 }
 
+/// Runs `work` with the executor to itself
+// the executor is behind a `Mutex`, shared with recalibration, and is a `Box<dyn Executor>`:
+// an rfqontrol or a simulated one. A lock that a panicking thread held is taken all the same
+// (`into_inner`)
 fn locked<T>(executor: &SharedExecutor, work: impl FnOnce(&mut Box<dyn Executor>) -> T) -> T {
     work(&mut executor.lock().unwrap_or_else(PoisonError::into_inner))
 }
@@ -234,6 +238,14 @@ pub async fn postprocess(
     results_file: &Path,
 ) -> Result<(), TaskError> {
     tracing::info!("Postprocessing logfile {}", results_file.display());
+    let new_file = move_to_log_files(device, results_file)?;
+    update_job_stage(&store_of(device), &job.job_id, Stage::PstProcW).await?;
+    let result = read_result(device, pool, new_file).await?;
+    end_successfully(device, &job.job_id, result).await
+}
+
+/// Moves the results file among the log files that users can download
+fn move_to_log_files(device: &DeviceResources, results_file: &Path) -> Result<PathBuf, TaskError> {
     let folder = device.settings.log_file_pool();
     let stem = results_file
         .file_stem()
@@ -244,10 +256,18 @@ pub async fn postprocess(
     std::fs::rename(results_file, &new_file)
         .map_err(|error| TaskError::Other(format!("{}: {error}", results_file.display())))?;
     tracing::info!("Moved the logfile to {}", new_file.display());
-    update_job_stage(&store_of(device), &job.job_id, Stage::PstProcW).await?;
+    Ok(new_file)
+}
 
+/// The job's result, made of what its results file holds, on a thread of the pool
+async fn read_result(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    file: PathBuf,
+) -> Result<JobResult, TaskError> {
+    // the pool's thread gets its own handle to the reader (an `Arc`)
     let read = device.read_results.clone();
-    let quantum_job = pool.run(move || read(&new_file)).await??;
+    let quantum_job = pool.run(move || read(&file)).await??;
     let calibration = if quantum_job.meas_level == MeasLevel::Discriminated {
         Some(calibration_of(device).await?)
     } else {
@@ -256,14 +276,19 @@ pub async fn postprocess(
     let result = pool
         .run(move || get_job_result(&quantum_job, calibration.as_ref()))
         .await??;
-    let result = to_db_result(result);
-    let url = format!(
-        "{}/logfiles/{}",
-        device.settings.machine_root_url, job.job_id
-    );
+    Ok(to_db_result(result))
+}
+
+/// Marks the job successful with its result, and tells MSS, unless it has already ended
+async fn end_successfully(
+    device: &DeviceResources,
+    job_id: &str,
+    result: JobResult,
+) -> Result<(), TaskError> {
+    let url = format!("{}/logfiles/{job_id}", device.settings.machine_root_url);
     let now = bcc_config::datetime::utc_now_str();
     let ended = store_of(device)
-        .mark_ended(&job.job_id, |job| {
+        .mark_ended(job_id, |job| {
             job.status = JobStatus::Successful;
             job.result = Some(result);
             job.download_url = Some(url);
@@ -286,17 +311,19 @@ async fn calibration_of(device: &DeviceResources) -> Result<DeviceCalibration, T
 fn to_db_result(result: bcc_results::JobResult) -> JobResult {
     let memory = match result.memory {
         bcc_results::Memory::Hex(shots) => Memory::Hex(shots),
-        bcc_results::Memory::Iq(points) => Memory::Iq(
-            points
-                .into_iter()
-                .map(|experiment| {
-                    experiment
-                        .into_iter()
-                        .map(|shot| shot.into_iter().map(|point| point.to_vec()).collect())
-                        .collect()
-                })
-                .collect(),
-        ),
+        bcc_results::Memory::Iq(experiments) => {
+            let mut lists = Vec::new();
+            for shots in experiments {
+                let mut shot_lists = Vec::new();
+                for points in shots {
+                    // each point, a pair of numbers, becomes a list of two
+                    let points = points.into_iter().map(|point| point.to_vec()).collect();
+                    shot_lists.push(points);
+                }
+                lists.push(shot_lists);
+            }
+            Memory::Iq(lists)
+        }
     };
     let circuits = result
         .circuits

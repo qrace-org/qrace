@@ -28,37 +28,37 @@ use crate::{JobError, Stage, queue, store_of};
 /// Fails the device's jobs whose stage has run past its timeout, as their worker died
 pub async fn fail_overdue(device: &DeviceResources) -> Result<(), JobError> {
     let settings = &device.settings;
-    let now = Utc::now();
-    let cutoffs: Vec<_> = [
+    let timeouts = [
         (Stage::PreProcW, settings.max_preprocessing_time),
         (Stage::ExecW, settings.max_execution_time),
         (Stage::PstProcW, settings.max_postprocessing_time),
-    ]
-    .into_iter()
-    // a timeout of 0 is none
-    .filter(|(_, timeout)| *timeout > 0)
-    .filter_map(|(stage, timeout)| {
-        Some((
-            stage,
-            now.checked_sub_signed(TimeDelta::try_seconds(timeout)?)?,
-        ))
-    })
-    .collect();
+    ];
+    let now = Utc::now();
+    let mut cutoffs = Vec::new();
+    for (stage, timeout) in timeouts {
+        if let Some(cutoff) = cutoff_of(now, timeout) {
+            cutoffs.push((stage, cutoff));
+        }
+    }
     for job_id in queue::overdue_ids(&device.db, device.name(), &cutoffs).await? {
         fail_if_there(device, &job_id, "timed out").await?;
     }
     Ok(())
 }
 
+/// The time `limit` seconds before `now`; none for a limit of 0, which is no limit
+fn cutoff_of(now: DateTime<Utc>, limit: i64) -> Option<DateTime<Utc>> {
+    if limit <= 0 {
+        return None;
+    }
+    now.checked_sub_signed(TimeDelta::try_seconds(limit)?)
+}
+
 /// Fails the device's preprocessed jobs that have waited past BCC_MAX_EXECUTION_QUEUE_TIME
 /// to execute
 pub async fn fail_queued_too_long(device: &DeviceResources) -> Result<(), JobError> {
     let seconds = device.settings.max_execution_queue_time;
-    // a limit of 0 is none
-    let Some(cutoff) = TimeDelta::try_seconds(seconds)
-        .filter(|_| seconds > 0)
-        .and_then(|wait| Utc::now().checked_sub_signed(wait))
-    else {
+    let Some(cutoff) = cutoff_of(Utc::now(), seconds) else {
         return Ok(());
     };
     for job_id in queue::queued_since_before(&device.db, device.name(), cutoff).await? {

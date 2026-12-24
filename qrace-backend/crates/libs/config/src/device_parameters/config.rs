@@ -128,16 +128,7 @@ impl DeviceConfig {
         let value = read_reverse_phase_qubits(value);
         let config = validated(TITLE, |errors| {
             let mut fields = Fields::at(&value, Vec::new(), errors);
-            if value
-                .as_object()
-                .is_some_and(|table| !table.contains_key("qubit_ids"))
-            {
-                fields.required::<()>("qubit_ids", |_| Ok(()));
-            }
-            let qubit_ids = strings(&mut fields, "qubit_ids");
-            if let Some(ids) = &qubit_ids {
-                check_qubit_order(&mut fields, ids);
-            }
+            let qubit_ids = read_qubit_ids(&mut fields, &value);
             let discriminators = strings(&mut fields, "discriminators")
                 .unwrap_or_else(|| vec!["lda".to_owned(), "thresholded_acquisition".to_owned()]);
             let coupling_dict = fields
@@ -172,7 +163,7 @@ impl DeviceConfig {
                 })
                 .unwrap_or_default();
             Self {
-                qubit_ids: qubit_ids.unwrap_or_default(),
+                qubit_ids,
                 discriminators,
                 coupling_dict,
                 coordinates,
@@ -185,30 +176,37 @@ impl DeviceConfig {
                 phase_directions,
             }
         })?;
-        let mut unknown: Vec<&String> = config
+        let refused = |message: String| ValidationError::value(TITLE, message);
+        config.check_phase_directions().map_err(refused)?;
+        config.check_ids_are_numbered().map_err(refused)?;
+        Ok(config)
+    }
+
+    /// Requires the phase directions to name qubits of the device
+    fn check_phase_directions(&self) -> Result<(), String> {
+        let mut unknown: Vec<&String> = self
             .phase_directions
             .keys()
-            .filter(|qubit| !config.qubit_ids.contains(qubit))
+            .filter(|qubit| !self.qubit_ids.contains(qubit))
             .collect();
         unknown.sort();
-        if !unknown.is_empty() {
-            return Err(ValidationError::value(
-                TITLE,
-                format!(
-                    "phase_directions names qubits {} the device lacks",
-                    list_repr(&unknown)
-                ),
-            ));
+        if unknown.is_empty() {
+            return Ok(());
         }
-        // the qubits' and couplers' numbers, which the coupling maps are of
-        for id in config
-            .coupling_dict
-            .iter()
-            .flat_map(|(coupler, (first, second))| [coupler, first, second])
-        {
-            get_number(id).map_err(|message| ValidationError::value(TITLE, message))?;
+        Err(format!(
+            "phase_directions names qubits {} the device lacks",
+            list_repr(&unknown)
+        ))
+    }
+
+    /// Requires the qubits' and couplers' numbers, which the coupling maps are of
+    fn check_ids_are_numbered(&self) -> Result<(), String> {
+        for (coupler, (first, second)) in &self.coupling_dict {
+            for id in [coupler, first, second] {
+                get_number(id)?;
+            }
         }
-        Ok(config)
+        Ok(())
     }
 
     /// The numbers in the qubits' ids, in order, e.g. [12, 13] of q13 and q12: the qubit of
@@ -237,36 +235,41 @@ impl DeviceConfig {
                 .position(|other| other == id)
                 .ok_or_else(|| ConfigError::Refused(format!("'{id}'")))
         };
-        let couplings = self
-            .coupling_dict
-            .values()
-            .map(|(first, second)| Ok((index(first)?, index(second)?)))
-            .collect::<Result<Vec<_>, ConfigError>>()?;
-        let reversed = couplings.iter().map(|&(first, second)| (second, first));
-        Ok(couplings.iter().copied().chain(reversed).collect())
+        let mut couplings = Vec::new();
+        for (first, second) in self.coupling_dict.values() {
+            couplings.push((index(first)?, index(second)?));
+        }
+        for position in 0..couplings.len() {
+            let (first, second) = couplings[position];
+            couplings.push((second, first));
+        }
+        Ok(couplings)
     }
 
     /// The bi-directional couplings, each with its coupler, by the numbers in their ids
     pub fn qubit_ids_coupler_map(&self) -> Vec<((i64, i64), i64)> {
         let number = |id: &str| get_number(id).unwrap_or_default();
-        let items: Vec<((i64, i64), i64)> = self
-            .coupling_dict
-            .iter()
-            .map(|(coupler, (first, second))| ((number(first), number(second)), number(coupler)))
-            .collect();
-        let reversed = items
-            .iter()
-            .map(|&((first, second), c)| ((second, first), c));
-        items.iter().copied().chain(reversed).collect()
+        let mut couplings = Vec::new();
+        for (coupler, (first, second)) in &self.coupling_dict {
+            couplings.push(((number(first), number(second)), number(coupler)));
+        }
+        for position in 0..couplings.len() {
+            let ((first, second), coupler) = couplings[position];
+            couplings.push(((second, first), coupler));
+        }
+        couplings
     }
 }
 
 /// The number in a qubit's or coupler's id, e.g. 2 of q2
 pub(crate) fn get_number(id: &str) -> Result<i64, String> {
     let digits = id.trim_matches('q').trim_matches('u');
-    crate::lax::parse_int(digits)
-        .filter(|_| !digits.contains('.'))
-        .ok_or_else(|| format!("invalid literal for int() with base 10: '{digits}'"))
+    match crate::lax::parse_int(digits) {
+        Some(number) if !digits.contains('.') => Ok(number),
+        _ => Err(format!(
+            "invalid literal for int() with base 10: '{digits}'"
+        )),
+    }
 }
 
 /// Takes the qubits of the deprecated reverse_phase_qubits to be ahead, where
@@ -279,14 +282,21 @@ fn read_reverse_phase_qubits(value: &Value) -> Value {
     let Some(reversed) = table.shift_remove("reverse_phase_qubits") else {
         return value;
     };
-    let ids = table.get("qubit_ids").and_then(Value::as_array).cloned();
-    let reversed: Vec<String> = reversed
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|qubit| ids.as_ref().is_some_and(|ids| ids.contains(qubit)))
-        .filter_map(|qubit| qubit.as_str().map(str::to_owned))
-        .collect();
+    let mut known = Vec::new();
+    if let Some(Value::Array(ids)) = table.get("qubit_ids") {
+        known.clone_from(ids);
+    }
+    let mut ahead = Vec::new();
+    if let Value::Array(listed) = reversed {
+        for qubit in &listed {
+            if let Some(name) = qubit.as_str()
+                && known.contains(qubit)
+            {
+                ahead.push(name.to_owned());
+            }
+        }
+    }
+    let reversed = ahead;
     if !reversed.is_empty() {
         eprintln!(
             "reverse_phase_qubits is deprecated: use phase_directions, with each of {} \"ahead\"",
@@ -306,6 +316,20 @@ fn read_reverse_phase_qubits(value: &Value) -> Value {
     }
     table.insert("phase_directions".to_owned(), directions.into());
     value
+}
+
+/// The device's qubits, which it must list, in the order of their numbers
+fn read_qubit_ids(fields: &mut Fields, section: &Value) -> Vec<String> {
+    if let Some(table) = section.as_object()
+        && !table.contains_key("qubit_ids")
+    {
+        fields.required::<()>("qubit_ids", |_| Ok(()));
+    }
+    let Some(ids) = strings(fields, "qubit_ids") else {
+        return Vec::new();
+    };
+    check_qubit_order(fields, &ids);
+    ids
 }
 
 fn check_qubit_order(fields: &mut Fields, ids: &[String]) {
@@ -338,6 +362,8 @@ fn strings(fields: &mut Fields, name: &str) -> Option<Vec<String>> {
     })
 }
 
+/// A list, each item coerced by `coerce`
+// generic over `T`: strings or integers
 fn list<T>(
     value: &Value,
     loc: Vec<Loc>,
@@ -360,6 +386,7 @@ fn list<T>(
         .collect()
 }
 
+/// A list of two items
 fn pair<T>(
     value: &Value,
     loc: Vec<Loc>,
@@ -394,24 +421,7 @@ impl CalibrationConfig {
     pub fn from_value(value: &Value) -> Result<Self, ValidationError> {
         validated("_BackendCalibrationConfig", |errors| {
             let mut fields = Fields::at(value, Vec::new(), errors);
-            let units = fields
-                .optional_map("units", |value, loc, errors, key| {
-                    let known = ["qubit", "readout_resonator", "discriminators", "coupler"];
-                    if !known.contains(&key) {
-                        return coerce_at(value, loc, errors, |_| {
-                            Err((
-                                "literal_error",
-                                "Input should be 'qubit', 'readout_resonator', \
-                                 'discriminators' or 'coupler'"
-                                    .to_owned(),
-                            ))
-                        });
-                    }
-                    table(value, loc, errors, |value, loc, errors| {
-                        coerce_at(value, loc, errors, to_str)
-                    })
-                })
-                .unwrap_or_default();
+            let units = fields.optional_map("units", read_units).unwrap_or_default();
             let mut records = |name: &str| {
                 fields
                     .optional_list(name, |value, loc, errors| table(value, loc, errors, scalar))
@@ -438,6 +448,28 @@ impl CalibrationConfig {
     }
 }
 
+/// The units of the fields of one kind of record
+fn read_units(
+    value: &Value,
+    loc: Vec<Loc>,
+    errors: &mut Vec<ErrorDetail>,
+    kind: &str,
+) -> Option<IndexMap<String, String>> {
+    let known = ["qubit", "readout_resonator", "discriminators", "coupler"];
+    if !known.contains(&kind) {
+        return coerce_at(value, loc, errors, |_| {
+            Err((
+                "literal_error",
+                "Input should be 'qubit', 'readout_resonator', 'discriminators' or 'coupler'"
+                    .to_owned(),
+            ))
+        });
+    }
+    table(value, loc, errors, |value, loc, errors| {
+        coerce_at(value, loc, errors, to_str)
+    })
+}
+
 fn scalar(value: &Value, loc: Vec<Loc>, errors: &mut Vec<ErrorDetail>) -> Option<Scalar> {
     match value {
         Value::String(text) => Some(Scalar::Str(text.clone())),
@@ -445,6 +477,7 @@ fn scalar(value: &Value, loc: Vec<Loc>, errors: &mut Vec<ErrorDetail>) -> Option
     }
 }
 
+/// A table, each entry read by `read`
 fn table<T>(
     value: &Value,
     loc: Vec<Loc>,
@@ -456,16 +489,16 @@ fn table<T>(
             Err(("dict_type", "Input should be a valid dictionary".to_owned()))
         });
     };
-    Some(
-        entries
-            .iter()
-            .filter_map(|(key, value)| {
-                let mut loc = loc.clone();
-                loc.push(key.as_str().into());
-                Some((key.clone(), read(value, loc, errors)?))
-            })
-            .collect(),
-    )
+    let mut table = IndexMap::new();
+    for (key, value) in entries {
+        let mut loc = loc.clone();
+        loc.push(key.as_str().into());
+        // an entry that is invalid is left out, and noted by `read`
+        if let Some(value) = read(value, loc, errors) {
+            table.insert(key.clone(), value);
+        }
+    }
+    Some(table)
 }
 
 /// What a device's pulse-level jobs may play; a kind of frame a limit by kind leaves out may
@@ -483,49 +516,16 @@ pub struct PulseLimits {
 
 impl PulseLimits {
     fn read(fields: &mut Fields) -> Self {
-        let non_negative = |fields: &mut Fields, name: &str| {
-            let value = fields.required(name, to_float).unwrap_or_default();
-            if value.is_nan() || value < 0.0 {
-                fields.fail(name, "greater_than_equal", not_negative());
-            }
-            value
-        };
-        let by_kind = |fields: &mut Fields, name: &str| {
-            fields.required::<()>(name, |_| Ok(()));
-            fields
-                .optional_map(name, |value, loc, errors, key| {
-                    let Some(kind) = FrameKind::from_name(key) else {
-                        return coerce_at(value, loc, errors, |_| {
-                            Err((
-                                "literal_error",
-                                "Input should be 'drive', 'readout' or 'coupler'".to_owned(),
-                            ))
-                        });
-                    };
-                    let limit = coerce_at(value, loc, errors, |value| {
-                        let limit = to_float(value)?;
-                        if limit >= 0.0 {
-                            Ok(limit)
-                        } else {
-                            Err(("greater_than_equal", not_negative()))
-                        }
-                    })?;
-                    Some((kind, limit))
-                })
-                .unwrap_or_default()
-                .into_values()
-                .collect::<IndexMap<FrameKind, f64>>()
-        };
         let limits = Self {
-            max_amplitude: by_kind(fields, "max_amplitude"),
-            max_frequency_offset: non_negative(fields, "max_frequency_offset"),
-            max_energy_per_shot: by_kind(fields, "max_energy_per_shot"),
-            max_energy_per_job: by_kind(fields, "max_energy_per_job"),
-            max_pulse_duration: non_negative(fields, "max_pulse_duration"),
+            max_amplitude: limits_by_kind(fields, "max_amplitude"),
+            max_frequency_offset: required_not_negative(fields, "max_frequency_offset"),
+            max_energy_per_shot: limits_by_kind(fields, "max_energy_per_shot"),
+            max_energy_per_job: limits_by_kind(fields, "max_energy_per_job"),
+            max_pulse_duration: required_not_negative(fields, "max_pulse_duration"),
             max_samples_per_waveform: fields
                 .required("max_samples_per_waveform", to_int)
                 .unwrap_or_default(),
-            max_capture_duration: non_negative(fields, "max_capture_duration"),
+            max_capture_duration: required_not_negative(fields, "max_capture_duration"),
         };
         if limits.max_samples_per_waveform < 0 {
             fields.fail(
@@ -547,11 +547,46 @@ impl PulseLimits {
     }
 }
 
+/// A limit that must be given, and may not be negative
+fn required_not_negative(fields: &mut Fields, name: &str) -> f64 {
+    let value = fields.required(name, to_float).unwrap_or_default();
+    if value.is_nan() || value < 0.0 {
+        fields.fail(name, "greater_than_equal", not_negative());
+    }
+    value
+}
+
+/// A limit of each kind of frame that the table names
+fn limits_by_kind(fields: &mut Fields, name: &str) -> IndexMap<FrameKind, f64> {
+    fields.required::<()>(name, |_| Ok(()));
+    let limits = fields.optional_map(name, |value, loc, errors, key| {
+        let Some(kind) = FrameKind::from_name(key) else {
+            return coerce_at(value, loc, errors, |_| {
+                Err((
+                    "literal_error",
+                    "Input should be 'drive', 'readout' or 'coupler'".to_owned(),
+                ))
+            });
+        };
+        let limit = coerce_at(value, loc, errors, |value| {
+            let limit = to_float(value)?;
+            if limit >= 0.0 {
+                Ok(limit)
+            } else {
+                Err(("greater_than_equal", not_negative()))
+            }
+        })?;
+        Some((kind, limit))
+    });
+    limits.unwrap_or_default().into_values().collect()
+}
+
 pub(crate) fn not_negative() -> String {
     "Input should be greater than or equal to 0".to_owned()
 }
 
 /// Runs a model's validation, and gets the model if it found nothing invalid
+// generic over the model `T` that `read` makes, whose errors go to the list it is given
 pub(crate) fn validated<T>(
     title: &str,
     read: impl FnOnce(&mut Vec<ErrorDetail>) -> T,
@@ -595,11 +630,7 @@ impl BackendConfig {
         let config = read_toml(file)?.ok_or_else(|| {
             ConfigError::io(file, std::io::Error::from(std::io::ErrorKind::NotFound))
         })?;
-        let calibration_config = read_toml(seed_file)?
-            .as_ref()
-            .and_then(|seed| seed.get("calibration_config"))
-            .map(CalibrationConfig::from_value)
-            .transpose()?;
+        let calibration_config = read_calibration_seed(seed_file)?;
         let empty = Value::Object(Map::new());
         let section = |name: &str| config.get(name).unwrap_or(&empty);
         let general_config = GeneralConfig::from_value(section("general_config"))?;
@@ -626,12 +657,15 @@ impl BackendConfig {
     ) -> Result<Self, ValidationError> {
         const TITLE: &str = "BackendConfig";
         let (pulse_limits, simulator) = validated(TITLE, |errors| {
+            // both are read before either is refused, so that all their errors are listed
             let pulse_limits = pulse_limits.map(|value| {
                 let loc = vec!["pulse_limits".into()];
                 PulseLimits::read(&mut Fields::at(value, loc, errors))
             });
-            let simulator = simulator
-                .and_then(|value| SimulatorConfig::read(value, vec!["simulator".into()], errors));
+            let simulator = match simulator {
+                Some(value) => SimulatorConfig::read(value, vec!["simulator".into()], errors),
+                None => None,
+            };
             (pulse_limits, simulator)
         })?;
         if general_config.simulator && calibration_config.is_none() {
@@ -650,6 +684,17 @@ impl BackendConfig {
             simulator,
         })
     }
+}
+
+/// The calibration of the seed file; none if the file or its section is missing
+fn read_calibration_seed(file: &Path) -> Result<Option<CalibrationConfig>, ConfigError> {
+    let Some(seed) = read_toml(file)? else {
+        return Ok(None);
+    };
+    let Some(section) = seed.get("calibration_config") else {
+        return Ok(None);
+    };
+    Ok(Some(CalibrationConfig::from_value(section)?))
 }
 
 fn read_gates(value: &Value) -> Result<IndexMap<String, Map<String, Value>>, ValidationError> {

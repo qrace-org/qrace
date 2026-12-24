@@ -52,6 +52,8 @@ impl Limits {
     /// Runs the task for at most the seconds, 0 for no limit, allowing `extra` seconds past
     /// them; none once it has run past them. A task that keeps its thread busy all the same,
     /// which `free` waits for, leaves the worker stuck.
+    // generic over what the task returns (`T`), and over the future (`F`) of `free`, which is
+    // only called if the task runs past its time
     pub async fn run<T, F: Future<Output = ()>>(
         &mut self,
         seconds: i64,

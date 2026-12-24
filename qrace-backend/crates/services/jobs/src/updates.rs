@@ -19,6 +19,7 @@ use serde::Serialize;
 use crate::Job;
 
 /// The event that tells MSS of a job's change
+// borrows the job while the event is written out, hence `'j`
 #[derive(Serialize)]
 struct JobUpdated<'j> {
     id: String,

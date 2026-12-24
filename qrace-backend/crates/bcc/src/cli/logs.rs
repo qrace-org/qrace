@@ -36,6 +36,8 @@ impl Visit for Message {
     }
 }
 
+// the bounds are those `tracing` asks of a formatter: what `S` and `N` must be able to do,
+// for a borrow of any length (`for<'a>`); this formatter uses neither
 impl<S, N> FormatEvent<S, N> for PythonFormat
 where
     S: Subscriber + for<'a> LookupSpan<'a>,

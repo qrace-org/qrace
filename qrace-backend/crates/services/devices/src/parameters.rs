@@ -35,14 +35,13 @@ pub async fn get(db: &Db, backend_name: &str) -> Result<Option<DeviceParameters>
             &[backend_name.into()],
         )
         .await?;
-    rows.first()
-        .map(|row| {
-            Ok(DeviceParameters {
-                device_info: row.text(0)?,
-                calibration_info: row.text(1)?,
-            })
-        })
-        .transpose()
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    Ok(Some(DeviceParameters {
+        device_info: row.text(0)?,
+        calibration_info: row.text(1)?,
+    }))
 }
 
 pub async fn save(

@@ -52,6 +52,8 @@ fn pydantic_float(value: f64) -> String {
     })
 }
 
+/// A float in positional form, or in exponent form with the exponent written by `suffix`
+// `impl Fn`: the two writers differ only in how they write an exponent
 fn format_float(value: f64, least: i32, suffix: impl Fn(i32) -> String) -> String {
     let scientific = format!("{value:e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));

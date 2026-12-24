@@ -13,6 +13,7 @@
 //! The jobs' queue: which waiting job a worker claims, and which jobs have outlived their
 //! stage
 
+use bcc_bookings::Booking;
 use bcc_db::sql::{Row, Value};
 use bcc_db::{Db, DbError, ImmediateTransaction, SqlError};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -69,7 +70,7 @@ pub async fn claim_oldest(
     let sql = waiting_query("") + db.for_update();
     let values = [device_name.into(), queue.name().into()];
     let rows = transaction.fetch(&sql, &values).await?;
-    claim_first(db, transaction, device_name, queue, now, rows).await
+    claim_first(transaction, device_name, queue, now, rows).await
 }
 
 /// Claims the device's job the bookings let execute now: the booker's oldest that fits
@@ -89,43 +90,68 @@ pub async fn claim_next_execution(
         Some(booking) => Some(bcc_bookings::booker_active_at(db, device_name, booking, now).await?),
         None => None,
     };
-    let seconds_until =
-        |time: DateTime<Utc>| (time - now).num_microseconds().unwrap_or(i64::MAX) as f64 / 1e6;
-    let base = [device_name.into(), queue.name().into()];
     let mut transaction = db.begin_immediate().await?;
     if let (Some(booking), Some(active_at)) = (&active, booker_active_at) {
-        let sql = waiting_query(
-            " AND user_id = $3 AND is_booking_excluded = $4 AND estimated_duration <= $5",
-        ) + db.for_update();
-        let mut values = base.to_vec();
-        values.extend([
-            booking.user_id.as_deref().into(),
-            false.into(),
-            seconds_until(booking.end_utc).into(),
-        ]);
-        let rows = transaction.fetch(&sql, &values).await?;
+        let rows = bookers_rows(db, &mut transaction, device_name, booking, now).await?;
         if !rows.is_empty() {
-            return claim_first(db, transaction, device_name, queue, now, rows).await;
+            return claim_first(transaction, device_name, queue, now, rows).await;
         }
+        // the booking is still theirs to use
         if now - active_at < max_idle {
             return Ok(None);
         }
     }
-    let mut values = base.to_vec();
-    let more = match &next {
+    let rows = anyones_rows(db, &mut transaction, device_name, next.as_ref(), now).await?;
+    claim_first(transaction, device_name, queue, now, rows).await
+}
+
+/// The booker's oldest job waiting to execute that fits what is left of their booking
+async fn bookers_rows(
+    db: &Db,
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+    booking: &Booking,
+    now: DateTime<Utc>,
+) -> Result<Vec<Row>, DbError> {
+    let sql = waiting_query(
+        " AND user_id = $3 AND is_booking_excluded = $4 AND estimated_duration <= $5",
+    ) + db.for_update();
+    let values = [
+        device_name.into(),
+        Stage::ExecQ.name().into(),
+        booking.user_id.as_deref().into(),
+        false.into(),
+        seconds_between(now, booking.end_utc).into(),
+    ];
+    transaction.fetch(&sql, &values).await
+}
+
+/// Anyone's oldest job waiting to execute that ends before the next booking, if there is one
+async fn anyones_rows(
+    db: &Db,
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+    next_booking: Option<&Booking>,
+    now: DateTime<Utc>,
+) -> Result<Vec<Row>, DbError> {
+    let mut values: Vec<Value> = vec![device_name.into(), Stage::ExecQ.name().into()];
+    let more = match next_booking {
         Some(booking) => {
-            values.push(seconds_until(booking.start_utc).into());
+            values.push(seconds_between(now, booking.start_utc).into());
             " AND estimated_duration <= $3"
         }
         None => "",
     };
     let sql = waiting_query(more) + db.for_update();
-    let rows = transaction.fetch(&sql, &values).await?;
-    claim_first(db, transaction, device_name, queue, now, rows).await
+    transaction.fetch(&sql, &values).await
 }
 
+fn seconds_between(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
+    (to - from).num_microseconds().unwrap_or(i64::MAX) as f64 / 1e6
+}
+
+/// Claims the job of the first row, if there is one, and ends the transaction
 async fn claim_first(
-    _db: &Db,
     mut transaction: ImmediateTransaction,
     device_name: &str,
     queue: Stage,
@@ -227,7 +253,10 @@ pub async fn is_booking_excluded(
             &[device_name.into(), job_id.into()],
         )
         .await?;
-    rows.first().map_or(Ok(false), |row| row.bool(0))
+    match rows.first() {
+        Some(row) => row.bool(0),
+        None => Ok(false),
+    }
 }
 
 /// Records when the job's execution ended and the file of its results; false if the
@@ -264,18 +293,16 @@ pub async fn overdue_ids(
         return Ok(Vec::new());
     }
     let mut values: Vec<Value> = vec![device_name.into()];
-    let conditions: Vec<String> = cutoffs
-        .iter()
-        .map(|(stage, cutoff)| {
-            values.push(stage.name().into());
-            values.push((*cutoff).into());
-            format!(
-                "(stage = ${} AND claimed_at < ${})",
-                values.len() - 1,
-                values.len()
-            )
-        })
-        .collect();
+    let mut conditions = Vec::new();
+    for (stage, cutoff) in cutoffs {
+        values.push(stage.name().into());
+        values.push((*cutoff).into());
+        conditions.push(format!(
+            "(stage = ${} AND claimed_at < ${})",
+            values.len() - 1,
+            values.len()
+        ));
+    }
     let sql = format!(
         "SELECT job_id FROM job WHERE device_name = $1 AND status NOT IN {ENDED} AND ({})",
         conditions.join(" OR ")

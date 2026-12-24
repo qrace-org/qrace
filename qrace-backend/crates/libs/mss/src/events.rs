@@ -55,6 +55,7 @@ impl EventData {
     }
 }
 
+// a trait, so that this lib can send events whose data it does not know
 /// An event to send MSS, written as `{"id": ..., "name": ..., "data": ...}`; the job updates,
 /// whose data this lib does not know, are the jobs service's
 pub trait Event: Serialize {
@@ -96,6 +97,7 @@ impl Event for DeviceEvent {
 /// Sends the event to MSS, or keeps it for [`send_kept_mss_events`]: when MSS cannot be
 /// reached, or other events of the device wait to be sent before it. MSS's refusal is
 /// logged, as sending it again would not change MSS's answer.
+// `impl Event`: the device's events, and the job updates of the jobs service
 pub async fn send_mss_event(
     db: &Db,
     client: &MssClient,
