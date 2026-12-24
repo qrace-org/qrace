@@ -102,8 +102,6 @@ pub fn get_delays_from_t1(record: &Record, qubit: &str, step: f64) -> Result<Vec
     get_delays(record, qubit, &default, step)
 }
 
-/// `time`: the decay's time in microseconds, fitted to the readout over the delays. It fails unless the
-/// signal decays by more than the noise, within the sweep, and the fit knows the time to a quarter.
 pub fn analyse(dataset: &Dataset, qubit: &str, model: Decay) -> Result<Fits, Error> {
     let (values, axes) = get_variable(dataset, qubit)?;
     // A node may sweep other things at one point each, such as t2 its drive's frequency.
@@ -118,6 +116,38 @@ pub fn analyse(dataset: &Dataset, qubit: &str, model: Decay) -> Result<Fits, Err
     let delays: Vec<f64> = delays.iter().map(|delay| delay / MICROSECOND).collect();
     let signal = get_projection(values);
     let fitted = fit(&delays, &signal, model)?;
+    let time = check_decay(&fitted, &delays, &signal)?;
+    let mut fits = fitted.parameters;
+    fits.insert("time".into(), time);
+    Ok(fits)
+}
+
+fn fit(delays: &[f64], signal: &[f64], model: Decay) -> Result<Fitted, Error> {
+    Ok(match model {
+        Decay::Exponential => {
+            let guess = decay::guess_exponential_decay(delays, signal)?;
+            decay::fit_exponential_decay(delays, signal, &guess)?
+        }
+        Decay::Oscillating { periods } => {
+            // From the spectrum's strongest line, and from the frequency the fringes were set to: noise can
+            // make the first the wrong one, and a fit from it a poor one.
+            let guess = oscillation::guess_decaying_cosine(delays, signal)?;
+            let mut expected = guess.clone();
+            expected[1].value = periods / (delays[delays.len() - 1] - delays[0]);
+            let fits = [guess, expected]
+                .map(|guess| oscillation::fit_decaying_cosine(delays, signal, &guess));
+            let [first, second] = fits;
+            match (first, second) {
+                (Ok(first), Ok(second)) if second.chi_square < first.chi_square => second,
+                (Ok(first), _) => first,
+                (Err(_), second) => second?,
+            }
+        }
+    })
+}
+
+/// The decay's time: known to a quarter, within the sweep, and of a signal that decays by more than the noise.
+fn check_decay(fitted: &Fitted, delays: &[f64], signal: &[f64]) -> Result<Fit, Error> {
     let tau = fitted.parameters["tau"];
     let Some(error) = tau.error.filter(|error| error.is_finite()) else {
         return Err(Error::analysis_failed(
@@ -145,37 +175,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str, model: Decay) -> Result<Fits, Err
             "the signal decays by {swing:.3e}, less than {MIN_SWING} times the noise of {noise:.3e}"
         )));
     }
-    let mut fits = fitted.parameters;
-    fits.insert(
-        "time".into(),
-        Fit {
-            value: tau.value,
-            error: Some(error),
-        },
-    );
-    Ok(fits)
-}
-
-fn fit(delays: &[f64], signal: &[f64], model: Decay) -> Result<Fitted, Error> {
-    Ok(match model {
-        Decay::Exponential => {
-            let guess = decay::guess_exponential_decay(delays, signal)?;
-            decay::fit_exponential_decay(delays, signal, &guess)?
-        }
-        Decay::Oscillating { periods } => {
-            // From the spectrum's strongest line, and from the frequency the fringes were set to: noise can
-            // make the first the wrong one, and a fit from it a poor one.
-            let guess = oscillation::guess_decaying_cosine(delays, signal)?;
-            let mut expected = guess.clone();
-            expected[1].value = periods / (delays[delays.len() - 1] - delays[0]);
-            let fits = [guess, expected]
-                .map(|guess| oscillation::fit_decaying_cosine(delays, signal, &guess));
-            let [first, second] = fits;
-            match (first, second) {
-                (Ok(first), Ok(second)) if second.chi_square < first.chi_square => second,
-                (Ok(first), _) => first,
-                (Err(_), second) => second?,
-            }
-        }
+    Ok(Fit {
+        value: tau.value,
+        error: Some(error),
     })
 }

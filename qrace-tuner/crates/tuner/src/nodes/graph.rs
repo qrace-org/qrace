@@ -131,6 +131,21 @@ impl Graph {
 /// sweeps are among its sweeps, and each field an outer sweep sets is one of an outer sweep's and one the
 /// device file reads.
 pub(super) fn check_node(node: &Node) -> Result<(), Error> {
+    check_names(node)?;
+    if node.outer_sweeps > node.sweeps.len() {
+        return Err(Error::invalid_input(format!(
+            "{} has {} outer sweeps of {} sweeps",
+            node.name,
+            node.outer_sweeps,
+            node.sweeps.len()
+        )));
+    }
+    check_reads_from(node)?;
+    check_kept_and_set_fields(node)
+}
+
+/// That the node's name, and each sweep's, is one a folder, a dataset and a program can take.
+fn check_names(node: &Node) -> Result<(), Error> {
     let name = node.name;
     let is_plain = |character: char| character.is_ascii_alphanumeric() || character == '_';
     if name.is_empty() || !name.chars().all(is_plain) {
@@ -149,13 +164,11 @@ pub(super) fn check_node(node: &Node) -> Result<(), Error> {
             )));
         }
     }
-    if node.outer_sweeps > node.sweeps.len() {
-        return Err(Error::invalid_input(format!(
-            "{name} has {} outer sweeps of {} sweeps",
-            node.outer_sweeps,
-            node.sweeps.len()
-        )));
-    }
+    Ok(())
+}
+
+fn check_reads_from(node: &Node) -> Result<(), Error> {
+    let name = node.name;
     for (index, (field, from)) in node.reads_from.iter().enumerate() {
         let earlier = &node.reads_from[..index];
         if earlier.iter().any(|(other, _)| other == field)
@@ -174,6 +187,11 @@ pub(super) fn check_node(node: &Node) -> Result<(), Error> {
             )));
         }
     }
+    Ok(())
+}
+
+fn check_kept_and_set_fields(node: &Node) -> Result<(), Error> {
+    let name = node.name;
     for field in node.keeps_fields {
         if !node.needs.contains(field) {
             return Err(Error::invalid_input(format!(

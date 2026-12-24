@@ -16,6 +16,7 @@
 //! coupler's parking current, as tergite-autocalibration's: a Ramsey of the control with the target in 0
 //! and in 1, at each current.
 
+use num_complex::Complex64;
 use serde_json::Value;
 
 use super::common::{get_linspace, get_number_or, get_points, get_variable};
@@ -92,9 +93,6 @@ fn get_sweeps(
     Ok([vec![vec![0.0, 1.0]], ramsey].concat())
 }
 
-/// The ZZ at each current: the control's frequency with the target in 1 less with the target in 0. The ZZ
-/// stored is at the parking current, between the two currents around it. tergite-autocalibration stores the
-/// last current's.
 pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, _] = get_roles(dataset, coupler)?;
     let (values, axes) = get_variable(dataset, &control)?;
@@ -111,26 +109,7 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let size = frequencies.len() * delays.len();
     let mut couplings = Vec::new();
     for current in values.chunks(2 * size) {
-        let [zero, one] = [&current[..size], &current[size..]]
-            .map(|values| get_frequency(frequencies, delays, values));
-        // The target in 1 moves the control by the ZZ: beyond the detunings, its fringes do not show it.
-        let span = frequencies[frequencies.len() - 1] - frequencies[0];
-        let explain = |state: u8| {
-            move |error: Error| {
-                Error::analysis_failed(format!(
-                    "the control's Ramsey with the target in {state}: {}; a ZZ near half the detunings' span, \
-                     {:.2} MHz, or more needs wider detunings",
-                    error.message,
-                    span / 2e6
-                ))
-            }
-        };
-        let (zero, one) = (zero.map_err(explain(0))?, one.map_err(explain(1))?);
-        let error = zero.error.zip(one.error).map(|(a, b)| a.hypot(b));
-        couplings.push(Fit {
-            value: one.value - zero.value,
-            error,
-        });
+        couplings.push(get_coupling(frequencies, delays, current)?);
     }
     let attributes = &dataset.variables[&format!("y{control}")].attributes;
     let parking = (attributes.get(crate::session::COUPLER_STATE))
@@ -150,6 +129,30 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         fits.insert(format!("zz_couplings[{index}]"), coupling);
     }
     Ok(fits)
+}
+
+/// The ZZ at one current, from the control's Ramsey with the target in 0, then in 1.
+fn get_coupling(frequencies: &[f64], delays: &[f64], values: &[Complex64]) -> Result<Fit, Error> {
+    let size = frequencies.len() * delays.len();
+    let zero = get_frequency(frequencies, delays, &values[..size]);
+    let one = get_frequency(frequencies, delays, &values[size..]);
+    // The target in 1 moves the control by the ZZ: beyond the detunings, its fringes do not show it.
+    let span = frequencies[frequencies.len() - 1] - frequencies[0];
+    let explain = |state: u8, error: Error| {
+        Error::analysis_failed(format!(
+            "the control's Ramsey with the target in {state}: {}; a ZZ near half the detunings' span, \
+             {:.2} MHz, or more needs wider detunings",
+            error.message,
+            span / 2e6
+        ))
+    };
+    let zero = zero.map_err(|error| explain(0, error))?;
+    let one = one.map_err(|error| explain(1, error))?;
+    let error = zero.error.zip(one.error).map(|(a, b)| a.hypot(b));
+    Ok(Fit {
+        value: one.value - zero.value,
+        error,
+    })
 }
 
 /// The fit at `current`, between the two currents around it, or at the nearest end.

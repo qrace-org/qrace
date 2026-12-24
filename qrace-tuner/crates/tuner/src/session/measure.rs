@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use num_complex::Complex64;
-use rfqontrol::qblox::{AcquisitionResult, AcquisitionValues};
+use rfqontrol::qblox::{AcquisitionResult, AcquisitionValues, Cluster};
 
 use crate::config::SpiDac;
 use crate::device_file::{self, Readout, get_device_file_with};
@@ -54,7 +54,6 @@ impl Session {
         self.run_prepared(node, &prepared, biases)
     }
 
-    /// Runs programs compiled by `prepare`, at each step of the `biases`.
     pub(super) fn run_prepared(
         &mut self,
         node: &Node,
@@ -62,7 +61,11 @@ impl Session {
         biases: &[(SpiDac, Vec<f64>)],
     ) -> Result<Measured, Error> {
         let mut values = vec![Vec::new(); prepared.sweeps.len()];
-        let steps = biases.first().map_or(1, |(_, currents)| currents.len());
+        // One run without biases; with them, one for each of their currents.
+        let steps = match biases.first() {
+            Some((_, currents)) => currents.len(),
+            None => 1,
+        };
         for step in 0..steps {
             self.measure_step(
                 node,
@@ -80,8 +83,6 @@ impl Session {
         })
     }
 
-    /// Compiles the node's runs for `records`, each before any runs: of each point of its outer sweeps, or
-    /// those of the first at `outer`.
     pub(super) fn prepare(
         &mut self,
         node: &Node,
@@ -96,58 +97,30 @@ impl Session {
             None => get_outer_points(node, &sweeps),
         };
         let inner: Vec<Sweeps> = get_run_sweeps(node, &sweeps, &outer[0]);
-        // A node that keeps its shots has a bin for each; one that does not, a bin a point, which the
-        // instrument averages the repetitions into.
-        let kept = if node.keeps_shots { repetitions } else { 1 };
-        let bins = inner.len() as u64 * get_point_count(&inner) as u64 * u64::from(kept);
-        if bins > MAX_BINS {
-            return Err(Error::invalid_input(format!(
-                "it would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
-                 sweep fewer points or repeat fewer times"
-            )));
-        }
+        check_bins(node, &inner, repetitions)?;
         // Each outer point is compiled before any runs, so that a program that does not compile runs
         // nothing.
-        let device_files = (outer.iter())
-            .map(|point| {
-                let couplers: Vec<device_file::Coupler> = (couplers.iter().enumerate())
-                    .map(|(index, (name, record))| device_file::Coupler {
-                        name,
-                        record,
-                        control: 2 * index,
-                        target: 2 * index + 1,
-                    })
-                    .collect();
-                let records = get_run_records(node, records, &sweeps, point);
-                get_device_file_with(&records, &couplers, Readout::Iq)
-            })
-            .collect::<Result<Vec<_>, Error>>()?;
-        let compiled = (outer.iter().zip(&device_files))
-            .map(|(point, device_file)| {
-                let run_sweeps = get_run_sweeps(node, &sweeps, point);
-                let run_records = get_run_records(node, records, &sweeps, point);
-                let inputs = get_inputs(node, &run_records, &run_sweeps)?;
-                compile(
-                    node,
-                    &run_sweeps,
-                    &inputs,
-                    device_file,
-                    repetitions,
-                    &self.config,
-                )
-                .map_err(|error| match node.outer_sweeps {
-                    0 => error,
-                    _ => Error::new(
-                        error.kind,
-                        format!(
-                            "the run of {}: {}",
-                            get_run_name(node, &run_sweeps),
-                            error.message
-                        ),
-                    ),
-                })
-            })
-            .collect::<Result<Vec<_>, Error>>()?;
+        let mut device_files = Vec::new();
+        for point in &outer {
+            let records = get_run_records(node, records, &sweeps, point);
+            device_files.push(get_run_device_file(&records, couplers)?);
+        }
+        let mut compiled = Vec::new();
+        for (point, device_file) in outer.iter().zip(&device_files) {
+            let run_sweeps = get_run_sweeps(node, &sweeps, point);
+            let run_records = get_run_records(node, records, &sweeps, point);
+            let inputs = get_inputs(node, &run_records, &run_sweeps)?;
+            let program = compile(
+                node,
+                &run_sweeps,
+                &inputs,
+                device_file,
+                repetitions,
+                &self.config,
+            )
+            .map_err(|error| name_run(node, &run_sweeps, error))?;
+            compiled.push(program);
+        }
         Ok(Prepared {
             count: get_point_count(&inner),
             sweeps,
@@ -204,24 +177,24 @@ impl Session {
             }
         }
         for (name, instructions) in &compiled.clusters {
-            self.clusters
-                .get_mut(name)
-                .expect("checked above")
-                .prepare(instructions)?;
+            self.get_cluster(name).prepare(instructions)?;
         }
         for (name, instructions) in &compiled.clusters {
-            self.clusters
-                .get_mut(name)
-                .expect("checked above")
-                .start(instructions)?;
+            self.get_cluster(name).start(instructions)?;
         }
         let mut results = BTreeMap::new();
         for (name, instructions) in &compiled.clusters {
-            let cluster = self.clusters.get_mut(name).expect("checked above");
-            cluster.wait_done(instructions, program.duration + self.config.timeout)?;
+            let limit = program.duration + self.config.timeout;
+            let cluster = self.get_cluster(name);
+            cluster.wait_done(instructions, limit)?;
             results.extend(cluster.get_results(instructions)?);
         }
         Ok(results)
+    }
+
+    /// The cluster of a name that [`Self::run`] has found among the session's.
+    fn get_cluster(&mut self, name: &str) -> &mut Cluster {
+        self.clusters.get_mut(name).expect("checked above")
     }
 }
 
@@ -241,6 +214,7 @@ pub(super) struct Prepared {
 }
 
 /// Each repetition's measurement into a bit of `measured`.
+// The values returned are the results' own, borrowed: they are copied only into the dataset.
 fn get_shots(
     results: &BTreeMap<String, AcquisitionResult>,
     bit: usize,
@@ -287,4 +261,50 @@ fn get_averages(
             format!("{label} was not measured as points in the IQ plane"),
         )),
     }
+}
+
+/// That a run of the `inner` sweeps keeps no more acquisitions than a module holds.
+fn check_bins(node: &Node, inner: &[Sweeps], repetitions: u32) -> Result<(), Error> {
+    // A node that keeps its shots has a bin for each; one that does not, a bin a point, which the instrument
+    // averages the repetitions into.
+    let kept = if node.keeps_shots { repetitions } else { 1 };
+    let bins = inner.len() as u64 * get_point_count(inner) as u64 * u64::from(kept);
+    if bins > MAX_BINS {
+        return Err(Error::invalid_input(format!(
+            "it would keep {bins} acquisitions, over the {MAX_BINS} a module holds: \
+             sweep fewer points or repeat fewer times"
+        )));
+    }
+    Ok(())
+}
+
+/// The device file of one run: its qubits' records, and each coupler between two of them in a row.
+fn get_run_device_file(
+    records: &[(String, Record)],
+    couplers: &[(String, Record)],
+) -> Result<String, Error> {
+    let couplers: Vec<device_file::Coupler> = (couplers.iter().enumerate())
+        .map(|(index, (name, record))| device_file::Coupler {
+            name,
+            record,
+            control: 2 * index,
+            target: 2 * index + 1,
+        })
+        .collect();
+    get_device_file_with(records, &couplers, Readout::Iq)
+}
+
+/// Names the run in a compile error, where the node has more than one.
+fn name_run(node: &Node, run_sweeps: &[Sweeps], error: Error) -> Error {
+    if node.outer_sweeps == 0 {
+        return error;
+    }
+    Error::new(
+        error.kind,
+        format!(
+            "the run of {}: {}",
+            get_run_name(node, run_sweeps),
+            error.message
+        ),
+    )
 }

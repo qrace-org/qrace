@@ -59,12 +59,28 @@ type Rotation = [[i8; 3]; 3];
 
 /// The rotation of each element, and its products: `PRODUCTS[then][first]` is the element that is `first`
 /// followed by `then`.
-static TABLES: LazyLock<([Rotation; COUNT], [[usize; COUNT]; COUNT])> = LazyLock::new(|| {
-    let rotations: [Rotation; COUNT] = std::array::from_fn(|element| {
-        (TURNS[element].iter()).fold(IDENTITY, |rotation, (theta, phi)| {
-            multiply(&get_turn(*theta, *phi), &rotation)
+// `LazyLock`: worked out once, when first used, and then shared by every thread.
+static TABLES: LazyLock<([Rotation; COUNT], [[usize; COUNT]; COUNT])> = LazyLock::new(get_tables);
+
+const IDENTITY: Rotation = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+
+/// A right-handed turn by `theta` quarter turns about the axis at `phi` quarter turns from x.
+fn get_turn(theta: i8, phi: i8) -> Rotation {
+    let (cos, sin) = get_cos_sin(theta);
+    // Rodrigues' formula about (a, b, 0), a and b each 0 or ±1.
+    let (a, b) = get_cos_sin(phi);
+    let axis = [a, b, 0];
+    let cross = [[0, 0, b], [0, 0, -a], [-b, a, 0]];
+    std::array::from_fn(|row| {
+        std::array::from_fn(|column| {
+            let identity = i8::from(row == column);
+            cos * identity + sin * cross[row][column] + (1 - cos) * axis[row] * axis[column]
         })
-    });
+    })
+}
+
+fn get_tables() -> ([Rotation; COUNT], [[usize; COUNT]; COUNT]) {
+    let rotations: [Rotation; COUNT] = std::array::from_fn(get_element_rotation);
     let products = std::array::from_fn(|then| {
         std::array::from_fn(|first| {
             let product = multiply(&rotations[then], &rotations[first]);
@@ -74,33 +90,25 @@ static TABLES: LazyLock<([Rotation; COUNT], [[usize; COUNT]; COUNT])> = LazyLock
         })
     });
     (rotations, products)
-});
+}
 
-const IDENTITY: Rotation = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+/// The element's turns, one after another.
+fn get_element_rotation(element: usize) -> Rotation {
+    let mut rotation = IDENTITY;
+    for (theta, phi) in TURNS[element] {
+        rotation = multiply(&get_turn(*theta, *phi), &rotation);
+    }
+    rotation
+}
 
-/// A right-handed turn by `theta` quarter turns about the axis at `phi` quarter turns from x.
-fn get_turn(theta: i8, phi: i8) -> Rotation {
-    let (cos, sin) = match theta.rem_euclid(4) {
+/// The cosine and sine of `quarters` quarter turns.
+fn get_cos_sin(quarters: i8) -> (i8, i8) {
+    match quarters.rem_euclid(4) {
         0 => (1, 0),
         1 => (0, 1),
         2 => (-1, 0),
         _ => (0, -1),
-    };
-    // Rodrigues' formula about (a, b, 0), a and b each 0 or ±1.
-    let (a, b) = match phi.rem_euclid(4) {
-        0 => (1, 0),
-        1 => (0, 1),
-        2 => (-1, 0),
-        _ => (0, -1),
-    };
-    let axis = [a, b, 0];
-    let cross = [[0, 0, b], [0, 0, -a], [-b, a, 0]];
-    std::array::from_fn(|row| {
-        std::array::from_fn(|column| {
-            let identity = i8::from(row == column);
-            cos * identity + sin * cross[row][column] + (1 - cos) * axis[row] * axis[column]
-        })
-    })
+    }
 }
 
 fn multiply(left: &Rotation, right: &Rotation) -> Rotation {
@@ -136,14 +144,6 @@ pub fn get_rotation(element: usize) -> [[i8; 3]; 3] {
     TABLES.0[element]
 }
 
-/// A sequence of `length` random elements, each followed by `interleaved` if there is one, and with
-/// `inverted` the element that inverts the rest after them, as tergite-tuner's
-/// `randomized_benchmarking_sequence`. The elements are drawn from `random`, so that sequences drawn one
-/// after another from it differ.
-///
-/// # Panics
-///
-/// If `interleaved` is not an element, or the sequence would not fit in memory.
 pub fn get_sequence(
     length: usize,
     interleaved: Option<usize>,
@@ -156,7 +156,10 @@ pub fn get_sequence(
         sequence.extend(interleaved);
     }
     if inverted {
-        let net = (sequence.iter()).fold(0, |net, element| get_product(*element, net));
+        let mut net = 0;
+        for element in &sequence {
+            net = get_product(*element, net);
+        }
         sequence.push(get_inverse(net));
     }
     sequence

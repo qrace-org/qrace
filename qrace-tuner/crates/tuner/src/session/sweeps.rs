@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use crate::Error;
 use crate::config::SessionConfig;
 use crate::nodes::Node;
-use crate::state::{Record, get_value};
+use crate::state::{Record, get_value, set_value};
 
 /// A qubit's points of each sweep of a node.
 pub(super) type Sweeps = (String, Vec<Vec<f64>>);
@@ -28,55 +28,29 @@ pub(super) fn get_sweeps(
     records: &[(String, Record)],
     config: &SessionConfig,
 ) -> Result<Vec<Sweeps>, Error> {
-    let sweeps = (records.iter())
-        .map(|(qubit, record)| {
-            Ok((
-                qubit.clone(),
-                (node.get_points)(qubit, record, &config.device)?,
-            ))
-        })
-        .collect::<Result<Vec<_>, Error>>()?;
-    let get_counts = |points: &[Vec<f64>]| points.iter().map(Vec::len).collect::<Vec<_>>();
-    let counts: Vec<Vec<usize>> = sweeps
-        .iter()
-        .map(|(_, points)| get_counts(points))
-        .collect();
-    if let Some((qubit, points)) =
-        (sweeps.iter()).find(|(_, points)| points.iter().any(Vec::is_empty))
-    {
-        let empty: Vec<&str> = (node.sweeps.iter().zip(points))
-            .filter(|(_, points)| points.is_empty())
-            .map(|(name, _)| *name)
-            .collect();
-        return Err(Error::invalid_input(format!(
-            "it sweeps no points of {empty:?} for {qubit}: each sweep needs at least one"
-        )));
+    let mut sweeps = Vec::new();
+    for (qubit, record) in records {
+        let points = (node.get_points)(qubit, record, &config.device)?;
+        sweeps.push((qubit.clone(), points));
     }
-    if counts.windows(2).any(|pair| pair[0] != pair[1]) || counts[0].len() != node.sweeps.len() {
-        return Err(Error::invalid_input(format!(
-            "it sweeps {counts:?} points for the qubits: each must sweep as many"
-        )));
-    }
+    check_points(node, &sweeps)?;
     Ok(sweeps)
 }
 
 /// The index of each outer point, the first sweep slowest; one of none where the node has no outer sweeps.
 pub(super) fn get_outer_points(node: &Node, sweeps: &[Sweeps]) -> Vec<Vec<usize>> {
-    let counts: Vec<usize> = sweeps[0].1[..node.outer_sweeps]
-        .iter()
-        .map(Vec::len)
-        .collect();
     let mut points = vec![Vec::new()];
-    for count in counts {
-        points = (points.into_iter())
-            .flat_map(|point| {
-                (0..count).map(move |index| {
-                    let mut point = point.clone();
-                    point.push(index);
-                    point
-                })
-            })
-            .collect();
+    for values in &sweeps[0].1[..node.outer_sweeps] {
+        // Each point so far, once for each value of this sweep.
+        let mut longer = Vec::new();
+        for point in &points {
+            for index in 0..values.len() {
+                let mut point: Vec<usize> = point.clone();
+                point.push(index);
+                longer.push(point);
+            }
+        }
+        points = longer;
     }
     points
 }
@@ -90,37 +64,25 @@ pub(super) fn get_run_records(
 ) -> Vec<(String, Record)> {
     (records.iter().zip(sweeps))
         .map(|((qubit, record), (_, points))| {
-            let mut record = record.clone();
-            for (field, from) in node.reads_from {
-                if let Some(value) = get_value(&record, from).cloned() {
-                    crate::state::set_value(&mut record, field, value);
-                }
-            }
-            for (sweep, field) in node.outer_fields {
-                let index = node.sweeps.iter().position(|name| name == sweep);
-                if let Some(&point) = index.and_then(|index| outer.get(index)) {
-                    let value = points[index.expect("found above")][point];
-                    crate::state::set_value(&mut record, field, json!(value));
-                }
-            }
-            (qubit.clone(), record)
+            (qubit.clone(), get_run_record(node, record, points, outer))
         })
         .collect()
 }
 
 /// The sweeps of one run: each outer sweep cut to its point at `outer`, the inner ones whole.
 pub(super) fn get_run_sweeps(node: &Node, sweeps: &[Sweeps], outer: &[usize]) -> Vec<Sweeps> {
-    (sweeps.iter())
-        .map(|(qubit, points)| {
-            let points = (points.iter().enumerate())
-                .map(|(index, values)| match outer.get(index) {
-                    Some(&point) if index < node.outer_sweeps => vec![values[point]],
-                    _ => values.clone(),
-                })
-                .collect();
-            (qubit.clone(), points)
-        })
-        .collect()
+    let mut run_sweeps = Vec::new();
+    for (qubit, points) in sweeps {
+        let mut cut = Vec::new();
+        for (index, values) in points.iter().enumerate() {
+            match outer.get(index) {
+                Some(&point) if index < node.outer_sweeps => cut.push(vec![values[point]]),
+                _ => cut.push(values.clone()),
+            }
+        }
+        run_sweeps.push((qubit.clone(), cut));
+    }
+    run_sweeps
 }
 
 /// How many points a qubit has: the product of its sweeps'.
@@ -155,11 +117,63 @@ pub(super) fn get_inputs(
             array.push(values);
         }
     }
+    check_input_names(node, &names)?;
+    Ok(pad_inputs(names, arrays))
+}
+
+/// That each sweep of each qubit has a point, and the qubits sweep as many as each other.
+fn check_points(node: &Node, sweeps: &[Sweeps]) -> Result<(), Error> {
+    let mut counts: Vec<Vec<usize>> = Vec::new();
+    for (_, points) in sweeps {
+        counts.push(points.iter().map(Vec::len).collect());
+    }
+    let empty_of = (sweeps.iter()).find(|(_, points)| points.iter().any(Vec::is_empty));
+    if let Some((qubit, points)) = empty_of {
+        let mut empty = Vec::new();
+        for (name, points) in node.sweeps.iter().zip(points) {
+            if points.is_empty() {
+                empty.push(*name);
+            }
+        }
+        return Err(Error::invalid_input(format!(
+            "it sweeps no points of {empty:?} for {qubit}: each sweep needs at least one"
+        )));
+    }
+    if counts.windows(2).any(|pair| pair[0] != pair[1]) || counts[0].len() != node.sweeps.len() {
+        return Err(Error::invalid_input(format!(
+            "it sweeps {counts:?} points for the qubits: each must sweep as many"
+        )));
+    }
+    Ok(())
+}
+
+/// One qubit's record for the run at `outer`: the fields the node reads from others copied, then its outer
+/// fields set to the run's points.
+fn get_run_record(node: &Node, record: &Record, points: &[Vec<f64>], outer: &[usize]) -> Record {
+    let mut record = record.clone();
+    for (field, from) in node.reads_from {
+        if let Some(value) = get_value(&record, from).cloned() {
+            set_value(&mut record, field, value);
+        }
+    }
+    for (sweep, field) in node.outer_fields {
+        let Some(index) = node.sweeps.iter().position(|name| name == sweep) else {
+            continue;
+        };
+        if let Some(&point) = outer.get(index) {
+            set_value(&mut record, field, json!(points[index][point]));
+        }
+    }
+    record
+}
+
+/// That each input's name is one a program can take.
+fn check_input_names(node: &Node, names: &[&str]) -> Result<(), Error> {
     for (index, name) in names.iter().enumerate() {
-        let is_taken = names[..index].contains(name)
-            || ["elements", "points"].contains(name)
-            || (node.sweeps.iter())
-                .any(|sweep| *name == *sweep || *name == format!("{sweep}_points"));
+        let is_sweep =
+            (node.sweeps.iter()).any(|sweep| *name == *sweep || *name == format!("{sweep}_points"));
+        let is_taken =
+            names[..index].contains(name) || ["elements", "points"].contains(name) || is_sweep;
         if is_taken || !is_identifier(name) {
             return Err(Error::invalid_input(format!(
                 "{}'s inputs name {name:?}: an input's name is an identifier that no other input, sweep, \
@@ -168,6 +182,11 @@ pub(super) fn get_inputs(
             )));
         }
     }
+    Ok(())
+}
+
+/// Each input's array over the elements, and its length as `<name>_points`.
+fn pad_inputs(names: Vec<&str>, arrays: Vec<Vec<Vec<f64>>>) -> Vec<(String, Value)> {
     let mut inputs = Vec::new();
     for (name, mut array) in names.into_iter().zip(arrays) {
         // An array of OpenQASM has at least one element in each dimension.
@@ -178,27 +197,27 @@ pub(super) fn get_inputs(
         inputs.push((name.to_string(), json!(array)));
         inputs.push((format!("{name}_points"), json!(length)));
     }
-    Ok(inputs)
+    inputs
 }
 
 /// Whether `name` is an identifier of OpenQASM: a letter or `_`, then letters, digits and `_`.
 fn is_identifier(name: &str) -> bool {
     let mut characters = name.chars();
-    characters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+    let Some(first) = characters.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
         && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
 }
 
 /// Where a run is in the node's outer sweeps, for its errors: each outer sweep's value of each qubit.
 pub(super) fn get_run_name(node: &Node, sweeps: &[Sweeps]) -> String {
-    (node.sweeps[..node.outer_sweeps].iter().enumerate())
-        .map(|(index, name)| {
-            let values: Vec<String> = (sweeps.iter())
-                .map(|(qubit, points)| format!("{qubit} {}", points[index][0]))
-                .collect();
-            format!("{name} {}", values.join(", "))
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
+    let mut parts = Vec::new();
+    for (index, name) in node.sweeps[..node.outer_sweeps].iter().enumerate() {
+        let values: Vec<String> = (sweeps.iter())
+            .map(|(qubit, points)| format!("{qubit} {}", points[index][0]))
+            .collect();
+        parts.push(format!("{name} {}", values.join(", ")));
+    }
+    parts.join("; ")
 }

@@ -89,10 +89,14 @@ impl DeviceState {
 }
 
 /// The value at a colon-separated `path`, such as `measure:pulse_amp`.
+// `'a`: the value returned is the record's own, borrowed, not a copy.
 pub fn get_value<'a>(record: &'a Record, path: &str) -> Option<&'a Value> {
     let mut segments = path.split(':');
-    let first = record.get(segments.next()?)?;
-    segments.try_fold(first, |value, segment| value.as_object()?.get(segment))
+    let mut value = record.get(segments.next()?)?;
+    for segment in segments {
+        value = value.as_object()?.get(segment)?;
+    }
+    Some(value)
 }
 
 /// The number at `path`, or an error that names the element and the path.
@@ -150,10 +154,10 @@ pub fn merge(target: &mut Record, source: &Record) {
     for (field, value) in source {
         match value {
             Value::Object(table) => {
-                let mut nested = get_value(target, field)
-                    .and_then(Value::as_object)
-                    .cloned()
-                    .unwrap_or_default();
+                let mut nested = match get_value(target, field) {
+                    Some(Value::Object(existing)) => existing.clone(),
+                    _ => Map::new(),
+                };
                 merge(&mut nested, table);
                 set_value(target, field, Value::Object(nested));
             }

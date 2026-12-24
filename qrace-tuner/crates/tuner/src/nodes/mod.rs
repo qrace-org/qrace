@@ -57,6 +57,9 @@ use common::VARIABLE_PREFIX;
 
 /// A node, as data.
 ///
+/// Each node is a constant of this struct: its functions are plain function pointers, and `'static` marks what
+/// is written into the program itself, so a node can be passed about without copying or freeing it.
+///
 /// Its program sweeps each element through its points as an `input`, and measures each point into the bit
 /// `measured[element * points + point]`. Its inputs are `elements`, `points`, and the sweep: an array of
 /// each element's points, under the name of the sweep.
@@ -277,21 +280,7 @@ impl Node {
     /// The node's analysis of `element` in `dataset`, once its variable is over the node's sweeps in their
     /// order; a fit whose value is not finite fails it.
     pub fn analyse_dataset(&self, dataset: &Dataset, element: &str) -> Result<Fits, Error> {
-        let name = format!("{VARIABLE_PREFIX}{element}");
-        if let Some(variable) = dataset.variables.get(&name) {
-            let mut expected: Vec<String> = (self.sweeps.iter())
-                .map(|sweep| format!("{sweep}{element}"))
-                .collect();
-            if self.keeps_shots {
-                expected.push(format!("shots{element}"));
-            }
-            if variable.axes != expected {
-                return Err(Error::invalid_input(format!(
-                    "{name} is over {:?}, where {} analyses one over {expected:?}",
-                    variable.axes, self.name
-                )));
-            }
-        }
+        self.check_axes(dataset, element)?;
         let fits = (self.analyse)(dataset, element)?;
         if let Some((fit, value)) = fits.iter().find(|(_, fit)| !fit.value.is_finite()) {
             return Err(Error::analysis_failed(format!(
@@ -300,5 +289,27 @@ impl Node {
             )));
         }
         Ok(fits)
+    }
+
+    /// That the element's variable, if the dataset has one, is over the node's sweeps in their order, then its
+    /// shots if the node keeps them.
+    fn check_axes(&self, dataset: &Dataset, element: &str) -> Result<(), Error> {
+        let name = format!("{VARIABLE_PREFIX}{element}");
+        let Some(variable) = dataset.variables.get(&name) else {
+            return Ok(());
+        };
+        let mut expected: Vec<String> = (self.sweeps.iter())
+            .map(|sweep| format!("{sweep}{element}"))
+            .collect();
+        if self.keeps_shots {
+            expected.push(format!("shots{element}"));
+        }
+        if variable.axes != expected {
+            return Err(Error::invalid_input(format!(
+                "{name} is over {:?}, where {} analyses one over {expected:?}",
+                variable.axes, self.name
+            )));
+        }
+        Ok(())
     }
 }

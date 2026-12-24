@@ -14,15 +14,15 @@
 
 use std::fs;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::nodes::{Element, Node};
 use crate::state::{DeviceState, ERROR_SUFFIX, Record, Status, remove_value, set_value};
-use crate::{Error, ErrorKind, Fits};
+use crate::{Error, ErrorKind, Fit, Fits};
 
 use super::datasets::{DatasetElement, get_dataset};
 use super::output::{RESULTS_FILE, check_node_folder, write_file};
-use super::{NodeRun, PARKING_CURRENT, Session};
+use super::{NodeRun, PARKING_CURRENT, Session, get_parking_current};
 
 impl Session {
     /// Runs `node` for `elements`; an error names the node.
@@ -42,61 +42,101 @@ impl Session {
         node: &'static Node,
         elements: &[String],
     ) -> Result<NodeRun, Error> {
-        // A folder that cannot be written is found before the instruments run, not after.
-        if let Some(folder) = &self.config.output {
-            fs::create_dir_all(folder).map_err(|error| {
-                Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
-            })?;
-            write_file(&folder.join(RESULTS_FILE), &self.state.to_json())?;
-            check_node_folder(&folder.join(node.name))?;
-        }
-        let (run, device_file) = match node.element {
-            Element::Qubit => {
-                let records = self.get_node_records(node, elements)?;
-                let measured = self.measure_apart(node, &records)?;
-                let parts: Vec<DatasetElement> =
-                    (records.iter().zip(measured.sweeps).zip(measured.values))
-                        .map(|(((qubit, record), (_, points)), values)| DatasetElement {
-                            key: qubit.clone(),
-                            attributes: [("qubit".to_string(), json!(qubit))].into(),
-                            record: record.clone(),
-                            points,
-                            values,
-                        })
-                        .collect();
-                let dataset = get_dataset(node, node.sweeps, parts);
-                let fits = (elements.iter())
-                    .map(|qubit| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
-                    .collect();
-                (NodeRun { dataset, fits }, measured.device_file)
-            }
-            Element::Coupler {
-                get_currents,
-                search,
-            } => self.run_couplers(node, elements, get_currents, search)?,
-            Element::CouplerFit => self.fit_couplers(node, elements)?,
-        };
+        self.check_output(node)?;
+        let (run, device_file) = self.measure_node(node, elements)?;
         let mut state = self.state.clone();
         store(&mut state, node, &run);
         self.write_run(node, &run, &device_file, &state)?;
         // A coupler whose parking current the node found is parked at it, as `open` parks it.
-        let parked: Vec<(String, f64)> = (run.fits.iter())
-            .filter(|(_, fits)| node.element.is_coupler() && fits.is_ok())
-            .filter_map(|(coupler, _)| {
-                let current = state
-                    .couplers
-                    .get(coupler)?
-                    .get(PARKING_CURRENT)?
-                    .as_f64()?;
-                let before = (self.state.couplers.get(coupler))
-                    .and_then(|record| record.get(PARKING_CURRENT))
-                    .and_then(Value::as_f64);
-                (before != Some(current)).then(|| (coupler.clone(), current))
-            })
+        let parked = self.get_newly_parked(node, &run, &state);
+        self.ramp_to_parking(node, &parked)?;
+        self.state = state;
+        for (coupler, _) in parked {
+            self.set_parked(node, &coupler)?;
+        }
+        Ok(run)
+    }
+
+    /// That the node's results can be written: a folder that cannot be is found before the instruments run,
+    /// not after.
+    fn check_output(&self, node: &Node) -> Result<(), Error> {
+        let Some(folder) = &self.config.output else {
+            return Ok(());
+        };
+        fs::create_dir_all(folder)
+            .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", folder.display())))?;
+        write_file(&folder.join(RESULTS_FILE), &self.state.to_json())?;
+        check_node_folder(&folder.join(node.name))
+    }
+
+    /// Measures and analyses `elements`, as the node's kind of element says: the run, and its device file.
+    fn measure_node(
+        &mut self,
+        node: &'static Node,
+        elements: &[String],
+    ) -> Result<(NodeRun, String), Error> {
+        match node.element {
+            Element::Qubit => self.run_qubits(node, elements),
+            Element::Coupler {
+                get_currents,
+                search,
+            } => self.run_couplers(node, elements, get_currents, search),
+            Element::CouplerFit => self.fit_couplers(node, elements),
+        }
+    }
+
+    /// Runs a qubit node: its qubits measured, gathered into one dataset, and each analysed.
+    fn run_qubits(&mut self, node: &Node, qubits: &[String]) -> Result<(NodeRun, String), Error> {
+        let records = self.get_node_records(node, qubits)?;
+        let measured = self.measure_apart(node, &records)?;
+        let mut parts = Vec::new();
+        for (((qubit, record), (_, points)), values) in
+            records.iter().zip(measured.sweeps).zip(measured.values)
+        {
+            parts.push(DatasetElement {
+                key: qubit.clone(),
+                attributes: [("qubit".to_string(), json!(qubit))].into(),
+                record: record.clone(),
+                points,
+                values,
+            });
+        }
+        let dataset = get_dataset(node, node.sweeps, parts);
+        let fits = (qubits.iter())
+            .map(|qubit| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
             .collect();
-        // The coupler is ramped before the state says it is there, and never beyond its DAC's max_current,
-        // whichever node stored the current.
-        for (coupler, current) in &parked {
+        Ok((NodeRun { dataset, fits }, measured.device_file))
+    }
+
+    /// The couplers whose parking current the run found to be a new one, each with that current.
+    fn get_newly_parked(
+        &self,
+        node: &Node,
+        run: &NodeRun,
+        state: &DeviceState,
+    ) -> Vec<(String, f64)> {
+        let mut parked = Vec::new();
+        if !node.element.is_coupler() {
+            return parked;
+        }
+        for (coupler, fits) in &run.fits {
+            if fits.is_err() {
+                continue;
+            }
+            let Some(current) = get_parking_current(state, coupler) else {
+                continue;
+            };
+            if get_parking_current(&self.state, coupler) != Some(current) {
+                parked.push((coupler.clone(), current));
+            }
+        }
+        parked
+    }
+
+    /// Ramps each coupler to its new parking current. A coupler is ramped before the state says it is there,
+    /// and never beyond its DAC's max_current, whichever node stored the current: all are checked first.
+    fn ramp_to_parking(&mut self, node: &Node, parked: &[(String, f64)]) -> Result<(), Error> {
+        for (coupler, current) in parked {
             let dac = self.get_dac(coupler)?;
             if current.abs() > dac.max_current {
                 return Err(Error::invalid_input(format!(
@@ -106,16 +146,12 @@ impl Session {
                 )));
             }
         }
-        for (coupler, current) in &parked {
+        for (coupler, current) in parked {
             let dac = self.get_dac(coupler)?;
             self.get_rack()?
                 .set_current(dac.module, dac.dac, *current)?;
         }
-        self.state = state;
-        for (coupler, _) in parked {
-            self.set_parked(node, &coupler)?;
-        }
-        Ok(run)
+        Ok(())
     }
 }
 
@@ -140,40 +176,51 @@ fn store(state: &mut DeviceState, node: &Node, run: &NodeRun) {
 }
 
 /// Stores each of the node's fits; a field whose fit the run did not find, or found with no error, loses
-/// what an earlier run stored, which it no longer stands beside. A list is fits `<fit>[]`, its length, and
-/// `<fit>[<index>]`, each item, stored as an array.
+/// what an earlier run stored, which it no longer stands beside.
 fn store_fits(record: &mut Record, node: &Node, fits: &Fits) {
     for (fit, field) in node.stored {
-        let error_field = format!("{field}{ERROR_SUFFIX}");
-        if let Some(count) = fits.get(&format!("{fit}[]")) {
-            let items: Vec<Option<&crate::Fit>> = (0..count.value as usize)
-                .map(|index| fits.get(&format!("{fit}[{index}]")))
-                .collect();
-            let values: Vec<f64> = items.iter().flatten().map(|item| item.value).collect();
-            set_value(record, field, json!(values));
-            let errors: Vec<f64> = items
-                .iter()
-                .flatten()
-                .filter_map(|item| item.error)
-                .collect();
-            match errors.len() == values.len() && !values.is_empty() {
-                true => set_value(record, &error_field, json!(errors)),
-                false => remove_value(record, &error_field),
-            }
-            continue;
+        // A list is fits `<fit>[]`, its length, and `<fit>[<index>]`, each item.
+        match fits.get(&format!("{fit}[]")) {
+            Some(count) => store_list(record, field, fits, fit, count.value as usize),
+            None => store_value(record, field, fits.get(*fit)),
         }
-        match fits.get(*fit) {
-            Some(fit) => {
-                set_value(record, field, json!(fit.value));
-                match fit.error {
-                    Some(error) => set_value(record, &error_field, json!(error)),
-                    None => remove_value(record, &error_field),
-                }
+    }
+}
+
+/// Stores the `count` items of the list `fit` as an array, and their errors if each has one.
+fn store_list(record: &mut Record, field: &str, fits: &Fits, fit: &str, count: usize) {
+    let mut values = Vec::new();
+    let mut errors = Vec::new();
+    for index in 0..count {
+        if let Some(item) = fits.get(&format!("{fit}[{index}]")) {
+            values.push(item.value);
+            if let Some(error) = item.error {
+                errors.push(error);
             }
-            None => {
-                remove_value(record, field);
-                remove_value(record, &error_field);
+        }
+    }
+    set_value(record, field, json!(values));
+    let error_field = format!("{field}{ERROR_SUFFIX}");
+    match errors.len() == values.len() && !values.is_empty() {
+        true => set_value(record, &error_field, json!(errors)),
+        false => remove_value(record, &error_field),
+    }
+}
+
+/// Stores one fit's value and error, or removes both where the run did not find it.
+fn store_value(record: &mut Record, field: &str, fit: Option<&Fit>) {
+    let error_field = format!("{field}{ERROR_SUFFIX}");
+    match fit {
+        Some(fit) => {
+            set_value(record, field, json!(fit.value));
+            match fit.error {
+                Some(error) => set_value(record, &error_field, json!(error)),
+                None => remove_value(record, &error_field),
             }
+        }
+        None => {
+            remove_value(record, field);
+            remove_value(record, &error_field);
         }
     }
 }

@@ -13,10 +13,13 @@
 //! `ro_amplitude_three_state_optimization`: the readout amplitude whose single shots tell 0, 1 and 2 apart
 //! best, and the boundaries that tell them apart there.
 
+use num_complex::Complex64;
+
 use super::common::{get_linspace, get_number_or, get_points, get_variable};
 use super::three_state_discrimination::{check_states, get_discriminant, get_fits};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
+use crate::fit::discriminant::ThreeStates;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
@@ -90,6 +93,9 @@ fn get_sweeps(
     ])
 }
 
+/// What [`get_discriminants`] finds.
+type Discriminants = (Vec<Option<(ThreeStates, f64)>>, Option<Error>);
+
 /// At each amplitude, the discriminant of the three states' shots and its assignment fidelity, as
 /// tergite-tuner's; `pulse_amp` is the lowest amplitude of the highest. Its boundaries are
 /// `three_state_discrimination`'s.
@@ -102,28 +108,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     };
     check_states(states, qubit)?;
     let count = shots.len();
-    // An amplitude whose shots are told apart no better than chance is passed over; too few shots are not.
-    let mut fitted = Vec::new();
-    let mut failure = None;
-    for shots in values.chunks(3 * count) {
-        match get_discriminant(shots, count) {
-            Ok(found) => fitted.push(Some(found)),
-            Err(error) if error.kind == crate::ErrorKind::AnalysisFailed => {
-                fitted.push(None);
-                failure = Some(error);
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    let mut best: Option<(usize, f64)> = None;
-    for (index, found) in fitted.iter().enumerate() {
-        if let Some((_, fidelity)) = found
-            && best.is_none_or(|(_, highest)| *fidelity > highest)
-        {
-            best = Some((index, *fidelity));
-        }
-    }
-    let Some((index, _)) = best else {
+    let (fitted, failure) = get_discriminants(values, count)?;
+    let Some(index) = find_first_best(&fitted) else {
         return Err(
             failure.unwrap_or_else(|| Error::invalid_input(format!("y{qubit} has no amplitudes")))
         );
@@ -148,4 +134,35 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         },
     );
     Ok(fits)
+}
+
+/// Each amplitude's discriminant and its fidelity, and why the last of those with none has none. An amplitude
+/// whose shots are told apart no better than chance is passed over; too few shots are not.
+fn get_discriminants(values: &[Complex64], count: usize) -> Result<Discriminants, Error> {
+    let mut fitted = Vec::new();
+    let mut failure = None;
+    for shots in values.chunks(3 * count) {
+        match get_discriminant(shots, count) {
+            Ok(found) => fitted.push(Some(found)),
+            Err(error) if error.kind == crate::ErrorKind::AnalysisFailed => {
+                fitted.push(None);
+                failure = Some(error);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok((fitted, failure))
+}
+
+/// The first amplitude of the highest fidelity.
+fn find_first_best(fitted: &[Option<(ThreeStates, f64)>]) -> Option<usize> {
+    let mut best: Option<(usize, f64)> = None;
+    for (index, found) in fitted.iter().enumerate() {
+        if let Some((_, fidelity)) = found
+            && best.is_none_or(|(_, highest)| *fidelity > highest)
+        {
+            best = Some((index, *fidelity));
+        }
+    }
+    best.map(|(index, _)| index)
 }

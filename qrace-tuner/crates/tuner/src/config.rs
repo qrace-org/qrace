@@ -41,12 +41,10 @@ pub enum Format {
 impl Format {
     /// The format a file's extension names: `.json` or `.toml`.
     pub fn from_path(path: &Path) -> Result<Self, Error> {
-        let extension = (path.extension())
-            .and_then(|extension| extension.to_str())
-            .map(str::to_ascii_lowercase);
-        match extension.as_deref() {
-            Some("json") => Ok(Self::Json),
-            Some("toml") => Ok(Self::Toml),
+        let extension = path.extension().unwrap_or_default();
+        match extension.to_string_lossy().to_ascii_lowercase().as_str() {
+            "json" => Ok(Self::Json),
+            "toml" => Ok(Self::Toml),
             _ => Err(Error::invalid_input(format!(
                 "{}: the file must end in .json or .toml",
                 path.display()
@@ -56,6 +54,7 @@ impl Format {
 }
 
 /// Reads the text of a document, `what`, refusing what is not one.
+// `T` is whichever document the caller expects; `DeserializeOwned` says it keeps no borrow of the text.
 pub(crate) fn parse<T: DeserializeOwned>(
     text: &str,
     format: Format,
@@ -235,50 +234,73 @@ impl From<SpiConfig> for BTreeMap<String, SpiDacFile> {
 
 /// A coupler's DAC from its section, with tergite-tuner's ramp and limit where it gives none.
 fn get_dac(coupler: &str, section: SpiDacFile) -> Result<SpiDac, Error> {
-    let invalid = |what: String| Error::invalid_input(format!("{coupler}: {what}"));
     if !MODULE_ADDRESSES.contains(&section.spi_module_number) {
-        return Err(invalid(format!(
-            "spi_module_number is {}, not an address from 1 to 15",
-            section.spi_module_number
-        )));
+        return Err(invalid_dac(
+            coupler,
+            format!(
+                "spi_module_number is {}, not an address from 1 to 15",
+                section.spi_module_number
+            ),
+        ));
     }
-    let dac = (DAC_NAMES.iter())
-        .position(|name| *name == section.dac_name)
-        .map(|dac| dac as u8)
-        .ok_or_else(|| {
-            invalid(format!(
+    let Some(dac) = DAC_NAMES.iter().position(|name| *name == section.dac_name) else {
+        return Err(invalid_dac(
+            coupler,
+            format!(
                 "dac_name is {:?}, not dac0, dac1, dac2 or dac3",
                 section.dac_name
-            ))
-        })?;
-    let get_positive = |value: Option<f64>, name: &str, default: f64| {
-        let value = value.unwrap_or(default);
-        if value.is_finite() && value > 0.0 {
-            Ok(value)
-        } else {
-            Err(invalid(format!("{name} is {value}: give a number above 0")))
-        }
+            ),
+        ));
     };
+    let get = |value, name, default| get_positive(coupler, value, name, default);
     let dac = SpiDac {
         module: section.spi_module_number,
-        dac,
-        ramp_rate: get_positive(section.ramp_rate, "ramp_rate", RAMP_RATE)?,
-        ramp_max_step: get_positive(section.ramp_max_step, "ramp_max_step", RAMP_MAX_STEP)?,
-        max_current: get_positive(section.max_current, "max_current", MAX_CURRENT)?,
+        dac: dac as u8,
+        ramp_rate: get(section.ramp_rate, "ramp_rate", RAMP_RATE)?,
+        ramp_max_step: get(section.ramp_max_step, "ramp_max_step", RAMP_MAX_STEP)?,
+        max_current: get(section.max_current, "max_current", MAX_CURRENT)?,
     };
+    check_limits(coupler, &dac)?;
+    Ok(dac)
+}
+
+fn invalid_dac(coupler: &str, what: String) -> Error {
+    Error::invalid_input(format!("{coupler}: {what}"))
+}
+
+/// The `value` the section gives for `name`, or `default`: above 0.
+fn get_positive(coupler: &str, value: Option<f64>, name: &str, default: f64) -> Result<f64, Error> {
+    let value = value.unwrap_or(default);
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        Err(invalid_dac(
+            coupler,
+            format!("{name} is {value}: give a number above 0"),
+        ))
+    }
+}
+
+fn check_limits(coupler: &str, dac: &SpiDac) -> Result<(), Error> {
     if dac.max_current > S4G_MAX_CURRENT {
-        return Err(invalid(format!(
-            "max_current is {} A: give at most an S4g's {S4G_MAX_CURRENT} A",
-            dac.max_current
-        )));
+        return Err(invalid_dac(
+            coupler,
+            format!(
+                "max_current is {} A: give at most an S4g's {S4G_MAX_CURRENT} A",
+                dac.max_current
+            ),
+        ));
     }
     if dac.ramp_max_step > dac.max_current {
-        return Err(invalid(format!(
-            "ramp_max_step is {} A, more than max_current, {} A: give at most it",
-            dac.ramp_max_step, dac.max_current
-        )));
+        return Err(invalid_dac(
+            coupler,
+            format!(
+                "ramp_max_step is {} A, more than max_current, {} A: give at most it",
+                dac.ramp_max_step, dac.max_current
+            ),
+        ));
     }
-    Ok(dac)
+    Ok(())
 }
 
 /// What a session needs: which qubits, the configurations, and where the instruments are.

@@ -37,24 +37,14 @@ const DEFAULT_MIN_DETUNING: f64 = 30e6;
 const TRANSITIONS: [&str; 2] = ["clock_freqs:f01", "clock_freqs:f12"];
 
 impl Session {
-    /// Measures the qubits of a qubit node in groups, each in a program of its own, none of whose qubits are
-    /// to be measured apart, and gathers what they measured in the order of `records`.
     pub(super) fn measure_apart(
         &mut self,
         node: &Node,
         records: &[(String, Record)],
     ) -> Result<Measured, Error> {
         let apart = self.get_apart(node)?;
-        let mut groups: Vec<Vec<usize>> = Vec::new();
-        for (index, (qubit, _)) in records.iter().enumerate() {
-            let is_free = |group: &Vec<usize>| {
-                !(group.iter()).any(|other| self.are_apart(qubit, &records[*other].0, apart))
-            };
-            match groups.iter_mut().find(|group| is_free(group)) {
-                Some(group) => group.push(index),
-                None => groups.push(vec![index]),
-            }
-        }
+        let groups = self.get_groups(records, apart);
+        // What was measured of each qubit, at its place in `records`: `None` until its group has run.
         let mut gathered: Vec<Option<(Sweeps, Vec<Complex64>)>> = vec![None; records.len()];
         let mut device_file = None;
         for group in &groups {
@@ -67,10 +57,13 @@ impl Session {
                 gathered[*index] = Some((sweeps, values));
             }
         }
-        let (sweeps, values) = gathered
-            .into_iter()
-            .map(|part| part.expect("every qubit is in a group"))
-            .unzip();
+        let mut sweeps = Vec::new();
+        let mut values = Vec::new();
+        for part in gathered {
+            let (qubit_sweeps, qubit_values) = part.expect("every qubit is in a group");
+            sweeps.push(qubit_sweeps);
+            values.push(qubit_values);
+        }
         Ok(Measured {
             sweeps,
             values,
@@ -78,24 +71,28 @@ impl Session {
         })
     }
 
+    /// The qubits, as places in `records`, in groups none of whose qubits are to be measured apart: each joins
+    /// the first group it can.
+    fn get_groups(&self, records: &[(String, Record)], apart: (f64, f64)) -> Vec<Vec<usize>> {
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for (index, (qubit, _)) in records.iter().enumerate() {
+            let is_free = |group: &Vec<usize>| {
+                !(group.iter()).any(|other| self.are_apart(qubit, &records[*other].0, apart))
+            };
+            match groups.iter_mut().find(|group| is_free(group)) {
+                Some(group) => group.push(index),
+                None => groups.push(vec![index]),
+            }
+        }
+        groups
+    }
+
     /// The node's `max_zz` and `min_detuning`, from its all section.
     pub(super) fn get_apart(&self, node: &Node) -> Result<(f64, f64), Error> {
         let overrides = self.config.nodes.get_overrides(node.name, "all");
-        let get = |name: &str, default: f64| -> Result<f64, Error> {
-            if overrides.get(name).is_none() {
-                return Ok(default);
-            }
-            let value = get_number(&overrides, "the all section", name)?;
-            if !(value.is_finite() && value >= 0.0) {
-                return Err(Error::invalid_input(format!(
-                    "{name} is {value}: give a frequency of 0 Hz or more"
-                )));
-            }
-            Ok(value)
-        };
         Ok((
-            get(MAX_ZZ, DEFAULT_MAX_ZZ)?,
-            get(MIN_DETUNING, DEFAULT_MIN_DETUNING)?,
+            get_frequency_or(&overrides, MAX_ZZ, DEFAULT_MAX_ZZ)?,
+            get_frequency_or(&overrides, MIN_DETUNING, DEFAULT_MIN_DETUNING)?,
         ))
     }
 
@@ -116,26 +113,53 @@ fn are_apart(
     if first == second {
         return false;
     }
-    let is_coupled = (couplers.iter()).any(|coupler| {
-        let Some(record) = state.couplers.get(coupler) else {
-            return false;
-        };
-        let roles: Vec<Option<&str>> = (ROLES.iter())
-            .map(|role| get_value(record, role).and_then(Value::as_str))
-            .collect();
-        let joins = roles.contains(&Some(first)) && roles.contains(&Some(second));
-        let zz = get_value(record, "zz_coupling").and_then(Value::as_f64);
-        joins && zz.is_none_or(|zz| zz.abs() > max_zz)
-    });
-    let frequencies = |qubit: &str| -> Vec<f64> {
-        let record = state.transmons.get(qubit);
-        (TRANSITIONS.iter())
-            .filter_map(|path| record.and_then(|record| get_value(record, path)))
-            .filter_map(Value::as_f64)
-            .collect()
+    let is_coupled =
+        (couplers.iter()).any(|coupler| is_coupled_by(state, coupler, [first, second], max_zz));
+    let own = get_transition_frequencies(state, first);
+    let other = get_transition_frequencies(state, second);
+    let is_close = (own.iter()).any(|a| (other.iter()).any(|b| (a - b).abs() < min_detuning));
+    is_coupled || is_close
+}
+
+/// Whether `coupler` joins the two qubits, and their static ZZ there is not known to be within `max_zz`.
+fn is_coupled_by(state: &DeviceState, coupler: &str, qubits: [&str; 2], max_zz: f64) -> bool {
+    let Some(record) = state.couplers.get(coupler) else {
+        return false;
     };
-    let (own, other) = (frequencies(first), frequencies(second));
-    is_coupled || (own.iter()).any(|a| (other.iter()).any(|b| (a - b).abs() < min_detuning))
+    let roles: Vec<Option<&str>> = (ROLES.iter())
+        .map(|role| get_value(record, role).and_then(Value::as_str))
+        .collect();
+    let joins = qubits.iter().all(|qubit| roles.contains(&Some(*qubit)));
+    let zz = get_value(record, "zz_coupling").and_then(Value::as_f64);
+    joins && zz.is_none_or(|zz| zz.abs() > max_zz)
+}
+
+/// The frequencies of the qubit's transitions that are known.
+fn get_transition_frequencies(state: &DeviceState, qubit: &str) -> Vec<f64> {
+    let mut frequencies = Vec::new();
+    let Some(record) = state.transmons.get(qubit) else {
+        return frequencies;
+    };
+    for path in TRANSITIONS {
+        if let Some(frequency) = get_value(record, path).and_then(Value::as_f64) {
+            frequencies.push(frequency);
+        }
+    }
+    frequencies
+}
+
+/// The all section's frequency `name`, 0 or more, or `default`.
+fn get_frequency_or(overrides: &Record, name: &str, default: f64) -> Result<f64, Error> {
+    if overrides.get(name).is_none() {
+        return Ok(default);
+    }
+    let value = get_number(overrides, "the all section", name)?;
+    if !(value.is_finite() && value >= 0.0) {
+        return Err(Error::invalid_input(format!(
+            "{name} is {value}: give a frequency of 0 Hz or more"
+        )));
+    }
+    Ok(value)
 }
 
 #[cfg(test)]

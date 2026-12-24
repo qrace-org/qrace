@@ -49,11 +49,6 @@ const MAX_CZ_FREQUENCY: f64 = 500e6;
 /// The largest turn of a qubit's frame a CZ takes, in degrees: a whole turn either way.
 const MAX_CZ_PHASE: f64 = 360.0;
 
-/// Writes a coupler's gates: `set_cz_frequency` and `cz_pulse`, of an amplitude and a duration at the
-/// frequency, for the nodes, on its control and target in that order, and, once its record has them, `cz`, the
-/// pulse of its record with each qubit's phase turned by its correction, on both orders, as a CZ is
-/// symmetric. `cz` sets its frame's frequency, so that it plays at the CZ's whatever played on the frame
-/// before.
 pub(super) fn write_cz(
     text: &mut String,
     index: usize,
@@ -73,28 +68,46 @@ pub(super) fn write_cz(
     }
     let qubits = format!("${control}, ${target}");
     let frame = format!("c{index}_cz");
-    let pulse = |amplitude: &str, length: &str| {
-        format!(
-            "play({frame}, gaussian_square({amplitude}, {length}, {length} - {MIN_CZ:?}ns, {CZ_SIGMA:?}ns));"
-        )
-    };
     let mixer = get_cz_mixer_frequency(record, name)?;
-    let played = mixer.map_or_else(
-        || "frequency".to_string(),
-        |mixer| format!("{mixer:?} - frequency"),
-    );
+    let played = match mixer {
+        Some(mixer) => format!("{mixer:?} - frequency"),
+        None => "frequency".to_string(),
+    };
     let _ = write!(
         text,
         "defcal set_cz_frequency(float frequency) {qubits} {{ set_frequency({frame}, {played}); }}\n\
          defcal cz_pulse(float amplitude, duration length) {qubits} {{ {} }}\n",
-        pulse("amplitude", "length")
+        get_pulse(&frame, "amplitude", "length")
     );
-    if [CZ_FREQUENCY, CZ_AMPLITUDE, CZ_DURATION]
+    let is_calibrated = [CZ_FREQUENCY, CZ_AMPLITUDE, CZ_DURATION]
         .iter()
-        .any(|field| get_value(record, field).is_none())
-    {
+        .all(|field| get_value(record, field).is_some());
+    if !is_calibrated {
         return Ok(());
     }
+    let body = get_cz_body(coupler, &frame, mixer)?;
+    for qubits in [qubits, format!("${target}, ${control}")] {
+        let _ = writeln!(text, "defcal cz {qubits} {{ {body} }}");
+    }
+    Ok(())
+}
+
+/// A flux pulse in `frame`, its rise and fall of [`CZ_SIGMA`] and flat between.
+fn get_pulse(frame: &str, amplitude: &str, length: &str) -> String {
+    format!(
+        "play({frame}, gaussian_square({amplitude}, {length}, {length} - {MIN_CZ:?}ns, {CZ_SIGMA:?}ns));"
+    )
+}
+
+/// What `cz` does: its frame set to the CZ's frequency, the pulse of the record, and each qubit's frame turned
+/// by its correction.
+fn get_cz_body(coupler: &Coupler, frame: &str, mixer: Option<f64>) -> Result<String, Error> {
+    let Coupler {
+        name,
+        record,
+        control,
+        target,
+    } = *coupler;
     let amplitude = get_number(record, name, CZ_AMPLITUDE)?;
     if !(amplitude > 0.0 && amplitude <= 1.0) {
         return Err(Error::invalid_input(format!(
@@ -110,7 +123,7 @@ pub(super) fn write_cz(
     let frequency = get_cz_frame_frequency(mixer, get_cz_frequency(coupler)?.unwrap_or_default());
     let mut body = format!(
         "set_frequency({frame}, {frequency:?}); {}",
-        pulse(&format!("{amplitude:?}"), &duration)
+        get_pulse(frame, &format!("{amplitude:?}"), &duration)
     );
     for (field, qubit) in [(CZ_PHASE_CONTROL, control), (CZ_PHASE_TARGET, target)] {
         if get_value(record, field).is_some() {
@@ -127,16 +140,16 @@ pub(super) fn write_cz(
             );
         }
     }
-    for qubits in [qubits, format!("${target}, ${control}")] {
-        let _ = writeln!(text, "defcal cz {qubits} {{ {body} }}");
-    }
-    Ok(())
+    Ok(body)
 }
 
 /// The frequency of a coupler's CZ frame for the coupler to see `frequency`: `frequency` itself, or, where
 /// a mixer of a local oscillator at `mixer` brings the flux line's output down, what it brings down to it.
 pub(super) fn get_cz_frame_frequency(mixer: Option<f64>, frequency: f64) -> f64 {
-    mixer.map_or(frequency, |mixer| mixer - frequency)
+    match mixer {
+        Some(mixer) => mixer - frequency,
+        None => frequency,
+    }
 }
 
 /// Where a coupler with no CZ frequency yet has its CZ, if its qubits have their frequencies: between |11>

@@ -51,9 +51,6 @@ pub const CZ_LOCAL_PHASES: Node = Node {
     ],
 };
 
-/// The turn of each qubit's phase by the pulse, against a wait as long: of its fringe around the pulse
-/// against around the wait, from -180 to 180 degrees, the other qubit in 0. The CZ turns each qubit's frame
-/// by it, to undo it.
 pub fn analyse_local_phases(dataset: &crate::fit::Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let mut fits = Fits::new();
@@ -64,31 +61,7 @@ pub fn analyse_local_phases(dataset: &crate::fit::Dataset, coupler: &str) -> Res
     .into_iter()
     .enumerate()
     {
-        let (sweeps, ones) = get_ones(dataset, qubit)?;
-        let [currents, swaps, modes, phases] = sweeps.as_slice() else {
-            return Err(Error::invalid_input(format!(
-                "y{qubit} is not over a current, swaps, gate modes and phases"
-            )));
-        };
-        if currents.len() != 1 || swaps.len() != 2 || modes.len() != 2 || phases.len() < 4 {
-            return Err(Error::invalid_input(format!(
-                "y{qubit} is over {} currents, {} swaps, {} gate modes and {} phases: give 1, 2, 2 and at \
-                 least 4",
-                currents.len(),
-                swaps.len(),
-                modes.len(),
-                phases.len()
-            )));
-        }
-        let rows = &ones[swap * 2 * phases.len()..(swap + 1) * 2 * phases.len()];
-        let (idle, gate) = rows.split_at(phases.len());
-        let get_phase = |ones: &[f64]| {
-            get_fringe_phase(phases, ones).map_err(|error| Error {
-                message: format!("{qubit}: {}", error.message),
-                ..error
-            })
-        };
-        let phase = get_phase(gate)? - get_phase(idle)?;
+        let phase = get_local_phase(dataset, qubit, swap)?;
         fits.insert(
             field.to_string(),
             Fit {
@@ -98,6 +71,36 @@ pub fn analyse_local_phases(dataset: &crate::fit::Dataset, coupler: &str) -> Res
         );
     }
     Ok(fits)
+}
+
+/// How far the pulse turns one qubit's phase: its fringe around the pulse less around the wait, in the rows of
+/// its `swap`.
+fn get_local_phase(dataset: &crate::fit::Dataset, qubit: &str, swap: usize) -> Result<f64, Error> {
+    let (sweeps, ones) = get_ones(dataset, qubit)?;
+    let [currents, swaps, modes, phases] = sweeps.as_slice() else {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} is not over a current, swaps, gate modes and phases"
+        )));
+    };
+    if currents.len() != 1 || swaps.len() != 2 || modes.len() != 2 || phases.len() < 4 {
+        return Err(Error::invalid_input(format!(
+            "y{qubit} is over {} currents, {} swaps, {} gate modes and {} phases: give 1, 2, 2 and at \
+             least 4",
+            currents.len(),
+            swaps.len(),
+            modes.len(),
+            phases.len()
+        )));
+    }
+    let rows = &ones[swap * 2 * phases.len()..(swap + 1) * 2 * phases.len()];
+    let (idle, gate) = rows.split_at(phases.len());
+    let get_phase = |ones: &[f64]| {
+        get_fringe_phase(phases, ones).map_err(|error| Error {
+            message: format!("{qubit}: {}", error.message),
+            ..error
+        })
+    };
+    Ok(get_phase(gate)? - get_phase(idle)?)
 }
 
 /// The Ramsey of the target and of the control, around the pulse and around a wait, and tergite-tuner's

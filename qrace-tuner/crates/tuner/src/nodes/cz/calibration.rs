@@ -56,9 +56,6 @@ pub const CZ_CALIBRATION: Node = Node {
     ],
 };
 
-/// The working point whose conditional phase, of the target's fringe with the control in 1 against in 0, is
-/// nearest 180 degrees, as tergite-tuner's. Stores its frequency, duration and conditional phase, from 0 to
-/// 360 degrees, where tergite-tuner stores 180 plus how far it is from 180.
 pub fn analyse_calibration(dataset: &crate::fit::Dataset, coupler: &str) -> Result<Fits, Error> {
     let [_, target] = get_roles(dataset, coupler)?;
     let (sweeps, ones) = get_ones(dataset, &target)?;
@@ -77,20 +74,7 @@ pub fn analyse_calibration(dataset: &crate::fit::Dataset, coupler: &str) -> Resu
     }
     let frequencies = get_attribute_list(dataset, &target, "cz_working_frequencies")?;
     let durations = get_attribute_list(dataset, &target, "cz_working_durations")?;
-    let mut best: Option<(f64, usize, f64)> = None;
-    for (index, rows) in ones.chunks(2 * phases.len()).enumerate() {
-        let (off, on) = rows.split_at(phases.len());
-        let (Ok(off), Ok(on)) = (get_fringe_phase(phases, off), get_fringe_phase(phases, on))
-        else {
-            continue;
-        };
-        let conditional = (on - off).rem_euclid(360.0);
-        let distance = (conditional - 180.0).abs();
-        if best.is_none_or(|(least, ..)| distance < least) {
-            best = Some((distance, index, conditional));
-        }
-    }
-    let Some((_, index, conditional)) = best else {
+    let Some((index, conditional)) = find_nearest_180(&ones, phases) else {
         return Err(Error::analysis_failed(format!(
             "{coupler}: no working point's Ramsey of {target} shows a fringe with the control in 0 and in 1"
         )));
@@ -169,14 +153,31 @@ fn get_attribute_list(
     field: &str,
 ) -> Result<Vec<f64>, Error> {
     let attributes = &dataset.variables[&format!("y{element}")].attributes;
-    (attributes.get(crate::session::COUPLER_STATE))
-        .and_then(|record| record.get(field))
-        .and_then(Value::as_array)
-        .and_then(|values| {
-            values
-                .iter()
-                .map(Value::as_f64)
-                .collect::<Option<Vec<f64>>>()
-        })
-        .ok_or_else(|| Error::invalid_input(format!("y{element} keeps no list {field}")))
+    let missing = || Error::invalid_input(format!("y{element} keeps no list {field}"));
+    let record = attributes.get(crate::session::COUPLER_STATE);
+    let value = record.and_then(|record| record.get(field));
+    let Some(values) = value.and_then(Value::as_array) else {
+        return Err(missing());
+    };
+    let numbers: Option<Vec<f64>> = values.iter().map(Value::as_f64).collect();
+    numbers.ok_or_else(missing)
+}
+
+/// The place of the working point whose conditional phase is nearest 180 degrees, and that phase; `ones` holds
+/// each point's Ramsey with the control in 0, then in 1.
+fn find_nearest_180(ones: &[f64], phases: &[f64]) -> Option<(usize, f64)> {
+    let mut best: Option<(f64, usize, f64)> = None;
+    for (index, rows) in ones.chunks(2 * phases.len()).enumerate() {
+        let (off, on) = rows.split_at(phases.len());
+        let (Ok(off), Ok(on)) = (get_fringe_phase(phases, off), get_fringe_phase(phases, on))
+        else {
+            continue;
+        };
+        let conditional = (on - off).rem_euclid(360.0);
+        let distance = (conditional - 180.0).abs();
+        if best.is_none_or(|(least, ..)| distance < least) {
+            best = Some((distance, index, conditional));
+        }
+    }
+    best.map(|(_, index, conditional)| (index, conditional))
 }

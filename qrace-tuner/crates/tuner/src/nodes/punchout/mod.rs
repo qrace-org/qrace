@@ -90,14 +90,12 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "y{qubit} is not over an amplitude and a frequency"
         )));
     };
-    let dips: Vec<(f64, Fits)> = (amplitudes.iter().zip(values.chunks(frequencies.len())))
-        .filter_map(|(amplitude, row)| {
-            Some((
-                *amplitude,
-                resonator_spectroscopy::analyse_s21(frequencies, row).ok()?,
-            ))
-        })
-        .collect();
+    let mut dips: Vec<(f64, Fits)> = Vec::new();
+    for (amplitude, row) in amplitudes.iter().zip(values.chunks(frequencies.len())) {
+        if let Ok(fits) = resonator_spectroscopy::analyse_s21(frequencies, row) {
+            dips.push((*amplitude, fits));
+        }
+    }
     let [(_, weakest), ..] = dips.as_slice() else {
         return Err(Error::analysis_failed(
             "no amplitude's resonator could be fitted",

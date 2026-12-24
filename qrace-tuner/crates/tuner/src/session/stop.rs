@@ -22,6 +22,8 @@ use super::Session;
 /// current. It may be cloned and sent to another thread.
 #[derive(Clone)]
 pub struct Stopper {
+    // The session's own `Tuning`, shared: `Arc` keeps it alive while either holds it, and `Mutex` lets one
+    // thread at a time read or change it.
     tuning: Arc<Mutex<Tuning>>,
     ramps: Option<RampControl>,
 }
@@ -69,6 +71,7 @@ impl Session {
 }
 
 /// The lock's value: a panic while it was held leaves nothing half done in it.
+// The guard holds the lock until it is dropped; `'_` says it cannot outlive the `Mutex` it locks.
 pub(super) fn lock(tuning: &Mutex<Tuning>) -> MutexGuard<'_, Tuning> {
     tuning
         .lock()

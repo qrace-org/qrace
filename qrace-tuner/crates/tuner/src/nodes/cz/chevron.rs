@@ -73,9 +73,6 @@ pub const CZ_CHEVRON: Node = Node {
     ],
 };
 
-/// Each frequency whose leads oscillate over the durations, by tergite-tuner's least swing, with a period
-/// known to a tenth: the period, the time to take |11> there and back, is the CZ's duration at that
-/// frequency, in whole nanoseconds of 4. Each is a working point, which `cz_calibration` chooses from.
 pub fn analyse_chevron(dataset: &crate::fit::Dataset, coupler: &str) -> Result<Fits, Error> {
     let (sweeps, leads) = get_leads(dataset, coupler)?;
     let [currents, frequencies, durations] = sweeps.as_slice() else {
@@ -91,28 +88,11 @@ pub fn analyse_chevron(dataset: &crate::fit::Dataset, coupler: &str) -> Result<F
             durations.len()
         )));
     }
-    let (first, last) = (durations[0], durations[durations.len() - 1]);
     let mut working = (Vec::new(), Vec::new());
     for (frequency, column) in frequencies.iter().zip(leads.chunks(durations.len())) {
-        let Ok(parameters) = oscillation::guess_cosine(durations, column) else {
-            continue;
-        };
-        let Ok(fitted) = oscillation::fit_cosine(durations, column, &parameters) else {
-            continue;
-        };
-        let (rate, swing) = (
-            fitted.parameters["frequency"],
-            fitted.parameters["amplitude"].value.abs(),
-        );
-        let is_known = rate
-            .error
-            .is_some_and(|error| error < MAX_PERIOD_ERROR * rate.value);
-        let period = 1.0 / rate.value;
-        if swing >= MIN_SWING && is_known && rate.value > 0.0 && (first..=last).contains(&period) {
+        if let Some(duration) = get_working_duration(durations, column) {
             working.0.push(*frequency);
-            working
-                .1
-                .push((period * 1e9 / DURATION_GRID).round() * DURATION_GRID * 1e-9);
+            working.1.push(duration);
         }
     }
     if working.0.is_empty() {
@@ -161,4 +141,21 @@ fn get_chevron_sweeps(
     )?;
     let frequencies = get_linspace(centre - span / 2.0, centre + span / 2.0, points);
     Ok(vec![frequencies, durations])
+}
+
+/// The CZ's duration at one frequency: the period of the leads over the durations, in whole nanoseconds of 4;
+/// none where they do not oscillate enough, or the period is not known or not within the durations.
+fn get_working_duration(durations: &[f64], column: &[f64]) -> Option<f64> {
+    let (first, last) = (durations[0], durations[durations.len() - 1]);
+    let parameters = oscillation::guess_cosine(durations, column).ok()?;
+    let fitted = oscillation::fit_cosine(durations, column, &parameters).ok()?;
+    let rate = fitted.parameters["frequency"];
+    let swing = fitted.parameters["amplitude"].value.abs();
+    let is_known = rate
+        .error
+        .is_some_and(|error| error < MAX_PERIOD_ERROR * rate.value);
+    let period = 1.0 / rate.value;
+    let is_working =
+        swing >= MIN_SWING && is_known && rate.value > 0.0 && (first..=last).contains(&period);
+    is_working.then(|| (period * 1e9 / DURATION_GRID).round() * DURATION_GRID * 1e-9)
 }

@@ -110,24 +110,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     }
     let mut purities = vec![0.0; lengths.len()];
     for seed in values.chunks(lengths.len() * BASES.len()) {
-        let get_basis = |basis: usize| &seed[basis * lengths.len()..(basis + 1) * lengths.len()];
-        let get_mean =
-            |basis: usize| get_basis(basis).iter().sum::<Complex64>() / lengths.len() as f64;
-        let (ground, excited) = (get_mean(3), get_mean(4));
-        let contrast = excited - ground;
-        if contrast.norm() == 0.0 {
-            return Err(Error::analysis_failed(
-                "the qubit in 0 and in 1 reads the same, so no share in 1 is known",
-            ));
-        }
-        let get_share =
-            |value: Complex64| ((value - ground) * contrast.conj()).re / contrast.norm_sqr();
-        for (index, purity) in purities.iter_mut().enumerate() {
-            *purity += (0..3)
-                .map(|basis| (2.0 * get_share(get_basis(basis)[index]) - 1.0).powi(2))
-                .sum::<f64>()
-                / seeds.len() as f64;
-        }
+        add_purities(&mut purities, seed, seeds.len())?;
     }
     let fitted = decay::fit_power_decay_from(
         lengths,
@@ -139,4 +122,28 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     .map_err(|error| Error::analysis_failed(error.message))?;
     let p = get_known_p(&fitted, lengths, qubit)?;
     Ok([("purity_fidelity".to_string(), p)].into())
+}
+
+/// Adds one seed's purity at each length, over the number of `seeds`, to `purities`. `values` holds a row of
+/// the lengths for each basis.
+fn add_purities(purities: &mut [f64], values: &[Complex64], seeds: usize) -> Result<(), Error> {
+    let count = purities.len();
+    let get_basis = |basis: usize| &values[basis * count..(basis + 1) * count];
+    let get_mean = |basis: usize| get_basis(basis).iter().sum::<Complex64>() / count as f64;
+    let (ground, excited) = (get_mean(3), get_mean(4));
+    let contrast = excited - ground;
+    if contrast.norm() == 0.0 {
+        return Err(Error::analysis_failed(
+            "the qubit in 0 and in 1 reads the same, so no share in 1 is known",
+        ));
+    }
+    let get_share =
+        |value: Complex64| ((value - ground) * contrast.conj()).re / contrast.norm_sqr();
+    for (index, purity) in purities.iter_mut().enumerate() {
+        *purity += (0..3)
+            .map(|basis| (2.0 * get_share(get_basis(basis)[index]) - 1.0).powi(2))
+            .sum::<f64>()
+            / seeds as f64;
+    }
+    Ok(())
 }

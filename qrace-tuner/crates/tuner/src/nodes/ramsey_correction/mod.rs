@@ -120,12 +120,7 @@ pub(super) fn get_frequency(
     delays: &[f64],
     values: &[num_complex::Complex64],
 ) -> Result<crate::fit::Fit, Error> {
-    let fringes: Vec<(f64, f64, f64)> = (frequencies.iter().zip(values.chunks(delays.len())))
-        .filter_map(|(&frequency, row)| {
-            let (value, error) = get_fringe_frequency(delays, &get_projection(row))?;
-            Some((frequency, value, error))
-        })
-        .collect();
+    let fringes = get_fringes(frequencies, delays, values);
     if fringes.len() < MIN_FITTED {
         return Err(Error::analysis_failed(format!(
             "the fringes of {} drive frequencies were fitted, fewer than {MIN_FITTED}",
@@ -134,20 +129,9 @@ pub(super) fn get_frequency(
     }
     let first = frequencies[0];
     let last = frequencies[frequencies.len() - 1];
-    // Each drive frequency, less and more its fringes' frequency, is where the qubit may be: start at the
-    // one the V fits best.
-    let get_chi = |qubit: f64| -> f64 {
-        (fringes.iter())
-            .map(|(drive, fringe, error)| (((drive - qubit).abs() - fringe) / error).powi(2))
-            .sum()
-    };
-    let start = (fringes.iter())
-        .flat_map(|(drive, fringe, _)| [drive - fringe, drive + fringe])
-        .filter(|candidate| (first..=last).contains(candidate))
-        .min_by(|a, b| get_chi(*a).total_cmp(&get_chi(*b)))
-        .ok_or_else(|| {
-            Error::analysis_failed("the fringes put the qubit outside the drive frequencies")
-        })?;
+    let start = find_start(&fringes, first, last).ok_or_else(|| {
+        Error::analysis_failed("the fringes put the qubit outside the drive frequencies")
+    })?;
     let parameters = [Parameter::bounded("frequency", start, first, last)];
     let fitted = least_squares::fit(&parameters, |values| {
         (fringes.iter())
@@ -155,9 +139,53 @@ pub(super) fn get_frequency(
             .collect()
     })?;
     let fit = fitted.parameters["frequency"];
-    let step = (frequencies.windows(2))
-        .map(|pair| pair[1] - pair[0])
-        .fold(f64::INFINITY, f64::min);
+    check_frequency(fit, frequencies)?;
+    Ok(fit)
+}
+
+/// A drive frequency, its fringes' frequency and that frequency's error.
+type Fringe = (f64, f64, f64);
+
+/// The fringes of each drive frequency that could be fitted.
+fn get_fringes(
+    frequencies: &[f64],
+    delays: &[f64],
+    values: &[num_complex::Complex64],
+) -> Vec<Fringe> {
+    let mut fringes = Vec::new();
+    for (&frequency, row) in frequencies.iter().zip(values.chunks(delays.len())) {
+        if let Some((value, error)) = get_fringe_frequency(delays, &get_projection(row)) {
+            fringes.push((frequency, value, error));
+        }
+    }
+    fringes
+}
+
+/// Each drive frequency, less and more its fringes' frequency, is where the qubit may be: the one of these the
+/// V fits best, of those within the drive frequencies, to start the fit at.
+fn find_start(fringes: &[Fringe], first: f64, last: f64) -> Option<f64> {
+    let get_chi = |qubit: f64| -> f64 {
+        (fringes.iter())
+            .map(|(drive, fringe, error)| (((drive - qubit).abs() - fringe) / error).powi(2))
+            .sum()
+    };
+    let mut candidates = Vec::new();
+    for (drive, fringe, _) in fringes {
+        candidates.extend([drive - fringe, drive + fringe]);
+    }
+    (candidates.into_iter())
+        .filter(|candidate| (first..=last).contains(candidate))
+        .min_by(|a, b| get_chi(*a).total_cmp(&get_chi(*b)))
+}
+
+/// That the fit knows the qubit's frequency to a tenth of the smallest step between drive frequencies.
+fn check_frequency(fit: crate::fit::Fit, frequencies: &[f64]) -> Result<(), Error> {
+    let first = frequencies[0];
+    let last = frequencies[frequencies.len() - 1];
+    let mut step = f64::INFINITY;
+    for pair in frequencies.windows(2) {
+        step = step.min(pair[1] - pair[0]);
+    }
     // A fit pinned at a bound is not where the V fits best, and its error, through the bound, is no error.
     if [first, last]
         .iter()
@@ -169,32 +197,34 @@ pub(super) fn get_frequency(
         )));
     }
     match fit.error {
-        Some(error) if error.is_finite() && error <= MAX_ERROR * step => {}
-        _ => {
-            return Err(Error::analysis_failed(format!(
-                "the fit knows the qubit's frequency to {:?} Hz, more than {} Hz",
-                fit.error,
-                MAX_ERROR * step
-            )));
-        }
+        Some(error) if error.is_finite() && error <= MAX_ERROR * step => Ok(()),
+        _ => Err(Error::analysis_failed(format!(
+            "the fit knows the qubit's frequency to {:?} Hz, more than {} Hz",
+            fit.error,
+            MAX_ERROR * step
+        ))),
     }
-    Ok(fit)
 }
 
 /// The fringes' frequency and its error: a decaying cosine's, or, where the fringes do not decay over the
 /// delays, so that the fit takes their time to no end and cannot give errors, a cosine's.
 fn get_fringe_frequency(delays: &[f64], signal: &[f64]) -> Option<(f64, f64)> {
-    let get = |fitted: Fitted| {
-        let fit = fitted.parameters["frequency"];
-        let error = fit
-            .error
-            .filter(|error| error.is_finite() && *error > 0.0)?;
-        Some((fit.value, error))
-    };
     let guess = oscillation::guess_decaying_cosine(delays, signal).ok()?;
-    let decaying = oscillation::fit_decaying_cosine(delays, signal, &guess).ok();
-    decaying.and_then(get).or_else(|| {
-        let fitted = oscillation::fit_cosine(delays, signal, &guess[..oscillation::COSINE.len()]);
-        get(fitted.ok()?)
-    })
+    if let Ok(decaying) = oscillation::fit_decaying_cosine(delays, signal, &guess)
+        && let Some(found) = get_known_frequency(&decaying)
+    {
+        return Some(found);
+    }
+    let cosine = &guess[..oscillation::COSINE.len()];
+    let fitted = oscillation::fit_cosine(delays, signal, cosine).ok()?;
+    get_known_frequency(&fitted)
+}
+
+/// A fit's frequency and its error, if it has one.
+fn get_known_frequency(fitted: &Fitted) -> Option<(f64, f64)> {
+    let fit = fitted.parameters["frequency"];
+    let error = fit
+        .error
+        .filter(|error| error.is_finite() && *error > 0.0)?;
+    Some((fit.value, error))
 }

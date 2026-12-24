@@ -117,17 +117,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     }
     let row = &values[strongest * frequencies.len()..][..frequencies.len()];
     let deviations = get_deviations(row);
-    // A transition outside the sweep shows as the side of a peak: it does not fall to half its height on
-    // both sides within the sweep.
-    let median = get_median(&deviations);
-    let half = median + (deviations[index] - median) / 2.0;
-    let falls = |side: &[f64]| side.iter().any(|deviation| *deviation < half);
-    if !falls(&deviations[..index]) || !falls(&deviations[index + 1..]) {
-        return Err(Error::analysis_failed(
-            "the clearest peak does not fall to half its height on both sides within the sweep: the \
-             transition may be outside it",
-        ));
-    }
+    check_falls(&deviations, index)?;
     let frequency = get_vertex(
         &frequencies[index - 1..=index + 1],
         &deviations[index - 1..=index + 1],
@@ -164,4 +154,19 @@ pub(super) fn get_peak(row: &[Complex64]) -> (usize, f64) {
         .max_by(|(_, a), (_, b)| a.total_cmp(b))
         .unwrap_or((0, 0.0));
     (index, (peak - median) / noise)
+}
+
+/// A transition outside the sweep shows as the side of a peak: it does not fall to half its height on both
+/// sides within the sweep.
+fn check_falls(deviations: &[f64], index: usize) -> Result<(), Error> {
+    let median = get_median(deviations);
+    let half = median + (deviations[index] - median) / 2.0;
+    let falls = |side: &[f64]| side.iter().any(|deviation| *deviation < half);
+    if !falls(&deviations[..index]) || !falls(&deviations[index + 1..]) {
+        return Err(Error::analysis_failed(
+            "the clearest peak does not fall to half its height on both sides within the sweep: the \
+             transition may be outside it",
+        ));
+    }
+    Ok(())
 }

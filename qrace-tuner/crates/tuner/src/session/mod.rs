@@ -10,6 +10,15 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! A calibration session: what it connects to, the state it holds, and how it runs the nodes.
+//!
+//! - `tune`: which nodes run, for which qubits and couplers, and in what order.
+//! - `node`: one node's run, from measuring to storing what it found.
+//! - `coupler` and `search`: a coupler node's runs, in rounds, over its currents.
+//! - `apart`, `measure`, `program`, `sweeps`: measuring a node's qubits, its programs and their sweeps.
+//! - `records`, `datasets`, `output`: what a node reads, what it measured, and what is written.
+//! - `setup`, `rack`, `stop`: opening a session, the SPI rack of the couplers, and stopping a tune.
+
 mod apart;
 mod coupler;
 mod datasets;
@@ -26,7 +35,6 @@ mod sweeps;
 mod tune;
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::sync::{Arc, Mutex};
 
 use rfqontrol::qblox::Cluster;
@@ -35,16 +43,16 @@ use rfqontrol::spirack::SpiRack;
 use crate::config::SessionConfig;
 use crate::device_file::{self, Readout, get_device_file_with};
 use crate::fit::Dataset;
-use crate::nodes::common::get_points;
-use crate::nodes::{Element, Graph};
-use crate::state::{DeviceState, Record, merge};
-use crate::{Error, ErrorKind, Fits};
+use crate::nodes::Graph;
+use crate::state::{DeviceState, Record};
+use crate::{Error, Fits};
 
-use self::coupler::{STRIDE, get_strategy};
-use self::output::{RESULTS_FILE, write_file};
 use self::rack::connect_rack;
 use self::records::get_records;
-use self::setup::{check_clusters, check_couplers, check_qubits, check_roles, get_start_state};
+use self::setup::{
+    check_clusters, check_couplers, check_node_sections, check_qubits, check_roles,
+    connect_clusters, get_start_state, set_depends_on, start_output,
+};
 pub use self::stop::Stopper;
 use self::stop::Tuning;
 pub use self::tune::Progress;
@@ -65,6 +73,8 @@ pub struct Session {
     /// The SPI rack of the couplers' currents, if the session has couplers.
     rack: Option<SpiRack>,
     graph: Graph,
+    // `Arc<Mutex>`: shared with each `Stopper`, which another thread holds; the lock lets one of them at a time
+    // read or change it.
     tuning: Arc<Mutex<Tuning>>,
 }
 
@@ -84,68 +94,16 @@ impl Session {
         Self::open_with(config, Graph::default())
     }
 
-    /// As `open`, with the nodes of `graph`: this library's with the caller's own, or with what they run
-    /// after changed. The configuration's `depends_on` is laid over it.
     pub fn open_with(config: SessionConfig, mut graph: Graph) -> Result<Self, Error> {
         check_qubits(&config)?;
         check_couplers(&config)?;
         check_clusters(&config)?;
-        for (node, depends_on) in &config.depends_on {
-            let depends_on: Vec<&str> = depends_on.iter().map(String::as_str).collect();
-            graph.set_depends_on(node, &depends_on)?;
-        }
-        for name in config.nodes.nodes.keys() {
-            let node = graph.get_node(name).map_err(|_| {
-                Error::invalid_input(format!(
-                    "the node configuration has a section {name}, which is not a node"
-                ))
-            })?;
-            // A search's settings, and a coupler's currents around its parking current, are checked before
-            // anything runs.
-            if let Element::Coupler {
-                search,
-                get_currents,
-            } = node.element
-            {
-                for coupler in &config.couplers {
-                    let record = config.nodes.get_overrides(name, coupler);
-                    if let Some(search) = search {
-                        get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?;
-                        get_strategy(&record, coupler, search.strategy)?;
-                    }
-                    let mut parked = config
-                        .device
-                        .couplers
-                        .get(coupler)
-                        .cloned()
-                        .unwrap_or_default();
-                    if node.is_parked() && parked.contains_key(PARKING_CURRENT) {
-                        merge(&mut parked, &record);
-                        get_currents(coupler, &parked).map_err(|mut error| {
-                            error.message = format!("{name}: {}", error.message);
-                            error
-                        })?;
-                    }
-                }
-            }
-        }
+        set_depends_on(&mut graph, &config)?;
+        check_node_sections(&config, &graph)?;
         let state = get_start_state(&config);
         check_roles(&config, &state)?;
-        // A folder that cannot be written is found before anything is measured.
-        if let Some(folder) = &config.output {
-            if folder.as_os_str().is_empty() {
-                return Err(Error::invalid_input(
-                    "the output is an empty path: give a folder, or none",
-                ));
-            }
-            fs::create_dir_all(folder).map_err(|error| {
-                Error::new(ErrorKind::Io, format!("{}: {error}", folder.display()))
-            })?;
-            write_file(&folder.join(RESULTS_FILE), &state.to_json())?;
-        }
-        let clusters = (config.clusters.iter())
-            .map(|(name, address)| Ok((name.clone(), Cluster::connect(address, config.timeout)?)))
-            .collect::<Result<_, Error>>()?;
+        start_output(&config, &state)?;
+        let clusters = connect_clusters(&config)?;
         let rack = match (&config.spi, config.couplers.is_empty()) {
             (Some(spi), false) => Some(connect_rack(spi, &config, &state)?),
             _ => None,
@@ -164,27 +122,32 @@ impl Session {
         &self.state
     }
 
-    /// The device file of the device as calibrated: OpenPulse that a program of the caller's includes, as a
-    /// node's does, to run the calibrated gates through rfqontrol. Each coupler's gates are on its control
-    /// and target qubit, `cz` among them once it is calibrated.
     pub fn get_device_file(&self) -> Result<String, Error> {
         let records = get_records(&self.config.qubits, &self.state);
         let empty = Record::new();
         let mut couplers = Vec::new();
         for name in &self.config.couplers {
             let [control, target] = self.get_roles(name)?;
-            let place = |qubit: &str| {
-                (self.config.qubits.iter())
-                    .position(|other| other == qubit)
-                    .expect("open checks that a coupler's qubits are the session's")
-            };
             couplers.push(device_file::Coupler {
                 name,
                 record: self.state.couplers.get(name).unwrap_or(&empty),
-                control: place(&control),
-                target: place(&target),
+                control: self.get_place(&control),
+                target: self.get_place(&target),
             });
         }
         get_device_file_with(&records, &couplers, Readout::Bits)
     }
+
+    /// A coupler's qubit's place among the session's qubits, which numbers it in the device file.
+    fn get_place(&self, qubit: &str) -> usize {
+        (self.config.qubits.iter())
+            .position(|other| other == qubit)
+            .expect("open checks that a coupler's qubits are the session's")
+    }
+}
+
+/// A coupler's parking current, as `state` has it.
+fn get_parking_current(state: &DeviceState, coupler: &str) -> Option<f64> {
+    let record = state.couplers.get(coupler)?;
+    record.get(PARKING_CURRENT)?.as_f64()
 }

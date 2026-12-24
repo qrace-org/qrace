@@ -37,6 +37,17 @@ const PARAMETRIZATION_FREQUENCIES: [f64; 3] = [-10e6, 10e6, 41.0];
 const MIN_SCORE: f64 = 1.0;
 /// Each point's weight in the smoothing of its neighbours': tergite-tuner's, made symmetric.
 const NEIGHBOUR_WEIGHT: f64 = 0.05;
+/// The eight points around one of the grid, as steps down and across.
+const NEIGHBOURS: [(isize, isize); 8] = [
+    (-1, -1),
+    (-1, 0),
+    (-1, 1),
+    (0, -1),
+    (0, 1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+];
 /// The parametrization's search measures every 4th frequency first.
 const PARAMETRIZATION_STRIDE: usize = 4;
 /// The search measures every frequency next to one whose best lead over the amplitudes, above that of both
@@ -87,11 +98,6 @@ pub const CZ_PARAMETRIZATION: Node = Node {
     ],
 };
 
-/// The current, frequency and amplitude whose pulse of half a CZ takes |11> furthest to the other state: the
-/// pair's leads at each, smoothed by their neighbours' of the same current, at their greatest, as
-/// tergite-autocalibration's, at the current whose greatest holds best over its neighbours. Fails unless
-/// that is above 1, of 2 at most. The current is the coupler's `parking_current`; where its curve is
-/// fitted, its frequency there is `coupler_frequency`.
 pub fn analyse_parametrization(
     dataset: &crate::fit::Dataset,
     coupler: &str,
@@ -110,64 +116,12 @@ pub fn analyse_parametrization(
         )));
     }
     let (rows, columns) = (frequencies.len(), amplitudes.len());
-    let total = 1.0 + 8.0 * NEIGHBOUR_WEIGHT;
     // Each current's best smoothed score, and the frequency and amplitude of it.
-    let mut bests = Vec::new();
-    for leads in leads.chunks(rows * columns) {
-        let mut best = (f64::NEG_INFINITY, 0, 0);
-        // Beyond the grid, a lead of -1, as tergite-tuner's.
-        let get = |row: isize, column: isize| -> f64 {
-            if row < 0 || column < 0 || row >= rows as isize || column >= columns as isize {
-                -1.0
-            } else {
-                leads[row as usize * columns + column as usize]
-            }
-        };
-        for row in 0..rows as isize {
-            for column in 0..columns as isize {
-                let mut score = get(row, column);
-                for (down, across) in [
-                    (-1, -1),
-                    (-1, 0),
-                    (-1, 1),
-                    (0, -1),
-                    (0, 1),
-                    (1, -1),
-                    (1, 0),
-                    (1, 1),
-                ] {
-                    score += NEIGHBOUR_WEIGHT * get(row + down, column + across);
-                }
-                let score = score / total;
-                if score > best.0 {
-                    best = (score, row as usize, column as usize);
-                }
-            }
-        }
-        bests.push(best);
-    }
-    // The current whose best score, averaged with its neighbours' at half the weight, is highest: a lead
-    // that holds over neighbouring currents, rather than one current's draw of the shots' noise.
-    let get_held = |current: usize| -> f64 {
-        let (mut sum, mut weights) = (0.0, 0.0);
-        for (other, weight) in [
-            (current.wrapping_sub(1), 0.5),
-            (current, 1.0),
-            (current + 1, 0.5),
-        ] {
-            if let Some((score, ..)) = bests.get(other).filter(|best| best.0.is_finite()) {
-                sum += weight * score;
-                weights += weight;
-            }
-        }
-        if weights > 0.0 {
-            sum / weights
-        } else {
-            f64::NEG_INFINITY
-        }
-    };
+    let bests: Vec<Best> = (leads.chunks(rows * columns))
+        .map(|leads| get_best_smoothed(leads, rows, columns))
+        .collect();
     let current = (0..bests.len())
-        .max_by(|a, b| get_held(*a).total_cmp(&get_held(*b)))
+        .max_by(|a, b| get_held(&bests, *a).total_cmp(&get_held(&bests, *b)))
         .unwrap_or(0);
     let (score, row, column) = bests[current];
     if score <= MIN_SCORE {
@@ -235,9 +189,10 @@ pub fn predict_parametrization(
     let best = get_best_leads(&leads, frequencies.len(), amplitudes.len());
     let (first, last) = (frequencies[0], frequencies[frequencies.len() - 1]);
     let span = last - first;
-    let peak = (best.iter().enumerate())
-        .max_by(|a, b| a.1.total_cmp(b.1))
-        .map_or(first, |(row, _)| frequencies[row]);
+    let mut peak = first;
+    if let Some((row, _)) = (best.iter().enumerate()).max_by(|a, b| a.1.total_cmp(b.1)) {
+        peak = frequencies[row];
+    }
     let parameters = [
         Parameter::bounded("floor", -2.0, -3.0, 2.0),
         Parameter::bounded("height", 2.0, 0.0, 5.0),
@@ -386,4 +341,56 @@ fn get_best_leads(leads: &[f64], frequencies: usize, amplitudes: usize) -> Vec<f
         best[row % frequencies] = best[row % frequencies].max(lead);
     }
     best
+}
+
+/// A current's best smoothed score, and the row and column, the frequency and amplitude, of it.
+type Best = (f64, usize, usize);
+
+/// The point of a current's grid of leads, `rows` of `columns`, whose lead smoothed by its neighbours' is
+/// highest.
+fn get_best_smoothed(leads: &[f64], rows: usize, columns: usize) -> Best {
+    let total = 1.0 + 8.0 * NEIGHBOUR_WEIGHT;
+    // Beyond the grid, a lead of -1, as tergite-tuner's.
+    let get = |row: isize, column: isize| -> f64 {
+        if row < 0 || column < 0 || row >= rows as isize || column >= columns as isize {
+            -1.0
+        } else {
+            leads[row as usize * columns + column as usize]
+        }
+    };
+    let mut best = (f64::NEG_INFINITY, 0, 0);
+    for row in 0..rows as isize {
+        for column in 0..columns as isize {
+            let mut score = get(row, column);
+            for (down, across) in NEIGHBOURS {
+                score += NEIGHBOUR_WEIGHT * get(row + down, column + across);
+            }
+            let score = score / total;
+            if score > best.0 {
+                best = (score, row as usize, column as usize);
+            }
+        }
+    }
+    best
+}
+
+/// A current's best score averaged with its neighbours' at half the weight: the current where this is highest
+/// has a lead that holds over neighbouring currents, rather than one current's draw of the shots' noise.
+fn get_held(bests: &[Best], current: usize) -> f64 {
+    let (mut sum, mut weights) = (0.0, 0.0);
+    for (other, weight) in [
+        (current.wrapping_sub(1), 0.5),
+        (current, 1.0),
+        (current + 1, 0.5),
+    ] {
+        if let Some((score, ..)) = bests.get(other).filter(|best| best.0.is_finite()) {
+            sum += weight * score;
+            weights += weight;
+        }
+    }
+    if weights > 0.0 {
+        sum / weights
+    } else {
+        f64::NEG_INFINITY
+    }
 }

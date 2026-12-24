@@ -125,10 +125,6 @@ fn get_inputs(
     ])
 }
 
-/// The share of shots that find both qubits in 0 at each seed, sequence and length, the two qubits' shots
-/// of a shot taken together; then a decay `A p^m + B` fitted to their mean over the seeds, without and with
-/// the CZ. The CZ's fidelity is tergite-tuner's `1/4 + 3/4 p_CZ / p`. tergite-tuner multiplies each qubit's
-/// share of 0, which counts the pair's readout errors as if apart.
 pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let (control_values, axes) = get_variable(dataset, &control)?;
@@ -151,11 +147,8 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         )));
     }
     check_lengths(lengths, &control)?;
-    let values = control_values.iter().chain(target_values.iter());
-    if values
-        .into_iter()
-        .any(|value| !value.re.is_finite() || !value.im.is_finite())
-    {
+    let mut values = control_values.iter().chain(target_values.iter());
+    if values.any(|value| !value.re.is_finite() || !value.im.is_finite()) {
         return Err(Error::analysis_failed(format!(
             "{coupler}'s qubits have a shot that is not finite"
         )));
@@ -165,6 +158,7 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         get_sectors(dataset, &target)?,
     ];
     let (count, points) = (shots.len(), lengths.len());
+    // The shares of both in 0 at each length, without the CZ and then with it, over the seeds.
     let mut shares = vec![0.0; 2 * points];
     for (index, (control, target)) in (control_values.chunks(count))
         .zip(target_values.chunks(count))
@@ -177,13 +171,8 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             .count();
         shares[index % (2 * points)] += both as f64 / (count * seeds.len()) as f64;
     }
-    let fit_decay = |shares: &[f64]| {
-        decay::fit_power_decay_from(lengths, shares, 0.75, 0.95, None)
-            .map_err(|error| Error::analysis_failed(format!("{coupler}: {}", error.message)))
-            .and_then(|fitted| get_known_p(&fitted, lengths, &control))
-    };
-    let p = fit_decay(&shares[..points])?;
-    let interleaved_p = fit_decay(&shares[points..])?;
+    let p = fit_decay(lengths, &shares[..points], coupler, &control)?;
+    let interleaved_p = fit_decay(lengths, &shares[points..], coupler, &control)?;
     let fidelity = 0.25 + 0.75 * interleaved_p.value / p.value;
     let fit = |value| Fit { value, error: None };
     Ok([
@@ -192,6 +181,13 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         ("cz_fidelity".to_string(), fit(fidelity)),
     ]
     .into())
+}
+
+/// The `p` of a decay `A p^m + B` fitted to the shares over the lengths, if it is well enough known.
+fn fit_decay(lengths: &[f64], shares: &[f64], coupler: &str, control: &str) -> Result<Fit, Error> {
+    let fitted = decay::fit_power_decay_from(lengths, shares, 0.75, 0.95, None)
+        .map_err(|error| Error::analysis_failed(format!("{coupler}: {}", error.message)))?;
+    get_known_p(&fitted, lengths, control)
 }
 
 #[cfg(test)]

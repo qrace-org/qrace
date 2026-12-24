@@ -28,17 +28,13 @@ impl Session {
     /// A coupler's control and target qubit, from its record.
     pub(super) fn get_roles(&self, coupler: &str) -> Result<[String; 2], Error> {
         let record = self.state.couplers.get(coupler);
-        let get = |role: &str| {
-            (record.and_then(|record| get_value(record, role)))
-                .and_then(Value::as_str)
-                .map(str::to_string)
-                .ok_or_else(|| Error::invalid_input(format!("{coupler} has no {role}")))
-        };
-        Ok([get(ROLES[0])?, get(ROLES[1])?])
+        let [control, target] = ROLES;
+        Ok([
+            get_role(record, coupler, control)?,
+            get_role(record, coupler, target)?,
+        ])
     }
 
-    /// A coupler's record with the node's configuration over it, which gives only the node's settings and
-    /// the coupler's own values.
     pub(super) fn get_coupler_record(&self, node: &Node, coupler: &str) -> Result<Record, Error> {
         let mut record = self
             .state
@@ -46,12 +42,27 @@ impl Session {
             .get(coupler)
             .cloned()
             .unwrap_or_default();
-        let own = (self.config.nodes.nodes.get(node.name))
-            .and_then(|sections| sections.get(coupler))
-            .cloned()
-            .unwrap_or_default();
-        for path in get_paths(&own) {
-            if !node.settings.contains(&path.as_str()) && get_value(&record, &path).is_none() {
+        self.check_coupler_overrides(node, coupler, &record)?;
+        merge(
+            &mut record,
+            &self.config.nodes.get_overrides(node.name, coupler),
+        );
+        Ok(record)
+    }
+
+    /// That each value the coupler's own section gives for the node is a setting of the node's, or one the
+    /// coupler's `record` has.
+    fn check_coupler_overrides(
+        &self,
+        node: &Node,
+        coupler: &str,
+        record: &Record,
+    ) -> Result<(), Error> {
+        let Some(own) = self.get_own_section(node, coupler) else {
+            return Ok(());
+        };
+        for path in get_paths(own) {
+            if !node.settings.contains(&path.as_str()) && get_value(record, &path).is_none() {
                 return Err(Error::invalid_input(format!(
                     "the node configuration gives {path} for {coupler} in {}: it is neither a setting of \
                      the node's ({}) nor a value {coupler} has",
@@ -60,46 +71,37 @@ impl Session {
                 )));
             }
         }
-        merge(
-            &mut record,
-            &self.config.nodes.get_overrides(node.name, coupler),
-        );
-        Ok(record)
+        Ok(())
     }
 
-    /// Each qubit's record with the node's configuration over it. A value the configuration gives must be a
-    /// setting of the node's or one the qubit has, so a misspelt name is not ignored.
+    /// The node configuration's section of the node for one element, without the `all` section under it.
+    fn get_own_section(&self, node: &Node, element: &str) -> Option<&Record> {
+        let sections = self.config.nodes.nodes.get(node.name)?;
+        sections.get(element)
+    }
+
     pub(super) fn get_node_records(
         &self,
         node: &Node,
         qubits: &[String],
     ) -> Result<Vec<(String, Record)>, Error> {
-        (qubits.iter())
-            .map(|qubit| {
-                let mut record = self.state.transmons.get(qubit).cloned().unwrap_or_default();
-                let overrides = self.config.nodes.get_overrides(node.name, qubit);
-                for path in get_paths(&overrides) {
-                    let is_setting = node.settings.contains(&path.as_str())
-                        || [REPETITIONS, MAX_ZZ, MIN_DETUNING].contains(&path.as_str());
-                    let is_known = device_file::FIELDS.contains(&path.as_str());
-                    if !is_setting && !is_known && get_value(&record, &path).is_none() {
-                        return Err(Error::invalid_input(format!(
-                            "the node configuration gives {path} for {qubit} in {}: it is neither a \
-                             setting of the node's ({}), nor a value of the device file, nor one {qubit} has",
-                            node.name,
-                            [node.settings, &[REPETITIONS, MAX_ZZ, MIN_DETUNING]]
-                                .concat()
-                                .join(", ")
-                        )));
-                    }
-                }
-                merge(&mut record, &overrides);
-                for path in node.needs {
-                    get_number(&record, qubit, path)?;
-                }
-                Ok((qubit.clone(), record))
-            })
-            .collect()
+        let mut records = Vec::new();
+        for qubit in qubits {
+            records.push((qubit.clone(), self.get_node_record(node, qubit)?));
+        }
+        Ok(records)
+    }
+
+    /// One qubit's record with the node's configuration over it, which has every value the node needs.
+    fn get_node_record(&self, node: &Node, qubit: &str) -> Result<Record, Error> {
+        let mut record = self.state.transmons.get(qubit).cloned().unwrap_or_default();
+        let overrides = self.config.nodes.get_overrides(node.name, qubit);
+        check_qubit_overrides(node, qubit, &record, &overrides)?;
+        merge(&mut record, &overrides);
+        for path in node.needs {
+            get_number(&record, qubit, path)?;
+        }
+        Ok(record)
     }
 
     pub(super) fn get_repetitions(
@@ -108,8 +110,7 @@ impl Session {
         records: &[(String, Record)],
     ) -> Result<u32, Error> {
         for (qubit, _) in records {
-            let own =
-                (self.config.nodes.nodes.get(node.name)).and_then(|sections| sections.get(qubit));
+            let own = self.get_own_section(node, qubit);
             if own.is_some_and(|record| record.contains_key(REPETITIONS)) {
                 return Err(Error::invalid_input(format!(
                     "the node configuration gives {REPETITIONS} for {qubit} in {}: the qubits are \
@@ -134,9 +135,13 @@ impl Session {
 
 /// Each qubit's record in `state`, of those it has.
 pub(super) fn get_records(qubits: &[String], state: &DeviceState) -> Vec<(String, Record)> {
-    (qubits.iter())
-        .filter_map(|qubit| Some((qubit.clone(), state.transmons.get(qubit)?.clone())))
-        .collect()
+    let mut records = Vec::new();
+    for qubit in qubits {
+        if let Some(record) = state.transmons.get(qubit) {
+            records.push((qubit.clone(), record.clone()));
+        }
+    }
+    records
 }
 
 /// The colon-separated path of each value that is not a table.
@@ -155,4 +160,39 @@ fn get_paths(record: &Record) -> Vec<String> {
         }
     }
     paths
+}
+
+/// The qubit a coupler's `record` names as its `role`.
+fn get_role(record: Option<&Record>, coupler: &str, role: &str) -> Result<String, Error> {
+    let value = record.and_then(|record| get_value(record, role));
+    let Some(qubit) = value.and_then(Value::as_str) else {
+        return Err(Error::invalid_input(format!("{coupler} has no {role}")));
+    };
+    Ok(qubit.to_string())
+}
+
+/// That each value the configuration lays over a qubit for the node is a setting of the node's, a value the
+/// device file reads or one the qubit's `record` has, so that a misspelt name is not ignored.
+fn check_qubit_overrides(
+    node: &Node,
+    qubit: &str,
+    record: &Record,
+    overrides: &Record,
+) -> Result<(), Error> {
+    for path in get_paths(overrides) {
+        let is_setting = node.settings.contains(&path.as_str())
+            || [REPETITIONS, MAX_ZZ, MIN_DETUNING].contains(&path.as_str());
+        let is_known = device_file::FIELDS.contains(&path.as_str());
+        if !is_setting && !is_known && get_value(record, &path).is_none() {
+            return Err(Error::invalid_input(format!(
+                "the node configuration gives {path} for {qubit} in {}: it is neither a \
+                 setting of the node's ({}), nor a value of the device file, nor one {qubit} has",
+                node.name,
+                [node.settings, &[REPETITIONS, MAX_ZZ, MIN_DETUNING]]
+                    .concat()
+                    .join(", ")
+            )));
+        }
+    }
+    Ok(())
 }

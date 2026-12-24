@@ -47,7 +47,10 @@ struct Group {
     indices: HashMap<Key, usize>,
 }
 
-static GROUP: LazyLock<Group> = LazyLock::new(|| {
+// `LazyLock`: the group is worked out once, when first used, and then shared by every thread.
+static GROUP: LazyLock<Group> = LazyLock::new(get_group);
+
+fn get_group() -> Group {
     let steps: Vec<Vec<Step>> = (0..COUNT).map(get_decomposition).collect();
     let unitaries: Vec<Unitary> = steps.iter().map(|steps| get_unitary(steps)).collect();
     let indices = (unitaries.iter().enumerate())
@@ -58,7 +61,7 @@ static GROUP: LazyLock<Group> = LazyLock::new(|| {
         unitaries,
         indices,
     }
-});
+}
 
 /// A unitary up to its global phase, rounded: its entries over the phase of its first entry that is not
 /// zero, to a millionth.
@@ -125,7 +128,8 @@ fn get_single(element: usize) -> [[Complex64; 2]; 2] {
         [Complex64::ONE, Complex64::ZERO],
         [Complex64::ZERO, Complex64::ONE],
     ];
-    clifford::get_turns(element).fold(identity, |net, (theta, phi)| {
+    let mut net = identity;
+    for (theta, phi) in clifford::get_turns(element) {
         let (cos, sin) = ((theta / 2.0).cos(), (theta / 2.0).sin());
         let turn = [
             [
@@ -143,8 +147,9 @@ fn get_single(element: usize) -> [[Complex64; 2]; 2] {
                 product[row][column] = (0..2).map(|k| turn[row][k] * net[k][column]).sum();
             }
         }
-        product
-    })
+        net = product;
+    }
+    net
 }
 
 fn multiply(left: &Unitary, right: &Unitary) -> Unitary {
@@ -160,28 +165,34 @@ fn multiply(left: &Unitary, right: &Unitary) -> Unitary {
 /// The unitary of steps played in order.
 fn get_unitary(steps: &[Step]) -> Unitary {
     let mut identity = [[Complex64::ZERO; 4]; 4];
-    (0..4).for_each(|index| identity[index][index] = Complex64::ONE);
-    (steps.iter()).fold(identity, |net, step| {
+    for (index, row) in identity.iter_mut().enumerate() {
+        row[index] = Complex64::ONE;
+    }
+    let mut net = identity;
+    for step in steps {
         let gate = match step {
             Step::Cz => {
                 let mut cz = identity;
                 cz[3][3] = -Complex64::ONE;
                 cz
             }
-            Step::Local(first, second) => {
-                let (first, second) = (get_single(*first), get_single(*second));
-                let mut gate = [[Complex64::ZERO; 4]; 4];
-                for row in 0..4 {
-                    for column in 0..4 {
-                        gate[row][column] =
-                            first[row / 2][column / 2] * second[row % 2][column % 2];
-                    }
-                }
-                gate
-            }
+            Step::Local(first, second) => get_local(*first, *second),
         };
-        multiply(&gate, &net)
-    })
+        net = multiply(&gate, &net);
+    }
+    net
+}
+
+/// The unitary of a single-qubit element on each qubit, played together.
+fn get_local(first: usize, second: usize) -> Unitary {
+    let (first, second) = (get_single(first), get_single(second));
+    let mut gate = [[Complex64::ZERO; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            gate[row][column] = first[row / 2][column / 2] * second[row % 2][column % 2];
+        }
+    }
+    gate
 }
 
 fn get_key(unitary: &Unitary) -> Key {
@@ -222,13 +233,7 @@ pub fn get_product(then: usize, first: usize) -> usize {
 
 /// The element that undoes `element`.
 pub fn get_inverse(element: usize) -> usize {
-    let unitary = GROUP.unitaries[element];
-    let mut inverse = [[Complex64::ZERO; 4]; 4];
-    for row in 0..4 {
-        for column in 0..4 {
-            inverse[row][column] = unitary[column][row].conj();
-        }
-    }
+    let inverse = get_adjoint(&GROUP.unitaries[element]);
     get_index(&inverse).expect("every element has an inverse")
 }
 
@@ -256,18 +261,24 @@ pub fn get_sequence(
         sequence.extend(interleaved);
     }
     if inverted {
-        let net = (sequence.iter()).fold(get_unitary(&[]), |net, element| {
-            multiply(&GROUP.unitaries[*element], &net)
-        });
-        let mut inverse = [[Complex64::ZERO; 4]; 4];
-        for row in 0..4 {
-            for column in 0..4 {
-                inverse[row][column] = net[column][row].conj();
-            }
+        let mut net = get_unitary(&[]);
+        for element in &sequence {
+            net = multiply(&GROUP.unitaries[*element], &net);
         }
-        sequence.push(get_index(&inverse).expect("every element has an inverse"));
+        sequence.push(get_index(&get_adjoint(&net)).expect("every element has an inverse"));
     }
     sequence
+}
+
+/// The conjugate transpose, a unitary's inverse.
+fn get_adjoint(unitary: &Unitary) -> Unitary {
+    let mut adjoint = [[Complex64::ZERO; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            adjoint[row][column] = unitary[column][row].conj();
+        }
+    }
+    adjoint
 }
 
 #[cfg(test)]

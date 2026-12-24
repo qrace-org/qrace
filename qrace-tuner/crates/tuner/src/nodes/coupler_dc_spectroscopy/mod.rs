@@ -31,17 +31,21 @@ mod refine;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 
 use super::coupler_spectroscopy::get_roles;
 use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::{Dataset, Fit};
+use crate::session::COUPLER_STATE;
 use crate::state::Record;
 use crate::{Error, Fits};
 
 use self::grid::fit_curve;
 use self::pull::Pull;
+use self::refine::Found;
 
 /// The fit's units, so that its numbers are of a size: GHz and mA.
 const GHZ: f64 = 1e9;
@@ -99,113 +103,28 @@ pub const NODE: Node = Node {
 /// The coupler's curve, from the crossings its dataset's qubits keep in their attributes.
 pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let roles = get_roles(dataset, coupler)?;
-    let mut crossings = Vec::new();
-    let mut sweeps = Vec::new();
-    let mut pulls = Vec::new();
+    let mut evidence = Evidence::default();
     for (element, role) in roles.iter().zip(["control", "target"]) {
         let attributes = &dataset.variables[&format!("y{element}")].attributes;
-        let get = |field: &str| {
-            (attributes.get(field))
-                .and_then(Value::as_f64)
-                .ok_or_else(|| Error::invalid_input(format!("y{element} keeps no {field}")))
-        };
-        let (qubit, resonator) = (
-            get("clock_freqs:f01")? / GHZ,
-            get("clock_freqs:readout")? / GHZ,
-        );
-        let get_list = |field: &str| -> Vec<f64> {
-            (attributes.get(crate::session::COUPLER_STATE))
-                .and_then(|record| record.get(field))
-                .and_then(Value::as_array)
-                .map(|values| values.iter().filter_map(Value::as_f64).collect())
-                .unwrap_or_default()
-        };
-        for current in get_list(&format!("{role}_qubit_crossing_points")) {
-            crossings.push(Crossing {
-                current: current / MA,
-                levels: vec![qubit],
-            });
-        }
-        let found: Vec<f64> = get_list(&format!("{role}_resonator_crossing_points"))
-            .iter()
-            .map(|current| current / MA)
-            .collect();
-        for current in &found {
-            crossings.push(Crossing {
-                current: *current,
-                levels: vec![resonator, qubit],
-            });
-        }
-        let pulled = (get_list(&format!("{role}_qubit_currents")).iter())
-            .zip(get_list(&format!("{role}_qubit_frequencies")))
-            .map(|(current, frequency)| (current / MA, frequency / GHZ))
-            .collect::<Vec<(f64, f64)>>();
-        if !pulled.is_empty() {
-            let (currents, frequencies) = pulled.into_iter().unzip();
-            let step = (attributes.get(crate::session::COUPLER_STATE))
-                .and_then(|record| record.get(format!("{role}_qubit_frequency_step")))
-                .and_then(Value::as_f64)
-                .map(|step| step / GHZ)
-                .filter(|step| *step > 0.0)
-                .unwrap_or(PULL_STEP);
-            pulls.push(Pull {
-                currents,
-                frequencies,
-                step,
-            });
-        }
-        if let [first, last, step] = get_list("resonator_sweep_currents")[..] {
-            sweeps.push(Sweep {
-                levels: [resonator, qubit],
-                found,
-                range: [first / MA, last / MA],
-                step: step / MA,
-            });
-        }
+        add_qubit(&mut evidence, attributes, element, role)?;
     }
     let attributes = &dataset.variables[&format!("y{}", roles[0])].attributes;
-    let max_asymmetry = (attributes.get(crate::session::COUPLER_STATE))
-        .and_then(|record| record.get("max_asymmetry"))
-        .map(|value| {
-            value
-                .as_f64()
-                .filter(|value| (0.0..1.0).contains(value))
-                .ok_or_else(|| {
-                    Error::invalid_input(format!(
-                        "{coupler} max_asymmetry is {value}: give one from 0 to below 1"
-                    ))
-                })
-        })
-        .transpose()?
-        .unwrap_or(MAX_ASYMMETRY);
-    let found = fit_curve(&crossings, &sweeps, &pulls, max_asymmetry)?;
-    let (curve, errors) = (found.curve, found.errors);
-    let fit = |value: f64, error: f64, scale: f64| Fit {
-        value: value * scale,
-        error: Some(error * scale),
-    };
-    Ok([
-        (
-            "fmax".to_string(),
-            fit(
-                curve.top - curve.offset,
-                errors.top.hypot(errors.offset),
-                GHZ,
-            ),
-        ),
-        ("Ic".to_string(), fit(curve.centre, errors.centre, MA)),
-        ("I0".to_string(), fit(curve.period, errors.period, MA)),
-        ("offset".to_string(), fit(curve.offset, errors.offset, GHZ)),
-        (
-            "asymmetry".to_string(),
-            fit(curve.asymmetry, errors.asymmetry, 1.0),
-        ),
-    ]
-    .into())
+    let max_asymmetry = get_max_asymmetry(attributes, coupler)?;
+    let found = fit_curve(
+        &evidence.crossings,
+        &evidence.sweeps,
+        &evidence.pulls,
+        max_asymmetry,
+    )?;
+    Ok(get_curve_fits(&found))
 }
 
-fn get_no_points(_: &str, _: &Record, _: &DeviceConfig) -> Result<Vec<Vec<f64>>, Error> {
-    Ok(Vec::new())
+/// What the coupler's spectroscopies found of its two qubits, which the curve is fitted through.
+#[derive(Debug, Default)]
+struct Evidence {
+    crossings: Vec<Crossing>,
+    sweeps: Vec<Sweep>,
+    pulls: Vec<Pull>,
 }
 
 /// A crossing: its current, in mA, and the levels it may be at, in GHz.
@@ -223,4 +142,132 @@ struct Sweep {
     found: Vec<f64>,
     range: [f64; 2],
     step: f64,
+}
+
+fn get_no_points(_: &str, _: &Record, _: &DeviceConfig) -> Result<Vec<Vec<f64>>, Error> {
+    Ok(Vec::new())
+}
+
+/// Adds what the attributes of one qubit of the coupler keep: its crossings, its resonator's, its pull and
+/// its resonator's sweep.
+fn add_qubit(
+    evidence: &mut Evidence,
+    attributes: &BTreeMap<String, Value>,
+    element: &str,
+    role: &str,
+) -> Result<(), Error> {
+    let get = |field: &str| {
+        (attributes.get(field))
+            .and_then(Value::as_f64)
+            .ok_or_else(|| Error::invalid_input(format!("y{element} keeps no {field}")))
+    };
+    let (qubit, resonator) = (
+        get("clock_freqs:f01")? / GHZ,
+        get("clock_freqs:readout")? / GHZ,
+    );
+    for current in get_list(attributes, &format!("{role}_qubit_crossing_points")) {
+        evidence.crossings.push(Crossing {
+            current: current / MA,
+            levels: vec![qubit],
+        });
+    }
+    let found: Vec<f64> = get_list(attributes, &format!("{role}_resonator_crossing_points"))
+        .iter()
+        .map(|current| current / MA)
+        .collect();
+    for current in &found {
+        evidence.crossings.push(Crossing {
+            current: *current,
+            levels: vec![resonator, qubit],
+        });
+    }
+    if let Some(pull) = get_pull(attributes, role) {
+        evidence.pulls.push(pull);
+    }
+    if let [first, last, step] = get_list(attributes, "resonator_sweep_currents")[..] {
+        evidence.sweeps.push(Sweep {
+            levels: [resonator, qubit],
+            found,
+            range: [first / MA, last / MA],
+            step: step / MA,
+        });
+    }
+    Ok(())
+}
+
+/// The qubit's frequencies over the currents, if the coupler's record has them.
+fn get_pull(attributes: &BTreeMap<String, Value>, role: &str) -> Option<Pull> {
+    let currents = get_list(attributes, &format!("{role}_qubit_currents"));
+    let frequencies = get_list(attributes, &format!("{role}_qubit_frequencies"));
+    let (currents, frequencies): (Vec<f64>, Vec<f64>) = (currents.iter().zip(frequencies))
+        .map(|(current, frequency)| (current / MA, frequency / GHZ))
+        .unzip();
+    if currents.is_empty() {
+        return None;
+    }
+    let field = format!("{role}_qubit_frequency_step");
+    let step = match get_coupler_value(attributes, &field).and_then(Value::as_f64) {
+        Some(step) if step / GHZ > 0.0 => step / GHZ,
+        _ => PULL_STEP,
+    };
+    Some(Pull {
+        currents,
+        frequencies,
+        step,
+    })
+}
+
+/// A field of the coupler's record, which the dataset keeps in each of its qubits' attributes.
+// `'a`: the value returned is the attributes' own, borrowed, not a copy.
+fn get_coupler_value<'a>(
+    attributes: &'a BTreeMap<String, Value>,
+    field: &str,
+) -> Option<&'a Value> {
+    attributes.get(COUPLER_STATE)?.get(field)
+}
+
+/// A list of numbers of the coupler's record, empty if it has none.
+fn get_list(attributes: &BTreeMap<String, Value>, field: &str) -> Vec<f64> {
+    let Some(values) = get_coupler_value(attributes, field).and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    values.iter().filter_map(Value::as_f64).collect()
+}
+
+/// The coupler's `max_asymmetry`, or [`MAX_ASYMMETRY`].
+fn get_max_asymmetry(attributes: &BTreeMap<String, Value>, coupler: &str) -> Result<f64, Error> {
+    let Some(value) = get_coupler_value(attributes, "max_asymmetry") else {
+        return Ok(MAX_ASYMMETRY);
+    };
+    match value.as_f64() {
+        Some(asymmetry) if (0.0..1.0).contains(&asymmetry) => Ok(asymmetry),
+        _ => Err(Error::invalid_input(format!(
+            "{coupler} max_asymmetry is {value}: give one from 0 to below 1"
+        ))),
+    }
+}
+
+/// The curve's fits, back in hertz and amperes.
+fn get_curve_fits(found: &Found) -> Fits {
+    let (curve, errors) = (found.curve, found.errors);
+    let fit = |value: f64, error: f64, scale: f64| Fit {
+        value: value * scale,
+        error: Some(error * scale),
+    };
+    let fmax = fit(
+        curve.top - curve.offset,
+        errors.top.hypot(errors.offset),
+        GHZ,
+    );
+    [
+        ("fmax".to_string(), fmax),
+        ("Ic".to_string(), fit(curve.centre, errors.centre, MA)),
+        ("I0".to_string(), fit(curve.period, errors.period, MA)),
+        ("offset".to_string(), fit(curve.offset, errors.offset, GHZ)),
+        (
+            "asymmetry".to_string(),
+            fit(curve.asymmetry, errors.asymmetry, 1.0),
+        ),
+    ]
+    .into()
 }

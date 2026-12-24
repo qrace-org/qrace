@@ -18,6 +18,7 @@ use super::super::randomized_benchmarking::get_sectors;
 use crate::Error;
 
 /// A qubit's sweeps, and its shares of 0, 1 and 2 at each of their points.
+// `'a`: the sweeps are slices of the dataset's own values, not copies, so they cannot outlive the dataset.
 pub(super) type Shares<'a> = (Vec<&'a [f64]>, Vec<[f64; 3]>);
 
 /// The pair's leads at each point: how far each qubit has gone from 1 to the state the CZ takes it to, summed,
@@ -48,6 +49,7 @@ pub(super) fn get_leads(
 }
 
 /// A qubit's shares of 0, 1 and 2 at each point of its sweeps, from its shots, the last axis.
+// `'a`: what is returned borrows from `dataset`, and not from `element`.
 pub(super) fn get_shares<'a>(
     dataset: &'a crate::fit::Dataset,
     element: &str,

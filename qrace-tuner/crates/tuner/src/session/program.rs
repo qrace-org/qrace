@@ -31,6 +31,7 @@ pub(super) struct Program {
     pub(super) duration: Duration,
 }
 
+/// Compiles a node's program for the `sweeps` of one run, with the run's device file and its `extra` inputs.
 pub(super) fn compile(
     node: &Node,
     sweeps: &[Sweeps],
@@ -39,27 +40,7 @@ pub(super) fn compile(
     repetitions: u32,
     config: &SessionConfig,
 ) -> Result<Program, Error> {
-    let mut options = ConversionOptions::default();
-    options
-        .includes
-        .insert(device_file::FILE_NAME.into(), device_file.into());
-    let mut inputs = vec![
-        ("elements".to_string(), json!(sweeps.len())),
-        ("points".to_string(), json!(get_point_count(sweeps))),
-    ];
-    for (index, name) in node.sweeps.iter().enumerate() {
-        let values: Vec<&Vec<f64>> = sweeps.iter().map(|(_, points)| &points[index]).collect();
-        inputs.push((name.to_string(), json!(values)));
-        if node.sweeps.len() > 1 {
-            inputs.push((format!("{name}_points"), json!(values[0].len())));
-        }
-    }
-    inputs.extend_from_slice(extra);
-    for (name, value) in inputs {
-        let input: Input = serde_json::from_value(value)
-            .map_err(|error| Error::invalid_input(format!("the input {name}: {error}")))?;
-        options.inputs.insert(name, input);
-    }
+    let options = get_conversion_options(node, sweeps, extra, device_file)?;
     // Every gate of a node has a defcal in the device file, so rfqontrol is given no gates of its own.
     let device = QuantumDevice::from_json(r#"{"elements": {}}"#)?;
     // As `rfqontrol::compile_with`, keeping the timed schedule for how long the program plays.
@@ -84,11 +65,45 @@ pub(super) fn compile(
     })
 }
 
+/// What the program includes and takes: the device file, how many elements and points, each sweep's points of
+/// each element, and the `extra` inputs.
+fn get_conversion_options(
+    node: &Node,
+    sweeps: &[Sweeps],
+    extra: &[(String, Value)],
+    device_file: &str,
+) -> Result<ConversionOptions, Error> {
+    let mut options = ConversionOptions::default();
+    options
+        .includes
+        .insert(device_file::FILE_NAME.into(), device_file.into());
+    let mut inputs = vec![
+        ("elements".to_string(), json!(sweeps.len())),
+        ("points".to_string(), json!(get_point_count(sweeps))),
+    ];
+    for (index, name) in node.sweeps.iter().enumerate() {
+        let values: Vec<&Vec<f64>> = sweeps.iter().map(|(_, points)| &points[index]).collect();
+        inputs.push((name.to_string(), json!(values)));
+        if node.sweeps.len() > 1 {
+            inputs.push((format!("{name}_points"), json!(values[0].len())));
+        }
+    }
+    inputs.extend_from_slice(extra);
+    for (name, value) in inputs {
+        let input: Input = serde_json::from_value(value)
+            .map_err(|error| Error::invalid_input(format!("the input {name}: {error}")))?;
+        options.inputs.insert(name, input);
+    }
+    Ok(options)
+}
+
 /// How long a timed schedule plays: its repetitions, each to the end of its last operation.
 fn get_play_time(timed: &TimedSchedule) -> Duration {
-    let repetition = (timed.operations.iter())
-        .map(|operation| operation.time + get_duration(&operation.operation))
-        .fold(0.0, f64::max);
+    let mut repetition: f64 = 0.0;
+    for operation in &timed.operations {
+        let end = operation.time + get_duration(&operation.operation);
+        repetition = repetition.max(end);
+    }
     Duration::from_secs_f64((repetition * f64::from(timed.repetitions)).max(0.0))
 }
 

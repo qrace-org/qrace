@@ -32,10 +32,14 @@ const PERIODS: usize = 40;
 const ASYMMETRIES: [f64; 5] = [0.0, 0.2, 0.4, 0.6, 0.8];
 
 /// An element's frequencies found at the first pass's currents, NaN where none is.
+// `'a`: both are borrowed from the caller, who has them for the prediction.
 pub struct Series<'a> {
     pub currents: &'a [f64],
     pub found: &'a [f64],
 }
+
+/// An element's points pushed, each a current in mA and a frequency in MHz, and its level: the median.
+type Element = (Vec<(f64, f64)>, f64);
 
 /// The shape of a SQUID's frequency at `current`, its top 1: at `centre`, with a flux quantum every
 /// `period`, and an asymmetry `asymmetry`, in mA.
@@ -47,7 +51,7 @@ fn get_shape(current: f64, [centre, period, asymmetry]: [f64; 3]) -> f64 {
 
 /// For one shape, each element's line `a + b · s(I)`, one over its push times the coupling squared, fitted
 /// as `(f - F)(a + b s) = 1` with `F` its median, and the sum of the squared residuals.
-fn fit_shape(elements: &[(Vec<(f64, f64)>, f64)], shape: [f64; 3]) -> (Vec<[f64; 2]>, f64) {
+fn fit_shape(elements: &[Element], shape: [f64; 3]) -> (Vec<[f64; 2]>, f64) {
     let mut lines = Vec::new();
     let mut total = 0.0;
     for (points, level) in elements {
@@ -83,25 +87,39 @@ pub fn predict(series: &[Series]) -> Result<Vec<f64>, Error> {
     let range = highest - lowest;
     let mut elements = Vec::new();
     for series in series {
-        let points: Vec<(f64, f64)> = (series.currents.iter().zip(series.found))
-            .filter(|(_, found)| found.is_finite())
-            .map(|(current, found)| (current / MA, found / MHZ))
-            .collect();
-        let mut sorted: Vec<f64> = points.iter().map(|(_, found)| *found).collect();
-        sorted.sort_by(f64::total_cmp);
-        if sorted.len() < 6 {
-            return Err(Error::analysis_failed(
-                "too few frequencies found to fit the coupler's curve",
-            ));
-        }
-        let level = sorted[sorted.len() / 2];
-        // Points at the median are not pushed, so tell nothing of the curve.
-        let points = points
-            .into_iter()
-            .filter(|(_, found)| *found != level)
-            .collect();
-        elements.push((points, level));
+        elements.push(get_element(series)?);
     }
+    let Some((shape, lines)) = find_shape(&elements, lowest, range) else {
+        return Err(Error::analysis_failed(
+            "the coupler's SQUID curve does not fit",
+        ));
+    };
+    Ok(get_crossings(&lines, shape, lowest, range))
+}
+
+fn get_element(series: &Series) -> Result<Element, Error> {
+    let points: Vec<(f64, f64)> = (series.currents.iter().zip(series.found))
+        .filter(|(_, found)| found.is_finite())
+        .map(|(current, found)| (current / MA, found / MHZ))
+        .collect();
+    let mut sorted: Vec<f64> = points.iter().map(|(_, found)| *found).collect();
+    sorted.sort_by(f64::total_cmp);
+    if sorted.len() < 6 {
+        return Err(Error::analysis_failed(
+            "too few frequencies found to fit the coupler's curve",
+        ));
+    }
+    let level = sorted[sorted.len() / 2];
+    // Points at the median are not pushed, so tell nothing of the curve.
+    let points = points
+        .into_iter()
+        .filter(|(_, found)| *found != level)
+        .collect();
+    Ok((points, level))
+}
+
+/// The shape of the grid that fits best, and each element's line for it; `None` if none fits.
+fn find_shape(elements: &[Element], lowest: f64, range: f64) -> Option<([f64; 3], Vec<[f64; 2]>)> {
     let mut best: Option<(f64, [f64; 3], Vec<[f64; 2]>)> = None;
     for centre in 0..CENTRES {
         let centre = lowest - range + 3.0 * range * centre as f64 / (CENTRES - 1) as f64;
@@ -109,22 +127,26 @@ pub fn predict(series: &[Series]) -> Result<Vec<f64>, Error> {
             let period = range / 4.0 * 80f64.powf(period as f64 / (PERIODS - 1) as f64);
             for asymmetry in ASYMMETRIES {
                 let shape = [centre, period, asymmetry];
-                let (lines, total) = fit_shape(&elements, shape);
-                if total.is_finite() && best.as_ref().is_none_or(|(least, ..)| total < *least) {
+                let (lines, total) = fit_shape(elements, shape);
+                let is_better = match &best {
+                    Some((least, ..)) => total < *least,
+                    None => true,
+                };
+                if total.is_finite() && is_better {
                     best = Some((total, shape, lines));
                 }
             }
         }
     }
-    let Some((_, shape, lines)) = best else {
-        return Err(Error::analysis_failed(
-            "the coupler's SQUID curve does not fit",
-        ));
-    };
+    let (_, shape, lines) = best?;
+    Some((shape, lines))
+}
+
+/// Where `a + b s(I)`, the level less the coupler, changes sign for each line, between currents a 400th of the
+/// sweep apart.
+fn get_crossings(lines: &[[f64; 2]], shape: [f64; 3], lowest: f64, range: f64) -> Vec<f64> {
     let mut crossings = Vec::new();
     for [a, b] in lines {
-        // Where a + b s(I), the level less the coupler, changes sign, between currents a 400th of the sweep
-        // apart.
         let steps = 400;
         let side = |step: usize| {
             let current = lowest + range * step as f64 / steps as f64;
@@ -137,7 +159,7 @@ pub fn predict(series: &[Series]) -> Result<Vec<f64>, Error> {
             }
         }
     }
-    Ok(crossings)
+    crossings
 }
 
 #[cfg(test)]

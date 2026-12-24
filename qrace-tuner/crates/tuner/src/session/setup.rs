@@ -12,14 +12,21 @@
 
 //! What a session checks before it connects, and the state it starts from.
 
-use rfqontrol::qblox::InstrumentDescription;
+use std::collections::BTreeMap;
+use std::fs;
+
+use rfqontrol::qblox::{Cluster, InstrumentDescription};
 use serde_json::Value;
 
-use crate::Error;
-use crate::config::SessionConfig;
-use crate::state::{DeviceState, get_value, set_value};
+use crate::config::{SessionConfig, SpiConfig};
+use crate::nodes::common::get_points;
+use crate::nodes::{Element, Graph, Node};
+use crate::state::{DeviceState, Record, get_value, merge, set_value};
+use crate::{Error, ErrorKind};
 
-use super::ROLES;
+use super::coupler::{STRIDE, get_strategy};
+use super::output::{RESULTS_FILE, write_file};
+use super::{PARKING_CURRENT, ROLES};
 
 /// Where the readout frequency starts before it is calibrated: the resonator's in the device configuration.
 const RESONATOR_FREQUENCY: &str = "VNA_frequency";
@@ -54,27 +61,12 @@ pub(super) fn check_qubits(config: &SessionConfig) -> Result<(), Error> {
     Ok(())
 }
 
-/// That each coupler's control_qubit and target_qubit, of the device configuration with `start` over it, are
-/// two different qubits of the session.
 pub(super) fn check_roles(config: &SessionConfig, state: &DeviceState) -> Result<(), Error> {
     for coupler in &config.couplers {
         let record = state.couplers.get(coupler);
         let mut qubits = Vec::new();
         for role in ROLES {
-            let value = record.and_then(|record| get_value(record, role));
-            let Some(qubit) = value.and_then(Value::as_str) else {
-                return Err(Error::invalid_input(format!(
-                    "{coupler}'s {role} is {}: give the name of a qubit of the session",
-                    value.map_or("not given".to_string(), Value::to_string)
-                )));
-            };
-            if !config.qubits.iter().any(|name| name == qubit) {
-                return Err(Error::invalid_input(format!(
-                    "{coupler}'s {role} is {qubit}, which is not a qubit of the session ({}): add it",
-                    config.qubits.join(", ")
-                )));
-            }
-            qubits.push(qubit);
+            qubits.push(get_role_qubit(config, record, coupler, role)?);
         }
         if qubits[0] == qubits[1] {
             return Err(Error::invalid_input(format!(
@@ -86,8 +78,6 @@ pub(super) fn check_roles(config: &SessionConfig, state: &DeviceState) -> Result
     Ok(())
 }
 
-/// Each coupler is the device configuration's, named once, of two different qubits of the session, and has a
-/// DAC of its own in the SPI configuration.
 pub(super) fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
     if config.spi.is_some() != config.spi_port.is_some() {
         return Err(Error::invalid_input(
@@ -102,9 +92,9 @@ pub(super) fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
             "the session has couplers and no SPI configuration: give one",
         ));
     };
-
     for (index, coupler) in config.couplers.iter().enumerate() {
-        if config.couplers[..index].contains(coupler) {
+        let earlier = &config.couplers[..index];
+        if earlier.contains(coupler) {
             return Err(Error::invalid_input(format!("{coupler} is named twice")));
         }
         if !config.device.couplers.contains_key(coupler) {
@@ -112,22 +102,7 @@ pub(super) fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
                 "{coupler} is not a coupler of the device configuration"
             )));
         }
-        let Some(dac) = spi.dacs.get(coupler) else {
-            return Err(Error::invalid_input(format!(
-                "the SPI configuration has no {coupler}"
-            )));
-        };
-        for other in &config.couplers[..index] {
-            if spi
-                .dacs
-                .get(other)
-                .is_some_and(|other| (other.module, other.dac) == (dac.module, dac.dac))
-            {
-                return Err(Error::invalid_input(format!(
-                    "{coupler} and {other} are on one DAC: give each its own"
-                )));
-            }
-        }
+        check_own_dac(spi, coupler, earlier)?;
     }
     Ok(())
 }
@@ -149,22 +124,10 @@ pub(super) fn check_clusters(config: &SessionConfig) -> Result<(), Error> {
     Ok(())
 }
 
-/// The device configuration's qubits, each reading out at its resonator's frequency, with the earlier
-/// results over them.
 pub(super) fn get_start_state(config: &SessionConfig) -> DeviceState {
     let mut state = DeviceState::default();
     for qubit in &config.qubits {
-        let mut record = config.device.qubits.get(qubit).cloned().unwrap_or_default();
-        let resonator = config.device.resonators.get(qubit);
-        if let Some(frequency) = resonator.and_then(|resonator| resonator.get(RESONATOR_FREQUENCY))
-        {
-            set_value(&mut record, READOUT_FREQUENCY, frequency.clone());
-        }
-        for (from, field) in DRIVE_FREQUENCIES {
-            if let Some(frequency) = record.get(from).cloned() {
-                set_value(&mut record, field, frequency);
-            }
-        }
+        let record = get_start_record(config, qubit);
         state.transmons.insert(qubit.clone(), record);
     }
     for coupler in &config.couplers {
@@ -180,4 +143,149 @@ pub(super) fn get_start_state(config: &SessionConfig) -> DeviceState {
         state.load(start);
     }
     state
+}
+
+/// Lays the configuration's `depends_on` over the graph's.
+pub(super) fn set_depends_on(graph: &mut Graph, config: &SessionConfig) -> Result<(), Error> {
+    for (node, depends_on) in &config.depends_on {
+        let depends_on: Vec<&str> = depends_on.iter().map(String::as_str).collect();
+        graph.set_depends_on(node, &depends_on)?;
+    }
+    Ok(())
+}
+
+/// That each section of the node configuration is a node's. A coupler node's search settings, and its
+/// currents around each parking current known, are checked too, before anything runs.
+pub(super) fn check_node_sections(config: &SessionConfig, graph: &Graph) -> Result<(), Error> {
+    for name in config.nodes.nodes.keys() {
+        let Ok(node) = graph.get_node(name) else {
+            return Err(Error::invalid_input(format!(
+                "the node configuration has a section {name}, which is not a node"
+            )));
+        };
+        if matches!(node.element, Element::Coupler { .. }) {
+            for coupler in &config.couplers {
+                check_coupler_section(config, node, coupler)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Writes the results the session starts from into its output folder, if it has one: a folder that cannot be
+/// written is found before anything is measured.
+pub(super) fn start_output(config: &SessionConfig, state: &DeviceState) -> Result<(), Error> {
+    let Some(folder) = &config.output else {
+        return Ok(());
+    };
+    if folder.as_os_str().is_empty() {
+        return Err(Error::invalid_input(
+            "the output is an empty path: give a folder, or none",
+        ));
+    }
+    fs::create_dir_all(folder)
+        .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", folder.display())))?;
+    write_file(&folder.join(RESULTS_FILE), &state.to_json())
+}
+
+/// Connects to each cluster of the configuration, by name.
+pub(super) fn connect_clusters(config: &SessionConfig) -> Result<BTreeMap<String, Cluster>, Error> {
+    let mut clusters = BTreeMap::new();
+    for (name, address) in &config.clusters {
+        let cluster = Cluster::connect(address, config.timeout)?;
+        clusters.insert(name.clone(), cluster);
+    }
+    Ok(clusters)
+}
+
+fn check_coupler_section(config: &SessionConfig, node: &Node, coupler: &str) -> Result<(), Error> {
+    let Element::Coupler {
+        search,
+        get_currents,
+    } = node.element
+    else {
+        return Ok(());
+    };
+    let name = node.name;
+    let record = config.nodes.get_overrides(name, coupler);
+    if let Some(search) = search {
+        get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?;
+        get_strategy(&record, coupler, search.strategy)?;
+    }
+    let mut parked: Record = config
+        .device
+        .couplers
+        .get(coupler)
+        .cloned()
+        .unwrap_or_default();
+    if node.is_parked() && parked.contains_key(PARKING_CURRENT) {
+        merge(&mut parked, &record);
+        get_currents(coupler, &parked).map_err(|mut error| {
+            error.message = format!("{name}: {}", error.message);
+            error
+        })?;
+    }
+    Ok(())
+}
+
+/// The qubit the coupler's `record` names as its `role`, one of the session's.
+fn get_role_qubit<'a>(
+    config: &SessionConfig,
+    // `'a`: the name returned is the record's own text, not a copy.
+    record: Option<&'a Record>,
+    coupler: &str,
+    role: &str,
+) -> Result<&'a str, Error> {
+    let value = record.and_then(|record| get_value(record, role));
+    let Some(qubit) = value.and_then(Value::as_str) else {
+        let given = match value {
+            Some(value) => value.to_string(),
+            None => "not given".to_string(),
+        };
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s {role} is {given}: give the name of a qubit of the session"
+        )));
+    };
+    if !config.qubits.iter().any(|name| name == qubit) {
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s {role} is {qubit}, which is not a qubit of the session ({}): add it",
+            config.qubits.join(", ")
+        )));
+    }
+    Ok(qubit)
+}
+
+/// That the SPI configuration has a DAC for `coupler`, and none of the `earlier` couplers is on it.
+fn check_own_dac(spi: &SpiConfig, coupler: &str, earlier: &[String]) -> Result<(), Error> {
+    let Some(dac) = spi.dacs.get(coupler) else {
+        return Err(Error::invalid_input(format!(
+            "the SPI configuration has no {coupler}"
+        )));
+    };
+    for other in earlier {
+        let is_shared = (spi.dacs.get(other))
+            .is_some_and(|other| (other.module, other.dac) == (dac.module, dac.dac));
+        if is_shared {
+            return Err(Error::invalid_input(format!(
+                "{coupler} and {other} are on one DAC: give each its own"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// A qubit's record from the device configuration, with its readout and drive frequencies where they start.
+fn get_start_record(config: &SessionConfig, qubit: &str) -> Record {
+    let mut record = config.device.qubits.get(qubit).cloned().unwrap_or_default();
+    if let Some(resonator) = config.device.resonators.get(qubit)
+        && let Some(frequency) = resonator.get(RESONATOR_FREQUENCY)
+    {
+        set_value(&mut record, READOUT_FREQUENCY, frequency.clone());
+    }
+    for (from, field) in DRIVE_FREQUENCIES {
+        if let Some(frequency) = record.get(from).cloned() {
+            set_value(&mut record, field, frequency);
+        }
+    }
+    record
 }

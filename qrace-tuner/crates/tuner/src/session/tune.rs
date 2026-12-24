@@ -14,16 +14,16 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
-
 use crate::nodes::{Element, Node};
 use crate::state::Status;
 use crate::{Error, ErrorKind};
 
 use super::stop::{Tuning, lock};
-use super::{NodeRun, PARKING_CURRENT, Session};
+use super::{NodeRun, Session, get_parking_current};
 
 /// How a tune goes, as each node starts and ends.
+// `'a`: the progress borrows the node's name and run from the tune rather than copying them, so a caller reads
+// it while it is told and cannot keep it.
 #[derive(Debug)]
 pub enum Progress<'a> {
     /// A node starts, for these qubits or couplers.
@@ -38,28 +38,17 @@ pub enum Progress<'a> {
 }
 
 impl Session {
-    /// Runs `node` for every qubit, or every coupler, of the session, analyses what it measured, and stores
-    /// each element's fits or marks it not calibrated. An element that fails is in the run's `fits`; an error
-    /// is returned only when nothing could be measured. A stop asked for by a [`Stopper`] ends a coupler
-    /// node before its next current, with an error of kind `Stopped`; a qubit node runs to its end.
     pub fn run_node(&mut self, name: &str) -> Result<NodeRun, Error> {
         let node = self.graph.get_node(name)?;
-        let elements = match node.element.is_coupler() {
-            false => self.config.qubits.clone(),
-            true => self.config.couplers.clone(),
-        };
+        let elements = self.get_candidates(node).to_vec();
         if elements.is_empty() {
             return Err(Error::invalid_input(format!(
                 "{name} calibrates couplers, and the session has none"
             )));
         }
-        *lock(&self.tuning) = Tuning {
-            is_running: true,
-            is_stopped: false,
-            is_putting_back: false,
-        };
+        self.start_tuning();
         let run = self.run_node_on(node, &elements);
-        *lock(&self.tuning) = Tuning::default();
+        self.end_tuning();
         run
     }
 
@@ -71,25 +60,20 @@ impl Session {
         self.tune_with(target, |_| {})
     }
 
-    /// As `tune`, telling `on_progress` as each node starts and ends. A stop asked for by a [`Stopper`]
-    /// while it runs ends it before the next node, with an error of kind `Stopped`; what the nodes before it
-    /// stored is kept.
     pub fn tune_with(
         &mut self,
         target: &str,
+        // Any function or closure that takes the progress; `FnMut` as it may keep what it was told.
         on_progress: impl FnMut(Progress<'_>),
     ) -> Result<Vec<(String, NodeRun)>, Error> {
-        *lock(&self.tuning) = Tuning {
-            is_running: true,
-            is_stopped: false,
-            is_putting_back: false,
-        };
-        let runs = self.tune_inner(target, on_progress);
-        *lock(&self.tuning) = Tuning::default();
+        self.start_tuning();
+        let runs = self.tune_nodes(target, on_progress);
+        self.end_tuning();
         runs
     }
 
-    fn tune_inner(
+    /// Runs `target` and its ancestors, for the elements each is still to calibrate.
+    fn tune_nodes(
         &mut self,
         target: &str,
         mut on_progress: impl FnMut(Progress<'_>),
@@ -99,68 +83,13 @@ impl Session {
         // goes over its nodes again from the first.
         'pass: loop {
             for node in self.graph.get_ancestors(target)? {
-                let depends_on = self.graph.get_depends_on(node.name)?;
-                let is_calibrated = |element: &str, name: &str| {
-                    (self.state.cs.get(element)).and_then(|statuses| statuses.get(name))
-                        == Some(&Status::Calibrated)
-                };
-                let candidates = match node.element.is_coupler() {
-                    false => &self.config.qubits,
-                    true => &self.config.couplers,
-                };
-                // A coupler's node waits for its qubits to be calibrated for every qubit node it runs after,
-                // not only those it depends on itself: a coupler parked elsewhere leaves them to be calibrated
-                // again.
-                let qubit_ancestors: Vec<&str> = match node.element.is_coupler() {
-                    false => Vec::new(),
-                    true => (self.graph.get_ancestors(node.name)?.into_iter())
-                        .filter(|other| matches!(other.element, Element::Qubit))
-                        .map(|other| other.name)
-                        .collect(),
-                };
-                let mut elements = Vec::new();
-                for element in candidates {
-                    let mut is_ready = !is_calibrated(element, node.name);
-                    if node.element.is_coupler() {
-                        for qubit in self.get_roles(element)? {
-                            is_ready &= qubit_ancestors
-                                .iter()
-                                .all(|name| is_calibrated(&qubit, name));
-                        }
-                    }
-                    for name in depends_on {
-                        let is_done = match (node.element, self.graph.get_node(name)?.element) {
-                            (coupler, Element::Qubit) if coupler.is_coupler() => {
-                                (self.get_roles(element)?.iter())
-                                    .all(|qubit| is_calibrated(qubit, name))
-                            }
-                            _ => is_calibrated(element, name),
-                        };
-                        is_ready &= is_done;
-                    }
-                    if is_ready {
-                        elements.push(element.clone());
-                    }
-                }
+                let elements = self.get_uncalibrated_elements(node)?;
                 if elements.is_empty() {
                     continue;
                 }
-                if lock(&self.tuning).is_stopped {
-                    return Err(Error::new(
-                        ErrorKind::Stopped,
-                        format!("the tune was stopped before {}", node.name),
-                    ));
-                }
-                on_progress(Progress::Started {
-                    node: node.name,
-                    elements: &elements,
-                });
+                self.check_not_stopped("tune", node)?;
                 let parked = self.get_parking_currents();
-                let run = self.run_node_on(node, &elements)?;
-                on_progress(Progress::Finished {
-                    node: node.name,
-                    run: &run,
-                });
+                let run = self.run_reported(node, &elements, &mut on_progress)?;
                 runs.push((node.name.to_string(), run));
                 if self.get_parking_currents() != parked {
                     continue 'pass;
@@ -169,6 +98,115 @@ impl Session {
             break;
         }
         Ok(runs)
+    }
+
+    /// The qubits, or the couplers, that `node` is not calibrated for and is ready to run for.
+    fn get_uncalibrated_elements(&self, node: &'static Node) -> Result<Vec<String>, Error> {
+        let depends_on = self.graph.get_depends_on(node.name)?;
+        // A coupler's node waits for its qubits to be calibrated for every qubit node it runs after, not only
+        // those it depends on itself: a coupler parked elsewhere leaves them to be calibrated again.
+        let mut qubit_ancestors = Vec::new();
+        if node.element.is_coupler() {
+            for ancestor in self.graph.get_ancestors(node.name)? {
+                if matches!(ancestor.element, Element::Qubit) {
+                    qubit_ancestors.push(ancestor.name);
+                }
+            }
+        }
+        let mut elements = Vec::new();
+        for element in self.get_candidates(node) {
+            let mut is_ready = !self.is_calibrated(element, node.name);
+            if node.element.is_coupler() {
+                for qubit in self.get_roles(element)? {
+                    is_ready &= qubit_ancestors
+                        .iter()
+                        .all(|name| self.is_calibrated(&qubit, name));
+                }
+            }
+            for name in depends_on {
+                is_ready &= self.is_dependency_met(node, element, name)?;
+            }
+            if is_ready {
+                elements.push(element.clone());
+            }
+        }
+        Ok(elements)
+    }
+
+    /// Whether `element` is calibrated for the node `dependency`: a coupler, for a qubit's node, once both its
+    /// qubits are.
+    fn is_dependency_met(
+        &self,
+        node: &Node,
+        element: &str,
+        dependency: &str,
+    ) -> Result<bool, Error> {
+        let dependency_element = self.graph.get_node(dependency)?.element;
+        if node.element.is_coupler() && matches!(dependency_element, Element::Qubit) {
+            let roles = self.get_roles(element)?;
+            return Ok(roles
+                .iter()
+                .all(|qubit| self.is_calibrated(qubit, dependency)));
+        }
+        Ok(self.is_calibrated(element, dependency))
+    }
+
+    fn is_calibrated(&self, element: &str, node: &str) -> bool {
+        let Some(statuses) = self.state.cs.get(element) else {
+            return false;
+        };
+        statuses.get(node) == Some(&Status::Calibrated)
+    }
+
+    /// The session's qubits or its couplers, whichever `node` calibrates.
+    fn get_candidates(&self, node: &Node) -> &[String] {
+        match node.element.is_coupler() {
+            false => &self.config.qubits,
+            true => &self.config.couplers,
+        }
+    }
+
+    /// From here until [`Self::end_tuning`], a [`Stopper`] stops what runs.
+    fn start_tuning(&self) {
+        *lock(&self.tuning) = Tuning {
+            is_running: true,
+            is_stopped: false,
+            is_putting_back: false,
+        };
+    }
+
+    fn end_tuning(&self) {
+        *lock(&self.tuning) = Tuning::default();
+    }
+
+    /// An error of kind `Stopped` if a stop was asked for; `what` is the tune or the run.
+    fn check_not_stopped(&self, what: &str, node: &Node) -> Result<(), Error> {
+        if lock(&self.tuning).is_stopped {
+            return Err(Error::new(
+                ErrorKind::Stopped,
+                format!("the {what} was stopped before {}", node.name),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Runs `node` for `elements`, telling `on_progress` before and after.
+    fn run_reported(
+        &mut self,
+        node: &'static Node,
+        elements: &[String],
+        on_progress: &mut impl FnMut(Progress<'_>),
+    ) -> Result<NodeRun, Error> {
+        on_progress(Progress::Started {
+            node: node.name,
+            elements,
+        });
+        let run = self.run_node_on(node, elements)?;
+        on_progress(Progress::Finished {
+            node: node.name,
+            run: &run,
+        });
+        Ok(run)
     }
 
     /// Runs `nodes` in the order given, each for every qubit, or every coupler, of the session, calibrated
@@ -180,15 +218,21 @@ impl Session {
         self.run_nodes_with(nodes, |_| {})
     }
 
-    /// As `run_nodes`, telling `on_progress` as each node starts and ends. A stop asked for by a
-    /// [`Stopper`] while it runs ends it before the next node, or a coupler node before its next current,
-    /// with an error of kind `Stopped`; what the nodes before it stored is kept.
     pub fn run_nodes_with(
         &mut self,
         nodes: &[&str],
         on_progress: impl FnMut(Progress<'_>),
     ) -> Result<Vec<(String, NodeRun)>, Error> {
-        let nodes = (nodes.iter())
+        let nodes = self.get_nodes_to_run(nodes)?;
+        self.start_tuning();
+        let runs = self.run_each(&nodes, on_progress);
+        self.end_tuning();
+        runs
+    }
+
+    /// The nodes of `names`, each of which the session can run.
+    fn get_nodes_to_run(&self, names: &[&str]) -> Result<Vec<&'static Node>, Error> {
+        let nodes = (names.iter())
             .map(|name| self.graph.get_node(name))
             .collect::<Result<Vec<_>, _>>()?;
         if nodes.is_empty() {
@@ -202,17 +246,11 @@ impl Session {
                 node.name
             )));
         }
-        *lock(&self.tuning) = Tuning {
-            is_running: true,
-            is_stopped: false,
-            is_putting_back: false,
-        };
-        let runs = self.run_nodes_inner(&nodes, on_progress);
-        *lock(&self.tuning) = Tuning::default();
-        runs
+        Ok(nodes)
     }
 
-    fn run_nodes_inner(
+    /// Runs `nodes` in order, leaving out of each what failed an earlier one.
+    fn run_each(
         &mut self,
         nodes: &[&'static Node],
         mut on_progress: impl FnMut(Progress<'_>),
@@ -221,39 +259,12 @@ impl Session {
         // The qubits and couplers that failed a node of these.
         let mut failed: BTreeSet<String> = BTreeSet::new();
         for node in nodes {
-            let candidates = match node.element.is_coupler() {
-                false => &self.config.qubits,
-                true => &self.config.couplers,
-            };
-            let mut elements = Vec::new();
-            for element in candidates {
-                let mut is_ready = !failed.contains(element);
-                if node.element.is_coupler() {
-                    is_ready &=
-                        !(self.get_roles(element)?.iter()).any(|qubit| failed.contains(qubit));
-                }
-                if is_ready {
-                    elements.push(element.clone());
-                }
-            }
+            let elements = self.get_unfailed_elements(node, &failed)?;
             if elements.is_empty() {
                 continue;
             }
-            if lock(&self.tuning).is_stopped {
-                return Err(Error::new(
-                    ErrorKind::Stopped,
-                    format!("the run was stopped before {}", node.name),
-                ));
-            }
-            on_progress(Progress::Started {
-                node: node.name,
-                elements: &elements,
-            });
-            let run = self.run_node_on(node, &elements)?;
-            on_progress(Progress::Finished {
-                node: node.name,
-                run: &run,
-            });
+            self.check_not_stopped("run", node)?;
+            let run = self.run_reported(node, &elements, &mut on_progress)?;
             for (element, fit) in &run.fits {
                 if fit.is_err() {
                     failed.insert(element.clone());
@@ -264,45 +275,66 @@ impl Session {
         Ok(runs)
     }
 
+    /// The qubits, or the couplers, of `node` that are not in `failed`, nor a coupler whose qubit is.
+    fn get_unfailed_elements(
+        &self,
+        node: &Node,
+        failed: &BTreeSet<String>,
+    ) -> Result<Vec<String>, Error> {
+        let mut elements = Vec::new();
+        for element in self.get_candidates(node) {
+            let mut is_ready = !failed.contains(element);
+            if node.element.is_coupler() {
+                let roles = self.get_roles(element)?;
+                is_ready &= !roles.iter().any(|qubit| failed.contains(qubit));
+            }
+            if is_ready {
+                elements.push(element.clone());
+            }
+        }
+        Ok(elements)
+    }
+
     /// Each coupler's parking current, as its state has it.
     fn get_parking_currents(&self) -> Vec<Option<f64>> {
         (self.config.couplers.iter())
-            .map(|coupler| {
-                (self.state.couplers.get(coupler))
-                    .and_then(|record| record.get(PARKING_CURRENT))
-                    .and_then(Value::as_f64)
-            })
+            .map(|coupler| get_parking_current(&self.state, coupler))
             .collect()
     }
 
-    /// Marks what a coupler's new parking current leaves to be calibrated again: every node of its qubits,
-    /// whose frequencies it moves; and the nodes of each coupler of those qubits that measure at or around
-    /// its parking current, but `node`, which found it.
     pub(super) fn set_parked(&mut self, node: &'static Node, coupler: &str) -> Result<(), Error> {
         let qubits = self.get_roles(coupler)?;
-        let mut couplers = Vec::new();
-        for other in &self.config.couplers {
-            let roles = self.get_roles(other)?;
-            if roles.iter().any(|qubit| qubits.contains(qubit)) {
-                couplers.push(other.clone());
-            }
-        }
-        let graph = &self.graph;
-        let mut set = |element: &str, is_stale: &dyn Fn(&'static Node) -> bool| {
-            if let Some(statuses) = self.state.cs.get_mut(element) {
-                for (name, status) in statuses.iter_mut() {
-                    if graph.get_node(name).is_ok_and(is_stale) {
-                        *status = Status::NotCalibrated;
-                    }
-                }
-            }
-        };
+        let couplers = self.get_couplers_of(&qubits)?;
         for qubit in &qubits {
-            set(qubit, &|other| matches!(other.element, Element::Qubit));
+            self.set_not_calibrated(qubit, |other| matches!(other.element, Element::Qubit));
         }
         for other in &couplers {
-            set(other, &|other| other.name != node.name && other.is_parked());
+            self.set_not_calibrated(other, |other| other.name != node.name && other.is_parked());
         }
         Ok(())
+    }
+
+    /// The session's couplers that have one of `qubits`.
+    fn get_couplers_of(&self, qubits: &[String; 2]) -> Result<Vec<String>, Error> {
+        let mut couplers = Vec::new();
+        for coupler in &self.config.couplers {
+            let roles = self.get_roles(coupler)?;
+            if roles.iter().any(|qubit| qubits.contains(qubit)) {
+                couplers.push(coupler.clone());
+            }
+        }
+        Ok(couplers)
+    }
+
+    /// Marks `element` not calibrated for each node it was run for that `is_stale` picks.
+    fn set_not_calibrated(&mut self, element: &str, is_stale: impl Fn(&Node) -> bool) {
+        let Some(statuses) = self.state.cs.get_mut(element) else {
+            return;
+        };
+        for (name, status) in statuses.iter_mut() {
+            if self.graph.get_node(name).is_ok_and(&is_stale) {
+                *status = Status::NotCalibrated;
+            }
+        }
     }
 }

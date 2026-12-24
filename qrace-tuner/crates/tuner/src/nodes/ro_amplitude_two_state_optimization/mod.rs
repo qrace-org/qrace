@@ -20,7 +20,7 @@ use num_complex::Complex64;
 use super::common::{get_linspace, get_number_or, get_points, get_variable};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::discriminant;
+use crate::fit::discriminant::{self, Discriminant};
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
@@ -113,16 +113,10 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         .iter()
         .flat_map(|state| vec![*state; count])
         .collect();
-    let fitted: Vec<(discriminant::Discriminant, f64)> = (values.chunks(2 * count))
-        .map(|shots: &[Complex64]| {
-            let found = discriminant::fit(shots, &labels)
-                .map_err(|error| Error::analysis_failed(error.message))?;
-            let fidelity = found
-                .get_fidelity(shots, &labels)
-                .map_err(|error| Error::analysis_failed(error.message))?;
-            Ok((found, fidelity))
-        })
-        .collect::<Result<_, Error>>()?;
+    let mut fitted = Vec::new();
+    for shots in values.chunks(2 * count) {
+        fitted.push(get_discriminant(shots, &labels)?);
+    }
     // The first of the highest, as numpy's argmax in tergite-tuner: the lowest amplitude where the fidelity
     // has stopped rising.
     let mut best_index = None;
@@ -150,4 +144,12 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         ("fidelity".to_string(), fit(*fidelity)),
     ]
     .into())
+}
+
+/// The discriminant of one amplitude's shots, of the states `labels` say, and its fidelity.
+fn get_discriminant(shots: &[Complex64], labels: &[u8]) -> Result<(Discriminant, f64), Error> {
+    let failed = |error: crate::fit::Error| Error::analysis_failed(error.message);
+    let found = discriminant::fit(shots, labels).map_err(failed)?;
+    let fidelity = found.get_fidelity(shots, labels).map_err(failed)?;
+    Ok((found, fidelity))
 }

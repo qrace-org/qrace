@@ -229,7 +229,7 @@ pub(super) fn write_calibrations(
     Ok(())
 }
 
-/// The gates on the qubit's transition from 0 to 1: each that its record has the values of.
+/// The gates on one transition of the qubit: each that its record has the values of.
 fn write_drive(
     text: &mut String,
     index: usize,
@@ -253,22 +253,11 @@ fn write_drive(
     if get_value(record, transition.duration).is_none() {
         return Ok(());
     }
-    let duration = get_duration(record, qubit, transition.duration)?;
-    let sigma = get_number(record, qubit, transition.duration)? / SIGMAS_PER_DRAG;
-    let motzoi = match get_value(record, transition.motzoi) {
-        Some(_) => get_number(record, qubit, transition.motzoi)?,
-        None => 0.0,
-    };
-    // tergite-tuner's motzoi is unitless; a DRAG pulse's beta is in seconds: motzoi times sigma.
-    let beta = motzoi * sigma;
-    let sigma = sigma * 1e9;
-    let drag = |amplitude: &str| {
-        format!("play({frame}, drag({amplitude}, {duration}, {sigma:?}ns, {beta:?}));")
-    };
+    let drag = get_drag(record, qubit, frame, transition)?;
     let _ = writeln!(
         text,
         "defcal drive{suffix}(float amplitude) ${index} {{ {} }}",
-        drag("amplitude")
+        drag.play("amplitude")
     );
     if get_value(record, transition.amplitude).is_some() {
         let amplitude = get_number(record, qubit, transition.amplitude)?;
@@ -278,48 +267,105 @@ fn write_drive(
                 transition.amplitude
             )));
         }
-        let _ = writeln!(
-            text,
-            "defcal x{suffix} ${index} {{ {} }}",
-            drag(&format!("{amplitude:?}"))
-        );
-        let _ = writeln!(
-            text,
-            "defcal x90{suffix} ${index} {{ {} }}",
-            drag(&format!("{:?}", amplitude / 2.0))
-        );
-        // A turn about an axis at `phi` from x: the pulse played in a frame turned by `phi`, as
-        // qblox-scheduler's Rxy, its amplitude the pi pulse's times `theta / pi`.
-        let turned = |amplitude: &str, phi: &str, beta: &str| {
-            format!(
-                "shift_phase({frame}, {phi}); \
-                 play({frame}, drag({amplitude}, {duration}, {sigma:?}ns, {beta})); \
-                 shift_phase({frame}, -{phi});"
-            )
-        };
-        let (pi, half) = (format!("{amplitude:?}"), format!("{:?}", amplitude / 2.0));
-        let scaled = format!("{amplitude:?} * theta / pi");
-        let beta = format!("{beta:?}");
-        let gates = [
-            ("y", "", turned(&pi, "pi / 2", &beta)),
-            ("y90", "", turned(&half, "pi / 2", &beta)),
-            (
-                "rxy",
-                "(float theta, float phi)",
-                turned(&scaled, "phi", &beta),
-            ),
-            (
-                "rxy_motzoi",
-                "(float theta, float phi, float motzoi)",
-                turned(&scaled, "phi", &format!("motzoi * {sigma:?}e-9")),
-            ),
-        ];
-        for (gate, parameters, body) in gates {
-            let _ = writeln!(
-                text,
-                "defcal {gate}{suffix}{parameters} ${index} {{ {body} }}"
-            );
-        }
+        write_turns(text, index, suffix, &drag, amplitude);
     }
     Ok(())
+}
+
+/// A DRAG pulse of a transition: its frame, its duration, its sigma in ns and its beta in seconds.
+struct Drag {
+    frame: String,
+    duration: String,
+    sigma: f64,
+    beta: f64,
+}
+
+impl Drag {
+    /// The pulse of `amplitude`, as written.
+    fn play(&self, amplitude: &str) -> String {
+        let Self {
+            frame,
+            duration,
+            sigma,
+            beta,
+        } = self;
+        format!("play({frame}, drag({amplitude}, {duration}, {sigma:?}ns, {beta:?}));")
+    }
+
+    /// A turn about an axis at `phi` from x: the pulse played in a frame turned by `phi`, as
+    /// qblox-scheduler's Rxy, its amplitude the pi pulse's times `theta / pi`.
+    fn play_turned(&self, amplitude: &str, phi: &str, beta: &str) -> String {
+        let Self {
+            frame,
+            duration,
+            sigma,
+            ..
+        } = self;
+        format!(
+            "shift_phase({frame}, {phi}); \
+             play({frame}, drag({amplitude}, {duration}, {sigma:?}ns, {beta})); \
+             shift_phase({frame}, -{phi});"
+        )
+    }
+}
+
+fn get_drag(
+    record: &Record,
+    qubit: &str,
+    frame: String,
+    transition: &Transition,
+) -> Result<Drag, Error> {
+    let duration = get_duration(record, qubit, transition.duration)?;
+    let sigma = get_number(record, qubit, transition.duration)? / SIGMAS_PER_DRAG;
+    let motzoi = match get_value(record, transition.motzoi) {
+        Some(_) => get_number(record, qubit, transition.motzoi)?,
+        None => 0.0,
+    };
+    // tergite-tuner's motzoi is unitless; a DRAG pulse's beta is in seconds: motzoi times sigma.
+    let beta = motzoi * sigma;
+    let sigma = sigma * 1e9;
+    Ok(Drag {
+        frame,
+        duration,
+        sigma,
+        beta,
+    })
+}
+
+/// The gates of a calibrated pi pulse of `amplitude`: pi and pi-half turns about x and y, and about any axis.
+fn write_turns(text: &mut String, index: usize, suffix: &str, drag: &Drag, amplitude: f64) {
+    let _ = writeln!(
+        text,
+        "defcal x{suffix} ${index} {{ {} }}",
+        drag.play(&format!("{amplitude:?}"))
+    );
+    let _ = writeln!(
+        text,
+        "defcal x90{suffix} ${index} {{ {} }}",
+        drag.play(&format!("{:?}", amplitude / 2.0))
+    );
+    let (pi, half) = (format!("{amplitude:?}"), format!("{:?}", amplitude / 2.0));
+    let scaled = format!("{amplitude:?} * theta / pi");
+    let beta = format!("{:?}", drag.beta);
+    let motzoi_beta = format!("motzoi * {:?}e-9", drag.sigma);
+    let gates = [
+        ("y", "", drag.play_turned(&pi, "pi / 2", &beta)),
+        ("y90", "", drag.play_turned(&half, "pi / 2", &beta)),
+        (
+            "rxy",
+            "(float theta, float phi)",
+            drag.play_turned(&scaled, "phi", &beta),
+        ),
+        (
+            "rxy_motzoi",
+            "(float theta, float phi, float motzoi)",
+            drag.play_turned(&scaled, "phi", &motzoi_beta),
+        ),
+    ];
+    for (gate, parameters, body) in gates {
+        let _ = writeln!(
+            text,
+            "defcal {gate}{suffix}{parameters} ${index} {{ {body} }}"
+        );
+    }
 }

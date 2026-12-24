@@ -41,10 +41,10 @@ impl Curve {
     /// nor if its top only grazes the level, which a sweep cannot tell from passing it.
     pub(super) fn get_phase(&self, level: f64) -> Option<f64> {
         let ratio = (level - self.offset) / (self.top - self.offset);
-        (0.0..=GRAZE)
-            .contains(&ratio)
-            .then(|| get_phase(ratio, self.asymmetry))
-            .flatten()
+        if !(0.0..=GRAZE).contains(&ratio) {
+            return None;
+        }
+        get_phase(ratio, self.asymmetry)
     }
 
     /// How far `current` is from the curve's nearest crossing of `level`.
@@ -65,14 +65,16 @@ impl Curve {
         let first = ((range[0] - self.centre) / self.period).floor() as i64 - 1;
         let last = ((range[1] - self.centre) / self.period).ceil() as i64 + 1;
         let sides: &[f64] = if phase > 0.0 { &[-1.0, 1.0] } else { &[0.0] };
-        (first..=last)
-            .flat_map(|turn| {
-                sides
-                    .iter()
-                    .map(move |side| self.centre + self.period * (turn as f64 + side * phase))
-            })
-            .filter(|current| (range[0]..=range[1]).contains(current))
-            .collect()
+        let mut crossings = Vec::new();
+        for turn in first..=last {
+            for side in sides {
+                let current = self.centre + self.period * (turn as f64 + side * phase);
+                if (range[0]..=range[1]).contains(&current) {
+                    crossings.push(current);
+                }
+            }
+        }
+        crossings
     }
 
     /// The crossings `sweep` would have found, more than `edge` inside its first and last current, that it
@@ -81,16 +83,16 @@ impl Curve {
     pub(super) fn get_unseen(&self, sweep: &Sweep, edge: f64) -> Vec<(f64, f64)> {
         let margin = 2.0 * sweep.step;
         let inside = [sweep.range[0] + edge, sweep.range[1] - edge];
-        (sweep.levels.iter())
-            .flat_map(|level| {
-                self.get_crossings(*level, inside)
-                    .into_iter()
-                    .map(move |current| (*level, current))
-            })
-            .filter(|(_, current)| {
-                !(sweep.found.iter()).any(|found| (found - current).abs() <= margin)
-            })
-            .collect()
+        let mut unseen = Vec::new();
+        for level in &sweep.levels {
+            for current in self.get_crossings(*level, inside) {
+                let is_seen = (sweep.found.iter()).any(|found| (found - current).abs() <= margin);
+                if !is_seen {
+                    unseen.push((*level, current));
+                }
+            }
+        }
+        unseen
     }
 }
 

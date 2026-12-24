@@ -21,6 +21,8 @@ use crate::fit::{Axis, Dataset, Values, Variable};
 use crate::nodes::Node;
 use crate::state::{Record, get_value};
 
+use super::COUPLER_STATE;
+
 /// The axis of a node's shots, before the element's name.
 const SHOTS: &str = "shots";
 /// The prefix of an element's variable in a dataset, as tergite-tuner names it: `yq06`.
@@ -43,6 +45,35 @@ pub(super) struct DatasetElement {
     pub(super) values: Vec<Complex64>,
 }
 
+impl DatasetElement {
+    /// A coupler's qubit in its coupler node's dataset: keyed `<coupler>_<qubit>`, its attributes saying which
+    /// is which and keeping the coupler's `coupler_record`.
+    pub(super) fn of_coupler_qubit(
+        coupler: &str,
+        coupler_record: &Record,
+        qubit: &str,
+        role: &str,
+        record: Record,
+        points: Vec<Vec<f64>>,
+        values: Vec<Complex64>,
+    ) -> Self {
+        let coupler_state = Value::Object(coupler_record.clone());
+        Self {
+            key: format!("{coupler}_{qubit}"),
+            attributes: [
+                ("qubit".to_string(), json!(qubit)),
+                ("coupler".to_string(), json!(coupler)),
+                ("role".to_string(), json!(role)),
+                (COUPLER_STATE.to_string(), coupler_state),
+            ]
+            .into(),
+            record,
+            points,
+            values,
+        }
+    }
+}
+
 /// What was measured at each point, averaged over the repetitions: an axis of each sweep in `names` and a
 /// variable for each element.
 pub(super) fn get_dataset(node: &Node, names: &[&str], elements: Vec<DatasetElement>) -> Dataset {
@@ -51,47 +82,53 @@ pub(super) fn get_dataset(node: &Node, names: &[&str], elements: Vec<DatasetElem
     let keys: Vec<&String> = elements.iter().map(|element| &element.key).collect();
     dataset.attributes.insert("elements".into(), json!(keys));
     for element in elements {
-        let DatasetElement {
-            key,
-            attributes,
-            record,
-            points,
-            values,
-        } = element;
-        let mut kept = attributes.clone();
-        for field in node.keeps_fields {
-            if let Some(value) = get_value(&record, field) {
-                kept.insert(field.to_string(), value.clone());
-            }
-        }
-        let mut axes = Vec::new();
-        for (name, points) in names.iter().zip(&points) {
-            let axis = format!("{name}{key}");
-            let values_axis = Axis {
-                values: points.clone(),
-                attributes: attributes.clone(),
-            };
-            dataset.axes.insert(axis.clone(), values_axis);
-            axes.push(axis);
-        }
-        if node.keeps_shots {
-            let count = values.len() / points.iter().map(Vec::len).product::<usize>().max(1);
-            let axis = format!("{SHOTS}{key}");
-            let shots = Axis {
-                values: (0..count).map(|shot| shot as f64).collect(),
-                attributes: attributes.clone(),
-            };
-            dataset.axes.insert(axis.clone(), shots);
-            axes.push(axis);
-        }
-        let variable = Variable {
-            axes,
-            values: Values::Complex(values),
-            attributes: kept,
-        };
-        dataset
-            .variables
-            .insert(format!("{VARIABLE_PREFIX}{key}"), variable);
+        add_element(&mut dataset, node, names, element);
     }
     dataset
+}
+
+/// Adds one element's axes and variable to the dataset.
+fn add_element(dataset: &mut Dataset, node: &Node, names: &[&str], element: DatasetElement) {
+    let DatasetElement {
+        key,
+        attributes,
+        record,
+        points,
+        values,
+    } = element;
+    let mut kept = attributes.clone();
+    for field in node.keeps_fields {
+        if let Some(value) = get_value(&record, field) {
+            kept.insert(field.to_string(), value.clone());
+        }
+    }
+    let mut axes = Vec::new();
+    for (name, points) in names.iter().zip(&points) {
+        let axis = format!("{name}{key}");
+        let values_axis = Axis {
+            values: points.clone(),
+            attributes: attributes.clone(),
+        };
+        dataset.axes.insert(axis.clone(), values_axis);
+        axes.push(axis);
+    }
+    if node.keeps_shots {
+        let point_count = points.iter().map(Vec::len).product::<usize>().max(1);
+        let count = values.len() / point_count;
+        let axis = format!("{SHOTS}{key}");
+        let shots = Axis {
+            values: (0..count).map(|shot| shot as f64).collect(),
+            attributes: attributes.clone(),
+        };
+        dataset.axes.insert(axis.clone(), shots);
+        axes.push(axis);
+    }
+    let variable = Variable {
+        axes,
+        values: Values::Complex(values),
+        attributes: kept,
+    };
+    dataset
+        .variables
+        .insert(format!("{VARIABLE_PREFIX}{key}"), variable);
 }

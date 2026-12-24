@@ -36,6 +36,7 @@ pub const FILE_NAME: &str = "device.inc";
 
 /// A coupler of the device file: its name, its record, and its control and target qubit's places among the
 /// qubits.
+// `'a`: the name and record are borrowed from the session or the caller for as long as the file is written.
 #[derive(Debug, Clone, Copy)]
 pub struct Coupler<'a> {
     pub name: &'a str,
@@ -72,21 +73,7 @@ pub fn get_device_file_with(
         write_frames(&mut text, index, qubit, record, bit.as_ref())?;
     }
     for (index, coupler) in couplers.iter().enumerate() {
-        let mixer = get_cz_mixer_frequency(coupler.record, coupler.name)?;
-        let frequency = match get_cz_frequency(coupler)? {
-            Some(frequency) => get_cz_frame_frequency(mixer, frequency),
-            // The compiler takes the sequencer's modulation from this, whatever a program sets later, so
-            // behind a mixer it must be near the frequencies to come: where the qubits put the transition.
-            None => mixer.map_or(0.0, |mixer| {
-                mixer - get_cz_transition(coupler, qubits).unwrap_or(0.0)
-            }),
-        };
-        let name = coupler.name;
-        let _ = write!(
-            text,
-            "    @rfqontrol.port {name}:fl\n    port c{index}_fl;\n    \
-             @rfqontrol.clock {name}.cz\n    frame c{index}_cz = newframe(c{index}_fl, {frequency:?}, 0.0);\n"
-        );
+        write_cz_frame(&mut text, index, coupler, qubits)?;
     }
     text += "}\n";
     for (index, (qubit, record)) in qubits.iter().enumerate() {
@@ -97,4 +84,31 @@ pub fn get_device_file_with(
         write_cz(&mut text, index, coupler, qubits)?;
     }
     Ok(text)
+}
+
+/// Declares a coupler's flux port and the frame its CZ plays in, at the frequency the frame starts at.
+fn write_cz_frame(
+    text: &mut String,
+    index: usize,
+    coupler: &Coupler,
+    qubits: &[(String, Record)],
+) -> Result<(), Error> {
+    let mixer = get_cz_mixer_frequency(coupler.record, coupler.name)?;
+    let frequency = match get_cz_frequency(coupler)? {
+        Some(frequency) => get_cz_frame_frequency(mixer, frequency),
+        // The compiler takes the sequencer's modulation from this, whatever a program sets later, so behind a
+        // mixer it must be near the frequencies to come: where the qubits put the transition.
+        None => match mixer {
+            Some(mixer) => mixer - get_cz_transition(coupler, qubits).unwrap_or(0.0),
+            None => 0.0,
+        },
+    };
+    let name = coupler.name;
+    // Writing into a `String` cannot fail, so the result is dropped.
+    let _ = write!(
+        text,
+        "    @rfqontrol.port {name}:fl\n    port c{index}_fl;\n    \
+         @rfqontrol.clock {name}.cz\n    frame c{index}_cz = newframe(c{index}_fl, {frequency:?}, 0.0);\n"
+    );
+    Ok(())
 }

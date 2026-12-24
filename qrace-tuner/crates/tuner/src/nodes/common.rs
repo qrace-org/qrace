@@ -80,11 +80,10 @@ pub fn get_numbers_or(
     let Value::Array(values) = value else {
         return Err(list());
     };
-    let numbers: Vec<f64> = values
-        .iter()
-        .map(Value::as_f64)
-        .collect::<Option<_>>()
-        .ok_or_else(list)?;
+    let numbers: Option<Vec<f64>> = values.iter().map(Value::as_f64).collect();
+    let Some(numbers) = numbers else {
+        return Err(list());
+    };
     if numbers.is_empty() || numbers.len() as f64 > super::MAX_POINTS {
         return Err(Error::invalid_input(format!(
             "{element} {path} has {} values: give from 1 to {}",
@@ -107,26 +106,29 @@ pub fn get_linspace(first: f64, last: f64, count: usize) -> Vec<f64> {
 }
 
 /// The element's complex variable, and the values of each of its axes.
+// `'a`: both are slices of the dataset's own values, not copies, so they cannot outlive the dataset.
 pub fn get_variable<'a>(
     dataset: &'a Dataset,
     element: &str,
 ) -> Result<(&'a [Complex64], Vec<&'a [f64]>), Error> {
     let name = format!("{VARIABLE_PREFIX}{element}");
-    let variable = dataset.variables.get(&name).ok_or_else(|| {
-        Error::invalid_input(format!("the dataset has no variable {name} for {element}"))
-    })?;
+    let Some(variable) = dataset.variables.get(&name) else {
+        return Err(Error::invalid_input(format!(
+            "the dataset has no variable {name} for {element}"
+        )));
+    };
     let Values::Complex(values) = &variable.values else {
         return Err(Error::invalid_input(format!("{name} is not complex S21")));
     };
-    let axes = (variable.axes.iter())
-        .map(|axis| {
-            (dataset.axes.get(axis))
-                .map(|axis| axis.values.as_slice())
-                .ok_or_else(|| {
-                    Error::invalid_input(format!("{axis} is not an axis of the dataset"))
-                })
-        })
-        .collect::<Result<Vec<_>, Error>>()?;
+    let mut axes = Vec::new();
+    for axis in &variable.axes {
+        let Some(found) = dataset.axes.get(axis) else {
+            return Err(Error::invalid_input(format!(
+                "{axis} is not an axis of the dataset"
+            )));
+        };
+        axes.push(found.values.as_slice());
+    }
     dataset::check(dataset)?;
     if axes.iter().any(|axis| axis.is_empty()) {
         return Err(Error::invalid_input(format!(

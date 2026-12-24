@@ -18,7 +18,7 @@ use super::common::{get_linspace, get_number_or, get_points, get_projection, get
 use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::models::oscillation;
-use crate::fit::{Dataset, Fit};
+use crate::fit::{Dataset, Fit, Fitted};
 use crate::state::Record;
 use crate::{Error, Fits};
 
@@ -90,26 +90,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     parameters[2].value = PI;
     parameters[2].vary = false;
     let fitted = oscillation::fit_cosine(amplitudes, &signal, &parameters)?;
-    let fits = &fitted.parameters;
-    let (frequency, swing) = (fits["frequency"], fits["amplitude"].value);
-    let Some(error) = frequency.error.filter(|error| error.is_finite()) else {
-        return Err(Error::analysis_failed(
-            "the fit cannot say how well it knows the oscillation's period",
-        ));
-    };
-    if error > MAX_FREQUENCY_ERROR * frequency.value {
-        return Err(Error::analysis_failed(format!(
-            "the fit knows the oscillation's period to {:.0}%, more than {:.0}%",
-            100.0 * error / frequency.value,
-            100.0 * MAX_FREQUENCY_ERROR
-        )));
-    }
-    let noise = (fitted.chi_square / signal.len() as f64).sqrt();
-    if swing < MIN_SWING * noise {
-        return Err(Error::analysis_failed(format!(
-            "the oscillation swings {swing:.3e}, less than {MIN_SWING} times the noise of {noise:.3e}"
-        )));
-    }
+    let error = check_oscillation(&fitted, signal.len())?;
+    let frequency = fitted.parameters["frequency"];
     let amp180 = 1.0 / (2.0 * frequency.value);
     if !(amplitudes[0]..=amplitudes[amplitudes.len() - 1]).contains(&amp180) {
         return Err(Error::analysis_failed(format!(
@@ -126,4 +108,30 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         },
     );
     Ok(fits)
+}
+
+/// That the fit knows the period of the oscillation, and it swings by more than the noise of `count` points:
+/// the frequency's error.
+fn check_oscillation(fitted: &Fitted, count: usize) -> Result<f64, Error> {
+    let fits = &fitted.parameters;
+    let (frequency, swing) = (fits["frequency"], fits["amplitude"].value);
+    let Some(error) = frequency.error.filter(|error| error.is_finite()) else {
+        return Err(Error::analysis_failed(
+            "the fit cannot say how well it knows the oscillation's period",
+        ));
+    };
+    if error > MAX_FREQUENCY_ERROR * frequency.value {
+        return Err(Error::analysis_failed(format!(
+            "the fit knows the oscillation's period to {:.0}%, more than {:.0}%",
+            100.0 * error / frequency.value,
+            100.0 * MAX_FREQUENCY_ERROR
+        )));
+    }
+    let noise = (fitted.chi_square / count as f64).sqrt();
+    if swing < MIN_SWING * noise {
+        return Err(Error::analysis_failed(format!(
+            "the oscillation swings {swing:.3e}, less than {MIN_SWING} times the noise of {noise:.3e}"
+        )));
+    }
+    Ok(error)
 }

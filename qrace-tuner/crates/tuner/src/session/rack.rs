@@ -15,7 +15,7 @@
 use rfqontrol::spirack::{ModuleType, Ramp, SpiRack};
 
 use crate::Error;
-use crate::config::{SessionConfig, SpiDac};
+use crate::config::{SessionConfig, SpiConfig, SpiDac};
 use crate::state::{DeviceState, get_number, get_value};
 
 use super::{PARKING_CURRENT, Session};
@@ -23,10 +23,47 @@ use super::{PARKING_CURRENT, Session};
 /// The SPI rack of the couplers, each DAC ramping as the SPI configuration says, and each coupler with a
 /// `parking_current` parked at it, as tergite-tuner parks them for the session.
 pub(super) fn connect_rack(
-    spi: &crate::config::SpiConfig,
+    spi: &SpiConfig,
     config: &SessionConfig,
     state: &DeviceState,
 ) -> Result<SpiRack, Error> {
+    let parked = get_parked(spi, config, state)?;
+    let port = config.spi_port.as_deref().unwrap_or_default();
+    let mut rack = SpiRack::connect(port, config.timeout)?;
+    set_up_dacs(&mut rack, spi, config)?;
+    for (dac, current) in parked {
+        rack.set_current(dac.module, dac.dac, current)?;
+    }
+    Ok(rack)
+}
+
+impl Session {
+    pub(super) fn get_rack(&mut self) -> Result<&mut SpiRack, Error> {
+        self.rack
+            .as_mut()
+            .ok_or_else(|| Error::invalid_input("the session has no SPI rack: give it couplers"))
+    }
+
+    /// The DAC that biases `coupler`.
+    pub(super) fn get_dac(&self, coupler: &str) -> Result<SpiDac, Error> {
+        if let Some(spi) = &self.config.spi
+            && let Some(dac) = spi.dacs.get(coupler)
+        {
+            return Ok(*dac);
+        }
+        Err(Error::invalid_input(format!(
+            "the SPI configuration has no {coupler}"
+        )))
+    }
+}
+
+/// The DAC and current of each coupler that has a parking current, each within its DAC's limit: checked before
+/// the rack is connected to.
+fn get_parked(
+    spi: &SpiConfig,
+    config: &SessionConfig,
+    state: &DeviceState,
+) -> Result<Vec<(SpiDac, f64)>, Error> {
     let mut parked = Vec::new();
     for coupler in &config.couplers {
         let dac = spi.dacs[coupler];
@@ -44,11 +81,17 @@ pub(super) fn connect_rack(
             parked.push((dac, current));
         }
     }
-    let port = config.spi_port.as_deref().unwrap_or_default();
-    let mut rack = SpiRack::connect(port, config.timeout)?;
-    let dacs: Vec<&SpiDac> = (config.couplers.iter())
-        .filter_map(|coupler| spi.dacs.get(coupler))
-        .collect();
+    Ok(parked)
+}
+
+/// Adds the module of each coupler's DAC to the rack, and sets each DAC's ramp.
+fn set_up_dacs(rack: &mut SpiRack, spi: &SpiConfig, config: &SessionConfig) -> Result<(), Error> {
+    let mut dacs = Vec::new();
+    for coupler in &config.couplers {
+        if let Some(dac) = spi.dacs.get(coupler) {
+            dacs.push(dac);
+        }
+    }
     let mut modules: Vec<u8> = dacs.iter().map(|dac| dac.module).collect();
     modules.sort_unstable();
     modules.dedup();
@@ -62,24 +105,5 @@ pub(super) fn connect_rack(
         };
         rack.set_ramp(dac.module, dac.dac, Some(ramp))?;
     }
-    for (dac, current) in parked {
-        rack.set_current(dac.module, dac.dac, current)?;
-    }
-    Ok(rack)
-}
-
-impl Session {
-    pub(super) fn get_rack(&mut self) -> Result<&mut SpiRack, Error> {
-        self.rack
-            .as_mut()
-            .ok_or_else(|| Error::invalid_input("the session has no SPI rack: give it couplers"))
-    }
-
-    /// The DAC that biases `coupler`.
-    pub(super) fn get_dac(&self, coupler: &str) -> Result<SpiDac, Error> {
-        (self.config.spi.as_ref())
-            .and_then(|spi| spi.dacs.get(coupler))
-            .copied()
-            .ok_or_else(|| Error::invalid_input(format!("the SPI configuration has no {coupler}")))
-    }
+    Ok(())
 }

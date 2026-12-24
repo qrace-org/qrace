@@ -33,9 +33,11 @@ const MIN_DEPTH: f64 = 3.0;
 /// `qubit`'s resonator in `dataset`: its variable `y<qubit>`, complex S21 over one axis of frequencies.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     let name = format!("{VARIABLE_PREFIX}{qubit}");
-    let variable = dataset.variables.get(&name).ok_or_else(|| {
-        Error::invalid_input(format!("the dataset has no variable {name} for {qubit}"))
-    })?;
+    let Some(variable) = dataset.variables.get(&name) else {
+        return Err(Error::invalid_input(format!(
+            "the dataset has no variable {name} for {qubit}"
+        )));
+    };
     let Values::Complex(s21) = &variable.values else {
         return Err(Error::invalid_input(format!("{name} is not complex S21")));
     };
@@ -73,7 +75,6 @@ pub fn analyse_s21(frequencies: &[f64], s21: &[Complex64]) -> Result<Fits, Error
     Ok(fits)
 }
 
-/// The frequency where the fitted `|S21|` is smallest, analytically; with no mismatch it is `fr`.
 /// Refuses a fit that does not know the dip: one that cannot say how well it knows its frequency and width,
 /// knows them poorly, puts the dip outside the sweep, or finds one no deeper than the noise. The recorded
 /// dips know their frequency to a hundredth of their linewidth and their width to 3%.
@@ -84,44 +85,16 @@ fn check_fit(
     frequency: f64,
 ) -> Result<(), Error> {
     let fits = &fitted.parameters;
-    for name in ["fr", "Ql", "Qe"] {
-        if !fits[name].error.is_some_and(f64::is_finite) {
-            return Err(Error::analysis_failed(format!(
-                "the fit cannot say how well it knows {name}: the data may hold no dip"
-            )));
-        }
-    }
-    let error = |name: &str| fits[name].error.unwrap_or(f64::INFINITY);
+    check_errors(fits)?;
     let [fr, ql, qe, amplitude] = ["fr", "Ql", "Qe", "A"].map(|name| fits[name].value);
     let linewidth = fr / ql;
-    if error("fr") > MAX_FREQUENCY_ERROR * linewidth {
-        return Err(Error::analysis_failed(format!(
-            "the fit knows the resonance to {:.0} Hz, more than {MAX_FREQUENCY_ERROR} of its linewidth \
-             of {linewidth:.0} Hz",
-            error("fr")
-        )));
-    }
-    if error("Ql") > MAX_QUALITY_ERROR * ql {
-        return Err(Error::analysis_failed(format!(
-            "the fit knows Ql to {:.0}%, more than {:.0}%",
-            100.0 * error("Ql") / ql,
-            100.0 * MAX_QUALITY_ERROR
-        )));
-    }
     let (first, last) = (frequencies[0], frequencies[frequencies.len() - 1]);
     if !(first..=last).contains(&frequency) {
         return Err(Error::analysis_failed(format!(
             "the fitted dip, at {frequency:.0} Hz, is outside the sweep"
         )));
     }
-    let bounds = resonator::guess(frequencies, s21)?;
-    if let Some(bound) =
-        (bounds.iter().find(|parameter| parameter.name == "Ql")).and_then(|parameter| {
-            [parameter.min, parameter.max]
-                .into_iter()
-                .find(|bound| (ql / bound - 1.0).abs() < 0.01)
-        })
-    {
+    if let Some(bound) = find_bound_reached(frequencies, s21, ql)? {
         return Err(Error::analysis_failed(format!(
             "the fitted Ql, {ql:.0}, is at its bound of {bound:.0}: the sweep is too coarse or too narrow for the dip"
         )));
@@ -139,6 +112,50 @@ fn check_fit(
         )));
     }
     Ok(())
+}
+
+/// That the fit says how well it knows the dip, and knows its frequency and width well enough.
+fn check_errors(fits: &Fits) -> Result<(), Error> {
+    for name in ["fr", "Ql", "Qe"] {
+        if !fits[name].error.is_some_and(f64::is_finite) {
+            return Err(Error::analysis_failed(format!(
+                "the fit cannot say how well it knows {name}: the data may hold no dip"
+            )));
+        }
+    }
+    let error = |name: &str| fits[name].error.unwrap_or(f64::INFINITY);
+    let [fr, ql] = ["fr", "Ql"].map(|name| fits[name].value);
+    let linewidth = fr / ql;
+    if error("fr") > MAX_FREQUENCY_ERROR * linewidth {
+        return Err(Error::analysis_failed(format!(
+            "the fit knows the resonance to {:.0} Hz, more than {MAX_FREQUENCY_ERROR} of its linewidth \
+             of {linewidth:.0} Hz",
+            error("fr")
+        )));
+    }
+    if error("Ql") > MAX_QUALITY_ERROR * ql {
+        return Err(Error::analysis_failed(format!(
+            "the fit knows Ql to {:.0}%, more than {:.0}%",
+            100.0 * error("Ql") / ql,
+            100.0 * MAX_QUALITY_ERROR
+        )));
+    }
+    Ok(())
+}
+
+/// The bound of the fit's `Ql` that the fitted one is within a hundredth of, if it is at one.
+fn find_bound_reached(
+    frequencies: &[f64],
+    s21: &[Complex64],
+    ql: f64,
+) -> Result<Option<f64>, Error> {
+    let bounds = resonator::guess(frequencies, s21)?;
+    let Some(parameter) = bounds.iter().find(|parameter| parameter.name == "Ql") else {
+        return Ok(None);
+    };
+    Ok([parameter.min, parameter.max]
+        .into_iter()
+        .find(|bound| (ql / bound - 1.0).abs() < 0.01))
 }
 
 fn get_dip_frequency(fits: &Fits) -> f64 {

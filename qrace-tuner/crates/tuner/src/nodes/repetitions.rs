@@ -63,13 +63,7 @@ pub fn get_nearest_ground(dataset: &Dataset, qubit: &str) -> Result<f64, Error> 
         )));
     }
     let ground = values[..sweep.len()].iter().sum::<Complex64>() / sweep.len() as f64;
-    let distances: Vec<f64> = (0..sweep.len())
-        .map(|point| {
-            (1..repetitions.len())
-                .map(|row| (values[row * sweep.len() + point] - ground).norm())
-                .sum()
-        })
-        .collect();
+    let distances = get_distances(values, ground, sweep.len(), repetitions.len());
     let (index, least) = (distances.iter().copied().enumerate())
         .min_by(|(_, a), (_, b)| a.total_cmp(b))
         .unwrap_or((0, 0.0));
@@ -97,4 +91,15 @@ pub fn get_nearest_ground(dataset: &Dataset, qubit: &str) -> Result<f64, Error> 
         &sweep[index - 1..=index + 1],
         &distances[index - 1..=index + 1],
     ))
+}
+
+/// At each of the sweep's `points`, the distances from the ground state of the rows after the first, summed.
+fn get_distances(values: &[Complex64], ground: Complex64, points: usize, rows: usize) -> Vec<f64> {
+    (0..points)
+        .map(|point| {
+            (1..rows)
+                .map(|row| (values[row * points + point] - ground).norm())
+                .sum()
+        })
+        .collect()
 }
