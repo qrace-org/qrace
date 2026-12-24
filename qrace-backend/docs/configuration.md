@@ -128,9 +128,12 @@ Qubit nodes run on all the device's qubits, and coupler nodes on the couplers a 
 recalibration would tune; on a device with none to tune they are skipped with a warning. A
 recipe starts from the results of the last recalibration, as a full one does, and its
 calibration is saved, applied and sent to MSS as a full one's. The couplers' calibration is
-kept where the recipe runs none of their nodes. Before a device's first recalibration there
-are no results to start from, only the guesses of the calibrator's device config, so run a
-full recalibration before a recipe of a few nodes.
+kept where the recipe runs none of their nodes.
+
+Run a full recalibration before a device's first recipe. Until then there are no results to
+start from, only the guesses of the calibrator's device config: a recipe without the readout
+optimisation nodes then fails, for lack of discriminators, and one with them saves the
+guesses for what it did not measure.
 
 A wrong recipe, one naming a node the calibrator does not have, or any recipe with
 `BCC_CALIBRATOR=none` stops the start, naming the recipe and the field. The schedules follow

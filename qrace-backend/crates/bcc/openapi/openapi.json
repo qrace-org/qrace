@@ -2059,13 +2059,166 @@
         "title": "RecalibrationInfo",
         "type": "object"
       },
+      "RecalibrationRecipe": {
+        "description": "A recalibration recipe of the backend config",
+        "properties": {
+          "interval": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "trigger": {
+            "enum": [
+              "manual",
+              "scheduled"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "nodes",
+          "trigger",
+          "interval",
+          "next_run_at"
+        ],
+        "title": "RecalibrationRecipe",
+        "type": "object"
+      },
+      "RecalibrationRun": {
+        "description": "One recalibration of a device, full or of a recipe",
+        "properties": {
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval"
+          },
+          "is_cancel_requested": {
+            "title": "Is Cancel Requested",
+            "type": "boolean"
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecalibrationStatus"
+          }
+        },
+        "required": [
+          "id",
+          "recipe",
+          "status",
+          "due_at",
+          "started_at",
+          "ended_at",
+          "interval",
+          "error",
+          "is_cancel_requested"
+        ],
+        "title": "RecalibrationRun",
+        "type": "object"
+      },
       "RecalibrationStatus": {
         "description": "Where a recalibration is, in the words RQ had for them, which the API still returns",
         "enum": [
           "scheduled",
           "started",
           "finished",
-          "failed"
+          "failed",
+          "cancelled"
         ],
         "title": "RecalibrationStatus",
         "type": "string"
@@ -3161,6 +3314,132 @@
           }
         },
         "summary": "Initialize Recalibration"
+      }
+    },
+    "/recalibration/recipes": {
+      "get": {
+        "description": "Gets the configured recalibration recipes, in the order of their names\n\nOnly MSS admin users can get them",
+        "operationId": "get_recalibration_recipes_recalibration_recipes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecalibrationRecipe"
+                  },
+                  "title": "Response Get Recalibration Recipes Recalibration Recipes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Recalibration Recipes"
+      }
+    },
+    "/recalibration/recipes/{name}/run": {
+      "post": {
+        "description": "Queues a run of the recipe, due now\n\nOnly MSS admin users can run a recipe. Refused with 404 for a recipe that is not configured, 409 for one that already has a run queued or under way, and 503 while the device is offline",
+        "operationId": "run_recalibration_recipe_recalibration_recipes__name__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecalibrationRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Recalibration Recipe"
+      }
+    },
+    "/recalibration/runs": {
+      "get": {
+        "description": "Gets the device's recalibrations, full ones and recipes', the latest due first\n\nOnly MSS admin users can get them",
+        "operationId": "get_recalibration_runs_recalibration_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecalibrationRun"
+                  },
+                  "title": "Response Get Recalibration Runs Recalibration Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Recalibration Runs"
+      }
+    },
+    "/recalibration/runs/{id}/cancel": {
+      "post": {
+        "description": "Cancels a scheduled recalibration, or asks for one under way to be stopped\n\nOnly MSS admin users can cancel one. Refused with 404 for an unknown id, and 409 for a recalibration that has ended",
+        "operationId": "cancel_recalibration_run_recalibration_runs__id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecalibrationRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Recalibration Run"
       }
     },
     "/static-properties": {

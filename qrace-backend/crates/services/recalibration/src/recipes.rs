@@ -23,6 +23,21 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::store::insert_scheduled;
 
+/// When each recipe next runs on its schedule, by the recipe's name
+pub async fn next_runs(
+    db: &Db,
+    device_name: &str,
+) -> Result<BTreeMap<String, DateTime<Utc>>, DbError> {
+    let sql = "SELECT recipe, due_at FROM recalibration WHERE device_name = $1 \
+               AND status = 'scheduled' AND recipe IS NOT NULL AND interval IS NOT NULL";
+    let rows = db.fetch(sql, &[device_name.into()]).await?;
+    let mut next_runs = BTreeMap::new();
+    for row in &rows {
+        next_runs.insert(row.text(0)?, row.time(1)?);
+    }
+    Ok(next_runs)
+}
+
 /// Makes the device's scheduled rows of recipes match the configured recipes, and wakes its
 /// heavy worker for them
 ///

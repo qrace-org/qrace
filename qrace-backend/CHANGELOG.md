@@ -11,6 +11,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 - Added recalibration recipes, `[recalibration.recipes.<name>]` in `backend_config.toml`: named
   lists of calibrator nodes that run by hand or on a schedule
+- Added `GET /recalibration/recipes`, `POST /recalibration/recipes/{name}/run`,
+  `GET /recalibration/runs` and `POST /recalibration/runs/{id}/cancel`, for MSS's admins to run
+  recipes and to cancel a recalibration, one under way included
 - Added database revision `0012`: a recalibration's `recipe` and `is_cancel_requested`
 - Added `AGENTS.md`, and the layout rules to `CONTRIBUTING.md`
 - Added `docs/rewrite_gains_and_costs.md`, what rewriting the backend in Rust gained and cost, with the figures

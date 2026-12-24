@@ -71,7 +71,7 @@ Interactive docs are at `/docs`.
 | `/bookings` | MSS | create, list, `/{booking_id}/cancel`, `/config` |
 | `/jobs` | job token or MSS | `POST` uploads (token); `GET` lists (MSS), `GET`/`DELETE /{job_id}` (MSS); `/{job_id}/cancel` (either) |
 | `/logfiles/{job_id}` | job token | the job's results, as HDF5 |
-| `/recalibration` | MSS admin | `/init`, `/info`, `/cancel` |
+| `/recalibration` | MSS admin | `/init`, `/info`, `/cancel`, `/recipes`, `/recipes/{name}/run`, `/runs`, `/runs/{id}/cancel` |
 | `/switch` | MSS admin, or MSS for `/status` | `/off`, `/on`, `/status` |
 
 Admin-only routes require `x-mss-is-admin`. A job's or booking's

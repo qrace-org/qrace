@@ -19,7 +19,7 @@ mod run;
 mod store;
 
 pub use due::{restart, schedule_next};
-pub use recipes::sync_recipes;
+pub use recipes::{next_runs, sync_recipes};
 pub use run::{RecalibrationError, delete_expired, fail_abandoned, run_due};
 pub use store::{
     CancelOutcome, Claimed, Recalibration, cancel, claim_due, current, delete_ended_before, end,
