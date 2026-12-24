@@ -70,6 +70,7 @@ impl Device {
         let private_key = PrivateKey::load(&settings.private_key_file, password)?;
         let backend_config =
             BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)?;
+        bcc_executor::check_recipes(&backend_config, settings.calibrator)?;
         let device = Self {
             jobs: JobsStore::new(db.clone(), &settings.default_prefix),
             mss: MssClient::from_settings(&settings, private_key),

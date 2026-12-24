@@ -9,6 +9,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Added
 
+- Added recalibration recipes, `[recalibration.recipes.<name>]` in `backend_config.toml`: named
+  lists of calibrator nodes that run by hand or on a schedule
 - Added `AGENTS.md`, and the layout rules to `CONTRIBUTING.md`
 - Added `docs/rewrite_gains_and_costs.md`, what rewriting the backend in Rust gained and cost, with the figures
   measured

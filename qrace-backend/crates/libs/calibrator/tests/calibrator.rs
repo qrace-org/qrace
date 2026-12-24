@@ -20,11 +20,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
 use bcc_calibrator::{
-    CalibrationFiles, CalibratorError, RfqontrolTunerCalibrator, get_calibration,
+    CalibrationFiles, CalibratorError, RfqontrolTunerCalibrator, check_recipes, get_calibration,
     rfqontrol_tuner::{DeviceState, Format},
     to_compact_json,
 };
-use bcc_config::device_parameters::Scalar;
+use bcc_config::Calibrator;
+use bcc_config::device_parameters::{BackendConfig, Recipe, Scalar};
 use common::{env, fixture, gate_level_config};
 use serde_json::json;
 
@@ -184,4 +185,50 @@ fn the_state_is_written_compact_with_its_keys_sorted() {
             r#""cs":{"q12":{"rabi_oscillations":"calibrated"}}}"#
         )
     );
+}
+
+/// The test device's config with one recipe of the nodes
+fn config_with_recipe(nodes: &[&str]) -> BackendConfig {
+    let mut config = gate_level_config();
+    let recipe = Recipe {
+        label: "A recipe".to_owned(),
+        nodes: nodes.iter().map(|node| (*node).to_owned()).collect(),
+        interval: None,
+    };
+    config.recipes.insert("mine".to_owned(), recipe);
+    config
+}
+
+#[test]
+fn a_recipe_of_the_tuners_nodes_is_accepted() {
+    let config = config_with_recipe(&["t1", "cz_rb", "randomized_benchmarking"]);
+
+    check_recipes(&config, Calibrator::RfqontrolTuner).unwrap();
+}
+
+#[test]
+fn a_recipe_of_an_unknown_node_is_refused() {
+    let config = config_with_recipe(&["t1", "t3"]);
+
+    let error = check_recipes(&config, Calibrator::RfqontrolTuner).unwrap_err();
+
+    let message = error.to_string();
+    assert!(
+        message.contains("recalibration.recipes.mine.nodes.1"),
+        "{message}"
+    );
+    assert!(message.contains("'t3' is not a node"), "{message}");
+}
+
+#[test]
+fn any_recipe_is_refused_without_a_calibrator() {
+    let config = config_with_recipe(&["t1"]);
+
+    let error = check_recipes(&config, Calibrator::None).unwrap_err();
+
+    assert!(
+        error.to_string().contains("recalibration.recipes.mine\n"),
+        "{error}"
+    );
+    check_recipes(&gate_level_config(), Calibrator::None).unwrap();
 }

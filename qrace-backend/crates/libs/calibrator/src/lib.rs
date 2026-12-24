@@ -13,6 +13,7 @@
 //! Recalibration with rfqontrol-tuner, on the rfqontrol executor's clusters or twin
 
 mod calibration;
+mod recipes;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -26,6 +27,7 @@ use rfqontrol_tuner::{DeviceConfig, DeviceState, NodeConfig, Session, SessionCon
 use serde_json::{Map, Value};
 
 pub use calibration::get_calibration;
+pub use recipes::check_recipes;
 pub use rfqontrol_tuner;
 
 /// The qubits' nodes, in order: tergite-tuner's of a recalibration

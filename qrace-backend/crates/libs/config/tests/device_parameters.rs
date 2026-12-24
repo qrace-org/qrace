@@ -370,3 +370,109 @@ fn the_qutip_simulators_readout_points_are_refused() {
         "{error}"
     );
 }
+
+/// The test device's backend config with the TOML added to it
+fn load_with(added: &str) -> Result<BackendConfig, bcc_config::ConfigError> {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("backend_config.toml");
+    let config = std::fs::read_to_string(fixture("backend_config.toml")).unwrap();
+    std::fs::write(&file, format!("{config}\n{added}")).unwrap();
+    BackendConfig::from_toml(&file, &fixture("dummy_system.seed.toml"))
+}
+
+#[test]
+fn recipes_are_read_by_name() {
+    let config = load_with(
+        "[recalibration.recipes.readout_hourly]\nlabel = \"Readout, hourly\"\n\
+         nodes = [\"resonator_spectroscopy\", \"ro_amplitude_two_state_optimization\"]\n\
+         trigger = \"scheduled\"\ninterval = 3600\n\
+         [recalibration.recipes.benchmark_only]\nlabel = \"Benchmarking\"\n\
+         nodes = [\"randomized_benchmarking\"]\ntrigger = \"manual\"\n",
+    )
+    .unwrap();
+
+    let names: Vec<&str> = config.recipes.keys().map(String::as_str).collect();
+    assert_eq!(names, ["benchmark_only", "readout_hourly"]);
+    let hourly = &config.recipes["readout_hourly"];
+    assert_eq!(hourly.label, "Readout, hourly");
+    assert_eq!(hourly.nodes[1], "ro_amplitude_two_state_optimization");
+    assert_eq!(
+        (hourly.trigger(), hourly.interval),
+        ("scheduled", Some(3600))
+    );
+    let manual = &config.recipes["benchmark_only"];
+    assert_eq!((manual.trigger(), manual.interval), ("manual", None));
+}
+
+#[test]
+fn a_config_without_the_section_has_no_recipes() {
+    assert!(load_with("").unwrap().recipes.is_empty());
+}
+
+#[test]
+fn a_wrong_recipe_is_refused_naming_it_and_the_field() {
+    let cases = [
+        // (the recipe's name, its fields, the field that is wrong)
+        (
+            "Bad-Name",
+            "label='x'\nnodes=['t1']\ntrigger='manual'",
+            "name",
+        ),
+        ("a", "nodes=['t1']\ntrigger='manual'", "label"),
+        ("a", "label=''\nnodes=['t1']\ntrigger='manual'", "label"),
+        ("a", "label='x'\ntrigger='manual'", "nodes"),
+        ("a", "label='x'\nnodes=[]\ntrigger='manual'", "nodes"),
+        (
+            "a",
+            "label='x'\nnodes=['t1','t1']\ntrigger='manual'",
+            "nodes",
+        ),
+        ("a", "label='x'\nnodes=[1]\ntrigger='manual'", "nodes.0"),
+        ("a", "label='x'\nnodes=['t1']", "trigger"),
+        ("a", "label='x'\nnodes=['t1']\ntrigger='daily'", "trigger"),
+        (
+            "a",
+            "label='x'\nnodes=['t1']\ntrigger='scheduled'",
+            "interval",
+        ),
+        (
+            "a",
+            "label='x'\nnodes=['t1']\ntrigger='scheduled'\ninterval=0",
+            "interval",
+        ),
+        (
+            "a",
+            "label='x'\nnodes=['t1']\ntrigger='scheduled'\ninterval=1.5",
+            "interval",
+        ),
+        (
+            "a",
+            "label='x'\nnodes=['t1']\ntrigger='manual'\ninterval=5",
+            "interval",
+        ),
+        (
+            "a",
+            "label='x'\nnodes=['t1']\ntrigger='manual'\ncron='x'",
+            "cron",
+        ),
+    ];
+
+    for (name, fields, wrong) in cases {
+        let error = load_with(&format!("[recalibration.recipes.{name}]\n{fields}\n"))
+            .expect_err(fields)
+            .to_string();
+
+        let place = format!("\nrecalibration.recipes.{name}.{wrong}\n");
+        assert!(error.contains(&place), "{fields}: {error}");
+    }
+}
+
+#[test]
+fn an_unknown_key_of_the_recalibration_section_is_refused() {
+    let error = load_with("[recalibration]\nrecipe = 1\n").unwrap_err();
+
+    assert!(
+        error.to_string().contains("recalibration.recipe"),
+        "{error}"
+    );
+}

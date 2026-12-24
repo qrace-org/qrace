@@ -98,6 +98,7 @@ pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, Start
     PublicKey::load(&settings.mss_public_key_path)?;
     let backend_config =
         BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)?;
+    bcc_executor::check_recipes(&backend_config, settings.calibrator)?;
     Ok(DeviceResources {
         mss: Arc::new(MssClient::from_settings(settings, private_key)),
         backend_config: Arc::new(backend_config),

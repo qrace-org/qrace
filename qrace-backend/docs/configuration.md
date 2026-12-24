@@ -97,6 +97,45 @@ calibrator is `RfqontrolTunerCalibrator`, in `crates/libs/calibrator`.
 rfqontrol and rfqontrol-tuner are built into the `bcc` binary. Building it needs access to Next
 Labs' copies of them ([deployment.md](deployment.md#build-from-source)).
 
+#### Recalibration Recipes
+
+A recipe is a named, ordered list of calibrator nodes in the device's `backend_config.toml`,
+which MSS's admins run from the dashboard, in place of the full recalibration's every node. A
+scheduled recipe also runs on its own.
+
+```toml
+[recalibration.recipes.benchmark_only]
+label = "Randomized benchmarking only"
+nodes = ["randomized_benchmarking"]
+trigger = "manual"
+
+[recalibration.recipes.readout_hourly]
+label = "Readout, hourly"
+nodes = ["resonator_spectroscopy", "ro_frequency_two_state_optimization", "ro_amplitude_two_state_optimization"]
+trigger = "scheduled"
+interval = 3600
+```
+
+| Key | What it is |
+| --- | --- |
+| the table's name | the recipe's name, lowercase letters, digits and `_`, as it goes into URLs |
+| `label` | what the dashboard shows |
+| `nodes` | rfqontrol-tuner's node names, run in this order, each at most once |
+| `trigger` | `manual`, run by hand only, or `scheduled`, also run every `interval` seconds |
+| `interval` | whole seconds above 0: required when scheduled, refused when manual |
+
+Qubit nodes run on all the device's qubits, and coupler nodes on the couplers a full
+recalibration would tune; on a device with none to tune they are skipped with a warning. A
+recipe starts from the results of the last recalibration, as a full one does, and its
+calibration is saved, applied and sent to MSS as a full one's. The couplers' calibration is
+kept where the recipe runs none of their nodes. Before a device's first recalibration there
+are no results to start from, only the guesses of the calibrator's device config, so run a
+full recalibration before a recipe of a few nodes.
+
+A wrong recipe, one naming a node the calibrator does not have, or any recipe with
+`BCC_CALIBRATOR=none` stops the start, naming the recipe and the field. The schedules follow
+the config at every start: see [the dispatcher](./dispatcher.md#recalibration).
+
 #### Phase Directions
 
 A virtual Z and a CZ's phase corrections shift the phase of a qubit's drive. Whether a positive
