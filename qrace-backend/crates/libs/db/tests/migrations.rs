@@ -21,8 +21,8 @@ use bcc_db::{DbError, HEAD, current_revision, migrate, upgrade_to};
 use common::{connect, reference, schema, url};
 use sqlx::AssertSqlSafe;
 
-const REVISIONS: [&str; 11] = [
-    "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011",
+const REVISIONS: [&str; 12] = [
+    "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011", "0012",
 ];
 
 #[tokio::test]
@@ -153,9 +153,10 @@ async fn rust_reads_a_database_python_migrated_and_wrote() {
         .unwrap();
     let before = schema(&pool).await;
 
-    migrate(&db, Some("alpha")).await.unwrap();
-
+    // the revision Python left it at, then the newest
+    upgrade_to(&db, "0011", Some("alpha")).await.unwrap();
     assert_eq!(schema(&pool).await, before);
+    migrate(&db, Some("alpha")).await.unwrap();
     let (start, duration): (String, f64) =
         sqlx::query_as("SELECT start_utc, total_duration FROM booking WHERE id = 'b1'")
             .fetch_one(&pool)

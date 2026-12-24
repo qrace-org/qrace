@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The migrations of the schema: the Python backend's Alembic revisions 0001 to 0011,
+//! The migrations of the schema: the Python backend's Alembic revisions 0001 to 0012,
 //! recorded in `alembic_version` as Alembic records them
 //!
 //! On SQLite, a table is altered as Alembic alters it, by copying it, and each table, index
@@ -21,7 +21,7 @@ use sqlx::{AssertSqlSafe, PgConnection, SqliteConnection};
 use crate::{Db, DbError, ImmediateTransaction};
 
 /// the newest revision
-pub const HEAD: &str = "0011";
+pub const HEAD: &str = "0012";
 
 /// What a revision does
 #[derive(Clone, Copy)]
@@ -216,7 +216,7 @@ const VERSION_TABLE_SQLITE: &str = "CREATE TABLE alembic_version (\n\
     \tCONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)\n)";
 const VERSION_TABLE_POSTGRES: &str = VERSION_TABLE_SQLITE;
 
-const REVISIONS: [Revision; 11] = [
+const REVISIONS: [Revision; 12] = [
     Revision {
         id: "0001",
         sqlite: &[Step::Sql(include_str!("sql/sqlite/0001.sql"))],
@@ -290,5 +290,22 @@ const REVISIONS: [Revision; 11] = [
         postgres: &[Step::Sql(
             "ALTER TABLE job ADD COLUMN experiment_folder VARCHAR",
         )],
+    },
+    Revision {
+        id: "0012",
+        sqlite: &[
+            Step::Sql("ALTER TABLE recalibration ADD COLUMN recipe VARCHAR"),
+            Step::Sql(
+                "ALTER TABLE recalibration ADD COLUMN is_cancel_requested \
+                 BOOLEAN DEFAULT 0 NOT NULL",
+            ),
+        ],
+        postgres: &[
+            Step::Sql("ALTER TABLE recalibration ADD COLUMN recipe VARCHAR"),
+            Step::Sql(
+                "ALTER TABLE recalibration ADD COLUMN is_cancel_requested \
+                 BOOLEAN DEFAULT false NOT NULL",
+            ),
+        ],
     },
 ];
